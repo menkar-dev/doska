@@ -11,6 +11,7 @@
 <header class="top">
   <a class="brand" href="/">taskboard</a>
   <nav>
+    <a href="/dashboard" {{if eq .Nav "dashboard"}}class="on"{{end}}>Дашборд</a>
     <a href="/" {{if eq .Nav "board"}}class="on"{{end}}>Доска</a>
     <a href="/backlog" {{if eq .Nav "backlog"}}class="on"{{end}}>Бэклог</a>
     <a href="/sprints{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "sprints"}}class="on"{{end}}>Спринты</a>

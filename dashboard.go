@@ -1,0 +1,170 @@
+package main
+
+import (
+	"context"
+	"sort"
+	"strings"
+)
+
+// Дашборд (Э2.4): мои задачи, ждут меня, блокеры, идущие спринты и
+// ближайшие релизы. «Я» — владелец или агент по имени; проекты в архиве
+// не показываются.
+
+// WaitingTask — задача, которая ждёт меня, и почему.
+type WaitingTask struct {
+	Task   *Task  `json:"task"`
+	Reason string `json:"reason"`
+}
+
+// BlockerTask — открытая задача, которая держит другие открытые.
+type BlockerTask struct {
+	Task    *Task   `json:"task"`
+	Blocked []int64 `json:"blocked"` // кого держит
+}
+
+type Dashboard struct {
+	Who         string            `json:"who"`
+	Mine        []*Task           `json:"mine"`
+	MineTotal   int               `json:"mine_total"`
+	WaitingOnMe []WaitingTask     `json:"waiting_on_me"`
+	Blockers    []BlockerTask     `json:"blockers"`
+	Sprints     []*Sprint         `json:"active_sprints"`
+	Releases    []*Version        `json:"next_releases"`
+	Names       map[string]string `json:"-"` // проект → имя, для интерфейса
+}
+
+const dashLimit = 30
+
+// Dashboard — сводка для who ("" — владелец).
+func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
+	who = normAssignee(who)
+	switch strings.ToLower(who) {
+	case "", "mine":
+		who = owner
+	case "agents", "none":
+		return nil, invalid("дашборд строится для одного исполнителя: владелец или имя агента, а не %q", who)
+	}
+	d := &Dashboard{Who: who, Mine: []*Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*Sprint{},
+		Releases: []*Version{}, Names: map[string]string{}}
+	assignee := who
+	if who == owner {
+		assignee = "mine"
+	}
+	open := []string{"backlog", "active", "waiting"}
+	mine, err := s.List(ctx, Filter{Assignee: assignee, Category: open, Sort: "priority"})
+	if err != nil {
+		return nil, err
+	}
+	d.MineTotal = len(mine)
+	myOpen := map[int64]string{} // моя открытая → её ключ
+	for _, t := range mine {
+		myOpen[t.ID] = t.Handle()
+	}
+	// Сначала в работе, потом ждущие, потом бэклог; внутри — как отсортировал List.
+	rank := map[string]int{"active": 0, "waiting": 1, "backlog": 2}
+	sort.SliceStable(mine, func(i, j int) bool { return rank[mine[i].Category] < rank[mine[j].Category] })
+	if len(mine) > dashLimit {
+		mine = mine[:dashLimit]
+	}
+	d.Mine = mine
+
+	// Ждут меня: владельца — статус «ждёт владельца»; любого — открытые
+	// задачи, которые держит моя открытая задача.
+	blocked, err := s.List(ctx, Filter{Category: open, HasOpenBlockers: true, Sort: "priority"})
+	if err != nil {
+		return nil, err
+	}
+	seen := map[int64]bool{}
+	if who == owner {
+		waiting, err := s.List(ctx, Filter{Category: []string{"waiting"}, Sort: "priority"})
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range waiting {
+			if t.Status == "waiting_owner" {
+				d.WaitingOnMe = append(d.WaitingOnMe, WaitingTask{Task: t, Reason: t.StatusLabel})
+				seen[t.ID] = true
+			}
+		}
+	}
+	held := map[int64][]int64{} // блокер → кого держит
+	for _, t := range blocked {
+		var mineBlocks []string
+		for _, b := range t.OpenBlockers {
+			held[b] = append(held[b], t.ID)
+			if h, ok := myOpen[b]; ok {
+				mineBlocks = append(mineBlocks, h)
+			}
+		}
+		if _, me := myOpen[t.ID]; len(mineBlocks) > 0 && !seen[t.ID] && !me {
+			d.WaitingOnMe = append(d.WaitingOnMe, WaitingTask{Task: t, Reason: "ждёт " + strings.Join(mineBlocks, ", ")})
+			seen[t.ID] = true
+		}
+	}
+	if len(d.WaitingOnMe) > dashLimit {
+		d.WaitingOnMe = d.WaitingOnMe[:dashLimit]
+	}
+
+	// Блокеры: кто держит больше всех — выше.
+	ids := make([]int64, 0, len(held))
+	for b := range held {
+		ids = append(ids, b)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		if len(held[ids[i]]) != len(held[ids[j]]) {
+			return len(held[ids[i]]) > len(held[ids[j]])
+		}
+		return ids[i] < ids[j]
+	})
+	for _, b := range ids {
+		if len(d.Blockers) >= dashLimit {
+			break
+		}
+		t, err := s.Get(ctx, b)
+		if err != nil {
+			return nil, err
+		}
+		if t.ProjectArchived {
+			continue
+		}
+		d.Blockers = append(d.Blockers, BlockerTask{Task: t, Blocked: held[b]})
+	}
+
+	// Идущие спринты и ближайший невыпущенный релиз по каждому проекту.
+	projects, err := s.Projects(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range projects {
+		d.Names[p.Key] = p.Name
+		sp, err := s.ActiveSprint(ctx, p.Key)
+		if err != nil {
+			return nil, err
+		}
+		if sp != nil {
+			d.Sprints = append(d.Sprints, sp)
+		}
+		vs, err := s.Versions(ctx, p.Key, false)
+		if err != nil {
+			return nil, err
+		}
+		var next *Version
+		for _, v := range vs {
+			if v.Status != "unreleased" {
+				continue
+			}
+			// С датой — ближайшая; без дат — первая по порядку выпуска.
+			if next == nil || (v.ReleaseDate != "" && (next.ReleaseDate == "" || v.ReleaseDate < next.ReleaseDate)) {
+				next = v
+			}
+		}
+		if next != nil {
+			d.Releases = append(d.Releases, next)
+		}
+	}
+	sort.SliceStable(d.Releases, func(i, j int) bool {
+		a, b := d.Releases[i].ReleaseDate, d.Releases[j].ReleaseDate
+		return a != "" && (b == "" || a < b)
+	})
+	return d, nil
+}

@@ -106,7 +106,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, releases, sprints, search, reports *template.Template
+	board, backlog, task, settings, releases, sprints, search, reports, dashboard *template.Template
 }
 
 func loadPages() (*pages, error) {
@@ -146,6 +146,9 @@ func loadPages() (*pages, error) {
 	if p.reports, err = one("reports.html"); err != nil {
 		return nil, err
 	}
+	if p.dashboard, err = one("dashboard.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -160,6 +163,24 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /sprints", a.pageSprints)
 	mux.HandleFunc("GET /search", a.pageSearch)
 	mux.HandleFunc("GET /reports", a.pageReports)
+	mux.HandleFunc("GET /dashboard", a.pageDashboard)
+}
+
+// pageDashboard — сводка владельца или агента (?assignee=).
+func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
+	d, err := a.store.Dashboard(r.Context(), r.URL.Query().Get("assignee"))
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	c := a.common(r, "dashboard", "Дашборд")
+	if d.Who != owner {
+		c.Title = "Дашборд · " + d.Who
+	}
+	a.render(w, a.pages.dashboard, struct {
+		common
+		Dash *Dashboard
+	}{c, d})
 }
 
 // pageReports — отчёты проекта: burndown выбранного спринта (по умолчанию
