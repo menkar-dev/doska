@@ -29,6 +29,8 @@ func TestCommentEditDeleteRules(t *testing.T) {
 	if _, err := s.EditComment(ctx, event, owner, "переписать историю", true); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("событие: %v", err)
 	}
+	other := mk(t, s, "другая")
+	s.Comment(ctx, other, "claude-z", "я есть на доске") // упоминают только известных
 	e, err := s.EditComment(ctx, mine.ID, "claude-a", "второй вариант, @claude-z", false)
 	must(t, err)
 	if e.Text != "второй вариант, @claude-z" || e.EditedAt == "" || e.Revisions != 1 {

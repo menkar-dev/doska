@@ -566,6 +566,22 @@ var migrations = []migration{
 		WHEN NEW.start_date IS NOT NULL AND NEW.due IS NOT NULL AND NEW.start_date > NEW.due BEGIN
 		SELECT RAISE(ABORT, 'начало позже срока');
 	END;`},
+
+	// №19: служебные подписи («api» — запись без автора, «неизвестно» — из
+	// старых данных) — не люди и не агенты: наблюдателями не бывают, их
+	// уведомления, набранные при заполнении №16, — мусор.
+	{sql: `DELETE FROM notifications WHERE who IN ('api', 'неизвестно');
+	DELETE FROM watchers WHERE who IN ('api', 'неизвестно');
+	DROP TRIGGER notify_watchers;
+	CREATE TRIGGER notify_watchers AFTER INSERT ON entries BEGIN
+		INSERT OR IGNORE INTO notifications(who, task_id, entry_id, kind, at)
+			SELECT w.who, NEW.task_id, NEW.id, 'watch', NEW.at FROM watchers w
+			WHERE w.task_id = NEW.task_id AND w.who <> NEW.author;
+		INSERT OR IGNORE INTO watchers(task_id, who, since)
+			SELECT NEW.task_id, NEW.author, NEW.at
+			WHERE NEW.author NOT IN ('api', 'неизвестно')
+			AND (NEW.kind = 'comment' OR NOT EXISTS (SELECT 1 FROM entries WHERE task_id = NEW.task_id AND id < NEW.id));
+	END;`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.
