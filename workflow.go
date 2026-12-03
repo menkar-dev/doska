@@ -267,7 +267,9 @@ func loadWorkflow(q querier, id int64) (*Workflow, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var k string
-		rows.Scan(&k)
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
 		w.Projects = append(w.Projects, k)
 	}
 	return w, rows.Err()
@@ -680,7 +682,10 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 			var other []int64
 			for rows.Next() {
 				var o int64
-				rows.Scan(&o)
+				if err := rows.Scan(&o); err != nil {
+					rows.Close()
+					return err
+				}
 				other = append(other, o)
 			}
 			rows.Close()
@@ -766,7 +771,9 @@ func projectMissing(q querier, key string) error {
 	var keys []string
 	for rows.Next() {
 		var k string
-		rows.Scan(&k)
+		if err := rows.Scan(&k); err != nil {
+			return err
+		}
 		keys = append(keys, k)
 	}
 	return invalid("проекта %q нет; есть: %s (list_projects; завести — в «Проекты и процессы» или POST /api/projects)", key, strings.Join(keys, ", "))
@@ -887,7 +894,9 @@ func statusCounts(q querier, wid int64, archived bool) (map[string]int, error) {
 	for rows.Next() {
 		var k string
 		var n int
-		rows.Scan(&k, &n)
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
 		out[k] = n
 	}
 	return out, rows.Err()
@@ -941,7 +950,10 @@ func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string,
 		var ids []row
 		for rows.Next() {
 			var r row
-			rows.Scan(&r.id, &r.done)
+			if err := rows.Scan(&r.id, &r.done); err != nil {
+				rows.Close()
+				return 0, err
+			}
 			ids = append(ids, r)
 		}
 		rows.Close()
@@ -1433,7 +1445,10 @@ func (s *Store) planProject(q querier, key string, in *ProjectWorkflowInput) (*P
 	for rows.Next() {
 		var k string
 		var n int
-		rows.Scan(&k, &n)
+		if err := rows.Scan(&k, &n); err != nil {
+			rows.Close()
+			return nil, ws, err
+		}
 		counts[k] = n
 	}
 	rows.Close()
@@ -1459,7 +1474,10 @@ func (s *Store) Workflows(ctx context.Context) ([]*Workflow, error) {
 	var ids []int64
 	for rows.Next() {
 		var id int64
-		rows.Scan(&id)
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
 		ids = append(ids, id)
 	}
 	rows.Close()
@@ -1502,7 +1520,9 @@ func (s *Store) Audit(ctx context.Context, limit int) ([]AuditEntry, error) {
 	out := []AuditEntry{}
 	for rows.Next() {
 		var e AuditEntry
-		rows.Scan(&e.At, &e.Author, &e.Subject, &e.Text)
+		if err := rows.Scan(&e.At, &e.Author, &e.Subject, &e.Text); err != nil {
+			return nil, err
+		}
 		out = append(out, e)
 	}
 	return out, rows.Err()
@@ -1809,7 +1829,10 @@ func labelTasks(tx *sql.Tx, key string, archived bool) ([]int64, error) {
 	var ids []int64
 	for rows.Next() {
 		var id int64
-		rows.Scan(&id)
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
