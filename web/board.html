@@ -13,6 +13,7 @@
       <option value="updated" {{if eq ($.Query.Get "sort") "updated"}}selected{{end}}>по обновлению</option>
       <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>по сроку</option>
     </select>
+    {{if not .Sprints}}{{with $.Query.Get "sprint"}}<input type="hidden" name="sprint" value="{{.}}">{{end}}{{end}}
     <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> стоящие</label>
     <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> архив задач</label>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
@@ -22,6 +23,7 @@
   <a class="backlog-link" href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">Бэклог: {{.BacklogCount}} →</a>
 </section>
 
+{{with .Sprint}}<p class="sprint-head"><b>{{.Name}}</b>{{if .Goal}} — {{.Goal}}{{end}} · {{date .StartDate}} — {{date .EndDate}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}} · осталось {{$d}} дн.{{end}}{{end}} · {{.DonePoints}}/{{.Points}} SP · <a href="/sprints?project={{.Project}}">burndown и планирование →</a></p>{{end}}
 {{if .Workflow}}<p class="hint small">Процесс проекта: «{{.Workflow.Name}}»{{if not .Workflow.Free}} — переходы ограничены, карточку можно бросить только в подсвеченные колонки{{end}}.</p>
 {{else}}<p class="hint small">Все проекты: колонки — категории статусов, статус — на карточке. Выберите проект, чтобы увидеть колонки его процесса.</p>{{end}}
 

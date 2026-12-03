@@ -1,6 +1,6 @@
 package main
 
-// REST планирования: релизы (версии проекта).
+// REST планирования: релизы (версии проекта) и спринты.
 
 import (
 	"net/http"
@@ -15,6 +15,126 @@ func (a *app) routesPlanning(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/versions/{id}", a.apiVersionDelete)
 	mux.HandleFunc("POST /api/versions/{id}/release", a.apiVersionRelease)
 	mux.HandleFunc("POST /api/versions/{id}/unrelease", a.apiVersionUnrelease)
+
+	mux.HandleFunc("GET /api/projects/{key}/sprints", a.apiSprints)
+	mux.HandleFunc("POST /api/projects/{key}/sprints", a.apiSprintCreate)
+	mux.HandleFunc("GET /api/sprints/{id}", a.apiSprintGet)
+	mux.HandleFunc("PATCH /api/sprints/{id}", a.apiSprintUpdate)
+	mux.HandleFunc("DELETE /api/sprints/{id}", a.apiSprintDelete)
+	mux.HandleFunc("POST /api/sprints/{id}/start", a.apiSprintStart)
+	mux.HandleFunc("POST /api/sprints/{id}/complete", a.apiSprintComplete)
+}
+
+// GET /api/projects/{key}/sprints?closed=1 — спринты проекта: идущий, запланированные, (закрытые).
+func (a *app) apiSprints(w http.ResponseWriter, r *http.Request) {
+	ss, err := a.store.Sprints(r.Context(), r.PathValue("key"), truthy(r.URL.Query().Get("closed")))
+	reply(w, http.StatusOK, map[string]any{"sprints": ss}, err)
+}
+
+func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
+	var in SprintInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	sp, err := a.store.CreateSprint(r.Context(), r.PathValue("key"), in)
+	reply(w, http.StatusCreated, sp, err)
+}
+
+// GET /api/sprints/{id} — спринт, его задачи и burndown по дням.
+func (a *app) apiSprintGet(w http.ResponseWriter, r *http.Request) {
+	id, err := numID(r, "спринта")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	sp, err := a.store.Sprint(r.Context(), id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	tasks, err := a.store.SprintTasks(r.Context(), id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	burn, err := a.store.Burndown(r.Context(), id)
+	reply(w, http.StatusOK, map[string]any{"sprint": sp, "tasks": tasks, "burndown": burn}, err)
+}
+
+func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
+	id, err := numID(r, "спринта")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var in SprintInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	sp, err := a.store.UpdateSprint(r.Context(), id, in)
+	reply(w, http.StatusOK, sp, err)
+}
+
+// DELETE /api/sprints/{id}?confirm=N&author= — только запланированный; задачи уходят в бэклог.
+func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
+	id, err := numID(r, "спринта")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	q := r.URL.Query()
+	n, _ := strconv.Atoi(q.Get("confirm"))
+	err = a.store.DeleteSprint(r.Context(), id, n, q.Get("author"))
+	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+}
+
+// POST /api/sprints/{id}/start {"goal","start_date","end_date","capacity","author"}.
+func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
+	id, err := numID(r, "спринта")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var in SprintInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	sp, err := a.store.StartSprint(r.Context(), id, in)
+	reply(w, http.StatusOK, sp, err)
+}
+
+// POST /api/sprints/{id}/complete {"move_to": "next"|"new"|"backlog"|id|имя, "author"}.
+// Незакрытые без move_to — 409 со списком tasks.
+func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
+	id, err := numID(r, "спринта")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var in struct {
+		MoveTo any    `json:"move_to"`
+		Author string `json:"author"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	ci := CompleteInput{Author: in.Author}
+	switch v := in.MoveTo.(type) {
+	case nil:
+	case string:
+		ci.MoveTo = v
+	case float64:
+		ci.MoveTo = strconv.FormatInt(int64(v), 10)
+	default:
+		writeErr(w, invalid("move_to: next, new, backlog или номер/имя спринта"))
+		return
+	}
+	res, err := a.store.CompleteSprint(r.Context(), id, ci)
+	reply(w, http.StatusOK, res, err)
 }
 
 func numID(r *http.Request, what string) (int64, error) {
