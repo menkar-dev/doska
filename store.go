@@ -1982,7 +1982,9 @@ func openBlockersTx(tx *sql.Tx, id int64) ([]int64, error) {
 	var out []int64
 	for rows.Next() {
 		var v int64
-		rows.Scan(&v)
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
 		out = append(out, v)
 	}
 	return out, rows.Err()

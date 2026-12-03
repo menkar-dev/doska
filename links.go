@@ -82,7 +82,10 @@ func reaches(tx *sql.Tx, kind string, start, goal int64) (bool, error) {
 		}
 		for rows.Next() {
 			var d int64
-			rows.Scan(&d)
+			if err := rows.Scan(&d); err != nil {
+				rows.Close()
+				return false, err
+			}
 			if !seen[d] {
 				seen[d] = true
 				queue = append(queue, d)
