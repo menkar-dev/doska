@@ -1,6 +1,6 @@
 package main
 
-// REST планирования: релизы (версии проекта) и спринты.
+// REST планирования: релизы (версии проекта), спринты и учёт времени.
 
 import (
 	"net/http"
@@ -23,6 +23,47 @@ func (a *app) routesPlanning(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/sprints/{id}", a.apiSprintDelete)
 	mux.HandleFunc("POST /api/sprints/{id}/start", a.apiSprintStart)
 	mux.HandleFunc("POST /api/sprints/{id}/complete", a.apiSprintComplete)
+
+	mux.HandleFunc("GET /api/tasks/{id}/worklog", a.apiWorklogs)
+	mux.HandleFunc("POST /api/tasks/{id}/worklog", a.apiLogWork)
+	mux.HandleFunc("DELETE /api/worklog/{id}", a.apiWorklogDelete)
+}
+
+func (a *app) apiWorklogs(w http.ResponseWriter, r *http.Request) {
+	id, err := a.pathID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	ws, err := a.store.Worklogs(r.Context(), id)
+	reply(w, http.StatusOK, map[string]any{"worklog": ws}, err)
+}
+
+// POST /api/tasks/{id}/worklog {"time":"1h 30m" | "hours":1.5, "day", "comment", "remaining_hours", "author"}.
+func (a *app) apiLogWork(w http.ResponseWriter, r *http.Request) {
+	id, err := a.pathID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var in LogWorkInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	wl, err := a.store.LogWork(r.Context(), id, in)
+	reply(w, http.StatusCreated, wl, err)
+}
+
+// DELETE /api/worklog/{id}?author= — запись удаляется, её время возвращается в остаток.
+func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
+	id, err := numID(r, "записи")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	err = a.store.DeleteWorklog(r.Context(), id, r.URL.Query().Get("author"))
+	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
 // GET /api/projects/{key}/sprints?closed=1 — спринты проекта: идущий, запланированные, (закрытые).

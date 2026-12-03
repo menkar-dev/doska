@@ -164,6 +164,13 @@
     }
   }, true);
   main.addEventListener("click", (e) => {
+    const wl = e.target.closest("button[data-worklog-delete]");
+    if (wl) {
+      e.preventDefault();
+      if (!confirm("Удалить запись журнала работ? Её время вернётся в остаток.")) return;
+      run(api("DELETE", "/api/worklog/" + wl.dataset.worklogDelete + "?" + new URLSearchParams({ author: OWNER })), "Запись удалена");
+      return;
+    }
     const b = e.target.closest("button[data-sprint-task], button[data-sprint-delete]");
     if (!b) return;
     e.preventDefault();
@@ -212,6 +219,11 @@
       }
       case "comment":
         run(api("POST", "/api/tasks/" + id + "/comments", data), "Комментарий добавлен");
+        break;
+      case "worklog":
+        if (data.remaining_hours === "") delete data.remaining_hours;
+        else data.remaining_hours = Number(String(data.remaining_hours).replace(",", "."));
+        run(api("POST", "/api/tasks/" + id + "/worklog", data).then((w) => { form.reset(); return w; }), "Время списано");
         break;
       case "link":
         data.to = String(data.to).replace("#", "").trim();

@@ -161,6 +161,12 @@ docker compose down               # остановить (данные оста�
   пересчитывается сегодняшняя точка — объём и остаток (`sprint_burndown`). График — простой SVG
   без JS: идеальная линия от обязательства к нулю, остаток ступенькой, объём сверху; дни без
   изменений наследуют предыдущую точку.
+- **Учёт времени**: оценка в часах (`estimate_hours`), журнал работ (кто, сколько, за какой день, что
+  сделано; одной записью — до 24 ч, день — не будущий) и остаток. Потрачено — сумма журнала. Остаток
+  — явный, если задан, иначе оценка минус потрачено (не меньше нуля). Списание уменьшает остаток на
+  списанное или ставит указанный; удаление записи возвращает её время в остаток. Время пишется как
+  `1h 30m`, `45m`, `1.5h`, `2ч`, `1d` (= 8 ч) или числом часов. Каждое списание — событие в журнале
+  задачи. На задачах архивного проекта не списывают.
 - **Журнал** только дописывается: комментарии и события. Событием пишется каждая смена статуса,
   каждое изменённое поле («Приоритет: P2 → P1»), связи и переносы в бэклоге.
 - **Связи** хранятся один раз и видны с обеих сторон: `blocks`/`blocked_by`, `relates_to`,
@@ -203,6 +209,9 @@ docker compose down               # остановить (данные оста�
   `/?project=…&sprint=active`: все задачи идущего спринта, включая колонки бэклога процесса, с
   шапкой «цель · сроки · SP». На задаче — поле «Спринт», на карточке — значок ⏱, в фильтрах
   проекта — спринт.
+- **Учёт времени** — на задаче: оценка, потрачено, осталось (полоса; красным — больше оценки),
+  форма «списать» (время, день, что сделано, остаток) и журнал работ с удалением; на карточке —
+  «⏲ потрачено/оценка ч»; остаток можно поправить в «Редактировать поля» (пусто — от оценки).
 - **Релизы** (`/releases?project=`) — версии проекта по порядку выпуска с прогрессом и задачами;
   завести, изменить даты, выпустить с выбором, куда незакрытые, вернуть, удалить. На задаче — поле
   «Релиз», на карточке — значок ⛳, в фильтрах доски и бэклога выбранного проекта — релиз.
@@ -215,7 +224,7 @@ docker compose down               # остановить (данные оста�
 | GET | `/api/tasks?status=&category=&type=&fix_version=&sprint=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
 | POST | `/api/tasks` | создать (`title` ≤ 200 символов, `description` ≤ 64 КБ, …, `estimate`, `value`, `parent`, `blocked_by`, `create_labels`, `author`); задача и связи — одной транзакцией, неверный `parent`/`blocked_by` не оставляет задачи |
 | GET | `/api/tasks/{id}` | задача со связями, подзадачами и журналом; `{id}` здесь и ниже — номер или ключ (`TSK-12`) |
-| PATCH | `/api/tasks/{id}` | изменить поля/статус; `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени; недопустимый переход — 400 с перечнем разрешённых |
+| PATCH | `/api/tasks/{id}` | изменить поля/статус (и `type`, `fix_version`, `sprint`, `remaining_hours` — пустая строка снимает явный остаток); `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени; недопустимый переход — 400 с перечнем разрешённых |
 | POST | `/api/tasks/{id}/comments` | `{"author","text"}` |
 | POST | `/api/tasks/{id}/links` | `{"type","to","author"}` — «эта задача `<type>` to» |
 | DELETE | `/api/tasks/{id}/links?type=&to=&author=` | снять связь |
@@ -238,6 +247,8 @@ docker compose down               # остановить (данные оста�
 | GET/POST | `/api/projects/{key}/sprints?closed=` | спринты проекта / запланировать `{"name","goal","start_date","end_date","capacity"}` |
 | GET/PATCH/DELETE | `/api/sprints/{id}` | спринт с задачами и `burndown` по дням / изменить / удалить запланированный (`?confirm=N`) |
 | POST | `/api/sprints/{id}/start`, `/complete` | старт `{"goal","end_date","capacity"}`; завершение `{"move_to": "next" \| "new" \| "backlog" \| id \| имя}`, без него при незакрытых — 409 |
+| GET/POST | `/api/tasks/{id}/worklog` | журнал работ / списать `{"time":"1h 30m" \| "hours":1.5, "day", "comment", "remaining_hours"}` |
+| DELETE | `/api/worklog/{id}?author=` | удалить запись; её время возвращается в остаток |
 | GET | `/api/audit?limit=` | журнал настроек |
 | POST | `/api/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
 
@@ -258,7 +269,8 @@ claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp --header "Au
 `release_version` (`move_unfinished_to`: `next`, `none` или версия — без него при незакрытых
 отказ), `list_sprints`, `get_sprint` (с burndown), `create_sprint`, `start_sprint`,
 `complete_sprint` (`move_unfinished_to`: `next`, `new`, `backlog` или спринт); `sprint` в
-`create_task`/`update_task`/`list_tasks` (`active` — идущий), `list_projects` (`include_archived`; архивные
+`create_task`/`update_task`/`list_tasks` (`active` — идущий), `log_work` (списать время: `time`
+или `hours`, `day`, `comment`, `remaining_hours`; журнал работ — в `get_task`), `list_projects` (`include_archived`; архивные
 помечены `archived`), `get_workflow(project)`, `list_statuses(project?)`, `list_labels`. Зашитых
 списков статусов в схемах нет — «смотри `get_workflow`»; недопустимый переход отклоняется с
 перечнем разрешённых. `create_task`/`update_task` принимают `create_labels`; без него неизвестная

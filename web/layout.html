@@ -35,6 +35,7 @@
 
 {{define "badges"}}
 <span class="prio p{{.Priority}}" title="Приоритет">{{.PriorityLabel}}</span>
+{{if or .Spent .Hours}}<span class="sp tm{{if .TimeOver}} over{{end}}" title="Потрачено / оценка, ч">⏲ {{fh .Spent}}{{with .Hours}}/{{hours .}}{{end}} ч</span>{{end}}
 {{if .Points}}<span class="sp" title="Оценка, story points">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="Своей оценки нет: сумма подзадач">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="Нет оценки">без оценки</span>{{end}}
 {{end}}
 

@@ -17,7 +17,7 @@ import (
 const mcpInstructions = `Taskboard — общая доска задач владельца и агентов (проекты Menkar/Barys).
 У каждого проекта свой процесс (workflow): набор статусов и разрешённые переходы. Ключи статусов не угадывайте — смотрите get_workflow(project) или list_statuses; у каждого статуса есть категория (backlog, active, waiting, done, cancelled), и вся логика доски идёт по ней. Отказ в переходе перечисляет, куда можно.
 Задачу можно называть номером (12) или ключом проекта (TSK-12: префикс проекта и номер в нём) — все инструменты принимают и то, и другое. Тип задачи — task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — своих детей).
-Релизы (версии проекта) — list_versions; версию задаче — fix_version в create_task/update_task. Спринты — list_sprints/get_sprint; задачу в спринт — sprint в update_task (sprint=active — в идущий). Выпуск релиза, старт и завершение спринта — только по просьбе владельца.
+Релизы (версии проекта) — list_versions; версию задаче — fix_version в create_task/update_task. Спринты — list_sprints/get_sprint; задачу в спринт — sprint в update_task (sprint=active — в идущий). Выпуск релиза, старт и завершение спринта — только по просьбе владельца. Потраченное время списывайте log_work (сколько, за какой день, что сделано).
 Порядок работы агента:
 1. Перед началом: list_tasks (без фильтров — всё открытое на доске; backlog=true — очередь владельца по рангу). Ищите свою задачу, прежде чем заводить новую. Проекты — list_projects, метки — list_labels.
 2. Начали — update_task: статус категории active (в «Стандартном» процессе — in_progress), assignee=<ваше имя>.
@@ -97,7 +97,8 @@ type updateIn struct {
 	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"завести метки, которых нет"`
 	Due           *string  `json:"due,omitempty" jsonschema:"YYYY-MM-DD, пустая строка снимает срок"`
 	Estimate      *int     `json:"estimate,omitempty" jsonschema:"SP 1,2,3,5,8,13; 0 снимает оценку"`
-	EstimateHours *float64 `json:"estimate_hours,omitempty" jsonschema:"часы; 0 снимает"`
+	EstimateHours *float64 `json:"estimate_hours,omitempty" jsonschema:"оценка в часах; 0 снимает"`
+	Remaining     *float64 `json:"remaining_hours,omitempty" jsonschema:"остаток в часах (0 — ничего не осталось; -1 — снять, считать от оценки); обычно его двигает log_work"`
 	Value         *int     `json:"value,omitempty" jsonschema:"ценность 1–5; 0 снимает"`
 }
 
@@ -150,6 +151,16 @@ type sprintActIn struct {
 	Goal    string `json:"goal,omitempty" jsonschema:"для start_sprint: цель (если не задана раньше)"`
 	EndDate string `json:"end_date,omitempty" jsonschema:"для start_sprint: конец YYYY-MM-DD; по умолчанию через 14 дней"`
 	MoveTo  string `json:"move_unfinished_to,omitempty" jsonschema:"для complete_sprint: next — в ближайший запланированный, new — в новый, backlog — в бэклог, или номер/имя спринта; без него при незакрытых — отказ со списком"`
+}
+
+type logWorkIn struct {
+	Author    string   `json:"author" jsonschema:"ваше имя агента"`
+	ID        any      `json:"id" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
+	Time      string   `json:"time,omitempty" jsonschema:"сколько: 1h 30m, 45m, 1.5h, 2ч, 1d (= 8 ч); или hours"`
+	Hours     float64  `json:"hours,omitempty" jsonschema:"сколько в часах числом (вместо time)"`
+	Day       string   `json:"day,omitempty" jsonschema:"за какой день YYYY-MM-DD; по умолчанию сегодня"`
+	Comment   string   `json:"comment,omitempty" jsonschema:"что сделано за это время"`
+	Remaining *float64 `json:"remaining_hours,omitempty" jsonschema:"остаток после списания в часах; без него уменьшится на списанное"`
 }
 
 type projectsIn struct {
@@ -400,7 +411,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
-			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint}
+			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining}
 		if in.Status != "" {
 			p.Status = &in.Status
 		}
@@ -632,6 +643,32 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(res)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "log_work",
+		Annotations: closedW,
+		Description: "Списать время на задачу: сколько (time «1h 30m» или hours), за какой день, что сделано. Остаток уменьшится на списанное " +
+			"(или станет remaining_hours, если указан). Списывайте по факту работы, одной записью — не больше 24 ч. Журнал работ — в get_task (worklog).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in logWorkIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := needRef(ctx, st, in.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		wl, err := st.LogWork(ctx, id, LogWorkInput{Time: in.Time, Hours: in.Hours, Day: in.Day, Comment: in.Comment,
+			Remaining: in.Remaining, Author: in.Author})
+		if err != nil {
+			return nil, nil, err
+		}
+		t, err := st.Get(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"worklog": wl, "task": t.Handle(), "spent_hours": t.Spent,
+			"estimate_hours": t.Hours, "remaining_hours": t.RemainingHours})
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

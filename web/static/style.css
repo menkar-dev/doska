@@ -226,3 +226,9 @@ svg.burndown .scope { stroke: #fab005; fill: none; stroke-width: 1.2; }
 .legend .lg.remaining { border-color: #3b5bdb; }
 .legend .lg.scope { border-color: #fab005; }
 .ver.spr { background: transparent; border: 1px solid var(--line); }
+
+/* Учёт времени. */
+.time .progress.wide .bar { flex-basis: 200px; }
+.time .progress.over, .sp.tm.over { color: var(--st-blocked); }
+ul.worklog { list-style: none; padding-left: 0; margin: 6px 0; font-size: 14px; }
+ul.worklog li { padding: 2px 0; }

@@ -18,7 +18,6 @@
   <div class="card-head big">
     {{template "status-pill" $t.Task}}
     {{template "badges" $t.Task}}
-    {{if $t.Hours}}<span class="sp">{{hours $t.Hours}} ч</span>{{end}}
     {{if $t.Value}}<span class="val">ценность {{pts $t.Value}}</span>{{end}}
     {{if $t.Score}}<span class="score">score {{score $t.Score}}</span>{{end}}
   </div>
@@ -67,6 +66,25 @@
     </details>{{end}}
   </section>
 
+  <section class="time">
+    <h3>Учёт времени</h3>
+    <div class="progress wide{{if $t.TimeOver}} over{{end}}" title="Потрачено против потрачено + осталось">
+      <span class="bar"><i style="width:{{$t.TimePct}}%"></i></span>
+      оценка {{with $t.Hours}}{{dur (deref64 .)}}{{else}}—{{end}} · потрачено {{dur $t.Spent}} · осталось {{with $t.RemainingHours}}{{dur (deref64 .)}}{{else}}—{{end}}{{if $t.TimeOver}} · больше оценки{{end}}
+    </div>
+    {{if not $t.ProjectArchived}}<form data-form="worklog" class="inline-form">
+      <input name="time" required size="9" placeholder="1h 30m" aria-label="Сколько времени" title="1h 30m, 45m, 1.5h, 2ч, 1d (= 8 ч)">
+      <input type="date" name="day" value="{{today}}" max="{{today}}" aria-label="За какой день">
+      <input name="comment" size="32" placeholder="что сделано" aria-label="Что сделано">
+      <input name="remaining_hours" inputmode="decimal" size="12" placeholder="остаток, ч" aria-label="Остаток после списания, часы" title="Пусто — уменьшится на списанное">
+      <button>Списать</button>
+    </form>{{end}}
+    {{if $t.Worklog}}<ul class="worklog">{{range $t.Worklog}}
+      <li><b>{{mins .Minutes}}</b> · {{date .Day}} · <span class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</span>{{with .Comment}} — {{.}}{{end}}
+        {{if not $t.ProjectArchived}}<button class="x" data-worklog-delete="{{.ID}}" title="Удалить запись: время вернётся в остаток" aria-label="Удалить запись {{mins .Minutes}} за {{.Day}}">×</button>{{end}}</li>
+    {{end}}</ul>{{end}}
+  </section>
+
   {{if not $t.ProjectArchived}}<details class="edit">
     <summary>Редактировать поля</summary>
     <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}" data-status="{{$t.Status}}" data-category="{{$t.Category}}">
@@ -83,6 +101,7 @@
       <label>Срок <input type="date" name="due" value="{{$t.Due}}"></label>
       <label>Оценка, SP <select name="estimate"><option value="">— нет —</option>{{range .PointScale}}<option {{if eqi $t.Points .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
       <label>Оценка, часы <input name="estimate_hours" inputmode="decimal" value="{{hours $t.Hours}}"></label>
+      <label>Остаток, часы <input name="remaining_hours" inputmode="decimal" value="{{hours $t.Remaining}}" placeholder="от оценки" title="Пусто — считать как оценка минус потрачено"></label>
       <label>Ценность 1–5 <select name="value"><option value="">— нет —</option>{{range seq 5}}<option {{if eqi $t.Value .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
       <label class="wide">Ссылки: ветки, коммиты, пути к докам <textarea name="refs" rows="3">{{$t.Refs}}</textarea></label>
       <div class="wide"><button>Сохранить</button></div>

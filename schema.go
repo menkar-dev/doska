@@ -357,6 +357,20 @@ var migrations = []migration{
 		remaining INTEGER NOT NULL,
 		PRIMARY KEY (sprint_id, day)
 	);`},
+
+	// №8: учёт времени (worklog.go). Оценка в часах уже есть (tasks.hours);
+	// остаток — явный, если задан; журнал работ — минутами по дням.
+	{sql: `ALTER TABLE tasks ADD COLUMN remaining REAL CHECK (remaining IS NULL OR remaining >= 0);
+	CREATE TABLE worklogs (
+		id         INTEGER PRIMARY KEY,
+		task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+		author     TEXT NOT NULL CHECK (author <> ''),
+		minutes    INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 1440),
+		day        TEXT NOT NULL CHECK (date(day) IS day),
+		comment    TEXT NOT NULL DEFAULT '' CHECK (length(CAST(comment AS BLOB)) <= 4000),
+		created_at TEXT NOT NULL
+	);
+	CREATE INDEX worklogs_task ON worklogs(task_id, day);`},
 }
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не
