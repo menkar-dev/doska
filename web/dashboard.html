@@ -1,4 +1,4 @@
-{{define "dash-task"}}<li class="dash-row">{{template "tid" .}} {{template "status-pill" .}} <a class="dash-title" href="/t/{{.ID}}">{{.Title}}</a> <span class="prio p{{.Priority}}" title="Приоритет">{{.PriorityLabel}}</span>{{if .Points}} <span class="sp">{{pts .Points}} SP</span>{{end}}{{if .Assignee}} <span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}</li>{{end}}
+{{define "dash-task"}}<li class="dash-row"><span class="dash-key">{{template "tid" .}}</span> <a class="dash-title" href="/t/{{.ID}}">{{.Title}}</a> <span class="dash-side"><span class="prio p{{.Priority}}" title="Приоритет">{{.PriorityLabel}}</span>{{if .Points}} <span class="sp">{{pts .Points}} SP</span>{{end}}</span> <span class="dash-sub">{{template "status-pill" .}}{{if .Assignee}} <span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}</span></li>{{end}}
 
 {{define "main"}}
 {{$d := .Dash}}
@@ -19,19 +19,19 @@
 
 <article class="report">
   <h2>Ждут {{if eq $d.Who $.Owner}}меня{{else}}{{$d.Who}}{{end}} <span class="count">{{$d.WaitingTotal}}{{if gt $d.WaitingTotal (len $d.WaitingOnMe)}} (первые {{len $d.WaitingOnMe}}){{end}}</span></h2>
-  {{if $d.WaitingOnMe}}<ul class="dash-list">{{range $d.WaitingOnMe}}<li class="dash-row">{{template "tid" .Task}} {{template "status-pill" .Task}} <a class="dash-title" href="/t/{{.Task.ID}}">{{.Task.Title}}</a> <span class="muted small">{{.Reason}}</span></li>{{end}}</ul>
+  {{if $d.WaitingOnMe}}<ul class="dash-list">{{range $d.WaitingOnMe}}<li class="dash-row"><span class="dash-key">{{template "tid" .Task}}</span> <a class="dash-title" href="/t/{{.Task.ID}}">{{.Task.Title}}</a> <span class="dash-sub">{{template "status-pill" .Task}} <span class="muted">{{.Reason}}</span></span></li>{{end}}</ul>
   {{else}}<p class="muted small">Никто не ждёт.</p>{{end}}
 </article>
 
 <article class="report">
   <h2>Блокеры <span class="count">{{$d.BlockersTotal}}{{if gt $d.BlockersTotal (len $d.Blockers)}} (первые {{len $d.Blockers}}){{end}}</span></h2>
-  {{if $d.Blockers}}<ul class="dash-list">{{range $d.Blockers}}<li class="dash-row">{{template "tid" .Task}} {{template "status-pill" .Task}} <a class="dash-title" href="/t/{{.Task.ID}}">{{.Task.Title}}</a> <span class="chip bad" title="Держит открытых задач">держит {{len .Blocked}}</span>{{if .Task.Assignee}} <span class="who{{if isAgent .Task.Assignee}} agent{{end}}">{{.Task.Assignee}}</span>{{end}}</li>{{end}}</ul>
+  {{if $d.Blockers}}<ul class="dash-list">{{range $d.Blockers}}<li class="dash-row"><span class="dash-key">{{template "tid" .Task}}</span> <a class="dash-title" href="/t/{{.Task.ID}}">{{.Task.Title}}</a> <span class="dash-side"><span class="chip bad" title="Держит открытых задач">держит {{len .Blocked}}</span></span> <span class="dash-sub">{{template "status-pill" .Task}}{{if .Task.Assignee}} <span class="who{{if isAgent .Task.Assignee}} agent{{end}}">{{.Task.Assignee}}</span>{{end}}</span></li>{{end}}</ul>
   {{else}}<p class="muted small">Открытых блокеров нет.</p>{{end}}
 </article>
 
 <article class="report">
   <h2>Идущие спринты</h2>
-  {{if $d.Sprints}}<ul class="dash-list">{{range $d.Sprints}}<li class="dash-row"><a href="/sprints?project={{.Project}}">{{index $d.Names .Project}} · {{.Name}}</a>
+  {{if $d.Sprints}}<ul class="dash-list">{{range $d.Sprints}}<li class="dash-row dash-plan"><a href="/sprints?project={{.Project}}">{{index $d.Names .Project}} · {{.Name}}</a>
     <span class="muted small">{{.DonePoints}}/{{.Points}} SP · {{.Done}}/{{.Tasks}} задач{{with .DaysLeft}}{{$n := num .}} · {{if lt $n 0}}просрочен на {{neg $n}} дн.{{else}}осталось {{$n}} дн.{{end}}{{end}}</span>
     <progress max="100" value="{{.Percent}}" aria-label="Сделано, %">{{.Percent}}%</progress></li>{{end}}</ul>
   {{else}}<p class="muted small">Ни один спринт не идёт.</p>{{end}}
@@ -39,7 +39,7 @@
 
 <article class="report">
   <h2>Ближайшие релизы</h2>
-  {{if $d.Releases}}<ul class="dash-list">{{range $d.Releases}}<li class="dash-row"><a href="/releases?project={{.Project}}">{{index $d.Names .Project}} · {{.Name}}</a>
+  {{if $d.Releases}}<ul class="dash-list">{{range $d.Releases}}<li class="dash-row dash-plan"><a href="/releases?project={{.Project}}">{{index $d.Names .Project}} · {{.Name}}</a>
     {{if .Overdue}}<span class="chip bad">просрочен: {{date .ReleaseDate}}</span>{{else if .ReleaseDate}}<span class="chip">к {{date .ReleaseDate}}</span>{{end}}
     <span class="muted small">{{.Done}}/{{.Tasks}} задач · {{.DonePoints}}/{{.Points}} SP</span>
     <progress max="100" value="{{.Percent}}" aria-label="Готово, %">{{.Percent}}%</progress></li>{{end}}</ul>

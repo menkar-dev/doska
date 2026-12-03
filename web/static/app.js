@@ -63,11 +63,36 @@
     });
   }
 
+  // trigger — кнопка или селект, с которых начато действие: пока запрос идёт,
+  // они недоступны и показывают индикатор (второй клик не шлёт запрос дважды).
+  // Запоминается на время обработки события, run забирает его синхронно.
+  let trigger = null;
+  function remember(el) { trigger = el; setTimeout(() => { if (trigger === el) trigger = null; }); }
+  document.addEventListener("submit", (e) => {
+    remember(e.submitter || e.target.querySelector("button:not([type=button])"));
+  }, true);
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("button");
+    if (b && !(b.type === "submit" && b.form)) remember(b); // кнопку формы запомнит submit
+  }, true);
+  document.addEventListener("change", (e) => {
+    if (e.target.matches && e.target.matches("select[data-status-of], select[data-sprint-of]")) remember(e.target);
+  }, true);
+  function busy(el) {
+    if (!el || el.disabled) return () => {};
+    el.disabled = true;
+    el.setAttribute("aria-busy", "true");
+    return () => { el.disabled = false; el.removeAttribute("aria-busy"); };
+  }
+
   // run показывает итог и перечитывает страницу. При конфликте (409) — не
   // перечитывает: иначе пропал бы набранный в форме текст, а он ещё нужен.
   function run(p, ok) {
+    const done = busy(trigger);
+    trigger = null;
     return p.then((res) => { if (ok) say(ok); return refresh().then(() => res); })
-      .catch((e) => { say(e.message, true); if (e.status !== 409) refresh(); });
+      .catch((e) => { say(e.message, true); if (e.status !== 409) refresh(); })
+      .finally(done);
   }
 
   // Автообновление раз в 15 с — только когда пользователь ничего не набирает,
