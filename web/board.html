@@ -1,0 +1,64 @@
+{{define "main"}}
+<section class="bar-row">
+  <form class="filters" method="get" action="/" data-autosubmit>
+    <select name="project" aria-label="Проект">
+      <option value="">все проекты</option>
+      {{range .Projects}}<option {{if eq . ($.Query.Get "project")}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    <select name="tag" aria-label="Тег">
+      <option value="">все теги</option>
+      {{range .Tags}}<option value="{{.}}" {{if eq . ($.Query.Get "tag")}}selected{{end}}>#{{.}}</option>{{end}}
+    </select>
+    <select name="assignee" aria-label="Исполнитель">
+      <option value="">все исполнители</option>
+      <option value="mine" {{if eq ($.Query.Get "assignee") "mine"}}selected{{end}}>мои</option>
+      <option value="agents" {{if eq ($.Query.Get "assignee") "agents"}}selected{{end}}>агентов</option>
+      <option value="none" {{if eq ($.Query.Get "assignee") "none"}}selected{{end}}>без исполнителя</option>
+    </select>
+    <select name="sort" aria-label="Сортировка">
+      <option value="priority">по приоритету</option>
+      <option value="updated" {{if eq ($.Query.Get "sort") "updated"}}selected{{end}}>по обновлению</option>
+      <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>по сроку</option>
+    </select>
+    <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> стоящие</label>
+    <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> архив</label>
+    {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
+    <noscript><button>Показать</button></noscript>
+  </form>
+  <a class="backlog-link" href="/backlog">Бэклог: {{.BacklogCount}} →</a>
+</section>
+
+<details class="quick">
+  <summary>+ Новая задача</summary>
+  <form data-form="create" class="quick-form">
+    <input name="title" required placeholder="Заголовок" autocomplete="off">
+    <input name="project" list="projects" placeholder="Проект">
+    <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
+    <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
+    <input name="tags" placeholder="теги через запятую">
+    <button>Создать в бэклоге</button>
+  </form>
+  <datalist id="projects">{{range .Projects}}<option>{{.}}</option>{{end}}</datalist>
+</details>
+
+<section class="board">
+{{range .Columns}}
+  <div class="col st-{{.Status}}" data-drop-status="{{.Status}}">
+    <h2>{{.Label}} <span class="count">{{len .Tasks}}{{if .Points}} · {{.Points}} SP{{end}}</span></h2>
+    {{range .Tasks}}
+    <article class="card{{if .OpenBlockers}} is-blocked{{end}}" draggable="true" data-id="{{.ID}}">
+      <div class="card-head">
+        <a class="tid" href="/t/{{.ID}}">#{{.ID}}</a>
+        {{template "badges" .}}
+      </div>
+      <a class="title" href="/t/{{.ID}}">{{.Title}}</a>
+      {{template "meta" .}}
+      <select class="move" data-status-of="{{.ID}}" aria-label="Статус #{{.ID}}">
+        {{$s := .Status}}{{range $.Statuses}}<option value="{{.}}" {{if eq . $s}}selected{{end}}>{{statusLabel .}}</option>{{end}}
+      </select>
+    </article>
+    {{else}}<p class="empty">пусто</p>{{end}}
+  </div>
+{{end}}
+</section>
+{{end}}

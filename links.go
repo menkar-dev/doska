@@ -1,0 +1,219 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// Связи хранятся один раз, в каноническом виде (kind, src, dst):
+//
+//	blocks      src блокирует dst
+//	parent      src — родитель (эпик), dst — подзадача
+//	relates_to  src < dst, направления нет
+//	duplicates  src — дубликат dst
+//
+// Снаружи их задают как «from <type> to», в том числе обратными именами
+// (blocked_by, subtask_of, duplicated_by) — canonLink приводит к хранимому.
+
+// LinkTypes — что принимают REST и MCP, с подписями для интерфейса.
+var LinkTypes = []struct{ Type, Label string }{
+	{"blocks", "блокирует"},
+	{"blocked_by", "заблокирована задачей"},
+	{"relates_to", "связана с"},
+	{"parent_of", "родитель для (эпик → задача)"},
+	{"subtask_of", "подзадача задачи"},
+	{"duplicates", "дублирует"},
+	{"duplicated_by", "дублируется задачей"},
+}
+
+func canonLink(from int64, typ string, to int64) (kind string, src, dst int64, err error) {
+	switch strings.ToLower(strings.TrimSpace(typ)) {
+	case "blocks":
+		return "blocks", from, to, nil
+	case "blocked_by":
+		return "blocks", to, from, nil
+	case "relates_to", "relates", "related":
+		if from > to {
+			from, to = to, from
+		}
+		return "relates_to", from, to, nil
+	case "parent_of", "parent":
+		return "parent", from, to, nil
+	case "subtask_of", "subtask", "child_of":
+		return "parent", to, from, nil
+	case "duplicates":
+		return "duplicates", from, to, nil
+	case "duplicated_by":
+		return "duplicates", to, from, nil
+	}
+	return "", 0, 0, invalid("тип связи %q: blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by", typ)
+}
+
+// Подписи события на каждой из сторон.
+func linkPhrases(kind string, src, dst int64) (onSrc, onDst string) {
+	switch kind {
+	case "blocks":
+		return fmt.Sprintf("блокирует #%d", dst), fmt.Sprintf("заблокирована задачей #%d", src)
+	case "parent":
+		return fmt.Sprintf("подзадача #%d", dst), fmt.Sprintf("подзадача эпика #%d", src)
+	case "duplicates":
+		return fmt.Sprintf("дублирует #%d", dst), fmt.Sprintf("дублируется задачей #%d", src)
+	default:
+		return fmt.Sprintf("связана с #%d", dst), fmt.Sprintf("связана с #%d", src)
+	}
+}
+
+// reaches отвечает, достижима ли цель из start по рёбрам kind в направлении src→dst.
+func reaches(tx *sql.Tx, kind string, start, goal int64) (bool, error) {
+	seen := map[int64]bool{start: true}
+	queue := []int64{start}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if cur == goal {
+			return true, nil
+		}
+		rows, err := tx.Query(`SELECT dst FROM task_links WHERE kind = ? AND src = ?`, kind, cur)
+		if err != nil {
+			return false, err
+		}
+		for rows.Next() {
+			var d int64
+			rows.Scan(&d)
+			if !seen[d] {
+				seen[d] = true
+				queue = append(queue, d)
+			}
+		}
+		rows.Close()
+	}
+	return false, nil
+}
+
+// Link создаёт связь. Повтор существующей — не ошибка и не событие.
+// Отказывает: связь с собой, цикл в blocks или parent, второй родитель.
+func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, author string) error {
+	kind, src, dst, err := canonLink(from, typ, to)
+	if err != nil {
+		return err
+	}
+	if src == dst {
+		return invalid("связь задачи с самой собой")
+	}
+	author = authorOr(author)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, id := range []int64{src, dst} {
+		var n int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM tasks WHERE id = ?`, id).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			return fmt.Errorf("%w: #%d", ErrNotFound, id)
+		}
+	}
+	var dup int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM task_links WHERE kind = ? AND src = ? AND dst = ?`, kind, src, dst).Scan(&dup); err != nil {
+		return err
+	}
+	if dup > 0 {
+		return nil
+	}
+	switch kind {
+	case "blocks", "parent":
+		// Ребро src→dst замыкает цикл, если dst уже ведёт к src.
+		cyc, err := reaches(tx, kind, dst, src)
+		if err != nil {
+			return err
+		}
+		if cyc {
+			if kind == "blocks" {
+				return invalid("цикл блокировок: #%d уже (через цепочку) блокирует #%d", dst, src)
+			}
+			return invalid("цикл в иерархии: #%d уже предок #%d", dst, src)
+		}
+	}
+	if kind == "parent" {
+		var p int64
+		err := tx.QueryRow(`SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, dst).Scan(&p)
+		if err == nil {
+			return invalid("у #%d уже есть родитель #%d — сначала снимите эту связь", dst, p)
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`INSERT INTO task_links(kind, src, dst, created_at) VALUES (?,?,?,?)`, kind, src, dst, s.stamp()); err != nil {
+		return err
+	}
+	onSrc, onDst := linkPhrases(kind, src, dst)
+	if err := s.touchLog(tx, src, author, "Связь добавлена: "+onSrc); err != nil {
+		return err
+	}
+	if err := s.touchLog(tx, dst, author, "Связь добавлена: "+onDst); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Unlink снимает связь. Если сняли последний открытый блокер — пишем об этом
+// блокируемой задаче так же, как при закрытии блокера.
+func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, author string) error {
+	kind, src, dst, err := canonLink(from, typ, to)
+	if err != nil {
+		return err
+	}
+	author = authorOr(author)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`DELETE FROM task_links WHERE kind = ? AND src = ? AND dst = ?`, kind, src, dst)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("%w: такой связи нет", ErrNotFound)
+	}
+	onSrc, onDst := linkPhrases(kind, src, dst)
+	if err := s.touchLog(tx, src, author, "Связь снята: "+onSrc); err != nil {
+		return err
+	}
+	if err := s.touchLog(tx, dst, author, "Связь снята: "+onDst); err != nil {
+		return err
+	}
+	if kind == "blocks" {
+		var st string
+		if err := tx.QueryRow(`SELECT status FROM tasks WHERE id = ?`, src).Scan(&st); err != nil {
+			return err
+		}
+		open, err := openBlockersTx(tx, dst)
+		if err != nil {
+			return err
+		}
+		if !closed(st) && len(open) == 0 {
+			if err := s.logTx(tx, dst, "event", author, "Блокеров не осталось. Статус не менялся — переведите сами."); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) touchLog(tx *sql.Tx, id int64, author, text string) error {
+	if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), id); err != nil {
+		return err
+	}
+	return s.logTx(tx, id, "event", author, text)
+}

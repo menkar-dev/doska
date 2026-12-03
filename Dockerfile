@@ -1,0 +1,20 @@
+# Статический бинарь в distroless, как menkar-web: в рантайме ни libc, ни shell.
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+# Зависимости отдельным слоем: go.mod/go.sum меняются редко, исходники — часто.
+COPY go.mod go.sum ./
+RUN go mod download
+COPY *.go ./
+COPY web/ web/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /taskboard . \
+ && mkdir -p /data
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /taskboard /taskboard
+# Каталог базы принадлежит nonroot: новый именованный том берёт владельца отсюда.
+COPY --from=build --chown=65532:65532 /data /data
+USER nonroot:nonroot
+EXPOSE 8080
+VOLUME /data
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["/taskboard", "-health"]
+ENTRYPOINT ["/taskboard"]
