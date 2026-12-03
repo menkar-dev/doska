@@ -66,6 +66,7 @@ type Task struct {
 	Refs        string   `json:"refs"` // ветки, коммиты, пути к докам — свободный текст
 	Tags        []string `json:"tags"`
 	Due         string   `json:"due,omitempty"`            // YYYY-MM-DD
+	Start       string   `json:"start_date,omitempty"`     // YYYY-MM-DD, начало (роадмап)
 	Points      *int     `json:"estimate,omitempty"`       // story points
 	Hours       *float64 `json:"estimate_hours,omitempty"` // необязательная оценка в часах
 	Value       *int     `json:"value,omitempty"`          // ценность 1–5
@@ -291,12 +292,22 @@ func checkPoints(p int) error {
 	return invalid("оценка %d SP: допустимы 1, 2, 3, 5, 8, 13", p)
 }
 
-func checkDue(d string) error {
+func checkDue(d string) error { return checkDate("срок", d) }
+
+func checkDate(what, d string) error {
 	if d == "" {
 		return nil
 	}
 	if _, err := time.Parse(dateLayout, d); err != nil {
-		return invalid("срок %q: ожидается YYYY-MM-DD", d)
+		return invalid("%s %q: ожидается YYYY-MM-DD", what, d)
+	}
+	return nil
+}
+
+// checkSpan — начало не позже срока.
+func checkSpan(start, due string) error {
+	if start != "" && due != "" && start > due {
+		return invalid("начало %s позже срока %s", start, due)
 	}
 	return nil
 }
@@ -324,6 +335,7 @@ type NewTask struct {
 	Refs        string   `json:"refs"`
 	Tags        []string `json:"tags"`
 	Due         string   `json:"due"`
+	Start       string   `json:"start_date"`
 	Points      *int     `json:"estimate"`
 	Hours       *float64 `json:"estimate_hours"`
 	Value       *int     `json:"value"`
@@ -408,6 +420,13 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	n.Start = strings.TrimSpace(n.Start)
+	if err := checkDate("начало", n.Start); err != nil {
+		return 0, err
+	}
+	if err := checkSpan(n.Start, n.Due); err != nil {
+		return 0, err
+	}
 	if err := checkDue(n.Due); err != nil {
 		return 0, err
 	}
@@ -474,12 +493,16 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if n.Due != "" {
 		due = n.Due
 	}
+	var start any
+	if n.Start != "" {
+		start = n.Start
+	}
 	res, err := tx.Exec(`INSERT INTO tasks
-		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		n.Title, n.Description, n.Status, n.Project, prio, normAssignee(n.Assignee),
 		n.Refs, due, n.Points, n.Hours, n.Value, rank,
-		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq, fixv, spr)
+		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq, fixv, spr, start)
 	if err != nil {
 		return 0, err
 	}
@@ -566,13 +589,13 @@ const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
-	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id)`
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanTask(r scanner) (*Task, error) {
 	var t Task
-	var due, doneAt sql.NullString
+	var due, doneAt, start sql.NullString
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
 	var seq, fixv, spr sql.NullInt64
@@ -581,7 +604,7 @@ func scanTask(r scanner) (*Task, error) {
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
@@ -602,7 +625,7 @@ func scanTask(r scanner) (*Task, error) {
 		t.ExplicitMin = &v
 	}
 	t.Spent = minToHours(t.SpentMin)
-	t.Due, t.DoneAt = due.String, doneAt.String
+	t.Due, t.DoneAt, t.Start = due.String, doneAt.String, start.String
 	if points.Valid {
 		p := int(points.Int64)
 		t.Points = &p
@@ -1149,6 +1172,7 @@ type Patch struct {
 	Refs        *string   `json:"refs"`
 	Tags        *[]string `json:"tags"`
 	Due         *string   `json:"due"`
+	Start       *string   `json:"start_date"` // YYYY-MM-DD, пустая строка — снять
 	Points      *int      `json:"estimate"`
 	Hours       *float64  `json:"estimate_hours"`
 	Value       *int      `json:"value"`
@@ -1321,6 +1345,17 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 		change("Срок", optStr(cur.Due), optStr(v))
 		next.Due = v
+	}
+	if p.Start != nil && strings.TrimSpace(*p.Start) != cur.Start {
+		v := strings.TrimSpace(*p.Start)
+		if err := checkDate("начало", v); err != nil {
+			return err
+		}
+		change("Начало", optStr(cur.Start), optStr(v))
+		next.Start = v
+	}
+	if (p.Start != nil || p.Due != nil) && checkSpan(next.Start, next.Due) != nil {
+		return checkSpan(next.Start, next.Due)
 	}
 	if p.Points != nil {
 		var v *int
@@ -1580,14 +1615,18 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		if next.Due != "" {
 			due = next.Due
 		}
+		var start any
+		if next.Start != "" {
+			start = next.Start
+		}
 		if next.DoneAt != "" {
 			doneAt = next.DoneAt
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
-			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=? WHERE id=?`,
+			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=? WHERE id=?`,
 			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
-			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.ExplicitMin, id); err != nil {
+			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.ExplicitMin, start, id); err != nil {
 			return err
 		}
 		if typeChanged {

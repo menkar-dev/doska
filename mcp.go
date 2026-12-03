@@ -81,6 +81,7 @@ type createIn struct {
 	Tags          []string `json:"tags,omitempty" jsonschema:"метки из list_labels"`
 	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"завести метки, которых нет (иначе — отказ со списком существующих)"`
 	Due           string   `json:"due,omitempty" jsonschema:"срок YYYY-MM-DD"`
+	StartDate     string   `json:"start_date,omitempty" jsonschema:"начало YYYY-MM-DD (роадмап эпиков); не позже срока"`
 	Refs          string   `json:"refs,omitempty" jsonschema:"ссылки: ветка, коммит, пути к докам"`
 	Parent        any      `json:"parent,omitempty" jsonschema:"родитель: номер (12) или ключ (TSK-12) — эпик или задача"`
 	BlockedBy     []any    `json:"blocked_by,omitempty" jsonschema:"задачи, которые блокируют эту: номера или ключи"`
@@ -103,6 +104,7 @@ type updateIn struct {
 	Tags          []string `json:"tags,omitempty" jsonschema:"метки целиком (заменяют прежние), из list_labels"`
 	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"завести метки, которых нет"`
 	Due           *string  `json:"due,omitempty" jsonschema:"YYYY-MM-DD, пустая строка снимает срок"`
+	StartDate     *string  `json:"start_date,omitempty" jsonschema:"начало YYYY-MM-DD, пустая строка снимает; не позже срока"`
 	Estimate      *int     `json:"estimate,omitempty" jsonschema:"SP 1,2,3,5,8,13; 0 снимает оценку"`
 	EstimateHours *float64 `json:"estimate_hours,omitempty" jsonschema:"оценка в часах; 0 снимает"`
 	Remaining     *float64 `json:"remaining_hours,omitempty" jsonschema:"остаток в часах (0 — ничего не осталось; -1 — снять, считать от оценки); обычно его двигает log_work"`
@@ -222,6 +224,11 @@ type activityIn struct {
 	Kind    string `json:"kind,omitempty" jsonschema:"comment или event; пусто — всё"`
 	Before  int64  `json:"before,omitempty" jsonschema:"записи старше этого id — следующая страница (next_before)"`
 	Limit   int    `json:"limit,omitempty" jsonschema:"сколько (по умолчанию 50, не больше 200)"`
+}
+
+type roadmapIn struct {
+	Project string `json:"project" jsonschema:"ключ проекта"`
+	Closed  bool   `json:"closed,omitempty" jsonschema:"и давно закрытые эпики (по умолчанию — открытые и закрытые за 30 дней)"`
 }
 
 type searchIn struct {
@@ -488,7 +495,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		n := NewTask{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
-			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Author: in.Author, CreateLabels: in.CreateLabels}
+			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Start: in.StartDate, Author: in.Author, CreateLabels: in.CreateLabels}
 		var err error
 		if n.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
 			return nil, nil, err
@@ -527,7 +534,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due,
+		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
 			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining}
 		if in.Status != "" {
@@ -611,6 +618,19 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"labels": ls})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_roadmap",
+		Annotations: readOnly,
+		Description: "Роадмап эпиков проекта: у каждого начало и конец (и откуда они взяты: своё start_date/due, подзадачи, дата выпуска версии, дата создания), " +
+			"прогресс подзадач (задачи и SP), просрочен ли. Начало задают полем start_date в create_task/update_task.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in roadmapIn) (*mcp.CallToolResult, any, error) {
+		rm, err := st.Roadmap(ctx, in.Project, in.Closed)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(rm)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

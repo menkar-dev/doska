@@ -422,7 +422,7 @@ const jqlFieldNames = "project, status, category, type, label, assignee, priorit
 
 var jqlOrder = map[string]string{
 	"rank": "t.rank", "priority": "t.priority", "created": "t.id", "updated": "t.updated_at",
-	"key": "t.id", "id": "t.id", "due": "t.due IS NULL, t.due", "status": "st.pos", "category": "st.category",
+	"key": "t.id", "id": "t.id", "due": "t.due IS NULL, t.due", "start": "t.start_date IS NULL, t.start_date", "startdate": "t.start_date IS NULL, t.start_date", "status": "st.pos", "category": "st.category",
 	"estimate": "t.points IS NULL, t.points", "points": "t.points IS NULL, t.points", "type": "t.type",
 	"assignee": "t.assignee", "project": "t.project", "title": "t.title", "summary": "t.title",
 	"resolved": "t.done_at IS NULL, t.done_at",
@@ -451,7 +451,7 @@ func init() {
 		"text": jqlText("t.search"), "title": jqlText("ulower(t.title)"), "summary": jqlText("ulower(t.title)"),
 		"description": jqlText("ulower(t.description)"),
 		"created":     jqlTime("t.created_at"), "updated": jqlTime("t.updated_at"), "resolved": jqlTime("t.done_at"),
-		"due": jqlDue, "key": jqlKey, "id": jqlKey, "issue": jqlKey, "issuekey": jqlKey, "parent": jqlParent,
+		"due": jqlDue, "start": jqlStart, "startdate": jqlStart, "key": jqlKey, "id": jqlKey, "issue": jqlKey, "issuekey": jqlKey, "parent": jqlParent,
 		"estimate": jqlPoints, "points": jqlPoints, "storypoints": jqlPoints, "blocked": jqlBlocked,
 	}
 }
@@ -789,19 +789,28 @@ func jqlTime(col string) jqlFieldFn {
 }
 
 func jqlDue(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	return jqlDateCol(c, "t.due", name, op, vals, pos)
+}
+
+func jqlStart(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	return jqlDateCol(c, "t.start_date", name, op, vals, pos)
+}
+
+// jqlDateCol — сравнение столбца-даты (YYYY-MM-DD) с датой или функцией.
+func jqlDateCol(c *jqlCompiler, col, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if err := cmpOp(name, op, pos); err != nil {
 		return "", nil, err
 	}
 	if op == "empty" || op == "not empty" {
-		return emptyCond(op, "t.due IS NULL"), nil, nil
+		return emptyCond(op, col+" IS NULL"), nil, nil
 	}
 	at, _, err := c.when(vals[0])
 	if err != nil {
 		return "", nil, err
 	}
-	cond := "t.due " + op + " ?"
+	cond := col + " " + op + " ?"
 	if op == "!=" {
-		cond = jqlNot("t.due = ?")
+		cond = jqlNot(col + " = ?")
 	}
 	return cond, []any{at.Format(dateLayout)}, nil
 }
