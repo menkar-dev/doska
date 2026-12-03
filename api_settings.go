@@ -1,0 +1,306 @@
+package main
+
+// REST настроек: проекты, процессы, метки, статусы и журнал настроек.
+// Права те же, что у остального /api: токен.
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+func (a *app) routesSettings(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/projects", a.apiProjects)
+	mux.HandleFunc("POST /api/projects", a.apiProjectCreate)
+	mux.HandleFunc("PATCH /api/projects/{key}", a.apiProjectUpdate)
+	mux.HandleFunc("DELETE /api/projects/{key}", a.apiProjectDelete)
+	mux.HandleFunc("POST /api/projects/{key}/archive", a.apiProjectArchive)
+	mux.HandleFunc("POST /api/projects/{key}/unarchive", a.apiProjectUnarchive)
+	mux.HandleFunc("GET /api/projects/{key}/workflow", a.apiProjectWorkflow)
+	mux.HandleFunc("POST /api/projects/{key}/workflow", a.apiProjectSetWorkflow)
+
+	mux.HandleFunc("GET /api/workflows", a.apiWorkflows)
+	mux.HandleFunc("POST /api/workflows", a.apiWorkflowCreate)
+	mux.HandleFunc("GET /api/workflows/{id}", a.apiWorkflowGet)
+	mux.HandleFunc("PUT /api/workflows/{id}", a.apiWorkflowSave)
+	mux.HandleFunc("DELETE /api/workflows/{id}", a.apiWorkflowDelete)
+	mux.HandleFunc("GET /api/statuses", a.apiStatuses)
+
+	mux.HandleFunc("GET /api/labels", a.apiLabels)
+	mux.HandleFunc("POST /api/labels", a.apiLabelCreate)
+	mux.HandleFunc("PATCH /api/labels/{key}", a.apiLabelUpdate)
+	mux.HandleFunc("POST /api/labels/{key}/merge", a.apiLabelMerge)
+	mux.HandleFunc("DELETE /api/labels/{key}", a.apiLabelDelete)
+
+	mux.HandleFunc("GET /api/audit", a.apiAudit)
+}
+
+// reply — общий хвост обработчиков: ошибка или JSON.
+func reply(w http.ResponseWriter, code int, v any, err error) {
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, code, v)
+}
+
+func (a *app) apiProjects(w http.ResponseWriter, r *http.Request) {
+	ps, err := a.store.Projects(r.Context(), truthy(r.URL.Query().Get("include_archived")))
+	reply(w, http.StatusOK, map[string]any{"projects": ps}, err)
+}
+
+func (a *app) apiProjectCreate(w http.ResponseWriter, r *http.Request) {
+	var in ProjectInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	p, err := a.store.CreateProject(r.Context(), in)
+	reply(w, http.StatusCreated, p, err)
+}
+
+func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
+	var in ProjectInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	p, err := a.store.UpdateProject(r.Context(), r.PathValue("key"), in)
+	reply(w, http.StatusOK, p, err)
+}
+
+// DELETE /api/projects/{key}?delete_tasks=N&author= — с задачами только при
+// N, равном их числу (иначе 409 с перечнем). Перед удалением — снимок базы.
+func (a *app) apiProjectDelete(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	n, _ := strconv.Atoi(q.Get("delete_tasks"))
+	err := a.store.DeleteProject(r.Context(), r.PathValue("key"), n, q.Get("author"))
+	reply(w, http.StatusOK, map[string]any{"deleted": r.PathValue("key")}, err)
+}
+
+func (a *app) apiProjectArchive(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Confirm bool   `json:"confirm"`
+		Author  string `json:"author"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	p, err := a.store.ArchiveProject(r.Context(), r.PathValue("key"), in.Confirm, in.Author)
+	reply(w, http.StatusOK, p, err)
+}
+
+func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Author string `json:"author"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	p, err := a.store.UnarchiveProject(r.Context(), r.PathValue("key"), in.Author)
+	reply(w, http.StatusOK, p, err)
+}
+
+// workflowView — процесс с картой «откуда куда можно» для клиентов.
+type workflowView struct {
+	*Workflow
+	Allowed    map[string][]string `json:"allowed"`
+	Free       bool                `json:"free"`
+	Categories []map[string]string `json:"categories"`
+	// Counts — карточек в каждом статусе (по всем проектам процесса); только у одного процесса.
+	Counts map[string]int `json:"counts,omitempty"`
+}
+
+func viewWorkflow(w *Workflow) workflowView {
+	cats := make([]map[string]string, len(categories))
+	for i, c := range categories {
+		cats[i] = map[string]string{"key": c.Key, "label": c.Label}
+	}
+	return workflowView{Workflow: w, Allowed: w.AllowedMap(), Free: w.Free(), Categories: cats}
+}
+
+func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
+	key := r.PathValue("key")
+	if key == "-" { // задачи без проекта
+		key = ""
+	}
+	wf, err := a.store.WorkflowOf(r.Context(), key)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, viewWorkflow(wf))
+}
+
+// POST /api/projects/{key}/workflow {"workflow_id", "mapping", "dry_run"} —
+// dry_run: предпросмотр, сколько карточек куда поедет; иначе применить.
+func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
+	var in ProjectWorkflowInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	plan, err := a.store.SetProjectWorkflow(r.Context(), r.PathValue("key"), in)
+	replyPlan(w, plan, err)
+}
+
+// replyPlan — план и при отказе: клиенту нужен и текст ошибки, и что предлагалось.
+func replyPlan(w http.ResponseWriter, plan *Plan, err error) {
+	if err != nil && plan != nil {
+		writeJSON(w, errCode(err), map[string]any{"error": err.Error(), "plan": plan})
+		return
+	}
+	reply(w, http.StatusOK, plan, err)
+}
+
+func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
+	wfs, err := a.store.Workflows(r.Context())
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	out := make([]workflowView, len(wfs))
+	for i, wf := range wfs {
+		out[i] = viewWorkflow(wf)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"workflows": out})
+}
+
+func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
+	var in WorkflowInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	wf, err := a.store.CreateWorkflow(r.Context(), in)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, viewWorkflow(wf))
+}
+
+func wfID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, invalid("номер процесса %q", r.PathValue("id"))
+	}
+	return id, nil
+}
+
+func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
+	id, err := wfID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	wf, err := a.store.Workflow(r.Context(), id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	v := viewWorkflow(wf)
+	if v.Counts, err = statusCounts(a.store.db, id); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// PUT /api/workflows/{id} — процесс целиком (name, statuses, transitions);
+// mapping — куда карточки удаляемых статусов; dry_run — только предпросмотр.
+func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
+	id, err := wfID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var in WorkflowInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	plan, err := a.store.SaveWorkflow(r.Context(), id, in)
+	replyPlan(w, plan, err)
+}
+
+func (a *app) apiWorkflowDelete(w http.ResponseWriter, r *http.Request) {
+	id, err := wfID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	err = a.store.DeleteWorkflow(r.Context(), id, r.URL.Query().Get("author"))
+	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+}
+
+// GET /api/statuses?project= — статусы процесса проекта; без проекта — все
+// статусы всех процессов.
+func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
+	if p, ok := r.URL.Query()["project"]; ok {
+		wf, err := a.store.WorkflowOf(r.Context(), strings.Join(p, ""))
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"workflow": wf.Name, "statuses": wf.Statuses, "allowed": wf.AllowedMap()})
+		return
+	}
+	all, err := a.store.AllStatuses(r.Context())
+	reply(w, http.StatusOK, map[string]any{"statuses": all}, err)
+}
+
+func (a *app) apiLabels(w http.ResponseWriter, r *http.Request) {
+	ls, err := a.store.Labels(r.Context())
+	reply(w, http.StatusOK, map[string]any{"labels": ls}, err)
+}
+
+func (a *app) apiLabelCreate(w http.ResponseWriter, r *http.Request) {
+	var in LabelInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	l, err := a.store.CreateLabel(r.Context(), in)
+	reply(w, http.StatusCreated, l, err)
+}
+
+func (a *app) apiLabelUpdate(w http.ResponseWriter, r *http.Request) {
+	var in LabelInput
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	l, err := a.store.UpdateLabel(r.Context(), r.PathValue("key"), in)
+	reply(w, http.StatusOK, l, err)
+}
+
+func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Into   string `json:"into"`
+		Author string `json:"author"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	l, err := a.store.MergeLabel(r.Context(), r.PathValue("key"), in.Into, in.Author)
+	reply(w, http.StatusOK, l, err)
+}
+
+// DELETE /api/labels/{key}?confirm=N&author= — с задач метка снимается
+// только при N, равном их числу (иначе 409 и count).
+func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	n, _ := strconv.Atoi(q.Get("confirm"))
+	err := a.store.DeleteLabel(r.Context(), r.PathValue("key"), n, q.Get("author"))
+	reply(w, http.StatusOK, map[string]any{"deleted": r.PathValue("key")}, err)
+}
+
+func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
+	n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	es, err := a.store.Audit(r.Context(), n)
+	reply(w, http.StatusOK, map[string]any{"audit": es}, err)
+}

@@ -170,13 +170,27 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 	return &out, err
 }
 
+// errSnapshotExists — снимок с этой секундой в имени уже есть.
+var errSnapshotExists = errors.New("снимок с таким временем уже есть — не чаще раза в секунду")
+
+// Snapshot — снимок перед миграцией карточек. Если в эту секунду снимок уже
+// был, он мог быть сделан до предыдущей миграции: ждём секунду и снимаем заново.
+func (b *Backups) Snapshot(ctx context.Context) error {
+	_, err := b.Run(ctx)
+	if errors.Is(err, errSnapshotExists) {
+		time.Sleep(1100 * time.Millisecond)
+		_, err = b.Run(ctx)
+	}
+	return err
+}
+
 func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) error {
 	if err := os.MkdirAll(b.dir, 0o750); err != nil {
 		return err
 	}
 	final := filepath.Join(b.dir, name)
 	if _, err := os.Stat(final); err == nil {
-		return fmt.Errorf("снимок %s уже есть — не чаще раза в секунду", name)
+		return fmt.Errorf("%w: %s", errSnapshotExists, name)
 	}
 	tmp := final + backupTemp
 	removeTemp(tmp) // остаток прерванной попытки: VACUUM INTO в существующий файл не пишет

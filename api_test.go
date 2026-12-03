@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -15,6 +16,9 @@ func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	st, err := OpenStore(":memory:", 7*24*time.Hour)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	h, err := newHandler(st, nil, Config{AllowedHosts: []string{"*"}})
@@ -51,7 +55,7 @@ func TestRESTRoundTrip(t *testing.T) {
 	srv := newTestServer(t)
 	var a, b Task
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{
-		"title": "Первая", "project": "infra", "priority": 1, "estimate": "3", "tags": []string{"x, y"}, "author": "владелец",
+		"title": "Первая", "project": "infra", "priority": 1, "estimate": "3", "tags": []string{"x, y"}, "create_labels": true, "author": "владелец",
 	}, 201), &a)
 	if a.ID == 0 || a.Status != "todo" || a.PriorityLabel != "P1" || a.Points == nil || *a.Points != 3 {
 		t.Fatalf("создана %+v", a)
@@ -178,7 +182,13 @@ func TestMCP(t *testing.T) {
 	for _, x := range tools {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
-	want := "list_tasks,get_task,create_task,update_task,add_comment,link_tasks,unlink_tasks,move_in_backlog"
+	want := "list_tasks,get_task,create_task,update_task,add_comment,link_tasks,unlink_tasks,move_in_backlog," +
+		"list_projects,get_workflow,list_statuses,list_labels"
+	// В схемах больше нет зашитых статусов: их ключи — из get_workflow.
+	raw, _ := json.Marshal(tools)
+	if strings.Contains(string(raw), "waiting_device") {
+		t.Fatal("в схемах инструментов остался зашитый список статусов")
+	}
 	for _, n := range strings.Split(want, ",") {
 		if !strings.Contains(","+strings.Join(names, ",")+",", ","+n+",") {
 			t.Fatalf("нет инструмента %s среди %v", n, names)

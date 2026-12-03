@@ -45,7 +45,7 @@ main { padding: 16px; max-width: 1500px; margin: 0 auto; }
 .quick-form input[name=title] { flex: 1 1 260px; }
 
 /* Доска */
-.board { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+.board { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(220px, 1fr)); gap: 12px; align-items: start; }
 .col { background: var(--chip); border-radius: var(--radius); padding: 8px; min-height: 120px; border-top: 3px solid var(--st, var(--line)); }
 .col h2 { font-size: 14px; margin: 4px 4px 8px; display: flex; justify-content: space-between; }
 .col .count { color: var(--muted); font-weight: 400; }
@@ -148,3 +148,36 @@ h3 { font-size: 15px; margin: 0 0 8px; } h4 { font-size: 13px; color: var(--mute
   .handle { display: none; }
   .filters select { flex: 1 1 45%; }
 }
+
+/* ---------- процессы, проекты, метки ---------- */
+.chip.st { border-left: 3px solid var(--st, var(--line)); border-radius: 4px; }
+.tag[style] { color: var(--c); }
+.proj { text-decoration: none; }
+.proj[style] { color: var(--c); border: 1px solid var(--c); background: transparent; }
+.proj.archived { opacity: .7; text-decoration: line-through; }
+.col.can-drop { outline: 2px dashed var(--line); }
+.col.over-wip { box-shadow: inset 0 0 0 2px var(--st-blocked); }
+.col.over-wip .count { color: var(--st-blocked); font-weight: 600; }
+.card.readonly, li.row.readonly { opacity: .75; }
+.banner { background: var(--chip); border-left: 4px solid var(--st-waiting_owner); padding: 8px 12px; border-radius: 4px; }
+.status-buttons button:not([style]) { --st: var(--muted); }
+.settings .set-block { margin: 16px 0 28px; }
+.settings h2 { font-size: 18px; margin: 0 0 8px; }
+.set-table { border-collapse: collapse; width: 100%; font-size: 14px; margin-bottom: 8px; }
+.set-table th, .set-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: middle; }
+.set-table tr.archived td { color: var(--muted); }
+.set-table input:not([type=color]):not([type=checkbox]) { width: 100%; min-width: 80px; }
+.set-table .acts { white-space: nowrap; }
+.set-table.statuses td:first-child button { padding: 0 6px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.tabs a { padding: 4px 10px; border-radius: 999px; background: var(--chip); text-decoration: none; color: var(--ink); }
+.tabs a.on { background: var(--accent); color: var(--accent-ink); }
+.wf-editor { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-top: 8px; }
+.wf-actions { display: flex; gap: 8px; margin: 12px 0; }
+.matrix { border-collapse: collapse; font-size: 13px; }
+.matrix th, .matrix td { border: 1px solid var(--line); padding: 3px 6px; text-align: center; }
+.matrix thead th { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.plan { margin-top: 8px; }
+.plan-row td { background: var(--chip); }
+button.danger { color: var(--st-blocked); border-color: var(--st-blocked); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

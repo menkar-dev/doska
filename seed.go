@@ -233,6 +233,15 @@ func runSeed(file, base string, dry bool) error {
 	for _, t := range list.Tasks {
 		byTitle[t.Title] = t.ID
 	}
+	// Проекты теперь сущности: недостающие заводятся (с процессом по умолчанию).
+	var projs struct{ Projects []Project }
+	if err := cl.do("GET", "/api/projects?include_archived=1", nil, &projs); err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, p := range projs.Projects {
+		known[p.Key] = true
+	}
 	ids := map[string]int64{}
 	created := 0
 	for _, key := range seedOrder {
@@ -259,10 +268,17 @@ func runSeed(file, base string, dry bool) error {
 			fmt.Printf("  %-4s создам [%s] %s\n", key, status, plan.Title)
 			continue
 		}
+		if plan.Project != "" && !known[plan.Project] {
+			if err := cl.do("POST", "/api/projects", map[string]any{"key": plan.Project, "author": seedAuthor}, nil); err != nil {
+				return fmt.Errorf("проект %s: %w", plan.Project, err)
+			}
+			known[plan.Project] = true
+		}
 		var t Task
 		if err := cl.do("POST", "/api/tasks", map[string]any{
 			"title": plan.Title, "description": desc, "status": status, "project": plan.Project,
 			"assignee": plan.Assignee, "refs": row.Refs, "tags": plan.Tags, "author": seedAuthor,
+			"create_labels": true,
 		}, &t); err != nil {
 			return fmt.Errorf("%s: %w", key, err)
 		}

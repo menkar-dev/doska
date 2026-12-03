@@ -13,6 +13,7 @@
   <nav>
     <a href="/" {{if eq .Nav "board"}}class="on"{{end}}>Доска</a>
     <a href="/backlog" {{if eq .Nav "backlog"}}class="on"{{end}}>Бэклог</a>
+    <a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}}>Проекты и процессы</a>
   </nav>
   <form class="logout" method="post" action="/logout"><button title="Выйти: забыть токен в этом браузере">Выйти</button></form>
   <form class="search" action="{{if eq .Nav "backlog"}}/backlog{{else}}/{{end}}" method="get">
@@ -25,6 +26,8 @@
 <footer class="foot small muted">{{with .Backup}}{{if .OK}}резервная копия: {{.When}} · {{.File}}{{else}}<span class="bad">резервная копия {{.When}} не удалась: {{.Error}}</span>{{if .LastOK}} · последняя удачная {{.LastOKWhen}}{{end}}{{end}}{{else}}резервных копий ещё нет{{end}}</footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>
+{{range .Scripts}}<script src="{{.}}"></script>
+{{end}}
 </body>
 </html>{{end}}
 
@@ -35,8 +38,8 @@
 
 {{define "meta"}}
 <div class="meta">
-  {{if .Project}}<span class="proj">{{.Project}}</span>{{end}}
-  {{range .Tags}}<span class="tag">#{{.}}</span>{{end}}
+  {{if .Project}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="Проект{{if .ProjectArchived}} (в архиве){{end}}">{{.ProjectName}}</a>{{end}}
+  {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="Метка {{.Key}}">#{{.Name}}</span>{{end}}
   {{if .Assignee}}<span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}
   {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="Срок">до {{date .Due}}</span>{{end}}
 </div>
@@ -46,3 +49,19 @@
   {{.Done}}/{{.Total}} · {{.DonePoints}}/{{.Points}} SP{{if .Unestimated}} · {{.Unestimated}} без оценки{{end}}
 </div>{{end}}
 {{end}}
+
+
+{{define "status-pill"}}<span class="pill" {{with .StatusColor}}style="--st:{{.}}"{{end}} title="{{catLabel .Category}}">{{.StatusLabel}}</span>{{end}}
+
+{{define "filters-common"}}
+    <select name="project" aria-label="Проект">
+      <option value="">все проекты</option>
+      {{range .Projects}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "project")}}selected{{end}}>{{.Name}}{{if .Archived}} (архив){{end}}</option>{{end}}
+    </select>
+    <select name="tag" aria-label="Метка">
+      <option value="">все метки</option>
+      {{range .Labels}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "tag")}}selected{{end}}>#{{.Name}}</option>{{end}}
+    </select>
+{{end}}
+
+{{define "project-options"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}{{end}}
