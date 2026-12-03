@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -23,6 +24,8 @@ type Revision struct {
 	Author string `json:"author"` // кто правил или удалил
 	At     string `json:"at"`
 	Action string `json:"action"` // edit | delete
+	// PurgedAt — владелец стёр этот текст навсегда (Text пуст).
+	PurgedAt string `json:"purged_at,omitempty"`
 }
 
 func loadComment(q querier, id int64) (*Entry, int64, error) {
@@ -160,7 +163,7 @@ func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revisio
 }
 
 func revisionsOf(q querier, id int64) ([]Revision, error) {
-	rows, err := q.Query(`SELECT text, author, at, action FROM entry_revisions WHERE entry_id = ? ORDER BY id`, id)
+	rows, err := q.Query(`SELECT text, author, at, action, COALESCE(purged_at, '') FROM entry_revisions WHERE entry_id = ? ORDER BY id`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -168,12 +171,40 @@ func revisionsOf(q querier, id int64) ([]Revision, error) {
 	out := []Revision{}
 	for rows.Next() {
 		var r Revision
-		if err := rows.Scan(&r.Text, &r.Author, &r.At, &r.Action); err != nil {
+		if err := rows.Scan(&r.Text, &r.Author, &r.At, &r.Action, &r.PurgedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// PurgeCommentHistory — стереть прежние тексты комментария навсегда:
+// секрет, попавший в комментарий, иначе жил бы в истории вечно. Только
+// владелец в интерфейсе (проверка — в обработчике: по токену никогда).
+// Строки истории остаются (кто, когда, что делал), текст — нет; в журнал
+// задачи ложится событие без текста.
+func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) {
+	var n int64
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		e, task, err := loadComment(tx, id)
+		if err != nil {
+			return err
+		}
+		if e.Kind != "comment" {
+			return invalid("запись #%d — событие: у событий нет истории", id)
+		}
+		now := s.stamp()
+		res, err := tx.Exec(`UPDATE entry_revisions SET text = '', purged_at = ?, purged_by = ? WHERE entry_id = ? AND purged_at IS NULL`, now, owner, id)
+		if err != nil {
+			return err
+		}
+		if n, _ = res.RowsAffected(); n == 0 {
+			return invalid("у комментария #%d нет прежних текстов — стирать нечего", id)
+		}
+		return s.logTx(tx, task, "event", owner, fmt.Sprintf("Владелец стёр историю комментария #%d навсегда: прежних текстов %d", id, n))
+	})
+	return int(n), err
 }
 
 // ---------- лента активности ----------
