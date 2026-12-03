@@ -3,3 +3,4 @@
 *.db-*
 taskboard
 taskboard.exe
+.env

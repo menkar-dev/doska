@@ -22,8 +22,17 @@
       opt.body = JSON.stringify(body);
     }
     const r = await fetch(url, opt);
+    if (r.status === 401) { // cookie истекла или токен сменили — на вход и обратно сюда
+      location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
+      throw new Error("нужен вход");
+    }
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || r.statusText);
+    if (!r.ok) {
+      const err = new Error(data.error || r.statusText);
+      err.status = r.status;
+      err.data = data;
+      throw err;
+    }
     return data;
   }
 
@@ -40,9 +49,11 @@
     document.title = doc.title;
   }
 
+  // run показывает итог и перечитывает страницу. При конфликте (409) — не
+  // перечитывает: иначе пропал бы набранный в форме текст, а он ещё нужен.
   function run(p, ok) {
     return p.then((res) => { if (ok) say(ok); return refresh().then(() => res); })
-      .catch((e) => { say(e.message, true); refresh(); });
+      .catch((e) => { say(e.message, true); if (e.status !== 409) refresh(); });
   }
 
   // Автообновление раз в 15 с — только когда пользователь ничего не набирает,
@@ -68,6 +79,20 @@
     return out;
   }
 
+  // changedFields — поля формы, которые отличаются от отрисованных сервером.
+  function changedFields(form) {
+    const out = {};
+    for (const el of form.elements) {
+      if (!el.name) continue;
+      let changed;
+      if (el.tagName === "SELECT") changed = [...el.options].some((o) => o.selected !== o.defaultSelected);
+      else if (el.type === "checkbox" || el.type === "radio") changed = el.checked !== el.defaultChecked;
+      else changed = el.value !== el.defaultValue;
+      if (changed) out[el.name] = typeof el.value === "string" ? el.value.trim() : el.value;
+    }
+    return out;
+  }
+
   // ---------- формы ----------
   main.addEventListener("submit", (e) => {
     const form = e.target.closest("form[data-form]");
@@ -83,9 +108,17 @@
         run(api("POST", "/api/tasks", data).then((t) => { form.reset(); return t; }),
           form.dataset.parent ? "Подзадача создана" : "Создана, лежит в бэклоге");
         break;
-      case "edit":
-        run(api("PATCH", "/api/tasks/" + id, data), "Сохранено");
+      case "edit": {
+        // Только изменённые поля и updated_at, который видела форма: правка не
+        // затрёт то, что агент записал, пока форма была открыта.
+        const changed = changedFields(form);
+        if (!Object.keys(changed).length) { say("Нечего сохранять"); break; }
+        changed.author = OWNER;
+        changed.if_updated_at = form.dataset.updated;
+        if ("tags" in changed) changed.tags = changed.tags ? [changed.tags] : [];
+        run(api("PATCH", "/api/tasks/" + id, changed), "Сохранено");
         break;
+      }
       case "comment":
         run(api("POST", "/api/tasks/" + id + "/comments", data), "Комментарий добавлен");
         break;

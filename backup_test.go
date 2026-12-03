@@ -135,7 +135,7 @@ func TestBackupRotation(t *testing.T) {
 func TestBackupEndpoint(t *testing.T) {
 	st, dir := fileStore(t, 3)
 	bk := NewBackups(st, dir, 14)
-	h, err := newHandler(st, bk)
+	h, err := newHandler(st, bk, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

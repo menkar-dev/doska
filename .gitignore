@@ -4,3 +4,6 @@
 *.db
 *.db-shm
 *.db-wal
+
+# Токен доступа (TASKBOARD_TOKEN) — секрет, в git не кладётся
+.env

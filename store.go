@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	_ "modernc.org/sqlite"
 )
@@ -38,6 +39,11 @@ const (
 	owner      = "владелец"
 	timeLayout = "2006-01-02T15:04:05.000Z"
 	dateLayout = "2006-01-02"
+
+	// Пределы длины: заголовок — в символах, тексты — в байтах. Те же числа
+	// стоят в CHECK таблицы tasks, так что обойти их мимо кода нельзя.
+	maxTitle = 200
+	maxText  = 64 << 10
 )
 
 func closed(status string) bool { return status == "done" || status == "cancelled" }
@@ -51,6 +57,8 @@ func validStatus(s string) bool {
 var (
 	ErrNotFound = errors.New("задача не найдена")
 	ErrInvalid  = errors.New("неверный запрос")
+	// ErrConflict — правка опиралась на устаревшее состояние (409).
+	ErrConflict = errors.New("конфликт")
 )
 
 func invalid(format string, a ...any) error {
@@ -161,81 +169,6 @@ func OpenStore(path string, archiveAfter time.Duration) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// migrations применяются по порядку; номер применённой лежит в user_version.
-// Править уже выпущенную миграцию нельзя — только дописывать новую.
-var migrations = []string{
-	`CREATE TABLE tasks (
-		id          INTEGER PRIMARY KEY,
-		title       TEXT NOT NULL,
-		description TEXT NOT NULL DEFAULT '',
-		status      TEXT NOT NULL DEFAULT 'todo',
-		project     TEXT NOT NULL DEFAULT '',
-		priority    INTEGER NOT NULL DEFAULT 2,
-		assignee    TEXT NOT NULL DEFAULT '',
-		refs        TEXT NOT NULL DEFAULT '',
-		due         TEXT,
-		points      INTEGER,
-		hours       REAL,
-		value       INTEGER,
-		rank        TEXT NOT NULL UNIQUE,
-		search      TEXT NOT NULL DEFAULT '',
-		created_at  TEXT NOT NULL,
-		updated_at  TEXT NOT NULL,
-		done_at     TEXT
-	);
-	CREATE INDEX tasks_status ON tasks(status);
-	CREATE TABLE task_tags (
-		task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-		tag     TEXT NOT NULL,
-		PRIMARY KEY (task_id, tag)
-	);
-	CREATE TABLE task_links (
-		id         INTEGER PRIMARY KEY,
-		kind       TEXT NOT NULL,
-		src        INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-		dst        INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-		created_at TEXT NOT NULL,
-		UNIQUE (kind, src, dst),
-		CHECK (src <> dst)
-	);
-	CREATE UNIQUE INDEX task_links_one_parent ON task_links(dst) WHERE kind = 'parent';
-	CREATE INDEX task_links_dst ON task_links(dst, kind);
-	CREATE TABLE entries (
-		id      INTEGER PRIMARY KEY,
-		task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-		kind    TEXT NOT NULL,
-		author  TEXT NOT NULL,
-		text    TEXT NOT NULL,
-		at      TEXT NOT NULL
-	);
-	CREATE INDEX entries_task ON entries(task_id, id);`,
-}
-
-func (s *Store) migrate() error {
-	var v int
-	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
-		return err
-	}
-	for i := v; i < len(migrations); i++ {
-		tx, err := s.db.Begin()
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(migrations[i]); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("№%d: %w", i+1, err)
-		}
-		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
-			tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (s *Store) stamp() string { return s.now().UTC().Format(timeLayout) }
 
 // ---------- нормализация полей ----------
@@ -308,6 +241,8 @@ func searchText(title, desc, refs, project string) string {
 // ---------- создание ----------
 
 // NewTask — то, что можно задать при создании. Пустой статус — бэклог (todo).
+// Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи
+// нет вовсе, а не задача без связи.
 type NewTask struct {
 	Title       string   `json:"title"`
 	Description string   `json:"description"`
@@ -322,32 +257,71 @@ type NewTask struct {
 	Hours       *float64 `json:"estimate_hours"`
 	Value       *int     `json:"value"`
 	Author      string   `json:"author"`
+	Parent      int64    `json:"parent"`
+	BlockedBy   []int64  `json:"blocked_by"`
+}
+
+// checkTitle и checkText — пределы длины (те же, что в CHECK таблицы).
+func checkTitle(t string) error {
+	if t == "" {
+		return invalid("пустой заголовок")
+	}
+	if n := utf8.RuneCountInString(t); n > maxTitle {
+		return invalid("заголовок %d символов: не длиннее %d", n, maxTitle)
+	}
+	return nil
+}
+
+func checkText(field, v string) error {
+	if len(v) > maxText {
+		return invalid("%s %d КБ: не больше %d КБ", field, (len(v)+1023)/1024, maxText>>10)
+	}
+	return nil
 }
 
 func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
+	var id int64
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		var err error
+		id, err = s.createTx(tx, n)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
+func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	n.Title = strings.TrimSpace(n.Title)
-	if n.Title == "" {
-		return nil, invalid("пустой заголовок")
+	if err := checkTitle(n.Title); err != nil {
+		return 0, err
+	}
+	if err := checkText("описание", n.Description); err != nil {
+		return 0, err
+	}
+	if err := checkText("ссылки", n.Refs); err != nil {
+		return 0, err
 	}
 	if n.Status == "" {
 		n.Status = "todo"
 	}
 	if !validStatus(n.Status) {
-		return nil, invalid("статус %q", n.Status)
+		return 0, invalid("статус %q", n.Status)
 	}
 	prio, err := ParsePriority(n.Priority)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	if err := checkDue(n.Due); err != nil {
-		return nil, err
+		return 0, err
 	}
 	if n.Points != nil && *n.Points == 0 {
 		n.Points = nil
 	}
 	if n.Points != nil {
 		if err := checkPoints(*n.Points); err != nil {
-			return nil, err
+			return 0, err
 		}
 	}
 	if n.Hours != nil && *n.Hours <= 0 {
@@ -357,24 +331,16 @@ func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
 		n.Value = nil
 	}
 	if n.Value != nil && (*n.Value < 1 || *n.Value > 5) {
-		return nil, invalid("ценность %d: ожидается 1–5", *n.Value)
+		return 0, invalid("ценность %d: ожидается 1–5", *n.Value)
 	}
 	author := authorOr(n.Author)
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
 
 	// Новая задача встаёт в конец бэклога.
 	var last sql.NullString
 	if err := tx.QueryRow(`SELECT MAX(rank) FROM tasks`).Scan(&last); err != nil {
-		return nil, err
+		return 0, err
 	}
-	rank := rankBetween(last.String, "")
+	rank := rankAfter(last.String)
 	now := s.stamp()
 	var doneAt any
 	if closed(n.Status) {
@@ -391,12 +357,12 @@ func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
 		n.Refs, due, n.Points, n.Hours, n.Value, rank,
 		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	id, _ := res.LastInsertId()
 	for _, t := range normTags(n.Tags) {
 		if _, err := tx.Exec(`INSERT INTO task_tags(task_id, tag) VALUES (?,?)`, id, t); err != nil {
-			return nil, err
+			return 0, err
 		}
 	}
 	msg := "Создана, статус: " + statusLabels[n.Status]
@@ -404,12 +370,24 @@ func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
 		msg += fmt.Sprintf(", оценка %d SP", *n.Points)
 	}
 	if err := s.logTx(tx, id, "event", author, msg); err != nil {
-		return nil, err
+		return 0, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
+	if n.Parent != 0 {
+		if err := s.linkTx(tx, id, "subtask_of", n.Parent, author); err != nil {
+			return 0, err
+		}
 	}
-	return s.Get(ctx, id)
+	for _, b := range n.BlockedBy {
+		if err := s.linkTx(tx, id, "blocked_by", b, author); err != nil {
+			return 0, err
+		}
+	}
+	if len(rank) > rankMaxLen {
+		if err := rebalanceTx(tx); err != nil {
+			return 0, err
+		}
+	}
+	return id, nil
 }
 
 func authorOr(a string) string {
@@ -827,6 +805,10 @@ type Patch struct {
 	Author      string    `json:"author"`
 	Comment     string    `json:"comment"` // ложится в журнал комментарием (причина блокировки и т. п.)
 	Reason      string    `json:"reason"`  // приписывается к событиям изменения полей, например «оценка агента»
+	// IfUpdatedAt — updated_at, который видел клиент. Если задачу с тех пор
+	// меняли, правка отклоняется (ErrConflict): форма, открытая час назад, не
+	// должна молча затереть то, что за это время записал агент.
+	IfUpdatedAt string `json:"if_updated_at"`
 }
 
 // UnmarshalJSON позволяет присылать priority числом и estimate/value строкой
@@ -873,21 +855,37 @@ func optStr(s string) string {
 	return s
 }
 
+// textChange — событие о смене длинного текста. Прежний текст остаётся в
+// журнале целиком: журнал — единственное место, откуда его можно вернуть.
+func textChange(field, old, suffix string) string {
+	if old == "" {
+		return field + " — добавлено" + suffix
+	}
+	return field + " — изменено" + suffix + ". Прежний текст:\n" + old
+}
+
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
-	author := authorOr(p.Author)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
+	err := s.write(ctx, func(tx *sql.Tx) error { return s.updateTx(tx, id, p) })
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	return s.Get(ctx, id)
+}
+
+func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
+	author := authorOr(p.Author)
 	cur, err := scanTask(tx.QueryRow(`SELECT `+taskCols+` FROM tasks t WHERE t.id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("%w: #%d", ErrNotFound, id)
+		return fmt.Errorf("%w: #%d", ErrNotFound, id)
 	}
 	if err != nil {
-		return nil, err
+		return err
+	}
+	if p.IfUpdatedAt != "" && p.IfUpdatedAt != cur.UpdatedAt {
+		var who string
+		tx.QueryRow(`SELECT author FROM entries WHERE task_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&who)
+		return fmt.Errorf("%w: #%d изменили после того, как вы её открыли (%s, %s). Ничего не сохранено — "+
+			"перечитайте страницу и повторите правку", ErrConflict, id, optStr(who), cur.UpdatedAt)
 	}
 	next := *cur
 	var events []string
@@ -901,8 +899,8 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 
 	if p.Title != nil {
 		v := strings.TrimSpace(*p.Title)
-		if v == "" {
-			return nil, invalid("пустой заголовок")
+		if err := checkTitle(v); err != nil {
+			return err
 		}
 		if v != cur.Title {
 			change("Заголовок", cur.Title, v)
@@ -910,7 +908,10 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 		}
 	}
 	if p.Description != nil && *p.Description != cur.Description {
-		events = append(events, "Описание изменено"+suffix)
+		if err := checkText("описание", *p.Description); err != nil {
+			return err
+		}
+		events = append(events, textChange("Описание", cur.Description, suffix))
 		next.Description = *p.Description
 	}
 	if p.Project != nil && strings.TrimSpace(*p.Project) != cur.Project {
@@ -921,7 +922,7 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 	if p.Priority != nil {
 		v, err := ParsePriority(*p.Priority)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if v != cur.Priority {
 			change("Приоритет", priorityLabel(cur.Priority), priorityLabel(v))
@@ -934,13 +935,16 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 		next.Assignee = v
 	}
 	if p.Refs != nil && *p.Refs != cur.Refs {
-		events = append(events, "Ссылки изменены"+suffix)
+		if err := checkText("ссылки", *p.Refs); err != nil {
+			return err
+		}
+		events = append(events, textChange("Ссылки", cur.Refs, suffix))
 		next.Refs = *p.Refs
 	}
 	if p.Due != nil && strings.TrimSpace(*p.Due) != cur.Due {
 		v := strings.TrimSpace(*p.Due)
 		if err := checkDue(v); err != nil {
-			return nil, err
+			return err
 		}
 		change("Срок", optStr(cur.Due), optStr(v))
 		next.Due = v
@@ -949,13 +953,12 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 		var v *int
 		if *p.Points != 0 {
 			if err := checkPoints(*p.Points); err != nil {
-				return nil, err
+				return err
 			}
 			v = p.Points
 		}
 		if optInt(v) != optInt(cur.Points) {
-			from, to := optInt(cur.Points), optInt(v)
-			change("Оценка, SP", from, to)
+			change("Оценка, SP", optInt(cur.Points), optInt(v))
 			next.Points = v
 		}
 	}
@@ -979,7 +982,7 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 		var v *int
 		if *p.Value != 0 {
 			if *p.Value < 1 || *p.Value > 5 {
-				return nil, invalid("ценность %d: ожидается 1–5", *p.Value)
+				return invalid("ценность %d: ожидается 1–5", *p.Value)
 			}
 			v = p.Value
 		}
@@ -992,17 +995,10 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 	tagsChanged := false
 	if p.Tags != nil {
 		newTags = normTags(*p.Tags)
-		var old []string
-		rows, err := tx.Query(`SELECT tag FROM task_tags WHERE task_id = ? ORDER BY tag`, id)
+		old, err := tagsTx(tx, id)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		for rows.Next() {
-			var t string
-			rows.Scan(&t)
-			old = append(old, t)
-		}
-		rows.Close()
 		if strings.Join(old, ",") != strings.Join(newTags, ",") {
 			tagsChanged = true
 			change("Теги", optStr(strings.Join(old, ", ")), optStr(strings.Join(newTags, ", ")))
@@ -1011,7 +1007,7 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 	statusChanged := false
 	if p.Status != nil && *p.Status != cur.Status {
 		if !validStatus(*p.Status) {
-			return nil, invalid("статус %q: допустимы %s", *p.Status, strings.Join(statuses, ", "))
+			return invalid("статус %q: допустимы %s", *p.Status, strings.Join(statuses, ", "))
 		}
 		statusChanged = true
 		next.Status = *p.Status
@@ -1025,9 +1021,11 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 	}
 
 	comment := strings.TrimSpace(p.Comment)
+	if err := checkText("комментарий", comment); err != nil {
+		return err
+	}
 	if len(events) == 0 && comment == "" {
-		tx.Rollback()         // соединение одно: Get ниже иначе ждал бы его вечно
-		return s.Get(ctx, id) // ничего не поменялось — и в журнал писать нечего
+		return nil // ничего не поменялось — и в журнал писать нечего
 	}
 	if len(events) > 0 {
 		var due, doneAt any
@@ -1042,57 +1040,149 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
 			s.stamp(), doneAt, id); err != nil {
-			return nil, err
+			return err
 		}
 		if tagsChanged {
 			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ?`, id); err != nil {
-				return nil, err
+				return err
 			}
 			for _, t := range newTags {
 				if _, err := tx.Exec(`INSERT INTO task_tags(task_id, tag) VALUES (?,?)`, id, t); err != nil {
-					return nil, err
+					return err
 				}
 			}
 		}
 		for _, e := range events {
 			if err := s.logTx(tx, id, "event", author, e); err != nil {
-				return nil, err
+				return err
 			}
 		}
 	} else {
 		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), id); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if comment != "" {
 		if err := s.logTx(tx, id, "comment", author, comment); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if statusChanged && closed(next.Status) != closed(cur.Status) {
 		if err := s.blockerChanged(tx, id, closed(next.Status), author); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	return nil
+}
+
+func tagsTx(tx *sql.Tx, id int64) ([]string, error) {
+	rows, err := tx.Query(`SELECT tag FROM task_tags WHERE task_id = ? ORDER BY tag`, id)
+	if err != nil {
 		return nil, err
 	}
-	return s.Get(ctx, id)
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// BulkFailure — почему не прошла одна задача пакета.
+type BulkFailure struct {
+	ID    int64  `json:"id"`
+	Error string `json:"error"`
+}
+
+// BulkError — пакет не применён целиком; Failures — все задачи, которые не прошли.
+type BulkError struct{ Failures []BulkFailure }
+
+func (e *BulkError) Error() string {
+	parts := make([]string, len(e.Failures))
+	for i, f := range e.Failures {
+		parts[i] = fmt.Sprintf("#%d: %s", f.ID, f.Error)
+	}
+	return "ничего не изменено, не прошли: " + strings.Join(parts, "; ")
+}
+
+func (e *BulkError) Unwrap() error { return ErrInvalid }
+
+// Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или
+// ничего. Проверяются все задачи, и ошибка называет каждую, что не прошла.
+func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch) ([]*Task, error) {
+	if len(ids) == 0 {
+		return nil, invalid("пустой список задач")
+	}
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		var fails []BulkFailure
+		seen := map[int64]bool{}
+		for _, id := range ids {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			// Точка сохранения на задачу: отказ одной не должен оставить
+			// половину её изменений, а проверка остальных — продолжаться.
+			if _, err := tx.Exec(`SAVEPOINT bulk_one`); err != nil {
+				return err
+			}
+			if err := s.updateTx(tx, id, p); err != nil {
+				if !errors.Is(err, ErrInvalid) && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrConflict) {
+					return err
+				}
+				fails = append(fails, BulkFailure{ID: id, Error: err.Error()})
+				if _, err := tx.Exec(`ROLLBACK TO bulk_one`); err != nil {
+					return err
+				}
+			}
+			if _, err := tx.Exec(`RELEASE bulk_one`); err != nil {
+				return err
+			}
+		}
+		if len(fails) > 0 {
+			return &BulkError{Failures: fails}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*Task, 0, len(ids))
+	for _, id := range ids {
+		t, err := s.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, nil
 }
 
 // blockerChanged пишет событие задачам, которые блокирует id, когда тот
 // закрылся или снова открылся. Статус блокируемой не трогаем: «блокеры сняты»
-// ещё не значит «можно работать», решает исполнитель.
+// ещё не значит «можно работать», решает исполнитель. Закрытым блокируемым
+// писать нечего — их это уже не касается.
 func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author string) error {
-	rows, err := tx.Query(`SELECT dst FROM task_links WHERE kind = 'blocks' AND src = ?`, id)
+	rows, err := tx.Query(`SELECT l.dst, d.status FROM task_links l JOIN tasks d ON d.id = l.dst
+		WHERE l.kind = 'blocks' AND l.src = ?`, id)
 	if err != nil {
 		return err
 	}
 	var blocked []int64
 	for rows.Next() {
 		var d int64
-		rows.Scan(&d)
-		blocked = append(blocked, d)
+		var st string
+		if err := rows.Scan(&d, &st); err != nil {
+			rows.Close()
+			return err
+		}
+		if !closed(st) {
+			blocked = append(blocked, d)
+		}
 	}
 	rows.Close()
 	for _, d := range blocked {
@@ -1109,7 +1199,7 @@ func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author stri
 		default:
 			msg = fmt.Sprintf("Блокер #%d снова открыт", id)
 		}
-		if err := s.logTx(tx, d, "event", author, msg); err != nil {
+		if err := s.touchLog(tx, d, author, msg); err != nil {
 			return err
 		}
 	}
@@ -1145,34 +1235,39 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 	if text == "" {
 		return nil, invalid("пустой комментарий")
 	}
+	if err := checkText("комментарий", text); err != nil {
+		return nil, err
+	}
 	author = authorOr(author)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
+	var e Entry
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: #%d", ErrNotFound, id)
+		}
+		e = Entry{Kind: "comment", Author: author, Text: text, At: s.stamp()}
+		r, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`, id, e.Kind, e.Author, e.Text, e.At)
+		if err != nil {
+			return err
+		}
+		e.ID, _ = r.LastInsertId()
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	res, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), id)
-	if err != nil {
-		return nil, err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, fmt.Errorf("%w: #%d", ErrNotFound, id)
-	}
-	e := Entry{Kind: "comment", Author: author, Text: text, At: s.stamp()}
-	r, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`, id, e.Kind, e.Author, e.Text, e.At)
-	if err != nil {
-		return nil, err
-	}
-	e.ID, _ = r.LastInsertId()
-	return &e, tx.Commit()
+	return &e, nil
 }
 
 // ---------- ранг ----------
 
-// Move ставит задачу перед before или после after (ровно одно из двух).
-// Пишется одна строка: новый ранг — середина между соседями.
+// Move ставит задачу бэклога перед before или после after (ровно одно из
+// двух), тоже из бэклога. Пишется одна строка: новый ранг — середина между
+// соседями. Если ключ от этого стал длиннее rankMaxLen, ранги всей доски
+// пересчитываются той же транзакцией.
 func (s *Store) Move(ctx context.Context, id, before, after int64, author string) (*Task, error) {
 	if (before == 0) == (after == 0) {
 		return nil, invalid("нужно ровно одно: before или after")
@@ -1181,51 +1276,87 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 	if target == id {
 		return nil, invalid("нельзя поставить задачу относительно самой себя")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		var st, tr string
+		for _, x := range []int64{id, target} {
+			err := tx.QueryRow(`SELECT status, rank FROM tasks WHERE id = ?`, x).Scan(&st, &tr)
+			if errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("%w: #%d", ErrNotFound, x)
+			}
+			if err != nil {
+				return err
+			}
+			if st != "todo" {
+				return invalid("#%d не в бэклоге (статус %s): порядок есть только у бэклога", x, statusLabels[st])
+			}
+		}
+		var nb sql.NullString
+		var rank, msg string
+		if before != 0 {
+			if err := tx.QueryRow(`SELECT MAX(rank) FROM tasks WHERE rank < ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
+				return err
+			}
+			rank = rankBetween(nb.String, tr)
+			msg = fmt.Sprintf("Бэклог: перемещена перед #%d", target)
+		} else {
+			if err := tx.QueryRow(`SELECT MIN(rank) FROM tasks WHERE rank > ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
+				return err
+			}
+			rank = rankBetween(tr, nb.String)
+			msg = fmt.Sprintf("Бэклог: перемещена после #%d", target)
+		}
+		if _, err := tx.Exec(`UPDATE tasks SET rank = ?, updated_at = ? WHERE id = ?`, rank, s.stamp(), id); err != nil {
+			return err
+		}
+		if err := s.logTx(tx, id, "event", authorOr(author), msg); err != nil {
+			return err
+		}
+		if len(rank) > rankMaxLen {
+			return rebalanceTx(tx)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	var exists int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM tasks WHERE id = ?`, id).Scan(&exists); err != nil {
-		return nil, err
-	}
-	if exists == 0 {
-		return nil, fmt.Errorf("%w: #%d", ErrNotFound, id)
-	}
-	var tr string
-	if err := tx.QueryRow(`SELECT rank FROM tasks WHERE id = ?`, target).Scan(&tr); errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("%w: #%d", ErrNotFound, target)
-	} else if err != nil {
-		return nil, err
-	}
-	var nb sql.NullString
-	var rank, msg string
-	if before != 0 {
-		if err := tx.QueryRow(`SELECT MAX(rank) FROM tasks WHERE rank < ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
-			return nil, err
-		}
-		rank = rankBetween(nb.String, tr)
-		msg = fmt.Sprintf("Бэклог: перемещена перед #%d", target)
-	} else {
-		if err := tx.QueryRow(`SELECT MIN(rank) FROM tasks WHERE rank > ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
-			return nil, err
-		}
-		rank = rankBetween(tr, nb.String)
-		msg = fmt.Sprintf("Бэклог: перемещена после #%d", target)
-	}
-	if _, err := tx.Exec(`UPDATE tasks SET rank = ?, updated_at = ? WHERE id = ?`, rank, s.stamp(), id); err != nil {
-		return nil, err
-	}
-	if err := s.logTx(tx, id, "event", authorOr(author), msg); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
 	return s.Get(ctx, id)
+}
+
+// rebalanceTx раздаёт всем задачам короткие равномерные ранги в прежнем
+// порядке. Сначала всем — временные ключи заведомо выше любых настоящих
+// (иначе UNIQUE(rank) споткнулся бы о ещё не переписанного соседа), потом
+// окончательные. Ранг — служебное поле: в журнал не пишется, updated_at не
+// трогает.
+func rebalanceTx(tx *sql.Tx) error {
+	rows, err := tx.Query(`SELECT id FROM tasks ORDER BY rank`)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		tmp := strings.Repeat("z", rankMaxLen+8) + strconv.FormatInt(id, 36) + "1"
+		if _, err := tx.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, tmp, id); err != nil {
+			return err
+		}
+	}
+	for i, k := range spacedRanks(len(ids)) {
+		if _, err := tx.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, k, ids[i]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ---------- сводка ----------

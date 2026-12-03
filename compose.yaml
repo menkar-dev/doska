@@ -1,5 +1,6 @@
-# Доска задач владельца и агентов. Порт опубликован только на 127.0.0.1:
-# пользователей и паролей нет, и снаружи ноутбука сервиса быть не должно.
+# Доска задач владельца и агентов. Доступ — токен TASKBOARD_TOKEN из .env рядом
+# (в git не попадает); без него compose не стартует. Порт пока опубликован
+# только на 127.0.0.1; для LAN/Nebula поменяйте публикацию и ALLOWED_HOSTS.
 services:
   taskboard:
     build: .
@@ -12,8 +13,18 @@ services:
       DB_PATH: /data/taskboard.db
       ARCHIVE_DAYS: "7"
       TZ: Asia/Almaty
+      TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml (README, «Доступ»)}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
     volumes:
       - taskboard-data:/data
+    # Писать процессу можно только в том с базой (и во временный каталог).
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   taskboard-data:

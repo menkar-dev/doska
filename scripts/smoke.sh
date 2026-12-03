@@ -2,15 +2,17 @@
 # Дымовая проверка работающего сервиса: UI, REST create/list, MCP initialize,
 # tools/list, create_task и list_tasks через streamable HTTP (JSON-RPC).
 # ЗАПИСЫВАЕТ задачи — гоняйте против одноразового контейнера, не против рабочей базы:
-#   docker run --rm -d --name taskboard-smoke -p 127.0.0.1:8096:8080 taskboard:local
-#   scripts/smoke.sh http://127.0.0.1:8096
+#   docker run --rm -d --name taskboard-smoke -p 127.0.0.1:8096:8080 \
+#     -e TASKBOARD_TOKEN=smoke-token-0123456789 -e ALLOWED_HOSTS=127.0.0.1:8096 taskboard:local
+#   TASKBOARD_TOKEN=smoke-token-0123456789 scripts/smoke.sh http://127.0.0.1:8096
 set -euo pipefail
 BASE=${1:-http://127.0.0.1:8096}
-H=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
+H=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'
+   -H "Authorization: Bearer ${TASKBOARD_TOKEN:?нужен TASKBOARD_TOKEN того контейнера}")
 
-echo "UI:        $(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
+echo "UI (без входа — 303 на /login): $(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
 echo "REST POST: $(curl -s "${H[@]}" -d '{"title":"smoke: REST","project":"infra","priority":"P2","estimate":2,"author":"smoke"}' "$BASE/api/tasks" | head -c 120)"
-echo "REST GET:  $(curl -s "$BASE/api/tasks?backlog=1" | head -c 120)"
+echo "REST GET:  $(curl -s "${H[@]}" "$BASE/api/tasks?backlog=1" | head -c 120)"
 
 rpc() { curl -s "${H[@]}" -H 'MCP-Protocol-Version: 2025-06-18' -d "$1" "$BASE/mcp"; }
 echo "MCP initialize: $(rpc '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}' | head -c 160)"

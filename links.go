@@ -94,8 +94,13 @@ func reaches(tx *sql.Tx, kind string, start, goal int64) (bool, error) {
 }
 
 // Link создаёт связь. Повтор существующей — не ошибка и не событие.
-// Отказывает: связь с собой, цикл в blocks или parent, второй родитель.
+// Отказывает: связь с собой, цикл в blocks или parent, второй родитель,
+// взаимные дубликаты.
 func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, author string) error {
+	return s.write(ctx, func(tx *sql.Tx) error { return s.linkTx(tx, from, typ, to, authorOr(author)) })
+}
+
+func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author string) error {
 	kind, src, dst, err := canonLink(from, typ, to)
 	if err != nil {
 		return err
@@ -103,14 +108,6 @@ func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, auth
 	if src == dst {
 		return invalid("связь задачи с самой собой")
 	}
-	author = authorOr(author)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
 	for _, id := range []int64{src, dst} {
 		var n int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM tasks WHERE id = ?`, id).Scan(&n); err != nil {
@@ -140,6 +137,16 @@ func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, auth
 			}
 			return invalid("цикл в иерархии: #%d уже предок #%d", dst, src)
 		}
+	case "duplicates":
+		// «A дублирует B» и «B дублирует A» вместе не значат ничего: какая из
+		// двух остаётся, было бы не сказать.
+		var back int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM task_links WHERE kind = 'duplicates' AND src = ? AND dst = ?`, dst, src).Scan(&back); err != nil {
+			return err
+		}
+		if back > 0 {
+			return invalid("#%d уже дублирует #%d: взаимных дубликатов не бывает — снимите ту связь, если перепутали", dst, src)
+		}
 	}
 	if kind == "parent" {
 		var p int64
@@ -158,57 +165,52 @@ func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, auth
 	if err := s.touchLog(tx, src, author, "Связь добавлена: "+onSrc); err != nil {
 		return err
 	}
-	if err := s.touchLog(tx, dst, author, "Связь добавлена: "+onDst); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.touchLog(tx, dst, author, "Связь добавлена: "+onDst)
 }
 
-// Unlink снимает связь. Если сняли последний открытый блокер — пишем об этом
-// блокируемой задаче так же, как при закрытии блокера.
+// Unlink снимает связь. Если сняли последний открытый блокер открытой
+// задачи — пишем ей об этом так же, как при закрытии блокера.
 func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, author string) error {
 	kind, src, dst, err := canonLink(from, typ, to)
 	if err != nil {
 		return err
 	}
 	author = authorOr(author)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	res, err := tx.Exec(`DELETE FROM task_links WHERE kind = ? AND src = ? AND dst = ?`, kind, src, dst)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return fmt.Errorf("%w: такой связи нет", ErrNotFound)
-	}
-	onSrc, onDst := linkPhrases(kind, src, dst)
-	if err := s.touchLog(tx, src, author, "Связь снята: "+onSrc); err != nil {
-		return err
-	}
-	if err := s.touchLog(tx, dst, author, "Связь снята: "+onDst); err != nil {
-		return err
-	}
-	if kind == "blocks" {
-		var st string
-		if err := tx.QueryRow(`SELECT status FROM tasks WHERE id = ?`, src).Scan(&st); err != nil {
-			return err
-		}
-		open, err := openBlockersTx(tx, dst)
+	return s.write(ctx, func(tx *sql.Tx) error {
+		res, err := tx.Exec(`DELETE FROM task_links WHERE kind = ? AND src = ? AND dst = ?`, kind, src, dst)
 		if err != nil {
 			return err
 		}
-		if !closed(st) && len(open) == 0 {
-			if err := s.logTx(tx, dst, "event", author, "Блокеров не осталось. Статус не менялся — переведите сами."); err != nil {
+		if n, _ := res.RowsAffected(); n == 0 {
+			return fmt.Errorf("%w: такой связи нет", ErrNotFound)
+		}
+		onSrc, onDst := linkPhrases(kind, src, dst)
+		if err := s.touchLog(tx, src, author, "Связь снята: "+onSrc); err != nil {
+			return err
+		}
+		if err := s.touchLog(tx, dst, author, "Связь снята: "+onDst); err != nil {
+			return err
+		}
+		if kind == "blocks" {
+			var srcSt, dstSt string
+			if err := tx.QueryRow(`SELECT status FROM tasks WHERE id = ?`, src).Scan(&srcSt); err != nil {
 				return err
 			}
+			if err := tx.QueryRow(`SELECT status FROM tasks WHERE id = ?`, dst).Scan(&dstSt); err != nil {
+				return err
+			}
+			open, err := openBlockersTx(tx, dst)
+			if err != nil {
+				return err
+			}
+			if !closed(srcSt) && !closed(dstSt) && len(open) == 0 {
+				if err := s.logTx(tx, dst, "event", author, "Блокеров не осталось. Статус не менялся — переведите сами."); err != nil {
+					return err
+				}
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 func (s *Store) touchLog(tx *sql.Tx, id int64, author, text string) error {
