@@ -48,7 +48,16 @@
         <option value="backlog">в бэклог</option>
       </select></label>{{else}}<input type="hidden" name="move_to" value="backlog">{{end}}
     <button>Завершить спринт</button>
-  </form>{{end}}
+  </form>
+  <details class="rel-edit">
+    <summary>Изменить</summary>
+    <form class="inline-form" data-sprint-edit="{{.Sprint.ID}}">
+      <input name="name" value="{{.Sprint.Name}}" maxlength="60" required aria-label="Имя спринта">
+      <input name="goal" value="{{.Sprint.Goal}}" placeholder="цель спринта" aria-label="Цель спринта" size="40">
+      <label>конец <input type="date" name="end_date" value="{{.Sprint.EndDate}}" required></label>
+      <button>Сохранить</button>
+    </form>
+  </details>{{end}}
 </article>
 {{end}}
 
@@ -66,7 +75,7 @@
   {{if not $ro}}
   <form class="inline-form" data-sprint-start="{{$sp.ID}}">
     <input name="goal" value="{{$sp.Goal}}" placeholder="цель спринта" aria-label="Цель спринта {{$sp.Name}}" size="40">
-    <label>конец <input type="date" name="end_date" value="{{$sp.EndDate}}"></label>
+    {{if not $sp.EndDate}}<label>конец <input type="date" name="end_date" title="Пусто — через две недели от старта"></label>{{end}}
     <button {{if $.Active}}disabled title="Сначала завершите идущий спринт"{{end}}>Начать спринт</button>
   </form>
   <details class="rel-edit">
