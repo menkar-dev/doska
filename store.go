@@ -147,9 +147,14 @@ type Store struct {
 	// Snapshot — резервная копия перед миграцией карточек и удалением
 	// проекта (backup.go). nil — без копии (тесты).
 	Snapshot func(context.Context) error
+	// schemaBackupDir — каталог снимка перед миграцией схемы.
+	schemaBackupDir string
 }
 
-func OpenStore(path string, archiveAfter time.Duration) (*Store, error) {
+// OpenStore открывает базу и доводит схему до текущей. schemaBackupDir —
+// куда положить проверенный снимок базы перед миграцией схемы (пусто — без
+// снимка: тесты и :memory:).
+func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...string) (*Store, error) {
 	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	if path != ":memory:" {
 		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
@@ -162,6 +167,9 @@ func OpenStore(path string, archiveAfter time.Duration) (*Store, error) {
 	// иначе была бы своей базой на каждое соединение.
 	db.SetMaxOpenConns(1)
 	s := &Store{db: db, now: time.Now, archiveAfter: archiveAfter}
+	if len(schemaBackupDir) > 0 && path != ":memory:" {
+		s.schemaBackupDir = schemaBackupDir[0]
+	}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("миграция: %w", err)
@@ -323,6 +331,18 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	st := w.Status(n.Status)
 	if st == nil {
 		return 0, w.unknownStatusErr(n.Status)
+	}
+	// Новая задача — только в бэклог: иначе создание было бы переходом в
+	// обход процесса («сразу готово»). Дальше — обычными переходами.
+	if st.Category != "backlog" {
+		var ok []WStatus
+		for _, x := range w.Statuses {
+			if x.Category == "backlog" {
+				ok = append(ok, x)
+			}
+		}
+		return 0, invalid("новая задача заводится в статус бэклога (%s), а «%s» — категория «%s»; переведите её после создания",
+			statusNames(ok), st.Label, categoryLabel(st.Category))
 	}
 	prio, err := ParsePriority(n.Priority)
 	if err != nil {
@@ -1086,34 +1106,48 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		target = *p.Status
 	}
 	var why string
-	switch {
-	case nextWF.ID == curWF.ID || nextWF.Status(cur.Status) != nil:
-		// Тот же процесс, или в новом есть статус с тем же ключом: обычный переход.
+	if nextWF.ID == curWF.ID {
+		// Тот же процесс: обычный переход.
 		if nextWF.Status(target) == nil {
 			return nextWF.unknownStatusErr(target)
 		}
 		if !nextWF.CanMove(cur.Status, target) {
 			return nextWF.transitionErr(cur.Status, target)
 		}
-	default:
-		// В новом процессе такого статуса нет: карточка переезжает, как при
-		// смене процесса проекта, — явно указанный статус или по категории.
+	} else {
+		// Другой процесс. Карточка встаёт туда, куда её отвёл бы переезд
+		// (тот же ключ, иначе та же категория); явный статус — только этот же
+		// или один разрешённый шаг от него в новом процессе. И если шаг меняет
+		// категорию, такой шаг должен разрешать и старый процесс — иначе
+		// «уйти в свободный процесс и вернуться» обходило бы строгий.
+		mapped := nextWF.MapTo(*curSt)
 		if p.Status == nil || *p.Status == "" {
-			target = nextWF.MapTo(*curSt)
+			target = mapped
 		}
-		if nextWF.Status(target) == nil {
+		ts := nextWF.Status(target)
+		if ts == nil {
 			return nextWF.unknownStatusErr(target)
+		}
+		if target != mapped && !nextWF.CanMove(mapped, target) {
+			return invalid("перенос в проект с процессом «%s»: карточка встанет в «%s», а «%s» оттуда не разрешён; можно: %s",
+				nextWF.Name, nextWF.Status(mapped).Label, ts.Label, statusNames(append([]WStatus{*nextWF.Status(mapped)}, nextWF.AllowedFrom(mapped)...)))
+		}
+		if ts.Category != curSt.Category && !curWF.Free() && !curWF.reachesCategory(cur.Status, ts.Category) {
+			return invalid("перенос из процесса «%s»: из «%s» в категорию «%s» он не пускает (можно: %s) — сначала переведите задачу там",
+				curWF.Name, curSt.Label, categoryLabel(ts.Category), statusNames(curWF.AllowedFrom(cur.Status)))
 		}
 		why = " (перенос в проект с процессом «" + nextWF.Name + "»)"
 	}
 	nextSt := nextWF.Status(target)
-	statusChanged := target != cur.Status
+	// Смена статуса — и смена ключа, и смена категории при том же ключе
+	// (перенос в процесс, где у того же ключа другой смысл).
+	statusChanged := target != cur.Status || nextSt.Category != cur.Category
 	if statusChanged {
 		next.Status = target
 		next.Category = nextSt.Category
 		events = append(events, fmt.Sprintf("Статус: %s → %s%s%s", curSt.Label, nextSt.Label, why, suffix))
 		switch {
-		case isClosed(nextSt.Category) && !isClosed(curSt.Category):
+		case isClosed(nextSt.Category) && !isClosed(cur.Category):
 			next.DoneAt = s.stamp()
 		case !isClosed(nextSt.Category):
 			next.DoneAt = ""
@@ -1170,7 +1204,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return err
 		}
 	}
-	if statusChanged && isClosed(nextSt.Category) != isClosed(curSt.Category) {
+	if statusChanged && isClosed(nextSt.Category) != isClosed(cur.Category) {
 		if err := s.blockerChanged(tx, id, isClosed(nextSt.Category), author); err != nil {
 			return err
 		}
@@ -1315,8 +1349,9 @@ func statusForCategory(tx *sql.Tx, id int64, cat string) (*string, error) {
 // ещё не значит «можно работать», решает исполнитель. Закрытым блокируемым
 // писать нечего — их это уже не касается.
 func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author string) error {
+	// Задачи архивных проектов только для чтения — и событий им не пишем.
 	rows, err := tx.Query(`SELECT l.dst, ds.category FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
-		WHERE l.kind = 'blocks' AND l.src = ?`, id)
+		WHERE l.kind = 'blocks' AND l.src = ? AND NOT ds.project_archived`, id)
 	if err != nil {
 		return err
 	}

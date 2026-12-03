@@ -435,7 +435,7 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	counts := map[string]int{}
 	if cur != nil {
-		counts, _ = statusCounts(a.store.db, cur.ID)
+		counts, _ = statusCounts(a.store.db, cur.ID, false)
 	}
 	c := a.common(r, "settings", "Проекты и процессы")
 	c.Scripts = []string{"/static/settings.js"}

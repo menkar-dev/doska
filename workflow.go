@@ -117,6 +117,16 @@ func (w *Workflow) AllowedFrom(from string) []WStatus {
 }
 
 // FirstOf — первый статус категории или nil.
+// reachesCategory — есть ли из from один разрешённый шаг в статус категории cat.
+func (w *Workflow) reachesCategory(from, cat string) bool {
+	for _, st := range w.AllowedFrom(from) {
+		if st.Category == cat {
+			return true
+		}
+	}
+	return false
+}
+
 func (w *Workflow) FirstOf(cat string) *WStatus {
 	for i := range w.Statuses {
 		if w.Statuses[i].Category == cat {
@@ -692,7 +702,14 @@ type Move struct {
 	Count     int       `json:"count"`
 	Required  bool      `json:"required"` // без явного mapping не применится
 	Options   []WStatus `json:"options"`
+	// Категории до и после: при том же ключе From == To переезд — это смена
+	// категории (статус остался, а смысл его другой).
+	FromCategory string `json:"from_category"`
+	ToCategory   string `json:"to_category"`
 }
+
+// moves — переезд что-то меняет: другой статус или другая категория.
+func (m Move) moves() bool { return m.From != m.To || m.FromCategory != m.ToCategory }
 
 // Plan — предпросмотр (и итог) изменения: что поменяется и куда поедут карточки.
 type Plan struct {
@@ -701,6 +718,9 @@ type Plan struct {
 	Moved   int      `json:"moved"`
 	Applied bool     `json:"applied"`
 	Backup  string   `json:"backup,omitempty"`
+	// Skipped — карточки архивных проектов, которых изменение не коснулось:
+	// они только для чтения.
+	Skipped int `json:"skipped_archived"`
 }
 
 func validateWorkflow(in *WorkflowInput) error {
@@ -759,9 +779,11 @@ func validateWorkflow(in *WorkflowInput) error {
 }
 
 // statusCounts — сколько карточек в каждом статусе у задач, живущих по процессу wid.
-func statusCounts(q querier, wid int64) (map[string]int, error) {
+// statusCounts — карточек в каждом статусе процесса: archived=false — в живых
+// проектах, true — в архивных.
+func statusCounts(q querier, wid int64, archived bool) (map[string]int, error) {
 	rows, err := q.Query(`SELECT t.status, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE st.workflow_id = ? GROUP BY t.status`, wid)
+		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY t.status`, wid, archived)
 	if err != nil {
 		return nil, err
 	}
@@ -795,7 +817,7 @@ func planMoves(from []WStatus, counts map[string]int, to *Workflow, mapping map[
 			return nil, to.unknownStatusErr(target)
 		}
 		moves = append(moves, Move{From: st.Key, FromLabel: st.Label, To: target, ToLabel: ts.Label, Count: n,
-			Required: required(st) && !explicit, Options: to.Statuses})
+			Required: required(st) && !explicit, Options: to.Statuses, FromCategory: st.Category, ToCategory: ts.Category})
 	}
 	return moves, nil
 }
@@ -805,11 +827,14 @@ func planMoves(from []WStatus, counts map[string]int, to *Workflow, mapping map[
 func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string, args []any, author, why string) (int, error) {
 	moved := 0
 	for _, m := range moves {
-		if m.From == m.To {
+		if !m.moves() {
 			continue
 		}
 		ts := to.Status(m.To)
-		rows, err := tx.Query(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.status = ? AND `+where,
+		// Задачи архивных проектов только для чтения: их не трогаем (план
+		// считает их в Skipped, а удалить статус с ними не даёт).
+		rows, err := tx.Query(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
+			WHERE t.status = ? AND NOT st.project_archived AND `+where,
 			append([]any{m.From}, args...)...)
 		if err != nil {
 			return 0, err
@@ -836,8 +861,18 @@ func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string,
 			if _, err := tx.Exec(`UPDATE tasks SET status = ?, done_at = ?, updated_at = ? WHERE id = ?`, m.To, doneAt, s.stamp(), r.id); err != nil {
 				return 0, err
 			}
-			if err := s.logTx(tx, r.id, "event", author, fmt.Sprintf("Статус «%s» → «%s»: %s", m.FromLabel, ts.Label, why)); err != nil {
+			text := fmt.Sprintf("Статус «%s» → «%s»: %s", m.FromLabel, ts.Label, why)
+			if m.From == m.To {
+				text = fmt.Sprintf("Статус «%s»: категория «%s» → «%s»: %s", ts.Label,
+					categoryLabel(m.FromCategory), categoryLabel(m.ToCategory), why)
+			}
+			if err := s.logTx(tx, r.id, "event", author, text); err != nil {
 				return 0, err
+			}
+			if isClosed(m.FromCategory) != isClosed(ts.Category) {
+				if err := s.blockerChanged(tx, r.id, isClosed(ts.Category), author); err != nil {
+					return 0, err
+				}
 			}
 			moved++
 		}
@@ -854,7 +889,7 @@ func (s *Store) snapshotBefore(ctx context.Context, plan *Plan) error {
 		return nil
 	}
 	for _, m := range plan.Moves {
-		if m.From != m.To && m.Count > 0 {
+		if m.moves() && m.Count > 0 {
 			if err := s.Snapshot(ctx); err != nil {
 				return fmt.Errorf("резервная копия перед миграцией не удалась, ничего не изменено: %w", err)
 			}
@@ -1073,9 +1108,6 @@ func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*
 		if err := writeStatuses(tx, id, in.Statuses, in.Transitions); err != nil {
 			return err
 		}
-		if err := s.fixDoneAt(tx, id); err != nil {
-			return err
-		}
 		if _, err := tx.Exec(`UPDATE workflows SET name = ?, updated_at = ? WHERE id = ?`, in.Name, s.stamp(), id); err != nil {
 			return err
 		}
@@ -1110,27 +1142,31 @@ func upsertStatuses(tx *sql.Tx, wid int64, ss []WStatus) error {
 	return nil
 }
 
-// fixDoneAt выравнивает done_at задач процесса по категориям: статус стал
-// закрытым — проставить, перестал — снять.
-func (s *Store) fixDoneAt(tx *sql.Tx, wid int64) error {
-	if _, err := tx.Exec(`UPDATE tasks SET done_at = ? WHERE done_at IS NULL AND id IN
-		(SELECT task_id FROM task_state WHERE workflow_id = ? AND category IN ('done', 'cancelled'))`, s.stamp(), wid); err != nil {
-		return err
-	}
-	_, err := tx.Exec(`UPDATE tasks SET done_at = NULL WHERE done_at IS NOT NULL AND id IN
-		(SELECT task_id FROM task_state WHERE workflow_id = ? AND category NOT IN ('done', 'cancelled'))`, wid)
-	return err
-}
-
 func (s *Store) planWorkflow(q querier, cur, next *Workflow, in *WorkflowInput) (*Plan, error) {
-	counts, err := statusCounts(q, cur.ID)
+	counts, err := statusCounts(q, cur.ID, false)
 	if err != nil {
 		return nil, err
 	}
-	var removed []WStatus
+	archived, err := statusCounts(q, cur.ID, true)
+	if err != nil {
+		return nil, err
+	}
+	var removed, recat []WStatus
+	skipped := 0
 	for _, st := range cur.Statuses {
-		if next.Status(st.Key) == nil {
+		ns := next.Status(st.Key)
+		switch {
+		case ns == nil:
+			if n := archived[st.Key]; n > 0 {
+				return nil, invalid("в статусе «%s» карточки архивных проектов (%d) — они только для чтения; "+
+					"верните проекты из архива или оставьте статус", st.Label, n)
+			}
 			removed = append(removed, st)
+		case ns.Category != st.Category:
+			// Тот же статус, другая категория: для карточек это переезд —
+			// done_at, блокеры, доска, — со снимком и событием на каждой.
+			recat = append(recat, st)
+			skipped += archived[st.Key]
 		}
 	}
 	for k := range in.Mapping {
@@ -1142,7 +1178,11 @@ func (s *Store) planWorkflow(q querier, cur, next *Workflow, in *WorkflowInput) 
 	if err != nil {
 		return nil, err
 	}
-	return &Plan{Changes: diffWorkflow(cur, in), Moves: moves}, nil
+	re, err := planMoves(recat, counts, next, nil, func(WStatus) bool { return false })
+	if err != nil {
+		return nil, err
+	}
+	return &Plan{Changes: diffWorkflow(cur, in), Moves: append(moves, re...), Skipped: skipped}, nil
 }
 
 // DeleteWorkflow — только неиспользуемый и не процесс по умолчанию.
@@ -1178,12 +1218,12 @@ type ProjectWorkflowInput struct {
 // или та же категория. Применение — после резервной копии, одной транзакцией.
 func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWorkflowInput) (*Plan, error) {
 	in.Author = authorOr(in.Author)
-	plan, _, err := s.planProject(s.db, key, &in)
+	plan, ws, err := s.planProject(s.db, key, &in)
 	if err != nil {
 		return nil, err
 	}
-	if in.DryRun {
-		return plan, nil
+	if in.DryRun || ws[0].ID == ws[1].ID {
+		return plan, nil // тот же процесс — менять и записывать в журнал нечего
 	}
 	for _, m := range plan.Moves {
 		if m.Required {
@@ -1218,9 +1258,6 @@ func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWo
 		moved, err := s.applyMoves(tx, p.Moves, ws[1], `t.project = ?`, []any{key}, in.Author,
 			"изменён процесс проекта («"+ws[0].Name+"» → «"+ws[1].Name+"»)")
 		if err != nil {
-			return err
-		}
-		if err := s.fixDoneAt(tx, in.WorkflowID); err != nil {
 			return err
 		}
 		p.Moved, p.Applied, p.Backup = moved, true, plan.Backup
@@ -1336,6 +1373,8 @@ type Label struct {
 	Color       string `json:"color"`
 	Description string `json:"description,omitempty"`
 	Usage       int    `json:"usage"`
+	// Skipped — после слияния: задачи архивных проектов, которых оно не коснулось.
+	Skipped int `json:"skipped_archived,omitempty"`
 }
 
 func (s *Store) Labels(ctx context.Context) ([]*Label, error) {
@@ -1457,6 +1496,11 @@ func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) 
 		if n > 0 {
 			return fmt.Errorf("%w: метка %q уже есть", ErrConflict, key)
 		}
+		if taken, err := labelNameTaken(tx, name, key); err != nil {
+			return err
+		} else if taken {
+			return fmt.Errorf("%w: метка с именем «%s» уже есть (регистр не важен)", ErrConflict, name)
+		}
 		if _, err := tx.Exec(`INSERT INTO labels(key, name, color, description, created_at) VALUES (?,?,?,?,?)`,
 			key, name, color, desc, s.stamp()); err != nil {
 			return err
@@ -1501,6 +1545,11 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 				return err
 			}
 			if v != name {
+				if taken, err := labelNameTaken(tx, v, key); err != nil {
+					return err
+				} else if taken {
+					return fmt.Errorf("%w: метка с именем «%s» уже есть (регистр не важен)", ErrConflict, v)
+				}
 				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", name, v))
 				name = v
 			}
@@ -1536,13 +1585,24 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 	return s.label(ctx, key)
 }
 
-// MergeLabel переносит метку from на задачи как into и удаляет from. Каждой
-// задаче — событие.
+// StatusInfo — статус глазами всех процессов (list_statuses без проекта).
+type StatusInfo struct {
+	Key       string   `json:"key"`
+	Label     string   `json:"label"`
+	Category  string   `json:"category"`
+	Color     string   `json:"color"`
+	Workflows []string `json:"workflows"`
+}
+
+// MergeLabel вливает метку from в into одной транзакцией: на каждой задаче
+// from заменяется на into, событие на каждой. Задачи архивных проектов только
+// для чтения — их не трогаем (Skipped), и from остаётся ради них.
 func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Label, error) {
 	if from == into {
 		return nil, invalid("метку не слить саму с собой")
 	}
 	author = authorOr(author)
+	skipped := 0
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var fn, in string
 		if err := tx.QueryRow(`SELECT name FROM labels WHERE key = ?`, from).Scan(&fn); errors.Is(err, sql.ErrNoRows) {
@@ -1555,31 +1615,50 @@ func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Lab
 		} else if err != nil {
 			return err
 		}
-		ids, err := labelTasks(tx, from)
+		ids, err := labelTasks(tx, from, false)
 		if err != nil {
 			return err
 		}
+		arch, err := labelTasks(tx, from, true)
+		if err != nil {
+			return err
+		}
+		skipped = len(arch)
 		for _, id := range ids {
 			if _, err := tx.Exec(`INSERT OR IGNORE INTO task_tags(task_id, tag) VALUES (?, ?)`, id, into); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, id, from); err != nil {
 				return err
 			}
 			if err := s.touchLog(tx, id, author, fmt.Sprintf("Метки: «%s» объединена с «%s»", fn, in)); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.Exec(`DELETE FROM labels WHERE key = ?`, from); err != nil { // task_tags — каскадом
-			return err
+		text := fmt.Sprintf("Метка «%s» (%s) влита в «%s»; задач: %d", fn, from, in, len(ids))
+		if skipped == 0 {
+			if _, err := tx.Exec(`DELETE FROM labels WHERE key = ?`, from); err != nil {
+				return err
+			}
+		} else {
+			text += fmt.Sprintf("; на задачах архивных проектов (%d) «%s» осталась — они только для чтения", skipped, fn)
 		}
-		return s.audit(tx, author, "label:"+into, fmt.Sprintf("Метка «%s» (%s) влита в «%s»; задач: %d", fn, from, in, len(ids)))
+		return s.audit(tx, author, "label:"+into, text)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.label(ctx, into)
+	l, err := s.label(ctx, into)
+	if l != nil {
+		l.Skipped = skipped
+	}
+	return l, err
 }
 
-func labelTasks(tx *sql.Tx, key string) ([]int64, error) {
-	rows, err := tx.Query(`SELECT task_id FROM task_tags WHERE tag = ? ORDER BY task_id`, key)
+// labelTasks — задачи с меткой: archived=false — живых проектов, true — архивных.
+func labelTasks(tx *sql.Tx, key string, archived bool) ([]int64, error) {
+	rows, err := tx.Query(`SELECT tt.task_id FROM task_tags tt JOIN task_state st ON st.task_id = tt.task_id
+		WHERE tt.tag = ? AND st.project_archived = ? ORDER BY tt.task_id`, key, archived)
 	if err != nil {
 		return nil, err
 	}
@@ -1593,44 +1672,73 @@ func labelTasks(tx *sql.Tx, key string) ([]int64, error) {
 	return ids, rows.Err()
 }
 
-// DeleteLabel удаляет метку. Если она стоит на задачах — только когда
-// confirm совпадает с их числом; каждой задаче — событие.
-func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author string) error {
+// DeleteLabel снимает метку с задач (confirm — их число, иначе ConfirmError) и
+// удаляет её. Задачи архивных проектов не трогаются: если метка есть на них,
+// она снимается только с живых и остаётся (skipped — сколько таких задач).
+func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author string) (skipped int, err error) {
 	author = authorOr(author)
-	return s.write(ctx, func(tx *sql.Tx) error {
+	err = s.write(ctx, func(tx *sql.Tx) error {
 		var name string
 		if err := tx.QueryRow(`SELECT name FROM labels WHERE key = ?`, key).Scan(&name); errors.Is(err, sql.ErrNoRows) {
 			return notFound("метка %q", key)
 		} else if err != nil {
 			return err
 		}
-		ids, err := labelTasks(tx, key)
+		ids, err := labelTasks(tx, key, false)
 		if err != nil {
 			return err
+		}
+		arch, err := labelTasks(tx, key, true)
+		if err != nil {
+			return err
+		}
+		skipped = len(arch)
+		if len(ids) == 0 && skipped > 0 {
+			return invalid("метка «%s» стоит только на задачах архивных проектов (%d) — они только для чтения; "+
+				"верните проект из архива, чтобы снять её", name, skipped)
 		}
 		if len(ids) > 0 && confirm != len(ids) {
 			return &ConfirmError{Msg: fmt.Sprintf("метка «%s» стоит на задачах: %d — она с них снимется; повторите с confirm=%d",
 				name, len(ids), len(ids)), Count: len(ids)}
 		}
 		for _, id := range ids {
+			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, id, key); err != nil {
+				return err
+			}
 			if err := s.touchLog(tx, id, author, fmt.Sprintf("Метка «%s» удалена", name)); err != nil {
 				return err
 			}
+		}
+		if skipped > 0 {
+			return s.audit(tx, author, "label:"+key, fmt.Sprintf("Метка «%s» снята с задач: %d; осталась на задачах архивных проектов: %d",
+				name, len(ids), skipped))
 		}
 		if _, err := tx.Exec(`DELETE FROM labels WHERE key = ?`, key); err != nil {
 			return err
 		}
 		return s.audit(tx, author, "label:"+key, fmt.Sprintf("Метка «%s» удалена, снята с задач: %d", name, len(ids)))
 	})
+	return skipped, err
 }
 
-// StatusInfo — статус глазами всех процессов (list_statuses без проекта).
-type StatusInfo struct {
-	Key       string   `json:"key"`
-	Label     string   `json:"label"`
-	Category  string   `json:"category"`
-	Color     string   `json:"color"`
-	Workflows []string `json:"workflows"`
+// labelNameTaken — имя занято другой меткой без учёта регистра (в Go: lower()
+// SQLite понимает только ASCII, а имена у нас русские).
+func labelNameTaken(tx *sql.Tx, name, exceptKey string) (bool, error) {
+	rows, err := tx.Query(`SELECT key, name FROM labels`)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k, n string
+		if err := rows.Scan(&k, &n); err != nil {
+			return false, err
+		}
+		if k != exceptKey && strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(name)) {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 func (s *Store) AllStatuses(ctx context.Context) ([]StatusInfo, error) {

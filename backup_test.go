@@ -142,7 +142,7 @@ func TestBackupEndpoint(t *testing.T) {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 
-	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); !strings.Contains(body, "backup: none") {
+	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); body != "ok\n" {
 		t.Fatalf("healthz до копии: %q", body)
 	}
 	call(t, srv, "GET", "/api/admin/backup", nil, 405)
@@ -158,8 +158,8 @@ func TestBackupEndpoint(t *testing.T) {
 		t.Fatalf("в снимке %d задач", got)
 	}
 
-	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); !strings.HasPrefix(body, "ok\n") ||
-		!strings.Contains(body, "backup: "+s.At+" "+s.File+" ok") {
+	// /healthz открыт всем: ни имени снимка, ни текста ошибки — только «ok».
+	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); body != "ok\n" {
 		t.Fatalf("healthz: %q", body)
 	}
 	var sum struct {

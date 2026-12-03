@@ -30,14 +30,24 @@ func mk(t *testing.T, s *Store, title string, opts ...func(*NewTask)) int64 {
 	for _, o := range opts {
 		o(&n)
 	}
+	want := n.Status
+	n.Status = ""
 	task, err := s.Create(context.Background(), n)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if want != "" && want != task.Status {
+		if _, err := s.Update(context.Background(), task.ID, Patch{Status: &want, Author: "test"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return task.ID
 }
 
-func withPoints(p int) func(*NewTask)     { return func(n *NewTask) { n.Points = &p } }
+func withPoints(p int) func(*NewTask) { return func(n *NewTask) { n.Points = &p } }
+
+// withStatus — задача в статусе st: заводится в бэклог (иначе нельзя) и
+// переводится обычным переходом (см. mk).
 func withStatus(st string) func(*NewTask) { return func(n *NewTask) { n.Status = st } }
 
 func setStatus(t *testing.T, s *Store, id int64, st string) {

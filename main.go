@@ -54,30 +54,32 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 		// только после свежей резервной копии.
 		st.Snapshot = bk.Snapshot
 	}
+	if cfg.Sessions == nil {
+		cfg.Sessions = st
+	}
 	mux := http.NewServeMux()
 	a.routesAPI(mux)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
 	mux.Handle("/mcp", mcpHandler(st))
+	// /healthz открыт всем, поэтому говорит только «ok» или «degraded» (последняя
+	// резервная копия не удалась; код ответа от этого не зависит — перезапуск
+	// контейнера копию не починит). Подробности — в /api/summary, за токеном.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		if err := st.db.PingContext(r.Context()); err != nil {
-			http.Error(w, "db: "+err.Error(), http.StatusServiceUnavailable)
+			log.Printf("healthz: база: %v", err)
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if s := bk.Status(); s != nil && !s.OK {
+			w.Write([]byte("degraded\n"))
 			return
 		}
 		w.Write([]byte("ok\n"))
-		// Вторая строка — последняя резервная копия. Код ответа от неё не
-		// зависит: перезапуск контейнера копию не починит.
-		if s := bk.Status(); s != nil {
-			res := "ok"
-			if !s.OK {
-				res = "error: " + s.Error
-			}
-			fmt.Fprintf(w, "backup: %s %s %s\n", s.At, s.File, res)
-		} else if bk != nil {
-			w.Write([]byte("backup: none\n"))
-		}
 	})
 	var h http.Handler = mux
+	h = cfg.ownerGuard(h)
 	h = cfg.requireAuth(h)
 	h = requireJSON(h)
 	h = crossOrigin(h)
@@ -128,8 +130,11 @@ func main() {
 
 	addr := env("LISTEN_ADDR", ":8080")
 	cfg := Config{
-		Token:        strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")),
-		AllowedHosts: parseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
+		Token:               strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")),
+		AllowedHosts:        parseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
+		Limiter:             NewLimiter(10, 30*time.Second),
+		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
+		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
 	}
 	if cfg.Token == "" && !loopbackOnly(addr) {
 		log.Fatalf("TASKBOARD_TOKEN не задан, а LISTEN_ADDR=%q принимает соединения не только с этой машины. "+
@@ -148,7 +153,7 @@ func main() {
 	if err != nil || keep < 1 {
 		log.Fatalf("BACKUP_KEEP=%q: ожидается число снимков, не меньше 1", os.Getenv("BACKUP_KEEP"))
 	}
-	st, err := OpenStore(dbPath, time.Duration(days)*24*time.Hour)
+	st, err := OpenStore(dbPath, time.Duration(days)*24*time.Hour, backupDir)
 	if err != nil {
 		log.Fatalf("база %s: %v", dbPath, err)
 	}

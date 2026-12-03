@@ -152,12 +152,14 @@
       const into = tr.querySelector("[name=into]").value;
       if (!into) return say("Выберите, с какой меткой слить", true);
       if (!confirm("Слить «" + key + "» в «" + into + "»? На задачах (" + tr.dataset.usage + ") «" + key + "» заменится на «" + into + "», метка «" + key + "» исчезнет.")) return;
-      return api("POST", url + "/merge", { into, author: OWNER }).then(done("Метки слиты"));
+      return api("POST", url + "/merge", { into, author: OWNER }).then((l) => done(l.skipped_archived
+        ? "Слиты; на задачах архивных проектов (" + l.skipped_archived + ") «" + key + "» осталась" : "Метки слиты")());
     }
     if (act === "delete-label") {
       const n = Number(tr.dataset.usage);
       if (!confirm(n ? "Метку «" + key + "» потеряют задачи: " + n + ". Удалить?" : "Удалить метку «" + key + "»?")) return;
-      return api("DELETE", url + "?confirm=" + n + "&author=" + encodeURIComponent(OWNER)).then(done("Метка удалена"));
+      return api("DELETE", url + "?confirm=" + n + "&author=" + encodeURIComponent(OWNER)).then((r) => done(r.skipped_archived
+        ? "Снята с живых задач; на задачах архивных проектов (" + r.skipped_archived + ") осталась" : "Метка удалена")());
     }
   }
 
