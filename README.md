@@ -44,6 +44,7 @@ docker compose down               # остановить (данные оста�
 | `BACKUP_KEEP` | `14` | сколько последних снимков хранить |
 | `ATTACH_DIR` | `attachments/` рядом с базой | файлы вложений; в контейнере `/data/attachments` — тот же том |
 | `ATTACH_MAX_MB` | `10` | предел одного вложения, 1–1024 МБ |
+| `ATTACH_TOTAL_MB` | `2048` | предел всех вложений вместе (разные файлы); `0` — без предела |
 
 Контейнер: корневая ФС только для чтения (писать можно в том `/data` и `tmpfs` `/tmp`),
 `cap_drop: ALL`, `no-new-privileges`.
@@ -336,7 +337,7 @@ docker compose down               # остановить (данные оста�
 | POST | `/api/sprints/{id}/start`, `/complete` | старт `{"goal","end_date","capacity"}`; завершение `{"move_to": "next" \| "new" \| "backlog" \| id \| имя}`, без него при незакрытых — 409 |
 | GET/POST | `/api/tasks/{id}/worklog` | журнал работ / списать `{"time":"1h 30m" \| "hours":1.5, "day", "comment", "remaining_hours"}` |
 | DELETE | `/api/worklog/{id}?author=` | удалить запись (по токену — только свою, иначе 403); остаток получает обратно то, что запись вычла |
-| GET/POST | `/api/tasks/{id}/attachments` | вложения / приложить: тело — сам файл, имя — в заголовке `X-Filename` (URL-кодированное), `?author=` |
+| GET/POST | `/api/tasks/{id}/attachments` | вложения / приложить: тело — сам файл (любой Content-Type, тело не разбирается), имя — в заголовке `X-Filename` (URL-кодированное), автор — только `?author=`; на тело 10 минут |
 | GET | `/api/attachments/{id}`, `/raw` | описание / содержимое: PNG, JPEG, GIF, WebP — `inline`, остальное — скачать как `application/octet-stream`, всё в песочнице CSP |
 | DELETE | `/api/attachments/{id}?author=` | удалить вложение (по токену — только своё; вложения владельца — никогда) |
 | GET | `/api/notifications?who=&unread=1&limit=` | уведомления (пусто — владелец) и `unread` — сколько непрочитанных |

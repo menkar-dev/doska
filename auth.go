@@ -289,10 +289,17 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 			return
 		}
 		author := r.URL.Query().Get("author")
-		if r.Body != nil && isJSON(r) {
-			b, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		// Тело загрузки вложения — сам файл, а не JSON, какой бы Content-Type
+		// ни прислали: автора берём только из ?author=, тело не трогаем (иначе
+		// и подмена автора из «JSON», и файл, обрезанный до 1 МБ).
+		if r.Body != nil && isJSON(r) && !isUpload(r) {
+			b, err := io.ReadAll(io.LimitReader(r.Body, 1<<20+1))
 			if err != nil {
 				writeErr(w, invalid("тело запроса: %v", err))
+				return
+			}
+			if len(b) > 1<<20 {
+				writeErr(w, invalid("тело запроса больше 1024 КБ"))
 				return
 			}
 			r.Body = io.NopCloser(bytes.NewReader(b))

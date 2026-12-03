@@ -61,7 +61,12 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	a.routesAPI(mux)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
-	mux.Handle("/mcp", mcpHandler(st))
+	// Тело /mcp — с потолком: attach_file несёт файл в base64 (×4/3) плюс конверт.
+	mcpMax := int64(10<<20)*4/3 + 1<<20
+	if st.Files != nil {
+		mcpMax = st.Files.Max*4/3 + 1<<20
+	}
+	mux.Handle("/mcp", http.MaxBytesHandler(mcpHandler(st), mcpMax))
 	// /healthz открыт всем, поэтому говорит только «ok» или «degraded» (последняя
 	// резервная копия не удалась; код ответа от этого не зависит — перезапуск
 	// контейнера копию не починит). Подробности — в /api/summary, за токеном.
@@ -163,9 +168,14 @@ func main() {
 	if err != nil || attachMB < 1 || attachMB > 1024 {
 		log.Fatalf("ATTACH_MAX_MB=%q: ожидается число мегабайт, 1–1024", os.Getenv("ATTACH_MAX_MB"))
 	}
+	totalMB, err := strconv.Atoi(env("ATTACH_TOTAL_MB", "2048"))
+	if err != nil || totalMB < 0 {
+		log.Fatalf("ATTACH_TOTAL_MB=%q: ожидается число мегабайт (0 — без предела)", os.Getenv("ATTACH_TOTAL_MB"))
+	}
 	if st.Files, err = NewFiles(attachDir, int64(attachMB)<<20, time.Duration(keep+1)*24*time.Hour); err != nil {
 		log.Fatalf("каталог вложений %s: %v", attachDir, err)
 	}
+	st.Files.Total = int64(totalMB) << 20
 	if n, err := st.GCFiles(time.Hour); err != nil {
 		log.Printf("уборка вложений: %v", err)
 	} else {
