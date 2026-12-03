@@ -179,6 +179,10 @@ type saveFilterIn struct {
 	JQL    string `json:"jql" jsonschema:"запрос JQL"`
 }
 
+type dashboardIn struct {
+	Assignee string `json:"assignee,omitempty" jsonschema:"для кого: ваше имя агента; пусто — владелец"`
+}
+
 type reportIn struct {
 	Kind    string `json:"kind" jsonschema:"burndown, velocity, flow (cumulative flow) или releases"`
 	Project string `json:"project,omitempty" jsonschema:"проект; для burndown без sprint — его идущий спринт"`
@@ -777,6 +781,29 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		return textResult(map[string]any{"worklog": wl, "task": t.Handle(), "spent_hours": t.Spent,
 			"estimate_hours": t.Hours, "remaining_hours": t.RemainingHours})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_dashboard",
+		Annotations: readOnly,
+		Description: "Сводка для исполнителя (своё имя в assignee; пусто — владелец): его открытые задачи (в работе, ждущие, бэклог), " +
+			"кто ждёт его (владельца — статус «ждёт владельца»; любого — задачи, которые держит его открытая задача), блокеры (открытые задачи, " +
+			"держащие другие), идущие спринты и ближайший невыпущенный релиз каждого проекта.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in dashboardIn) (*mcp.CallToolResult, any, error) {
+		d, err := st.Dashboard(ctx, in.Assignee)
+		if err != nil {
+			return nil, nil, err
+		}
+		waiting := make([]map[string]any, 0, len(d.WaitingOnMe))
+		for _, w := range d.WaitingOnMe {
+			waiting = append(waiting, map[string]any{"task": compactOf(w.Task), "reason": w.Reason})
+		}
+		blockers := make([]map[string]any, 0, len(d.Blockers))
+		for _, b := range d.Blockers {
+			blockers = append(blockers, map[string]any{"task": compactOf(b.Task), "blocks": b.Blocked})
+		}
+		return textResult(map[string]any{"who": d.Who, "mine": compactAll(d.Mine), "mine_total": d.MineTotal, "waiting_on_me": waiting,
+			"blockers": blockers, "active_sprints": d.Sprints, "next_releases": d.Releases})
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

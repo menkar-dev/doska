@@ -18,6 +18,13 @@ func (a *app) routesReports(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/reports/velocity", a.apiReportVelocity)
 	mux.HandleFunc("GET /api/reports/flow", a.apiReportFlow)
 	mux.HandleFunc("GET /api/reports/releases", a.apiReportReleases)
+	mux.HandleFunc("GET /api/dashboard", a.apiDashboard)
+}
+
+// GET /api/dashboard?assignee= — сводка (Э2.4): пусто — владелец.
+func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
+	d, err := a.store.Dashboard(r.Context(), r.URL.Query().Get("assignee"))
+	reply(w, http.StatusOK, d, err)
 }
 
 // intParam — необязательное целое из запроса; мусор — отказ, а не тихий ноль.

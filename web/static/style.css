@@ -269,3 +269,12 @@ svg.cfd .approx { fill: var(--muted); opacity: .12; }
 .rel-progress { list-style: none; padding: 0; margin: 0; }
 .rel-progress li { margin: 8px 0; }
 svg.relbar { display: block; width: 100%; height: 10px; margin-top: 3px; border-radius: 3px; background: var(--chip); }
+
+/* Дашборд. */
+.dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+.dash .count { color: var(--muted); font-weight: 400; font-size: .9em; }
+.dash-list { list-style: none; padding: 0; margin: 0; }
+.dash-row { padding: 4px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dash-row:last-child { border-bottom: 0; }
+.dash-row .dash-title { flex: 1 1 12em; color: inherit; }
+.dash-row progress { flex-basis: 100%; height: 6px; }

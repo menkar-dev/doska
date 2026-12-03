@@ -164,7 +164,12 @@ func TestReportsOverRESTMCPAndUI(t *testing.T) {
 	ctx := context.Background()
 	sp := mkSprint(t, s, "infra", "<script>x</script>", 0)
 	must(t, errOnly(s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("<i>v</i>"), Author: "test"})))
-	mk(t, s, "a", func(n *NewTask) { n.Project = "infra"; n.Points = ptrInt(2); n.Sprint = itoa(sp.ID); n.FixVersion = "<i>v</i>" })
+	mk(t, s, "a", func(n *NewTask) {
+		n.Project = "infra"
+		n.Points = ptrInt(2)
+		n.Sprint = itoa(sp.ID)
+		n.FixVersion = "<i>v</i>"
+	})
 	must(t, errOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})))
 	h, err := newHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
