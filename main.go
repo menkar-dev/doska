@@ -158,6 +158,19 @@ func main() {
 		log.Fatalf("база %s: %v", dbPath, err)
 	}
 	defer st.Close()
+	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
+	attachMB, err := strconv.Atoi(env("ATTACH_MAX_MB", "10"))
+	if err != nil || attachMB < 1 || attachMB > 1024 {
+		log.Fatalf("ATTACH_MAX_MB=%q: ожидается число мегабайт, 1–1024", os.Getenv("ATTACH_MAX_MB"))
+	}
+	if st.Files, err = NewFiles(attachDir, int64(attachMB)<<20, time.Duration(keep+1)*24*time.Hour); err != nil {
+		log.Fatalf("каталог вложений %s: %v", attachDir, err)
+	}
+	if n, err := st.GCFiles(time.Hour); err != nil {
+		log.Printf("уборка вложений: %v", err)
+	} else {
+		log.Printf("вложения: %s, до %d МБ на файл; убрано осиротевших: %d", attachDir, attachMB, n)
+	}
 	bk := NewBackups(st, backupDir, keep)
 	h, err := newHandler(st, bk, cfg)
 	if err != nil {
@@ -173,6 +186,22 @@ func main() {
 	defer stop()
 	log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
 	go bk.Loop(ctx)
+	go func() { // уборка файлов удалённых вложений — раз в сутки
+		t := time.NewTicker(24 * time.Hour)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if n, err := st.GCFiles(time.Hour); err != nil {
+					log.Printf("уборка вложений: %v", err)
+				} else if n > 0 {
+					log.Printf("уборка вложений: удалено файлов %d", n)
+				}
+			}
+		}
+	}()
 	go func() {
 		auth := "токен обязателен"
 		if cfg.Token == "" {

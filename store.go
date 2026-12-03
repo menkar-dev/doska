@@ -180,6 +180,8 @@ type TaskDetail struct {
 	Allowed []WStatus `json:"allowed_statuses"`
 	// Worklog — журнал работ, свежие сверху.
 	Worklog []*Worklog `json:"worklog"`
+	// Attachments — вложения (Э3.1).
+	Attachments []*Attachment `json:"attachments"`
 }
 
 type Store struct {
@@ -194,6 +196,8 @@ type Store struct {
 	Snapshot func(context.Context) error
 	// schemaBackupDir — каталог снимка перед миграцией схемы.
 	schemaBackupDir string
+	// Files — содержимое вложений (attachments.go); nil — вложения выключены.
+	Files *Files
 }
 
 // OpenStore открывает базу и доводит схему до текущей. schemaBackupDir —
@@ -763,6 +767,9 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		return nil, err
 	}
 	if d.Worklog, err = s.scanWorklogs(s.db, `task_id = ?`, id); err != nil {
+		return nil, err
+	}
+	if d.Attachments, err = scanAttachments(s.db, `task_id = ?`, id); err != nil {
 		return nil, err
 	}
 	rows, err = s.db.QueryContext(ctx, `SELECT id, kind, author, text, at FROM entries WHERE task_id = ? ORDER BY id`, id)

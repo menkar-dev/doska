@@ -113,6 +113,44 @@
     d.author = OWNER;
     return d;
   }
+  // Вложения: файл уходит телом запроса, имя — в X-Filename (нестандартный
+  // заголовок: чужой сайт без разрешения такой запрос не пошлёт).
+  main.addEventListener("change", async (e) => {
+    const inp = e.target.closest("input[data-attach]");
+    if (!inp || !inp.files.length) return;
+    const files = [...inp.files];
+    inp.disabled = true;
+    let ok = 0;
+    try {
+      for (const f of files) {
+        const res = await fetch("/api/tasks/" + inp.dataset.attach + "/attachments?" + new URLSearchParams({ author: OWNER }), {
+          method: "POST", body: f, credentials: "same-origin",
+          headers: { "X-Filename": encodeURIComponent(f.name), "Content-Type": f.type || "application/octet-stream" },
+        });
+        if (!res.ok) {
+          let msg = res.status + "";
+          try { msg = (await res.json()).error || msg; } catch (_) {}
+          throw new Error("«" + f.name + "»: " + msg);
+        }
+        ok++;
+      }
+      say("Приложено: " + ok);
+    } catch (err) {
+      say((ok ? "Приложено " + ok + ", дальше ошибка: " : "") + err.message, true);
+    } finally {
+      inp.disabled = false;
+      inp.value = "";
+      refresh();
+    }
+  });
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-attach-delete]");
+    if (!b) return;
+    e.preventDefault();
+    if (!confirm("Удалить вложение «" + b.dataset.name + "»?")) return;
+    run(api("DELETE", "/api/attachments/" + b.dataset.attachDelete + "?" + new URLSearchParams({ author: OWNER })), "Вложение удалено");
+  }, true);
+
   // Массовая правка полей выбранных: всё или ничего.
   main.addEventListener("submit", (e) => {
     const f = e.target.closest("form[data-bulk-fields]");

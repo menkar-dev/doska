@@ -39,6 +39,7 @@ var funcs = template.FuncMap{
 		return *p
 	},
 	"md":     renderMarkdown,
+	"fsize":  humanSize,
 	"relbar": relBarSVG,
 	"hashes": hashList,
 	"join":   strings.Join,
@@ -663,7 +664,16 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 		Assignees    []string
 		TaskVersions []*Version
 		TaskSprints  []*Sprint
-	}{c, d, assignees, versions, sprints})
+		AttachMax    string
+	}{c, d, assignees, versions, sprints, a.attachMax()})
+}
+
+// attachMax — предел файла для подсказки на странице задачи.
+func (a *app) attachMax() string {
+	if a.store.Files == nil {
+		return "— вложения выключены —"
+	}
+	return humanSize(a.store.Files.Max)
 }
 
 // relRow — релиз на странице релизов: прогресс, задачи и куда можно унести хвост.

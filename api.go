@@ -31,6 +31,7 @@ func (a *app) routesAPI(mux *http.ServeMux) {
 	a.routesPlanning(mux)
 	a.routesSearch(mux)
 	a.routesReports(mux)
+	a.routesAttach(mux)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -100,13 +101,27 @@ func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch:
-			if strings.HasPrefix(r.URL.Path, "/api/") && !isJSON(r) {
+			if strings.HasPrefix(r.URL.Path, "/api/") && !isJSON(r) && !isUpload(r) {
 				writeErr(w, errUnsupportedMedia)
 				return
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// isUpload — загрузка вложения: тело — сам файл, не JSON. Вместо JSON
+// защиту от подделки с чужого сайта даёт обязательный X-Filename (без него
+// обработчик отказывает, не читая тела): с нестандартным заголовком браузер
+// без разрешения (preflight) запрос не пошлёт; вдобавок для входа по cookie
+// проверяется источник.
+func isUpload(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	p := strings.TrimPrefix(r.URL.Path, "/api/tasks/")
+	i := strings.IndexByte(p, '/')
+	return p != r.URL.Path && i > 0 && p[i:] == "/attachments"
 }
 
 func readJSON(r *http.Request, v any) error { return readJSONMax(r, v, 1<<20) }

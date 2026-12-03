@@ -460,6 +460,29 @@ var migrations = []migration{
 	CREATE TRIGGER flow_rev_st_upd AFTER UPDATE OF category ON workflow_statuses BEGIN UPDATE flow_rev SET n = n + 1; END;
 	CREATE TRIGGER flow_rev_proj_upd AFTER UPDATE OF workflow_id ON projects BEGIN UPDATE flow_rev SET n = n + 1; END;
 	CREATE TRIGGER flow_rev_proj_del AFTER DELETE ON projects BEGIN UPDATE flow_rev SET n = n + 1; END;`},
+
+	// №15: вложения (attachments.go) — содержимое в каталоге по SHA-256, здесь описание.
+	{sql: `CREATE TABLE attachments (
+		id         INTEGER PRIMARY KEY,
+		task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+		name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+		mime       TEXT NOT NULL,
+		size       INTEGER NOT NULL CHECK (size > 0),
+		sha256     TEXT NOT NULL CHECK (length(sha256) = 64),
+		author     TEXT NOT NULL CHECK (author <> ''),
+		created_at TEXT NOT NULL
+	);
+	CREATE INDEX attachments_task ON attachments(task_id, id);
+	CREATE INDEX attachments_sha ON attachments(sha256);
+	-- Файл удалённого вложения живёт ещё срок хранения резервных копий:
+	-- восстановленная из копии база должна найти свои файлы.
+	CREATE TABLE attachment_orphans (
+		sha256 TEXT PRIMARY KEY,
+		since  TEXT NOT NULL
+	) WITHOUT ROWID;
+	CREATE TRIGGER attachments_orphan AFTER DELETE ON attachments BEGIN
+		INSERT OR REPLACE INTO attachment_orphans(sha256, since) VALUES (OLD.sha256, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+	END;`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.

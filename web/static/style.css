@@ -278,3 +278,9 @@ svg.relbar { display: block; width: 100%; height: 10px; margin-top: 3px; border-
 .dash-row:last-child { border-bottom: 0; }
 .dash-row .dash-title { flex: 1 1 12em; color: inherit; }
 .dash-row progress { flex-basis: 100%; height: 6px; }
+
+/* Вложения. */
+.files { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+.file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.file img.thumb { max-width: 160px; max-height: 120px; border: 1px solid var(--line); border-radius: 4px; display: block; }
+.upload input[type=file] { margin-left: 6px; }

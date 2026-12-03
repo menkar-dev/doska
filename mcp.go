@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -164,6 +168,24 @@ type logWorkIn struct {
 	Day       string   `json:"day,omitempty" jsonschema:"за какой день YYYY-MM-DD; по умолчанию сегодня"`
 	Comment   string   `json:"comment,omitempty" jsonschema:"что сделано за это время"`
 	Remaining *float64 `json:"remaining_hours,omitempty" jsonschema:"остаток после списания в часах; без него уменьшится на списанное"`
+}
+
+type attachIn struct {
+	Author        string `json:"author" jsonschema:"ваше имя агента"`
+	Task          any    `json:"task" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
+	Name          string `json:"name" jsonschema:"имя файла, например report.txt или screen.png"`
+	Text          string `json:"text,omitempty" jsonschema:"содержимое текстом (лог, отчёт) — или content_base64"`
+	ContentBase64 string `json:"content_base64,omitempty" jsonschema:"содержимое в base64 (картинка, архив) — или text"`
+}
+
+type attachmentIn struct {
+	ID             int64 `json:"id" jsonschema:"номер вложения (из get_task, attachments)"`
+	IncludeContent bool  `json:"include_content,omitempty" jsonschema:"вернуть и содержимое: текст как есть (до 256 КБ), прочее — base64 (до 1 МБ)"`
+}
+
+type attachDeleteIn struct {
+	Author string `json:"author" jsonschema:"ваше имя агента"`
+	ID     int64  `json:"id" jsonschema:"номер вложения"`
 }
 
 type searchIn struct {
@@ -553,6 +575,95 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"labels": ls})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "attach_file",
+		Annotations: closedW,
+		Description: "Приложить файл к задаче: text (лог, отчёт, дифф) или content_base64 (картинка, архив). Размер ограничен (ATTACH_MAX_MB, по умолчанию 10 МБ); " +
+			"тип определяется по содержимому. В задачу архивного проекта — отказ. Список вложений — в get_task (attachments).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in attachIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := needRef(ctx, st, in.Task)
+		if err != nil {
+			return nil, nil, err
+		}
+		var body io.Reader
+		switch {
+		case in.Text != "" && in.ContentBase64 != "":
+			return nil, nil, invalid("нужно что-то одно: text или content_base64")
+		case in.Text != "":
+			body = strings.NewReader(in.Text)
+		case in.ContentBase64 != "":
+			raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(in.ContentBase64))
+			if err != nil {
+				return nil, nil, invalid("content_base64: %v", err)
+			}
+			body = bytes.NewReader(raw)
+		default:
+			return nil, nil, invalid("пустой файл: передайте text или content_base64")
+		}
+		a, err := st.Attach(ctx, id, in.Name, in.Author, body)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(a)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_attachment",
+		Annotations: readOnly,
+		Description: "Вложение: имя, тип, размер, автор; с include_content — и содержимое (текстовое — как есть до 256 КБ, прочее — base64 до 1 МБ).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in attachmentIn) (*mcp.CallToolResult, any, error) {
+		a, err := st.Attachment(ctx, in.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		out := map[string]any{"attachment": a}
+		if in.IncludeContent {
+			text := strings.HasPrefix(a.Mime, "text/") || a.Mime == "application/json"
+			lim := int64(1 << 20)
+			if text {
+				lim = 256 << 10
+			}
+			if a.Size > lim {
+				return nil, nil, invalid("вложение «%s» — %s: содержимое отдаётся до %s; скачайте по %s", a.Name, humanSize(a.Size), humanSize(lim), a.URL)
+			}
+			if st.Files == nil {
+				return nil, nil, errNoFiles
+			}
+			f, err := st.Files.Open(a)
+			if err != nil {
+				return nil, nil, err
+			}
+			raw, err := io.ReadAll(io.LimitReader(f, lim))
+			f.Close()
+			if err != nil {
+				return nil, nil, err
+			}
+			if text && utf8.Valid(raw) {
+				out["text"] = string(raw)
+			} else {
+				out["content_base64"] = base64.StdEncoding.EncodeToString(raw)
+			}
+		}
+		return textResult(out)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "delete_attachment",
+		Annotations: closedW,
+		Description: "Удалить вложение. По токену — только своё (тот же author); вложения владельца и чужие — отказ. В архивном проекте — отказ.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in attachDeleteIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		if err := st.DeleteAttachment(ctx, in.ID, in.Author, false); err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"deleted": in.ID})
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
