@@ -23,14 +23,16 @@ type BlockerTask struct {
 }
 
 type Dashboard struct {
-	Who         string            `json:"who"`
-	Mine        []*Task           `json:"mine"`
-	MineTotal   int               `json:"mine_total"`
-	WaitingOnMe []WaitingTask     `json:"waiting_on_me"`
-	Blockers    []BlockerTask     `json:"blockers"`
-	Sprints     []*Sprint         `json:"active_sprints"`
-	Releases    []*Version        `json:"next_releases"`
-	Names       map[string]string `json:"-"` // проект → имя, для интерфейса
+	Who           string            `json:"who"`
+	Mine          []*Task           `json:"mine"`
+	MineTotal     int               `json:"mine_total"`
+	WaitingTotal  int               `json:"waiting_total"`
+	BlockersTotal int               `json:"blockers_total"`
+	WaitingOnMe   []WaitingTask     `json:"waiting_on_me"`
+	Blockers      []BlockerTask     `json:"blockers"`
+	Sprints       []*Sprint         `json:"active_sprints"`
+	Releases      []*Version        `json:"next_releases"`
+	Names         map[string]string `json:"-"` // проект → имя, для интерфейса
 }
 
 const dashLimit = 30
@@ -68,8 +70,8 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 	}
 	d.Mine = mine
 
-	// Ждут меня: владельца — статус «ждёт владельца»; любого — открытые
-	// задачи, которые держит моя открытая задача.
+	// Ждут меня: владельца — статус с флагом «ждёт владельца» в процессе
+	// проекта; любого — открытые задачи, которые держит моя открытая задача.
 	blocked, err := s.List(ctx, Filter{Category: open, HasOpenBlockers: true, Sort: "priority"})
 	if err != nil {
 		return nil, err
@@ -80,8 +82,23 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 		if err != nil {
 			return nil, err
 		}
+		flagged := map[int64]bool{}
+		rows, err := s.db.QueryContext(ctx, `SELECT t.id FROM tasks t JOIN task_state st ON st.task_id = t.id
+			JOIN workflow_statuses ws ON ws.workflow_id = st.workflow_id AND ws.key = t.status WHERE ws.waits_owner = 1`)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			flagged[id] = true
+		}
+		rows.Close()
 		for _, t := range waiting {
-			if t.Status == "waiting_owner" {
+			if flagged[t.ID] {
 				d.WaitingOnMe = append(d.WaitingOnMe, WaitingTask{Task: t, Reason: t.StatusLabel})
 				seen[t.ID] = true
 			}
@@ -101,6 +118,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 			seen[t.ID] = true
 		}
 	}
+	d.WaitingTotal = len(d.WaitingOnMe)
 	if len(d.WaitingOnMe) > dashLimit {
 		d.WaitingOnMe = d.WaitingOnMe[:dashLimit]
 	}
@@ -116,18 +134,24 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 		}
 		return ids[i] < ids[j]
 	})
-	for _, b := range ids {
-		if len(d.Blockers) >= dashLimit {
-			break
-		}
-		t, err := s.Get(ctx, b)
+	if len(ids) > 0 {
+		got, err := s.List(ctx, Filter{IDs: ids})
 		if err != nil {
 			return nil, err
 		}
-		if t.ProjectArchived {
-			continue
+		byID := map[int64]*Task{}
+		for _, t := range got {
+			byID[t.ID] = t
 		}
-		d.Blockers = append(d.Blockers, BlockerTask{Task: t, Blocked: held[b]})
+		for _, b := range ids {
+			t := byID[b]
+			if t == nil || t.ProjectArchived {
+				continue
+			}
+			if d.BlockersTotal++; len(d.Blockers) < dashLimit {
+				d.Blockers = append(d.Blockers, BlockerTask{Task: t, Blocked: held[b]})
+			}
+		}
 	}
 
 	// Идущие спринты и ближайший невыпущенный релиз по каждому проекту.

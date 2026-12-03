@@ -571,7 +571,12 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(map[string]any{"jql": res.JQL, "count": res.Count, "points": res.Points, "tasks": compactAll(res.Tasks)})
+		out := map[string]any{"jql": res.JQL, "count": res.Count, "total": res.Total, "points": res.Points, "tasks": compactAll(res.Tasks)}
+		if res.Truncated {
+			out["truncated"] = true
+			out["note"] = fmt.Sprintf("показаны первые %d из %d — сузьте запрос или поднимите limit (до %d)", res.Count, res.Total, searchMax)
+		}
+		return textResult(out)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -595,7 +600,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		var f *SavedFilter
-		cur, err := st.FilterByRef(ctx, in.Name)
+		cur, err := st.FilterByName(ctx, in.Name)
 		if err == nil {
 			f, err = st.UpdateFilter(ctx, cur.ID, FilterInput{JQL: &in.JQL, Author: in.Author}, false)
 		} else {
@@ -803,7 +808,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			blockers = append(blockers, map[string]any{"task": compactOf(b.Task), "blocks": b.Blocked})
 		}
 		return textResult(map[string]any{"who": d.Who, "mine": compactAll(d.Mine), "mine_total": d.MineTotal, "waiting_on_me": waiting,
-			"blockers": blockers, "active_sprints": d.Sprints, "next_releases": d.Releases})
+			"waiting_total": d.WaitingTotal, "blockers": blockers, "blockers_total": d.BlockersTotal, "active_sprints": d.Sprints, "next_releases": d.Releases})
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -858,6 +863,9 @@ func newMCPServer(st *Store) *mcp.Server {
 		bi := BulkInput{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
 			FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
 			Comment: in.Comment, Author: in.Author}
+		if len(in.IDs) > bulkMax {
+			return nil, nil, invalid("в пакете %d задач: не больше %d за раз", len(in.IDs), bulkMax)
+		}
 		for _, v := range in.IDs {
 			id, err := needRef(ctx, st, v)
 			if err != nil {

@@ -18,13 +18,13 @@
 </article>
 
 <article class="report">
-  <h2>Ждут {{if eq $d.Who $.Owner}}меня{{else}}{{$d.Who}}{{end}} <span class="count">{{len $d.WaitingOnMe}}</span></h2>
+  <h2>Ждут {{if eq $d.Who $.Owner}}меня{{else}}{{$d.Who}}{{end}} <span class="count">{{$d.WaitingTotal}}{{if gt $d.WaitingTotal (len $d.WaitingOnMe)}} (первые {{len $d.WaitingOnMe}}){{end}}</span></h2>
   {{if $d.WaitingOnMe}}<ul class="dash-list">{{range $d.WaitingOnMe}}<li class="dash-row">{{template "tid" .Task}} {{template "status-pill" .Task}} <a class="dash-title" href="/t/{{.Task.ID}}">{{.Task.Title}}</a> <span class="muted small">{{.Reason}}</span></li>{{end}}</ul>
   {{else}}<p class="muted small">Никто не ждёт.</p>{{end}}
 </article>
 
 <article class="report">
-  <h2>Блокеры <span class="count">{{len $d.Blockers}}</span></h2>
+  <h2>Блокеры <span class="count">{{$d.BlockersTotal}}{{if gt $d.BlockersTotal (len $d.Blockers)}} (первые {{len $d.Blockers}}){{end}}</span></h2>
   {{if $d.Blockers}}<ul class="dash-list">{{range $d.Blockers}}<li class="dash-row">{{template "tid" .Task}} {{template "status-pill" .Task}} <a class="dash-title" href="/t/{{.Task.ID}}">{{.Task.Title}}</a> <span class="chip bad" title="Держит открытых задач">держит {{len .Blocked}}</span>{{if .Task.Assignee}} <span class="who{{if isAgent .Task.Assignee}} agent{{end}}">{{.Task.Assignee}}</span>{{end}}</li>{{end}}</ul>
   {{else}}<p class="muted small">Открытых блокеров нет.</p>{{end}}
 </article>

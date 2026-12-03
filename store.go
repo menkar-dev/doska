@@ -439,6 +439,9 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if err := openVersion(tx, fixv); err != nil {
+		return 0, err
+	}
 	spr, err := resolveSprint(tx, n.Project, n.Sprint)
 	if err != nil {
 		return 0, err
@@ -801,8 +804,13 @@ type Filter struct {
 	Sort            string // rank | priority | updated | score | due | created
 	Limit           int
 	// JQL — запрос на языке запросов (jql.go); его ORDER BY важнее Sort,
-	// а упомянутый в нём project показывает и проекты в архиве.
+	// а упомянутый в нём project показывает и проекты в архиве. С запросом
+	// давно закрытые не прячутся (как в /api/search): он решает сам.
 	JQL string
+	// IDs — только эти задачи (вместе с архивом и давно закрытыми).
+	IDs []int64
+	// CountInto — не выбирать задачи, а посчитать их сюда (без Limit).
+	CountInto *int
 }
 
 const openBlockerSQL = `EXISTS (SELECT 1 FROM task_links l JOIN task_state bs ON bs.task_id = l.src
@@ -897,6 +905,15 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 			args = append(args, jq.Args...)
 		}
 	}
+	if len(f.IDs) > 0 {
+		ph := make([]string, len(f.IDs))
+		for i, id := range f.IDs {
+			ph[i] = "?"
+			args = append(args, id)
+		}
+		where = append(where, "t.id IN ("+strings.Join(ph, ",")+")")
+		f.ArchivedProject, f.IncludeArchived = true, true
+	}
 	if f.Project != "" {
 		where = append(where, "t.project = ?")
 		args = append(args, f.Project)
@@ -967,14 +984,18 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		// Эпик без своей оценки не «неоценён»: у него сумма подзадач.
 		where = append(where, "t.points IS NULL AND NOT EXISTS (SELECT 1 FROM task_links e WHERE e.kind = 'parent' AND e.src = t.id)")
 	}
-	if !f.IncludeArchived && s.archiveAfter > 0 {
+	if !f.IncludeArchived && jq == nil && s.archiveAfter > 0 {
 		where = append(where, "NOT (st.category IN ('done', 'cancelled') AND t.done_at < ?)")
 		args = append(args, s.now().Add(-s.archiveAfter).UTC().Format(timeLayout))
 	}
-	q := `SELECT ` + taskCols + ` FROM ` + taskFrom
+	cond := ""
 	if len(where) > 0 {
-		q += " WHERE " + strings.Join(where, " AND ")
+		cond = " WHERE " + strings.Join(where, " AND ")
 	}
+	if f.CountInto != nil {
+		return nil, s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+taskFrom+cond, args...).Scan(f.CountInto)
+	}
+	q := `SELECT ` + taskCols + ` FROM ` + taskFrom + cond
 	switch {
 	case jq != nil && jq.Order != "":
 		q += jq.Order
@@ -1380,6 +1401,9 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			}
 		}
 		if optID(want) != optID(cur.FixVersionID) {
+			if err := openVersion(tx, want); err != nil {
+				return err
+			}
 			name := "—"
 			if want != nil {
 				tx.QueryRow(`SELECT name FROM versions WHERE id = ?`, *want).Scan(&name)
@@ -1753,13 +1777,20 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, before f
 	if err != nil {
 		return nil, err
 	}
+	// Перечитать одним запросом, в порядке ids.
+	got, err := s.List(ctx, Filter{IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]*Task, len(got))
+	for _, t := range got {
+		byID[t.ID] = t
+	}
 	out := make([]*Task, 0, len(ids))
 	for _, id := range ids {
-		t, err := s.Get(ctx, id)
-		if err != nil {
-			return nil, err
+		if t := byID[id]; t != nil {
+			out = append(out, t)
 		}
-		out = append(out, t)
 	}
 	return out, nil
 }

@@ -26,6 +26,14 @@ import (
 
 const jqlMaxLen = 2000
 
+// Пределы формы запроса: SQLite откажет на глубине выражения ~1000 уже при
+// выполнении, а сохранённый фильтр так и лежал бы сломанным. Поэтому
+// глубина NOT и скобок и число условий проверяются при разборе — с позицией.
+const (
+	jqlMaxDepth   = 50
+	jqlMaxClauses = 100
+)
+
 type jqlKind int
 
 const (
@@ -125,9 +133,20 @@ type jqlVal struct {
 }
 
 type jqlParser struct {
-	toks []jqlTok
-	i    int
-	c    *jqlCompiler
+	toks    []jqlTok
+	i       int
+	c       *jqlCompiler
+	depth   int // вложенность NOT и скобок
+	clauses int
+}
+
+// enter — на шаг глубже (NOT или скобка); выход — p.depth--.
+func (p *jqlParser) enter(t jqlTok) error {
+	p.depth++
+	if p.depth > jqlMaxDepth {
+		return jqlErr(t.pos, "слишком глубокая вложенность: больше %d NOT и скобок подряд — упростите запрос", jqlMaxDepth)
+	}
+	return nil
 }
 
 func (p *jqlParser) peek() jqlTok { return p.toks[p.i] }
@@ -238,12 +257,20 @@ func (p *jqlParser) andExpr() (string, []any, error) {
 
 func (p *jqlParser) notExpr() (string, []any, error) {
 	if p.peek().is("not") {
-		p.next()
+		if err := p.enter(p.next()); err != nil {
+			return "", nil, err
+		}
+		p.c.neg++
+		defer func() { p.depth--; p.c.neg-- }()
 		cond, args, err := p.notExpr()
 		return jqlNot(cond), args, err
 	}
 	if p.peek().kind == jLP {
 		open := p.next()
+		if err := p.enter(open); err != nil {
+			return "", nil, err
+		}
+		defer func() { p.depth-- }()
 		cond, args, err := p.orExpr()
 		if err != nil {
 			return "", nil, err
@@ -262,6 +289,9 @@ func jqlNot(cond string) string { return "NOT COALESCE((" + cond + "), 0)" }
 
 func (p *jqlParser) clause() (string, []any, error) {
 	ft := p.next()
+	if p.clauses++; p.clauses > jqlMaxClauses {
+		return "", nil, jqlErr(ft.pos, "больше %d условий в одном запросе — разбейте его или используйте IN (…)", jqlMaxClauses)
+	}
 	if ft.kind != jWord && ft.kind != jStr {
 		return "", nil, jqlErr(ft.pos, "ждали поле (%s), а не %s", jqlFieldNames, ft.show())
 	}
@@ -380,6 +410,7 @@ type jqlCompiler struct {
 	q        querier
 	now      time.Time
 	projects bool
+	neg      int // сколько NOT над текущим условием
 }
 
 type jqlFieldFn func(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error)
@@ -470,7 +501,9 @@ func jqlProject(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string
 	if err := eqOnly(name, op, pos); err != nil {
 		return "", nil, err
 	}
-	c.projects = true
+	// Архивные проекты открывает только положительное упоминание: project !=
+	// x, NOT IN или NOT (project = x) — не повод показывать весь архив.
+	c.projects = c.projects || (c.neg%2 == 0 && (op == "=" || op == "in"))
 	if op == "empty" || op == "not empty" {
 		return emptyCond(op, "t.project = ''"), nil, nil
 	}

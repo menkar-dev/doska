@@ -221,8 +221,27 @@ type SearchResult struct {
 	JQL    string       `json:"jql"`
 	Filter *SavedFilter `json:"filter,omitempty"`
 	Tasks  []*Task      `json:"tasks"`
-	Count  int          `json:"count"`
-	Points int          `json:"points"`
+	Count  int          `json:"count"`  // сколько вернулось
+	Points int          `json:"points"` // SP вернувшихся
+	// Truncated — нашлось больше лимита; Total — сколько всего.
+	Truncated bool `json:"truncated,omitempty"`
+	Total     int  `json:"total"`
+}
+
+// searchMax — потолок выдачи поиска; больше — Truncated и Total.
+const searchMax = 1000
+
+// FilterByName — фильтр строго по имени (без учёта регистра), не по номеру:
+// имя «12» — это имя, а не фильтр №12.
+func (s *Store) FilterByName(ctx context.Context, name string) (*SavedFilter, error) {
+	fs, err := scanFilters(s.db, "name_key = ?", strings.ToLower(strings.TrimSpace(name)))
+	if err != nil {
+		return nil, err
+	}
+	if len(fs) == 0 {
+		return nil, notFound("фильтр %q", name)
+	}
+	return fs[0], nil
 }
 
 // Search выполняет запрос. Закрытые задачи не прячутся (запрос сам решает,
@@ -240,12 +259,22 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	if res.JQL == "" {
 		return nil, invalid("пустой запрос: например project = taskboard AND status != done ORDER BY priority")
 	}
-	if in.Limit <= 0 || in.Limit > 1000 {
-		in.Limit = 1000
+	if in.Limit <= 0 || in.Limit > searchMax {
+		in.Limit = searchMax
 	}
-	ts, err := s.List(ctx, Filter{JQL: res.JQL, IncludeArchived: true, ArchivedProject: in.ArchivedProjects, Limit: in.Limit})
+	f := Filter{JQL: res.JQL, IncludeArchived: true, ArchivedProject: in.ArchivedProjects, Limit: in.Limit + 1}
+	ts, err := s.List(ctx, f)
 	if err != nil {
 		return nil, err
+	}
+	res.Total = len(ts)
+	if len(ts) > in.Limit {
+		// Обрезано: молча — нельзя, отдаём и честный итог.
+		ts, res.Truncated = ts[:in.Limit], true
+		f.Limit, f.CountInto = 0, &res.Total
+		if _, err := s.List(ctx, f); err != nil {
+			return nil, err
+		}
 	}
 	res.Tasks, res.Count = ts, len(ts)
 	for _, t := range ts {
