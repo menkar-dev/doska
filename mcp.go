@@ -179,6 +179,15 @@ type saveFilterIn struct {
 	JQL    string `json:"jql" jsonschema:"запрос JQL"`
 }
 
+type reportIn struct {
+	Kind    string `json:"kind" jsonschema:"burndown, velocity, flow (cumulative flow) или releases"`
+	Project string `json:"project,omitempty" jsonschema:"проект; для burndown без sprint — его идущий спринт"`
+	Sprint  string `json:"sprint,omitempty" jsonschema:"burndown: номер, имя спринта или active"`
+	N       int    `json:"n,omitempty" jsonschema:"velocity: сколько последних закрытых спринтов (по умолчанию 8)"`
+	Days    int    `json:"days,omitempty" jsonschema:"flow: за сколько дней (по умолчанию 30, до 365)"`
+	Unit    string `json:"unit,omitempty" jsonschema:"flow: tasks (по умолчанию) или points"`
+}
+
 type bulkIn struct {
 	Author       string   `json:"author" jsonschema:"ваше имя агента"`
 	IDs          []any    `json:"ids" jsonschema:"задачи: номера (12) или ключи (TSK-12), до 500"`
@@ -768,6 +777,45 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		return textResult(map[string]any{"worklog": wl, "task": t.Handle(), "spent_hours": t.Spent,
 			"estimate_hours": t.Hours, "remaining_hours": t.RemainingHours})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_report",
+		Annotations: readOnly,
+		Description: "Отчёт по проекту: burndown спринта (scope/remaining SP по дням), velocity (обещано и сделано по последним закрытым спринтам, среднее), " +
+			"flow — cumulative flow (задачи или SP по категориям по дням; approx — день восстановлен приблизительно), releases — прогресс релизов по категориям.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in reportIn) (*mcp.CallToolResult, any, error) {
+		switch in.Kind {
+		case "burndown":
+			sp, err := st.reportSprint(ctx, in.Sprint, in.Project)
+			if err != nil {
+				return nil, nil, err
+			}
+			days, err := st.Burndown(ctx, sp.ID)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(map[string]any{"sprint": sp, "burndown": days})
+		case "velocity":
+			v, err := st.Velocity(ctx, in.Project, in.N)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(v)
+		case "flow", "cfd":
+			f, err := st.Flow(ctx, in.Project, in.Days, in.Unit)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(f)
+		case "releases":
+			rs, err := st.ReleaseReport(ctx, in.Project)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(rs)
+		}
+		return nil, nil, invalid("отчёт %q: burndown, velocity, flow или releases", in.Kind)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

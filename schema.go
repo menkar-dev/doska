@@ -426,6 +426,19 @@ var migrations = []migration{
 		created_at TEXT NOT NULL,
 		updated_at TEXT NOT NULL
 	);`},
+
+	// №13: срезы для cumulative flow (reports.go) — по проекту и категории
+	// на каждый день; пишутся в write() той же транзакцией. Прошлое
+	// восстанавливается приблизительно по датам создания и закрытия (approx).
+	{sql: `CREATE TABLE flow_daily (
+		project  TEXT NOT NULL,
+		day      TEXT NOT NULL,
+		category TEXT NOT NULL,
+		tasks    INTEGER NOT NULL,
+		points   INTEGER NOT NULL,
+		approx   INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (project, day, category)
+	) WITHOUT ROWID;`, fn: backfillFlow},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.
@@ -635,8 +648,12 @@ func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	if err := fn(tx); err != nil {
 		return err
 	}
-	// Точка burndown идущих спринтов — после любой записи, той же транзакцией.
+	// Точка burndown идущих спринтов и срез cumulative flow — после любой
+	// записи, той же транзакцией.
 	if err := s.snapBurndown(tx); err != nil {
+		return err
+	}
+	if err := s.snapFlow(tx); err != nil {
 		return err
 	}
 	return tx.Commit()

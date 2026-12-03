@@ -1,0 +1,88 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+// Отчёты (Э2.3), только чтение:
+//
+//	GET /api/reports/burndown?sprint=&project= — номер, имя или active (пусто — идущий)
+//	GET /api/reports/velocity?project=&n=
+//	GET /api/reports/flow?project=&days=&unit=tasks|points
+//	GET /api/reports/releases?project=
+func (a *app) routesReports(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/reports/burndown", a.apiReportBurndown)
+	mux.HandleFunc("GET /api/reports/velocity", a.apiReportVelocity)
+	mux.HandleFunc("GET /api/reports/flow", a.apiReportFlow)
+	mux.HandleFunc("GET /api/reports/releases", a.apiReportReleases)
+}
+
+// intParam — необязательное целое из запроса; мусор — отказ, а не тихий ноль.
+func intParam(v, name string) (int, error) {
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, invalid("%s=%q: нужно неотрицательное целое", name, v)
+	}
+	return n, nil
+}
+
+// reportSprint — спринт отчёта: номер, имя в проекте или active (пусто —
+// тоже идущий спринт проекта).
+func (s *Store) reportSprint(ctx context.Context, ref, project string) (*Sprint, error) {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		if project == "" {
+			return nil, invalid("укажите sprint (номер или имя) или project — тогда возьмётся идущий спринт")
+		}
+		ref = "active"
+	}
+	id, err := s.sprintRef(ctx, project, ref)
+	if err != nil {
+		return nil, err
+	}
+	return s.Sprint(ctx, id)
+}
+
+func (a *app) apiReportBurndown(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	sp, err := a.store.reportSprint(r.Context(), q.Get("sprint"), q.Get("project"))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	days, err := a.store.Burndown(r.Context(), sp.ID)
+	reply(w, http.StatusOK, map[string]any{"sprint": sp, "burndown": days}, err)
+}
+
+func (a *app) apiReportVelocity(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	n, err := intParam(q.Get("n"), "n")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	v, err := a.store.Velocity(r.Context(), q.Get("project"), n)
+	reply(w, http.StatusOK, v, err)
+}
+
+func (a *app) apiReportFlow(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	days, err := intParam(q.Get("days"), "days")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	f, err := a.store.Flow(r.Context(), q.Get("project"), days, q.Get("unit"))
+	reply(w, http.StatusOK, f, err)
+}
+
+func (a *app) apiReportReleases(w http.ResponseWriter, r *http.Request) {
+	rs, err := a.store.ReleaseReport(r.Context(), r.URL.Query().Get("project"))
+	reply(w, http.StatusOK, rs, err)
+}

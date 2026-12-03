@@ -245,6 +245,12 @@ docker compose down               # остановить (данные оста�
   «⏲ потрачено/оценка ч»; остаток можно поправить в «Редактировать поля» (пусто — от оценки).
 - **Массовая правка** — в бэклоге и в поиске: отметить задачи, «Поля…» — исполнитель, приоритет,
   спринт, релиз, метки (+/−); пустое поле не меняется, перед записью — подтверждение с перечнем.
+- **Отчёты** (`/reports?project=`) — burndown выбранного спринта (по умолчанию идущего, иначе
+  последнего закрытого), velocity по восьми последним закрытым спринтам (обещано на старте и
+  сделано, среднее), cumulative flow за 14–180 дней в задачах или SP и прогресс релизов полосой по
+  категориям. Графики — SVG без скриптов. Срез для cumulative flow пишется в `flow_daily` при каждой
+  записи (миграция №13); дни до неё восстановлены по датам создания и закрытия и помечены
+  приблизительными (`approx`, на графике — штриховка): точной истории категорий тогда не вёлось.
 - **Поиск** (`/search`) — поле запроса, результаты, «Сохранить как фильтр», список сохранённых
   (ссылка — выполнить, × — удалить) и шпаргалка с примерами; ошибка запроса — на странице.
 - **Релизы** (`/releases?project=`) — версии проекта по порядку выпуска с прогрессом и задачами;
@@ -287,6 +293,10 @@ docker compose down               # остановить (данные оста�
 | GET | `/api/search?jql=&filter=&limit=&archived_projects=` | поиск запросом или сохранённым фильтром; `jql=` годится и в `/api/tasks` |
 | GET/POST | `/api/filters` | сохранённые фильтры / сохранить `{"name","jql"}` |
 | GET/PATCH/DELETE | `/api/filters/{id}` | фильтр (номер или имя) / изменить / удалить (`?author=`; по токену — только свой) |
+| GET | `/api/reports/burndown?sprint=&project=` | burndown: спринт номером, именем или `active` (пусто — идущий) |
+| GET | `/api/reports/velocity?project=&n=` | обещано и сделано по `n` последним закрытым спринтам (8), среднее |
+| GET | `/api/reports/flow?project=&days=&unit=` | cumulative flow: по дням — задачи (`unit=points` — SP) по категориям |
+| GET | `/api/reports/releases?project=` | релизы проекта и их задачи по категориям |
 | GET | `/api/audit?limit=` | журнал настроек |
 | POST | `/api/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
 
@@ -308,7 +318,7 @@ claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp --header "Au
 отказ), `list_sprints`, `get_sprint` (с burndown), `create_sprint`, `start_sprint`,
 `complete_sprint` (`move_unfinished_to`: `next`, `new`, `backlog` или спринт); `sprint` в
 `create_task`/`update_task`/`list_tasks` (`active` — идущий), `search_tasks` (запрос JQL или `filter`),
-`list_filters`, `save_filter` (свой — перезаписать), `bulk_update` (массовая правка, всё или ничего), `log_work` (списать время: `time`
+`list_filters`, `save_filter` (свой — перезаписать), `bulk_update` (массовая правка, всё или ничего), `get_report` (`kind`: burndown, velocity, flow, releases), `log_work` (списать время: `time`
 или `hours`, `day`, `comment`, `remaining_hours`; журнал работ — в `get_task`), `list_projects` (`include_archived`; архивные
 помечены `archived`), `get_workflow(project)`, `list_statuses(project?)`, `list_labels`. Зашитых
 списков статусов в схемах нет — «смотри `get_workflow`»; недопустимый переход отклоняется с
