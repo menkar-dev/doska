@@ -173,45 +173,96 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 // errSnapshotExists — снимок с этой секундой в имени уже есть.
 var errSnapshotExists = errors.New("снимок с таким временем уже есть — не чаще раза в секунду")
 
-// Snapshot — снимок перед миграцией карточек. Если в эту секунду снимок уже
-// был, он мог быть сделан до предыдущей миграции: ждём секунду и снимаем заново.
+// Снимки перед миграциями — карточек (смена процесса) и схемы (новый бинарь) —
+// лежат рядом, но под своим префиксом: суточная ротация их не видит и не
+// вытесняет ими суточные копии. Своя ротация — последние premigrationKeep.
+const (
+	premigrationPrefix = "premigration-"
+	premigrationStamp  = "20060102-150405.000"
+	premigrationKeep   = 30
+)
+
+// Snapshot — проверенный снимок перед миграцией карточек. Штамп с
+// миллисекундами: две миграции в одну секунду получают два снимка.
 func (b *Backups) Snapshot(ctx context.Context) error {
-	_, err := b.Run(ctx)
-	if errors.Is(err, errSnapshotExists) {
-		time.Sleep(1100 * time.Millisecond)
-		_, err = b.Run(ctx)
+	b.run.Lock()
+	defer b.run.Unlock()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
+	defer cancel()
+	name := premigrationPrefix + "cards-" + b.now().Format(premigrationStamp) + backupSuffix
+	n, _, err := vacuumSnapshot(ctx, b.store.db, b.dir, name)
+	if err != nil {
+		log.Printf("снимок перед миграцией %s: ошибка: %v", name, err)
+		return err
 	}
-	return err
+	removed := prunePremigration(b.dir, premigrationKeep)
+	log.Printf("снимок перед миграцией: %s — integrity ok, задач %d; старых удалено %d", name, n, removed)
+	return nil
+}
+
+// prunePremigration оставляет keep последних снимков перед миграциями.
+func prunePremigration(dir string, keep int) int {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	var names []string
+	for _, e := range ents {
+		if e.Type().IsRegular() && strings.HasPrefix(e.Name(), premigrationPrefix) && strings.HasSuffix(e.Name(), backupSuffix) {
+			names = append(names, e.Name())
+		}
+	}
+	// Имя: premigration-<вид>-<штамп>.db — сортируем по штампу.
+	stamp := func(n string) string { return n[strings.LastIndex(n[:len(n)-len(backupSuffix)], "-")-8:] }
+	sort.Slice(names, func(i, j int) bool { return stamp(names[i]) < stamp(names[j]) })
+	removed := 0
+	for len(names) > keep {
+		if os.Remove(filepath.Join(dir, names[0])) == nil {
+			removed++
+		}
+		names = names[1:]
+	}
+	return removed
 }
 
 func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) error {
-	if err := os.MkdirAll(b.dir, 0o750); err != nil {
+	n, size, err := vacuumSnapshot(ctx, b.store.db, b.dir, name)
+	if err != nil {
 		return err
 	}
-	final := filepath.Join(b.dir, name)
+	s.Tasks, s.Size = &n, size
+	return nil
+}
+
+// vacuumSnapshot пишет снимок базы db в dir/name: VACUUM INTO во временный
+// файл, проверка, переименование. Существующий файл не перезаписывает.
+func vacuumSnapshot(ctx context.Context, db *sql.DB, dir, name string) (tasks int, size int64, err error) {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return 0, 0, err
+	}
+	final := filepath.Join(dir, name)
 	if _, err := os.Stat(final); err == nil {
-		return fmt.Errorf("%w: %s", errSnapshotExists, name)
+		return 0, 0, fmt.Errorf("%w: %s", errSnapshotExists, name)
 	}
 	tmp := final + backupTemp
 	removeTemp(tmp) // остаток прерванной попытки: VACUUM INTO в существующий файл не пишет
-	if _, err := b.store.db.ExecContext(ctx, `VACUUM INTO `+sqlQuote(tmp)); err != nil {
+	if _, err := db.ExecContext(ctx, `VACUUM INTO `+sqlQuote(tmp)); err != nil {
 		removeTemp(tmp)
-		return fmt.Errorf("VACUUM INTO: %w", err)
+		return 0, 0, fmt.Errorf("VACUUM INTO: %w", err)
 	}
 	n, err := verifySnapshot(ctx, tmp)
 	if err != nil {
 		removeTemp(tmp)
-		return fmt.Errorf("проверка снимка: %w", err)
+		return 0, 0, fmt.Errorf("проверка снимка: %w", err)
 	}
 	if err := os.Rename(tmp, final); err != nil {
 		removeTemp(tmp)
-		return err
+		return 0, 0, err
 	}
-	s.Tasks = &n
 	if fi, err := os.Stat(final); err == nil {
-		s.Size = fi.Size()
+		size = fi.Size()
 	}
-	return nil
+	return n, size, nil
 }
 
 func removeTemp(tmp string) {

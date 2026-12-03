@@ -115,7 +115,8 @@ func TestRESTRoundTrip(t *testing.T) {
 
 func TestPagesRender(t *testing.T) {
 	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Эпик", "status": "in_progress", "description": "**жирный** и `код`, см. #2"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Эпик", "description": "**жирный** и `код`, см. #2"}, 201)
+	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"status": "in_progress"}, 200)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Подзадача <script>", "parent": 1, "estimate": 2, "due": "2020-01-01"}, 201)
 	for _, p := range []string{"/", "/?archived=1&assignee=mine&sort=updated", "/backlog", "/backlog?sort=score&unestimated=1", "/t/1", "/t/2", "/static/app.js", "/static/style.css", "/healthz"} {
 		body := string(call(t, srv, "GET", p, nil, 200))

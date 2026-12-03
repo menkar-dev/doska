@@ -111,6 +111,8 @@ type workflowView struct {
 	Categories []map[string]string `json:"categories"`
 	// Counts — карточек в каждом статусе (по всем проектам процесса); только у одного процесса.
 	Counts map[string]int `json:"counts,omitempty"`
+	// ArchivedCounts — то же в архивных проектах: их карточки миграция не трогает.
+	ArchivedCounts map[string]int `json:"archived_counts,omitempty"`
 }
 
 func viewWorkflow(w *Workflow) workflowView {
@@ -202,7 +204,11 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := viewWorkflow(wf)
-	if v.Counts, err = statusCounts(a.store.db, id); err != nil {
+	if v.Counts, err = statusCounts(a.store.db, id, false); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if v.ArchivedCounts, err = statusCounts(a.store.db, id, true); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -295,8 +301,12 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
-	err := a.store.DeleteLabel(r.Context(), r.PathValue("key"), n, q.Get("author"))
-	reply(w, http.StatusOK, map[string]any{"deleted": r.PathValue("key")}, err)
+	skipped, err := a.store.DeleteLabel(r.Context(), r.PathValue("key"), n, q.Get("author"))
+	out := map[string]any{"deleted": r.PathValue("key"), "skipped_archived": skipped}
+	if skipped > 0 {
+		out["deleted"], out["kept_for_archived"] = "", true
+	}
+	reply(w, http.StatusOK, out, err)
 }
 
 func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {

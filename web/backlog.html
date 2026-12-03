@@ -63,7 +63,7 @@
       <div class="card-head">
         <a class="tid" href="/t/{{.ID}}">#{{.ID}}</a>
         {{template "badges" .}}
-        {{if ne .Status "todo"}}{{template "status-pill" .}}{{end}}
+        {{template "status-pill" .}}
         {{if .Value}}<span class="val" title="Ценность 1–5">ценность {{pts .Value}}</span>{{end}}
         {{if .Score}}<span class="score" title="score = ценность / SP">score {{score .Score}}</span>{{end}}
       </div>

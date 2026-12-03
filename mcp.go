@@ -61,7 +61,7 @@ type createIn struct {
 	Estimate      int      `json:"estimate,omitempty" jsonschema:"оценка в story points: 1, 2, 3, 5, 8 или 13 — ставьте всегда"`
 	EstimateHours float64  `json:"estimate_hours,omitempty" jsonschema:"необязательная оценка в часах"`
 	Value         int      `json:"value,omitempty" jsonschema:"ценность 1–5"`
-	Status        string   `json:"status,omitempty" jsonschema:"ключ статуса из процесса проекта — смотри get_workflow; по умолчанию первый статус бэклога"`
+	Status        string   `json:"status,omitempty" jsonschema:"только статус категории backlog процесса проекта (смотри get_workflow); по умолчанию первый статус бэклога; дальше — update_task"`
 	Assignee      string   `json:"assignee,omitempty" jsonschema:"исполнитель: owner или имя агента"`
 	Tags          []string `json:"tags,omitempty" jsonschema:"метки из list_labels"`
 	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"завести метки, которых нет (иначе — отказ со списком существующих)"`

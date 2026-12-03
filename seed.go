@@ -276,7 +276,7 @@ func runSeed(file, base string, dry bool) error {
 		}
 		var t Task
 		if err := cl.do("POST", "/api/tasks", map[string]any{
-			"title": plan.Title, "description": desc, "status": status, "project": plan.Project,
+			"title": plan.Title, "description": desc, "project": plan.Project,
 			"assignee": plan.Assignee, "refs": row.Refs, "tags": plan.Tags, "author": seedAuthor,
 			"create_labels": true,
 		}, &t); err != nil {
@@ -284,7 +284,11 @@ func runSeed(file, base string, dry bool) error {
 		}
 		ids[key] = t.ID
 		created++
+		// Создаётся задача только в бэклоге; статус из файла — обычным переходом.
 		patch := map[string]any{"priority": plan.Prio, "value": plan.Value, "author": seedAuthor, "reason": "оценка агента"}
+		if status != "" && status != t.Status {
+			patch["status"] = status
+		}
 		note := fmt.Sprintf("Оценка агента при импорте: %s", plan.Prio)
 		if plan.Points > 0 {
 			patch["estimate"] = plan.Points

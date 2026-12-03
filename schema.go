@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
+	"time"
 )
 
 // migration — шаг схемы. fkOff — шаг пересобирает таблицы, на которые
@@ -248,6 +250,14 @@ var migrations = []migration{
 	LEFT JOIN projects p ON p.key = t.project
 	JOIN workflows w ON w.id = COALESCE(p.workflow_id, (SELECT id FROM workflows WHERE is_default = 1))
 	LEFT JOIN workflow_statuses ws ON ws.workflow_id = w.id AND ws.key = t.status;`},
+
+	// №4: сессии интерфейса — чтобы выход отзывал cookie, а не только стирал её
+	// в одном браузере (sessions.go).
+	{sql: `CREATE TABLE sessions (
+		id         TEXT PRIMARY KEY CHECK (length(id) = 32),
+		created_at TEXT NOT NULL,
+		expires_at TEXT NOT NULL
+	);`},
 }
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не
@@ -258,25 +268,101 @@ func (s *Store) migrate() error {
 	ctx := context.Background()
 	// Своё соединение на всю миграцию: PRAGMA foreign_keys действует на
 	// соединение, и с выключенными ключами оно не должно уйти в общий пул.
-	conn, err := s.db.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
 	var v int
-	if err := conn.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&v); err != nil {
+	if err := s.db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&v); err != nil {
 		return err
 	}
 	if v > len(migrations) {
 		return fmt.Errorf("%w: user_version %d, а этот бинарь знает схемы до №%d — "+
 			"обновите taskboard или восстановите базу из снимка этой версии", ErrNewerSchema, v, len(migrations))
 	}
+	// Перед миграцией существующей базы — проверенный снимок файла: если
+	// миграция или подготовка данных окажутся не тем, есть куда вернуться.
+	// Пустая база (v = 0) снимка не требует.
+	if v > 0 && v < len(migrations) && s.schemaBackupDir != "" {
+		name := fmt.Sprintf("%sschema-v%d-%s%s", premigrationPrefix, v, time.Now().Format(premigrationStamp), backupSuffix)
+		n, _, err := vacuumSnapshot(ctx, s.db, s.schemaBackupDir, name)
+		if err != nil {
+			return fmt.Errorf("снимок перед миграцией схемы не удался, база не тронута: %w", err)
+		}
+		log.Printf("снимок перед миграцией схемы v%d → v%d: %s, задач %d", v, len(migrations), name, n)
+	}
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
 	for i := v; i < len(migrations); i++ {
+		if err := preflight(ctx, conn, i); err != nil {
+			return fmt.Errorf("подготовка данных к №%d: %w", i+1, err)
+		}
 		if err := applyMigration(ctx, conn, i, migrations[i]); err != nil {
 			return fmt.Errorf("№%d: %w", i+1, err)
 		}
 	}
 	return nil
+}
+
+// fixup — правка данных, которые новая схема иначе не приняла бы.
+type fixup struct{ what, sql string }
+
+// fixups[i] — правки перед миграцией №i+1: CHECK новой схемы ложатся на
+// данные, записанные без них (руками, старым бинарём). Каждая правка мягкая —
+// обрезать, снять необязательное, поставить значение по умолчанию — и
+// пишется в лог со счётом строк. Исходные данные остаются в снимке выше.
+var fixups = map[int][]fixup{
+	1: { // перед №2: CHECK на задачи, связи, журнал, теги
+		{"пустой заголовок → «(без заголовка)»", `UPDATE tasks SET title = '(без заголовка)' WHERE length(trim(title)) = 0`},
+		{"заголовок длиннее 200 символов обрезан", `UPDATE tasks SET title = substr(trim(title), 1, 200) WHERE length(trim(title)) > 200`},
+		{"описание больше 64 КБ обрезано", `UPDATE tasks SET description = substr(description, 1, 16000) WHERE length(CAST(description AS BLOB)) > 65536`},
+		{"ссылки больше 64 КБ обрезаны", `UPDATE tasks SET refs = substr(refs, 1, 16000) WHERE length(CAST(refs AS BLOB)) > 65536`},
+		{"пустой статус → todo", `UPDATE tasks SET status = 'todo' WHERE status = ''`},
+		{"приоритет вне 0–3 → P2", `UPDATE tasks SET priority = 2 WHERE priority NOT BETWEEN 0 AND 3`},
+		{"неверная дата срока снята", `UPDATE tasks SET due = NULL WHERE due IS NOT NULL AND date(due) IS NOT due`},
+		{"оценка вне шкалы снята", `UPDATE tasks SET points = NULL WHERE points IS NOT NULL AND points NOT IN (1, 2, 3, 5, 8, 13)`},
+		{"часы ≤ 0 сняты", `UPDATE tasks SET hours = NULL WHERE hours IS NOT NULL AND hours <= 0`},
+		{"ценность вне 1–5 снята", `UPDATE tasks SET value = NULL WHERE value IS NOT NULL AND value NOT BETWEEN 1 AND 5`},
+		{"неверный ранг → в конец бэклога", `UPDATE tasks SET rank = 'zzzz' || lower(hex(id)) || '1'
+			WHERE rank = '' OR rank GLOB '*0' OR rank GLOB '*[^0-9a-z]*'`},
+		{"связи неизвестного вида удалены", `DELETE FROM task_links WHERE kind NOT IN ('blocks', 'parent', 'relates_to', 'duplicates')`},
+		{"зеркальные дубли relates_to удалены", `DELETE FROM task_links WHERE kind = 'relates_to' AND src > dst
+			AND EXISTS (SELECT 1 FROM task_links o WHERE o.kind = 'relates_to' AND o.src = task_links.dst AND o.dst = task_links.src)`},
+		{"relates_to развёрнуты в src < dst", `UPDATE task_links SET src = dst, dst = src WHERE kind = 'relates_to' AND src > dst`},
+		{"записи журнала неизвестного вида → событие", `UPDATE entries SET kind = 'event' WHERE kind NOT IN ('comment', 'event')`},
+		{"записи журнала без автора → «неизвестно»", `UPDATE entries SET author = 'неизвестно' WHERE author = ''`},
+		{"пустые теги удалены", `DELETE FROM task_tags WHERE trim(tag) = ''`},
+	},
+	2: { // перед №3: проекты и метки становятся сущностями с ограничениями
+		{"проект из одних пробелов → без проекта", `UPDATE tasks SET project = '' WHERE project <> '' AND trim(project) = ''`},
+		{"проект длиннее 60 символов обрезан", `UPDATE tasks SET project = rtrim(substr(trim(project), 1, 60)) WHERE length(trim(project)) > 60`},
+		{"пробелы вокруг проекта убраны", `UPDATE tasks SET project = trim(project) WHERE project <> trim(project)`},
+		{"пустые теги удалены", `DELETE FROM task_tags WHERE trim(tag) = ''`},
+		{"длинные теги обрезаны до 60 символов", `UPDATE OR IGNORE task_tags SET tag = rtrim(substr(trim(tag), 1, 60)) WHERE length(tag) > 60 OR tag <> trim(tag)`},
+		{"дубли обрезанных тегов удалены", `DELETE FROM task_tags WHERE length(tag) > 60 OR tag <> trim(tag)`},
+	},
+}
+
+// preflight применяет fixups[i] одной транзакцией и пишет в лог, что поправлено.
+func preflight(ctx context.Context, conn *sql.Conn, i int) error {
+	fs := fixups[i]
+	if len(fs) == 0 {
+		return nil
+	}
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, f := range fs {
+		res, err := tx.ExecContext(ctx, f.sql)
+		if err != nil {
+			return fmt.Errorf("%s: %w", f.what, err)
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			log.Printf("миграция №%d, подготовка данных: %s — строк: %d", i+1, f.what, n)
+		}
+	}
+	return tx.Commit()
 }
 
 func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (err error) {
