@@ -27,7 +27,7 @@
 {{with .Active}}
 <article class="sprint active" data-sprint="{{.Sprint.ID}}">
   <header>
-    <h2>{{.Sprint.Name}} <span class="chip ok">идёт</span> <span class="chip">{{date .Sprint.StartDate}} — {{date .Sprint.EndDate}}{{with .Sprint.DaysLeft}}{{$d := num .}} · {{if lt $d 0}}просрочен на {{neg $d}} дн.{{else}}осталось {{$d}} дн.{{end}}{{end}}</span></h2>
+    <h2>{{.Sprint.Name}}{{if not $ro}} <button class="link small" data-sprint-rename="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" title="Переименовать спринт" aria-label="Переименовать спринт {{.Sprint.Name}}">✎</button>{{end}} <span class="chip ok">идёт</span> <span class="chip">{{date .Sprint.StartDate}} — {{date .Sprint.EndDate}}{{with .Sprint.DaysLeft}}{{$d := num .}} · {{if lt $d 0}}просрочен на {{neg $d}} дн.{{else}}осталось {{$d}} дн.{{end}}{{end}}</span></h2>
     {{if .Sprint.Goal}}<p class="goal">Цель: {{.Sprint.Goal}}</p>{{end}}
     <div class="progress wide">
       <span class="bar"><i style="width:{{.Sprint.Percent}}%"></i></span>
@@ -64,7 +64,7 @@
 {{range .Planned}}{{$sp := .Sprint}}
 <article class="sprint" data-sprint="{{$sp.ID}}">
   <header>
-    <h2>{{$sp.Name}} <span class="chip">запланирован{{if $sp.StartDate}} · {{date $sp.StartDate}}{{end}}{{if $sp.EndDate}} — {{date $sp.EndDate}}{{end}}</span></h2>
+    <h2>{{$sp.Name}}{{if not $ro}} <button class="link small" data-sprint-rename="{{$sp.ID}}" data-name="{{$sp.Name}}" title="Переименовать спринт" aria-label="Переименовать спринт {{$sp.Name}}">✎</button>{{end}} <span class="chip">запланирован{{if $sp.StartDate}} · {{date $sp.StartDate}}{{end}}{{if $sp.EndDate}} — {{date $sp.EndDate}}{{end}}</span></h2>
     {{if $sp.Goal}}<p class="goal">Цель: {{$sp.Goal}}</p>{{end}}
     <div class="progress wide{{if $sp.Over}} over{{end}}" title="Запланировано SP против ёмкости">
       {{with $sp.Capacity}}<span class="bar"><i style="width:{{pct $sp.Points .}}%"></i></span>{{end}}

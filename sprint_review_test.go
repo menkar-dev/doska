@@ -76,3 +76,30 @@ func TestSprintReviewFixes(t *testing.T) {
 		t.Fatalf("закрытый: сделано %d из %d, ждали 5 из 8", closed.DonePoints, closed.Points)
 	}
 }
+
+// BOARD-33: имя спринта правится из заголовка; BOARD-32: приоритет — в шапке задачи.
+func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
+	srv, st := newSecureServer(t)
+	ctx := context.Background()
+	must(t, errOnly(st.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"})))
+	sp, err := st.CreateSprint(ctx, "infra", SprintInput{Name: ptr("Первый"), Author: "test"})
+	must(t, err)
+	ck := login(t, srv)
+	_, page := do(t, "GET", srv.URL+"/sprints?project=infra", "", withCk(ck))
+	if !strings.Contains(page, fmt.Sprintf(`data-sprint-rename="%d" data-name="Первый"`, sp.ID)) {
+		t.Fatal("в заголовке запланированного спринта нет переименования")
+	}
+	_, err = st.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})
+	must(t, err)
+	_, page = do(t, "GET", srv.URL+"/sprints?project=infra", "", withCk(ck))
+	if !strings.Contains(page, fmt.Sprintf(`data-sprint-rename="%d"`, sp.ID)) {
+		t.Fatal("в заголовке идущего спринта нет переименования")
+	}
+	id := mk(t, st, "задача", func(n *NewTask) { n.Project = "infra"; n.Priority = "P1" })
+	_, page = do(t, "GET", fmt.Sprintf("%s/t/%d", srv.URL, id), "", withCk(ck))
+	head := page[strings.Index(page, `class="card-head big"`):]
+	head = head[:strings.Index(head, "</div>")]
+	if !strings.Contains(head, fmt.Sprintf(`data-priority-of="%d"`, id)) || !strings.Contains(head, "<option selected>P1</option>") {
+		t.Fatal("приоритета нет в шапке задачи")
+	}
+}
