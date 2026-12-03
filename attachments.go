@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -31,6 +32,8 @@ type Files struct {
 	// Keep — сколько хранить файл, на который больше нет строк: не меньше
 	// срока резервных копий, иначе восстановленная база не нашла бы файлов.
 	Keep time.Duration
+	// Oldest — время самого старого суточного снимка базы (Backups.Oldest).
+	Oldest func() time.Time
 }
 
 func NewFiles(dir string, max int64, keep time.Duration) (*Files, error) {
@@ -323,10 +326,30 @@ func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, a
 	return nil
 }
 
-// GCFiles — удалить файлы, на которые нет строк. Удалённые вложения (их
-// хэш в attachment_orphans) ждут Files.Keep — срок резервных копий;
-// сироты упавших загрузок (строки так и не было) — grace: моложе может быть
-// загрузка, чья транзакция ещё идёт.
+// contentName — имя файла содержимого: SHA-256 в hex. Уборка трогает только
+// такие файлы и свои недописанные .upload-*: чужое в каталоге не её дело.
+var contentName = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// keep — сколько держать файл без строки: не меньше Keep и не меньше, чем
+// живёт самый старый суточный снимок базы (Oldest), — восстановленная из
+// любого снимка база найдёт свои файлы.
+func (f *Files) keep() time.Duration {
+	k := f.Keep
+	if f.Oldest != nil {
+		if o := f.Oldest(); !o.IsZero() {
+			if d := time.Since(o) + 24*time.Hour; d > k {
+				k = d
+			}
+		}
+	}
+	return k
+}
+
+// GCFiles — удалить файлы содержимого, на которые нет строк, когда им больше
+// keep(): возраст — от последнего изменения файла или от удаления вложения
+// (attachment_orphans), что позже. Так и база, восстановленная из старого
+// снимка, не сотрёт файлы, загруженные после него, — они моложе срока.
+// Недописанные загрузки (.upload-*) уходят через grace.
 func (s *Store) GCFiles(grace time.Duration) (int, error) {
 	if s.Files == nil {
 		return 0, nil
@@ -338,10 +361,16 @@ func (s *Store) GCFiles(grace time.Duration) (int, error) {
 	}
 	for rows.Next() {
 		var h string
-		rows.Scan(&h)
+		if err := rows.Scan(&h); err != nil {
+			rows.Close()
+			return 0, err
+		}
 		used[h] = true
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	orphanSince := map[string]time.Time{}
 	rows, err = s.db.Query(`SELECT sha256, since FROM attachment_orphans`)
 	if err != nil {
@@ -349,33 +378,146 @@ func (s *Store) GCFiles(grace time.Duration) (int, error) {
 	}
 	for rows.Next() {
 		var h, since string
-		rows.Scan(&h, &since)
+		if err := rows.Scan(&h, &since); err != nil {
+			rows.Close()
+			return 0, err
+		}
 		at, _ := time.Parse(timeLayout, since)
 		orphanSince[h] = at
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
 	ents, err := os.ReadDir(s.Files.Dir)
 	if err != nil {
 		return 0, err
 	}
+	keep := s.Files.keep()
 	n := 0
 	for _, e := range ents {
-		if e.IsDir() || used[e.Name()] {
+		name := e.Name()
+		if !e.Type().IsRegular() {
 			continue
 		}
 		info, err := e.Info()
-		if err != nil || time.Since(info.ModTime()) < grace {
+		if err != nil {
 			continue
 		}
-		if since, deleted := orphanSince[e.Name()]; deleted && time.Since(since) < s.Files.Keep {
+		age := time.Since(info.ModTime())
+		switch {
+		case strings.HasPrefix(name, ".upload-"):
+			if age < grace {
+				continue
+			}
+		case contentName.MatchString(name) && !used[name]:
+			if since, ok := orphanSince[name]; ok && time.Since(since) < age {
+				age = time.Since(since)
+			}
+			if age < keep || age < grace {
+				continue
+			}
+		default:
 			continue
 		}
-		if os.Remove(filepath.Join(s.Files.Dir, e.Name())) == nil {
+		if os.Remove(filepath.Join(s.Files.Dir, name)) == nil {
 			n++
 			s.mu.Lock()
-			s.db.Exec(`DELETE FROM attachment_orphans WHERE sha256 = ?`, e.Name())
+			s.db.Exec(`DELETE FROM attachment_orphans WHERE sha256 = ?`, name)
 			s.mu.Unlock()
 		}
 	}
 	return n, nil
+}
+
+// CheckAttachDir — каталог вложений не совпадает с каталогом базы или копий и
+// не содержит их: уборка и снимки не должны видеть чужие файлы.
+func CheckAttachDir(attach string, others ...string) error {
+	a, err := filepath.Abs(attach)
+	if err != nil {
+		return err
+	}
+	for _, o := range others {
+		b, err := filepath.Abs(o)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(a, b)
+		if err == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))) {
+			return fmt.Errorf("ATTACH_DIR=%s совпадает с %s или содержит его — нужен отдельный каталог (по умолчанию attachments/ рядом с базой)", attach, o)
+		}
+	}
+	return nil
+}
+
+// linkSnapshot — файлы, на которые ссылается снимок базы snap, жёсткими
+// ссылками в каталог dst (на другом томе — копией). Файлы содержимого не
+// меняются никогда, так что ссылка — полноценная копия без лишнего места.
+func (f *Files) linkSnapshot(ctx context.Context, snap, dst string) (int, []string, error) {
+	db, err := sql.Open("sqlite", "file:"+snap+"?mode=ro")
+	if err != nil {
+		return 0, nil, err
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(ctx, `SELECT DISTINCT sha256 FROM attachments`)
+	if err != nil {
+		return 0, nil, err
+	}
+	var sums []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			rows.Close()
+			return 0, nil, err
+		}
+		sums = append(sums, h)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, nil, err
+	}
+	if err := os.MkdirAll(dst, 0o750); err != nil {
+		return 0, nil, err
+	}
+	n := 0
+	var missing []string
+	for _, h := range sums {
+		if !contentName.MatchString(h) {
+			continue
+		}
+		src, to := filepath.Join(f.Dir, h), filepath.Join(dst, h)
+		if err := os.Link(src, to); err != nil {
+			if os.IsNotExist(err) {
+				missing = append(missing, h)
+				continue
+			}
+			if err := copyFile(src, to); err != nil {
+				if os.IsNotExist(err) {
+					missing = append(missing, h)
+					continue
+				}
+				return n, missing, err
+			}
+		}
+		n++
+	}
+	return n, missing, nil
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(dst)
+		return err
+	}
+	return out.Close()
 }
