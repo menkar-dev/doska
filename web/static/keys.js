@@ -14,6 +14,16 @@
   let pendingG = 0;
   let cur = -1;
 
+  // keyOf — клавиша по физическому месту (e.code): на русской раскладке «о»
+  // — это та же клавиша, что «j», и сочетания работают без переключения.
+  // Синтетические события без code — по e.key.
+  function keyOf(e) {
+    const m = /^Key([A-Z])$/.exec(e.code || "");
+    if (m) return m[1].toLowerCase();
+    if (e.code === "Slash") return e.shiftKey ? "?" : "/";
+    return e.key;
+  }
+
   const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   // Проект из адреса сохраняется при переходе: g r на странице проекта — его релизы.
   const withProject = (path) => {
@@ -85,15 +95,19 @@
       return;
     }
     if (typing(e.target)) return;
+    // На ссылке, кнопке или раскрывашке Enter и пробел — их собственные:
+    // не перехватываем ничего, пока фокус на них.
+    if (e.target.closest && e.target.closest("a, button, summary")) return;
+    const key = keyOf(e);
     if (pendingG && Date.now() - pendingG < 1500) {
       pendingG = 0;
-      const go = GO[e.key];
+      const go = GO[key];
       if (go) { e.preventDefault(); location.href = withProject(go[0]); }
       return;
     }
     pendingG = 0;
     const list = () => items();
-    switch (e.key) {
+    switch (key) {
       case "?": e.preventDefault(); help(); return;
       case "g": pendingG = Date.now(); return;
       case "/": {
