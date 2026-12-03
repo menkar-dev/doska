@@ -611,6 +611,11 @@ var migrations = []migration{
 		WHEN NEW.status IS NOT OLD.status OR NEW.project IS NOT OLD.project OR NEW.points IS NOT OLD.points BEGIN
 		UPDATE flow_rev SET n = n + 1;
 	END;`},
+
+	// №21: объём закрытого спринта на момент завершения. Незакрытые задачи
+	// уезжают из спринта до заморозки состава, и без этого «сделано N из M»
+	// у закрытого спринта всегда выходило «N из N».
+	{sql: `ALTER TABLE sprints ADD COLUMN scope_points INTEGER CHECK (scope_points IS NULL OR scope_points >= 0);`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.

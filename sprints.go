@@ -58,7 +58,7 @@ func (sp *Sprint) Percent() int {
 }
 
 // Состав спринта — sprint_members: у закрытого замороженный (sprint_tasks), у остальных — tasks.sprint.
-const sprintCols = `s.id, s.project, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed,
+const sprintCols = `s.id, s.project, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
 	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled'),
 	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category = 'done'),
 	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled'),
@@ -80,10 +80,14 @@ func (s *Store) scanSprints(q querier, where string, args ...any) ([]*Sprint, er
 	for rows.Next() {
 		var sp Sprint
 		var start, end, at, done sql.NullString
-		var capa, comm sql.NullInt64
-		if err := rows.Scan(&sp.ID, &sp.Project, &sp.Name, &sp.Goal, &sp.State, &start, &end, &capa, &at, &done, &comm,
+		var capa, comm, scope sql.NullInt64
+		if err := rows.Scan(&sp.ID, &sp.Project, &sp.Name, &sp.Goal, &sp.State, &start, &end, &capa, &at, &done, &comm, &scope,
 			&sp.Tasks, &sp.Done, &sp.Points, &sp.DonePoints, &sp.Unestimated); err != nil {
 			return nil, err
+		}
+		if sp.State == "closed" && scope.Valid {
+			// Объём закрытого — каким он был при завершении, вместе с уехавшим хвостом.
+			sp.Points = int(scope.Int64)
 		}
 		sp.StartDate, sp.EndDate, sp.StartedAt, sp.CompletedAt = start.String, end.String, at.String, done.String
 		if capa.Valid {
@@ -155,13 +159,16 @@ type SprintInput struct {
 	Author    string  `json:"author"`
 }
 
+// sprintNameMax — предел имени спринта, как в CHECK таблицы sprints.
+const sprintNameMax = 60
+
 func checkSprintName(v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return "", invalid("пустое имя спринта")
 	}
-	if n := utf8.RuneCountInString(v); n > 60 {
-		return "", invalid("имя спринта %d символов: не длиннее 60", n)
+	if n := utf8.RuneCountInString(v); n > sprintNameMax {
+		return "", invalid("имя спринта %d символов: не длиннее %d", n, sprintNameMax)
 	}
 	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
 		return "", invalid("имя спринта %q — одни цифры: добавьте слово (Спринт %s)", v, strings.TrimPrefix(v, "#"))
@@ -304,6 +311,16 @@ func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sp
 			return err
 		}
 		old := sp.Name
+		// У идущего спринта начало — факт, а конец — обязателен: иначе
+		// burndown начинался бы в будущем или схлопывался в один день.
+		if sp.State == "active" {
+			if in.StartDate != nil && strings.TrimSpace(*in.StartDate) != sp.StartDate {
+				return invalid("спринт «%s» идёт с %s: начало идущего спринта не меняют", sp.Name, sp.StartDate)
+			}
+			if in.EndDate != nil && strings.TrimSpace(*in.EndDate) == "" {
+				return invalid("у идущего спринта «%s» конец обязателен — его можно сдвинуть, но не снять", sp.Name)
+			}
+		}
 		ch, err := sprintChanges(sp, in)
 		if err != nil {
 			return err
@@ -453,14 +470,25 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 					return invalid("в проекте %q нет запланированного спринта: move_to=new — завести, backlog — в бэклог", sp.Project)
 				}
 			case "new":
-				name := sp.Name + " (продолжение)"
+				// Основа имени укорачивается: «<имя> (продолжение N)» обязано
+				// влезть в 60 символов, иначе CHECK базы давал 500.
+				base := sp.Name
+				if r := []rune(base); len(r) > sprintNameMax-len([]rune(" (продолжение 999)")) {
+					base = strings.TrimSpace(string(r[:sprintNameMax-len([]rune(" (продолжение 999)"))-1])) + "…"
+				}
+				name := base + " (продолжение)"
 				for i := 2; ; i++ {
 					var n int
-					tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ? AND name = ?`, sp.Project, name).Scan(&n)
+					if err := tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ? AND name = ?`, sp.Project, name).Scan(&n); err != nil {
+						return err
+					}
 					if n == 0 {
 						break
 					}
-					name = fmt.Sprintf("%s (продолжение %d)", sp.Name, i)
+					name = fmt.Sprintf("%s (продолжение %d)", base, i)
+				}
+				if _, err := checkSprintName(name); err != nil {
+					return err
 				}
 				r, err := tx.Exec(`INSERT INTO sprints(project, name, goal, capacity, created_at) VALUES (?,?,?,?,?)`,
 					sp.Project, name, sp.Goal, sp.Capacity, s.stamp())
@@ -514,7 +542,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 			WHERE t.sprint = ?`, id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`UPDATE sprints SET state = 'closed', completed_at = ? WHERE id = ?`, s.stamp(), id); err != nil {
+		if _, err := tx.Exec(`UPDATE sprints SET state = 'closed', completed_at = ?, scope_points = ? WHERE id = ?`, s.stamp(), sp.Points, id); err != nil {
 			return err
 		}
 		committed := 0
