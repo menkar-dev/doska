@@ -21,6 +21,16 @@ var funcs = template.FuncMap{
 	"catLabel":  categoryLabel,
 	"typeLabel": typeLabel,
 	"neg":       func(n int) int { return -n },
+	"fh":        func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
+	"dur":       fmtHours,
+	"mins":      fmtMinutes,
+	"today":     func() string { return time.Now().Format(dateLayout) },
+	"deref64": func(p *float64) float64 {
+		if p == nil {
+			return 0
+		}
+		return *p
+	},
 	"deref": func(p *int64) int64 {
 		if p == nil {
 			return 0

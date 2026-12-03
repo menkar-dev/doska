@@ -88,6 +88,11 @@ type Task struct {
 	SprintID    *int64 `json:"sprint_id,omitempty"`
 	SprintName  string `json:"sprint,omitempty"`
 	SprintState string `json:"sprint_state,omitempty"`
+	// Учёт времени: явный остаток (nil — оценка минус потрачено) и потрачено по журналу работ.
+	Remaining *float64 `json:"-"`
+	Spent     float64  `json:"spent_hours"`
+	// RemainingHours — остаток для показа: явный или вычисленный.
+	RemainingHours *float64 `json:"remaining_hours,omitempty"`
 
 	PriorityLabel string   `json:"priority_label"`
 	Score         *float64 `json:"score,omitempty"` // value / estimate — подсказка, не порядок
@@ -164,6 +169,8 @@ type TaskDetail struct {
 	Log       []Entry   `json:"log"`
 	// Allowed — куда можно перевести задачу из текущего статуса.
 	Allowed []WStatus `json:"allowed_statuses"`
+	// Worklog — журнал работ, свежие сверху.
+	Worklog []*Worklog `json:"worklog"`
 }
 
 type Store struct {
@@ -510,7 +517,8 @@ const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN vers
 const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
-	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, '')`
+	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
+	t.remaining, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id)`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -520,11 +528,13 @@ func scanTask(r scanner) (*Task, error) {
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
 	var seq, fixv, spr sql.NullInt64
+	var remaining sql.NullFloat64
+	var spentMin int
 	var prefix string
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &spentMin); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
@@ -540,6 +550,11 @@ func scanTask(r scanner) (*Task, error) {
 		v := spr.Int64
 		t.SprintID = &v
 	}
+	if remaining.Valid {
+		v := remaining.Float64
+		t.Remaining = &v
+	}
+	t.Spent = round2(float64(spentMin) / 60)
 	t.Due, t.DoneAt = due.String, doneAt.String
 	if points.Valid {
 		p := int(points.Int64)
@@ -553,6 +568,7 @@ func scanTask(r scanner) (*Task, error) {
 		v := int(value.Int64)
 		t.Value = &v
 	}
+	t.RemainingHours = effectiveRemaining(&t)
 	return &t, nil
 }
 
@@ -725,6 +741,9 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if d.Worklog, err = s.scanWorklogs(s.db, `task_id = ?`, id); err != nil {
 		return nil, err
 	}
 	rows, err = s.db.QueryContext(ctx, `SELECT id, kind, author, text, at FROM entries WHERE task_id = ? ORDER BY id`, id)
@@ -997,8 +1016,9 @@ func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
 // ценность или часы — 0; срок — пустая строка.
 type Patch struct {
 	Type        *string   `json:"type"`
-	FixVersion  *string   `json:"fix_version"` // номер или имя версии проекта; "" или "none" — снять
-	Sprint      *string   `json:"sprint"`      // номер, имя или active; "" или "backlog" — убрать из спринта
+	FixVersion  *string   `json:"fix_version"`     // номер или имя версии проекта; "" или "none" — снять
+	Sprint      *string   `json:"sprint"`          // номер, имя или active; "" или "backlog" — убрать из спринта
+	Remaining   *float64  `json:"remaining_hours"` // остаток, ч; 0 — ничего не осталось; пустая строка — снять (считать от оценки)
 	Title       *string   `json:"title"`
 	Description *string   `json:"description"`
 	Status      *string   `json:"status"`
@@ -1034,6 +1054,14 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 		if v, ok := raw[k]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
 			raw[k] = json.RawMessage(strconv.Quote(string(v)))
 		}
+	}
+	if v, ok := raw["remaining_hours"]; ok && len(v) > 1 && v[0] == '"' {
+		var str string
+		json.Unmarshal(v, &str)
+		if str = strings.TrimSpace(strings.ReplaceAll(str, ",", ".")); str == "" {
+			str = "-1" // снять явный остаток
+		}
+		raw["remaining_hours"] = json.RawMessage(str)
 	}
 	for _, k := range []string{"estimate", "value", "estimate_hours"} {
 		if v, ok := raw[k]; ok && len(v) > 1 && v[0] == '"' {
@@ -1200,6 +1228,23 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		if f(v) != f(cur.Hours) {
 			change("Оценка, ч", f(cur.Hours), f(v))
 			next.Hours = v
+		}
+	}
+	if p.Remaining != nil {
+		var v *float64
+		if *p.Remaining >= 0 {
+			r := round2(*p.Remaining)
+			v = &r
+		}
+		f := func(h *float64) string {
+			if h == nil {
+				return "—"
+			}
+			return strconv.FormatFloat(*h, 'f', -1, 64)
+		}
+		if f(v) != f(cur.Remaining) {
+			change("Остаток, ч", f(cur.Remaining), f(v))
+			next.Remaining = v
 		}
 	}
 	if p.Value != nil {
@@ -1385,10 +1430,10 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			doneAt = next.DoneAt
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
-			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=? WHERE id=?`,
+			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining=? WHERE id=?`,
 			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
-			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, id); err != nil {
+			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.Remaining, id); err != nil {
 			return err
 		}
 		if typeChanged {
