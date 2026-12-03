@@ -35,14 +35,16 @@ const (
 // время последнего удачного снимка (при ошибке он показывает, насколько всё
 // плохо).
 type BackupStatus struct {
-	File   string `json:"file"`
-	At     string `json:"at"`
-	OK     bool   `json:"ok"`
-	Error  string `json:"error,omitempty"`
-	Tasks  *int   `json:"tasks,omitempty"` // нет у снимков прошлых запусков
-	Size   int64  `json:"size,omitempty"`
-	Kept   int    `json:"kept"`
-	LastOK string `json:"last_ok,omitempty"`
+	File  string `json:"file"`
+	At    string `json:"at"`
+	OK    bool   `json:"ok"`
+	Error string `json:"error,omitempty"`
+	Tasks *int   `json:"tasks,omitempty"` // нет у снимков прошлых запусков
+	Size  int64  `json:"size,omitempty"`
+	Kept  int    `json:"kept"`
+	// AttachFiles — файлов вложений рядом со снимком (каталог taskboard-….files).
+	AttachFiles *int   `json:"attach_files,omitempty"`
+	LastOK      string `json:"last_ok,omitempty"`
 }
 
 // When — время попытки для подвала страницы.
@@ -147,8 +149,12 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 	if written {
 		var removed int
 		removed, err = b.rotate(s)
-		log.Printf("резервная копия: %s — integrity ok, задач %d, %d КБ; хранится %d, удалено старых %d",
-			name, *s.Tasks, (s.Size+1023)/1024, s.Kept, removed)
+		files := ""
+		if s.AttachFiles != nil {
+			files = fmt.Sprintf(", файлов вложений %d", *s.AttachFiles)
+		}
+		log.Printf("резервная копия: %s — integrity ok, задач %d, %d КБ%s; хранится %d, удалено старых %d",
+			name, *s.Tasks, (s.Size+1023)/1024, files, s.Kept, removed)
 	}
 
 	b.mu.Lock()
@@ -231,7 +237,43 @@ func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) er
 		return err
 	}
 	s.Tasks, s.Size = &n, size
+	if f := b.store.Files; f != nil {
+		// Вложения — жёсткими ссылками рядом со снимком: тот же том, место не
+		// растёт, а снимок восстанавливается вместе со своими файлами.
+		files, missing, err := f.linkSnapshot(ctx, filepath.Join(b.dir, name), filepath.Join(b.dir, filesDir(name)))
+		if err != nil {
+			return fmt.Errorf("вложения к снимку: %w", err)
+		}
+		if len(missing) > 0 {
+			log.Printf("резервная копия %s: в каталоге вложений нет %d файлов, на которые ссылается база: %s", name, len(missing), strings.Join(missing, ", "))
+		}
+		s.AttachFiles = &files
+	}
 	return nil
+}
+
+// filesDir — каталог вложений снимка: taskboard-<штамп>.files.
+func filesDir(snapshot string) string { return strings.TrimSuffix(snapshot, backupSuffix) + ".files" }
+
+// Oldest — время самого старого снимка: суточного или перед миграцией
+// (нулевое — снимков нет). Пока снимок лежит, уборка вложений держит файлы,
+// на которые он может сослаться: снимки перед миграцией своих каталогов
+// файлов не несут, им хватает живого каталога.
+func (b *Backups) Oldest() time.Time {
+	var oldest time.Time
+	if names, err := b.list(); err == nil && len(names) > 0 {
+		oldest, _ = snapshotTime(names[0])
+	}
+	ents, _ := os.ReadDir(b.dir)
+	for _, e := range ents {
+		if !e.Type().IsRegular() || !strings.HasPrefix(e.Name(), premigrationPrefix) || !strings.HasSuffix(e.Name(), backupSuffix) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil && (oldest.IsZero() || fi.ModTime().Before(oldest)) {
+			oldest = fi.ModTime()
+		}
+	}
+	return oldest
 }
 
 // vacuumSnapshot пишет снимок базы db в dir/name: VACUUM INTO во временный
@@ -330,6 +372,7 @@ func (b *Backups) rotate(s *BackupStatus) (int, error) {
 			s.Kept = len(names)
 			return removed, fmt.Errorf("ротация: %w", err)
 		}
+		os.RemoveAll(filepath.Join(b.dir, filesDir(names[0])))
 		names = names[1:]
 		removed++
 	}

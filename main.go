@@ -172,16 +172,20 @@ func main() {
 	if err != nil || totalMB < 0 {
 		log.Fatalf("ATTACH_TOTAL_MB=%q: ожидается число мегабайт (0 — без предела)", os.Getenv("ATTACH_TOTAL_MB"))
 	}
+	if err := CheckAttachDir(attachDir, filepath.Dir(dbPath), backupDir); err != nil {
+		log.Fatal(err)
+	}
 	if st.Files, err = NewFiles(attachDir, int64(attachMB)<<20, time.Duration(keep+1)*24*time.Hour); err != nil {
 		log.Fatalf("каталог вложений %s: %v", attachDir, err)
 	}
 	st.Files.Total = int64(totalMB) << 20
+	bk := NewBackups(st, backupDir, keep)
+	st.Files.Oldest = bk.Oldest
 	if n, err := st.GCFiles(time.Hour); err != nil {
 		log.Printf("уборка вложений: %v", err)
 	} else {
-		log.Printf("вложения: %s, до %d МБ на файл; убрано осиротевших: %d", attachDir, attachMB, n)
+		log.Printf("вложения: %s, до %d МБ на файл, всего до %d МБ; убрано осиротевших: %d", attachDir, attachMB, totalMB, n)
 	}
-	bk := NewBackups(st, backupDir, keep)
 	h, err := newHandler(st, bk, cfg)
 	if err != nil {
 		log.Fatal(err)
