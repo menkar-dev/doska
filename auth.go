@@ -10,6 +10,8 @@ package main
 //	requireJSON      запись под /api только с Content-Type: application/json;
 //	requireAuth      токен на /api и /mcp, сессия (cookie) для страниц и /api;
 //	                 неудачные попытки ограничены ведром жетонов на адрес;
+//	oneAuthor        автор записи — из одного места: ?author= и author в теле
+//	                 сводятся в адрес, расходятся — 400;
 //	ownerGuard       по токену нельзя подписаться владельцем.
 //
 // /healthz открыт всем слоям: его дёргает HEALTHCHECK контейнера изнутри,
@@ -288,32 +290,57 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
 		author := r.URL.Query().Get("author")
-		// Тело загрузки вложения — сам файл, а не JSON, какой бы Content-Type
-		// ни прислали: автора берём только из ?author=, тело не трогаем (иначе
-		// и подмена автора из «JSON», и файл, обрезанный до 1 МБ).
-		if r.Body != nil && isJSON(r) && !isUpload(r) {
-			b, err := io.ReadAll(io.LimitReader(r.Body, 1<<20+1))
-			if err != nil {
-				writeErr(w, invalid("тело запроса: %v", err))
-				return
-			}
-			if len(b) > 1<<20 {
-				writeErr(w, invalid("тело запроса больше 1024 КБ"))
-				return
-			}
-			r.Body = io.NopCloser(bytes.NewReader(b))
-			var m struct {
-				Author *string `json:"author"`
-			}
-			if json.Unmarshal(b, &m) == nil && m.Author != nil {
-				author = *m.Author
-			}
-		}
 		if a := strings.TrimSpace(author); a == "" || normAssignee(a) == owner {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": fmt.Sprintf(
 				"по токену пишут своим именем: передайте author (имя агента или скрипта); «%s» — только из интерфейса", owner)})
 			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// oneAuthor — у записи под /api один автор. Обработчики берут его кто из
+// тела, кто из адреса (DELETE), а охрана владельца проверяла бы не то же
+// самое: тело {"author":"bot"} и ?author=владелец записали бы в журнал
+// владельца. Поэтому author из тела переносится в адрес, readJSON кладёт
+// автора из адреса в тело, а разные значения в двух местах — отказ.
+// Тело загрузки вложения — сам файл, а не JSON, какой бы Content-Type ни
+// прислали: автора берём только из ?author=, тело не трогаем.
+func oneAuthor(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead || !strings.HasPrefix(r.URL.Path, "/api/") ||
+			r.Body == nil || !isJSON(r) || isUpload(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		b, err := io.ReadAll(io.LimitReader(r.Body, maxJSONBody+1))
+		if err != nil {
+			writeErr(w, invalid("тело запроса: %v", err))
+			return
+		}
+		if len(b) > maxJSONBody {
+			writeErr(w, invalid("тело запроса больше %d КБ", maxJSONBody>>10))
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(b))
+		var m struct {
+			Author *string `json:"author"`
+		}
+		if json.Unmarshal(b, &m) != nil || m.Author == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		q := r.URL.Query()
+		body, inURL := strings.TrimSpace(*m.Author), strings.TrimSpace(q.Get("author"))
+		if body != "" && inURL != "" && body != inURL {
+			writeErr(w, invalid("author в адресе (%q) и в теле (%q) расходятся — укажите автора один раз", inURL, body))
+			return
+		}
+		if body != "" && inURL == "" {
+			q.Set("author", body)
+			r.URL.RawQuery = q.Encode()
 		}
 		next.ServeHTTP(w, r)
 	})

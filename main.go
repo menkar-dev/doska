@@ -85,6 +85,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	})
 	var h http.Handler = mux
 	h = cfg.ownerGuard(h)
+	h = oneAuthor(h)
 	h = cfg.requireAuth(h)
 	h = requireJSON(h)
 	h = crossOrigin(h)
