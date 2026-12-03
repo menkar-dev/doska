@@ -3,11 +3,16 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -183,5 +188,50 @@ func TestOneAuthor(t *testing.T) {
 	resp, out = do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/comments?author=claude-q", srv.URL, id), `{"text":"привет"}`, bearer(testToken), json1)
 	if resp.StatusCode != 201 || !strings.Contains(out, `"author":"claude-q"`) {
 		t.Fatalf("автор из адреса в тело: %d %s", resp.StatusCode, out)
+	}
+}
+
+// Ревью: квота — по строкам. Файл без строк (его держат старые снимки) не
+// даёт обойти её повторной загрузкой того же содержимого.
+func TestQuotaByRowsNotDisk(t *testing.T) {
+	s, _ := filesStore(t, 4096)
+	s.Files.Total = 1000
+	ctx := context.Background()
+	id := mk(t, s, "x")
+	big := bytes.Repeat([]byte("q"), 2000)
+	sum := sha256.Sum256(big)
+	must(t, os.WriteFile(filepath.Join(s.Files.Dir, hex.EncodeToString(sum[:])), big, 0o640))
+	if _, err := s.Attach(ctx, id, "big.bin", "claude-a", bytes.NewReader(big)); err == nil || !strings.Contains(err.Error(), "ATTACH_TOTAL_MB") {
+		t.Fatalf("файл на диске без строк обошёл квоту: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(s.Files.Dir, hex.EncodeToString(sum[:]))); err != nil {
+		t.Fatal("отказ удалил чужой (снимочный) файл")
+	}
+}
+
+// Ревью: откат одной загрузки не удаляет файл, на который ссылается
+// параллельная загрузка того же содержимого.
+func TestConcurrentSameContentRollback(t *testing.T) {
+	s, _ := filesStore(t, 4096)
+	ctx := context.Background()
+	good := mk(t, s, "куда можно")
+	full := mk(t, s, "куда нельзя")
+	for i := 0; i < attachPerTask; i++ {
+		mustExec(t, s.db, fmt.Sprintf(`INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at)
+			VALUES (%d, 'f%d', 'text/plain', 1, '%s', 'test', '2026-01-01T00:00:00.000Z')`, full, i, strings.Repeat("0", 64)))
+	}
+	for round := 0; round < 40; round++ {
+		body := []byte(fmt.Sprintf("содержимое раунда %d", round))
+		var wg sync.WaitGroup
+		var okErr error
+		wg.Add(2)
+		go func() { defer wg.Done(); _, okErr = s.Attach(ctx, good, "a.txt", "claude-a", bytes.NewReader(body)) }()
+		go func() { defer wg.Done(); s.Attach(ctx, full, "a.txt", "claude-a", bytes.NewReader(body)) }()
+		wg.Wait()
+		must(t, okErr)
+		sum := sha256.Sum256(body)
+		if _, err := os.Stat(filepath.Join(s.Files.Dir, hex.EncodeToString(sum[:]))); err != nil {
+			t.Fatalf("раунд %d: файл принятого вложения удалён откатом соседа", round)
+		}
 	}
 }
