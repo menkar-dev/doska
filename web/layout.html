@@ -1,0 +1,46 @@
+{{define "layout"}}<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · taskboard</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='4' height='12' rx='1' fill='%23667'/%3E%3Crect x='6' y='2' width='4' height='8' rx='1' fill='%23667'/%3E%3Crect x='11' y='2' width='4' height='5' rx='1' fill='%23667'/%3E%3C/svg%3E">
+</head>
+<body data-owner="{{.Owner}}">
+<header class="top">
+  <a class="brand" href="/">taskboard</a>
+  <nav>
+    <a href="/" {{if eq .Nav "board"}}class="on"{{end}}>Доска</a>
+    <a href="/backlog" {{if eq .Nav "backlog"}}class="on"{{end}}>Бэклог</a>
+  </nav>
+  <form class="search" action="{{if eq .Nav "backlog"}}/backlog{{else}}/{{end}}" method="get">
+    <input type="search" name="q" value="{{.Query.Get "q"}}" placeholder="Поиск или #номер" aria-label="Поиск">
+  </form>
+</header>
+<main id="main">
+{{template "main" .}}
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>{{end}}
+
+{{define "badges"}}
+<span class="prio p{{.Priority}}" title="Приоритет">{{.PriorityLabel}}</span>
+{{if .Points}}<span class="sp" title="Оценка, story points">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="Своей оценки нет: сумма подзадач">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="Нет оценки">без оценки</span>{{end}}
+{{end}}
+
+{{define "meta"}}
+<div class="meta">
+  {{if .Project}}<span class="proj">{{.Project}}</span>{{end}}
+  {{range .Tags}}<span class="tag">#{{.}}</span>{{end}}
+  {{if .Assignee}}<span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}
+  {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="Срок">до {{date .Due}}</span>{{end}}
+</div>
+{{if .OpenBlockers}}<div class="blockers">заблокирована: {{range $i, $b := .OpenBlockers}}{{if $i}}, {{end}}<a href="/t/{{$b}}">#{{$b}}</a>{{end}}</div>{{end}}
+{{with .Subtasks}}<div class="progress" title="Подзадачи: готово / всего; SP готово / всего">
+  <span class="bar"><i style="width:{{pct .Done .Total}}%"></i></span>
+  {{.Done}}/{{.Total}} · {{.DonePoints}}/{{.Points}} SP{{if .Unestimated}} · {{.Unestimated}} без оценки{{end}}
+</div>{{end}}
+{{end}}

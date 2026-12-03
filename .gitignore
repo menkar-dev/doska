@@ -1,0 +1,6 @@
+# Локальная сборка и база при запуске без Docker
+/taskboard
+/taskboard.exe
+*.db
+*.db-shm
+*.db-wal

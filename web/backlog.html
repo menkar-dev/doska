@@ -1,0 +1,87 @@
+{{define "main"}}
+<section class="summary">
+  <div class="stat"><b>{{.Summary.Remaining}}</b> SP осталось <small>({{.Summary.Open}} открытых)</small></div>
+  <div class="stat{{if .Summary.Unestimated}} warn{{end}}"><a href="/backlog?unestimated=1"><b>{{.Summary.Unestimated}}</b> без оценки</a></div>
+  <div class="stat-list"><span class="lbl">SP по статусам:</span>{{range .ByStatus}} <span class="chip st-{{.Key}}">{{.Label}} {{.Val}}</span>{{end}}</div>
+  <div class="stat-list"><span class="lbl">Открытые SP по проектам:</span>{{range .ByProject}} <span class="chip">{{.Label}} {{.Val}}</span>{{end}}</div>
+</section>
+
+<section class="bar-row">
+  <form class="filters" method="get" action="/backlog" data-autosubmit>
+    <select name="project" aria-label="Проект">
+      <option value="">все проекты</option>
+      {{range .Projects}}<option {{if eq . ($.Query.Get "project")}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    <select name="tag" aria-label="Тег">
+      <option value="">все теги</option>
+      {{range .Tags}}<option value="{{.}}" {{if eq . ($.Query.Get "tag")}}selected{{end}}>#{{.}}</option>{{end}}
+    </select>
+    <select name="priority" aria-label="Приоритет">
+      <option value="">любой приоритет</option>
+      <option {{if eq ($.Query.Get "priority") "P0"}}selected{{end}}>P0</option>
+      <option {{if eq ($.Query.Get "priority") "P1"}}selected{{end}}>P1</option>
+      <option {{if eq ($.Query.Get "priority") "P2"}}selected{{end}}>P2</option>
+      <option {{if eq ($.Query.Get "priority") "P3"}}selected{{end}}>P3</option>
+    </select>
+    <select name="sort" aria-label="Порядок">
+      <option value="rank">ручной порядок</option>
+      <option value="priority" {{if eq ($.Query.Get "sort") "priority"}}selected{{end}}>по приоритету</option>
+      <option value="score" {{if eq ($.Query.Get "sort") "score"}}selected{{end}}>по score (подсказка)</option>
+    </select>
+    <label class="check"><input type="checkbox" name="unestimated" value="1" {{if $.Query.Get "unestimated"}}checked{{end}}> без оценки</label>
+    {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
+    <noscript><button>Показать</button></noscript>
+  </form>
+</section>
+
+{{if not .Ranked}}<p class="hint">Это подсказка: показан другой порядок, ручной ранг не меняется. Перетаскивание и стрелки работают только в «ручном порядке».</p>{{end}}
+
+<details class="quick">
+  <summary>+ Новая задача</summary>
+  <form data-form="create" class="quick-form">
+    <input name="title" required placeholder="Заголовок" autocomplete="off">
+    <input name="project" list="projects" placeholder="Проект" value="{{$.Query.Get "project"}}">
+    <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
+    <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
+    <select name="value" aria-label="Ценность"><option value="">ценность?</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select>
+    <input name="tags" placeholder="теги через запятую">
+    <button>В конец бэклога</button>
+  </form>
+  <datalist id="projects">{{range .Projects}}<option>{{.}}</option>{{end}}</datalist>
+</details>
+
+<div class="bulk" data-bulk hidden>
+  <span data-bulk-count></span>
+  <button data-bulk-status="in_progress">Взять в работу</button>
+  <select data-bulk-select aria-label="Статус для выбранных">
+    {{range .Statuses}}<option value="{{.}}">{{statusLabel .}}</option>{{end}}
+  </select>
+  <button data-bulk-apply>Применить</button>
+</div>
+
+<p class="list-head">{{len .Tasks}} задач · {{.Points}} SP</p>
+<ol class="backlog{{if .Ranked}} ranked{{end}}">
+{{range $i, $t := .Tasks}}
+  <li class="row{{if and (not .Points) (not .Subtasks)}} unest{{end}}" data-id="{{.ID}}" {{if $.Ranked}}draggable="true"{{end}}>
+    <input type="checkbox" class="pick" value="{{.ID}}" aria-label="Выбрать #{{.ID}}">
+    {{if $.Ranked}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
+    <div class="row-body">
+      <div class="card-head">
+        <a class="tid" href="/t/{{.ID}}">#{{.ID}}</a>
+        {{template "badges" .}}
+        {{if .Value}}<span class="val" title="Ценность 1–5">ценность {{pts .Value}}</span>{{end}}
+        {{if .Score}}<span class="score" title="score = ценность / SP">score {{score .Score}}</span>{{end}}
+      </div>
+      <a class="title" href="/t/{{.ID}}">{{.Title}}</a>
+      {{template "meta" .}}
+    </div>
+    {{if $.Ranked}}<div class="arrows">
+      <button data-move="up" aria-label="Выше">↑</button>
+      <button data-move="down" aria-label="Ниже">↓</button>
+    </div>{{end}}
+  </li>
+{{else}}
+  <li class="empty">В бэклоге пусто.</li>
+{{end}}
+</ol>
+{{end}}

@@ -1,0 +1,20 @@
+# Доска задач владельца и агентов. Порт опубликован только на 127.0.0.1:
+# пользователей и паролей нет, и снаружи ноутбука сервиса быть не должно.
+services:
+  taskboard:
+    build: .
+    image: taskboard:local
+    container_name: taskboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8095:8080"
+    environment:
+      DB_PATH: /data/taskboard.db
+      ARCHIVE_DAYS: "7"
+      TZ: Asia/Almaty
+    volumes:
+      - taskboard-data:/data
+
+volumes:
+  taskboard-data:
+    name: taskboard-data
