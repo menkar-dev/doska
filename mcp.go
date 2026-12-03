@@ -109,6 +109,7 @@ type updateIn struct {
 	EstimateHours *float64 `json:"estimate_hours,omitempty" jsonschema:"оценка в часах; 0 снимает"`
 	Remaining     *float64 `json:"remaining_hours,omitempty" jsonschema:"остаток в часах (0 — ничего не осталось; -1 — снять, считать от оценки); обычно его двигает log_work"`
 	Value         *int     `json:"value,omitempty" jsonschema:"ценность 1–5; 0 снимает"`
+	Parent        *string  `json:"parent,omitempty" jsonschema:"новый родитель: номер или ключ (TSK-12); пустая строка или none — снять"`
 }
 
 type versionsIn struct {
@@ -537,6 +538,13 @@ func newMCPServer(st *Store) *mcp.Server {
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
 			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining}
+		if in.Parent != nil {
+			v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(*in.Parent), "#"))
+			if v == "0" || strings.EqualFold(v, "none") {
+				v = ""
+			}
+			p.Parent = &v
+		}
 		if in.Status != "" {
 			p.Status = &in.Status
 		}

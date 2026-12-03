@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -126,7 +128,10 @@ func isUpload(r *http.Request) bool {
 	return p != r.URL.Path && i > 0 && p[i:] == "/attachments"
 }
 
-func readJSON(r *http.Request, v any) error { return readJSONMax(r, v, 1<<20) }
+// maxJSONBody — потолок тела JSON-запроса под /api.
+const maxJSONBody = 1 << 20
+
+func readJSON(r *http.Request, v any) error { return readJSONMax(r, v, maxJSONBody) }
 
 // readJSONMax — то же с потолком тела: больше — отказ с понятной причиной,
 // а не обрезанный JSON.
@@ -141,13 +146,51 @@ func readJSONMax(r *http.Request, v any, max int64) error {
 	if int64(len(body)) > max {
 		return invalid("тело запроса больше %d КБ", max>>10)
 	}
-	if err := json.Unmarshal(body, v); err != nil {
-		if errors.Is(err, ErrInvalid) {
-			return err
+	return decodeBody(body, v, r.URL.Query().Get("author"))
+}
+
+// decodeBody — строгий разбор тела: неизвестное поле — отказ, а не молча
+// пропущенная правка (PATCH {"parent": …} отвечал 200 и ничего не делал).
+// author — общий для всех запросов: он вынимается из тела (oneAuthor уже
+// свёл его в адрес) и ставится в поле Author, если оно у запроса есть.
+func decodeBody(body []byte, v any, author string) error {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(body, &obj) == nil && obj != nil {
+		if _, ok := obj["author"]; ok {
+			delete(obj, "author")
+			body, _ = json.Marshal(obj)
 		}
-		return invalid("JSON: %v", err)
+	}
+	if err := strictUnmarshal(body, v); err != nil {
+		return err
+	}
+	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Pointer && rv.Elem().Kind() == reflect.Struct {
+		if f := rv.Elem().FieldByName("Author"); f.IsValid() && f.CanSet() && f.Kind() == reflect.String {
+			f.SetString(author)
+		}
 	}
 	return nil
+}
+
+// strictUnmarshal — json.Unmarshal без неизвестных полей и без хвоста после
+// значения; ошибка — понятная.
+func strictUnmarshal(b []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	err := dec.Decode(v)
+	if err == nil && dec.More() {
+		err = errors.New("после JSON-значения есть ещё данные")
+	}
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, ErrInvalid) {
+		return err
+	}
+	if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+		return invalid("неизвестное поле %s — у этого запроса такого нет (опечатка? список полей — в README)", f)
+	}
+	return invalid("JSON: %v", err)
 }
 
 // pathID — задача из пути: номер (12, #12) или ключ (TSK-12, в том числе прежний).
@@ -282,8 +325,8 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 	}
 	fixed, _ := json.Marshal(raw)
 	var p plain
-	if err := json.Unmarshal(fixed, &p); err != nil {
-		return invalid("%v", err)
+	if err := strictUnmarshal(fixed, &p); err != nil {
+		return err
 	}
 	*c = createRequest(p)
 	c.parentKey = parentKey

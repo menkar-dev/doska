@@ -69,7 +69,11 @@ docker compose down               # остановить (данные оста�
   подписанная HMAC от токена; сама сессия записана в базе. «Выйти» отзывает её на сервере — та же
   cookie, унесённая из браузера, больше не пускает. Смена токена гасит все входы.
 - **Подпись владельцем** — только из интерфейса. Запись по токену обязана нести `author` — своё
-  имя (пустой или «владелец» — 403), если не включено `TASKBOARD_OWNER_BEARER=true`.
+  имя (пустой или «владелец» — 403), если не включено `TASKBOARD_OWNER_BEARER=true`. Автор
+  записи один: `?author=` и `author` в теле сводятся вместе (у `DELETE` тоже можно телом), а если
+  они расходятся — 400.
+- **Тело запроса** разбирается строго: неизвестное поле — 400 с его именем (раньше опечатка
+  молча пропускалась, и правка «удавалась», ничего не изменив). Так же и аргументы MCP.
 - **Перебор**: неудачный вход и неверный `Bearer` тратят жетон из ведра на адрес (10, по одному
   возвращается раз в 30 с); пустое ведро — 429.
 - **`/healthz`** открыт всем и отвечает только `ok` или `degraded` (последняя копия не удалась);
@@ -316,7 +320,7 @@ docker compose down               # остановить (данные оста�
 | GET | `/api/tasks?status=&category=&type=&fix_version=&sprint=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
 | POST | `/api/tasks` | создать (`title` ≤ 200 символов, `description` ≤ 64 КБ, …, `estimate`, `value`, `parent`, `blocked_by`, `create_labels`, `author`); задача и связи — одной транзакцией, неверный `parent`/`blocked_by` не оставляет задачи |
 | GET | `/api/tasks/{id}` | задача со связями, подзадачами и журналом; `{id}` здесь и ниже — номер или ключ (`TSK-12`) |
-| PATCH | `/api/tasks/{id}` | изменить поля/статус (и `type`, `fix_version`, `sprint`, `remaining_hours` — пустая строка снимает явный остаток); `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени; недопустимый переход — 400 с перечнем разрешённых |
+| PATCH | `/api/tasks/{id}` | изменить поля/статус (и `type`, `fix_version`, `sprint`, `remaining_hours` — пустая строка снимает явный остаток); `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени; `parent` — номер или ключ нового родителя (`null`, `""`, `0`, `none` — снять; цикл и второй родитель — 400); недопустимый переход — 400 с перечнем разрешённых |
 | POST | `/api/tasks/{id}/comments` | `{"author","text"}` |
 | POST | `/api/tasks/{id}/links` | `{"type","to","author"}` — «эта задача `<type>` to» |
 | DELETE | `/api/tasks/{id}/links?type=&to=&author=` | снять связь |

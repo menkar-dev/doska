@@ -1185,6 +1185,9 @@ type Patch struct {
 	IfUpdatedAt string `json:"if_updated_at"`
 	// CreateLabels — завести метки, которых ещё нет (см. NewTask).
 	CreateLabels bool `json:"create_labels"`
+	// Parent — новый родитель (номер или ключ), "" — снять. Разбирается в
+	// UnmarshalJSON: число, строка и null приходят как удобно.
+	Parent *string `json:"-"`
 }
 
 // UnmarshalJSON позволяет присылать priority числом и estimate/value строкой
@@ -1218,12 +1221,31 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 			raw[k] = json.RawMessage(strings.TrimSpace(str))
 		}
 	}
+	// parent — номер или ключ родителя; 0, "", "none" или null — снять.
+	var parent *string
+	if v, ok := raw["parent"]; ok {
+		var str string
+		switch {
+		case string(v) == "null":
+		case len(v) > 0 && v[0] == '"':
+			json.Unmarshal(v, &str)
+		default:
+			str = string(v)
+		}
+		str = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(str), "#"))
+		if str == "0" || strings.EqualFold(str, "none") {
+			str = ""
+		}
+		parent = &str
+		delete(raw, "parent")
+	}
 	fixed, _ := json.Marshal(raw)
 	var pp plain
-	if err := json.Unmarshal(fixed, &pp); err != nil {
-		return invalid("%v", err)
+	if err := strictUnmarshal(fixed, &pp); err != nil {
+		return err
 	}
 	*p = Patch(pp)
+	p.Parent = parent
 	return nil
 }
 
@@ -1602,14 +1624,30 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 	}
 
+	// Родитель — связь subtask_of: снять прежнюю, поставить новую теми же
+	// проверками, что и POST /links (цикл, эпик без родителя, архив).
+	var curParent, newParent int64
+	if p.Parent != nil {
+		if *p.Parent != "" {
+			if newParent, err = resolveRef(tx, *p.Parent); err != nil {
+				return err
+			}
+		}
+		err := tx.QueryRow(`SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, id).Scan(&curParent)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	parentChanged := newParent != curParent
+
 	comment := strings.TrimSpace(p.Comment)
 	if err := checkText("комментарий", comment); err != nil {
 		return err
 	}
-	if len(events) == 0 && comment == "" {
+	if len(events) == 0 && comment == "" && !parentChanged {
 		return nil // ничего не поменялось — и в журнал писать нечего
 	}
-	if len(events) > 0 && cur.ProjectArchived {
+	if (len(events) > 0 || parentChanged) && cur.ProjectArchived {
 		return invalid("проект %q в архиве: задача #%d только для чтения, комментировать можно", cur.Project, id)
 	}
 	if len(events) > 0 {
@@ -1660,6 +1698,25 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	} else {
 		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), id); err != nil {
 			return err
+		}
+	}
+	if parentChanged {
+		if curParent != 0 {
+			if _, err := tx.Exec(`DELETE FROM task_links WHERE kind = 'parent' AND src = ? AND dst = ?`, curParent, id); err != nil {
+				return err
+			}
+			onSrc, onDst := linkPhrases("parent", curParent, id)
+			if err := s.touchLog(tx, curParent, author, "Связь снята: "+onSrc); err != nil {
+				return err
+			}
+			if err := s.touchLog(tx, id, author, "Связь снята: "+onDst); err != nil {
+				return err
+			}
+		}
+		if newParent != 0 {
+			if err := s.linkTx(tx, id, "subtask_of", newParent, author); err != nil {
+				return err
+			}
 		}
 	}
 	if comment != "" {
