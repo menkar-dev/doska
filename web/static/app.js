@@ -135,6 +135,13 @@
       li.querySelector(".entry-text").hidden = false;
       return;
     }
+    const purge = e.target.closest("button[data-history-purge]");
+    if (purge) {
+      e.preventDefault();
+      if (!confirm("Стереть прежние тексты комментария навсегда? Вернуть их будет нельзя — ни отсюда, ни из истории.")) return;
+      run(api("DELETE", "/api/comments/" + purge.dataset.historyPurge + "/history"), "История стёрта");
+      return;
+    }
     const del = e.target.closest("button[data-comment-delete]");
     if (del) {
       e.preventDefault();

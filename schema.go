@@ -582,6 +582,35 @@ var migrations = []migration{
 			WHERE NEW.author NOT IN ('api', 'неизвестно')
 			AND (NEW.kind = 'comment' OR NOT EXISTS (SELECT 1 FROM entries WHERE task_id = NEW.task_id AND id < NEW.id));
 	END;`},
+
+	// №20: история комментариев неизменна — кроме одного пути: владелец стирает
+	// прежние тексты навсегда (text → '', отметка purged_*; остальное как
+	// было). Удалить строку истории можно только вместе с записью (каскад
+	// при удалении задачи). Время записи журнала тоже не меняется. Счётчик
+	// cumulative flow — только когда статус, проект или оценка правда другие.
+	{sql: `ALTER TABLE entry_revisions ADD COLUMN purged_at TEXT;
+	ALTER TABLE entry_revisions ADD COLUMN purged_by TEXT;
+	CREATE TRIGGER entry_revisions_frozen BEFORE UPDATE ON entry_revisions
+		WHEN NOT (OLD.purged_at IS NULL AND NEW.purged_at IS NOT NULL AND NEW.purged_by <> '' AND NEW.text = ''
+			AND NEW.id = OLD.id AND NEW.entry_id = OLD.entry_id AND NEW.author = OLD.author
+			AND NEW.at = OLD.at AND NEW.action = OLD.action) BEGIN
+		SELECT RAISE(ABORT, 'история комментария не меняется — стереть её навсегда может только владелец');
+	END;
+	CREATE TRIGGER entry_revisions_kept BEFORE DELETE ON entry_revisions
+		WHEN EXISTS (SELECT 1 FROM entries WHERE id = OLD.entry_id) BEGIN
+		SELECT RAISE(ABORT, 'история комментария не удаляется — только вместе с задачей');
+	END;
+	DROP TRIGGER entries_events_frozen;
+	CREATE TRIGGER entries_events_frozen BEFORE UPDATE OF text, kind, author, task_id, at ON entries
+		WHEN OLD.kind = 'event' OR NEW.kind <> OLD.kind OR NEW.author <> OLD.author OR NEW.task_id <> OLD.task_id
+			OR NEW.at <> OLD.at BEGIN
+		SELECT RAISE(ABORT, 'события журнала, автор, задача и время записи не меняются');
+	END;
+	DROP TRIGGER flow_rev_task_upd;
+	CREATE TRIGGER flow_rev_task_upd AFTER UPDATE OF status, project, points ON tasks
+		WHEN NEW.status IS NOT OLD.status OR NEW.project IS NOT OLD.project OR NEW.points IS NOT OLD.points BEGIN
+		UPDATE flow_rev SET n = n + 1;
+	END;`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.

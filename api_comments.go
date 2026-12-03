@@ -15,6 +15,7 @@ func (a *app) routesComments(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/comments/{id}", a.apiCommentEdit)
 	mux.HandleFunc("DELETE /api/comments/{id}", a.apiCommentDelete)
 	mux.HandleFunc("GET /api/comments/{id}/history", a.apiCommentHistory)
+	mux.HandleFunc("DELETE /api/comments/{id}/history", a.apiCommentPurge)
 	mux.HandleFunc("GET /api/activity", a.apiActivity)
 	mux.HandleFunc("GET /api/roadmap", a.apiRoadmap)
 }
@@ -74,6 +75,23 @@ func (a *app) apiCommentHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	e, revs, err := a.store.CommentHistory(r.Context(), id)
 	reply(w, http.StatusOK, map[string]any{"entry": e, "revisions": revs}, err)
+}
+
+// apiCommentPurge — DELETE /api/comments/{id}/history: стереть прежние
+// тексты навсегда. Только владелец в интерфейсе: по токену — никогда, даже
+// с TASKBOARD_OWNER_BEARER.
+func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
+	id, err := entryID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if authOf(r) == viaBearer {
+		writeErr(w, forbidden("стереть историю комментария может только владелец в интерфейсе, не по токену"))
+		return
+	}
+	n, err := a.store.PurgeCommentHistory(r.Context(), id)
+	reply(w, http.StatusOK, map[string]any{"purged": n}, err)
 }
 
 func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {

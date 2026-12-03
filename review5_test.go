@@ -256,3 +256,87 @@ func TestMigration19DropsServiceWatchers(t *testing.T) {
 		t.Fatalf("api следит: %q", w)
 	}
 }
+
+func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
+	srv, st := newSecureServer(t)
+	ctx := context.Background()
+	must(t, errOnly(st.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"})))
+	id := mk(t, st, "x", func(n *NewTask) { n.Project = "infra"; n.Author = owner })
+	c, _ := st.Comment(ctx, id, "claude-a", "токен sk-секрет")
+	_, err := st.EditComment(ctx, c.ID, "claude-a", "убрал", false)
+	must(t, err)
+	var event int64
+	st.db.QueryRow(`SELECT id FROM entries WHERE task_id = ? AND kind = 'event' LIMIT 1`, id).Scan(&event)
+
+	// Мимо кода: историю не переписать и не удалить, время записи не сдвинуть.
+	for _, q := range []string{
+		`UPDATE entry_revisions SET text = 'подмена'`,
+		`UPDATE entry_revisions SET author = 'кто-то'`,
+		`DELETE FROM entry_revisions`,
+		fmt.Sprintf(`UPDATE entries SET at = '2020-01-01T00:00:00.000Z' WHERE id = %d`, event),
+		fmt.Sprintf(`UPDATE entries SET at = '2020-01-01T00:00:00.000Z' WHERE id = %d`, c.ID),
+	} {
+		if _, err := st.db.Exec(q); err == nil {
+			t.Fatalf("прошло мимо триггера: %s", q)
+		}
+	}
+
+	// Стереть по токену нельзя никогда.
+	if resp, _ := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d/history?author=claude-a", srv.URL, c.ID), "", bearer(testToken)); resp.StatusCode != 403 {
+		t.Fatalf("стирание по токену: %d", resp.StatusCode)
+	}
+	ck := login(t, srv)
+	org := header("Origin", srv.URL)
+	if resp, out := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d/history", srv.URL, c.ID), "", withCk(ck), org); resp.StatusCode != 200 || !strings.Contains(out, `"purged":1`) {
+		t.Fatalf("стирание владельцем: %d %s", resp.StatusCode, out)
+	}
+	_, revs, err := st.CommentHistory(ctx, c.ID)
+	must(t, err)
+	if len(revs) != 1 || revs[0].Text != "" || revs[0].PurgedAt == "" || revs[0].Author != "claude-a" {
+		t.Fatalf("после стирания: %+v", revs)
+	}
+	log := logText(t, st, id)
+	if !strings.Contains(log, "стёр историю комментария") || strings.Contains(log, "sk-секрет") {
+		t.Fatalf("событие о стирании: %s", log)
+	}
+	var left int
+	st.db.QueryRow(`SELECT COUNT(*) FROM entry_revisions WHERE text LIKE '%sk-%'`).Scan(&left)
+	if left != 0 {
+		t.Fatal("секрет остался в истории")
+	}
+	if resp, _ := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d/history", srv.URL, c.ID), "", withCk(ck), org); resp.StatusCode != 400 {
+		t.Fatalf("повторное стирание: %d", resp.StatusCode)
+	}
+	_, page := do(t, "GET", fmt.Sprintf("%s/t/%d", srv.URL, id), "", withCk(ck))
+	if !strings.Contains(page, "текст стёрт владельцем") || strings.Contains(page, "data-history-purge") {
+		t.Fatal("страница после стирания")
+	}
+	// Удаление проекта уносит историю каскадом — триггер этому не мешает.
+	must(t, st.DeleteProject(ctx, "infra", 1, "test"))
+	var n int
+	st.db.QueryRow(`SELECT COUNT(*) FROM entry_revisions`).Scan(&n)
+	if n != 0 {
+		t.Fatalf("история удалённого проекта: %d", n)
+	}
+}
+
+func TestFlowRevOnlyOnRealChange(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	id := mk(t, s, "x")
+	rev := func() int {
+		var n int
+		s.db.QueryRow(`SELECT n FROM flow_rev`).Scan(&n)
+		return n
+	}
+	r0 := rev()
+	_, err := s.Update(ctx, id, Patch{Title: ptr("другой заголовок"), Author: "test"})
+	must(t, err)
+	if rev() != r0 {
+		t.Fatal("правка заголовка тронула счётчик flow")
+	}
+	setStatus(t, s, id, "done")
+	if rev() == r0 {
+		t.Fatal("смена статуса не тронула счётчик flow")
+	}
+}
