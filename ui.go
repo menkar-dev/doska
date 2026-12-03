@@ -132,13 +132,15 @@ type common struct {
 	PointScale []int
 	LinkTypes  any
 	Owner      string
+	Backup     *BackupStatus
 }
 
 func (a *app) common(r *http.Request, nav, title string) common {
 	projects, _ := a.store.Projects(r.Context())
 	tags, _ := a.store.Tags(r.Context())
 	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Tags: tags,
-		Statuses: statuses, PointScale: pointScale, LinkTypes: LinkTypes, Owner: owner}
+		Statuses: statuses, PointScale: pointScale, LinkTypes: LinkTypes, Owner: owner,
+		Backup: a.backups.Status()}
 }
 
 func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {

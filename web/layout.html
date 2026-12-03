@@ -21,6 +21,7 @@
 <main id="main">
 {{template "main" .}}
 </main>
+<footer class="foot small muted">{{with .Backup}}{{if .OK}}резервная копия: {{.When}} · {{.File}}{{else}}<span class="bad">резервная копия {{.When}} не удалась: {{.Error}}</span>{{if .LastOK}} · последняя удачная {{.LastOKWhen}}{{end}}{{end}}{{else}}резервных копий ещё нет{{end}}</footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>
 </body>
