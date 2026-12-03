@@ -1,0 +1,78 @@
+package main
+
+import (
+	"net/http"
+	"strconv"
+)
+
+// Комментарии и лента по REST (Э3.3):
+//
+//	PATCH  /api/comments/{id}           — {"author", "text"}: правка своего; прежний текст — в историю
+//	DELETE /api/comments/{id}?author=   — удалить (по токену — только свой; владелец — любой)
+//	GET    /api/comments/{id}/history   — запись и её прежние тексты
+//	GET    /api/activity?project=&author=&kind=&before=&limit=  — лента, свежее сверху
+func (a *app) routesComments(mux *http.ServeMux) {
+	mux.HandleFunc("PATCH /api/comments/{id}", a.apiCommentEdit)
+	mux.HandleFunc("DELETE /api/comments/{id}", a.apiCommentDelete)
+	mux.HandleFunc("GET /api/comments/{id}/history", a.apiCommentHistory)
+	mux.HandleFunc("GET /api/activity", a.apiActivity)
+}
+
+func entryID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, invalid("номер записи журнала %q", r.PathValue("id"))
+	}
+	return id, nil
+}
+
+func (a *app) apiCommentEdit(w http.ResponseWriter, r *http.Request) {
+	id, err := entryID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var req struct {
+		Author string `json:"author"`
+		Text   string `json:"text"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		writeErr(w, err)
+		return
+	}
+	e, err := a.store.EditComment(r.Context(), id, req.Author, req.Text, authOf(r) != viaBearer)
+	reply(w, http.StatusOK, e, err)
+}
+
+func (a *app) apiCommentDelete(w http.ResponseWriter, r *http.Request) {
+	id, err := entryID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	err = a.store.DeleteComment(r.Context(), id, r.URL.Query().Get("author"), authOf(r) != viaBearer)
+	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+}
+
+func (a *app) apiCommentHistory(w http.ResponseWriter, r *http.Request) {
+	id, err := entryID(r)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	e, revs, err := a.store.CommentHistory(r.Context(), id)
+	reply(w, http.StatusOK, map[string]any{"entry": e, "revisions": revs}, err)
+}
+
+func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
+	lim, _ := strconv.Atoi(q.Get("limit"))
+	items, more, err := a.store.Activity(r.Context(), ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
+		Kind: q.Get("kind"), Before: before, Limit: lim})
+	out := map[string]any{"activity": items}
+	if more && len(items) > 0 {
+		out["next_before"] = items[len(items)-1].ID
+	}
+	reply(w, http.StatusOK, out, err)
+}

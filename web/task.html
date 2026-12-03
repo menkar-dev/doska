@@ -136,9 +136,21 @@
     </form>
     <ol class="entries">
       {{range $t.Log}}
-      <li class="entry {{.Kind}}">
-        <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <time>{{when .At}}</time></div>
-        <div class="entry-text">{{if eq .Kind "comment"}}{{md .Text}}{{else}}{{.Text}}{{end}}</div>
+      <li class="entry {{.Kind}}{{if .DeletedAt}} deleted{{end}}" id="e{{.ID}}">
+        <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <time>{{when .At}}</time>
+          {{if .EditedAt}}<span class="muted small" title="Изменён {{when .EditedAt}}">(изменён)</span>{{end}}
+          {{if and (eq .Kind "comment") (not .DeletedAt)}}<span class="entry-actions">
+            {{if eq .Author $.Owner}}<button class="link small" data-comment-edit="{{.ID}}">изменить</button>{{end}}
+            <button class="link small" data-comment-delete="{{.ID}}" data-author="{{.Author}}">удалить</button></span>{{end}}</div>
+        {{if .DeletedAt}}<div class="entry-text muted">Комментарий удалён{{if .DeletedBy}} ({{.DeletedBy}}, {{when .DeletedAt}}){{end}}.</div>
+        {{else}}<div class="entry-text">{{if eq .Kind "comment"}}{{md .Text}}{{else}}{{.Text}}{{end}}</div>{{end}}
+        {{if and (eq .Kind "comment") (eq .Author $.Owner) (not .DeletedAt)}}<form data-form="comment-edit" data-entry="{{.ID}}" class="comment-form" hidden>
+          <textarea name="text" rows="4" required>{{.Text}}</textarea>
+          <button>Сохранить</button> <button type="button" class="link" data-comment-cancel>отмена</button>
+        </form>{{end}}
+        {{if .History}}<details class="history small"><summary>история: {{len .History}}</summary><ol>
+          {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}удалил{{else}}правил{{end}} {{.Author}}, {{when .At}}; было:</span><div class="was">{{md .Text}}</div></li>{{end}}
+        </ol></details>{{end}}
       </li>
       {{end}}
     </ol>

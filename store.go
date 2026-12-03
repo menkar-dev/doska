@@ -170,6 +170,12 @@ type Entry struct {
 	Author string `json:"author"`
 	Text   string `json:"text"`
 	At     string `json:"at"`
+	// Правка и удаление комментариев (Э3.3).
+	EditedAt  string     `json:"edited_at,omitempty"`
+	DeletedAt string     `json:"deleted_at,omitempty"`
+	DeletedBy string     `json:"deleted_by,omitempty"`
+	Revisions int        `json:"revisions,omitempty"` // сколько прежних текстов в истории
+	History   []Revision `json:"-"`                   // для страницы задачи
 }
 
 type TaskDetail struct {
@@ -796,19 +802,35 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	if d.Watchers, err = watchersOf(s.db, id); err != nil {
 		return nil, err
 	}
-	rows, err = s.db.QueryContext(ctx, `SELECT id, kind, author, text, at FROM entries WHERE task_id = ? ORDER BY id`, id)
+	rows, err = s.db.QueryContext(ctx, `SELECT id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE task_id = ? ORDER BY id`, id)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	var touched []int
 	for rows.Next() {
 		var e Entry
-		if err := rows.Scan(&e.ID, &e.Kind, &e.Author, &e.Text, &e.At); err != nil {
+		var edited, deleted, by sql.NullString
+		if err := rows.Scan(&e.ID, &e.Kind, &e.Author, &e.Text, &e.At, &edited, &deleted, &by); err != nil {
+			rows.Close()
 			return nil, err
+		}
+		e.EditedAt, e.DeletedAt, e.DeletedBy = edited.String, deleted.String, by.String
+		if e.EditedAt != "" || e.DeletedAt != "" {
+			touched = append(touched, len(d.Log))
 		}
 		d.Log = append(d.Log, e)
 	}
-	return d, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, i := range touched {
+		if d.Log[i].History, err = revisionsOf(s.db, d.Log[i].ID); err != nil {
+			return nil, err
+		}
+		d.Log[i].Revisions = len(d.Log[i].History)
+	}
+	return d, nil
 }
 
 // Filter — фильтры списка. Пустые поля не фильтруют.

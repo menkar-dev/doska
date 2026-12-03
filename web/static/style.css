@@ -26,10 +26,10 @@ form button:last-child:not(.x), .bulk button[data-bulk-status] { background: var
 
 .top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
 .brand { font-weight: 700; color: var(--ink); }
-.top nav { display: flex; gap: 4px; }
-.top nav a { padding: 6px 10px; border-radius: 6px; color: var(--muted); }
+.top nav { display: flex; gap: 2px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+.top nav a { padding: 6px 8px; border-radius: 6px; color: var(--muted); white-space: nowrap; }
 .top nav a.on { background: var(--chip); color: var(--ink); font-weight: 600; }
-.search { margin-left: auto; } .logout { order: 9; } header.top form.logout button { background: transparent; color: var(--muted); border-color: transparent; } .search input { width: 220px; }
+.search { margin-left: auto; } .logout { order: 9; } header.top form.logout button { background: transparent; color: var(--muted); border-color: transparent; } .search input { width: 190px; }
 main { padding: 16px; max-width: 1500px; margin: 0 auto; }
 
 .bar-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
@@ -295,3 +295,17 @@ section.watch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; 
 .notif .text { color: var(--muted, #666); }
 
 section.attachments { margin-top: 18px; }
+
+/* Правка комментариев и лента активности. */
+button.link { background: none; border: 0; padding: 0 4px; color: var(--accent, #4a6fd8); cursor: pointer; }
+.entry-actions { margin-left: 8px; opacity: .7; }
+.entry:hover .entry-actions, .entry-actions:focus-within { opacity: 1; }
+.entry.deleted .entry-text { font-style: italic; }
+details.history { margin-top: 4px; }
+details.history .was { border-left: 2px solid var(--line); padding-left: 8px; margin: 2px 0 6px; }
+.activity { list-style: none; padding: 0; margin: 0; }
+.activity li { padding: 6px 0; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+.activity .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+
+/* hidden сильнее любого display: иначе скрытые формы видны. */
+[hidden] { display: none !important; }

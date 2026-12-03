@@ -1,0 +1,268 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strconv"
+	"strings"
+)
+
+// Правка и удаление комментариев (Э3.3). Правят и удаляют только
+// комментарии: события — это история, их не трогают. Прежний текст каждой
+// правки и удаления ложится в entry_revisions, так что «что было написано» —
+// всегда видно. Удалённый комментарий остаётся в журнале пометкой «удалён».
+//
+// Права: по токену — только свои комментарии и никогда не владельца;
+// владелец (интерфейс) правит свои, а удалить может любой — это модерация.
+// В архивном проекте комментировать можно, значит, и править свои.
+
+// Revision — прежний текст комментария.
+type Revision struct {
+	Text   string `json:"text"`
+	Author string `json:"author"` // кто правил или удалил
+	At     string `json:"at"`
+	Action string `json:"action"` // edit | delete
+}
+
+func loadComment(q querier, id int64) (*Entry, int64, error) {
+	var e Entry
+	var task int64
+	var edited, deleted, by sql.NullString
+	err := q.QueryRow(`SELECT id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE id = ?`, id).
+		Scan(&e.ID, &task, &e.Kind, &e.Author, &e.Text, &e.At, &edited, &deleted, &by)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, 0, notFound("запись журнала #%d", id)
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	e.EditedAt, e.DeletedAt, e.DeletedBy = edited.String, deleted.String, by.String
+	return &e, task, nil
+}
+
+// commentRights — можно ли автору author трогать комментарий e. anyAuthor —
+// владелец в интерфейсе; del — удаление (владельцу можно любое).
+func commentRights(e *Entry, author string, anyAuthor, del bool) error {
+	if e.Kind != "comment" {
+		return invalid("запись #%d — событие, а не комментарий: события журнала не правят и не удаляют", e.ID)
+	}
+	if e.DeletedAt != "" {
+		return invalid("комментарий #%d уже удалён", e.ID)
+	}
+	if anyAuthor {
+		if del || e.Author == author {
+			return nil
+		}
+		return forbidden("комментарий #%d написал %s: править чужие слова нельзя, удалить — можно", e.ID, e.Author)
+	}
+	if e.Author == owner {
+		return forbidden("комментарий #%d — владельца: по токену его не правят и не удаляют", e.ID)
+	}
+	if e.Author != author {
+		return forbidden("комментарий #%d написал %s: править и удалять его может он сам или владелец", e.ID, e.Author)
+	}
+	return nil
+}
+
+// EditComment — новый текст комментария; прежний уходит в историю. Новые
+// @упоминания будят упомянутых.
+func (s *Store) EditComment(ctx context.Context, id int64, author, text string, anyAuthor bool) (*Entry, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil, invalid("пустой комментарий: чтобы убрать его, удалите")
+	}
+	if err := checkText("комментарий", text); err != nil {
+		return nil, err
+	}
+	author = authorOr(author)
+	var out *Entry
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		e, task, err := loadComment(tx, id)
+		if err != nil {
+			return err
+		}
+		if err := commentRights(e, author, anyAuthor, false); err != nil {
+			return err
+		}
+		if e.Text == text {
+			out = e
+			return nil
+		}
+		now := s.stamp()
+		if _, err := tx.Exec(`INSERT INTO entry_revisions(entry_id, text, author, at, action) VALUES (?,?,?,?, 'edit')`, id, e.Text, author, now); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE entries SET text = ?, edited_at = ? WHERE id = ?`, text, now, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, now, task); err != nil {
+			return err
+		}
+		if err := s.mentionTx(tx, task, id, author, text, e.Text); err != nil {
+			return err
+		}
+		out, _, err = loadComment(tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out.Revisions, err = s.revisionCount(ctx, id)
+	return out, err
+}
+
+// DeleteComment — пометка «удалён»; текст уходит в историю, уведомления о
+// нём — тоже (их текст больше нечем показать).
+func (s *Store) DeleteComment(ctx context.Context, id int64, author string, anyAuthor bool) error {
+	author = authorOr(author)
+	return s.write(ctx, func(tx *sql.Tx) error {
+		e, task, err := loadComment(tx, id)
+		if err != nil {
+			return err
+		}
+		if err := commentRights(e, author, anyAuthor, true); err != nil {
+			return err
+		}
+		now := s.stamp()
+		if _, err := tx.Exec(`INSERT INTO entry_revisions(entry_id, text, author, at, action) VALUES (?,?,?,?, 'delete')`, id, e.Text, author, now); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE entries SET text = '', deleted_at = ?, deleted_by = ? WHERE id = ?`, now, author, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM notifications WHERE entry_id = ?`, id); err != nil {
+			return err
+		}
+		_, err = tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, now, task)
+		return err
+	})
+}
+
+func (s *Store) revisionCount(ctx context.Context, id int64) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM entry_revisions WHERE entry_id = ?`, id).Scan(&n)
+	return n, err
+}
+
+// CommentHistory — комментарий и его прежние тексты, старые первыми.
+func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revision, error) {
+	e, _, err := loadComment(s.db, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	revs, err := revisionsOf(s.db, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	e.Revisions = len(revs)
+	return e, revs, nil
+}
+
+func revisionsOf(q querier, id int64) ([]Revision, error) {
+	rows, err := q.Query(`SELECT text, author, at, action FROM entry_revisions WHERE entry_id = ? ORDER BY id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Revision{}
+	for rows.Next() {
+		var r Revision
+		if err := rows.Scan(&r.Text, &r.Author, &r.At, &r.Action); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// ---------- лента активности ----------
+
+// Activity — запись журнала вместе с задачей.
+type Activity struct {
+	Entry
+	TaskID    int64  `json:"task_id"`
+	TaskKey   string `json:"task_key,omitempty"`
+	TaskTitle string `json:"task_title"`
+	Project   string `json:"project"`
+}
+
+type ActivityFilter struct {
+	Project string // ключ; пусто — все неархивные проекты (и задачи без проекта)
+	Author  string
+	Kind    string // comment | event; пусто — всё
+	Before  int64  // записи старше этой (страница «дальше»)
+	Limit   int
+}
+
+const activityMax = 200
+
+// Activity — журнал задач проекта (или всех), свежее сверху. Архивный
+// проект — только если назван явно. Текст удалённых комментариев не
+// показывается.
+func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bool, error) {
+	lim := f.Limit
+	if lim <= 0 || lim > activityMax {
+		lim = 50
+	}
+	var cond []string
+	var args []any
+	if f.Project != "" {
+		p, err := s.Project(ctx, f.Project)
+		if err != nil {
+			return nil, false, err
+		}
+		cond = append(cond, "t.project = ?")
+		args = append(args, p.Key)
+	} else {
+		cond = append(cond, "st.project_archived = 0")
+	}
+	if a := strings.TrimSpace(f.Author); a != "" {
+		cond = append(cond, "e.author = ?")
+		args = append(args, normAssignee(a))
+	}
+	switch f.Kind {
+	case "":
+	case "comment", "event":
+		cond = append(cond, "e.kind = ?")
+		args = append(args, f.Kind)
+	default:
+		return nil, false, invalid("kind: comment или event, не %q", f.Kind)
+	}
+	if f.Before > 0 {
+		cond = append(cond, "e.id < ?")
+		args = append(args, f.Before)
+	}
+	q := `SELECT e.id, e.kind, e.author, e.text, e.at, e.edited_at, e.deleted_at, e.deleted_by,
+		t.id, t.seq, st.project_prefix, t.title, t.project
+		FROM entries e JOIN tasks t ON t.id = e.task_id JOIN task_state st ON st.task_id = t.id
+		WHERE ` + strings.Join(cond, " AND ") + ` ORDER BY e.id DESC LIMIT ` + strconv.Itoa(lim+1)
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	out := []*Activity{}
+	for rows.Next() {
+		var a Activity
+		var edited, deleted, by sql.NullString
+		var seq sql.NullInt64
+		var prefix string
+		if err := rows.Scan(&a.ID, &a.Kind, &a.Author, &a.Text, &a.At, &edited, &deleted, &by, &a.TaskID, &seq, &prefix, &a.TaskTitle, &a.Project); err != nil {
+			return nil, false, err
+		}
+		a.EditedAt, a.DeletedAt, a.DeletedBy = edited.String, deleted.String, by.String
+		if seq.Valid {
+			a.TaskKey = taskKey(prefix, &seq.Int64)
+		}
+		out = append(out, &a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	more := len(out) > lim
+	if more {
+		out = out[:lim]
+	}
+	return out, more, nil
+}

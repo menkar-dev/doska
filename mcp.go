@@ -201,6 +201,29 @@ type watchIn struct {
 	Watch  *bool  `json:"watch,omitempty" jsonschema:"true — следить (по умолчанию), false — перестать"`
 }
 
+type commentEditIn struct {
+	Author string `json:"author" jsonschema:"ваше имя агента — автор комментария"`
+	ID     int64  `json:"id" jsonschema:"номер записи журнала (id в log из get_task)"`
+	Text   string `json:"text" jsonschema:"новый текст (markdown)"`
+}
+
+type commentRefIn struct {
+	Author string `json:"author" jsonschema:"ваше имя агента — автор комментария"`
+	ID     int64  `json:"id" jsonschema:"номер записи журнала"`
+}
+
+type entryIDIn struct {
+	ID int64 `json:"id" jsonschema:"номер записи журнала"`
+}
+
+type activityIn struct {
+	Project string `json:"project,omitempty" jsonschema:"ключ проекта; пусто — все неархивные"`
+	Author  string `json:"author,omitempty" jsonschema:"только записи этого автора"`
+	Kind    string `json:"kind,omitempty" jsonschema:"comment или event; пусто — всё"`
+	Before  int64  `json:"before,omitempty" jsonschema:"записи старше этого id — следующая страница (next_before)"`
+	Limit   int    `json:"limit,omitempty" jsonschema:"сколько (по умолчанию 50, не больше 200)"`
+}
+
 type searchIn struct {
 	JQL              string `json:"jql,omitempty" jsonschema:"запрос: project = taskboard AND status != done AND label IN (ui, api) ORDER BY priority, updated DESC; поля и операторы — в описании инструмента"`
 	Filter           string `json:"filter,omitempty" jsonschema:"вместо jql — имя или номер сохранённого фильтра (list_filters)"`
@@ -588,6 +611,64 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"labels": ls})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "edit_comment",
+		Annotations: closedW,
+		Description: "Исправить свой комментарий: прежний текст остаётся в истории, новые @упоминания будят упомянутых. Чужие и владельца — отказ; события журнала не правятся.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in commentEditIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		e, err := st.EditComment(ctx, in.ID, in.Author, in.Text, false)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(e)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "delete_comment",
+		Annotations: closedW,
+		Description: "Удалить свой комментарий: в журнале остаётся пометка «удалён», текст — в истории. Чужие и владельца — отказ.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in commentRefIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		if err := st.DeleteComment(ctx, in.ID, in.Author, false); err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"deleted": in.ID})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "comment_history",
+		Annotations: readOnly,
+		Description: "История комментария: текущий текст и все прежние (кто и когда правил или удалил).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in entryIDIn) (*mcp.CallToolResult, any, error) {
+		e, revs, err := st.CommentHistory(ctx, in.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"entry": e, "revisions": revs})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "project_activity",
+		Annotations: readOnly,
+		Description: "Лента активности: записи журналов задач проекта (или всех неархивных), свежие сверху — комментарии и события. Фильтры author и kind; " +
+			"следующая страница — before = next_before. Архивный проект — только если назван явно.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in activityIn) (*mcp.CallToolResult, any, error) {
+		items, more, err := st.Activity(ctx, ActivityFilter{Project: in.Project, Author: in.Author, Kind: in.Kind, Before: in.Before, Limit: in.Limit})
+		if err != nil {
+			return nil, nil, err
+		}
+		out := map[string]any{"activity": items}
+		if more && len(items) > 0 {
+			out["next_before"] = items[len(items)-1].ID
+		}
+		return textResult(out)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

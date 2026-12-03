@@ -116,6 +116,34 @@
     d.author = OWNER;
     return d;
   }
+  // Правка и удаление комментариев.
+  main.addEventListener("click", (e) => {
+    const ed = e.target.closest("button[data-comment-edit]");
+    if (ed) {
+      e.preventDefault();
+      const li = ed.closest("li.entry");
+      li.querySelector("form[data-form=comment-edit]").hidden = false;
+      li.querySelector(".entry-text").hidden = true;
+      li.querySelector("form[data-form=comment-edit] textarea").focus();
+      return;
+    }
+    const cancel = e.target.closest("button[data-comment-cancel]");
+    if (cancel) {
+      e.preventDefault();
+      const li = cancel.closest("li.entry");
+      li.querySelector("form[data-form=comment-edit]").hidden = true;
+      li.querySelector(".entry-text").hidden = false;
+      return;
+    }
+    const del = e.target.closest("button[data-comment-delete]");
+    if (del) {
+      e.preventDefault();
+      const whose = del.dataset.author === OWNER ? "свой комментарий" : "комментарий " + del.dataset.author;
+      if (!confirm("Удалить " + whose + "? Текст останется в истории записи.")) return;
+      run(api("DELETE", "/api/comments/" + del.dataset.commentDelete + "?" + new URLSearchParams({ author: OWNER })), "Комментарий удалён");
+    }
+  }, true);
+
   // Наблюдение и входящие.
   main.addEventListener("click", (e) => {
     const w = e.target.closest("button[data-watch]");
@@ -338,6 +366,9 @@
       }
       case "comment":
         run(api("POST", "/api/tasks/" + id + "/comments", data), "Комментарий добавлен");
+        break;
+      case "comment-edit":
+        run(api("PATCH", "/api/comments/" + form.dataset.entry, data), "Комментарий изменён");
         break;
       case "worklog":
         if (data.remaining_hours === "") delete data.remaining_hours;

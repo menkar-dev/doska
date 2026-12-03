@@ -532,6 +532,28 @@ var migrations = []migration{
 			SELECT NEW.task_id, NEW.author, NEW.at
 			WHERE NEW.kind = 'comment' OR NOT EXISTS (SELECT 1 FROM entries WHERE task_id = NEW.task_id AND id < NEW.id);
 	END;`},
+
+	// №17: правка и удаление комментариев с историей (comments.go); лента
+	// активности идёт по entries(id) — индекс по задаче уже есть.
+	{sql: `ALTER TABLE entries ADD COLUMN edited_at TEXT;
+	ALTER TABLE entries ADD COLUMN deleted_at TEXT;
+	ALTER TABLE entries ADD COLUMN deleted_by TEXT;
+	CREATE TABLE entry_revisions (
+		id       INTEGER PRIMARY KEY,
+		entry_id INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+		text     TEXT NOT NULL,
+		author   TEXT NOT NULL CHECK (author <> ''),
+		at       TEXT NOT NULL,
+		action   TEXT NOT NULL CHECK (action IN ('edit', 'delete'))
+	);
+	CREATE INDEX entry_revisions_entry ON entry_revisions(entry_id, id);
+	CREATE INDEX entries_author ON entries(author, id);
+	-- События — история: их текст не меняется никогда, а комментарий меняется
+	-- только вместе с записью прежнего текста (comments.go).
+	CREATE TRIGGER entries_events_frozen BEFORE UPDATE OF text, kind, author, task_id ON entries
+		WHEN OLD.kind = 'event' OR NEW.kind <> OLD.kind OR NEW.author <> OLD.author OR NEW.task_id <> OLD.task_id BEGIN
+		SELECT RAISE(ABORT, 'события журнала, автор и задача записи не меняются');
+	END;`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.
