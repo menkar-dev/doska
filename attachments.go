@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 )
@@ -34,6 +35,11 @@ type Files struct {
 	Keep time.Duration
 	// Oldest — время самого старого суточного снимка базы (Backups.Oldest).
 	Oldest func() time.Time
+	// pub — публикация файла: от появления под именем содержимого до коммита
+	// строки. Откат загрузки и уборка ждут её, иначе удалили бы файл, на
+	// который параллельная загрузка того же содержимого вот-вот сошлётся.
+	// Порядок: pub, затем Store.mu.
+	pub sync.Mutex
 }
 
 func NewFiles(dir string, max int64, keep time.Duration) (*Files, error) {
@@ -119,14 +125,28 @@ func checkFileName(v string) (string, error) {
 	return v, nil
 }
 
-// put кладёт содержимое в каталог и возвращает хэш, размер и тип. Читает не
-// больше Max+1 байт: больше — отказ, файл не остаётся.
-func (f *Files) put(r io.Reader) (sum string, size int64, mime string, existed bool, err error) {
+// staged — загруженное содержимое во временном файле, ещё не под своим именем.
+type staged struct {
+	tmp  string
+	sum  string
+	size int64
+	mime string
+}
+
+// put пишет содержимое во временный файл каталога и считает хэш, размер и
+// тип. Читает не больше Max+1 байт: больше — отказ, файл не остаётся. Под
+// имя содержимого файл ставит publish — под замком pub.
+func (f *Files) put(r io.Reader) (st *staged, err error) {
 	tmp, err := os.CreateTemp(f.Dir, ".upload-*")
 	if err != nil {
-		return "", 0, "", false, err
+		return nil, err
 	}
-	defer os.Remove(tmp.Name()) // после rename — no-op
+	defer func() {
+		if err != nil {
+			os.Remove(tmp.Name())
+		}
+	}()
+	var size int64
 	h := sha256.New()
 	head := make([]byte, 0, 512)
 	buf := make([]byte, 32<<10)
@@ -140,7 +160,7 @@ func (f *Files) put(r io.Reader) (sum string, size int64, mime string, existed b
 			h.Write(buf[:n])
 			if _, err := tmp.Write(buf[:n]); err != nil {
 				tmp.Close()
-				return "", 0, "", false, err
+				return nil, err
 			}
 			size += int64(n)
 		}
@@ -149,30 +169,40 @@ func (f *Files) put(r io.Reader) (sum string, size int64, mime string, existed b
 		}
 		if rerr != nil {
 			tmp.Close()
-			return "", 0, "", false, invalid("файл не дочитан: %v", rerr)
+			return nil, invalid("файл не дочитан: %v", rerr)
 		}
 	}
 	if err := tmp.Close(); err != nil {
-		return "", 0, "", false, err
+		return nil, err
 	}
 	if size > f.Max {
-		return "", 0, "", false, invalid("файл больше %s", humanSize(f.Max))
+		return nil, invalid("файл больше %s", humanSize(f.Max))
 	}
 	if size == 0 {
-		return "", 0, "", false, invalid("пустой файл")
+		return nil, invalid("пустой файл")
 	}
-	sum = hex.EncodeToString(h.Sum(nil))
-	if _, err := os.Stat(filepath.Join(f.Dir, sum)); err == nil {
-		existed = true
-	}
-	if err := os.Rename(tmp.Name(), filepath.Join(f.Dir, sum)); err != nil {
-		return "", 0, "", false, err
-	}
-	mime = http.DetectContentType(head)
+	mime := http.DetectContentType(head)
 	if i := strings.IndexByte(mime, ';'); i > 0 && !strings.HasPrefix(mime, "text/") {
 		mime = mime[:i]
 	}
-	return sum, size, mime, existed, nil
+	return &staged{tmp: tmp.Name(), sum: hex.EncodeToString(h.Sum(nil)), size: size, mime: mime}, nil
+}
+
+// publish ставит содержимое под его имя (вызывать под pub). Файл с таким
+// именем уже есть — содержимое то же (имя — хэш), его не трогаем, только
+// освежаем время: уборка считает срок от него. created — файла не было.
+func (f *Files) publish(st *staged) (created bool, err error) {
+	final := filepath.Join(f.Dir, st.sum)
+	if _, err := os.Stat(final); err == nil {
+		os.Remove(st.tmp)
+		now := time.Now()
+		return false, os.Chtimes(final, now, now)
+	}
+	if err := os.Rename(st.tmp, final); err != nil {
+		os.Remove(st.tmp)
+		return false, err
+	}
+	return true, nil
 }
 
 func humanSize(n int64) string {
@@ -216,7 +246,16 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 	if err := projectWritable(s.db, t.Project); err != nil {
 		return nil, err
 	}
-	sum, size, mime, existed, err := s.Files.put(r)
+	st, err := s.Files.put(r)
+	if err != nil {
+		return nil, err
+	}
+	sum, size, mime := st.sum, st.size, st.mime
+	// От появления файла под его именем до коммита строки — под pub: откат
+	// чужой загрузки того же содержимого не удалит его между делом.
+	s.Files.pub.Lock()
+	defer s.Files.pub.Unlock()
+	created, err := s.Files.publish(st)
 	if err != nil {
 		return nil, err
 	}
@@ -225,13 +264,22 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 		if err := projectWritableTask(tx, taskID); err != nil {
 			return err
 		}
-		if s.Files.Total > 0 && !existed {
-			var used int64
-			if err := tx.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM attachments WHERE sha256 <> ? GROUP BY sha256)`, sum).Scan(&used); err != nil {
+		// Новое ли содержимое — по строкам, а не по файлу на диске: файл без
+		// строк (его держат старые снимки) квоту не обходит.
+		if s.Files.Total > 0 {
+			var known int
+			if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM attachments WHERE sha256 = ?)`, sum).Scan(&known); err != nil {
 				return err
 			}
-			if used+size > s.Files.Total {
-				return invalid("место под вложения кончилось: занято %s из %s (ATTACH_TOTAL_MB) — удалите ненужные", humanSize(used), humanSize(s.Files.Total))
+			if known == 0 {
+				used, err := usedBytes(tx)
+				if err != nil {
+					return err
+				}
+				if used+size > s.Files.Total {
+					return invalid("место под вложения кончилось: занято %s из %s (ATTACH_TOTAL_MB)%s — удалите ненужные",
+						humanSize(used), humanSize(s.Files.Total), s.Files.keptNote(tx))
+				}
 			}
 		}
 		var n int
@@ -253,18 +301,52 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 		return s.logTx(tx, taskID, "event", author, fmt.Sprintf("Вложение: «%s» (%s)", name, humanSize(size)))
 	})
 	if err != nil {
-		if !existed {
-			s.dropUnused(sum) // наш новый файл без строки — не ждать уборки
+		if created {
+			s.dropUnusedLocked(sum) // наш новый файл без строки — не ждать уборки
 		}
 		return nil, err
 	}
 	return s.Attachment(ctx, id)
 }
 
+// usedBytes — сколько занимают вложения: разные файлы по строкам.
+func usedBytes(q querier) (int64, error) {
+	var used int64
+	err := q.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM attachments GROUP BY sha256)`).Scan(&used)
+	return used, err
+}
+
+// keptNote — сколько ещё лежит файлов без строк (их держат снимки базы до
+// ротации): в квоту они не входят, но место на диске занимают.
+func (f *Files) keptNote(q querier) string {
+	rows, err := q.Query(`SELECT sha256 FROM attachment_orphans`)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+	var n int
+	var total int64
+	for rows.Next() {
+		var h string
+		if rows.Scan(&h) != nil || !contentName.MatchString(h) {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(f.Dir, h)); err == nil {
+			n++
+			total += fi.Size()
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("; ещё %s в %d файлах удалённых вложений ждут ротации снимков", humanSize(total), n)
+}
+
 const attachPerTask = 100
 
-// dropUnused — удалить файл, если на него нет строки (отказ после записи файла).
-func (s *Store) dropUnused(sum string) {
+// dropUnusedLocked — удалить файл, если на него нет строки (отказ после
+// записи файла). Вызывать под Files.pub.
+func (s *Store) dropUnusedLocked(sum string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var n int
@@ -354,6 +436,8 @@ func (s *Store) GCFiles(grace time.Duration) (int, error) {
 	if s.Files == nil {
 		return 0, nil
 	}
+	s.Files.pub.Lock() // не между появлением файла и строкой на него
+	defer s.Files.pub.Unlock()
 	used := map[string]bool{}
 	rows, err := s.db.Query(`SELECT DISTINCT sha256 FROM attachments`)
 	if err != nil {
