@@ -78,11 +78,44 @@
   document.addEventListener("change", (e) => {
     if (e.target.matches && e.target.matches("select[data-status-of], select[data-sprint-of]")) remember(e.target);
   }, true);
+  // selectorsOf — как найти тот же элемент после refresh(): #main подменяется
+  // целиком, и прежний узел уже не в документе. Сначала по всем data-атрибутам
+  // и name, затем только по первому (у переключателей вроде «Следить» второй
+  // атрибут — состояние, и он меняется); кнопку формы — через форму.
+  function selectorsOf(el) {
+    const tag = el.tagName.toLowerCase();
+    const attrs = [...el.attributes].filter((a) => a.name.startsWith("data-") || a.name === "name")
+      .map((a) => "[" + a.name + '="' + CSS.escape(a.value) + '"]');
+    if (attrs.length) return [tag + attrs.join(""), tag + attrs[0]];
+    if (el.form) return selectorsOf(el.form).map((f) => f + " " + tag + ":not([type=button])");
+    return [];
+  }
+  // busy выключает элемент на время запроса; возвращает функцию, которая включает
+  // его обратно и возвращает фокус, если он был на нём (или на его копии после refresh).
   function busy(el) {
     if (!el || el.disabled) return () => {};
-    el.disabled = true;
+    const focused = document.activeElement === el;
+    const sels = focused ? selectorsOf(el) : [];
+    el.disabled = true; // disabled снимает фокус — вернём его в конце
     el.setAttribute("aria-busy", "true");
-    return () => { el.disabled = false; el.removeAttribute("aria-busy"); };
+    return () => {
+      el.disabled = false;
+      el.removeAttribute("aria-busy");
+      if (!focused) return;
+      let t = el.isConnected ? el : null;
+      for (const q of sels) { if (t) break; t = document.querySelector(q); }
+      if (t && !t.disabled && document.activeElement !== t) t.focus({ preventScroll: true });
+    };
+  }
+
+  // Липкие панели (массовая правка, колонка задачи) встают под шапку; шапка
+  // переносит меню на второй ряд на средней ширине, поэтому её высоту меряем.
+  const head = document.querySelector("header.top");
+  if (head && window.ResizeObserver) {
+    new ResizeObserver(() => {
+      const sticky = getComputedStyle(head).position === "sticky";
+      document.documentElement.style.setProperty("--top-offset", (sticky ? head.offsetHeight : 0) + "px");
+    }).observe(head);
   }
 
   // run показывает итог и перечитывает страницу. При конфликте (409) — не
@@ -91,7 +124,7 @@
     const done = busy(trigger);
     trigger = null;
     return p.then((res) => { if (ok) say(ok); return refresh().then(() => res); })
-      .catch((e) => { say(e.message, true); if (e.status !== 409) refresh(); })
+      .catch((e) => { say(e.message, true); if (e.status !== 409) return refresh(); })
       .finally(done);
   }
 

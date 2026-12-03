@@ -45,6 +45,7 @@
   --r-tape: 3px; --r-ctl: 6px; --r-card: 6px; --r-panel: 8px;
   --ctl-h: 32px;
   --top-h: 48px;
+  --top-offset: 48px;    /* высота липкой шапки; app.js уточняет её, когда меню переносится */
   --shadow-pop: 0 10px 30px rgba(15, 20, 30, .18), 0 2px 6px rgba(15, 20, 30, .12);
   --radius: var(--r-panel); /* прежнее имя: на него могут ссылаться */
 
@@ -115,7 +116,10 @@ button:disabled:not(.current), input:disabled, select:disabled, textarea:disable
   content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border-radius: 50%;
   border: 2px solid var(--muted); border-right-color: transparent; animation: spin .7s linear infinite;
 }
-form button[aria-busy="true"]::after, .bulk button[aria-busy="true"]::after { border-color: var(--on-ink); border-right-color: transparent; }
+/* На основной кнопке (залита чернилами) индикатор светлый, на остальных — приглушённый. */
+main form button:not([type=button]):not(.x):not(.link):not(.danger)[aria-busy="true"]::after,
+button.primary[aria-busy="true"]::after, .bulk button[data-bulk-status][aria-busy="true"]::after { border-color: var(--on-ink); border-right-color: transparent; }
+button.danger[aria-busy="true"]::after { border-color: var(--bad); border-right-color: transparent; }
 select[aria-busy="true"] { color: inherit !important; opacity: .6; }
 select[aria-busy="true"]::after { content: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -157,7 +161,7 @@ button.link.bad { color: var(--bad); }
 header.top form.logout button { background: transparent; color: var(--muted); border-color: transparent; font-weight: 400; padding: 4px 6px; }
 header.top form.logout button:hover { color: var(--ink); }
 .badge {
-  display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: #fff;
+  display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--p0); color: #fff;
   font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
 }
 
@@ -201,7 +205,7 @@ main { padding: var(--s4); max-width: 1560px; margin: 0 auto; }
 .who { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .who.agent, .agent { font-style: italic; }
 .due { background: transparent; color: var(--muted); padding: 0 2px; }
-.due.overdue { background: var(--bad); color: #fff; font-weight: 700; padding: 0 6px; }
+.due.overdue { background: var(--p0); color: #fff; font-weight: 700; padding: 0 6px; }
 .ver { color: var(--ink-2); }
 .ver:hover { text-decoration: none; background: var(--line); }
 .ver.spr { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
@@ -285,13 +289,19 @@ p.muted:only-child { margin: var(--s2) 0; }
 }
 .col h2 {
   font-size: var(--fs-s); font-weight: 700; margin: 0 -6px 6px; padding: 8px 10px 7px; display: flex; justify-content: space-between; gap: 6px; align-items: baseline;
-  color: color-mix(in srgb, var(--st-c) 45%, var(--ink)); background: color-mix(in srgb, var(--st-c) 7%, transparent);
+  color: color-mix(in srgb, var(--st, var(--ink)) 45%, var(--ink)); background: color-mix(in srgb, var(--st-c) 7%, transparent);
 }
 .col .count { color: var(--muted); font-weight: 500; font-size: var(--fs-xs); white-space: nowrap; }
 .col.over-wip { box-shadow: inset 0 0 0 2px var(--bad); }
 .col.over-wip .count { color: var(--bad); font-weight: 700; }
 .col.can-drop { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--st-c) 45%, transparent); }
 .col.drop-col { box-shadow: inset 0 0 0 2px var(--st-c); background: color-mix(in srgb, var(--st-c) 10%, var(--sunk)); }
+/* Широкий экран: доска не выше окна и прокручивается сама — полоса прокрутки вбок
+   всегда видна, даже когда колонок десять, а заголовки колонок стоят на месте. */
+@media (min-width: 761px) {
+  .board { max-height: calc(100vh - var(--top-offset) - var(--s4)); overflow: auto; overscroll-behavior-x: contain; padding-bottom: 0; }
+  .col h2 { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--st-c) 7%, var(--sunk)); }
+}
 .col > .empty { border: 1px dashed var(--line); border-radius: var(--r-card); margin: 0; padding: var(--s5) var(--s2); }
 
 .card {
@@ -329,7 +339,7 @@ p.muted:only-child { margin: var(--s2) 0; }
 .lbl { color: var(--muted); margin-right: 2px; }
 .list-head { color: var(--muted); font-size: var(--fs-s); margin: var(--s2) 0 6px; }
 .bulk {
-  position: sticky; top: calc(var(--top-h) + 6px); z-index: 10; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+  position: sticky; top: calc(var(--top-offset) + 6px); z-index: 10; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
   background: var(--panel); border: 1px solid var(--ink); border-radius: var(--r-panel); padding: 8px 12px; margin-bottom: var(--s2);
   box-shadow: var(--shadow-pop);
 }
@@ -397,7 +407,7 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 
 .task-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s5); align-items: start; }
 .task-main { min-width: 0; }
-.task-side { position: sticky; top: calc(var(--top-h) + var(--s4)); display: grid; gap: var(--s3); }
+.task-side { position: sticky; top: calc(var(--top-offset) + var(--s4)); display: grid; gap: var(--s3); }
 .task-side > section, .task-side > p { margin: 0; }
 
 .desc, .refs, .links, .log, .time, .attachments, section.watch {
@@ -661,7 +671,7 @@ kbd { display: inline-block; min-width: 20px; text-align: center; border: 1px so
 }
 @media (max-width: 860px) {
   /* Одна колонка: сведения о задаче — после связей, журнал — последним. */
-  .task-grid { display: flex; flex-direction: column; gap: 0; }
+  .task-grid { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
   .task-main { display: contents; }
   .task-main > * { order: 7; }
   .task-main > .desc { order: 1; } .task-main > .refs { order: 2; } .task-main > .links { order: 3; }
