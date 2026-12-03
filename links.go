@@ -157,6 +157,14 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 	if _, err := tx.Exec(`INSERT INTO task_links(kind, src, dst, created_at) VALUES (?,?,?,?)`, kind, src, dst, s.stamp()); err != nil {
 		return err
 	}
+	if kind == "parent" {
+		// Правила типов: эпик без родителя, у подзадачи нет детей и родитель-не-эпик.
+		for _, id := range []int64{dst, src} {
+			if err := typeConflict(tx, id); err != nil {
+				return err
+			}
+		}
+	}
 	onSrc, onDst := linkPhrases(kind, src, dst)
 	if err := s.touchLog(tx, src, author, "Связь добавлена: "+onSrc); err != nil {
 		return err

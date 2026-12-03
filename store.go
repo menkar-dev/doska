@@ -52,6 +52,8 @@ func taskNotFound(id int64) error { return fmt.Errorf("%w: задача #%d", Er
 // Поля после Rank вычисляются при чтении и в базе не лежат.
 type Task struct {
 	ID          int64    `json:"id"`
+	Key         string   `json:"key,omitempty"` // TSK-12; у задачи без проекта ключа нет
+	Type        string   `json:"type"`          // task | bug | story | epic | subtask
 	Title       string   `json:"title"`
 	Description string   `json:"description"`
 	Status      string   `json:"status"`
@@ -77,6 +79,7 @@ type Task struct {
 	ProjectName     string `json:"project_name,omitempty"`
 	ProjectColor    string `json:"project_color,omitempty"`
 	ProjectArchived bool   `json:"project_archived,omitempty"`
+	Seq             *int64 `json:"-"`
 
 	PriorityLabel string   `json:"priority_label"`
 	Score         *float64 `json:"score,omitempty"` // value / estimate — подсказка, не порядок
@@ -86,6 +89,22 @@ type Task struct {
 	Subtasks      *Rollup  `json:"subtasks_summary,omitempty"`
 	// LabelInfo — метки с именами и цветами (для интерфейса).
 	LabelInfo []*Label `json:"-"`
+}
+
+// Handle — как задачу называть людям: ключ, а без проекта — #номер.
+func (t *Task) Handle() string {
+	if t.Key != "" {
+		return t.Key
+	}
+	return "#" + strconv.FormatInt(t.ID, 10)
+}
+
+// Handle — то же для конца связи.
+func (r Ref) Handle() string {
+	if r.Key != "" {
+		return r.Key
+	}
+	return "#" + strconv.FormatInt(r.ID, 10)
 }
 
 // Rollup — сводка по прямым подзадачам. Отменённые не считаются ни в итог, ни в готовое.
@@ -100,6 +119,8 @@ type Rollup struct {
 // Ref — задача на другом конце связи.
 type Ref struct {
 	ID          int64  `json:"id"`
+	Key         string `json:"key,omitempty"`
+	Type        string `json:"type"`
 	Title       string `json:"title"`
 	Status      string `json:"status"`
 	StatusLabel string `json:"status_label"`
@@ -255,6 +276,7 @@ func searchText(title, desc, refs, project string) string {
 // Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи
 // нет вовсе, а не задача без связи.
 type NewTask struct {
+	Type        string   `json:"type"` // пусто — task, а с родителем: в эпике task, иначе subtask
 	Title       string   `json:"title"`
 	Description string   `json:"description"`
 	Status      string   `json:"status"`
@@ -369,6 +391,19 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		return 0, invalid("ценность %d: ожидается 1–5", *n.Value)
 	}
 	author := authorOr(n.Author)
+	typ, err := normType(n.Type)
+	if err != nil {
+		return 0, err
+	}
+	if typ == "" {
+		if typ, err = defaultChildType(tx, n.Parent); err != nil {
+			return 0, err
+		}
+	}
+	seq, err := nextSeq(tx, n.Project)
+	if err != nil {
+		return 0, err
+	}
 
 	// Новая задача встаёт в конец бэклога.
 	var last sql.NullString
@@ -386,11 +421,11 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		due = n.Due
 	}
 	res, err := tx.Exec(`INSERT INTO tasks
-		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		n.Title, n.Description, n.Status, n.Project, prio, normAssignee(n.Assignee),
 		n.Refs, due, n.Points, n.Hours, n.Value, rank,
-		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt)
+		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq)
 	if err != nil {
 		return 0, err
 	}
@@ -404,7 +439,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 			return 0, err
 		}
 	}
-	msg := "Создана, статус: " + st.Label
+	msg := "Создана (" + typeLabel(typ) + "), статус: " + st.Label
 	if n.Points != nil {
 		msg += fmt.Sprintf(", оценка %d SP", *n.Points)
 	}
@@ -420,6 +455,9 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		if err := s.linkTx(tx, id, "blocked_by", b, author); err != nil {
 			return 0, err
 		}
+	}
+	if err := typeConflict(tx, id); err != nil {
+		return 0, err
 	}
 	if len(rank) > rankMaxLen {
 		if err := rebalanceTx(tx); err != nil {
@@ -453,7 +491,8 @@ const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id`
 
 const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
-	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived`
+	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
+	t.type, t.seq, st.project_prefix`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -462,10 +501,18 @@ func scanTask(r scanner) (*Task, error) {
 	var due, doneAt sql.NullString
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
+	var seq sql.NullInt64
+	var prefix string
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
-		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived); err != nil {
+		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
+		&t.Type, &seq, &prefix); err != nil {
 		return nil, err
+	}
+	if seq.Valid {
+		v := seq.Int64
+		t.Seq = &v
+		t.Key = taskKey(prefix, t.Seq)
 	}
 	t.Due, t.DoneAt = due.String, doneAt.String
 	if points.Valid {
@@ -607,7 +654,7 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	if !t.ProjectArchived {
 		d.Allowed = append(d.Allowed, w.AllowedFrom(t.Status)...)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.title, o.status, ost.label, ost.category, ost.color, o.priority, o.points
+	rows, err := s.db.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.type, o.seq, ost.project_prefix, o.title, o.status, ost.label, ost.category, ost.color, o.priority, o.points
 		FROM task_links l JOIN tasks o ON o.id = CASE WHEN l.src = ? THEN l.dst ELSE l.src END
 		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.src = ? OR l.dst = ? ORDER BY o.rank`, id, id, id, id)
@@ -618,10 +665,14 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		var kind string
 		var outgoing bool
 		var r Ref
-		var pts sql.NullInt64
-		if err := rows.Scan(&kind, &outgoing, &r.ID, &r.Title, &r.Status, &r.StatusLabel, &r.Category, &r.StatusColor, &r.Priority, &pts); err != nil {
+		var pts, seq sql.NullInt64
+		var prefix string
+		if err := rows.Scan(&kind, &outgoing, &r.ID, &r.Type, &seq, &prefix, &r.Title, &r.Status, &r.StatusLabel, &r.Category, &r.StatusColor, &r.Priority, &pts); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if seq.Valid {
+			r.Key = taskKey(prefix, &seq.Int64)
 		}
 		if pts.Valid {
 			p := int(pts.Int64)
@@ -669,14 +720,16 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 type Filter struct {
 	Status          []string // ключи статусов; несколько через запятую в REST
 	Category        []string // backlog, active, waiting, done, cancelled
+	Type            []string // task, bug, story, epic, subtask
 	Project         string
 	Tag             string
 	Q               string // поиск по заголовку, описанию, ссылкам; "#12" или "12" ищет и по номеру
 	Assignee        string // "mine" — владелец, "agents" — любой не-владелец, иначе точное имя, "none" — без исполнителя
 	Priority        *int
-	Blocked         bool  // категория waiting ИЛИ есть открытые блокеры — всё, что стоит
-	HasOpenBlockers bool  // только по связям blocks
-	Parent          int64 // прямые подзадачи
+	Blocked         bool   // категория waiting ИЛИ есть открытые блокеры — всё, что стоит
+	HasOpenBlockers bool   // только по связям blocks
+	Parent          int64  // прямые подзадачи
+	ParentRef       string // то же ключом (TSK-12); разрешается в List
 	DueBefore       string
 	Unestimated     bool
 	Backlog         bool   // категория backlog в порядке ранга
@@ -726,6 +779,16 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		}
 		in("st.category", f.Category)
 	}
+	if len(f.Type) > 0 {
+		for i, v := range f.Type {
+			t, err := normType(v)
+			if err != nil {
+				return nil, err
+			}
+			f.Type[i] = t
+		}
+		in("t.type", f.Type)
+	}
 	if f.Project != "" {
 		where = append(where, "t.project = ?")
 		args = append(args, f.Project)
@@ -742,6 +805,11 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		if n, err := strconv.ParseInt(strings.TrimPrefix(q, "#"), 10, 64); err == nil {
 			cond += " OR t.id = ?"
 			args = append(args, n)
+		} else if reKey.MatchString(q) {
+			if id, err := resolveRef(s.db, q); err == nil {
+				cond += " OR t.id = ?"
+				args = append(args, id)
+			}
 		}
 		where = append(where, "("+cond+")")
 	}
@@ -768,6 +836,13 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	if f.HasOpenBlockers {
 		where = append(where, openBlockerSQL)
+	}
+	if f.ParentRef != "" {
+		id, err := resolveRef(s.db, f.ParentRef)
+		if err != nil {
+			return nil, err
+		}
+		f.Parent = id
 	}
 	if f.Parent != 0 {
 		where = append(where, "EXISTS (SELECT 1 FROM task_links p WHERE p.kind = 'parent' AND p.src = ? AND p.dst = t.id)")
@@ -865,6 +940,7 @@ func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
 // Patch — частичное изменение. nil — поле не трогаем. Обнулить оценку,
 // ценность или часы — 0; срок — пустая строка.
 type Patch struct {
+	Type        *string   `json:"type"`
 	Title       *string   `json:"title"`
 	Description *string   `json:"description"`
 	Status      *string   `json:"status"`
@@ -981,6 +1057,18 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			next.Title = v
 		}
 	}
+	typeChanged := false
+	if p.Type != nil {
+		v, err := normType(*p.Type)
+		if err != nil {
+			return err
+		}
+		if v != "" && v != cur.Type {
+			change("Тип", typeLabel(cur.Type), typeLabel(v))
+			next.Type = v
+			typeChanged = true
+		}
+	}
 	if p.Description != nil && *p.Description != cur.Description {
 		if err := checkText("описание", *p.Description); err != nil {
 			return err
@@ -1095,6 +1183,23 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 		change("Проект", optStr(cur.Project), optStr(v))
 		next.Project = v
+		// Новый проект — новый ключ; прежний остаётся искомым (task_keys).
+		if err := rememberKey(tx, cur.Key, id); err != nil {
+			return err
+		}
+		if next.Seq, err = nextSeq(tx, v); err != nil {
+			return err
+		}
+		var prefix string
+		if v != "" {
+			if err := tx.QueryRow(`SELECT COALESCE(prefix, '') FROM projects WHERE key = ?`, v).Scan(&prefix); err != nil {
+				return err
+			}
+		}
+		next.Key = taskKey(prefix, next.Seq)
+		if next.Key != cur.Key {
+			change("Ключ", optStr(cur.Key), optStr(next.Key))
+		}
 
 	}
 	curSt := curWF.Status(cur.Status)
@@ -1173,11 +1278,16 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			doneAt = next.DoneAt
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
-			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=? WHERE id=?`,
+			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=? WHERE id=?`,
 			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
-			s.stamp(), doneAt, id); err != nil {
+			s.stamp(), doneAt, next.Type, next.Seq, id); err != nil {
 			return err
+		}
+		if typeChanged {
+			if err := typeConflict(tx, id); err != nil {
+				return err
+			}
 		}
 		if tagsChanged {
 			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ?`, id); err != nil {

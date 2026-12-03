@@ -181,3 +181,14 @@ h3 { font-size: 15px; margin: 0 0 8px; } h4 { font-size: 13px; color: var(--mute
 .plan-row td { background: var(--chip); }
 button.danger { color: var(--st-blocked); border-color: var(--st-blocked); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* Типы задач: иконка 14px перед ключом. */
+.ti { display: inline-flex; width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; flex: none; }
+.ti svg { width: 14px; height: 14px; }
+.ti-task svg rect:first-child, .ti-task > svg > rect { fill: #4c8bf5; }
+.ti-bug svg > rect { fill: #e5493a; }
+.ti-story svg > rect { fill: #36b37e; }
+.ti-epic svg > rect { fill: #904ee2; }
+.ti-subtask svg > rect:first-child { fill: #6fb6e8; }
+h1 .ti { width: 20px; height: 20px; vertical-align: -1px; }
+h1 .ti svg { width: 20px; height: 20px; }

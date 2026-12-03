@@ -14,9 +14,13 @@ import (
 // foreign_keys (иначе DROP TABLE tasks каскадом снёс бы журнал и теги), а
 // выключить их можно только вне транзакции. Перед коммитом такой шаг
 // проверяется foreign_key_check.
+//
+// fn — шаг данных на Go после sql в той же транзакции: то, что на SQL не
+// выразить (вывести префиксы ключей из имён проектов).
 type migration struct {
 	sql   string
 	fkOff bool
+	fn    func(tx *sql.Tx) error
 }
 
 // migrations применяются по порядку; номер применённой лежит в user_version.
@@ -258,6 +262,43 @@ var migrations = []migration{
 		created_at TEXT NOT NULL,
 		expires_at TEXT NOT NULL
 	);`},
+
+	// №5: типы задач и ключи проекта (types.go). Тип — по правилам
+	// backfillTypesAndKeys; номер задачи в проекте — по возрастанию id;
+	// префикс — из ключа проекта. task_keys — прежние ключи задач (после
+	// переноса в другой проект или смены префикса), чтобы ссылки не умирали.
+	{sql: `ALTER TABLE tasks ADD COLUMN type TEXT NOT NULL DEFAULT 'task'
+		CHECK (type IN ('task', 'bug', 'story', 'epic', 'subtask'));
+	ALTER TABLE tasks ADD COLUMN seq INTEGER CHECK (seq IS NULL OR seq > 0);
+	CREATE UNIQUE INDEX tasks_project_seq ON tasks(project, seq) WHERE seq IS NOT NULL;
+	CREATE INDEX tasks_type ON tasks(type);
+	ALTER TABLE projects ADD COLUMN prefix TEXT
+		CHECK (prefix IS NULL OR (length(prefix) BETWEEN 2 AND 10 AND prefix GLOB '[A-Z]*' AND prefix NOT GLOB '*[^A-Z0-9]*'));
+	ALTER TABLE projects ADD COLUMN next_seq INTEGER NOT NULL DEFAULT 1 CHECK (next_seq > 0);
+	CREATE UNIQUE INDEX projects_prefix ON projects(prefix);
+	CREATE TABLE task_keys (
+		key     TEXT PRIMARY KEY,
+		task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE
+	);
+	CREATE INDEX task_keys_task ON task_keys(task_id);
+
+	DROP VIEW task_state;
+	CREATE VIEW task_state AS
+	SELECT t.id AS task_id,
+		w.id AS workflow_id,
+		COALESCE(ws.category, 'active') AS category,
+		COALESCE(ws.label, t.status) AS label,
+		COALESCE(ws.color, '') AS color,
+		COALESCE(ws.pos, 999) AS pos,
+		COALESCE(p.name, '') AS project_name,
+		COALESCE(p.color, '') AS project_color,
+		p.archived_at IS NOT NULL AS project_archived,
+		COALESCE(p.prefix, '') AS project_prefix
+	FROM tasks t
+	LEFT JOIN projects p ON p.key = t.project
+	JOIN workflows w ON w.id = COALESCE(p.workflow_id, (SELECT id FROM workflows WHERE is_default = 1))
+	LEFT JOIN workflow_statuses ws ON ws.workflow_id = w.id AND ws.key = t.status;`,
+		fn: backfillTypesAndKeys},
 }
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не
@@ -383,6 +424,11 @@ func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (er
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, m.sql); err != nil {
 		return err
+	}
+	if m.fn != nil {
+		if err := m.fn(tx); err != nil {
+			return err
+		}
 	}
 	if m.fkOff {
 		rows, err := tx.QueryContext(ctx, `PRAGMA foreign_key_check`)

@@ -33,6 +33,7 @@
 <details class="quick">
   <summary>+ Новая задача</summary>
   <form data-form="create" class="quick-form">
+    <select name="type" aria-label="Тип">{{template "type-options" .}}</select>
     <input name="title" required maxlength="200" placeholder="Заголовок" autocomplete="off">
     <select name="project" aria-label="Проект"><option value="">без проекта</option>{{$cur := $.Query.Get "project"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
     <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
@@ -57,11 +58,11 @@
 <ol class="backlog{{if .Ranked}} ranked{{end}}">
 {{range $i, $t := .Tasks}}
   <li class="row{{if and (not .Points) (not .Subtasks)}} unest{{end}}{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" {{if and $.Ranked (not .ProjectArchived)}}draggable="true"{{end}}>
-    <input type="checkbox" class="pick" value="{{.ID}}" aria-label="Выбрать #{{.ID}}" {{if .ProjectArchived}}disabled{{end}}>
+    <input type="checkbox" class="pick" value="{{.ID}}" aria-label="Выбрать {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}>
     {{if $.Ranked}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
     <div class="row-body">
       <div class="card-head">
-        <a class="tid" href="/t/{{.ID}}">#{{.ID}}</a>
+        {{template "tid" .}}
         {{template "badges" .}}
         {{template "status-pill" .}}
         {{if .Value}}<span class="val" title="Ценность 1–5">ценность {{pts .Value}}</span>{{end}}

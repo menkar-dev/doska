@@ -5,11 +5,12 @@
 <section class="set-block">
   <h2>Проекты</h2>
   <table class="set-table">
-    <thead><tr><th>Ключ</th><th>Имя</th><th>Цвет</th><th>Процесс</th><th>Задач</th><th></th></tr></thead>
+    <thead><tr><th>Ключ</th><th title="Префикс ключей задач: TSK → TSK-12">Префикс</th><th>Имя</th><th>Цвет</th><th>Процесс</th><th>Задач</th><th></th></tr></thead>
     <tbody>
     {{range .AllProjects}}
       <tr data-project="{{.Key}}" data-workflow="{{.WorkflowID}}" data-open="{{.Open}}" data-total="{{.Total}}" {{if .Archived}}class="archived"{{end}}>
         <td><code>{{.Key}}</code>{{if .Archived}} <span class="pill">архив</span>{{end}}</td>
+        <td><input name="prefix" value="{{.Prefix}}" size="6" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" aria-label="Префикс ключей проекта {{.Key}}" title="Смена префикса меняет ключи задач; прежние ключи продолжают находить задачи" {{if .Archived}}disabled{{end}}></td>
         <td><input name="name" value="{{.Name}}" maxlength="80" aria-label="Имя проекта {{.Key}}" {{if .Archived}}disabled{{end}}></td>
         <td><input type="color" name="color" value="{{or .Color "#868e96"}}" aria-label="Цвет проекта {{.Key}}" {{if .Archived}}disabled{{end}}></td>
         <td><select name="workflow" aria-label="Процесс проекта {{.Key}}" {{if .Archived}}disabled{{end}}>
@@ -22,12 +23,13 @@
           <button data-act="delete-project" class="danger">Удалить</button>
         </td>
       </tr>
-      <tr class="plan-row" hidden><td colspan="6"><div data-plan></div></td></tr>
+      <tr class="plan-row" hidden><td colspan="7"><div data-plan></div></td></tr>
     {{end}}
     </tbody>
   </table>
   <form data-set="create-project" class="inline-form">
     <input name="key" required pattern="[a-z0-9][a-z0-9._\-]{0,59}" placeholder="ключ: infra, release…" aria-label="Ключ нового проекта">
+    <input name="prefix" placeholder="префикс: TSK" size="8" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" aria-label="Префикс ключей нового проекта" title="Пусто — выведется из ключа проекта">
     <input name="name" placeholder="имя" maxlength="80" aria-label="Имя нового проекта">
     <input type="color" name="color" value="#5c7cfa" aria-label="Цвет нового проекта">
     <select name="workflow_id" aria-label="Процесс нового проекта">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select>
