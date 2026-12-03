@@ -324,7 +324,8 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 		return sp.Tasks, sp.Points, sp.DonePoints, ids
 	}
 	n0, p0, d0, ids0 := report()
-	if n0 != 2 || p0 != 5 || d0 != 5 || len(ids0) != 2 {
+	// Объём — на момент завершения, вместе с хвостом (BOARD-29): 3+2+8.
+	if n0 != 2 || p0 != 13 || d0 != 5 || len(ids0) != 2 {
 		t.Fatalf("отчёт при завершении: %d задач, %d/%d SP, %v", n0, d0, p0, ids0)
 	}
 	// Сделанную вручную не вынуть и SP не поменять.
