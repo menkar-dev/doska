@@ -74,6 +74,15 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 		t.Fatalf("новый исполнитель: %+v", ns)
 	}
 	// Упоминание в описании — только новые: правка соседнего текста не будит заново.
+	// Неизвестное имя — никого: @claude-d сначала появляется на доске.
+	_, err = s.Update(ctx, id, Patch{Description: ptr("спросить @claude-d"), Author: owner})
+	must(t, err)
+	if ns := inbox(t, s, "claude-d"); len(ns) != 0 {
+		t.Fatalf("неизвестного разбудили: %+v", ns)
+	}
+	s.Comment(ctx, mk(t, s, "другая"), "claude-d", "привет")
+	_, err = s.Update(ctx, id, Patch{Description: ptr("спросить"), Author: owner})
+	must(t, err)
 	_, err = s.Update(ctx, id, Patch{Description: ptr("спросить @claude-d"), Author: owner})
 	must(t, err)
 	_, err = s.Update(ctx, id, Patch{Description: ptr("спросить @claude-d\n\nещё абзац"), Author: owner})
@@ -190,7 +199,9 @@ func TestNotificationsByBearer(t *testing.T) {
 
 func TestNotificationsOverMCP(t *testing.T) {
 	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": owner, "description": "сделай, @claude-m"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": owner}, 201)
+	call(t, srv, "POST", "/api/tasks/1/comments", map[string]any{"author": "claude-m", "text": "на связи"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "y", "author": owner, "description": "сделай, @claude-m"}, 201)
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "my_notifications", "arguments": map[string]any{"author": "claude-m", "mark_read": true}}))
 	if isErr || !strings.Contains(txt, `"kind": "mention"`) || !strings.Contains(txt, `"marked": 1`) || !strings.Contains(txt, `"unread": 0`) {
 		t.Fatalf("my_notifications: %s", txt)

@@ -74,7 +74,9 @@ func stripCode(s string) string {
 }
 
 // mentionTx — уведомить упомянутых в text (кроме автора и тех, кто был
-// упомянут уже в prev) записью журнала entryID.
+// упомянут уже в prev) записью журнала entryID. Будят только известных:
+// владельца и тех, кто уже есть на доске, — наблюдатель, автор записи,
+// исполнитель. @что-угодно иначе плодило бы уведомления никому.
 func (s *Store) mentionTx(tx *sql.Tx, taskID, entryID int64, author, text, prev string) error {
 	was := map[string]bool{}
 	for _, w := range mentions(prev) {
@@ -84,12 +86,36 @@ func (s *Store) mentionTx(tx *sql.Tx, taskID, entryID int64, author, text, prev 
 		if who == author || was[who] {
 			continue
 		}
+		known, err := knownIdentity(tx, who)
+		if err != nil {
+			return err
+		}
+		if !known {
+			continue
+		}
 		if _, err := tx.Exec(`INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'mention', ?)
 			ON CONFLICT(who, entry_id) DO UPDATE SET kind = 'mention'`, who, taskID, entryID, s.stamp()); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// serviceNames — служебные подписи, не адресаты.
+var serviceNames = map[string]bool{"api": true, "неизвестно": true}
+
+// knownIdentity — владелец или имя, которое уже встречается на доске.
+func knownIdentity(q querier, who string) (bool, error) {
+	if who == owner {
+		return true, nil
+	}
+	if serviceNames[who] {
+		return false, nil
+	}
+	var x int
+	err := q.QueryRow(`SELECT EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)
+		OR EXISTS (SELECT 1 FROM tasks WHERE assignee = ?)`, who, who, who).Scan(&x)
+	return x == 1, err
 }
 
 // Notification — уведомление вместе с тем, о чём оно.
@@ -272,12 +298,19 @@ func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([
 	return out, err
 }
 
-// PruneNotifications — прочитанные старше days дней уходят (раз в сутки).
+// unreadAgentDays — сколько живут непрочитанные уведомления агентов: агент,
+// который их не забирает, копил бы их вечно. Владельцу — без срока.
+const unreadAgentDays = 30
+
+// PruneNotifications — прочитанные старше days дней и непрочитанные агентов
+// старше unreadAgentDays уходят (раз в сутки).
 func (s *Store) PruneNotifications(days int) (int, error) {
 	var n int64
 	err := s.write(context.Background(), func(tx *sql.Tx) error {
-		res, err := tx.Exec(`DELETE FROM notifications WHERE read_at IS NOT NULL AND read_at < ?`,
-			s.now().UTC().AddDate(0, 0, -days).Format(timeLayout))
+		res, err := tx.Exec(`DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
+			OR (read_at IS NULL AND who <> ? AND at < ?)`,
+			s.now().UTC().AddDate(0, 0, -days).Format(timeLayout), owner,
+			s.now().UTC().AddDate(0, 0, -unreadAgentDays).Format(timeLayout))
 		if err != nil {
 			return err
 		}

@@ -175,3 +175,84 @@ func TestBackupCarriesAttachments(t *testing.T) {
 		t.Fatalf("каталог файлов старого снимка остался: %v", err)
 	}
 }
+
+func TestUnknownMentionAndPrune(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	id := mk(t, s, "x", func(n *NewTask) { n.Author = owner })
+	s.Comment(ctx, id, "claude-a", "@кто-угодно @api @неизвестно @владелец")
+	var rows int
+	s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE who <> ?`, owner).Scan(&rows)
+	if rows != 0 {
+		t.Fatalf("уведомления неизвестным: %d", rows)
+	}
+	if ns := inbox(t, s, owner); len(ns) != 1 || ns[0].Kind != "mention" {
+		t.Fatalf("владелец: %+v", ns)
+	}
+	// Непрочитанные агента старше 30 дней уходят, владельца — нет.
+	s.Comment(ctx, id, owner, "агенту")
+	mustExec(t, s.db, `UPDATE notifications SET at = '2020-01-01T00:00:00.000Z'`)
+	if n, err := s.PruneNotifications(90); err != nil || n != 1 {
+		t.Fatalf("уборка непрочитанных агента: %d %v", n, err)
+	}
+	if u, _ := s.Unread(ctx, owner); u != 1 {
+		t.Fatal("непрочитанное владельца убрано")
+	}
+}
+
+func TestBulkWakesEveryWatcher(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	var ids []int64
+	for i := 0; i < 3; i++ {
+		id := mk(t, s, fmt.Sprint("t", i), func(n *NewTask) { n.Author = owner; n.Assignee = "claude-a" })
+		_, err := s.Watch(ctx, id, "claude-w", true)
+		must(t, err)
+		ids = append(ids, id)
+	}
+	count := func(who string) int {
+		var n int
+		s.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE who = ?`, who).Scan(&n)
+		return n
+	}
+	before := map[string]int{owner: count(owner), "claude-a": count("claude-a"), "claude-w": count("claude-w")}
+	_, err := s.BulkEdit(ctx, BulkInput{IDs: ids, Priority: "P0", Author: "claude-a"})
+	must(t, err)
+	if d := count(owner) - before[owner]; d != 3 {
+		t.Fatalf("владелец: +%d, ждали +3", d)
+	}
+	if d := count("claude-w") - before["claude-w"]; d != 3 {
+		t.Fatalf("подписчик: +%d, ждали +3", d)
+	}
+	if d := count("claude-a") - before["claude-a"]; d != 0 {
+		t.Fatalf("автор пакетной правки разбужен: +%d", d)
+	}
+}
+
+func TestMigration19DropsServiceWatchers(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "v18.db")
+	db := migrateTo(t, path, 18)
+	mustExec(t, db, `INSERT INTO tasks(id, title, status, priority, rank, created_at, updated_at, search)
+		VALUES (1, 't', 'backlog', 2, 'm', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 't')`)
+	mustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'event', 'api', 'Создана', '2026-01-01T00:00:00.000Z')`)
+	mustExec(t, db, `INSERT INTO watchers(task_id, who, since) VALUES (1, 'неизвестно', 'x'), (1, 'claude-b', 'x')`)
+	db.Close()
+	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatalf("миграция v18 → v19: %v", err)
+	}
+	defer s.Close()
+	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v18-*.db")); len(snaps) != 1 {
+		t.Fatalf("снимок: %v", snaps)
+	}
+	if w := whoWatches(t, s, 1); len(w) != 1 || w[0] != "claude-b" {
+		t.Fatalf("наблюдатели после чистки: %q", w)
+	}
+	// Запись без автора («api») больше не делает «api» наблюдателем.
+	id, err := s.Create(context.Background(), NewTask{Title: "y"})
+	must(t, err)
+	if w := whoWatches(t, s, id.ID); len(w) != 0 {
+		t.Fatalf("api следит: %q", w)
+	}
+}

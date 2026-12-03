@@ -1279,6 +1279,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	next := *cur
 	var events []string
+	descEvent := -1 // номер события о правке описания: к нему — упоминания
 	suffix := ""
 	if r := strings.TrimSpace(p.Reason); r != "" {
 		suffix = " (" + r + ")"
@@ -1313,6 +1314,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		if err := checkText("описание", *p.Description); err != nil {
 			return err
 		}
+		descEvent = len(events)
 		events = append(events, textChange("Описание", cur.Description, suffix))
 		next.Description = *p.Description
 	}
@@ -1644,12 +1646,12 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 				}
 			}
 		}
-		for _, e := range events {
+		for i, e := range events {
 			eid, err := s.logIDTx(tx, id, "event", author, e)
 			if err != nil {
 				return err
 			}
-			if strings.HasPrefix(e, "Описание") && next.Description != cur.Description {
+			if i == descEvent {
 				if err := s.mentionTx(tx, id, eid, author, next.Description, cur.Description); err != nil {
 					return err
 				}
