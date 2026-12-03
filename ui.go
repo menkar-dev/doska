@@ -537,6 +537,27 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if f.Sort == "" {
 		f.Sort = "priority"
 	}
+	// Фильтр спринта — только спринта этого проекта. При смене проекта он
+	// остаётся в адресе; чужой или несуществующий спринт дал бы пустую доску
+	// под шапкой чужого спринта, поэтому такой фильтр снимается с пояснением.
+	var sprint *Sprint
+	sprintNote := ""
+	if f.Project != "" && f.Sprint != "" && !strings.EqualFold(f.Sprint, "none") {
+		if strings.EqualFold(f.Sprint, "active") {
+			sprint, _ = a.store.ActiveSprint(r.Context(), f.Project)
+		} else if id, err := strconv.ParseInt(f.Sprint, 10, 64); err == nil {
+			if sp, _ := a.store.Sprint(r.Context(), id); sp != nil && sp.Project == f.Project {
+				sprint = sp
+			}
+		}
+		if sprint == nil {
+			sprintNote = "В проекте «" + f.Project + "» нет такого спринта — фильтр спринта снят."
+			if strings.EqualFold(f.Sprint, "active") {
+				sprintNote = "В проекте «" + f.Project + "» сейчас нет идущего спринта — показана вся доска."
+			}
+			f.Sprint = ""
+		}
+	}
 	// Доска — всё, кроме бэклога; отменённое — только с «архивом». Доска
 	// спринта — все его задачи, и ещё не начатые тоже.
 	cats := []string{"active", "waiting", "done"}
@@ -593,16 +614,8 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	c := a.common(r, "board", "Доска")
-	var sprint *Sprint
-	if f.Project != "" && f.Sprint != "" {
-		if strings.EqualFold(f.Sprint, "active") {
-			sprint, _ = a.store.ActiveSprint(r.Context(), f.Project)
-		} else if id, err := strconv.ParseInt(f.Sprint, 10, 64); err == nil {
-			sprint, _ = a.store.Sprint(r.Context(), id)
-		}
-		if sprint != nil {
-			c.Title = "Доска спринта · " + sprint.Name
-		}
+	if sprint != nil {
+		c.Title = "Доска спринта · " + sprint.Name
 	}
 	a.render(w, a.pages.board, struct {
 		common
@@ -611,7 +624,8 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		BacklogCount int
 		Archived     bool
 		Sprint       *Sprint
-	}{c, cols, wf, len(backlog), f.IncludeArchived, sprint})
+		SprintNote   string
+	}{c, cols, wf, len(backlog), f.IncludeArchived, sprint, sprintNote})
 }
 
 type kv struct {
