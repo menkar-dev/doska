@@ -83,7 +83,18 @@ docker compose down               # остановить (данные оста�
   агента или пусто), метки, срок (просроченное подсвечено), ссылки `refs` (ветки, коммиты, пути к
   докам — свободный текст), оценка в story points (1, 2, 3, 5, 8, 13) и необязательно в часах,
   ценность 1–5, ранг бэклога, время создания/изменения/закрытия.
-- **Проект** — сущность: ключ (`infra`, латиница), имя, цвет и **процесс**. Задачу без проекта
+- **Тип задачи**: `task` (задача), `bug` (баг), `story` (история), `epic` (эпик), `subtask`
+  (подзадача) — иконкой перед ключом, фильтром на доске и в бэклоге, `type` в REST и MCP. Правила
+  иерархии: у эпика нет родителя; у подзадачи нет своих детей, и её родитель — не эпик (дети эпика —
+  задачи, истории и баги). Заведённая с родителем без явного типа — `task` в эпике, `subtask` под
+  задачей. Нарушение отклоняется на любом пути (создание, смена типа, связь `parent_of`).
+- **Ключ задачи** — префикс проекта и номер в нём: `TSK-12`. Номер выдаётся проектом по порядку и не
+  переиспользуется. Перенос в другой проект даёт новый ключ («Ключ: INF-1 → REL-1» в журнале), смена
+  префикса проекта — тоже; прежние ключи продолжают находить задачу (`task_keys`). У задачи без
+  проекта ключа нет — только `#номер`. Везде, где нужна задача (путь REST, `parent`, `to`, все
+  инструменты MCP, поиск), годится и номер, и ключ, в любом регистре.
+- **Проект** — сущность: ключ (`infra`, латиница), префикс ключей задач (`INF`; при создании
+  выводится из ключа, можно задать), имя, цвет и **процесс**. Задачу без проекта
   ведёт процесс по умолчанию. Задачу нельзя завести в несуществующий проект — ошибка называет
   существующие.
 - **Процесс** (workflow) — упорядоченный набор статусов и список разрешённых переходов. У статуса —
@@ -169,9 +180,9 @@ docker compose down               # остановить (данные оста�
 
 | Метод | Путь | Что |
 |---|---|---|
-| GET | `/api/tasks?status=&category=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
+| GET | `/api/tasks?status=&category=&type=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
 | POST | `/api/tasks` | создать (`title` ≤ 200 символов, `description` ≤ 64 КБ, …, `estimate`, `value`, `parent`, `blocked_by`, `create_labels`, `author`); задача и связи — одной транзакцией, неверный `parent`/`blocked_by` не оставляет задачи |
-| GET | `/api/tasks/{id}` | задача со связями, подзадачами и журналом |
+| GET | `/api/tasks/{id}` | задача со связями, подзадачами и журналом; `{id}` здесь и ниже — номер или ключ (`TSK-12`) |
 | PATCH | `/api/tasks/{id}` | изменить поля/статус; `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени; недопустимый переход — 400 с перечнем разрешённых |
 | POST | `/api/tasks/{id}/comments` | `{"author","text"}` |
 | POST | `/api/tasks/{id}/links` | `{"type","to","author"}` — «эта задача `<type>` to» |
@@ -179,8 +190,8 @@ docker compose down               # остановить (данные оста�
 | POST | `/api/tasks/{id}/move` | `{"before": id}` или `{"after": id}` — место в бэклоге; обе задачи должны быть в бэклоге |
 | POST | `/api/tasks/bulk` | `{"ids":[…],"status":"in_progress"}` или `{"ids":[…],"category":"active"}` — одной транзакцией: при отказе любой задачи не меняется ни одна, 400 и `failures` с причиной по каждой |
 | GET | `/api/summary?archived_projects=`, `/api/meta`, `/healthz` | итоги бэклога без архивных проектов (и `backup` — последняя копия), словари (процессы, категории, проекты, метки), живость (`ok` / `degraded`) |
-| GET/POST | `/api/projects?include_archived=` | проекты / создать `{"key","name","color","workflow_id"}` |
-| PATCH/DELETE | `/api/projects/{key}` | имя, цвет / удалить (с задачами — `?delete_tasks=N`, N = их числу; перед этим снимок) |
+| GET/POST | `/api/projects?include_archived=` | проекты / создать `{"key","prefix","name","color","workflow_id"}` |
+| PATCH/DELETE | `/api/projects/{key}` | имя, цвет, префикс ключей / удалить (с задачами — `?delete_tasks=N`, N = их числу; перед этим снимок) |
 | POST | `/api/projects/{key}/archive`, `/unarchive` | `{"confirm":true}` — если есть открытые задачи; без него 409 со списком `tasks` |
 | GET/POST | `/api/projects/{key}/workflow` | процесс проекта (`allowed` — куда из каждого статуса; `-` — задачи без проекта) / сменить `{"workflow_id","mapping","dry_run"}` |
 | GET/POST | `/api/workflows` | процессы / создать `{"name","copy_from"}` или целиком |
@@ -200,6 +211,9 @@ docker compose down               # остановить (данные оста�
 ```bash
 claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp --header "Authorization: Bearer <token>"
 ```
+
+Задачу везде можно назвать номером (`12`) или ключом (`TSK-12`): `id`, `parent`, `blocked_by`,
+`from`/`to`, `before`/`after`. Тип — `type` в `create_task`/`update_task` и фильтр в `list_tasks`.
 
 Инструменты: `list_tasks`, `get_task`, `create_task`, `update_task`, `add_comment`,
 `link_tasks`, `unlink_tasks`, `move_in_backlog`, `list_projects` (`include_archived`; архивные

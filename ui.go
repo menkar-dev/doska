@@ -18,10 +18,11 @@ import (
 var webFS embed.FS
 
 var funcs = template.FuncMap{
-	"catLabel": categoryLabel,
-	"md":       renderMarkdown,
-	"hashes":   hashList,
-	"join":     strings.Join,
+	"catLabel":  categoryLabel,
+	"typeLabel": typeLabel,
+	"md":        renderMarkdown,
+	"hashes":    hashList,
+	"join":      strings.Join,
 	"pts": func(p *int) string {
 		if p == nil {
 			return ""
@@ -133,6 +134,7 @@ type common struct {
 	Labels       []*Label
 	PointScale   []int
 	LinkTypes    any
+	Types        []TaskType
 	Owner        string
 	Backup       *BackupStatus
 	ShowArchived bool // «показать архивные» проекты
@@ -144,7 +146,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	projects, _ := a.store.Projects(r.Context(), show)
 	labels, _ := a.store.Labels(r.Context())
 	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels,
-		PointScale: pointScale, LinkTypes: LinkTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show}
+		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show}
 }
 
 func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
@@ -372,7 +374,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
+	id, err := a.pathID(r)
 	if err != nil {
 		uiErr(w, err)
 		return
@@ -387,7 +389,7 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 		d.Log[i], d.Log[j] = d.Log[j], d.Log[i]
 	}
 	assignees, _ := a.store.Assignees(r.Context())
-	c := a.common(r, "task", "#"+strconv.FormatInt(id, 10)+" "+d.Title)
+	c := a.common(r, "task", d.Handle()+" "+d.Title)
 	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).
 	open, _ := a.store.Projects(r.Context(), false)
 	c.Projects = open

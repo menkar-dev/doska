@@ -302,6 +302,7 @@ func notFound(format string, a ...any) error {
 
 type Project struct {
 	Key        string `json:"key"`
+	Prefix     string `json:"prefix"` // префикс ключей задач: TSK → TSK-12
 	Name       string `json:"name"`
 	Color      string `json:"color"`
 	WorkflowID int64  `json:"workflow_id"`
@@ -313,7 +314,7 @@ type Project struct {
 }
 
 func (s *Store) Projects(ctx context.Context, includeArchived bool) ([]*Project, error) {
-	q := `SELECT p.key, p.name, p.color, p.workflow_id, w.name, p.archived_at,
+	q := `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
 			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
 				WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
 			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key)
@@ -331,7 +332,7 @@ func (s *Store) Projects(ctx context.Context, includeArchived bool) ([]*Project,
 	for rows.Next() {
 		var p Project
 		var arch sql.NullString
-		if err := rows.Scan(&p.Key, &p.Name, &p.Color, &p.WorkflowID, &p.Workflow, &arch, &p.Open, &p.Total); err != nil {
+		if err := rows.Scan(&p.Key, &p.Prefix, &p.Name, &p.Color, &p.WorkflowID, &p.Workflow, &arch, &p.Open, &p.Total); err != nil {
 			return nil, err
 		}
 		p.Archived, p.ArchivedAt = arch.Valid, arch.String
@@ -386,6 +387,7 @@ func (s *Store) audit(tx *sql.Tx, author, subject, text string) error {
 // ProjectInput — создание и правка проекта; nil-поля не трогаются.
 type ProjectInput struct {
 	Key        string  `json:"key"`
+	Prefix     *string `json:"prefix"` // пусто при создании — выводится из ключа`
 	Name       *string `json:"name"`
 	Color      *string `json:"color"`
 	WorkflowID int64   `json:"workflow_id"`
@@ -427,11 +429,15 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 		if n > 0 {
 			return fmt.Errorf("%w: проект %q уже есть", ErrConflict, key)
 		}
-		if _, err := tx.Exec(`INSERT INTO projects(key, name, color, workflow_id, created_at) VALUES (?,?,?,?,?)`,
-			key, name, color, wid, s.stamp()); err != nil {
+		prefix, err := s.pickPrefix(tx, key, in.Prefix)
+		if err != nil {
 			return err
 		}
-		return s.audit(tx, in.Author, "project:"+key, fmt.Sprintf("Проект создан: «%s», процесс «%s»", name, w.Name))
+		if _, err := tx.Exec(`INSERT INTO projects(key, name, color, workflow_id, created_at, prefix) VALUES (?,?,?,?,?,?)`,
+			key, name, color, wid, s.stamp(), prefix); err != nil {
+			return err
+		}
+		return s.audit(tx, in.Author, "project:"+key, fmt.Sprintf("Проект создан: «%s», ключи %s-…, процесс «%s»", name, prefix, w.Name))
 	})
 	if err != nil {
 		return nil, err
@@ -441,8 +447,8 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 
 func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) (*Project, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		var name, color string
-		err := tx.QueryRow(`SELECT name, color FROM projects WHERE key = ?`, key).Scan(&name, &color)
+		var name, color, prefix string
+		err := tx.QueryRow(`SELECT name, color, COALESCE(prefix, '') FROM projects WHERE key = ?`, key).Scan(&name, &color, &prefix)
 		if errors.Is(err, sql.ErrNoRows) {
 			return notFound("проект %q", key)
 		}
@@ -470,10 +476,26 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 				color = v
 			}
 		}
+		if in.Prefix != nil && strings.ToUpper(strings.TrimSpace(*in.Prefix)) != prefix {
+			v, err := s.pickPrefix(tx, key, in.Prefix)
+			if err != nil {
+				return err
+			}
+			// Прежние ключи задач остаются искомыми: TSK-3 после смены на TB
+			// всё ещё находит ту же задачу.
+			if prefix != "" {
+				if _, err := tx.Exec(`INSERT OR IGNORE INTO task_keys(key, task_id)
+					SELECT ? || '-' || seq, id FROM tasks WHERE project = ? AND seq IS NOT NULL`, prefix, key); err != nil {
+					return err
+				}
+			}
+			changes = append(changes, fmt.Sprintf("префикс ключей %s → %s", optStr(prefix), v))
+			prefix = v
+		}
 		if len(changes) == 0 {
 			return nil
 		}
-		if _, err := tx.Exec(`UPDATE projects SET name = ?, color = ? WHERE key = ?`, name, color, key); err != nil {
+		if _, err := tx.Exec(`UPDATE projects SET name = ?, color = ?, prefix = ? WHERE key = ?`, name, color, prefix, key); err != nil {
 			return err
 		}
 		return s.audit(tx, in.Author, "project:"+key, "Проект: "+strings.Join(changes, ", "))
@@ -482,6 +504,38 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 		return nil, err
 	}
 	return s.Project(ctx, key)
+}
+
+// pickPrefix — префикс для проекта key: заданный (проверенный и свободный)
+// или выведенный из ключа.
+func (s *Store) pickPrefix(tx *sql.Tx, key string, want *string) (string, error) {
+	rows, err := tx.Query(`SELECT prefix FROM projects WHERE prefix IS NOT NULL AND key <> ?`, key)
+	if err != nil {
+		return "", err
+	}
+	taken := map[string]bool{}
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			rows.Close()
+			return "", err
+		}
+		taken[p] = true
+	}
+	rows.Close()
+	if want == nil || strings.TrimSpace(*want) == "" {
+		return derivePrefix(key, taken), nil
+	}
+	v, err := normPrefix(*want)
+	if err != nil {
+		return "", err
+	}
+	if taken[v] {
+		var other string
+		tx.QueryRow(`SELECT key FROM projects WHERE prefix = ?`, v).Scan(&other)
+		return "", fmt.Errorf("%w: префикс %s уже у проекта %q", ErrConflict, v, other)
+	}
+	return v, nil
 }
 
 // ConfirmError — действие требует подтверждения: в ответе то, что будет
@@ -623,7 +677,7 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 
 // refsTx — короткие ссылки на задачи по условию над t (tasks) и st (task_state).
 func refsTx(q querier, where string, args ...any) ([]Ref, error) {
-	rows, err := q.Query(`SELECT t.id, t.title, t.status, st.label, st.category, st.color, t.priority, t.points
+	rows, err := q.Query(`SELECT t.id, t.type, t.seq, st.project_prefix, t.title, t.status, st.label, st.category, st.color, t.priority, t.points
 		FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE `+where+` ORDER BY t.id`, args...)
 	if err != nil {
 		return nil, err
@@ -632,9 +686,13 @@ func refsTx(q querier, where string, args ...any) ([]Ref, error) {
 	out := []Ref{}
 	for rows.Next() {
 		var r Ref
-		var pts sql.NullInt64
-		if err := rows.Scan(&r.ID, &r.Title, &r.Status, &r.StatusLabel, &r.Category, &r.StatusColor, &r.Priority, &pts); err != nil {
+		var pts, seq sql.NullInt64
+		var prefix string
+		if err := rows.Scan(&r.ID, &r.Type, &seq, &prefix, &r.Title, &r.Status, &r.StatusLabel, &r.Category, &r.StatusColor, &r.Priority, &pts); err != nil {
 			return nil, err
+		}
+		if seq.Valid {
+			r.Key = taskKey(prefix, &seq.Int64)
 		}
 		if pts.Valid {
 			p := int(pts.Int64)

@@ -136,7 +136,7 @@
         run(api("POST", "/api/tasks/" + id + "/comments", data), "Комментарий добавлен");
         break;
       case "link":
-        data.to = Number(String(data.to).replace("#", ""));
+        data.to = String(data.to).replace("#", "").trim();
         run(api("POST", "/api/tasks/" + id + "/links", data), "Связь добавлена");
         break;
     }

@@ -105,10 +105,14 @@
     const url = "/api/projects/" + encodeURIComponent(key);
     if (act === "save-project") {
       const body = { author: OWNER };
-      const name = tr.querySelector("[name=name]"), color = tr.querySelector("[name=color]");
+      const name = tr.querySelector("[name=name]"), color = tr.querySelector("[name=color]"), prefix = tr.querySelector("[name=prefix]");
       if (changed(name)) body.name = name.value.trim();
       if (changed(color)) body.color = color.value;
-      if (!("name" in body) && !("color" in body)) return say("Нечего сохранять");
+      if (changed(prefix)) {
+        body.prefix = prefix.value.trim().toUpperCase();
+        if (!confirm("Ключи задач проекта станут " + body.prefix + "-…; прежние ключи продолжат находить задачи. Сменить префикс?")) return;
+      }
+      if (!("name" in body) && !("color" in body) && !("prefix" in body)) return say("Нечего сохранять");
       return api("PATCH", url, body).then(done("Проект сохранён"));
     }
     if (act === "archive") {

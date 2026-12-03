@@ -1,9 +1,9 @@
 {{define "rel"}}
 {{range .List}}
 <li class="rel">
-  <a href="/t/{{.ID}}">#{{.ID}}</a> {{template "status-pill" .}}
+  {{template "tid" .}} {{template "status-pill" .}}
   <span class="rel-title">{{.Title}}</span>{{if .Points}} <span class="sp">{{pts .Points}} SP</span>{{end}}
-  {{if not $.RO}}<button class="x" data-unlink="{{$.Type}}" data-to="{{.ID}}" title="Снять связь" aria-label="Снять связь с #{{.ID}}">×</button>{{end}}
+  {{if not $.RO}}<button class="x" data-unlink="{{$.Type}}" data-to="{{.ID}}" title="Снять связь" aria-label="Снять связь с {{.Handle}}">×</button>{{end}}
 </li>
 {{end}}
 {{end}}
@@ -13,8 +13,8 @@
 <article class="task" data-task="{{$t.ID}}">
   {{if $t.ProjectArchived}}<p class="banner">Проект «{{$t.ProjectName}}» в архиве: задача только для чтения, комментировать можно. Вернуть проект — на странице <a href="/settings">«Проекты и процессы»</a>.</p>{{end}}
   <p class="crumbs"><a href="{{if eq $t.Category "backlog"}}/backlog{{else}}/{{end}}">← {{if eq $t.Category "backlog"}}бэклог{{else}}доска{{end}}</a>
-    {{with $t.Relations.Parent}} · эпик <a href="/t/{{.ID}}">#{{.ID}} {{.Title}}</a>{{end}}</p>
-  <h1><span class="tid">#{{$t.ID}}</span> {{$t.Title}}</h1>
+    {{with $t.Relations.Parent}} · {{if eq .Type "epic"}}эпик{{else}}родитель{{end}} {{template "tid" .}} {{.Title}}{{end}}</p>
+  <h1>{{template "type-icon" $t.Type}} <span class="tid" title="#{{$t.ID}}">{{$t.Handle}}</span> {{$t.Title}}</h1>
   <div class="card-head big">
     {{template "status-pill" $t.Task}}
     {{template "badges" $t.Task}}
@@ -40,7 +40,7 @@
     {{with $t.Relations}}
       {{if .BlockedBy}}<h4>Заблокирована задачами</h4><ul>{{template "rel" (dict "List" .BlockedBy "Type" "blocked_by" "RO" $t.ProjectArchived)}}</ul>{{end}}
       {{if .Blocks}}<h4>Блокирует</h4><ul>{{template "rel" (dict "List" .Blocks "Type" "blocks" "RO" $t.ProjectArchived)}}</ul>{{end}}
-      {{if .Parent}}<h4>Эпик</h4><ul>{{template "rel" (dict "List" (list .Parent) "Type" "subtask_of" "RO" $t.ProjectArchived)}}</ul>{{end}}
+      {{if .Parent}}<h4>{{if eq .Parent.Type "epic"}}Эпик{{else}}Родитель{{end}}</h4><ul>{{template "rel" (dict "List" (list .Parent) "Type" "subtask_of" "RO" $t.ProjectArchived)}}</ul>{{end}}
       {{if .Subtasks}}<h4>Подзадачи {{with $t.Subtasks}}<small>{{.Done}}/{{.Total}} готово · {{.DonePoints}}/{{.Points}} SP{{if .Unestimated}} · {{.Unestimated}} без оценки{{end}}</small>{{end}}</h4>
         <ul>{{template "rel" (dict "List" .Subtasks "Type" "parent_of" "RO" $t.ProjectArchived)}}</ul>{{end}}
       {{if .RelatesTo}}<h4>Связана с</h4><ul>{{template "rel" (dict "List" .RelatesTo "Type" "relates_to" "RO" $t.ProjectArchived)}}</ul>{{end}}
@@ -50,13 +50,14 @@
     {{if not $t.ProjectArchived}}<form data-form="link" class="inline-form">
       <span>Эта задача</span>
       <select name="type" aria-label="Тип связи">{{range .LinkTypes}}<option value="{{.Type}}">{{.Label}}</option>{{end}}</select>
-      <input name="to" inputmode="numeric" placeholder="#номер" required aria-label="Номер задачи" size="6">
+      <input name="to" placeholder="#номер или ключ" required aria-label="Номер или ключ задачи" size="10">
       <button>Связать</button>
     </form>
     <details class="sub-create">
-      <summary>+ подзадача</summary>
+      <summary>+ {{if eq $t.Type "epic"}}задача в эпик{{else}}подзадача{{end}}</summary>
       <form data-form="create" data-parent="{{$t.ID}}" class="quick-form">
-        <input name="title" required placeholder="Заголовок подзадачи" autocomplete="off">
+        <select name="type" aria-label="Тип">{{range .Types}}{{if or (and (eq $t.Type "epic") (ne .Key "epic") (ne .Key "subtask")) (and (ne $t.Type "epic") (eq .Key "subtask"))}}<option value="{{.Key}}">{{.Label}}</option>{{end}}{{end}}</select>
+        <input name="title" required placeholder="Заголовок" autocomplete="off">
         <input type="hidden" name="project" value="{{$t.Project}}">
         <input name="tags" list="labels" placeholder="метки">
         <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
@@ -70,6 +71,7 @@
     <summary>Редактировать поля</summary>
     <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}" data-status="{{$t.Status}}" data-category="{{$t.Category}}">
       <label class="wide">Заголовок <input name="title" value="{{$t.Title}}" required></label>
+      <label>Тип <select name="type">{{range .Types}}<option value="{{.Key}}" {{if eq .Key $t.Type}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
       <label class="wide">Описание (markdown) <textarea name="description" rows="8">{{$t.Description}}</textarea></label>
       <label>Проект <select name="project"><option value="" {{if not $t.Project}}selected{{end}}>без проекта</option>{{range .Projects}}<option value="{{.Key}}" {{if eq .Key $t.Project}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
       <label data-status-map hidden>Статус в процессе «<span data-wf-name></span>» <select name="status"></select></label>

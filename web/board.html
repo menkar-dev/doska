@@ -28,6 +28,7 @@
 <details class="quick">
   <summary>+ Новая задача</summary>
   <form data-form="create" class="quick-form">
+    <select name="type" aria-label="Тип">{{template "type-options" .}}</select>
     <input name="title" required maxlength="200" placeholder="Заголовок" autocomplete="off">
     <select name="project" aria-label="Проект"><option value="">без проекта</option>{{template "project-options" .}}</select>
     <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
@@ -45,7 +46,7 @@
     {{range .Cards}}
     <article class="card{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if not .ProjectArchived}}draggable="true"{{end}} data-id="{{.ID}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
       <div class="card-head">
-        <a class="tid" href="/t/{{.ID}}">#{{.ID}}</a>
+        {{template "tid" .Task}}
         {{template "badges" .Task}}
         {{if not $.Workflow}}{{template "status-pill" .Task}}{{end}}
       </div>

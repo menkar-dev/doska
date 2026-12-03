@@ -121,12 +121,9 @@ func readJSON(r *http.Request, v any) error {
 	return nil
 }
 
-func pathID(r *http.Request) (int64, error) {
-	id, err := strconv.ParseInt(strings.TrimPrefix(r.PathValue("id"), "#"), 10, 64)
-	if err != nil || id <= 0 {
-		return 0, invalid("номер задачи %q", r.PathValue("id"))
-	}
-	return id, nil
+// pathID — задача из пути: номер (12, #12) или ключ (TSK-12, в том числе прежний).
+func (a *app) pathID(r *http.Request) (int64, error) {
+	return a.store.Resolve(r.Context(), r.PathValue("id"))
 }
 
 func truthy(v string) bool {
@@ -153,6 +150,13 @@ func filterFromQuery(q url.Values) (Filter, error) {
 		ArchivedProject: truthy(q.Get("archived_projects")),
 		Sort:            q.Get("sort"),
 	}
+	for _, c := range q["type"] {
+		for _, p := range strings.Split(c, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				f.Type = append(f.Type, p)
+			}
+		}
+	}
 	for _, c := range q["category"] {
 		for _, p := range strings.Split(c, ",") {
 			if p = strings.TrimSpace(p); p != "" {
@@ -177,7 +181,7 @@ func filterFromQuery(q url.Values) (Filter, error) {
 	if v := q.Get("parent"); v != "" {
 		n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64)
 		if err != nil {
-			return f, invalid("parent %q", v)
+			f.ParentRef = v // ключ: разрешит List
 		}
 		f.Parent = n
 	}
@@ -209,6 +213,7 @@ func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 // с терпимым разбором полей из форм.
 type createRequest struct {
 	NewTask
+	parentKey string // parent ключом (TSK-12): разрешается в apiCreate
 }
 
 // UnmarshalJSON терпит priority числом и estimate/value строкой из форм.
@@ -221,6 +226,7 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 	if v, ok := raw["priority"]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
 		raw["priority"] = json.RawMessage(strconv.Quote(string(v)))
 	}
+	var parentKey string
 	for _, k := range []string{"estimate", "value", "estimate_hours", "parent"} {
 		if v, ok := raw[k]; ok && len(v) > 1 && v[0] == '"' {
 			var str string
@@ -229,6 +235,13 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 			if str == "" {
 				delete(raw, k)
 				continue
+			}
+			if k == "parent" {
+				if _, err := strconv.ParseInt(str, 10, 64); err != nil {
+					parentKey = str
+					delete(raw, k)
+					continue
+				}
 			}
 			raw[k] = json.RawMessage(str)
 		}
@@ -239,6 +252,7 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 		return invalid("%v", err)
 	}
 	*c = createRequest(p)
+	c.parentKey = parentKey
 	return nil
 }
 
@@ -247,6 +261,14 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, err)
 		return
+	}
+	if req.parentKey != "" {
+		id, err := a.store.Resolve(r.Context(), req.parentKey)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		req.Parent = id
 	}
 	t, err := a.store.Create(r.Context(), req.NewTask)
 	if err != nil {
@@ -257,7 +279,7 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
+	id, err := a.pathID(r)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -271,7 +293,7 @@ func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
+	id, err := a.pathID(r)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -290,7 +312,7 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
+	id, err := a.pathID(r)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -310,12 +332,12 @@ func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
 
 type linkRequest struct {
 	Type   string `json:"type"`
-	To     int64  `json:"to"`
+	To     any    `json:"to"` // номер или ключ
 	Author string `json:"author"`
 }
 
 func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
+	id, err := a.pathID(r)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -325,7 +347,15 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	if err := a.store.Link(r.Context(), id, req.Type, req.To, req.Author); err != nil {
+	to, err := a.store.ResolveAny(r.Context(), req.To)
+	if err == nil && to == 0 {
+		err = invalid("укажите to — номер или ключ задачи")
+	}
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if err := a.store.Link(r.Context(), id, req.Type, to, req.Author); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -339,15 +369,15 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/tasks/{id}/links?type=blocks&to=5&author=...
 func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
+	id, err := a.pathID(r)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	q := r.URL.Query()
-	to, err := strconv.ParseInt(strings.TrimPrefix(q.Get("to"), "#"), 10, 64)
+	to, err := a.store.Resolve(r.Context(), q.Get("to"))
 	if err != nil {
-		writeErr(w, invalid("to %q", q.Get("to")))
+		writeErr(w, err)
 		return
 	}
 	if err := a.store.Unlink(r.Context(), id, q.Get("type"), to, q.Get("author")); err != nil {
@@ -363,7 +393,7 @@ func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
-	id, err := pathID(r)
+	id, err := a.pathID(r)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -471,6 +501,7 @@ func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
 		"workflows":  wfs,
 		"categories": cats,
 		"link_types": LinkTypes,
+		"types":      taskTypes,
 		"points":     pointScale,
 		"priorities": []string{"P0", "P1", "P2", "P3"},
 		"projects":   projects,

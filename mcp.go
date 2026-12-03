@@ -16,6 +16,7 @@ import (
 
 const mcpInstructions = `Taskboard — общая доска задач владельца и агентов (проекты Menkar/Barys).
 У каждого проекта свой процесс (workflow): набор статусов и разрешённые переходы. Ключи статусов не угадывайте — смотрите get_workflow(project) или list_statuses; у каждого статуса есть категория (backlog, active, waiting, done, cancelled), и вся логика доски идёт по ней. Отказ в переходе перечисляет, куда можно.
+Задачу можно называть номером (12) или ключом проекта (TSK-12: префикс проекта и номер в нём) — все инструменты принимают и то, и другое. Тип задачи — task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — своих детей).
 Порядок работы агента:
 1. Перед началом: list_tasks (без фильтров — всё открытое на доске; backlog=true — очередь владельца по рангу). Ищите свою задачу, прежде чем заводить новую. Проекты — list_projects, метки — list_labels.
 2. Начали — update_task: статус категории active (в «Стандартном» процессе — in_progress), assignee=<ваше имя>.
@@ -30,6 +31,7 @@ const mcpInstructions = `Taskboard — общая доска задач влад
 type listIn struct {
 	Status          string `json:"status,omitempty" jsonschema:"ключи статусов через запятую — смотри get_workflow / list_statuses"`
 	Category        string `json:"category,omitempty" jsonschema:"категории статусов через запятую: backlog, active, waiting, done, cancelled"`
+	Type            string `json:"type,omitempty" jsonschema:"типы через запятую: task, bug, story, epic, subtask"`
 	Project         string `json:"project,omitempty" jsonschema:"ключ проекта — смотри list_projects"`
 	Tag             string `json:"tag,omitempty" jsonschema:"метка — смотри list_labels"`
 	Q               string `json:"q,omitempty" jsonschema:"поиск по тексту; #12 ищет и по номеру"`
@@ -37,7 +39,7 @@ type listIn struct {
 	Priority        string `json:"priority,omitempty" jsonschema:"P0, P1, P2 или P3"`
 	Blocked         bool   `json:"blocked,omitempty" jsonschema:"только стоящие: статус категории waiting или есть открытые блокеры"`
 	HasOpenBlockers bool   `json:"has_open_blockers,omitempty" jsonschema:"только с открытыми блокерами по связям"`
-	Parent          int64  `json:"parent,omitempty" jsonschema:"только подзадачи этого эпика"`
+	Parent          any    `json:"parent,omitempty" jsonschema:"только прямые дети этой задачи: номер (12) или ключ (TSK-12)"`
 	DueBefore       string `json:"due_before,omitempty" jsonschema:"срок раньше даты YYYY-MM-DD"`
 	Unestimated     bool   `json:"unestimated,omitempty" jsonschema:"только без оценки"`
 	Backlog         bool   `json:"backlog,omitempty" jsonschema:"бэклог владельца: категория backlog в порядке ранга"`
@@ -49,11 +51,12 @@ type listIn struct {
 }
 
 type idIn struct {
-	ID int64 `json:"id" jsonschema:"номер задачи"`
+	ID any `json:"id" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
 }
 
 type createIn struct {
 	Author        string   `json:"author" jsonschema:"ваше имя агента"`
+	Type          string   `json:"type,omitempty" jsonschema:"task (по умолчанию), bug, story, epic, subtask; с parent по умолчанию: в эпике task, иначе subtask"`
 	Title         string   `json:"title" jsonschema:"короткий заголовок"`
 	Description   string   `json:"description,omitempty" jsonschema:"описание, markdown: что сделать и как проверить"`
 	Project       string   `json:"project,omitempty" jsonschema:"ключ проекта — смотри list_projects; в архивный нельзя"`
@@ -67,13 +70,14 @@ type createIn struct {
 	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"завести метки, которых нет (иначе — отказ со списком существующих)"`
 	Due           string   `json:"due,omitempty" jsonschema:"срок YYYY-MM-DD"`
 	Refs          string   `json:"refs,omitempty" jsonschema:"ссылки: ветка, коммит, пути к докам"`
-	Parent        int64    `json:"parent,omitempty" jsonschema:"сделать подзадачей этого эпика"`
-	BlockedBy     []int64  `json:"blocked_by,omitempty" jsonschema:"номера задач, которые блокируют эту"`
+	Parent        any      `json:"parent,omitempty" jsonschema:"родитель: номер (12) или ключ (TSK-12) — эпик или задача"`
+	BlockedBy     []any    `json:"blocked_by,omitempty" jsonschema:"задачи, которые блокируют эту: номера или ключи"`
 }
 
 type updateIn struct {
 	Author        string   `json:"author" jsonschema:"ваше имя агента"`
-	ID            int64    `json:"id" jsonschema:"номер задачи"`
+	ID            any      `json:"id" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
+	Type          string   `json:"type,omitempty" jsonschema:"сменить тип: task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — детей)"`
 	Status        string   `json:"status,omitempty" jsonschema:"ключ статуса из процесса проекта — смотри get_workflow; недопустимый переход отклоняется с перечнем разрешённых"`
 	Comment       string   `json:"comment,omitempty" jsonschema:"комментарий к изменению: причина блокировки, что сделано, коммит"`
 	Title         string   `json:"title,omitempty"`
@@ -106,22 +110,22 @@ type noIn struct{}
 
 type commentIn struct {
 	Author string `json:"author" jsonschema:"ваше имя агента"`
-	ID     int64  `json:"id" jsonschema:"номер задачи"`
+	ID     any    `json:"id" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
 	Text   string `json:"text" jsonschema:"текст, markdown"`
 }
 
 type linkIn struct {
 	Author string `json:"author" jsonschema:"ваше имя агента"`
-	From   int64  `json:"from" jsonschema:"номер задачи слева"`
+	From   any    `json:"from" jsonschema:"задача слева: номер (12) или ключ (TSK-12)"`
 	Type   string `json:"type" jsonschema:"blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by — читается «from <type> to»"`
-	To     int64  `json:"to" jsonschema:"номер задачи справа"`
+	To     any    `json:"to" jsonschema:"задача справа: номер или ключ"`
 }
 
 type moveIn struct {
 	Author string `json:"author" jsonschema:"ваше имя агента"`
-	ID     int64  `json:"id" jsonschema:"что двигаем"`
-	Before int64  `json:"before,omitempty" jsonschema:"поставить перед этой задачей"`
-	After  int64  `json:"after,omitempty" jsonschema:"поставить после этой задачи"`
+	ID     any    `json:"id" jsonschema:"что двигаем: номер или ключ"`
+	Before any    `json:"before,omitempty" jsonschema:"поставить перед этой задачей (номер или ключ)"`
+	After  any    `json:"after,omitempty" jsonschema:"поставить после этой задачи (номер или ключ)"`
 }
 
 func textResult(v any) (*mcp.CallToolResult, any, error) {
@@ -145,6 +149,24 @@ func needAuthor(a string) error {
 	return nil
 }
 
+// needRef — обязательная ссылка на задачу: номер или ключ.
+func needRef(ctx context.Context, st *Store, v any) (int64, error) {
+	id, err := st.ResolveAny(ctx, v)
+	if err == nil && id == 0 {
+		err = invalid("укажите задачу: номер (12) или ключ (TSK-12)")
+	}
+	return id, err
+}
+
+func needPair(ctx context.Context, st *Store, a, b any) (int64, int64, error) {
+	x, err := needRef(ctx, st, a)
+	if err != nil {
+		return 0, 0, err
+	}
+	y, err := needRef(ctx, st, b)
+	return x, y, err
+}
+
 var (
 	falseP = func() *bool { b := false; return &b }()
 	// readOnly — подсказка клиенту: инструмент ничего не меняет, его можно
@@ -156,6 +178,8 @@ var (
 // compact — короткая форма задачи для списков, чтобы не забивать контекст агента описаниями.
 type compact struct {
 	ID           int64    `json:"id"`
+	Key          string   `json:"key,omitempty"`
+	Type         string   `json:"type"`
 	Title        string   `json:"title"`
 	Status       string   `json:"status"`
 	Category     string   `json:"category"`
@@ -180,12 +204,12 @@ func newMCPServer(st *Store) *mcp.Server {
 		Name:        "list_tasks",
 		Annotations: readOnly,
 		Description: "Список задач. Начинайте работу с него: без фильтров — всё открытое (не done/cancelled) по приоритету; " +
-			"backlog=true — очередь владельца (категория backlog) в его порядке. Фильтры: status, category, project, tag, q, assignee, priority, blocked, " +
+			"backlog=true — очередь владельца (категория backlog) в его порядке. Фильтры: status, category, type, project, tag, q, assignee, priority, blocked, " +
 			"has_open_blockers, parent, due_before, unestimated. Возвращает краткую форму; подробности — get_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, any, error) {
 		f := Filter{
 			Project: in.Project, Tag: in.Tag, Q: in.Q, Assignee: in.Assignee, Blocked: in.Blocked,
-			HasOpenBlockers: in.HasOpenBlockers, Parent: in.Parent, DueBefore: in.DueBefore,
+			HasOpenBlockers: in.HasOpenBlockers, DueBefore: in.DueBefore,
 			Unestimated: in.Unestimated, Backlog: in.Backlog, IncludeArchived: in.IncludeArchived,
 			ArchivedProject: in.ArchivedProject, Sort: in.Sort, Limit: in.Limit,
 		}
@@ -197,7 +221,11 @@ func newMCPServer(st *Store) *mcp.Server {
 			}
 			return out
 		}
-		f.Status, f.Category = split(in.Status), split(in.Category)
+		f.Status, f.Category, f.Type = split(in.Status), split(in.Category), split(in.Type)
+		var err error
+		if f.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
+			return nil, nil, err
+		}
 		if len(f.Status) == 0 && len(f.Category) == 0 && !in.Backlog && !in.IncludeDone && !in.IncludeArchived {
 			f.Category = []string{"backlog", "active", "waiting"}
 		}
@@ -223,7 +251,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		out := make([]compact, len(tasks))
 		for i, t := range tasks {
-			out[i] = compact{t.ID, t.Title, t.Status, t.Category, t.PriorityLabel, t.Project, t.Assignee, t.Tags, t.Points, t.Value,
+			out[i] = compact{t.ID, t.Key, t.Type, t.Title, t.Status, t.Category, t.PriorityLabel, t.Project, t.Assignee, t.Tags, t.Points, t.Value,
 				t.Due, t.Overdue, t.OpenBlockers, t.Parent, t.Subtasks, t.UpdatedAt}
 		}
 		res := map[string]any{"count": len(out), "tasks": out}
@@ -239,7 +267,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: readOnly,
 		Description: "Задача целиком: описание (markdown), ссылки (refs), связи с обеих сторон (blocks/blocked_by, parent/subtasks со статусами, relates_to, duplicates), сводка подзадач и журнал комментариев и событий.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in idIn) (*mcp.CallToolResult, any, error) {
-		d, err := st.Detail(ctx, in.ID)
+		id, err := needRef(ctx, st, in.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		d, err := st.Detail(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -256,9 +288,19 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		n := NewTask{Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
-			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Author: in.Author,
-			Parent: in.Parent, BlockedBy: in.BlockedBy, CreateLabels: in.CreateLabels}
+		n := NewTask{Type: in.Type, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
+			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Author: in.Author, CreateLabels: in.CreateLabels}
+		var err error
+		if n.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
+			return nil, nil, err
+		}
+		for _, b := range in.BlockedBy {
+			id, err := needRef(ctx, st, b)
+			if err != nil {
+				return nil, nil, err
+			}
+			n.BlockedBy = append(n.BlockedBy, id)
+		}
 		if in.Estimate != 0 {
 			n.Points = &in.Estimate
 		}
@@ -292,6 +334,9 @@ func newMCPServer(st *Store) *mcp.Server {
 		if in.Status != "" {
 			p.Status = &in.Status
 		}
+		if in.Type != "" {
+			p.Type = &in.Type
+		}
 		if in.Title != "" {
 			p.Title = &in.Title
 		}
@@ -301,7 +346,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if in.Tags != nil {
 			p.Tags = &in.Tags
 		}
-		t, err := st.Update(ctx, in.ID, p)
+		id, err := needRef(ctx, st, in.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		t, err := st.Update(ctx, id, p)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -373,7 +422,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		e, err := st.Comment(ctx, in.ID, in.Author, in.Text)
+		id, err := needRef(ctx, st, in.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		e, err := st.Comment(ctx, id, in.Author, in.Text)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -390,10 +443,14 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := st.Link(ctx, in.From, in.Type, in.To, in.Author); err != nil {
+		from, to, err := needPair(ctx, st, in.From, in.To)
+		if err != nil {
 			return nil, nil, err
 		}
-		d, err := st.Detail(ctx, in.From)
+		if err := st.Link(ctx, from, in.Type, to, in.Author); err != nil {
+			return nil, nil, err
+		}
+		d, err := st.Detail(ctx, from)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -408,10 +465,14 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := st.Unlink(ctx, in.From, in.Type, in.To, in.Author); err != nil {
+		from, to, err := needPair(ctx, st, in.From, in.To)
+		if err != nil {
 			return nil, nil, err
 		}
-		d, err := st.Detail(ctx, in.From)
+		if err := st.Unlink(ctx, from, in.Type, to, in.Author); err != nil {
+			return nil, nil, err
+		}
+		d, err := st.Detail(ctx, from)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -427,11 +488,23 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		t, err := st.Move(ctx, in.ID, in.Before, in.After, in.Author)
+		id, err := needRef(ctx, st, in.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(map[string]any{"id": t.ID, "rank": t.Rank})
+		before, err := st.ResolveAny(ctx, in.Before)
+		if err != nil {
+			return nil, nil, err
+		}
+		after, err := st.ResolveAny(ctx, in.After)
+		if err != nil {
+			return nil, nil, err
+		}
+		t, err := st.Move(ctx, id, before, after, in.Author)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"id": t.ID, "key": t.Key, "rank": t.Rank})
 	})
 	return s
 }

@@ -1,0 +1,420 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// Типы задач и ключи проекта (TSK-12).
+//
+// Тип — task, bug, story, epic, subtask. Правила иерархии (как в Джире, но
+// без обязательности): у эпика нет родителя и нет подзадач-subtask; у
+// подзадачи (subtask) нет своих детей и её родитель — не эпик. Подзадача без
+// родителя допустима: связь могли снять.
+//
+// Ключ — префикс проекта и порядковый номер задачи в нём. Номер выдаётся из
+// projects.next_seq и не переиспользуется. Перенос задачи в другой проект
+// даёт ей новый ключ, а прежний остаётся в task_keys: ссылки из коммитов и
+// комментариев продолжают находить задачу. Смена префикса — так же. У задачи
+// без проекта ключа нет, только номер #id.
+
+// TaskType — тип задачи с подписью для интерфейса.
+type TaskType struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+var taskTypes = []TaskType{
+	{"task", "Задача"},
+	{"bug", "Баг"},
+	{"story", "История"},
+	{"epic", "Эпик"},
+	{"subtask", "Подзадача"},
+}
+
+func validType(t string) bool {
+	for _, x := range taskTypes {
+		if x.Key == t {
+			return true
+		}
+	}
+	return false
+}
+
+func typeLabel(t string) string {
+	for _, x := range taskTypes {
+		if x.Key == t {
+			return x.Label
+		}
+	}
+	return t
+}
+
+// normType принимает ключ типа и русские подписи. Пусто — пусто: решает вызывающий.
+func normType(v string) (string, error) {
+	v = strings.ToLower(strings.TrimSpace(v))
+	switch v {
+	case "":
+		return "", nil
+	case "задача", "issue":
+		return "task", nil
+	case "баг", "ошибка", "defect":
+		return "bug", nil
+	case "история", "user story", "userstory":
+		return "story", nil
+	case "эпик":
+		return "epic", nil
+	case "подзадача", "sub-task", "sub_task":
+		return "subtask", nil
+	}
+	if validType(v) {
+		return v, nil
+	}
+	return "", invalid("тип %q: task, bug, story, epic или subtask", v)
+}
+
+// ---------- префиксы и ключи ----------
+
+var (
+	rePrefix = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}$`)
+	reKey    = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+)$`)
+)
+
+func taskKey(prefix string, seq *int64) string {
+	if prefix == "" || seq == nil {
+		return ""
+	}
+	return prefix + "-" + strconv.FormatInt(*seq, 10)
+}
+
+// derivePrefix придумывает префикс из ключа проекта: из нескольких слов —
+// первые буквы (parent-app → PA), из одного — первая буква и следующие
+// согласные (taskboard → TSK), иначе первые три буквы. Занятый — с цифрой.
+func derivePrefix(projectKey string, taken map[string]bool) string {
+	words := strings.FieldsFunc(strings.ToUpper(projectKey), func(r rune) bool {
+		return !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+	})
+	var p string
+	switch {
+	case len(words) == 0:
+		p = "PR"
+	case len(words) > 1:
+		for _, w := range words {
+			if len(p) < 4 && w[0] >= 'A' && w[0] <= 'Z' {
+				p += w[:1]
+			}
+		}
+	default:
+		w := words[0]
+		if w[0] >= 'A' && w[0] <= 'Z' {
+			p = w[:1]
+			for _, c := range w[1:] {
+				if len(p) == 3 {
+					break
+				}
+				if c >= 'B' && c <= 'Z' && !strings.ContainsRune("EIOUY", c) {
+					p += string(c)
+				}
+			}
+			if len(p) < 3 {
+				p = w[:min(3, len(w))]
+			}
+		}
+	}
+	if len(p) < 2 || !rePrefix.MatchString(p) {
+		p = "PR" + p
+		p = strings.Map(func(r rune) rune {
+			if r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+				return r
+			}
+			return -1
+		}, p)
+		if len(p) > 6 {
+			p = p[:6]
+		}
+	}
+	base, out := p, p
+	for i := 2; taken[out]; i++ {
+		out = base + strconv.Itoa(i)
+	}
+	taken[out] = true
+	return out
+}
+
+// normPrefix — префикс от пользователя: заглавные латинские буквы и цифры,
+// 2–10 символов, с буквы.
+func normPrefix(v string) (string, error) {
+	v = strings.ToUpper(strings.TrimSpace(v))
+	if !rePrefix.MatchString(v) {
+		return "", invalid("префикс ключей %q: 2–10 латинских букв и цифр, с буквы (например TSK)", v)
+	}
+	return v, nil
+}
+
+// resolveRef — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе
+// прежнему, до переноса или смены префикса).
+func resolveRef(q querier, ref string) (int64, error) {
+	ref = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
+	if ref == "" {
+		return 0, invalid("пустая ссылка на задачу: нужен номер (12) или ключ (TSK-12)")
+	}
+	if n, err := strconv.ParseInt(ref, 10, 64); err == nil {
+		if n <= 0 {
+			return 0, invalid("номер задачи %d", n)
+		}
+		return n, nil
+	}
+	m := reKey.FindStringSubmatch(ref)
+	if m == nil {
+		return 0, invalid("ссылка на задачу %q: нужен номер (12) или ключ (TSK-12)", ref)
+	}
+	key := strings.ToUpper(m[1]) + "-" + m[2]
+	seq, _ := strconv.ParseInt(m[2], 10, 64)
+	var id int64
+	err := q.QueryRow(`SELECT t.id FROM tasks t JOIN projects p ON p.key = t.project
+		WHERE p.prefix = ? AND t.seq = ?`, strings.ToUpper(m[1]), seq).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	err = q.QueryRow(`SELECT task_id FROM task_keys WHERE key = ?`, key).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, notFound("задача %s", key)
+	}
+	return id, err
+}
+
+// Resolve — то же для REST и MCP.
+func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
+	return resolveRef(s.db, ref)
+}
+
+// ResolveAny — номер из значения JSON: число или строка (номер или ключ).
+// nil и пустая строка — 0 (не задано).
+func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {
+	switch x := v.(type) {
+	case nil:
+		return 0, nil
+	case float64:
+		if x != float64(int64(x)) || x < 0 {
+			return 0, invalid("номер задачи %v", x)
+		}
+		return int64(x), nil
+	case int64:
+		return x, nil
+	case int:
+		return int64(x), nil
+	case json.Number:
+		return s.Resolve(ctx, x.String())
+	case string:
+		if strings.TrimSpace(x) == "" {
+			return 0, nil
+		}
+		return s.Resolve(ctx, x)
+	}
+	return 0, invalid("ссылка на задачу: номер (12) или ключ (TSK-12), а не %T", v)
+}
+
+// nextSeq выдаёт следующий номер задачи в проекте. Пустой проект — без номера.
+func nextSeq(tx *sql.Tx, project string) (*int64, error) {
+	if project == "" {
+		return nil, nil
+	}
+	var n int64
+	if err := tx.QueryRow(`SELECT next_seq FROM projects WHERE key = ?`, project).Scan(&n); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(`UPDATE projects SET next_seq = ? WHERE key = ?`, n+1, project); err != nil {
+		return nil, err
+	}
+	return &n, nil
+}
+
+// rememberKey кладёт ключ в task_keys, чтобы он находил задачу и после смены.
+func rememberKey(tx *sql.Tx, key string, id int64) error {
+	if key == "" {
+		return nil
+	}
+	_, err := tx.Exec(`INSERT OR IGNORE INTO task_keys(key, task_id) VALUES (?, ?)`, key, id)
+	return err
+}
+
+// ---------- правила иерархии типов ----------
+
+// typeConflict проверяет правила типа для задачи id и её ближайших соседей
+// по иерархии. Вызывается после записи, внутри той же транзакции: отказ
+// откатывает всё.
+func typeConflict(tx *sql.Tx, id int64) error {
+	var typ string
+	if err := tx.QueryRow(`SELECT type FROM tasks WHERE id = ?`, id).Scan(&typ); err != nil {
+		return err
+	}
+	var parent int64
+	var ptype string
+	err := tx.QueryRow(`SELECT p.id, p.type FROM task_links l JOIN tasks p ON p.id = l.src
+		WHERE l.kind = 'parent' AND l.dst = ?`, id).Scan(&parent, &ptype)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	kids := map[string][]int64{}
+	rows, err := tx.Query(`SELECT c.id, c.type FROM task_links l JOIN tasks c ON c.id = l.dst
+		WHERE l.kind = 'parent' AND l.src = ? ORDER BY c.id`, id)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for rows.Next() {
+		var cid int64
+		var ct string
+		if err := rows.Scan(&cid, &ct); err != nil {
+			rows.Close()
+			return err
+		}
+		kids[ct] = append(kids[ct], cid)
+		n++
+	}
+	rows.Close()
+	switch typ {
+	case "epic":
+		if parent != 0 {
+			return invalid("#%d — эпик, а у эпика не бывает родителя (сейчас #%d): снимите связь или смените тип", id, parent)
+		}
+		if len(kids["subtask"]) > 0 {
+			return invalid("#%d — эпик, а подзадачи (subtask) %s могут быть только у задачи, истории или бага: у эпика дети — задачи, истории и баги", id, hashList(kids["subtask"]))
+		}
+	case "subtask":
+		if n > 0 {
+			return invalid("#%d — подзадача, а у подзадачи не бывает своих подзадач (%d шт.): смените тип на task", id, n)
+		}
+		if ptype == "epic" {
+			return invalid("#%d — подзадача, а её родитель #%d — эпик: у эпика дети — задачи, истории и баги", id, parent)
+		}
+	}
+	return nil
+}
+
+// defaultChildType — тип новой задачи, заведённой с родителем: в эпике —
+// задача, под задачей — подзадача.
+func defaultChildType(tx *sql.Tx, parent int64) (string, error) {
+	if parent == 0 {
+		return "task", nil
+	}
+	var pt string
+	err := tx.QueryRow(`SELECT type FROM tasks WHERE id = ?`, parent).Scan(&pt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", taskNotFound(parent)
+	}
+	if err != nil {
+		return "", err
+	}
+	if pt == "epic" {
+		return "task", nil
+	}
+	return "subtask", nil
+}
+
+// ---------- миграция №5: типы и ключи существующих задач ----------
+
+// backfillTypesAndKeys — данные к миграции №5. Эпик — задача, у которой уже
+// есть подзадачи и которая названа эпиком: метка epic/эпик или заголовок
+// «Эпик…»/«Э<цифра>…»; у эпика не должно быть родителя. Подзадача (subtask) —
+// задача с родителем-не-эпиком и без своих детей. Остальное — task. Ключи —
+// по проектам, по возрастанию номера; префикс выводится из ключа проекта.
+func backfillTypesAndKeys(tx *sql.Tx) error {
+	const hasKids = `EXISTS (SELECT 1 FROM task_links k WHERE k.kind = 'parent' AND k.src = tasks.id)`
+	const hasParent = `EXISTS (SELECT 1 FROM task_links k WHERE k.kind = 'parent' AND k.dst = tasks.id)`
+	if _, err := tx.Exec(`UPDATE tasks SET type = 'epic' WHERE ` + hasKids + ` AND NOT ` + hasParent + `
+		AND (EXISTS (SELECT 1 FROM task_tags g WHERE g.task_id = tasks.id AND g.tag IN ('epic', 'эпик'))
+			OR title LIKE 'Эпик%' OR title GLOB 'Э[0-9]*')`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE tasks SET type = 'subtask' WHERE NOT ` + hasKids + `
+		AND EXISTS (SELECT 1 FROM task_links k JOIN tasks p ON p.id = k.src
+			WHERE k.kind = 'parent' AND k.dst = tasks.id AND p.type <> 'epic')`); err != nil {
+		return err
+	}
+
+	rows, err := tx.Query(`SELECT key FROM projects ORDER BY created_at, key`)
+	if err != nil {
+		return err
+	}
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			rows.Close()
+			return err
+		}
+		keys = append(keys, k)
+	}
+	rows.Close()
+	sort.Strings(keys)
+	taken := map[string]bool{}
+	var prefixes []string
+	for _, k := range keys {
+		p := derivePrefix(k, taken)
+		prefixes = append(prefixes, k+"="+p)
+		if _, err := tx.Exec(`UPDATE projects SET prefix = ? WHERE key = ?`, p, k); err != nil {
+			return err
+		}
+		ids, err := intList(tx, `SELECT id FROM tasks WHERE project = ? ORDER BY id`, k)
+		if err != nil {
+			return err
+		}
+		for i, id := range ids {
+			if _, err := tx.Exec(`UPDATE tasks SET seq = ? WHERE id = ?`, i+1, id); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(`UPDATE projects SET next_seq = ? WHERE key = ?`, len(ids)+1, k); err != nil {
+			return err
+		}
+	}
+
+	count := map[string]int{}
+	rows, err = tx.Query(`SELECT type, COUNT(*) FROM tasks GROUP BY type`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var t string
+		var n int
+		if err := rows.Scan(&t, &n); err != nil {
+			rows.Close()
+			return err
+		}
+		count[t] = n
+	}
+	rows.Close()
+	text := fmt.Sprintf("Типы задач: эпиков %d, подзадач %d, задач %d (историй и багов при переносе нет). Префиксы ключей: %s",
+		count["epic"], count["subtask"], count["task"], strings.Join(prefixes, ", "))
+	_, err = tx.Exec(`INSERT INTO audit (at, author, subject, text)
+		VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'миграция', 'schema:5', ?)`, text)
+	return err
+}
+
+func intList(q querier, query string, args ...any) ([]int64, error) {
+	rows, err := q.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
