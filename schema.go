@@ -554,6 +554,18 @@ var migrations = []migration{
 		WHEN OLD.kind = 'event' OR NEW.kind <> OLD.kind OR NEW.author <> OLD.author OR NEW.task_id <> OLD.task_id BEGIN
 		SELECT RAISE(ABORT, 'события журнала, автор и задача записи не меняются');
 	END;`},
+
+	// №18: дата начала задачи (роадмап эпиков, roadmap.go). Начало не позже
+	// срока — проверяет код с понятной ошибкой, а триггер страхует любой путь.
+	{sql: `ALTER TABLE tasks ADD COLUMN start_date TEXT CHECK (start_date IS NULL OR date(start_date) IS start_date);
+	CREATE TRIGGER tasks_start_due_ins BEFORE INSERT ON tasks
+		WHEN NEW.start_date IS NOT NULL AND NEW.due IS NOT NULL AND NEW.start_date > NEW.due BEGIN
+		SELECT RAISE(ABORT, 'начало позже срока');
+	END;
+	CREATE TRIGGER tasks_start_due_upd BEFORE UPDATE OF start_date, due ON tasks
+		WHEN NEW.start_date IS NOT NULL AND NEW.due IS NOT NULL AND NEW.start_date > NEW.due BEGIN
+		SELECT RAISE(ABORT, 'начало позже срока');
+	END;`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.

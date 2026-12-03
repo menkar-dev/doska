@@ -16,6 +16,18 @@ func (a *app) routesComments(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/comments/{id}", a.apiCommentDelete)
 	mux.HandleFunc("GET /api/comments/{id}/history", a.apiCommentHistory)
 	mux.HandleFunc("GET /api/activity", a.apiActivity)
+	mux.HandleFunc("GET /api/roadmap", a.apiRoadmap)
+}
+
+// apiRoadmap — GET /api/roadmap?project=&closed=1 — эпики проекта на шкале времени.
+func (a *app) apiRoadmap(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	if q.Get("project") == "" {
+		writeErr(w, invalid("нужен project — ключ проекта"))
+		return
+	}
+	rm, err := a.store.Roadmap(r.Context(), q.Get("project"), truthy(q.Get("closed")))
+	reply(w, http.StatusOK, rm, err)
 }
 
 func entryID(r *http.Request) (int64, error) {

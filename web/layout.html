@@ -18,10 +18,12 @@
     <a href="/releases{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "releases"}}class="on"{{end}}>Релизы</a>
     <a href="/search" {{if eq .Nav "search"}}class="on"{{end}}>Поиск</a>
     <a href="/reports{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "reports"}}class="on"{{end}}>Отчёты</a>
+    <a href="/roadmap{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "roadmap"}}class="on"{{end}}>Роадмап</a>
     <a href="/activity{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "activity"}}class="on"{{end}}>Активность</a>
-    <a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}}>Проекты и процессы</a>
+    <a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}} title="Проекты и процессы">Проекты</a>
     <a href="/inbox" {{if eq .Nav "inbox"}}class="on"{{end}} title="Уведомления: упоминания и записи в задачах, за которыми вы следите">Входящие{{if .Unread}} <span class="badge" aria-label="непрочитанных: {{.Unread}}">{{.Unread}}</span>{{end}}</a>
   </nav>
+  <button class="keys-hint" type="button" data-keys-help title="Горячие клавиши (?)" aria-label="Горячие клавиши">?</button>
   <form class="logout" method="post" action="/logout"><button title="Выйти: забыть токен в этом браузере">Выйти</button></form>
   <form class="search" action="{{if eq .Nav "backlog"}}/backlog{{else}}/{{end}}" method="get">
     <input type="search" name="q" value="{{.Query.Get "q"}}" placeholder="Поиск, #номер или ключ" aria-label="Поиск">
@@ -33,6 +35,7 @@
 <footer class="foot small muted">{{with .Backup}}{{if .OK}}резервная копия: {{.When}} · {{.File}}{{else}}<span class="bad">резервная копия {{.When}} не удалась: {{.Error}}</span>{{if .LastOK}} · последняя удачная {{.LastOKWhen}}{{end}}{{end}}{{else}}резервных копий ещё нет{{end}}</footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>
+<script src="/static/keys.js"></script>
 {{range .Scripts}}<script src="{{.}}"></script>
 {{end}}
 </body>
@@ -52,6 +55,7 @@
   {{if .FixVersion}}<a class="ver" href="/releases?project={{.Project}}" title="Релиз">⛳ {{.FixVersion}}</a>{{end}}
   {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="Метка {{.Key}}">#{{.Name}}</span>{{end}}
   {{if .Assignee}}<span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}
+  {{if .Start}}<span class="due" title="Начало">с {{date .Start}}</span>{{end}}
   {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="Срок">до {{date .Due}}</span>{{end}}
 </div>
 {{if .OpenBlockers}}<div class="blockers">заблокирована: {{range $i, $b := .OpenBlockers}}{{if $i}}, {{end}}<a href="/t/{{$b}}">#{{$b}}</a>{{end}}</div>{{end}}

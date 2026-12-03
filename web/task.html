@@ -116,6 +116,7 @@
       <label>Приоритет <select name="priority">{{range $p := (list "P0" "P1" "P2" "P3")}}<option {{if eq $p $t.PriorityLabel}}selected{{end}}>{{$p}}</option>{{end}}</select></label>
       <label>Исполнитель <input name="assignee" list="assignees" value="{{$t.Assignee}}" placeholder="владелец или имя агента"></label>
       <label>Метки <input name="tags" list="labels" value="{{join $t.Tags ", "}}" placeholder="через запятую"></label>
+      <label>Начало <input type="date" name="start_date" value="{{$t.Start}}"></label>
       <label>Срок <input type="date" name="due" value="{{$t.Due}}"></label>
       <label>Оценка, SP <select name="estimate"><option value="">— нет —</option>{{range .PointScale}}<option {{if eqi $t.Points .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
       <label>Оценка, часы <input name="estimate_hours" inputmode="decimal" value="{{hours $t.Hours}}"></label>

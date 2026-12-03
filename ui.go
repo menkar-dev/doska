@@ -40,6 +40,7 @@ var funcs = template.FuncMap{
 	},
 	"md":     renderMarkdown,
 	"fsize":  humanSize,
+	"f1":     func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) },
 	"relbar": relBarSVG,
 	"hashes": hashList,
 	"join":   strings.Join,
@@ -107,7 +108,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox, activity *template.Template
+	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox, activity, roadmap *template.Template
 }
 
 func loadPages() (*pages, error) {
@@ -156,6 +157,9 @@ func loadPages() (*pages, error) {
 	if p.activity, err = one("activity.html"); err != nil {
 		return nil, err
 	}
+	if p.roadmap, err = one("roadmap.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -173,6 +177,30 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /dashboard", a.pageDashboard)
 	mux.HandleFunc("GET /inbox", a.pageInbox)
 	mux.HandleFunc("GET /activity", a.pageActivity)
+	mux.HandleFunc("GET /roadmap", a.pageRoadmap)
+}
+
+// pageRoadmap — эпики проекта на шкале времени; проект по умолчанию —
+// первый неархивный.
+func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
+	c := a.common(r, "roadmap", "Роадмап")
+	want := r.URL.Query().Get("project")
+	if want == "" && len(c.Projects) > 0 {
+		want = c.Projects[0].Key
+	}
+	var rm *Roadmap
+	if want != "" {
+		var err error
+		if rm, err = a.store.Roadmap(r.Context(), want, truthy(r.URL.Query().Get("closed"))); err != nil {
+			uiErr(w, err)
+			return
+		}
+		c.Title = "Роадмап · " + want
+	}
+	a.render(w, a.pages.roadmap, struct {
+		common
+		RM *Roadmap
+	}{c, rm})
 }
 
 // pageActivity — лента журнала задач проекта (или всех), свежее сверху.
