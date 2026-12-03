@@ -1592,13 +1592,115 @@ func (e *BulkError) Unwrap() error { return ErrInvalid }
 // category вместо p.Status — у каждой задачи свой процесс: берётся первый
 // статус этой категории, куда задачу можно перевести («Взять в работу»).
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
+	return s.bulk(ctx, ids, category, nil, func(*Task) Patch { return p })
+}
+
+// BulkInput — массовая правка полей. Пустое поле не трогается; sprint и
+// fix_version "" не годятся (это «не менять») — снять: "backlog" / "none".
+type BulkInput struct {
+	IDs          []int64  `json:"-"`
+	Status       string   `json:"status"`
+	Category     string   `json:"category"`
+	Assignee     *string  `json:"assignee"` // "" — снять исполнителя
+	Priority     string   `json:"priority"`
+	Sprint       string   `json:"sprint"`      // номер, имя, active; backlog — убрать из спринта
+	FixVersion   string   `json:"fix_version"` // номер, имя; none — снять
+	AddLabels    []string `json:"add_labels"`
+	RemoveLabels []string `json:"remove_labels"`
+	CreateLabels bool     `json:"create_labels"`
+	Comment      string   `json:"comment"`
+	Author       string   `json:"author"`
+}
+
+const bulkMax = 500
+
+// BulkEdit — массовая правка: статус (по переходам каждой задачи) или
+// категория, исполнитель, приоритет, спринт, версия, метки. Каждая задача
+// проходит обычную правку (updateTx) со всеми её правилами: переходы,
+// архив, закрытый спринт, проект спринта и версии. Всё или ничего.
+func (s *Store) BulkEdit(ctx context.Context, in BulkInput) ([]*Task, error) {
+	if in.Status != "" && in.Category != "" {
+		return nil, invalid("нужно что-то одно: status или category")
+	}
+	add, remove := normTags(in.AddLabels), normTags(in.RemoveLabels)
+	for _, a := range add {
+		for _, r := range remove {
+			if a == r {
+				return nil, invalid("метка %q и добавляется, и снимается", a)
+			}
+		}
+	}
+	p := Patch{Author: in.Author, Comment: strings.TrimSpace(in.Comment), CreateLabels: in.CreateLabels}
+	if in.Status != "" {
+		p.Status = &in.Status
+	}
+	if in.Assignee != nil {
+		p.Assignee = in.Assignee
+	}
+	if v := strings.TrimSpace(in.Priority); v != "" {
+		p.Priority = &v
+	}
+	if v := strings.TrimSpace(in.Sprint); v != "" {
+		if strings.EqualFold(v, "backlog") || strings.EqualFold(v, "none") || v == "-" {
+			v = ""
+		}
+		p.Sprint = &v
+	}
+	if v := strings.TrimSpace(in.FixVersion); v != "" {
+		if v == "-" {
+			v = "none"
+		}
+		p.FixVersion = &v
+	}
+	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
+		p.FixVersion == nil && len(add) == 0 && len(remove) == 0 {
+		return nil, invalid("нечего менять: укажите status/category, assignee, priority, sprint, fix_version, add_labels или remove_labels")
+	}
+	var labels func(tx *sql.Tx) error
+	if len(add) > 0 {
+		labels = func(tx *sql.Tx) error { return s.ensureLabels(tx, add, in.CreateLabels, in.Author) }
+	}
+	return s.bulk(ctx, in.IDs, in.Category, labels, func(cur *Task) Patch {
+		one := p
+		if len(add) > 0 || len(remove) > 0 {
+			drop := map[string]bool{}
+			for _, r := range remove {
+				drop[r] = true
+			}
+			var tags []string
+			for _, t := range cur.Tags {
+				if !drop[t] {
+					tags = append(tags, t)
+				}
+			}
+			tags = normTags(append(tags, add...))
+			if tags == nil {
+				tags = []string{}
+			}
+			one.Tags = &tags
+		}
+		return one
+	})
+}
+
+// bulk — общий проход пакета: before — проверка до задач (метки), patch —
+// правка для каждой по её текущему состоянию.
+func (s *Store) bulk(ctx context.Context, ids []int64, category string, before func(*sql.Tx) error, patch func(*Task) Patch) ([]*Task, error) {
 	if len(ids) == 0 {
 		return nil, invalid("пустой список задач")
+	}
+	if len(ids) > bulkMax {
+		return nil, invalid("в пакете %d задач: не больше %d за раз", len(ids), bulkMax)
 	}
 	if category != "" && !validCategory(category) {
 		return nil, invalid("категория %q: backlog, active, waiting, done, cancelled", category)
 	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
+		if before != nil {
+			if err := before(tx); err != nil {
+				return err
+			}
+		}
 		var fails []BulkFailure
 		seen := map[int64]bool{}
 		for _, id := range ids {
@@ -1611,7 +1713,18 @@ func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string)
 			if _, err := tx.Exec(`SAVEPOINT bulk_one`); err != nil {
 				return err
 			}
-			one := p
+			cur, err := getTx(tx, id)
+			if errors.Is(err, ErrNotFound) {
+				fails = append(fails, BulkFailure{ID: id, Error: err.Error()})
+				if _, err := tx.Exec(`RELEASE bulk_one`); err != nil {
+					return err
+				}
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			one := patch(cur)
 			if category != "" {
 				st, err := statusForCategory(tx, id, category)
 				if err != nil {

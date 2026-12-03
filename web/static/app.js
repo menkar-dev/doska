@@ -113,6 +113,33 @@
     d.author = OWNER;
     return d;
   }
+  // Массовая правка полей выбранных: всё или ничего.
+  main.addEventListener("submit", (e) => {
+    const f = e.target.closest("form[data-bulk-fields]");
+    if (!f) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const ids = [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value));
+    if (!ids.length) return;
+    const d = plainForm(f);
+    const body = { ids, author: OWNER };
+    const what = [];
+    if (d.assignee) { body.assignee = /^[-—]$/.test(d.assignee) ? "" : d.assignee; what.push("исполнитель: " + (body.assignee || "снять")); }
+    if (d.priority) { body.priority = d.priority; what.push("приоритет " + d.priority); }
+    if (d.sprint) { body.sprint = d.sprint; what.push("спринт: " + d.sprint); }
+    if (d.fix_version) { body.fix_version = d.fix_version; what.push("релиз: " + d.fix_version); }
+    const list = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
+    if (d.add_labels) { body.add_labels = list(d.add_labels); what.push("+ " + body.add_labels.join(", ")); }
+    if (d.remove_labels) { body.remove_labels = list(d.remove_labels); what.push("− " + body.remove_labels.join(", ")); }
+    if (!what.length) { say("Заполните хоть одно поле", true); return; }
+    if (!confirm("Изменить " + ids.length + " задач: " + what.join("; ") + "?")) return;
+    run(api("POST", "/api/tasks/bulk", body).catch((err) => {
+      const fl = err.data && err.data.failures;
+      if (fl && fl.length) err.message = "Ничего не изменено. " + fl.map((x) => "#" + x.id + ": " + x.error).join("; ");
+      throw err;
+    }), "Изменено: " + ids.length);
+  }, true);
+
   // Поиск: сохранить запрос фильтром, выбрать или удалить сохранённый.
   main.addEventListener("submit", (e) => {
     const f = e.target.closest("form[data-filter-save]");

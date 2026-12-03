@@ -45,14 +45,7 @@
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
 </details>
 
-<div class="bulk" data-bulk hidden>
-  <span data-bulk-count></span>
-  <button data-bulk-status="category:active" title="Каждой — первый статус «в работе» её процесса">Взять в работу</button>
-  <select data-bulk-select aria-label="Статус для выбранных">
-    {{range .Bulk}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
-  </select>
-  <button data-bulk-apply>Применить</button>
-</div>
+{{template "bulk-bar" .}}
 
 <p class="list-head">{{len .Tasks}} задач · {{.Points}} SP</p>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">

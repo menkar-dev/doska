@@ -92,6 +92,28 @@
     </select>
 {{end}}
 
+{{define "bulk-bar"}}<div class="bulk" data-bulk hidden>
+  <span data-bulk-count></span>
+  <button data-bulk-status="category:active" title="Каждой — первый статус «в работе» её процесса">Взять в работу</button>
+  <select data-bulk-select aria-label="Статус для выбранных">
+    {{range .Bulk}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
+  </select>
+  <button data-bulk-apply>Применить</button>
+  <details class="bulk-fields">
+    <summary>Поля…</summary>
+    <form data-bulk-fields class="inline-form" title="Пустое поле не меняется. Всё или ничего: не пройдёт хоть одна задача — не изменится ни одна">
+      <input name="assignee" size="12" placeholder="исполнитель" aria-label="Исполнитель; минус — снять" title="Имя; «-» — снять исполнителя">
+      <select name="priority" aria-label="Приоритет"><option value="">приоритет</option><option>P0</option><option>P1</option><option>P2</option><option>P3</option></select>
+      <input name="sprint" size="14" placeholder="спринт" aria-label="Спринт" title="Имя или номер спринта своего проекта, active — идущий, backlog — убрать из спринта">
+      <input name="fix_version" size="10" placeholder="релиз" aria-label="Релиз" title="Имя или номер версии своего проекта, none — снять">
+      <input name="add_labels" size="12" list="bulk-labels" placeholder="+ метки" aria-label="Добавить метки через запятую">
+      <input name="remove_labels" size="12" list="bulk-labels" placeholder="− метки" aria-label="Снять метки через запятую">
+      <button>Применить к выбранным</button>
+    </form>
+    <datalist id="bulk-labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
+  </details>
+</div>{{end}}
+
 {{define "type-options"}}{{range .Types}}<option value="{{.Key}}" {{if eq .Key "task"}}selected{{end}}>{{.Label}}</option>{{end}}{{end}}
 
 {{define "project-options"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}{{end}}

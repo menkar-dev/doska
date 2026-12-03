@@ -429,26 +429,29 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 // категории, куда её можно перевести. Всё или ничего: при отказе хоть одной
 // задачи не меняется ни одна, а ответ (400) перечисляет в failures каждую не
 // прошедшую с причиной (переход не разрешён — с перечнем разрешённых).
+//
+// Кроме статуса — поля (Э2.2): assignee ("" — снять), priority, sprint
+// (номер, имя, active; backlog — убрать), fix_version (none — снять),
+// add_labels / remove_labels (create_labels — завести новые), comment.
+// ids — номера или ключи (TSK-12).
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		IDs      []int64 `json:"ids"`
-		Status   string  `json:"status"`
-		Category string  `json:"category"`
-		Author   string  `json:"author"`
+		BulkInput
+		IDs []any `json:"ids"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, err)
 		return
 	}
-	if (req.Status == "") == (req.Category == "") {
-		writeErr(w, invalid("нужно ровно одно: status или category"))
-		return
+	for _, v := range req.IDs {
+		id, err := a.store.ResolveAny(r.Context(), v)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		req.BulkInput.IDs = append(req.BulkInput.IDs, id)
 	}
-	p := Patch{Author: req.Author}
-	if req.Status != "" {
-		p.Status = &req.Status
-	}
-	out, err := a.store.Bulk(r.Context(), req.IDs, p, req.Category)
+	out, err := a.store.BulkEdit(r.Context(), req.BulkInput)
 	if err != nil {
 		writeErr(w, err)
 		return
