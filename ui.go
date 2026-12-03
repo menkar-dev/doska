@@ -103,7 +103,7 @@ var funcs = template.FuncMap{
 	},
 }
 
-type pages struct{ board, backlog, task, settings, releases, sprints *template.Template }
+type pages struct{ board, backlog, task, settings, releases, sprints, search *template.Template }
 
 func loadPages() (*pages, error) {
 	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/layout.html")
@@ -136,6 +136,9 @@ func loadPages() (*pages, error) {
 	if p.sprints, err = one("sprints.html"); err != nil {
 		return nil, err
 	}
+	if p.search, err = one("search.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -148,6 +151,44 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /settings", a.pageSettings)
 	mux.HandleFunc("GET /releases", a.pageReleases)
 	mux.HandleFunc("GET /sprints", a.pageSprints)
+	mux.HandleFunc("GET /search", a.pageSearch)
+}
+
+// pageSearch — запрос JQL, результаты, сохранение и сохранённые фильтры.
+// Ошибка запроса — на странице (позиция и что ожидалось), а не 400.
+func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	c := a.common(r, "search", "Поиск")
+	q := r.URL.Query()
+	data := struct {
+		common
+		JQL, Err               string
+		Filter                 *SavedFilter
+		Filters                []*SavedFilter
+		Result                 *SearchResult
+		FieldNames, OrderNames string
+	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames}
+	var err error
+	if data.Filters, err = a.store.Filters(ctx); err != nil {
+		uiErr(w, err)
+		return
+	}
+	if data.JQL != "" || q.Get("filter") != "" {
+		res, err := a.store.Search(ctx, SearchInput{JQL: data.JQL, Filter: q.Get("filter"), ArchivedProjects: c.ShowArchived})
+		switch {
+		case err == nil:
+			data.Result, data.Filter, data.JQL = res, res.Filter, res.JQL
+			if res.Filter != nil {
+				data.Title = "Фильтр «" + res.Filter.Name + "»"
+			}
+		case errCode(err) == http.StatusInternalServerError:
+			uiErr(w, err)
+			return
+		default:
+			data.Err = err.Error()
+		}
+	}
+	a.render(w, a.pages.search, data)
 }
 
 // common — то, что нужно каждой странице: навигация и словари для фильтров.

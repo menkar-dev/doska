@@ -800,6 +800,9 @@ type Filter struct {
 	ArchivedProject bool   // и задачи проектов в архиве (по умолчанию скрыты, кроме фильтра по самому проекту)
 	Sort            string // rank | priority | updated | score | due | created
 	Limit           int
+	// JQL — запрос на языке запросов (jql.go); его ORDER BY важнее Sort,
+	// а упомянутый в нём project показывает и проекты в архиве.
+	JQL string
 }
 
 const openBlockerSQL = `EXISTS (SELECT 1 FROM task_links l JOIN task_state bs ON bs.task_id = l.src
@@ -883,10 +886,21 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 			args = append(args, v, v)
 		}
 	}
+	var jq *jqlQuery
+	if strings.TrimSpace(f.JQL) != "" {
+		var err error
+		if jq, err = compileJQL(s.db, f.JQL, s.now()); err != nil {
+			return nil, err
+		}
+		if jq.Where != "" {
+			where = append(where, jq.Where)
+			args = append(args, jq.Args...)
+		}
+	}
 	if f.Project != "" {
 		where = append(where, "t.project = ?")
 		args = append(args, f.Project)
-	} else if !f.ArchivedProject {
+	} else if !f.ArchivedProject && (jq == nil || !jq.Projects) {
 		where = append(where, "NOT st.project_archived")
 	}
 	if f.Tag != "" {
@@ -961,18 +975,20 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
 	}
-	switch f.Sort {
-	case "rank":
+	switch {
+	case jq != nil && jq.Order != "":
+		q += jq.Order
+	case f.Sort == "rank":
 		q += " ORDER BY t.rank"
-	case "", "priority":
+	case f.Sort == "" || f.Sort == "priority":
 		q += " ORDER BY t.priority, t.updated_at DESC"
-	case "updated":
+	case f.Sort == "updated":
 		q += " ORDER BY t.updated_at DESC"
-	case "created":
+	case f.Sort == "created":
 		q += " ORDER BY t.id DESC"
-	case "score":
+	case f.Sort == "score":
 		q += " ORDER BY (t.value IS NULL OR t.points IS NULL), CAST(t.value AS REAL) / t.points DESC, t.rank"
-	case "due":
+	case f.Sort == "due":
 		q += " ORDER BY t.due IS NULL, t.due, t.priority"
 	default:
 		return nil, invalid("сортировка %q: rank, priority, updated, created, score, due", f.Sort)
