@@ -13,6 +13,7 @@
   <nav>
     <a href="/" {{if eq .Nav "board"}}class="on"{{end}}>Доска</a>
     <a href="/backlog" {{if eq .Nav "backlog"}}class="on"{{end}}>Бэклог</a>
+    <a href="/releases{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "releases"}}class="on"{{end}}>Релизы</a>
     <a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}}>Проекты и процессы</a>
   </nav>
   <form class="logout" method="post" action="/logout"><button title="Выйти: забыть токен в этом браузере">Выйти</button></form>
@@ -39,6 +40,7 @@
 {{define "meta"}}
 <div class="meta">
   {{if .Project}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="Проект{{if .ProjectArchived}} (в архиве){{end}}">{{.ProjectName}}</a>{{end}}
+  {{if .FixVersion}}<a class="ver" href="/releases?project={{.Project}}" title="Релиз">⛳ {{.FixVersion}}</a>{{end}}
   {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="Метка {{.Key}}">#{{.Name}}</span>{{end}}
   {{if .Assignee}}<span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}
   {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="Срок">до {{date .Due}}</span>{{end}}
@@ -68,6 +70,11 @@
       <option value="">все типы</option>
       {{range .Types}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "type")}}selected{{end}}>{{.Label}}</option>{{end}}
     </select>
+    {{if .Versions}}<select name="fix_version" aria-label="Релиз">
+      <option value="">все релизы</option>
+      <option value="none" {{if eq ($.Query.Get "fix_version") "none"}}selected{{end}}>без релиза</option>
+      {{range .Versions}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "fix_version")}}selected{{end}}>{{.Name}}{{if eq .Status "released"}} (выпущена){{end}}</option>{{end}}
+    </select>{{end}}
     <select name="tag" aria-label="Метка">
       <option value="">все метки</option>
       {{range .Labels}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "tag")}}selected{{end}}>#{{.Name}}</option>{{end}}

@@ -81,6 +81,10 @@ type Task struct {
 	ProjectArchived bool   `json:"project_archived,omitempty"`
 	Seq             *int64 `json:"-"`
 
+	// Релиз (fix version) — версия проекта задачи.
+	FixVersionID *int64 `json:"fix_version_id,omitempty"`
+	FixVersion   string `json:"fix_version,omitempty"`
+
 	PriorityLabel string   `json:"priority_label"`
 	Score         *float64 `json:"score,omitempty"` // value / estimate — подсказка, не порядок
 	Overdue       bool     `json:"overdue,omitempty"`
@@ -276,7 +280,8 @@ func searchText(title, desc, refs, project string) string {
 // Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи
 // нет вовсе, а не задача без связи.
 type NewTask struct {
-	Type        string   `json:"type"` // пусто — task, а с родителем: в эпике task, иначе subtask
+	Type        string   `json:"type"`        // пусто — task, а с родителем: в эпике task, иначе subtask
+	FixVersion  string   `json:"fix_version"` // номер или имя версии проекта
 	Title       string   `json:"title"`
 	Description string   `json:"description"`
 	Status      string   `json:"status"`
@@ -404,6 +409,10 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	fixv, err := resolveVersion(tx, n.Project, n.FixVersion)
+	if err != nil {
+		return 0, err
+	}
 
 	// Новая задача встаёт в конец бэклога.
 	var last sql.NullString
@@ -421,11 +430,11 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		due = n.Due
 	}
 	res, err := tx.Exec(`INSERT INTO tasks
-		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		n.Title, n.Description, n.Status, n.Project, prio, normAssignee(n.Assignee),
 		n.Refs, due, n.Points, n.Hours, n.Value, rank,
-		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq)
+		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq, fixv)
 	if err != nil {
 		return 0, err
 	}
@@ -487,12 +496,12 @@ func (s *Store) logTx(tx *sql.Tx, id int64, kind, author, text string) error {
 // ---------- чтение ----------
 
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
-const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id`
+const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version`
 
 const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
-	t.type, t.seq, st.project_prefix`
+	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, '')`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -501,18 +510,22 @@ func scanTask(r scanner) (*Task, error) {
 	var due, doneAt sql.NullString
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
-	var seq sql.NullInt64
+	var seq, fixv sql.NullInt64
 	var prefix string
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
 		v := seq.Int64
 		t.Seq = &v
 		t.Key = taskKey(prefix, t.Seq)
+	}
+	if fixv.Valid {
+		v := fixv.Int64
+		t.FixVersionID = &v
 	}
 	t.Due, t.DoneAt = due.String, doneAt.String
 	if points.Valid {
@@ -721,6 +734,7 @@ type Filter struct {
 	Status          []string // ключи статусов; несколько через запятую в REST
 	Category        []string // backlog, active, waiting, done, cancelled
 	Type            []string // task, bug, story, epic, subtask
+	FixVersion      string   // номер версии, "none" — без версии; имя — во всех проектах
 	Project         string
 	Tag             string
 	Q               string // поиск по заголовку, описанию, ссылкам; "#12" или "12" ищет и по номеру
@@ -788,6 +802,19 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 			f.Type[i] = t
 		}
 		in("t.type", f.Type)
+	}
+	switch v := strings.TrimSpace(f.FixVersion); {
+	case v == "":
+	case strings.EqualFold(v, "none"):
+		where = append(where, "t.fix_version IS NULL")
+	default:
+		if n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
+			where = append(where, "t.fix_version = ?")
+			args = append(args, n)
+		} else {
+			where = append(where, "fv.name = ?")
+			args = append(args, v)
+		}
 	}
 	if f.Project != "" {
 		where = append(where, "t.project = ?")
@@ -941,6 +968,7 @@ func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
 // ценность или часы — 0; срок — пустая строка.
 type Patch struct {
 	Type        *string   `json:"type"`
+	FixVersion  *string   `json:"fix_version"` // номер или имя версии проекта; "" или "none" — снять
 	Title       *string   `json:"title"`
 	Description *string   `json:"description"`
 	Status      *string   `json:"status"`
@@ -972,8 +1000,10 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	if v, ok := raw["priority"]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
-		raw["priority"] = json.RawMessage(strconv.Quote(string(v)))
+	for _, k := range []string{"priority", "fix_version"} {
+		if v, ok := raw[k]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
+			raw[k] = json.RawMessage(strconv.Quote(string(v)))
+		}
 	}
 	for _, k := range []string{"estimate", "value", "estimate_hours"} {
 		if v, ok := raw[k]; ok && len(v) > 1 && v[0] == '"' {
@@ -992,6 +1022,13 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 	}
 	*p = Patch(pp)
 	return nil
+}
+
+func optID(p *int64) string {
+	if p == nil {
+		return "—"
+	}
+	return strconv.FormatInt(*p, 10)
 }
 
 func optInt(p *int) string {
@@ -1202,6 +1239,24 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 
 	}
+	// Версия — из проекта задачи. Перенос в другой проект снимает прежнюю,
+	// если вместе с ним не указана версия нового.
+	if p.FixVersion != nil || next.Project != cur.Project {
+		var want *int64
+		if p.FixVersion != nil {
+			if want, err = resolveVersion(tx, next.Project, *p.FixVersion); err != nil {
+				return err
+			}
+		}
+		if optID(want) != optID(cur.FixVersionID) {
+			name := "—"
+			if want != nil {
+				tx.QueryRow(`SELECT name FROM versions WHERE id = ?`, *want).Scan(&name)
+			}
+			change("Версия", optStr(cur.FixVersion), name)
+			next.FixVersionID = want
+		}
+	}
 	curSt := curWF.Status(cur.Status)
 	if curSt == nil { // статус не из своего процесса — так быть не должно, но не падаем
 		curSt = &WStatus{Key: cur.Status, Label: cur.Status, Category: cur.Category}
@@ -1278,10 +1333,10 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			doneAt = next.DoneAt
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
-			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=? WHERE id=?`,
+			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=? WHERE id=?`,
 			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
-			s.stamp(), doneAt, next.Type, next.Seq, id); err != nil {
+			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, id); err != nil {
 			return err
 		}
 		if typeChanged {

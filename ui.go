@@ -20,9 +20,15 @@ var webFS embed.FS
 var funcs = template.FuncMap{
 	"catLabel":  categoryLabel,
 	"typeLabel": typeLabel,
-	"md":        renderMarkdown,
-	"hashes":    hashList,
-	"join":      strings.Join,
+	"deref": func(p *int64) int64 {
+		if p == nil {
+			return 0
+		}
+		return *p
+	},
+	"md":     renderMarkdown,
+	"hashes": hashList,
+	"join":   strings.Join,
 	"pts": func(p *int) string {
 		if p == nil {
 			return ""
@@ -86,7 +92,7 @@ var funcs = template.FuncMap{
 	},
 }
 
-type pages struct{ board, backlog, task, settings *template.Template }
+type pages struct{ board, backlog, task, settings, releases *template.Template }
 
 func loadPages() (*pages, error) {
 	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/layout.html")
@@ -113,6 +119,9 @@ func loadPages() (*pages, error) {
 	if p.settings, err = one("settings.html"); err != nil {
 		return nil, err
 	}
+	if p.releases, err = one("releases.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -123,6 +132,7 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /backlog", a.pageBacklog)
 	mux.HandleFunc("GET /t/{id}", a.pageTask)
 	mux.HandleFunc("GET /settings", a.pageSettings)
+	mux.HandleFunc("GET /releases", a.pageReleases)
 }
 
 // common — то, что нужно каждой странице: навигация и словари для фильтров.
@@ -139,13 +149,18 @@ type common struct {
 	Backup       *BackupStatus
 	ShowArchived bool // «показать архивные» проекты
 	Scripts      []string
+	Versions     []*Version // версии выбранного проекта — для фильтра
 }
 
 func (a *app) common(r *http.Request, nav, title string) common {
 	show := truthy(r.URL.Query().Get("archived_projects"))
 	projects, _ := a.store.Projects(r.Context(), show)
 	labels, _ := a.store.Labels(r.Context())
-	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels,
+	var versions []*Version
+	if p := r.URL.Query().Get("project"); p != "" {
+		versions, _ = a.store.Versions(r.Context(), p, true)
+	}
+	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show}
 }
 
@@ -404,11 +419,79 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Релизы — невыпущенные версии проекта задачи плюс её текущая.
+	var versions []*Version
+	if d.Project != "" {
+		all, _ := a.store.Versions(r.Context(), d.Project, true)
+		for _, v := range all {
+			if v.Status == "unreleased" || (d.FixVersionID != nil && v.ID == *d.FixVersionID) {
+				versions = append(versions, v)
+			}
+		}
+	}
 	a.render(w, a.pages.task, struct {
 		common
-		T         *TaskDetail
-		Assignees []string
-	}{c, d, assignees})
+		T            *TaskDetail
+		Assignees    []string
+		TaskVersions []*Version
+	}{c, d, assignees, versions})
+}
+
+// relRow — релиз на странице релизов: прогресс, задачи и куда можно унести хвост.
+type relRow struct {
+	Version *Version
+	Tasks   []*Task
+	Targets []*Version // другие невыпущенные; первая — ближайшая
+}
+
+func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	c := a.common(r, "releases", "Релизы")
+	var proj *Project
+	want := r.URL.Query().Get("project")
+	for _, p := range c.Projects {
+		if p.Key == want || (want == "" && proj == nil) {
+			proj = p
+		}
+	}
+	if proj == nil && want != "" {
+		if p, err := a.store.Project(ctx, want); err == nil {
+			proj = p
+		}
+	}
+	var rows []relRow
+	if proj != nil {
+		c.Title = "Релизы · " + proj.Name
+		vs, err := a.store.Versions(ctx, proj.Key, true)
+		if err != nil {
+			uiErr(w, err)
+			return
+		}
+		for _, v := range vs {
+			row := relRow{Version: v}
+			if row.Tasks, err = a.store.VersionTasks(ctx, v.ID); err != nil {
+				uiErr(w, err)
+				return
+			}
+			if v.Status == "unreleased" {
+				next, _ := a.store.nextVersion(a.store.db, v)
+				if next != nil {
+					row.Targets = append(row.Targets, next)
+				}
+				for _, o := range vs {
+					if o.Status == "unreleased" && o.ID != v.ID && (next == nil || o.ID != next.ID) {
+						row.Targets = append(row.Targets, o)
+					}
+				}
+			}
+			rows = append(rows, row)
+		}
+	}
+	a.render(w, a.pages.releases, struct {
+		common
+		Project *Project
+		Rows    []relRow
+	}{c, proj, rows})
 }
 
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {

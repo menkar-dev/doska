@@ -105,6 +105,43 @@
     return out;
   }
 
+  // ---------- релизы ----------
+  function plainForm(form) {
+    const d = {};
+    new FormData(form).forEach((v, k) => { d[k] = String(v).trim(); });
+    d.author = OWNER;
+    return d;
+  }
+  main.addEventListener("submit", (e) => {
+    const f = e.target.closest("form[data-release], form[data-version-edit], form[data-version-create]");
+    if (!f) return;
+    e.preventDefault();
+    const d = plainForm(f);
+    if (f.dataset.release) {
+      const sel = f.querySelector("select[name=move_to]");
+      const what = sel ? " Незакрытые: " + sel.options[sel.selectedIndex].text + "." : "";
+      if (!confirm("Выпустить релиз?" + what)) return;
+      run(api("POST", "/api/versions/" + f.dataset.release + "/release", d), "Релиз выпущен");
+    } else if (f.dataset.versionEdit) {
+      run(api("PATCH", "/api/versions/" + f.dataset.versionEdit, d), "Релиз сохранён");
+    } else {
+      run(api("POST", "/api/projects/" + encodeURIComponent(f.dataset.versionCreate) + "/versions", d).then((v) => { f.reset(); return v; }), "Релиз заведён");
+    }
+  }, true);
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-unrelease], button[data-version-delete]");
+    if (!b) return;
+    e.preventDefault();
+    if (b.dataset.unrelease) {
+      run(api("POST", "/api/versions/" + b.dataset.unrelease + "/unrelease", { author: OWNER }), "Релиз снова не выпущен");
+      return;
+    }
+    const n = Number(b.dataset.count || 0);
+    if (!confirm(n ? "Релиз стоит у задач: " + n + ". С них он снимется. Удалить?" : "Удалить релиз?")) return;
+    const q = new URLSearchParams({ confirm: n, author: OWNER });
+    run(api("DELETE", "/api/versions/" + b.dataset.versionDelete + "?" + q), "Релиз удалён");
+  }, true);
+
   // ---------- формы ----------
   main.addEventListener("submit", (e) => {
     const form = e.target.closest("form[data-form]");

@@ -1,0 +1,64 @@
+{{define "main"}}
+<section class="bar-row">
+  <form class="filters" method="get" action="/releases" data-autosubmit>
+    <select name="project" aria-label="Проект">
+      {{range .Projects}}<option value="{{.Key}}" {{if eq .Key $.Project.Key}}selected{{end}}>{{.Name}}{{if .Archived}} (архив){{end}}</option>{{end}}
+    </select>
+    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
+    <noscript><button>Показать</button></noscript>
+  </form>
+</section>
+
+{{if not .Project}}<p class="muted">Проектов нет — заведите на странице «Проекты и процессы».</p>
+{{else}}
+{{$ro := .Project.Archived}}
+{{if $ro}}<p class="banner">Проект «{{.Project.Name}}» в архиве: релизы только для чтения.</p>{{end}}
+<div class="releases" data-releases="{{.Project.Key}}">
+{{range .Rows}}{{$v := .Version}}
+  <article class="release{{if eq $v.Status "released"}} released{{end}}" data-version="{{$v.ID}}">
+    <header>
+      <h2>{{$v.Name}} {{if eq $v.Status "released"}}<span class="chip ok">выпущена {{date $v.ReleaseDate}}</span>{{else if $v.ReleaseDate}}<span class="chip{{if $v.Overdue}} bad{{end}}">выпуск {{date $v.ReleaseDate}}{{if $v.Overdue}} — просрочен{{end}}</span>{{else}}<span class="chip">без даты</span>{{end}}</h2>
+      {{with $v.Description}}<p class="muted small">{{.}}</p>{{end}}
+      <div class="progress wide" title="Готово по SP (без оценок — по задачам); отменённые не считаются">
+        <span class="bar"><i style="width:{{$v.Percent}}%"></i></span>
+        {{$v.DonePoints}}/{{$v.Points}} SP · задач {{$v.Done}}/{{$v.Tasks}}{{if $v.Unestimated}} · {{$v.Unestimated}} без оценки{{end}}{{if $v.StartDate}} · начало {{date $v.StartDate}}{{end}}
+      </div>
+    </header>
+    {{if not $ro}}{{if eq $v.Status "unreleased"}}
+    <form class="inline-form" data-release="{{$v.ID}}">
+      {{if $v.Open}}<label>Незакрытые ({{$v.Open}}) →
+        <select name="move_to" aria-label="Куда незакрытые задачи «{{$v.Name}}»">
+          {{range .Targets}}<option value="{{.ID}}">в «{{.Name}}»</option>{{end}}
+          <option value="none">снять версию</option>
+        </select></label>{{else}}<input type="hidden" name="move_to" value="none">{{end}}
+      <button>Выпустить</button>
+    </form>
+    {{else}}<p><button data-unrelease="{{$v.ID}}">Вернуть в невыпущенные</button></p>{{end}}{{end}}
+    <details class="rel-tasks">
+      <summary>Задачи ({{len .Tasks}})</summary>
+      <ul>{{range .Tasks}}<li>{{template "tid" .}} {{template "status-pill" .}} {{.Title}}{{if .Points}} <span class="sp">{{pts .Points}} SP</span>{{end}}</li>{{else}}<li class="muted">задач нет — версию ставят в поле «Релиз» задачи</li>{{end}}</ul>
+    </details>
+    {{if not $ro}}<details class="rel-edit">
+      <summary>Изменить</summary>
+      <form class="inline-form" data-version-edit="{{$v.ID}}">
+        <input name="name" value="{{$v.Name}}" maxlength="60" required aria-label="Имя версии">
+        <label>начало <input type="date" name="start_date" value="{{$v.StartDate}}"></label>
+        <label>выпуск <input type="date" name="release_date" value="{{$v.ReleaseDate}}"></label>
+        <input name="description" value="{{$v.Description}}" placeholder="описание" aria-label="Описание версии">
+        <button>Сохранить</button>
+        <button type="button" class="danger" data-version-delete="{{$v.ID}}" data-count="{{len .Tasks}}">Удалить</button>
+      </form>
+    </details>{{end}}
+  </article>
+{{else}}<p class="muted">Релизов в проекте нет.</p>{{end}}
+</div>
+
+{{if not $ro}}<form class="inline-form" data-version-create="{{.Project.Key}}">
+  <input name="name" required maxlength="60" placeholder="новая версия: 1.4" aria-label="Имя новой версии">
+  <label>начало <input type="date" name="start_date"></label>
+  <label>выпуск <input type="date" name="release_date"></label>
+  <input name="description" placeholder="описание" aria-label="Описание новой версии">
+  <button>Завести релиз</button>
+</form>{{end}}
+{{end}}
+{{end}}

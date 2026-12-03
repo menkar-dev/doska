@@ -299,6 +299,29 @@ var migrations = []migration{
 	JOIN workflows w ON w.id = COALESCE(p.workflow_id, (SELECT id FROM workflows WHERE is_default = 1))
 	LEFT JOIN workflow_statuses ws ON ws.workflow_id = w.id AND ws.key = t.status;`,
 		fn: backfillTypesAndKeys},
+
+	// №6: релизы — версии проекта (versions.go). У задачи не больше одной
+	// версии и только своего проекта: триггеры держат это и мимо кода.
+	{sql: `CREATE TABLE versions (
+		id           INTEGER PRIMARY KEY,
+		project      TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
+		name         TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+		description  TEXT NOT NULL DEFAULT '' CHECK (length(CAST(description AS BLOB)) <= 2000),
+		start_date   TEXT CHECK (start_date IS NULL OR date(start_date) IS start_date),
+		release_date TEXT CHECK (release_date IS NULL OR date(release_date) IS release_date),
+		status       TEXT NOT NULL DEFAULT 'unreleased' CHECK (status IN ('unreleased', 'released')),
+		released_at  TEXT,
+		created_at   TEXT NOT NULL,
+		UNIQUE (project, name)
+	);
+	ALTER TABLE tasks ADD COLUMN fix_version INTEGER REFERENCES versions(id) ON DELETE SET NULL;
+	CREATE INDEX tasks_fix_version ON tasks(fix_version);
+	CREATE TRIGGER tasks_version_insert BEFORE INSERT ON tasks
+		WHEN NEW.fix_version IS NOT NULL AND NOT EXISTS (SELECT 1 FROM versions WHERE id = NEW.fix_version AND project = NEW.project)
+		BEGIN SELECT RAISE(ABORT, 'версия задачи — из другого проекта'); END;
+	CREATE TRIGGER tasks_version_update BEFORE UPDATE OF fix_version, project ON tasks
+		WHEN NEW.fix_version IS NOT NULL AND NOT EXISTS (SELECT 1 FROM versions WHERE id = NEW.fix_version AND project = NEW.project)
+		BEGIN SELECT RAISE(ABORT, 'версия задачи — из другого проекта'); END;`},
 }
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не

@@ -139,6 +139,15 @@ docker compose down               # остановить (данные оста�
   отклоняется с понятным сообщением. Архивация с открытыми задачами требует подтверждения со
   списком, статусы не меняет. Возврат из архива восстанавливает всё; оба действия — в журнале
   настроек.
+- **Релизы** (версии проекта, fix version): имя (уникально в проекте, не одни цифры), описание,
+  даты начала и выпуска, статус «не выпущена / выпущена» и прогресс — задач и SP готово/всего
+  (отменённые не считаются; без оценок — по задачам). У задачи не больше одного релиза и только
+  своего проекта (это держит и триггер в базе); перенос задачи в другой проект снимает релиз.
+  **«Выпустить»** требует решить, куда незакрытые задачи: в ближайшую невыпущенную версию (`next`),
+  в любую другую невыпущенную того же проекта или снять релиз (`none`); без выбора — отказ со
+  списком. Каждая перенесённая задача получает событие «Версия: 1.0 → 1.1 (выпуск «1.0»)», выпуск —
+  запись в журнале настроек. Выпущенную можно вернуть. Удаление релиза с задачами — с подтверждением
+  их числа. Релизы архивного проекта только для чтения.
 - **Журнал** только дописывается: комментарии и события. Событием пишется каждая смена статуса,
   каждое изменённое поле («Приоритет: P2 → P1»), связи и переносы в бэклоге.
 - **Связи** хранятся один раз и видны с обеих сторон: `blocks`/`blocked_by`, `relates_to`,
@@ -174,13 +183,16 @@ docker compose down               # остановить (данные оста�
   предпросмотром переезда, архив, удаление), процессы (статусы: добавить, подписать, порядок, цвет,
   категория, WIP; матрица переходов; предпросмотр и применение с выбором, куда карточки), метки
   (создать, переименовать, цвет, описание, сколько задач, слить, удалить) и журнал настроек.
+- **Релизы** (`/releases?project=`) — версии проекта по порядку выпуска с прогрессом и задачами;
+  завести, изменить даты, выпустить с выбором, куда незакрытые, вернуть, удалить. На задаче — поле
+  «Релиз», на карточке — значок ⛳, в фильтрах доски и бэклога выбранного проекта — релиз.
 - Страница перечитывает себя раз в 15 секунд, если вы ничего не набираете.
 
 ## REST
 
 | Метод | Путь | Что |
 |---|---|---|
-| GET | `/api/tasks?status=&category=&type=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
+| GET | `/api/tasks?status=&category=&type=&fix_version=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
 | POST | `/api/tasks` | создать (`title` ≤ 200 символов, `description` ≤ 64 КБ, …, `estimate`, `value`, `parent`, `blocked_by`, `create_labels`, `author`); задача и связи — одной транзакцией, неверный `parent`/`blocked_by` не оставляет задачи |
 | GET | `/api/tasks/{id}` | задача со связями, подзадачами и журналом; `{id}` здесь и ниже — номер или ключ (`TSK-12`) |
 | PATCH | `/api/tasks/{id}` | изменить поля/статус; `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени; недопустимый переход — 400 с перечнем разрешённых |
@@ -200,6 +212,9 @@ docker compose down               # остановить (данные оста�
 | GET/POST | `/api/labels` | метки с `usage` / создать `{"key","name","color","description"}` |
 | PATCH/DELETE | `/api/labels/{key}` | имя, цвет, описание / удалить (`?confirm=N` — число задач с меткой, иначе 409 с `count`) |
 | POST | `/api/labels/{key}/merge` | `{"into"}` — слить в другую |
+| GET/POST | `/api/projects/{key}/versions?released=` | релизы проекта (по умолчанию невыпущенные) / завести `{"name","description","start_date","release_date"}` |
+| GET/PATCH/DELETE | `/api/versions/{id}` | релиз с задачами / изменить / удалить (`?confirm=N` — число задач с ним, иначе 409) |
+| POST | `/api/versions/{id}/release`, `/unrelease` | `{"move_to": "next" \| "none" \| id \| имя, "release_date"}`; незакрытые без `move_to` — 409 со списком `tasks` |
 | GET | `/api/audit?limit=` | журнал настроек |
 | POST | `/api/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
 
@@ -216,7 +231,9 @@ claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp --header "Au
 `from`/`to`, `before`/`after`. Тип — `type` в `create_task`/`update_task` и фильтр в `list_tasks`.
 
 Инструменты: `list_tasks`, `get_task`, `create_task`, `update_task`, `add_comment`,
-`link_tasks`, `unlink_tasks`, `move_in_backlog`, `list_projects` (`include_archived`; архивные
+`link_tasks`, `unlink_tasks`, `move_in_backlog`, `list_versions`, `create_version`,
+`release_version` (`move_unfinished_to`: `next`, `none` или версия — без него при незакрытых
+отказ), `list_projects` (`include_archived`; архивные
 помечены `archived`), `get_workflow(project)`, `list_statuses(project?)`, `list_labels`. Зашитых
 списков статусов в схемах нет — «смотри `get_workflow`»; недопустимый переход отклоняется с
 перечнем разрешённых. `create_task`/`update_task` принимают `create_labels`; без него неизвестная
