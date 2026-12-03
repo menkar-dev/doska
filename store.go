@@ -108,6 +108,9 @@ type Task struct {
 	Subtasks      *Rollup  `json:"subtasks_summary,omitempty"`
 	// LabelInfo — метки с именами и цветами (для интерфейса).
 	LabelInfo []*Label `json:"-"`
+	// LeftSprint — в списке закрытого спринта: задача была в нём при
+	// завершении, потом переоткрыта и вынута (его состав заморожен).
+	LeftSprint bool `json:"left_sprint,omitempty"`
 }
 
 // Handle — как задачу называть людям: ключ, а без проекта — #номер.
@@ -996,6 +999,18 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	if out == nil {
 		out = []*Task{}
+	}
+	// Список спринта по номеру или имени: задачи из замороженного состава,
+	// которые сейчас не в нём, — переоткрытые и вынутые.
+	if v := strings.TrimSpace(f.Sprint); v != "" && !strings.EqualFold(v, "active") && !strings.EqualFold(v, "none") && !strings.EqualFold(v, "backlog") {
+		n, nerr := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64)
+		for _, t := range out {
+			if nerr == nil {
+				t.LeftSprint = t.SprintID == nil || *t.SprintID != n
+			} else {
+				t.LeftSprint = t.SprintName != v
+			}
+		}
 	}
 	return out, s.decorate(ctx, out)
 }

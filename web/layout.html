@@ -43,6 +43,7 @@
 <div class="meta">
   {{if .Project}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="Проект{{if .ProjectArchived}} (в архиве){{end}}">{{.ProjectName}}</a>{{end}}
   {{if .SprintName}}<a class="ver spr" href="/sprints?project={{.Project}}" title="Спринт{{if eq .SprintState "closed"}} (закрыт){{end}}">⏱ {{.SprintName}}</a>{{end}}
+  {{if .LeftSprint}}<span class="ver left" title="Была в этом спринте при завершении, потом переоткрыта и вынута из него">переоткрыта, вынута</span>{{end}}
   {{if .FixVersion}}<a class="ver" href="/releases?project={{.Project}}" title="Релиз">⛳ {{.FixVersion}}</a>{{end}}
   {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="Метка {{.Key}}">#{{.Name}}</span>{{end}}
   {{if .Assignee}}<span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}

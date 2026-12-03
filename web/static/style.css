@@ -232,3 +232,4 @@ svg.burndown .scope { stroke: #fab005; fill: none; stroke-width: 1.2; }
 .time .progress.over, .sp.tm.over { color: var(--st-blocked); }
 ul.worklog { list-style: none; padding-left: 0; margin: 6px 0; font-size: 14px; }
 ul.worklog li { padding: 2px 0; }
+.meta .ver.left { opacity: .75; font-style: italic; }

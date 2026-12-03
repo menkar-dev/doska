@@ -525,9 +525,12 @@ func (s *Store) pickPrefix(tx *sql.Tx, key string, want *string) (string, error)
 		to  map[string]bool
 	}{
 		{`SELECT prefix FROM projects WHERE prefix IS NOT NULL AND key <> ?`, taken},
-		{`SELECT DISTINCT substr(k.key, 1, instr(k.key, '-') - 1) FROM task_keys k
-			WHERE substr(k.key, 1, instr(k.key, '-') - 1) IS NOT
-				(SELECT prefix FROM projects WHERE key = ?)`, retired},
+		// Свой прежний префикс проект может вернуть, если все прежние ключи
+		// с ним — задачи этого же проекта: номера в проекте не переиспользуются,
+		// так что старый ключ найдёт ту же задачу.
+		{`SELECT substr(k.key, 1, instr(k.key, '-') - 1) AS pfx FROM task_keys k JOIN tasks t ON t.id = k.task_id
+			GROUP BY pfx HAVING pfx IS NOT (SELECT prefix FROM projects WHERE key = ?1)
+				AND SUM(t.project IS NOT ?1) > 0`, retired},
 	} {
 		ps, err := stringList(tx, q.sql, key)
 		if err != nil {
@@ -953,6 +956,11 @@ func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string,
 			}
 			if isClosed(m.FromCategory) != isClosed(ts.Category) {
 				if err := s.blockerChanged(tx, r.id, isClosed(ts.Category), author); err != nil {
+					return 0, err
+				}
+			}
+			if isClosed(m.FromCategory) && !isClosed(ts.Category) {
+				if err := s.detachFromClosedSprint(tx, r.id, author, why); err != nil {
 					return 0, err
 				}
 			}

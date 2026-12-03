@@ -303,6 +303,9 @@ func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, any
 			return notFound("запись журнала работ #%d", wid)
 		}
 		w := ws[0]
+		if !anyAuthor && normAssignee(w.Author) == owner {
+			return fmt.Errorf("%w: запись #%d списал владелец — по токену её не удалить, только в интерфейсе", ErrForbidden, wid)
+		}
 		if !anyAuthor && w.Author != author {
 			return fmt.Errorf("%w: запись #%d списал %q — удалить её может он сам или владелец в интерфейсе", ErrForbidden, wid, w.Author)
 		}
@@ -315,7 +318,7 @@ func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, any
 		}
 		after := t.ExplicitMin
 		if after != nil && w.Delta != nil {
-			v := max(0, *after+*w.Delta)
+			v := min(600000, max(0, *after+*w.Delta))
 			after = &v
 		}
 		if _, err := tx.Exec(`DELETE FROM worklogs WHERE id = ?`, wid); err != nil {
