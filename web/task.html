@@ -85,6 +85,18 @@
     {{end}}</ul>{{end}}
   </section>
 
+  <section class="attachments">
+    <h3>Вложения{{with $t.Attachments}} <span class="muted small">{{len .}}</span>{{end}}</h3>
+    {{if $t.Attachments}}<ul class="files">{{range $t.Attachments}}
+      <li class="file">{{if .Image}}<a href="{{.URL}}" target="_blank" rel="noopener"><img class="thumb" src="{{.URL}}" alt="{{.Name}}" loading="lazy"></a>{{end}}
+        <a href="{{.URL}}" {{if .Image}}target="_blank" rel="noopener"{{else}}download="{{.Name}}"{{end}}>{{.Name}}</a>
+        <span class="muted small">{{fsize .Size}} · {{.Author}} · {{when .CreatedAt}}</span>
+        {{if not $t.ProjectArchived}}<button class="x" data-attach-delete="{{.ID}}" data-name="{{.Name}}" title="Удалить вложение" aria-label="Удалить вложение {{.Name}}">×</button>{{end}}</li>
+    {{end}}</ul>{{else}}<p class="muted small">Вложений нет.</p>{{end}}
+    {{if not $t.ProjectArchived}}<label class="upload">Приложить файлы <input type="file" multiple data-attach="{{$t.ID}}"></label>
+    <p class="muted small">До {{.AttachMax}} на файл. Картинки PNG, JPEG, GIF, WebP показываются превью, остальное скачивается.</p>{{end}}
+  </section>
+
   {{if not $t.ProjectArchived}}<details class="edit">
     <summary>Редактировать поля</summary>
     <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}" data-status="{{$t.Status}}" data-category="{{$t.Category}}">
