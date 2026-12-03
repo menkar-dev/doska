@@ -24,6 +24,7 @@ func (a *app) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/tasks/{id}/links", a.apiUnlink)
 	mux.HandleFunc("POST /api/tasks/{id}/move", a.apiMove)
 	mux.HandleFunc("GET /api/summary", a.apiSummary)
+	mux.HandleFunc("POST /api/admin/backup", a.apiBackup)
 	mux.HandleFunc("GET /api/meta", a.apiMeta)
 }
 
@@ -371,7 +372,25 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, s)
+	writeJSON(w, http.StatusOK, struct {
+		*Summary
+		Backup *BackupStatus `json:"backup,omitempty"`
+	}{s, a.backups.Status()})
+}
+
+// POST /api/admin/backup — снимок базы сейчас, не дожидаясь суточного.
+// Отвечает статусом снимка: 200 — записан и проверен, 500 — нет (причина в error).
+func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
+	if a.backups == nil {
+		http.NotFound(w, r)
+		return
+	}
+	s, err := a.backups.Run(r.Context())
+	code := http.StatusOK
+	if err != nil {
+		code = http.StatusInternalServerError
+	}
+	writeJSON(w, code, s)
 }
 
 // GET /api/meta — словари для клиентов: статусы, типы связей, шкала оценок.

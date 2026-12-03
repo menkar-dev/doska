@@ -17,7 +17,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := newHandler(st)
+	h, err := newHandler(st, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

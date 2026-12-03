@@ -21,7 +21,9 @@ docker compose down               # остановить (данные оста�
 Порт `127.0.0.1:8095` → `8080` в контейнере, `restart: unless-stopped`.
 
 Переменные: `DB_PATH` (`/data/taskboard.db`), `LISTEN_ADDR` (`:8080`), `ARCHIVE_DAYS` (`7` —
-через сколько дней закрытое уходит в архив), `TZ` (`Asia/Almaty` — время в журнале).
+через сколько дней закрытое уходит в архив), `TZ` (`Asia/Almaty` — время в журнале и в именах
+снимков), `BACKUP_DIR` (`backups/` рядом с базой, в контейнере `/data/backups` — тот же том),
+`BACKUP_KEEP` (`14` — сколько последних снимков хранить).
 
 ## Модель
 
@@ -73,7 +75,8 @@ docker compose down               # остановить (данные оста�
 | DELETE | `/api/tasks/{id}/links?type=&to=&author=` | снять связь |
 | POST | `/api/tasks/{id}/move` | `{"before": id}` или `{"after": id}` — место в бэклоге |
 | POST | `/api/tasks/bulk` | `{"ids":[…],"status":"in_progress"}` |
-| GET | `/api/summary`, `/api/meta`, `/healthz` | итоги бэклога, словари, живость |
+| GET | `/api/summary`, `/api/meta`, `/healthz` | итоги бэклога (и `backup` — последняя копия), словари, живость (вторая строка — последняя копия) |
+| POST | `/api/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
 
 ## MCP для агентов
 
@@ -106,17 +109,56 @@ taskboard:local`, потом `scripts/smoke.sh http://127.0.0.1:8096`).
 База — `/data/taskboard.db` в именованном томе `taskboard-data` (режим WAL, рядом бывают
 `-wal`/`-shm`). Миграции схемы применяются на старте (`PRAGMA user_version`).
 
-Копия без остановки — через `VACUUM INTO` нельзя (в distroless нет sqlite3), поэтому
-надёжнее короткой остановкой:
+**Снимки делает сам сервис, без остановки.** `VACUUM INTO` пишет согласованную копию в
+`$BACKUP_DIR/taskboard-YYYYMMDD-HHMMSS.db` (по умолчанию `/data/backups` в том же томе). Снимок
+пишется во временный `….db.tmp`, переводится из WAL в обычный журнал (один самодостаточный
+файл), открывается заново и проверяется `PRAGMA integrity_check` и подсчётом задач — только после
+этого получает своё имя. Результат — в лог (`docker compose logs taskboard | grep 'резервная
+копия'`). Хранятся последние `BACKUP_KEEP` (14) снимков, старшие удаляются; чужие файлы в
+каталоге не трогаются.
+
+- **Когда:** при старте, если последнему удачному снимку больше суток (или снимков нет), и дальше
+  та же проверка раз в час — то есть раз в сутки, даже если ноутбук ночью выключен.
+- **По кнопке:** `curl -s -X POST http://127.0.0.1:8095/api/admin/backup` — ответ со статусом
+  снимка (`file`, `ok`, `tasks`, `size`, `kept`, `error`).
+- **Где видно:** вторая строка `/healthz` (`backup: <время> <файл> ok`), поле `backup` в
+  `/api/summary` и подвал каждой страницы. Ошибка копии на код `/healthz` не влияет.
+
+Снимки лежат в том же томе, что и база: от `docker volume rm` они не спасут. Регулярно уносите
+их с ноутбука:
+
+```bash
+docker cp taskboard:/data/backups ./taskboard-backups     # всё содержимое каталога снимков
+```
+
+Или держите снимки сразу на диске хоста — переопределением compose (`compose.override.yaml`
+рядом с `compose.yaml` подхватывается сам):
+
+```yaml
+services:
+  taskboard:
+    volumes:
+      - ./backups:/data/backups
+```
+
+Каталог `./backups` должен быть доступен на запись uid 65532 (nonroot в distroless); на Docker
+Desktop под Windows/macOS это так и есть.
+
+**Восстановление** — остановить, положить снимок на место базы, **удалить `-wal`/`-shm`**
+(иначе SQLite накатит старый журнал поверх снимка), запустить:
 
 ```bash
 docker compose stop
-docker run --rm -v taskboard-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/taskboard-$(date +%Y%m%d).tgz -C /data .
+docker run --rm -v taskboard-data:/data alpine sh -c '
+  cp /data/taskboard.db /data/taskboard.db.before-restore &&
+  cp /data/backups/taskboard-YYYYMMDD-HHMMSS.db /data/taskboard.db &&
+  rm -f /data/taskboard.db-wal /data/taskboard.db-shm &&
+  chown 65532:65532 /data/taskboard.db'
 docker compose start
 ```
 
-Восстановление — обратная распаковка в пустой том при остановленном сервисе.
+Снимок, унесённый с хоста, сначала кладётся в том: `docker cp ./taskboard-….db
+taskboard:/data/backups/` (контейнер может быть остановлен — `docker cp` работает и так).
 
 ## Импорт из status-current.md
 
@@ -140,5 +182,6 @@ go vet ./... && go test ./... -count=1
 ```
 
 Тесты — `store_test.go` (ранг, связи, циклы, событие о снятии блокеров, сводки подзадач, фильтры,
-архив) и `api_test.go` (REST, страницы, MCP поверх HTTP). Локально без Docker:
+архив), `api_test.go` (REST, страницы, MCP поверх HTTP) и `backup_test.go` (снимок с тем же числом
+задач, ротация, `POST /api/admin/backup`, статус в `/healthz`, сводке и подвале). Локально без Docker:
 `DB_PATH=./taskboard.db LISTEN_ADDR=:8095 go run .`

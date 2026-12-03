@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -27,8 +28,9 @@ import (
 const version = "0.1.0"
 
 type app struct {
-	store *Store
-	pages *pages
+	store   *Store
+	pages   *pages
+	backups *Backups // nil — резервных копий нет (тесты без файла базы)
 }
 
 func env(key, def string) string {
@@ -38,12 +40,12 @@ func env(key, def string) string {
 	return def
 }
 
-func newHandler(st *Store) (http.Handler, error) {
+func newHandler(st *Store, bk *Backups) (http.Handler, error) {
 	p, err := loadPages()
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, pages: p}
+	a := &app{store: st, pages: p, backups: bk}
 	mux := http.NewServeMux()
 	a.routesAPI(mux)
 	a.routesUI(mux)
@@ -54,6 +56,17 @@ func newHandler(st *Store) (http.Handler, error) {
 			return
 		}
 		w.Write([]byte("ok\n"))
+		// Вторая строка — последняя резервная копия. Код ответа от неё не
+		// зависит: перезапуск контейнера копию не починит.
+		if s := bk.Status(); s != nil {
+			res := "ok"
+			if !s.OK {
+				res = "error: " + s.Error
+			}
+			fmt.Fprintf(w, "backup: %s %s %s\n", s.At, s.File, res)
+		} else if bk != nil {
+			w.Write([]byte("backup: none\n"))
+		}
 	})
 	return mux, nil
 }
@@ -86,12 +99,18 @@ func main() {
 	if err != nil || days < 0 {
 		log.Fatalf("ARCHIVE_DAYS=%q: ожидается число дней", os.Getenv("ARCHIVE_DAYS"))
 	}
+	backupDir := env("BACKUP_DIR", filepath.Join(filepath.Dir(dbPath), "backups"))
+	keep, err := strconv.Atoi(env("BACKUP_KEEP", "14"))
+	if err != nil || keep < 1 {
+		log.Fatalf("BACKUP_KEEP=%q: ожидается число снимков, не меньше 1", os.Getenv("BACKUP_KEEP"))
+	}
 	st, err := OpenStore(dbPath, time.Duration(days)*24*time.Hour)
 	if err != nil {
 		log.Fatalf("база %s: %v", dbPath, err)
 	}
 	defer st.Close()
-	h, err := newHandler(st)
+	bk := NewBackups(st, backupDir, keep)
+	h, err := newHandler(st, bk)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -99,6 +118,8 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
+	go bk.Loop(ctx)
 	go func() {
 		log.Printf("taskboard %s: слушаю %s, база %s, архив через %d дн.", version, addr, dbPath, days)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
