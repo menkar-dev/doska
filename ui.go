@@ -107,7 +107,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox *template.Template
+	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox, activity *template.Template
 }
 
 func loadPages() (*pages, error) {
@@ -153,6 +153,9 @@ func loadPages() (*pages, error) {
 	if p.inbox, err = one("inbox.html"); err != nil {
 		return nil, err
 	}
+	if p.activity, err = one("activity.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -169,6 +172,29 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /reports", a.pageReports)
 	mux.HandleFunc("GET /dashboard", a.pageDashboard)
 	mux.HandleFunc("GET /inbox", a.pageInbox)
+	mux.HandleFunc("GET /activity", a.pageActivity)
+}
+
+// pageActivity — лента журнала задач проекта (или всех), свежее сверху.
+func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
+	items, more, err := a.store.Activity(r.Context(), ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
+		Kind: q.Get("kind"), Before: before, Limit: 100})
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	c := a.common(r, "activity", "Активность")
+	var next int64
+	if more && len(items) > 0 {
+		next = items[len(items)-1].ID
+	}
+	a.render(w, a.pages.activity, struct {
+		common
+		Items []*Activity
+		Next  int64
+	}{c, items, next})
 }
 
 // pageInbox — уведомления владельца: непрочитанные выделены.
