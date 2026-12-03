@@ -44,7 +44,11 @@
     const fresh = doc.getElementById("main");
     if (!fresh) return;
     const open = [...main.querySelectorAll("details[open]")].map((d) => d.className);
+    const board = main.querySelector(".board"), left = board ? board.scrollLeft : 0;
     main.innerHTML = fresh.innerHTML;
+    // Ряд колонок прокручивается вбок сам: без этого обновление возвращало его к первой колонке.
+    const nb = left && main.querySelector(".board");
+    if (nb) nb.scrollLeft = left;
     open.forEach((c) => { const d = c && main.querySelector("details." + c.split(" ")[0]); if (d) d.open = true; });
     document.title = doc.title;
     // Шапка: значок непрочитанных входящих мог измениться.
@@ -102,6 +106,9 @@
       el.disabled = false;
       el.removeAttribute("aria-busy");
       if (!focused) return;
+      // Человек за время запроса ушёл в другое поле — фокус не отнимаем.
+      const now = document.activeElement;
+      if (now && now !== document.body && now !== el && now.isConnected) return;
       let t = el.isConnected ? el : null;
       for (const q of sels) { if (t) break; t = document.querySelector(q); }
       if (t && !t.disabled && document.activeElement !== t) t.focus({ preventScroll: true });

@@ -255,7 +255,7 @@ p.muted:only-child { margin: var(--s2) 0; }
   max-width: min(640px, 92vw); z-index: 60; box-shadow: var(--shadow-pop); font-weight: 500;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
-#toast.bad { background: var(--bad); color: #fff; }
+#toast.bad { background: var(--p0); color: #fff; }
 
 /* ---------- фильтры и формы над списками ---------- */
 .bar-row { display: flex; gap: var(--s2) var(--s3); align-items: center; flex-wrap: wrap; margin-bottom: var(--s3); }
@@ -296,12 +296,6 @@ p.muted:only-child { margin: var(--s2) 0; }
 .col.over-wip .count { color: var(--bad); font-weight: 700; }
 .col.can-drop { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--st-c) 45%, transparent); }
 .col.drop-col { box-shadow: inset 0 0 0 2px var(--st-c); background: color-mix(in srgb, var(--st-c) 10%, var(--sunk)); }
-/* Широкий экран: доска не выше окна и прокручивается сама — полоса прокрутки вбок
-   всегда видна, даже когда колонок десять, а заголовки колонок стоят на месте. */
-@media (min-width: 761px) {
-  .board { max-height: calc(100vh - var(--top-offset) - var(--s4)); overflow: auto; overscroll-behavior-x: contain; padding-bottom: 0; }
-  .col h2 { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--st-c) 7%, var(--sunk)); }
-}
 .col > .empty { border: 1px dashed var(--line); border-radius: var(--r-card); margin: 0; padding: var(--s5) var(--s2); }
 
 .card {
@@ -659,6 +653,9 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 #keys-help td { padding: 4px 14px 4px 0; vertical-align: top; }
 #keys-help td:first-child { white-space: nowrap; color: var(--muted); }
 kbd { display: inline-block; min-width: 20px; text-align: center; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 12px/18px ui-monospace, Consolas, monospace; color: var(--ink); background: var(--bg); }
+/* j/k и якоря: выбранное не прячется под липкой шапкой. scroll-padding, а не scroll-margin:
+   scrollIntoView({block: "nearest"}) не двигает видимую в окне карточку, даже если её закрыла шапка. */
+html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-bottom: var(--s2); }
 .kb-cur { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-card); background: var(--hl); }
 .card.kb-cur { outline-offset: 1px; }
 
