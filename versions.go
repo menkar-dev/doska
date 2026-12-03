@@ -542,6 +542,22 @@ func resolveVersion(q querier, project, ref string) (*int64, error) {
 	return &id, nil
 }
 
+// openVersion — в выпущенную версию задачи не добавляют: её состав —
+// история выпуска. Проверяется на каждом пути, где версия задаче ставится.
+func openVersion(q querier, id *int64) error {
+	if id == nil {
+		return nil
+	}
+	var name, status string
+	if err := q.QueryRow(`SELECT name, status FROM versions WHERE id = ?`, *id).Scan(&name, &status); err != nil {
+		return err
+	}
+	if status == "released" {
+		return invalid("версия «%s» уже выпущена: её состав — история выпуска, задачи в неё не добавляют — выберите невыпущенную", name)
+	}
+	return nil
+}
+
 func stringList(q querier, query string, args ...any) ([]string, error) {
 	rows, err := q.Query(query, args...)
 	if err != nil {

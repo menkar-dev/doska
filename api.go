@@ -109,13 +109,20 @@ func requireJSON(next http.Handler) http.Handler {
 	})
 }
 
-func readJSON(r *http.Request, v any) error {
+func readJSON(r *http.Request, v any) error { return readJSONMax(r, v, 1<<20) }
+
+// readJSONMax — то же с потолком тела: больше — отказ с понятной причиной,
+// а не обрезанный JSON.
+func readJSONMax(r *http.Request, v any, max int64) error {
 	if !isJSON(r) {
 		return errUnsupportedMedia
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	body, err := io.ReadAll(io.LimitReader(r.Body, max+1))
 	if err != nil {
 		return invalid("тело запроса: %v", err)
+	}
+	if int64(len(body)) > max {
+		return invalid("тело запроса больше %d КБ", max>>10)
 	}
 	if err := json.Unmarshal(body, v); err != nil {
 		if errors.Is(err, ErrInvalid) {
@@ -440,8 +447,13 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		BulkInput
 		IDs []any `json:"ids"`
 	}
-	if err := readJSON(r, &req); err != nil {
+	if err := readJSONMax(r, &req, 64<<10); err != nil {
 		writeErr(w, err)
+		return
+	}
+	// Потолок — до разбора ключей: 10 000 ключей не должны стоить 10 000 запросов.
+	if len(req.IDs) > bulkMax {
+		writeErr(w, invalid("в пакете %d задач: не больше %d за раз", len(req.IDs), bulkMax))
 		return
 	}
 	for _, v := range req.IDs {

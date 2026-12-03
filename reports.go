@@ -142,7 +142,7 @@ func (s *Store) snapFlow(tx *sql.Tx) error {
 
 // Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню —
 // сколько задач (или SP) в каждой категории. project "" — все проекты, кроме
-// архивных. Дни без среза наследуют предыдущий.
+// архивных.
 func (s *Store) Flow(ctx context.Context, project string, days int, unit string) (*Flow, error) {
 	if days <= 0 {
 		days = 30
@@ -170,28 +170,45 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	if project != "" {
 		proj, pargs = "f.project = ?", []any{project}
 	}
-	// Последний срез до окна — чтобы первые дни без срезов было чем заполнить.
+	// День «есть», если в нём записан срез хоть какого-то проекта: срез пишется
+	// по всем сразу, и проекта, которого в нём нет, в тот день было ноль. Иначе
+	// опустевший проект вечно наследовал бы вчерашние цифры. Дни без срезов
+	// (никто ничего не писал) наследуют предыдущий; для начала окна — последний
+	// срез до него.
 	var seedDay sql.NullString
-	if err := s.db.QueryRowContext(ctx, `SELECT MAX(f.day) FROM flow_daily f WHERE f.day < ? AND `+proj,
-		append([]any{from}, pargs...)...).Scan(&seedDay); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT MAX(day) FROM flow_daily WHERE day < ?`, from).Scan(&seedDay); err != nil {
 		return nil, err
 	}
 	since := from
 	if seedDay.Valid {
 		since = seedDay.String
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT f.day, f.category, SUM(f.`+col+`), MAX(f.approx) FROM flow_daily f
-		WHERE f.day >= ? AND `+proj+` GROUP BY f.day, f.category ORDER BY f.day`, append([]any{since}, pargs...)...)
+	present := map[string]bool{}
+	approx := map[string]bool{}
+	rows, err := s.db.QueryContext(ctx, `SELECT day, MAX(approx) FROM flow_daily WHERE day >= ? GROUP BY day`, since)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var day string
+		var a int
+		if err := rows.Scan(&day, &a); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		present[day], approx[day] = true, a > 0
+	}
+	rows.Close()
+	rows, err = s.db.QueryContext(ctx, `SELECT f.day, f.category, SUM(f.`+col+`) FROM flow_daily f
+		WHERE f.day >= ? AND `+proj+` GROUP BY f.day, f.category`, append([]any{since}, pargs...)...)
 	if err != nil {
 		return nil, err
 	}
 	byDay := map[string]map[string]int{}
-	approx := map[string]bool{}
-	var seed string
 	for rows.Next() {
 		var day, cat string
-		var v, a int
-		if err := rows.Scan(&day, &cat, &v, &a); err != nil {
+		var v int
+		if err := rows.Scan(&day, &cat, &v); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -199,33 +216,27 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 			byDay[day] = map[string]int{}
 		}
 		byDay[day][cat] += v
-		if a > 0 {
-			approx[day] = true
-		}
-		if day < from {
-			seed = day
-		}
 	}
 	rows.Close()
 	f := &Flow{Project: project, Unit: unit, Days: []FlowDay{}}
-	prev := byDay[seed]
-	prevApprox := approx[seed]
+	var prev map[string]int
+	prevApprox, have := false, false
+	if seedDay.Valid {
+		prev, prevApprox, have = byDay[seedDay.String], approx[seedDay.String], true
+	}
 	for i := 0; i < days; i++ {
 		d := now.AddDate(0, 0, i-(days-1)).Format(dateLayout)
-		vals, ok := byDay[d]
-		ap := approx[d]
-		if !ok {
-			vals, ap = prev, prevApprox
+		if present[d] {
+			prev, prevApprox, have = byDay[d], approx[d], true
 		}
-		if vals == nil {
+		if !have {
 			continue // данных ещё нет
 		}
 		cp := map[string]int{}
 		for _, c := range flowCats {
-			cp[c] = vals[c]
+			cp[c] = prev[c]
 		}
-		f.Days = append(f.Days, FlowDay{Day: d, Values: cp, Approx: ap})
-		prev, prevApprox = vals, ap
+		f.Days = append(f.Days, FlowDay{Day: d, Values: cp, Approx: prevApprox})
 	}
 	return f, nil
 }

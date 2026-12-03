@@ -439,6 +439,27 @@ var migrations = []migration{
 		approx   INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY (project, day, category)
 	) WITHOUT ROWID;`, fn: backfillFlow},
+
+	// №14: правки по проверке Э2.
+	// - waits_owner: «ждёт владельца» — флаг статуса, а не ключ waiting_owner;
+	//   в «Стандартном» (и копиях) он ставится статусу waiting_owner.
+	// - flow_rev: счётчик правок, от которых зависит cumulative flow (задачи,
+	//   статусы процессов, процесс проекта); write() пересчитывает срез, только
+	//   если он сдвинулся.
+	// - срезы удалённых проектов, оставшиеся до этой правки, — долой.
+	{sql: `ALTER TABLE workflow_statuses ADD COLUMN waits_owner INTEGER NOT NULL DEFAULT 0 CHECK (waits_owner IN (0, 1));
+	UPDATE workflow_statuses SET waits_owner = 1 WHERE key = 'waiting_owner' AND category = 'waiting';
+	DELETE FROM flow_daily WHERE project NOT IN (SELECT key FROM projects);
+	CREATE TABLE flow_rev (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL);
+	INSERT INTO flow_rev VALUES (1, 0);
+	CREATE TRIGGER flow_rev_task_ins AFTER INSERT ON tasks BEGIN UPDATE flow_rev SET n = n + 1; END;
+	CREATE TRIGGER flow_rev_task_del AFTER DELETE ON tasks BEGIN UPDATE flow_rev SET n = n + 1; END;
+	CREATE TRIGGER flow_rev_task_upd AFTER UPDATE OF status, project, points ON tasks BEGIN UPDATE flow_rev SET n = n + 1; END;
+	CREATE TRIGGER flow_rev_st_ins AFTER INSERT ON workflow_statuses BEGIN UPDATE flow_rev SET n = n + 1; END;
+	CREATE TRIGGER flow_rev_st_del AFTER DELETE ON workflow_statuses BEGIN UPDATE flow_rev SET n = n + 1; END;
+	CREATE TRIGGER flow_rev_st_upd AFTER UPDATE OF category ON workflow_statuses BEGIN UPDATE flow_rev SET n = n + 1; END;
+	CREATE TRIGGER flow_rev_proj_upd AFTER UPDATE OF workflow_id ON projects BEGIN UPDATE flow_rev SET n = n + 1; END;
+	CREATE TRIGGER flow_rev_proj_del AFTER DELETE ON projects BEGIN UPDATE flow_rev SET n = n + 1; END;`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.
@@ -645,16 +666,27 @@ func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 		return err
 	}
 	defer tx.Rollback()
+	var rev0 int64
+	if err := tx.QueryRow(`SELECT n FROM flow_rev`).Scan(&rev0); err != nil {
+		return err
+	}
 	if err := fn(tx); err != nil {
 		return err
 	}
-	// Точка burndown идущих спринтов и срез cumulative flow — после любой
-	// записи, той же транзакцией.
+	// Точка burndown идущих спринтов — после любой записи; срез cumulative
+	// flow — если запись тронула задачи или процессы (flow_rev сдвинулся).
+	// Всё той же транзакцией.
 	if err := s.snapBurndown(tx); err != nil {
 		return err
 	}
-	if err := s.snapFlow(tx); err != nil {
+	var rev1 int64
+	if err := tx.QueryRow(`SELECT n FROM flow_rev`).Scan(&rev1); err != nil {
 		return err
+	}
+	if rev1 != rev0 {
+		if err := s.snapFlow(tx); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

@@ -186,6 +186,8 @@
         el("td", {}, el("input", { "data-f": "label", value: s.label, maxlength: 40, "aria-label": "Подпись" })),
         el("td", {}, el("input", { type: "color", "data-f": "color", value: s.color || "#868e96", "aria-label": "Цвет" })),
         el("td", {}, cat),
+        el("td", {}, el("input", { type: "checkbox", "data-f": "waits_owner", checked: !!s.waits_owner, disabled: s.category !== "waiting",
+          "aria-label": "Ждёт владельца", title: "Задача в этом статусе ждёт владельца (дашборд «Ждут меня»); только категория «Ждёт»" })),
         el("td", {}, el("input", { "data-f": "wip", value: s.wip == null ? "" : s.wip, size: 3, inputmode: "numeric", placeholder: "—", "aria-label": "WIP-лимит" })),
         el("td", { text: String(n) }),
         el("td", {}, el("button", { type: "button", "data-del": i, class: "danger", text: "×", title: n ? "В статусе карточки — при сохранении спросим, куда их" : "Удалить статус" }))));
@@ -221,6 +223,7 @@
   function collect() {
     const statuses = wf.statuses.map((s) => {
       const out = { key: s.key.trim(), label: s.label.trim(), color: s.color, category: s.category };
+      if (s.waits_owner && s.category === "waiting") out.waits_owner = true;
       const w = String(s.wip == null ? "" : s.wip).trim();
       if (w !== "") out.wip = Number(w);
       return out;
@@ -250,7 +253,7 @@
 
     ed.addEventListener("input", (e) => {
       const tr = e.target.closest("tr[data-i]");
-      if (!tr || !e.target.dataset.f) return;
+      if (!tr || !e.target.dataset.f || e.target.type === "checkbox") return;
       const s = wf.statuses[Number(tr.dataset.i)];
       const f = e.target.dataset.f;
       if (f === "key") {
@@ -266,7 +269,12 @@
         else wf.transitions.delete(e.target.dataset.tr);
         drawMatrix();
       } else if (e.target.dataset.f === "category") {
-        wf.statuses[Number(e.target.closest("tr").dataset.i)].category = e.target.value;
+        const st = wf.statuses[Number(e.target.closest("tr").dataset.i)];
+        st.category = e.target.value;
+        if (st.category !== "waiting") st.waits_owner = false;
+        drawStatuses();
+      } else if (e.target.dataset.f === "waits_owner") {
+        wf.statuses[Number(e.target.closest("tr").dataset.i)].waits_owner = e.target.checked;
       }
     });
     ed.addEventListener("click", (e) => {
