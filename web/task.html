@@ -151,7 +151,7 @@
         </form>{{end}}
         {{if .History}}<details class="history small"><summary>история: {{len .History}}</summary><ol>
           {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}удалил{{else}}правил{{end}} {{.Author}}, {{when .At}}; было:</span>{{if .PurgedAt}} <span class="muted">текст стёрт владельцем {{when .PurgedAt}}</span>{{else}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
-        </ol>{{$live := false}}{{range .History}}{{if not .PurgedAt}}{{$live = true}}{{end}}{{end}}{{if $live}}<button class="link small bad" data-history-purge="{{.ID}}" title="Прежние тексты исчезнут без возврата; в журнале останется отметка, что история стёрта">стереть навсегда</button>{{end}}</details>{{end}}
+        </ol>{{$live := false}}{{range .History}}{{if not .PurgedAt}}{{$live = true}}{{end}}{{end}}{{if $live}}<button class="link small bad" data-history-purge="{{.ID}}" title="Прежние тексты исчезнут из базы без возврата; в журнале останется отметка, что история стёрта. В резервных копиях они живут, пока те не уйдут по ротации (BACKUP_KEEP дней)">стереть навсегда</button>{{end}}</details>{{end}}
       </li>
       {{end}}
     </ol>

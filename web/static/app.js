@@ -138,7 +138,7 @@
     const purge = e.target.closest("button[data-history-purge]");
     if (purge) {
       e.preventDefault();
-      if (!confirm("Стереть прежние тексты комментария навсегда? Вернуть их будет нельзя — ни отсюда, ни из истории.")) return;
+      if (!confirm("Стереть прежние тексты комментария навсегда? Вернуть их будет нельзя — ни отсюда, ни из истории. В резервных копиях они останутся, пока те не уйдут по ротации.")) return;
       run(api("DELETE", "/api/comments/" + purge.dataset.historyPurge + "/history"), "История стёрта");
       return;
     }
