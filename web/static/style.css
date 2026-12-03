@@ -203,3 +203,26 @@ h1 .ti svg { width: 20px; height: 20px; }
 .release li { padding: 2px 0; }
 .chip.ok { color: var(--ok); }
 .chip.bad { color: var(--st-blocked); }
+
+/* Спринты и burndown. */
+.sprint { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+.sprint.active { border-color: var(--ok); }
+.sprint h2, .sprint-backlog h2 { font-size: 17px; margin: 0 0 4px; }
+.sprint .goal { margin: 2px 0 6px; }
+.sprint .progress.wide .bar { flex-basis: 200px; }
+.sprint .progress.over { color: var(--st-blocked); }
+.sprint ul, .sprint-backlog ul { list-style: none; padding-left: 0; margin: 6px 0; }
+.srow { padding: 3px 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.srow .rel-title { flex: 1 1 200px; }
+.sprint-head { background: var(--chip); padding: 6px 10px; border-radius: 6px; }
+svg.burndown { width: 100%; max-width: 640px; height: auto; display: block; margin: 8px 0 2px; }
+svg.burndown .grid { stroke: var(--line); stroke-width: 1; }
+svg.burndown .ax { font-size: 11px; fill: var(--muted); }
+svg.burndown .ideal { stroke: var(--muted); stroke-dasharray: 5 4; fill: none; stroke-width: 1.5; }
+svg.burndown .remaining { stroke: #3b5bdb; fill: none; stroke-width: 2.5; }
+svg.burndown .scope { stroke: #fab005; fill: none; stroke-width: 1.2; }
+.legend .lg { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; }
+.legend .lg.ideal { border-top: 2px dashed var(--muted); }
+.legend .lg.remaining { border-color: #3b5bdb; }
+.legend .lg.scope { border-color: #fab005; }
+.ver.spr { background: transparent; border: 1px solid var(--line); }

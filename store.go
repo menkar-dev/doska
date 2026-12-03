@@ -84,6 +84,10 @@ type Task struct {
 	// Релиз (fix version) — версия проекта задачи.
 	FixVersionID *int64 `json:"fix_version_id,omitempty"`
 	FixVersion   string `json:"fix_version,omitempty"`
+	// Спринт задачи.
+	SprintID    *int64 `json:"sprint_id,omitempty"`
+	SprintName  string `json:"sprint,omitempty"`
+	SprintState string `json:"sprint_state,omitempty"`
 
 	PriorityLabel string   `json:"priority_label"`
 	Score         *float64 `json:"score,omitempty"` // value / estimate — подсказка, не порядок
@@ -282,6 +286,7 @@ func searchText(title, desc, refs, project string) string {
 type NewTask struct {
 	Type        string   `json:"type"`        // пусто — task, а с родителем: в эпике task, иначе subtask
 	FixVersion  string   `json:"fix_version"` // номер или имя версии проекта
+	Sprint      string   `json:"sprint"`      // номер, имя или active
 	Title       string   `json:"title"`
 	Description string   `json:"description"`
 	Status      string   `json:"status"`
@@ -413,6 +418,10 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	spr, err := resolveSprint(tx, n.Project, n.Sprint)
+	if err != nil {
+		return 0, err
+	}
 
 	// Новая задача встаёт в конец бэклога.
 	var last sql.NullString
@@ -430,11 +439,11 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		due = n.Due
 	}
 	res, err := tx.Exec(`INSERT INTO tasks
-		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		n.Title, n.Description, n.Status, n.Project, prio, normAssignee(n.Assignee),
 		n.Refs, due, n.Points, n.Hours, n.Value, rank,
-		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq, fixv)
+		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq, fixv, spr)
 	if err != nil {
 		return 0, err
 	}
@@ -496,12 +505,12 @@ func (s *Store) logTx(tx *sql.Tx, id int64, kind, author, text string) error {
 // ---------- чтение ----------
 
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
-const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version`
+const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
 const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
-	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, '')`
+	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, '')`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -510,12 +519,12 @@ func scanTask(r scanner) (*Task, error) {
 	var due, doneAt sql.NullString
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
-	var seq, fixv sql.NullInt64
+	var seq, fixv, spr sql.NullInt64
 	var prefix string
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
@@ -526,6 +535,10 @@ func scanTask(r scanner) (*Task, error) {
 	if fixv.Valid {
 		v := fixv.Int64
 		t.FixVersionID = &v
+	}
+	if spr.Valid {
+		v := spr.Int64
+		t.SprintID = &v
 	}
 	t.Due, t.DoneAt = due.String, doneAt.String
 	if points.Valid {
@@ -735,6 +748,7 @@ type Filter struct {
 	Category        []string // backlog, active, waiting, done, cancelled
 	Type            []string // task, bug, story, epic, subtask
 	FixVersion      string   // номер версии, "none" — без версии; имя — во всех проектах
+	Sprint          string   // номер спринта, "active" — идущие, "none" — вне спринта; имя — во всех проектах
 	Project         string
 	Tag             string
 	Q               string // поиск по заголовку, описанию, ссылкам; "#12" или "12" ищет и по номеру
@@ -813,6 +827,21 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 			args = append(args, n)
 		} else {
 			where = append(where, "fv.name = ?")
+			args = append(args, v)
+		}
+	}
+	switch v := strings.TrimSpace(f.Sprint); {
+	case v == "":
+	case strings.EqualFold(v, "none"), strings.EqualFold(v, "backlog"):
+		where = append(where, "t.sprint IS NULL")
+	case strings.EqualFold(v, "active"):
+		where = append(where, "sp.state = 'active'")
+	default:
+		if n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
+			where = append(where, "t.sprint = ?")
+			args = append(args, n)
+		} else {
+			where = append(where, "sp.name = ?")
 			args = append(args, v)
 		}
 	}
@@ -969,6 +998,7 @@ func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
 type Patch struct {
 	Type        *string   `json:"type"`
 	FixVersion  *string   `json:"fix_version"` // номер или имя версии проекта; "" или "none" — снять
+	Sprint      *string   `json:"sprint"`      // номер, имя или active; "" или "backlog" — убрать из спринта
 	Title       *string   `json:"title"`
 	Description *string   `json:"description"`
 	Status      *string   `json:"status"`
@@ -1000,7 +1030,7 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	for _, k := range []string{"priority", "fix_version"} {
+	for _, k := range []string{"priority", "fix_version", "sprint"} {
 		if v, ok := raw[k]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
 			raw[k] = json.RawMessage(strconv.Quote(string(v)))
 		}
@@ -1257,6 +1287,28 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			next.FixVersionID = want
 		}
 	}
+	// Спринт — так же: из проекта задачи и не закрытый; перенос в другой
+	// проект убирает из спринта.
+	if p.Sprint != nil || next.Project != cur.Project {
+		var want *int64
+		if p.Sprint != nil {
+			if want, err = resolveSprint(tx, next.Project, *p.Sprint); err != nil {
+				return err
+			}
+		}
+		if optID(want) != optID(cur.SprintID) {
+			name := "бэклог"
+			if want != nil {
+				tx.QueryRow(`SELECT name FROM sprints WHERE id = ?`, *want).Scan(&name)
+			}
+			from := cur.SprintName
+			if from == "" {
+				from = "бэклог"
+			}
+			change("Спринт", from, name)
+			next.SprintID = want
+		}
+	}
 	curSt := curWF.Status(cur.Status)
 	if curSt == nil { // статус не из своего процесса — так быть не должно, но не падаем
 		curSt = &WStatus{Key: cur.Status, Label: cur.Status, Category: cur.Category}
@@ -1333,10 +1385,10 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			doneAt = next.DoneAt
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
-			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=? WHERE id=?`,
+			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=? WHERE id=?`,
 			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
-			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, id); err != nil {
+			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, id); err != nil {
 			return err
 		}
 		if typeChanged {

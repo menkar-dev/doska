@@ -322,6 +322,41 @@ var migrations = []migration{
 	CREATE TRIGGER tasks_version_update BEFORE UPDATE OF fix_version, project ON tasks
 		WHEN NEW.fix_version IS NOT NULL AND NOT EXISTS (SELECT 1 FROM versions WHERE id = NEW.fix_version AND project = NEW.project)
 		BEGIN SELECT RAISE(ABORT, 'версия задачи — из другого проекта'); END;`},
+
+	// №7: спринты (sprints.go). Идущий спринт в проекте один; задача — в
+	// спринте своего проекта (триггер). sprint_burndown — объём и остаток SP
+	// активного спринта по дням, пишется после каждой записи.
+	{sql: `CREATE TABLE sprints (
+		id           INTEGER PRIMARY KEY,
+		project      TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
+		name         TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+		goal         TEXT NOT NULL DEFAULT '' CHECK (length(CAST(goal AS BLOB)) <= 2000),
+		state        TEXT NOT NULL DEFAULT 'planned' CHECK (state IN ('planned', 'active', 'closed')),
+		start_date   TEXT CHECK (start_date IS NULL OR date(start_date) IS start_date),
+		end_date     TEXT CHECK (end_date IS NULL OR date(end_date) IS end_date),
+		capacity     INTEGER CHECK (capacity IS NULL OR capacity > 0),
+		committed    INTEGER CHECK (committed IS NULL OR committed >= 0),
+		started_at   TEXT,
+		completed_at TEXT,
+		created_at   TEXT NOT NULL,
+		UNIQUE (project, name)
+	);
+	CREATE UNIQUE INDEX sprints_one_active ON sprints(project) WHERE state = 'active';
+	ALTER TABLE tasks ADD COLUMN sprint INTEGER REFERENCES sprints(id) ON DELETE SET NULL;
+	CREATE INDEX tasks_sprint ON tasks(sprint);
+	CREATE TRIGGER tasks_sprint_insert BEFORE INSERT ON tasks
+		WHEN NEW.sprint IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sprints WHERE id = NEW.sprint AND project = NEW.project)
+		BEGIN SELECT RAISE(ABORT, 'спринт задачи — из другого проекта'); END;
+	CREATE TRIGGER tasks_sprint_update BEFORE UPDATE OF sprint, project ON tasks
+		WHEN NEW.sprint IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sprints WHERE id = NEW.sprint AND project = NEW.project)
+		BEGIN SELECT RAISE(ABORT, 'спринт задачи — из другого проекта'); END;
+	CREATE TABLE sprint_burndown (
+		sprint_id INTEGER NOT NULL REFERENCES sprints(id) ON DELETE CASCADE,
+		day       TEXT NOT NULL CHECK (date(day) IS day),
+		scope     INTEGER NOT NULL,
+		remaining INTEGER NOT NULL,
+		PRIMARY KEY (sprint_id, day)
+	);`},
 }
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не
@@ -481,6 +516,10 @@ func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	}
 	defer tx.Rollback()
 	if err := fn(tx); err != nil {
+		return err
+	}
+	// Точка burndown идущих спринтов — после любой записи, той же транзакцией.
+	if err := s.snapBurndown(tx); err != nil {
 		return err
 	}
 	return tx.Commit()

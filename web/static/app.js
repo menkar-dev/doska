@@ -72,6 +72,7 @@
   setInterval(() => {
     if (document.hidden || dragging) return;
     if (main.querySelector("[data-settings]")) return; // редактор процесса живёт в странице, не на сервере
+    if (main.querySelector("details.rel-edit[open]")) return; // правка релиза или спринта
     const a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return;
     if (main.querySelector("details.edit[open], details.quick[open] input:not(:placeholder-shown), textarea:not(:placeholder-shown)")) return;
@@ -140,6 +141,46 @@
     if (!confirm(n ? "Релиз стоит у задач: " + n + ". С них он снимется. Удалить?" : "Удалить релиз?")) return;
     const q = new URLSearchParams({ confirm: n, author: OWNER });
     run(api("DELETE", "/api/versions/" + b.dataset.versionDelete + "?" + q), "Релиз удалён");
+  }, true);
+
+  // ---------- спринты ----------
+  main.addEventListener("submit", (e) => {
+    const f = e.target.closest("form[data-sprint-start], form[data-sprint-complete], form[data-sprint-edit], form[data-sprint-create]");
+    if (!f) return;
+    e.preventDefault();
+    const d = plainForm(f);
+    if ("capacity" in d) d.capacity = d.capacity === "" ? 0 : Number(d.capacity);
+    if (f.dataset.sprintStart) {
+      run(api("POST", "/api/sprints/" + f.dataset.sprintStart + "/start", d), "Спринт начат");
+    } else if (f.dataset.sprintComplete) {
+      const sel = f.querySelector("select[name=move_to]");
+      const what = sel ? " Незакрытые: " + sel.options[sel.selectedIndex].text + "." : "";
+      if (!confirm("Завершить спринт?" + what)) return;
+      run(api("POST", "/api/sprints/" + f.dataset.sprintComplete + "/complete", d), "Спринт завершён");
+    } else if (f.dataset.sprintEdit) {
+      run(api("PATCH", "/api/sprints/" + f.dataset.sprintEdit, d), "Спринт сохранён");
+    } else {
+      run(api("POST", "/api/projects/" + encodeURIComponent(f.dataset.sprintCreate) + "/sprints", d).then((s) => { f.reset(); return s; }), "Спринт запланирован");
+    }
+  }, true);
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-sprint-task], button[data-sprint-delete]");
+    if (!b) return;
+    e.preventDefault();
+    if (b.dataset.sprintTask) {
+      run(api("PATCH", "/api/tasks/" + b.dataset.sprintTask, { sprint: "", author: OWNER }), "Задача в бэклоге");
+      return;
+    }
+    const n = Number(b.dataset.count || 0);
+    if (!confirm(n ? "В спринте задач: " + n + ". Они уйдут в бэклог. Удалить спринт?" : "Удалить спринт?")) return;
+    const q = new URLSearchParams({ confirm: n, author: OWNER });
+    run(api("DELETE", "/api/sprints/" + b.dataset.sprintDelete + "?" + q), "Спринт удалён");
+  }, true);
+  main.addEventListener("change", (e) => {
+    const sel = e.target.closest("select[data-sprint-of]");
+    if (!sel || !sel.value) return;
+    e.stopPropagation();
+    run(api("PATCH", "/api/tasks/" + sel.dataset.sprintOf, { sprint: sel.value, author: OWNER }), "Задача в спринте");
   }, true);
 
   // ---------- формы ----------

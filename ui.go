@@ -20,6 +20,7 @@ var webFS embed.FS
 var funcs = template.FuncMap{
 	"catLabel":  categoryLabel,
 	"typeLabel": typeLabel,
+	"neg":       func(n int) int { return -n },
 	"deref": func(p *int64) int64 {
 		if p == nil {
 			return 0
@@ -92,7 +93,7 @@ var funcs = template.FuncMap{
 	},
 }
 
-type pages struct{ board, backlog, task, settings, releases *template.Template }
+type pages struct{ board, backlog, task, settings, releases, sprints *template.Template }
 
 func loadPages() (*pages, error) {
 	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/layout.html")
@@ -122,6 +123,9 @@ func loadPages() (*pages, error) {
 	if p.releases, err = one("releases.html"); err != nil {
 		return nil, err
 	}
+	if p.sprints, err = one("sprints.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -133,6 +137,7 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /t/{id}", a.pageTask)
 	mux.HandleFunc("GET /settings", a.pageSettings)
 	mux.HandleFunc("GET /releases", a.pageReleases)
+	mux.HandleFunc("GET /sprints", a.pageSprints)
 }
 
 // common — то, что нужно каждой странице: навигация и словари для фильтров.
@@ -150,6 +155,7 @@ type common struct {
 	ShowArchived bool // «показать архивные» проекты
 	Scripts      []string
 	Versions     []*Version // версии выбранного проекта — для фильтра
+	Sprints      []*Sprint  // открытые спринты выбранного проекта — для фильтра
 }
 
 func (a *app) common(r *http.Request, nav, title string) common {
@@ -157,10 +163,12 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	projects, _ := a.store.Projects(r.Context(), show)
 	labels, _ := a.store.Labels(r.Context())
 	var versions []*Version
+	var sprints []*Sprint
 	if p := r.URL.Query().Get("project"); p != "" {
 		versions, _ = a.store.Versions(r.Context(), p, true)
+		sprints, _ = a.store.Sprints(r.Context(), p, false)
 	}
-	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions,
+	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show}
 }
 
@@ -257,8 +265,12 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if f.Sort == "" {
 		f.Sort = "priority"
 	}
-	// Доска — всё, кроме бэклога; отменённое — только с «архивом».
+	// Доска — всё, кроме бэклога; отменённое — только с «архивом». Доска
+	// спринта — все его задачи, и ещё не начатые тоже.
 	cats := []string{"active", "waiting", "done"}
+	if f.Sprint != "" && !strings.EqualFold(f.Sprint, "none") {
+		cats = append([]string{"backlog"}, cats...)
+	}
 	if f.IncludeArchived {
 		cats = append(cats, "cancelled")
 	}
@@ -278,7 +290,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, st := range wf.Statuses {
-			if st.Category == "backlog" || (st.Category == "cancelled" && !f.IncludeArchived) {
+			if (st.Category == "backlog" && cats[0] != "backlog") || (st.Category == "cancelled" && !f.IncludeArchived) {
 				continue
 			}
 			c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP}
@@ -308,13 +320,26 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
+	c := a.common(r, "board", "Доска")
+	var sprint *Sprint
+	if f.Project != "" && f.Sprint != "" {
+		if strings.EqualFold(f.Sprint, "active") {
+			sprint, _ = a.store.ActiveSprint(r.Context(), f.Project)
+		} else if id, err := strconv.ParseInt(f.Sprint, 10, 64); err == nil {
+			sprint, _ = a.store.Sprint(r.Context(), id)
+		}
+		if sprint != nil {
+			c.Title = "Доска спринта · " + sprint.Name
+		}
+	}
 	a.render(w, a.pages.board, struct {
 		common
 		Columns      []*column
 		Workflow     *Workflow
 		BacklogCount int
 		Archived     bool
-	}{a.common(r, "board", "Доска"), cols, wf, len(backlog), f.IncludeArchived})
+		Sprint       *Sprint
+	}{c, cols, wf, len(backlog), f.IncludeArchived, sprint})
 }
 
 type kv struct {
@@ -429,12 +454,17 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	var sprints []*Sprint
+	if d.Project != "" {
+		sprints, _ = a.store.Sprints(r.Context(), d.Project, false)
+	}
 	a.render(w, a.pages.task, struct {
 		common
 		T            *TaskDetail
 		Assignees    []string
 		TaskVersions []*Version
-	}{c, d, assignees, versions})
+		TaskSprints  []*Sprint
+	}{c, d, assignees, versions, sprints})
 }
 
 // relRow — релиз на странице релизов: прогресс, задачи и куда можно унести хвост.
@@ -492,6 +522,83 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 		Project *Project
 		Rows    []relRow
 	}{c, proj, rows})
+}
+
+// sprintBlock — спринт на странице спринтов с задачами (и графиком у идущего).
+type sprintBlock struct {
+	Sprint *Sprint
+	Tasks  []*Task
+	Open   int
+	Chart  template.HTML
+}
+
+func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	c := a.common(r, "sprints", "Спринты")
+	var proj *Project
+	want := r.URL.Query().Get("project")
+	for _, p := range c.Projects {
+		if p.Key == want || (want == "" && proj == nil) {
+			proj = p
+		}
+	}
+	if proj == nil && want != "" {
+		if p, err := a.store.Project(ctx, want); err == nil {
+			proj = p
+		}
+	}
+	data := struct {
+		common
+		Project *Project
+		Active  *sprintBlock
+		Planned []*sprintBlock
+		Closed  []*Sprint
+		Backlog []*Task
+		Targets []*Sprint // куда можно добавить задачу: идущий и запланированные
+	}{common: c, Project: proj}
+	if proj != nil {
+		data.Title = "Спринты · " + proj.Name
+		all, err := a.store.Sprints(ctx, proj.Key, true)
+		if err != nil {
+			uiErr(w, err)
+			return
+		}
+		for _, sp := range all {
+			if sp.State == "closed" {
+				data.Closed = append(data.Closed, sp)
+				continue
+			}
+			b := &sprintBlock{Sprint: sp}
+			if b.Tasks, err = a.store.SprintTasks(ctx, sp.ID); err != nil {
+				uiErr(w, err)
+				return
+			}
+			for _, t := range b.Tasks {
+				if !isClosed(t.Category) {
+					b.Open++
+				}
+			}
+			data.Targets = append(data.Targets, sp)
+			if sp.State == "active" {
+				days, err := a.store.Burndown(ctx, sp.ID)
+				if err != nil {
+					uiErr(w, err)
+					return
+				}
+				b.Chart = burndownSVG(days)
+				data.Active = b
+			} else {
+				data.Planned = append(data.Planned, b)
+			}
+		}
+		data.Backlog, err = a.store.List(ctx, Filter{Project: proj.Key, Sprint: "none",
+			Category: []string{"backlog", "active", "waiting"}, Sort: "rank", ArchivedProject: true})
+		if err != nil {
+			uiErr(w, err)
+			return
+		}
+	}
+	a.render(w, a.pages.sprints, data)
 }
 
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {

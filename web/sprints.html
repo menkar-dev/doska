@@ -1,0 +1,119 @@
+{{define "sprint-row"}}
+<li class="srow" data-id="{{.T.ID}}">
+  {{template "tid" .T}} {{template "status-pill" .T}} <span class="rel-title">{{.T.Title}}</span>
+  {{if .T.Points}}<span class="sp">{{pts .T.Points}} SP</span>{{else}}<span class="sp none">без оценки</span>{{end}}
+  {{if .T.Assignee}}<span class="who{{if isAgent .T.Assignee}} agent{{end}}">{{.T.Assignee}}</span>{{end}}
+  {{if .Edit}}<button class="x" data-sprint-task="{{.T.ID}}" data-to="" title="Убрать из спринта в бэклог" aria-label="Убрать {{.T.Handle}} из спринта">×</button>{{end}}
+</li>
+{{end}}
+
+{{define "main"}}
+<section class="bar-row">
+  <form class="filters" method="get" action="/sprints" data-autosubmit>
+    <select name="project" aria-label="Проект">
+      {{range .Projects}}<option value="{{.Key}}" {{if eq .Key $.Project.Key}}selected{{end}}>{{.Name}}{{if .Archived}} (архив){{end}}</option>{{end}}
+    </select>
+    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
+    <noscript><button>Показать</button></noscript>
+  </form>
+  {{with .Active}}<a class="backlog-link" href="/?project={{$.Project.Key}}&amp;sprint=active">Доска спринта →</a>{{end}}
+</section>
+
+{{if not .Project}}<p class="muted">Проектов нет — заведите на странице «Проекты и процессы».</p>
+{{else}}
+{{$ro := .Project.Archived}}
+{{if $ro}}<p class="banner">Проект «{{.Project.Name}}» в архиве: спринты только для чтения.</p>{{end}}
+
+{{with .Active}}
+<article class="sprint active" data-sprint="{{.Sprint.ID}}">
+  <header>
+    <h2>{{.Sprint.Name}} <span class="chip ok">идёт</span> <span class="chip">{{date .Sprint.StartDate}} — {{date .Sprint.EndDate}}{{with .Sprint.DaysLeft}}{{$d := num .}} · {{if lt $d 0}}просрочен на {{neg $d}} дн.{{else}}осталось {{$d}} дн.{{end}}{{end}}</span></h2>
+    {{if .Sprint.Goal}}<p class="goal">Цель: {{.Sprint.Goal}}</p>{{end}}
+    <div class="progress wide">
+      <span class="bar"><i style="width:{{.Sprint.Percent}}%"></i></span>
+      {{.Sprint.DonePoints}}/{{.Sprint.Points}} SP · задач {{.Sprint.Done}}/{{.Sprint.Tasks}}{{with .Sprint.Committed}} · обязательство {{.}} SP{{end}}{{with .Sprint.Capacity}} · ёмкость {{.}} SP{{end}}{{if .Sprint.Unestimated}} · {{.Sprint.Unestimated}} без оценки{{end}}
+    </div>
+  </header>
+  {{.Chart}}
+  <p class="legend small muted"><span class="lg ideal"></span> идеально · <span class="lg remaining"></span> осталось SP · <span class="lg scope"></span> объём</p>
+  <details class="rel-tasks" open>
+    <summary>Задачи ({{len .Tasks}})</summary>
+    <ul>{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" (not $ro))}}{{else}}<li class="muted">пусто</li>{{end}}</ul>
+  </details>
+  {{if not $ro}}<form class="inline-form" data-sprint-complete="{{.Sprint.ID}}">
+    {{if .Open}}<label>Незакрытые ({{.Open}}) →
+      <select name="move_to" aria-label="Куда незакрытые задачи">
+        {{range $.Planned}}<option value="{{.Sprint.ID}}">в «{{.Sprint.Name}}»</option>{{end}}
+        <option value="new">в новый спринт</option>
+        <option value="backlog">в бэклог</option>
+      </select></label>{{else}}<input type="hidden" name="move_to" value="backlog">{{end}}
+    <button>Завершить спринт</button>
+  </form>{{end}}
+</article>
+{{end}}
+
+{{range .Planned}}{{$sp := .Sprint}}
+<article class="sprint" data-sprint="{{$sp.ID}}">
+  <header>
+    <h2>{{$sp.Name}} <span class="chip">запланирован{{if $sp.StartDate}} · {{date $sp.StartDate}}{{end}}{{if $sp.EndDate}} — {{date $sp.EndDate}}{{end}}</span></h2>
+    {{if $sp.Goal}}<p class="goal">Цель: {{$sp.Goal}}</p>{{end}}
+    <div class="progress wide{{if $sp.Over}} over{{end}}" title="Запланировано SP против ёмкости">
+      {{with $sp.Capacity}}<span class="bar"><i style="width:{{pct $sp.Points .}}%"></i></span>{{end}}
+      {{$sp.Points}} SP{{with $sp.Capacity}} из ёмкости {{.}}{{end}}{{if $sp.Over}} — больше ёмкости{{end}} · задач {{$sp.Tasks}}{{if $sp.Unestimated}} · {{$sp.Unestimated}} без оценки{{end}}
+    </div>
+  </header>
+  <ul class="splist">{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" (not $ro))}}{{else}}<li class="muted">пусто — добавьте задачи из бэклога ниже</li>{{end}}</ul>
+  {{if not $ro}}
+  <form class="inline-form" data-sprint-start="{{$sp.ID}}">
+    <input name="goal" value="{{$sp.Goal}}" placeholder="цель спринта" aria-label="Цель спринта {{$sp.Name}}" size="40">
+    <label>конец <input type="date" name="end_date" value="{{$sp.EndDate}}"></label>
+    <button {{if $.Active}}disabled title="Сначала завершите идущий спринт"{{end}}>Начать спринт</button>
+  </form>
+  <details class="rel-edit">
+    <summary>Изменить</summary>
+    <form class="inline-form" data-sprint-edit="{{$sp.ID}}">
+      <input name="name" value="{{$sp.Name}}" maxlength="60" required aria-label="Имя спринта">
+      <label>начало <input type="date" name="start_date" value="{{$sp.StartDate}}"></label>
+      <label>конец <input type="date" name="end_date" value="{{$sp.EndDate}}"></label>
+      <label>ёмкость, SP <input name="capacity" inputmode="numeric" size="4" value="{{with $sp.Capacity}}{{.}}{{end}}"></label>
+      <button>Сохранить</button>
+      <button type="button" class="danger" data-sprint-delete="{{$sp.ID}}" data-count="{{len .Tasks}}">Удалить</button>
+    </form>
+  </details>{{end}}
+</article>
+{{end}}
+
+{{if not $ro}}<form class="inline-form" data-sprint-create="{{.Project.Key}}">
+  <input name="name" maxlength="60" placeholder="новый спринт (по умолчанию «Спринт N»)" aria-label="Имя нового спринта" size="30">
+  <input name="goal" placeholder="цель" aria-label="Цель нового спринта" size="30">
+  <label>начало <input type="date" name="start_date"></label>
+  <label>конец <input type="date" name="end_date"></label>
+  <label>ёмкость, SP <input name="capacity" inputmode="numeric" size="4"></label>
+  <button>Запланировать спринт</button>
+</form>
+
+<section class="sprint-backlog">
+  <h2>Бэклог проекта <small class="muted">— открытые задачи вне спринтов, в порядке ранга</small></h2>
+  <ul>
+  {{range .Backlog}}
+    <li class="srow">
+      {{template "tid" .}} {{template "status-pill" .}} <span class="rel-title">{{.Title}}</span>
+      {{if .Points}}<span class="sp">{{pts .Points}} SP</span>{{else}}<span class="sp none">без оценки</span>{{end}}
+      {{if $.Targets}}<select data-sprint-of="{{.ID}}" aria-label="В спринт: {{.Handle}}">
+        <option value="" selected>в спринт…</option>
+        {{range $.Targets}}<option value="{{.ID}}">→ {{.Name}}{{if eq .State "active"}} (идёт){{end}}</option>{{end}}
+      </select>{{end}}
+    </li>
+  {{else}}<li class="muted">Все открытые задачи проекта уже в спринтах.</li>{{end}}
+  </ul>
+</section>{{end}}
+
+{{if .Closed}}<details class="closed-sprints">
+  <summary>Закрытые спринты ({{len .Closed}})</summary>
+  <table class="set-table">
+    <thead><tr><th>Спринт</th><th>Даты</th><th>Сделано SP</th><th>Обязательство</th><th>Цель</th></tr></thead>
+    <tbody>{{range .Closed}}<tr><td>{{.Name}}</td><td>{{date .StartDate}} — {{date .EndDate}}</td><td>{{.DonePoints}} из {{.Points}}</td><td>{{with .Committed}}{{.}}{{end}}</td><td>{{.Goal}}</td></tr>{{end}}</tbody>
+  </table>
+</details>{{end}}
+{{end}}
+{{end}}

@@ -17,7 +17,7 @@ import (
 const mcpInstructions = `Taskboard — общая доска задач владельца и агентов (проекты Menkar/Barys).
 У каждого проекта свой процесс (workflow): набор статусов и разрешённые переходы. Ключи статусов не угадывайте — смотрите get_workflow(project) или list_statuses; у каждого статуса есть категория (backlog, active, waiting, done, cancelled), и вся логика доски идёт по ней. Отказ в переходе перечисляет, куда можно.
 Задачу можно называть номером (12) или ключом проекта (TSK-12: префикс проекта и номер в нём) — все инструменты принимают и то, и другое. Тип задачи — task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — своих детей).
-Релизы (версии проекта) — list_versions; версию задаче — fix_version в create_task/update_task.
+Релизы (версии проекта) — list_versions; версию задаче — fix_version в create_task/update_task. Спринты — list_sprints/get_sprint; задачу в спринт — sprint в update_task (sprint=active — в идущий). Выпуск релиза, старт и завершение спринта — только по просьбе владельца.
 Порядок работы агента:
 1. Перед началом: list_tasks (без фильтров — всё открытое на доске; backlog=true — очередь владельца по рангу). Ищите свою задачу, прежде чем заводить новую. Проекты — list_projects, метки — list_labels.
 2. Начали — update_task: статус категории active (в «Стандартном» процессе — in_progress), assignee=<ваше имя>.
@@ -34,6 +34,7 @@ type listIn struct {
 	Category        string `json:"category,omitempty" jsonschema:"категории статусов через запятую: backlog, active, waiting, done, cancelled"`
 	Type            string `json:"type,omitempty" jsonschema:"типы через запятую: task, bug, story, epic, subtask"`
 	FixVersion      string `json:"fix_version,omitempty" jsonschema:"релиз: номер версии или имя (смотри list_versions); none — без версии"`
+	Sprint          string `json:"sprint,omitempty" jsonschema:"спринт: номер или имя (list_sprints), active — идущие, none — вне спринта"`
 	Project         string `json:"project,omitempty" jsonschema:"ключ проекта — смотри list_projects"`
 	Tag             string `json:"tag,omitempty" jsonschema:"метка — смотри list_labels"`
 	Q               string `json:"q,omitempty" jsonschema:"поиск по тексту; #12 ищет и по номеру"`
@@ -60,6 +61,7 @@ type createIn struct {
 	Author        string   `json:"author" jsonschema:"ваше имя агента"`
 	Type          string   `json:"type,omitempty" jsonschema:"task (по умолчанию), bug, story, epic, subtask; с parent по умолчанию: в эпике task, иначе subtask"`
 	FixVersion    string   `json:"fix_version,omitempty" jsonschema:"релиз: имя или номер версии проекта (list_versions)"`
+	Sprint        string   `json:"sprint,omitempty" jsonschema:"спринт проекта: номер, имя или active (list_sprints)"`
 	Title         string   `json:"title" jsonschema:"короткий заголовок"`
 	Description   string   `json:"description,omitempty" jsonschema:"описание, markdown: что сделать и как проверить"`
 	Project       string   `json:"project,omitempty" jsonschema:"ключ проекта — смотри list_projects; в архивный нельзя"`
@@ -82,6 +84,7 @@ type updateIn struct {
 	ID            any      `json:"id" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
 	Type          string   `json:"type,omitempty" jsonschema:"сменить тип: task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — детей)"`
 	FixVersion    *string  `json:"fix_version,omitempty" jsonschema:"релиз: имя или номер версии проекта задачи; пустая строка или none — снять"`
+	Sprint        *string  `json:"sprint,omitempty" jsonschema:"спринт: номер, имя или active; пустая строка или backlog — убрать из спринта; в закрытый нельзя"`
 	Status        string   `json:"status,omitempty" jsonschema:"ключ статуса из процесса проекта — смотри get_workflow; недопустимый переход отклоняется с перечнем разрешённых"`
 	Comment       string   `json:"comment,omitempty" jsonschema:"комментарий к изменению: причина блокировки, что сделано, коммит"`
 	Title         string   `json:"title,omitempty"`
@@ -118,6 +121,35 @@ type releaseIn struct {
 	Project     string `json:"project,omitempty" jsonschema:"ключ проекта, если version — имя"`
 	MoveTo      string `json:"move_unfinished_to,omitempty" jsonschema:"куда незакрытые задачи: next — в ближайшую невыпущенную, none — снять версию, или имя/номер версии; без него при незакрытых — отказ со списком"`
 	ReleaseDate string `json:"release_date,omitempty" jsonschema:"дата выпуска YYYY-MM-DD; по умолчанию плановая или сегодня"`
+}
+
+type sprintsIn struct {
+	Project string `json:"project" jsonschema:"ключ проекта"`
+	Closed  bool   `json:"closed,omitempty" jsonschema:"показать и закрытые"`
+}
+
+type sprintIn struct {
+	Sprint  string `json:"sprint" jsonschema:"номер спринта, имя (с project) или active (с project)"`
+	Project string `json:"project,omitempty" jsonschema:"ключ проекта, если sprint — имя или active"`
+}
+
+type createSprintIn struct {
+	Author    string `json:"author" jsonschema:"ваше имя агента"`
+	Project   string `json:"project" jsonschema:"ключ проекта"`
+	Name      string `json:"name,omitempty" jsonschema:"имя; по умолчанию «Спринт N»"`
+	Goal      string `json:"goal,omitempty" jsonschema:"цель спринта"`
+	StartDate string `json:"start_date,omitempty" jsonschema:"YYYY-MM-DD"`
+	EndDate   string `json:"end_date,omitempty" jsonschema:"YYYY-MM-DD"`
+	Capacity  int    `json:"capacity,omitempty" jsonschema:"ёмкость в SP"`
+}
+
+type sprintActIn struct {
+	Author  string `json:"author" jsonschema:"ваше имя агента"`
+	Sprint  string `json:"sprint" jsonschema:"номер спринта или имя (с project)"`
+	Project string `json:"project,omitempty" jsonschema:"ключ проекта, если sprint — имя"`
+	Goal    string `json:"goal,omitempty" jsonschema:"для start_sprint: цель (если не задана раньше)"`
+	EndDate string `json:"end_date,omitempty" jsonschema:"для start_sprint: конец YYYY-MM-DD; по умолчанию через 14 дней"`
+	MoveTo  string `json:"move_unfinished_to,omitempty" jsonschema:"для complete_sprint: next — в ближайший запланированный, new — в новый, backlog — в бэклог, или номер/имя спринта; без него при незакрытых — отказ со списком"`
 }
 
 type projectsIn struct {
@@ -223,6 +255,19 @@ type compact struct {
 	Updated      string   `json:"updated_at"`
 }
 
+func compactOf(t *Task) compact {
+	return compact{t.ID, t.Key, t.Type, t.Title, t.Status, t.Category, t.PriorityLabel, t.Project, t.Assignee, t.Tags, t.Points, t.Value,
+		t.Due, t.Overdue, t.OpenBlockers, t.Parent, t.Subtasks, t.UpdatedAt}
+}
+
+func compactAll(ts []*Task) []compact {
+	out := make([]compact, len(ts))
+	for i, t := range ts {
+		out[i] = compactOf(t)
+	}
+	return out
+}
+
 func newMCPServer(st *Store) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "taskboard", Version: version}, &mcp.ServerOptions{Instructions: mcpInstructions})
 
@@ -234,7 +279,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			"has_open_blockers, parent, due_before, unestimated. Возвращает краткую форму; подробности — get_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, any, error) {
 		f := Filter{
-			Project: in.Project, FixVersion: in.FixVersion, Tag: in.Tag, Q: in.Q, Assignee: in.Assignee, Blocked: in.Blocked,
+			Project: in.Project, FixVersion: in.FixVersion, Sprint: in.Sprint, Tag: in.Tag, Q: in.Q, Assignee: in.Assignee, Blocked: in.Blocked,
 			HasOpenBlockers: in.HasOpenBlockers, DueBefore: in.DueBefore,
 			Unestimated: in.Unestimated, Backlog: in.Backlog, IncludeArchived: in.IncludeArchived,
 			ArchivedProject: in.ArchivedProject, Sort: in.Sort, Limit: in.Limit,
@@ -277,8 +322,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		out := make([]compact, len(tasks))
 		for i, t := range tasks {
-			out[i] = compact{t.ID, t.Key, t.Type, t.Title, t.Status, t.Category, t.PriorityLabel, t.Project, t.Assignee, t.Tags, t.Points, t.Value,
-				t.Due, t.Overdue, t.OpenBlockers, t.Parent, t.Subtasks, t.UpdatedAt}
+			out[i] = compactOf(t)
 		}
 		res := map[string]any{"count": len(out), "tasks": out}
 		if truncated {
@@ -314,7 +358,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		n := NewTask{Type: in.Type, FixVersion: in.FixVersion, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
+		n := NewTask{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
 			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Author: in.Author, CreateLabels: in.CreateLabels}
 		var err error
 		if n.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
@@ -356,7 +400,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
-			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion}
+			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint}
 		if in.Status != "" {
 			p.Status = &in.Status
 		}
@@ -484,6 +528,106 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		res, err := st.ReleaseVersion(ctx, id, ReleaseInput{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(res)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "list_sprints",
+		Annotations: readOnly,
+		Description: "Спринты проекта: идущий, запланированные (и закрытые с closed=true) — цель, даты, ёмкость, обязательство на старте, " +
+			"задач и SP готово/всего, дней до конца. Задачу в спринт — sprint в create_task/update_task.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintsIn) (*mcp.CallToolResult, any, error) {
+		ss, err := st.Sprints(ctx, in.Project, in.Closed)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"sprints": ss})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_sprint",
+		Annotations: readOnly,
+		Description: "Спринт целиком: цель, даты, ёмкость, его задачи (кратко) и burndown по дням (scope и remaining SP, ideal).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintIn) (*mcp.CallToolResult, any, error) {
+		id, err := st.sprintRef(ctx, in.Project, in.Sprint)
+		if err != nil {
+			return nil, nil, err
+		}
+		sp, err := st.Sprint(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		tasks, err := st.SprintTasks(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		burn, err := st.Burndown(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"sprint": sp, "tasks": compactAll(tasks), "burndown": burn})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "create_sprint",
+		Annotations: closedW,
+		Description: "Запланировать спринт в проекте (state=planned). Задачи в него — update_task sprint=<номер или имя>. Планирование — решение владельца: заводите по его просьбе.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createSprintIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		capa := in.Capacity
+		sp, err := st.CreateSprint(ctx, in.Project, SprintInput{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
+			EndDate: &in.EndDate, Capacity: &capa, Author: in.Author})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(sp)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "start_sprint",
+		Annotations: closedW,
+		Description: "Начать запланированный спринт: идущий в проекте может быть только один. Обязательство — SP задач спринта на момент старта. Только по просьбе владельца.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintActIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := st.sprintRef(ctx, in.Project, in.Sprint)
+		if err != nil {
+			return nil, nil, err
+		}
+		si := SprintInput{Author: in.Author}
+		if in.Goal != "" {
+			si.Goal = &in.Goal
+		}
+		if in.EndDate != "" {
+			si.EndDate = &in.EndDate
+		}
+		sp, err := st.StartSprint(ctx, id, si)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(sp)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "complete_sprint",
+		Annotations: closedW,
+		Description: "Завершить идущий спринт. Незакрытые задачи надо явно отправить: move_unfinished_to=next (в ближайший запланированный), new (в новый спринт), " +
+			"backlog или номер/имя запланированного; без выбора при незакрытых — отказ со списком. Только по просьбе владельца.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintActIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := st.sprintRef(ctx, in.Project, in.Sprint)
+		if err != nil {
+			return nil, nil, err
+		}
+		res, err := st.CompleteSprint(ctx, id, CompleteInput{MoveTo: in.MoveTo, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}

@@ -140,6 +140,7 @@ func filterFromQuery(q url.Values) (Filter, error) {
 	f := Filter{
 		Project:         q.Get("project"),
 		FixVersion:      q.Get("fix_version"),
+		Sprint:          q.Get("sprint"),
 		Tag:             q.Get("tag"),
 		Q:               q.Get("q"),
 		Assignee:        q.Get("assignee"),
@@ -225,7 +226,7 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	for _, k := range []string{"priority", "fix_version"} {
+	for _, k := range []string{"priority", "fix_version", "sprint"} {
 		if v, ok := raw[k]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
 			raw[k] = json.RawMessage(strconv.Quote(string(v)))
 		}
