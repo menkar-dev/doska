@@ -245,3 +245,27 @@ ul.worklog li { padding: 2px 0; }
 /* Массовая правка полей. */
 .bulk .bulk-fields { flex-basis: 100%; }
 .bulk .bulk-fields form { margin-top: 6px; }
+
+/* Отчёты: velocity, cumulative flow, релизы. */
+.reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+.report { border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; }
+.report h2 { font-size: 1.05rem; margin: 0 0 6px; }
+svg.chart { width: 100%; max-width: 640px; height: auto; display: block; margin: 8px 0 2px; }
+svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+svg.chart .ax { font-size: 11px; fill: var(--muted); }
+svg.velocity .committed, .legend .k.committed { fill: #adb5bd; background: #adb5bd; }
+svg.velocity .done, .legend .k.done { fill: #2b8a3e; background: #2b8a3e; }
+svg.velocity .avg { stroke: #3b5bdb; stroke-dasharray: 5 4; stroke-width: 1.5; }
+.c-backlog { fill: #ced4da; background: #ced4da; }
+.c-active { fill: #4c6ef5; background: #4c6ef5; }
+.c-waiting { fill: #f08c00; background: #f08c00; }
+.c-done { fill: #2f9e44; background: #2f9e44; }
+.c-cancelled { fill: #868e96; background: #868e96; }
+svg.cfd polygon { stroke: var(--bg, #fff); stroke-width: .5; }
+svg.cfd .approx { fill: var(--muted); opacity: .12; }
+.legend .k { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: middle; margin-left: 6px; }
+.legend .k.remaining { background: #3b5bdb; } .legend .k.scope { background: #fab005; }
+.legend .k.ideal { background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px); }
+.rel-progress { list-style: none; padding: 0; margin: 0; }
+.rel-progress li { margin: 8px 0; }
+svg.relbar { display: block; width: 100%; height: 10px; margin-top: 3px; border-radius: 3px; background: var(--chip); }

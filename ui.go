@@ -39,6 +39,7 @@ var funcs = template.FuncMap{
 		return *p
 	},
 	"md":     renderMarkdown,
+	"relbar": relBarSVG,
 	"hashes": hashList,
 	"join":   strings.Join,
 	"pts": func(p *int) string {
@@ -104,7 +105,9 @@ var funcs = template.FuncMap{
 	},
 }
 
-type pages struct{ board, backlog, task, settings, releases, sprints, search *template.Template }
+type pages struct {
+	board, backlog, task, settings, releases, sprints, search, reports *template.Template
+}
 
 func loadPages() (*pages, error) {
 	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/layout.html")
@@ -140,6 +143,9 @@ func loadPages() (*pages, error) {
 	if p.search, err = one("search.html"); err != nil {
 		return nil, err
 	}
+	if p.reports, err = one("reports.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -153,6 +159,120 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /releases", a.pageReleases)
 	mux.HandleFunc("GET /sprints", a.pageSprints)
 	mux.HandleFunc("GET /search", a.pageSearch)
+	mux.HandleFunc("GET /reports", a.pageReports)
+}
+
+// pageReports — отчёты проекта: burndown выбранного спринта (по умолчанию
+// идущего, иначе последнего), velocity, cumulative flow и прогресс релизов.
+func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := r.URL.Query()
+	c := a.common(r, "reports", "Отчёты")
+	var proj *Project
+	want := q.Get("project")
+	for _, p := range c.Projects {
+		if p.Key == want || (want == "" && proj == nil) {
+			proj = p
+		}
+	}
+	if proj == nil && want != "" {
+		if p, err := a.store.Project(ctx, want); err == nil {
+			proj = p
+		}
+	}
+	days, err := intParam(q.Get("days"), "days")
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	if days == 0 {
+		days = 30
+	}
+	unit := q.Get("unit")
+	if unit != "points" {
+		unit = "tasks"
+	}
+	data := struct {
+		common
+		Project    *Project
+		Sprints    []*Sprint
+		Sprint     *Sprint
+		Burn       template.HTML
+		Velocity   *Velocity
+		VelChart   template.HTML
+		FlowChart  template.HTML
+		FlowApprox bool
+		FlowCats   []struct{ Key, Label string }
+		Days       int
+		DayOptions []int
+		Unit       string
+		Releases   []ReleaseProgress
+	}{common: c, Project: proj, Days: days, DayOptions: []int{14, 30, 90, 180}, Unit: unit}
+	for _, k := range flowCats {
+		data.FlowCats = append([]struct{ Key, Label string }{{k, categoryLabel(k)}}, data.FlowCats...)
+	}
+	if proj != nil {
+		data.Title = "Отчёты · " + proj.Name
+		if data.Sprints, err = a.store.Sprints(ctx, proj.Key, true); err != nil {
+			uiErr(w, err)
+			return
+		}
+		pick := q.Get("sprint")
+		for _, sp := range data.Sprints {
+			switch {
+			case pick != "" && strconv.FormatInt(sp.ID, 10) == pick:
+				data.Sprint = sp
+			case pick == "" && sp.State == "active":
+				data.Sprint = sp
+			}
+		}
+		if data.Sprint == nil && pick == "" { // идущего нет — последний закрытый
+			for _, sp := range data.Sprints {
+				if sp.State == "closed" && (data.Sprint == nil || sp.CompletedAt > data.Sprint.CompletedAt) {
+					data.Sprint = sp
+				}
+			}
+		}
+		if data.Sprint != nil {
+			bd, err := a.store.Burndown(ctx, data.Sprint.ID)
+			if err != nil {
+				uiErr(w, err)
+				return
+			}
+			data.Burn = burndownSVG(bd)
+		}
+		if data.Velocity, err = a.store.Velocity(ctx, proj.Key, 8); err != nil {
+			uiErr(w, err)
+			return
+		}
+		data.VelChart = velocitySVG(data.Velocity)
+		flow, err := a.store.Flow(ctx, proj.Key, days, unit)
+		if err != nil {
+			uiErr(w, err)
+			return
+		}
+		data.FlowChart = flowSVG(flow)
+		for _, d := range flow.Days {
+			data.FlowApprox = data.FlowApprox || d.Approx
+		}
+		all, err := a.store.ReleaseReport(ctx, proj.Key)
+		if err != nil {
+			uiErr(w, err)
+			return
+		}
+		// Невыпущенные все, выпущенные — три последних.
+		released := 0
+		for i := len(all) - 1; i >= 0; i-- {
+			if all[i].Version.Status == "released" {
+				if released >= 3 {
+					continue
+				}
+				released++
+			}
+			data.Releases = append([]ReleaseProgress{all[i]}, data.Releases...)
+		}
+	}
+	a.render(w, a.pages.reports, data)
 }
 
 // pageSearch — запрос JQL, результаты, сохранение и сохранённые фильтры.
