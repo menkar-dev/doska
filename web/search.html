@@ -21,6 +21,7 @@
     <input name="name" required maxlength="80" placeholder="имя фильтра" aria-label="Имя фильтра">
     <button>Сохранить как фильтр</button>
   </form>{{end}}
+  {{template "bulk-bar" .}}
   <ol class="backlog search-results">
   {{range .Result.Tasks}}
     <li class="row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}">

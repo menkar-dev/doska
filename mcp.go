@@ -179,6 +179,21 @@ type saveFilterIn struct {
 	JQL    string `json:"jql" jsonschema:"запрос JQL"`
 }
 
+type bulkIn struct {
+	Author       string   `json:"author" jsonschema:"ваше имя агента"`
+	IDs          []any    `json:"ids" jsonschema:"задачи: номера (12) или ключи (TSK-12), до 500"`
+	Status       string   `json:"status,omitempty" jsonschema:"новый статус — по переходам процесса каждой задачи"`
+	Category     string   `json:"category,omitempty" jsonschema:"вместо status: категория (backlog, active, waiting, done, cancelled) — каждой первый разрешённый статус"`
+	Assignee     *string  `json:"assignee,omitempty" jsonschema:"исполнитель; пустая строка — снять"`
+	Priority     string   `json:"priority,omitempty" jsonschema:"P0–P3"`
+	Sprint       string   `json:"sprint,omitempty" jsonschema:"спринт: номер, имя, active; backlog — убрать из спринта"`
+	FixVersion   string   `json:"fix_version,omitempty" jsonschema:"релиз: номер или имя; none — снять"`
+	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"добавить метки"`
+	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"снять метки"`
+	CreateLabels bool     `json:"create_labels,omitempty" jsonschema:"завести метки из add_labels, которых ещё нет"`
+	Comment      string   `json:"comment,omitempty" jsonschema:"комментарий каждой задаче (например, причина)"`
+}
+
 type projectsIn struct {
 	IncludeArchived bool `json:"include_archived,omitempty" jsonschema:"показать и проекты в архиве"`
 }
@@ -753,6 +768,33 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		return textResult(map[string]any{"worklog": wl, "task": t.Handle(), "spent_hours": t.Spent,
 			"estimate_hours": t.Hours, "remaining_hours": t.RemainingHours})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "bulk_update",
+		Annotations: closedW,
+		Description: "Массовая правка задач — всё или ничего: статус (по переходам каждой) или категория, исполнитель, приоритет, спринт, релиз, " +
+			"метки (добавить/снять). Каждая задача проходит обычные правила (переходы, архив, закрытый спринт, спринт и релиз — своего проекта); " +
+			"если не прошла хоть одна, не меняется ни одна, а ошибка перечисляет каждую с причиной. Задачи удобно отобрать search_tasks.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in bulkIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		bi := BulkInput{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
+			FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
+			Comment: in.Comment, Author: in.Author}
+		for _, v := range in.IDs {
+			id, err := needRef(ctx, st, v)
+			if err != nil {
+				return nil, nil, err
+			}
+			bi.IDs = append(bi.IDs, id)
+		}
+		ts, err := st.BulkEdit(ctx, bi)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"count": len(ts), "tasks": compactAll(ts)})
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

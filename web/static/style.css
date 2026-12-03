@@ -241,3 +241,7 @@ ul.worklog li { padding: 2px 0; }
 .search-page .error { color: var(--st-blocked); white-space: pre-wrap; }
 .saved-filters code, .jql-help code { font-size: 13px; }
 .jql-help { margin-top: 16px; font-size: 14px; }
+
+/* Массовая правка полей. */
+.bulk .bulk-fields { flex-basis: 100%; }
+.bulk .bulk-fields form { margin-top: 6px; }

@@ -243,6 +243,8 @@ docker compose down               # остановить (данные оста�
 - **Учёт времени** — на задаче: оценка, потрачено, осталось (полоса; красным — больше оценки),
   форма «списать» (время, день, что сделано, остаток) и журнал работ с удалением; на карточке —
   «⏲ потрачено/оценка ч»; остаток можно поправить в «Редактировать поля» (пусто — от оценки).
+- **Массовая правка** — в бэклоге и в поиске: отметить задачи, «Поля…» — исполнитель, приоритет,
+  спринт, релиз, метки (+/−); пустое поле не меняется, перед записью — подтверждение с перечнем.
 - **Поиск** (`/search`) — поле запроса, результаты, «Сохранить как фильтр», список сохранённых
   (ссылка — выполнить, × — удалить) и шпаргалка с примерами; ошибка запроса — на странице.
 - **Релизы** (`/releases?project=`) — версии проекта по порядку выпуска с прогрессом и задачами;
@@ -262,7 +264,7 @@ docker compose down               # остановить (данные оста�
 | POST | `/api/tasks/{id}/links` | `{"type","to","author"}` — «эта задача `<type>` to» |
 | DELETE | `/api/tasks/{id}/links?type=&to=&author=` | снять связь |
 | POST | `/api/tasks/{id}/move` | `{"before": id}` или `{"after": id}` — место в бэклоге; обе задачи должны быть в бэклоге |
-| POST | `/api/tasks/bulk` | `{"ids":[…],"status":"in_progress"}` или `{"ids":[…],"category":"active"}` — одной транзакцией: при отказе любой задачи не меняется ни одна, 400 и `failures` с причиной по каждой |
+| POST | `/api/tasks/bulk` | массовая правка, до 500 задач (`ids` — номера или ключи): `status` или `category`, `assignee` (`""` — снять), `priority`, `sprint` (`backlog` — убрать), `fix_version` (`none` — снять), `add_labels`/`remove_labels` (`create_labels`), `comment`. Одной транзакцией, каждая задача — через обычную правку со всеми её правилами: при отказе любой не меняется ни одна, 400 и `failures` с причиной по каждой |
 | GET | `/api/summary?archived_projects=`, `/api/meta`, `/healthz` | итоги бэклога без архивных проектов (и `backup` — последняя копия), словари (процессы, категории, проекты, метки), живость (`ok` / `degraded`) |
 | GET/POST | `/api/projects?include_archived=` | проекты / создать `{"key","prefix","name","color","workflow_id"}` |
 | PATCH/DELETE | `/api/projects/{key}` | имя, цвет, префикс ключей / удалить (с задачами — `?delete_tasks=N`, N = их числу; перед этим снимок) |
@@ -306,7 +308,7 @@ claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp --header "Au
 отказ), `list_sprints`, `get_sprint` (с burndown), `create_sprint`, `start_sprint`,
 `complete_sprint` (`move_unfinished_to`: `next`, `new`, `backlog` или спринт); `sprint` в
 `create_task`/`update_task`/`list_tasks` (`active` — идущий), `search_tasks` (запрос JQL или `filter`),
-`list_filters`, `save_filter` (свой — перезаписать), `log_work` (списать время: `time`
+`list_filters`, `save_filter` (свой — перезаписать), `bulk_update` (массовая правка, всё или ничего), `log_work` (списать время: `time`
 или `hours`, `day`, `comment`, `remaining_hours`; журнал работ — в `get_task`), `list_projects` (`include_archived`; архивные
 помечены `archived`), `get_workflow(project)`, `list_statuses(project?)`, `list_labels`. Зашитых
 списков статусов в схемах нет — «смотри `get_workflow`»; недопустимый переход отклоняется с

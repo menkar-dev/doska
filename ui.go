@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"html/template"
 	"io/fs"
@@ -167,7 +168,8 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		Filters                []*SavedFilter
 		Result                 *SearchResult
 		FieldNames, OrderNames string
-	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames}
+		Bulk                   []bulkOption
+	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames, Bulk: a.bulkOptions(ctx, "")}
 	var err error
 	if data.Filters, err = a.store.Filters(ctx); err != nil {
 		uiErr(w, err)
@@ -403,6 +405,24 @@ type kv struct {
 // bulkOption — что можно выбрать в «Применить» на бэклоге.
 type bulkOption struct{ Value, Label string }
 
+// bulkOptions — пакетная смена статуса: в проекте — статусы его процесса; во
+// всех — категории (каждой задаче — первый разрешённый статус категории).
+func (a *app) bulkOptions(ctx context.Context, project string) []bulkOption {
+	var bulk []bulkOption
+	if project != "" {
+		if wf, err := a.store.WorkflowOf(ctx, project); err == nil {
+			for _, st := range wf.Statuses {
+				bulk = append(bulk, bulkOption{"status:" + st.Key, st.Label})
+			}
+			return bulk
+		}
+	}
+	for _, c := range categories {
+		bulk = append(bulk, bulkOption{"category:" + c.Key, c.Label + " (по категории)"})
+	}
+	return bulk
+}
+
 func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f, err := filterFromQuery(q)
@@ -438,20 +458,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 			pts += *t.Points
 		}
 	}
-	// Пакетная смена: в проекте — статусы его процесса; во всех — категории
-	// (каждой задаче — первый разрешённый статус категории в её процессе).
-	var bulk []bulkOption
-	if f.Project != "" {
-		if wf, err := a.store.WorkflowOf(r.Context(), f.Project); err == nil {
-			for _, st := range wf.Statuses {
-				bulk = append(bulk, bulkOption{"status:" + st.Key, st.Label})
-			}
-		}
-	} else {
-		for _, c := range categories {
-			bulk = append(bulk, bulkOption{"category:" + c.Key, c.Label + " (по категории)"})
-		}
-	}
+	bulk := a.bulkOptions(r.Context(), f.Project)
 	a.render(w, a.pages.backlog, struct {
 		common
 		Tasks     []*Task
