@@ -11,6 +11,7 @@ H=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-
    -H "Authorization: Bearer ${TASKBOARD_TOKEN:?нужен TASKBOARD_TOKEN того контейнера}")
 
 echo "UI (без входа — 303 на /login): $(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
+echo "проект:    $(curl -s "${H[@]}" -d '{"key":"infra","author":"smoke"}' "$BASE/api/projects" | head -c 120)"
 echo "REST POST: $(curl -s "${H[@]}" -d '{"title":"smoke: REST","project":"infra","priority":"P2","estimate":2,"author":"smoke"}' "$BASE/api/tasks" | head -c 120)"
 echo "REST GET:  $(curl -s "${H[@]}" "$BASE/api/tasks?backlog=1" | head -c 120)"
 

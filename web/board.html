@@ -1,14 +1,7 @@
 {{define "main"}}
 <section class="bar-row">
   <form class="filters" method="get" action="/" data-autosubmit>
-    <select name="project" aria-label="Проект">
-      <option value="">все проекты</option>
-      {{range .Projects}}<option {{if eq . ($.Query.Get "project")}}selected{{end}}>{{.}}</option>{{end}}
-    </select>
-    <select name="tag" aria-label="Тег">
-      <option value="">все теги</option>
-      {{range .Tags}}<option value="{{.}}" {{if eq . ($.Query.Get "tag")}}selected{{end}}>#{{.}}</option>{{end}}
-    </select>
+    {{template "filters-common" .}}
     <select name="assignee" aria-label="Исполнитель">
       <option value="">все исполнители</option>
       <option value="mine" {{if eq ($.Query.Get "assignee") "mine"}}selected{{end}}>мои</option>
@@ -21,41 +14,47 @@
       <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>по сроку</option>
     </select>
     <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> стоящие</label>
-    <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> архив</label>
+    <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> архив задач</label>
+    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
     {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
     <noscript><button>Показать</button></noscript>
   </form>
-  <a class="backlog-link" href="/backlog">Бэклог: {{.BacklogCount}} →</a>
+  <a class="backlog-link" href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">Бэклог: {{.BacklogCount}} →</a>
 </section>
+
+{{if .Workflow}}<p class="hint small">Процесс проекта: «{{.Workflow.Name}}»{{if not .Workflow.Free}} — переходы ограничены, карточку можно бросить только в подсвеченные колонки{{end}}.</p>
+{{else}}<p class="hint small">Все проекты: колонки — категории статусов, статус — на карточке. Выберите проект, чтобы увидеть колонки его процесса.</p>{{end}}
 
 <details class="quick">
   <summary>+ Новая задача</summary>
   <form data-form="create" class="quick-form">
-    <input name="title" required placeholder="Заголовок" autocomplete="off">
-    <input name="project" list="projects" placeholder="Проект">
+    <input name="title" required maxlength="200" placeholder="Заголовок" autocomplete="off">
+    <select name="project" aria-label="Проект"><option value="">без проекта</option>{{template "project-options" .}}</select>
     <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
     <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
-    <input name="tags" placeholder="теги через запятую">
+    <input name="tags" list="labels" placeholder="метки через запятую">
     <button>Создать в бэклоге</button>
   </form>
-  <datalist id="projects">{{range .Projects}}<option>{{.}}</option>{{end}}</datalist>
+  <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
 </details>
 
-<section class="board">
+<section class="board" style="--cols:{{len .Columns}}">
 {{range .Columns}}
-  <div class="col st-{{.Status}}" data-drop-status="{{.Status}}">
-    <h2>{{.Label}} <span class="count">{{len .Tasks}}{{if .Points}} · {{.Points}} SP{{end}}</span></h2>
-    {{range .Tasks}}
-    <article class="card{{if .OpenBlockers}} is-blocked{{end}}" draggable="true" data-id="{{.ID}}">
+  <div class="col{{if .Over}} over-wip{{end}}" {{with .Color}}style="--st:{{.}}"{{end}} {{if .ByStatus}}data-drop-status="{{.Key}}"{{else}}data-drop-cat="{{.Key}}"{{end}}>
+    <h2>{{.Label}} <span class="count" {{if .WIP}}title="WIP-лимит {{.WIP}}"{{end}}>{{len .Cards}}{{with .WIP}}/{{.}}{{end}}{{if .Points}} · {{.Points}} SP{{end}}</span></h2>
+    {{range .Cards}}
+    <article class="card{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if not .ProjectArchived}}draggable="true"{{end}} data-id="{{.ID}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
       <div class="card-head">
         <a class="tid" href="/t/{{.ID}}">#{{.ID}}</a>
-        {{template "badges" .}}
+        {{template "badges" .Task}}
+        {{if not $.Workflow}}{{template "status-pill" .Task}}{{end}}
       </div>
       <a class="title" href="/t/{{.ID}}">{{.Title}}</a>
-      {{template "meta" .}}
-      <select class="move" data-status-of="{{.ID}}" aria-label="Статус #{{.ID}}">
-        {{$s := .Status}}{{range $.Statuses}}<option value="{{.}}" {{if eq . $s}}selected{{end}}>{{statusLabel .}}</option>{{end}}
-      </select>
+      {{template "meta" .Task}}
+      {{if .Targets}}<select class="move" data-status-of="{{.ID}}" aria-label="Статус #{{.ID}}">
+        <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
+        {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}
+      </select>{{end}}
     </article>
     {{else}}<p class="empty">пусто</p>{{end}}
   </div>

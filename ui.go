@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"embed"
-	"errors"
 	"html/template"
 	"io/fs"
 	"log"
@@ -19,10 +18,10 @@ import (
 var webFS embed.FS
 
 var funcs = template.FuncMap{
-	"statusLabel": func(s string) string { return statusLabels[s] },
-	"md":          renderMarkdown,
-	"hashes":      hashList,
-	"join":        strings.Join,
+	"catLabel": categoryLabel,
+	"md":       renderMarkdown,
+	"hashes":   hashList,
+	"join":     strings.Join,
 	"pts": func(p *int) string {
 		if p == nil {
 			return ""
@@ -86,7 +85,7 @@ var funcs = template.FuncMap{
 	},
 }
 
-type pages struct{ board, backlog, task *template.Template }
+type pages struct{ board, backlog, task, settings *template.Template }
 
 func loadPages() (*pages, error) {
 	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/layout.html")
@@ -110,6 +109,9 @@ func loadPages() (*pages, error) {
 	if p.task, err = one("task.html"); err != nil {
 		return nil, err
 	}
+	if p.settings, err = one("settings.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -119,28 +121,30 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", a.pageBoard)
 	mux.HandleFunc("GET /backlog", a.pageBacklog)
 	mux.HandleFunc("GET /t/{id}", a.pageTask)
+	mux.HandleFunc("GET /settings", a.pageSettings)
 }
 
 // common — то, что нужно каждой странице: навигация и словари для фильтров.
 type common struct {
-	Nav        string
-	Title      string
-	Query      url.Values
-	Projects   []string
-	Tags       []string
-	Statuses   []string
-	PointScale []int
-	LinkTypes  any
-	Owner      string
-	Backup     *BackupStatus
+	Nav          string
+	Title        string
+	Query        url.Values
+	Projects     []*Project // для фильтров и выбора: без архивных, если их не показывают
+	Labels       []*Label
+	PointScale   []int
+	LinkTypes    any
+	Owner        string
+	Backup       *BackupStatus
+	ShowArchived bool // «показать архивные» проекты
+	Scripts      []string
 }
 
 func (a *app) common(r *http.Request, nav, title string) common {
-	projects, _ := a.store.Projects(r.Context())
-	tags, _ := a.store.Tags(r.Context())
-	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Tags: tags,
-		Statuses: statuses, PointScale: pointScale, LinkTypes: LinkTypes, Owner: owner,
-		Backup: a.backups.Status()}
+	show := truthy(r.URL.Query().Get("archived_projects"))
+	projects, _ := a.store.Projects(r.Context(), show)
+	labels, _ := a.store.Labels(r.Context())
+	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels,
+		PointScale: pointScale, LinkTypes: LinkTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show}
 }
 
 func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
@@ -156,23 +160,74 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
 }
 
 func uiErr(w http.ResponseWriter, err error) {
-	code := http.StatusInternalServerError
-	switch {
-	case errors.Is(err, ErrNotFound):
-		code = http.StatusNotFound
-	case errors.Is(err, ErrInvalid):
-		code = http.StatusBadRequest
-	default:
+	code := errCode(err)
+	if code == http.StatusInternalServerError {
 		log.Printf("ошибка: %v", err)
 	}
 	http.Error(w, err.Error(), code)
 }
 
+// card — задача на доске вместе с тем, куда её можно перевести.
+type card struct {
+	*Task
+	Targets []WStatus // разрешённые статусы (без текущего)
+}
+
+// Allowed — ключи разрешённых статусов через пробел (для перетаскивания).
+func (c card) Allowed() string {
+	keys := make([]string, len(c.Targets))
+	for i, s := range c.Targets {
+		keys[i] = s.Key
+	}
+	return strings.Join(keys, " ")
+}
+
+// CatTargets — «категория=статус» для общей доски: в колонку категории
+// карточка уходит в первый разрешённый статус этой категории.
+func (c card) CatTargets() string {
+	seen := map[string]bool{}
+	var parts []string
+	for _, s := range c.Targets {
+		if !seen[s.Category] {
+			seen[s.Category] = true
+			parts = append(parts, s.Category+"="+s.Key)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
 type column struct {
-	Status string
-	Label  string
-	Tasks  []*Task
-	Points int
+	Key      string // ключ статуса (доска проекта) или категория (общая доска)
+	Label    string
+	Color    string
+	ByStatus bool
+	Cards    []card
+	Points   int
+	WIP      *int
+}
+
+func (c *column) Over() bool { return c.WIP != nil && len(c.Cards) > *c.WIP }
+
+// cards оборачивает задачи и находит им разрешённые переходы (процессы — по
+// одному чтению на процесс).
+func (a *app) cards(r *http.Request, tasks []*Task) []card {
+	wfs := map[int64]*Workflow{}
+	out := make([]card, len(tasks))
+	for i, t := range tasks {
+		out[i] = card{Task: t}
+		if t.ProjectArchived {
+			continue // только для чтения
+		}
+		w := wfs[t.WorkflowID]
+		if w == nil {
+			w, _ = a.store.Workflow(r.Context(), t.WorkflowID)
+			wfs[t.WorkflowID] = w
+		}
+		if w != nil {
+			out[i].Targets = w.AllowedFrom(t.Status)
+		}
+	}
+	return out
 }
 
 func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
@@ -185,43 +240,75 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if f.Sort == "" {
 		f.Sort = "priority"
 	}
-	f.Status = boardStatuses
+	// Доска — всё, кроме бэклога; отменённое — только с «архивом».
+	cats := []string{"active", "waiting", "done"}
 	if f.IncludeArchived {
-		f.Status = append(append([]string{}, boardStatuses...), "cancelled")
+		cats = append(cats, "cancelled")
 	}
+	f.Category, f.Status = cats, nil
 	tasks, err := a.store.List(r.Context(), f)
 	if err != nil {
 		uiErr(w, err)
 		return
 	}
 	var cols []*column
-	byStatus := map[string]*column{}
-	for _, st := range f.Status {
-		c := &column{Status: st, Label: statusLabels[st]}
-		cols = append(cols, c)
-		byStatus[st] = c
-	}
-	for _, t := range tasks {
-		c := byStatus[t.Status]
-		c.Tasks = append(c.Tasks, t)
-		if t.Points != nil {
-			c.Points += *t.Points
+	var wf *Workflow
+	byKey := map[string]*column{}
+	if f.Project != "" {
+		// Один проект — колонки его процесса.
+		if wf, err = a.store.WorkflowOf(r.Context(), f.Project); err != nil {
+			uiErr(w, err)
+			return
+		}
+		for _, st := range wf.Statuses {
+			if st.Category == "backlog" || (st.Category == "cancelled" && !f.IncludeArchived) {
+				continue
+			}
+			c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP}
+			cols = append(cols, c)
+			byKey[st.Key] = c
+		}
+	} else {
+		// Все проекты — колонки по категориям, подпись статуса на карточке.
+		for _, cat := range cats {
+			c := &column{Key: cat, Label: categoryLabel(cat)}
+			cols = append(cols, c)
+			byKey[cat] = c
 		}
 	}
-	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true})
+	for _, cd := range a.cards(r, tasks) {
+		k := cd.Category
+		if wf != nil {
+			k = cd.Status
+		}
+		c := byKey[k]
+		if c == nil {
+			continue
+		}
+		c.Cards = append(c.Cards, cd)
+		if cd.Points != nil {
+			c.Points += *cd.Points
+		}
+	}
+	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	a.render(w, a.pages.board, struct {
 		common
 		Columns      []*column
+		Workflow     *Workflow
 		BacklogCount int
 		Archived     bool
-	}{a.common(r, "board", "Доска"), cols, len(backlog), f.IncludeArchived})
+	}{a.common(r, "board", "Доска"), cols, wf, len(backlog), f.IncludeArchived})
 }
 
 type kv struct {
 	Key   string
 	Label string
+	Color string
 	Val   int
 }
+
+// bulkOption — что можно выбрать в «Применить» на бэклоге.
+type bulkOption struct{ Value, Label string }
 
 func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -239,25 +326,37 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, err)
 		return
 	}
-	sum, err := a.store.Summary(r.Context())
+	sum, err := a.store.Summary(r.Context(), f.ArchivedProject)
 	if err != nil {
 		uiErr(w, err)
 		return
 	}
 	var byStatus, byProject []kv
-	for _, st := range statuses {
-		if v, ok := sum.PointsByStatus[st]; ok {
-			byStatus = append(byStatus, kv{st, statusLabels[st], v})
-		}
+	for _, st := range sum.ByStatus {
+		byStatus = append(byStatus, kv{st.Key, st.Label, st.Color, st.Points})
 	}
 	for p, v := range sum.PointsByProject {
-		byProject = append(byProject, kv{p, p, v})
+		byProject = append(byProject, kv{Key: p, Label: p, Val: v})
 	}
 	sort.Slice(byProject, func(i, j int) bool { return byProject[i].Val > byProject[j].Val })
 	pts := 0
 	for _, t := range tasks {
 		if t.Points != nil {
 			pts += *t.Points
+		}
+	}
+	// Пакетная смена: в проекте — статусы его процесса; во всех — категории
+	// (каждой задаче — первый разрешённый статус категории в её процессе).
+	var bulk []bulkOption
+	if f.Project != "" {
+		if wf, err := a.store.WorkflowOf(r.Context(), f.Project); err == nil {
+			for _, st := range wf.Statuses {
+				bulk = append(bulk, bulkOption{"status:" + st.Key, st.Label})
+			}
+		}
+	} else {
+		for _, c := range categories {
+			bulk = append(bulk, bulkOption{"category:" + c.Key, c.Label + " (по категории)"})
 		}
 	}
 	a.render(w, a.pages.backlog, struct {
@@ -268,7 +367,8 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		ByProject []kv
 		Ranked    bool // ручной порядок: можно таскать и двигать стрелками
 		Points    int
-	}{a.common(r, "backlog", "Бэклог"), tasks, sum, byStatus, byProject, f.Sort == "rank", pts})
+		Bulk      []bulkOption
+	}{a.common(r, "backlog", "Бэклог"), tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk})
 }
 
 func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
@@ -287,9 +387,65 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 		d.Log[i], d.Log[j] = d.Log[j], d.Log[i]
 	}
 	assignees, _ := a.store.Assignees(r.Context())
+	c := a.common(r, "task", "#"+strconv.FormatInt(id, 10)+" "+d.Title)
+	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).
+	open, _ := a.store.Projects(r.Context(), false)
+	c.Projects = open
+	if d.Project != "" {
+		found := false
+		for _, p := range open {
+			found = found || p.Key == d.Project
+		}
+		if !found {
+			if p, err := a.store.Project(r.Context(), d.Project); err == nil {
+				c.Projects = append(c.Projects, p)
+			}
+		}
+	}
 	a.render(w, a.pages.task, struct {
 		common
 		T         *TaskDetail
 		Assignees []string
-	}{a.common(r, "task", "#"+strconv.FormatInt(id, 10)+" "+d.Title), d, assignees})
+	}{c, d, assignees})
+}
+
+func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	projects, err := a.store.Projects(ctx, true)
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	wfs, err := a.store.Workflows(ctx)
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	audit, _ := a.store.Audit(ctx, 40)
+	var cur *Workflow
+	if v, err := strconv.ParseInt(r.URL.Query().Get("wf"), 10, 64); err == nil {
+		for _, w := range wfs {
+			if w.ID == v {
+				cur = w
+			}
+		}
+	}
+	if cur == nil && len(wfs) > 0 {
+		cur = wfs[0]
+	}
+	counts := map[string]int{}
+	if cur != nil {
+		counts, _ = statusCounts(a.store.db, cur.ID)
+	}
+	c := a.common(r, "settings", "Проекты и процессы")
+	c.Scripts = []string{"/static/settings.js"}
+	a.render(w, a.pages.settings, struct {
+		common
+		AllProjects []*Project
+		Workflows   []*Workflow
+		Current     *Workflow
+		Counts      map[string]int
+		Categories  any
+		Audit       []AuditEntry
+	}{c, projects, wfs, cur, counts, categories, audit})
 }

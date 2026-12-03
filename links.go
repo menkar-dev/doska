@@ -109,12 +109,8 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 		return invalid("связь задачи с самой собой")
 	}
 	for _, id := range []int64{src, dst} {
-		var n int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM tasks WHERE id = ?`, id).Scan(&n); err != nil {
+		if err := linkable(tx, id); err != nil {
 			return err
-		}
-		if n == 0 {
-			return fmt.Errorf("%w: #%d", ErrNotFound, id)
 		}
 	}
 	var dup int
@@ -177,6 +173,11 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 	}
 	author = authorOr(author)
 	return s.write(ctx, func(tx *sql.Tx) error {
+		for _, id := range []int64{src, dst} {
+			if err := linkable(tx, id); err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
+		}
 		res, err := tx.Exec(`DELETE FROM task_links WHERE kind = ? AND src = ? AND dst = ?`, kind, src, dst)
 		if err != nil {
 			return err
@@ -193,17 +194,17 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 		}
 		if kind == "blocks" {
 			var srcSt, dstSt string
-			if err := tx.QueryRow(`SELECT status FROM tasks WHERE id = ?`, src).Scan(&srcSt); err != nil {
+			if err := tx.QueryRow(`SELECT category FROM task_state WHERE task_id = ?`, src).Scan(&srcSt); err != nil {
 				return err
 			}
-			if err := tx.QueryRow(`SELECT status FROM tasks WHERE id = ?`, dst).Scan(&dstSt); err != nil {
+			if err := tx.QueryRow(`SELECT category FROM task_state WHERE task_id = ?`, dst).Scan(&dstSt); err != nil {
 				return err
 			}
 			open, err := openBlockersTx(tx, dst)
 			if err != nil {
 				return err
 			}
-			if !closed(srcSt) && !closed(dstSt) && len(open) == 0 {
+			if !isClosed(srcSt) && !isClosed(dstSt) && len(open) == 0 {
 				if err := s.logTx(tx, dst, "event", author, "Блокеров не осталось. Статус не менялся — переведите сами."); err != nil {
 					return err
 				}
@@ -211,6 +212,19 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 		}
 		return nil
 	})
+}
+
+// linkable — задача есть и её проект не в архиве: связь пишет события на
+// обе стороны, а задачи архивного проекта только для чтения.
+func linkable(tx *sql.Tx, id int64) error {
+	t, err := getTx(tx, id)
+	if err != nil {
+		return err
+	}
+	if t.ProjectArchived {
+		return invalid("проект %q в архиве: задача #%d только для чтения, связи не меняются", t.Project, id)
+	}
+	return nil
 }
 
 func (s *Store) touchLog(tx *sql.Tx, id int64, author, text string) error {

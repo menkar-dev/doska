@@ -1,9 +1,9 @@
 {{define "rel"}}
 {{range .List}}
 <li class="rel">
-  <a href="/t/{{.ID}}">#{{.ID}}</a> <span class="pill st-{{.Status}}">{{statusLabel .Status}}</span>
+  <a href="/t/{{.ID}}">#{{.ID}}</a> {{template "status-pill" .}}
   <span class="rel-title">{{.Title}}</span>{{if .Points}} <span class="sp">{{pts .Points}} SP</span>{{end}}
-  <button class="x" data-unlink="{{$.Type}}" data-to="{{.ID}}" title="Снять связь" aria-label="Снять связь с #{{.ID}}">×</button>
+  {{if not $.RO}}<button class="x" data-unlink="{{$.Type}}" data-to="{{.ID}}" title="Снять связь" aria-label="Снять связь с #{{.ID}}">×</button>{{end}}
 </li>
 {{end}}
 {{end}}
@@ -11,11 +11,12 @@
 {{define "main"}}
 {{$t := .T}}
 <article class="task" data-task="{{$t.ID}}">
-  <p class="crumbs"><a href="{{if eq $t.Status "todo"}}/backlog{{else}}/{{end}}">← {{if eq $t.Status "todo"}}бэклог{{else}}доска{{end}}</a>
+  {{if $t.ProjectArchived}}<p class="banner">Проект «{{$t.ProjectName}}» в архиве: задача только для чтения, комментировать можно. Вернуть проект — на странице <a href="/settings">«Проекты и процессы»</a>.</p>{{end}}
+  <p class="crumbs"><a href="{{if eq $t.Category "backlog"}}/backlog{{else}}/{{end}}">← {{if eq $t.Category "backlog"}}бэклог{{else}}доска{{end}}</a>
     {{with $t.Relations.Parent}} · эпик <a href="/t/{{.ID}}">#{{.ID}} {{.Title}}</a>{{end}}</p>
   <h1><span class="tid">#{{$t.ID}}</span> {{$t.Title}}</h1>
   <div class="card-head big">
-    <span class="pill st-{{$t.Status}}">{{statusLabel $t.Status}}</span>
+    {{template "status-pill" $t.Task}}
     {{template "badges" $t.Task}}
     {{if $t.Hours}}<span class="sp">{{hours $t.Hours}} ч</span>{{end}}
     {{if $t.Value}}<span class="val">ценность {{pts $t.Value}}</span>{{end}}
@@ -23,9 +24,10 @@
   </div>
   {{template "meta" $t.Task}}
 
-  <div class="status-buttons" role="group" aria-label="Статус">
-    {{range .Statuses}}<button data-set-status="{{.}}" class="st-{{.}}{{if eq . $t.Status}} current{{end}}" {{if eq . $t.Status}}aria-pressed="true"{{end}}>{{statusLabel .}}</button>{{end}}
-  </div>
+  {{if not $t.ProjectArchived}}<div class="status-buttons" role="group" aria-label="Статус">
+    <button class="current" aria-pressed="true" disabled {{with $t.StatusColor}}style="--st:{{.}}"{{end}}>{{$t.StatusLabel}}</button>
+    {{range $t.Allowed}}<button data-set-status="{{.Key}}" data-category="{{.Category}}" {{with .Color}}style="--st:{{.}}"{{end}} title="{{catLabel .Category}}">→ {{.Label}}</button>{{else}}<span class="muted small">из этого статуса процесс никуда не ведёт</span>{{end}}
+  </div>{{end}}
 
   <section class="desc">
     {{if $t.Description}}{{md $t.Description}}{{else}}<p class="muted">Описания нет.</p>{{end}}
@@ -36,16 +38,16 @@
   <section class="links">
     <h3>Связи</h3>
     {{with $t.Relations}}
-      {{if .BlockedBy}}<h4>Заблокирована задачами</h4><ul>{{template "rel" (dict "List" .BlockedBy "Type" "blocked_by")}}</ul>{{end}}
-      {{if .Blocks}}<h4>Блокирует</h4><ul>{{template "rel" (dict "List" .Blocks "Type" "blocks")}}</ul>{{end}}
-      {{if .Parent}}<h4>Эпик</h4><ul>{{template "rel" (dict "List" (list .Parent) "Type" "subtask_of")}}</ul>{{end}}
+      {{if .BlockedBy}}<h4>Заблокирована задачами</h4><ul>{{template "rel" (dict "List" .BlockedBy "Type" "blocked_by" "RO" $t.ProjectArchived)}}</ul>{{end}}
+      {{if .Blocks}}<h4>Блокирует</h4><ul>{{template "rel" (dict "List" .Blocks "Type" "blocks" "RO" $t.ProjectArchived)}}</ul>{{end}}
+      {{if .Parent}}<h4>Эпик</h4><ul>{{template "rel" (dict "List" (list .Parent) "Type" "subtask_of" "RO" $t.ProjectArchived)}}</ul>{{end}}
       {{if .Subtasks}}<h4>Подзадачи {{with $t.Subtasks}}<small>{{.Done}}/{{.Total}} готово · {{.DonePoints}}/{{.Points}} SP{{if .Unestimated}} · {{.Unestimated}} без оценки{{end}}</small>{{end}}</h4>
-        <ul>{{template "rel" (dict "List" .Subtasks "Type" "parent_of")}}</ul>{{end}}
-      {{if .RelatesTo}}<h4>Связана с</h4><ul>{{template "rel" (dict "List" .RelatesTo "Type" "relates_to")}}</ul>{{end}}
-      {{if .Duplicates}}<h4>Дублирует</h4><ul>{{template "rel" (dict "List" .Duplicates "Type" "duplicates")}}</ul>{{end}}
-      {{if .DuplicatedBy}}<h4>Дублируется задачами</h4><ul>{{template "rel" (dict "List" .DuplicatedBy "Type" "duplicated_by")}}</ul>{{end}}
+        <ul>{{template "rel" (dict "List" .Subtasks "Type" "parent_of" "RO" $t.ProjectArchived)}}</ul>{{end}}
+      {{if .RelatesTo}}<h4>Связана с</h4><ul>{{template "rel" (dict "List" .RelatesTo "Type" "relates_to" "RO" $t.ProjectArchived)}}</ul>{{end}}
+      {{if .Duplicates}}<h4>Дублирует</h4><ul>{{template "rel" (dict "List" .Duplicates "Type" "duplicates" "RO" $t.ProjectArchived)}}</ul>{{end}}
+      {{if .DuplicatedBy}}<h4>Дублируется задачами</h4><ul>{{template "rel" (dict "List" .DuplicatedBy "Type" "duplicated_by" "RO" $t.ProjectArchived)}}</ul>{{end}}
     {{end}}
-    <form data-form="link" class="inline-form">
+    {{if not $t.ProjectArchived}}<form data-form="link" class="inline-form">
       <span>Эта задача</span>
       <select name="type" aria-label="Тип связи">{{range .LinkTypes}}<option value="{{.Type}}">{{.Label}}</option>{{end}}</select>
       <input name="to" inputmode="numeric" placeholder="#номер" required aria-label="Номер задачи" size="6">
@@ -56,22 +58,24 @@
       <form data-form="create" data-parent="{{$t.ID}}" class="quick-form">
         <input name="title" required placeholder="Заголовок подзадачи" autocomplete="off">
         <input type="hidden" name="project" value="{{$t.Project}}">
+        <input name="tags" list="labels" placeholder="метки">
         <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
         <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
         <button>Создать</button>
       </form>
-    </details>
+    </details>{{end}}
   </section>
 
-  <details class="edit">
+  {{if not $t.ProjectArchived}}<details class="edit">
     <summary>Редактировать поля</summary>
-    <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}">
+    <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}" data-status="{{$t.Status}}" data-category="{{$t.Category}}">
       <label class="wide">Заголовок <input name="title" value="{{$t.Title}}" required></label>
       <label class="wide">Описание (markdown) <textarea name="description" rows="8">{{$t.Description}}</textarea></label>
-      <label>Проект <input name="project" list="projects" value="{{$t.Project}}"></label>
+      <label>Проект <select name="project"><option value="" {{if not $t.Project}}selected{{end}}>без проекта</option>{{range .Projects}}<option value="{{.Key}}" {{if eq .Key $t.Project}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+      <label data-status-map hidden>Статус в процессе «<span data-wf-name></span>» <select name="status"></select></label>
       <label>Приоритет <select name="priority">{{range $p := (list "P0" "P1" "P2" "P3")}}<option {{if eq $p $t.PriorityLabel}}selected{{end}}>{{$p}}</option>{{end}}</select></label>
       <label>Исполнитель <input name="assignee" list="assignees" value="{{$t.Assignee}}" placeholder="владелец или имя агента"></label>
-      <label>Теги <input name="tags" value="{{join $t.Tags ", "}}" placeholder="через запятую"></label>
+      <label>Метки <input name="tags" list="labels" value="{{join $t.Tags ", "}}" placeholder="через запятую"></label>
       <label>Срок <input type="date" name="due" value="{{$t.Due}}"></label>
       <label>Оценка, SP <select name="estimate"><option value="">— нет —</option>{{range .PointScale}}<option {{if eqi $t.Points .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
       <label>Оценка, часы <input name="estimate_hours" inputmode="decimal" value="{{hours $t.Hours}}"></label>
@@ -79,9 +83,9 @@
       <label class="wide">Ссылки: ветки, коммиты, пути к докам <textarea name="refs" rows="3">{{$t.Refs}}</textarea></label>
       <div class="wide"><button>Сохранить</button></div>
     </form>
-    <datalist id="projects">{{range .Projects}}<option>{{.}}</option>{{end}}</datalist>
     <datalist id="assignees"><option>{{.Owner}}</option>{{range .Assignees}}<option>{{.}}</option>{{end}}</datalist>
-  </details>
+  </details>{{end}}
+  <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
 
   <section class="log">
     <h3>Журнал</h3>

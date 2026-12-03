@@ -17,6 +17,10 @@ func newTestStore(t *testing.T) *Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
+	// Проекты — сущности: тестам хватает одного, «infra».
+	if _, err := s.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
 	return s
 }
 
@@ -344,7 +348,7 @@ func TestSubtaskRollupAndHierarchy(t *testing.T) {
 			t.Fatal("эпик попал в «без оценки»")
 		}
 	}
-	sum, err := s.Summary(ctx)
+	sum, err := s.Summary(ctx, false)
 	must(t, err)
 	// Открыты: b(5), c(—), другой эпик(—), эпик(—); a done, z cancelled.
 	if sum.Remaining != 5 || sum.Unestimated != 2 || sum.PointsByStatus["done"] != 3 {
@@ -358,13 +362,13 @@ func TestUpdateLogsFieldsAndRules(t *testing.T) {
 	id := mk(t, s, "задача")
 	p1, pts, val := "P1", 5, 4
 	tags := []string{"Push, tests", "#push"}
-	tk, err := s.Update(ctx, id, Patch{Priority: &p1, Points: &pts, Value: &val, Tags: &tags, Author: "seed", Reason: "оценка агента"})
+	tk, err := s.Update(ctx, id, Patch{Priority: &p1, Points: &pts, Value: &val, Tags: &tags, Author: "seed", Reason: "оценка агента", CreateLabels: true})
 	must(t, err)
 	if tk.Priority != 1 || *tk.Points != 5 || tk.Score == nil || *tk.Score != 0.8 || strings.Join(tk.Tags, ",") != "push,tests" {
 		t.Fatalf("после правки %+v", tk)
 	}
 	l := logText(t, s, id)
-	for _, want := range []string{"Приоритет: P2 → P1 (оценка агента)", "Оценка, SP: — → 5 (оценка агента)", "Теги: — → push, tests"} {
+	for _, want := range []string{"Приоритет: P2 → P1 (оценка агента)", "Оценка, SP: — → 5 (оценка агента)", "Метки: — → push, tests"} {
 		if !strings.Contains(l, want) {
 			t.Fatalf("в журнале нет %q:\n%s", want, l)
 		}

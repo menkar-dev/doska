@@ -16,21 +16,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Статусы. Порядок значим: так идут колонки и кнопки.
-var statuses = []string{"todo", "in_progress", "blocked", "waiting_owner", "waiting_device", "done", "cancelled"}
-
-var statusLabels = map[string]string{
-	"todo":           "Бэклог",
-	"in_progress":    "В работе",
-	"blocked":        "Заблокирована",
-	"waiting_owner":  "Ждёт владельца",
-	"waiting_device": "Ждёт устройства",
-	"done":           "Готово",
-	"cancelled":      "Отменена",
-}
-
-// Доска показывает только активное; todo — это бэклог, у него своя страница.
-var boardStatuses = []string{"in_progress", "blocked", "waiting_owner", "waiting_device", "done"}
+// Статусов здесь нет: их задаёт процесс проекта (workflow.go). Логика доски
+// идёт по категории статуса.
 
 // Допустимые оценки в story points — ряд Фибоначчи, как на покер-планировании.
 var pointScale = []int{1, 2, 3, 5, 8, 13}
@@ -46,24 +33,20 @@ const (
 	maxText  = 64 << 10
 )
 
-func closed(status string) bool { return status == "done" || status == "cancelled" }
-
-func validStatus(s string) bool {
-	_, ok := statusLabels[s]
-	return ok
-}
-
 // ErrNotFound и ErrInvalid различают 404 и 400 в REST и понятный текст в MCP.
 var (
-	ErrNotFound = errors.New("задача не найдена")
+	ErrNotFound = errors.New("не найдено")
 	ErrInvalid  = errors.New("неверный запрос")
-	// ErrConflict — правка опиралась на устаревшее состояние (409).
+	// ErrConflict — правка опиралась на устаревшее состояние или требует
+	// подтверждения (409).
 	ErrConflict = errors.New("конфликт")
 )
 
 func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
 }
+
+func taskNotFound(id int64) error { return fmt.Errorf("%w: задача #%d", ErrNotFound, id) }
 
 // Task — задача в том виде, в каком её видят REST, MCP и шаблоны.
 // Поля после Rank вычисляются при чтении и в базе не лежат.
@@ -86,12 +69,23 @@ type Task struct {
 	UpdatedAt   string   `json:"updated_at"`
 	DoneAt      string   `json:"done_at,omitempty"`
 
+	// Статус глазами процесса проекта.
+	StatusLabel     string `json:"status_label"`
+	Category        string `json:"category"` // backlog | active | waiting | done | cancelled
+	StatusColor     string `json:"status_color,omitempty"`
+	WorkflowID      int64  `json:"workflow_id"`
+	ProjectName     string `json:"project_name,omitempty"`
+	ProjectColor    string `json:"project_color,omitempty"`
+	ProjectArchived bool   `json:"project_archived,omitempty"`
+
 	PriorityLabel string   `json:"priority_label"`
 	Score         *float64 `json:"score,omitempty"` // value / estimate — подсказка, не порядок
 	Overdue       bool     `json:"overdue,omitempty"`
 	OpenBlockers  []int64  `json:"open_blockers,omitempty"`
 	Parent        int64    `json:"parent,omitempty"`
 	Subtasks      *Rollup  `json:"subtasks_summary,omitempty"`
+	// LabelInfo — метки с именами и цветами (для интерфейса).
+	LabelInfo []*Label `json:"-"`
 }
 
 // Rollup — сводка по прямым подзадачам. Отменённые не считаются ни в итог, ни в готовое.
@@ -105,11 +99,14 @@ type Rollup struct {
 
 // Ref — задача на другом конце связи.
 type Ref struct {
-	ID       int64  `json:"id"`
-	Title    string `json:"title"`
-	Status   string `json:"status"`
-	Priority int    `json:"priority"`
-	Points   *int   `json:"estimate,omitempty"`
+	ID          int64  `json:"id"`
+	Title       string `json:"title"`
+	Status      string `json:"status"`
+	StatusLabel string `json:"status_label"`
+	Category    string `json:"category"`
+	StatusColor string `json:"status_color,omitempty"`
+	Priority    int    `json:"priority"`
+	Points      *int   `json:"estimate,omitempty"`
 }
 
 // Relations — связи задачи, показанные с её стороны.
@@ -136,6 +133,8 @@ type TaskDetail struct {
 	Task
 	Relations Relations `json:"relations"`
 	Log       []Entry   `json:"log"`
+	// Allowed — куда можно перевести задачу из текущего статуса.
+	Allowed []WStatus `json:"allowed_statuses"`
 }
 
 type Store struct {
@@ -145,6 +144,9 @@ type Store struct {
 	mu           sync.Mutex
 	now          func() time.Time
 	archiveAfter time.Duration
+	// Snapshot — резервная копия перед миграцией карточек и удалением
+	// проекта (backup.go). nil — без копии (тесты).
+	Snapshot func(context.Context) error
 }
 
 func OpenStore(path string, archiveAfter time.Duration) (*Store, error) {
@@ -240,7 +242,8 @@ func searchText(title, desc, refs, project string) string {
 
 // ---------- создание ----------
 
-// NewTask — то, что можно задать при создании. Пустой статус — бэклог (todo).
+// NewTask — то, что можно задать при создании. Пустой статус — первый
+// backlog-статус процесса проекта.
 // Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи
 // нет вовсе, а не задача без связи.
 type NewTask struct {
@@ -259,6 +262,9 @@ type NewTask struct {
 	Author      string   `json:"author"`
 	Parent      int64    `json:"parent"`
 	BlockedBy   []int64  `json:"blocked_by"`
+	// CreateLabels — завести метки, которых ещё нет; без него неизвестная
+	// метка — отказ со списком существующих.
+	CreateLabels bool `json:"create_labels"`
 }
 
 // checkTitle и checkText — пределы длины (те же, что в CHECK таблицы).
@@ -303,11 +309,20 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err := checkText("ссылки", n.Refs); err != nil {
 		return 0, err
 	}
-	if n.Status == "" {
-		n.Status = "todo"
+	n.Project = strings.TrimSpace(n.Project)
+	if err := projectWritable(tx, n.Project); err != nil {
+		return 0, err
 	}
-	if !validStatus(n.Status) {
-		return 0, invalid("статус %q", n.Status)
+	w, err := workflowOf(tx, n.Project)
+	if err != nil {
+		return 0, err
+	}
+	if n.Status == "" {
+		n.Status = w.FirstOf("backlog").Key
+	}
+	st := w.Status(n.Status)
+	if st == nil {
+		return 0, w.unknownStatusErr(n.Status)
 	}
 	prio, err := ParsePriority(n.Priority)
 	if err != nil {
@@ -343,7 +358,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	rank := rankAfter(last.String)
 	now := s.stamp()
 	var doneAt any
-	if closed(n.Status) {
+	if isClosed(st.Category) {
 		doneAt = now
 	}
 	var due any
@@ -353,19 +368,23 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	res, err := tx.Exec(`INSERT INTO tasks
 		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		n.Title, n.Description, n.Status, strings.TrimSpace(n.Project), prio, normAssignee(n.Assignee),
+		n.Title, n.Description, n.Status, n.Project, prio, normAssignee(n.Assignee),
 		n.Refs, due, n.Points, n.Hours, n.Value, rank,
 		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt)
 	if err != nil {
 		return 0, err
 	}
 	id, _ := res.LastInsertId()
-	for _, t := range normTags(n.Tags) {
+	tags := normTags(n.Tags)
+	if err := s.ensureLabels(tx, tags, n.CreateLabels, author); err != nil {
+		return 0, err
+	}
+	for _, t := range tags {
 		if _, err := tx.Exec(`INSERT INTO task_tags(task_id, tag) VALUES (?,?)`, id, t); err != nil {
 			return 0, err
 		}
 	}
-	msg := "Создана, статус: " + statusLabels[n.Status]
+	msg := "Создана, статус: " + st.Label
 	if n.Points != nil {
 		msg += fmt.Sprintf(", оценка %d SP", *n.Points)
 	}
@@ -409,8 +428,12 @@ func (s *Store) logTx(tx *sql.Tx, id int64, kind, author, text string) error {
 
 // ---------- чтение ----------
 
+// taskFrom — задача вместе со своим статусом глазами процесса (task_state).
+const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id`
+
 const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority, t.assignee, t.refs,
-	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at`
+	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
+	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -420,7 +443,8 @@ func scanTask(r scanner) (*Task, error) {
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
-		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt); err != nil {
+		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
+		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived); err != nil {
 		return nil, err
 	}
 	t.Due, t.DoneAt = due.String, doneAt.String
@@ -437,6 +461,14 @@ func scanTask(r scanner) (*Task, error) {
 		t.Value = &v
 	}
 	return &t, nil
+}
+
+func getTx(q querier, id int64) (*Task, error) {
+	t, err := scanTask(q.QueryRow(`SELECT `+taskCols+` FROM `+taskFrom+` WHERE t.id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, taskNotFound(id)
+	}
+	return t, err
 }
 
 // decorate дописывает вычисляемые поля: теги, открытые блокеры, родителя,
@@ -456,51 +488,57 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 			sc = float64(int(sc*100+0.5)) / 100
 			t.Score = &sc
 		}
-		if t.Due != "" && !closed(t.Status) && t.Due < s.now().Format(dateLayout) {
+		if t.Due != "" && !isClosed(t.Category) && t.Due < s.now().Format(dateLayout) {
 			t.Overdue = true
 		}
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT task_id, tag FROM task_tags ORDER BY tag`)
+	labels := map[string]*Label{}
+	rows, err := s.db.QueryContext(ctx, `SELECT g.task_id, l.key, l.name, l.color FROM task_tags g JOIN labels l ON l.key = g.tag ORDER BY l.key`)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
 		var id int64
-		var tag string
-		if err := rows.Scan(&id, &tag); err != nil {
+		var l Label
+		if err := rows.Scan(&id, &l.Key, &l.Name, &l.Color); err != nil {
 			rows.Close()
 			return err
 		}
 		if t := byID[id]; t != nil {
-			t.Tags = append(t.Tags, tag)
+			if labels[l.Key] == nil {
+				labels[l.Key] = &l
+			}
+			t.Tags = append(t.Tags, l.Key)
+			t.LabelInfo = append(t.LabelInfo, labels[l.Key])
 		}
 	}
 	rows.Close()
 
-	rows, err = s.db.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, o.status, o.points
+	rows, err = s.db.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points
 		FROM task_links l JOIN tasks o ON o.id = CASE l.kind WHEN 'blocks' THEN l.src ELSE l.dst END
+		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.kind IN ('blocks', 'parent') ORDER BY l.src`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var kind, st string
+		var kind, cat string
 		var src, dst int64
 		var pts sql.NullInt64
-		if err := rows.Scan(&kind, &src, &dst, &st, &pts); err != nil {
+		if err := rows.Scan(&kind, &src, &dst, &cat, &pts); err != nil {
 			return err
 		}
 		switch kind {
 		case "blocks": // o — блокер src; интересует блокируемая dst
-			if t := byID[dst]; t != nil && !closed(st) {
+			if t := byID[dst]; t != nil && !isClosed(cat) {
 				t.OpenBlockers = append(t.OpenBlockers, src)
 			}
 		case "parent": // o — подзадача dst
 			if t := byID[dst]; t != nil {
 				t.Parent = src
 			}
-			if t := byID[src]; t != nil && st != "cancelled" {
+			if t := byID[src]; t != nil && cat != "cancelled" {
 				if t.Subtasks == nil {
 					t.Subtasks = &Rollup{}
 				}
@@ -511,7 +549,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 				} else {
 					r.Unestimated++
 				}
-				if st == "done" {
+				if cat == "done" {
 					r.Done++
 					if pts.Valid {
 						r.DonePoints += int(pts.Int64)
@@ -524,10 +562,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 }
 
 func (s *Store) Get(ctx context.Context, id int64) (*Task, error) {
-	t, err := scanTask(s.db.QueryRowContext(ctx, `SELECT `+taskCols+` FROM tasks t WHERE t.id = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("%w: #%d", ErrNotFound, id)
-	}
+	t, err := getTx(s.db, id)
 	if err != nil {
 		return nil, err
 	}
@@ -544,9 +579,17 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	}
 	d := &TaskDetail{Task: *t, Relations: Relations{
 		Blocks: []Ref{}, BlockedBy: []Ref{}, RelatesTo: []Ref{}, Subtasks: []Ref{}, Duplicates: []Ref{}, DuplicatedBy: []Ref{},
-	}, Log: []Entry{}}
-	rows, err := s.db.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.title, o.status, o.priority, o.points
+	}, Log: []Entry{}, Allowed: []WStatus{}}
+	w, err := loadWorkflow(s.db, t.WorkflowID)
+	if err != nil {
+		return nil, err
+	}
+	if !t.ProjectArchived {
+		d.Allowed = append(d.Allowed, w.AllowedFrom(t.Status)...)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.title, o.status, ost.label, ost.category, ost.color, o.priority, o.points
 		FROM task_links l JOIN tasks o ON o.id = CASE WHEN l.src = ? THEN l.dst ELSE l.src END
+		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.src = ? OR l.dst = ? ORDER BY o.rank`, id, id, id, id)
 	if err != nil {
 		return nil, err
@@ -556,7 +599,7 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		var outgoing bool
 		var r Ref
 		var pts sql.NullInt64
-		if err := rows.Scan(&kind, &outgoing, &r.ID, &r.Title, &r.Status, &r.Priority, &pts); err != nil {
+		if err := rows.Scan(&kind, &outgoing, &r.ID, &r.Title, &r.Status, &r.StatusLabel, &r.Category, &r.StatusColor, &r.Priority, &pts); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -604,49 +647,70 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 
 // Filter — фильтры списка. Пустые поля не фильтруют.
 type Filter struct {
-	Status          []string // несколько через запятую в REST
+	Status          []string // ключи статусов; несколько через запятую в REST
+	Category        []string // backlog, active, waiting, done, cancelled
 	Project         string
 	Tag             string
 	Q               string // поиск по заголовку, описанию, ссылкам; "#12" или "12" ищет и по номеру
 	Assignee        string // "mine" — владелец, "agents" — любой не-владелец, иначе точное имя, "none" — без исполнителя
 	Priority        *int
-	Blocked         bool  // статус blocked ИЛИ есть открытые блокеры — всё, что стоит
+	Blocked         bool  // категория waiting ИЛИ есть открытые блокеры — всё, что стоит
 	HasOpenBlockers bool  // только по связям blocks
 	Parent          int64 // прямые подзадачи
 	DueBefore       string
 	Unestimated     bool
-	Backlog         bool   // todo в порядке ранга
-	IncludeArchived bool   // done/cancelled старше archiveAfter
+	Backlog         bool   // категория backlog в порядке ранга
+	IncludeArchived bool   // закрытые старше archiveAfter
+	ArchivedProject bool   // и задачи проектов в архиве (по умолчанию скрыты, кроме фильтра по самому проекту)
 	Sort            string // rank | priority | updated | score | due | created
 	Limit           int
 }
 
-const openBlockerSQL = `EXISTS (SELECT 1 FROM task_links l JOIN tasks b ON b.id = l.src
-	WHERE l.kind = 'blocks' AND l.dst = t.id AND b.status NOT IN ('done', 'cancelled'))`
+const openBlockerSQL = `EXISTS (SELECT 1 FROM task_links l JOIN task_state bs ON bs.task_id = l.src
+	WHERE l.kind = 'blocks' AND l.dst = t.id AND bs.category NOT IN ('done', 'cancelled'))`
 
 func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var where []string
 	var args []any
 	if f.Backlog {
-		f.Status = []string{"todo"}
+		f.Category = []string{"backlog"}
 		if f.Sort == "" {
 			f.Sort = "rank"
 		}
 	}
-	if len(f.Status) > 0 {
-		ph := make([]string, len(f.Status))
-		for i, st := range f.Status {
-			if !validStatus(st) {
-				return nil, invalid("статус %q", st)
-			}
+	in := func(col string, vals []string) {
+		ph := make([]string, len(vals))
+		for i, v := range vals {
 			ph[i] = "?"
-			args = append(args, st)
+			args = append(args, v)
 		}
-		where = append(where, "t.status IN ("+strings.Join(ph, ",")+")")
+		where = append(where, col+" IN ("+strings.Join(ph, ",")+")")
+	}
+	if len(f.Status) > 0 {
+		for _, st := range f.Status {
+			var n int
+			if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM workflow_statuses WHERE key = ?`, st).Scan(&n); err != nil {
+				return nil, err
+			}
+			if n == 0 {
+				return nil, invalid("статуса %q нет ни в одном процессе (смотри list_statuses / GET /api/statuses)", st)
+			}
+		}
+		in("t.status", f.Status)
+	}
+	if len(f.Category) > 0 {
+		for _, c := range f.Category {
+			if !validCategory(c) {
+				return nil, invalid("категория %q: backlog, active, waiting, done, cancelled", c)
+			}
+		}
+		in("st.category", f.Category)
 	}
 	if f.Project != "" {
 		where = append(where, "t.project = ?")
 		args = append(args, f.Project)
+	} else if !f.ArchivedProject {
+		where = append(where, "NOT st.project_archived")
 	}
 	if f.Tag != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM task_tags g WHERE g.task_id = t.id AND g.tag = ?)")
@@ -680,7 +744,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		args = append(args, *f.Priority)
 	}
 	if f.Blocked {
-		where = append(where, "(t.status = 'blocked' OR "+openBlockerSQL+")")
+		where = append(where, "(st.category = 'waiting' OR "+openBlockerSQL+")")
 	}
 	if f.HasOpenBlockers {
 		where = append(where, openBlockerSQL)
@@ -701,10 +765,10 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, "t.points IS NULL AND NOT EXISTS (SELECT 1 FROM task_links e WHERE e.kind = 'parent' AND e.src = t.id)")
 	}
 	if !f.IncludeArchived && s.archiveAfter > 0 {
-		where = append(where, "NOT (t.status IN ('done', 'cancelled') AND t.done_at < ?)")
+		where = append(where, "NOT (st.category IN ('done', 'cancelled') AND t.done_at < ?)")
 		args = append(args, s.now().Add(-s.archiveAfter).UTC().Format(timeLayout))
 	}
-	q := `SELECT ` + taskCols + ` FROM tasks t`
+	q := `SELECT ` + taskCols + ` FROM ` + taskFrom
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -755,15 +819,6 @@ func likeEscape(s string) string {
 	return r.Replace(s)
 }
 
-// Projects и Tags — для выпадающих списков фильтров.
-func (s *Store) Projects(ctx context.Context) ([]string, error) {
-	return s.strings(ctx, `SELECT DISTINCT project FROM tasks WHERE project <> '' ORDER BY project`)
-}
-
-func (s *Store) Tags(ctx context.Context) ([]string, error) {
-	return s.strings(ctx, `SELECT DISTINCT tag FROM task_tags ORDER BY tag`)
-}
-
 func (s *Store) Assignees(ctx context.Context) ([]string, error) {
 	return s.strings(ctx, `SELECT DISTINCT assignee FROM tasks WHERE assignee <> '' ORDER BY assignee`)
 }
@@ -809,6 +864,8 @@ type Patch struct {
 	// меняли, правка отклоняется (ErrConflict): форма, открытая час назад, не
 	// должна молча затереть то, что за это время записал агент.
 	IfUpdatedAt string `json:"if_updated_at"`
+	// CreateLabels — завести метки, которых ещё нет (см. NewTask).
+	CreateLabels bool `json:"create_labels"`
 }
 
 // UnmarshalJSON позволяет присылать priority числом и estimate/value строкой
@@ -874,10 +931,7 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 
 func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	author := authorOr(p.Author)
-	cur, err := scanTask(tx.QueryRow(`SELECT `+taskCols+` FROM tasks t WHERE t.id = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("%w: #%d", ErrNotFound, id)
-	}
+	cur, err := getTx(tx, id)
 	if err != nil {
 		return err
 	}
@@ -913,11 +967,6 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 		events = append(events, textChange("Описание", cur.Description, suffix))
 		next.Description = *p.Description
-	}
-	if p.Project != nil && strings.TrimSpace(*p.Project) != cur.Project {
-		v := strings.TrimSpace(*p.Project)
-		change("Проект", optStr(cur.Project), optStr(v))
-		next.Project = v
 	}
 	if p.Priority != nil {
 		v, err := ParsePriority(*p.Priority)
@@ -1000,22 +1049,73 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return err
 		}
 		if strings.Join(old, ",") != strings.Join(newTags, ",") {
+			if err := s.ensureLabels(tx, newTags, p.CreateLabels, author); err != nil {
+				return err
+			}
 			tagsChanged = true
-			change("Теги", optStr(strings.Join(old, ", ")), optStr(strings.Join(newTags, ", ")))
+			change("Метки", optStr(strings.Join(old, ", ")), optStr(strings.Join(newTags, ", ")))
 		}
 	}
-	statusChanged := false
-	if p.Status != nil && *p.Status != cur.Status {
-		if !validStatus(*p.Status) {
-			return invalid("статус %q: допустимы %s", *p.Status, strings.Join(statuses, ", "))
+
+	// Проект и статус — вместе: перенос в проект с другим процессом — это и
+	// смена статуса, если такого статуса там нет.
+	curWF, err := loadWorkflow(tx, cur.WorkflowID)
+	if err != nil {
+		return err
+	}
+	nextWF := curWF
+
+	if p.Project != nil && strings.TrimSpace(*p.Project) != cur.Project {
+		v := strings.TrimSpace(*p.Project)
+		if err := projectWritable(tx, v); err != nil {
+			return err
 		}
-		statusChanged = true
-		next.Status = *p.Status
-		change("Статус", statusLabels[cur.Status], statusLabels[next.Status])
+		if nextWF, err = workflowOf(tx, v); err != nil {
+			return err
+		}
+		change("Проект", optStr(cur.Project), optStr(v))
+		next.Project = v
+
+	}
+	curSt := curWF.Status(cur.Status)
+	if curSt == nil { // статус не из своего процесса — так быть не должно, но не падаем
+		curSt = &WStatus{Key: cur.Status, Label: cur.Status, Category: cur.Category}
+	}
+	target := cur.Status
+	if p.Status != nil && *p.Status != "" {
+		target = *p.Status
+	}
+	var why string
+	switch {
+	case nextWF.ID == curWF.ID || nextWF.Status(cur.Status) != nil:
+		// Тот же процесс, или в новом есть статус с тем же ключом: обычный переход.
+		if nextWF.Status(target) == nil {
+			return nextWF.unknownStatusErr(target)
+		}
+		if !nextWF.CanMove(cur.Status, target) {
+			return nextWF.transitionErr(cur.Status, target)
+		}
+	default:
+		// В новом процессе такого статуса нет: карточка переезжает, как при
+		// смене процесса проекта, — явно указанный статус или по категории.
+		if p.Status == nil || *p.Status == "" {
+			target = nextWF.MapTo(*curSt)
+		}
+		if nextWF.Status(target) == nil {
+			return nextWF.unknownStatusErr(target)
+		}
+		why = " (перенос в проект с процессом «" + nextWF.Name + "»)"
+	}
+	nextSt := nextWF.Status(target)
+	statusChanged := target != cur.Status
+	if statusChanged {
+		next.Status = target
+		next.Category = nextSt.Category
+		events = append(events, fmt.Sprintf("Статус: %s → %s%s%s", curSt.Label, nextSt.Label, why, suffix))
 		switch {
-		case closed(next.Status) && !closed(cur.Status):
+		case isClosed(nextSt.Category) && !isClosed(curSt.Category):
 			next.DoneAt = s.stamp()
-		case !closed(next.Status):
+		case !isClosed(nextSt.Category):
 			next.DoneAt = ""
 		}
 	}
@@ -1026,6 +1126,9 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	if len(events) == 0 && comment == "" {
 		return nil // ничего не поменялось — и в журнал писать нечего
+	}
+	if len(events) > 0 && cur.ProjectArchived {
+		return invalid("проект %q в архиве: задача #%d только для чтения, комментировать можно", cur.Project, id)
 	}
 	if len(events) > 0 {
 		var due, doneAt any
@@ -1067,8 +1170,8 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return err
 		}
 	}
-	if statusChanged && closed(next.Status) != closed(cur.Status) {
-		if err := s.blockerChanged(tx, id, closed(next.Status), author); err != nil {
+	if statusChanged && isClosed(nextSt.Category) != isClosed(curSt.Category) {
+		if err := s.blockerChanged(tx, id, isClosed(nextSt.Category), author); err != nil {
 			return err
 		}
 	}
@@ -1113,9 +1216,14 @@ func (e *BulkError) Unwrap() error { return ErrInvalid }
 
 // Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или
 // ничего. Проверяются все задачи, и ошибка называет каждую, что не прошла.
-func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch) ([]*Task, error) {
+// category вместо p.Status — у каждой задачи свой процесс: берётся первый
+// статус этой категории, куда задачу можно перевести («Взять в работу»).
+func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
 	if len(ids) == 0 {
 		return nil, invalid("пустой список задач")
+	}
+	if category != "" && !validCategory(category) {
+		return nil, invalid("категория %q: backlog, active, waiting, done, cancelled", category)
 	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var fails []BulkFailure
@@ -1130,7 +1238,15 @@ func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch) ([]*Task, error)
 			if _, err := tx.Exec(`SAVEPOINT bulk_one`); err != nil {
 				return err
 			}
-			if err := s.updateTx(tx, id, p); err != nil {
+			one := p
+			if category != "" {
+				st, err := statusForCategory(tx, id, category)
+				if err != nil {
+					return err
+				}
+				one.Status = st
+			}
+			if err := s.updateTx(tx, id, one); err != nil {
 				if !errors.Is(err, ErrInvalid) && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrConflict) {
 					return err
 				}
@@ -1162,12 +1278,44 @@ func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch) ([]*Task, error)
 	return out, nil
 }
 
+// statusForCategory — первый статус категории, куда задачу id можно перевести
+// из текущего (или текущий, если он уже этой категории). nil — задачи нет:
+// пусть updateTx скажет «не найдена».
+func statusForCategory(tx *sql.Tx, id int64, cat string) (*string, error) {
+	t, err := getTx(tx, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if t.Category == cat {
+		return &t.Status, nil
+	}
+	w, err := loadWorkflow(tx, t.WorkflowID)
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range w.AllowedFrom(t.Status) {
+		if st.Category == cat {
+			k := st.Key
+			return &k, nil
+		}
+	}
+	if first := w.FirstOf(cat); first != nil {
+		k := first.Key
+		return &k, nil // updateTx откажет с перечнем разрешённого
+	}
+	k := "—"
+	return &k, nil
+}
+
 // blockerChanged пишет событие задачам, которые блокирует id, когда тот
 // закрылся или снова открылся. Статус блокируемой не трогаем: «блокеры сняты»
 // ещё не значит «можно работать», решает исполнитель. Закрытым блокируемым
 // писать нечего — их это уже не касается.
 func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author string) error {
-	rows, err := tx.Query(`SELECT l.dst, d.status FROM task_links l JOIN tasks d ON d.id = l.dst
+	rows, err := tx.Query(`SELECT l.dst, ds.category FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
 		WHERE l.kind = 'blocks' AND l.src = ?`, id)
 	if err != nil {
 		return err
@@ -1180,7 +1328,7 @@ func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author stri
 			rows.Close()
 			return err
 		}
-		if !closed(st) {
+		if !isClosed(st) {
 			blocked = append(blocked, d)
 		}
 	}
@@ -1207,8 +1355,8 @@ func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author stri
 }
 
 func openBlockersTx(tx *sql.Tx, id int64) ([]int64, error) {
-	rows, err := tx.Query(`SELECT l.src FROM task_links l JOIN tasks b ON b.id = l.src
-		WHERE l.kind = 'blocks' AND l.dst = ? AND b.status NOT IN ('done', 'cancelled') ORDER BY l.src`, id)
+	rows, err := tx.Query(`SELECT l.src FROM task_links l JOIN task_state bs ON bs.task_id = l.src
+		WHERE l.kind = 'blocks' AND l.dst = ? AND bs.category NOT IN ('done', 'cancelled') ORDER BY l.src`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1277,18 +1425,19 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 		return nil, invalid("нельзя поставить задачу относительно самой себя")
 	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		var st, tr string
+		var tr string
 		for _, x := range []int64{id, target} {
-			err := tx.QueryRow(`SELECT status, rank FROM tasks WHERE id = ?`, x).Scan(&st, &tr)
-			if errors.Is(err, sql.ErrNoRows) {
-				return fmt.Errorf("%w: #%d", ErrNotFound, x)
-			}
+			t, err := getTx(tx, x)
 			if err != nil {
 				return err
 			}
-			if st != "todo" {
-				return invalid("#%d не в бэклоге (статус %s): порядок есть только у бэклога", x, statusLabels[st])
+			if t.Category != "backlog" {
+				return invalid("#%d не в бэклоге (статус «%s»): порядок есть только у бэклога", x, t.StatusLabel)
 			}
+			if x == id && t.ProjectArchived {
+				return invalid("проект %q в архиве: задача #%d только для чтения", t.Project, x)
+			}
+			tr = t.Rank
 		}
 		var nb sql.NullString
 		var rank, msg string
@@ -1367,23 +1516,45 @@ type Summary struct {
 	Remaining       int            `json:"remaining_points"` // всё незакрытое
 	Unestimated     int            `json:"unestimated_open"`
 	Open            int            `json:"open_tasks"`
+	// ByStatus — то же, что PointsByStatus, с подписями и в порядке категорий.
+	ByStatus []StatusPoints `json:"by_status"`
+	// ArchivedProjects — посчитаны ли задачи проектов в архиве.
+	ArchivedProjects bool `json:"archived_projects"`
+}
+
+type StatusPoints struct {
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	Color    string `json:"color,omitempty"`
+	Category string `json:"category"`
+	Points   int    `json:"points"`
 }
 
 // Summary — итоги для шапки бэклога: очки по статусам (без архива) и по
-// проектам (только незакрытое), остаток работы и сколько не оценено.
-func (s *Store) Summary(ctx context.Context) (*Summary, error) {
-	tasks, err := s.List(ctx, Filter{})
+// проектам (только незакрытое), остаток работы и сколько не оценено. Проекты
+// в архиве не считаются, если не просили archivedProjects.
+func (s *Store) Summary(ctx context.Context, archivedProjects bool) (*Summary, error) {
+	tasks, err := s.List(ctx, Filter{ArchivedProject: archivedProjects})
 	if err != nil {
 		return nil, err
 	}
-	sum := &Summary{PointsByStatus: map[string]int{}, PointsByProject: map[string]int{}}
+	sum := &Summary{PointsByStatus: map[string]int{}, PointsByProject: map[string]int{}, ByStatus: []StatusPoints{},
+		ArchivedProjects: archivedProjects}
+	idx := map[string]int{}
 	for _, t := range tasks {
 		p := 0
 		if t.Points != nil {
 			p = *t.Points
 		}
 		sum.PointsByStatus[t.Status] += p
-		if closed(t.Status) {
+		k := t.Status + "\x1f" + t.StatusLabel
+		if i, ok := idx[k]; ok {
+			sum.ByStatus[i].Points += p
+		} else {
+			idx[k] = len(sum.ByStatus)
+			sum.ByStatus = append(sum.ByStatus, StatusPoints{t.Status, t.StatusLabel, t.StatusColor, t.Category, p})
+		}
+		if isClosed(t.Category) {
 			continue
 		}
 		sum.Open++
@@ -1397,5 +1568,12 @@ func (s *Store) Summary(ctx context.Context) (*Summary, error) {
 			sum.Unestimated++
 		}
 	}
+	catPos := map[string]int{}
+	for i, c := range categories {
+		catPos[c.Key] = i
+	}
+	sort.SliceStable(sum.ByStatus, func(i, j int) bool {
+		return catPos[sum.ByStatus[i].Category] < catPos[sum.ByStatus[j].Category]
+	})
 	return sum, nil
 }

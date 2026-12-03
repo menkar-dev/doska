@@ -49,6 +49,11 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
 	a := &app{store: st, pages: p, backups: bk}
+	if bk != nil && st.Snapshot == nil {
+		// Переезд карточек при смене процесса и удаление проекта с задачами —
+		// только после свежей резервной копии.
+		st.Snapshot = bk.Snapshot
+	}
 	mux := http.NewServeMux()
 	a.routesAPI(mux)
 	a.routesUI(mux)

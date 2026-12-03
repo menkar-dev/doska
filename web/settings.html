@@ -1,0 +1,110 @@
+{{define "main"}}
+<div class="settings" data-settings>
+<p class="hint small">Всё, что меняет процессы, пишется в журнал настроек внизу. Перед переездом карточек делается резервная копия базы.</p>
+
+<section class="set-block">
+  <h2>Проекты</h2>
+  <table class="set-table">
+    <thead><tr><th>Ключ</th><th>Имя</th><th>Цвет</th><th>Процесс</th><th>Задач</th><th></th></tr></thead>
+    <tbody>
+    {{range .AllProjects}}
+      <tr data-project="{{.Key}}" data-workflow="{{.WorkflowID}}" data-open="{{.Open}}" data-total="{{.Total}}" {{if .Archived}}class="archived"{{end}}>
+        <td><code>{{.Key}}</code>{{if .Archived}} <span class="pill">архив</span>{{end}}</td>
+        <td><input name="name" value="{{.Name}}" maxlength="80" aria-label="Имя проекта {{.Key}}" {{if .Archived}}disabled{{end}}></td>
+        <td><input type="color" name="color" value="{{or .Color "#868e96"}}" aria-label="Цвет проекта {{.Key}}" {{if .Archived}}disabled{{end}}></td>
+        <td><select name="workflow" aria-label="Процесс проекта {{.Key}}" {{if .Archived}}disabled{{end}}>
+          {{$w := .WorkflowID}}{{range $.Workflows}}<option value="{{.ID}}" {{if eq .ID $w}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select></td>
+        <td><a href="/?project={{.Key}}{{if .Archived}}&archived_projects=1{{end}}">{{.Open}} открытых</a> / {{.Total}}</td>
+        <td class="acts">
+          {{if .Archived}}<button data-act="unarchive">Вернуть из архива</button>
+          {{else}}<button data-act="save-project">Сохранить</button> <button data-act="archive">В архив</button>{{end}}
+          <button data-act="delete-project" class="danger">Удалить</button>
+        </td>
+      </tr>
+      <tr class="plan-row" hidden><td colspan="6"><div data-plan></div></td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  <form data-set="create-project" class="inline-form">
+    <input name="key" required pattern="[a-z0-9][a-z0-9._\-]{0,59}" placeholder="ключ: infra, release…" aria-label="Ключ нового проекта">
+    <input name="name" placeholder="имя" maxlength="80" aria-label="Имя нового проекта">
+    <input type="color" name="color" value="#5c7cfa" aria-label="Цвет нового проекта">
+    <select name="workflow_id" aria-label="Процесс нового проекта">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+    <button>Создать проект</button>
+  </form>
+</section>
+
+<section class="set-block">
+  <h2>Процессы</h2>
+  <nav class="tabs">
+    {{range .Workflows}}<a href="/settings?wf={{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}class="on"{{end}}>{{.Name}}{{if .Default}} · по умолчанию{{end}}</a>{{end}}
+  </nav>
+  <form data-set="create-workflow" class="inline-form">
+    <input name="name" required maxlength="80" placeholder="Новый процесс" aria-label="Имя нового процесса">
+    <select name="copy_from" aria-label="Скопировать из">{{range .Workflows}}<option value="{{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}selected{{end}}>копия «{{.Name}}»</option>{{end}}</select>
+    <button>Создать процесс</button>
+  </form>
+  {{with .Current}}
+  <div class="wf-editor" data-wf="{{.ID}}" data-default="{{.Default}}">
+    <label>Название <input name="wf-name" value="{{.Name}}" maxlength="80"></label>
+    <p class="small muted">Проекты: {{range $i, $p := .Projects}}{{if $i}}, {{end}}{{$p}}{{else}}ни одного{{end}}.
+      Ключ статуса после создания не меняется: переименование — это подпись, карточки его не замечают.</p>
+    <table class="set-table statuses">
+      <thead><tr><th></th><th>Ключ</th><th>Подпись</th><th>Цвет</th><th>Категория</th><th>WIP</th><th>Карточек</th><th></th></tr></thead>
+      <tbody data-statuses></tbody>
+    </table>
+    <button type="button" data-act="add-status">+ статус</button>
+    <h3>Переходы</h3>
+    <p class="small muted">Строка — откуда, столбец — куда. Ни одной галочки — переходы свободные.</p>
+    <div data-matrix></div>
+    <div class="wf-actions">
+      <button type="button" data-act="preview-wf">Предпросмотр</button>
+      <button type="button" data-act="save-wf" class="primary">Сохранить процесс</button>
+      {{if not .Default}}<button type="button" data-act="delete-wf" class="danger">Удалить процесс</button>{{end}}
+    </div>
+    <div data-plan class="plan"></div>
+  </div>
+  {{end}}
+</section>
+
+<section class="set-block">
+  <h2>Метки</h2>
+  <table class="set-table">
+    <thead><tr><th>Ключ</th><th>Имя</th><th>Цвет</th><th>Описание</th><th>Задач</th><th></th></tr></thead>
+    <tbody>
+    {{range .Labels}}
+      <tr data-label="{{.Key}}" data-usage="{{.Usage}}">
+        <td><span class="tag" {{with .Color}}style="--c:{{.}}"{{end}}>#{{.Key}}</span></td>
+        <td><input name="name" value="{{.Name}}" maxlength="60" aria-label="Имя метки {{.Key}}"></td>
+        <td><input type="color" name="color" value="{{or .Color "#868e96"}}" aria-label="Цвет метки {{.Key}}"></td>
+        <td><input name="description" value="{{.Description}}" maxlength="500" aria-label="Описание метки {{.Key}}"></td>
+        <td><a href="/backlog?tag={{.Key}}">{{.Usage}}</a></td>
+        <td class="acts">
+          <button data-act="save-label">Сохранить</button>
+          <select name="into" aria-label="Слить метку {{.Key}} с"><option value="">слить с…</option>{{$k := .Key}}{{range $.Labels}}{{if ne .Key $k}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}</select>
+          <button data-act="merge-label">Слить</button>
+          <button data-act="delete-label" class="danger">Удалить</button>
+        </td>
+      </tr>
+    {{else}}<tr><td colspan="6" class="muted">Меток нет.</td></tr>{{end}}
+    </tbody>
+  </table>
+  <form data-set="create-label" class="inline-form">
+    <input name="key" required maxlength="60" placeholder="ключ метки" aria-label="Ключ новой метки">
+    <input name="name" maxlength="60" placeholder="имя" aria-label="Имя новой метки">
+    <input type="color" name="color" value="#868e96" aria-label="Цвет новой метки">
+    <input name="description" maxlength="500" placeholder="описание" aria-label="Описание новой метки">
+    <button>Создать метку</button>
+  </form>
+</section>
+
+<section class="set-block">
+  <h2>Журнал настроек</h2>
+  <ol class="entries">
+    {{range .Audit}}<li class="entry event"><div class="entry-head"><b>{{.Author}}</b> <time>{{when .At}}</time> · <code>{{.Subject}}</code></div><div class="entry-text">{{.Text}}</div></li>
+    {{else}}<li class="muted">Пусто.</li>{{end}}
+  </ol>
+</section>
+</div>
+{{end}}

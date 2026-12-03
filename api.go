@@ -27,6 +27,7 @@ func (a *app) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/summary", a.apiSummary)
 	mux.HandleFunc("POST /api/admin/backup", a.apiBackup)
 	mux.HandleFunc("GET /api/meta", a.apiMeta)
+	a.routesSettings(mux)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -65,6 +66,19 @@ func writeErr(w http.ResponseWriter, err error) {
 	var be *BulkError
 	if errors.As(err, &be) {
 		body["failures"] = be.Failures
+	}
+	var ce *ConfirmError
+	if errors.As(err, &ce) {
+		body["confirm_required"] = true
+		body["count"] = ce.Count
+		if ce.Tasks != nil {
+			body["tasks"] = ce.Tasks
+		}
+	}
+	var le *LabelsError
+	if errors.As(err, &le) {
+		body["unknown_labels"] = le.Missing
+		body["labels"] = le.Existing
 	}
 	writeJSON(w, code, body)
 }
@@ -136,7 +150,15 @@ func filterFromQuery(q url.Values) (Filter, error) {
 		Unestimated:     truthy(q.Get("unestimated")),
 		Backlog:         truthy(q.Get("backlog")),
 		IncludeArchived: truthy(q.Get("include_archived")) || truthy(q.Get("archived")),
+		ArchivedProject: truthy(q.Get("archived_projects")),
 		Sort:            q.Get("sort"),
+	}
+	for _, c := range q["category"] {
+		for _, p := range strings.Split(c, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				f.Category = append(f.Category, p)
+			}
+		}
 	}
 	for _, st := range q["status"] {
 		for _, p := range strings.Split(st, ",") {
@@ -364,23 +386,30 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/tasks/bulk {"ids":[1,2], "status":"in_progress", "author":"владелец"}
-// Всё или ничего: при отказе хоть одной задачи не меняется ни одна, а ответ
-// (400) перечисляет в failures каждую не прошедшую с причиной.
+// или {"ids":[…], "category":"active"} — у каждой задачи первый статус этой
+// категории, куда её можно перевести. Всё или ничего: при отказе хоть одной
+// задачи не меняется ни одна, а ответ (400) перечисляет в failures каждую не
+// прошедшую с причиной (переход не разрешён — с перечнем разрешённых).
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		IDs    []int64 `json:"ids"`
-		Status string  `json:"status"`
-		Author string  `json:"author"`
+		IDs      []int64 `json:"ids"`
+		Status   string  `json:"status"`
+		Category string  `json:"category"`
+		Author   string  `json:"author"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, err)
 		return
 	}
-	if !validStatus(req.Status) {
-		writeErr(w, invalid("статус %q", req.Status))
+	if (req.Status == "") == (req.Category == "") {
+		writeErr(w, invalid("нужно ровно одно: status или category"))
 		return
 	}
-	out, err := a.store.Bulk(r.Context(), req.IDs, Patch{Status: &req.Status, Author: req.Author})
+	p := Patch{Author: req.Author}
+	if req.Status != "" {
+		p.Status = &req.Status
+	}
+	out, err := a.store.Bulk(r.Context(), req.IDs, p, req.Category)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -389,7 +418,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
-	s, err := a.store.Summary(r.Context())
+	s, err := a.store.Summary(r.Context(), truthy(r.URL.Query().Get("archived_projects")))
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -415,17 +444,36 @@ func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, s)
 }
 
-// GET /api/meta — словари для клиентов: статусы, типы связей, шкала оценок.
+// GET /api/meta — словари для клиентов: процессы, категории, типы связей,
+// шкала оценок, проекты и метки.
 func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
-	projects, _ := a.store.Projects(r.Context())
-	tags, _ := a.store.Tags(r.Context())
+	ctx := r.Context()
+	projects, err := a.store.Projects(ctx, truthy(r.URL.Query().Get("include_archived")))
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	labels, err := a.store.Labels(ctx)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	wfs, err := a.store.Workflows(ctx)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	cats := make([]map[string]string, len(categories))
+	for i, c := range categories {
+		cats[i] = map[string]string{"key": c.Key, "label": c.Label}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"statuses":   statuses,
-		"labels":     statusLabels,
+		"workflows":  wfs,
+		"categories": cats,
 		"link_types": LinkTypes,
 		"points":     pointScale,
 		"priorities": []string{"P0", "P1", "P2", "P3"},
 		"projects":   projects,
-		"tags":       tags,
+		"labels":     labels,
 	})
 }

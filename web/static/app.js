@@ -49,6 +49,17 @@
     document.title = doc.title;
   }
 
+  // withLabels — запись с метками: если среди них есть незаведённые, сервер
+  // отвечает 400 с unknown_labels; спрашиваем и повторяем с create_labels.
+  function withLabels(send, body) {
+    return send(body).catch((e) => {
+      const miss = e.data && e.data.unknown_labels;
+      if (!miss || !miss.length) throw e;
+      if (!confirm("Таких меток ещё нет: " + miss.join(", ") + ". Завести их?")) throw e;
+      return send(Object.assign({}, body, { create_labels: true }));
+    });
+  }
+
   // run показывает итог и перечитывает страницу. При конфликте (409) — не
   // перечитывает: иначе пропал бы набранный в форме текст, а он ещё нужен.
   function run(p, ok) {
@@ -60,6 +71,7 @@
   // не тащит карточку и ничего не выбрал: иначе обновление съело бы ввод.
   setInterval(() => {
     if (document.hidden || dragging) return;
+    if (main.querySelector("[data-settings]")) return; // редактор процесса живёт в странице, не на сервере
     const a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return;
     if (main.querySelector("details.edit[open], details.quick[open] input:not(:placeholder-shown), textarea:not(:placeholder-shown)")) return;
@@ -105,7 +117,7 @@
       case "create":
         if (form.dataset.parent) data.parent = Number(form.dataset.parent);
         for (const k of ["estimate", "value"]) if (!data[k]) delete data[k];
-        run(api("POST", "/api/tasks", data).then((t) => { form.reset(); return t; }),
+        run(withLabels((b) => api("POST", "/api/tasks", b), data).then((t) => { form.reset(); return t; }),
           form.dataset.parent ? "Подзадача создана" : "Создана, лежит в бэклоге");
         break;
       case "edit": {
@@ -116,7 +128,8 @@
         changed.author = OWNER;
         changed.if_updated_at = form.dataset.updated;
         if ("tags" in changed) changed.tags = changed.tags ? [changed.tags] : [];
-        run(api("PATCH", "/api/tasks/" + id, changed), "Сохранено");
+        if (changed.status === "") delete changed.status;
+        run(withLabels((b) => api("PATCH", "/api/tasks/" + id, b), changed), "Сохранено");
         break;
       }
       case "comment":
@@ -139,7 +152,30 @@
       return;
     }
     if (e.target.matches("input.pick")) updateBulk();
+    if (e.target.matches("form[data-form=edit] [name=project]")) projectChanged(e.target);
   });
+
+  // projectChanged — перенос в проект с другим процессом: если там нет
+  // текущего статуса, предлагаем выбрать новый (по умолчанию — той же категории).
+  async function projectChanged(sel) {
+    const form = sel.form;
+    const box = form.querySelector("[data-status-map]");
+    const pick = box.querySelector("select");
+    const cur = form.dataset.status, cat = form.dataset.category;
+    let wf;
+    try { wf = await api("GET", "/api/projects/" + encodeURIComponent(sel.value || "-") + "/workflow"); }
+    catch (e) { say(e.message, true); return; }
+    pick.innerHTML = "";
+    box.hidden = true;
+    if (wf.statuses.some((s) => s.key === cur) || sel.value === sel.querySelector("option[selected]")?.value) return;
+    const def = wf.statuses.find((s) => s.category === cat) || wf.statuses.find((s) => s.category === "backlog");
+    for (const s of wf.statuses) {
+      const o = new Option(s.label, s.key, false, def && s.key === def.key);
+      pick.add(o);
+    }
+    box.querySelector("[data-wf-name]").textContent = wf.name;
+    box.hidden = false;
+  }
 
   main.addEventListener("click", (e) => {
     const b = e.target.closest("button");
@@ -147,8 +183,9 @@
     if (b.dataset.setStatus) {
       const st = b.dataset.setStatus;
       const body = { status: st, author: OWNER };
-      if (st === "blocked" || st === "cancelled") {
-        const why = prompt(st === "blocked" ? "Почему заблокирована?" : "Почему отменена?");
+      const cat = b.dataset.category;
+      if (cat === "waiting" || cat === "cancelled") {
+        const why = prompt(cat === "waiting" ? "Почему стоит? (" + b.textContent.trim() + ")" : "Почему отменена?");
         if (why === null) return;
         if (why.trim()) body.comment = why.trim();
       }
@@ -164,10 +201,17 @@
       body[b.dataset.move === "up" ? "before" : "after"] = Number(sib.dataset.id);
       run(api("POST", "/api/tasks/" + row.dataset.id + "/move", body));
     } else if (b.dataset.bulkStatus || b.hasAttribute("data-bulk-apply")) {
-      const st = b.dataset.bulkStatus || main.querySelector("[data-bulk-select]").value;
+      const v = b.dataset.bulkStatus || main.querySelector("[data-bulk-select]").value;
       const ids = [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value));
       if (!ids.length) return;
-      run(api("POST", "/api/tasks/bulk", { ids, status: st, author: OWNER }), "Изменено: " + ids.length);
+      const [kind, key] = v.split(":");
+      const body = { ids, author: OWNER };
+      body[kind === "category" ? "category" : "status"] = key;
+      run(api("POST", "/api/tasks/bulk", body).catch((e) => {
+        const f = e.data && e.data.failures;
+        if (f && f.length) e.message = "Ничего не изменено. " + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
+        throw e;
+      }), "Изменено: " + ids.length);
     }
   });
 
@@ -189,19 +233,36 @@
     if (!el) return;
     dragging = el;
     el.classList.add("dragging");
+    if (el.matches(".card")) main.querySelectorAll("[data-drop-status], [data-drop-cat]").forEach((c) => {
+      if (dropTarget(el, c)) c.classList.add("can-drop");
+    });
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", el.dataset.id);
   });
   main.addEventListener("dragend", () => {
     if (dragging) dragging.classList.remove("dragging");
     dragging = null;
-    main.querySelectorAll(".drop-before, .drop-after, .drop-col").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-col"));
+    main.querySelectorAll(".drop-before, .drop-after, .drop-col, .can-drop").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-col", "can-drop"));
   });
+
+  // dropTarget — в какой статус уйдёт карточка, брошенная в колонку, или null,
+  // если процесс задачи такого перехода не разрешает (сервер всё равно проверит).
+  function dropTarget(card, col) {
+    const allowed = (card.dataset.allowed || "").split(" ").filter(Boolean);
+    if (col.dataset.dropStatus) return allowed.includes(col.dataset.dropStatus) ? col.dataset.dropStatus : null;
+    const cur = card.closest("[data-drop-cat]");
+    if (cur && cur.dataset.dropCat === col.dataset.dropCat) return null;
+    for (const pair of (card.dataset.catTargets || "").split(" ")) {
+      const [cat, st] = pair.split("=");
+      if (cat === col.dataset.dropCat) return st;
+    }
+    return null;
+  }
   main.addEventListener("dragover", (e) => {
     if (!dragging) return;
-    const col = e.target.closest("[data-drop-status]");
+    const col = e.target.closest("[data-drop-status], [data-drop-cat]");
     const row = e.target.closest("ol.ranked li.row");
-    if (col && dragging.matches(".card")) {
+    if (col && dragging.matches(".card") && dropTarget(dragging, col)) {
       e.preventDefault();
       main.querySelectorAll(".drop-col").forEach((x) => x !== col && x.classList.remove("drop-col"));
       col.classList.add("drop-col");
@@ -216,12 +277,11 @@
     if (!dragging) return;
     e.preventDefault();
     const id = dragging.dataset.id;
-    const col = e.target.closest("[data-drop-status]");
+    const col = e.target.closest("[data-drop-status], [data-drop-cat]");
     const row = e.target.closest("ol.ranked li.row");
     if (col && dragging.matches(".card")) {
-      if (col.dataset.dropStatus !== dragging.closest("[data-drop-status]").dataset.dropStatus) {
-        run(api("PATCH", "/api/tasks/" + id, { status: col.dataset.dropStatus, author: OWNER }), "Статус изменён");
-      }
+      const st = dropTarget(dragging, col);
+      if (st) run(api("PATCH", "/api/tasks/" + id, { status: st, author: OWNER }), "Статус изменён");
     } else if (row && row !== dragging) {
       const after = row.classList.contains("drop-after");
       const body = { author: OWNER };
