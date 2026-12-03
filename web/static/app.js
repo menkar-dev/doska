@@ -43,15 +43,23 @@
     const doc = new DOMParser().parseFromString(await r.text(), "text/html");
     const fresh = doc.getElementById("main");
     if (!fresh) return;
-    const open = [...main.querySelectorAll("details[open]")].map((d) => d.className);
+    const open = [...main.querySelectorAll("details[open]")].map(detailsKey);
     const typed = dirtyFields();
     main.innerHTML = fresh.innerHTML;
-    open.forEach((c) => { const d = c && main.querySelector("details." + c.split(" ")[0]); if (d) d.open = true; });
+    for (const d of main.querySelectorAll("details")) if (open.includes(detailsKey(d))) d.open = true;
     restoreFields(typed);
     document.title = doc.title;
     // Шапка: значок непрочитанных входящих мог измениться.
     const nav = document.querySelector("header.top nav"), freshNav = doc.querySelector("header.top nav");
     if (nav && freshNav) nav.innerHTML = freshNav.innerHTML;
+  }
+
+  // detailsKey — раскрывашка по месту: класс плюс ближайший владелец
+  // (спринт, запись, задача, релиз). Одинаковых «Изменить» на странице много.
+  function detailsKey(d) {
+    const own = d.parentElement && d.parentElement.closest("[data-sprint], [data-entry], [data-id], [data-version], [data-task]");
+    const id = own ? [...own.attributes].filter((a) => a.name.startsWith("data-")).map((a) => a.name + "=" + a.value).join("&") : "";
+    return d.className + "|" + id;
   }
 
   // dirtyFields — поля форм с несохранённым вводом (значение не то, что
@@ -164,6 +172,14 @@
       const li = cancel.closest("li.entry");
       li.querySelector("form[data-form=comment-edit]").hidden = true;
       li.querySelector(".entry-text").hidden = false;
+      return;
+    }
+    const ren = e.target.closest("button[data-sprint-rename]");
+    if (ren) {
+      e.preventDefault();
+      const name = prompt("Имя спринта", ren.dataset.name);
+      if (name === null || !name.trim() || name.trim() === ren.dataset.name) return;
+      run(api("PATCH", "/api/sprints/" + ren.dataset.sprintRename, { name: name.trim(), author: OWNER }), "Спринт переименован");
       return;
     }
     const purge = e.target.closest("button[data-history-purge]");
@@ -424,6 +440,11 @@
   main.addEventListener("change", (e) => {
     const f = e.target.closest("form[data-autosubmit]");
     if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
+    const pr = e.target.closest("select[data-priority-of]");
+    if (pr) {
+      run(api("PATCH", "/api/tasks/" + pr.dataset.priorityOf, { priority: pr.value, author: OWNER }), "Приоритет " + pr.value);
+      return;
+    }
     const sel = e.target.closest("select[data-status-of]");
     if (sel) {
       run(api("PATCH", "/api/tasks/" + sel.dataset.statusOf, { status: sel.value, author: OWNER }), "Статус изменён");

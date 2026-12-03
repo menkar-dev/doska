@@ -17,6 +17,7 @@
   <h1>{{template "type-icon" $t.Type}} <span class="tid" title="#{{$t.ID}}">{{$t.Handle}}</span> {{$t.Title}}</h1>
   <div class="card-head big">
     {{template "status-pill" $t.Task}}
+    {{if $t.ProjectArchived}}<span class="chip">{{$t.PriorityLabel}}</span>{{else}}<select class="chip" data-priority-of="{{$t.ID}}" aria-label="Приоритет" title="Приоритет">{{range $p := (list "P0" "P1" "P2" "P3")}}<option {{if eq $p $t.PriorityLabel}}selected{{end}}>{{$p}}</option>{{end}}</select>{{end}}
     {{template "badges" $t.Task}}
     {{if $t.Value}}<span class="val">ценность {{pts $t.Value}}</span>{{end}}
     {{if $t.Score}}<span class="score">score {{score $t.Score}}</span>{{end}}
