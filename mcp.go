@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
+	"runtime/debug"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -279,8 +281,24 @@ func compactAll(ts []*Task) []compact {
 	return out
 }
 
+// recoverMCP — паника в обработчике MCP не должна ронять процесс: go-sdk её не
+// перехватывает, а обработчик может работать вне горутины net/http. Транзакция
+// и мьютекс Store.write освобождаются его defer'ами, клиент получает ошибку.
+func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (res mcp.Result, err error) {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("MCP %s: паника: %v\n%s", method, r, debug.Stack())
+				res, err = nil, fmt.Errorf("внутренняя ошибка сервера в %s — подробности в логе", method)
+			}
+		}()
+		return next(ctx, method, req)
+	}
+}
+
 func newMCPServer(st *Store) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "taskboard", Version: version}, &mcp.ServerOptions{Instructions: mcpInstructions})
+	s.AddReceivingMiddleware(recoverMCP)
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_tasks",

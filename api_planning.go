@@ -62,7 +62,8 @@ func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	err = a.store.DeleteWorklog(r.Context(), id, r.URL.Query().Get("author"))
+	// По токену — только свои записи; владелец в интерфейсе (cookie) — любые.
+	err = a.store.DeleteWorklog(r.Context(), id, r.URL.Query().Get("author"), authOf(r) != viaBearer)
 	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 

@@ -162,11 +162,11 @@ func checkSprintName(v string) (string, error) {
 	if n := utf8.RuneCountInString(v); n > 60 {
 		return "", invalid("имя спринта %d символов: не длиннее 60", n)
 	}
-	if _, err := strconv.ParseInt(v, 10, 64); err == nil {
-		return "", invalid("имя спринта %q — одни цифры: добавьте слово (Спринт %s)", v, v)
+	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
+		return "", invalid("имя спринта %q — одни цифры: добавьте слово (Спринт %s)", v, strings.TrimPrefix(v, "#"))
 	}
-	if strings.EqualFold(v, "active") || strings.EqualFold(v, "none") {
-		return "", invalid("имя спринта %q зарезервировано", v)
+	if reservedName(v) {
+		return "", invalid("имя спринта %q зарезервировано: так в sprint и move_to пишут выбор, а не спринт", v)
 	}
 	return v, nil
 }
@@ -185,9 +185,17 @@ func (s *Store) CreateSprint(ctx context.Context, project string, in SprintInput
 			name = *in.Name
 		}
 		if strings.TrimSpace(name) == "" {
-			var n int
+			// Первое свободное «Спринт N» начиная с числа спринтов + 1: после
+			// удаления запланированного счёт мог совпасть с занятым именем.
+			var n, dup int
 			tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ?`, project).Scan(&n)
-			name = fmt.Sprintf("Спринт %d", n+1)
+			for n++; ; n++ {
+				name = fmt.Sprintf("Спринт %d", n)
+				tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ? AND name = ?`, project, name).Scan(&dup)
+				if dup == 0 {
+					break
+				}
+			}
 		}
 		name, err := checkSprintName(name)
 		if err != nil {

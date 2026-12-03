@@ -101,7 +101,7 @@
       <label>Срок <input type="date" name="due" value="{{$t.Due}}"></label>
       <label>Оценка, SP <select name="estimate"><option value="">— нет —</option>{{range .PointScale}}<option {{if eqi $t.Points .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
       <label>Оценка, часы <input name="estimate_hours" inputmode="decimal" value="{{hours $t.Hours}}"></label>
-      <label>Остаток, часы <input name="remaining_hours" inputmode="decimal" value="{{hours $t.Remaining}}" placeholder="от оценки" title="Пусто — считать как оценка минус потрачено"></label>
+      <label>Остаток, часы <input name="remaining_hours" inputmode="decimal" value="{{hours $t.ExplicitRemaining}}" placeholder="от оценки" title="Пусто — считать как оценка минус потрачено"></label>
       <label>Ценность 1–5 <select name="value"><option value="">— нет —</option>{{range seq 5}}<option {{if eqi $t.Value .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
       <label class="wide">Ссылки: ветки, коммиты, пути к докам <textarea name="refs" rows="3">{{$t.Refs}}</textarea></label>
       <div class="wide"><button>Сохранить</button></div>

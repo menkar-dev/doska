@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,6 +41,8 @@ var (
 	// ErrConflict — правка опиралась на устаревшее состояние или требует
 	// подтверждения (409).
 	ErrConflict = errors.New("конфликт")
+	// ErrForbidden — действие не по праву вызывающего (403).
+	ErrForbidden = errors.New("запрещено")
 )
 
 func invalid(format string, a ...any) error {
@@ -88,9 +91,12 @@ type Task struct {
 	SprintID    *int64 `json:"sprint_id,omitempty"`
 	SprintName  string `json:"sprint,omitempty"`
 	SprintState string `json:"sprint_state,omitempty"`
-	// Учёт времени: явный остаток (nil — оценка минус потрачено) и потрачено по журналу работ.
-	Remaining *float64 `json:"-"`
-	Spent     float64  `json:"spent_hours"`
+	// Учёт времени в минутах: явный остаток (nil — оценка минус потрачено),
+	// действующий остаток и потрачено по журналу работ.
+	ExplicitMin  *int    `json:"-"`
+	RemainingMin *int    `json:"-"`
+	SpentMin     int     `json:"-"`
+	Spent        float64 `json:"spent_hours"`
 	// RemainingHours — остаток для показа: явный или вычисленный.
 	RemainingHours *float64 `json:"remaining_hours,omitempty"`
 
@@ -401,6 +407,11 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if n.Hours != nil && *n.Hours <= 0 {
 		n.Hours = nil
 	}
+	if n.Hours != nil {
+		if err := checkHours("оценка", *n.Hours); err != nil {
+			return 0, err
+		}
+	}
 	if n.Value != nil && *n.Value == 0 {
 		n.Value = nil
 	}
@@ -518,7 +529,7 @@ const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
-	t.remaining, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id)`
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id)`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -528,13 +539,12 @@ func scanTask(r scanner) (*Task, error) {
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
 	var seq, fixv, spr sql.NullInt64
-	var remaining sql.NullFloat64
-	var spentMin int
+	var remaining sql.NullInt64
 	var prefix string
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &spentMin); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
@@ -551,10 +561,10 @@ func scanTask(r scanner) (*Task, error) {
 		t.SprintID = &v
 	}
 	if remaining.Valid {
-		v := remaining.Float64
-		t.Remaining = &v
+		v := int(remaining.Int64)
+		t.ExplicitMin = &v
 	}
-	t.Spent = round2(float64(spentMin) / 60)
+	t.Spent = minToHours(t.SpentMin)
 	t.Due, t.DoneAt = due.String, doneAt.String
 	if points.Valid {
 		p := int(points.Int64)
@@ -568,7 +578,10 @@ func scanTask(r scanner) (*Task, error) {
 		v := int(value.Int64)
 		t.Value = &v
 	}
-	t.RemainingHours = effectiveRemaining(&t)
+	if t.RemainingMin = remainingMin(t.ExplicitMin, t.Hours, t.SpentMin); t.RemainingMin != nil {
+		h := minToHours(*t.RemainingMin)
+		t.RemainingHours = &h
+	}
 	return &t, nil
 }
 
@@ -1216,7 +1229,13 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	if p.Hours != nil {
 		var v *float64
+		if math.IsNaN(*p.Hours) {
+			return invalid("оценка в часах: не число")
+		}
 		if *p.Hours > 0 {
+			if err := checkHours("оценка", *p.Hours); err != nil {
+				return err
+			}
 			v = p.Hours
 		}
 		f := func(h *float64) string {
@@ -1231,20 +1250,23 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 	}
 	if p.Remaining != nil {
-		var v *float64
-		if *p.Remaining >= 0 {
-			r := round2(*p.Remaining)
-			v = &r
+		var v *int
+		if *p.Remaining != -1 { // -1 — снять явный остаток
+			if err := checkHours("остаток", *p.Remaining); err != nil {
+				return err
+			}
+			m := hoursToMin(*p.Remaining)
+			v = &m
 		}
-		f := func(h *float64) string {
-			if h == nil {
+		f := func(m *int) string {
+			if m == nil {
 				return "—"
 			}
-			return strconv.FormatFloat(*h, 'f', -1, 64)
+			return strconv.FormatFloat(minToHours(*m), 'f', -1, 64)
 		}
-		if f(v) != f(cur.Remaining) {
-			change("Остаток, ч", f(cur.Remaining), f(v))
-			next.Remaining = v
+		if optInt(v) != optInt(cur.ExplicitMin) {
+			change("Остаток, ч", f(cur.ExplicitMin), f(v))
+			next.ExplicitMin = v
 		}
 	}
 	if p.Value != nil {
@@ -1354,6 +1376,17 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			next.SprintID = want
 		}
 	}
+	// Закрытый спринт — история: его состав и оценки задач в нём не меняют.
+	if cur.SprintState == "closed" {
+		switch {
+		case optID(next.SprintID) != optID(cur.SprintID):
+			return invalid("задача %s — в закрытом спринте «%s»: его состав — история, из него задачу не переносят", cur.Handle(), cur.SprintName)
+		case next.Project != cur.Project:
+			return invalid("задача %s — в закрытом спринте «%s»: в другой проект её не переносят", cur.Handle(), cur.SprintName)
+		case optInt(next.Points) != optInt(cur.Points):
+			return invalid("задача %s — в закрытом спринте «%s»: её оценку в SP не меняют, иначе поплывёт история спринта", cur.Handle(), cur.SprintName)
+		}
+	}
 	curSt := curWF.Status(cur.Status)
 	if curSt == nil { // статус не из своего процесса — так быть не должно, но не падаем
 		curSt = &WStatus{Key: cur.Status, Label: cur.Status, Category: cur.Category}
@@ -1430,10 +1463,10 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			doneAt = next.DoneAt
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
-			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining=? WHERE id=?`,
+			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=? WHERE id=?`,
 			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
-			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.Remaining, id); err != nil {
+			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.ExplicitMin, id); err != nil {
 			return err
 		}
 		if typeChanged {

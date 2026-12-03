@@ -371,6 +371,17 @@ var migrations = []migration{
 		created_at TEXT NOT NULL
 	);
 	CREATE INDEX worklogs_task ON worklogs(task_id, day);`},
+
+	// №9: остаток — целыми минутами, и запись журнала помнит, на сколько
+	// уменьшила остаток: удаление возвращает ровно это, без дрейфа округлений.
+	// Прежние значения в часах округляются до минут; прежним записям дельта —
+	// их минуты (так они и возвращались до сих пор).
+	{sql: `ALTER TABLE tasks ADD COLUMN remaining_min INTEGER
+		CHECK (remaining_min IS NULL OR remaining_min BETWEEN 0 AND 600000);
+	UPDATE tasks SET remaining_min = MIN(600000, CAST(round(remaining * 60) AS INTEGER)) WHERE remaining IS NOT NULL;
+	ALTER TABLE tasks DROP COLUMN remaining;
+	ALTER TABLE worklogs ADD COLUMN delta_min INTEGER;
+	UPDATE worklogs SET delta_min = minutes;`},
 }
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не
