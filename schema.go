@@ -591,7 +591,7 @@ var migrations = []migration{
 	{sql: `ALTER TABLE entry_revisions ADD COLUMN purged_at TEXT;
 	ALTER TABLE entry_revisions ADD COLUMN purged_by TEXT;
 	CREATE TRIGGER entry_revisions_frozen BEFORE UPDATE ON entry_revisions
-		WHEN NOT (OLD.purged_at IS NULL AND NEW.purged_at IS NOT NULL AND NEW.purged_by <> '' AND NEW.text = ''
+		WHEN NOT (OLD.purged_at IS NULL AND NEW.purged_at IS NOT NULL AND NEW.purged_by IS NOT NULL AND NEW.purged_by <> '' AND NEW.text = ''
 			AND NEW.id = OLD.id AND NEW.entry_id = OLD.entry_id AND NEW.author = OLD.author
 			AND NEW.at = OLD.at AND NEW.action = OLD.action) BEGIN
 		SELECT RAISE(ABORT, 'история комментария не меняется — стереть её навсегда может только владелец');

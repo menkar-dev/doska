@@ -43,7 +43,10 @@ type BackupStatus struct {
 	Size  int64  `json:"size,omitempty"`
 	Kept  int    `json:"kept"`
 	// AttachFiles — файлов вложений рядом со снимком (каталог taskboard-….files).
-	AttachFiles *int   `json:"attach_files,omitempty"`
+	AttachFiles *int `json:"attach_files,omitempty"`
+	// AttachError — база снята, а вложения к ней не легли: снимок годен, но
+	// без своих файлов (их держит живой каталог). OK при этом false.
+	AttachError string `json:"attach_error,omitempty"`
 	LastOK      string `json:"last_ok,omitempty"`
 }
 
@@ -149,6 +152,11 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 	if written {
 		var removed int
 		removed, err = b.rotate(s)
+		if err == nil && s.AttachError != "" {
+			// База цела — ротация и last_ok идут своим чередом; ошибка
+			// вложений — в статус и /healthz (degraded), а не повод копить снимки.
+			err = errors.New(s.AttachError)
+		}
 		files := ""
 		if s.AttachFiles != nil {
 			files = fmt.Sprintf(", файлов вложений %d", *s.AttachFiles)
@@ -242,7 +250,8 @@ func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) er
 		// растёт, а снимок восстанавливается вместе со своими файлами.
 		files, missing, err := f.linkSnapshot(ctx, filepath.Join(b.dir, name), filepath.Join(b.dir, filesDir(name)))
 		if err != nil {
-			return fmt.Errorf("вложения к снимку: %w", err)
+			s.AttachError = "вложения к снимку: " + err.Error()
+			return nil
 		}
 		if len(missing) > 0 {
 			log.Printf("резервная копия %s: в каталоге вложений нет %d файлов, на которые ссылается база: %s", name, len(missing), strings.Join(missing, ", "))

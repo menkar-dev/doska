@@ -66,7 +66,17 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	if st.Files != nil {
 		mcpMax = st.Files.Max*4/3 + 1<<20
 	}
-	mux.Handle("/mcp", http.MaxBytesHandler(mcpHandler(st), mcpMax))
+	mcpH := http.MaxBytesHandler(mcpHandler(st), mcpMax)
+	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
+		// attach_file несёт файл в теле: срок чтения — как у загрузки по REST,
+		// а не общие 30 с сервера, рассчитанные на JSON.
+		if r.Method == http.MethodPost {
+			rc := http.NewResponseController(w)
+			rc.SetReadDeadline(time.Now().Add(uploadTimeout))
+			rc.SetWriteDeadline(time.Now().Add(uploadTimeout + time.Minute))
+		}
+		mcpH.ServeHTTP(w, r)
+	})
 	// /healthz открыт всем, поэтому говорит только «ok» или «degraded» (последняя
 	// резервная копия не удалась; код ответа от этого не зависит — перезапуск
 	// контейнера копию не починит). Подробности — в /api/summary, за токеном.

@@ -101,7 +101,7 @@ func (s *Store) mentionTx(tx *sql.Tx, taskID, entryID int64, author, text, prev 
 	return nil
 }
 
-// serviceNames — служебные подписи, не адресаты.
+// serviceNames — служебные подписи, не адресаты и не наблюдатели.
 var serviceNames = map[string]bool{"api": true, "неизвестно": true}
 
 // knownIdentity — владелец или имя, которое уже встречается на доске.
@@ -270,6 +270,9 @@ func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([
 	who = normAssignee(who)
 	if who == "" {
 		return nil, invalid("кто следит: нужен author")
+	}
+	if serviceNames[who] {
+		return nil, invalid("«%s» — служебная подпись, а не человек или агент: следить от её имени нельзя", who)
 	}
 	if utf8.RuneCountInString(who) > 64 {
 		return nil, invalid("имя длиннее 64 символов")

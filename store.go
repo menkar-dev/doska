@@ -213,7 +213,9 @@ type Store struct {
 // куда положить проверенный снимок базы перед миграцией схемы (пусто — без
 // снимка: тесты и :memory:).
 func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...string) (*Store, error) {
-	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	// secure_delete: стёртое (история комментария, удалённые записи) затирается
+	// нулями в файле базы, а не лежит в свободных страницах до перезаписи.
+	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=secure_delete(1)"
 	if path != ":memory:" {
 		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	}
