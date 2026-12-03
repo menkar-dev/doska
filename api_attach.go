@@ -6,7 +6,11 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 )
+
+// uploadTimeout — сколько ждать тело одной загрузки.
+const uploadTimeout = 10 * time.Minute
 
 // Вложения по REST (Э3.1):
 //
@@ -56,6 +60,11 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	if a.store.Files != nil {
 		r.Body = http.MaxBytesReader(w, r.Body, a.store.Files.Max+1)
 	}
+	// Общий ReadTimeout сервера (30 с) рассчитан на JSON; файл на медленном
+	// канале идёт дольше — только этому запросу граница отодвигается.
+	rc := http.NewResponseController(w)
+	rc.SetReadDeadline(time.Now().Add(uploadTimeout))
+	rc.SetWriteDeadline(time.Now().Add(uploadTimeout + time.Minute))
 	at, err := a.store.Attach(r.Context(), id, name, r.URL.Query().Get("author"), r.Body)
 	reply(w, http.StatusCreated, at, err)
 }

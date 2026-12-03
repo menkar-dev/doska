@@ -26,6 +26,8 @@ import (
 type Files struct {
 	Dir string
 	Max int64 // байт на файл
+	// Total — предел на все вложения вместе (разные файлы), байт; 0 — без предела.
+	Total int64
 	// Keep — сколько хранить файл, на который больше нет строк: не меньше
 	// срока резервных копий, иначе восстановленная база не нашла бы файлов.
 	Keep time.Duration
@@ -116,10 +118,10 @@ func checkFileName(v string) (string, error) {
 
 // put кладёт содержимое в каталог и возвращает хэш, размер и тип. Читает не
 // больше Max+1 байт: больше — отказ, файл не остаётся.
-func (f *Files) put(r io.Reader) (sum string, size int64, mime string, err error) {
+func (f *Files) put(r io.Reader) (sum string, size int64, mime string, existed bool, err error) {
 	tmp, err := os.CreateTemp(f.Dir, ".upload-*")
 	if err != nil {
-		return "", 0, "", err
+		return "", 0, "", false, err
 	}
 	defer os.Remove(tmp.Name()) // после rename — no-op
 	h := sha256.New()
@@ -135,7 +137,7 @@ func (f *Files) put(r io.Reader) (sum string, size int64, mime string, err error
 			h.Write(buf[:n])
 			if _, err := tmp.Write(buf[:n]); err != nil {
 				tmp.Close()
-				return "", 0, "", err
+				return "", 0, "", false, err
 			}
 			size += int64(n)
 		}
@@ -144,27 +146,30 @@ func (f *Files) put(r io.Reader) (sum string, size int64, mime string, err error
 		}
 		if rerr != nil {
 			tmp.Close()
-			return "", 0, "", invalid("файл не дочитан: %v", rerr)
+			return "", 0, "", false, invalid("файл не дочитан: %v", rerr)
 		}
 	}
 	if err := tmp.Close(); err != nil {
-		return "", 0, "", err
+		return "", 0, "", false, err
 	}
 	if size > f.Max {
-		return "", 0, "", invalid("файл больше %s", humanSize(f.Max))
+		return "", 0, "", false, invalid("файл больше %s", humanSize(f.Max))
 	}
 	if size == 0 {
-		return "", 0, "", invalid("пустой файл")
+		return "", 0, "", false, invalid("пустой файл")
 	}
 	sum = hex.EncodeToString(h.Sum(nil))
+	if _, err := os.Stat(filepath.Join(f.Dir, sum)); err == nil {
+		existed = true
+	}
 	if err := os.Rename(tmp.Name(), filepath.Join(f.Dir, sum)); err != nil {
-		return "", 0, "", err
+		return "", 0, "", false, err
 	}
 	mime = http.DetectContentType(head)
 	if i := strings.IndexByte(mime, ';'); i > 0 && !strings.HasPrefix(mime, "text/") {
 		mime = mime[:i]
 	}
-	return sum, size, mime, nil
+	return sum, size, mime, existed, nil
 }
 
 func humanSize(n int64) string {
@@ -208,7 +213,7 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 	if err := projectWritable(s.db, t.Project); err != nil {
 		return nil, err
 	}
-	sum, size, mime, err := s.Files.put(r)
+	sum, size, mime, existed, err := s.Files.put(r)
 	if err != nil {
 		return nil, err
 	}
@@ -216,6 +221,15 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		if err := projectWritableTask(tx, taskID); err != nil {
 			return err
+		}
+		if s.Files.Total > 0 && !existed {
+			var used int64
+			if err := tx.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM attachments WHERE sha256 <> ? GROUP BY sha256)`, sum).Scan(&used); err != nil {
+				return err
+			}
+			if used+size > s.Files.Total {
+				return invalid("место под вложения кончилось: занято %s из %s (ATTACH_TOTAL_MB) — удалите ненужные", humanSize(used), humanSize(s.Files.Total))
+			}
 		}
 		var n int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM attachments WHERE task_id = ?`, taskID).Scan(&n); err != nil {
@@ -236,12 +250,25 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 		return s.logTx(tx, taskID, "event", author, fmt.Sprintf("Вложение: «%s» (%s)", name, humanSize(size)))
 	})
 	if err != nil {
+		if !existed {
+			s.dropUnused(sum) // наш новый файл без строки — не ждать уборки
+		}
 		return nil, err
 	}
 	return s.Attachment(ctx, id)
 }
 
 const attachPerTask = 100
+
+// dropUnused — удалить файл, если на него нет строки (отказ после записи файла).
+func (s *Store) dropUnused(sum string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n int
+	if s.db.QueryRow(`SELECT COUNT(*) FROM attachments WHERE sha256 = ?`, sum).Scan(&n) == nil && n == 0 {
+		os.Remove(filepath.Join(s.Files.Dir, sum))
+	}
+}
 
 // projectWritableTask — проект задачи не в архиве (внутри транзакции).
 func projectWritableTask(tx *sql.Tx, taskID int64) error {
