@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -15,10 +14,28 @@ import (
 //
 // Оценка в часах — tasks.hours (estimate_hours). Журнал работ — worklogs:
 // кто, сколько минут, за какой день и что сделал. Потрачено — сумма журнала.
-// Остаток — tasks.remaining, если его задали явно; иначе оценка минус
-// потрачено (не меньше нуля). Списание уменьшает остаток на списанное (или
-// ставит указанный), удаление записи — возвращает. Задачи архивного проекта
-// только для чтения: списывать на них нельзя.
+// Остаток хранится целыми минутами (tasks.remaining_min), если задан явно;
+// иначе он равен оценке минус потрачено (не меньше нуля). Списание уменьшает
+// остаток (или ставит указанный), а запись помнит, на сколько именно остаток
+// изменился (delta_min): удаление возвращает ровно это — без дрейфа
+// округлений и с учётом того, что ниже нуля остаток не опускается.
+// Задачи архивного проекта только для чтения: списывать на них нельзя.
+
+// maxHours — потолок оценки и остатка: больше — опечатка, а бесконечность
+// не пережила бы JSON.
+const maxHours = 10000
+
+func checkHours(what string, h float64) error {
+	if !(h >= 0 && h <= maxHours) {
+		return invalid("%s %v ч: от 0 до %d", what, h, maxHours)
+	}
+	return nil
+}
+
+// hoursToMin — часы в целые минуты.
+func hoursToMin(h float64) int { return int(math.Round(h * 60)) }
+
+func minToHours(m int) float64 { return round2(float64(m) / 60) }
 
 // Worklog — запись журнала работ.
 type Worklog struct {
@@ -30,12 +47,12 @@ type Worklog struct {
 	Day       string  `json:"day"`
 	Comment   string  `json:"comment,omitempty"`
 	CreatedAt string  `json:"created_at"`
+	// Delta — на сколько минут запись уменьшила остаток; nil — остатка не было.
+	Delta *int `json:"-"`
 }
 
 // Единицы — от длинных к коротким: иначе «мин» разобралось бы как «м» и «ин».
-var (
-	reDurPart = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(часов|часа|час|ч|дн|д|мин|м|min|h|m|d)?`)
-)
+var reDurPart = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(часов|часа|час|ч|дн|д|мин|м|min|h|m|d)?`)
 
 // parseDuration — «1h 30m», «1ч30м», «90m», «1.5h», «1,5» (часы), «1d» (8 ч) → минуты.
 func parseDuration(s string) (int, error) {
@@ -64,18 +81,21 @@ func parseDuration(s string) (int, error) {
 	if strings.TrimSpace(rest) != "" {
 		return 0, invalid("время %q: ожидается вроде 1h 30m, 45m, 1.5h, 2ч или 1d (8 ч)", s)
 	}
-	min := int(math.Round(total))
-	if min <= 0 {
-		return 0, invalid("время %q: больше нуля", s)
-	}
-	if min > 24*60 {
+	if !(total < 24*60+1) {
 		return 0, invalid("время %q: одной записью не больше 24 ч — разбейте по дням", s)
 	}
-	return min, nil
+	mins := int(math.Round(total))
+	if mins < 1 {
+		return 0, invalid("время %q: не меньше минуты", s)
+	}
+	if mins > 24*60 {
+		return 0, invalid("время %q: одной записью не больше 24 ч — разбейте по дням", s)
+	}
+	return mins, nil
 }
 
-func fmtMinutes(min int) string {
-	h, m := min/60, min%60
+func fmtMinutes(mins int) string {
+	h, m := mins/60, mins%60
 	switch {
 	case h == 0:
 		return fmt.Sprintf("%d мин", m)
@@ -85,29 +105,36 @@ func fmtMinutes(min int) string {
 	return fmt.Sprintf("%d ч %d мин", h, m)
 }
 
-func fmtHours(h float64) string {
-	return fmtMinutes(int(math.Round(h * 60)))
-}
+func fmtHours(h float64) string { return fmtMinutes(hoursToMin(h)) }
 
 func round2(h float64) float64 { return math.Round(h*100) / 100 }
 
 // TimePct — доля потраченного: от потрачено+осталось, а без остатка — от оценки.
 func (t *Task) TimePct() int {
-	total := 0.0
+	total := 0
 	switch {
-	case t.RemainingHours != nil:
-		total = t.Spent + *t.RemainingHours
+	case t.RemainingMin != nil:
+		total = t.SpentMin + *t.RemainingMin
 	case t.Hours != nil:
-		total = *t.Hours
+		total = hoursToMin(*t.Hours)
 	}
 	if total <= 0 {
 		return 0
 	}
-	return int(math.Min(100, t.Spent*100/total))
+	return min(100, t.SpentMin*100/total)
 }
 
 // TimeOver — потрачено больше оценки.
-func (t *Task) TimeOver() bool { return t.Hours != nil && t.Spent > *t.Hours }
+func (t *Task) TimeOver() bool { return t.Hours != nil && t.SpentMin > hoursToMin(*t.Hours) }
+
+// ExplicitRemaining — явно заданный остаток в часах (для формы правки).
+func (t *Task) ExplicitRemaining() *float64 {
+	if t.ExplicitMin == nil {
+		return nil
+	}
+	h := minToHours(*t.ExplicitMin)
+	return &h
+}
 
 // LogWorkInput — списание времени.
 type LogWorkInput struct {
@@ -119,13 +146,13 @@ type LogWorkInput struct {
 	Author    string   `json:"author"`
 }
 
-// effectiveRemaining — остаток задачи: явный или оценка минус потрачено.
-func effectiveRemaining(t *Task) *float64 {
-	if t.Remaining != nil {
-		return t.Remaining
+// remainingMin — остаток задачи в минутах: явный или оценка минус потрачено.
+func remainingMin(explicit *int, hours *float64, spent int) *int {
+	if explicit != nil {
+		return explicit
 	}
-	if t.Hours != nil {
-		r := round2(math.Max(0, *t.Hours-t.Spent))
+	if hours != nil {
+		r := max(0, hoursToMin(*hours)-spent)
 		return &r
 	}
 	return nil
@@ -133,18 +160,20 @@ func effectiveRemaining(t *Task) *float64 {
 
 func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklog, error) {
 	author := authorOr(in.Author)
-	var min int
+	var mins int
 	var err error
 	switch {
 	case strings.TrimSpace(in.Time) != "" && in.Hours != 0:
 		return nil, invalid("укажите что-то одно: time или hours")
 	case strings.TrimSpace(in.Time) != "":
-		min, err = parseDuration(in.Time)
+		mins, err = parseDuration(in.Time)
 	default:
-		if in.Hours <= 0 || in.Hours > 24 {
+		if !(in.Hours > 0 && in.Hours <= 24) {
 			return nil, invalid("часы %v: больше нуля и не больше 24 одной записью", in.Hours)
 		}
-		min = int(math.Round(in.Hours * 60))
+		if mins = hoursToMin(in.Hours); mins < 1 {
+			return nil, invalid("часы %v: меньше минуты — журнал работ считает минутами", in.Hours)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -163,8 +192,13 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 	if len(comment) > 4000 {
 		return nil, invalid("комментарий к списанию длиннее 4000 байт")
 	}
-	if in.Remaining != nil && *in.Remaining < 0 {
-		return nil, invalid("остаток %v ч: не меньше нуля", *in.Remaining)
+	var want *int
+	if in.Remaining != nil {
+		if err := checkHours("остаток", *in.Remaining); err != nil {
+			return nil, err
+		}
+		m := hoursToMin(*in.Remaining)
+		want = &m
 	}
 	var wid int64
 	err = s.write(ctx, func(tx *sql.Tx) error {
@@ -175,31 +209,32 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 		if t.ProjectArchived {
 			return invalid("проект %q в архиве: задача %s только для чтения, время на неё не списывают", t.Project, t.Handle())
 		}
-		before := effectiveRemaining(t)
-		var after *float64
-		switch {
-		case in.Remaining != nil:
-			v := round2(*in.Remaining)
-			after = &v
-		case before != nil:
-			v := round2(math.Max(0, *before-float64(min)/60))
+		before := t.RemainingMin // явный или от оценки
+		after := want
+		if after == nil && before != nil {
+			v := max(0, *before-mins)
 			after = &v
 		}
-		res, err := tx.Exec(`INSERT INTO worklogs(task_id, author, minutes, day, comment, created_at) VALUES (?,?,?,?,?,?)`,
-			id, author, min, day, comment, s.stamp())
+		var delta *int
+		if before != nil && after != nil {
+			d := *before - *after
+			delta = &d
+		}
+		res, err := tx.Exec(`INSERT INTO worklogs(task_id, author, minutes, day, comment, created_at, delta_min) VALUES (?,?,?,?,?,?,?)`,
+			id, author, mins, day, comment, s.stamp(), delta)
 		if err != nil {
 			return err
 		}
 		wid, _ = res.LastInsertId()
-		if _, err := tx.Exec(`UPDATE tasks SET remaining = ?, updated_at = ? WHERE id = ?`, after, s.stamp(), id); err != nil {
+		if _, err := tx.Exec(`UPDATE tasks SET remaining_min = ?, updated_at = ? WHERE id = ?`, after, s.stamp(), id); err != nil {
 			return err
 		}
-		msg := "Списано " + fmtMinutes(min)
+		msg := "Списано " + fmtMinutes(mins)
 		if day != s.today() {
 			msg += " за " + day
 		}
 		if after != nil {
-			msg += "; остаток " + fmtHours(*after)
+			msg += "; остаток " + fmtMinutes(*after)
 		}
 		if comment != "" {
 			msg += ": " + comment
@@ -224,7 +259,7 @@ func (s *Store) worklog(ctx context.Context, id int64) (*Worklog, error) {
 }
 
 func (s *Store) scanWorklogs(q querier, where string, args ...any) ([]*Worklog, error) {
-	rows, err := q.Query(`SELECT id, task_id, author, minutes, day, comment, created_at FROM worklogs WHERE `+where+` ORDER BY day DESC, id DESC`, args...)
+	rows, err := q.Query(`SELECT id, task_id, author, minutes, day, comment, created_at, delta_min FROM worklogs WHERE `+where+` ORDER BY day DESC, id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -232,10 +267,15 @@ func (s *Store) scanWorklogs(q querier, where string, args ...any) ([]*Worklog, 
 	out := []*Worklog{}
 	for rows.Next() {
 		var w Worklog
-		if err := rows.Scan(&w.ID, &w.TaskID, &w.Author, &w.Minutes, &w.Day, &w.Comment, &w.CreatedAt); err != nil {
+		var d sql.NullInt64
+		if err := rows.Scan(&w.ID, &w.TaskID, &w.Author, &w.Minutes, &w.Day, &w.Comment, &w.CreatedAt, &d); err != nil {
 			return nil, err
 		}
-		w.Hours = round2(float64(w.Minutes) / 60)
+		if d.Valid {
+			v := int(d.Int64)
+			w.Delta = &v
+		}
+		w.Hours = minToHours(w.Minutes)
 		out = append(out, &w)
 	}
 	return out, rows.Err()
@@ -249,17 +289,22 @@ func (s *Store) Worklogs(ctx context.Context, id int64) ([]*Worklog, error) {
 	return s.scanWorklogs(s.db, `task_id = ?`, id)
 }
 
-// DeleteWorklog удаляет запись и возвращает её время в остаток (если остаток задан).
-func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string) error {
+// DeleteWorklog удаляет запись и возвращает в явный остаток ровно то, на что
+// она его уменьшила. anyAuthor — владелец в интерфейсе, удаляет любую запись;
+// иначе (по токену: агент, скрипт) — только записи с тем же автором.
+func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, anyAuthor bool) error {
 	author = authorOr(author)
 	return s.write(ctx, func(tx *sql.Tx) error {
-		var w Worklog
-		err := tx.QueryRow(`SELECT id, task_id, author, minutes, day FROM worklogs WHERE id = ?`, wid).Scan(&w.ID, &w.TaskID, &w.Author, &w.Minutes, &w.Day)
-		if errors.Is(err, sql.ErrNoRows) {
-			return notFound("запись журнала работ #%d", wid)
-		}
+		ws, err := s.scanWorklogs(tx, `id = ?`, wid)
 		if err != nil {
 			return err
+		}
+		if len(ws) == 0 {
+			return notFound("запись журнала работ #%d", wid)
+		}
+		w := ws[0]
+		if !anyAuthor && w.Author != author {
+			return fmt.Errorf("%w: запись #%d списал %q — удалить её может он сам или владелец в интерфейсе", ErrForbidden, wid, w.Author)
 		}
 		t, err := getTx(tx, w.TaskID)
 		if err != nil {
@@ -268,20 +313,20 @@ func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string) err
 		if t.ProjectArchived {
 			return invalid("проект %q в архиве: журнал работ задачи %s только для чтения", t.Project, t.Handle())
 		}
-		var after *float64
-		if t.Remaining != nil {
-			v := round2(*t.Remaining + float64(w.Minutes)/60)
+		after := t.ExplicitMin
+		if after != nil && w.Delta != nil {
+			v := max(0, *after+*w.Delta)
 			after = &v
 		}
 		if _, err := tx.Exec(`DELETE FROM worklogs WHERE id = ?`, wid); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`UPDATE tasks SET remaining = ?, updated_at = ? WHERE id = ?`, after, s.stamp(), w.TaskID); err != nil {
+		if _, err := tx.Exec(`UPDATE tasks SET remaining_min = ?, updated_at = ? WHERE id = ?`, after, s.stamp(), w.TaskID); err != nil {
 			return err
 		}
 		msg := fmt.Sprintf("Удалена запись журнала работ: %s за %s (%s)", fmtMinutes(w.Minutes), w.Day, w.Author)
 		if after != nil {
-			msg += "; остаток " + fmtHours(*after)
+			msg += "; остаток " + fmtMinutes(*after)
 		}
 		return s.logTx(tx, w.TaskID, "event", author, msg)
 	})

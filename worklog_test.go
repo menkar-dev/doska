@@ -76,22 +76,24 @@ func TestWorklogAndRemaining(t *testing.T) {
 	if len(ws) != 3 || ws[0].Day != "2026-12-03" || ws[2].Day != "2026-12-01" {
 		t.Fatalf("журнал работ: %+v", ws)
 	}
-	must(t, s.DeleteWorklog(ctx, ws[0].ID, "владелец"))
-	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 4 || tk.Spent != 3.5 || !logHas(t, s, id, "Удалена запись журнала работ: 4 ч") {
+	// Запись в 4 ч упёрлась в ноль и уменьшила остаток только на 1 ч —
+	// удаление возвращает ровно 1 ч, а не 4.
+	must(t, s.DeleteWorklog(ctx, ws[0].ID, "владелец", true))
+	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 || !logHas(t, s, id, "Удалена запись журнала работ: 4 ч за 2026-12-03 (claude-test); остаток 1 ч") {
 		t.Fatalf("удаление записи: %+v", tk)
 	}
 	// Остаток вручную и снятие: снова от оценки.
 	if _, err := s.Update(ctx, id, Patch{Remaining: ptrF(2.5), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if !logHas(t, s, id, "Остаток, ч: 4 → 2.5") {
+	if !logHas(t, s, id, "Остаток, ч: 1 → 2.5") {
 		t.Fatal("ручной остаток не в журнале")
 	}
 	var p Patch
 	if err := json.Unmarshal([]byte(`{"remaining_hours":"","author":"test"}`), &p); err != nil {
 		t.Fatal(err)
 	}
-	if tk, err := s.Update(ctx, id, p); err != nil || tk.Remaining != nil || *tk.RemainingHours != 4.5 {
+	if tk, err := s.Update(ctx, id, p); err != nil || tk.ExplicitMin != nil || *tk.RemainingHours != 4.5 {
 		t.Fatalf("снятие остатка: %v %+v", err, tk)
 	}
 	// Без оценки: остатка нет, потраченное копится.
@@ -113,7 +115,7 @@ func TestWorklogAndRemaining(t *testing.T) {
 	if _, err := s.LogWork(ctx, id, LogWorkInput{Time: "1h", Author: "claude-test"}); err == nil {
 		t.Fatal("списание в архивном проекте")
 	}
-	if err := s.DeleteWorklog(ctx, ws[0].ID, "test"); err == nil {
+	if err := s.DeleteWorklog(ctx, ws[0].ID, "test", true); err == nil {
 		t.Fatal("удаление записи в архивном проекте")
 	}
 }

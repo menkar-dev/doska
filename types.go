@@ -175,8 +175,12 @@ func resolveRef(q querier, ref string) (int64, error) {
 	if m == nil {
 		return 0, invalid("ссылка на задачу %q: нужен номер (12) или ключ (TSK-12)", ref)
 	}
-	key := strings.ToUpper(m[1]) + "-" + m[2]
-	seq, _ := strconv.ParseInt(m[2], 10, 64)
+	// Ключ собирается из разобранного числа: TSK-012 — это TSK-12.
+	seq, perr := strconv.ParseInt(m[2], 10, 64)
+	if perr != nil || seq <= 0 {
+		return 0, invalid("ключ %q: номер после дефиса — положительное число", ref)
+	}
+	key := strings.ToUpper(m[1]) + "-" + strconv.FormatInt(seq, 10)
 	var id int64
 	err := q.QueryRow(`SELECT t.id FROM tasks t JOIN projects p ON p.key = t.project
 		WHERE p.prefix = ? AND t.seq = ?`, strings.ToUpper(m[1]), seq).Scan(&id)

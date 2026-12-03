@@ -157,18 +157,94 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if _, err := s.CompleteSprint(ctx, s3.ID, CompleteInput{MoveTo: "next", Author: "test"}); err == nil {
 		t.Fatal("next без запланированных")
 	}
-	if _, err := s.ArchiveProject(ctx, "other", true, "test"); err != nil {
+	// Пока спринт идёт, проект не архивируют: в архиве его было бы не завершить.
+	if _, err := s.ArchiveProject(ctx, "other", true, "test"); err == nil || !strings.Contains(err.Error(), "идёт спринт «Чужой 2»") {
+		t.Fatalf("архив с идущим спринтом: %v", err)
+	}
+	s4 := mkSprint(t, s, "other", "Чужой 3", 0)
+	if _, err := s.CompleteSprint(ctx, s3.ID, CompleteInput{MoveTo: "backlog", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CompleteSprint(ctx, s3.ID, CompleteInput{MoveTo: "backlog", Author: "test"}); err == nil {
-		t.Fatal("завершение в архивном проекте")
+	if _, err := s.ArchiveProject(ctx, "other", true, "test"); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := s.CreateSprint(ctx, "other", SprintInput{Author: "test"}); err == nil {
 		t.Fatal("спринт в архивном проекте")
 	}
-	if _, err := s.Update(ctx, a, Patch{Sprint: ptr(""), Author: "test"}); err == nil {
-		t.Fatal("задачу архивного проекта убрали из спринта")
+	if _, err := s.UpdateSprint(ctx, s4.ID, SprintInput{Goal: ptr("x"), Author: "test"}); err == nil {
+		t.Fatal("правка спринта архивного проекта")
 	}
+	if _, err := s.Update(ctx, a, Patch{Sprint: ptr("Чужой 3"), Author: "test"}); err == nil {
+		t.Fatal("задачу архивного проекта добавили в спринт")
+	}
+}
+
+// Закрытый спринт — история: со стороны задачи его не меняют.
+func TestClosedSprintIsHistory(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	if _, err := s.CreateProject(ctx, ProjectInput{Key: "other", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	sp := mkSprint(t, s, "infra", "С1", 0)
+	nx := mkSprint(t, s, "infra", "С2", 0)
+	done := mk(t, s, "сделана", func(n *NewTask) { n.Project = "infra"; n.Sprint = "С1"; n.Points = ptrInt(3) })
+	tail := mk(t, s, "хвост", func(n *NewTask) { n.Project = "infra"; n.Sprint = "С1" })
+	must(t, errOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})))
+	setStatus(t, s, done, "done")
+	must(t, errOnly(s.CompleteSprint(ctx, sp.ID, CompleteInput{MoveTo: "next", Author: "test"})))
+	if tk, _ := s.Get(ctx, tail); tk.SprintName != "С2" {
+		t.Fatalf("хвост: %+v", tk)
+	}
+	for name, p := range map[string]Patch{
+		"из закрытого в бэклог":    {Sprint: ptr("")},
+		"из закрытого в следующий": {Sprint: ptr(itoa(nx.ID))},
+		"в другой проект":          {Project: ptr("other")},
+		"оценка в SP":              {Points: ptrInt(5)},
+	} {
+		p.Author = "test"
+		if _, err := s.Update(ctx, done, p); err == nil || !strings.Contains(err.Error(), "закрытом спринте «С1»") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Остальное — можно: заголовок, комментарий, статус по переходам.
+	if _, err := s.Update(ctx, done, Patch{Title: ptr("сделана (уточнено)"), Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if sp2, _ := s.Sprint(ctx, sp.ID); sp2.Points != 3 {
+		t.Fatalf("SP закрытого спринта: %+v", sp2)
+	}
+}
+
+// Имена-выборы зарезервированы; имя по умолчанию — первое свободное.
+func TestReservedNamesAndDefaultSprintName(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	for _, n := range []string{"backlog", "Next", "new", "none", "-", "active", "#5", "12"} {
+		if _, err := s.CreateSprint(ctx, "infra", SprintInput{Name: ptr(n), Author: "test"}); err == nil {
+			t.Errorf("спринт %q принят", n)
+		}
+		if _, err := s.CreateVersion(ctx, "infra", VersionInput{Name: ptr(n), Author: "test"}); err == nil {
+			t.Errorf("версия %q принята", n)
+		}
+	}
+	mkSprint(t, s, "infra", "Спринт 2", 0)
+	a, err := s.CreateSprint(ctx, "infra", SprintInput{Author: "test"})
+	if err != nil || a.Name != "Спринт 3" {
+		t.Fatalf("имя по умолчанию: %v %+v", err, a)
+	}
+	b, err := s.CreateSprint(ctx, "infra", SprintInput{Author: "test"})
+	if err != nil || b.Name != "Спринт 4" {
+		t.Fatalf("второе имя по умолчанию: %v %+v", err, b)
+	}
+	// Неизвестный ?project — страница, а не ошибка шаблона.
+	srv := newTestServer(t)
+	for _, path := range []string{"/sprints?project=nope", "/releases?project=nope"} {
+		if page := string(call(t, srv, "GET", path, nil, 200)); !strings.Contains(page, "Проекта «nope» нет") {
+			t.Errorf("%s: нет сообщения о неизвестном проекте", path)
+		}
+	}
+	call(t, srv, "GET", "/?project=nope&sprint=active", nil, 404)
 }
 
 func errOnly(_ any, err error) error { return err }

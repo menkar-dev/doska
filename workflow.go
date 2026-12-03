@@ -448,7 +448,8 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) (*Project, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var name, color, prefix string
-		err := tx.QueryRow(`SELECT name, color, COALESCE(prefix, '') FROM projects WHERE key = ?`, key).Scan(&name, &color, &prefix)
+		var archived sql.NullString
+		err := tx.QueryRow(`SELECT name, color, COALESCE(prefix, ''), archived_at FROM projects WHERE key = ?`, key).Scan(&name, &color, &prefix, &archived)
 		if errors.Is(err, sql.ErrNoRows) {
 			return notFound("проект %q", key)
 		}
@@ -476,7 +477,13 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 				color = v
 			}
 		}
+		if in.Prefix != nil && strings.TrimSpace(*in.Prefix) == "" {
+			return invalid("пустой префикс ключей: у проекта он обязателен, текущий — %s", optStr(prefix))
+		}
 		if in.Prefix != nil && strings.ToUpper(strings.TrimSpace(*in.Prefix)) != prefix {
+			if archived.Valid {
+				return invalid("проект %q в архиве: префикс ключей не меняют — сначала верните проект из архива", key)
+			}
 			v, err := s.pickPrefix(tx, key, in.Prefix)
 			if err != nil {
 				return err
@@ -507,22 +514,32 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 }
 
 // pickPrefix — префикс для проекта key: заданный (проверенный и свободный)
-// или выведенный из ключа.
+// или выведенный из ключа. Занятым считается и префикс из истории ключей
+// (task_keys), кроме текущего префикса самого проекта: иначе прежний ключ
+// TSK-3 стал бы находить задачу другого проекта.
 func (s *Store) pickPrefix(tx *sql.Tx, key string, want *string) (string, error) {
-	rows, err := tx.Query(`SELECT prefix FROM projects WHERE prefix IS NOT NULL AND key <> ?`, key)
-	if err != nil {
-		return "", err
-	}
 	taken := map[string]bool{}
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			rows.Close()
+	retired := map[string]bool{}
+	for _, q := range []struct {
+		sql string
+		to  map[string]bool
+	}{
+		{`SELECT prefix FROM projects WHERE prefix IS NOT NULL AND key <> ?`, taken},
+		{`SELECT DISTINCT substr(k.key, 1, instr(k.key, '-') - 1) FROM task_keys k
+			WHERE substr(k.key, 1, instr(k.key, '-') - 1) IS NOT
+				(SELECT prefix FROM projects WHERE key = ?)`, retired},
+	} {
+		ps, err := stringList(tx, q.sql, key)
+		if err != nil {
 			return "", err
 		}
+		for _, p := range ps {
+			q.to[p] = true
+		}
+	}
+	for p := range retired {
 		taken[p] = true
 	}
-	rows.Close()
 	if want == nil || strings.TrimSpace(*want) == "" {
 		return derivePrefix(key, taken), nil
 	}
@@ -532,8 +549,10 @@ func (s *Store) pickPrefix(tx *sql.Tx, key string, want *string) (string, error)
 	}
 	if taken[v] {
 		var other string
-		tx.QueryRow(`SELECT key FROM projects WHERE prefix = ?`, v).Scan(&other)
-		return "", fmt.Errorf("%w: префикс %s уже у проекта %q", ErrConflict, v, other)
+		if tx.QueryRow(`SELECT key FROM projects WHERE prefix = ? AND key <> ?`, v, key).Scan(&other) == nil {
+			return "", fmt.Errorf("%w: префикс %s уже у проекта %q", ErrConflict, v, other)
+		}
+		return "", fmt.Errorf("%w: префикс %s уже был в ходу — прежние ключи %s-N ведут на старые задачи; выберите другой", ErrConflict, v, v)
 	}
 	return v, nil
 }
@@ -563,6 +582,11 @@ func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, au
 		}
 		if arch.Valid {
 			return nil
+		}
+		// Идущий спринт застрял бы: в архивном проекте его не завершить.
+		var active string
+		if tx.QueryRow(`SELECT name FROM sprints WHERE project = ? AND state = 'active'`, key).Scan(&active) == nil {
+			return invalid("в проекте %q идёт спринт «%s»: сначала завершите его (/sprints?project=%s или complete_sprint), потом архивируйте проект", key, active, key)
 		}
 		open, err := refsTx(tx, `t.project = ? AND st.category NOT IN ('done', 'cancelled')`, key)
 		if err != nil {

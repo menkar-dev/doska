@@ -137,11 +137,25 @@ func checkVersionName(v string) (string, error) {
 	if n := utf8.RuneCountInString(v); n > 60 {
 		return "", invalid("имя версии %d символов: не длиннее 60", n)
 	}
-	if _, err := strconv.ParseInt(v, 10, 64); err == nil {
+	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
 		// Иначе «3» в fix_version было бы не различить: номер версии или имя.
 		return "", invalid("имя версии %q — одни цифры: добавьте букву или точку (v3, 3.0)", v)
 	}
+	if reservedName(v) {
+		return "", invalid("имя версии %q зарезервировано: так в move_to и fix_version пишут выбор, а не версию", v)
+	}
 	return v, nil
+}
+
+// reservedName — слова, которыми в fix_version, sprint и move_to выбирают
+// действие («next», «backlog», …): версия или спринт с таким именем были бы
+// неотличимы от выбора.
+func reservedName(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "backlog", "next", "new", "none", "active", "-", "—", "0":
+		return true
+	}
+	return false
 }
 
 func optDate(p *string) (any, string, error) {
@@ -375,6 +389,9 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 				vid, err := resolveVersion(tx, v.Project, choice)
 				if err != nil {
 					return err
+				}
+				if vid == nil {
+					return invalid("move_to %q — не версия: снять версию — move_to=none, перенести — next или имя/номер невыпущенной версии", choice)
 				}
 				if target, err = versionTx(s, tx, *vid); err != nil {
 					return err

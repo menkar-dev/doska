@@ -11,7 +11,7 @@
 <section class="bar-row">
   <form class="filters" method="get" action="/sprints" data-autosubmit>
     <select name="project" aria-label="Проект">
-      {{range .Projects}}<option value="{{.Key}}" {{if eq .Key $.Project.Key}}selected{{end}}>{{.Name}}{{if .Archived}} (архив){{end}}</option>{{end}}
+      {{range .Projects}}<option value="{{.Key}}" {{if and $.Project (eq .Key $.Project.Key)}}selected{{end}}>{{.Name}}{{if .Archived}} (архив){{end}}</option>{{end}}
     </select>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
     <noscript><button>Показать</button></noscript>
@@ -19,7 +19,7 @@
   {{with .Active}}<a class="backlog-link" href="/?project={{$.Project.Key}}&amp;sprint=active">Доска спринта →</a>{{end}}
 </section>
 
-{{if not .Project}}<p class="muted">Проектов нет — заведите на странице «Проекты и процессы».</p>
+{{if not .Project}}<p class="muted">{{with $.Query.Get "project"}}Проекта «{{.}}» нет — выберите другой в списке выше.{{else}}Проектов нет — заведите на странице «Проекты и процессы».{{end}}</p>
 {{else}}
 {{$ro := .Project.Archived}}
 {{if $ro}}<p class="banner">Проект «{{.Project.Name}}» в архиве: спринты только для чтения.</p>{{end}}
