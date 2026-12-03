@@ -293,3 +293,108 @@ func TestMigrationV8RemainingToMinutes(t *testing.T) {
 		t.Fatalf("снимок перед миграцией: %v", snaps)
 	}
 }
+
+// Переоткрытая задача выходит из закрытого спринта и снова планируется;
+// отчёт закрытого спринта читает замороженный состав и не меняется.
+func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	c1 := mkSprint(t, s, "infra", "С1", 0)
+	c2 := mkSprint(t, s, "infra", "С2", 0)
+	in := func(n *NewTask) { n.Project = "infra"; n.Sprint = "С1" }
+	a := mk(t, s, "a", in, func(n *NewTask) { n.Points = ptrInt(3) })
+	b := mk(t, s, "b", in, func(n *NewTask) { n.Points = ptrInt(2) })
+	tail := mk(t, s, "хвост", in, func(n *NewTask) { n.Points = ptrInt(8) })
+	must(t, errOnly(s.StartSprint(ctx, c1.ID, SprintInput{Author: "test"})))
+	setStatus(t, s, a, "done")
+	setStatus(t, s, b, "done")
+	must(t, errOnly(s.CompleteSprint(ctx, c1.ID, CompleteInput{MoveTo: "backlog", Author: "test"})))
+	report := func() (int, int, int, []int64) {
+		t.Helper()
+		sp, err := s.Sprint(ctx, c1.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ts, _ := s.SprintTasks(ctx, c1.ID)
+		ids := []int64{}
+		for _, x := range ts {
+			ids = append(ids, x.ID)
+		}
+		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+		return sp.Tasks, sp.Points, sp.DonePoints, ids
+	}
+	n0, p0, d0, ids0 := report()
+	if n0 != 2 || p0 != 5 || d0 != 5 || len(ids0) != 2 {
+		t.Fatalf("отчёт при завершении: %d задач, %d/%d SP, %v", n0, d0, p0, ids0)
+	}
+	// Сделанную вручную не вынуть и SP не поменять.
+	for name, p := range map[string]Patch{"в бэклог": {Sprint: ptr("")}, "в С2": {Sprint: ptr("С2")}, "SP": {Points: ptrInt(1)}} {
+		p.Author = "test"
+		if _, err := s.Update(ctx, a, p); err == nil {
+			t.Errorf("сделанная, %s: принято", name)
+		}
+	}
+	// Переоткрыли — вынута с событием, планируется, SP меняются.
+	setStatus(t, s, a, "in_progress")
+	tk, _ := s.Get(ctx, a)
+	if tk.SprintID != nil || !logHas(t, s, a, "Спринт: вынута из закрытого спринта «С1» (переоткрыта)") {
+		t.Fatalf("переоткрытая: %+v", tk)
+	}
+	if _, err := s.Update(ctx, a, Patch{Sprint: ptr("С2"), Points: ptrInt(5), Author: "test"}); err != nil {
+		t.Fatalf("переоткрытую не спланировать: %v", err)
+	}
+	// Переоткрыть и сразу в спринт — одной правкой.
+	if tk, err := s.Update(ctx, b, Patch{Status: ptr("todo"), Sprint: ptr(itoa(c2.ID)), Author: "test"}); err != nil || tk.SprintName != "С2" {
+		t.Fatalf("переоткрыть сразу в С2: %v %+v", err, tk)
+	}
+	// Отчёт закрытого спринта не изменился; задачи видны в его составе.
+	if n, p, d, ids := report(); n != n0 || p != p0 || d != d0 || len(ids) != 2 || ids[0] != a || ids[1] != b {
+		t.Fatalf("отчёт поплыл: %d задач, %d/%d SP, %v", n, d, p, ids)
+	}
+	if sp, _ := s.Sprint(ctx, c2.ID); sp.Tasks != 2 || sp.Points != 7 {
+		t.Fatalf("С2: %+v", sp)
+	}
+	if tk, _ := s.Get(ctx, tail); tk.SprintID != nil {
+		t.Fatalf("хвост: %+v", tk)
+	}
+	// Burndown закрытого — тоже заморожен.
+	before, _ := s.Burndown(ctx, c1.ID)
+	setStatus(t, s, a, "done")
+	after, _ := s.Burndown(ctx, c1.ID)
+	if len(before) != len(after) || *before[0].Remaining != *after[0].Remaining {
+		t.Fatal("burndown закрытого изменился")
+	}
+}
+
+// Миграция №10: уже закрытые спринты замораживаются, незакрытые задачи в них вынимаются.
+func TestMigrationV9FreezesClosedSprints(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "v9.db")
+	db := migrateTo(t, path, 9)
+	mustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 4)`)
+	mustExec(t, db, `INSERT INTO sprints(id, project, name, state, created_at) VALUES (1, 'p', 'Старый', 'closed', 'x'), (2, 'p', 'Идёт', 'active', 'x')`)
+	mustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, points, sprint) VALUES
+		(1, 'сделана', 'done', 'p', 'ia', 'x', 'x', 1, 3, 1),
+		(2, 'переоткрыта раньше', 'todo', 'p', 'ib', 'x', 'x', 2, 2, 1),
+		(3, 'в идущем', 'todo', 'p', 'ic', 'x', 'x', 3, 1, 2)`)
+	db.Close()
+	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatalf("миграция v9 → v10: %v", err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	if tk, _ := s.Get(ctx, 2); tk.SprintID != nil {
+		t.Fatalf("незакрытая осталась в закрытом: %+v", tk)
+	}
+	if tk, _ := s.Get(ctx, 1); tk.SprintName != "Старый" {
+		t.Fatalf("сделанная: %+v", tk)
+	}
+	sp, _ := s.Sprint(ctx, 1)
+	if sp.Tasks != 2 || sp.Points != 5 || sp.DonePoints != 3 {
+		t.Fatalf("замороженный состав: %+v", sp)
+	}
+	if sp, _ := s.Sprint(ctx, 2); sp.Tasks != 1 {
+		t.Fatalf("идущий: %+v", sp)
+	}
+}

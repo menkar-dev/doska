@@ -869,12 +869,15 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	case strings.EqualFold(v, "active"):
 		where = append(where, "sp.state = 'active'")
 	default:
+		// Состав спринта: текущий по tasks.sprint и замороженный у закрытого
+		// (там и задачи, переоткрытые и вынутые после завершения).
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-			where = append(where, "t.sprint = ?")
-			args = append(args, n)
+			where = append(where, "(t.sprint = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))")
+			args = append(args, n, n)
 		} else {
-			where = append(where, "sp.name = ?")
-			args = append(args, v)
+			where = append(where, `(sp.name = ? OR t.id IN (SELECT m.task_id FROM sprint_tasks m JOIN sprints x ON x.id = m.sprint_id
+				WHERE x.name = ? AND x.project = t.project))`)
+			args = append(args, v, v)
 		}
 	}
 	if f.Project != "" {
@@ -1376,17 +1379,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			next.SprintID = want
 		}
 	}
-	// Закрытый спринт — история: его состав и оценки задач в нём не меняют.
-	if cur.SprintState == "closed" {
-		switch {
-		case optID(next.SprintID) != optID(cur.SprintID):
-			return invalid("задача %s — в закрытом спринте «%s»: его состав — история, из него задачу не переносят", cur.Handle(), cur.SprintName)
-		case next.Project != cur.Project:
-			return invalid("задача %s — в закрытом спринте «%s»: в другой проект её не переносят", cur.Handle(), cur.SprintName)
-		case optInt(next.Points) != optInt(cur.Points):
-			return invalid("задача %s — в закрытом спринте «%s»: её оценку в SP не меняют, иначе поплывёт история спринта", cur.Handle(), cur.SprintName)
-		}
-	}
+
 	curSt := curWF.Status(cur.Status)
 	if curSt == nil { // статус не из своего процесса — так быть не должно, но не падаем
 		curSt = &WStatus{Key: cur.Status, Label: cur.Status, Category: cur.Category}
@@ -1441,6 +1434,26 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			next.DoneAt = s.stamp()
 		case !isClosed(nextSt.Category):
 			next.DoneAt = ""
+		}
+	}
+	// Закрытый спринт — история: пока задача в нём сделана (или отменена),
+	// её из него не переносят и SP не меняют. Переоткрытая — вынимается из
+	// закрытого спринта и снова планируется; его отчёт читает замороженный
+	// состав (sprint_tasks) и не меняется.
+	if cur.SprintState == "closed" && isClosed(cur.Category) {
+		reopened := !isClosed(next.Category)
+		switch {
+		case reopened:
+			if optID(next.SprintID) == optID(cur.SprintID) {
+				next.SprintID = nil
+				events = append(events, "Спринт: вынута из закрытого спринта «"+cur.SprintName+"» (переоткрыта)")
+			}
+		case next.Project != cur.Project:
+			return invalid("задача %s — в закрытом спринте «%s»: в другой проект её не переносят", cur.Handle(), cur.SprintName)
+		case optID(next.SprintID) != optID(cur.SprintID):
+			return invalid("задача %s — сделана в закрытом спринте «%s»: его состав — история, из него задачу не переносят (переоткрытая выйдет сама)", cur.Handle(), cur.SprintName)
+		case optInt(next.Points) != optInt(cur.Points):
+			return invalid("задача %s — в закрытом спринте «%s»: её оценку в SP не меняют, иначе поплывёт история спринта", cur.Handle(), cur.SprintName)
 		}
 	}
 
