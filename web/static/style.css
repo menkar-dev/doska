@@ -284,3 +284,14 @@ svg.relbar { display: block; width: 100%; height: 10px; margin-top: 3px; border-
 .file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .file img.thumb { max-width: 160px; max-height: 120px; border: 1px solid var(--line); border-radius: 4px; display: block; }
 .upload input[type=file] { margin-left: 6px; }
+
+/* Наблюдатели и входящие. */
+.badge { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 9px; background: var(--bad, #c33); color: #fff; font-size: 11px; line-height: 1.5; text-align: center; }
+section.watch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; }
+.notifs { list-style: none; padding: 0; margin: 0; }
+.notif { padding: 8px 10px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+.notif.unread { background: var(--hl, rgba(80, 120, 220, .08)); border-left: 3px solid var(--accent, #4a6fd8); }
+.notif .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.notif .text { color: var(--muted, #666); }
+
+section.attachments { margin-top: 18px; }

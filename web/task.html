@@ -85,6 +85,12 @@
     {{end}}</ul>{{end}}
   </section>
 
+  <section class="watch">
+    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}
+    <button class="small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" title="Наблюдатели получают уведомление о каждой записи в журнале задачи">{{if $me}}Не следить{{else}}Следить{{end}}</button>
+    <span class="muted small">Следят: {{range $i, $w := $t.Watchers}}{{if $i}}, {{end}}<span class="{{if isAgent $w.Who}}agent{{end}}">{{$w.Who}}</span>{{else}}никто{{end}}</span>
+  </section>
+
   <section class="attachments">
     <h3>Вложения{{with $t.Attachments}} <span class="muted small">{{len .}}</span>{{end}}</h3>
     {{if $t.Attachments}}<ul class="files">{{range $t.Attachments}}

@@ -19,6 +19,7 @@
     <a href="/search" {{if eq .Nav "search"}}class="on"{{end}}>Поиск</a>
     <a href="/reports{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "reports"}}class="on"{{end}}>Отчёты</a>
     <a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}}>Проекты и процессы</a>
+    <a href="/inbox" {{if eq .Nav "inbox"}}class="on"{{end}} title="Уведомления: упоминания и записи в задачах, за которыми вы следите">Входящие{{if .Unread}} <span class="badge" aria-label="непрочитанных: {{.Unread}}">{{.Unread}}</span>{{end}}</a>
   </nav>
   <form class="logout" method="post" action="/logout"><button title="Выйти: забыть токен в этом браузере">Выйти</button></form>
   <form class="search" action="{{if eq .Nav "backlog"}}/backlog{{else}}/{{end}}" method="get">

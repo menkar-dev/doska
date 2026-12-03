@@ -32,6 +32,7 @@ func (a *app) routesAPI(mux *http.ServeMux) {
 	a.routesSearch(mux)
 	a.routesReports(mux)
 	a.routesAttach(mux)
+	a.routesNotify(mux)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

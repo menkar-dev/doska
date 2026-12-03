@@ -107,7 +107,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, releases, sprints, search, reports, dashboard *template.Template
+	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox *template.Template
 }
 
 func loadPages() (*pages, error) {
@@ -150,6 +150,9 @@ func loadPages() (*pages, error) {
 	if p.dashboard, err = one("dashboard.html"); err != nil {
 		return nil, err
 	}
+	if p.inbox, err = one("inbox.html"); err != nil {
+		return nil, err
+	}
 	return &p, nil
 }
 
@@ -165,6 +168,23 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /search", a.pageSearch)
 	mux.HandleFunc("GET /reports", a.pageReports)
 	mux.HandleFunc("GET /dashboard", a.pageDashboard)
+	mux.HandleFunc("GET /inbox", a.pageInbox)
+}
+
+// pageInbox — уведомления владельца: непрочитанные выделены.
+func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
+	all := r.URL.Query().Get("all") != ""
+	ns, _, err := a.store.Notifications(r.Context(), NotifyFilter{Who: owner, UnreadOnly: !all, Limit: notifyMax})
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	c := a.common(r, "inbox", "Входящие")
+	a.render(w, a.pages.inbox, struct {
+		common
+		Items []*Notification
+		All   bool
+	}{c, ns, all})
 }
 
 // pageDashboard — сводка владельца или агента (?assignee=).
@@ -351,12 +371,14 @@ type common struct {
 	Scripts      []string
 	Versions     []*Version // версии выбранного проекта — для фильтра
 	Sprints      []*Sprint  // открытые спринты выбранного проекта — для фильтра
+	Unread       int        // непрочитанные уведомления владельца — значок «Входящие»
 }
 
 func (a *app) common(r *http.Request, nav, title string) common {
 	show := truthy(r.URL.Query().Get("archived_projects"))
 	projects, _ := a.store.Projects(r.Context(), show)
 	labels, _ := a.store.Labels(r.Context())
+	unread, _ := a.store.Unread(r.Context(), owner)
 	var versions []*Version
 	var sprints []*Sprint
 	if p := r.URL.Query().Get("project"); p != "" {
@@ -364,7 +386,8 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		sprints, _ = a.store.Sprints(r.Context(), p, false)
 	}
 	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show}
+		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
+		Unread: unread}
 }
 
 func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
