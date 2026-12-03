@@ -410,6 +410,59 @@ var migrations = []migration{
 		WHERE s.state <> 'closed'
 		UNION ALL
 		SELECT sprint_id, task_id, points, category FROM sprint_tasks;`},
+
+	// №11: оценки в часах больше потолка (10000 ч) или бесконечные, оставшиеся
+	// с до-потолочных версий, снимаются с записью в журнал; задачам, которые
+	// миграция №10 вынула из закрытых спринтов, дописываются события.
+	{fn: fixHoursAndDetachEvents},
+}
+
+// fixHoursAndDetachEvents — данные миграции №11.
+func fixHoursAndDetachEvents(tx *sql.Tx) error {
+	at := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+	rows, err := tx.Query(`SELECT id, hours FROM tasks WHERE hours IS NOT NULL AND NOT (hours >= 0 AND hours <= ?)`, maxHours)
+	if err != nil {
+		return err
+	}
+	type bad struct {
+		id int64
+		h  float64
+	}
+	var fix []bad
+	for rows.Next() {
+		var b bad
+		if err := rows.Scan(&b.id, &b.h); err != nil {
+			rows.Close()
+			return err
+		}
+		fix = append(fix, b)
+	}
+	rows.Close()
+	for _, b := range fix {
+		if _, err := tx.Exec(`UPDATE tasks SET hours = NULL WHERE id = ?`, b.id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'event', 'taskboard', ?, ?)`,
+			b.id, fmt.Sprintf("Оценка, ч: %v → — (больше %d ч — снята миграцией №11)", b.h, maxHours), at); err != nil {
+			return err
+		}
+	}
+	if len(fix) > 0 {
+		log.Printf("миграция №11, подготовка данных: оценка больше %d ч или бесконечная снята — строк: %d", maxHours, len(fix))
+	}
+	// Незакрытые задачи в замороженном составе — ровно те, что миграция №10
+	// вынула: завершение спринта замораживает только сделанные и отменённые.
+	res, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at)
+		SELECT m.task_id, 'event', 'taskboard', 'Спринт: вынута из закрытого спринта «' || sp.name || '» (была переоткрыта до миграции №10)', ?
+		FROM sprint_tasks m JOIN sprints sp ON sp.id = m.sprint_id JOIN tasks t ON t.id = m.task_id
+		WHERE m.category NOT IN ('done', 'cancelled') AND t.sprint IS NOT m.sprint_id`, at)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		log.Printf("миграция №11: событие «вынута из закрытого спринта» дописано задачам — строк: %d", n)
+	}
+	return nil
 }
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не

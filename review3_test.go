@@ -398,3 +398,118 @@ func TestMigrationV9FreezesClosedSprints(t *testing.T) {
 		t.Fatalf("идущий: %+v", sp)
 	}
 }
+
+// Переезд статусов при смене процесса тоже вынимает переоткрытую задачу из
+// закрытого спринта — с тем же событием.
+func TestWorkflowSwitchReopenDetachesFromClosedSprint(t *testing.T) {
+	s, wf := flowStore(t)
+	ctx := context.Background()
+	sp := mkSprint(t, s, "infra", "С1", 0)
+	a := mk(t, s, "a", func(n *NewTask) { n.Project = "infra"; n.Sprint = "С1"; n.Points = ptrInt(3) })
+	must(t, errOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})))
+	setStatus(t, s, a, "done")
+	must(t, errOnly(s.CompleteSprint(ctx, sp.ID, CompleteInput{Author: "test"})))
+	plan, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: wf.ID, DryRun: true, Author: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mapping := map[string]string{}
+	for _, m := range plan.Moves {
+		mapping[m.From] = m.To
+	}
+	mapping["done"] = "doing" // сделанная переоткрывается переездом
+	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: wf.ID, Mapping: mapping, Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	tk, _ := s.Get(ctx, a)
+	if tk.Status != "doing" || tk.SprintID != nil || !logHas(t, s, a, "Спринт: вынута из закрытого спринта «С1» (переоткрыта): изменён процесс проекта") {
+		t.Fatalf("после смены процесса: %+v", tk)
+	}
+	if b, _ := s.Sprint(ctx, sp.ID); b.Points != 3 || b.DonePoints != 3 {
+		t.Fatalf("отчёт закрытого: %+v", b)
+	}
+	ts, _ := s.SprintTasks(ctx, sp.ID)
+	if len(ts) != 1 || !ts[0].LeftSprint {
+		t.Fatalf("метка «вынута» в списке закрытого: %+v", ts)
+	}
+}
+
+// Запись владельца по токену не удалить даже «своим» именем; восстановление
+// остатка ограничено потолком.
+func TestWorklogOwnerEntryAndRestoreClamp(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	id := mk(t, s, "a", func(n *NewTask) { n.Project = "infra"; n.Hours = ptrF(5) })
+	w, _ := s.LogWork(ctx, id, LogWorkInput{Time: "1h", Author: "владелец"})
+	if err := s.DeleteWorklog(ctx, w.ID, "владелец", false); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("запись владельца по токену: %v", err)
+	}
+	must(t, errOnly(s.Update(ctx, id, Patch{Remaining: ptrF(maxHours), Author: "test"})))
+	must(t, s.DeleteWorklog(ctx, w.ID, "владелец", true))
+	if tk, _ := s.Get(ctx, id); *tk.ExplicitMin != maxHours*60 {
+		t.Fatalf("восстановление за потолок: %d", *tk.ExplicitMin)
+	}
+}
+
+// Проект может вернуть свой прежний префикс, если все прежние ключи с ним — его задачи.
+func TestProjectReturnsToOwnPrefix(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "alpha", Prefix: ptr("ALP"), Author: "test"})))
+	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "beta", Prefix: ptr("BET"), Author: "test"})))
+	a := mk(t, s, "a", func(n *NewTask) { n.Project = "alpha" })
+	must(t, errOnly(s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("ALF"), Author: "test"})))
+	if p, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("ALP"), Author: "test"}); err != nil || p.Prefix != "ALP" {
+		t.Fatalf("возврат своего префикса: %v", err)
+	}
+	if id, _ := s.Resolve(ctx, "ALF-1"); id != a {
+		t.Fatal("ALF-1 потерялся")
+	}
+	// Задача ушла в другой проект — её прежний ключ ALP-2 чужой, возврат после смены запрещён.
+	b := mk(t, s, "b", func(n *NewTask) { n.Project = "alpha" })
+	must(t, errOnly(s.Update(ctx, b, Patch{Project: ptr("beta"), Author: "test"})))
+	must(t, errOnly(s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("ALQ"), Author: "test"})))
+	if _, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("ALP"), Author: "test"}); err == nil {
+		t.Fatal("возврат префикса, ключи которого ведут в другой проект")
+	}
+	if _, err := s.UpdateProject(ctx, "beta", ProjectInput{Prefix: ptr("ALP"), Author: "test"}); err == nil {
+		t.Fatal("чужой проект взял прежний префикс")
+	}
+}
+
+// Миграция №11: оценки за потолком и бесконечные сняты с событием; задачам,
+// вынутым миграцией №10, дописано событие.
+func TestMigration11HoursAndDetachEvents(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "v9.db")
+	db := migrateTo(t, path, 9)
+	mustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 5)`)
+	mustExec(t, db, `INSERT INTO sprints(id, project, name, state, created_at) VALUES (1, 'p', 'Старый', 'closed', 'x')`)
+	mustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, hours, sprint) VALUES
+		(1, 'огромная', 'todo', 'p', 'ia', 'x', 'x', 1, 20000, NULL),
+		(2, 'бесконечная', 'todo', 'p', 'ib', 'x', 'x', 2, 1e999, NULL),
+		(3, 'нормальная', 'done', 'p', 'ic', 'x', 'x', 3, 8, 1),
+		(4, 'переоткрыта раньше', 'todo', 'p', 'id', 'x', 'x', 4, NULL, 1)`)
+	db.Close()
+	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatalf("миграция v9 → v11: %v", err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	for _, id := range []int64{1, 2} {
+		tk, _ := s.Get(ctx, id)
+		if tk.Hours != nil || !logHas(t, s, id, "снята миграцией №11") {
+			t.Fatalf("#%d: %+v", id, tk)
+		}
+	}
+	if tk, _ := s.Get(ctx, 3); tk.Hours == nil || *tk.Hours != 8 || logHas(t, s, 3, "вынута") {
+		t.Fatalf("#3: %+v", tk)
+	}
+	if !logHas(t, s, 4, "Спринт: вынута из закрытого спринта «Старый» (была переоткрыта до миграции №10)") {
+		t.Fatal("#4: нет события о выемке")
+	}
+	if _, err := json.Marshal(mustList(t, s, Filter{IncludeArchived: true})); err != nil {
+		t.Fatalf("JSON после миграции: %v", err)
+	}
+}
