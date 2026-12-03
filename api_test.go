@@ -17,7 +17,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := newHandler(st, nil)
+	h, err := newHandler(st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestRESTRoundTrip(t *testing.T) {
 	call(t, srv, "PATCH", "/api/tasks/99", map[string]any{"title": "x"}, 404)
 	call(t, srv, "POST", "/api/tasks/1/comments", map[string]any{"author": "claude", "text": "коммит abc123, 42 теста зелёные"}, 201)
 	call(t, srv, "POST", "/api/tasks/1/links", map[string]any{"type": "blocked_by", "to": b.ID}, 400) // цикл
-	call(t, srv, "POST", "/api/tasks/2/move", map[string]any{"before": a.ID}, 200)
+	call(t, srv, "POST", "/api/tasks/2/move", map[string]any{"before": a.ID}, 400)                    // #1 уже не в бэклоге
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?backlog=1", nil, 200), &list)
 	if list.Count != 1 || list.Tasks[0].ID != b.ID {
 		t.Fatalf("после взятия #1 в работу в бэклоге %+v", list)

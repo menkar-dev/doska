@@ -13,6 +13,8 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /taskboard /taskboard
 # Каталог базы принадлежит nonroot: новый именованный том берёт владельца отсюда.
 COPY --from=build --chown=65532:65532 /data /data
+# Время в журнале и в именах снимков — местное владельца; compose может переопределить.
+ENV TZ=Asia/Almaty
 USER nonroot:nonroot
 EXPOSE 8080
 VOLUME /data

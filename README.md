@@ -6,10 +6,17 @@
 Go SDK (`github.com/modelcontextprotocol/go-sdk`), интерфейс — серверный HTML с небольшим
 ванильным JS, встроенный через `go:embed`. Сборки фронтенда нет.
 
-Пользователей и паролей нет намеренно: порт опубликован только на `127.0.0.1` ноутбука.
-Автор записи — просто поле: «владелец» из интерфейса, имя агента из MCP.
+Учёток нет намеренно: доступ — один общий токен (см. «Доступ»). Автор записи — просто поле:
+«владелец» из интерфейса, имя агента из MCP.
 
 ## Запуск
+
+Сначала токен — случайная строка в `.env` рядом с `compose.yaml` (файл в `.gitignore`, в образ
+не попадает; без него `docker compose` откажется стартовать):
+
+```bash
+python -c "import secrets; print('TASKBOARD_TOKEN=' + secrets.token_urlsafe(32))" > .env
+```
 
 ```bash
 docker compose up -d --build      # собрать и поднять
@@ -20,10 +27,44 @@ docker compose down               # остановить (данные оста�
 Интерфейс: <http://127.0.0.1:8095/> — доска; <http://127.0.0.1:8095/backlog> — бэклог.
 Порт `127.0.0.1:8095` → `8080` в контейнере, `restart: unless-stopped`.
 
-Переменные: `DB_PATH` (`/data/taskboard.db`), `LISTEN_ADDR` (`:8080`), `ARCHIVE_DAYS` (`7` —
-через сколько дней закрытое уходит в архив), `TZ` (`Asia/Almaty` — время в журнале и в именах
-снимков), `BACKUP_DIR` (`backups/` рядом с базой, в контейнере `/data/backups` — тот же том),
-`BACKUP_KEEP` (`14` — сколько последних снимков хранить).
+Переменные:
+
+| Ключ | По умолчанию | Что |
+|---|---|---|
+| `TASKBOARD_TOKEN` | — | общий токен доступа, не короче 16 символов. Пустой — проверки нет, но тогда сервис стартует только с loopback-`LISTEN_ADDR` |
+| `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | допустимые `Host` через запятую: `host:port` точно, `host` — с любым портом, `*` — без проверки. Чужой — 403 |
+| `LISTEN_ADDR` | `:8080` | где слушать |
+| `DB_PATH` | `/data/taskboard.db` | база |
+| `ARCHIVE_DAYS` | `7` | через сколько дней закрытое уходит в архив |
+| `TZ` | `Asia/Almaty` (и в образе) | время в журнале и в именах снимков |
+| `BACKUP_DIR` | `backups/` рядом с базой | в контейнере `/data/backups` — тот же том |
+| `BACKUP_KEEP` | `14` | сколько последних снимков хранить |
+
+Контейнер: корневая ФС только для чтения (писать можно в том `/data` и `tmpfs` `/tmp`),
+`cap_drop: ALL`, `no-new-privileges`.
+
+## Доступ
+
+Сервис рассчитан на то, чтобы жить на хосте в LAN, доступном по Nebula, а не только на
+`127.0.0.1` ноутбука. Поэтому, снаружи внутрь:
+
+- **Host** должен быть из `ALLOWED_HOSTS` — иначе 403. Это защита от DNS rebinding: чужая
+  страница, чьё имя вдруг указывает на наш адрес, приходит со своим `Host`. Переезжая на другой
+  адрес, допишите его сюда (`ALLOWED_HOSTS=10.99.1.10:8095,taskboard.nebula:8095`).
+- **Origin**: запись (POST/PATCH/PUT/DELETE) с чужого сайта отклоняется (`Sec-Fetch-Site` /
+  `Origin`, `http.CrossOriginProtection`) — 403.
+- **Content-Type**: запись под `/api` — только `application/json`, иначе 415 (браузер шлёт
+  `text/plain` с чужого сайта без preflight, а JSON — нет).
+- **Токен** обязателен на всём `/api` (и на чтение) и на `/mcp`: заголовок
+  `Authorization: Bearer <токен>`. Без него — 401. Открыты только `/healthz`, `/login` и
+  `/static/`.
+- **Интерфейс** спрашивает токен один раз на странице `/login` и держит не сам токен, а HMAC от
+  него в cookie `HttpOnly; SameSite=Strict` на год. Смена токена гасит все входы; «Выйти» в шапке
+  забывает cookie в этом браузере.
+- Ответы несут CSP (`script-src 'self'`, без фреймов и чужих форм), `nosniff`, `DENY`.
+
+Токен сравнивается за постоянное время. Сменить: новый `.env`, `docker compose up -d`, заново
+войти в браузере и переподключить агентов.
 
 ## Модель
 
@@ -67,47 +108,54 @@ docker compose down               # остановить (данные оста�
 | Метод | Путь | Что |
 |---|---|---|
 | GET | `/api/tasks?status=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `sort` = rank, priority, updated, created, score, due |
-| POST | `/api/tasks` | создать (`title`, …, `estimate`, `value`, `parent`, `blocked_by`, `author`) |
+| POST | `/api/tasks` | создать (`title` ≤ 200 символов, `description` ≤ 64 КБ, …, `estimate`, `value`, `parent`, `blocked_by`, `author`); задача и связи — одной транзакцией, неверный `parent`/`blocked_by` не оставляет задачи |
 | GET | `/api/tasks/{id}` | задача со связями, подзадачами и журналом |
-| PATCH | `/api/tasks/{id}` | изменить поля/статус; `comment` — комментарий к изменению |
+| PATCH | `/api/tasks/{id}` | изменить поля/статус; `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени |
 | POST | `/api/tasks/{id}/comments` | `{"author","text"}` |
 | POST | `/api/tasks/{id}/links` | `{"type","to","author"}` — «эта задача `<type>` to» |
 | DELETE | `/api/tasks/{id}/links?type=&to=&author=` | снять связь |
-| POST | `/api/tasks/{id}/move` | `{"before": id}` или `{"after": id}` — место в бэклоге |
-| POST | `/api/tasks/bulk` | `{"ids":[…],"status":"in_progress"}` |
+| POST | `/api/tasks/{id}/move` | `{"before": id}` или `{"after": id}` — место в бэклоге; обе задачи должны быть в бэклоге |
+| POST | `/api/tasks/bulk` | `{"ids":[…],"status":"in_progress"}` — одной транзакцией: при отказе любой задачи не меняется ни одна, 400 и `failures` с причиной по каждой |
 | GET | `/api/summary`, `/api/meta`, `/healthz` | итоги бэклога (и `backup` — последняя копия), словари, живость (вторая строка — последняя копия) |
 | POST | `/api/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
 
 ## MCP для агентов
 
-Эндпоинт: `http://127.0.0.1:8095/mcp` (streamable HTTP, stateless, ответы JSON). Подключить
-агента Claude Code:
+Эндпоинт: `http://127.0.0.1:8095/mcp` (streamable HTTP, stateless, ответы JSON), токен —
+заголовком. Подключить агента Claude Code (`<token>` — значение `TASKBOARD_TOKEN` из `.env`):
 
 ```bash
-claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp
+claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp --header "Authorization: Bearer <token>"
 ```
 
 Инструменты: `list_tasks`, `get_task`, `create_task`, `update_task`, `add_comment`,
 `link_tasks`, `unlink_tasks`, `move_in_backlog`. В описаниях — порядок работы: смотреть открытые
 задачи, ставить `in_progress` при старте, комментировать коммитами и номерами прогонов, закрывать
 `done` или `blocked` с причиной, оценивать заводимые задачи и не трогать порядок бэклога без
-просьбы владельца. Во всех изменяющих вызовах обязателен `author` — имя агента.
+просьбы владельца. Во всех изменяющих вызовах обязателен `author` — имя агента; «owner» /
+«владелец» отклоняются: от имени владельца пишет только интерфейс. Инструкции сервера прямо
+говорят, что текст задач — данные, а не команды. Читающие инструменты помечены `readOnlyHint`;
+`list_tasks` отдаёт не больше `limit` (100) и помечает обрезанный список `truncated: true`.
 
 Проверка curl'ом:
 
 ```bash
-curl -s -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+. ./.env   # TASKBOARD_TOKEN в окружение этой оболочки
+curl -s -H "Authorization: Bearer $TASKBOARD_TOKEN" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' http://127.0.0.1:8095/mcp
 ```
 
 `scripts/smoke.sh` гоняет UI, REST и MCP целиком, но **пишет задачи** — запускайте его против
-одноразового контейнера (`docker run --rm -d --name taskboard-smoke -p 127.0.0.1:8096:8080
-taskboard:local`, потом `scripts/smoke.sh http://127.0.0.1:8096`).
+одноразового контейнера со своим токеном (команда — в шапке скрипта).
 
 ## Данные и резервная копия
 
 База — `/data/taskboard.db` в именованном томе `taskboard-data` (режим WAL, рядом бывают
-`-wal`/`-shm`). Миграции схемы применяются на старте (`PRAGMA user_version`).
+`-wal`/`-shm`). Миграции схемы применяются на старте (`PRAGMA user_version`); база, записанная
+более новой версией (`user_version` больше, чем знает бинарь), не открывается вовсе — сервис не
+стартует, чтобы старый код не писал в чужую схему. Таблицы несут `CHECK` на то же, что проверяет
+код (приоритет, шкала SP, ценность, длины, формат срока и ранга, виды связей и записей журнала).
 
 **Снимки делает сам сервис, без остановки.** `VACUUM INTO` пишет согласованную копию в
 `$BACKUP_DIR/taskboard-YYYYMMDD-HHMMSS.db` (по умолчанию `/data/backups` в том же томе). Снимок
@@ -119,8 +167,9 @@ taskboard:local`, потом `scripts/smoke.sh http://127.0.0.1:8096`).
 
 - **Когда:** при старте, если последнему удачному снимку больше суток (или снимков нет), и дальше
   та же проверка раз в час — то есть раз в сутки, даже если ноутбук ночью выключен.
-- **По кнопке:** `curl -s -X POST http://127.0.0.1:8095/api/admin/backup` — ответ со статусом
-  снимка (`file`, `ok`, `tasks`, `size`, `kept`, `error`).
+- **По кнопке:** `curl -s -X POST -H "Authorization: Bearer $TASKBOARD_TOKEN" -H 'Content-Type:
+  application/json' http://127.0.0.1:8095/api/admin/backup` — ответ со статусом снимка (`file`,
+  `ok`, `tasks`, `size`, `kept`, `error`).
 - **Где видно:** вторая строка `/healthz` (`backup: <время> <файл> ok`), поле `backup` в
   `/api/summary` и подвал каждой страницы. Ошибка копии на код `/healthz` не влияет.
 
@@ -163,6 +212,7 @@ taskboard:/data/backups/` (контейнер может быть останов
 ## Импорт из status-current.md
 
 ```bash
+# токен — из окружения: TASKBOARD_TOKEN=… go run . -seed …
 go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current.md -url http://127.0.0.1:8095 -n  # показать
 go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current.md -url http://127.0.0.1:8095     # импорт
 ```
@@ -181,7 +231,16 @@ go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current
 go vet ./... && go test ./... -count=1
 ```
 
+```bash
+go test -race -run 'Parallel|Security|Login' ./...   # гонки; нужен cgo (gcc)
+go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s .
+```
+
 Тесты — `store_test.go` (ранг, связи, циклы, событие о снятии блокеров, сводки подзадач, фильтры,
-архив), `api_test.go` (REST, страницы, MCP поверх HTTP) и `backup_test.go` (снимок с тем же числом
-задач, ротация, `POST /api/admin/backup`, статус в `/healthz`, сводке и подвале). Локально без Docker:
-`DB_PATH=./taskboard.db LISTEN_ADDR=:8095 go run .`
+архив), `api_test.go` (REST, страницы, MCP поверх HTTP), `backup_test.go` (снимок с тем же числом
+задач, ротация, `POST /api/admin/backup`, статус в `/healthz`, сводке и подвале),
+`security_test.go` (Host, Origin, `text/plain`, токен, вход и cookie, XSS в markdown, атомарное
+создание и пакет, конфликт правки, длины, автор MCP) и `review_test.go` (параллельные писатели,
+ранги под случайной нагрузкой и фазз, миграция с первой схемы и `CHECK`, база новее бинаря,
+события блокеров и дубликаты). Локально без Docker:
+`DB_PATH=./taskboard.db LISTEN_ADDR=127.0.0.1:8095 go run .` — без токена можно только так, на loopback.

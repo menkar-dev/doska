@@ -65,7 +65,7 @@
 
   <details class="edit">
     <summary>Редактировать поля</summary>
-    <form data-form="edit" class="grid-form">
+    <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}">
       <label class="wide">Заголовок <input name="title" value="{{$t.Title}}" required></label>
       <label class="wide">Описание (markdown) <textarea name="description" rows="8">{{$t.Description}}</textarea></label>
       <label>Проект <input name="project" list="projects" value="{{$t.Project}}"></label>

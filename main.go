@@ -3,9 +3,10 @@
 // Один статический бинарь: веб-интерфейс для владельца, REST под /api и MCP
 // (streamable HTTP) на /mcp для агентов. Данные — один файл SQLite.
 //
-// Пользователей и паролей нет намеренно: сервис слушает только 127.0.0.1
-// ноутбука (это обеспечивает публикация порта в compose), а автор записи —
-// просто поле: «владелец» из интерфейса, имя агента из MCP.
+// Учёток нет намеренно: доступ — один общий токен (TASKBOARD_TOKEN) плюс
+// проверка Host и Origin (auth.go), а автор записи — просто поле: «владелец»
+// из интерфейса, имя агента из MCP. Без токена сервис стартует только на
+// loopback.
 package main
 
 import (
@@ -14,11 +15,13 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -40,7 +43,7 @@ func env(key, def string) string {
 	return def
 }
 
-func newHandler(st *Store, bk *Backups) (http.Handler, error) {
+func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	p, err := loadPages()
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
@@ -49,6 +52,7 @@ func newHandler(st *Store, bk *Backups) (http.Handler, error) {
 	mux := http.NewServeMux()
 	a.routesAPI(mux)
 	a.routesUI(mux)
+	cfg.routesLogin(mux)
 	mux.Handle("/mcp", mcpHandler(st))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := st.db.PingContext(r.Context()); err != nil {
@@ -68,7 +72,26 @@ func newHandler(st *Store, bk *Backups) (http.Handler, error) {
 			w.Write([]byte("backup: none\n"))
 		}
 	})
-	return mux, nil
+	var h http.Handler = mux
+	h = cfg.requireAuth(h)
+	h = requireJSON(h)
+	h = crossOrigin(h)
+	h = hostGuard(cfg.AllowedHosts, h)
+	h = securityHeaders(h)
+	return h, nil
+}
+
+// healthURL — куда стучится -health: LISTEN_ADDR без хоста или с 0.0.0.0/::
+// слушает и loopback, с конкретным хостом — только его.
+func healthURL(listen string) (string, error) {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return "", fmt.Errorf("LISTEN_ADDR=%q: %w", listen, err)
+	}
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port) + "/healthz", nil
 }
 
 func main() {
@@ -79,8 +102,13 @@ func main() {
 	flag.Parse()
 
 	if *health {
+		u, err := healthURL(env("LISTEN_ADDR", ":8080"))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		c := http.Client{Timeout: 3 * time.Second}
-		r, err := c.Get("http://127.0.0.1" + env("LISTEN_ADDR", ":8080") + "/healthz")
+		r, err := c.Get(u)
 		if err != nil || r.StatusCode != http.StatusOK {
 			os.Exit(1)
 		}
@@ -94,6 +122,17 @@ func main() {
 	}
 
 	addr := env("LISTEN_ADDR", ":8080")
+	cfg := Config{
+		Token:        strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")),
+		AllowedHosts: parseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
+	}
+	if cfg.Token == "" && !loopbackOnly(addr) {
+		log.Fatalf("TASKBOARD_TOKEN не задан, а LISTEN_ADDR=%q принимает соединения не только с этой машины. "+
+			"Задайте токен (README, «Доступ») или слушайте 127.0.0.1", addr)
+	}
+	if cfg.Token != "" && len(cfg.Token) < 16 {
+		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (README, «Доступ»)")
+	}
 	dbPath := env("DB_PATH", "/data/taskboard.db")
 	days, err := strconv.Atoi(env("ARCHIVE_DAYS", "7"))
 	if err != nil || days < 0 {
@@ -110,18 +149,27 @@ func main() {
 	}
 	defer st.Close()
 	bk := NewBackups(st, backupDir, keep)
-	h, err := newHandler(st, bk)
+	h, err := newHandler(st, bk, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
-	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	// Таймауты — чтобы медленный клиент не держал соединения вечно. Запись —
+	// с запасом на POST /api/admin/backup, который отвечает после снимка.
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout: 30 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
+		MaxHeaderBytes: 64 << 10}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
 	go bk.Loop(ctx)
 	go func() {
-		log.Printf("taskboard %s: слушаю %s, база %s, архив через %d дн.", version, addr, dbPath, days)
+		auth := "токен обязателен"
+		if cfg.Token == "" {
+			auth = "БЕЗ токена (только loopback)"
+		}
+		log.Printf("taskboard %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
+			version, addr, dbPath, days, auth, strings.Join(cfg.AllowedHosts, ","))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}

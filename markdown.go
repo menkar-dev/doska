@@ -4,6 +4,7 @@ import (
 	"html"
 	"html/template"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -19,22 +20,41 @@ var (
 	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)]+)`)
 	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
 	reOL     = regexp.MustCompile(`^\d+[.)]\s+`)
+	reTok    = regexp.MustCompile("\uE000[0-9]+\uE000")
 )
 
+// inline размечает строку. Код, ссылки и голые URL вырезаются в токены
+// сразу, как только найдены, — дальше правила работают только по оставшемуся
+// тексту. Иначе #12 внутри href превращался бы во вложенную <a> посреди
+// атрибута, а URL в подписи ссылки — во вторую ссылку.
 func inline(s string) string {
+	s = strings.ReplaceAll(s, "\uE000", "") // \uE000 — разделитель токенов (символ частной зоны Unicode), во входе ему не место
 	s = html.EscapeString(s)
-	// Код вырезаем, чтобы внутри него не срабатывали остальные правила.
-	var codes []string
+	var toks []string
+	hold := func(h string) string {
+		toks = append(toks, h)
+		return "\uE000" + strconv.Itoa(len(toks)-1) + "\uE000"
+	}
 	s = reCode.ReplaceAllStringFunc(s, func(m string) string {
-		codes = append(codes, "<code>"+m[1:len(m)-1]+"</code>")
-		return "\x00" + string(rune('A'+len(codes)-1)) + "\x00"
+		return hold("<code>" + m[1:len(m)-1] + "</code>")
 	})
-	s = reLink.ReplaceAllString(s, `<a href="$2" rel="noopener" target="_blank">$1</a>`)
-	s = reURL.ReplaceAllString(s, `$1<a href="$2" rel="noopener" target="_blank">$2</a>`)
+	s = reLink.ReplaceAllStringFunc(s, func(m string) string {
+		sm := reLink.FindStringSubmatch(m)
+		return hold(`<a href="` + sm[2] + `" rel="noopener noreferrer" target="_blank">` + sm[1] + `</a>`)
+	})
+	s = reURL.ReplaceAllStringFunc(s, func(m string) string {
+		sm := reURL.FindStringSubmatch(m)
+		return sm[1] + hold(`<a href="`+sm[2]+`" rel="noopener noreferrer" target="_blank">`+sm[2]+`</a>`)
+	})
 	s = reBold.ReplaceAllString(s, `<strong>$1</strong>`)
 	s = reTaskID.ReplaceAllString(s, `$1<a href="/t/$2">#$2</a>`)
-	for i, c := range codes {
-		s = strings.Replace(s, "\x00"+string(rune('A'+i))+"\x00", c, 1)
+	// Токены могут лежать один в другом (код в подписи ссылки): раскрываем,
+	// пока есть что раскрывать; глубже числа токенов вложенность не бывает.
+	for i := 0; i <= len(toks) && strings.Contains(s, "\uE000"); i++ {
+		s = reTok.ReplaceAllStringFunc(s, func(m string) string {
+			n, _ := strconv.Atoi(strings.Trim(m, ""))
+			return toks[n]
+		})
 	}
 	return s
 }

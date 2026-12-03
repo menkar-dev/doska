@@ -29,7 +29,7 @@ form button:last-child:not(.x), .bulk button[data-bulk-status] { background: var
 .top nav { display: flex; gap: 4px; }
 .top nav a { padding: 6px 10px; border-radius: 6px; color: var(--muted); }
 .top nav a.on { background: var(--chip); color: var(--ink); font-weight: 600; }
-.search { margin-left: auto; } .search input { width: 220px; }
+.search { margin-left: auto; } .logout { order: 9; } header.top form.logout button { background: transparent; color: var(--muted); border-color: transparent; } .search input { width: 220px; }
 main { padding: 16px; max-width: 1500px; margin: 0 auto; }
 
 .bar-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
@@ -128,7 +128,9 @@ h3 { font-size: 15px; margin: 0 0 8px; } h4 { font-size: 13px; color: var(--mute
 .entries { list-style: none; padding: 0; margin: 0; }
 .entry { padding: 8px 0; border-top: 1px solid var(--line); }
 .entry-head { font-size: 13px; color: var(--muted); } .entry-head b { color: var(--ink); } .entry-head b.agent { font-style: italic; }
-.entry.event .entry-text { color: var(--muted); font-size: 13px; }
+.entry.event .entry-text { color: var(--muted); font-size: 13px; white-space: pre-wrap; max-height: 16em; overflow: auto; }
+.login { max-width: 360px; margin: 10vh auto; } .login form { display: flex; flex-direction: column; gap: 10px; }
+.login label { display: flex; flex-direction: column; gap: 4px; } .login .bad { color: var(--bad); }
 .entry-text p { margin: 4px 0; }
 
 .foot { max-width: 1500px; margin: 0 auto; padding: 8px 16px 16px; } .foot .bad { color: var(--bad); }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -36,20 +37,63 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	enc.Encode(v)
 }
 
-func writeErr(w http.ResponseWriter, err error) {
-	code := http.StatusInternalServerError
+// errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты
+// от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а
+// application/json — нет.
+var errUnsupportedMedia = errors.New("тело запроса должно быть JSON: нужен Content-Type: application/json")
+
+func errCode(err error) int {
 	switch {
 	case errors.Is(err, ErrNotFound):
-		code = http.StatusNotFound
+		return http.StatusNotFound
+	case errors.Is(err, ErrConflict):
+		return http.StatusConflict
+	case errors.Is(err, errUnsupportedMedia):
+		return http.StatusUnsupportedMediaType
 	case errors.Is(err, ErrInvalid):
-		code = http.StatusBadRequest
-	default:
+		return http.StatusBadRequest
+	}
+	return http.StatusInternalServerError
+}
+
+func writeErr(w http.ResponseWriter, err error) {
+	code := errCode(err)
+	if code == http.StatusInternalServerError {
 		log.Printf("ошибка: %v", err)
 	}
-	writeJSON(w, code, map[string]string{"error": err.Error()})
+	body := map[string]any{"error": err.Error()}
+	var be *BulkError
+	if errors.As(err, &be) {
+		body["failures"] = be.Failures
+	}
+	writeJSON(w, code, body)
+}
+
+// isJSON — Content-Type запроса application/json (параметры вроде charset не мешают).
+func isJSON(r *http.Request) bool {
+	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && mt == "application/json"
+}
+
+// requireJSON отклоняет запись под /api с телом не-JSON (415) — даже если
+// обработчик тела не читает, как POST /api/admin/backup.
+func requireJSON(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch:
+			if strings.HasPrefix(r.URL.Path, "/api/") && !isJSON(r) {
+				writeErr(w, errUnsupportedMedia)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func readJSON(r *http.Request, v any) error {
+	if !isJSON(r) {
+		return errUnsupportedMedia
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	if err != nil {
 		return invalid("тело запроса: %v", err)
@@ -139,11 +183,10 @@ func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"tasks": tasks, "count": len(tasks)})
 }
 
-// createRequest — NewTask плюс связи, которые удобно задать сразу.
+// createRequest — NewTask (вместе со связями, которые удобно задать сразу)
+// с терпимым разбором полей из форм.
 type createRequest struct {
 	NewTask
-	Parent    int64   `json:"parent"`
-	BlockedBy []int64 `json:"blocked_by"`
 }
 
 // UnmarshalJSON терпит priority числом и estimate/value строкой из форм.
@@ -177,31 +220,13 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (a *app) createWithLinks(r *http.Request, req createRequest) (*Task, error) {
-	t, err := a.store.Create(r.Context(), req.NewTask)
-	if err != nil {
-		return nil, err
-	}
-	if req.Parent != 0 {
-		if err := a.store.Link(r.Context(), t.ID, "subtask_of", req.Parent, req.Author); err != nil {
-			return t, err
-		}
-	}
-	for _, b := range req.BlockedBy {
-		if err := a.store.Link(r.Context(), t.ID, "blocked_by", b, req.Author); err != nil {
-			return t, err
-		}
-	}
-	return a.store.Get(r.Context(), t.ID)
-}
-
 func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 	var req createRequest
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, err)
 		return
 	}
-	t, err := a.createWithLinks(r, req)
+	t, err := a.store.Create(r.Context(), req.NewTask)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -339,6 +364,8 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/tasks/bulk {"ids":[1,2], "status":"in_progress", "author":"владелец"}
+// Всё или ничего: при отказе хоть одной задачи не меняется ни одна, а ответ
+// (400) перечисляет в failures каждую не прошедшую с причиной.
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs    []int64 `json:"ids"`
@@ -353,15 +380,10 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, invalid("статус %q", req.Status))
 		return
 	}
-	out := []*Task{}
-	for _, id := range req.IDs {
-		st := req.Status
-		t, err := a.store.Update(r.Context(), id, Patch{Status: &st, Author: req.Author})
-		if err != nil {
-			writeErr(w, err)
-			return
-		}
-		out = append(out, t)
+	out, err := a.store.Bulk(r.Context(), req.IDs, Patch{Status: &req.Status, Author: req.Author})
+	if err != nil {
+		writeErr(w, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tasks": out, "count": len(out)})
 }
