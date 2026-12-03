@@ -44,12 +44,42 @@
     const fresh = doc.getElementById("main");
     if (!fresh) return;
     const open = [...main.querySelectorAll("details[open]")].map((d) => d.className);
+    const typed = dirtyFields();
     main.innerHTML = fresh.innerHTML;
     open.forEach((c) => { const d = c && main.querySelector("details." + c.split(" ")[0]); if (d) d.open = true; });
+    restoreFields(typed);
     document.title = doc.title;
     // Шапка: значок непрочитанных входящих мог измениться.
     const nav = document.querySelector("header.top nav"), freshNav = doc.querySelector("header.top nav");
     if (nav && freshNav) nav.innerHTML = freshNav.innerHTML;
+  }
+
+  // dirtyFields — поля форм с несохранённым вводом (значение не то, что
+  // отрисовал сервер). Перечитывание страницы их не трогает: иначе набранное
+  // имя нового спринта молча пропадало, и спринт заводился «Спринтом N».
+  // Фильтры (data-autosubmit) и галки выбора — не ввод.
+  function dirtyFields() {
+    const out = [];
+    for (const el of main.querySelectorAll("input, textarea, select")) {
+      if (!el.name || !el.form || el.type === "hidden" || el.matches("input.pick") || el.closest("form[data-autosubmit]")) continue;
+      let dirty;
+      if (el.tagName === "SELECT") dirty = [...el.options].some((o) => o.selected !== o.defaultSelected);
+      else if (el.type === "checkbox" || el.type === "radio") dirty = el.checked !== el.defaultChecked;
+      else dirty = el.value !== el.defaultValue;
+      if (dirty) out.push({ form: el.form.cloneNode(false).outerHTML, name: el.name, value: el.value, checked: el.checked });
+    }
+    return out;
+  }
+  function restoreFields(list) {
+    for (const f of list) {
+      const form = [...main.querySelectorAll("form")].find((x) => x.cloneNode(false).outerHTML === f.form);
+      const el = form && form.elements[f.name];
+      if (!el || el instanceof RadioNodeList) continue;
+      if (el.type === "checkbox" || el.type === "radio") el.checked = f.checked;
+      else el.value = f.value;
+      const d = el.closest("details");
+      if (d) d.open = true;
+    }
   }
 
   // withLabels — запись с метками: если среди них есть незаведённые, сервер
@@ -80,6 +110,7 @@
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return;
     if (main.querySelector("details.edit[open], details.quick[open] input:not(:placeholder-shown), textarea:not(:placeholder-shown)")) return;
     if (main.querySelector("input.pick:checked")) return;
+    if (dirtyFields().length) return; // в какой-то форме набрано и не сохранено
     refresh();
   }, 15000);
 
