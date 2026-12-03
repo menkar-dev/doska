@@ -188,6 +188,19 @@ type attachDeleteIn struct {
 	ID     int64  `json:"id" jsonschema:"номер вложения"`
 }
 
+type notifyIn struct {
+	Author   string `json:"author" jsonschema:"ваше имя агента: чьи уведомления"`
+	All      bool   `json:"all,omitempty" jsonschema:"и прочитанные тоже (по умолчанию — только непрочитанные)"`
+	Limit    int    `json:"limit,omitempty" jsonschema:"сколько (по умолчанию 50, не больше 200)"`
+	MarkRead bool   `json:"mark_read,omitempty" jsonschema:"отметить показанные прочитанными"`
+}
+
+type watchIn struct {
+	Author string `json:"author" jsonschema:"ваше имя агента"`
+	Task   any    `json:"task" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
+	Watch  *bool  `json:"watch,omitempty" jsonschema:"true — следить (по умолчанию), false — перестать"`
+}
+
 type searchIn struct {
 	JQL              string `json:"jql,omitempty" jsonschema:"запрос: project = taskboard AND status != done AND label IN (ui, api) ORDER BY priority, updated DESC; поля и операторы — в описании инструмента"`
 	Filter           string `json:"filter,omitempty" jsonschema:"вместо jql — имя или номер сохранённого фильтра (list_filters)"`
@@ -575,6 +588,54 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"labels": ls})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "my_notifications",
+		Annotations: closedW,
+		Description: "Мои уведомления (входящие): когда меня упомянули (@имя в комментарии или описании) и записи в задачах, за которыми я слежу " +
+			"(созданных мной, назначенных на меня, прокомментированных, подписанных через watch_task). По умолчанию только непрочитанные; mark_read — отметить показанные.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in notifyIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		ns, unread, err := st.Notifications(ctx, NotifyFilter{Who: in.Author, UnreadOnly: !in.All, Limit: in.Limit})
+		if err != nil {
+			return nil, nil, err
+		}
+		out := map[string]any{"notifications": ns, "unread": unread}
+		if in.MarkRead && len(ns) > 0 {
+			ids := make([]int64, 0, len(ns))
+			for _, n := range ns {
+				ids = append(ids, n.ID)
+			}
+			n, err := st.MarkRead(ctx, in.Author, ids, false)
+			if err != nil {
+				return nil, nil, err
+			}
+			out["marked"] = n
+			out["unread"] = unread - n
+		}
+		return textResult(out)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "watch_task",
+		Annotations: closedW,
+		Description: "Следить за задачей (или перестать: watch=false): каждая запись в её журнале придёт в my_notifications. Подписать можно только себя.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in watchIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := needRef(ctx, st, in.Task)
+		if err != nil {
+			return nil, nil, err
+		}
+		ws, err := st.Watch(ctx, id, in.Author, in.Watch == nil || *in.Watch)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"watchers": ws})
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

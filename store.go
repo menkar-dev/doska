@@ -182,6 +182,8 @@ type TaskDetail struct {
 	Worklog []*Worklog `json:"worklog"`
 	// Attachments — вложения (Э3.1).
 	Attachments []*Attachment `json:"attachments"`
+	// Watchers — кто следит (Э3.2).
+	Watchers []Watcher `json:"watchers"`
 }
 
 type Store struct {
@@ -489,7 +491,11 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if n.Points != nil {
 		msg += fmt.Sprintf(", оценка %d SP", *n.Points)
 	}
-	if err := s.logTx(tx, id, "event", author, msg); err != nil {
+	eid, err := s.logIDTx(tx, id, "event", author, msg)
+	if err != nil {
+		return 0, err
+	}
+	if err := s.mentionTx(tx, id, eid, author, n.Description, ""); err != nil {
 		return 0, err
 	}
 	if n.Parent != 0 {
@@ -525,9 +531,24 @@ func authorOr(a string) string {
 }
 
 func (s *Store) logTx(tx *sql.Tx, id int64, kind, author, text string) error {
-	_, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`,
-		id, kind, author, text, s.stamp())
+	_, err := s.logIDTx(tx, id, kind, author, text)
 	return err
+}
+
+// logIDTx — то же, с номером записи; комментарий будит упомянутых в нём.
+func (s *Store) logIDTx(tx *sql.Tx, id int64, kind, author, text string) (int64, error) {
+	res, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`,
+		id, kind, author, text, s.stamp())
+	if err != nil {
+		return 0, err
+	}
+	eid, _ := res.LastInsertId()
+	if kind == "comment" {
+		if err := s.mentionTx(tx, id, eid, author, text, ""); err != nil {
+			return 0, err
+		}
+	}
+	return eid, nil
 }
 
 // ---------- чтение ----------
@@ -770,6 +791,9 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		return nil, err
 	}
 	if d.Attachments, err = scanAttachments(s.db, `task_id = ?`, id); err != nil {
+		return nil, err
+	}
+	if d.Watchers, err = watchersOf(s.db, id); err != nil {
 		return nil, err
 	}
 	rows, err = s.db.QueryContext(ctx, `SELECT id, kind, author, text, at FROM entries WHERE task_id = ? ORDER BY id`, id)
@@ -1560,8 +1584,14 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			}
 		}
 		for _, e := range events {
-			if err := s.logTx(tx, id, "event", author, e); err != nil {
+			eid, err := s.logIDTx(tx, id, "event", author, e)
+			if err != nil {
 				return err
+			}
+			if strings.HasPrefix(e, "Описание") && next.Description != cur.Description {
+				if err := s.mentionTx(tx, id, eid, author, next.Description, cur.Description); err != nil {
+					return err
+				}
 			}
 		}
 	} else {
@@ -1922,12 +1952,8 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 			return fmt.Errorf("%w: #%d", ErrNotFound, id)
 		}
 		e = Entry{Kind: "comment", Author: author, Text: text, At: s.stamp()}
-		r, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`, id, e.Kind, e.Author, e.Text, e.At)
-		if err != nil {
-			return err
-		}
-		e.ID, _ = r.LastInsertId()
-		return nil
+		e.ID, err = s.logIDTx(tx, id, e.Kind, e.Author, e.Text)
+		return err
 	})
 	if err != nil {
 		return nil, err

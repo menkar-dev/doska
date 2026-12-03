@@ -199,6 +199,11 @@ func main() {
 				} else if n > 0 {
 					log.Printf("уборка вложений: удалено файлов %d", n)
 				}
+				if n, err := st.PruneNotifications(90); err != nil {
+					log.Printf("уборка уведомлений: %v", err)
+				} else if n > 0 {
+					log.Printf("уборка уведомлений: удалено прочитанных старше 90 дней: %d", n)
+				}
 			}
 		}
 	}()

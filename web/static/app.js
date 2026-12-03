@@ -47,6 +47,9 @@
     main.innerHTML = fresh.innerHTML;
     open.forEach((c) => { const d = c && main.querySelector("details." + c.split(" ")[0]); if (d) d.open = true; });
     document.title = doc.title;
+    // Шапка: значок непрочитанных входящих мог измениться.
+    const nav = document.querySelector("header.top nav"), freshNav = doc.querySelector("header.top nav");
+    if (nav && freshNav) nav.innerHTML = freshNav.innerHTML;
   }
 
   // withLabels — запись с метками: если среди них есть незаведённые, сервер
@@ -113,6 +116,38 @@
     d.author = OWNER;
     return d;
   }
+  // Наблюдение и входящие.
+  main.addEventListener("click", (e) => {
+    const w = e.target.closest("button[data-watch]");
+    if (w) {
+      e.preventDefault();
+      const on = w.dataset.on === "1";
+      run(api("POST", "/api/tasks/" + w.dataset.watch + "/watch", { author: OWNER, watch: on }), on ? "Вы следите за задачей" : "Вы больше не следите");
+      return;
+    }
+    const all = e.target.closest("button[data-read-all]");
+    if (all) {
+      e.preventDefault();
+      run(api("POST", "/api/notifications/read", { author: OWNER, all: true }), "Все прочитаны");
+      return;
+    }
+    const one = e.target.closest("button[data-read]");
+    if (one) {
+      e.preventDefault();
+      run(api("POST", "/api/notifications/read", { author: OWNER, ids: [Number(one.dataset.read)] }), "Прочитано");
+      return;
+    }
+    // Переход из входящих к задаче отмечает уведомление прочитанным.
+    const go = e.target.closest("a[data-notif]");
+    if (go && go.closest(".notif.unread")) {
+      fetch("/api/notifications/read", {
+        method: "POST", keepalive: true, credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ author: OWNER, ids: [Number(go.dataset.notif)] }),
+      });
+    }
+  }, true);
+
   // Вложения: файл уходит телом запроса, имя — в X-Filename (нестандартный
   // заголовок: чужой сайт без разрешения такой запрос не пошлёт).
   main.addEventListener("change", async (e) => {

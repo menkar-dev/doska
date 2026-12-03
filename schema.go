@@ -483,6 +483,55 @@ var migrations = []migration{
 	CREATE TRIGGER attachments_orphan AFTER DELETE ON attachments BEGIN
 		INSERT OR REPLACE INTO attachment_orphans(sha256, since) VALUES (OLD.sha256, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 	END;`},
+
+	// №16: наблюдатели и уведомления (notify.go). Кто следит и кого будить —
+	// решают триггеры, чтобы ни один путь записи не прошёл мимо.
+	{sql: `CREATE TABLE watchers (
+		task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+		who     TEXT NOT NULL CHECK (who <> ''),
+		since   TEXT NOT NULL,
+		PRIMARY KEY (task_id, who)
+	) WITHOUT ROWID;
+	CREATE INDEX watchers_who ON watchers(who);
+	CREATE TABLE notifications (
+		id       INTEGER PRIMARY KEY,
+		who      TEXT NOT NULL CHECK (who <> ''),
+		task_id  INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+		entry_id INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+		kind     TEXT NOT NULL CHECK (kind IN ('watch', 'mention')),
+		at       TEXT NOT NULL,
+		read_at  TEXT,
+		UNIQUE (who, entry_id)
+	);
+	CREATE INDEX notifications_inbox ON notifications(who, read_at, id);
+	CREATE INDEX notifications_entry ON notifications(entry_id);
+	CREATE INDEX notifications_task ON notifications(task_id);
+	-- Уже существующие задачи: следят автор (первая запись журнала),
+	-- исполнитель и все, кто комментировал. Старые записи никого не будят.
+	INSERT OR IGNORE INTO watchers(task_id, who, since)
+		SELECT e.task_id, e.author, e.at FROM entries e
+		WHERE e.id = (SELECT MIN(id) FROM entries WHERE task_id = e.task_id);
+	INSERT OR IGNORE INTO watchers(task_id, who, since)
+		SELECT id, assignee, updated_at FROM tasks WHERE assignee <> '';
+	INSERT OR IGNORE INTO watchers(task_id, who, since)
+		SELECT task_id, author, MIN(at) FROM entries WHERE kind = 'comment' GROUP BY task_id, author;
+	CREATE TRIGGER watch_assignee_ins AFTER INSERT ON tasks WHEN NEW.assignee <> '' BEGIN
+		INSERT OR IGNORE INTO watchers(task_id, who, since) VALUES (NEW.id, NEW.assignee, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+	END;
+	CREATE TRIGGER watch_assignee_upd AFTER UPDATE OF assignee ON tasks
+		WHEN NEW.assignee <> '' AND NEW.assignee IS NOT OLD.assignee BEGIN
+		INSERT OR IGNORE INTO watchers(task_id, who, since) VALUES (NEW.id, NEW.assignee, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+	END;
+	-- Запись журнала будит наблюдателей (кроме автора); автор первой записи
+	-- (создатель) и каждый комментатор начинают следить сами.
+	CREATE TRIGGER notify_watchers AFTER INSERT ON entries BEGIN
+		INSERT OR IGNORE INTO notifications(who, task_id, entry_id, kind, at)
+			SELECT w.who, NEW.task_id, NEW.id, 'watch', NEW.at FROM watchers w
+			WHERE w.task_id = NEW.task_id AND w.who <> NEW.author;
+		INSERT OR IGNORE INTO watchers(task_id, who, since)
+			SELECT NEW.task_id, NEW.author, NEW.at
+			WHERE NEW.kind = 'comment' OR NOT EXISTS (SELECT 1 FROM entries WHERE task_id = NEW.task_id AND id < NEW.id);
+	END;`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.

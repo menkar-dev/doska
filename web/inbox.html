@@ -1,0 +1,22 @@
+{{define "main"}}
+<section class="bar-row">
+  <h2>Входящие{{if .Unread}} <span class="badge">{{.Unread}}</span>{{end}}</h2>
+  <nav class="tabs small">
+    <a href="/inbox" {{if not .All}}class="on"{{end}}>Непрочитанные</a>
+    <a href="/inbox?all=1" {{if .All}}class="on"{{end}}>Все</a>
+  </nav>
+  {{if .Unread}}<button class="small" data-read-all>Отметить все прочитанными</button>{{end}}
+</section>
+{{if .Items}}<ol class="notifs">{{range .Items}}
+  <li class="notif{{if not .Read}} unread{{end}}">
+    <div class="head">
+      {{if eq .Kind "mention"}}<span class="chip">упоминание</span>{{end}}
+      <a href="/t/{{.TaskID}}" data-notif="{{.ID}}">{{if .TaskKey}}{{.TaskKey}}{{else}}#{{.TaskID}}{{end}} · {{.TaskTitle}}</a>
+      <b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b>
+      <time class="muted small">{{when .At}}</time>
+      {{if not .Read}}<button class="x" data-read="{{.ID}}" title="Отметить прочитанным" aria-label="Отметить прочитанным">✓</button>{{end}}
+    </div>
+    <div class="text">{{if eq .EntryKind "comment"}}<span class="muted small">комментарий:</span> {{end}}{{.Text}}</div>
+  </li>{{end}}
+</ol>{{else}}<p class="muted">{{if .All}}Уведомлений нет.{{else}}Непрочитанных нет.{{end}} Уведомления приходят, когда вас упоминают (@{{.Owner}}) и когда что-то пишут в задачах, за которыми вы следите: созданных вами, назначенных на вас, прокомментированных и отмеченных «Следить».</p>{{end}}
+{{end}}
