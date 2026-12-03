@@ -382,6 +382,34 @@ var migrations = []migration{
 	ALTER TABLE tasks DROP COLUMN remaining;
 	ALTER TABLE worklogs ADD COLUMN delta_min INTEGER;
 	UPDATE worklogs SET delta_min = minutes;`},
+
+	// №10: закрытый спринт — история. Его состав замораживается при завершении
+	// (sprint_tasks: задача, SP и категория на тот момент), и отчёт закрытого
+	// спринта читает его отсюда, а не из tasks.sprint: переоткрытая задача
+	// уходит из спринта в планирование, а отчёт не меняется. task_id без
+	// внешнего ключа намеренно — удаление задачи историю не переписывает.
+	// Уже закрытые спринты замораживаются как есть; незакрытые задачи в них
+	// (переоткрытые до этой миграции) вынимаются в бэклог.
+	{sql: `CREATE TABLE sprint_tasks (
+		sprint_id INTEGER NOT NULL REFERENCES sprints(id) ON DELETE CASCADE,
+		task_id   INTEGER NOT NULL,
+		points    INTEGER,
+		category  TEXT NOT NULL,
+		PRIMARY KEY (sprint_id, task_id)
+	);
+	INSERT INTO sprint_tasks(sprint_id, task_id, points, category)
+		SELECT t.sprint, t.id, t.points, st.category
+		FROM tasks t JOIN task_state st ON st.task_id = t.id JOIN sprints s ON s.id = t.sprint
+		WHERE s.state = 'closed';
+	UPDATE tasks SET sprint = NULL
+		WHERE sprint IN (SELECT id FROM sprints WHERE state = 'closed')
+		AND id IN (SELECT task_id FROM task_state WHERE category NOT IN ('done', 'cancelled'));
+	CREATE VIEW sprint_members AS
+		SELECT t.sprint AS sprint_id, t.id AS task_id, t.points AS points, st.category AS category
+		FROM tasks t JOIN task_state st ON st.task_id = t.id JOIN sprints s ON s.id = t.sprint
+		WHERE s.state <> 'closed'
+		UNION ALL
+		SELECT sprint_id, task_id, points, category FROM sprint_tasks;`},
 }
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не

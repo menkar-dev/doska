@@ -57,12 +57,13 @@ func (sp *Sprint) Percent() int {
 	return sp.DonePoints * 100 / sp.Points
 }
 
+// Состав спринта — sprint_members: у закрытого замороженный (sprint_tasks), у остальных — tasks.sprint.
 const sprintCols = `s.id, s.project, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed,
-	(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.sprint = s.id AND st.category <> 'cancelled'),
-	(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.sprint = s.id AND st.category = 'done'),
-	(SELECT COALESCE(SUM(t.points), 0) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.sprint = s.id AND st.category <> 'cancelled'),
-	(SELECT COALESCE(SUM(t.points), 0) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.sprint = s.id AND st.category = 'done'),
-	(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.sprint = s.id AND st.category <> 'cancelled' AND t.points IS NULL)`
+	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled'),
+	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category = 'done'),
+	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled'),
+	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category = 'done'),
+	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled' AND m.points IS NULL)`
 
 // Порядок: активный, запланированные по дате начала и заведению, закрытые — свежие сверху.
 const sprintOrder = ` ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,
@@ -505,6 +506,13 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 		res.Moved = open
 		if target != nil {
 			res.MovedTo = target.Name
+		}
+		// Состав замораживается: что осталось в спринте (сделанное и
+		// отменённое), с SP и категорией на момент завершения.
+		if _, err := tx.Exec(`INSERT INTO sprint_tasks(sprint_id, task_id, points, category)
+			SELECT t.sprint, t.id, t.points, st.category FROM tasks t JOIN task_state st ON st.task_id = t.id
+			WHERE t.sprint = ?`, id); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(`UPDATE sprints SET state = 'closed', completed_at = ? WHERE id = ?`, s.stamp(), id); err != nil {
 			return err
