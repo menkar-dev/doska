@@ -20,6 +20,7 @@ const mcpInstructions = `Taskboard — общая доска задач влад
 У каждого проекта свой процесс (workflow): набор статусов и разрешённые переходы. Ключи статусов не угадывайте — смотрите get_workflow(project) или list_statuses; у каждого статуса есть категория (backlog, active, waiting, done, cancelled), и вся логика доски идёт по ней. Отказ в переходе перечисляет, куда можно.
 Задачу можно называть номером (12) или ключом проекта (TSK-12: префикс проекта и номер в нём) — все инструменты принимают и то, и другое. Тип задачи — task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — своих детей).
 Релизы (версии проекта) — list_versions; версию задаче — fix_version в create_task/update_task. Спринты — list_sprints/get_sprint; задачу в спринт — sprint в update_task (sprint=active — в идущий). Выпуск релиза, старт и завершение спринта — только по просьбе владельца. Потраченное время списывайте log_work (сколько, за какой день, что сделано).
+Сложный отбор — search_tasks с запросом JQL (project = x AND status != done AND label = ui ORDER BY priority); именованные запросы — list_filters/save_filter.
 Порядок работы агента:
 1. Перед началом: list_tasks (без фильтров — всё открытое на доске; backlog=true — очередь владельца по рангу). Ищите свою задачу, прежде чем заводить новую. Проекты — list_projects, метки — list_labels.
 2. Начали — update_task: статус категории active (в «Стандартном» процессе — in_progress), assignee=<ваше имя>.
@@ -163,6 +164,19 @@ type logWorkIn struct {
 	Day       string   `json:"day,omitempty" jsonschema:"за какой день YYYY-MM-DD; по умолчанию сегодня"`
 	Comment   string   `json:"comment,omitempty" jsonschema:"что сделано за это время"`
 	Remaining *float64 `json:"remaining_hours,omitempty" jsonschema:"остаток после списания в часах; без него уменьшится на списанное"`
+}
+
+type searchIn struct {
+	JQL              string `json:"jql,omitempty" jsonschema:"запрос: project = taskboard AND status != done AND label IN (ui, api) ORDER BY priority, updated DESC; поля и операторы — в описании инструмента"`
+	Filter           string `json:"filter,omitempty" jsonschema:"вместо jql — имя или номер сохранённого фильтра (list_filters)"`
+	Limit            int    `json:"limit,omitempty" jsonschema:"сколько задач вернуть, по умолчанию 200"`
+	ArchivedProjects bool   `json:"archived_projects,omitempty" jsonschema:"и задачи проектов в архиве (без project в запросе)"`
+}
+
+type saveFilterIn struct {
+	Author string `json:"author" jsonschema:"ваше имя агента"`
+	Name   string `json:"name" jsonschema:"имя фильтра; есть такой ваш — запрос заменится"`
+	JQL    string `json:"jql" jsonschema:"запрос JQL"`
 }
 
 type projectsIn struct {
@@ -511,6 +525,58 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"labels": ls})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "search_tasks",
+		Annotations: readOnly,
+		Description: "Поиск задач языком запросов (подмножество JQL). Поля: " + jqlFieldNames + ". Операторы: =, !=, IN (…), NOT IN, ~ (содержит; " +
+			"для text/title/description), >, >=, <, <= (даты, приоритет, оценка), IS [NOT] EMPTY; AND, OR, NOT, скобки; ORDER BY поле [ASC|DESC], … (" +
+			jqlOrderNames + "). Значения с пробелами — в кавычках. Даты: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Функции: " +
+			"currentUser() (владелец), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Закрытые задачи не " +
+			"скрываются — отсекайте сами (status != done или category NOT IN (done, cancelled)). Вместо jql — filter: сохранённый фильтр.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
+		if in.Limit <= 0 {
+			in.Limit = 200
+		}
+		res, err := st.Search(ctx, SearchInput{JQL: in.JQL, Filter: in.Filter, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"jql": res.JQL, "count": res.Count, "points": res.Points, "tasks": compactAll(res.Tasks)})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "list_filters",
+		Annotations: readOnly,
+		Description: "Сохранённые фильтры: имя, запрос JQL, автор. Выполнить — search_tasks с filter.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		fs, err := st.Filters(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"filters": fs})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "save_filter",
+		Annotations: closedW,
+		Description: "Сохранить запрос JQL под именем. Есть ваш фильтр с таким именем — запрос заменится; чужой или владельца — отказ. Запрос проверяется.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in saveFilterIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		var f *SavedFilter
+		cur, err := st.FilterByRef(ctx, in.Name)
+		if err == nil {
+			f, err = st.UpdateFilter(ctx, cur.ID, FilterInput{JQL: &in.JQL, Author: in.Author}, false)
+		} else {
+			f, err = st.CreateFilter(ctx, FilterInput{Name: &in.Name, JQL: &in.JQL, Author: in.Author})
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(f)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

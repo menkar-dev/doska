@@ -415,6 +415,17 @@ var migrations = []migration{
 	// с до-потолочных версий, снимаются с записью в журнал; задачам, которые
 	// миграция №10 вынула из закрытых спринтов, дописываются события.
 	{fn: fixHoursAndDetachEvents},
+
+	// №12: сохранённые фильтры (filters.go) — именованные запросы JQL.
+	{sql: `CREATE TABLE saved_filters (
+		id         INTEGER PRIMARY KEY,
+		name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 320),
+		name_key   TEXT NOT NULL UNIQUE, -- имя в нижнем регистре (Юникод, из Go)
+		jql        TEXT NOT NULL CHECK (length(jql) BETWEEN 1 AND 2000),
+		author     TEXT NOT NULL CHECK (author <> ''),
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	);`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.

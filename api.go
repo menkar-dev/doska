@@ -29,6 +29,7 @@ func (a *app) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/meta", a.apiMeta)
 	a.routesSettings(mux)
 	a.routesPlanning(mux)
+	a.routesSearch(mux)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -154,6 +155,7 @@ func filterFromQuery(q url.Values) (Filter, error) {
 		IncludeArchived: truthy(q.Get("include_archived")) || truthy(q.Get("archived")),
 		ArchivedProject: truthy(q.Get("archived_projects")),
 		Sort:            q.Get("sort"),
+		JQL:             q.Get("jql"),
 	}
 	for _, c := range q["type"] {
 		for _, p := range strings.Split(c, ",") {

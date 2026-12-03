@@ -113,6 +113,25 @@
     d.author = OWNER;
     return d;
   }
+  // Поиск: сохранить запрос фильтром, выбрать или удалить сохранённый.
+  main.addEventListener("submit", (e) => {
+    const f = e.target.closest("form[data-filter-save]");
+    if (!f) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    run(api("POST", "/api/filters", plainForm(f)).then((x) => { location.href = "/search?filter=" + x.id; return x; }), "Фильтр сохранён");
+  }, true);
+  main.addEventListener("change", (e) => {
+    const s = e.target.closest("select[data-filter-pick]");
+    if (s && s.value) location.href = "/search?filter=" + encodeURIComponent(s.value);
+  });
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-filter-delete]");
+    if (!b) return;
+    e.preventDefault();
+    if (!confirm("Удалить фильтр «" + b.dataset.name + "»?")) return;
+    run(api("DELETE", "/api/filters/" + b.dataset.filterDelete + "?" + new URLSearchParams({ author: OWNER })), "Фильтр удалён");
+  }, true);
   main.addEventListener("submit", (e) => {
     const f = e.target.closest("form[data-release], form[data-version-edit], form[data-version-create]");
     if (!f) return;

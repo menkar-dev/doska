@@ -233,3 +233,11 @@ svg.burndown .scope { stroke: #fab005; fill: none; stroke-width: 1.2; }
 ul.worklog { list-style: none; padding-left: 0; margin: 6px 0; font-size: 14px; }
 ul.worklog li { padding: 2px 0; }
 .meta .ver.left { opacity: .75; font-style: italic; }
+
+/* Поиск. */
+.search-page form.jql { display: grid; gap: 6px; margin-bottom: 10px; }
+.search-page textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 14px; }
+.jql-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search-page .error { color: var(--st-blocked); white-space: pre-wrap; }
+.saved-filters code, .jql-help code { font-size: 13px; }
+.jql-help { margin-top: 16px; font-size: 14px; }

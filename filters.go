@@ -1,0 +1,257 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// Сохранённые фильтры — именованные запросы JQL (jql.go). Имя уникально без
+// учёта регистра. Запрос проверяется компиляцией при сохранении. Правят и
+// удаляют: владелец в интерфейсе — любой фильтр; по токену — только свой
+// (тот же author) и никогда — фильтр владельца. Имена агентов под одним
+// токеном не проверяются: это защита от ошибки, не от умысла.
+
+type SavedFilter struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	JQL       string `json:"jql"`
+	Author    string `json:"author"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+type FilterInput struct {
+	Name   *string `json:"name"`
+	JQL    *string `json:"jql"`
+	Author string  `json:"author"`
+}
+
+func checkFilterName(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", invalid("пустое имя фильтра")
+	}
+	if n := utf8.RuneCountInString(v); n > 80 {
+		return "", invalid("имя фильтра %d символов: не длиннее 80", n)
+	}
+	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
+		return "", invalid("имя фильтра %q — одни цифры: добавьте слово", v)
+	}
+	return v, nil
+}
+
+func (s *Store) checkJQL(q querier, jql string) (string, error) {
+	jql = strings.TrimSpace(jql)
+	if jql == "" {
+		return "", invalid("пустой запрос")
+	}
+	if _, err := compileJQL(q, jql, s.now()); err != nil {
+		return "", err
+	}
+	return jql, nil
+}
+
+func scanFilters(q querier, where string, args ...any) ([]*SavedFilter, error) {
+	rows, err := q.Query(`SELECT id, name, jql, author, created_at, updated_at FROM saved_filters WHERE `+where+` ORDER BY name_key`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*SavedFilter{}
+	for rows.Next() {
+		var f SavedFilter
+		if err := rows.Scan(&f.ID, &f.Name, &f.JQL, &f.Author, &f.CreatedAt, &f.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, &f)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Filters(ctx context.Context) ([]*SavedFilter, error) {
+	return scanFilters(s.db, "1")
+}
+
+// FilterByRef — фильтр по номеру или имени (без учёта регистра).
+func (s *Store) FilterByRef(ctx context.Context, ref string) (*SavedFilter, error) {
+	return filterByRef(s.db, ref)
+}
+
+func filterByRef(q querier, ref string) (*SavedFilter, error) {
+	ref = strings.TrimSpace(ref)
+	var fs []*SavedFilter
+	var err error
+	if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
+		fs, err = scanFilters(q, "id = ?", n)
+	} else {
+		fs, err = scanFilters(q, "name_key = ?", strings.ToLower(ref))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(fs) == 0 {
+		names, _ := stringList(q, `SELECT name FROM saved_filters ORDER BY name_key`)
+		return nil, notFound("фильтр %q; есть: %s", ref, optStr(strings.Join(names, ", ")))
+	}
+	return fs[0], nil
+}
+
+// filterWritable — может ли author (по токену, если !anyAuthor) править фильтр f.
+func filterWritable(f *SavedFilter, author string, anyAuthor bool) error {
+	if anyAuthor {
+		return nil
+	}
+	if normAssignee(f.Author) == owner {
+		return fmt.Errorf("%w: фильтр «%s» — владельца; по токену его не правят и не удаляют", ErrForbidden, f.Name)
+	}
+	if f.Author != authorOr(author) {
+		return fmt.Errorf("%w: фильтр «%s» завёл %q — править его может он сам или владелец в интерфейсе", ErrForbidden, f.Name, f.Author)
+	}
+	return nil
+}
+
+func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter, error) {
+	if in.Name == nil || in.JQL == nil {
+		return nil, invalid("нужны name и jql")
+	}
+	name, err := checkFilterName(*in.Name)
+	if err != nil {
+		return nil, err
+	}
+	var id int64
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		jql, err := s.checkJQL(tx, *in.JQL)
+		if err != nil {
+			return err
+		}
+		if f, _ := filterByRef(tx, name); f != nil {
+			return fmt.Errorf("%w: фильтр «%s» уже есть (#%d)", ErrConflict, f.Name, f.ID)
+		}
+		res, err := tx.Exec(`INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
+			name, strings.ToLower(name), jql, authorOr(in.Author), s.stamp(), s.stamp())
+		if err != nil {
+			return err
+		}
+		id, _ = res.LastInsertId()
+		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), fmt.Sprintf("Фильтр «%s» сохранён: %s", name, jql))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.FilterByRef(ctx, strconv.FormatInt(id, 10))
+}
+
+func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyAuthor bool) (*SavedFilter, error) {
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		f, err := filterByRef(tx, strconv.FormatInt(id, 10))
+		if err != nil {
+			return err
+		}
+		if err := filterWritable(f, in.Author, anyAuthor); err != nil {
+			return err
+		}
+		var ch []string
+		if in.Name != nil {
+			name, err := checkFilterName(*in.Name)
+			if err != nil {
+				return err
+			}
+			if name != f.Name {
+				if o, _ := filterByRef(tx, name); o != nil && o.ID != id {
+					return fmt.Errorf("%w: фильтр «%s» уже есть (#%d)", ErrConflict, o.Name, o.ID)
+				}
+				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", f.Name, name))
+				f.Name = name
+			}
+		}
+		if in.JQL != nil {
+			jql, err := s.checkJQL(tx, *in.JQL)
+			if err != nil {
+				return err
+			}
+			if jql != f.JQL {
+				ch = append(ch, "запрос: "+jql)
+				f.JQL = jql
+			}
+		}
+		if len(ch) == 0 {
+			return nil
+		}
+		if _, err := tx.Exec(`UPDATE saved_filters SET name = ?, name_key = ?, jql = ?, updated_at = ? WHERE id = ?`, f.Name, strings.ToLower(f.Name), f.JQL, s.stamp(), id); err != nil {
+			return err
+		}
+		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), "Фильтр: "+strings.Join(ch, ", "))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.FilterByRef(ctx, strconv.FormatInt(id, 10))
+}
+
+func (s *Store) DeleteFilter(ctx context.Context, id int64, author string, anyAuthor bool) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		f, err := filterByRef(tx, strconv.FormatInt(id, 10))
+		if err != nil {
+			return err
+		}
+		if err := filterWritable(f, author, anyAuthor); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM saved_filters WHERE id = ?`, id); err != nil {
+			return err
+		}
+		return s.audit(tx, author, "filter:"+strconv.FormatInt(id, 10), fmt.Sprintf("Фильтр «%s» удалён (был: %s)", f.Name, f.JQL))
+	})
+}
+
+// SearchInput — поиск: запрос или сохранённый фильтр.
+type SearchInput struct {
+	JQL              string
+	Filter           string // номер или имя сохранённого фильтра
+	ArchivedProjects bool
+	Limit            int
+}
+
+// SearchResult — найденное и сам выполненный запрос.
+type SearchResult struct {
+	JQL    string       `json:"jql"`
+	Filter *SavedFilter `json:"filter,omitempty"`
+	Tasks  []*Task      `json:"tasks"`
+	Count  int          `json:"count"`
+	Points int          `json:"points"`
+}
+
+// Search выполняет запрос. Закрытые задачи не прячутся (запрос сам решает,
+// нужны ли они); задачи проектов в архиве — только с ArchivedProjects или
+// если запрос называет проект.
+func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, error) {
+	res := &SearchResult{JQL: strings.TrimSpace(in.JQL)}
+	if strings.TrimSpace(in.Filter) != "" {
+		f, err := s.FilterByRef(ctx, in.Filter)
+		if err != nil {
+			return nil, err
+		}
+		res.Filter, res.JQL = f, f.JQL
+	}
+	if res.JQL == "" {
+		return nil, invalid("пустой запрос: например project = taskboard AND status != done ORDER BY priority")
+	}
+	if in.Limit <= 0 || in.Limit > 1000 {
+		in.Limit = 1000
+	}
+	ts, err := s.List(ctx, Filter{JQL: res.JQL, IncludeArchived: true, ArchivedProject: in.ArchivedProjects, Limit: in.Limit})
+	if err != nil {
+		return nil, err
+	}
+	res.Tasks, res.Count = ts, len(ts)
+	for _, t := range ts {
+		if t.Points != nil {
+			res.Points += *t.Points
+		}
+	}
+	return res, nil
+}
