@@ -28,6 +28,7 @@ func (a *app) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/backup", a.apiBackup)
 	mux.HandleFunc("GET /api/meta", a.apiMeta)
 	a.routesSettings(mux)
+	a.routesPlanning(mux)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -138,6 +139,7 @@ func truthy(v string) bool {
 func filterFromQuery(q url.Values) (Filter, error) {
 	f := Filter{
 		Project:         q.Get("project"),
+		FixVersion:      q.Get("fix_version"),
 		Tag:             q.Get("tag"),
 		Q:               q.Get("q"),
 		Assignee:        q.Get("assignee"),
@@ -223,8 +225,10 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	if v, ok := raw["priority"]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
-		raw["priority"] = json.RawMessage(strconv.Quote(string(v)))
+	for _, k := range []string{"priority", "fix_version"} {
+		if v, ok := raw[k]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
+			raw[k] = json.RawMessage(strconv.Quote(string(v)))
+		}
 	}
 	var parentKey string
 	for _, k := range []string{"estimate", "value", "estimate_hours", "parent"} {

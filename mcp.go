@@ -17,6 +17,7 @@ import (
 const mcpInstructions = `Taskboard — общая доска задач владельца и агентов (проекты Menkar/Barys).
 У каждого проекта свой процесс (workflow): набор статусов и разрешённые переходы. Ключи статусов не угадывайте — смотрите get_workflow(project) или list_statuses; у каждого статуса есть категория (backlog, active, waiting, done, cancelled), и вся логика доски идёт по ней. Отказ в переходе перечисляет, куда можно.
 Задачу можно называть номером (12) или ключом проекта (TSK-12: префикс проекта и номер в нём) — все инструменты принимают и то, и другое. Тип задачи — task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — своих детей).
+Релизы (версии проекта) — list_versions; версию задаче — fix_version в create_task/update_task.
 Порядок работы агента:
 1. Перед началом: list_tasks (без фильтров — всё открытое на доске; backlog=true — очередь владельца по рангу). Ищите свою задачу, прежде чем заводить новую. Проекты — list_projects, метки — list_labels.
 2. Начали — update_task: статус категории active (в «Стандартном» процессе — in_progress), assignee=<ваше имя>.
@@ -32,6 +33,7 @@ type listIn struct {
 	Status          string `json:"status,omitempty" jsonschema:"ключи статусов через запятую — смотри get_workflow / list_statuses"`
 	Category        string `json:"category,omitempty" jsonschema:"категории статусов через запятую: backlog, active, waiting, done, cancelled"`
 	Type            string `json:"type,omitempty" jsonschema:"типы через запятую: task, bug, story, epic, subtask"`
+	FixVersion      string `json:"fix_version,omitempty" jsonschema:"релиз: номер версии или имя (смотри list_versions); none — без версии"`
 	Project         string `json:"project,omitempty" jsonschema:"ключ проекта — смотри list_projects"`
 	Tag             string `json:"tag,omitempty" jsonschema:"метка — смотри list_labels"`
 	Q               string `json:"q,omitempty" jsonschema:"поиск по тексту; #12 ищет и по номеру"`
@@ -57,6 +59,7 @@ type idIn struct {
 type createIn struct {
 	Author        string   `json:"author" jsonschema:"ваше имя агента"`
 	Type          string   `json:"type,omitempty" jsonschema:"task (по умолчанию), bug, story, epic, subtask; с parent по умолчанию: в эпике task, иначе subtask"`
+	FixVersion    string   `json:"fix_version,omitempty" jsonschema:"релиз: имя или номер версии проекта (list_versions)"`
 	Title         string   `json:"title" jsonschema:"короткий заголовок"`
 	Description   string   `json:"description,omitempty" jsonschema:"описание, markdown: что сделать и как проверить"`
 	Project       string   `json:"project,omitempty" jsonschema:"ключ проекта — смотри list_projects; в архивный нельзя"`
@@ -78,6 +81,7 @@ type updateIn struct {
 	Author        string   `json:"author" jsonschema:"ваше имя агента"`
 	ID            any      `json:"id" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
 	Type          string   `json:"type,omitempty" jsonschema:"сменить тип: task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — детей)"`
+	FixVersion    *string  `json:"fix_version,omitempty" jsonschema:"релиз: имя или номер версии проекта задачи; пустая строка или none — снять"`
 	Status        string   `json:"status,omitempty" jsonschema:"ключ статуса из процесса проекта — смотри get_workflow; недопустимый переход отклоняется с перечнем разрешённых"`
 	Comment       string   `json:"comment,omitempty" jsonschema:"комментарий к изменению: причина блокировки, что сделано, коммит"`
 	Title         string   `json:"title,omitempty"`
@@ -92,6 +96,28 @@ type updateIn struct {
 	Estimate      *int     `json:"estimate,omitempty" jsonschema:"SP 1,2,3,5,8,13; 0 снимает оценку"`
 	EstimateHours *float64 `json:"estimate_hours,omitempty" jsonschema:"часы; 0 снимает"`
 	Value         *int     `json:"value,omitempty" jsonschema:"ценность 1–5; 0 снимает"`
+}
+
+type versionsIn struct {
+	Project  string `json:"project" jsonschema:"ключ проекта"`
+	Released bool   `json:"released,omitempty" jsonschema:"показать и выпущенные"`
+}
+
+type createVersionIn struct {
+	Author      string `json:"author" jsonschema:"ваше имя агента"`
+	Project     string `json:"project" jsonschema:"ключ проекта"`
+	Name        string `json:"name" jsonschema:"имя версии, например 1.4 или v2 (не одни цифры)"`
+	Description string `json:"description,omitempty"`
+	StartDate   string `json:"start_date,omitempty" jsonschema:"YYYY-MM-DD"`
+	ReleaseDate string `json:"release_date,omitempty" jsonschema:"плановая дата выпуска YYYY-MM-DD"`
+}
+
+type releaseIn struct {
+	Author      string `json:"author" jsonschema:"ваше имя агента"`
+	Version     string `json:"version" jsonschema:"номер версии или имя (с project)"`
+	Project     string `json:"project,omitempty" jsonschema:"ключ проекта, если version — имя"`
+	MoveTo      string `json:"move_unfinished_to,omitempty" jsonschema:"куда незакрытые задачи: next — в ближайшую невыпущенную, none — снять версию, или имя/номер версии; без него при незакрытых — отказ со списком"`
+	ReleaseDate string `json:"release_date,omitempty" jsonschema:"дата выпуска YYYY-MM-DD; по умолчанию плановая или сегодня"`
 }
 
 type projectsIn struct {
@@ -208,7 +234,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			"has_open_blockers, parent, due_before, unestimated. Возвращает краткую форму; подробности — get_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, any, error) {
 		f := Filter{
-			Project: in.Project, Tag: in.Tag, Q: in.Q, Assignee: in.Assignee, Blocked: in.Blocked,
+			Project: in.Project, FixVersion: in.FixVersion, Tag: in.Tag, Q: in.Q, Assignee: in.Assignee, Blocked: in.Blocked,
 			HasOpenBlockers: in.HasOpenBlockers, DueBefore: in.DueBefore,
 			Unestimated: in.Unestimated, Backlog: in.Backlog, IncludeArchived: in.IncludeArchived,
 			ArchivedProject: in.ArchivedProject, Sort: in.Sort, Limit: in.Limit,
@@ -288,7 +314,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		n := NewTask{Type: in.Type, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
+		n := NewTask{Type: in.Type, FixVersion: in.FixVersion, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
 			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Author: in.Author, CreateLabels: in.CreateLabels}
 		var err error
 		if n.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
@@ -330,7 +356,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
-			CreateLabels: in.CreateLabels}
+			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion}
 		if in.Status != "" {
 			p.Status = &in.Status
 		}
@@ -412,6 +438,56 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"labels": ls})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "list_versions",
+		Annotations: readOnly,
+		Description: "Релизы проекта (fix version): имя, даты, статус (unreleased/released) и прогресс — задач готово/всего, SP готово/всего, без оценки. " +
+			"По умолчанию только невыпущенные, в порядке выпуска; released=true — и выпущенные. Версию задаче ставят в create_task/update_task (fix_version).",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in versionsIn) (*mcp.CallToolResult, any, error) {
+		vs, err := st.Versions(ctx, in.Project, in.Released)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"versions": vs})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "create_version",
+		Annotations: closedW,
+		Description: "Завести релиз (версию) в проекте. Имя уникально в проекте. В архивном проекте — отказ.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createVersionIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		v, err := st.CreateVersion(ctx, in.Project, VersionInput{Name: &in.Name, Description: &in.Description,
+			StartDate: &in.StartDate, ReleaseDate: &in.ReleaseDate, Author: in.Author})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(v)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "release_version",
+		Annotations: closedW,
+		Description: "Выпустить релиз. Незакрытые задачи версии надо явно отправить: move_unfinished_to=next (в ближайшую невыпущенную), " +
+			"none (снять версию) или имя/номер другой версии проекта; без выбора при незакрытых — отказ со списком. Каждая перенесённая задача получает событие. " +
+			"Выпускайте только по просьбе владельца.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in releaseIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := st.versionRef(ctx, in.Project, in.Version)
+		if err != nil {
+			return nil, nil, err
+		}
+		res, err := st.ReleaseVersion(ctx, id, ReleaseInput{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(res)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
