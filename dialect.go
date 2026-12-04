@@ -66,8 +66,8 @@ func (sqliteDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error
 func (sqliteDialect) concatDistinct(expr string) string {
 	return "group_concat(DISTINCT " + expr + ")"
 }
-func (sqliteDialect) pos(sub, str string) string { return "instr(" + str + ", " + sub + ")" }
-func (sqliteDialect) noProject(p string) any     { return p }
+func (sqliteDialect) pos(sub, str string) string   { return "instr(" + str + ", " + sub + ")" }
+func (sqliteDialect) noProject(p string) any       { return p }
 func (sqliteDialect) byteOrder(expr string) string { return expr }
 
 type pgDialect struct{}
@@ -77,7 +77,7 @@ func (pgDialect) name() string { return "postgres" }
 func (pgDialect) concatDistinct(expr string) string {
 	return "string_agg(DISTINCT " + expr + ", ',')"
 }
-func (pgDialect) pos(sub, str string) string { return "strpos(" + str + ", " + sub + ")" }
+func (pgDialect) pos(sub, str string) string   { return "strpos(" + str + ", " + sub + ")" }
 func (pgDialect) byteOrder(expr string) string { return expr + ` COLLATE "C"` }
 func (pgDialect) noProject(p string) any {
 	if p == "" {
