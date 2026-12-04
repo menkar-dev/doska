@@ -46,11 +46,13 @@
     stale(false);
     const open = [...main.querySelectorAll("details[open]")].map(detailsKey);
     const typed = dirtyFields();
-    const board = main.querySelector(".board"), left = board ? board.scrollLeft : 0;
+    const board = main.querySelector(".board");
+    const left = board ? board.scrollLeft : 0, top = board ? board.scrollTop : 0;
     main.innerHTML = fresh.innerHTML;
-    // Ряд колонок прокручивается вбок сам: без этого обновление возвращало его к первой колонке.
-    const nb = left && main.querySelector(".board");
-    if (nb) nb.scrollLeft = left;
+    // Доска — свой контейнер прокрутки (вбок и вниз): без этого обновление
+    // возвращало её к первой колонке и первой карточке.
+    const nb = (left || top) && main.querySelector(".board");
+    if (nb) { nb.scrollLeft = left; nb.scrollTop = top; }
     for (const d of main.querySelectorAll("details")) if (open.includes(detailsKey(d))) d.open = true;
     restoreFields(typed);
     document.title = doc.title;
