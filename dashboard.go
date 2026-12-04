@@ -16,6 +16,39 @@ type WaitingTask struct {
 	Reason string `json:"reason"`
 }
 
+// DashCount — счётчик дашборда: сколько открытых задач в работе, в очереди
+// (To Do), ждут, в бэклоге. «В работе» — только то, что правда
+// делают: категория active без флага очереди (BOARD-34).
+type DashCount struct {
+	Key   string `json:"key"` // active | queue | waiting | backlog
+	Label string `json:"label"`
+	N     int    `json:"n"`
+}
+
+// dashCountKeys — порядок счётчиков.
+var dashCountKeys = []struct{ Key, Label string }{
+	{"active", "In Progress"},
+	{queueCat, "To Do"},
+	{"waiting", "Waiting"},
+	{"backlog", "Backlog"},
+}
+
+// dashKey — куда задача идёт в счётчиках: очередь отдельно от работы.
+func dashKey(t *Task) string {
+	if t.Category == "active" && t.Queue {
+		return queueCat
+	}
+	return t.Category
+}
+
+func dashCounts(n map[string]int) []DashCount {
+	out := make([]DashCount, 0, len(dashCountKeys))
+	for _, k := range dashCountKeys {
+		out = append(out, DashCount{Key: k.Key, Label: k.Label, N: n[k.Key]})
+	}
+	return out
+}
+
 // BlockerTask — открытая задача, которая держит другие открытые.
 type BlockerTask struct {
 	Task    *Task   `json:"task"`
@@ -30,6 +63,8 @@ type Dashboard struct {
 	BlockersTotal int               `json:"blockers_total"`
 	WaitingOnMe   []WaitingTask     `json:"waiting_on_me"`
 	Blockers      []BlockerTask     `json:"blockers"`
+	MineCounts    []DashCount       `json:"mine_counts"`  // мои открытые по видам
+	BoardCounts   []DashCount       `json:"board_counts"` // все открытые неархивных проектов
 	Sprints       []*Sprint         `json:"active_sprints"`
 	Releases      []*Version        `json:"next_releases"`
 	Names         map[string]string `json:"-"` // проект → имя, для интерфейса
@@ -59,12 +94,38 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 	}
 	d.MineTotal = len(mine)
 	myOpen := map[int64]string{} // моя открытая → её ключ
+	mineN := map[string]int{}
 	for _, t := range mine {
 		myOpen[t.ID] = t.Handle()
+		mineN[dashKey(t)]++
 	}
-	// Сначала в работе, потом ждущие, потом бэклог; внутри — как отсортировал List.
-	rank := map[string]int{"active": 0, "waiting": 1, "backlog": 2}
-	sort.SliceStable(mine, func(i, j int) bool { return rank[mine[i].Category] < rank[mine[j].Category] })
+	d.MineCounts = dashCounts(mineN)
+	// Сначала в работе, потом готовые к работе, ждущие и бэклог; внутри — как
+	// отсортировал List.
+	rank := map[string]int{"active": 0, queueCat: 1, "waiting": 2, "backlog": 3}
+	sort.SliceStable(mine, func(i, j int) bool { return rank[dashKey(mine[i])] < rank[dashKey(mine[j])] })
+
+	// Вся доска: открытые задачи неархивных проектов по тем же видам.
+	boardN := map[string]int{}
+	crow, err := s.db.QueryContext(ctx, `SELECT `+flowCatSQL+`, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
+		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	for crow.Next() {
+		var k string
+		var n int
+		if err := crow.Scan(&k, &n); err != nil {
+			crow.Close()
+			return nil, err
+		}
+		boardN[k] = n
+	}
+	crow.Close()
+	if err := crow.Err(); err != nil {
+		return nil, err
+	}
+	d.BoardCounts = dashCounts(boardN)
 	if len(mine) > dashLimit {
 		mine = mine[:dashLimit]
 	}

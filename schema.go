@@ -628,6 +628,48 @@ var migrations = []migration{
 			AND NEW.at = OLD.at AND NEW.action = OLD.action) BEGIN
 		SELECT RAISE(ABORT, 'история комментария не меняется — стереть её навсегда может только владелец');
 	END;`},
+
+	// №23 (BOARD-34): «в работе» — только когда задачу правда делают. Статус
+	// To Do (ready) стоит в категории active (первая колонка доски), но это
+	// очередь, а не работа: флаг queue у статуса. Дашборд и cumulative flow
+	// считают такие задачи отдельно. В существующих процессах флаг ставится
+	// статусу ready категории active; сегодняшний срез cumulative flow
+	// пересчитывается уже с очередью (прошлые дни истории статусов не несут).
+	{sql: `ALTER TABLE workflow_statuses ADD COLUMN queue INTEGER NOT NULL DEFAULT 0 CHECK (queue IN (0, 1));
+	UPDATE workflow_statuses SET queue = 1 WHERE key = 'ready' AND category = 'active';
+	DROP VIEW task_state;
+	CREATE VIEW task_state AS
+	SELECT t.id AS task_id,
+		w.id AS workflow_id,
+		COALESCE(ws.category, 'active') AS category,
+		COALESCE(ws.label, t.status) AS label,
+		COALESCE(ws.color, '') AS color,
+		COALESCE(ws.pos, 999) AS pos,
+		COALESCE(p.name, '') AS project_name,
+		COALESCE(p.color, '') AS project_color,
+		p.archived_at IS NOT NULL AS project_archived,
+		COALESCE(p.prefix, '') AS project_prefix,
+		COALESCE(ws.queue, 0) AS queue
+	FROM tasks t
+	LEFT JOIN projects p ON p.key = t.project
+	JOIN workflows w ON w.id = COALESCE(p.workflow_id, (SELECT id FROM workflows WHERE is_default = 1))
+	LEFT JOIN workflow_statuses ws ON ws.workflow_id = w.id AND ws.key = t.status;
+	DROP TRIGGER flow_rev_st_upd;
+	CREATE TRIGGER flow_rev_st_upd AFTER UPDATE OF category, queue ON workflow_statuses
+		WHEN NEW.category IS NOT OLD.category OR NEW.queue IS NOT OLD.queue BEGIN
+		UPDATE flow_rev SET n = n + 1;
+	END;`, fn: resnapFlowToday},
+}
+
+// resnapFlowToday — данные миграции №23: сегодняшний срез cumulative flow
+// заново, уже с очередью отдельно от работы.
+func resnapFlowToday(tx *sql.Tx) error {
+	day := time.Now().Format(dateLayout)
+	if _, err := tx.Exec(`DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx) `+flowSnapSelect, day)
+	return err
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.

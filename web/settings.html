@@ -53,7 +53,7 @@
     <p class="small muted">Проекты: {{range $i, $p := .Projects}}{{if $i}}, {{end}}{{$p}}{{else}}ни одного{{end}}.
       Ключ статуса после создания не меняется: переименование — это подпись, карточки его не замечают.</p>
     <table class="set-table statuses">
-      <thead><tr><th></th><th>Ключ</th><th>Подпись</th><th>Цвет</th><th>Категория</th><th title="Задача в этом статусе ждёт владельца — попадает в «Ждут меня» на дашборде; только для категории «Ждёт»">Ждёт владельца</th><th>WIP</th><th>Карточек</th><th></th></tr></thead>
+      <thead><tr><th></th><th>Ключ</th><th>Подпись</th><th>Цвет</th><th>Категория</th><th title="Ждёт владельца: задача попадает в «Ждут меня» на дашборде (только категория «Ждёт»). Queue: taken but not started, not counted as in progress (category active only)">Ждёт владельца / queue</th><th>WIP</th><th>Карточек</th><th></th></tr></thead>
       <tbody data-statuses></tbody>
     </table>
     <button type="button" data-act="add-status">+ статус</button>

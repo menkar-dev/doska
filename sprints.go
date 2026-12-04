@@ -711,9 +711,12 @@ func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
 		if t.Category != "backlog" {
 			return "", nil
 		}
-		for _, st := range wf.Statuses {
-			if st.Category == "active" && wf.CanMove(t.Status, st.Key) {
-				return st.Key, nil
+		// Сначала очередь (BOARD-34: To Do — взята, но не начата), затем любой active.
+		for _, queue := range []bool{true, false} {
+			for _, st := range wf.Statuses {
+				if st.Category == "active" && st.Queue == queue && wf.CanMove(t.Status, st.Key) {
+					return st.Key, nil
+				}
 			}
 		}
 		return "", nil

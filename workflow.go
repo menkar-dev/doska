@@ -78,6 +78,11 @@ type WStatus struct {
 	// WaitsOwner — задача в этом статусе ждёт владельца (дашборд «ждут меня»).
 	// Только у статусов категории waiting.
 	WaitsOwner bool `json:"waits_owner,omitempty"`
+	// Queue — очередь: задача взята в работу (спринт), но её ещё никто не
+	// начал (To Do). Только у статусов категории active. Категория
+	// у такого статуса — active (он стоит колонкой доски), но «в работе» он не
+	// считается: дашборд и cumulative flow показывают его отдельно.
+	Queue bool `json:"queue,omitempty"`
 }
 
 // Transition — разрешённый переход.
@@ -239,14 +244,14 @@ func loadWorkflow(q querier, id int64) (*Workflow, error) {
 		return nil, err
 	}
 	w.Default = def == 1
-	rows, err := q.Query(`SELECT key, label, color, category, wip, waits_owner FROM workflow_statuses WHERE workflow_id = ? ORDER BY pos`, id)
+	rows, err := q.Query(`SELECT key, label, color, category, wip, waits_owner, queue FROM workflow_statuses WHERE workflow_id = ? ORDER BY pos`, id)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var s WStatus
 		var wip sql.NullInt64
-		if err := rows.Scan(&s.Key, &s.Label, &s.Color, &s.Category, &wip, &s.WaitsOwner); err != nil {
+		if err := rows.Scan(&s.Key, &s.Label, &s.Color, &s.Category, &wip, &s.WaitsOwner, &s.Queue); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -873,6 +878,9 @@ func validateWorkflow(in *WorkflowInput) error {
 		if st.WaitsOwner && st.Category != "waiting" {
 			return invalid("статус %q: «ждёт владельца» бывает только у статуса категории waiting", st.Key)
 		}
+		if st.Queue && st.Category != "active" {
+			return invalid("status %q: queue (taken, not started) is only for statuses of category active", st.Key)
+		}
 	}
 	if !backlog {
 		return invalid("нужен хотя бы один статус категории backlog: туда попадают новые задачи")
@@ -1127,10 +1135,10 @@ func writeStatuses(tx *sql.Tx, wid int64, ss []WStatus, tr []Transition) error {
 		return err
 	}
 	for i, st := range ss {
-		if _, err := tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, pos) VALUES (?,?,?,?,?,?,?,?)
+		if _, err := tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
-				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, pos = excluded.pos`,
-			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, i); err != nil {
+				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, queue = excluded.queue, pos = excluded.pos`,
+			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, st.Queue, i); err != nil {
 			return err
 		}
 	}
@@ -1167,6 +1175,9 @@ func diffWorkflow(cur *Workflow, in *WorkflowInput) []string {
 		}
 		if optInt(old.WIP) != optInt(st.WIP) {
 			ch = append(ch, fmt.Sprintf("статус %s: WIP %s → %s", st.Key, optInt(old.WIP), optInt(st.WIP)))
+		}
+		if old.Queue != st.Queue {
+			ch = append(ch, fmt.Sprintf("status %s: queue %s → %s", st.Key, yesNo(old.Queue), yesNo(st.Queue)))
 		}
 	}
 	for _, st := range cur.Statuses {
@@ -1300,10 +1311,10 @@ func upsertStatuses(tx *sql.Tx, wid int64, ss []WStatus) error {
 	// pos временно уводится за пределы, чтобы новые статусы встали рядом со
 	// старыми без конфликтов; окончательный порядок пишет writeStatuses.
 	for i, st := range ss {
-		if _, err := tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, pos) VALUES (?,?,?,?,?,?,?,?)
+		if _, err := tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
-				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner`,
-			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, 1000+i); err != nil {
+				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, queue = excluded.queue`,
+			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, st.Queue, 1000+i); err != nil {
 			return err
 		}
 	}
