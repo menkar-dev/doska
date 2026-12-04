@@ -1,14 +1,14 @@
 {{define "main"}}
 <section class="bar-row">
   <form class="filters" method="get" action="/activity" data-autosubmit>
-    <label>Проект <select name="project"><option value="">все</option>{{range .Projects}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "project")}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-    <label>Что <select name="kind">
-      <option value="" {{if not ($.Query.Get "kind")}}selected{{end}}>всё</option>
-      <option value="comment" {{if eq ($.Query.Get "kind") "comment"}}selected{{end}}>комментарии</option>
-      <option value="event" {{if eq ($.Query.Get "kind") "event"}}selected{{end}}>события</option>
+    <label>{{tr "act.project"}} <select name="project"><option value="">{{tr "act.all"}}</option>{{range .Projects}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "project")}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <label>{{tr "act.what"}} <select name="kind">
+      <option value="" {{if not ($.Query.Get "kind")}}selected{{end}}>{{tr "act.k_all"}}</option>
+      <option value="comment" {{if eq ($.Query.Get "kind") "comment"}}selected{{end}}>{{tr "act.k_comment"}}</option>
+      <option value="event" {{if eq ($.Query.Get "kind") "event"}}selected{{end}}>{{tr "act.k_event"}}</option>
     </select></label>
-    <label>Автор <input name="author" size="14" value="{{.Query.Get "author"}}" placeholder="любой"></label>
-    <button>Показать</button>
+    <label>{{tr "act.author"}} <input name="author" size="14" value="{{.Query.Get "author"}}" placeholder="{{tr "act.any"}}"></label>
+    <button>{{tr "act.show"}}</button>
   </form>
 </section>
 {{if .Items}}<ol class="activity">{{range .Items}}
@@ -17,11 +17,11 @@
       <a href="{{taskURL .TaskID .TaskKey}}#e{{.ID}}">{{if .TaskKey}}{{.TaskKey}}{{else}}#{{.TaskID}}{{end}} · {{.TaskTitle}}</a>
       <b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b>
       <time class="muted small">{{when .At}}</time>
-      {{if .EditedAt}}<span class="muted small">(изменён)</span>{{end}}
+      {{if .EditedAt}}<span class="muted small">{{tr "act.edited"}}</span>{{end}}
     </div>
-    <div class="entry-text">{{if .DeletedAt}}<span class="muted">Комментарий удалён.</span>{{else if eq .Kind "comment"}}{{md .Text}}{{else}}<span class="muted">{{.Text}}</span>{{end}}</div>
+    <div class="entry-text">{{if .DeletedAt}}<span class="muted">{{tr "act.deleted"}}</span>{{else if eq .Kind "comment"}}{{md .Text}}{{else}}<span class="muted">{{.Text}}</span>{{end}}</div>
   </li>{{end}}
 </ol>
-{{if .Next}}<p><a href="/activity?{{with .Query.Get "project"}}project={{.}}&amp;{{end}}{{with .Query.Get "kind"}}kind={{.}}&amp;{{end}}{{with .Query.Get "author"}}author={{.}}&amp;{{end}}before={{.Next}}">дальше →</a></p>{{end}}
-{{else}}<p class="muted">Записей нет.</p>{{end}}
+{{if .Next}}<p><a href="/activity?{{with .Query.Get "project"}}project={{.}}&amp;{{end}}{{with .Query.Get "kind"}}kind={{.}}&amp;{{end}}{{with .Query.Get "author"}}author={{.}}&amp;{{end}}before={{.Next}}">{{tr "act.more"}}</a></p>{{end}}
+{{else}}<p class="muted">{{tr "act.none"}}</p>{{end}}
 {{end}}

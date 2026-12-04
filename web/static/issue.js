@@ -7,6 +7,7 @@
 // показывает, фильтрует и отправляет значение.
 (() => {
   "use strict";
+  const T = window.t; // сообщения каталога (i18n.js)
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main) return;
@@ -28,7 +29,7 @@
     const sent = body.if_updated_at;
     const p = TB.api("PATCH", "/api/tasks/" + taskID(), body).then((res) => { rebase(sent, res.updated_at); return res; }).catch((e) => {
       if (e.status === 409) {
-        e.message = "Not saved: " + e.message;
+        e.message = T("js.issue.not_saved", e.message);
         TB.refresh();
       }
       throw e;
@@ -48,7 +49,7 @@
   // появится свой эндпоинт, меняется только эта функция.
   const sprintControl = {
     move(value, label) {
-      return patch({ sprint: value }, value ? "Moved to " + label : "Removed from sprint", "sprint");
+      return patch({ sprint: value }, value ? T("js.issue.moved_to", label) : T("js.issue.removed_sprint"), "sprint");
     },
   };
 
@@ -100,10 +101,10 @@
         q.className = "q";
         q.type = "text";
         q.autocomplete = "off";
-        q.placeholder = row.dataset.free ? "Filter or type a new value" : "Filter";
+        q.placeholder = row.dataset.free ? T("js.issue.filter_new") : T("js.issue.filter");
         q.setAttribute("role", "combobox");
         q.setAttribute("aria-expanded", "true");
-        q.setAttribute("aria-label", "Filter " + label);
+        q.setAttribute("aria-label", T("js.issue.filter_aria", label));
         q.addEventListener("input", () => filter(state));
         el.append(q);
         state.q = q;
@@ -111,14 +112,14 @@
       el.append(list);
       state.list = list;
       state.start = selected(state).join("\u0000");
-      el.append(hint(kind === "multi" ? ["↑↓ choose", "Enter toggle", "click outside to apply", "Esc cancel"] : ["↑↓ choose", "Enter apply", "Esc close"]));
+      el.append(hint(kind === "multi" ? [T("js.issue.h_choose"), T("js.issue.h_toggle"), T("js.issue.h_outside"), T("js.issue.h_cancel")] : [T("js.issue.h_choose"), T("js.issue.h_apply"), T("js.issue.h_close")]));
     } else if (kind === "input") {
       el.setAttribute("role", "dialog");
       const box = document.createElement("div");
       box.className = "yt-in";
       const inp = document.createElement("input");
       inp.type = row.dataset.input === "date" ? "date" : "text";
-      if (row.dataset.input === "hours") { inp.inputMode = "decimal"; inp.placeholder = row.dataset.placeholder || "e.g. 4 or 1.5"; }
+      if (row.dataset.input === "hours") { inp.inputMode = "decimal"; inp.placeholder = row.dataset.placeholder || T("js.issue.hours_ph"); }
       inp.value = row.dataset.current || "";
       inp.setAttribute("aria-label", label);
       inp.autocomplete = "off";
@@ -127,15 +128,15 @@
       const save = document.createElement("button");
       save.type = "button";
       save.className = "primary";
-      save.textContent = "Save";
+      save.textContent = T("js.issue.save");
       save.addEventListener("click", () => applyInput(state));
       const clear = document.createElement("button");
       clear.type = "button";
-      clear.textContent = "Clear";
+      clear.textContent = T("js.issue.clear");
       clear.addEventListener("click", () => { inp.value = ""; applyInput(state); });
       acts.append(save, clear);
       box.append(inp, acts);
-      el.append(box, hint(["Enter save", "Esc cancel"]));
+      el.append(box, hint([T("js.issue.h_save"), T("js.issue.h_cancel")]));
       state.input = inp;
     } else if (kind === "worklog") {
       el.setAttribute("role", "dialog");
@@ -244,14 +245,14 @@
       case "status": {
         const cat = opt.dataset.category;
         if (cat === "waiting" || cat === "cancelled") {
-          const why = prompt(cat === "waiting" ? "Why is it waiting? (" + name + ")" : "Why is it cancelled?");
+          const why = prompt(cat === "waiting" ? T("js.app.why_waiting", name) : T("js.app.why_cancelled"));
           if (why === null) return;
           if (why.trim()) body.comment = why.trim();
         }
         break;
       }
       case "project":
-        if (!confirm("Move the issue to project «" + name + "»? It gets a new key; sprint and fix version are cleared.")) return;
+        if (!confirm(T("js.issue.why_move", name))) return;
         break;
       case "sprint":
         wantFocus = true;
@@ -259,7 +260,7 @@
         sprintControl.move(value, name);
         return;
       case "assignee":
-        if (!value) ok = "Unassigned";
+        if (!value) ok = T("js.issue.unassigned");
         break;
     }
     body[st.field] = value;
@@ -277,7 +278,7 @@
     if (created) body.create_labels = true;
     wantFocus = true;
     closePop(false);
-    patch(body, now.length ? "Labels: " + now.join(", ") : "Labels cleared", st.field);
+    patch(body, now.length ? T("js.issue.labels", now.join(", ")) : T("js.issue.labels_cleared"), st.field);
   }
 
   function applyInput(st) {
@@ -288,7 +289,7 @@
     body[st.field] = v;
     wantFocus = true;
     closePop(false);
-    patch(body, v ? label + ": " + v : label + " cleared", st.field);
+    patch(body, v ? label + ": " + v : T("js.issue.cleared", label), st.field);
   }
 
   // Открыть: щелчок по строке поля (но не по ссылке или кнопке в ней).
@@ -355,7 +356,7 @@
     });
     let data = {};
     try { data = await res.json(); } catch (_) { /* тело без JSON */ }
-    if (!res.ok) throw new Error("«" + name + "»: " + (data.error || res.status));
+    if (!res.ok) throw new Error("\"" + name + "\": " + (data.error || res.status));
     resync(); // загрузка сдвинула updated_at задачи — это не чужая правка (r4 S7)
     return data;
   }
@@ -393,9 +394,9 @@
       let n = 0;
       try {
         for (const f of files) { await upload(f, pastedName(f)); n++; }
-        TB.say("Attached: " + n);
+        TB.say(T("js.issue.attached", n));
       } catch (err) {
-        TB.say((n ? "Attached " + n + ", then: " : "") + err.message, true);
+        TB.say((n ? T("js.issue.attached_then", n) : "") + err.message, true);
       }
       TB.refresh();
     })();
@@ -414,7 +415,7 @@
   // правки поля возвращает поле правки с набранным (хук TB.hooks).
 
   const editors = new Map(); // поле → { field, value, base, start, conflict, sel }
-  const NAMES = { title: "Summary", description: "Description", refs: "References" };
+  const NAMES = { title: T("js.issue.n_summary"), description: T("js.issue.n_description"), refs: T("js.issue.n_refs") };
 
   const rawOf = (field) => {
     const t = main.querySelector('template[data-raw="' + field + '"]');
@@ -448,15 +449,15 @@
     const save = document.createElement("button");
     save.type = "button";
     save.className = "primary";
-    save.textContent = "Save";
+    save.textContent = T("js.issue.save");
     save.dataset.inlineSave = ed.field;
     const cancel = document.createElement("button");
     cancel.type = "button";
-    cancel.textContent = "Cancel";
+    cancel.textContent = T("js.issue.cancel");
     cancel.dataset.inlineCancel = ed.field;
     const help = document.createElement("span");
     help.className = "muted";
-    for (const [k, t] of [["Ctrl Enter", " save · "], ["Esc", " cancel · on 409 your text stays"]]) {
+    for (const [k, t] of [["Ctrl Enter", T("js.issue.k_save")], ["Esc", T("js.issue.k_cancel")]]) {
       const kbd = document.createElement("span");
       kbd.className = "yt-kbd";
       kbd.textContent = k;
@@ -473,7 +474,7 @@
     inp.className = "area";
     inp.maxLength = 200;
     inp.value = ed.value;
-    inp.setAttribute("aria-label", "Summary");
+    inp.setAttribute("aria-label", T("js.issue.summary"));
     inp.dataset.inlineInput = ed.field;
     box.append(inp, actsRow(ed));
     return box;
@@ -482,14 +483,14 @@
   // Панель разметки: вставляет markdown вокруг выделенного (рендерер доски
   // знает **жирный**, `код`, [ссылки](https://…), списки и цитаты).
   const MARKS = [
-    ["B", "Bold", "**", "**"], ["`code`", "Code", "`", "`"], ["link", "Link", "[", "](https://)"],
-    ["list", "List", "- ", ""], ["quote", "Quote", "> ", ""],
+    ["B", T("js.issue.mk_bold"), "**", "**"], ["`code`", T("js.issue.mk_code"), "`", "`"], [T("js.issue.mk_link_label"), T("js.issue.mk_link"), "[", "](https://)"],
+    [T("js.issue.mk_list_label"), T("js.issue.mk_list"), "- ", ""], [T("js.issue.mk_quote_label"), T("js.issue.mk_quote"), "> ", ""],
   ];
 
   function textEditor(ed) {
     const box = document.createElement("div");
     box.className = "yt-editing";
-    box.setAttribute("aria-label", NAMES[ed.field] + ", editing");
+    box.setAttribute("aria-label", T("js.issue.editing", NAMES[ed.field]));
     const bar = document.createElement("div");
     bar.className = "bar";
     bar.append("Markdown ·");
@@ -504,13 +505,13 @@
     }
     const tip = document.createElement("span");
     tip.className = "tip";
-    tip.textContent = ed.field === "description" ? "Paste an image to attach it" : "Branches, commits, doc paths";
+    tip.textContent = ed.field === "description" ? T("js.issue.tip_paste") : T("js.issue.tip_refs");
     bar.append(tip);
     const ta = document.createElement("textarea");
     ta.className = "area";
     ta.value = ed.value;
     ta.rows = ed.field === "refs" ? 3 : 8;
-    ta.setAttribute("aria-label", NAMES[ed.field] + " (Markdown)");
+    ta.setAttribute("aria-label", T("js.issue.md_aria", NAMES[ed.field]));
     ta.dataset.inlineInput = ed.field;
     box.append(bar, ta, actsRow(ed));
     return box;
@@ -546,8 +547,7 @@
     const p = document.createElement("p");
     p.className = "conflict";
     p.setAttribute("role", "alert");
-    p.textContent = "Someone changed this issue while you were editing. Your text is kept; Save again to overwrite " +
-      "(the other version stays in History), or Cancel to see theirs.";
+    p.textContent = T("js.issue.conflict");
     box.insertBefore(p, box.querySelector(".acts"));
   }
 
@@ -557,7 +557,7 @@
     const box = el && el.querySelector("[data-inline-input]");
     if (!ed || !box) return;
     const v = field === "title" ? box.value.trim() : box.value;
-    if (field === "title" && !v) { TB.say("Summary can't be empty", true); box.focus(); return; }
+    if (field === "title" && !v) { TB.say(T("js.issue.empty_summary"), true); box.focus(); return; }
     if (v === ed.start && !ed.conflict) { editors.delete(field); TB.refresh(); return; }
     ed.value = box.value;
     const body = { author: TB.owner, if_updated_at: ed.base };
@@ -571,7 +571,7 @@
     }).catch((e) => {
       if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
       if (e.status === 409) {
-        e.message = "Not saved: someone changed the issue meanwhile. Your text is kept.";
+        e.message = T("js.issue.conflict_short");
         ed.conflict = true;
         // Страница перечитывается вокруг поля правки (хук вернёт его), и
         // следующее «Save» идёт уже от свежей версии — осознанная перезапись.
@@ -579,7 +579,7 @@
       }
       throw e;
     });
-    TB.run(p, NAMES[field] + " saved");
+    TB.run(p, T("js.issue.field_saved", NAMES[field]));
   }
 
   // rebase — своя правка прошла: открытые поля правки, начатые с той же
@@ -658,12 +658,12 @@
     (async () => {
       for (const f of files) {
         const name = pastedName(f);
-        const marker = "![Uploading " + name + "…]()";
+        const marker = T("js.issue.uploading", name);
         ta.setRangeText(marker + "\n", ta.selectionStart, ta.selectionEnd, "end");
         try {
           const at = await upload(f, name);
           ta.value = ta.value.replace(marker, "![" + name + "](/api/attachments/" + at.id + "/raw)");
-          TB.say("Attached " + name);
+          TB.say(T("js.issue.attached_one", name));
         } catch (err) {
           ta.value = ta.value.replace(marker + "\n", "");
           TB.say(err.message, true);
@@ -693,7 +693,7 @@
       b.tabIndex = on ? 0 : -1;
     }
     const o = sec.querySelector("[data-act-order]");
-    if (o) o.textContent = order === "newest" ? "Newest first" : "Oldest first";
+    if (o) o.textContent = order === "newest" ? T("js.issue.newest") : T("js.issue.oldest");
   }
   applyActivity();
   TB.hooks.push({ save() { return null; }, restore() { applyActivity(); } });

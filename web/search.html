@@ -3,12 +3,12 @@
   <form class="yt-qrow" method="get" action="/search">
     <div class="yt-query">
       <span class="ico" aria-hidden="true">⌕</span>
-      <input type="text" id="jql" name="jql" value="{{.JQL}}" maxlength="2000" autocomplete="off" spellcheck="false" aria-label="Query" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
+      <input type="text" id="jql" name="jql" value="{{.JQL}}" maxlength="2000" autocomplete="off" spellcheck="false" aria-label="{{tr "srch.query"}}" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
     </div>
-    <button class="yt-btn primary">Search</button>
-    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> archived projects</label>
-    {{if .Filters}}<select aria-label="Saved filter" data-filter-pick>
-      <option value="">saved filters…</option>
+    <button class="yt-btn primary">{{tr "srch.search"}}</button>
+    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "srch.archived_projects"}}</label>
+    {{if .Filters}}<select aria-label="{{tr "srch.saved_pick"}}" data-filter-pick>
+      <option value="">{{tr "srch.saved_ph"}}</option>
       {{range .Filters}}<option value="{{.ID}}" {{if and $.Filter (eq $.Filter.ID .ID)}}selected{{end}}>{{.Name}}</option>{{end}}
     </select>{{end}}
   </form>
@@ -16,27 +16,27 @@
 
   {{if .Result}}
   <div class="yt-ltools">
-    <span><b>{{.Result.Count}} issues</b> · {{.Result.Points}} SP{{with .Filter}} · filter «{{.Name}}»{{end}}{{if .Result.Truncated}} · <span class="chip bad">first {{.Result.Count}} of {{.Result.Total}} shown — narrow the query</span>{{end}}</span>
+    <span><b>{{tr "srch.count" .Result.Count}}</b> · {{.Result.Points}} SP{{with .Filter}} ·{{tr "srch.filter" .Name}}{{end}}{{if .Result.Truncated}} · <span class="chip bad">{{tr "srch.truncated" .Result.Count .Result.Total}}</span>{{end}}</span>
     <div class="yt-tools">
-      <span class="yt-seg" role="group" aria-label="View"><button type="button" data-list-view="table" class="on" aria-pressed="true">Table</button><button type="button" data-list-view="list" aria-pressed="false">List</button></span>
-      <span class="yt-seg" role="group" aria-label="Density"><button type="button" data-list-dens="compact" class="on" aria-pressed="true">Compact</button><button type="button" data-list-dens="detailed" aria-pressed="false">Detailed</button></span>
+      <span class="yt-seg" role="group" aria-label="{{tr "srch.view"}}"><button type="button" data-list-view="table" class="on" aria-pressed="true">{{tr "srch.table"}}</button><button type="button" data-list-view="list" aria-pressed="false">{{tr "srch.list"}}</button></span>
+      <span class="yt-seg" role="group" aria-label="{{tr "srch.density"}}"><button type="button" data-list-dens="compact" class="on" aria-pressed="true">{{tr "srch.compact"}}</button><button type="button" data-list-dens="detailed" aria-pressed="false">{{tr "srch.detailed"}}</button></span>
       <details class="yt-cols">
-        <summary class="yt-btn">Columns ▾</summary>
-        <div class="yt-cols-box" role="group" aria-label="Columns">
-          {{range .Heads}}{{if not .Fixed}}<label><input type="checkbox" data-list-col="{{.Key}}" checked> {{.Label}}</label>{{end}}{{end}}
+        <summary class="yt-btn">{{tr "srch.columns"}}</summary>
+        <div class="yt-cols-box" role="group" aria-label="{{tr "srch.columns_aria"}}">
+          {{range .Heads}}{{if not .Fixed}}<label><input type="checkbox" data-list-col="{{.Key}}" checked> {{trk "col." .Key}}</label>{{end}}{{end}}
         </div>
       </details>
     </div>
   </div>
   {{if not .Filter}}<form class="inline-form" data-filter-save>
     <input type="hidden" name="jql" value="{{.JQL}}">
-    <input name="name" required maxlength="80" placeholder="filter name" aria-label="Filter name">
-    <button>Save as filter</button>
+    <input name="name" required maxlength="80" placeholder="{{tr "srch.filter_name_ph"}}" aria-label="{{tr "srch.filter_name_aria"}}">
+    <button>{{tr "srch.save_filter"}}</button>
   </form>{{end}}
   <table class="yt-tbl search-results" data-list-table>
     <thead><tr>
-      <th class="c-pick"><input type="checkbox" data-pick-all aria-label="Select all"></th>
-      {{range .Heads}}<th class="c-{{.Key}}{{if .Num}} num{{end}}{{if .Hide}} hide-s{{end}}{{if .Sorted}} sorted{{end}}"{{if .Sorted}} aria-sort="{{if .Desc}}descending{{else}}ascending{{end}}"{{end}}>{{if .URL}}<a href="{{.URL}}" title="Sort by {{.Label}}">{{.Label}}{{if .Sorted}}<span class="arrow" aria-hidden="true">{{if .Desc}} ↓{{else}} ↑{{end}}</span>{{end}}</a>{{else}}{{.Label}}{{end}}</th>{{end}}
+      <th class="c-pick"><input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}"></th>
+      {{range .Heads}}<th class="c-{{.Key}}{{if .Num}} num{{end}}{{if .Hide}} hide-s{{end}}{{if .Sorted}} sorted{{end}}"{{if .Sorted}} aria-sort="{{if .Desc}}descending{{else}}ascending{{end}}"{{end}}>{{if .URL}}<a href="{{.URL}}" title="{{tr "srch.sort_by" (trk "col." .Key)}}">{{trk "col." .Key}}{{if .Sorted}}<span class="arrow" aria-hidden="true">{{if .Desc}} ↓{{else}} ↑{{end}}</span>{{end}}</a>{{else}}{{trk "col." .Key}}{{end}}</th>{{end}}
     </tr></thead>
     <tbody>
     {{range .Result.Tasks}}
@@ -45,13 +45,13 @@
         <td class="c-id">{{template "tid" .}}</td>
         <td class="sum c-summary"><a class="stitle" href="{{taskURL .}}">{{.Title}}</a>{{template "meta" .}}</td>
         <td class="c-state">{{template "status-pill" .}}</td>
-        <td class="c-priority"><span class="prio p{{.Priority}}" title="Priority {{.PriorityLabel}}">{{.PriorityLabel}}</span></td>
-        <td class="c-assignee hide-s">{{if .Assignee}}<span class="yt-ava{{if isAgent .Assignee}} agent{{end}}" title="{{.Assignee}}{{if isAgent .Assignee}} (agent){{end}}">{{initials .Assignee}}</span> {{.Assignee}}{{else}}<span class="muted">Unassigned</span>{{end}}</td>
-        <td class="c-sp num hide-s">{{if .Points}}{{pts .Points}}{{else if .Subtasks}}<span title="Sum of subtasks">Σ {{.Subtasks.Points}}</span>{{else}}<span class="muted" title="No estimate">–</span>{{end}}</td>
+        <td class="c-priority"><span class="prio p{{.Priority}}" title="{{tr "srch.prio_hint" .PriorityLabel}}">{{.PriorityLabel}}</span></td>
+        <td class="c-assignee hide-s">{{if .Assignee}}<span class="yt-ava{{if isAgent .Assignee}} agent{{end}}" title="{{.Assignee}}{{if isAgent .Assignee}}{{tr "srch.agent"}}{{end}}">{{initials .Assignee}}</span> {{.Assignee}}{{else}}<span class="muted">{{tr "srch.unassigned"}}</span>{{end}}</td>
+        <td class="c-sp num hide-s">{{if .Points}}{{pts .Points}}{{else if .Subtasks}}<span title="{{tr "srch.sum_hint"}}">Σ {{.Subtasks.Points}}</span>{{else}}<span class="muted" title="{{tr "srch.no_est"}}">–</span>{{end}}</td>
         <td class="c-updated upd hide-s" title="{{.UpdatedAt}}">{{ago .UpdatedAt}}</td>
       </tr>
     {{else}}
-      <tr class="empty"><td colspan="8">Nothing found — loosen the query.</td></tr>
+      <tr class="empty"><td colspan="8">{{tr "srch.nothing"}}</td></tr>
     {{end}}
     </tbody>
   </table>
@@ -59,37 +59,37 @@
   {{end}}
 
   {{if .Filters}}<details class="saved-filters" {{if not .Result}}open{{end}}>
-    <summary>Saved filters ({{len .Filters}})</summary>
+    <summary>{{tr "srch.saved" (len .Filters)}}</summary>
     <table class="tbl">
-      <thead><tr><th>Name</th><th>Query</th><th>Author</th><th></th></tr></thead>
+      <thead><tr><th>{{tr "srch.h_name"}}</th><th>{{tr "srch.h_query"}}</th><th>{{tr "srch.h_author"}}</th><th></th></tr></thead>
       <tbody>{{range .Filters}}<tr>
         <td><a href="/search?filter={{.ID}}">{{.Name}}</a></td>
         <td><code>{{.JQL}}</code></td>
         <td><span class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</span></td>
-        <td><button class="x" data-filter-delete="{{.ID}}" data-name="{{.Name}}" aria-label="Delete filter {{.Name}}" title="Delete filter">×</button></td>
+        <td><button class="x" data-filter-delete="{{.ID}}" data-name="{{.Name}}" aria-label="{{tr "srch.del_filter_aria" .Name}}" title="{{tr "srch.del_filter"}}">×</button></td>
       </tr>{{end}}</tbody>
     </table>
   </details>{{end}}
 
   <details class="jql-help">
-    <summary>How to write a query</summary>
-    <p>Conditions <code>field operator value</code> joined by <code>AND</code>, <code>OR</code>, <code>NOT</code> and parentheses; at the end — <code>ORDER BY field [ASC|DESC], …</code>. Values with spaces go in quotes.</p>
+    <summary>{{tr "srch.help"}}</summary>
+    <p>{{trh "srch.help1"}}</p>
     <ul>
-      <li>Fields: <code>{{.FieldNames}}</code>.</li>
-      <li>Operators: <code>=</code>, <code>!=</code>, <code>IN (a, b)</code>, <code>NOT IN</code>, <code>~</code> (contains — for text, title, description), <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code> (dates, priority, estimate), <code>IS EMPTY</code>, <code>IS NOT EMPTY</code>.</li>
-      <li>Dates: <code>2026-12-01</code>, <code>"2026-12-01 14:00"</code>, <code>-7d</code>, <code>-2w</code>, <code>-3h</code>, <code>now()</code>, <code>startOfDay()</code>, <code>startOfWeek()</code>, <code>startOfMonth()</code>.</li>
-      <li>Functions: <code>currentUser()</code> — the owner; <code>openSprints()</code>, <code>futureSprints()</code>, <code>closedSprints()</code>; <code>releasedVersions()</code>, <code>unreleasedVersions()</code>.</li>
-      <li>Flags: <code>is: blocked</code> — has open blockers (same as <code>blocked = true</code>; the old <code>status = blocked</code> reads the same — there is no Blocked status any more).</li>
-      <li>Sorting: <code>{{.OrderNames}}</code>.</li>
+      <li>{{tr "srch.help_fields"}} <code>{{.FieldNames}}</code>.</li>
+      <li>{{trh "srch.help_ops"}}</li>
+      <li>{{tr "srch.help_dates"}} <code>2026-12-01</code>, <code>"2026-12-01 14:00"</code>, <code>-7d</code>, <code>-2w</code>, <code>-3h</code>, <code>now()</code>, <code>startOfDay()</code>, <code>startOfWeek()</code>, <code>startOfMonth()</code>.</li>
+      <li>{{trh "srch.help_funcs"}}</li>
+      <li>{{trh "srch.help_flags"}}</li>
+      <li>{{tr "srch.help_sort"}} <code>{{.OrderNames}}</code>.</li>
     </ul>
-    <p>Examples:</p>
+    <p>{{tr "srch.help_examples"}}</p>
     <ul>
       <li><a href="/search?jql={{urlquery "assignee = currentUser() AND category NOT IN (done, cancelled) ORDER BY priority"}}"><code>assignee = currentUser() AND category NOT IN (done, cancelled) ORDER BY priority</code></a></li>
       <li><a href="/search?jql={{urlquery "sprint IN openSprints() AND status != done ORDER BY rank"}}"><code>sprint IN openSprints() AND status != done ORDER BY rank</code></a></li>
       <li><a href="/search?jql={{urlquery "type = bug AND created >= -14d ORDER BY created DESC"}}"><code>type = bug AND created >= -14d ORDER BY created DESC</code></a></li>
       <li><a href="/search?jql={{urlquery "text ~ \"migration\" AND resolved IS EMPTY"}}"><code>text ~ "migration" AND resolved IS EMPTY</code></a></li>
     </ul>
-    <p>Closed issues are not hidden by a query. Issues of archived projects appear if the query names the project or «archived projects» is ticked.</p>
+    <p>{{tr "srch.help_end"}}</p>
   </details>
 </section>
 {{end}}

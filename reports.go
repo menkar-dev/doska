@@ -93,9 +93,12 @@ func shortName(v string, n int) string {
 
 func esc(v string) string { return template.HTMLEscapeString(v) }
 
-func velocitySVG(v *Velocity) template.HTML {
+// velocitySVG — график на английском (язык по умолчанию); страницы зовут velocitySVGLang.
+func velocitySVG(v *Velocity) template.HTML { return velocitySVGLang(defaultLng, v) }
+
+func velocitySVGLang(lang string, v *Velocity) template.HTML {
 	if v == nil || len(v.Sprints) == 0 {
-		return template.HTML(`<p class="muted small">Velocity появится после первого закрытого спринта.</p>`)
+		return template.HTML(`<p class="muted small">` + esc(tr(lang, "vel.empty")) + `</p>`)
 	}
 	const w, h, l, r, t, b = 640.0, 220.0, 36.0, 10.0, 10.0, 34.0
 	top := 1
@@ -106,20 +109,20 @@ func velocitySVG(v *Velocity) template.HTML {
 	slot := (w - l - r) / float64(len(v.Sprints))
 	bw := math.Min(28, slot/3)
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<svg class="chart velocity" viewBox="0 0 %.0f %.0f" role="img" aria-label="Velocity: обещано и сделано по спринтам, SP">`, w, h)
+	fmt.Fprintf(&sb, `<svg class="chart velocity" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, esc(tr(lang, "vel.aria")))
 	for _, val := range []int{0, top / 2, top} {
 		fmt.Fprintf(&sb, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="grid"/><text x="%.1f" y="%.1f" class="ax" text-anchor="end">%d</text>`,
 			l, y(float64(val)), w-r, y(float64(val)), l-4, y(float64(val))+4, val)
 	}
 	for i, sp := range v.Sprints {
 		cx := l + slot*(float64(i)+0.5)
-		fmt.Fprintf(&sb, `<g><title>%s: обещано %d SP, сделано %d SP</title>`, esc(sp.Name), sp.Committed, sp.Done)
+		fmt.Fprintf(&sb, `<g><title>%s</title>`, esc(tr(lang, "vel.title", sp.Name, sp.Committed, sp.Done)))
 		fmt.Fprintf(&sb, `<rect class="committed" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx-bw-1, y(float64(sp.Committed)), bw, y(0)-y(float64(sp.Committed)))
 		fmt.Fprintf(&sb, `<rect class="done" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx+1, y(float64(sp.Done)), bw, y(0)-y(float64(sp.Done)))
 		fmt.Fprintf(&sb, `<text x="%.1f" y="%.1f" class="ax" text-anchor="middle">%s</text></g>`, cx, h-14, esc(shortName(sp.Name, 14)))
 	}
 	if v.Average > 0 {
-		fmt.Fprintf(&sb, `<line class="avg" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>В среднем сделано %.1f SP</title></line>`, l, y(v.Average), w-r, y(v.Average), v.Average)
+		fmt.Fprintf(&sb, `<line class="avg" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>%s</title></line>`, l, y(v.Average), w-r, y(v.Average), esc(tr(lang, "vel.avg", fmt.Sprintf("%.1f", v.Average))))
 	}
 	sb.WriteString(`</svg>`)
 	return template.HTML(sb.String())
@@ -136,6 +139,14 @@ var flowCats = []string{"done", "cancelled", "waiting", "active", "queue", "back
 const queueCat = "queue"
 
 // flowLabel — подпись полосы cumulative flow и доли релиза.
+// flowLabelLang — подпись категории потока на языке интерфейса.
+func flowLabelLang(lang, c string) string {
+	if c == queueCat {
+		return tr(lang, "flow.queue")
+	}
+	return tr(lang, "cat."+c)
+}
+
 func flowLabel(c string) string {
 	if c == queueCat {
 		return "To Do"
@@ -273,9 +284,11 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	return f, nil
 }
 
-func flowSVG(f *Flow) template.HTML {
+func flowSVG(f *Flow) template.HTML { return flowSVGLang(defaultLng, f) }
+
+func flowSVGLang(lang string, f *Flow) template.HTML {
 	if f == nil || len(f.Days) == 0 {
-		return template.HTML(`<p class="muted small">Данных за этот период нет.</p>`)
+		return template.HTML(`<p class="muted small">` + esc(tr(lang, "flow.empty")) + `</p>`)
 	}
 	const w, h, l, r, t, b = 640.0, 240.0, 40.0, 10.0, 10.0, 28.0
 	top := 1
@@ -294,12 +307,12 @@ func flowSVG(f *Flow) template.HTML {
 		return l + float64(i)*(w-l-r)/float64(n-1)
 	}
 	y := func(v int) float64 { return t + (h-t-b)*(1-float64(v)/float64(top)) }
-	unit := "задач"
+	unit := tr(lang, "flow.unit_tasks")
 	if f.Unit == "points" {
 		unit = "SP"
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<svg class="chart cfd" viewBox="0 0 %.0f %.0f" role="img" aria-label="Cumulative flow: %s по категориям по дням">`, w, h, unit)
+	fmt.Fprintf(&sb, `<svg class="chart cfd" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, esc(tr(lang, "flow.aria", unit)))
 	// Приблизительные дни (восстановлены по датам создания и закрытия) — фоном.
 	lastApprox := -1
 	for i, d := range f.Days {
@@ -308,8 +321,8 @@ func flowSVG(f *Flow) template.HTML {
 		}
 	}
 	if lastApprox >= 0 {
-		fmt.Fprintf(&sb, `<rect class="approx" x="%.1f" y="%.1f" width="%.1f" height="%.1f"><title>До %s — приблизительно: восстановлено по датам создания и закрытия</title></rect>`,
-			l, t, math.Max(2, x(lastApprox)-l), h-t-b, f.Days[lastApprox].Day)
+		fmt.Fprintf(&sb, `<rect class="approx" x="%.1f" y="%.1f" width="%.1f" height="%.1f"><title>%s</title></rect>`,
+			l, t, math.Max(2, x(lastApprox)-l), h-t-b, esc(tr(lang, "flow.approx", f.Days[lastApprox].Day)))
 	}
 	lower := make([]int, n)
 	for _, c := range flowCats {
@@ -330,7 +343,7 @@ func flowSVG(f *Flow) template.HTML {
 		}
 		last := f.Days[n-1].Values[c]
 		fmt.Fprintf(&sb, `<polygon class="c-%s" points="%s"><title>%s: %d %s (%s)</title></polygon>`,
-			c, strings.Join(pts, " "), flowLabel(c), last, unit, f.Days[n-1].Day)
+			c, strings.Join(pts, " "), flowLabelLang(lang, c), last, unit, f.Days[n-1].Day)
 		lower = upper
 	}
 	for _, v := range []int{0, top / 2, top} {
@@ -502,20 +515,22 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 }
 
 // relBarSVG — полоса релиза: доли категорий слева направо.
-func relBarSVG(rp ReleaseProgress) template.HTML {
+func relBarSVG(rp ReleaseProgress) template.HTML { return relBarSVGLang(defaultLng, rp) }
+
+func relBarSVGLang(lang string, rp ReleaseProgress) template.HTML {
 	if len(rp.Cats) == 0 {
-		return template.HTML(`<span class="muted small">задач нет</span>`)
+		return template.HTML(`<span class="muted small">` + esc(tr(lang, "relbar.empty")) + `</span>`)
 	}
 	var sb strings.Builder
-	sb.WriteString(`<svg class="relbar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Задачи релиза по категориям">`)
+	sb.WriteString(`<svg class="relbar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="` + esc(tr(lang, "relbar.aria")) + `">`)
 	x := 0.0
 	for _, c := range rp.Cats {
 		w := float64(c.Pct)
 		if w <= 0 {
 			continue
 		}
-		fmt.Fprintf(&sb, `<rect class="c-%s" x="%.1f" y="0" width="%.1f" height="8"><title>%s: %d задач, %d SP</title></rect>`,
-			c.Category, x, w, esc(c.Label), c.Tasks, c.Points)
+		fmt.Fprintf(&sb, `<rect class="c-%s" x="%.1f" y="0" width="%.1f" height="8"><title>%s</title></rect>`,
+			c.Category, x, w, esc(tr(lang, "relbar.title", tr(lang, "cat."+c.Category), c.Tasks, c.Points)))
 		x += w
 	}
 	sb.WriteString(`</svg>`)

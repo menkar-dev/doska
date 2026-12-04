@@ -53,7 +53,7 @@ func pctOf(v, scale float64) string {
 func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
-	c := a.common(r, "sprints", "Sprint planning")
+	c := a.common(r, "sprints", "title.plan")
 	c.Scripts = []string{"/static/plan.js"}
 	open, err := a.store.Sprints(ctx, false) // идущий, затем запланированные по дате
 	if err != nil {
@@ -149,7 +149,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		all = all[:planBacklogLimit]
 	}
 	data.Backlog = all
-	a.render(w, a.pages.plan, data)
+	a.render(w, a.pg(r).plan, data)
 }
 
 // shortDate — «Dec 1» для шапки спринта (интерфейс английский, DOSKA-37).

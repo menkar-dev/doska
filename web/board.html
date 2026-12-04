@@ -1,56 +1,56 @@
 {{define "main"}}
 <div class="yt-bhead">
 <form class="filters yt-bform" id="board-filters" method="get" action="/" data-autosubmit>
-  <div class="yt-pick" title="Project">
+  <div class="yt-pick" title="{{tr "brd.project"}}">
     <h1>{{.ProjectName}} <span class="muted small" aria-hidden="true">▾</span></h1>
-    <select name="project" aria-label="Project">
-      <option value="">All projects</option>
-      {{range .Projects}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "project")}}selected{{end}}>{{.Name}}{{if .Archived}} (archived){{end}}</option>{{end}}
+    <select name="project" aria-label="{{tr "brd.project"}}">
+      <option value="">{{tr "brd.all_projects"}}</option>
+      {{range .Projects}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "project")}}selected{{end}}>{{.Name}}{{if .Archived}} {{tr "brd.archived"}}{{end}}</option>{{end}}
     </select>
   </div>
-  {{if .Sprints}}<span class="yt-sprint yt-pick{{if .Sprint}} sprint-head{{end}}" title="Sprint selector">
-    {{with .Sprint}}<b>{{.Name}}</b> <span aria-hidden="true">▾</span> <span class="muted">{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{end}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}} · {{$d}} days left{{end}}{{end}}</span><span class="bar-mini" title="{{pct .DonePoints .Points}}% done"><i style="width:{{pct .DonePoints .Points}}%"></i></span><span>{{.DonePoints}} / {{.Points}} SP</span>{{else}}<b>{{if eq ($.Query.Get "sprint") "none"}}Outside sprints{{else}}All sprints{{end}}</b> <span aria-hidden="true">▾</span>{{end}}
-    <select name="sprint" aria-label="Sprint">
-      <option value="">All sprints</option>
-      <option value="active" {{if eq ($.Query.Get "sprint") "active"}}selected{{end}}>Active sprint</option>
-      <option value="none" {{if eq ($.Query.Get "sprint") "none"}}selected{{end}}>Outside sprints</option>
-      {{range .Sprints}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "sprint")}}selected{{end}}>{{.Name}}{{if eq .State "active"}} (active){{end}}</option>{{end}}
+  {{if .Sprints}}<span class="yt-sprint yt-pick{{if .Sprint}} sprint-head{{end}}" title="{{tr "brd.sprint_sel"}}">
+    {{with .Sprint}}<b>{{.Name}}</b> <span aria-hidden="true">▾</span> <span class="muted">{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{end}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}}{{tr "brd.days_left" $d}}{{end}}{{end}}</span><span class="bar-mini" title="{{tr "brd.done_pct" (pct .DonePoints .Points)}}"><i style="width:{{pct .DonePoints .Points}}%"></i></span><span>{{.DonePoints}} / {{.Points}} SP</span>{{else}}<b>{{if eq ($.Query.Get "sprint") "none"}}{{tr "brd.outside"}}{{else}}{{tr "brd.all_sprints"}}{{end}}</b> <span aria-hidden="true">▾</span>{{end}}
+    <select name="sprint" aria-label="{{tr "f.sprint"}}">
+      <option value="">{{tr "brd.all_sprints"}}</option>
+      <option value="active" {{if eq ($.Query.Get "sprint") "active"}}selected{{end}}>{{tr "brd.active_sprint"}}</option>
+      <option value="none" {{if eq ($.Query.Get "sprint") "none"}}selected{{end}}>{{tr "brd.outside"}}</option>
+      {{range .Sprints}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "sprint")}}selected{{end}}>{{.Name}}{{if eq .State "active"}} {{tr "brd.active"}}{{end}}</option>{{end}}
     </select>
   </span>{{else}}{{with $.Query.Get "sprint"}}<input type="hidden" name="sprint" value="{{.}}">{{end}}{{end}}
-  <div class="yt-query" title="Board filter, JQL: assignee != owner">
+  <div class="yt-query" title="{{tr "brd.jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
-    <input type="text" name="jql" value="{{$.Query.Get "jql"}}" placeholder="Filter the board: assignee != owner" aria-label="Board query" autocomplete="off" spellcheck="false">
-    {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="Clear the query" aria-label="Clear the query">×</a>{{end}}
+    <input type="text" name="jql" value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}" aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
+    {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
     <details class="yt-filters">
-      <summary class="ico" title="More filters" aria-label="More filters">⚙</summary>
+      <summary class="ico" title="{{tr "brd.more_filters"}}" aria-label="{{tr "brd.more_filters"}}">⚙</summary>
       <div class="yt-filters-box">
-        <select name="type" aria-label="Type">
-          <option value="">all types</option>
-          {{range .Types}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "type")}}selected{{end}}>{{.Label}}</option>{{end}}
+        <select name="type" aria-label="{{tr "f.type"}}">
+          <option value="">{{tr "brd.all_types"}}</option>
+          {{range .Types}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "type")}}selected{{end}}>{{typeLabel .Key}}</option>{{end}}
         </select>
-        {{if .Versions}}<select name="fix_version" aria-label="Release">
-          <option value="">all releases</option>
-          <option value="none" {{if eq ($.Query.Get "fix_version") "none"}}selected{{end}}>no release</option>
+        {{if .Versions}}<select name="fix_version" aria-label="{{tr "brd.release"}}">
+          <option value="">{{tr "brd.all_releases"}}</option>
+          <option value="none" {{if eq ($.Query.Get "fix_version") "none"}}selected{{end}}>{{tr "brd.no_release"}}</option>
           {{range .Versions}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "fix_version")}}selected{{end}}>{{.Name}}</option>{{end}}
         </select>{{end}}
-        <select name="tag" aria-label="Label">
-          <option value="">all labels</option>
+        <select name="tag" aria-label="{{tr "brd.label"}}">
+          <option value="">{{tr "brd.all_labels"}}</option>
           {{range .Labels}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "tag")}}selected{{end}}>#{{.Name}}</option>{{end}}
         </select>
-        <select name="assignee" aria-label="Assignee">
-          <option value="">all assignees</option>
-          <option value="mine" {{if eq ($.Query.Get "assignee") "mine"}}selected{{end}}>mine</option>
-          <option value="agents" {{if eq ($.Query.Get "assignee") "agents"}}selected{{end}}>agents</option>
-          <option value="none" {{if eq ($.Query.Get "assignee") "none"}}selected{{end}}>unassigned</option>
+        <select name="assignee" aria-label="{{tr "brd.assignee"}}">
+          <option value="">{{tr "brd.all_assignees"}}</option>
+          <option value="mine" {{if eq ($.Query.Get "assignee") "mine"}}selected{{end}}>{{tr "brd.mine"}}</option>
+          <option value="agents" {{if eq ($.Query.Get "assignee") "agents"}}selected{{end}}>{{tr "brd.agents"}}</option>
+          <option value="none" {{if eq ($.Query.Get "assignee") "none"}}selected{{end}}>{{tr "brd.unassigned"}}</option>
         </select>
-        <select name="sort" aria-label="Sort">
-          <option value="priority">by priority</option>
-          <option value="updated" {{if eq ($.Query.Get "sort") "updated"}}selected{{end}}>by update time</option>
-          <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>by due date</option>
+        <select name="sort" aria-label="{{tr "brd.sort"}}">
+          <option value="priority">{{tr "brd.by_priority"}}</option>
+          <option value="updated" {{if eq ($.Query.Get "sort") "updated"}}selected{{end}}>{{tr "brd.by_updated"}}</option>
+          <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>{{tr "brd.by_due"}}</option>
         </select>
-        <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> Blocked</label>
-        <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> archived tasks</label>
-        <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> archived projects</label>
+        <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> {{tr "blk.name"}}</label>
+        <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> {{tr "brd.archived_tasks"}}</label>
+        <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "brd.archived_projects"}}</label>
       </div>
     </details>
   </div>
@@ -59,45 +59,45 @@
   {{with $.Query.Get "size"}}<input type="hidden" name="size" value="{{.}}">{{end}}
 </form>
   <div class="yt-tools">
-    <span class="yt-lbl">Swimlanes <span class="yt-seg" role="group" aria-label="Swimlanes">
-      <a href="{{.LaneURL "none"}}" data-lanes="none" {{if eq .LanesMode "none"}}class="on" aria-current="true"{{end}}>None</a>
-      <a href="{{.LaneURL "epic"}}" data-lanes="epic" {{if eq .LanesMode "epic"}}class="on" aria-current="true"{{end}}>Epic</a>
-      <a href="{{.LaneURL "assignee"}}" data-lanes="assignee" {{if eq .LanesMode "assignee"}}class="on" aria-current="true"{{end}}>Assignee</a>
+    <span class="yt-lbl">{{tr "brd.swimlanes"}} <span class="yt-seg" role="group" aria-label="{{tr "brd.swimlanes"}}">
+      <a href="{{.LaneURL "none"}}" data-lanes="none" {{if eq .LanesMode "none"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_none"}}</a>
+      <a href="{{.LaneURL "epic"}}" data-lanes="epic" {{if eq .LanesMode "epic"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_epic"}}</a>
+      <a href="{{.LaneURL "assignee"}}" data-lanes="assignee" {{if eq .LanesMode "assignee"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_assignee"}}</a>
     </span></span>
-    <span class="yt-lbl">Cards <span class="yt-seg" role="group" aria-label="Card size">
-      <button type="button" data-size="s" {{if eq .Size "s"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Small: key and title on one line">S</button>
-      <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Medium">M</button>
-      <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Large: three-line titles">L</button>
+    <span class="yt-lbl">{{tr "brd.cards"}} <span class="yt-seg" role="group" aria-label="{{tr "brd.card_size"}}">
+      <button type="button" data-size="s" {{if eq .Size "s"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_s"}}">S</button>
+      <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_m"}}">M</button>
+      <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_l"}}">L</button>
     </span></span>
-    <button type="button" class="yt-btn on backlog-link" data-backlog-toggle aria-pressed="true" title="Show or hide the backlog panel (Ctrl+Shift+Backspace)">Backlog <span class="muted">{{.BacklogCount}}</span></button>
+    <button type="button" class="yt-btn on backlog-link" data-backlog-toggle aria-pressed="true" title="{{tr "brd.backlog_toggle"}}">{{tr "brd.backlog"}} <span class="muted">{{.BacklogCount}}</span></button>
     <details class="quick yt-new">
-      <summary class="yt-btn primary" title="New task (n)">+ New issue</summary>
+      <summary class="yt-btn primary" title="{{tr "brd.new_hint"}}">{{tr "brd.new"}}</summary>
       <form data-form="create" class="quick-form">
-        <select name="type" aria-label="Type">{{template "type-options" .}}</select>
-        <input name="title" required maxlength="200" placeholder="Title" autocomplete="off">
+        <select name="type" aria-label="{{tr "f.type"}}">{{template "type-options" .}}</select>
+        <input name="title" required maxlength="200" placeholder="{{tr "brd.title_ph"}}" autocomplete="off">
         {{$cur := $.Query.Get "project"}}
-        <select name="project" aria-label="Project"><option value="">no project</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
-        <select name="priority" aria-label="Priority"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-        <select name="estimate" aria-label="Estimate"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
-        <input name="tags" list="labels" placeholder="labels, comma-separated">
-        <select name="sprint" aria-label="Sprint" title="New tasks go to the Backlog by default; pick a sprint to plan one right away"><option value="" selected>Backlog</option><option value="current">Current sprint</option><option value="next">Next planned sprint</option></select>
+        <select name="project" aria-label="{{tr "brd.project"}}"><option value="">{{tr "brd.no_project"}}</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
+        <select name="priority" aria-label="{{tr "brd.priority"}}"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
+        <select name="estimate" aria-label="{{tr "brd.estimate"}}"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
+        <input name="tags" list="labels" placeholder="{{tr "brd.labels_ph"}}">
+        <select name="sprint" aria-label="{{tr "f.sprint"}}" title="{{tr "brd.sprint_new_hint"}}"><option value="" selected>{{tr "bl.backlog"}}</option><option value="current">{{tr "bl.cur_sprint"}}</option><option value="next">{{tr "bl.next_sprint"}}</option></select>
         <input type="hidden" name="parent" value="" data-card-parent>
         <input type="hidden" name="assignee" value="" data-card-assignee>
-        <button>Create</button>
+        <button>{{tr "brd.create"}}</button>
       </form>
       <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
     </details>
   </div>
 </div>
-{{with .SprintNote}}<p class="hint small">{{.}} <a href="/sprints">Sprints →</a></p>{{end}}
+{{with .SprintNote}}<p class="hint small">{{.}} <a href="/sprints">{{tr "brd.sprints_link"}}</a></p>{{end}}
 
 {{$mode := .LanesMode}}
 <div class="yt-wrap" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
-<aside class="yt-backlog" aria-label="Backlog" data-backlog-panel>
-  <h2>Backlog <span>{{.Panel.Total}} issues · {{.Panel.Points}} SP</span></h2>
-  <label class="yt-query sm" title="Backlog filter, JQL">
+<aside class="yt-backlog" aria-label="{{tr "brd.backlog"}}" data-backlog-panel>
+  <h2>{{tr "brd.backlog"}} <span>{{tr "brd.panel_count" .Panel.Total .Panel.Points}}</span></h2>
+  <label class="yt-query sm" title="{{tr "brd.bl_jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
-    <input type="text" name="bq" form="board-filters" value="{{.Panel.Query}}" placeholder="Filter the backlog: project = doska" aria-label="Backlog query" autocomplete="off" spellcheck="false">
+    <input type="text" name="bq" form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}" aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false">
   </label>
   {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
   <div class="yt-bl-list" data-backlog-list>
@@ -105,32 +105,32 @@
     <div class="yt-bl-row" draggable="true" data-id="{{.ID}}" data-handle="{{.Handle}}" data-backlog-row>
       {{template "tid" .}}
       <span class="t" title="{{.Title}}">{{.Title}}</span>
-      <span class="prio p{{.Priority}}" title="Priority">{{.PriorityLabel}}</span>
-      {{if $.Sprint}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="Add {{.Handle}} to {{$.Sprint.Name}} (Backlog → To Do)" aria-label="Add {{.Handle}} to {{$.Sprint.Name}}">→</button>{{end}}
+      <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
+      {{if $.Sprint}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="{{tr "brd.bl_add_hint" .Handle $.Sprint.Name}}" aria-label="{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}">→</button>{{end}}
     </div>
-  {{else}}<p class="empty">The backlog is empty.</p>{{end}}
+  {{else}}<p class="empty">{{tr "brd.bl_empty"}}</p>{{end}}
   </div>
-  <p class="yt-bl-hint">Ranked. {{if .Sprint}}Drag a row onto a column to put it into {{.Sprint.Name}} in that state.{{else}}Pick a sprint to drag rows into the board.{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">Open the backlog</a>. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> hides the panel.</p>
+  <p class="yt-bl-hint">{{tr "brd.bl_ranked"}} {{if .Sprint}}{{tr "brd.bl_drag" .Sprint.Name}}{{else}}{{tr "brd.bl_pick"}}{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">{{tr "brd.bl_open"}}</a>. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> {{tr "brd.bl_hides"}}</p>
 </aside>
-<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="Board: columns by status{{if ne $mode "none"}}, swimlanes by {{$mode}}{{end}}">
+<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="{{tr "brd.aria"}}{{if ne $mode "none"}}{{tr "brd.aria_lanes" $mode}}{{end}}">
 {{range $i, $c := .Columns}}
   <h2 class="colh{{if $c.Over}} over{{end}}" data-col="{{$c.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}}>
     <span class="colh-t">{{$c.Label}}</span>
-    <span class="n" title="Cards / WIP limit{{with $c.WIP}}: limit {{.}}{{end}}">{{$c.WIPText}}</span>
-    <button type="button" class="cc" data-collapse="{{$c.Key}}" title="Collapse the column" aria-label="Collapse {{$c.Label}}" aria-expanded="true">‹</button>
-    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="Expand the column" aria-label="Expand {{$c.Label}}" aria-expanded="false">{{$c.Label}} · {{len $c.Cards}}</button>
+    <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}">{{$c.WIPText}}</span>
+    <button type="button" class="cc" data-collapse="{{$c.Key}}" title="{{tr "brd.collapse"}}" aria-label="{{tr "brd.collapse_aria" $c.Label}}" aria-expanded="true">‹</button>
+    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="{{tr "brd.expand"}}" aria-label="{{tr "brd.expand_aria" $c.Label}}" aria-expanded="false">{{$c.Label}} · {{len $c.Cards}}</button>
   </h2>
 {{end}}
 {{range $l := .Lanes}}
   {{if $l.Header}}
   <div class="yt-lane" data-lane="{{$l.Key}}">
-    <button type="button" class="tw" data-lane-toggle="{{$l.Key}}" aria-expanded="true" aria-label="Toggle lane {{if $l.Epic}}{{$l.Epic.Title}}{{else if $l.Name}}{{$l.Name}}{{else}}Uncategorized{{end}}" title="Collapse or expand the lane">▾</button>
+    <button type="button" class="tw" data-lane-toggle="{{$l.Key}}" aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) $l.Name (tr "brd.uncategorized"))}}" title="{{tr "brd.lane_hint"}}">▾</button>
     {{if $l.Epic}}{{template "tid" $l.Epic}} <b>{{$l.Epic.Title}}</b>
     {{else if $l.Name}}{{ava $l.Name true}} <b>{{$l.Name}}</b>
-    {{else}}<b>{{if eq $mode "assignee"}}Unassigned{{else}}Uncategorized cards{{end}}</b>{{end}}
-    <span class="meta-l">{{$l.Cards}} cards · {{$l.Points}} SP</span>
-    <span class="bar-mini" title="{{$l.Pct}}% done"><i style="width:{{$l.Pct}}%"></i></span>
-    <button type="button" class="add" data-add-card data-parent="{{$l.Parent}}" data-assignee="{{$l.Assignee}}"{{with $l.Epic}}{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>+ Add card</button>
+    {{else}}<b>{{if eq $mode "assignee"}}{{tr "brd.unassigned_lane"}}{{else}}{{tr "brd.uncategorized_cards"}}{{end}}</b>{{end}}
+    <span class="meta-l">{{tr "brd.lane_stats" $l.Cards $l.Points}}</span>
+    <span class="bar-mini" title="{{tr "brd.done_pct" $l.Pct}}"><i style="width:{{$l.Pct}}%"></i></span>
+    <button type="button" class="add" data-add-card data-parent="{{$l.Parent}}" data-assignee="{{$l.Assignee}}"{{with $l.Epic}}{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>{{tr "brd.add_card"}}</button>
   </div>
   {{end}}
   {{range $i, $c := $.Columns}}
@@ -139,19 +139,19 @@
     <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if not .ProjectArchived}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
       <div class="card-head">
         {{template "tid" .Task}}
-        <span class="prio p{{.Priority}}" title="Priority">{{.PriorityLabel}}</span>
-        <input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="Select {{.Handle}} {{.Title}}">
+        <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
+        <input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="{{tr "brd.select" .Handle .Title}}">
       </div>
       <a class="title" href="{{taskURL .}}">{{.Title}}</a>
       <div class="bot">
-        {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="Label {{.Key}}">#{{.Name}}</span>{{end}}
-        {{if and .Project (not ($.Query.Get "project"))}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="Project">{{.ProjectName}}</a>{{end}}
-        {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="Due">{{date .Due}}</span>{{end}}
-        {{if .Points}}<span class="sp" title="Story points">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="No estimate of its own: sum of subtasks">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="No estimate">no est.</span>{{end}}
+        {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="{{tr "meta.label" .Key}}">#{{.Name}}</span>{{end}}
+        {{if and .Project (not ($.Query.Get "project"))}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="{{tr "brd.proj"}}">{{.ProjectName}}</a>{{end}}
+        {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="{{tr "brd.due"}}">{{date .Due}}</span>{{end}}
+        {{if .Points}}<span class="sp" title="{{tr "brd.sp_hint"}}">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "badge.no_estimate_hint"}}">{{tr "brd.no_est"}}</span>{{end}}
         {{if .Assignee}}{{ava .Assignee false}}{{end}}
       </div>
       {{template "blocker-mark" .Task}}
-      {{if .Targets}}<select class="move" data-status-of="{{.ID}}" aria-label="Status of {{.Handle}}">
+      {{if .Targets}}<select class="move" data-status-of="{{.ID}}" aria-label="{{tr "brd.status_of" .Handle}}">
         <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
         {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}
       </select>{{end}}
@@ -164,8 +164,8 @@
 </div>
 <div class="yt-selbar" data-board-bar role="status" hidden>
   <b data-board-count></b>
-  <button type="button" class="yt-btn" data-board-assign>Assign to me <span class="yt-kbd">Ctrl M</span></button>
-  {{with .NextSprint}}<button type="button" class="yt-btn" data-board-sprint="{{.ID}}" data-name="{{.Name}}">Move to {{.Name}}</button>{{end}}
-  <button type="button" class="yt-btn" data-board-clear>Clear <span class="yt-kbd">Esc</span></button>
+  <button type="button" class="yt-btn" data-board-assign>{{tr "brd.assign_me"}} <span class="yt-kbd">Ctrl M</span></button>
+  {{with .NextSprint}}<button type="button" class="yt-btn" data-board-sprint="{{.ID}}" data-name="{{.Name}}">{{tr "brd.move_to" .Name}}</button>{{end}}
+  <button type="button" class="yt-btn" data-board-clear>{{tr "brd.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>
 {{end}}

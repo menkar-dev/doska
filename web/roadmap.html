@@ -1,40 +1,40 @@
 {{define "main"}}
 <section class="bar-row">
   <form class="filters" method="get" action="/roadmap" data-autosubmit>
-    <label>Проект <select name="project">{{range .Projects}}<option value="{{.Key}}" {{if and $.RM (eq .Key $.RM.Project)}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-    <label class="chk"><input type="checkbox" name="closed" value="1" {{if .Query.Get "closed"}}checked{{end}}> и давно закрытые</label>
+    <label>{{tr "rm.project"}} <select name="project">{{range .Projects}}<option value="{{.Key}}" {{if and $.RM (eq .Key $.RM.Project)}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <label class="chk"><input type="checkbox" name="closed" value="1" {{if .Query.Get "closed"}}checked{{end}}> {{tr "rm.closed"}}</label>
   </form>
 </section>
 {{with .RM}}
 {{if .Items}}
-<section class="roadmap report" aria-label="Роадмап эпиков с {{date .From}} по {{date .To}}">
+<section class="roadmap report" aria-label="{{tr "rm.aria" (date .From) (date .To)}}">
   <div class="rm">
     <div class="labels" style="height: {{.Height}}px">
       {{range .Items}}<div class="lbl" style="top: {{.Y}}px">{{template "tid" .Epic}} <a href="{{taskURL .Epic}}" title="{{.Epic.Title}}">{{.Epic.Title}}</a></div>{{end}}
     </div>
-    <svg height="{{.Height}}" role="img" aria-label="Шкала времени">
-      {{range .Ticks}}<g class="tick"><line x1="{{f1 .X}}%" x2="{{f1 .X}}%" y1="18" y2="100%"></line><text x="{{f1 .X}}%" dx="3" y="12">{{.Label}}</text></g>{{end}}
+    <svg height="{{.Height}}" role="img" aria-label="{{tr "rm.timeline"}}">
+      {{range .Ticks}}<g class="tick"><line x1="{{f1 .X}}%" x2="{{f1 .X}}%" y1="18" y2="100%"></line><text x="{{f1 .X}}%" dx="3" y="12">{{tickLabel .}}</text></g>{{end}}
       {{range .Items}}<g style="--st:{{.Epic.StatusColor}}">
-        <title>{{.Epic.Handle}} {{.Epic.Title}}: {{date .Start}} — {{if .End}}{{date .End}}{{else}}без срока{{end}}; готово {{.Done}}/{{.Children}}, {{.DonePoints}}/{{.Points}} SP</title>
+        <title>{{tr "rm.bar_title" .Epic.Handle .Epic.Title (date .Start) (or (and .End (date .End)) (tr "rm.no_due")) .Done .Children .DonePoints .Points}}</title>
         <rect class="bar{{if .Open}} open{{end}}" x="{{f1 .X}}%" y="{{.Y}}" width="{{f1 .W}}%" height="22" rx="4"></rect>
         {{if .DoneW}}<rect class="done" x="{{f1 .X}}%" y="{{.Y}}" width="{{f1 .DoneW}}%" height="22" rx="4"></rect>{{end}}
         {{if .Overdue}}<rect class="late" x="{{f1 .X}}%" y="{{.Y}}" width="{{f1 .W}}%" height="22" rx="4"></rect>{{end}}
       </g>{{end}}
-      <line class="today" x1="{{f1 .TodayX}}%" x2="{{f1 .TodayX}}%" y1="16" y2="100%"><title>сегодня</title></line>
+      <line class="today" x1="{{f1 .TodayX}}%" x2="{{f1 .TodayX}}%" y1="16" y2="100%"><title>{{tr "rm.today"}}</title></line>
     </svg>
   </div>
 </section>
 <table class="rm-table small">
-  <thead><tr><th>Эпик</th><th>Статус</th><th>Начало</th><th>Конец</th><th>Готово</th></tr></thead>
+  <thead><tr><th>{{tr "rm.epic"}}</th><th>{{tr "rm.status"}}</th><th>{{tr "rm.start"}}</th><th>{{tr "rm.end"}}</th><th>{{tr "rm.done"}}</th></tr></thead>
   <tbody>{{range .Items}}<tr>
     <td>{{template "tid" .Epic}} <a href="{{taskURL .Epic}}">{{.Epic.Title}}</a></td>
     <td>{{template "status-pill" .Epic}}</td>
-    <td>{{date .Start}} <span class="src">{{if eq .StartFrom "subtasks"}}по подзадачам{{else if eq .StartFrom "created"}}создан{{end}}</span></td>
-    <td>{{if .End}}<span class="{{if .Overdue}}bad{{end}}">{{date .End}}</span> <span class="src">{{if eq .EndFrom "subtasks"}}по подзадачам{{else if eq .EndFrom "version"}}выпуск версии{{end}}</span>{{else}}<span class="muted">без срока</span>{{end}}</td>
+    <td>{{date .Start}} <span class="src">{{if eq .StartFrom "subtasks"}}{{tr "rm.from_sub"}}{{else if eq .StartFrom "created"}}{{tr "rm.created"}}{{end}}</span></td>
+    <td>{{if .End}}<span class="{{if .Overdue}}bad{{end}}">{{date .End}}</span> <span class="src">{{if eq .EndFrom "subtasks"}}{{tr "rm.from_sub"}}{{else if eq .EndFrom "version"}}{{tr "rm.from_version"}}{{end}}</span>{{else}}<span class="muted">{{tr "rm.no_due"}}</span>{{end}}</td>
     <td>{{.Done}}/{{.Children}} · {{.DonePoints}}/{{.Points}} SP</td>
   </tr>{{end}}</tbody>
 </table>
-<p class="muted small">Полоса — от начала до срока эпика. Свои даты задаются полями «Начало» и «Срок» эпика; без них даты выводятся из подзадач, дата конца — ещё и из выпуска версии. Пунктир — срока нет; красная рамка — срок прошёл; заливка — доля готовых подзадач; красная линия — сегодня.</p>
-{{else}}<p class="muted">В проекте нет эпиков{{if not ($.Query.Get "closed")}} (открытых или закрытых за 30 дней){{end}}. Эпик — тип задачи «эпик»; его подзадачи и даты дают полосу на роадмапе.</p>{{end}}
-{{else}}<p class="muted">Нет проектов.</p>{{end}}
+<p class="muted small">{{tr "rm.legend"}}</p>
+{{else}}<p class="muted">{{tr "rm.no_epics"}}{{if not ($.Query.Get "closed")}} {{tr "rm.no_epics_30"}}{{end}}. {{tr "rm.epic_hint"}}</p>{{end}}
+{{else}}<p class="muted">{{tr "rm.no_projects"}}</p>{{end}}
 {{end}}

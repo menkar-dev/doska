@@ -30,7 +30,7 @@ type issuePage struct {
 	Reporter     string     // кто завёл: автор первой записи журнала
 	ReporterAt   string
 	LastAuthor   string // автор последней записи журнала
-	AttachMax    string
+	AttachMax    int64 // 0 — вложения выключены
 	Activity     activity // лента: комментарии, история, время (DOSKA-56)
 }
 
