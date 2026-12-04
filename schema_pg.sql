@@ -398,15 +398,15 @@ DO $$
 BEGIN
 	IF NOT EXISTS (SELECT 1 FROM workflows) THEN
 		INSERT INTO workflows (id, name, is_default, created_at, updated_at)
-			VALUES (1, 'Стандартный', true, now(), now());
+			VALUES (1, 'Standard', true, now(), now());
 		-- Состав после миграций v1..v25 (статус blocked снят миграцией: блокировка — связь, не статус).
 		INSERT INTO workflow_statuses (workflow_id, key, label, color, category, pos, waits_owner) VALUES
-			(1, 'todo',           'Бэклог',          '#868e96', 'backlog',   0, false),
-			(1, 'in_progress',    'В работе',        '#3b5bdb', 'active',    1, false),
-			(1, 'waiting_owner',  'Ждёт владельца',  '#b54708', 'waiting',   3, true),
-			(1, 'waiting_device', 'Ждёт устройства', '#7048e8', 'waiting',   4, false),
-			(1, 'done',           'Готово',          '#2b8a3e', 'done',      5, false),
-			(1, 'cancelled',      'Отменена',        '#adb5bd', 'cancelled', 6, false);
+			(1, 'todo',           'Backlog',          '#868e96', 'backlog',   0, false),
+			(1, 'in_progress',    'In Progress',      '#3b5bdb', 'active',    1, false),
+			(1, 'waiting_owner',  'Waiting for owner', '#b54708', 'waiting',   3, true),
+			(1, 'waiting_device', 'Waiting for device', '#7048e8', 'waiting',   4, false),
+			(1, 'done',           'Done',             '#2b8a3e', 'done',      5, false),
+			(1, 'cancelled',      'Cancelled',        '#adb5bd', 'cancelled', 6, false);
 		-- Явный id=1 не двигает последовательность: следующий процесс получил бы тот же id.
 		PERFORM setval(pg_get_serial_sequence('workflows', 'id'), 1);
 	END IF;

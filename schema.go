@@ -199,15 +199,15 @@ var migrations = []migration{
 	);
 
 	INSERT INTO workflows (id, name, is_default, created_at, updated_at)
-		VALUES (1, 'Стандартный', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+		VALUES (1, 'Standard', 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 	INSERT INTO workflow_statuses (workflow_id, key, label, color, category, pos) VALUES
-		(1, 'todo',           'Бэклог',          '#868e96', 'backlog',   0),
-		(1, 'in_progress',    'В работе',        '#3b5bdb', 'active',    1),
-		(1, 'blocked',        'Заблокирована',   '#c0362c', 'waiting',   2),
-		(1, 'waiting_owner',  'Ждёт владельца',  '#b54708', 'waiting',   3),
-		(1, 'waiting_device', 'Ждёт устройства', '#7048e8', 'waiting',   4),
-		(1, 'done',           'Готово',          '#2b8a3e', 'done',      5),
-		(1, 'cancelled',      'Отменена',        '#adb5bd', 'cancelled', 6);
+		(1, 'todo',           'Backlog',          '#868e96', 'backlog',   0),
+		(1, 'in_progress',    'In Progress',      '#3b5bdb', 'active',    1),
+		(1, 'blocked',        'Blocked',          '#c0362c', 'waiting',   2),
+		(1, 'waiting_owner',  'Waiting for owner', '#b54708', 'waiting',   3),
+		(1, 'waiting_device', 'Waiting for device', '#7048e8', 'waiting',   4),
+		(1, 'done',           'Done',             '#2b8a3e', 'done',      5),
+		(1, 'cancelled',      'Cancelled',        '#adb5bd', 'cancelled', 6);
 	INSERT INTO projects (key, name, workflow_id, created_at)
 		SELECT DISTINCT project, project, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM tasks WHERE project <> '';
 	INSERT INTO labels (key, name, created_at)
@@ -746,7 +746,7 @@ func dropBlockedStatus(tx *sql.Tx) error {
 			case errA == nil:
 				key, label = toSprint, sprintLabel
 			default:
-				return fmt.Errorf("процесс #%d: нет статуса категории active или backlog, куда перевести %s из blocked", w.id, x.key)
+				return fmt.Errorf("workflow #%d: no status of category active or backlog to move %s to from blocked", w.id, x.key)
 			}
 			if leave {
 				if _, err := tx.Exec(`UPDATE tasks SET sprint = NULL WHERE id = ?`, x.id); err != nil {
@@ -1038,7 +1038,7 @@ func fixHoursAndDetachEvents(tx *sql.Tx) error {
 
 // ErrNewerSchema — базу записала более новая версия. Старый бинарь её не
 // трогает: иначе он писал бы в схему, которой не знает.
-var ErrNewerSchema = errors.New("схема базы новее этого бинаря")
+var ErrNewerSchema = errors.New("the database schema is newer than this binary")
 
 func (s *Store) migrate() error {
 	ctx := context.Background()
@@ -1049,8 +1049,8 @@ func (s *Store) migrate() error {
 		return err
 	}
 	if v > len(migrations) {
-		return fmt.Errorf("%w: user_version %d, а этот бинарь знает схемы до №%d — "+
-			"обновите taskboard или восстановите базу из снимка этой версии", ErrNewerSchema, v, len(migrations))
+		return fmt.Errorf("%w: user_version %d, but this binary knows schemas up to #%d — "+
+			"update taskboard or restore the database from a snapshot of this version", ErrNewerSchema, v, len(migrations))
 	}
 	// Перед миграцией существующей базы — проверенный снимок файла: если
 	// миграция или подготовка данных окажутся не тем, есть куда вернуться.
@@ -1059,7 +1059,7 @@ func (s *Store) migrate() error {
 		name := fmt.Sprintf("%sschema-v%d-%s%s", premigrationPrefix, v, time.Now().Format(premigrationStamp), backupSuffix)
 		n, _, err := vacuumSnapshot(ctx, s.db, s.schemaBackupDir, name)
 		if err != nil {
-			return fmt.Errorf("снимок перед миграцией схемы не удался, база не тронута: %w", err)
+			return fmt.Errorf("snapshot before the schema migration failed, database untouched: %w", err)
 		}
 		log.Printf("снимок перед миграцией схемы v%d → v%d: %s, задач %d", v, len(migrations), name, n)
 	}
@@ -1070,7 +1070,7 @@ func (s *Store) migrate() error {
 	defer conn.Close()
 	for i := v; i < len(migrations); i++ {
 		if err := preflight(ctx, conn, i); err != nil {
-			return fmt.Errorf("подготовка данных к №%d: %w", i+1, err)
+			return fmt.Errorf("data preparation for #%d: %w", i+1, err)
 		}
 		if err := applyMigration(ctx, conn, i, migrations[i]); err != nil {
 			return fmt.Errorf("№%d: %w", i+1, err)
@@ -1173,7 +1173,7 @@ func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (er
 		bad := rows.Next()
 		rows.Close()
 		if bad {
-			return errors.New("после пересборки таблиц нарушены внешние ключи")
+			return errors.New("foreign keys are violated after the table rebuild")
 		}
 	}
 	if _, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
