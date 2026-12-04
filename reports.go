@@ -155,11 +155,11 @@ func flowLabel(c string) string {
 }
 
 // flowCatSQL — категория задачи для срезов: очередь отдельно от работы.
-const flowCatSQL = `CASE WHEN st.category = 'active' AND st.queue = 1 THEN 'queue' ELSE st.category END`
+const flowCatSQL = `CASE WHEN st.category = 'active' AND st.queue THEN 'queue' ELSE st.category END`
 
 // flowSnapSelect — срез по проектам и категориям на день (параметр — день).
-const flowSnapSelect = `SELECT t.project, ?, ` + flowCatSQL + `, COUNT(*), COALESCE(SUM(t.points), 0), 0
-	FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY t.project, ` + flowCatSQL
+const flowSnapSelect = `SELECT COALESCE(t.project, ''), ?, ` + flowCatSQL + `, COUNT(*), COALESCE(SUM(t.points), 0), false
+	FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), ` + flowCatSQL
 
 type FlowDay struct {
 	Day    string         `json:"day"`
@@ -228,7 +228,7 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	}
 	present := map[string]bool{}
 	approx := map[string]bool{}
-	rows, err := s.db.QueryContext(ctx, `SELECT day, MAX(approx) FROM flow_daily WHERE day >= ? GROUP BY day`, since)
+	rows, err := s.db.QueryContext(ctx, `SELECT day, MAX(CAST(approx AS integer)) FROM flow_daily WHERE day >= ? GROUP BY day`, since)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func backfillFlow(tx *sql.Tx) error {
 		created, done string
 		points        int
 	}
-	rows, err := tx.Query(`SELECT t.project, st.category, t.created_at, COALESCE(t.done_at, ''), COALESCE(t.points, 0)
+	rows, err := tx.Query(`SELECT COALESCE(t.project, ''), st.category, t.created_at, t.done_at, COALESCE(t.points, 0)
 		FROM tasks t JOIN task_state st ON st.task_id = t.id`)
 	if err != nil {
 		return err
@@ -390,10 +390,12 @@ func backfillFlow(tx *sql.Tx) error {
 	}
 	for rows.Next() {
 		var x tk
-		if err := rows.Scan(&x.project, &x.cat, &x.created, &x.done, &x.points); err != nil {
+		var done sql.NullString // NULL — не закрыта (в Postgres done_at бывает только NULL)
+		if err := rows.Scan(&x.project, &x.cat, &x.created, &done, &x.points); err != nil {
 			rows.Close()
 			return err
 		}
+		x.done = done.String
 		x.created = localDay(x.created)
 		if x.done != "" {
 			x.done = localDay(x.done)
@@ -407,8 +409,8 @@ func backfillFlow(tx *sql.Tx) error {
 	today := time.Now()
 	// Сегодня — точный срез: нынешнее состояние известно.
 	if _, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx)
-		SELECT t.project, ?, st.category, COUNT(*), COALESCE(SUM(t.points), 0), 0
-		FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY t.project, st.category`, today.Format(dateLayout)); err != nil {
+		SELECT COALESCE(t.project, ''), ?, st.category, COUNT(*), COALESCE(SUM(t.points), 0), false
+		FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), st.category`, today.Format(dateLayout)); err != nil {
 		return err
 	}
 	if first == "" {

@@ -220,12 +220,12 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 			d := *before - *after
 			delta = &d
 		}
-		res, err := tx.Exec(`INSERT INTO worklogs(task_id, author, minutes, day, comment, created_at, delta_min) VALUES (?,?,?,?,?,?,?)`,
+		res, err := insertID(tx, `INSERT INTO worklogs(task_id, author, minutes, day, comment, created_at, delta_min) VALUES (?,?,?,?,?,?,?)`,
 			id, author, mins, day, comment, s.stamp(), delta)
 		if err != nil {
 			return err
 		}
-		wid, _ = res.LastInsertId()
+		wid = res
 		if _, err := tx.Exec(`UPDATE tasks SET remaining_min = ?, updated_at = ? WHERE id = ?`, after, s.stamp(), id); err != nil {
 			return err
 		}

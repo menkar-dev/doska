@@ -218,12 +218,12 @@ func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, erro
 		if err := applySprintInput(&sp, in); err != nil {
 			return err
 		}
-		res, err := tx.Exec(`INSERT INTO sprints(name, goal, start_date, end_date, capacity, created_at) VALUES (?,?,?,?,?,?)`,
+		res, err := insertID(tx, `INSERT INTO sprints(name, goal, start_date, end_date, capacity, created_at) VALUES (?,?,?,?,?,?)`,
 			name, sp.Goal, nullStr(sp.StartDate), nullStr(sp.EndDate), sp.Capacity, s.stamp())
 		if err != nil {
 			return err
 		}
-		id, _ = res.LastInsertId()
+		id = res
 		return s.audit(tx, in.Author, sprintSubject(id), fmt.Sprintf("Спринт «%s» заведён", name))
 	})
 	if err != nil {
@@ -487,12 +487,12 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 				if _, err := checkSprintName(name); err != nil {
 					return err
 				}
-				r, err := tx.Exec(`INSERT INTO sprints(name, goal, capacity, created_at) VALUES (?,?,?,?)`,
+				r, err := insertID(tx, `INSERT INTO sprints(name, goal, capacity, created_at) VALUES (?,?,?,?)`,
 					name, sp.Goal, sp.Capacity, s.stamp())
 				if err != nil {
 					return err
 				}
-				nid, _ := r.LastInsertId()
+				nid := r
 				if target, err = sprintTx(s, tx, nid); err != nil {
 					return err
 				}
