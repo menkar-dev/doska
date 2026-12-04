@@ -1,0 +1,744 @@
+{
+ "dash": {
+  "board": [
+   {
+    "key": "active",
+    "label": "In Progress",
+    "n": 5
+   },
+   {
+    "key": "queue",
+    "label": "To Do",
+    "n": 1
+   },
+   {
+    "key": "waiting",
+    "label": "Waiting",
+    "n": 2
+   },
+   {
+    "key": "backlog",
+    "label": "Backlog",
+    "n": 2
+   },
+   {
+    "key": "blocked",
+    "label": "Blocked",
+    "n": 1
+   }
+  ],
+  "mine": [
+   {
+    "key": "active",
+    "label": "In Progress",
+    "n": 5
+   },
+   {
+    "key": "queue",
+    "label": "To Do",
+    "n": 1
+   },
+   {
+    "key": "waiting",
+    "label": "Waiting",
+    "n": 2
+   },
+   {
+    "key": "backlog",
+    "label": "Backlog",
+    "n": 2
+   },
+   {
+    "key": "blocked",
+    "label": "Blocked",
+    "n": 1
+   }
+  ]
+ },
+ "status:": {
+  "counters": [
+   {
+    "key": "in_progress",
+    "label": "In Progress",
+    "category": "active",
+    "color": "#3b5bdb",
+    "n": 3,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+%22In+Progress%22"
+   },
+   {
+    "key": "testing",
+    "label": "Testing",
+    "category": "active",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+Testing"
+   },
+   {
+    "key": "review",
+    "label": "Review",
+    "category": "active",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+Review"
+   },
+   {
+    "key": "waiting_owner",
+    "label": "Waiting for owner",
+    "category": "waiting",
+    "color": "#b54708",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+%22Waiting+for+owner%22"
+   },
+   {
+    "key": "waiting_device",
+    "label": "Waiting for device",
+    "category": "waiting",
+    "color": "#7048e8",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+%22Waiting+for+device%22"
+   },
+   {
+    "key": "blocked",
+    "label": "Blocked",
+    "marker": true,
+    "n": 1,
+    "sp": 0,
+    "href": "/search?jql=is%3A+blocked+AND+category+NOT+IN+%28done%2C+cancelled%29"
+   },
+   {
+    "key": "ready",
+    "label": "Ready",
+    "category": "active",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+Ready"
+   },
+   {
+    "key": "todo",
+    "label": "Backlog",
+    "category": "backlog",
+    "color": "#868e96",
+    "n": 2,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+Backlog"
+   },
+   {
+    "key": "done",
+    "label": "Done",
+    "category": "done",
+    "color": "#2b8a3e",
+    "n": 1,
+    "sp": 2,
+    "n_7d": 1,
+    "sp_7d": 2,
+    "href": "/search?jql=status+%3D+Done"
+   },
+   {
+    "key": "cancelled",
+    "label": "Cancelled",
+    "category": "cancelled",
+    "color": "#adb5bd",
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+Cancelled"
+   }
+  ],
+  "epics": [
+   {
+    "key": "none",
+    "name": "No epic",
+    "href": "/search?jql=parent+IS+EMPTY+AND+type+%21%3D+epic",
+    "total": 11,
+    "by_category": [
+     {
+      "key": "active",
+      "label": "In progress",
+      "n": 5
+     },
+     {
+      "key": "queue",
+      "label": "Ready",
+      "n": 1
+     },
+     {
+      "key": "waiting",
+      "label": "Waiting",
+      "n": 2
+     },
+     {
+      "key": "backlog",
+      "label": "Backlog",
+      "n": 2
+     },
+     {
+      "key": "done",
+      "label": "Done",
+      "n": 1
+     },
+     {
+      "key": "cancelled",
+      "label": "Cancelled",
+      "n": 0
+     }
+    ],
+    "sp": 14,
+    "sp_done": 2,
+    "pct": 14
+   }
+  ],
+  "lists": [
+   {
+    "Key": "owner",
+    "Title": "Waiting for owner",
+    "Href": "/search?jql=status+IN+%28waiting_owner%29+AND+category+%3D+waiting",
+    "Total": 1,
+    "Rows": [
+     "PRW-5"
+    ]
+   },
+   {
+    "Key": "device",
+    "Title": "Waiting for device",
+    "Href": "/search?jql=category+%3D+waiting+AND+status+NOT+IN+%28waiting_owner%29",
+    "Total": 1,
+    "Rows": [
+     "PRW-6"
+    ]
+   },
+   {
+    "Key": "review",
+    "Title": "In review",
+    "Href": "/search?jql=category+%3D+active+AND+status+%3D+review",
+    "Total": 1,
+    "Rows": [
+     "PRW-4"
+    ]
+   },
+   {
+    "Key": "blocked",
+    "Title": "Blocked",
+    "Href": "/search?jql=is%3A+blocked+AND+category+NOT+IN+%28done%2C+cancelled%29",
+    "Total": 1,
+    "Rows": [
+     "PRW-9"
+    ]
+   },
+   {
+    "Key": "progress",
+    "Title": "In progress",
+    "Href": "/search?jql=status+IN+%28in_progress%2C+testing%29+AND+category+%3D+active",
+    "Total": 4,
+    "Rows": [
+     "PRW-2",
+     "PRW-3",
+     "PRW-8",
+     "INF-2"
+    ]
+   }
+  ],
+  "projects": [
+   {
+    "key": "infra",
+    "name": "infra",
+    "href": "/search?jql=project+%3D+infra",
+    "total": 2,
+    "by_category": [
+     {
+      "key": "active",
+      "label": "In progress",
+      "n": 1
+     },
+     {
+      "key": "queue",
+      "label": "Ready",
+      "n": 0
+     },
+     {
+      "key": "waiting",
+      "label": "Waiting",
+      "n": 0
+     },
+     {
+      "key": "backlog",
+      "label": "Backlog",
+      "n": 1
+     },
+     {
+      "key": "done",
+      "label": "Done",
+      "n": 0
+     },
+     {
+      "key": "cancelled",
+      "label": "Cancelled",
+      "n": 0
+     }
+    ],
+    "sp": 0,
+    "sp_done": 0,
+    "pct": 0
+   },
+   {
+    "key": "w",
+    "name": "w",
+    "href": "/search?jql=project+%3D+w",
+    "total": 9,
+    "by_category": [
+     {
+      "key": "active",
+      "label": "In progress",
+      "n": 4
+     },
+     {
+      "key": "queue",
+      "label": "Ready",
+      "n": 1
+     },
+     {
+      "key": "waiting",
+      "label": "Waiting",
+      "n": 2
+     },
+     {
+      "key": "backlog",
+      "label": "Backlog",
+      "n": 1
+     },
+     {
+      "key": "done",
+      "label": "Done",
+      "n": 1
+     },
+     {
+      "key": "cancelled",
+      "label": "Cancelled",
+      "n": 0
+     }
+    ],
+    "sp": 14,
+    "sp_done": 2,
+    "pct": 14
+   }
+  ],
+  "total": 11
+ },
+ "status:infra": {
+  "counters": [
+   {
+    "key": "in_progress",
+    "label": "In Progress",
+    "category": "active",
+    "color": "#3b5bdb",
+    "n": 1,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+%22In+Progress%22+AND+project+%3D+infra"
+   },
+   {
+    "key": "waiting_owner",
+    "label": "Waiting for owner",
+    "category": "waiting",
+    "color": "#b54708",
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+%22Waiting+for+owner%22+AND+project+%3D+infra"
+   },
+   {
+    "key": "waiting_device",
+    "label": "Waiting for device",
+    "category": "waiting",
+    "color": "#7048e8",
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+%22Waiting+for+device%22+AND+project+%3D+infra"
+   },
+   {
+    "key": "blocked",
+    "label": "Blocked",
+    "marker": true,
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=is%3A+blocked+AND+category+NOT+IN+%28done%2C+cancelled%29+AND+project+%3D+infra"
+   },
+   {
+    "key": "todo",
+    "label": "Backlog",
+    "category": "backlog",
+    "color": "#868e96",
+    "n": 1,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+Backlog+AND+project+%3D+infra"
+   },
+   {
+    "key": "done",
+    "label": "Done",
+    "category": "done",
+    "color": "#2b8a3e",
+    "n": 0,
+    "sp": 0,
+    "n_7d": 0,
+    "sp_7d": 0,
+    "href": "/search?jql=status+%3D+Done+AND+project+%3D+infra"
+   },
+   {
+    "key": "cancelled",
+    "label": "Cancelled",
+    "category": "cancelled",
+    "color": "#adb5bd",
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+Cancelled+AND+project+%3D+infra"
+   }
+  ],
+  "epics": [
+   {
+    "key": "none",
+    "name": "No epic",
+    "href": "/search?jql=parent+IS+EMPTY+AND+type+%21%3D+epic+AND+project+%3D+infra",
+    "total": 2,
+    "by_category": [
+     {
+      "key": "active",
+      "label": "In progress",
+      "n": 1
+     },
+     {
+      "key": "queue",
+      "label": "Ready",
+      "n": 0
+     },
+     {
+      "key": "waiting",
+      "label": "Waiting",
+      "n": 0
+     },
+     {
+      "key": "backlog",
+      "label": "Backlog",
+      "n": 1
+     },
+     {
+      "key": "done",
+      "label": "Done",
+      "n": 0
+     },
+     {
+      "key": "cancelled",
+      "label": "Cancelled",
+      "n": 0
+     }
+    ],
+    "sp": 0,
+    "sp_done": 0,
+    "pct": 0
+   }
+  ],
+  "lists": [
+   {
+    "Key": "owner",
+    "Title": "Waiting for owner",
+    "Href": "/search?jql=status+IN+%28waiting_owner%29+AND+category+%3D+waiting+AND+project+%3D+infra",
+    "Total": 0,
+    "Rows": null
+   },
+   {
+    "Key": "device",
+    "Title": "Waiting for device",
+    "Href": "/search?jql=category+%3D+waiting+AND+status+NOT+IN+%28waiting_owner%29+AND+project+%3D+infra",
+    "Total": 0,
+    "Rows": null
+   },
+   {
+    "Key": "review",
+    "Title": "In review",
+    "Href": "/search?jql=category+%3D+active+AND+status+%3D+review+AND+project+%3D+infra",
+    "Total": 0,
+    "Rows": null
+   },
+   {
+    "Key": "blocked",
+    "Title": "Blocked",
+    "Href": "/search?jql=is%3A+blocked+AND+category+NOT+IN+%28done%2C+cancelled%29+AND+project+%3D+infra",
+    "Total": 0,
+    "Rows": null
+   },
+   {
+    "Key": "progress",
+    "Title": "In progress",
+    "Href": "/search?jql=status+IN+%28in_progress%29+AND+category+%3D+active+AND+project+%3D+infra",
+    "Total": 1,
+    "Rows": [
+     "INF-2"
+    ]
+   }
+  ],
+  "projects": [
+   {
+    "key": "infra",
+    "name": "infra",
+    "href": "/search?jql=project+%3D+infra",
+    "total": 2,
+    "by_category": [
+     {
+      "key": "active",
+      "label": "In progress",
+      "n": 1
+     },
+     {
+      "key": "queue",
+      "label": "Ready",
+      "n": 0
+     },
+     {
+      "key": "waiting",
+      "label": "Waiting",
+      "n": 0
+     },
+     {
+      "key": "backlog",
+      "label": "Backlog",
+      "n": 1
+     },
+     {
+      "key": "done",
+      "label": "Done",
+      "n": 0
+     },
+     {
+      "key": "cancelled",
+      "label": "Cancelled",
+      "n": 0
+     }
+    ],
+    "sp": 0,
+    "sp_done": 0,
+    "pct": 0
+   }
+  ],
+  "total": 2
+ },
+ "status:w": {
+  "counters": [
+   {
+    "key": "in_progress",
+    "label": "In Progress",
+    "category": "active",
+    "n": 2,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+%22In+Progress%22+AND+project+%3D+w"
+   },
+   {
+    "key": "testing",
+    "label": "Testing",
+    "category": "active",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+Testing+AND+project+%3D+w"
+   },
+   {
+    "key": "review",
+    "label": "Review",
+    "category": "active",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+Review+AND+project+%3D+w"
+   },
+   {
+    "key": "waiting_owner",
+    "label": "Wait owner",
+    "category": "waiting",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+%22Wait+owner%22+AND+project+%3D+w"
+   },
+   {
+    "key": "waiting_device",
+    "label": "Wait device",
+    "category": "waiting",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+%22Wait+device%22+AND+project+%3D+w"
+   },
+   {
+    "key": "blocked",
+    "label": "Blocked",
+    "marker": true,
+    "n": 1,
+    "sp": 0,
+    "href": "/search?jql=is%3A+blocked+AND+category+NOT+IN+%28done%2C+cancelled%29+AND+project+%3D+w"
+   },
+   {
+    "key": "ready",
+    "label": "Ready",
+    "category": "active",
+    "n": 1,
+    "sp": 2,
+    "href": "/search?jql=status+%3D+Ready+AND+project+%3D+w"
+   },
+   {
+    "key": "todo",
+    "label": "Backlog",
+    "category": "backlog",
+    "n": 1,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+Backlog+AND+project+%3D+w"
+   },
+   {
+    "key": "done",
+    "label": "Done",
+    "category": "done",
+    "n": 1,
+    "sp": 2,
+    "n_7d": 1,
+    "sp_7d": 2,
+    "href": "/search?jql=status+%3D+Done+AND+project+%3D+w"
+   },
+   {
+    "key": "cancelled",
+    "label": "Cancelled",
+    "category": "cancelled",
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+Cancelled+AND+project+%3D+w"
+   }
+  ],
+  "epics": [
+   {
+    "key": "none",
+    "name": "No epic",
+    "href": "/search?jql=parent+IS+EMPTY+AND+type+%21%3D+epic+AND+project+%3D+w",
+    "total": 9,
+    "by_category": [
+     {
+      "key": "active",
+      "label": "In progress",
+      "n": 4
+     },
+     {
+      "key": "queue",
+      "label": "Ready",
+      "n": 1
+     },
+     {
+      "key": "waiting",
+      "label": "Waiting",
+      "n": 2
+     },
+     {
+      "key": "backlog",
+      "label": "Backlog",
+      "n": 1
+     },
+     {
+      "key": "done",
+      "label": "Done",
+      "n": 1
+     },
+     {
+      "key": "cancelled",
+      "label": "Cancelled",
+      "n": 0
+     }
+    ],
+    "sp": 14,
+    "sp_done": 2,
+    "pct": 14
+   }
+  ],
+  "lists": [
+   {
+    "Key": "owner",
+    "Title": "Waiting for owner",
+    "Href": "/search?jql=status+IN+%28waiting_owner%29+AND+category+%3D+waiting+AND+project+%3D+w",
+    "Total": 1,
+    "Rows": [
+     "PRW-5"
+    ]
+   },
+   {
+    "Key": "device",
+    "Title": "Waiting for device",
+    "Href": "/search?jql=category+%3D+waiting+AND+status+NOT+IN+%28waiting_owner%29+AND+project+%3D+w",
+    "Total": 1,
+    "Rows": [
+     "PRW-6"
+    ]
+   },
+   {
+    "Key": "review",
+    "Title": "In review",
+    "Href": "/search?jql=category+%3D+active+AND+status+%3D+review+AND+project+%3D+w",
+    "Total": 1,
+    "Rows": [
+     "PRW-4"
+    ]
+   },
+   {
+    "Key": "blocked",
+    "Title": "Blocked",
+    "Href": "/search?jql=is%3A+blocked+AND+category+NOT+IN+%28done%2C+cancelled%29+AND+project+%3D+w",
+    "Total": 1,
+    "Rows": [
+     "PRW-9"
+    ]
+   },
+   {
+    "Key": "progress",
+    "Title": "In progress",
+    "Href": "/search?jql=status+IN+%28in_progress%2C+testing%29+AND+category+%3D+active+AND+project+%3D+w",
+    "Total": 3,
+    "Rows": [
+     "PRW-2",
+     "PRW-3",
+     "PRW-8"
+    ]
+   }
+  ],
+  "projects": [
+   {
+    "key": "w",
+    "name": "w",
+    "href": "/search?jql=project+%3D+w",
+    "total": 9,
+    "by_category": [
+     {
+      "key": "active",
+      "label": "In progress",
+      "n": 4
+     },
+     {
+      "key": "queue",
+      "label": "Ready",
+      "n": 1
+     },
+     {
+      "key": "waiting",
+      "label": "Waiting",
+      "n": 2
+     },
+     {
+      "key": "backlog",
+      "label": "Backlog",
+      "n": 1
+     },
+     {
+      "key": "done",
+      "label": "Done",
+      "n": 1
+     },
+     {
+      "key": "cancelled",
+      "label": "Cancelled",
+      "n": 0
+     }
+    ],
+    "sp": 14,
+    "sp_done": 2,
+    "pct": 14
+   }
+  ],
+  "total": 9
+ }
+}
