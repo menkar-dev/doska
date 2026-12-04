@@ -177,8 +177,8 @@ func TestMoveTaskBetweenProjects(t *testing.T) {
 		t.Fatal("нет события о переносе")
 	}
 	// Обратно с явным статусом.
-	p, st := "infra", "blocked"
-	if tk, err = s.Update(ctx, id, Patch{Project: &p, Status: &st, Author: "test"}); err != nil || tk.Status != "blocked" {
+	p, st := "infra", "waiting_owner"
+	if tk, err = s.Update(ctx, id, Patch{Project: &p, Status: &st, Author: "test"}); err != nil || tk.Status != "waiting_owner" {
 		t.Fatalf("обратно: %v %+v", err, tk)
 	}
 	// В несуществующий проект — отказ со списком.
@@ -388,8 +388,8 @@ func TestCategoryLogicOnCustomWorkflow(t *testing.T) {
 		t.Fatalf("стоящие: %+v", b)
 	}
 	setStatus(t, s, blocker, "review")
-	if b, _ := s.List(ctx, Filter{Blocked: true}); len(b) != 2 {
-		t.Fatalf("review — категория waiting, тоже стоит: %+v", b)
+	if b, _ := s.List(ctx, Filter{Category: []string{"waiting"}}); len(b) != 1 || b[0].ID != blocker {
+		t.Fatalf("review — категория waiting, стоит и без блокера: %+v", b)
 	}
 	setStatus(t, s, blocker, "shipped")
 	tk, _ := s.Get(ctx, blocker)
@@ -399,7 +399,7 @@ func TestCategoryLogicOnCustomWorkflow(t *testing.T) {
 	if w, _ := s.Get(ctx, waiting); len(w.OpenBlockers) != 0 {
 		t.Fatalf("блокер в shipped (done) не разрешён: %+v", w.OpenBlockers)
 	}
-	if !logHas(t, s, waiting, "Блокеров не осталось") {
+	if !logHas(t, s, waiting, "Unblocked: ") {
 		t.Fatal("нет события о снятом блокере")
 	}
 	sum, _ := s.Summary(ctx, false)

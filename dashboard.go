@@ -31,6 +31,7 @@ var dashCountKeys = []struct{ Key, Label string }{
 	{queueCat, "To Do"},
 	{"waiting", "Waiting"},
 	{"backlog", "Backlog"},
+	{"blocked", "Blocked"}, // не вид, а маркер: считается по открытым блокерам и пересекается с остальными
 }
 
 // dashKey — куда задача идёт в счётчиках: очередь отдельно от работы.
@@ -98,6 +99,9 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 	for _, t := range mine {
 		myOpen[t.ID] = t.Handle()
 		mineN[dashKey(t)]++
+		if len(t.OpenBlockers) > 0 {
+			mineN["blocked"]++
+		}
 	}
 	d.MineCounts = dashCounts(mineN)
 	// Сначала в работе, потом готовые к работе, ждущие и бэклог; внутри — как
@@ -125,6 +129,12 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 	if err := crow.Err(); err != nil {
 		return nil, err
 	}
+	var nBlocked int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
+		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived AND `+openBlockerSQL).Scan(&nBlocked); err != nil {
+		return nil, err
+	}
+	boardN["blocked"] = nBlocked
 	d.BoardCounts = dashCounts(boardN)
 	if len(mine) > dashLimit {
 		mine = mine[:dashLimit]

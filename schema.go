@@ -669,6 +669,94 @@ var migrations = []migration{
 	// именем и датами (три «Спринт 1» 04.12–11.12) сливаются в один «Sprint 1»,
 	// задачи, burndown и замороженный состав переезжают в него.
 	{fkOff: true, sql: `SELECT 1;`, fn: mergeSprints},
+
+	// №25 (DOSKA-60): статуса «Blocked» больше нет ни в одном процессе. Блокировка —
+	// маркер по связи blocked_by (пока блокер не закрыт), а не место на доске.
+	// Задачи в таком статусе уезжают в To Do (если в спринте) или в Backlog.
+	{sql: `SELECT 1;`, fn: dropBlockedStatus},
+}
+
+// dropBlockedStatus — данные миграции №25: убрать статус с ключом blocked из
+// всех процессов вместе с его переходами, а сидящие в нём задачи перевести.
+func dropBlockedStatus(tx *sql.Tx) error {
+	at := time.Now().UTC().Format(timeLayout)
+	rows, err := tx.Query(`SELECT workflow_id, label FROM workflow_statuses WHERE key = 'blocked' ORDER BY workflow_id`)
+	if err != nil {
+		return err
+	}
+	type wf struct {
+		id    int64
+		label string
+	}
+	var wfs []wf
+	for rows.Next() {
+		var w wf
+		if err := rows.Scan(&w.id, &w.label); err != nil {
+			rows.Close()
+			return err
+		}
+		wfs = append(wfs, w)
+	}
+	rows.Close()
+	pick := func(wid int64, cat string) (key, label string, err error) {
+		order := "pos"
+		if cat == "active" {
+			order = "queue DESC, pos"
+		}
+		err = tx.QueryRow(`SELECT key, label FROM workflow_statuses WHERE workflow_id = ? AND category = ? AND key <> 'blocked'
+			ORDER BY `+order+` LIMIT 1`, wid, cat).Scan(&key, &label)
+		return
+	}
+	for _, w := range wfs {
+		toSprint, sprintLabel, err1 := pick(w.id, "active")
+		toBacklog, backlogLabel, err2 := pick(w.id, "backlog")
+		if err1 != nil || err2 != nil {
+			return fmt.Errorf("процесс #%d: нет статуса категории active или backlog, куда перевести задачи из blocked", w.id)
+		}
+		trows, err := tx.Query(`SELECT t.id, t.sprint IS NOT NULL FROM tasks t JOIN task_state st ON st.task_id = t.id
+			WHERE st.workflow_id = ? AND t.status = 'blocked'`, w.id)
+		if err != nil {
+			return err
+		}
+		type tk struct {
+			id       int64
+			inSprint bool
+		}
+		var ts []tk
+		for trows.Next() {
+			var x tk
+			if err := trows.Scan(&x.id, &x.inSprint); err != nil {
+				trows.Close()
+				return err
+			}
+			ts = append(ts, x)
+		}
+		trows.Close()
+		for _, x := range ts {
+			key, label := toBacklog, backlogLabel
+			if x.inSprint {
+				key, label = toSprint, sprintLabel
+			}
+			if _, err := tx.Exec(`UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?`, key, at, x.id); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'event', 'taskboard', ?, ?)`,
+				x.id, fmt.Sprintf("Статус «%s» → «%s»: статус Blocked убран из процессов (DOSKA-60); блокировку показывает маркер по связи blocked_by", w.label, label), at); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = ? AND (from_key = 'blocked' OR to_key = 'blocked')`, w.id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM workflow_statuses WHERE workflow_id = ? AND key = 'blocked'`, w.id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO audit(at, author, subject, text) VALUES (?, 'миграция', ?, ?)`, at, fmt.Sprintf("workflow:%d", w.id),
+			fmt.Sprintf("Статус «%s» (blocked) убран из процесса, карточек переведено: %d (DOSKA-60)", w.label, len(ts))); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // sprintRow — строка sprints до слияния (миграция №24).

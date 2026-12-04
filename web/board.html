@@ -48,7 +48,7 @@
           <option value="updated" {{if eq ($.Query.Get "sort") "updated"}}selected{{end}}>by update time</option>
           <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>by due date</option>
         </select>
-        <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> stuck</label>
+        <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> Blocked</label>
         <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> archived tasks</label>
         <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> archived projects</label>
       </div>
@@ -149,7 +149,7 @@
         {{if .Points}}<span class="sp" title="Story points">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="No estimate of its own: sum of subtasks">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="No estimate">no est.</span>{{end}}
         {{if .Assignee}}{{ava .Assignee false}}{{end}}
       </div>
-      {{if .OpenBlockers}}<div class="blockers">blocked by {{range $j, $b := .OpenBlockers}}{{if $j}}, {{end}}{{taskRef $b}}{{end}}</div>{{end}}
+      {{template "blocker-mark" .Task}}
       {{if .Targets}}<select class="move" data-status-of="{{.ID}}" aria-label="Status of {{.Handle}}">
         <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
         {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}

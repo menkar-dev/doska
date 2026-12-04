@@ -29,7 +29,7 @@ const mcpInstructions = `Taskboard — общая доска задач влад
 1. Перед началом: list_tasks (без фильтров — всё открытое на доске; backlog=true — очередь владельца по рангу). Ищите свою задачу, прежде чем заводить новую. Проекты — list_projects, метки — list_labels.
 2. Начали — update_task: статус категории active (в «Стандартном» процессе — in_progress), assignee=<ваше имя>.
 3. По ходу — add_comment: коммиты (хэш, ветка), номера и итоги прогонов тестов, пути к документам.
-4. Закончили — update_task в статус категории done с comment «что сделано, где проверено». Упёрлись — в статус категории waiting (в «Стандартном» — blocked, waiting_owner, waiting_device) с comment о причине; если мешает другая задача — link_tasks type=blocked_by.
+4. Закончили — update_task в статус категории done с comment «что сделано, где проверено». Упёрлись — в статус категории waiting (в «Стандартном» — waiting_owner, waiting_device) с comment о причине; если мешает другая задача — не меняйте статус, а link_tasks type=blocked_by: статуса Blocked нет, задача получит красный маркер «Blocked by KEY», пока блокер не закрыт.
 5. Заводя задачу, сразу оцените её (estimate в SP: 1,2,3,5,8,13; value 1–5) и поставьте priority P0–P3. Метки — из list_labels; новую заводите только осознанно (create_labels=true).
 6. Порядок бэклога — решение владельца: move_in_backlog только по его прямой просьбе.
 7. Проект в архиве — только для чтения: комментировать можно, остальное отклоняется.
@@ -47,7 +47,7 @@ type listIn struct {
 	Q               string `json:"q,omitempty" jsonschema:"поиск по тексту; #12 ищет и по номеру"`
 	Assignee        string `json:"assignee,omitempty" jsonschema:"исполнитель: имя, mine (владелец), agents (любой агент), none"`
 	Priority        string `json:"priority,omitempty" jsonschema:"P0, P1, P2 или P3"`
-	Blocked         bool   `json:"blocked,omitempty" jsonschema:"только стоящие: статус категории waiting или есть открытые блокеры"`
+	Blocked         bool   `json:"blocked,omitempty" jsonschema:"только заблокированные: есть открытые блокеры по связям blocked_by (статуса Blocked нет)"`
 	HasOpenBlockers bool   `json:"has_open_blockers,omitempty" jsonschema:"только с открытыми блокерами по связям"`
 	Parent          any    `json:"parent,omitempty" jsonschema:"только прямые дети этой задачи: номер (12) или ключ (TSK-12)"`
 	DueBefore       string `json:"due_before,omitempty" jsonschema:"срок раньше даты YYYY-MM-DD"`
@@ -381,6 +381,8 @@ type compact struct {
 	Due          string   `json:"due,omitempty"`
 	Overdue      bool     `json:"overdue,omitempty"`
 	OpenBlockers []int64  `json:"open_blockers,omitempty"`
+	// BlockedByOpen — ключи открытых блокеров; признак «заблокирована» выводится из связей.
+	BlockedByOpen []string `json:"blocked_by_open,omitempty"`
 	Parent       int64    `json:"parent,omitempty"`
 	Subtasks     *Rollup  `json:"subtasks_summary,omitempty"`
 	Updated      string   `json:"updated_at"`
@@ -388,7 +390,7 @@ type compact struct {
 
 func compactOf(t *Task) compact {
 	return compact{t.ID, t.Key, t.Type, t.Title, t.Status, t.Category, t.PriorityLabel, t.Project, t.Assignee, t.Tags, t.Points, t.Value,
-		t.Due, t.Overdue, t.OpenBlockers, t.Parent, t.Subtasks, t.UpdatedAt}
+		t.Due, t.Overdue, t.OpenBlockers, t.BlockedByOpen, t.Parent, t.Subtasks, t.UpdatedAt}
 }
 
 func compactAll(ts []*Task) []compact {
@@ -540,7 +542,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Description: "Изменить статус и поля задачи; каждое изменение пишется в журнал. Ключи статусов и разрешённые переходы — смотри get_workflow(project). " +
 			"Начали работу — статус категории active и assignee=<ваше имя>. Закончили — статус категории done и comment: что сделано, коммит, " +
 			"номера прогонов тестов. Встали — статус категории waiting и comment с причиной. Недопустимый переход отклоняется с перечнем разрешённых. " +
-			"Статус блокируемых задач сам не меняется, когда блокеры закрыты — переводите явно. Здесь же уточняйте estimate/value/priority.",
+			"Статус блокируемых задач сам не меняется, когда блокеры закрыты (маркер просто гаснет, исполнитель получает уведомление) — переводите явно. Здесь же уточняйте estimate/value/priority.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -1246,7 +1248,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: closedW,
 		Description: "Связать задачи: «from <type> to». blocks/blocked_by — блокировка (цикл отклоняется); parent_of/subtask_of — эпик и подзадача " +
 			"(у задачи один родитель); relates_to; duplicates/duplicated_by. Связь хранится одна и видна с обеих сторон. " +
-			"Когда закрывается последний блокер, блокируемая получает событие, но статус не меняется.",
+			"Блокировка — это маркер по открытым блокерам (поле blocked_by_open), а не статус. Когда закрывается последний блокер, блокируемая получает событие «Unblocked: …» и уведомление исполнителю и наблюдателям, но статус не меняется.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in linkIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err

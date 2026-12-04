@@ -284,7 +284,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	x, y := mk(t, s, "блокер x"), mk(t, s, "блокер y")
-	b := mk(t, s, "ждёт", withStatus("blocked"))
+	b := mk(t, s, "ждёт", withStatus("waiting_owner"))
 	must(t, s.Link(ctx, b, "blocked_by", x, "test"))
 	must(t, s.Link(ctx, b, "blocked_by", y, "test"))
 
@@ -296,16 +296,16 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	if !strings.Contains(log1, "Блокер #1 «блокер x» закрыт; ещё открыты: #2 «блокер y»") {
 		t.Fatalf("после первого блокера журнал:\n%s", log1)
 	}
-	if strings.Contains(log1, "Блокеров не осталось") {
+	if strings.Contains(log1, "Unblocked") {
 		t.Fatal("рано сообщили, что блокеров нет")
 	}
 	setStatus(t, s, y, "cancelled") // отменённый блокер — тоже не блокер
 	log2 := logText(t, s, b)
-	if !strings.Contains(log2, "Блокеров не осталось: последний, #2 «блокер y», закрыт") {
+	if !strings.Contains(log2, "Unblocked: #2 блокер y is Отменена") {
 		t.Fatalf("после последнего блокера журнал:\n%s", log2)
 	}
 	got, _ := s.Get(ctx, b)
-	if got.Status != "blocked" {
+	if got.Status != "waiting_owner" {
 		t.Fatalf("статус сменился сам: %s", got.Status)
 	}
 	if len(got.OpenBlockers) != 0 {
@@ -314,12 +314,15 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	if l := mustList(t, s, Filter{HasOpenBlockers: true}); len(l) != 0 {
 		t.Fatal("has_open_blockers всё ещё находит задачу")
 	}
-	if l := mustList(t, s, Filter{Blocked: true}); len(l) != 1 {
-		t.Fatal("blocked=true должен находить статус blocked")
+	if l := mustList(t, s, Filter{Blocked: true}); len(l) != 0 {
+		t.Fatal("blocked=true: блокеров не осталось, маркера нет")
 	}
 	setStatus(t, s, x, "in_progress")
 	if !strings.Contains(logText(t, s, b), "Блокер #1 «блокер x» снова открыт") {
 		t.Fatal("переоткрытие блокера не записано")
+	}
+	if l := mustList(t, s, Filter{Blocked: true}); len(l) != 1 || l[0].ID != b {
+		t.Fatal("переоткрытый блокер вернул маркер")
 	}
 }
 

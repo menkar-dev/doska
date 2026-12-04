@@ -110,6 +110,12 @@ type Task struct {
 	Score         *float64 `json:"score,omitempty"` // value / estimate — подсказка, не порядок
 	Overdue       bool     `json:"overdue,omitempty"`
 	OpenBlockers  []int64  `json:"open_blockers,omitempty"`
+	// BlockedByOpen — ключи открытых блокеров (у задачи без проекта — #номер);
+	// пусто, если блокеров нет или все закрыты. Признак выводится из связей
+	// blocked_by, отдельного поля в базе нет (DOSKA-60).
+	BlockedByOpen []string `json:"blocked_by_open"`
+	// BlockerRefs — те же блокеры с названиями, для маркера «Blocked by KEY Title».
+	BlockerRefs []BlockerRef `json:"-"`
 	Parent        int64    `json:"parent,omitempty"`
 	Subtasks      *Rollup  `json:"subtasks_summary,omitempty"`
 	// LabelInfo — метки с именами и цветами (для интерфейса).
@@ -151,6 +157,24 @@ type Rollup struct {
 }
 
 // Ref — задача на другом конце связи.
+// BlockerRef — открытый блокер задачи: для маркера на карточке.
+type BlockerRef struct {
+	ID    int64
+	Key   string
+	Title string
+}
+
+// Handle — ключ блокера, а без проекта — #номер.
+func (b BlockerRef) Handle() string {
+	if b.Key != "" {
+		return b.Key
+	}
+	return "#" + strconv.FormatInt(b.ID, 10)
+}
+
+// URL — адрес страницы блокера (/browse/KEY).
+func (b BlockerRef) URL() string { return taskHref(b.ID, b.Key) }
+
 type Ref struct {
 	ID          int64  `json:"id"`
 	Key         string `json:"key,omitempty"`
@@ -688,6 +712,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 	for _, t := range tasks {
 		byID[t.ID] = t
 		t.Tags = []string{}
+		t.BlockedByOpen = []string{}
 		t.PriorityLabel = priorityLabel(t.Priority)
 		if t.Value != nil && t.Points != nil && *t.Points > 0 {
 			sc := float64(*t.Value) / float64(*t.Points)
@@ -720,7 +745,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 	}
 	rows.Close()
 
-	rows, err = s.db.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points
+	rows, err = s.db.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix
 		FROM task_links l JOIN tasks o ON o.id = CASE l.kind WHEN 'blocks' THEN l.src ELSE l.dst END
 		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.kind IN ('blocks', 'parent') ORDER BY l.src`)
@@ -731,14 +756,22 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 	for rows.Next() {
 		var kind, cat string
 		var src, dst int64
-		var pts sql.NullInt64
-		if err := rows.Scan(&kind, &src, &dst, &cat, &pts); err != nil {
+		var pts, oseq sql.NullInt64
+		var otitle, oprefix string
+		if err := rows.Scan(&kind, &src, &dst, &cat, &pts, &otitle, &oseq, &oprefix); err != nil {
 			return err
 		}
 		switch kind {
 		case "blocks": // o — блокер src; интересует блокируемая dst
 			if t := byID[dst]; t != nil && !isClosed(cat) {
 				t.OpenBlockers = append(t.OpenBlockers, src)
+				var sq *int64
+				if oseq.Valid {
+					sq = &oseq.Int64
+				}
+				br := BlockerRef{ID: src, Key: taskKey(oprefix, sq), Title: otitle}
+				t.BlockerRefs = append(t.BlockerRefs, br)
+				t.BlockedByOpen = append(t.BlockedByOpen, br.Handle())
 			}
 		case "parent": // o — подзадача dst
 			if t := byID[dst]; t != nil {
@@ -892,8 +925,8 @@ type Filter struct {
 	Q               string // поиск по заголовку, описанию, ссылкам; "#12" или "12" ищет и по номеру
 	Assignee        string // "mine" — владелец, "agents" — любой не-владелец, иначе точное имя, "none" — без исполнителя
 	Priority        *int
-	Blocked         bool   // категория waiting ИЛИ есть открытые блокеры — всё, что стоит
-	HasOpenBlockers bool   // только по связям blocks
+	Blocked         bool   // есть открытые блокеры по связям blocked_by (DOSKA-60: статуса blocked нет)
+	HasOpenBlockers bool   // то же; оставлено для прежних клиентов
 	Parent          int64  // прямые подзадачи
 	ParentRef       string // то же ключом (TSK-12); разрешается в List
 	DueBefore       string
@@ -1057,7 +1090,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		args = append(args, *f.Priority)
 	}
 	if f.Blocked {
-		where = append(where, "(st.category = 'waiting' OR "+openBlockerSQL+")")
+		where = append(where, openBlockerSQL)
 	}
 	if f.HasOpenBlockers {
 		where = append(where, openBlockerSQL)
@@ -2169,9 +2202,11 @@ func statusForCategory(tx *sql.Tx, id int64, cat string) (*string, error) {
 }
 
 // blockerChanged пишет событие задачам, которые блокирует id, когда тот
-// закрылся или снова открылся. Статус блокируемой не трогаем: «блокеры сняты»
-// ещё не значит «можно работать», решает исполнитель. Закрытым блокируемым
-// писать нечего — их это уже не касается.
+// закрылся или снова открылся. Статус блокируемой не трогаем никогда: «блокеров
+// не осталось» ещё не значит «можно работать», решает исполнитель, а маркер
+// «Blocked by» на карточке пропадает и возвращается сам — он выводится из связей
+// (DOSKA-60). Когда закрылся последний блокер, событие «Unblocked: …» будит
+// исполнителя и наблюдателей. Закрытым блокируемым писать нечего.
 func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author string) error {
 	// Задачи архивных проектов только для чтения — и событий им не пишем.
 	rows, err := tx.Query(`SELECT l.dst, ds.category FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
@@ -2198,9 +2233,15 @@ func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author stri
 			return err
 		}
 		var msg string
+		unblocked := false
 		switch {
 		case nowClosed && len(open) == 0:
-			msg = fmt.Sprintf("Блокеров не осталось: последний, %s, закрыт. Статус не менялся — переведите сами.", taskLabel(tx, id))
+			var label string
+			if err := tx.QueryRow(`SELECT label FROM task_state WHERE task_id = ?`, id).Scan(&label); err != nil {
+				return err
+			}
+			msg = fmt.Sprintf("Unblocked: %s is %s", blockerName(tx, id), label)
+			unblocked = true
 		case nowClosed:
 			msg = fmt.Sprintf("Блокер %s закрыт; ещё открыты: %s", taskLabel(tx, id), labelList(tx, open))
 		default:
@@ -2209,8 +2250,42 @@ func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author stri
 		if err := s.touchLog(tx, d, author, msg); err != nil {
 			return err
 		}
+		if unblocked {
+			if err := s.notifyAssignee(tx, d, author); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+// blockerName — «KEY Название» (без ключа — «#номер Название») для событий.
+func blockerName(q querier, id int64) string {
+	key, title, ok := taskInfo(q, id)
+	if !ok {
+		return "#" + strconv.FormatInt(id, 10)
+	}
+	if key == "" {
+		key = "#" + strconv.FormatInt(id, 10)
+	}
+	return key + " " + shortTitle(title)
+}
+
+// notifyAssignee — уведомление исполнителю о последней записи журнала задачи,
+// если триггер наблюдателей его не позвал (исполнитель мог не следить за
+// задачей). Автору записи — не нужно: он сам её сделал.
+func (s *Store) notifyAssignee(tx *sql.Tx, taskID int64, author string) error {
+	var assignee string
+	var eid int64
+	if err := tx.QueryRow(`SELECT t.assignee, (SELECT MAX(id) FROM entries WHERE task_id = t.id) FROM tasks t WHERE t.id = ?`, taskID).Scan(&assignee, &eid); err != nil {
+		return err
+	}
+	if assignee == "" || assignee == author || serviceNames[assignee] || eid == 0 {
+		return nil
+	}
+	_, err := tx.Exec(`INSERT OR IGNORE INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?)`,
+		assignee, taskID, eid, s.stamp())
+	return err
 }
 
 func openBlockersTx(tx *sql.Tx, id int64) ([]int64, error) {

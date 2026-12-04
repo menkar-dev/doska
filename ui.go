@@ -23,6 +23,7 @@ var funcs = template.FuncMap{
 	"typeLabel": typeLabel,
 	"neg":       func(n int) int { return -n },
 	"sub":       func(a, b int) int { return a - b },
+	"shortTitle": shortTitle,
 	"fh":        func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
 	"dur":       fmtHours,
 	"mins":      fmtMinutes,

@@ -82,12 +82,12 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 		t.Error("бэклог: нет ссылки /browse/INF-1")
 	}
 	// Подсказка «заблокирована» в строке и «Blocked by» на странице — ключ и название.
-	want := `<a href="/browse/INF-2" title="Блокер задачи">INF-2 Блокер задачи</a>`
+	want := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by INF-2 Блокер задачи</a>`
 	if !strings.Contains(board, want) {
 		t.Errorf("карточка: нет %s", want)
 	}
 	_, page := do(t, "GET", srv.URL+"/browse/INF-1", "", withCk(ck))
-	if !strings.Contains(page, "Blocked by "+want) || strings.Contains(page, ">#2<") {
+	if !strings.Contains(page, want) || strings.Contains(page, ">#2<") {
 		t.Errorf("страница: Blocked by без названия")
 	}
 	// Журнал события связи и ошибка цикла — тоже ключ и название.

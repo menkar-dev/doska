@@ -21,6 +21,7 @@
       <option value="priority" {{if eq ($.Query.Get "sort") "priority"}}selected{{end}}>по приоритету</option>
       <option value="score" {{if eq ($.Query.Get "sort") "score"}}selected{{end}}>по score (подсказка)</option>
     </select>
+    <label class="check" title="Only issues with an open blocker"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> Blocked</label>
     <label class="check"><input type="checkbox" name="unestimated" value="1" {{if $.Query.Get "unestimated"}}checked{{end}}> без оценки</label>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
     {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
