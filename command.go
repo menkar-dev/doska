@@ -101,20 +101,7 @@ type cmdWord struct {
 	hint    string
 	free    bool // значение вне справочника принимается одним словом (метка, исполнитель)
 	numeric bool // число принимается как есть (номер спринта, релиза)
-}
-
-var cmdWords = []cmdWord{
-	{name: "state", field: "status", hint: "Move to a status"},
-	{name: "for", field: "assignee", hint: "Assign to me or a name", free: true},
-	{name: "assignee", field: "assignee", hint: "Assign to me, a name or none", free: true},
-	{name: "priority", field: "priority", hint: "P0–P3 or Critical, High, Normal, Low"},
-	{name: "sprint", field: "sprint", hint: "current, next, backlog or a name", numeric: true},
-	{name: "version", field: "fix_version", hint: "Release name or none", numeric: true},
-	{name: "tag", field: "add_labels", hint: "Add a label", free: true},
-	{name: "untag", field: "remove_labels", hint: "Remove a label", free: true},
-	{name: "type", field: "type", hint: "Task, Bug, Story, Epic, Subtask"},
-	{name: "estimate", field: "estimate", hint: "Story points: 1, 2, 3, 5, 8, 13"},
-	{name: "parent", field: "parent", hint: "Parent task key", free: true},
+	pos     int  // место слова в списке подсказок
 }
 
 func cmdWordOf(s string) *cmdWord {
