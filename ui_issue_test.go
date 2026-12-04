@@ -538,7 +538,7 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 		u.wait("цитата в поле", `(() => { const t = document.querySelector("form[data-form=comment] textarea"); return document.activeElement === t && t.value.startsWith("> Research done") && t.value.endsWith("@claude-design "); })()`)
 		u.typeText("agreed")
 		u.ctrlEnter()
-		u.waitToast("Комментарий добавлен", false)
+		u.waitToast("Comment added", false)
 		if c := u.comments(f.Task.ID); len(c) == 0 || !strings.HasSuffix(c[len(c)-1], "@claude-design agreed") {
 			u.Errorf("ответ: %q", c)
 		}
@@ -623,7 +623,7 @@ func TestBrowserIssueOwnWritesNoFalse409R4S7(t *testing.T) {
 		u.wait("картинка загружена", `window.__up === true`)
 		u.fill("form[data-form=comment] textarea", "own comment")
 		u.click("form[data-form=comment] button")
-		u.waitToast("Комментарий добавлен", false)
+		u.waitToast("Comment added", false)
 		u.wait("правка пережила перечитывание", `document.querySelector("textarea[data-inline-input=description]").value.endsWith("plus text")`)
 		u.click(`textarea[data-inline-input=description]`)
 		u.ctrlEnter()

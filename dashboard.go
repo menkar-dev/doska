@@ -14,6 +14,8 @@ import (
 type WaitingTask struct {
 	Task   *Task  `json:"task"`
 	Reason string `json:"reason"`
+	// Blocks — ключи моих задач, которых ждёт эта; интерфейс строит подпись сам, по языку.
+	Blocks []string `json:"-"`
 }
 
 // DashCount — счётчик дашборда: сколько открытых задач в работе, в очереди
@@ -185,7 +187,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 			}
 		}
 		if _, me := myOpen[t.ID]; len(mineBlocks) > 0 && !seen[t.ID] && !me {
-			d.WaitingOnMe = append(d.WaitingOnMe, WaitingTask{Task: t, Reason: "ждёт " + strings.Join(mineBlocks, ", ")})
+			d.WaitingOnMe = append(d.WaitingOnMe, WaitingTask{Task: t, Reason: "ждёт " + strings.Join(mineBlocks, ", "), Blocks: mineBlocks})
 			seen[t.ID] = true
 		}
 	}

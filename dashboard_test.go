@@ -109,7 +109,7 @@ func TestDashboardOverRESTMCPAndUI(t *testing.T) {
 	}
 
 	page := string(call(t, srv, "GET", "/dashboard", nil, 200))
-	for _, want := range []string{"Мои задачи", "&lt;em&gt;моя&lt;/em&gt;", "чужая &lt;b&gt;ждёт&lt;/b&gt;", "держит 1", "&lt;i&gt;r&lt;/i&gt;"} {
+	for _, want := range []string{"My issues", "&lt;em&gt;моя&lt;/em&gt;", "чужая &lt;b&gt;ждёт&lt;/b&gt;", "holds 1", "&lt;i&gt;r&lt;/i&gt;"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("дашборд без %q", want)
 		}

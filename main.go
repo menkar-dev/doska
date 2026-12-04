@@ -32,7 +32,7 @@ const version = "0.1.0"
 
 type app struct {
 	store   *Store
-	pages   *pages
+	pages   map[string]*pages
 	backups *Backups // nil — резервных копий нет (тесты без файла базы)
 }
 

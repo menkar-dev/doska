@@ -4,6 +4,7 @@
 // в localStorage и накладывается заново после каждого автообновления.
 (() => {
   "use strict";
+  const T = window.t; // сообщения каталога (i18n.js)
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector(".search-page")) return;
@@ -92,9 +93,9 @@
     if (!ids.length) return;
     TB.run(TB.api("POST", "/api/tasks/bulk", { ids, assignee: TB.owner, author: TB.owner }).catch((e) => {
       const f = e.data && e.data.failures;
-      if (f && f.length) e.message = "Nothing changed. " + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
+      if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
       throw e;
-    }), "Assigned to you: " + ids.length);
+    }), T("js.app.assigned", ids.length));
   }
 
   // Esc снимает выбор, если фокус не в поле, а выбор спринта и подсказка закрыты.

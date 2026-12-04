@@ -94,7 +94,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("будущее и идеальная линия: %+v %+v", days[4], days[14])
 	}
 	svg := string(burndownSVG(days))
-	if !strings.Contains(svg, `class="remaining"`) || !strings.Contains(svg, `class="ideal"`) || !strings.Contains(svg, "Осталось 13 SP из 16") {
+	if !strings.Contains(svg, `class="remaining"`) || !strings.Contains(svg, `class="ideal"`) || !strings.Contains(svg, "Remaining 13 SP of 16") {
 		t.Fatalf("SVG: %s", svg)
 	}
 
@@ -235,7 +235,7 @@ func TestReservedNamesAndDefaultSprintName(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "GET", "/sprints?project=nope", nil, 200)
 	for _, path := range []string{"/releases?project=nope"} {
-		if page := string(call(t, srv, "GET", path, nil, 200)); !strings.Contains(page, "Проекта «nope» нет") {
+		if page := string(call(t, srv, "GET", path, nil, 200)); !strings.Contains(page, `There is no project &#34;nope&#34;`) {
 			t.Errorf("%s: нет сообщения о неизвестном проекте", path)
 		}
 	}
@@ -279,7 +279,7 @@ func TestSprintsOverRESTAndMCP(t *testing.T) {
 
 	// Интерфейс: страница спринтов с burndown и доска спринта с колонкой бэклога.
 	page := string(call(t, srv, "GET", "/sprints?project=infra", nil, 200))
-	for _, w := range []string{`<svg class="burndown"`, "Цель: цель", "Завершить спринт", "Запланировать спринт", "обязательство 3 SP"} {
+	for _, w := range []string{`<svg class="burndown"`, "Goal: цель", "Complete sprint", "Plan sprint", "committed 3 SP"} {
 		if !strings.Contains(page, w) {
 			t.Fatalf("страница спринтов: нет %q", w)
 		}

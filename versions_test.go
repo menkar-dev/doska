@@ -205,7 +205,7 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 
 	// Интерфейс: страница релизов и поле на задаче.
 	page := string(call(t, srv, "GET", "/releases?project=infra", nil, 200))
-	for _, want := range []string{"выпущена", "data-release=\"" + itoa(v2.ID) + "\"", "Завести релиз", "в «2.0»"} {
+	for _, want := range []string{"released", "data-release=\"" + itoa(v2.ID) + "\"", "Create release", "to &#34;2.0&#34;"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("страница релизов: нет %q", want)
 		}
@@ -215,7 +215,7 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 		t.Fatal("страница задачи: нет релиза")
 	}
 	page = string(call(t, srv, "GET", "/backlog?project=infra", nil, 200))
-	if !strings.Contains(page, `aria-label="Релиз"`) {
+	if !strings.Contains(page, `aria-label="Release"`) {
 		t.Fatal("бэклог проекта: нет фильтра по релизу")
 	}
 }

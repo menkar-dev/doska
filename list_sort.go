@@ -106,24 +106,6 @@ func listHeads(src string, archived bool) []listHead {
 	return out
 }
 
-// enCategory — подписи категорий для английских экранов: общий словарь
-// categories пока русский (i18n — отдельная карточка), список поиска уже английский.
-var enCategory = map[string]string{
-	"Бэклог": "Backlog", "В работе": "Active", "Ждёт": "Waiting", "Готово": "Done", "Отменено": "Cancelled",
-}
-
-func englishBulk(opts []bulkOption) []bulkOption {
-	out := make([]bulkOption, len(opts))
-	for i, o := range opts {
-		l := strings.TrimSuffix(o.Label, " (по категории)")
-		if en, ok := enCategory[l]; ok {
-			o.Label = en + " (by category)"
-		}
-		out[i] = o
-	}
-	return out
-}
-
 // ago — «4 min ago», «yesterday», «Dec 2»: когда задача менялась, для столбца Updated.
 func ago(stamp string) string {
 	t, err := time.Parse(timeLayout, stamp)

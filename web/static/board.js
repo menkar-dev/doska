@@ -5,6 +5,7 @@
 // заново накладывается после каждой подмены #main (хук refresh).
 (function () {
   "use strict";
+  const T = window.t; // сообщения каталога (i18n.js)
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-board]")) return;
@@ -170,21 +171,21 @@
       const m = /(\d+)\s*SP/.exec((c.closest(".card").querySelector(".bot .sp") || {}).textContent || "");
       if (m) sp += Number(m[1]);
     }
-    bar.querySelector("[data-board-count]").textContent = sel.length + " selected" + (sp ? " · " + sp + " SP" : "");
+    bar.querySelector("[data-board-count]").textContent = T("js.app.selected", sel.length) + (sp ? " · " + sp + " SP" : "");
   }
   main.addEventListener("change", (e) => { if (e.target.matches(".board input.pick")) syncBar(); });
   function bulkFail(e) {
     const f = e.data && e.data.failures;
     if (f && f.length) {
       const names = (id) => { const c = main.querySelector('.card[data-id="' + id + '"]'); return c ? c.dataset.handle : "#" + id; };
-      e.message = "Nothing changed. " + f.map((x) => names(x.id) + ": " + x.error).join("; ");
+      e.message = T("js.app.nothing_changed") + f.map((x) => names(x.id) + ": " + x.error).join("; ");
     }
     throw e;
   }
   function assignToMe(el) {
     const ids = picked().map((c) => Number(c.value));
     if (!ids.length) return;
-    TB.run(TB.api("POST", "/api/tasks/bulk", { ids, assignee: TB.owner, author: TB.owner }).catch(bulkFail), "Assigned to you: " + ids.length);
+    TB.run(TB.api("POST", "/api/tasks/bulk", { ids, assignee: TB.owner, author: TB.owner }).catch(bulkFail), T("js.app.assigned", ids.length));
   }
   main.addEventListener("click", (e) => {
     if (e.target.closest("[data-board-assign]")) { assignToMe(); return; }
@@ -193,7 +194,7 @@
     if (sp) {
       const ids = picked().map((c) => Number(c.value));
       if (!ids.length) return;
-      TB.run(TB.api("POST", "/api/tasks/bulk", { ids, sprint: sp.dataset.name, author: TB.owner }).catch(bulkFail), "Moved to " + sp.dataset.name + ": " + ids.length);
+      TB.run(TB.api("POST", "/api/tasks/bulk", { ids, sprint: sp.dataset.name, author: TB.owner }).catch(bulkFail), T("js.board.moved", sp.dataset.name, ids.length));
     }
   });
   function clearSel() { picked().forEach((c) => { c.checked = false; }); syncBar(); }
@@ -249,7 +250,7 @@
     const sid = sprintID();
     const row = main.querySelector('.yt-bl-row[data-id="' + id + '"]');
     const handle = row ? row.dataset.handle : "#" + id;
-    if (!sid) { TB.say("Pick a sprint first: rows go into the sprint shown on the board", true); return; }
+    if (!sid) { TB.say(T("js.board.pick_sprint"), true); return; }
     const name = wrap().dataset.sprintName;
     try {
       await TB.api("POST", "/api/sprints/" + sid + "/plan", { add: [Number(id)], author: TB.owner }).catch((e) => {
@@ -268,13 +269,13 @@
           await TB.api("PATCH", "/api/tasks/" + id, { status, author: TB.owner });
         } catch (e) {
           await TB.refresh();
-          TB.say(handle + " is in " + name + " (" + t.status_label + ") but cannot go to that column: " + e.message, true);
+          TB.say(T("js.board.cannot_col", handle, name, t.status_label, e.message), true);
           return;
         }
       }
     }
     await TB.refresh();
-    TB.say(handle + " added to " + name);
+    TB.say(T("js.board.added", handle, name));
   }
 
   apply();

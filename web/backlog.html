@@ -1,81 +1,81 @@
 {{define "main"}}
 <section class="summary">
-  <div class="stat"><b>{{.Summary.Remaining}}</b> SP осталось <small>({{.Summary.Open}} открытых{{if not .Summary.ArchivedProjects}}, без проектов в архиве{{end}})</small></div>
-  <div class="stat{{if .Summary.Unestimated}} warn{{end}}"><a href="/backlog?unestimated=1"><b>{{.Summary.Unestimated}}</b> без оценки</a></div>
-  <div class="stat-list"><span class="lbl">SP по статусам:</span>{{range .ByStatus}} <span class="chip st" {{with .Color}}style="--st:{{.}}"{{end}}>{{.Label}} {{.Val}}</span>{{end}}</div>
-  <div class="stat-list"><span class="lbl">Открытые SP по проектам:</span>{{range .ByProject}} <span class="chip">{{.Label}} {{.Val}}</span>{{end}}</div>
+  <div class="stat"><b>{{.Summary.Remaining}}</b> {{tr "bl.sp_left"}} <small>({{tr "bl.open" .Summary.Open}}{{if not .Summary.ArchivedProjects}}{{tr "bl.no_archived"}}{{end}})</small></div>
+  <div class="stat{{if .Summary.Unestimated}} warn{{end}}"><a href="/backlog?unestimated=1"><b>{{.Summary.Unestimated}}</b> {{tr "bl.unest"}}</a></div>
+  <div class="stat-list"><span class="lbl">{{tr "bl.sp_by_status"}}</span>{{range .ByStatus}} <span class="chip st" {{with .Color}}style="--st:{{.}}"{{end}}>{{.Label}} {{.Val}}</span>{{end}}</div>
+  <div class="stat-list"><span class="lbl">{{tr "bl.sp_by_project"}}</span>{{range .ByProject}} <span class="chip">{{.Label}} {{.Val}}</span>{{end}}</div>
 </section>
 
 <section class="bar-row">
   <form class="filters" method="get" action="/backlog" data-autosubmit>
     {{template "filters-common" .}}
-    <select name="priority" aria-label="Приоритет">
-      <option value="">любой приоритет</option>
+    <select name="priority" aria-label="{{tr "badge.priority"}}">
+      <option value="">{{tr "bl.any_priority"}}</option>
       <option {{if eq ($.Query.Get "priority") "P0"}}selected{{end}}>P0</option>
       <option {{if eq ($.Query.Get "priority") "P1"}}selected{{end}}>P1</option>
       <option {{if eq ($.Query.Get "priority") "P2"}}selected{{end}}>P2</option>
       <option {{if eq ($.Query.Get "priority") "P3"}}selected{{end}}>P3</option>
     </select>
-    <select name="sort" aria-label="Порядок">
-      <option value="rank">ручной порядок</option>
-      <option value="priority" {{if eq ($.Query.Get "sort") "priority"}}selected{{end}}>по приоритету</option>
-      <option value="score" {{if eq ($.Query.Get "sort") "score"}}selected{{end}}>по score (подсказка)</option>
+    <select name="sort" aria-label="{{tr "bl.order"}}">
+      <option value="rank">{{tr "bl.o_rank"}}</option>
+      <option value="priority" {{if eq ($.Query.Get "sort") "priority"}}selected{{end}}>{{tr "bl.o_priority"}}</option>
+      <option value="score" {{if eq ($.Query.Get "sort") "score"}}selected{{end}}>{{tr "bl.o_score"}}</option>
     </select>
-    <label class="check" title="Only issues with an open blocker"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> Blocked</label>
-    <label class="check"><input type="checkbox" name="unestimated" value="1" {{if $.Query.Get "unestimated"}}checked{{end}}> без оценки</label>
-    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
+    <label class="check" title="{{tr "bl.blocked_hint"}}"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> {{tr "blk.name"}}</label>
+    <label class="check"><input type="checkbox" name="unestimated" value="1" {{if $.Query.Get "unestimated"}}checked{{end}}> {{tr "bl.unest"}}</label>
+    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
     {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
-    <noscript><button>Показать</button></noscript>
+    <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
 </section>
 
-{{if not .Ranked}}<p class="hint">Это подсказка: показан другой порядок, ручной ранг не меняется. Перетаскивание и стрелки работают только в «ручном порядке».</p>{{end}}
+{{if not .Ranked}}<p class="hint">{{tr "bl.hint_order"}}</p>{{end}}
 
 <details class="quick">
-  <summary>+ Новая задача</summary>
+  <summary>{{tr "bl.new"}}</summary>
   <form data-form="create" class="quick-form">
-    <select name="type" aria-label="Тип">{{template "type-options" .}}</select>
-    <input name="title" required maxlength="200" placeholder="Заголовок" autocomplete="off">
-    <select name="project" aria-label="Проект"><option value="">без проекта</option>{{$cur := $.Query.Get "project"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
-    <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-    <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
-    <select name="value" aria-label="Ценность"><option value="">ценность?</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select>
-    <input name="tags" list="labels" placeholder="метки через запятую">
-    <select name="sprint" aria-label="Sprint" title="Sprint (one for all projects)"><option value="" selected>Backlog</option><option value="current">Current sprint</option><option value="next">Next planned sprint</option></select>
-    <button>В конец бэклога</button>
+    <select name="type" aria-label="{{tr "f.type"}}">{{template "type-options" .}}</select>
+    <input name="title" required maxlength="200" placeholder="{{tr "bl.title"}}" autocomplete="off">
+    <select name="project" aria-label="{{tr "f.project"}}"><option value="">{{tr "bl.no_project"}}</option>{{$cur := $.Query.Get "project"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
+    <select name="priority" aria-label="{{tr "badge.priority"}}"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
+    <select name="estimate" aria-label="{{tr "bl.estimate"}}"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
+    <select name="value" aria-label="{{tr "bl.value"}}"><option value="">{{tr "bl.value_q"}}</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select>
+    <input name="tags" list="labels" placeholder="{{tr "bl.labels"}}">
+    <select name="sprint" aria-label="{{tr "f.sprint"}}" title="{{tr "bl.sprint_hint"}}"><option value="" selected>{{tr "bl.backlog"}}</option><option value="current">{{tr "bl.cur_sprint"}}</option><option value="next">{{tr "bl.next_sprint"}}</option></select>
+    <button>{{tr "bl.to_end"}}</button>
   </form>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
 </details>
 
 {{template "bulk-bar" .}}
 
-{{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>No open sprint to add tasks to. {{$pq := $.Query.Get "project"}}<a href="/sprints{{if $pq}}?project={{$pq}}{{end}}">Create one on the Sprints page</a>, then use "Add to sprint…" here.</p>{{end}}
+{{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} {{$pq := $.Query.Get "project"}}<a href="/sprints{{if $pq}}?project={{$pq}}{{end}}">{{tr "bl.no_sprint2"}}</a>{{tr "bl.no_sprint3"}}</p>{{end}}
 
-<p class="list-head">{{len .Tasks}} задач · {{.Points}} SP</p>
+<p class="list-head">{{tr "bl.count" (len .Tasks) .Points}}</p>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">
 {{range $i, $t := .Tasks}}
   <li class="row{{if and (not .Points) (not .Subtasks)}} unest{{end}}{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" {{if and $.Ranked (not .ProjectArchived)}}draggable="true"{{end}}>
-    <input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Выбрать {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}>
+    <input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="{{tr "bl.pick" .Handle}}" {{if .ProjectArchived}}disabled{{end}}>
     {{if $.Ranked}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
     <div class="row-body">
       <div class="card-head">
         {{template "tid" .}}
         {{template "badges" .}}
         {{template "status-pill" .}}
-        {{if .Value}}<span class="val" title="Ценность 1–5">ценность {{pts .Value}}</span>{{end}}
-        {{if .Score}}<span class="score" title="score = ценность / SP">score {{score .Score}}</span>{{end}}
+        {{if .Value}}<span class="val" title="{{tr "bl.val_hint"}}">{{tr "bl.val" (pts .Value)}}</span>{{end}}
+        {{if .Score}}<span class="score" title="{{tr "bl.score_hint"}}">{{tr "bl.score" (score .Score)}}</span>{{end}}
       </div>
       <a class="title" href="{{taskURL .}}">{{.Title}}</a>
       {{template "meta" .}}
       {{template "sprint-pick" (pick . $.Quick false)}}
     </div>
     {{if and $.Ranked (not .ProjectArchived)}}<div class="arrows">
-      <button data-move="up" aria-label="Выше">↑</button>
-      <button data-move="down" aria-label="Ниже">↓</button>
+      <button data-move="up" aria-label="{{tr "bl.up"}}">↑</button>
+      <button data-move="down" aria-label="{{tr "bl.down"}}">↓</button>
     </div>{{end}}
   </li>
 {{else}}
-  <li class="empty">В бэклоге пусто. Новая задача — форма выше или клавиша <kbd>n</kbd>.</li>
+  <li class="empty">{{tr "bl.empty"}} <kbd>n</kbd>{{tr "bl.empty_key"}}</li>
 {{end}}
 </ol>
 {{end}}

@@ -128,7 +128,7 @@ func TestPagesRender(t *testing.T) {
 		if p == "/browse/1" && (!strings.Contains(body, "<strong>жирный</strong>") || !strings.Contains(body, "0/1 done")) {
 			t.Fatalf("/browse/1 без markdown или сводки подзадач")
 		}
-		if p == "/backlog" && !strings.Contains(body, "до 01.01.2020") {
+		if p == "/backlog" && !strings.Contains(body, "due Jan 1, 2020") {
 			t.Fatalf("/backlog без срока")
 		}
 	}

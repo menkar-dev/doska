@@ -205,7 +205,7 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		u.click("details.yt-add:has(form[data-parent]) > summary")
 		u.fill("form[data-parent] input[name=title]", "Подзадача из интерфейса")
 		u.click("form[data-parent] button")
-		u.waitToast("Подзадача создана", false)
+		u.waitToast("Subtask created", false)
 		var list struct{ Tasks []Task }
 		u.api("GET", "/api/tasks?project=alpha", nil, &list)
 		var sub *Task
@@ -236,7 +236,7 @@ func TestBrowserStatusSelect(t *testing.T) {
 		u.open("/?project=alpha")
 		u.wait("карточка в работе", u.inCol(tk.ID, "in_progress"))
 		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "done")
-		u.waitToast("Статус изменён", false)
+		u.waitToast("State changed", false)
 		u.wait("карточка в «Готово»", u.inCol(tk.ID, "done"))
 		if st := u.get(tk.ID).Status; st != "done" {
 			u.Errorf("статус на сервере %q", st)
@@ -314,7 +314,7 @@ func TestBrowserStatusDragDrop(t *testing.T) {
 		if !r.Accepted {
 			u.Fatalf("doing → review не принят: %+v", r)
 		}
-		u.waitToast("Статус изменён", false)
+		u.waitToast("State changed", false)
 		u.wait("карточка в «Ревью»", u.inCol(tk.ID, "review"))
 
 		// Агент вернул задачу в «Делаем», пока владелец держит страницу (фокус в
@@ -358,7 +358,7 @@ func TestBrowserCommentBOARD35(t *testing.T) {
 
 		u.fill(ta, "Первый комментарий из интерфейса")
 		u.click(btn)
-		u.waitToast("Комментарий добавлен", false)
+		u.waitToast("Comment added", false)
 		u.wait("комментарий в журнале", `[...document.querySelectorAll("ol.entries .entry-text")].some((e) => e.textContent.includes("Первый комментарий из интерфейса"))`)
 		// Перечитывание после отправки закончилось (кнопка снова доступна), а
 		// отправленный текст в поле не вернулся.
@@ -370,7 +370,7 @@ func TestBrowserCommentBOARD35(t *testing.T) {
 		u.fill(ta, "Двойной щелчок")
 		u.click(btn)
 		u.click(btn)
-		u.waitToast("Комментарий добавлен", false)
+		u.waitToast("Comment added", false)
 		u.wait("поле очищено", `document.querySelector(`+jsq(ta)+`).value === ""`)
 		n := 0
 		for _, c := range u.comments(tk.ID) {
@@ -398,7 +398,7 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		u.fill(cf+"input[name=name]", "Альфа-1")
 		u.fill(cf+"input[name=goal]", "Цель спринта")
 		u.click(cf + "button")
-		u.waitToast("Спринт запланирован", false)
+		u.waitToast("Sprint planned", false)
 		u.wait("спринт на странице", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("Альфа-1"))`)
 		u.wait("форма создания очищена", `document.querySelector(`+jsq(cf+"input[name=name]")+`).value === ""`)
 		var sps []Sprint
@@ -417,16 +417,16 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 
 		u.answerDialogs("Альфа-2")
 		u.click(`button[data-sprint-rename="` + id(sp) + `"]`)
-		u.waitToast("Спринт переименован", false)
+		u.waitToast("Sprint renamed", false)
 		u.wait("новое имя", `document.querySelector('article.sprint[data-sprint="`+id(sp)+`"] h2').textContent.includes("Альфа-2")`)
 
 		u.click(`form[data-sprint-start="` + id(sp) + `"] button`)
-		u.waitToast("Спринт начат", false)
+		u.waitToast("Sprint started", false)
 		u.wait("спринт идёт", `!!document.querySelector('article.sprint.active[data-sprint="`+id(sp)+`"]')`)
 
 		u.answerDialogs("Альфа-3")
 		u.click(`button[data-sprint-rename="` + id(sp) + `"]`)
-		u.waitToast("Спринт переименован", false)
+		u.waitToast("Sprint renamed", false)
 		u.wait("имя идущего", `document.querySelector("article.sprint.active h2").textContent.includes("Альфа-3")`)
 
 		u.open("/?project=alpha&sprint=active")
@@ -435,12 +435,12 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		u.open("/sprints?project=alpha")
 		u.setValue(`form[data-sprint-complete="`+id(sp)+`"] select[name=move_to]`, "backlog")
 		u.click(`form[data-sprint-complete="` + id(sp) + `"] button`)
-		u.waitToast("Спринт завершён", false)
+		u.waitToast("Sprint completed", false)
 		u.wait("спринт среди закрытых", `[...document.querySelectorAll("details.closed-sprints td")].some((td) => td.textContent.includes("Альфа-3"))`)
 		if s := u.getSprint(sp); s.State != "closed" || s.Name != "Альфа-3" {
 			u.Errorf("спринт на сервере: %+v", s)
 		}
-		if d := u.dialogs(); !strings.Contains(strings.Join(d, "|"), "Завершить спринт?") {
+		if d := u.dialogs(); !strings.Contains(strings.Join(d, "|"), "Complete the sprint?") {
 			u.Errorf("завершение без подтверждения: %q", d)
 		}
 	})
@@ -465,7 +465,7 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 
 		u.fill("form[data-sprint-create] input[name=name]", "Мой спринт")
 		u.click("form[data-sprint-create] button")
-		u.waitToast("Спринт запланирован", false)
+		u.waitToast("Sprint planned", false)
 		var resp struct{ Sprints []Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
 		found := false
@@ -483,7 +483,7 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 		u.click(a + "details.rel-edit > summary")
 		u.fill(a+"form[data-sprint-edit] input[name=name]", "Идущий, правка формой")
 		u.click(a + "form[data-sprint-edit] button")
-		u.waitToast("Спринт сохранён", false)
+		u.waitToast("Sprint saved", false)
 		u.wait("имя идущего из формы", `document.querySelector(`+jsq(a+"h2")+`).textContent.includes("Идущий, правка формой")`)
 		if s := u.getSprint(active.ID); s.Name != "Идущий, правка формой" || s.State != "active" {
 			u.Errorf("идущий спринт на сервере: %+v", s)
@@ -630,7 +630,7 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		cf := `form[data-sprint-complete="` + id(sp.ID) + `"] `
 		u.setValue(cf+"select[name=move_to]", "new")
 		u.click(cf + "button")
-		u.waitToast("Спринт завершён", false)
+		u.waitToast("Sprint completed", false)
 		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("продолжение"))`)
 		var resp struct{ Sprints []Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
@@ -641,8 +641,8 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		}
 		u.click("details.closed-sprints > summary")
 		row := u.jsStr(`[...document.querySelectorAll("details.closed-sprints tbody tr")].map((r) => r.textContent.replace(/\s+/g, " ")).join("|")`)
-		if !strings.Contains(row, "3 из 8") {
-			u.Errorf("закрытый спринт: %q — ждали «3 из 8»", row)
+		if !strings.Contains(row, "3 of 8") {
+			u.Errorf("закрытый спринт: %q — ждали «3 of 8»", row)
 		}
 	})
 }
@@ -666,7 +666,7 @@ func TestBrowserSprintRenameFromHeaderBOARD33(t *testing.T) {
 		u.click(`article[data-sprint="` + id(p2.ID) + `"] details.rel-edit > summary`)
 		u.answerDialogs("План-1б")
 		u.click(`button[data-sprint-rename="` + id(p1.ID) + `"]`)
-		u.waitToast("Спринт переименован", false)
+		u.waitToast("Sprint renamed", false)
 		u.wait("новое имя план-1", `document.querySelector('article[data-sprint="`+id(p1.ID)+`"] h2').textContent.includes("План-1б")`)
 		if !u.jsBool(`document.querySelector('article[data-sprint="` + id(p2.ID) + `"] details.rel-edit').open`) {
 			u.Errorf("раскрытая «Изменить» второго спринта закрылась после действия")
@@ -677,7 +677,7 @@ func TestBrowserSprintRenameFromHeaderBOARD33(t *testing.T) {
 
 		u.answerDialogs("Идущий-2")
 		u.click(`button[data-sprint-rename="` + id(act.ID) + `"]`)
-		u.waitToast("Спринт переименован", false)
+		u.waitToast("Sprint renamed", false)
 		u.wait("новое имя идущего", `document.querySelector("article.sprint.active h2").textContent.includes("Идущий-2")`)
 
 		u.js(`(() => { const t = document.getElementById("toast"); t.className = ""; t.textContent = ""; })()`, nil)
@@ -715,7 +715,7 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 		u.open("/sprints?project=alpha")
 		u.answerDialogs("Новое имя")
 		u.click(`button[data-sprint-rename="` + id(sa.ID) + `"]`)
-		u.waitToast("Спринт переименован", false)
+		u.waitToast("Sprint renamed", false)
 
 		noOld := func(where string) {
 			u.wait(where+": новое имя на странице", `document.body.textContent.includes("Новое имя")`)
@@ -851,7 +851,7 @@ func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 		}
 
 		u.click(cf + "button")
-		u.waitToast("Спринт запланирован", false)
+		u.waitToast("Sprint planned", false)
 		var resp struct{ Sprints []Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
 		if len(resp.Sprints) != 1 || resp.Sprints[0].Name != "Имя не пропадёт" || resp.Sprints[0].Goal != "Цель тоже" {
@@ -875,7 +875,7 @@ func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
 		u.login()
 		u.open("/?project=alpha")
 		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "waiting_owner")
-		u.waitToast("Статус изменён", false)
+		u.waitToast("State changed", false)
 		// Щелчок мимо: фокус на списке после действия держит автообновление —
 		// это отдельный баг, его стережёт TestBrowserAutoRefreshAfterSelectFocus.
 		u.wait("перечитано после действия", `!document.querySelector("select[data-status-of]").hasAttribute("aria-busy")`)
@@ -914,7 +914,7 @@ func TestBrowserAutoRefreshAfterSelectFocus(t *testing.T) {
 		u.login()
 		u.open("/?project=alpha")
 		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "waiting_owner")
-		u.waitToast("Статус изменён", false)
+		u.waitToast("State changed", false)
 		u.wait("перечитано после действия", `!document.querySelector("select[data-status-of]").hasAttribute("aria-busy")`)
 		fresh := u.task("alpha", "Новая от агента", map[string]any{"status": "in_progress"})
 		u.waitFor("доска обновилась, пока фокус на списке статуса", `!!document.querySelector('`+cardSel(fresh.ID)+`')`, refreshWait())
@@ -979,14 +979,14 @@ func TestBrowserAttachmentUpload(t *testing.T) {
 		u.login()
 		u.open("/browse/" + id(tk.ID))
 		u.attach(`input[data-attach="`+id(tk.ID)+`"]`, png, txt)
-		u.waitToast("Приложено: 2", false)
+		u.waitToast("Attached: 2", false)
 		u.wait("два файла в списке", `document.querySelectorAll("ul.yt-files li.file").length === 2`)
 		u.wait("превью картинки загрузилось", `(() => { const i = document.querySelector("ul.yt-files img.thumb"); return i && i.complete && i.naturalWidth === 1; })()`)
 		if !u.jsBool(`[...document.querySelectorAll("ul.yt-files a[download]")].some((a) => a.getAttribute("download") === "notes.txt")`) {
 			u.Errorf("текстовый файл не скачивается ссылкой")
 		}
 		u.click(`button[data-attach-delete][data-name="notes.txt"]`)
-		u.waitToast("Вложение удалено", false)
+		u.waitToast("Attachment deleted", false)
 		u.wait("один файл", `document.querySelectorAll("ul.yt-files li.file").length === 1`)
 		var list struct{ Attachments []map[string]any }
 		u.api("GET", "/api/tasks/"+id(tk.ID)+"/attachments", nil, &list)
@@ -1017,7 +1017,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 		u.setValue("form[data-bulk-fields] select[name=priority]", "P1")
 		u.fill("form[data-bulk-fields] input[name=add_labels]", "bulk-qa")
 		u.click("form[data-bulk-fields] button")
-		u.waitToast("Изменено: 2", false)
+		u.waitToast("Changed: 2", false)
 		for _, x := range []*Task{t1, t2} {
 			g := u.get(x.ID)
 			if g.Priority != 1 || len(g.Tags) != 1 || g.Tags[0] != "bulk-qa" {
@@ -1027,7 +1027,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 		if g := u.get(t3.ID); g.Priority != 3 || len(g.Tags) != 0 {
 			u.Errorf("невыбранная #%d задета: P%d %v", t3.ID, g.Priority, g.Tags)
 		}
-		if d := u.dialogs(); len(d) == 0 || !strings.Contains(d[len(d)-1], "Изменить 2 задач") {
+		if d := u.dialogs(); len(d) == 0 || !strings.Contains(d[len(d)-1], "Change 2 issues") {
 			u.Errorf("массовая правка без подтверждения: %q", d)
 		}
 		u.wait("выбор снят", `document.querySelectorAll("input.pick:checked").length === 0 && document.querySelector("[data-bulk]").hidden`)
@@ -1036,7 +1036,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 		u.click(pick(t3.ID))
 		u.setValue("[data-bulk-select]", "status:in_progress")
 		u.click("[data-bulk-apply]")
-		u.waitToast("Изменено: 2", false)
+		u.waitToast("Changed: 2", false)
 		for _, x := range []*Task{t1, t3} {
 			if st := u.get(x.ID).Status; st != "in_progress" {
 				u.Errorf("#%d после пакетной смены статуса: %q", x.ID, st)
