@@ -5,11 +5,37 @@
     d: "/dashboard", b: "/", l: "/backlog", s: "/sprints", r: "/releases", f: "/search", o: "/reports",
     m: "/roadmap", a: "/activity", t: "/status", n: "/sprints/plan", i: "/inbox", p: "/settings",
   };
+  // Справка (DOSKA-73, K1) собрана по коду, не по спеке §4.5: каждая строка — клавиша, которую
+  // реально слушает один из файлов (в скобках — какой). Расхождения со спекой:
+  //  - спека: `g p` — планирование; в коде планирование — `g n`, а `g p` — «Проекты и процессы» (GO выше);
+  //  - спека: `a`/`Shift+A` ещё и на странице задачи; в коде они только в планировании (plan.js), на
+  //    странице задачи спринт выбирают `s`/`Shift+S` (tb:sprint, keys.js);
+  //  - спека: Shift+x — диапазон на доске; в коде диапазон только в списках и планировании (board.js
+  //    Shift не читает), Shift+щелчок на доске — тоже обычный щелчок;
+  //  - спека: «Esc — снять выбор» везде; в коде Esc снимает выбор на доске, в планировании и в списке (board.js, plan.js, list.js);
+  //  - спека: Ctrl+Enter — «применить» только в окне команды; в коде он ещё сохраняет поле на месте и комментарий (issue.js);
+  //  - в спеке нет, в коде есть: Ctrl+M и Ctrl+Shift+Backspace на доске, Alt+Home в выпадающем выборе (app.js).
   // В «клавишах» " / " — запятая между равноправными клавишами, " | " — слово «или» (js.keys.or).
+  // Раздел — [ключ заголовка js.keys.sec.*, [[клавиши, ключ js.help.*], ...]].
   const HELP = [
-    ["?", "help"], ["/", "search"], ["j / k", "move"], ["Enter | o", "open"], ["n", "new"],
-    ["e", "edit"], ["c", "comment"], ["w", "watch"], ["s", "sprint"], ["Shift+S", "sprint_pick"],
-    ["x", "select"], ["a / Shift+A", "plan_add"], ["Delete", "plan_remove"], ["Esc", "close"],
+    ["general", [
+      ["?", "help"], ["/", "search"], ["Esc", "close"],
+      ["Ctrl+Alt+J", "cmd_open"], ["Ctrl+Alt+K", "cmd_last"], ["Ctrl+Z", "undo"],
+    ]],
+    ["lists", [
+      ["j / k", "move"], ["Enter | o", "open"], ["n", "new"],
+      ["e", "edit"], ["c", "comment"], ["w", "watch"], ["s", "sprint"], ["Shift+S", "sprint_pick"],
+      ["x", "select"], ["Shift+X", "select_range"], ["a / Shift+A", "plan_add"], ["Delete", "plan_remove"],
+    ]],
+    ["board", [["Ctrl+M", "assign_me"], ["Ctrl+Shift+Backspace", "backlog_toggle"]]],
+    ["command", [
+      ["Ctrl+Enter", "cmd_apply"], ["Tab", "suggest_tab"], ["Ctrl+Space", "suggest_ask"],
+      ["↑ / ↓", "suggest_move"], ["Esc", "cmd_esc"],
+    ]],
+    ["jql", [
+      ["Ctrl+Space", "suggest_ask"], ["↑ / ↓", "suggest_move"], ["Tab", "suggest_tab"],
+      ["Enter", "jql_enter"], ["Esc", "jql_esc"],
+    ]],
   ];
   let pendingG = 0;
   let cur = -1;
@@ -72,7 +98,14 @@
       });
       tr.insertCell().textContent = what;
     };
-    HELP.forEach(([k, w]) => row(k, t("js.help." + w)));
+    const section = (title) => {
+      const th = table.createTBody().insertRow().insertCell();
+      th.colSpan = 2;
+      th.className = "sec";
+      th.textContent = title;
+    };
+    HELP.forEach(([sec, rows]) => { section(t("js.keys.sec." + sec)); rows.forEach(([k, w]) => row(k, t("js.help." + w))); });
+    section(t("js.keys.sec.go"));
     Object.keys(GO).forEach((k) => row("g " + k, t("js.go." + k)));
     box.append(table);
     const close = document.createElement("p");
@@ -90,6 +123,9 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    // AltGr: на части раскладок (и ОС) он приходит без ctrlKey/altKey, только как AltGraph, и набирает символ
+    // — клавишей страницы это не считаем (то же в command.js).
+    if (e.getModifierState && e.getModifierState("AltGraph")) return;
     if (e.key === "Escape") {
       help(false);
       if (typing(e.target)) e.target.blur();
