@@ -107,16 +107,7 @@ func refreshScript() string {
 // knownBugs — тесты на ещё не исправленные баги: провал такого теста — пропуск
 // с ключом карточки, а прохождение — провал с просьбой убрать строку отсюда
 // (баг починен, тест должен стеречь его дальше как обычный).
-var knownBugs = map[string]string{
-	"TestBrowserAutoRefreshPagesBOARD40/task": "BOARD-40, недоделано: страница задачи не обновляется никогда — " +
-		"пустой скрытый select[name=status] формы правки app.js считает изменённым, а textarea без placeholder " +
-		"(описание, ссылки) — набранной: textarea:not(:placeholder-shown) в typing()",
-	"TestBrowserAutoRefreshPagesBOARD40/search": "BOARD-40, недоделано: результаты поиска не обновляются — " +
-		"textarea#jql с запросом не :placeholder-shown, typing() принимает её за ввод",
-	"TestBrowserAutoRefreshAfterSelectFocus": "новый баг (карточки нет): после смены статуса или приоритета списком " +
-		"перечитывание возвращает фокус на список (a65fa02), а typing() считает фокус на SELECT вводом — " +
-		"страница перестаёт обновляться и показывает «unsaved input»",
-}
+var knownBugs = map[string]string{}
 
 // U — один UI-тест: свой сервер, своя база, своя вкладка. Fatalf/Errorf
 // копят сообщения: uiTest решает, провал это или ожидаемый отказ.

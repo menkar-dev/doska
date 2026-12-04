@@ -49,6 +49,7 @@
     const board = main.querySelector(".board");
     const left = board ? board.scrollLeft : 0, top = board ? board.scrollTop : 0;
     main.innerHTML = fresh.innerHTML;
+    snapshot(main);
     // Доска — свой контейнер прокрутки (вбок и вниз): без этого обновление
     // возвращало её к первой колонке и первой карточке.
     const nb = (left || top) && main.querySelector(".board");
@@ -69,19 +70,37 @@
     return d.className + "|" + id;
   }
 
+  // fieldValue — значение поля одной строкой: для сравнения с отрисованным.
+  function fieldValue(el) {
+    if (el.type === "checkbox" || el.type === "radio") return el.checked ? "1" : "0";
+    if (el.tagName === "SELECT" && el.multiple) return [...el.options].filter((o) => o.selected).map((o) => o.value).join(",");
+    return el.value;
+  }
+  // snapshot — запомнить в data-init значения полей, как их отрисовал сервер
+  // (DOSKA-57). «Изменено» — только отличие от этого снимка: ни пустой
+  // скрытый список, ни textarea без placeholder, ни поле JQL с запросом
+  // больше не держат автообновление.
+  const fieldSel = "input, textarea, select";
+  function snapshot(root) {
+    for (const el of root.querySelectorAll(fieldSel)) el.dataset.init = fieldValue(el);
+  }
+  snapshot(main);
+  // saveOnChange — списки, которые сохраняют выбор сразу: они не бывают «изменены».
+  const saveOnChange = "select[data-status-of], select[data-priority-of], select[data-sprint-of], select[data-filter-pick]";
+  function isDirty(el) {
+    if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || el.closest("form[data-autosubmit]")) return false;
+    return el.dataset.init !== undefined && fieldValue(el) !== el.dataset.init;
+  }
+
   // dirtyFields — поля форм с несохранённым вводом (значение не то, что
   // отрисовал сервер). Перечитывание страницы их не трогает: иначе набранное
   // имя нового спринта молча пропадало, и спринт заводился «Спринтом N».
   // Фильтры (data-autosubmit) и галки выбора — не ввод.
   function dirtyFields() {
     const out = [];
-    for (const el of main.querySelectorAll("input, textarea, select")) {
-      if (!el.name || !el.form || el.type === "hidden" || el.matches("input.pick") || el.closest("form[data-autosubmit]")) continue;
-      let dirty;
-      if (el.tagName === "SELECT") dirty = selectChanged(el);
-      else if (el.type === "checkbox" || el.type === "radio") dirty = el.checked !== el.defaultChecked;
-      else dirty = el.value !== el.defaultValue;
-      if (dirty) out.push({ form: el.form.cloneNode(false).outerHTML, name: el.name, value: el.value, checked: el.checked });
+    for (const el of main.querySelectorAll(fieldSel)) {
+      if (!el.name || !el.form || !isDirty(el)) continue;
+      out.push({ form: el.form.cloneNode(false).outerHTML, name: el.name, value: el.value, checked: el.checked });
     }
     return out;
   }
@@ -233,9 +252,13 @@
     if (document.querySelector(".combo")) return true; // открыт выбор спринта
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
     if (main.querySelector("details.rel-edit[open]")) return true; // правка релиза или спринта
+    // Фокус в текстовом поле — человек вот-вот наберёт: перечитывание отняло
+    // бы фокус. Список в фокусе — не ввод (после смены статуса фокус
+    // возвращается на него), он держит обновление, только если изменён.
     const a = document.activeElement;
-    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return true;
-    if (main.querySelector("details.edit[open], details.quick[open] input:not(:placeholder-shown), textarea:not(:placeholder-shown)")) return true;
+    if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|hidden)$/.test(a.type)))) return true;
+    if (a && a.tagName === "SELECT" && isDirty(a)) return true;
+    if (main.querySelector("details.edit[open]")) return true;
     if (main.querySelector("input.pick:checked")) return true;
     return dirtyFields().length > 0; // в какой-то форме набрано и не сохранено
   }
