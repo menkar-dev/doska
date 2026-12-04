@@ -1,0 +1,132 @@
+package main
+
+// Хранилище на Postgres (DOSKA-125): открытие, миграции, режим записи. Запросы — общие с SQLite
+// (см. dialect.go), расхождения диалекта — в pgdriver.go и dialect.
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+//go:embed schema_pg.sql schema_pg_002_triggers.sql
+var pgSchemaFS embed.FS
+
+// pgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Первая — базовая схема
+// (DOSKA-124), остальные — обычные миграции поверх неё. Применённая миграция не правится: новая
+// схема — новый файл в конец списка. Каждая применяется в своей транзакции и записывается в
+// schema_version; под рабочей базой миграции крутятся ролью-владельцем схемы (README).
+var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql"}
+
+// pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись write() (транзакция) —
+// разные ключи, но одно пространство int8 на базу.
+const (
+	pgLockMigrate = 727501
+	pgLockWrite   = 727502
+)
+
+// OpenPG открывает доску на Postgres по DATABASE_URL и доводит схему до последней миграции.
+func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
+	if err := migratePG(context.Background(), url); err != nil {
+		return nil, fmt.Errorf("миграция: %w", err)
+	}
+	db, err := openPGDB(url)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.PingContext(context.Background()); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("база не отвечает: %w", err)
+	}
+	return &Store{db: db, d: pgDialect{}, now: time.Now, archiveAfter: archiveAfter}, nil
+}
+
+func migratePG(ctx context.Context, url string) error {
+	cfg, err := pgx.ParseConfig(url)
+	if err != nil {
+		return errors.New("DATABASE_URL не разбирается") // сама ошибка могла бы напечатать пароль
+	}
+	conn, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(ctx)
+	// Одновременно стартующие экземпляры не должны применять схему наперегонки.
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, pgLockMigrate); err != nil {
+		return err
+	}
+	defer conn.Exec(context.Background(), `SELECT pg_advisory_unlock($1)`, pgLockMigrate)
+	if _, err := conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_version (
+		version    integer     PRIMARY KEY,
+		applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+		return err
+	}
+	var cur int
+	if err := conn.QueryRow(ctx, `SELECT COALESCE(max(version), 0) FROM schema_version`).Scan(&cur); err != nil {
+		return err
+	}
+	if cur == 0 {
+		// База, на которую базовую схему накатили вручную (psql -f schema_pg.sql), — первая миграция есть.
+		var have bool
+		if err := conn.QueryRow(ctx, `SELECT to_regclass('public.tasks') IS NOT NULL`).Scan(&have); err != nil {
+			return err
+		}
+		if have {
+			if _, err := conn.Exec(ctx, `INSERT INTO schema_version(version) VALUES (1)`); err != nil {
+				return err
+			}
+			cur = 1
+		}
+	}
+	if cur > len(pgMigrations) {
+		return fmt.Errorf("%w: версия %d, а этот бинарь знает схемы до №%d — обновите taskboard",
+			ErrNewerSchema, cur, len(pgMigrations))
+	}
+	for i := cur; i < len(pgMigrations); i++ {
+		src, err := pgSchemaFS.ReadFile(pgMigrations[i])
+		if err != nil {
+			return err
+		}
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		// Без аргументов pgx шлёт простым протоколом — несколько операторов за раз.
+		if _, err := tx.Exec(ctx, string(src)); err != nil {
+			tx.Rollback(ctx)
+			return fmt.Errorf("№%d (%s): %w", i+1, pgMigrations[i], err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO schema_version(version) VALUES ($1)`, i+1); err != nil {
+			tx.Rollback(ctx)
+			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// beginWrite открывает транзакцию записи. Postgres: READ COMMITTED плюс рекомендательная блокировка
+// на транзакцию — писатели идут строго по одному (как у SQLite с единственным соединением и s.mu),
+// поэтому проверка цикла связей и вставка видят одно состояние, а повторять после serialization
+// failure не нужно; читатели блокировки не берут и пул не простаивает.
+func (s *Store) beginWrite(ctx context.Context) (*sql.Tx, error) {
+	if s.d.name() != "postgres" {
+		return s.db.BeginTx(ctx, nil)
+	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(?)`, pgLockWrite); err != nil {
+		tx.Rollback()
+		return nil, err
+	}
+	return tx, nil
+}

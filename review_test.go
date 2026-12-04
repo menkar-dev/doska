@@ -20,7 +20,7 @@ func regexpMust(s string) *regexp.Regexp { return regexp.MustCompile(s) }
 // мьютекс и транзакции не теряют записей.
 func TestParallelWriters(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "p.db")
-	s, err := OpenStore(path, 0)
+	s, err := openFile(t, path, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,15 +170,16 @@ func TestSpacedRanks(t *testing.T) {
 }
 
 func TestReopenFileDBAndNewerSchema(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	path := filepath.Join(t.TempDir(), "r.db")
-	s, err := OpenStore(path, 0)
+	s, err := openFile(t, path, 0)
 	must(t, err)
 	a := mk(t, s, "переживёт перезапуск", withPoints(3))
 	b := mk(t, s, "b")
 	must(t, s.Link(context.Background(), b, "blocked_by", a, "t"))
 	s.Close()
 
-	s, err = OpenStore(path, 0)
+	s, err = openFile(t, path, 0)
 	must(t, err)
 	got, err := s.Get(context.Background(), b)
 	must(t, err)
@@ -189,13 +190,14 @@ func TestReopenFileDBAndNewerSchema(t *testing.T) {
 	must(t, err)
 	s.Close()
 
-	if _, err := OpenStore(path, 0); !errors.Is(err, ErrNewerSchema) {
+	if _, err := openFile(t, path, 0); !errors.Is(err, ErrNewerSchema) {
 		t.Fatalf("база новее бинаря должна не открыться: %v", err)
 	}
 }
 
 // Перенос с первой схемы: данные на месте, CHECK действуют.
 func TestMigrationFromFirstSchema(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	path := filepath.Join(t.TempDir(), "v1.db")
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
 	must(t, err)
@@ -209,7 +211,7 @@ func TestMigrationFromFirstSchema(t *testing.T) {
 	must(t, err)
 	db.Close()
 
-	s, err := OpenStore(path, 0)
+	s, err := openFile(t, path, 0)
 	must(t, err)
 	defer s.Close()
 	d, err := s.Detail(context.Background(), 1)

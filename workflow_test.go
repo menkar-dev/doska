@@ -324,6 +324,7 @@ func TestSwitchProjectWorkflow(t *testing.T) {
 
 // Ошибка посреди миграции откатывает всё: и карточки, и процесс.
 func TestMigrationRollbackMidway(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	s, wf := flowStore(t)
 	ctx := context.Background()
 	a := mk(t, s, "a", func(n *NewTask) { n.Project = "infra" })

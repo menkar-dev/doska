@@ -169,6 +169,7 @@ func TestDashboardPageShowsQueueCounters(t *testing.T) {
 }
 
 func TestMigration23FlagsReadyAsQueue(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v22.db")
 	db := migrateTo(t, path, 22)
@@ -183,7 +184,7 @@ func TestMigration23FlagsReadyAsQueue(t *testing.T) {
 		(3, 'в работе', 'in_progress', 'p', 'ic', 'x', 'x', 3)`)
 	mustExec(t, db, `INSERT INTO flow_daily(project, day, category, tasks, points) VALUES ('p', ?, 'active', 3, 0), ('p', '2026-01-01', 'active', 3, 0)`, today)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v22 → v23: %v", err)
 	}

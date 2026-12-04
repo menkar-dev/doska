@@ -530,7 +530,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 			// спринта из-за неё не отказывают.
 			if to == nil {
 				var tproj string
-				if err := tx.QueryRow(`SELECT project FROM tasks WHERE id = ?`, t.ID).Scan(&tproj); err != nil {
+				if err := tx.QueryRow(`SELECT COALESCE(project, '') FROM tasks WHERE id = ?`, t.ID).Scan(&tproj); err != nil {
 					return err
 				}
 				wf, err := workflowOf(tx, tproj)
@@ -609,7 +609,7 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 			msg := "Спринт: " + sp.Name + " → бэклог (спринт удалён)"
 			// Как при завершении спринта: правило «спринт ⇔ статус», где процесс пускает.
 			var tproj string
-			if err := tx.QueryRow(`SELECT project FROM tasks WHERE id = ?`, t.ID).Scan(&tproj); err != nil {
+			if err := tx.QueryRow(`SELECT COALESCE(project, '') FROM tasks WHERE id = ?`, t.ID).Scan(&tproj); err != nil {
 				return err
 			}
 			wf, err := workflowOf(tx, tproj)

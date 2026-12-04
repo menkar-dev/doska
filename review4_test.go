@@ -233,13 +233,14 @@ func TestFlowEdges(t *testing.T) {
 }
 
 func TestMigration14CleansFlowAndFlagsWaitingOwner(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v13.db")
 	db := migrateTo(t, path, 13)
 	mustExec(t, db, `INSERT INTO flow_daily(project, day, category, tasks, points) VALUES ('nope', '2026-11-01', 'backlog', 3, 0), ('infra', '2026-11-01', 'backlog', 1, 0)`)
 	mustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('infra', 'infra', 1, 'x', 'INF', 1)`)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v13 → v14: %v", err)
 	}
@@ -300,12 +301,11 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 	ctx := context.Background()
 	var ids []int64
 	for i := 0; i < bulkMax; i++ {
-		res, err := s.db.Exec(`INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES (?, 'todo', 'infra', ?, 'x', 'x')`,
+		n, err := insertID(s.db, `INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES (?, 'todo', 'infra', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
 			fmt.Sprintf("пакет %d", i), fmt.Sprintf("z%04da", i))
 		if err != nil {
 			t.Fatal(err)
 		}
-		n, _ := res.LastInsertId()
 		ids = append(ids, n)
 	}
 	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": ids, "priority": "P3", "author": "владелец"}, 200)

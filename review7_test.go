@@ -46,6 +46,7 @@ func TestUnparentFromArchivedProjectRefused(t *testing.T) {
 
 // S2: на базе, поднятой с v20, триггер истории не пускает стирание без «кем».
 func TestMigration22PurgeTriggerOnV20DB(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	seed := func(t *testing.T, n int) (string, *sql.DB) {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "v.db")
@@ -67,7 +68,7 @@ func TestMigration22PurgeTriggerOnV20DB(t *testing.T) {
 
 	path, db := seed(t, 20)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(filepath.Dir(path), "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(filepath.Dir(path), "backups"))
 	if err != nil {
 		t.Fatalf("миграция v20 → новейшая: %v", err)
 	}

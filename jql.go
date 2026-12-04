@@ -285,7 +285,7 @@ func (p *jqlParser) notExpr() (string, []any, error) {
 
 // jqlNot — отрицание, при котором NULL считается «нет» (иначе NOT NULL
 // выкинуло бы задачу из обеих половин).
-func jqlNot(cond string) string { return "NOT COALESCE((" + cond + "), 0)" }
+func jqlNot(cond string) string { return "NOT COALESCE((" + cond + "), false)" }
 
 func (p *jqlParser) clause() (string, []any, error) {
 	ft := p.next()
@@ -443,7 +443,7 @@ var jqlOrder = map[string]string{
 	"rank": "t.rank", "priority": "t.priority", "created": "t.id", "updated": "t.updated_at",
 	"key": "t.id", "id": "t.id", "due": "t.due IS NULL, t.due", "start": "t.start_date IS NULL, t.start_date", "startdate": "t.start_date IS NULL, t.start_date", "status": "st.pos", "category": "st.category",
 	"estimate": "t.points IS NULL, t.points", "points": "t.points IS NULL, t.points", "type": "t.type",
-	"assignee": "t.assignee", "project": "t.project", "title": "t.title", "summary": "t.title",
+	"assignee": "t.assignee", "project": "COALESCE(t.project, '')", "title": "t.title", "summary": "t.title",
 	"resolved": "t.done_at IS NULL, t.done_at",
 }
 
@@ -524,7 +524,7 @@ func jqlProject(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string
 	// x, NOT IN или NOT (project = x) — не повод показывать весь архив.
 	c.projects = c.projects || (c.neg%2 == 0 && (op == "=" || op == "in"))
 	if op == "empty" || op == "not empty" {
-		return emptyCond(op, "t.project = ''"), nil, nil
+		return emptyCond(op, "COALESCE(t.project, '') = ''"), nil, nil
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		var key string

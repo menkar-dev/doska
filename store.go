@@ -553,7 +553,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	res, err := insertID(tx, `INSERT INTO tasks
 		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		n.Title, n.Description, n.Status, n.Project, prio, normAssignee(n.Assignee),
+		n.Title, n.Description, n.Status, s.d.noProject(n.Project), prio, normAssignee(n.Assignee),
 		n.Refs, due, n.Points, n.Hours, n.Value, rank,
 		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq, fixv, spr, start)
 	if err != nil {
@@ -638,7 +638,7 @@ func (s *Store) logIDTx(tx *sql.Tx, id int64, kind, author, text string) (int64,
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
-const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority, t.assignee, t.refs,
+const taskCols = `t.id, t.title, t.description, t.status, COALESCE(t.project, ''), t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
@@ -1780,7 +1780,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
 			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=? WHERE id=?`,
-			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
+			next.Title, next.Description, next.Status, s.d.noProject(next.Project), next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
 			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.ExplicitMin, start, id); err != nil {
 			return err

@@ -764,7 +764,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		return out, nil
 	case "parent", "key", "id", "issue", "issuekey":
 		// Эпики (для parent) или последние тронутые задачи (для key): ключ и название.
-		where := `1`
+		where := `true`
 		if st.field == "parent" {
 			where = `t.type = 'epic'`
 		}

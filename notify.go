@@ -112,10 +112,10 @@ func knownIdentity(q querier, who string) (bool, error) {
 	if serviceNames[who] {
 		return false, nil
 	}
-	var x int
+	var x bool
 	err := q.QueryRow(`SELECT EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)
 		OR EXISTS (SELECT 1 FROM tasks WHERE assignee = ?)`, who, who, who).Scan(&x)
-	return x == 1, err
+	return x, err
 }
 
 // Notification — уведомление вместе с тем, о чём оно.

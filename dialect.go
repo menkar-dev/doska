@@ -28,6 +28,10 @@ type dialect interface {
 	concatDistinct(expr string) string
 	// pos — позиция (с 1, 0 — нет) подстроки sub в строке str.
 	pos(sub, str string) string
+	// noProject — значение колонки tasks.project: «нет проекта» в SQLite — пустая строка (колонка NOT NULL),
+	// в Postgres — NULL (иначе внешнему ключу на projects нечего указывать). Читается обратно через
+	// COALESCE(t.project, '') — в обоих.
+	noProject(p string) any
 }
 
 type sqliteDialect struct{}
@@ -37,6 +41,7 @@ func (sqliteDialect) concatDistinct(expr string) string {
 	return "group_concat(DISTINCT " + expr + ")"
 }
 func (sqliteDialect) pos(sub, str string) string { return "instr(" + str + ", " + sub + ")" }
+func (sqliteDialect) noProject(p string) any     { return p }
 
 type pgDialect struct{}
 
@@ -45,6 +50,12 @@ func (pgDialect) concatDistinct(expr string) string {
 	return "string_agg(DISTINCT " + expr + ", ',')"
 }
 func (pgDialect) pos(sub, str string) string { return "strpos(" + str + ", " + sub + ")" }
+func (pgDialect) noProject(p string) any {
+	if p == "" {
+		return nil
+	}
+	return p
+}
 
 // execer — то, чем выполняют вставку: транзакция или база.
 type execer interface {

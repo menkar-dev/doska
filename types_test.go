@@ -30,6 +30,7 @@ func TestDerivePrefix(t *testing.T) {
 
 // migrateTo собирает базу на схеме №n — как её оставил бы старый бинарь.
 func migrateTo(t *testing.T, path string, n int) *sql.DB {
+	skipPG(t, "файл SQLite")
 	t.Helper()
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
 	if err != nil {
@@ -52,6 +53,7 @@ func migrateTo(t *testing.T, path string, n int) *sql.DB {
 }
 
 func TestMigrationV4TypesAndKeys(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v4.db")
 	db := migrateTo(t, path, 4)
@@ -81,7 +83,7 @@ func TestMigrationV4TypesAndKeys(t *testing.T) {
 		('parent', 2, 5, 'x'), ('parent', 7, 8, 'x'), ('parent', 10, 11, 'x'), ('parent', 11, 12, 'x')`)
 	db.Close()
 
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v4 → v5: %v", err)
 	}
