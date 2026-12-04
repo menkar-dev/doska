@@ -5,6 +5,7 @@ package main
 // клиент только рисует и запоминает выбор.
 
 import (
+	"log"
 	"context"
 	"net/http"
 	"net/url"
@@ -60,7 +61,34 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 		return []*boardLane{l}
 	}
 	byKey := map[string]*boardLane{}
+	// Родители карточек одним запросом (review r6, S1): раньше — Store.Get на каждого
+	// с полным проходом по связям. Дорожку заводит только прямой родитель-эпик;
+	// подзадача истории под эпиком попадает в «Uncategorized» (README, «Доска»).
 	epics := map[int64]*Task{}
+	if lanes == "epic" {
+		var ids []int64
+		for _, c := range cols {
+			for _, cd := range c.Cards {
+				if cd.Parent != 0 {
+					if _, ok := epics[cd.Parent]; !ok {
+						epics[cd.Parent] = nil
+						ids = append(ids, cd.Parent)
+					}
+				}
+			}
+		}
+		if len(ids) > 0 {
+			ts, err := a.store.List(ctx, Filter{IDs: ids})
+			if err != nil {
+				log.Printf("доска: родители карточек для дорожек: %v", err)
+			}
+			for _, t := range ts {
+				if t.Type == "epic" {
+					epics[t.ID] = t
+				}
+			}
+		}
+	}
 	var order []*boardLane
 	laneOf := func(cd card) *boardLane {
 		var kind, key, name string
@@ -69,13 +97,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 		switch lanes {
 		case "epic":
 			if cd.Parent != 0 {
-				e, seen := epics[cd.Parent]
-				if !seen {
-					if t, err := a.store.Get(ctx, cd.Parent); err == nil && t.Type == "epic" {
-						e = t
-					}
-					epics[cd.Parent] = e
-				}
+				e := epics[cd.Parent]
 				if e != nil {
 					kind, key, epic, parent = "epic", "e"+strconv.FormatInt(e.ID, 10), e, e.ID
 				}
@@ -109,7 +131,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 			l.add(cd)
 		}
 	}
-	// Эпики и исполнители — по алфавиту ключа/имени, «остальное» — внизу.
+	// Эпики — по номеру, исполнители — по алфавиту имени, «остальное» — внизу.
 	sort.SliceStable(order, func(i, j int) bool {
 		x, y := order[i], order[j]
 		if (x.Kind == "uncat") != (y.Kind == "uncat") {
@@ -146,6 +168,19 @@ func boardSize(v string) string {
 		return v
 	}
 	return "m"
+}
+
+// boardPref — настройка вида доски: параметр адреса, а при его отсутствии кука
+// tb_lanes / tb_size, которую ставит board.js при выборе (review r6, S3: раньше
+// выбор жил в localStorage и страница после рендера перезагружала себя).
+func boardPref(r *http.Request, name string) string {
+	if v := r.URL.Query().Get(name); v != "" {
+		return v
+	}
+	if c, err := r.Cookie("tb_" + name); err == nil {
+		return c.Value
+	}
+	return ""
 }
 
 // boardLanesMode — режим дорожек из адреса.
