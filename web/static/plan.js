@@ -146,7 +146,7 @@
     if (!ids.length) return;
     const sid = target || sprintID();
     const side = kind === "add" ? "backlog" : "sprint";
-    const prev = ids.map((id) => { const r = rowOf(id); return r ? { id, handle: r.dataset.handle, label: r.dataset.statusLabel } : { id, handle: "#" + id, label: "" }; });
+    const prev = ids.map((id) => { const r = rowOf(id); return r ? { id, handle: r.dataset.handle, label: r.dataset.statusLabel, status: r.dataset.status } : { id, handle: "#" + id, label: "", status: "" }; });
     const near = neighbour(ids);
     const body = planBody(kind === "add" ? { add: ids } : { remove: ids });
     const res = await TB.run(TB.api("POST", "/api/sprints/" + sid + "/plan", body).catch(planFail));
@@ -159,9 +159,27 @@
       const st = prev[0].label && prev[0].label !== one.status_label ? " (" + prev[0].label + " → " + one.status_label + ")" : "";
       msg = kind === "add" ? prev[0].handle + " → " + name + st : prev[0].handle + " left " + name + " and is back in Backlog" + st;
     } else msg = res.tasks.length + (kind === "add" ? " tasks added to " + name : " tasks back in Backlog");
-    TB.say(msg);
+    const rec = { res, prev, kind, sid };
+    TB.sayUndo(msg, () => undo(rec));
     refocus(near, side);
-    return { res, prev, kind, sid };
+    return rec;
+  }
+  // Отмена последнего действия (DOSKA-52): тот же спринт и прежний статус одной правкой
+  // каждой задачи с if_updated_at — тронули за это время, сервер ответит 409, и он показан как обычно.
+  // Обратный переход матрица может не разрешить: тогда возвращается только спринт, статус ставит правило.
+  function undo(rec) {
+    const back = (it) => {
+      const t = rec.res.tasks.find((x) => x.id === it.id);
+      const sprint = rec.kind === "add" ? "" : String(rec.sid);
+      const body = { sprint, status: it.status, if_updated_at: t && t.updated_at, author: TB.owner };
+      if (!it.status) delete body.status;
+      return TB.api("PATCH", "/api/tasks/" + it.id, body).catch((e) => {
+        if (e.status !== 400 || !body.status) throw e;
+        delete body.status;
+        return TB.api("PATCH", "/api/tasks/" + it.id, body);
+      });
+    };
+    TB.run(rec.prev.reduce((c, it) => c.then(() => back(it)), Promise.resolve()), "Undone");
   }
   const addIDs = (ids, target) => perform("add", ids, target);
   const removeIDs = (ids) => perform("remove", ids);

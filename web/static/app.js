@@ -558,7 +558,7 @@
     b.addEventListener("click", go);
     undoKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyZ" &&
-        !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); go(); }
+        !e.target.matches("input:not([type=checkbox]):not([type=radio]), textarea, select")) { e.preventDefault(); go(); }
     };
     document.addEventListener("keydown", undoKey, true);
     toast.append(" ", b);
@@ -926,7 +926,7 @@
 
   // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
   // индикатор и перечитывание, то же правило про несохранённый ввод.
-  window.TB = { api, run, refresh, say, withLabels, owner: OWNER, hooks };
+  window.TB = { api, run, refresh, say, sayUndo, withLabels, owner: OWNER, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

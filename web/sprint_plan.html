@@ -28,7 +28,7 @@
   </header>
   <ol class="sp-list" data-plan-list="backlog">
   {{range $i, $t := .Backlog}}
-    <li class="sp-row" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status-label="{{$t.StatusLabel}}" draggable="true">
+    <li class="sp-row" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" draggable="true">
       <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="Select {{$t.Handle}} {{$t.Title}}">
       <span class="grip" aria-hidden="true" title="Drag to the sprint, or onto another row to re-rank">⋮⋮</span>
       {{template "tid" $t}}
