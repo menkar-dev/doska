@@ -1173,7 +1173,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 			u.task("wide", fmt.Sprintf("В работе %d", i), map[string]any{"status": "doing"})
 		}
 		u.login()
-		u.viewport(1440, 900)
+		u.viewport(1100, 900) // колонки теперь сжимаются до 112 px: чтобы доске было куда листаться, окно уже
 		u.open("/?project=wide")
 		var m struct {
 			Cols, InnerW, InnerH, DocW, DocH, BoardScrollW, BoardClientW, BoardScrollH, BoardClientH int
