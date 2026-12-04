@@ -73,7 +73,7 @@ func scanFilters(q querier, where string, args ...any) ([]*SavedFilter, error) {
 }
 
 func (s *Store) Filters(ctx context.Context) ([]*SavedFilter, error) {
-	return scanFilters(s.db, "1")
+	return scanFilters(s.db, "true")
 }
 
 // FilterByRef — фильтр по номеру или имени (без учёта регистра).

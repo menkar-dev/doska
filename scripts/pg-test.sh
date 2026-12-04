@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Тесты схемы Postgres (DOSKA-124): одноразовый контейнер postgres:17.6 (Debian, с настоящими
+# Тесты на Postgres (DOSKA-124 схема, DOSKA-125 весь набор: хелпер openMem берёт базу из шаблона,
+# по базе на тест): одноразовый контейнер postgres:17.6 (Debian, с настоящими
 # локалями — тот же вариант пойдёт в развёртывание, DOSKA-128; PG_IMAGE подменяет) на случайном
 # порту loopback, пароль сгенерирован на прогон, не лежит в файлах и не попадает в argv docker
 # (передаётся из окружения процесса), контейнер удаляется при любом выходе, в том числе по сигналу. Нужен docker. Аргументы передаются в go test:
@@ -38,4 +39,4 @@ done
 [ -n "$ready" ] || { echo "Postgres не поднялся за 60 с" >&2; docker logs "$NAME" >&2; exit 1; }
 
 export PG_TEST_URL="postgres://postgres:${PASS}@127.0.0.1:${PORT}/postgres?sslmode=disable"
-go test -tags pg -run Pg -count=1 "$@" ./...
+go test -tags pg -count=1 "$@" ./...

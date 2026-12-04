@@ -441,7 +441,7 @@ func backfillFlow(tx *sql.Tx) error {
 			agg[key{x.project, c}] = [2]int{v[0] + 1, v[1] + x.points}
 		}
 		for k, v := range agg {
-			if _, err := tx.Exec(`INSERT OR IGNORE INTO flow_daily(project, day, category, tasks, points, approx) VALUES (?,?,?,?,?,1)`,
+			if _, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx) VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING`,
 				k.p, day, k.c, v[0], v[1]); err != nil {
 				return err
 			}

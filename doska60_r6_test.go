@@ -11,6 +11,7 @@ import (
 // задача из спринта уходит в бэклог и выходит из спринта, в аудит попадают
 // ключи, а задача закрытого спринта не мешает.
 func TestMigration25WorkflowWithoutActiveR6(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v24.db")
 	db := migrateTo(t, path, 24)
@@ -26,7 +27,7 @@ func TestMigration25WorkflowWithoutActiveR6(t *testing.T) {
 		(4, 'в архивном проекте', 'blocked', 'z', 'id', 'x', 'x', 1, NULL)`)
 	db.Close()
 
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция падает на процессе без active: %v", err)
 	}

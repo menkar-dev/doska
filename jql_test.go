@@ -284,11 +284,12 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 }
 
 func TestMigration12SavedFiltersWithSnapshot(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v11.db")
 	db := migrateTo(t, path, 11)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v11 → v12: %v", err)
 	}

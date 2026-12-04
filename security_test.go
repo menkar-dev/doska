@@ -17,7 +17,7 @@ const testToken = "test-token-0123456789abcdef"
 // собственный адрес: порт известен до того, как поставлен обработчик.
 func newSecureServer(t *testing.T) (*httptest.Server, *Store) {
 	t.Helper()
-	st, err := OpenStore(":memory:", 7*24*time.Hour)
+	st, err := openMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
