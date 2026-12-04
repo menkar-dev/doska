@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Тесты схемы Postgres (DOSKA-124): одноразовый контейнер postgres:17-alpine на случайном
+# порту loopback, пароль сгенерирован на прогон и нигде не сохраняется, контейнер удаляется
+# при любом выходе. Нужен docker. Аргументы передаются в go test:
+#   scripts/pg-test.sh            # go test -tags pg -run Pg ./...
+#   scripts/pg-test.sh -v         # то же подробно
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+NAME="taskboard-pgtest-$$-$RANDOM"
+PASS=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+docker run -d --name "$NAME" -e POSTGRES_PASSWORD="$PASS" -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
+
+# Порт, который выбрал docker: «127.0.0.1:49153».
+PORT=""
+for _ in $(seq 1 20); do
+	PORT=$(docker port "$NAME" 5432/tcp 2>/dev/null | head -1 | sed 's/.*://') && [ -n "$PORT" ] && break
+	sleep 0.5
+done
+[ -n "$PORT" ] || { echo "не удалось узнать порт контейнера" >&2; exit 1; }
+
+# Готовность: pg_isready срабатывает и на временном сервере инициализации, поэтому
+# проверяем настоящим запросом через TCP (во время initdb сервер слушает только сокет).
+ready=""
+for _ in $(seq 1 60); do
+	if docker exec "$NAME" psql -h 127.0.0.1 -U postgres -tAc 'select 1' >/dev/null 2>&1; then ready=1; break; fi
+	sleep 1
+done
+[ -n "$ready" ] || { echo "Postgres не поднялся за 60 с" >&2; docker logs "$NAME" >&2; exit 1; }
+
+export PG_TEST_URL="postgres://postgres:${PASS}@127.0.0.1:${PORT}/postgres?sslmode=disable"
+go test -tags pg -run Pg -count=1 "$@" ./...
