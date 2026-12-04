@@ -81,6 +81,38 @@ func sameSet(a, b []int64) bool {
 	return true
 }
 
+// ORDER BY project с направлением: выражение порядка содержит и запятую, и пробел (DOSKA-126 — раньше
+// ORDER BY project DESC рвалось по «, » и падало синтаксической ошибкой).
+func TestJQLOrderByProject(t *testing.T) {
+	s, id := jqlStore(t)
+	for _, c := range []struct {
+		jql  string
+		want []string
+	}{
+		{"ORDER BY project", []string{"bug", "story", "done", "web"}},
+		{"ORDER BY project DESC", []string{"web", "bug", "story", "done"}},
+		{"ORDER BY project DESC, key DESC", []string{"web", "done", "story", "bug"}},
+		{"ORDER BY title DESC", []string{"done", "bug", "web", "story"}},
+		{"ORDER BY due DESC, key", []string{"bug", "story", "done", "web"}}, // пустые в конце при любом направлении
+	} {
+		got := searchIDs(t, s, c.jql)
+		want := []int64{}
+		for _, k := range c.want {
+			want = append(want, id[k])
+		}
+		if len(got) != len(want) {
+			t.Errorf("%s: %v, нужно %v", c.jql, got, want)
+			continue
+		}
+		for i := range got {
+			if got[i] != want[i] {
+				t.Errorf("%s: %v, нужно %v", c.jql, got, want)
+				break
+			}
+		}
+	}
+}
+
 func TestJQLSemantics(t *testing.T) {
 	s, id := jqlStore(t)
 	cases := []struct {

@@ -161,7 +161,7 @@ type jqlQuery struct {
 }
 
 // compileJQL — запрос в условие и порядок SQL.
-func compileJQL(q querier, d dialect, f Features, src string, now time.Time) (*jqlQuery, error) {
+func compileJQL(q querier, d dialect, src string, now time.Time) (*jqlQuery, error) {
 	src = strings.TrimSpace(src)
 	if len(src) > jqlMaxLen {
 		return nil, invalid("запрос длиннее %d байт", jqlMaxLen)
@@ -170,7 +170,7 @@ func compileJQL(q querier, d dialect, f Features, src string, now time.Time) (*j
 	if err != nil {
 		return nil, err
 	}
-	c := &jqlCompiler{q: q, d: d, f: f, now: now}
+	c := &jqlCompiler{q: q, d: d, now: now}
 	p := &jqlParser{toks: toks, c: c}
 	out := &jqlQuery{}
 	if !p.peek().is("order") && p.peek().kind != jEOF {
@@ -202,14 +202,14 @@ func compileJQL(q querier, d dialect, f Features, src string, now time.Time) (*j
 					dir = " DESC"
 				}
 			}
-			for _, part := range strings.Split(col, ", ") {
+			for _, part := range col {
 				switch {
-				case strings.HasSuffix(part, " IS NULL"):
-					items = append(items, part) // пустые — в конце при любом направлении
-				case jqlTextOrder[part]:
-					items = append(items, d.byteOrder(part)+dir)
+				case part.nullFlag:
+					items = append(items, part.expr) // пустые — в конце при любом направлении
+				case part.text:
+					items = append(items, d.byteOrder(part.expr)+dir)
 				default:
-					items = append(items, part+dir)
+					items = append(items, part.expr+dir)
 				}
 			}
 			if p.peek().kind != jComma {
@@ -428,7 +428,6 @@ func (p *jqlParser) value() (jqlVal, error) {
 type jqlCompiler struct {
 	q        querier
 	d        dialect
-	f        Features
 	now      time.Time
 	projects bool
 	neg      int // сколько NOT над текущим условием
@@ -444,17 +443,29 @@ const jqlFlagNames = "is: blocked"
 const jqlFieldNames = "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
 	"description, created, updated, resolved, due, key, parent, estimate, blocked"
 
-var jqlOrder = map[string]string{
-	"rank": "t.rank", "priority": "t.priority", "created": "t.id", "updated": "t.updated_at",
-	"key": "t.id", "id": "t.id", "due": "t.due IS NULL, t.due", "start": "t.start_date IS NULL, t.start_date", "startdate": "t.start_date IS NULL, t.start_date", "status": "st.pos", "category": "st.category",
-	"estimate": "t.points IS NULL, t.points", "points": "t.points IS NULL, t.points", "type": "t.type",
-	"assignee": "t.assignee", "project": "COALESCE(t.project,'')", "title": "t.title", "summary": "t.title",
-	"resolved": "t.done_at IS NULL, t.done_at",
+// jqlOrderTerm — одно выражение ORDER BY поля. nullFlag — признак «пусто» (X IS NULL): идёт первым без
+// направления, чтобы пустые были в конце при любом направлении; text — текст, сравниваемый побайтово на
+// обоих бэкендах (dialect.byteOrder). Выражение хранится целиком, а не строкой с разделителем: в нём
+// могут быть и запятая, и пробел (COALESCE(t.project, '')).
+type jqlOrderTerm struct {
+	expr             string
+	text, nullFlag   bool
 }
 
-// jqlTextOrder — текстовые выражения порядка: сравниваются побайтово на обоих бэкендах (dialect.byteOrder).
-var jqlTextOrder = map[string]bool{"t.type": true, "t.assignee": true, "COALESCE(t.project,'')": true,
-	"t.title": true, "st.category": true}
+func ordNum(e string) []jqlOrderTerm  { return []jqlOrderTerm{{expr: e}} }
+func ordText(e string) []jqlOrderTerm { return []jqlOrderTerm{{expr: e, text: true}} }
+func ordNullsLast(e string) []jqlOrderTerm {
+	return []jqlOrderTerm{{expr: e + " IS NULL", nullFlag: true}, {expr: e}}
+}
+
+var jqlOrder = map[string][]jqlOrderTerm{
+	"rank": ordNum("t.rank"), "priority": ordNum("t.priority"), "created": ordNum("t.id"), "updated": ordNum("t.updated_at"),
+	"key": ordNum("t.id"), "id": ordNum("t.id"), "due": ordNullsLast("t.due"), "start": ordNullsLast("t.start_date"),
+	"startdate": ordNullsLast("t.start_date"), "status": ordNum("st.pos"), "category": ordText("st.category"),
+	"estimate": ordNullsLast("t.points"), "points": ordNullsLast("t.points"), "type": ordText("t.type"),
+	"assignee": ordText("t.assignee"), "project": ordText("COALESCE(t.project, '')"), "title": ordText("t.title"),
+	"summary": ordText("t.title"), "resolved": ordNullsLast("t.done_at"),
+}
 
 const jqlOrderNames = "rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved"
 
@@ -727,7 +738,7 @@ func jqlText(col string) jqlFieldFn {
 		if v == "" {
 			return "", nil, jqlErr(vals[0].pos, "пустая строка поиска")
 		}
-		cond, args := c.f.textMatch(col, v)
+		cond, args := textMatch(col, v)
 		if op == "!~" {
 			cond = jqlNot(cond)
 		}

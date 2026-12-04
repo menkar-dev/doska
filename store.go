@@ -1040,7 +1040,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var jq *jqlQuery
 	if strings.TrimSpace(f.JQL) != "" {
 		var err error
-		if jq, err = compileJQL(s.db, s.d, s.f, f.JQL, s.now()); err != nil {
+		if jq, err = compileJQL(s.db, s.d, f.JQL, s.now()); err != nil {
 			return nil, err
 		}
 		if jq.Where != "" {
@@ -1068,7 +1068,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		args = append(args, strings.ToLower(strings.TrimPrefix(f.Tag, "#")))
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
-		cond, targs := s.f.textMatch("t.search", strings.ToLower(q))
+		cond, targs := textMatch("t.search", strings.ToLower(q))
 		args = append(args, targs...)
 		if n, err := strconv.ParseInt(strings.TrimPrefix(q, "#"), 10, 64); err == nil {
 			cond += " OR t.id = ?"
@@ -1193,6 +1193,14 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		}
 	}
 	return out, s.decorate(ctx, out)
+}
+
+// textMatch — условие «col содержит v»; и col (в нижнем регистре), и v приходят в нижнем регистре.
+// Один текст на оба бэкенда: LIKE ... ESCAPE умеет и SQLite, и Postgres, а там это единственный оператор,
+// который ходит в триграммный GIN (миграция №3; strpos индекс не использует). Если появится бэкенд-
+// специфичный полнотекст (FTS5, tsvector), это снова метод Features.
+func textMatch(col, v string) (string, []any) {
+	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
 }
 
 func likeEscape(s string) string {

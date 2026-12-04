@@ -9,6 +9,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -69,7 +70,30 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 		return nil, fmt.Errorf("%w: версия %d, нужна №%d — накатите миграции: taskboard -migrate "+
 			"(под владельцем схемы, MIGRATE_DATABASE_URL)", ErrSchemaBehind, cur, len(pgMigrations))
 	}
+	pgTextCheck(ctx, db)
 	return &Store{db: db, d: pgDialect{}, f: pgDialect{}, now: time.Now, archiveAfter: archiveAfter}, nil
+}
+
+// pgTextCheck — дешёвая проверка, что поиск по тексту в этой базе работает по-русски: ulower понижает
+// кириллицу (иначе JQL по title/description расходится с SQLite) и pg_trgm строит из неё триграммы (иначе
+// GIN-индекс бесполезен и поиск идёт последовательным чтением — ответ верный, но медленный). Миграция №3 проверяет
+// первое один раз, а dump/restore в другую базу или ручной CREATE OR REPLACE могли это испортить. Только
+// предупреждение в лог: доска важнее поиска, падать на старте из-за локали нельзя.
+func pgTextCheck(ctx context.Context, db *sql.DB) {
+	var folds bool
+	var trgm int
+	if err := db.QueryRowContext(ctx, `SELECT ulower('Ж') = 'ж', COALESCE(cardinality(show_trgm('Жук')), 0)`).Scan(&folds, &trgm); err != nil {
+		log.Printf("ПРЕДУПРЕЖДЕНИЕ: не удалось проверить текстовый поиск по-русски (нет миграции №3 или pg_trgm?): %v", err)
+		return
+	}
+	if !folds {
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: ulower() не понижает кириллицу — поиск по заголовку и описанию разойдётся с SQLite; " +
+			"нужна база в UTF-8 с локалью, знающей регистр (README, «Postgres в эксплуатации»)")
+	}
+	if trgm == 0 {
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: pg_trgm не строит триграммы из кириллицы (LC_CTYPE базы C/POSIX?) — GIN-индекс поиска " +
+			"для русского текста бесполезен, поиск идёт последовательным чтением; нужна UTF-8 ctype (README)")
+	}
 }
 
 // migratePG накатывает недостающие миграции; нужен владелец схемы (DDL, CREATE ROLE в базовой схеме).

@@ -670,7 +670,7 @@ Postgres — основной, SQLite — лёгкий локальный реж
    (`pgdriver.go`) сам делает `?` → `$n` и отдаёт моменты строками прежнего формата.
 2. **`dialect`** — расхождение в одном выражении без аргументов (`concatDistinct`, `pos`, `noProject`,
    `byteOrder` — побайтовый порядок текста в ORDER BY).
-3. **`Features`** — расхождение целиком, SQL и аргументы (`beginWrite`, `textMatch`; дальше — поле по
+3. **`Features`** — расхождение целиком, SQL и аргументы (`beginWrite`; дальше — поле по
    кастомному полю jsonb/json_extract, upsert, отчёты): по реализации на бэкенд, обе обязаны отвечать
    одинаково (сверка — DOSKA-130).
 
@@ -724,8 +724,16 @@ PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -
 Postgres слушает только сеть compose: порт наружу не публикуется (`expose`, не `ports`). Образ `postgres:17.6`,
 кластер создаётся с `--encoding=UTF8 --locale-provider=icu --icu-locale=und` (параметры действуют только на
 пустом томе): `lower()`/`upper()`/`ILIKE` работают с кириллицей — `TestPGLocaleFoldsCyrillic` в наборе `pg`.
-База уже существующего тома параметров не меняет; сверить: `select datlocprovider, pg_encoding_to_char(encoding)
-from pg_database`.
+База уже существующего тома параметров не меняет; сверить: `select datlocprovider, datctype,
+pg_encoding_to_char(encoding) from pg_database`.
+
+**Текстовый поиск требует UTF-8 ctype** (DOSKA-126). В кластере из compose ctype берётся от контейнера
+(`LANG=en_US.utf8` образа) — этого достаточно. В базе с `LC_CTYPE C` `pg_trgm` не строит триграммы из кириллицы:
+ответы остаются верными (условие перепроверяется по строке), но GIN-индекс для русского текста бесполезен и
+поиск идёт последовательным чтением (`TestPGCyrillicByDatabaseLocale`). Миграция №3 при этом всё равно
+подставляет ICU-вариант `ulower`, так что JQL по `title`/`description` отвечает как в SQLite; а `OpenPG` при старте
+делает проверку (`ulower('Ж')` и триграммы `show_trgm('Жук')`) и пишет предупреждение в лог. Миграцию №3 можно
+вести под владельцем базы без суперправ: `pg_trgm` — доверенное расширение (`TestPGMigrateAsDatabaseOwner`).
 
 **Роли.** Схему и миграции ведёт `taskboard_owner`; `taskboard -migrate` создаёт роль `taskboard_app` без входа
 (`schema_pg.sql`), а `scripts/pg-app-role.sh` выдаёт ей вход и пароль из `TASKBOARD_APP_PASSWORD` (идемпотентно;
