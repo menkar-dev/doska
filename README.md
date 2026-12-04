@@ -646,7 +646,7 @@ go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current
 перечислены в его шапке с указанием, куда каждый поедет (DOSKA-125).
 
 ```bash
-scripts/pg-test.sh          # одноразовый postgres:17-alpine в docker, пароль на прогон, go test -tags pg -run Pg
+scripts/pg-test.sh          # одноразовый postgres:17.6 в docker, пароль на прогон, go test -tags pg -run Pg
 scripts/pg-test.sh -v       # подробно
 PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -run Pg -count=1 .   # свой сервер
 ```
