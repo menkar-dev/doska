@@ -65,7 +65,7 @@ func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 		// Поиск и JQL is: blocked.
 		u.open("/search?jql=" + "is%3A+blocked")
 		u.wait("результаты поиска", `document.querySelector(".search-results") !== null`)
-		if n := u.count(".search-results .row .blockers a.blk"); n != 2 {
+		if n := u.count(".search-results tr.yt-row .blockers a.blk"); n != 2 {
 			u.Errorf("поиск is: blocked: маркеров %d", n)
 		}
 		// Планирование.

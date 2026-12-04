@@ -939,7 +939,9 @@
     if (!bar) return;
     const n = main.querySelectorAll("input.pick:checked").length;
     bar.hidden = n === 0;
-    bar.querySelector("[data-bulk-count]").textContent = "Выбрано: " + n;
+    let pts = 0;
+    for (const c of main.querySelectorAll("input.pick:checked")) pts += Number((c.closest("[data-points]") || { dataset: {} }).dataset.points) || 0;
+    bar.querySelector("[data-bulk-count]").textContent = n + " selected" + (pts ? " · " + pts + " SP" : "");
     const sp = bar.querySelector("[data-sprint-pick=bulk]");
     if (sp) sp.textContent = "Add " + n + " to sprint ▾";
   }

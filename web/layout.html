@@ -128,6 +128,33 @@
   </details>
 </div>{{end}}
 
+{{/* list-bar — панель выбора списка задач (DOSKA-66): тот же компонент .yt-selbar, что у доски,
+     с теми же действиями пакетной правки, что у бэклога (app.js, data-bulk-*). */}}
+{{define "list-bar"}}<div class="yt-selbar" data-bulk role="status" hidden>
+  <b data-bulk-count></b>
+  <button type="button" class="yt-btn" data-bulk-assign title="Assign the selected issues to you">Assign to me</button>
+  <select data-bulk-select aria-label="State for the selected issues" title="Each issue goes to this state of its workflow; «Active (by category)» — the first «in work» state of each">
+    {{range .Bulk}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
+  </select>
+  <button type="button" class="yt-btn" data-bulk-apply>Apply</button>
+  <button type="button" class="yt-btn" data-sprint-pick="bulk" aria-haspopup="listbox" aria-expanded="false" title="Add the selected issues to a sprint of their project; all or nothing">Add to sprint ▾</button>
+  <button type="button" class="yt-btn" data-bulk-sprint-remove title="Back to Backlog; started work has to go to To Do first">Remove from sprint</button>
+  <details class="bulk-fields">
+    <summary class="yt-btn">Fields…</summary>
+    <form data-bulk-fields class="inline-form" title="An empty field is left as is. All or nothing: if one issue fails, none changes">
+      <input name="assignee" size="12" placeholder="assignee" aria-label="Assignee; a dash clears it" title="A name; «-» clears the assignee">
+      <select name="priority" aria-label="Priority"><option value="">priority</option><option>P0</option><option>P1</option><option>P2</option><option>P3</option></select>
+      <input name="sprint" size="14" placeholder="sprint" aria-label="Sprint" title="A sprint name or number; active — the running one, backlog — out of sprints">
+      <input name="fix_version" size="10" placeholder="release" aria-label="Release" title="A release name or number of the issue's project; none clears it">
+      <input name="add_labels" size="12" list="bulk-labels" placeholder="+ labels" aria-label="Add labels, comma separated">
+      <input name="remove_labels" size="12" list="bulk-labels" placeholder="− labels" aria-label="Remove labels, comma separated">
+      <button class="yt-btn primary">Apply to selected</button>
+    </form>
+    <datalist id="bulk-labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
+  </details>
+  <button type="button" class="yt-btn" data-bulk-clear>Clear <span class="yt-kbd">Esc</span></button>
+</div>{{end}}
+
 {{/* sprint-pick — задача и спринт (DOSKA-46): «→ Sprint N» одним щелчком
      (идущий, без него — ближайший запланированный) и «Add to sprint…» с
      поиском. Нет открытых спринтов — нет и кнопок. Chip — текущий

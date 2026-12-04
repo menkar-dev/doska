@@ -270,7 +270,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 
 	// Страница: результаты, экранирование, ошибка с позицией.
 	page := string(call(t, srv, "GET", "/search?jql="+url.QueryEscape("type = bug"), nil, 200))
-	if !strings.Contains(page, "1 задач") || !strings.Contains(page, "баг &lt;b&gt;жирный&lt;/b&gt;") || strings.Contains(page, "<b>жирный") {
+	if !strings.Contains(page, "1 issues") || !strings.Contains(page, "баг &lt;b&gt;жирный&lt;/b&gt;") || strings.Contains(page, "<b>жирный") {
 		t.Fatal("страница поиска: результат или экранирование")
 	}
 	page = string(call(t, srv, "GET", "/search?jql="+url.QueryEscape(`title ~ "<script>alert(1)</script>" AND colour = x`), nil, 200))
@@ -278,7 +278,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 		t.Fatal("страница поиска: ошибка или экранирование запроса")
 	}
 	page = string(call(t, srv, "GET", "/search?filter="+itoa(f.ID), nil, 200))
-	if !strings.Contains(page, "Фильтр «истории»") {
+	if !strings.Contains(page, "Filter «истории»") {
 		t.Fatal("страница фильтра")
 	}
 }

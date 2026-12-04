@@ -794,7 +794,7 @@ func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
 		}},
 		{"search", "/search?jql=" + url.QueryEscape("project = alpha"), func(u *U, _ *Task) string {
 			tk := u.task("alpha", "Появилась в поиске", nil)
-			return `!!document.querySelector('li.row[data-id="` + id(tk.ID) + `"]')`
+			return `!!document.querySelector('tr.yt-row[data-id="` + id(tk.ID) + `"]')`
 		}},
 		{"sprints", "/sprints?project=alpha", func(u *U, _ *Task) string {
 			u.sprint("alpha", "Спринт из API", nil)
@@ -1055,19 +1055,19 @@ func TestBrowserSearchJQL(t *testing.T) {
 		u.login()
 		u.open("/search")
 		u.fill("#jql", "project = alpha AND type = bug")
-		u.nav(func() { u.click("form.jql .jql-actions button") })
-		u.wait("найден баг", `!!document.querySelector('li.row[data-id="`+id(bug.ID)+`"]')`)
-		if u.count(`li.row[data-id="`+id(other.ID)+`"]`) != 0 {
+		u.nav(func() { u.click("form.yt-qrow button.yt-btn.primary") })
+		u.wait("найден баг", `!!document.querySelector('tr.yt-row[data-id="`+id(bug.ID)+`"]')`)
+		if u.count(`tr.yt-row[data-id="`+id(other.ID)+`"]`) != 0 {
 			u.Errorf("в результатах лишняя задача")
 		}
 
 		u.fill(`form[data-filter-save] input[name=name]`, "Мои баги")
 		u.nav(func() { u.click(`form[data-filter-save] button`) })
-		u.wait("открыт сохранённый фильтр", `location.search.includes("filter=") && document.querySelector(".list-head").textContent.includes("Мои баги")`)
+		u.wait("открыт сохранённый фильтр", `location.search.includes("filter=") && document.querySelector(".yt-ltools").textContent.includes("Мои баги")`)
 
 		u.open("/search")
 		u.fill("#jql", "project = = alpha")
-		u.nav(func() { u.click("form.jql .jql-actions button") })
+		u.nav(func() { u.click("form.yt-qrow button.yt-btn.primary") })
 		u.wait("ошибка запроса видна", `!!document.querySelector(".error[role=alert]") && document.querySelector(".error[role=alert]").textContent.trim() !== ""`)
 
 		u.open("/?project=alpha")

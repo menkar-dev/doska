@@ -1,75 +1,95 @@
 {{define "main"}}
 <section class="search-page">
-  <form class="jql" method="get" action="/search">
-    <label for="jql">Запрос</label>
-    <textarea id="jql" name="jql" rows="2" maxlength="2000" spellcheck="false" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">{{.JQL}}</textarea>
-    <div class="jql-actions">
-      <button>Найти</button>
-      <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> и проекты в архиве</label>
-      {{if .Filters}}<select aria-label="Сохранённый фильтр" data-filter-pick>
-        <option value="">сохранённые фильтры…</option>
-        {{range .Filters}}<option value="{{.ID}}" {{if and $.Filter (eq $.Filter.ID .ID)}}selected{{end}}>{{.Name}}</option>{{end}}
-      </select>{{end}}
+  <form class="yt-qrow" method="get" action="/search">
+    <div class="yt-query">
+      <span class="ico" aria-hidden="true">⌕</span>
+      <input type="text" id="jql" name="jql" value="{{.JQL}}" maxlength="2000" autocomplete="off" spellcheck="false" aria-label="Query" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
     </div>
+    <button class="yt-btn primary">Search</button>
+    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> archived projects</label>
+    {{if .Filters}}<select aria-label="Saved filter" data-filter-pick>
+      <option value="">saved filters…</option>
+      {{range .Filters}}<option value="{{.ID}}" {{if and $.Filter (eq $.Filter.ID .ID)}}selected{{end}}>{{.Name}}</option>{{end}}
+    </select>{{end}}
   </form>
   {{with .Err}}<p class="error" role="alert">{{.}}</p>{{end}}
 
   {{if .Result}}
-  <p class="list-head">{{with .Filter}}Фильтр «{{.Name}}» · {{end}}{{.Result.Count}} задач · {{.Result.Points}} SP{{if .Result.Truncated}} · <span class="chip bad">показаны первые {{.Result.Count}} из {{.Result.Total}} — сузьте запрос</span>{{end}}</p>
+  <div class="yt-ltools">
+    <span><b>{{.Result.Count}} issues</b> · {{.Result.Points}} SP{{with .Filter}} · filter «{{.Name}}»{{end}}{{if .Result.Truncated}} · <span class="chip bad">first {{.Result.Count}} of {{.Result.Total}} shown — narrow the query</span>{{end}}</span>
+    <div class="yt-tools">
+      <span class="yt-seg" role="group" aria-label="View"><button type="button" data-list-view="table" class="on" aria-pressed="true">Table</button><button type="button" data-list-view="list" aria-pressed="false">List</button></span>
+      <span class="yt-seg" role="group" aria-label="Density"><button type="button" data-list-dens="compact" class="on" aria-pressed="true">Compact</button><button type="button" data-list-dens="detailed" aria-pressed="false">Detailed</button></span>
+      <details class="yt-cols">
+        <summary class="yt-btn">Columns ▾</summary>
+        <div class="yt-cols-box" role="group" aria-label="Columns">
+          {{range .Heads}}{{if not .Fixed}}<label><input type="checkbox" data-list-col="{{.Key}}" checked> {{.Label}}</label>{{end}}{{end}}
+        </div>
+      </details>
+    </div>
+  </div>
   {{if not .Filter}}<form class="inline-form" data-filter-save>
     <input type="hidden" name="jql" value="{{.JQL}}">
-    <input name="name" required maxlength="80" placeholder="имя фильтра" aria-label="Имя фильтра">
-    <button>Сохранить как фильтр</button>
+    <input name="name" required maxlength="80" placeholder="filter name" aria-label="Filter name">
+    <button>Save as filter</button>
   </form>{{end}}
-  {{template "bulk-bar" .}}
-  <ol class="backlog search-results">
-  {{range .Result.Tasks}}
-    <li class="row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}">
-      <input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Выбрать {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}>
-      <div class="row-body">
-        <div class="card-head">{{template "tid" .}}{{template "badges" .}}{{template "status-pill" .}}</div>
-        <a class="title" href="{{taskURL .}}">{{.Title}}</a>
-        {{template "meta" .}}
-      </div>
-    </li>
-  {{else}}
-    <li class="empty">Ничего не нашлось — ослабьте условия запроса.</li>
-  {{end}}
-  </ol>
+  <table class="yt-tbl search-results" data-list-table>
+    <thead><tr>
+      <th class="c-pick"><input type="checkbox" data-pick-all aria-label="Select all"></th>
+      {{range .Heads}}<th class="c-{{.Key}}{{if .Num}} num{{end}}{{if .Hide}} hide-s{{end}}{{if .Sorted}} sorted{{end}}"{{if .Sorted}} aria-sort="{{if .Desc}}descending{{else}}ascending{{end}}"{{end}}>{{if .URL}}<a href="{{.URL}}" title="Sort by {{.Label}}">{{.Label}}{{if .Sorted}}<span class="arrow" aria-hidden="true">{{if .Desc}} ↓{{else}} ↑{{end}}</span>{{end}}</a>{{else}}{{.Label}}{{end}}</th>{{end}}
+    </tr></thead>
+    <tbody>
+    {{range .Result.Tasks}}
+      <tr class="yt-row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" data-handle="{{.Handle}}" data-points="{{num .Points}}">
+        <td class="c-pick"><input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Select {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}></td>
+        <td class="c-id">{{template "tid" .}}</td>
+        <td class="sum c-summary"><a class="stitle" href="{{taskURL .}}">{{.Title}}</a>{{template "meta" .}}</td>
+        <td class="c-state">{{template "status-pill" .}}</td>
+        <td class="c-priority"><span class="prio p{{.Priority}}" title="Priority {{.PriorityLabel}}">{{.PriorityLabel}}</span></td>
+        <td class="c-assignee hide-s">{{if .Assignee}}<span class="yt-ava{{if isAgent .Assignee}} agent{{end}}" title="{{.Assignee}}{{if isAgent .Assignee}} (agent){{end}}">{{initials .Assignee}}</span> {{.Assignee}}{{else}}<span class="muted">Unassigned</span>{{end}}</td>
+        <td class="c-sp num hide-s">{{if .Points}}{{pts .Points}}{{else if .Subtasks}}<span title="Sum of subtasks">Σ {{.Subtasks.Points}}</span>{{else}}<span class="muted" title="No estimate">–</span>{{end}}</td>
+        <td class="c-updated upd hide-s" title="{{.UpdatedAt}}">{{ago .UpdatedAt}}</td>
+      </tr>
+    {{else}}
+      <tr class="empty"><td colspan="8">Nothing found — loosen the query.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{template "list-bar" .}}
   {{end}}
 
   {{if .Filters}}<details class="saved-filters" {{if not .Result}}open{{end}}>
-    <summary>Сохранённые фильтры ({{len .Filters}})</summary>
+    <summary>Saved filters ({{len .Filters}})</summary>
     <table class="tbl">
-      <thead><tr><th>Имя</th><th>Запрос</th><th>Автор</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Query</th><th>Author</th><th></th></tr></thead>
       <tbody>{{range .Filters}}<tr>
         <td><a href="/search?filter={{.ID}}">{{.Name}}</a></td>
         <td><code>{{.JQL}}</code></td>
         <td><span class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</span></td>
-        <td><button class="x" data-filter-delete="{{.ID}}" data-name="{{.Name}}" aria-label="Удалить фильтр {{.Name}}" title="Удалить фильтр">×</button></td>
+        <td><button class="x" data-filter-delete="{{.ID}}" data-name="{{.Name}}" aria-label="Delete filter {{.Name}}" title="Delete filter">×</button></td>
       </tr>{{end}}</tbody>
     </table>
   </details>{{end}}
 
   <details class="jql-help">
-    <summary>Как писать запрос</summary>
-    <p>Условия <code>поле оператор значение</code>, соединённые <code>AND</code>, <code>OR</code>, <code>NOT</code> и скобками; в конце — <code>ORDER BY поле [ASC|DESC], …</code>. Значения с пробелами — в кавычках.</p>
+    <summary>How to write a query</summary>
+    <p>Conditions <code>field operator value</code> joined by <code>AND</code>, <code>OR</code>, <code>NOT</code> and parentheses; at the end — <code>ORDER BY field [ASC|DESC], …</code>. Values with spaces go in quotes.</p>
     <ul>
-      <li>Поля: <code>{{.FieldNames}}</code>.</li>
-      <li>Операторы: <code>=</code>, <code>!=</code>, <code>IN (a, b)</code>, <code>NOT IN</code>, <code>~</code> (содержит — для text, title, description), <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code> (даты, приоритет, оценка), <code>IS EMPTY</code>, <code>IS NOT EMPTY</code>.</li>
-      <li>Даты: <code>2026-12-01</code>, <code>"2026-12-01 14:00"</code>, <code>-7d</code>, <code>-2w</code>, <code>-3h</code>, <code>now()</code>, <code>startOfDay()</code>, <code>startOfWeek()</code>, <code>startOfMonth()</code>.</li>
-      <li>Функции: <code>currentUser()</code> — владелец; <code>openSprints()</code>, <code>futureSprints()</code>, <code>closedSprints()</code>; <code>releasedVersions()</code>, <code>unreleasedVersions()</code>.</li>
-      <li>Признаки: <code>is: blocked</code> — есть открытые блокеры (то же, что <code>blocked = true</code>; прежнее <code>status = blocked</code> читается так же — статуса Blocked больше нет).</li>
-      <li>Сортировка: <code>{{.OrderNames}}</code>.</li>
+      <li>Fields: <code>{{.FieldNames}}</code>.</li>
+      <li>Operators: <code>=</code>, <code>!=</code>, <code>IN (a, b)</code>, <code>NOT IN</code>, <code>~</code> (contains — for text, title, description), <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code> (dates, priority, estimate), <code>IS EMPTY</code>, <code>IS NOT EMPTY</code>.</li>
+      <li>Dates: <code>2026-12-01</code>, <code>"2026-12-01 14:00"</code>, <code>-7d</code>, <code>-2w</code>, <code>-3h</code>, <code>now()</code>, <code>startOfDay()</code>, <code>startOfWeek()</code>, <code>startOfMonth()</code>.</li>
+      <li>Functions: <code>currentUser()</code> — the owner; <code>openSprints()</code>, <code>futureSprints()</code>, <code>closedSprints()</code>; <code>releasedVersions()</code>, <code>unreleasedVersions()</code>.</li>
+      <li>Flags: <code>is: blocked</code> — has open blockers (same as <code>blocked = true</code>; the old <code>status = blocked</code> reads the same — there is no Blocked status any more).</li>
+      <li>Sorting: <code>{{.OrderNames}}</code>.</li>
     </ul>
-    <p>Примеры:</p>
+    <p>Examples:</p>
     <ul>
       <li><a href="/search?jql={{urlquery "assignee = currentUser() AND category NOT IN (done, cancelled) ORDER BY priority"}}"><code>assignee = currentUser() AND category NOT IN (done, cancelled) ORDER BY priority</code></a></li>
       <li><a href="/search?jql={{urlquery "sprint IN openSprints() AND status != done ORDER BY rank"}}"><code>sprint IN openSprints() AND status != done ORDER BY rank</code></a></li>
       <li><a href="/search?jql={{urlquery "type = bug AND created >= -14d ORDER BY created DESC"}}"><code>type = bug AND created >= -14d ORDER BY created DESC</code></a></li>
-      <li><a href="/search?jql={{urlquery "text ~ \"миграция\" AND resolved IS EMPTY"}}"><code>text ~ "миграция" AND resolved IS EMPTY</code></a></li>
+      <li><a href="/search?jql={{urlquery "text ~ \"migration\" AND resolved IS EMPTY"}}"><code>text ~ "migration" AND resolved IS EMPTY</code></a></li>
     </ul>
-    <p>Закрытые задачи запрос не прячет. Задачи проектов в архиве — если запрос называет проект или отмечено «и проекты в архиве».</p>
+    <p>Closed issues are not hidden by a query. Issues of archived projects appear if the query names the project or «archived projects» is ticked.</p>
   </details>
 </section>
 {{end}}
