@@ -1,15 +1,15 @@
 // Горячие клавиши (Э3.4). В полях ввода не срабатывают; ? — подсказка.
 (() => {
+  // Названия и описания — ключи каталога (js.go.*, js.help.*), см. i18n.js.
   const GO = {
-    d: ["/dashboard", "Дашборд"], b: ["/", "Доска"], l: ["/backlog", "Бэклог"], s: ["/sprints", "Спринты"],
-    r: ["/releases", "Релизы"], f: ["/search", "Поиск (JQL)"], o: ["/reports", "Отчёты"], m: ["/roadmap", "Роадмап"],
-    a: ["/activity", "Активность"], t: ["/status", "Status"], n: ["/sprints/plan", "Sprint planning"], i: ["/inbox", "Входящие"], p: ["/settings", "Проекты и процессы"],
+    d: "/dashboard", b: "/", l: "/backlog", s: "/sprints", r: "/releases", f: "/search", o: "/reports",
+    m: "/roadmap", a: "/activity", t: "/status", n: "/sprints/plan", i: "/inbox", p: "/settings",
   };
+  // В «клавишах» " / " — запятая между равноправными клавишами, " | " — слово «или» (js.keys.or).
   const HELP = [
-    ["?", "эта подсказка"], ["/", "поиск в шапке"], ["j / k", "следующая / предыдущая задача в списке"],
-    ["Enter или o", "открыть выбранную"], ["n", "новая задача (где есть форма)"],
-    ["e", "issue page: edit the summary in place (Tab — description, Ctrl+Enter — save)"], ["c", "на странице задачи: комментарий"],
-    ["w", "на странице задачи: следить / не следить"], ["s", "add the selected task to the current sprint"], ["Shift+S", "choose a sprint for the selected task"], ["x", "lists, board, sprint planning: select the row under the cursor (Shift+X or Shift+click — range)"], ["a / Shift+A", "sprint planning: add to the shown sprint / choose a sprint"], ["Delete", "sprint planning: back to Backlog"], ["Esc", "закрыть, снять выбор"],
+    ["?", "help"], ["/", "search"], ["j / k", "move"], ["Enter | o", "open"], ["n", "new"],
+    ["e", "edit"], ["c", "comment"], ["w", "watch"], ["s", "sprint"], ["Shift+S", "sprint_pick"],
+    ["x", "select"], ["a / Shift+A", "plan_add"], ["Delete", "plan_remove"], ["Esc", "close"],
   ];
   let pendingG = 0;
   let cur = -1;
@@ -53,30 +53,31 @@
     el = document.createElement("div");
     el.id = "keys-help";
     el.setAttribute("role", "dialog");
-    el.setAttribute("aria-label", "Горячие клавиши");
+    el.setAttribute("aria-label", t("js.keys.title"));
     const box = document.createElement("div");
     box.className = "box";
     const h = document.createElement("h3");
-    h.textContent = "Горячие клавиши";
+    h.textContent = t("js.keys.title");
     box.append(h);
     const table = document.createElement("table");
     const row = (keys, what) => {
       const tr = table.insertRow();
       const k = tr.insertCell();
-      keys.split(/( \/ | или )/).forEach((part) => {
-        if (part === " / " || part === " или ") { k.append(part); return; }
+      keys.split(/( \/ | \| )/).forEach((part) => {
+        if (part === " / ") { k.append(part); return; }
+        if (part === " | ") { k.append(" " + t("js.keys.or") + " "); return; }
         const kbd = document.createElement("kbd");
         kbd.textContent = part;
         k.append(kbd);
       });
       tr.insertCell().textContent = what;
     };
-    HELP.forEach(([k, w]) => row(k, w));
-    Object.entries(GO).forEach(([k, [, name]]) => row("g " + k, name));
+    HELP.forEach(([k, w]) => row(k, t("js.help." + w)));
+    Object.keys(GO).forEach((k) => row("g " + k, t("js.go." + k)));
     box.append(table);
     const close = document.createElement("p");
     close.className = "muted small";
-    close.textContent = "Esc или ? — закрыть";
+    close.textContent = t("js.keys.close");
     box.append(close);
     el.append(box);
     el.addEventListener("click", (e) => { if (e.target === el) el.remove(); });
@@ -104,7 +105,7 @@
     if (pendingG && Date.now() - pendingG < 1500) {
       pendingG = 0;
       const go = GO[key];
-      if (go) { e.preventDefault(); location.href = withProject(go[0]); }
+      if (go) { e.preventDefault(); location.href = withProject(go); }
       return;
     }
     pendingG = 0;

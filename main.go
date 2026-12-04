@@ -61,6 +61,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	a.routesAPI(mux)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
+	routesLang(mux, cfg.secure)
 	// Тело /mcp — с потолком: attach_file несёт файл в base64 (×4/3) плюс конверт.
 	mcpMax := int64(10<<20)*4/3 + 1<<20
 	if st.Files != nil {

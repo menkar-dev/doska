@@ -244,7 +244,7 @@ func (c Config) authorize(r *http.Request) (via authVia, bearerBad bool) {
 
 // open — пути без токена: живость, статика (для страницы входа) и сам вход.
 func open(path string) bool {
-	return path == "/healthz" || path == "/login" || strings.HasPrefix(path, "/static/")
+	return path == "/healthz" || path == "/login" || path == "/lang" || strings.HasPrefix(path, "/static/")
 }
 
 func (c Config) requireAuth(next http.Handler) http.Handler {
@@ -346,19 +346,33 @@ func oneAuthor(next http.Handler) http.Handler {
 	})
 }
 
+// loginPage — страница входа; T — перевод на язык запроса (i18n.go).
 var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Вход · taskboard</title><link rel="stylesheet" href="/static/style.css"></head>
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{call .T "title.login"}} · taskboard</title><link rel="stylesheet" href="/static/style.css"></head>
 <body><main class="login">
 <h1>taskboard</h1>
 <form method="post" action="/login">
-  <label>Токен доступа <input type="password" name="token" autocomplete="current-password" required autofocus></label>
+  <label>{{call .T "login.token"}} <input type="password" name="token" autocomplete="current-password" required autofocus></label>
   <input type="hidden" name="next" value="{{.Next}}">
   {{if .Bad}}<p class="bad">{{.Bad}}</p>{{end}}
-  <button>Войти</button>
+  <button>{{call .T "login.submit"}}</button>
 </form>
-<p class="muted small">Токен — TASKBOARD_TOKEN сервиса. Браузер запомнит вход на 30 дней; «Выйти» отзывает его.</p>
+<form class="lang" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button name="lang" value="{{.Other}}" title="{{call .T "top.lang.hint" (call .T (printf "lang.%s" .Other))}}">{{.OtherUpper}}</button></form>
+<p class="muted small">{{call .T "login.note"}}</p>
 </main></body></html>`))
+
+// loginData — данные страницы входа: язык, перевод и переключатель языка.
+func loginData(r *http.Request, next, bad string) map[string]any {
+	lang := langOf(r)
+	other := langRU
+	if lang == langRU {
+		other = langEN
+	}
+	return map[string]any{"Next": next, "Bad": bad, "Lang": lang, "URI": r.URL.RequestURI(),
+		"Other": other, "OtherUpper": strings.ToUpper(other),
+		"T": func(key string, args ...any) string { return tr(lang, key, args...) }}
+}
 
 // safeNext — куда вернуться после входа: только свой путь. Один ведущий «/»,
 // за ним не «/» и не «\» (иначе «//чужой.хост»), без управляющих байтов и
@@ -388,7 +402,7 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		loginPage.Execute(w, map[string]any{"Next": safeNext(r.URL.Query().Get("next"))})
+		loginPage.Execute(w, loginData(r, safeNext(r.URL.Query().Get("next")), ""))
 	})
 	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
@@ -400,19 +414,19 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 		page := func(code int, msg string) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(code)
-			loginPage.Execute(w, map[string]any{"Next": next, "Bad": msg})
+			loginPage.Execute(w, loginData(r, next, msg))
 		}
 		ip := clientIP(r)
 		if c.Limiter != nil && !c.Limiter.Allow(ip) {
 			w.Header().Set("Retry-After", "30")
-			page(http.StatusTooManyRequests, "Слишком много неудачных попыток — подождите и повторите.")
+			page(http.StatusTooManyRequests, tr(langOf(r), "login.too_many"))
 			return
 		}
 		if !equalSecret(r.PostFormValue("token"), c.Token) {
 			if c.Limiter != nil {
 				c.Limiter.Fail(ip)
 			}
-			page(http.StatusUnauthorized, "Токен не подошёл.")
+			page(http.StatusUnauthorized, tr(langOf(r), "login.bad_token"))
 			return
 		}
 		now := time.Now()
@@ -421,7 +435,7 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 		if c.Sessions != nil {
 			var err error
 			if id, err = c.Sessions.CreateSession(r.Context(), now, exp); err != nil {
-				http.Error(w, "сессия: "+err.Error(), http.StatusInternalServerError)
+				http.Error(w, tr(langOf(r), "login.session_error", err.Error()), http.StatusInternalServerError)
 				return
 			}
 		}

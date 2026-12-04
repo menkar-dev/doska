@@ -134,7 +134,7 @@ func TestLoginCookie(t *testing.T) {
 		t.Fatalf("cookie входа %+v: нужна HttpOnly, SameSite=Strict и не сам токен", ck)
 	}
 	withCookie := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: authCookie, Value: ck.Value}) }
-	if resp, body := do(t, "GET", srv.URL+"/", "", withCookie); resp.StatusCode != 200 || !strings.Contains(body, "Доска") {
+	if resp, body := do(t, "GET", srv.URL+"/", "", withCookie); resp.StatusCode != 200 || !strings.Contains(body, "Board") {
 		t.Fatalf("доска с cookie: %d", resp.StatusCode)
 	}
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", withCookie); resp.StatusCode != 200 {
