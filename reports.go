@@ -70,6 +70,26 @@ func (s *Store) Velocity(ctx context.Context, project string, n int) (*Velocity,
 	return v, nil
 }
 
+// velocityAvg — среднее «сделано» n последних закрытых спринтов проекта (0 — закрытых нет).
+func (s *Store) velocityAvg(q querier, project string, n int) (float64, error) {
+	all, err := s.scanSprints(q, "s.project = ? AND s.state = 'closed'", project)
+	if err != nil {
+		return 0, err
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].CompletedAt > all[j].CompletedAt })
+	if len(all) > n {
+		all = all[:n]
+	}
+	if len(all) == 0 {
+		return 0, nil
+	}
+	sum := 0
+	for _, sp := range all {
+		sum += sp.DonePoints
+	}
+	return math.Round(float64(sum)/float64(len(all))*10) / 10, nil
+}
+
 func shortName(v string, n int) string {
 	if utf8.RuneCountInString(v) <= n {
 		return v

@@ -479,6 +479,17 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	// Заведённая сразу в спринт — как взятая в него из бэклога: To Do.
+	statusWhy := ""
+	if spr != nil {
+		to, err := sprintMoveStatus(w, &Task{Status: st.Key, Category: st.Category}, spr)
+		if err != nil {
+			return 0, err
+		}
+		if to != "" {
+			n.Status, st, statusWhy = to, w.Status(to), " (in a sprint)"
+		}
+	}
 
 	// Новая задача встаёт в конец бэклога.
 	var last sql.NullString
@@ -518,7 +529,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 			return 0, err
 		}
 	}
-	msg := "Создана (" + typeLabel(typ) + "), статус: " + st.Label
+	msg := "Создана (" + typeLabel(typ) + "), статус: " + st.Label + statusWhy
 	if n.Points != nil {
 		msg += fmt.Sprintf(", оценка %d SP", *n.Points)
 	}
@@ -1528,6 +1539,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	// Спринт — так же: из проекта задачи и не закрытый; перенос в другой
 	// проект убирает из спринта.
+	sprintEvent := -1 // событие о смене спринта: статус по правилу «спринт ⇔ статус» пишется в него же
 	if p.Sprint != nil || next.Project != cur.Project {
 		var want *int64
 		if p.Sprint != nil {
@@ -1545,6 +1557,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 				from = "бэклог"
 			}
 			change("Спринт", from, name)
+			sprintEvent = len(events) - 1
 			next.SprintID = want
 		}
 	}
@@ -1558,6 +1571,17 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		target = *p.Status
 	}
 	var why string
+	bySprint := false
+	// Спринт сменился, статус явно не задан — правило «спринт ⇔ статус».
+	if (p.Status == nil || *p.Status == "") && nextWF.ID == curWF.ID && optID(next.SprintID) != optID(cur.SprintID) {
+		to, err := sprintMoveStatus(nextWF, cur, next.SprintID)
+		if err != nil {
+			return err
+		}
+		if to != "" {
+			target, bySprint = to, true
+		}
+	}
 	if nextWF.ID == curWF.ID {
 		// Тот же процесс: обычный переход.
 		if nextWF.Status(target) == nil {
@@ -1597,7 +1621,13 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if statusChanged {
 		next.Status = target
 		next.Category = nextSt.Category
-		events = append(events, fmt.Sprintf("Статус: %s → %s%s%s", curSt.Label, nextSt.Label, why, suffix))
+		ev := fmt.Sprintf("Статус: %s → %s%s%s", curSt.Label, nextSt.Label, why, suffix)
+		if bySprint && sprintEvent >= 0 {
+			// Одна запись и одно уведомление: «Спринт: — → Sprint 4, Статус: Backlog → To Do».
+			events[sprintEvent] = strings.TrimSuffix(events[sprintEvent], suffix) + ", " + ev
+		} else {
+			events = append(events, ev)
+		}
 		switch {
 		case isClosed(nextSt.Category) && !isClosed(cur.Category):
 			next.DoneAt = s.stamp()
@@ -1775,7 +1805,11 @@ func (e *BulkError) Unwrap() error { return ErrInvalid }
 // category вместо p.Status — у каждой задачи свой процесс: берётся первый
 // статус этой категории, куда задачу можно перевести («Взять в работу»).
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
-	return s.bulk(ctx, ids, category, nil, func(*Task) Patch { return p })
+	res, err := s.bulk(ctx, ids, category, nil, func(*Task) Patch { return p }, false)
+	if err != nil {
+		return nil, err
+	}
+	return res.Tasks, nil
 }
 
 // BulkInput — массовая правка полей. Пустое поле не трогается; sprint и
@@ -1793,7 +1827,35 @@ type BulkInput struct {
 	CreateLabels bool     `json:"create_labels"`
 	Comment      string   `json:"comment"`
 	Author       string   `json:"author"`
+	// DryRun — те же проверки в транзакции, которая откатывается: без записи,
+	// истории, аудита и уведомлений. Ответ — задачи «после» и итоги спринтов.
+	DryRun bool `json:"dry_run"`
 }
+
+// BulkResult — итог пакета: задачи после правки и спринты, чей состав
+// изменился, — SP до и после, ёмкость, velocity (DOSKA-46, ux-spec §1.1 п.7).
+type BulkResult struct {
+	Tasks   []*Task       `json:"tasks"`
+	Count   int           `json:"count"`
+	DryRun  bool          `json:"dry_run,omitempty"`
+	Sprints []SprintDelta `json:"sprints,omitempty"`
+}
+
+type SprintDelta struct {
+	ID          int64   `json:"id"`
+	Name        string  `json:"name"`
+	Project     string  `json:"project"`
+	State       string  `json:"state"`
+	Before      int     `json:"points_before"`
+	After       int     `json:"points_after"`
+	TasksBefore int     `json:"tasks_before"`
+	TasksAfter  int     `json:"tasks_after"`
+	Capacity    *int    `json:"capacity,omitempty"`
+	Velocity    float64 `json:"velocity,omitempty"` // среднее «сделано» трёх последних закрытых спринтов проекта
+}
+
+// errDryRun — откат пробного прогона пакета: write() откатывает всё, что fn сделала.
+var errDryRun = errors.New("пробный прогон")
 
 const bulkMax = 500
 
@@ -1801,7 +1863,7 @@ const bulkMax = 500
 // категория, исполнитель, приоритет, спринт, версия, метки. Каждая задача
 // проходит обычную правку (updateTx) со всеми её правилами: переходы,
 // архив, закрытый спринт, проект спринта и версии. Всё или ничего.
-func (s *Store) BulkEdit(ctx context.Context, in BulkInput) ([]*Task, error) {
+func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error) {
 	if in.Status != "" && in.Category != "" {
 		return nil, invalid("нужно что-то одно: status или category")
 	}
@@ -1863,12 +1925,12 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) ([]*Task, error) {
 			one.Tags = &tags
 		}
 		return one
-	})
+	}, in.DryRun)
 }
 
 // bulk — общий проход пакета: before — проверка до задач (метки), patch —
 // правка для каждой по её текущему состоянию.
-func (s *Store) bulk(ctx context.Context, ids []int64, category string, before func(*sql.Tx) error, patch func(*Task) Patch) ([]*Task, error) {
+func (s *Store) bulk(ctx context.Context, ids []int64, category string, before func(*sql.Tx) error, patch func(*Task) Patch, dry bool) (*BulkResult, error) {
 	if len(ids) == 0 {
 		return nil, invalid("пустой список задач")
 	}
@@ -1878,11 +1940,16 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, before f
 	if category != "" && !validCategory(category) {
 		return nil, invalid("категория %q: backlog, active, waiting, done, cancelled", category)
 	}
+	res := &BulkResult{DryRun: dry}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		if before != nil {
 			if err := before(tx); err != nil {
 				return err
 			}
+		}
+		pointsBefore, err := sprintPoints(tx)
+		if err != nil {
+			return err
 		}
 		var fails []BulkFailure
 		seen := map[int64]bool{}
@@ -1931,8 +1998,31 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, before f
 		if len(fails) > 0 {
 			return &BulkError{Failures: fails}
 		}
+		if res.Sprints, err = s.sprintDeltas(tx, pointsBefore); err != nil {
+			return err
+		}
+		if dry {
+			// Задачи «после» — из этой же транзакции: она откатится.
+			seen := map[int64]bool{}
+			for _, id := range ids {
+				if seen[id] {
+					continue
+				}
+				seen[id] = true
+				t, err := getTx(tx, id)
+				if err != nil {
+					return err
+				}
+				res.Tasks = append(res.Tasks, t)
+			}
+			return errDryRun
+		}
 		return nil
 	})
+	if dry && errors.Is(err, errDryRun) {
+		res.Count = len(res.Tasks)
+		return res, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1945,12 +2035,70 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, before f
 	for _, t := range got {
 		byID[t.ID] = t
 	}
-	out := make([]*Task, 0, len(ids))
+	res.Tasks = make([]*Task, 0, len(ids))
 	for _, id := range ids {
 		if t := byID[id]; t != nil {
-			out = append(out, t)
+			res.Tasks = append(res.Tasks, t)
 		}
 	}
+	res.Count = len(res.Tasks)
+	return res, nil
+}
+
+// sprintLoad — объём незакрытого спринта: SP и число задач.
+type sprintLoad struct{ pts, n int }
+
+// sprintPoints — незакрытые спринты: номер → SP и число задач.
+func sprintPoints(tx *sql.Tx) (map[int64]sprintLoad, error) {
+	rows, err := tx.Query(`SELECT t.sprint, COALESCE(SUM(t.points), 0), COUNT(*) FROM tasks t JOIN sprints sp ON sp.id = t.sprint
+		WHERE sp.state <> 'closed' GROUP BY t.sprint`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]sprintLoad{}
+	for rows.Next() {
+		var id int64
+		var l sprintLoad
+		if err := rows.Scan(&id, &l.pts, &l.n); err != nil {
+			return nil, err
+		}
+		out[id] = l
+	}
+	return out, rows.Err()
+}
+
+// sprintDeltas — спринты, чей состав изменился после правки, с ёмкостью и velocity.
+func (s *Store) sprintDeltas(tx *sql.Tx, before map[int64]sprintLoad) ([]SprintDelta, error) {
+	after, err := sprintPoints(tx)
+	if err != nil {
+		return nil, err
+	}
+	ids := map[int64]bool{}
+	for id, v := range after {
+		if before[id] != v {
+			ids[id] = true
+		}
+	}
+	for id, v := range before {
+		if after[id] != v {
+			ids[id] = true
+		}
+	}
+	var out []SprintDelta
+	for id := range ids {
+		sp, err := sprintTx(s, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		d := SprintDelta{ID: id, Name: sp.Name, Project: sp.Project, State: sp.State, Before: before[id].pts, After: after[id].pts,
+			TasksBefore: before[id].n, TasksAfter: after[id].n, Capacity: sp.Capacity}
+		if d.Velocity, err = s.velocityAvg(tx, sp.Project, 3); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
 

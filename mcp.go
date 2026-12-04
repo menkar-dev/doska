@@ -68,7 +68,7 @@ type createIn struct {
 	Author        string   `json:"author" jsonschema:"ваше имя агента"`
 	Type          string   `json:"type,omitempty" jsonschema:"task (по умолчанию), bug, story, epic, subtask; с parent по умолчанию: в эпике task, иначе subtask"`
 	FixVersion    string   `json:"fix_version,omitempty" jsonschema:"релиз: имя или номер версии проекта (list_versions)"`
-	Sprint        string   `json:"sprint,omitempty" jsonschema:"спринт проекта: номер, имя или active (list_sprints)"`
+	Sprint        string   `json:"sprint,omitempty" jsonschema:"project sprint: id, name, current (= active) or next (list_sprints); a task created in a sprint starts in To Do"`
 	Title         string   `json:"title" jsonschema:"короткий заголовок"`
 	Description   string   `json:"description,omitempty" jsonschema:"описание, markdown: что сделать и как проверить"`
 	Project       string   `json:"project,omitempty" jsonschema:"ключ проекта — смотри list_projects; в архивный нельзя"`
@@ -92,7 +92,7 @@ type updateIn struct {
 	ID            any      `json:"id" jsonschema:"задача: номер (12) или ключ (TSK-12)"`
 	Type          string   `json:"type,omitempty" jsonschema:"сменить тип: task, bug, story, epic, subtask (у эпика нет родителя, у подзадачи — детей)"`
 	FixVersion    *string  `json:"fix_version,omitempty" jsonschema:"релиз: имя или номер версии проекта задачи; пустая строка или none — снять"`
-	Sprint        *string  `json:"sprint,omitempty" jsonschema:"спринт: номер, имя или active; пустая строка или backlog — убрать из спринта; в закрытый нельзя"`
+	Sprint        *string  `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (nearest planned); empty or backlog removes it. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused"`
 	Status        string   `json:"status,omitempty" jsonschema:"ключ статуса из процесса проекта — смотри get_workflow; недопустимый переход отклоняется с перечнем разрешённых"`
 	Comment       string   `json:"comment,omitempty" jsonschema:"комментарий к изменению: причина блокировки, что сделано, коммит"`
 	Title         string   `json:"title,omitempty"`
@@ -265,12 +265,13 @@ type bulkIn struct {
 	Category     string   `json:"category,omitempty" jsonschema:"вместо status: категория (backlog, active, waiting, done, cancelled) — каждой первый разрешённый статус"`
 	Assignee     *string  `json:"assignee,omitempty" jsonschema:"исполнитель; пустая строка — снять"`
 	Priority     string   `json:"priority,omitempty" jsonschema:"P0–P3"`
-	Sprint       string   `json:"sprint,omitempty" jsonschema:"спринт: номер, имя, active; backlog — убрать из спринта"`
+	Sprint       string   `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (nearest planned); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog"`
 	FixVersion   string   `json:"fix_version,omitempty" jsonschema:"релиз: номер или имя; none — снять"`
 	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"добавить метки"`
 	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"снять метки"`
 	CreateLabels bool     `json:"create_labels,omitempty" jsonschema:"завести метки из add_labels, которых ещё нет"`
 	Comment      string   `json:"comment,omitempty" jsonschema:"комментарий каждой задаче (например, причина)"`
+	DryRun       bool     `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity"`
 }
 
 type projectsIn struct {
@@ -1143,7 +1144,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		bi := BulkInput{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
 			FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
-			Comment: in.Comment, Author: in.Author}
+			Comment: in.Comment, Author: in.Author, DryRun: in.DryRun}
 		if len(in.IDs) > bulkMax {
 			return nil, nil, invalid("в пакете %d задач: не больше %d за раз", len(in.IDs), bulkMax)
 		}
@@ -1154,11 +1155,18 @@ func newMCPServer(st *Store) *mcp.Server {
 			}
 			bi.IDs = append(bi.IDs, id)
 		}
-		ts, err := st.BulkEdit(ctx, bi)
+		res, err := st.BulkEdit(ctx, bi)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(map[string]any{"count": len(ts), "tasks": compactAll(ts)})
+		out := map[string]any{"count": res.Count, "tasks": compactAll(res.Tasks)}
+		if res.DryRun {
+			out["dry_run"] = true
+		}
+		if len(res.Sprints) > 0 {
+			out["sprints"] = res.Sprints
+		}
+		return textResult(out)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

@@ -735,3 +735,25 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .search input { width: 170px; }
   .top nav a { padding: 0 7px; }
 }
+
+/* ---------- спринт задачи: «→ Sprint N», «Add to sprint…» (DOSKA-46) ---------- */
+.sprint-pick { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row-body > .sprint-pick, .srow > .sprint-pick { margin-top: 4px; }
+.srow > .sprint-pick { margin-top: 0; margin-left: auto; }
+.sprint-pick button { min-height: 24px; padding: 1px 8px; font-size: var(--fs-s); }
+.sprint-pick .quick-sprint { color: var(--link); border-color: color-mix(in srgb, var(--link) 45%, var(--line)); }
+.sprint-chip { display: inline-flex; align-items: center; gap: 2px; }
+.sprint-chip .x { min-height: 0; padding: 0 4px; border: 0; background: none; line-height: 1; }
+.combo {
+  position: fixed; z-index: 70; width: min(320px, 92vw); background: var(--panel); border: 1px solid var(--line-2);
+  border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); padding: 6px;
+}
+.combo input { width: 100%; box-sizing: border-box; }
+.combo ul { position: relative; list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow: auto; }
+.combo .combo-group { font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px 2px; }
+.combo [role=option] { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; border-radius: var(--r-ctl); cursor: pointer; }
+.combo [role=option] small { color: var(--muted); white-space: nowrap; }
+.combo [role=option][aria-selected=true], .combo [role=option]:hover { background: var(--hl); }
+.combo .combo-empty { padding: 6px 8px; color: var(--muted); }
+#toast.has-undo { pointer-events: auto; }
+#toast .toast-undo { margin-left: 8px; min-height: 0; padding: 1px 10px; background: transparent; color: inherit; border-color: currentColor; }

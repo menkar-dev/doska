@@ -98,6 +98,9 @@ var funcs = template.FuncMap{
 		return s
 	},
 	"list": func(v ...any) []any { return v },
+	"pick": func(t *Task, quick map[string]*Sprint, chip bool) sprintPick {
+		return sprintPick{T: t, Quick: quick[t.Project], Chip: chip}
+	},
 	"dict": func(kv ...any) map[string]any {
 		m := map[string]any{}
 		for i := 0; i+1 < len(kv); i += 2 {
@@ -426,6 +429,14 @@ type common struct {
 	Versions     []*Version // версии выбранного проекта — для фильтра
 	Sprints      []*Sprint  // открытые спринты выбранного проекта — для фильтра
 	Unread       int        // непрочитанные уведомления владельца — значок «Входящие»
+	Quick        map[string]*Sprint // проект → спринт кнопки «→ Sprint N»
+}
+
+// sprintPick — данные шаблона "sprint-pick": задача и её спринт «в один щелчок».
+type sprintPick struct {
+	T     *Task
+	Quick *Sprint
+	Chip  bool // показать текущий спринт задачи с «×» (страница задачи)
 }
 
 func (a *app) common(r *http.Request, nav, title string) common {
@@ -433,6 +444,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	projects, _ := a.store.Projects(r.Context(), show)
 	labels, _ := a.store.Labels(r.Context())
 	unread, _ := a.store.Unread(r.Context(), owner)
+	quick, _ := a.store.QuickSprints(r.Context())
 	var versions []*Version
 	var sprints []*Sprint
 	if p := r.URL.Query().Get("project"); p != "" {
@@ -441,7 +453,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
-		Unread: unread}
+		Unread: unread, Quick: quick}
 }
 
 func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {

@@ -25,7 +25,7 @@
   <ol class="backlog search-results">
   {{range .Result.Tasks}}
     <li class="row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}">
-      <input type="checkbox" class="pick" value="{{.ID}}" aria-label="Выбрать {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}>
+      <input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Выбрать {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}>
       <div class="row-body">
         <div class="card-head">{{template "tid" .}}{{template "badges" .}}{{template "status-pill" .}}</div>
         <a class="title" href="/t/{{.ID}}">{{.Title}}</a>

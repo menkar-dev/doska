@@ -40,6 +40,7 @@
     <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
     <select name="value" aria-label="Ценность"><option value="">ценность?</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select>
     <input name="tags" list="labels" placeholder="метки через запятую">
+    <select name="sprint" aria-label="Sprint" title="Sprint of the chosen project"><option value="" selected>Backlog</option><option value="current">Current sprint</option><option value="next">Next planned sprint</option></select>
     <button>В конец бэклога</button>
   </form>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
@@ -51,7 +52,7 @@
 <ol class="backlog{{if .Ranked}} ranked{{end}}">
 {{range $i, $t := .Tasks}}
   <li class="row{{if and (not .Points) (not .Subtasks)}} unest{{end}}{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" {{if and $.Ranked (not .ProjectArchived)}}draggable="true"{{end}}>
-    <input type="checkbox" class="pick" value="{{.ID}}" aria-label="Выбрать {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}>
+    <input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Выбрать {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}>
     {{if $.Ranked}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
     <div class="row-body">
       <div class="card-head">
@@ -63,6 +64,7 @@
       </div>
       <a class="title" href="/t/{{.ID}}">{{.Title}}</a>
       {{template "meta" .}}
+      {{template "sprint-pick" (pick . $.Quick false)}}
     </div>
     {{if and $.Ranked (not .ProjectArchived)}}<div class="arrows">
       <button data-move="up" aria-label="Выше">↑</button>

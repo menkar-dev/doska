@@ -37,7 +37,8 @@
     <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
     <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
     <input name="tags" list="labels" placeholder="метки через запятую">
-    <button>Создать в бэклоге</button>
+    <select name="sprint" aria-label="Sprint" title="Sprint of the chosen project"><option value="current" selected>Current sprint</option><option value="next">Next planned sprint</option><option value="">Backlog</option></select>
+    <button>Создать</button>
   </form>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
 </details>
