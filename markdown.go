@@ -9,7 +9,8 @@ import (
 )
 
 // Маленький markdown: заголовки, списки, блоки кода, цитаты, `код`, **жирный**,
-// [ссылки](http…), голые URL и #123 как ссылка на задачу. Всё прочее — текст.
+// [ссылки](http…), голые URL, картинки вложений ![…](/api/attachments/N/raw) и
+// #123 как ссылка на задачу. Всё прочее — текст.
 // Своя реализация, а не библиотека: зависимость ради описаний задач не окупается.
 // Вход экранируется целиком до разметки, поэтому HTML из описания не проходит.
 
@@ -17,6 +18,9 @@ var (
 	reCode   = regexp.MustCompile("`([^`]+)`")
 	reBold   = regexp.MustCompile(`\*\*([^*]+)\*\*`)
 	reLink   = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^\s)]+)\)`)
+	// ![подпись](/api/attachments/N/raw) — картинка из вложений задачи (вставка в
+	// описание, DOSKA-55). Только этот путь: чужие адреса картинками не грузим.
+	reImg = regexp.MustCompile(`!\[([^\]]*)\]\((/api/attachments/[0-9]+/raw)\)`)
 	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)]+)`)
 	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
 	reOL     = regexp.MustCompile(`^\d+[.)]\s+`)
@@ -37,6 +41,10 @@ func inline(s string) string {
 	}
 	s = reCode.ReplaceAllStringFunc(s, func(m string) string {
 		return hold("<code>" + m[1:len(m)-1] + "</code>")
+	})
+	s = reImg.ReplaceAllStringFunc(s, func(m string) string {
+		sm := reImg.FindStringSubmatch(m)
+		return hold(`<a href="` + sm[2] + `" target="_blank" rel="noopener"><img src="` + sm[2] + `" alt="` + sm[1] + `" loading="lazy"></a>`)
 	})
 	s = reLink.ReplaceAllStringFunc(s, func(m string) string {
 		sm := reLink.FindStringSubmatch(m)

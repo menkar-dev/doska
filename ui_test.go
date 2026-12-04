@@ -119,23 +119,59 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		tk := u.task("alpha", "Старое имя", map[string]any{"priority": "P2"})
 		u.login()
 		u.open("/t/" + id(tk.ID))
-		u.click("details.edit > summary")
-		f := "form[data-form=edit] "
-		u.fill(f+"input[name=title]", "Новое имя")
-		u.setValue(f+"select[name=type]", "bug")
-		u.fill(f+"textarea[name=description]", "Описание **жирное**")
-		u.setValue(f+"select[name=priority]", "P0")
-		u.fill(f+"input[name=assignee]", "claude-dev")
-		u.fill(f+"input[name=tags]", "ui-qa")
-		u.setValue(f+"input[name=start_date]", "2026-12-01")
-		u.setValue(f+"input[name=due]", "2026-12-31")
-		u.setValue(f+"select[name=estimate]", "5")
-		u.fill(f+"input[name=estimate_hours]", "4")
-		u.fill(f+"input[name=remaining_hours]", "3")
-		u.setValue(f+"select[name=value]", "4")
-		u.fill(f+"textarea[name=refs]", "qa/ui-suite")
-		u.click(f + ".wide button")
-		u.waitToast("Сохранено", false)
+		// Форма «Изменить» ушла (DOSKA-54/55): поля правятся в панели справа,
+		// заголовок, описание и ссылки — на месте.
+		u.click("h1.yt-summary")
+		u.wait("заголовок в правке", `document.querySelector("[data-inline-input=title]")`)
+		u.js(`document.querySelector("[data-inline-input=title]").select()`, nil)
+		u.typeText("Новое имя")
+		u.key("Enter")
+		u.waitToast("Summary saved", false)
+		u.click(".yt-desc")
+		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.typeText("Описание **жирное**")
+		u.ctrlEnter()
+		u.waitToast("Description saved", false)
+		u.click("[data-add-refs]")
+		u.wait("ссылки в правке", `document.querySelector("textarea[data-inline-input=refs]")`)
+		u.typeText("qa/ui-suite")
+		u.ctrlEnter()
+		u.waitToast("References saved", false)
+		pick := func(field, value, toast string) {
+			row := ".fr[data-field=" + field + "]"
+			u.click(row)
+			u.wait("выбор "+field, `document.querySelector(`+jsq(row+` .yt-pop .opt[data-value="`+value+`"]`)+`)`)
+			u.click(row + ` .yt-pop .opt[data-value="` + value + `"]`)
+			u.waitToast(toast, false)
+		}
+		input := func(field, value, toast string) {
+			row := ".fr[data-field=" + field + "]"
+			u.click(row)
+			u.wait("поле "+field, `document.querySelector(`+jsq(row+" .yt-pop input")+`)`)
+			u.setValue(row+" .yt-pop input", value)
+			u.click(row + " .yt-pop button.primary")
+			u.waitToast(toast, false)
+		}
+		pick("type", "bug", "Type: ")
+		pick("priority", "P0", "Priority: P0")
+		u.click(".fr[data-field=assignee]")
+		u.fill(".fr[data-field=assignee] .yt-pop .q", "claude-dev")
+		u.wait("пункт нового имени", `document.querySelector(".fr[data-field=assignee] .yt-pop .opt.free")`)
+		u.key("Enter")
+		u.waitToast("Assignee: claude-dev", false)
+		// Новая метка — только явным «+ create label»: набранное имя без выбора не заводится.
+		u.click(".fr[data-field=tags]")
+		u.fill(".fr[data-field=tags] .yt-pop .q", "ui-qa")
+		u.wait("пункт новой метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt.free")`)
+		u.key("Enter")
+		u.click(".yt-created")
+		u.waitToast("Labels: ", false)
+		input("start_date", "2026-12-01", "Start date: 2026-12-01")
+		input("due", "2026-12-31", "Due date: 2026-12-31")
+		pick("estimate", "5", "Estimation: ")
+		input("estimate_hours", "4", "Original estimate: 4")
+		input("remaining_hours", "3", "Remaining: ")
+		pick("value", "4", "Value: ")
 		u.wait("заголовок на странице", `document.querySelector("h1").textContent.includes("Новое имя")`)
 
 		got := u.get(tk.ID)
@@ -164,14 +200,11 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 				u.Errorf("поле %s не сохранилось: %+v / remaining_hours=%v", c.name, got, raw["remaining_hours"])
 			}
 		}
-		if d := u.dialogs(); len(d) == 0 || !strings.Contains(d[0], "ui-qa") {
-			u.Errorf("новая метка заведена без вопроса: диалоги %q", d)
-		}
 
 		// Подзадача из страницы задачи: родитель — эта задача.
-		u.click("details.sub-create > summary")
-		u.fill("details.sub-create input[name=title]", "Подзадача из интерфейса")
-		u.click("details.sub-create form button")
+		u.click("details.yt-add:has(form[data-parent]) > summary")
+		u.fill("form[data-parent] input[name=title]", "Подзадача из интерфейса")
+		u.click("form[data-parent] button")
 		u.waitToast("Подзадача создана", false)
 		var list struct{ Tasks []Task }
 		u.api("GET", "/api/tasks?project=alpha", nil, &list)
