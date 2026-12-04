@@ -145,7 +145,7 @@
       case "s": {
         // s — «→ Sprint N» выбранной строки, Shift+S — выбор спринта (DOSKA-46);
         // на странице задачи — её собственные кнопки.
-        const row = cur >= 0 ? document.querySelector(".kb-cur") : document.querySelector("#main .card-head.big");
+        const row = cur >= 0 ? document.querySelector(".kb-cur") : document.querySelector("#main .card-head.big, #main .yt-ihead");
         if (!row) return;
         e.preventDefault();
         document.dispatchEvent(new CustomEvent("tb:sprint", { detail: { row, choose: e.shiftKey } }));

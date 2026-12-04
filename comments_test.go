@@ -110,7 +110,7 @@ func TestCommentsOverHTTP(t *testing.T) {
 	}
 	// Страница задачи: пометка, история, кнопки, экранирование.
 	_, page := do(t, "GET", fmt.Sprintf("%s/t/%d", srv.URL, id), "", withCk(ck))
-	for _, want := range []string{"Комментарий удалён", "история: 2", `data-comment-edit="` + fmt.Sprint(own.ID), "&lt;script&gt;"} {
+	for _, want := range []string{"Comment deleted", "history: 2", `data-comment-edit="` + fmt.Sprint(own.ID), "&lt;script&gt;"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("страница задачи: нет %q", want)
 		}

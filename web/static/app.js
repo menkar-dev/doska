@@ -36,6 +36,10 @@
     return data;
   }
 
+  // hooks — { save(): state, restore(state) } страниц со своим состоянием
+  // поверх серверной разметки (issue.js); refresh зовёт их вокруг подмены #main.
+  const hooks = [];
+
   // refresh перечитывает текущую страницу и подменяет #main.
   async function refresh() {
     const r = await fetch(location.href, { cache: "no-store" });
@@ -48,8 +52,12 @@
     const typed = dirtyFields();
     const board = main.querySelector(".board");
     const left = board ? board.scrollLeft : 0, top = board ? board.scrollTop : 0;
+    // Страница может держать то, что живёт поверх отрисованного сервером
+    // (правка на месте на странице задачи): снять до подмены, вернуть после.
+    const kept = hooks.map((h) => h.save());
     main.innerHTML = fresh.innerHTML;
     snapshot(main);
+    hooks.forEach((h, i) => h.restore(kept[i]));
     // Доска — свой контейнер прокрутки (вбок и вниз): без этого обновление
     // возвращало её к первой колонке и первой карточке.
     const nb = (left || top) && main.querySelector(".board");
@@ -258,6 +266,7 @@
     const a = document.activeElement;
     if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|hidden)$/.test(a.type)))) return true;
     if (a && a.tagName === "SELECT" && isDirty(a)) return true;
+    if (main.querySelector(".yt-pop, [data-editing]")) return true; // выбор поля или правка на месте (страница задачи)
     if (main.querySelector("details.edit[open]")) return true;
     if (main.querySelector("input.pick:checked")) return true;
     return dirtyFields().length > 0; // в какой-то форме набрано и не сохранено
@@ -888,6 +897,10 @@
       }), "Изменено: " + ids.length);
     }
   });
+
+  // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
+  // индикатор и перечитывание, то же правило про несохранённый ввод.
+  window.TB = { api, run, refresh, say, withLabels, owner: OWNER, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

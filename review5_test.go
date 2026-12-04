@@ -308,7 +308,7 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 		t.Fatalf("повторное стирание: %d", resp.StatusCode)
 	}
 	_, page := do(t, "GET", fmt.Sprintf("%s/t/%d", srv.URL, id), "", withCk(ck))
-	if !strings.Contains(page, "текст стёрт владельцем") || strings.Contains(page, "data-history-purge") {
+	if !strings.Contains(page, "text erased by the owner") || strings.Contains(page, "data-history-purge") {
 		t.Fatal("страница после стирания")
 	}
 	// Удаление проекта уносит историю каскадом — триггер этому не мешает.

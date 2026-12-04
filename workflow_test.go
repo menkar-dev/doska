@@ -591,8 +591,11 @@ func TestUIOffersOnlyAllowed(t *testing.T) {
 	id := mk(t, s, "строгая", inStrict)
 	setStatus(t, s, id, "doing")
 	page := string(call(t, srv, "GET", "/t/"+itoa(id), nil, 200))
-	if !strings.Contains(page, `data-set-status="review"`) || strings.Contains(page, `data-set-status="shipped"`) ||
-		strings.Contains(page, `data-set-status="new"`) {
+	// Выбор статуса в панели полей (DOSKA-54): пункты лежат в строке поля State.
+	page = page[strings.Index(page, `data-field="status"`):]
+	page = page[:strings.Index(page, `data-field="priority"`)]
+	if !strings.Contains(page, `data-value="review"`) || strings.Contains(page, `data-value="shipped"`) ||
+		strings.Contains(page, `data-value="new"`) {
 		t.Fatal("страница задачи предлагает лишние переходы")
 	}
 	board := string(call(t, srv, "GET", "/?project=strict", nil, 200))

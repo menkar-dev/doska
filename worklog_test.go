@@ -155,7 +155,7 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 	call(t, srv, "DELETE", "/api/worklog/99999?author=владелец", nil, 404)
 
 	page := string(call(t, srv, "GET", "/t/INF-1", nil, 200))
-	for _, want := range []string{"Учёт времени", `data-form="worklog"`, "потрачено 1 ч", "старт", `name="remaining_hours"`} {
+	for _, want := range []string{"Spent time", `data-form="worklog"`, "<b>1h</b>", "старт", `name="remaining_hours"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("страница задачи: нет %q", want)
 		}

@@ -97,9 +97,10 @@ func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	}
 	id := mk(t, st, "задача", func(n *NewTask) { n.Project = "infra"; n.Priority = "P1" })
 	_, page = do(t, "GET", fmt.Sprintf("%s/t/%d", srv.URL, id), "", withCk(ck))
-	head := page[strings.Index(page, `class="card-head big"`):]
-	head = head[:strings.Index(head, "</div>")]
-	if !strings.Contains(head, fmt.Sprintf(`data-priority-of="%d"`, id)) || !strings.Contains(head, "<option selected>P1</option>") {
-		t.Fatal("приоритета нет в шапке задачи")
+	// С DOSKA-54 приоритет — поле панели справа: значение и выбор на месте.
+	head := page[strings.Index(page, `data-field="priority"`):]
+	head = head[:strings.Index(head, `data-field="assignee"`)]
+	if !strings.Contains(head, `<span class="prio p1">P1</span> High`) || !strings.Contains(head, `data-value="P1" data-label="P1" aria-selected="true"`) {
+		t.Fatal("приоритета нет в панели полей задачи")
 	}
 }

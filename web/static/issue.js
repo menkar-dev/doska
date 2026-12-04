@@ -1,0 +1,391 @@
+// Страница задачи в духе YouTrack: панель полей справа (DOSKA-54).
+// Каждое поле правится на месте: щелчок, Enter или пробел на строке открывает
+// выбор; выбранное уходит обычным PATCH /api/tasks/{id} с if_updated_at — те же
+// проверки, что у REST и MCP, и тот же отказ 409, если задачу успели поменять.
+// Пункты выбора отрисовал сервер (<template> в строке поля), скрипт их только
+// показывает, фильтрует и отправляет значение.
+(() => {
+  "use strict";
+  const TB = window.TB;
+  const main = document.getElementById("main");
+  if (!TB || !main) return;
+
+  const issue = () => main.querySelector("article.yt-issue");
+  const taskID = () => { const a = issue(); return a ? a.dataset.task : ""; };
+  const updatedAt = () => { const a = issue(); return a ? a.dataset.updated : ""; };
+
+  // ---------- сохранение ----------
+
+  // patch отправляет правку полей задачи. 409 (задачу поменяли после того, как
+  // страница её показала) — сообщение и перечитывание: в выборе поля нечего
+  // терять, а без свежей страницы следующий выбор упрётся в тот же 409.
+  function patch(body, ok, field) {
+    body.author = TB.owner;
+    body.if_updated_at = updatedAt();
+    const row = field && fieldRow(field);
+    if (row) row.classList.add("saving");
+    const p = TB.api("PATCH", "/api/tasks/" + taskID(), body).catch((e) => {
+      if (e.status === 409) {
+        e.message = "Not saved: " + e.message;
+        TB.refresh();
+      }
+      throw e;
+    });
+    return TB.run(p, ok).then(() => {
+      const again = field && fieldRow(field); // строка уже новая: #main перечитан
+      if (again && wantFocus) again.focus({ preventScroll: true });
+      wantFocus = false;
+    });
+  }
+  let wantFocus = false;
+
+  const fieldRow = (name) => main.querySelector('.yt-fields .fr[data-field="' + name + '"]');
+
+  // Спринт — отдельным выбором: DOSKA-46 вводит на сервере правило «в спринт —
+  // значит из бэклога в To Do». Пока это обычное поле PATCH sprint; когда
+  // появится свой эндпоинт, меняется только эта функция.
+  const sprintControl = {
+    move(value, label) {
+      return patch({ sprint: value }, value ? "Moved to " + label : "Removed from sprint", "sprint");
+    },
+  };
+
+  // ---------- всплывающий выбор ----------
+
+  let pop = null; // { row, el, kind, field, start }
+
+  function closePop(focusRow) {
+    if (!pop) return;
+    const { row, el } = pop;
+    pop = null;
+    el.remove();
+    row.classList.remove("open");
+    row.setAttribute("aria-expanded", "false");
+    if (focusRow && row.isConnected) row.focus({ preventScroll: true });
+  }
+
+  function hint(parts) {
+    const pf = document.createElement("div");
+    pf.className = "pf";
+    for (const t of parts) {
+      const s = document.createElement("span");
+      s.textContent = t;
+      pf.append(s);
+    }
+    return pf;
+  }
+
+  function openPop(row) {
+    if (pop && pop.row === row) { closePop(true); return; }
+    closePop(false);
+    const kind = row.dataset.kind;
+    const tpl = row.querySelector("template");
+    const el = document.createElement("div");
+    el.className = "yt-pop";
+    const label = row.querySelector(".k").textContent;
+    el.setAttribute("aria-label", label);
+    const state = { row, el, kind, field: row.dataset.field };
+    if (kind === "list" || kind === "multi") {
+      const list = document.createElement("div");
+      list.className = "opts";
+      list.setAttribute("role", "listbox");
+      list.setAttribute("aria-label", label);
+      if (kind === "multi") list.setAttribute("aria-multiselectable", "true");
+      if (tpl) list.append(tpl.content.cloneNode(true));
+      list.querySelectorAll(".opt").forEach((o, i) => { o.id = "yt-opt-" + i; o.tabIndex = -1; });
+      if (row.hasAttribute("data-search")) {
+        const q = document.createElement("input");
+        q.className = "q";
+        q.type = "text";
+        q.autocomplete = "off";
+        q.placeholder = row.dataset.free ? "Filter or type a new value" : "Filter";
+        q.setAttribute("role", "combobox");
+        q.setAttribute("aria-expanded", "true");
+        q.setAttribute("aria-label", "Filter " + label);
+        q.addEventListener("input", () => filter(state));
+        el.append(q);
+        state.q = q;
+      }
+      el.append(list);
+      state.list = list;
+      state.start = selected(state).join("\u0000");
+      el.append(hint(kind === "multi" ? ["↑↓ choose", "Enter toggle", "click outside to apply", "Esc cancel"] : ["↑↓ choose", "Enter apply", "Esc close"]));
+    } else if (kind === "input") {
+      el.setAttribute("role", "dialog");
+      const box = document.createElement("div");
+      box.className = "yt-in";
+      const inp = document.createElement("input");
+      inp.type = row.dataset.input === "date" ? "date" : "text";
+      if (row.dataset.input === "hours") { inp.inputMode = "decimal"; inp.placeholder = row.dataset.placeholder || "e.g. 4 or 1.5"; }
+      inp.value = row.dataset.current || "";
+      inp.setAttribute("aria-label", label);
+      inp.autocomplete = "off";
+      const acts = document.createElement("div");
+      acts.className = "acts";
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "primary";
+      save.textContent = "Save";
+      save.addEventListener("click", () => applyInput(state));
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.textContent = "Clear";
+      clear.addEventListener("click", () => { inp.value = ""; applyInput(state); });
+      acts.append(save, clear);
+      box.append(inp, acts);
+      el.append(box, hint(["Enter save", "Esc cancel"]));
+      state.input = inp;
+    } else if (kind === "worklog") {
+      el.setAttribute("role", "dialog");
+      if (tpl) el.append(tpl.content.cloneNode(true));
+    } else {
+      return;
+    }
+    row.append(el);
+    row.classList.add("open");
+    row.setAttribute("aria-expanded", "true");
+    pop = state;
+    if (state.list) {
+      filter(state);
+      const sel = state.list.querySelector('.opt[aria-selected="true"]:not([hidden])');
+      setCur(state, sel || visibleOpts(state)[0]);
+    }
+    const first = state.q || state.input || el.querySelector("input, button") || (state.cur || null);
+    if (first) first.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "nearest" });
+  }
+
+  const visibleOpts = (st) => [...st.list.querySelectorAll(".opt")].filter((o) => !o.hidden && o.getAttribute("aria-disabled") !== "true");
+
+  function setCur(st, opt) {
+    st.list.querySelectorAll(".opt.cur").forEach((o) => o.classList.remove("cur"));
+    st.cur = opt || null;
+    if (!opt) { if (st.q) st.q.removeAttribute("aria-activedescendant"); return; }
+    opt.classList.add("cur");
+    if (st.q) st.q.setAttribute("aria-activedescendant", opt.id);
+    opt.scrollIntoView({ block: "nearest" });
+  }
+
+  // filter прячет пункты, где нет набранного, и предлагает набранное как
+  // новое значение (исполнитель, родитель по ключу, новая метка).
+  function filter(st) {
+    const q = st.q ? st.q.value.trim() : "";
+    const ql = q.toLowerCase();
+    let exact = false;
+    for (const o of st.list.querySelectorAll(".opt:not(.free)")) {
+      const text = ((o.dataset.label || "") + " " + o.textContent).toLowerCase();
+      o.hidden = ql !== "" && !text.includes(ql);
+      if ((o.dataset.value || "").toLowerCase() === ql || (o.dataset.label || "").toLowerCase() === ql) exact = true;
+    }
+    for (const g of st.list.querySelectorAll(".grp")) {
+      let n = g.nextElementSibling, any = false;
+      while (n && !n.classList.contains("grp")) { if (n.classList.contains("opt") && !n.hidden) any = true; n = n.nextElementSibling; }
+      g.hidden = !any;
+    }
+    let free = st.list.querySelector(".opt.free");
+    const tpl = st.row.dataset.free;
+    if (tpl && q && !exact) {
+      if (!free) {
+        free = document.createElement("div");
+        free.className = "opt free";
+        free.setAttribute("role", "option");
+        free.id = "yt-opt-free";
+        free.tabIndex = -1;
+        st.list.prepend(free);
+      }
+      free.dataset.value = q;
+      free.dataset.label = q;
+      free.textContent = tpl.replace("%s", q);
+    } else if (free) {
+      free.remove();
+    }
+    if (!st.cur || st.cur.hidden || !st.cur.isConnected) setCur(st, (ql && free) || visibleOpts(st)[0]);
+  }
+
+  // selected — отмеченные значения (для меток — все, для списка — одно).
+  const selected = (st) => [...st.list.querySelectorAll('.opt[aria-selected="true"]')].map((o) => o.dataset.value);
+
+  function choose(st, opt) {
+    if (!opt || opt.getAttribute("aria-disabled") === "true") return;
+    if (st.kind === "multi") {
+      const on = opt.getAttribute("aria-selected") === "true";
+      if (opt.classList.contains("free")) {
+        // Новая метка: заводится только явным выбором этого пункта.
+        const made = document.createElement("div");
+        made.className = "opt";
+        made.setAttribute("role", "option");
+        made.dataset.value = opt.dataset.value;
+        made.dataset.label = opt.dataset.value;
+        made.dataset.created = "1";
+        made.id = "yt-opt-new-" + st.list.children.length;
+        made.tabIndex = -1;
+        made.setAttribute("aria-selected", "true");
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = "#" + opt.dataset.value;
+        made.append(tag);
+        opt.replaceWith(made);
+        if (st.q) { st.q.value = ""; filter(st); }
+        setCur(st, made);
+        return;
+      }
+      opt.setAttribute("aria-selected", on ? "false" : "true");
+      return;
+    }
+    if (opt.getAttribute("aria-selected") === "true") { closePop(true); return; }
+    const value = opt.dataset.value;
+    const name = (opt.dataset.label || opt.textContent).trim();
+    const label = st.row.querySelector(".k").textContent;
+    const body = {};
+    let ok = label + ": " + name;
+    switch (st.field) {
+      case "status": {
+        const cat = opt.dataset.category;
+        if (cat === "waiting" || cat === "cancelled") {
+          const why = prompt(cat === "waiting" ? "Why is it waiting? (" + name + ")" : "Why is it cancelled?");
+          if (why === null) return;
+          if (why.trim()) body.comment = why.trim();
+        }
+        break;
+      }
+      case "project":
+        if (!confirm("Move the issue to project «" + name + "»? It gets a new key; sprint and fix version are cleared.")) return;
+        break;
+      case "sprint":
+        wantFocus = true;
+        closePop(false);
+        sprintControl.move(value, name);
+        return;
+      case "assignee":
+        if (!value) ok = "Unassigned";
+        break;
+    }
+    body[st.field] = value;
+    wantFocus = true;
+    closePop(false);
+    patch(body, ok, st.field);
+  }
+
+  // applyMulti — метки уходят одной правкой, когда выбор закрывают.
+  function applyMulti(st) {
+    const now = selected(st);
+    if (now.join("\u0000") === st.start) { closePop(true); return; }
+    const created = st.list.querySelector('.opt[data-created="1"][aria-selected="true"]') !== null;
+    const body = { tags: now };
+    if (created) body.create_labels = true;
+    wantFocus = true;
+    closePop(false);
+    patch(body, now.length ? "Labels: " + now.join(", ") : "Labels cleared", st.field);
+  }
+
+  function applyInput(st) {
+    const v = st.input.value.trim();
+    if (v === (st.row.dataset.current || "")) { closePop(true); return; }
+    const label = st.row.querySelector(".k").textContent;
+    const body = {};
+    body[st.field] = v;
+    wantFocus = true;
+    closePop(false);
+    patch(body, v ? label + ": " + v : label + " cleared", st.field);
+  }
+
+  // Открыть: щелчок по строке поля (но не по ссылке или кнопке в ней).
+  main.addEventListener("click", (e) => {
+    if (pop && e.target.closest(".yt-pop")) {
+      const opt = e.target.closest(".yt-pop .opt");
+      if (opt && pop.list) { e.preventDefault(); choose(pop, opt); }
+      return;
+    }
+    const row = e.target.closest(".yt-fields .fr[tabindex]");
+    if (!row || e.target.closest("a, button, input")) return;
+    openPop(row);
+  });
+
+  // Закрыть: щелчок мимо. Метки и поля ввода при этом применяются (как в YouTrack).
+  document.addEventListener("mousedown", (e) => {
+    if (!pop || pop.el.contains(e.target) || pop.row.contains(e.target)) return;
+    if (pop.kind === "multi") applyMulti(pop);
+    else if (pop.kind === "input") applyInput(pop);
+    else closePop(false);
+  }, true);
+
+  main.addEventListener("keydown", (e) => {
+    const row = e.target.closest && e.target.closest(".yt-fields .fr[tabindex]");
+    if (!row) return;
+    if (!pop || pop.row !== row) {
+      if (e.target === row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openPop(row); }
+      return;
+    }
+    const st = pop;
+    // Внутри выбора одиночные клавиши — его, а не горячие клавиши страницы (j, k, e…).
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closePop(true);
+      return;
+    }
+    if (st.kind === "input") {
+      if (e.key === "Enter") { e.preventDefault(); applyInput(st); }
+      return;
+    }
+    if (!st.list) return; // форма списания: Enter отправляет её саму
+    const opts = visibleOpts(st);
+    const i = opts.indexOf(st.cur);
+    switch (e.key) {
+      case "ArrowDown": e.preventDefault(); setCur(st, opts[Math.min(opts.length - 1, i + 1)] || opts[0]); return;
+      case "ArrowUp": e.preventDefault(); setCur(st, opts[Math.max(0, i - 1)] || opts[0]); return;
+      case "Home": if (e.target !== st.q) { e.preventDefault(); setCur(st, opts[0]); } return;
+      case "End": if (e.target !== st.q) { e.preventDefault(); setCur(st, opts[opts.length - 1]); } return;
+      case "Enter": e.preventDefault(); choose(st, st.cur); return;
+      case "Tab": if (st.kind === "multi") applyMulti(st); else closePop(false); return;
+      case " ": if (e.target !== st.q && st.cur) { e.preventDefault(); choose(st, st.cur); } return;
+    }
+  });
+
+  // ---------- вложения: вставка картинки ----------
+
+  // upload прикладывает файл к задаче; имя — в X-Filename (чужой сайт без
+  // разрешения такой заголовок не пошлёт). Возвращает описание вложения.
+  async function upload(file, name) {
+    const res = await fetch("/api/tasks/" + taskID() + "/attachments?" + new URLSearchParams({ author: TB.owner }), {
+      method: "POST", body: file, credentials: "same-origin",
+      headers: { "X-Filename": encodeURIComponent(name), "Content-Type": file.type || "application/octet-stream" },
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) { /* тело без JSON */ }
+    if (!res.ok) throw new Error("«" + name + "»: " + (data.error || res.status));
+    return data;
+  }
+
+  // pastedName — у картинки из буфера имени нет («image.png»): даём со временем.
+  function pastedName(file) {
+    const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    return "pasted-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + "." + ext;
+  }
+
+  const imagesOf = (e) => [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => /^image\//.test(f.type));
+
+  // Картинка, вставленная не в поле ввода, — новое вложение задачи.
+  document.addEventListener("paste", (e) => {
+    const a = issue();
+    if (!a || a.hasAttribute("data-readonly")) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const files = imagesOf(e);
+    if (!files.length) return;
+    e.preventDefault();
+    (async () => {
+      let n = 0;
+      try {
+        for (const f of files) { await upload(f, pastedName(f)); n++; }
+        TB.say("Attached: " + n);
+      } catch (err) {
+        TB.say((n ? "Attached " + n + ", then: " : "") + err.message, true);
+      }
+      TB.refresh();
+    })();
+  });
+
+  window.TBIssue = { patch, upload, pastedName, imagesOf, updatedAt, taskID, closePop };
+})();
