@@ -105,7 +105,7 @@ func derefInt(p *int) int {
 }
 
 // jsAlways — группы ключей, нужные каждой странице: общий app.js и клавиши (keys.js).
-var jsAlways = []string{"js.app.", "js.keys.", "js.go.", "js.help.", "js.jqlsuggest."}
+var jsAlways = []string{"js.app.", "js.keys.", "js.go.", "js.help.", "js.jqlsuggest.", "js.command."}
 
 // jsGroups — префиксы ключей страницы: общие плюс по одному на подключённый скрипт
 // («/static/plan.js» — js.plan.). Так страница не тащит в data-i18n сообщения чужих экранов.

@@ -84,6 +84,7 @@
   {{if .Sel}}<button type="button" class="yt-btn" data-plan-bulk-add data-side="backlog">{{tr "pl.add_to" .Sel.Name}} <span class="yt-kbd">A</span></button>
   <button type="button" class="yt-btn" data-sprint-pick="plan-bulk" data-side="backlog" aria-haspopup="listbox" aria-expanded="false">{{tr "pl.add_to_sprint"}} <span class="yt-kbd">Shift A</span></button>
   <button type="button" class="yt-btn" data-plan-bulk-remove data-side="sprint">{{tr "pl.remove"}} <span class="yt-kbd">Del</span></button>{{end}}
+  <button type="button" class="yt-btn" data-command-open title="{{tr "cmd.open_hint"}}">{{tr "cmd.open"}} <span class="yt-kbd">Ctrl Alt J</span></button>
   <button type="button" class="yt-btn" data-plan-clear>{{tr "brd.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>
 {{end}}
