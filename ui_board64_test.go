@@ -42,8 +42,16 @@ func TestBrowserBoardDensityCollapseDOSKA64(t *testing.T) {
 		u.open("/?project=den&sprint=")
 		u.wait("размер L после перезагрузки", `document.querySelector(".board").classList.contains("l")`)
 
-		// Свёрнутая колонка: узкая полоса с вертикальной подписью и числом.
+		// Нажатие на сам заголовок колонку не сворачивает: сворачивает только кнопка «‹» (владелец 04.12 — Testing
+		// с четырьмя карточками свернулась от случайного клика по названию).
 		u.clickJS(`.colh[data-col="review"] .colh-t`)
+		var title bool
+		u.js(`document.querySelector('.colh[data-col="review"]').classList.contains("collapsed")`, &title)
+		if title {
+			u.Errorf("клик по названию свернул колонку")
+		}
+		// Свёрнутая колонка: узкая полоса с вертикальной подписью и числом.
+		u.clickJS(`.colh[data-col="review"] .cc`)
 		u.wait("колонка свёрнута", `document.querySelector('.colh[data-col="review"]').classList.contains("collapsed")`)
 		var m struct {
 			W      float64

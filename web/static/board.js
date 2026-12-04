@@ -64,7 +64,7 @@
     for (const h of heads) {
       const c = off.has(h.dataset.col);
       h.classList.toggle("collapsed", c);
-      const t = h.querySelector(".colh-t");
+      const t = h.querySelector(".cc");
       if (t) t.setAttribute("aria-expanded", c ? "false" : "true");
     }
     for (const c of b.querySelectorAll(".col")) c.classList.toggle("collapsed", off.has(c.dataset.col));
