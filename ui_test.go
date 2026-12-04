@@ -92,7 +92,7 @@ func TestBrowserCreateTask(t *testing.T) {
 		u.setValue(f+"select[name=priority]", "P1")
 		u.setValue(f+"select[name=estimate]", "3")
 		u.click(f + "button")
-		u.waitToast("Создана", false)
+		u.waitToast("Created", false)
 		u.wait("заголовок очищен", `document.querySelector(`+jsq(f+"input[name=title]")+`).value === ""`)
 
 		var list struct{ Tasks []Task }
@@ -889,7 +889,7 @@ func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
 		u.click("details.quick > summary")
 		u.fill("details.quick input[name=title]", "Из быстрой формы")
 		u.click("details.quick form button")
-		u.waitToast("Создана", false)
+		u.waitToast("Created", false)
 		u.wait("заголовок очищен", `document.querySelector("details.quick input[name=title]").value === ""`)
 		u.js(`document.activeElement && document.activeElement.blur()`, nil)
 		u.click("details.quick > summary") // свернуть: пустая форма больше не нужна

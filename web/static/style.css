@@ -862,7 +862,10 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .combo [role=option] small { color: var(--muted); white-space: nowrap; }
 .combo [role=option][aria-selected=true], .combo [role=option]:hover { background: var(--hl); }
 .combo .combo-empty { padding: 6px 8px; color: var(--muted); }
-#toast.has-undo { pointer-events: auto; }
+#toast.has-undo, #toast.has-link { pointer-events: auto; }
+#toast a { color: inherit; text-decoration: underline; font-weight: 700; }
+.just-created { animation: just-created 4s ease-out; }
+@keyframes just-created { 0%, 60% { box-shadow: inset 0 0 0 2px var(--focus); background: color-mix(in srgb, var(--focus) 16%, var(--panel)); } 100% { box-shadow: none; } }
 #toast .toast-undo { margin-left: 8px; min-height: 0; padding: 1px 10px; background: transparent; color: inherit; border-color: currentColor; }
 
 /* Правка на месте: заголовок, описание, ссылки (DOSKA-55). */

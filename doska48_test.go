@@ -156,3 +156,23 @@ func TestPlanRESTAndMCP(t *testing.T) {
 		t.Fatalf("get_sprint: %s", txt)
 	}
 }
+
+// DOSKA-61: без поля sprint задача идёт в общий Backlog (REST и MCP); спринт — только явным выбором, и тогда To Do.
+func TestCreateDefaultsToBacklog(t *testing.T) {
+	s, cur, _, _ := d46Store(t)
+	srv := d48Server(t, s)
+	var tk Task
+	must(t, json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Без спринта", "project": "doska"}, 201), &tk))
+	if tk.SprintID != nil || tk.Category != "backlog" {
+		t.Fatalf("REST: %+v", tk)
+	}
+	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
+		"title": "Из MCP", "project": "doska", "author": "claude-test"}}))
+	if isErr || strings.Contains(txt, `"sprint"`) || !strings.Contains(txt, `"status": "backlog"`) {
+		t.Fatalf("MCP: %s", txt)
+	}
+	must(t, json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "В спринт", "project": "doska", "sprint": "current"}, 201), &tk))
+	if tk.SprintID == nil || *tk.SprintID != cur.ID || tk.Status != "ready" {
+		t.Fatalf("явный спринт: %+v", tk)
+	}
+}
