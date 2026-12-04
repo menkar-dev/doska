@@ -102,7 +102,7 @@
 
 <section class="sprint-backlog">
   <h2>Backlog <small class="muted">— открытые задачи вне спринтов, в порядке ранга</small></h2>
-  {{if and .Backlog (not .Quick)}}<p class="hint small" data-no-sprint-hint>No open sprint to add these tasks to. Create one with «Запланировать спринт» above, then pick it here.</p>{{end}}
+  {{if and .Backlog (not .Quick)}}<p class="hint small" data-no-sprint-hint>No open sprint to add these tasks to. Plan one with the form above, then pick it here.</p>{{end}}
   <ul>
   {{range .Backlog}}
     <li class="srow">
