@@ -423,6 +423,7 @@ docker compose down               # остановить (данные оста�
 | GET | `/api/roadmap?project=&closed=1` | роадмап эпиков: начало, конец, откуда взяты, прогресс, просрочка |
 | GET | `/api/activity?project=&author=&kind=&before=&limit=` | лента активности; следующая страница — `before=next_before` |
 | GET | `/api/search?jql=&filter=&limit=&archived_projects=` | поиск запросом или сохранённым фильтром; `jql=` годится и в `/api/tasks` |
+| GET | `/api/jql/suggest?q=&pos=` | подсказка JQL на позиции курсора `pos` (в символах, с нуля; без него — в конце): `context` (field, operator, value, keyword, order, none), `items` ≤ 20 — `text`, `insert`, `kind`, `category`, `count`, `hint`, `from`/`to` (что заменить), у статуса последний пункт `category = active`; `error{pos,message}` — разбор всего запроса (`pos` с единицы). Значения — статусы процессов, проекты, метки, исполнители, спринты, релизы, типы, приоритеты. Разбор и фильтр — на сервере (`jql_suggest.go`), клиент только подставляет `insert` на `[from, to)` |
 | GET/POST | `/api/filters` | сохранённые фильтры / сохранить `{"name","jql"}` |
 | GET/PATCH/DELETE | `/api/filters/{id}` | фильтр (номер или имя) / изменить / удалить (`?author=`; по токену — только свой) |
 | GET | `/api/reports/burndown?sprint=` | burndown: спринт номером, именем или `active` (пусто — идущий) |

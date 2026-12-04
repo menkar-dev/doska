@@ -8,6 +8,7 @@ import (
 // REST поиска и сохранённых фильтров.
 func (a *app) routesSearch(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/search", a.apiSearch)
+	mux.HandleFunc("GET /api/jql/suggest", a.apiJQLSuggest)
 	mux.HandleFunc("GET /api/filters", a.apiFilters)
 	mux.HandleFunc("POST /api/filters", a.apiFilterCreate)
 	mux.HandleFunc("GET /api/filters/{id}", a.apiFilterGet)
@@ -70,4 +71,21 @@ func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	err = a.store.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"), authOf(r) != viaBearer)
 	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+}
+
+// GET /api/jql/suggest?q=&pos= — подсказки к запросу на позиции курсора (jql_suggest.go).
+// pos — в символах, с нуля; без него курсор в конце запроса.
+func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	pos := -1
+	if v := q.Get("pos"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			writeErr(w, invalid("pos: неотрицательное число символов, а не %q", v))
+			return
+		}
+		pos = n
+	}
+	res, err := a.store.JQLSuggest(r.Context(), q.Get("q"), pos)
+	reply(w, http.StatusOK, res, err)
 }
