@@ -976,6 +976,9 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 				return nil, err
 			}
 			if n == 0 {
+				if strings.EqualFold(st, "blocked") {
+					return nil, invalid("статуса blocked больше нет (DOSKA-60): заблокированные — JQL is: blocked или blocked=true, на доске фильтр Blocked")
+				}
 				return nil, invalid("статуса %q нет ни в одном процессе (смотри list_statuses / GET /api/statuses)", st)
 			}
 		}

@@ -709,42 +709,62 @@ func dropBlockedStatus(tx *sql.Tx) error {
 		return
 	}
 	for _, w := range wfs {
-		toSprint, sprintLabel, err1 := pick(w.id, "active")
-		toBacklog, backlogLabel, err2 := pick(w.id, "backlog")
-		if err1 != nil || err2 != nil {
-			return fmt.Errorf("процесс #%d: нет статуса категории active или backlog, куда перевести задачи из blocked", w.id)
-		}
-		trows, err := tx.Query(`SELECT t.id, t.sprint IS NOT NULL FROM tasks t JOIN task_state st ON st.task_id = t.id
-			WHERE st.workflow_id = ? AND t.status = 'blocked'`, w.id)
+		// Целевых статусов может не быть: редактор процесса требует backlog, но не active
+		// (review r6, S6). Миграция падает, только если задаче правда некуда идти.
+		toSprint, sprintLabel, errA := pick(w.id, "active")
+		toBacklog, backlogLabel, errB := pick(w.id, "backlog")
+		trows, err := tx.Query(`SELECT t.id, t.sprint IS NOT NULL, COALESCE(p.prefix || '-' || t.seq, '#' || t.id)
+			FROM tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN projects p ON p.key = t.project
+			WHERE st.workflow_id = ? AND t.status = 'blocked' ORDER BY t.id`, w.id)
 		if err != nil {
 			return err
 		}
 		type tk struct {
 			id       int64
 			inSprint bool
+			key      string
 		}
 		var ts []tk
 		for trows.Next() {
 			var x tk
-			if err := trows.Scan(&x.id, &x.inSprint); err != nil {
+			if err := trows.Scan(&x.id, &x.inSprint, &x.key); err != nil {
 				trows.Close()
 				return err
 			}
 			ts = append(ts, x)
 		}
 		trows.Close()
+		var keys []string
 		for _, x := range ts {
-			key, label := toBacklog, backlogLabel
-			if x.inSprint {
+			key, label, leave := toBacklog, backlogLabel, false
+			switch {
+			case x.inSprint && errA == nil:
 				key, label = toSprint, sprintLabel
+			case x.inSprint && errB == nil:
+				leave = true // в процессе нет active: из спринта в бэклог, как и требует правило «статус ⇔ спринт»
+			case errB == nil:
+			case errA == nil:
+				key, label = toSprint, sprintLabel
+			default:
+				return fmt.Errorf("процесс #%d: нет статуса категории active или backlog, куда перевести %s из blocked", w.id, x.key)
+			}
+			if leave {
+				if _, err := tx.Exec(`UPDATE tasks SET sprint = NULL WHERE id = ?`, x.id); err != nil {
+					return err
+				}
 			}
 			if _, err := tx.Exec(`UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?`, key, at, x.id); err != nil {
 				return err
 			}
+			note := ""
+			if leave {
+				note = "; в процессе нет статуса «в работе», задача вынута из спринта"
+			}
 			if _, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'event', 'taskboard', ?, ?)`,
-				x.id, fmt.Sprintf("Статус «%s» → «%s»: статус Blocked убран из процессов (DOSKA-60); блокировку показывает маркер по связи blocked_by", w.label, label), at); err != nil {
+				x.id, fmt.Sprintf("Статус «%s» → «%s»: статус Blocked убран из процессов (DOSKA-60); блокировку показывает маркер по связи blocked_by%s", w.label, label, note), at); err != nil {
 				return err
 			}
+			keys = append(keys, x.key)
 		}
 		if _, err := tx.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = ? AND (from_key = 'blocked' OR to_key = 'blocked')`, w.id); err != nil {
 			return err
@@ -752,8 +772,11 @@ func dropBlockedStatus(tx *sql.Tx) error {
 		if _, err := tx.Exec(`DELETE FROM workflow_statuses WHERE workflow_id = ? AND key = 'blocked'`, w.id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO audit(at, author, subject, text) VALUES (?, 'миграция', ?, ?)`, at, fmt.Sprintf("workflow:%d", w.id),
-			fmt.Sprintf("Статус «%s» (blocked) убран из процесса, карточек переведено: %d (DOSKA-60)", w.label, len(ts))); err != nil {
+		text := fmt.Sprintf("Статус «%s» убран из процесса по ключу blocked (подпись и категория не важны; статус другого ключа с подписью Blocked остаётся), карточек переведено: %d (DOSKA-60)", w.label, len(ts))
+		if len(keys) > 0 {
+			text += ". Были в нём: " + strings.Join(keys, ", ") + " — блокировку теперь задаёт связь blocked_by, привяжите её заново, если она нужна"
+		}
+		if _, err := tx.Exec(`INSERT INTO audit(at, author, subject, text) VALUES (?, 'миграция', ?, ?)`, at, fmt.Sprintf("workflow:%d", w.id), text); err != nil {
 			return err
 		}
 	}
