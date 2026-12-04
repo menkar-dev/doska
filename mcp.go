@@ -396,6 +396,8 @@ var (
 	// вызывать без подтверждения.
 	readOnly = &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: falseP}
 	closedW  = &mcp.ToolAnnotations{DestructiveHint: falseP, OpenWorldHint: falseP}
+	// destructiveW — удаление: спринт исчезает безвозвратно.
+	destructiveW = &mcp.ToolAnnotations{DestructiveHint: func() *bool { b := true; return &b }(), OpenWorldHint: falseP}
 )
 
 // compact — короткая форма задачи для списков, чтобы не забивать контекст агента описаниями.
@@ -1109,21 +1111,34 @@ func newMCPServer(st *Store) *mcp.Server {
 
 	addTool(s, &mcp.Tool{
 		Name:        "delete_sprint",
-		Annotations: closedW,
+		Annotations: destructiveW,
 		Description: "Delete a planned sprint (a running one is completed, a closed one stays as history). Its issues go back to the backlog; " +
 			"if it has any, repeat the call with confirm=<their number> shown in the rejection.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in deleteSprintIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
+		// Удаляют только явно названный спринт: слова-ссылки (active/current/next) могут указать не туда.
+		switch strings.ToLower(strings.TrimSpace(in.Sprint)) {
+		case "active", "current", "next":
+			return nil, nil, invalid("delete_sprint takes a sprint number or its exact name, not %q", in.Sprint)
+		}
 		id, err := st.sprintRef(ctx, in.Sprint)
+		if err != nil {
+			return nil, nil, err
+		}
+		sp, err := st.Sprint(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		tasks, err := st.SprintTasks(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
 		if err := st.DeleteSprint(ctx, id, in.Confirm, in.Author); err != nil {
 			return nil, nil, err
 		}
-		return textResult(map[string]any{"deleted": id})
+		return textResult(map[string]any{"deleted": id, "name": sp.Name, "tasks_to_backlog": len(tasks)})
 	})
 
 	addTool(s, &mcp.Tool{
