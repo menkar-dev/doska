@@ -46,14 +46,12 @@ type dialect interface {
 // Features — маленький явный шов для возможностей, которые у бэкендов разные не фрагментом, а целиком:
 // другой текст SQL и другие аргументы. Сигнатуры — (sql, args): фрагмент встраивается в общий запрос
 // и пишется с ? (маркера pgNative у него нет; родной $n — только у запроса целиком). Растёт по
-// необходимости, пока в нём то, что уже различается: транзакция записи и условие текстового поиска.
+// необходимости, пока в нём то, что уже различается: транзакция записи.
 // Следующие — условие и порядок по кастомному полю (jsonb @> / json_extract), upsert, аналитика.
 // Обе реализации обязаны отвечать одинаково (сверка — DOSKA-130), но не обязаны быть одинаково быстрыми.
 type Features interface {
 	// beginWrite открывает транзакцию записи: писатели идут строго по одному.
 	beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error)
-	// textMatch — условие «col содержит v»; и col (в нижнем регистре), и v приходят в нижнем регистре.
-	textMatch(col, v string) (string, []any)
 }
 
 type sqliteDialect struct{}
@@ -65,9 +63,6 @@ func (sqliteDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error
 	return db.BeginTx(ctx, nil)
 }
 
-func (sqliteDialect) textMatch(col, v string) (string, []any) {
-	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
-}
 func (sqliteDialect) concatDistinct(expr string) string {
 	return "group_concat(DISTINCT " + expr + ")"
 }
@@ -79,13 +74,6 @@ type pgDialect struct{}
 
 func (pgDialect) name() string { return "postgres" }
 
-// LIKE по нижнему регистру, а не strpos: только LIKE/ILIKE умеют ходить в GIN-индекс pg_trgm
-// (миграция №3: tasks.search, ulower(title), ulower(description)). Регистр уже снят с обеих сторон, так что
-// ILIKE не нужен; шаблон короче трёх символов индекс не использует и идёт последовательным чтением —
-// ответ тот же. Строку ищет LIKE ... ESCAPE, как в SQLite: ответы побайтно одни.
-func (pgDialect) textMatch(col, v string) (string, []any) {
-	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
-}
 func (pgDialect) concatDistinct(expr string) string {
 	return "string_agg(DISTINCT " + expr + ", ',')"
 }

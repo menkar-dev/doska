@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +91,16 @@ func seedParity(t *testing.T, s *Store) {
 		n.Project, n.Parent, n.Points, n.Start, n.Due = "infra", ids["p"], ptrInt(2), "2026-12-04", "2026-12-18"
 	})
 	add("r", "Другая часть", func(n *NewTask) { n.Project, n.Parent, n.Points = "infra", ids["p"], ptrInt(3) })
+	add("s", "Выпущено в 0.9", pr("infra", "task", "P2"), func(n *NewTask) { n.FixVersion = "0.9" }, withStatus("done"))
+	add("t", "Запланировано", pr("infra", "task", "P2"), func(n *NewTask) { n.Sprint = "Спринт 2" })
+	// Закрытый спринт с одной задачей.
+	mkSprint(t, s, "infra", "Спринт 0", 0)
+	add("z", "Из старого спринта", pr("infra", "task", "P2"), func(n *NewTask) { n.Sprint = "Спринт 0" })
+	sp0 := mustVal(s.List(ctx, Filter{JQL: `sprint = "Спринт 0"`}))[0].SprintID
+	must(t, errOnly(s.StartSprint(ctx, *sp0, SprintInput{Author: "test"})))
+	setStatus(t, s, ids["z"], "done")
+	_, err = s.CompleteSprint(ctx, *sp0, CompleteInput{Author: "test"})
+	must(t, err)
 	// Движение по времени: закрытая, перенесённая, снятая оценка.
 	step(26 * time.Hour)
 	setStatus(t, s, ids["c"], "in_progress")
@@ -108,7 +119,8 @@ func seedParity(t *testing.T, s *Store) {
 	_, err = s.ReleaseVersion(ctx, v09.ID, ReleaseInput{Author: "test"})
 	must(t, err)
 	_ = v10
-	step(2 * time.Hour) // «сейчас» для запросов: 2026-12-07 ~12:00 UTC
+	step(3 * time.Hour)
+	ids["fresh"] = mk(t, s, "Свежая задача", pr("web", "task", "P2")) // создана «сейчас»: относительные даты (-90m, -30h, startOfWeek) не пусты
 }
 
 func keysOf(t *testing.T, s *Store, jql string) string {
@@ -219,7 +231,8 @@ func TestJQLParityTable(t *testing.T) {
 		`description ~ "ю-юю" ORDER BY key`,
 		`description !~ "превью" ORDER BY key`,
 		`text ~ "50%" ORDER BY key`,
-		`text ~ "и_и" ORDER BY key`,
+		`text ~ "а_и" ORDER BY key`,
+		`text ~ "аби" ORDER BY key`, // «_» в запросе не шаблон: пусто
 		`text ~ "\\" ORDER BY key`,
 		`text ~ "%" ORDER BY key`,
 		`text ~ "_" ORDER BY key`,
@@ -256,6 +269,11 @@ func TestJQLParityTable(t *testing.T) {
 		"created >= вчера",
 		"priority ~ x",
 	}
+	// Запросы, у которых пустой ответ задуман (на обоих бэкендах): остальные обязаны что-то находить.
+	wantEmpty := map[string]bool{
+		`text ~ "аби" ORDER BY key`:           true, // «_» и «%» экранируются, а не работают шаблоном
+		`title ~ "x' OR 1=1 --" ORDER BY key`: true, // значение — параметр, не SQL
+	}
 	errQuery := map[string]bool{"nofield = 1": true, "created >= вчера": true, "priority ~ x": true}
 	if len(queries) < 25 {
 		t.Fatal("мало запросов")
@@ -268,6 +286,11 @@ func TestJQLParityTable(t *testing.T) {
 		}
 		if a == "" {
 			empty++
+			if !wantEmpty[q] {
+				t.Errorf("запрос %q: пустой ответ, а таблица этого не обещает — сверка вхолостую", q)
+			}
+		} else if wantEmpty[q] {
+			t.Errorf("запрос %q: ждали пустой ответ, получили %s", q, a)
 		}
 		if strings.HasPrefix(a, "ОШИБКА") != errQuery[q] {
 			t.Errorf("запрос %q: ошибка там, где не ждали (или нет там, где ждали): %s", q, a)
@@ -281,10 +304,6 @@ func TestJQLParityTable(t *testing.T) {
 func TestPGParityReports(t *testing.T) {
 	lite, pg := parityStores(t, seedParity)
 	ctx := context.Background()
-	for _, s := range []*Store{lite, pg} { // закрытый спринт для velocity
-		sp := mustVal(s.CreateSprint(ctx, SprintInput{Name: ptr("Спринт 0"), StartDate: ptr("2026-11-01"), EndDate: ptr("2026-11-14"), Author: "test"}))
-		_ = sp
-	}
 	reports := map[string]func(*Store) (any, error){
 		"burndown-1": func(s *Store) (any, error) { return s.Burndown(ctx, 1) },
 		"flow-30":    func(s *Store) (any, error) { return s.Flow(ctx, "", 30, "tasks") },
@@ -326,7 +345,7 @@ func TestPGSearchTrigram(t *testing.T) {
 	}
 	mk(t, s, "Редкое слово ЩЕГОЛ в заголовке", func(n *NewTask) { n.Project = "infra"; n.Description = "ЁЖИКОВЫЙ хвост" })
 	for _, c := range []struct{ col, v string }{{"t.search", "щегол"}, {"ulower(t.title)", "щегол"}, {"ulower(t.description)", "ёжиков"}} {
-		cond, args := s.f.textMatch(c.col, c.v)
+		cond, args := textMatch(c.col, c.v)
 		plan := explainPG(t, s, `SELECT t.id FROM tasks t WHERE `+cond, args...)
 		if !strings.Contains(plan, "Bitmap Index Scan") || !strings.Contains(plan, "_trgm") {
 			t.Errorf("%s: поиск идёт мимо GIN:\n%s", c.col, plan)
@@ -360,28 +379,101 @@ func explainPG(t *testing.T, s *Store, q string, args ...any) string {
 	return b.String()
 }
 
-// TestPGUlowerCyrillicInCDatabase — база с локалью C: lower() кириллицу не понижает, миграция №3
-// подставляет ICU-вариант, и ulower отвечает, как Go strings.ToLower.
-func TestPGUlowerCyrillicInCDatabase(t *testing.T) {
+// pgCtypeProbe — база с заданной локалью: миграции накатываются, возвращается Store и сведения о
+// кириллице: что делает lower() базы, что отвечает ulower, сколько триграмм у «Жук» и ходит ли поиск в GIN.
+type ctypeProbe struct {
+	plainLower, ulower string
+	trigrams           int
+	usesGIN            bool
+}
+
+func probeDatabase(t *testing.T, with string) ctypeProbe {
+	t.Helper()
 	raw := pgAdminURL(t)
 	_, admin, err := pgTemplate(raw)
 	must(t, err)
 	name := pgRandName("tb_c_")
-	if _, err := admin.Exec(`CREATE DATABASE ` + name + ` TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C'`); err != nil {
-		t.Skipf("база с локалью C не создаётся: %v", err)
+	if _, err := admin.Exec(`CREATE DATABASE ` + name + ` TEMPLATE template0 ENCODING 'UTF8' ` + with); err != nil {
+		t.Skipf("база (%s) не создаётся: %v", with, err)
 	}
-	defer admin.Exec(`DROP DATABASE ` + name + ` WITH (FORCE)`)
-	var plain string
+	t.Cleanup(func() { admin.Exec(`DROP DATABASE ` + name + ` WITH (FORCE)`) })
 	url := pgDBURL(raw, name)
 	must(t, migratePG(context.Background(), url))
 	st, err := OpenPG(url, time.Hour)
 	must(t, err)
 	defer st.Close()
-	must(t, st.db.QueryRow(`SELECT lower('ЖУК')`).Scan(&plain))
-	t.Logf("lower('ЖУК') в базе C: %q", plain)
-	var got string
-	must(t, st.db.QueryRow(`SELECT ulower('ЖУК Ёё Zz')`).Scan(&got))
-	if want := strings.ToLower("ЖУК Ёё Zz"); got != want {
-		t.Errorf("ulower = %q, нужно %q (lower() базы C: %q)", got, want, plain)
+	var p ctypeProbe
+	must(t, st.db.QueryRow(`SELECT lower('ЖУК')`).Scan(&p.plainLower))
+	must(t, st.db.QueryRow(`SELECT ulower('ЖУК Ёё Zz')`).Scan(&p.ulower))
+	must(t, st.db.QueryRow(`SELECT cardinality(show_trgm('Жук'))`).Scan(&p.trigrams))
+	must(t, errOnly(st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"})))
+	for i := 0; i < 300; i++ {
+		mk(t, st, fmt.Sprintf("Задача %d про вложения", i), func(n *NewTask) { n.Project = "infra" })
+	}
+	cond, args := textMatch("t.search", "вложен")
+	p.usesGIN = strings.Contains(explainPG(t, st, `SELECT t.id FROM tasks t WHERE `+cond, args...), "_trgm")
+	return p
+}
+
+// TestPGCyrillicByDatabaseLocale — что даёт локаль базы. ulower обязан понижать кириллицу в любой (миграция
+// №3 подставляет ICU); а вот pg_trgm при LC_CTYPE C не видит букв в многобайтовых символах и триграмм из
+// кириллицы не строит — GIN-индекс для русского текста в такой базе бесполезен (ответ при этом верный:
+// условие перепроверяется по строке). Поэтому для эксплуатации нужна UTF-8 ctype (compose.yaml, README), а
+// OpenPG предупреждает в лог (pgTextCheck).
+func TestPGCyrillicByDatabaseLocale(t *testing.T) {
+	// Как кластер в compose.yaml / pg-test.sh: UTF-8, провайдер ICU, ctype контейнера.
+	good := probeDatabase(t, `LOCALE_PROVIDER icu ICU_LOCALE 'und'`)
+	if good.ulower != "жук ёё zz" || good.trigrams == 0 || !good.usesGIN {
+		t.Errorf("база как в compose: %+v — нужны ulower по-русски, триграммы кириллицы и GIN", good)
+	}
+	// ICU-провайдер, но ctype C: lower() (ICU) кириллицу понижает, а триграммы pg_trgm берёт из ctype.
+	ic := probeDatabase(t, `LOCALE_PROVIDER icu ICU_LOCALE 'und' LC_COLLATE 'C' LC_CTYPE 'C'`)
+	if ic.ulower != "жук ёё zz" || ic.trigrams != 0 {
+		t.Errorf("ICU + ctype C: %+v — ждали работающий ulower и ноль триграмм кириллицы", ic)
+	}
+	// Для сравнения — libc C/C: ICU-ветка миграции исполняется, но индексу кириллица недоступна.
+	c := probeDatabase(t, `LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'`)
+	if c.plainLower != "ЖУК" {
+		t.Errorf("lower() в базе C понизил кириллицу (%q): ICU-ветка миграции не исполнялась, тест ничего не проверяет", c.plainLower)
+	}
+	if c.ulower != "жук ёё zz" {
+		t.Errorf("ulower в базе C = %q", c.ulower)
+	}
+	t.Logf("база C/C: триграмм у «Жук» %d, поиск ходит в GIN: %v", c.trigrams, c.usesGIN)
+	if c.trigrams != 0 {
+		t.Errorf("в базе C/C у «Жук» %d триграмм: комментарий миграции и README (ctype C — без индекса для не-ASCII) устарели", c.trigrams)
+	}
+}
+
+// TestPGMigrateAsDatabaseOwner — миграции (в том числе CREATE EXTENSION pg_trgm) проходят под ролью-владельцем
+// базы без суперпользователя: pg_trgm «доверенное» расширение. Нужны только LOGIN и CREATEROLE (базовая схема
+// заводит роль приложения).
+func TestPGMigrateAsDatabaseOwner(t *testing.T) {
+	raw := pgAdminURL(t)
+	_, admin, err := pgTemplate(raw)
+	must(t, err)
+	role, db := pgRandName("tb_own_"), pgRandName("tb_o_")
+	if _, err := admin.Exec(`CREATE ROLE ` + role + ` LOGIN CREATEROLE PASSWORD 'own-` + role + `'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(`CREATE DATABASE ` + db + ` OWNER ` + role); err != nil {
+		admin.Exec(`DROP ROLE ` + role)
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		admin.Exec(`DROP DATABASE ` + db + ` WITH (FORCE)`)
+		admin.Exec(`DROP OWNED BY ` + role)
+		admin.Exec(`DROP ROLE ` + role)
+	})
+	u, err := url.Parse(pgDBURL(raw, db))
+	must(t, err)
+	u.User = url.UserPassword(role, "own-"+role)
+	if err := migratePG(context.Background(), u.String()); err != nil {
+		t.Fatalf("миграции под владельцем базы без суперправ: %v", err)
+	}
+	var super bool
+	must(t, admin.QueryRow(`SELECT rolsuper FROM pg_roles WHERE rolname = $1`, role).Scan(&super))
+	if super {
+		t.Fatal("роль оказалась суперпользователем: тест ничего не доказывает")
 	}
 }

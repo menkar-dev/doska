@@ -377,7 +377,7 @@ func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion,
 	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
 
 	if strings.TrimSpace(q) != "" {
-		if _, err := compileJQL(s.db, s.d, s.f, q, s.now()); err != nil {
+		if _, err := compileJQL(s.db, s.d, q, s.now()); err != nil {
 			if errCode(err) == 500 {
 				return nil, err
 			}
