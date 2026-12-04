@@ -25,9 +25,13 @@ backup() {
 	local prefix=$1 ts out
 	ts=$(date +%Y%m%d-%H%M%S)
 	out="$DIR/$prefix-$ts.dump"
-	rm -f "$out.part" "$out.counts.part"
-	export PGB_OUT="$out.part" PGB_COUNTS="$out.counts.part"
-	# \! не прерывает psql при ошибке дочернего процесса, поэтому результат проверяем ниже.
+	# .part от убитых прогонов (другая метка времени) иначе не убрал бы никто.
+	rm -f "$DIR"/*.part "$DIR"/*.ok
+	export PGB_OUT="$out.part"
+	# \! не прерывает psql при ошибке дочернего процесса и статус не отдаёт, поэтому успех pg_dump
+	# записывается маркером .ok (только по коду 0); без него копия не считается целой. Одной проверки
+	# pg_restore -l мало: заголовок и оглавление -Fc лежат в начале файла, и дамп, оборванный на
+	# ENOSPC или разрыве соединения, её проходит.
 	psql -X -q -v ON_ERROR_STOP=1 -tA -F "$(printf '\t')" <<SQL
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot() \gset snap_
@@ -35,15 +39,16 @@ SELECT pg_export_snapshot() \gset snap_
 \o $out.counts.part
 $COUNTS_SQL;
 \o
-\! pg_dump -Fc --snapshot="\$PGB_SNAP" --file="\$PGB_OUT"
+\! pg_dump -Fc --snapshot="\$PGB_SNAP" --file="\$PGB_OUT" && : > "\$PGB_OUT.ok"
 COMMIT;
 SQL
-	if [ ! -s "$out.part" ] || ! pg_restore -l "$out.part" >/dev/null; then
-		rm -f "$out.part" "$out.counts.part"
+	if [ ! -f "$out.part.ok" ] || [ ! -s "$out.part" ] || ! pg_restore -l "$out.part" >/dev/null; then
+		rm -f "$out.part" "$out.part.ok" "$out.counts.part"
 		log "копия $prefix не получилась"
 		return 1
 	fi
 	mv "$out.counts.part" "$out.counts"
+	rm -f "$out.part.ok"
 	mv "$out.part" "$out"
 	log "готово: $(basename "$out") ($(du -h "$out" | cut -f1), таблиц: $(wc -l <"$out.counts"))"
 	rotate "$prefix"
