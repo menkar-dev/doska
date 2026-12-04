@@ -642,8 +642,11 @@
   const ymd = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) : "";
   async function openCombo(btn) {
     closeCombo(false);
-    const bulk = btn.dataset.sprintPick === "bulk";
-    const pick = bulk ? null : btn.closest(".sprint-pick");
+    const mode = btn.dataset.sprintPick;
+    const bulk = mode === "bulk";
+    // plan, plan-bulk — экран планирования (plan.js): значение — номер спринта, выбор отдаётся ему.
+    const plan = mode === "plan" || mode === "plan-bulk";
+    const pick = bulk || plan ? null : btn.closest(".sprint-pick");
     // Спринты общие для всех проектов (DOSKA-31): один список на всех.
     let list0;
     try {
@@ -651,7 +654,7 @@
     } catch (e) { say(e.message, true); return; }
     const seen = new Map();
     for (const s of list0.sprints || []) {
-      if (s.state === "closed" || (!bulk && String(s.id) === pick.dataset.pickSprint)) continue;
+      if (s.state === "closed" || (!bulk && !plan && String(s.id) === pick.dataset.pickSprint)) continue;
       seen.set(bulk ? s.name : String(s.id), { ...s });
     }
     const all = [...seen.values()].sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1) ||
@@ -669,7 +672,7 @@
     input.placeholder = "Search sprints";
     input.autocomplete = "off";
     input.setAttribute("role", "combobox");
-    input.setAttribute("aria-label", bulk ? "Add the selected tasks to sprint" : "Add " + pick.dataset.pickHandle + " to sprint");
+    input.setAttribute("aria-label", bulk || mode === "plan-bulk" ? "Add the selected tasks to sprint" : plan ? "Add the task to sprint" : "Add " + pick.dataset.pickHandle + " to sprint");
     input.setAttribute("aria-expanded", "true");
     input.setAttribute("aria-controls", list.id);
     input.setAttribute("aria-autocomplete", "list");
@@ -725,7 +728,8 @@
     const choose = (o) => {
       if (!o) return;
       closeCombo(true);
-      if (bulk) bulkSprint(o.dataset.value, btn);
+      if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, o.dataset.value); }
+      else if (bulk) bulkSprint(o.dataset.value, btn);
       else moveSprint(pick, o.dataset.value, btn.isConnected ? btn : null);
     };
     input.addEventListener("input", draw);
