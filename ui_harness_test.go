@@ -638,6 +638,9 @@ var keyDefs = map[string]struct {
 	"ArrowUp":   {"ArrowUp", "ArrowUp", "", 38, 0},
 	"?":         {"?", "Slash", "?", 191, 8},
 	"/":         {"/", "Slash", "/", 191, 0},
+	"Delete":    {"Delete", "Delete", "", 46, 0},
+	"Shift+A":   {"A", "KeyA", "A", 65, 8},
+	"Ctrl+Z":    {"z", "KeyZ", "", 90, 2},
 }
 
 // key — нажатие клавиши с физическим кодом (e.code), как от клавиатуры.

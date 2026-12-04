@@ -9,7 +9,7 @@
     ["?", "эта подсказка"], ["/", "поиск в шапке"], ["j / k", "следующая / предыдущая задача в списке"],
     ["Enter или o", "открыть выбранную"], ["n", "новая задача (где есть форма)"],
     ["e", "issue page: edit the summary in place (Tab — description, Ctrl+Enter — save)"], ["c", "на странице задачи: комментарий"],
-    ["w", "на странице задачи: следить / не следить"], ["s", "add the selected task to the current sprint"], ["Shift+S", "choose a sprint for the selected task"], ["Esc", "закрыть, снять выбор"],
+    ["w", "на странице задачи: следить / не следить"], ["s", "add the selected task to the current sprint"], ["Shift+S", "choose a sprint for the selected task"], ["x", "sprint planning: select the row under the cursor (Shift+click — range)"], ["a / Shift+A", "sprint planning: add to the shown sprint / choose a sprint"], ["Delete", "sprint planning: back to Backlog"], ["Esc", "закрыть, снять выбор"],
   ];
   let pendingG = 0;
   let cur = -1;
