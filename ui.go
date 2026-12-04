@@ -27,6 +27,7 @@ var funcs = template.FuncMap{
 	"fh":        func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
 	"dur":       fmtHours,
 	"mins":      fmtMinutes,
+	"ago":       ago,
 	"today":     func() string { return time.Now().Format(dateLayout) },
 	"deref64": func(p *float64) float64 {
 		if p == nil {
@@ -440,7 +441,8 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 // Ошибка запроса — на странице (позиция и что ожидалось), а не 400.
 func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	c := a.common(r, "search", "Поиск")
+	c := a.common(r, "search", "Search")
+	c.Scripts = []string{"/static/list.js"}
 	q := r.URL.Query()
 	data := struct {
 		common
@@ -450,7 +452,8 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		Result                 *SearchResult
 		FieldNames, OrderNames string
 		Bulk                   []bulkOption
-	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames, Bulk: a.bulkOptions(ctx, "")}
+		Heads                  []listHead
+	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames, Bulk: englishBulk(a.bulkOptions(ctx, ""))}
 	var err error
 	if data.Filters, err = a.store.Filters(ctx); err != nil {
 		uiErr(w, err)
@@ -461,8 +464,9 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, res.Filter, res.JQL
+			data.Heads = listHeads(res.JQL, c.ShowArchived)
 			if res.Filter != nil {
-				data.Title = "Фильтр «" + res.Filter.Name + "»"
+				data.Title = "Filter «" + res.Filter.Name + "»"
 			}
 		case errCode(err) == http.StatusInternalServerError:
 			uiErr(w, err)
