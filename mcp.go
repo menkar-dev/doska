@@ -272,6 +272,15 @@ type reportIn struct {
 	Unit    string `json:"unit,omitempty" jsonschema:"flow: tasks (по умолчанию) или points"`
 }
 
+type commandIn struct {
+	Author       string `json:"author" jsonschema:"ваше имя агента; «me» в команде — это вы"`
+	IDs          []any  `json:"ids" jsonschema:"задачи: номера (12) или ключи (TSK-12), до 500"`
+	Command      string `json:"command" jsonschema:"команда: пары «слово значение», например «sprint next state in progress tag ui»"`
+	Comment      string `json:"comment,omitempty" jsonschema:"комментарий каждой задаче одной правкой"`
+	DryRun       bool   `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written"`
+	CreateLabels bool   `json:"create_labels,omitempty" jsonschema:"завести метки из tag, которых ещё нет; без этого новая метка — отказ"`
+}
+
 type bulkIn struct {
 	Author       string   `json:"author" jsonschema:"ваше имя агента"`
 	IDs          []any    `json:"ids" jsonschema:"задачи: номера (12) или ключи (TSK-12), до 500"`
@@ -1234,6 +1243,46 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		out := map[string]any{"count": res.Count, "tasks": compactAll(res.Tasks)}
+		if res.DryRun {
+			out["dry_run"] = true
+		}
+		if len(res.Sprints) > 0 {
+			out["sprints"] = res.Sprints
+		}
+		return textResult(out)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "apply_command",
+		Annotations: closedW,
+		Description: "Command over tasks, the same grammar as the owner's command window: pairs «word value», case-insensitive, " +
+			"values with spaces match the longest reference value. Words: state <status>, for me|<name>, assignee me|<name>|none, " +
+			"priority P0–P3|Critical|High|Normal|Low, sprint current|next|backlog|<name>, version <name>|none, tag <label>, untag <label>, " +
+			"type, estimate, parent (these three parse but the batch edit cannot apply them yet: use update_task). " +
+			"Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. " +
+			"It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. " +
+			"«me» is the author. A new label is refused unless create_labels=true. A parse error names the offset (from 0, in characters) and what was expected; " +
+			"a refusal lists every failing task with the reason. The answer carries count, tasks, steps (how the command was read) and, for sprints, SP before/after.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in commandIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		ci := CommandInput{Command: in.Command, Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, CreateLabels: in.CreateLabels}
+		if len(in.IDs) > bulkMax {
+			return nil, nil, invalid("в пакете %d задач: не больше %d за раз", len(in.IDs), bulkMax)
+		}
+		for _, v := range in.IDs {
+			id, err := needRef(ctx, st, v)
+			if err != nil {
+				return nil, nil, err
+			}
+			ci.IDs = append(ci.IDs, id)
+		}
+		res, err := st.ApplyCommand(ctx, ci)
+		if err != nil {
+			return nil, nil, err
+		}
+		out := map[string]any{"count": res.Count, "tasks": compactAll(res.Tasks), "steps": res.Steps}
 		if res.DryRun {
 			out["dry_run"] = true
 		}
