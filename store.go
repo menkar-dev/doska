@@ -2223,7 +2223,7 @@ func hashList(ids []int64) string {
 func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*Entry, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return nil, invalid("пустой комментарий")
+		return nil, invalid("comment is empty: write some text")
 	}
 	if err := checkText("комментарий", text); err != nil {
 		return nil, err

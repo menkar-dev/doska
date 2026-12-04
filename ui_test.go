@@ -318,7 +318,7 @@ func TestBrowserCommentBOARD35(t *testing.T) {
 		u.never("тост после пустого комментария", `document.getElementById("toast").classList.contains("show")`, 500*time.Millisecond)
 		u.fill(ta, "   ")
 		u.click(btn)
-		u.waitToast("пуст", true)
+		u.waitToast("comment is empty", true)
 		if c := u.comments(tk.ID); len(c) != 0 {
 			u.Fatalf("пустой комментарий принят: %q", c)
 		}

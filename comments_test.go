@@ -204,3 +204,22 @@ func TestMigration17EntryHistory(t *testing.T) {
 		t.Fatalf("снимок: %v", snaps)
 	}
 }
+
+// DOSKA-35: пустой и пробельный комментарий — 400 с понятным английским текстом и по REST, и по MCP.
+func TestEmptyCommentRefusedDOSKA35(t *testing.T) {
+	srv := newTestServer(t)
+	var tk Task
+	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": "infra", "author": "o"}, 201), &tk)
+	for _, text := range []string{"", "   ", "\n\t "} {
+		out := call(t, srv, "POST", "/api/tasks/"+fmt.Sprint(tk.ID)+"/comments", map[string]any{"author": "o", "text": text}, 400)
+		if !strings.Contains(string(out), "comment is empty") {
+			t.Fatalf("REST %q: %s", text, out)
+		}
+		res := mcpCall(t, srv, "tools/call", map[string]any{"name": "add_comment", "arguments": map[string]any{"id": tk.ID, "author": "o", "text": text}})
+		msg, isErr := toolText(t, res)
+		if !isErr || !strings.Contains(msg, "comment is empty") {
+			t.Fatalf("MCP %q: err=%v %s", text, isErr, msg)
+		}
+	}
+	call(t, srv, "POST", "/api/tasks/"+fmt.Sprint(tk.ID)+"/comments", map[string]any{"author": "o", "text": "ok"}, 201)
+}
