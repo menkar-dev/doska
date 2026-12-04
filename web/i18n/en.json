@@ -1059,10 +1059,10 @@
   "js.plan.over_line": "%s / %s SP: %s over capacity.",
   "js.plan.cannot_add": "Cannot add: %s",
   "js.plan.left": "%s left %s and is back in Backlog",
-  "js.plan.n_added": "%s issues added to %s",
-  "js.plan.n_back": "%s issues back in Backlog",
+  "js.plan.n_added": "%s tasks added to %s",
+  "js.plan.n_back": "%s tasks back in Backlog",
   "js.plan.reranked": "Re-ranked",
-  "js.plan.n_reranked": "%s issues re-ranked",
+  "js.plan.n_reranked": "%s tasks re-ranked",
 
   "js.settings.cat_backlog": "Backlog",
   "js.settings.cat_active": "In progress",
