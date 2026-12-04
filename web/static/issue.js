@@ -1,4 +1,5 @@
-// Страница задачи в духе YouTrack: панель полей справа (DOSKA-54).
+// Страница задачи в духе YouTrack: панель полей справа (DOSKA-54), заголовок
+// и описание на месте (DOSKA-55).
 // Каждое поле правится на месте: щелчок, Enter или пробел на строке открывает
 // выбор; выбранное уходит обычным PATCH /api/tasks/{id} с if_updated_at — те же
 // проверки, что у REST и MCP, и тот же отказ 409, если задачу успели поменять.
@@ -24,7 +25,8 @@
     body.if_updated_at = updatedAt();
     const row = field && fieldRow(field);
     if (row) row.classList.add("saving");
-    const p = TB.api("PATCH", "/api/tasks/" + taskID(), body).catch((e) => {
+    const sent = body.if_updated_at;
+    const p = TB.api("PATCH", "/api/tasks/" + taskID(), body).then((res) => { rebase(sent, res.updated_at); return res; }).catch((e) => {
       if (e.status === 409) {
         e.message = "Not saved: " + e.message;
         TB.refresh();
@@ -387,5 +389,277 @@
     })();
   });
 
-  window.TBIssue = { patch, upload, pastedName, imagesOf, updatedAt, taskID, closePop };
+  // ---------- заголовок, описание и ссылки на месте (DOSKA-55) ----------
+  //
+  // Щелчок (или e для заголовка) превращает текст в поле правки. Ctrl+Enter
+  // сохраняет, Esc отменяет. Правка помнит updated_at, с которым начата (base):
+  // если задачу за это время поменял кто-то другой, сервер ответит 409 — текст
+  // остаётся в поле, страница перечитывается вокруг него, а повторное «Save»
+  // осознанно перезаписывает (прежний текст — в журнале). Свои правки полей
+  // в панели base сдвигают: это не чужое изменение.
+  // Пока поле правки открыто, автообновление страницу не трогает (typing() в
+  // app.js видит [data-editing]); перечитывание по кнопке или после своей
+  // правки поля возвращает поле правки с набранным (хук TB.hooks).
+
+  const editors = new Map(); // поле → { field, value, base, start, conflict, sel }
+  const NAMES = { title: "Summary", description: "Description", refs: "References" };
+
+  const rawOf = (field) => {
+    const t = main.querySelector('template[data-raw="' + field + '"]');
+    return t ? t.content.textContent : "";
+  };
+  const inlineEl = (field) => main.querySelector('[data-inline="' + field + '"]');
+
+  function startEdit(field, state) {
+    const el = inlineEl(field);
+    if (!el || el.hasAttribute("data-editing")) return;
+    const ed = state || { field, value: rawOf(field), base: updatedAt(), start: rawOf(field), conflict: false };
+    editors.set(field, ed);
+    const wrap = el.closest("[data-refs-empty]");
+    if (wrap) wrap.hidden = false;
+    const add = main.querySelector("[data-add-refs]");
+    if (add && field === "refs") add.hidden = true;
+    el.setAttribute("data-editing", "");
+    el.removeAttribute("tabindex");
+    el.replaceChildren(field === "title" ? titleEditor(ed) : textEditor(ed));
+    const box = el.querySelector("input, textarea");
+    if (ed.conflict) showConflict(ed);
+    box.focus({ preventScroll: field !== "title" });
+    if (ed.sel) box.setSelectionRange(ed.sel[0], ed.sel[1]);
+    else if (field === "title") box.select();
+    if (box.tagName === "TEXTAREA") grow(box);
+  }
+
+  function actsRow(ed) {
+    const acts = document.createElement("div");
+    acts.className = "acts";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "primary";
+    save.textContent = "Save";
+    save.dataset.inlineSave = ed.field;
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    cancel.dataset.inlineCancel = ed.field;
+    const help = document.createElement("span");
+    help.className = "muted";
+    for (const [k, t] of [["Ctrl Enter", " save · "], ["Esc", " cancel · on 409 your text stays"]]) {
+      const kbd = document.createElement("span");
+      kbd.className = "yt-kbd";
+      kbd.textContent = k;
+      help.append(kbd, t);
+    }
+    acts.append(save, cancel, help);
+    return acts;
+  }
+
+  function titleEditor(ed) {
+    const box = document.createElement("div");
+    box.className = "yt-editing yt-title-edit";
+    const inp = document.createElement("input");
+    inp.className = "area";
+    inp.maxLength = 200;
+    inp.value = ed.value;
+    inp.setAttribute("aria-label", "Summary");
+    inp.dataset.inlineInput = ed.field;
+    box.append(inp, actsRow(ed));
+    return box;
+  }
+
+  // Панель разметки: вставляет markdown вокруг выделенного (рендерер доски
+  // знает **жирный**, `код`, [ссылки](https://…), списки и цитаты).
+  const MARKS = [
+    ["B", "Bold", "**", "**"], ["`code`", "Code", "`", "`"], ["link", "Link", "[", "](https://)"],
+    ["list", "List", "- ", ""], ["quote", "Quote", "> ", ""],
+  ];
+
+  function textEditor(ed) {
+    const box = document.createElement("div");
+    box.className = "yt-editing";
+    box.setAttribute("aria-label", NAMES[ed.field] + ", editing");
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.append("Markdown ·");
+    for (const [label, title, pre, post] of MARKS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mk";
+      b.textContent = label;
+      b.title = title;
+      b.dataset.mark = pre + "\u0000" + post;
+      bar.append(b);
+    }
+    const tip = document.createElement("span");
+    tip.className = "tip";
+    tip.textContent = ed.field === "description" ? "Paste an image to attach it" : "Branches, commits, doc paths";
+    bar.append(tip);
+    const ta = document.createElement("textarea");
+    ta.className = "area";
+    ta.value = ed.value;
+    ta.rows = ed.field === "refs" ? 3 : 8;
+    ta.setAttribute("aria-label", NAMES[ed.field] + " (Markdown)");
+    ta.dataset.inlineInput = ed.field;
+    box.append(bar, ta, actsRow(ed));
+    return box;
+  }
+
+  function grow(ta) {
+    ta.style.height = "auto";
+    ta.style.height = Math.min(Math.max(ta.scrollHeight + 2, 120), window.innerHeight * 0.7) + "px";
+  }
+
+  function mark(ta, spec) {
+    const [pre, post] = spec.split("\u0000");
+    const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
+    let mid = v.slice(a, b);
+    if (post === "" && mid.includes("\n")) mid = mid.split("\n").map((l) => pre + l).join("\n");
+    else mid = pre + mid + post;
+    ta.setRangeText(mid, a, b, "end");
+    if (a === b && post) ta.setSelectionRange(a + pre.length, a + pre.length);
+    ta.focus();
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function stopEdit(field) {
+    editors.delete(field);
+    // Отрисованного сервером текста в узле уже нет: перечитываем страницу.
+    TB.refresh();
+  }
+
+  function showConflict(ed) {
+    const el = inlineEl(ed.field);
+    const box = el && el.querySelector(".yt-editing");
+    if (!box || box.querySelector(".conflict")) return;
+    const p = document.createElement("p");
+    p.className = "conflict";
+    p.setAttribute("role", "alert");
+    p.textContent = "Someone changed this issue while you were editing. Your text is kept; Save again to overwrite " +
+      "(the other version stays in History), or Cancel to see theirs.";
+    box.insertBefore(p, box.querySelector(".acts"));
+  }
+
+  function saveEdit(field) {
+    const ed = editors.get(field);
+    const el = inlineEl(field);
+    const box = el && el.querySelector("[data-inline-input]");
+    if (!ed || !box) return;
+    const v = field === "title" ? box.value.trim() : box.value;
+    if (field === "title" && !v) { TB.say("Summary can't be empty", true); box.focus(); return; }
+    if (v === ed.start && !ed.conflict) { editors.delete(field); TB.refresh(); return; }
+    ed.value = box.value;
+    const body = { author: TB.owner, if_updated_at: ed.base };
+    body[field] = v;
+    const btn = el.querySelector("[data-inline-save]");
+    if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+    const p = TB.api("PATCH", "/api/tasks/" + taskID(), body).then((res) => {
+      editors.delete(field); // перечитывание после успеха поле правки не возвращает
+      rebase(ed.base, res.updated_at);
+      return res;
+    }).catch((e) => {
+      if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
+      if (e.status === 409) {
+        e.message = "Not saved: someone changed the issue meanwhile. Your text is kept.";
+        ed.conflict = true;
+        // Страница перечитывается вокруг поля правки (хук вернёт его), и
+        // следующее «Save» идёт уже от свежей версии — осознанная перезапись.
+        TB.refresh().then(() => { ed.base = updatedAt(); showConflict(ed); });
+      }
+      throw e;
+    });
+    TB.run(p, NAMES[field] + " saved");
+  }
+
+  // rebase — своя правка прошла: открытые поля правки, начатые с той же
+  // версии, переходят на новую, иначе следующая их правка упёрлась бы в 409.
+  function rebase(from, to) {
+    if (!to) return;
+    for (const ed of editors.values()) if (ed.base === from) ed.base = to;
+    // Своя правка сдвигает и версию страницы сразу, не дожидаясь перечитывания:
+    // иначе следующая правка, сделанная до него, получила бы ложный 409.
+    const a = issue();
+    if (a && a.dataset.updated === from) a.dataset.updated = to;
+  }
+
+  TB.hooks.push({
+    save() {
+      const out = [];
+      for (const ed of editors.values()) {
+        const box = inlineEl(ed.field) && inlineEl(ed.field).querySelector("[data-inline-input]");
+        if (box) { ed.value = box.value; ed.sel = [box.selectionStart, box.selectionEnd]; }
+        out.push(ed);
+      }
+      return { list: out, focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.inlineInput : "" };
+    },
+    restore(st) {
+      editors.clear();
+      for (const ed of st.list) startEdit(ed.field, ed);
+      const f = st.focus && inlineEl(st.focus);
+      const box = f && f.querySelector("[data-inline-input]");
+      if (box) box.focus({ preventScroll: true });
+    },
+  });
+
+  main.addEventListener("click", (e) => {
+    const save = e.target.closest("[data-inline-save]");
+    if (save) { e.preventDefault(); saveEdit(save.dataset.inlineSave); return; }
+    const cancel = e.target.closest("[data-inline-cancel]");
+    if (cancel) { e.preventDefault(); stopEdit(cancel.dataset.inlineCancel); return; }
+    const mk = e.target.closest("button[data-mark]");
+    if (mk) { e.preventDefault(); const ta = mk.closest(".yt-editing").querySelector("textarea"); if (ta) mark(ta, mk.dataset.mark); return; }
+    if (e.target.closest("[data-add-refs]")) { e.preventDefault(); startEdit("refs"); return; }
+    const el = e.target.closest("[data-inline]:not([data-editing])");
+    if (!el || e.target.closest("a, button, input, textarea")) return;
+    // Выделяли текст мышью, чтобы скопировать, — не правка.
+    const sel = window.getSelection && String(window.getSelection());
+    if (sel && el.contains(window.getSelection().anchorNode)) return;
+    startEdit(el.dataset.inline);
+  });
+
+  main.addEventListener("keydown", (e) => {
+    const inp = e.target.closest && e.target.closest("[data-inline-input]");
+    if (inp) {
+      const field = inp.dataset.inlineInput;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stopEdit(field); return; }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey || field === "title")) { e.preventDefault(); saveEdit(field); return; }
+      // Tab из заголовка — в описание (как в YouTrack), заголовок остаётся в правке.
+      if (e.key === "Tab" && !e.shiftKey && field === "title" && inlineEl("description")) {
+        e.preventDefault();
+        if (!editors.has("description")) startEdit("description");
+        else inlineEl("description").querySelector("textarea").focus();
+      }
+      return;
+    }
+    const el = e.target.matches && e.target.matches("[data-inline]:not([data-editing])") ? e.target : null;
+    if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); startEdit(el.dataset.inline); }
+  });
+  main.addEventListener("input", (e) => { if (e.target.matches("textarea[data-inline-input]")) grow(e.target); });
+
+  // Картинка, вставленная в описание, — вложение и ссылка на него в тексте.
+  main.addEventListener("paste", (e) => {
+    const ta = e.target.closest && e.target.closest("textarea[data-inline-input]");
+    if (!ta) return;
+    const files = imagesOf(e);
+    if (!files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    (async () => {
+      for (const f of files) {
+        const name = pastedName(f);
+        const marker = "![Uploading " + name + "…]()";
+        ta.setRangeText(marker + "\n", ta.selectionStart, ta.selectionEnd, "end");
+        try {
+          const at = await upload(f, name);
+          ta.value = ta.value.replace(marker, "![" + name + "](/api/attachments/" + at.id + "/raw)");
+          TB.say("Attached " + name);
+        } catch (err) {
+          ta.value = ta.value.replace(marker + "\n", "");
+          TB.say(err.message, true);
+        }
+        grow(ta);
+      }
+    })();
+  }, true);
+
+  window.TBIssue = { patch, upload, pastedName, imagesOf, updatedAt, taskID, closePop, startEdit, rebase };
 })();

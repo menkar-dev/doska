@@ -8,7 +8,7 @@
   const HELP = [
     ["?", "эта подсказка"], ["/", "поиск в шапке"], ["j / k", "следующая / предыдущая задача в списке"],
     ["Enter или o", "открыть выбранную"], ["n", "новая задача (где есть форма)"],
-    ["e", "на странице задачи: править поля"], ["c", "на странице задачи: комментарий"],
+    ["e", "issue page: edit the summary in place (Tab — description, Ctrl+Enter — save)"], ["c", "на странице задачи: комментарий"],
     ["w", "на странице задачи: следить / не следить"], ["s", "add the selected task to the current sprint"], ["Shift+S", "choose a sprint for the selected task"], ["Esc", "закрыть, снять выбор"],
   ];
   let pendingG = 0;
@@ -133,6 +133,9 @@
         return;
       }
       case "e": {
+        // Страница задачи: заголовок правится на месте (DOSKA-55).
+        const t = document.querySelector("#main [data-inline=title]:not([data-editing])");
+        if (t) { e.preventDefault(); t.click(); return; }
         const d = document.querySelector("details.edit");
         if (d) { e.preventDefault(); d.open = true; const t = d.querySelector("input[name=title]"); if (t) t.focus(); }
         return;

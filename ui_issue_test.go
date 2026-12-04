@@ -368,3 +368,113 @@ func TestBrowserIssuePopupSurvivesAutoRefresh(t *testing.T) {
 		u.wait("свежий приоритет", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P0"`)
 	})
 }
+
+// ctrlEnter — Ctrl+Enter в поле с фокусом.
+func (u *U) ctrlEnter() {
+	for _, typ := range []string{"rawKeyDown", "keyUp"} {
+		if err := u.p.call(u.ctx, "Input.dispatchKeyEvent", map[string]any{"type": typ, "key": "Enter", "code": "Enter",
+			"windowsVirtualKeyCode": 13, "modifiers": 2}, nil); err != nil {
+			u.Fatalf("Ctrl+Enter: %v", err)
+		}
+	}
+}
+
+// typeText — набор в поле с фокусом (настоящие события ввода).
+func (u *U) typeText(s string) {
+	if err := u.p.call(u.ctx, "Input.insertText", map[string]any{"text": s}, nil); err != nil {
+		u.Fatalf("ввод: %v", err)
+	}
+}
+
+// inline_edit_summary_desc: e — заголовок на месте, Tab — в описание,
+// Ctrl+Enter сохраняет, Esc отменяет; своя правка поля в панели не ломает
+// открытую правку; 409 оставляет набранное, повторное Save перезаписывает.
+func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+
+		u.key("e")
+		u.wait("заголовок в правке", `document.activeElement && document.activeElement.matches("h1 [data-inline-input=title]")`)
+		u.typeText("Issue view: research and spec")
+		u.key("Tab")
+		u.wait("описание в правке", `document.activeElement && document.activeElement.matches("textarea[data-inline-input=description]")`)
+		u.js(`(() => { const t = document.activeElement; t.setSelectionRange(t.value.length, t.value.length); })()`, nil)
+		u.typeText("\n\nUpdated in place.")
+		// Своя правка поля, пока обе правки открыты: страница перечитывается, правки — на месте.
+		u.js(`document.querySelector('.fr[data-field=priority]').click()`, nil)
+		u.wait("выбор приоритета", `document.querySelector(".fr[data-field=priority] .yt-pop")`)
+		u.click(`.fr[data-field=priority] .yt-pop .opt[data-value=P2]`)
+		u.waitToast("Priority: P2", false)
+		u.wait("правки пережили перечитывание",
+			`document.querySelector("[data-inline-input=title]") && document.querySelector("[data-inline-input=description]").value.endsWith("Updated in place.")`)
+		u.click(`textarea[data-inline-input=description]`)
+		u.ctrlEnter()
+		u.waitToast("Description saved", false)
+		if d := u.get(f.Task.ID).Description; !strings.HasSuffix(d, "Updated in place.") {
+			u.Fatalf("описание на сервере: %q", d)
+		}
+		u.wait("заголовок всё ещё в правке", `document.querySelector("[data-inline-input=title]")`)
+		u.click(`[data-inline-input=title]`)
+		u.key("Enter")
+		u.waitToast("Summary saved", false)
+		if ti := u.get(f.Task.ID).Title; ti != "Issue view: research and spec" {
+			u.Fatalf("заголовок на сервере: %q", ti)
+		}
+		u.wait("заголовок отрисован", `document.querySelector("h1.yt-summary").textContent.trim() === "Issue view: research and spec"`)
+
+		// Esc — отмена без записи.
+		before := u.get(f.Task.ID).UpdatedAt
+		u.click(`.yt-desc`)
+		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.typeText("throw away")
+		u.key("Escape")
+		u.wait("правка закрыта", `!document.querySelector("[data-editing]")`)
+		if u.get(f.Task.ID).UpdatedAt != before {
+			u.Fatalf("Esc записал описание")
+		}
+
+		// 409: агент поменял описание, пока владелец набирал.
+		u.click(`.yt-desc`)
+		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.js(`(() => { const t = document.querySelector("textarea[data-inline-input=description]"); t.focus(); t.select(); })()`, nil)
+		u.typeText("Owner's version")
+		u.patch(f.Task.ID, map[string]any{"description": "Agent's version", "author": "claude-a"})
+		u.ctrlEnter()
+		u.waitToast("Not saved", true)
+		u.wait("текст на месте и предупреждение", `document.querySelector("textarea[data-inline-input=description]").value === "Owner's version" && document.querySelector(".yt-editing .conflict")`)
+		if d := u.get(f.Task.ID).Description; d != "Agent's version" {
+			u.Fatalf("409 записал: %q", d)
+		}
+		u.click(`[data-inline-save=description]`)
+		u.waitToast("Description saved", false)
+		if d := u.get(f.Task.ID).Description; d != "Owner's version" {
+			u.Fatalf("повторное Save: %q", d)
+		}
+	})
+}
+
+// Правка на месте переживает автообновление: пока она открыта, страница не
+// перечитывается, а перечитывание по кнопке «Refresh» возвращает набранное.
+func TestBrowserIssueInlineEditSurvivesRefresh(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.click(`.yt-desc`)
+		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.typeText("half-typed ")
+		u.refreshMark()
+		u.patch(f.Task.ID, map[string]any{"priority": "P0", "author": "claude-a"})
+		u.wait("пометка «не обновляется»", `document.getElementById("stale") && !document.getElementById("stale").hidden`)
+		if u.jsBool(`!document.querySelector("#main [data-qa-stale]")`) {
+			u.Fatalf("страница перечитана под открытой правкой")
+		}
+		u.click(`#stale`)
+		u.wait("свежий приоритет", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P0"`)
+		if v := u.jsStr(`document.querySelector("textarea[data-inline-input=description]").value`); !strings.Contains(v, "half-typed ") {
+			u.Fatalf("набранное пропало: %q", v)
+		}
+	})
+}

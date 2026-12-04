@@ -23,7 +23,7 @@
         <button type="button" class="yt-btn{{if $me}} on{{end}}" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" aria-pressed="{{if $me}}true{{else}}false{{end}}" title="Watchers are notified of every comment and change (w)">{{if $me}}Watching{{else}}Watch{{end}}</button>
       </span>
     </nav>
-    <h1 class="yt-summary">{{$t.Title}}</h1>
+    <h1 class="yt-summary"{{if not $ro}} data-inline="title" tabindex="0" title="Click or press e to edit"{{end}}>{{$t.Title}}</h1>
     <div class="yt-created">{{with .Reporter}}Created by {{.}} {{whenEn $.ReporterAt}} · {{end}}updated {{agoEn $t.UpdatedAt}}{{with .LastAuthor}} by {{.}}{{end}}{{if $t.DoneAt}} · resolved {{whenEn $t.DoneAt}}{{end}}</div>
     {{if $t.OpenBlockers}}<p class="blockers">Blocked by {{range $i, $b := $t.OpenBlockers}}{{if $i}}, {{end}}<a href="/t/{{$b}}">#{{$b}}</a>{{end}}</p>{{end}}
   </header>
@@ -34,20 +34,14 @@
 
   <div class="yt-body">
     <section class="yt-desc-wrap" aria-label="Description">
-      <div class="yt-desc md">{{if $t.Description}}{{md $t.Description}}{{else}}<p class="muted yt-empty">No description.</p>{{end}}</div>
+      <div class="yt-desc md"{{if not $ro}} data-inline="description" tabindex="0" title="Click to edit (Markdown)"{{end}}>{{if $t.Description}}{{md $t.Description}}{{else}}<p class="muted yt-empty">{{if $ro}}No description.{{else}}No description. Click to add one.{{end}}</p>{{end}}</div>
     </section>
 
-    {{if $t.Refs}}<section class="yt-block yt-refs-wrap"><h3>References</h3><div class="yt-refs md">{{md $t.Refs}}</div></section>{{end}}
-
-    {{if not $ro}}<details class="edit">
-      <summary>Edit summary, description, references</summary>
-      <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}">
-        <label class="wide">Summary <input name="title" value="{{$t.Title}}" required></label>
-        <label class="wide">Description (Markdown) <textarea name="description" rows="8">{{$t.Description}}</textarea></label>
-        <label class="wide">References: branches, commits, doc paths <textarea name="refs" rows="3">{{$t.Refs}}</textarea></label>
-        <div class="wide"><button>Save</button></div>
-      </form>
-    </details>{{end}}
+    {{if $t.Refs}}<section class="yt-block yt-refs-wrap"><h3>References</h3><div class="yt-refs md"{{if not $ro}} data-inline="refs" tabindex="0" title="Click to edit: branches, commits, doc paths"{{end}}>{{md $t.Refs}}</div></section>
+    {{else if not $ro}}<section class="yt-block yt-refs-wrap" hidden data-refs-empty><h3>References</h3><div class="yt-refs md" data-inline="refs" tabindex="0"></div></section>
+    <button type="button" class="link small yt-add-refs" data-add-refs>+ Add references (branches, commits, doc paths)</button>{{end}}
+    {{/* Исходный текст для правки на месте: markdown как есть, экранирован шаблоном. */}}
+    {{if not $ro}}<template data-raw="title">{{$t.Title}}</template><template data-raw="description">{{$t.Description}}</template><template data-raw="refs">{{$t.Refs}}</template>{{end}}
 
     {{with $t.Relations}}
     <section class="yt-block" aria-label="Links">
