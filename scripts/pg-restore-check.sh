@@ -62,10 +62,11 @@ else
 fi
 echo "копия: $DUMP"
 
-# Роль приложения нужна заранее: в копии права на таблицы выданы ей. Владельца не восстанавливаем.
+# Роли нужны заранее: в копии есть права для taskboard_app и ALTER DEFAULT PRIVILEGES владельца. Владельцем объектов
+# остаётся postgres (--no-owner).
 docker exec "$NAME" bash -c "
 set -euo pipefail
-psql -X -q -v ON_ERROR_STOP=1 -U postgres -c 'CREATE ROLE taskboard_app NOLOGIN' -c 'CREATE DATABASE chk'
+psql -X -q -v ON_ERROR_STOP=1 -U postgres -c 'CREATE ROLE taskboard_app NOLOGIN' -c 'CREATE ROLE taskboard_owner NOLOGIN' -c 'CREATE DATABASE chk'
 pg_restore -U postgres -d chk --no-owner --exit-on-error '$DUMP'
 "
 

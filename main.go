@@ -124,6 +124,7 @@ func main() {
 	seed := flag.String("seed", "", "импортировать задачи из status-current.md в работающий сервис и выйти")
 	seedURL := flag.String("url", "http://127.0.0.1:8095", "адрес сервиса для -seed")
 	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано")
+	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
 	flag.Parse()
 
 	if *health {
@@ -163,7 +164,7 @@ func main() {
 	}
 	// taskboard -migrate: накатить миграции Postgres владельцем схемы и выйти. Сервис под ролью приложения
 	// DDL не выполняет (OpenPG), поэтому миграции — отдельный шаг выката.
-	if len(os.Args) > 1 && os.Args[1] == "-migrate" {
+	if *migrate {
 		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
 		if url == "" {
 			log.Fatal("-migrate: задайте MIGRATE_DATABASE_URL (владелец схемы) или DATABASE_URL")
