@@ -37,7 +37,8 @@ docker compose down               # остановить (данные оста�
 | `TASKBOARD_OWNER_BEARER` | `false` | `true` — разрешить запись от имени владельца по токену; иначе владелец — только интерфейс |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` — верить `X-Forwarded-Proto: https` от TLS-прокси и ставить cookie `Secure`; без прокси не включать |
 | `LISTEN_ADDR` | `:8080` | где слушать |
-| `DATABASE_URL` | пусто | задан — база в Postgres (`postgres://...`, схема накатывается при старте миграциями `schema_pg*.sql` под ролью-владельцем); пуст — файл SQLite из `DB_PATH` |
+| `DATABASE_URL` | пусто | задан — база в Postgres (`postgres://...`), сервис работает под ролью `taskboard_app` (только DML) и схему не меняет; пуст — файл SQLite из `DB_PATH` |
+| `MIGRATE_DATABASE_URL` | = `DATABASE_URL` | для `taskboard -migrate`: URL владельца схемы; накатывает `schema_pg*.sql` (`schema_version`) и выходит |
 | `DB_PATH` | `/data/taskboard.db` | файл SQLite (когда `DATABASE_URL` пуст) |
 | `ARCHIVE_DAYS` | `7` | через сколько дней закрытое уходит в архив |
 | `TZ` | `Asia/Almaty` (и в образе) | время в журнале и в именах снимков |
@@ -644,7 +645,8 @@ go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current
 `DATABASE_URL` (пуст — прежний файл SQLite, рабочий режим не меняется). Готова часть «b»
 (DOSKA-125): слой хранилища на Postgres — `dialect.go` (расхождения диалекта), `pgdriver.go`
 (pgx/v5 под `database/sql`: `?` → `$n`, моменты и даты строками прежнего формата), `pgstore.go`
-(открытие, миграции `schema_pg*.sql` с таблицей `schema_version`, транзакция записи: READ COMMITTED +
+(открытие без DDL — отстающая схема это отказ `ErrSchemaBehind`; миграции `schema_pg*.sql` с таблицей
+`schema_version` накатывает отдельный шаг `taskboard -migrate` под владельцем схемы, транзакция записи: READ COMMITTED +
 `pg_advisory_xact_lock`, писатели по одному, как у SQLite), триггеры на plpgsql
 (`schema_pg_002_triggers.sql`). Снимки `VACUUM INTO` — только SQLite; копии Postgres — DOSKA-128.
 Готова также часть «a» (DOSKA-124): `schema_pg.sql` — базовая схема, эквивалентная SQLite после миграции v25
