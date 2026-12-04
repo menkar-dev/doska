@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -66,6 +67,7 @@ func TestStatusRolesSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
 	if string(want) != string(got) {
 		t.Errorf("снимок разошёлся с master:\n--- want\n%s\n--- got\n%s", want, got)
 	}

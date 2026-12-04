@@ -1949,3 +1949,72 @@ func (s *Store) AllStatuses(ctx context.Context) ([]StatusInfo, error) {
 	}
 	return out, nil
 }
+
+// Роли статусов процесса (DOSKA-138). Экран статуса, дашборд и инструкции MCP
+// говорят «в работе», «на ревью», «ждёт владельца», «ждёт устройство», а не
+// ключами статусов: ключ — данные процесса, а роль выводится из категории и
+// флагов. Здесь же единственное место, где движок знает ключ «ревью»:
+// DOSKA-103/104 заменят его флагом статуса в данных процесса.
+const (
+	roleProgress    = "progress"     // active, не очередь, не ревью
+	roleQueue       = "queue"        // active с флагом очереди
+	roleReview      = "review"       // active с ключом ревью
+	roleWaitsOwner  = "waits_owner"  // waiting с флагом «ждёт владельца»
+	roleWaitsDevice = "waits_device" // waiting без этого флага
+)
+
+// reviewStatusKey — ключ статуса «на ревью»; подпись («Ревью», «CR») ничего не решает.
+// Читает его только statusRole.
+const reviewStatusKey = "review"
+
+// statusRole — роль статуса по ключу, категории и флагам; "" — у статуса нет роли
+// (backlog, done, cancelled). Ревью сильнее очереди: так «на ревью» считалось всегда.
+func statusRole(key, category string, queue, waitsOwner bool) string {
+	switch category {
+	case "active":
+		switch {
+		case key == reviewStatusKey:
+			return roleReview
+		case queue:
+			return roleQueue
+		}
+		return roleProgress
+	case "waiting":
+		if waitsOwner {
+			return roleWaitsOwner
+		}
+		return roleWaitsDevice
+	}
+	return ""
+}
+
+// StatusRoles — ключи статусов процесса по ролям, в порядке процесса.
+type StatusRoles map[string][]string
+
+// Roles раскладывает статусы процесса по ролям.
+func (w *Workflow) Roles() StatusRoles {
+	r := StatusRoles{}
+	for _, st := range w.Statuses {
+		if role := statusRole(st.Key, st.Category, st.Queue, st.WaitsOwner); role != "" {
+			r[role] = append(r[role], st.Key)
+		}
+	}
+	return r
+}
+
+// Keys — ключи роли. У роли «ревью» без статусов в процессе остаётся ключ движка:
+// ссылка списка «На ревью» на экране статуса вела туда и раньше, на пустую выдачу.
+func (r StatusRoles) Keys(role string) []string {
+	if ks := r[role]; len(ks) > 0 || role != roleReview {
+		return ks
+	}
+	return []string{reviewStatusKey}
+}
+
+// First — первый статус роли в порядке процесса ("" — роли в процессе нет).
+func (r StatusRoles) First(role string) string {
+	if ks := r[role]; len(ks) > 0 {
+		return ks[0]
+	}
+	return ""
+}

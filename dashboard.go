@@ -28,12 +28,12 @@ type DashCount struct {
 }
 
 // dashCountKeys — порядок счётчиков.
-var dashCountKeys = []struct{ Key, Label string }{
-	{"active", "In Progress"},
-	{queueCat, "To Do"},
-	{"waiting", "Waiting"},
-	{"backlog", "Backlog"},
-	{"blocked", "Blocked"}, // не вид, а маркер: считается по открытым блокерам и пересекается с остальными
+var dashCountKeys = []struct{ Key, I18n string }{
+	{"active", "dash.count.active"},
+	{queueCat, "dash.count.queue"},
+	{"waiting", "dash.count.waiting"},
+	{"backlog", "dash.count.backlog"},
+	{"blocked", "dash.count.blocked"}, // не вид, а маркер: считается по открытым блокерам и пересекается с остальными
 }
 
 // dashKey — куда задача идёт в счётчиках: очередь отдельно от работы.
@@ -47,7 +47,7 @@ func dashKey(t *Task) string {
 func dashCounts(n map[string]int) []DashCount {
 	out := make([]DashCount, 0, len(dashCountKeys))
 	for _, k := range dashCountKeys {
-		out = append(out, DashCount{Key: k.Key, Label: k.Label, N: n[k.Key]})
+		out = append(out, DashCount{Key: k.Key, Label: tr(defaultLng, k.I18n), N: n[k.Key]})
 	}
 	return out
 }
