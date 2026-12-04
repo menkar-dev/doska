@@ -1036,39 +1036,75 @@ func TestBrowserHotkeys(t *testing.T) {
 
 // ---------- раскладка доски ----------
 
-// 1440×900: колонок больше, чем влезает, — прокручивается страница (полоса
-// окна), а не доска; заголовки колонок цветные — на доске проекта цветом
-// статуса, на общей — цветом категории.
+// 1440×900 (DOSKA-44, заменил прокрутку страницы из 627ae62): колонок больше,
+// чем влезает, — доска прокручивается сама, вбок и вниз, а страница вбок не
+// едет никогда; доска занимает остаток окна (её полоса — у нижнего края),
+// заголовки колонок липнут к верху доски, автообновление не сбрасывает
+// прокрутку. Колонки цветные — на доске проекта цветом статуса, на общей —
+// цветом категории.
 func TestBrowserBoardLayout1440(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Широкий", wideStatuses, nil)
 		u.projectWithWorkflow("wide", "Широкий проект", wf)
-		for _, st := range []string{"ready", "doing", "review", "verify", "done"} {
+		for _, st := range []string{"ready", "review", "verify", "done"} {
 			u.task("wide", "Карточка "+st, map[string]any{"status": st})
+		}
+		for i := 1; i <= 20; i++ { // длинная колонка — доске есть куда листаться вниз
+			u.task("wide", fmt.Sprintf("В работе %d", i), map[string]any{"status": "doing"})
 		}
 		u.login()
 		u.viewport(1440, 900)
 		u.open("/?project=wide")
 		var m struct {
-			Cols, InnerW, DocW, BoardScroll, BoardClient int
-			LastRightAfter                               float64
-			ScrollX                                      float64
+			Cols, InnerW, InnerH, DocW, DocH, BoardScrollW, BoardClientW, BoardScrollH, BoardClientH int
+			BoardBottom, BoardRight, LastRight, PageScrollX                                       float64
+			HeadOffset                                                                             float64
 		}
 		u.js(`(() => { const b = document.querySelector(".board"); const cols = b.querySelectorAll(".col");
-  const r = {Cols: cols.length, InnerW: innerWidth, DocW: document.documentElement.scrollWidth, BoardScroll: b.scrollWidth, BoardClient: b.clientWidth};
-  scrollTo(100000, 0); r.ScrollX = scrollX; r.LastRightAfter = cols[cols.length - 1].getBoundingClientRect().right; scrollTo(0, 0); return r; })()`, &m)
+  const r = {Cols: cols.length, InnerW: innerWidth, InnerH: innerHeight, DocW: document.documentElement.scrollWidth, DocH: document.documentElement.scrollHeight,
+    BoardScrollW: b.scrollWidth, BoardClientW: b.clientWidth, BoardScrollH: b.scrollHeight, BoardClientH: b.clientHeight,
+    BoardBottom: b.getBoundingClientRect().bottom};
+  scrollTo(100000, 0); r.PageScrollX = scrollX; scrollTo(0, 0);
+  b.scrollLeft = 100000; r.LastRight = cols[cols.length - 1].getBoundingClientRect().right; r.BoardRight = b.getBoundingClientRect().right; b.scrollLeft = 0;
+  b.scrollTop = 300; const h = b.querySelector('.col[data-drop-status="doing"] h2');
+  r.HeadOffset = h.getBoundingClientRect().top - b.getBoundingClientRect().top; b.scrollTop = 0;
+  return r; })()`, &m)
 		if m.Cols != 8 {
 			u.Errorf("колонок %d, ждали 8", m.Cols)
 		}
-		if m.DocW <= m.InnerW || m.ScrollX <= 0 {
-			u.Errorf("у страницы нет прокрутки вбок: ширина документа %d при окне %d, scrollX %v", m.DocW, m.InnerW, m.ScrollX)
+		if m.DocW > m.InnerW+1 || m.PageScrollX != 0 {
+			u.Errorf("страница едет вбок: ширина документа %d при окне %d, scrollX %v", m.DocW, m.InnerW, m.PageScrollX)
 		}
-		if m.BoardScroll > m.BoardClient+1 {
-			u.Errorf("доска прокручивается сама (%d > %d): полоса уходит под самую длинную колонку", m.BoardScroll, m.BoardClient)
+		if m.DocH > m.InnerH+1 {
+			u.Errorf("страница доски листается вниз (%d > %d): листаться должна доска", m.DocH, m.InnerH)
 		}
-		if m.LastRightAfter > float64(m.InnerW)+1 {
-			u.Errorf("последняя колонка не достаётся прокруткой страницы: правый край %v при окне %d", m.LastRightAfter, m.InnerW)
+		if m.BoardScrollW <= m.BoardClientW {
+			u.Errorf("доска не прокручивается вбок: %d/%d", m.BoardScrollW, m.BoardClientW)
 		}
+		if m.BoardScrollH <= m.BoardClientH {
+			u.Errorf("длинная колонка не листается внутри доски: %d/%d", m.BoardScrollH, m.BoardClientH)
+		}
+		if m.BoardBottom > float64(m.InnerH)+1 || m.BoardBottom < float64(m.InnerH)-80 {
+			u.Errorf("низ доски (и её полоса) на %v при окне %d — не у нижнего края", m.BoardBottom, m.InnerH)
+		}
+		if m.LastRight > m.BoardRight+1 {
+			u.Errorf("последняя колонка не достаётся прокруткой доски: правый край %v, доска до %v", m.LastRight, m.BoardRight)
+		}
+		if m.HeadOffset < -1 || m.HeadOffset > 3 {
+			u.Errorf("заголовок колонки не липнет к верху доски: смещение %v после прокрутки вниз", m.HeadOffset)
+		}
+
+		// Автообновление не сбрасывает прокрутку доски.
+		u.js(`(() => { const b = document.querySelector(".board"); b.scrollLeft = 200; b.scrollTop = 150; })()`, nil)
+		before := u.jsStr(`(() => { const b = document.querySelector(".board"); return b.scrollLeft + "," + b.scrollTop; })()`)
+		u.refreshMark()
+		fresh := u.task("wide", "Новая от агента", map[string]any{"status": "ready"})
+		u.waitFor("новая карточка", `!!document.querySelector('`+cardSel(fresh.ID)+`')`, refreshWait())
+		u.waitRefreshed("доска")
+		if after := u.jsStr(`(() => { const b = document.querySelector(".board"); return b.scrollLeft + "," + b.scrollTop; })()`); after != before {
+			u.Errorf("автообновление сдвинуло доску: было %s, стало %s", before, after)
+		}
+
 		colColors := func() map[string]string {
 			var got map[string]string
 			u.js(`Object.fromEntries([...document.querySelectorAll(".board .col")].map((c) => [c.dataset.dropStatus || c.dataset.dropCat, getComputedStyle(c).borderTopColor]))`, &got)
@@ -1092,7 +1128,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 			}
 		}
 		var heads []string
-		u.js(`[...document.querySelectorAll(".board .col h2")].map((h) => getComputedStyle(h).backgroundColor)`, &heads)
+		u.js(`[...document.querySelectorAll(".board .col h2")].map((h) => getComputedStyle(h).backgroundImage + getComputedStyle(h).backgroundColor)`, &heads)
 		if len(heads) == 3 && heads[0] == heads[1] && heads[1] == heads[2] {
 			u.Errorf("заголовки колонок общей доски одного цвета: %q", heads)
 		}
