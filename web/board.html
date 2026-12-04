@@ -19,7 +19,7 @@
   </span>{{else}}{{with $.Query.Get "sprint"}}<input type="hidden" name="sprint" value="{{.}}">{{end}}{{end}}
   <div class="yt-query" title="{{tr "brd.jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
-    <input type="text" name="jql" value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}" aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
+    <input type="text" name="jql" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}" aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
     {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
     <details class="yt-filters">
       <summary class="ico" title="{{tr "brd.more_filters"}}" aria-label="{{tr "brd.more_filters"}}">⚙</summary>
@@ -97,7 +97,7 @@
   <h2>{{tr "brd.backlog"}} <span>{{tr "brd.panel_count" .Panel.Total .Panel.Points}}</span></h2>
   <label class="yt-query sm" title="{{tr "brd.bl_jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
-    <input type="text" name="bq" form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}" aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false">
+    <input type="text" name="bq" data-jql-suggest form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}" aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false">
   </label>
   {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
   <div class="yt-bl-list" data-backlog-list>
