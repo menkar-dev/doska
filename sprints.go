@@ -752,6 +752,9 @@ func (s *Store) sprintRef(ctx context.Context, ref string) (int64, error) {
 	if strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current") {
 		q, args = `SELECT id FROM sprints WHERE state = 'active'`, nil
 	}
+	if strings.EqualFold(ref, "next") {
+		q, args = `SELECT id FROM sprints WHERE state = 'planned' ORDER BY start_date IS NULL, start_date, id LIMIT 1`, nil
+	}
 	err := s.db.QueryRowContext(ctx, q, args...).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, notFound("спринт %q", ref)
@@ -934,4 +937,104 @@ func burndownSVG(days []BurnDay) template.HTML {
 	}
 	sb.WriteString(`</svg>`)
 	return template.HTML(sb.String())
+}
+
+// PlanInput — состав спринта одним пакетом (DOSKA-48, ux-spec §1.5 P2).
+type PlanInput struct {
+	Add    []int64 `json:"-"`
+	Remove []int64 `json:"-"`
+	DryRun bool    `json:"dry_run"`
+	Author string  `json:"author"`
+	// IfUpdatedAt — updated_at, которые видел клиент, по номеру задачи.
+	IfUpdatedAt map[string]string `json:"if_updated_at"`
+}
+
+// SprintLoad — объём спринта: SP и число задач.
+type SprintLoad struct {
+	Points int `json:"points"`
+	Tasks  int `json:"tasks"`
+}
+
+// PlanResult — итог: спринт до правки, объём после, velocity, затронутые задачи.
+type PlanResult struct {
+	Sprint   *Sprint       `json:"sprint"`
+	Velocity float64       `json:"velocity"`
+	After    SprintLoad    `json:"after"`
+	DryRun   bool          `json:"dry_run,omitempty"`
+	Count    int           `json:"count"`
+	Tasks    []*Task       `json:"tasks"`
+	Failures []BulkFailure `json:"failures"`
+}
+
+// Plan — добавить и вынуть задачи спринта одной транзакцией: всё или ничего.
+// Каждая задача идёт обычной правкой (updateTx), поэтому правило «спринт ⇔
+// статус» то же, что на любом другом пути. Пробный прогон откатывается.
+func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanResult, error) {
+	before, err := s.Sprint(ctx, sprintID)
+	if err != nil {
+		return nil, err
+	}
+	if before.State == "closed" {
+		return nil, invalid("sprint %q is closed: its tasks are frozen", before.Name)
+	}
+	if len(in.Add)+len(in.Remove) == 0 {
+		return nil, invalid("nothing to do: give add and/or remove")
+	}
+	isRemove := map[int64]bool{}
+	for _, id := range in.Remove {
+		isRemove[id] = true
+	}
+	for _, id := range in.Add {
+		if isRemove[id] {
+			return nil, invalid("task #%d is in both add and remove", id)
+		}
+	}
+	ids := append(append([]int64{}, in.Add...), in.Remove...)
+	ref := strconv.FormatInt(sprintID, 10)
+	// Вынуть можно только то, что в этом спринте: иначе «убрать из спринта»
+	// молча выбросило бы задачу из соседнего.
+	check := func(tx *sql.Tx) error {
+		var fails []BulkFailure
+		for _, id := range in.Remove {
+			var cur sql.NullInt64
+			err := tx.QueryRow(`SELECT sprint FROM tasks WHERE id = ?`, id).Scan(&cur)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue // «нет задачи» назовёт сам пакет
+			}
+			if err != nil {
+				return err
+			}
+			if !cur.Valid || cur.Int64 != sprintID {
+				fails = append(fails, BulkFailure{ID: id, Error: "is not in " + before.Name})
+			}
+		}
+		if len(fails) > 0 {
+			return &BulkError{Failures: fails}
+		}
+		return nil
+	}
+	res, err := s.bulk(ctx, ids, "", check, func(cur *Task) Patch {
+		p := Patch{Author: in.Author, IfUpdatedAt: in.IfUpdatedAt[strconv.FormatInt(cur.ID, 10)]}
+		to := ref
+		if isRemove[cur.ID] {
+			to = ""
+		}
+		p.Sprint = &to
+		return p
+	}, in.DryRun)
+	if err != nil {
+		return nil, err
+	}
+	out := &PlanResult{Sprint: before, DryRun: in.DryRun, Count: res.Count, Tasks: res.Tasks, Failures: []BulkFailure{},
+		After: SprintLoad{Points: before.Points, Tasks: before.Tasks}}
+	for _, d := range res.Sprints {
+		if d.ID == sprintID {
+			out.After = SprintLoad{Points: d.After, Tasks: d.TasksAfter}
+			out.Velocity = d.Velocity
+		}
+	}
+	if out.Velocity == 0 {
+		out.Velocity, err = s.velocityAvg(s.db, 3)
+	}
+	return out, err
 }
