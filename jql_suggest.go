@@ -377,7 +377,7 @@ func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion,
 	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
 
 	if strings.TrimSpace(q) != "" {
-		if _, err := compileJQL(s.db, s.f, q, s.now()); err != nil {
+		if _, err := compileJQL(s.db, s.d, q, s.now()); err != nil {
 			if errCode(err) == 500 {
 				return nil, err
 			}
@@ -644,7 +644,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		return s.suggestStatuses(ctx, st, sep)
 	case "project":
 		rows, err := s.db.QueryContext(ctx, `SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
-			FROM projects p LEFT JOIN tasks t ON t.project = p.key GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, p.key`)
+			FROM projects p LEFT JOIN tasks t ON t.project = p.key GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.d.byteOrder("p.key"))
 		if err != nil {
 			return nil, err
 		}
@@ -666,7 +666,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		return out, rows.Err()
 	case "label", "labels", "tag":
 		rows, err := s.db.QueryContext(ctx, `SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key
-			GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key`)
+			GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, `+s.d.byteOrder("l.key"))
 		if err != nil {
 			return nil, err
 		}
@@ -684,7 +684,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		return out, rows.Err()
 	case "assignee":
 		out = append(out, s.suggestFuncs("assignee")...)
-		rows, err := s.db.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`)
+		rows, err := s.db.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY COUNT(*) DESC, `+s.d.byteOrder("assignee"))
 		if err != nil {
 			return nil, err
 		}
