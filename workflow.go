@@ -33,6 +33,19 @@ var categories = []struct{ Key, Label string }{
 	{"cancelled", "Отменено"},
 }
 
+// categoryColors — цвет колонки общей доски, где колонки — категории (все
+// проекты): у категории своего цвета в процессе нет, а без него колонка серая.
+// Активная — цветом «В работе», остальные — как их статусы в «Стандартном».
+var categoryColors = map[string]string{
+	"backlog":   "#868e96",
+	"active":    "#3b5bdb",
+	"waiting":   "#b54708",
+	"done":      "#2b8a3e",
+	"cancelled": "#adb5bd",
+}
+
+func categoryColor(c string) string { return categoryColors[c] }
+
 func categoryLabel(c string) string {
 	for _, x := range categories {
 		if x.Key == c {

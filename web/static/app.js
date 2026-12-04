@@ -43,6 +43,7 @@
     const doc = new DOMParser().parseFromString(await r.text(), "text/html");
     const fresh = doc.getElementById("main");
     if (!fresh) return;
+    stale(false);
     const open = [...main.querySelectorAll("details[open]")].map(detailsKey);
     const typed = dirtyFields();
     main.innerHTML = fresh.innerHTML;
@@ -71,12 +72,21 @@
     for (const el of main.querySelectorAll("input, textarea, select")) {
       if (!el.name || !el.form || el.type === "hidden" || el.matches("input.pick") || el.closest("form[data-autosubmit]")) continue;
       let dirty;
-      if (el.tagName === "SELECT") dirty = [...el.options].some((o) => o.selected !== o.defaultSelected);
+      if (el.tagName === "SELECT") dirty = selectChanged(el);
       else if (el.type === "checkbox" || el.type === "radio") dirty = el.checked !== el.defaultChecked;
       else dirty = el.value !== el.defaultValue;
       if (dirty) out.push({ form: el.form.cloneNode(false).outerHTML, name: el.name, value: el.value, checked: el.checked });
     }
     return out;
+  }
+  // selectChanged — список выбран не так, как отрисовал сервер. Без атрибута
+  // selected браузер выбирает первый пункт, а defaultSelected у него false:
+  // сравнивать по пунктам нельзя, иначе такой список «изменён» с загрузки и
+  // автообновление не идёт никогда (BOARD-40).
+  function selectChanged(el) {
+    if (el.multiple) return [...el.options].some((o) => o.selected !== o.defaultSelected);
+    const def = [...el.options].findIndex((o) => o.defaultSelected);
+    return el.selectedIndex !== (def < 0 ? 0 : def);
   }
   function restoreFields(list) {
     for (const f of list) {
@@ -103,22 +113,70 @@
 
   // run показывает итог и перечитывает страницу. При конфликте (409) — не
   // перечитывает: иначе пропал бы набранный в форме текст, а он ещё нужен.
+  // Отправленная форма после успеха сбрасывается до отрисованного сервером:
+  // иначе refresh() принял бы отправленный текст за несохранённый и вернул его
+  // в поле (комментарий, связь, массовая правка).
   function run(p, ok) {
-    return p.then((res) => { if (ok) say(ok); return refresh().then(() => res); })
-      .catch((e) => { say(e.message, true); if (e.status !== 409) refresh(); });
+    const form = submitted;
+    submitted = null;
+    return p.then((res) => {
+      if (ok) say(ok);
+      if (form && form.isConnected) form.reset();
+      return refresh().then(() => res);
+    }).catch((e) => { say(e.message, true); if (e.status !== 409) refresh(); });
+  }
+
+  // submitted — форма, чья отправка обрабатывается сейчас; run() забирает её
+  // синхронно, в том же событии. Слушатель — раньше всех обработчиков отправки.
+  let submitted = null;
+  main.addEventListener("submit", (e) => {
+    const f = e.target;
+    submitted = f;
+    setTimeout(() => { if (submitted === f) submitted = null; }, 0);
+  }, true);
+
+  // stale — пометка «страница не обновляется»: автообновление пропускает тики,
+  // пока есть несохранённый ввод, и без пометки доска молча застывала.
+  let skipped = 0;
+  function stale(on) {
+    let b = document.getElementById("stale");
+    if (!on) {
+      skipped = 0;
+      if (b) b.hidden = true;
+      return;
+    }
+    if (!b) {
+      b = document.createElement("button");
+      b.type = "button";
+      b.id = "stale";
+      b.textContent = "Page is not auto-refreshing: unsaved input. Refresh";
+      b.title = "Unsaved input is kept on refresh";
+      b.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:11;font-size:13px;padding:6px 12px;border-radius:6px;" +
+        "background:#fff3bf;color:#5c3c00;border:1px solid #f08c00;cursor:pointer";
+      b.addEventListener("click", () => refresh());
+      document.body.append(b);
+    }
+    b.hidden = false;
   }
 
   // Автообновление раз в 15 с — только когда пользователь ничего не набирает,
   // не тащит карточку и ничего не выбрал: иначе обновление съело бы ввод.
+  // Пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется».
+  function busy() {
+    if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
+    if (main.querySelector("details.rel-edit[open]")) return true; // правка релиза или спринта
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return true;
+    if (main.querySelector("details.edit[open], details.quick[open] input:not(:placeholder-shown), textarea:not(:placeholder-shown)")) return true;
+    if (main.querySelector("input.pick:checked")) return true;
+    return dirtyFields().length > 0; // в какой-то форме набрано и не сохранено
+  }
   setInterval(() => {
     if (document.hidden || dragging) return;
-    if (main.querySelector("[data-settings]")) return; // редактор процесса живёт в странице, не на сервере
-    if (main.querySelector("details.rel-edit[open]")) return; // правка релиза или спринта
-    const a = document.activeElement;
-    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox") return;
-    if (main.querySelector("details.edit[open], details.quick[open] input:not(:placeholder-shown), textarea:not(:placeholder-shown)")) return;
-    if (main.querySelector("input.pick:checked")) return;
-    if (dirtyFields().length) return; // в какой-то форме набрано и не сохранено
+    if (busy()) {
+      if (++skipped >= 2) stale(true);
+      return;
+    }
     refresh();
   }, 15000);
 
@@ -140,7 +198,7 @@
     for (const el of form.elements) {
       if (!el.name) continue;
       let changed;
-      if (el.tagName === "SELECT") changed = [...el.options].some((o) => o.selected !== o.defaultSelected);
+      if (el.tagName === "SELECT") changed = selectChanged(el);
       else if (el.type === "checkbox" || el.type === "radio") changed = el.checked !== el.defaultChecked;
       else changed = el.value !== el.defaultValue;
       if (changed) out[el.name] = typeof el.value === "string" ? el.value.trim() : el.value;

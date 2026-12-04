@@ -593,7 +593,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	} else {
 		// Все проекты — колонки по категориям, подпись статуса на карточке.
 		for _, cat := range cats {
-			c := &column{Key: cat, Label: categoryLabel(cat)}
+			c := &column{Key: cat, Label: categoryLabel(cat), Color: categoryColor(cat)}
 			cols = append(cols, c)
 			byKey[cat] = c
 		}

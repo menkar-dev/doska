@@ -45,7 +45,11 @@ main { padding: 16px; max-width: 1500px; margin: 0 auto; }
 .quick-form input[name=title] { flex: 1 1 260px; }
 
 /* Доска */
-.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(212px, 1fr); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+/* Колонки не помещаются — прокручивается страница, а не доска: полоса прокрутки
+   окна видна всегда, а у доски она оказывалась под самой длинной колонкой, за
+   краем экрана. Ширина — по числу колонок (--cols из шаблона): 212px + зазор. */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(212px, 1fr); gap: 12px; align-items: start; padding-bottom: 8px;
+  width: max(100%, calc(var(--cols, 5) * 224px - 12px)); }
 .col { background: var(--chip); border-radius: var(--radius); padding: 8px; min-height: 120px; border-top: 3px solid var(--st, var(--line)); }
 .col h2 { font-size: 14px; margin: 4px 4px 8px; display: flex; justify-content: space-between; }
 .col .count { color: var(--muted); font-weight: 400; }
@@ -141,7 +145,7 @@ h3 { font-size: 15px; margin: 0 0 8px; } h4 { font-size: 13px; color: var(--mute
 @media (max-width: 640px) {
   main { padding: 10px; }
   .search { margin-left: 0; width: 100%; } .search input { width: 100%; }
-  .board { grid-auto-columns: 86%; scroll-snap-type: x mandatory; margin: 0 -10px; padding: 0 10px 8px; scroll-padding: 0 10px; }
+  .board { width: auto; overflow-x: auto; grid-auto-columns: 86%; scroll-snap-type: x mandatory; margin: 0 -10px; padding: 0 10px 8px; scroll-padding: 0 10px; }
   .col { scroll-snap-align: start; }
   .grid-form { grid-template-columns: 1fr; }
   .backlog-link { margin-left: 0; }
