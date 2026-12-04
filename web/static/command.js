@@ -16,17 +16,19 @@
   if (!TB) return;
   const PREVIEW_MS = 250;
   const SUGGEST_MS = 150;
-  const BEFORE_MAX = 30; // «было» читаем для небольших наборов: так видно изменение, а не только итог
+  const BEFORE_MAX = 500; // как потолок пакета на сервере
   const LAST_KEY = "tb.command.last";
+  // [ключ сообщения, поле шага разбора (steps[].field), значение, цвет]. Показываем только то, что названо
+  // в шагах: пробный прогон отдаёт задачи без decorate (нет parent и тегов), и остальное было бы ложью.
   const FIELDS = [
-    ["f_state", (t) => t.status_label, (t) => t.status_color],
-    ["f_assignee", (t) => t.assignee],
-    ["f_priority", (t) => t.priority_label || (t.priority != null ? "P" + t.priority : "")],
-    ["f_sprint", (t) => t.sprint],
-    ["f_release", (t) => t.fix_version],
-    ["f_type", (t) => t.type],
-    ["f_estimate", (t) => (t.estimate == null ? "" : String(t.estimate))],
-    ["f_parent", (t) => (t.parent == null ? "" : String(t.parent))],
+    ["f_state", "status", (t) => t.status_label, (t) => t.status_color],
+    ["f_assignee", "assignee", (t) => t.assignee],
+    ["f_priority", "priority", (t) => t.priority_label || (t.priority != null ? "P" + t.priority : "")],
+    ["f_sprint", "sprint", (t) => t.sprint],
+    ["f_release", "fix_version", (t) => t.fix_version],
+    ["f_type", "type", (t) => t.type],
+    ["f_estimate", "estimate", (t) => (t.estimate == null ? "" : String(t.estimate))],
+    ["f_parent", "parent", null],
   ];
 
   let dlg = null; // состояние открытого окна
@@ -88,10 +90,11 @@
     clearTimeout(d.pt); clearTimeout(d.st);
     d.pseq = -1; d.sseq = -1;
     document.removeEventListener("focusin", d.onFocusIn);
+    if (d.onKey) document.removeEventListener("keydown", d.onKey, true);
     d.root.remove();
     setInert(false);
     // Вернуть фокус тому, кто вызвал; если его уже нет (страница перерисована) — на кнопку «Command».
-    let back = d.opener && d.opener.isConnected && d.opener !== document.body ? d.opener : null;
+    let back = d.opener && d.opener.isConnected && d.opener.offsetParent !== null && d.opener !== document.body ? d.opener : null;
     if (!back && d.opener !== document.body) back = document.querySelector("header.top [data-command-open]");
     if (back) back.focus();
   }
@@ -107,10 +110,16 @@
       busy: false, pt: 0, st: 0, pseq: 0, sseq: 0, items: [], active: -1, explicit: false, shownQ: null, shownSel: 0,
     };
     dlg = d;
+    try { construct(d, n, targets, prefill); } catch (e) { close(); throw e; }
+  }
+
+  function construct(d, n, targets, prefill) {
     const root = el("div");
     root.id = "cmd-root";
     const dim = el("div", "yt-dim");
     const box = el("section", "yt-cmd");
+    box.tabIndex = -1; // щелчок по пустому месту окна оставляет фокус внутри
+    box.addEventListener("mousedown", (e) => { if (!e.target.closest("input, textarea, button, a")) { e.preventDefault(); box.focus(); } });
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
     const title = el("h2", null, T("js.command.title"));
@@ -195,16 +204,23 @@
   }
 
   // «Было» нужно только для показа изменений; не пришло — строка покажет итог без стрелки.
+  // Числовые номера — одним запросом списком (поиск по id), ключ (задача под курсором) — отдельным.
   async function loadBefore(d) {
-    if (d.targets.length > BEFORE_MAX) return;
-    await Promise.all(d.targets.map(async (t) => {
-      try {
-        const task = await TB.api("GET", "/api/tasks/" + encodeURIComponent(t.ref));
-        if (t.id == null) t.id = task.id;
-        if (!t.label) t.label = task.key || "#" + task.id;
-        d.before.set(task.id, task);
-      } catch (_) { /* без «было» */ }
-    }));
+    const note = (task, t) => {
+      if (t && t.id == null) t.id = task.id;
+      if (t && !t.label) t.label = task.key || "#" + task.id;
+      d.before.set(task.id, task);
+    };
+    try {
+      const nums = d.targets.filter((t) => typeof t.ref === "number").map((t) => t.ref);
+      if (nums.length) {
+        const r = await TB.api("GET", "/api/search?archived_projects=1&limit=" + BEFORE_MAX + "&jql=" + encodeURIComponent("id in (" + nums.join(",") + ")"));
+        for (const task of r.tasks || []) note(task, d.targets.find((t) => t.ref === task.id));
+      }
+      await Promise.all(d.targets.filter((t) => typeof t.ref !== "number").map(async (t) => {
+        note(await TB.api("GET", "/api/tasks/" + encodeURIComponent(t.ref)), t);
+      }));
+    } catch (_) { /* без «было» */ }
     if (dlg !== d) return;
     paintTo();
     if (d.prev) paintPreview(d);
@@ -282,12 +298,19 @@
 
   function changes(before, after, steps) {
     const out = [];
-    for (const [key, get, color] of FIELDS) {
-      const a = before ? get(before) || "" : null, b = get(after) || "";
-      if (before && a === b) continue;
-      if (!before && key !== "f_state") continue;
+    const named = new Map();
+    for (const st of steps || []) named.set(st.field, st.value);
+    for (const [key, field, get, color] of FIELDS) {
+      if (!named.has(field)) continue;
       const span = el("span", "chg");
       span.append(el("span", "f", T("js.command." + key)), " ");
+      if (!get) { // parent: «стало» — ключ из разбора сервера, «было» не показываем
+        span.append(el("span", named.get(field) ? "v" : "muted", named.get(field) || T("js.command.none")));
+        out.push(span);
+        continue;
+      }
+      const a = before ? get(before) || "" : null, b = get(after) || "";
+      if (before && a === b) continue;
       const show = (v, t) => (color ? pill(v || "—", t && color(t)) : el("span", v ? "v" : "muted", v || T("js.command.none")));
       if (before) span.append(show(a, before), " → ");
       span.append(show(b, after));
@@ -323,6 +346,7 @@
       d.note.textContent = "";
       d.root.dataset.state = "ok";
       const after = new Map((p.res.tasks || []).map((t) => [t.id, t]));
+      if (d.targets.length === 1 && d.targets[0].id == null && p.res.tasks && p.res.tasks.length === 1) d.targets[0].id = p.res.tasks[0].id;
       for (const t of d.targets) {
         const a = after.get(t.id);
         if (a && !t.label) t.label = a.key || "#" + a.id;
@@ -368,7 +392,11 @@
       d.note.append(code);
       if (data.expected && data.expected.length) d.note.append(el("span", "exp", T("js.command.expected", data.expected.join(", "))));
     } else {
-      d.note.textContent = T("js.command.preview_failed", (e && e.message) || "");
+      d.note.textContent = T("js.command.preview_failed", (e && e.message) || "") + " ";
+      const retry = el("button", "yt-btn", T("js.command.retry"));
+      retry.type = "button";
+      retry.addEventListener("click", () => preview(d, 0));
+      d.note.append(retry);
     }
   }
 
@@ -412,11 +440,12 @@
     if (dlg !== d || d.busy) return;
     if (!canApply(d)) {
       // Строка ушла вперёд предпросмотра: не применяем вслепую, просим свежий прогон сразу.
-      if (!fresh(d) && d.input.value.trim()) preview(d, 0);
+      if ((!fresh(d) || d.prev.error) && d.input.value.trim()) preview(d, 0);
       return;
     }
     const p = d.prev; // применяем то, что показал предпросмотр
     d.busy = true;
+    d.input.readOnly = d.cmt.readOnly = true; // пока идёт запись, строка и комментарий не меняются
     paintApply();
     try {
       const res = await TB.api("POST", "/api/command", payload(d, p.cmd, false, p.create));
@@ -432,6 +461,7 @@
       if (dlg !== d) return;
       // Между прогоном и записью что-то изменилось: показываем ответ сервера как предпросмотр и ждём решения.
       d.busy = false;
+      d.input.readOnly = d.cmt.readOnly = false;
       d.prev = { cmd: p.cmd, key: p.key, create: p.create, error: e };
       d.stale = false;
       paintPreview(d);
@@ -586,14 +616,26 @@
       }
     });
 
-    // Клавиши окна: Esc, Ctrl+Enter, ловушка фокуса. Ничего не уходит страницам под окном.
-    root.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
+    // Клавиши окна. Внутри окна — обработчик на корне; снаружи (фокус на body, щелчок по пустому месту)
+    // их ловит document в фазе capture, иначе клавиши страницы (j/k, a, Delete, Ctrl+M…) дошли бы
+    // до страницы под окном. Страницам ничего не уходит, пока окно открыто.
+    const keys = (e) => {
+      if (e.isComposing) return false;
       if (e.key === "Escape") { e.preventDefault(); close(); }
       else if (e.key === "Enter" && e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); doApply(d); }
       else if (e.key === "Tab") trap(d, e);
-      e.stopPropagation();
-    });
+      else if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey && !(e.getModifierState && e.getModifierState("AltGraph"))) {
+        if (e.code === "KeyK") { e.preventDefault(); input.value = lsGet(); input.setSelectionRange(input.value.length, input.value.length); preview(d, 0); }
+        else if (e.code === "KeyJ") { e.preventDefault(); input.focus(); }
+      }
+      return true;
+    };
+    root.addEventListener("keydown", (e) => { if (keys(e)) e.stopPropagation(); });
+    d.onKey = (e) => {
+      if (d.box.contains(e.target)) return; // внутри окна — как обычно
+      if (keys(e)) e.stopPropagation();
+    };
+    document.addEventListener("keydown", d.onKey, true);
   }
 
   function trap(d, e) {
