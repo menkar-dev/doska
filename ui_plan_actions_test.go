@@ -202,3 +202,27 @@ func TestBrowserPlanUndoDOSKA52(t *testing.T) {
 		}
 	})
 }
+
+// DOSKA-52, ревью r5 S7: отмена группы — одним вызовом, всё или ничего. Тронули одну из двух
+// задач — 409, не откатана ни одна, страница перечитана и показывает правду.
+func TestBrowserPlanUndoGroupAtomicR5S7(t *testing.T) {
+	uiTest(t, func(u *U) {
+		w := planSetup(u, false, 12)
+		u.login()
+		u.open("/sprints/plan")
+		u.click(u.planRow(w.b1.ID) + " input.pick")
+		u.click(u.planRow(w.b2.ID) + " input.pick")
+		u.click("[data-plan-bulk-add]")
+		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
+		u.patch(w.b2.ID, map[string]any{"title": "Changed meanwhile"}) // вторую тронули
+		u.click("#toast .toast-undo")
+		u.wait("отказ 409 показан", `document.getElementById("toast").classList.contains("bad")`)
+		for _, tk := range []*Task{w.b1, w.b2} {
+			if got := u.get(tk.ID); got.SprintID == nil || *got.SprintID != w.cur.ID {
+				u.Errorf("%s: часть группы откатилась (%v), хотя пакет должен быть всё или ничего", tk.Title, got.SprintID)
+			}
+		}
+		// Страница перечитана: обе строки в спринте, в бэклоге их нет.
+		u.wait("перечитано", `!document.querySelector(`+jsq(planRowSel+`[data-id="`+id(w.b1.ID)+`"]`)+`) && !!document.querySelector(`+jsq(sprintRowSel+`[data-id="`+id(w.b2.ID)+`"]`)+`)`)
+	})
+}

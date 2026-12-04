@@ -392,6 +392,9 @@ func checkTitle(t string) error {
 	if n := utf8.RuneCountInString(t); n > maxTitle {
 		return invalid("заголовок %d символов: не длиннее %d", n, maxTitle)
 	}
+	if strings.ContainsRune(t, '') {
+		return invalid("заголовок содержит служебный символ U+E000 — уберите его")
+	}
 	return nil
 }
 
@@ -1240,6 +1243,11 @@ type Patch struct {
 	// меняли, правка отклоняется (ErrConflict): форма, открытая час назад, не
 	// должна молча затереть то, что за это время записал агент.
 	IfUpdatedAt string `json:"if_updated_at"`
+	// LeaveStarted — отмена добавления в спринт (DOSKA-52): начатая задача, которую
+	// только что в него добавили и которой с тех пор никто не касался (проверяет
+	// IfUpdatedAt), выходит из спринта без смены статуса, а не отказом «move it to
+	// To Do first». Только из PlanInput.Undo; в JSON не читается.
+	LeaveStarted bool `json:"-"`
 	// CreateLabels — завести метки, которых ещё нет (см. NewTask).
 	CreateLabels bool `json:"create_labels"`
 	// Parent — новый родитель (номер или ключ), "" — снять. Разбирается в
@@ -1622,11 +1630,14 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	var why string
 	bySprint := false
 	// Спринт сменился явно, статус не задан (или задан тот же, что сейчас) —
-	// правило «спринт ⇔ статус». Перенос в другой проект спринт снимает молча и
-	// правило не запускает (DOSKA-46, r4 S1); тот же статус не отключает замки (S3).
+	// правило «спринт ⇔ статус». Перенос в другой проект спринт не меняет (он общий,
+	// DOSKA-31) и правило не запускает (DOSKA-46, r4 S1); тот же статус не отключает замки (S3).
 	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
 	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && optID(next.SprintID) != optID(cur.SprintID) {
 		to, err := sprintMoveStatus(nextWF, cur, next.SprintID)
+		if err != nil && p.LeaveStarted && next.SprintID == nil && !isClosed(cur.Category) {
+			to, err = "", nil
+		}
 		if err != nil {
 			return err
 		}
@@ -1666,6 +1677,11 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		ts := nextWF.Status(target)
 		if ts == nil {
 			return nextWF.unknownStatusErr(target)
+		}
+		// Как и в одном процессе (S3): Backlog-задача не живёт в спринте — карточка
+		// не должна оказаться в Backlog внутри спринта после переезда.
+		if next.SprintID != nil && ts.Category == "backlog" && !isClosed(cur.Category) {
+			return invalid("%s would be in Backlog inside a sprint: pick a status outside Backlog for the new process or take it out of the sprint first", cur.Handle())
 		}
 		if target != mapped && !nextWF.CanMove(mapped, target) {
 			return invalid("перенос в проект с процессом «%s»: карточка встанет в «%s», а «%s» оттуда не разрешён; можно: %s",
@@ -1853,6 +1869,9 @@ func tagsTx(tx *sql.Tx, id int64) ([]string, error) {
 type BulkFailure struct {
 	ID    int64  `json:"id"`
 	Error string `json:"error"`
+	// Conflict — задачу изменили после if_updated_at: клиент перечитывает и
+	// повторяет, а не правит запрос (ответ — 409, а не 400).
+	Conflict bool `json:"conflict,omitempty"`
 }
 
 // BulkError — пакет не применён целиком; Failures — все задачи, которые не прошли.
@@ -1867,6 +1886,19 @@ func (e *BulkError) Error() string {
 }
 
 func (e *BulkError) Unwrap() error { return ErrInvalid }
+
+// Is — пакет с отказом-конфликтом отвечает 409: errCode проверяет ErrConflict раньше ErrInvalid.
+func (e *BulkError) Is(target error) bool {
+	if target != ErrConflict {
+		return false
+	}
+	for _, f := range e.Failures {
+		if f.Conflict {
+			return true
+		}
+	}
+	return false
+}
 
 // Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или
 // ничего. Проверяются все задачи, и ошибка называет каждую, что не прошла.
@@ -2053,7 +2085,7 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, before f
 				if !errors.Is(err, ErrInvalid) && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrConflict) {
 					return err
 				}
-				fails = append(fails, BulkFailure{ID: id, Error: err.Error()})
+				fails = append(fails, BulkFailure{ID: id, Error: err.Error(), Conflict: errors.Is(err, ErrConflict)})
 				if _, err := tx.Exec(`ROLLBACK TO bulk_one`); err != nil {
 					return err
 				}

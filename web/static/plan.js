@@ -146,9 +146,12 @@
     if (!ids.length) return;
     const sid = target || sprintID();
     const side = kind === "add" ? "backlog" : "sprint";
-    const prev = ids.map((id) => { const r = rowOf(id); return r ? { id, handle: r.dataset.handle, label: r.dataset.statusLabel, status: r.dataset.status } : { id, handle: "#" + id, label: "", status: "" }; });
+    const prev = ids.map((id) => { const r = rowOf(id); return r ? { id, handle: r.dataset.handle, label: r.dataset.statusLabel, status: r.dataset.status, updated: r.dataset.updated } : { id, handle: "#" + id, label: "", status: "", updated: "" }; });
     const near = neighbour(ids);
-    const body = planBody(kind === "add" ? { add: ids } : { remove: ids });
+    // if_updated_at — версия строки, которую видел владелец: тронутую с тех пор задачу сервер отклонит (409).
+    const seen = {};
+    prev.forEach((it) => { if (it.updated) seen[it.id] = it.updated; });
+    const body = planBody(Object.assign(kind === "add" ? { add: ids } : { remove: ids }, Object.keys(seen).length ? { if_updated_at: seen } : {}));
     const res = await TB.run(TB.api("POST", "/api/sprints/" + sid + "/plan", body).catch(planFail));
     if (!res) return;
     lastBox = null;
@@ -164,22 +167,27 @@
     refocus(near, side);
     return rec;
   }
-  // Отмена последнего действия (DOSKA-52): тот же спринт и прежний статус одной правкой
-  // каждой задачи с if_updated_at — тронули за это время, сервер ответит 409, и он показан как обычно.
-  // Обратный переход матрица может не разрешить: тогда возвращается только спринт, статус ставит правило.
+  // Отмена последнего действия (DOSKA-52) — одним вызовом того же эндпоинта плана:
+  // обратное add/remove всей группы, всё или ничего, с if_updated_at из ответа действия
+  // (тронули за это время — 409, и ничего не изменено). «undo» разрешает начатой задаче,
+  // которую только что добавили, выйти из спринта без смены статуса. Статус, который
+  // правило «спринт ⇔ статус» вернуло не тот, ставится вторым шагом — по возможности:
+  // отказ процесса здесь не ошибка. После любого исхода страница перечитывается.
   function undo(rec) {
-    const back = (it) => {
-      const t = rec.res.tasks.find((x) => x.id === it.id);
-      const sprint = rec.kind === "add" ? "" : String(rec.sid);
-      const body = { sprint, status: it.status, if_updated_at: t && t.updated_at, author: TB.owner };
-      if (!it.status) delete body.status;
-      return TB.api("PATCH", "/api/tasks/" + it.id, body).catch((e) => {
-        if (e.status !== 400 || !body.status) throw e;
-        delete body.status;
-        return TB.api("PATCH", "/api/tasks/" + it.id, body);
-      });
+    const stamps = {};
+    rec.res.tasks.forEach((t) => { stamps[t.id] = t.updated_at; });
+    const ids = rec.prev.map((it) => it.id);
+    const body = planBody(Object.assign({ if_updated_at: stamps, undo: true }, rec.kind === "add" ? { remove: ids } : { add: ids }));
+    const restore = async (res) => {
+      for (const it of rec.prev) {
+        const t = res.tasks.find((x) => x.id === it.id);
+        if (!it.status || !t || t.status === it.status) continue;
+        try { await TB.api("PATCH", "/api/tasks/" + it.id, { status: it.status, if_updated_at: t.updated_at, author: TB.owner }); } catch (e) { /* процесс не пускает обратно — остаётся статус правила */ }
+      }
+      return res;
     };
-    TB.run(rec.prev.reduce((c, it) => c.then(() => back(it)), Promise.resolve()), "Undone");
+    TB.run(TB.api("POST", "/api/sprints/" + rec.sid + "/plan", body).catch(planFail).then(restore)
+      .catch((e) => TB.refresh().then(() => { throw e; })), "Undone");
   }
   const addIDs = (ids, target) => perform("add", ids, target);
   const removeIDs = (ids) => perform("remove", ids);

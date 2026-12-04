@@ -237,7 +237,7 @@ type activityIn struct {
 }
 
 type roadmapIn struct {
-	Project string `json:"project,omitempty" jsonschema:"игнорируется: спринты общие для всех проектов"`
+	Project string `json:"project" jsonschema:"ключ проекта (обязателен: роадмап считается по эпикам проекта)"`
 	Closed  bool   `json:"closed,omitempty" jsonschema:"и давно закрытые эпики (по умолчанию — открытые и закрытые за 30 дней)"`
 }
 

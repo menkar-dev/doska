@@ -19,14 +19,13 @@
   </form>
 </section>
 
-{{if not .Project}}<p class="muted">{{with $.Query.Get "project"}}Проекта «{{.}}» нет — выберите другой в списке выше.{{else}}Проектов нет.{{end}}</p>
-{{else}}
+{{if and (not .Project) ($.Query.Get "project")}}<p class="muted">Проекта «{{$.Query.Get "project"}}» нет — выберите другой в списке выше. Отчёты по спринтам не зависят от проекта.</p>{{end}}
 <div class="reports">
 <article class="report">
   <h2>Burndown{{with .Sprint}} · {{.Name}}{{end}}</h2>
   {{with .Sprint}}<p class="muted small">{{date .StartDate}} — {{date .EndDate}} · сделано {{.DonePoints}} из {{.Points}} SP{{with .Committed}} · обещано на старте {{num .}} SP{{end}}</p>{{end}}
   {{if .Sprint}}{{.Burn}}<p class="legend small"><span class="k remaining"></span> осталось <span class="k scope"></span> объём <span class="k ideal"></span> идеально</p>
-  {{else}}<p class="muted small">Спринтов нет — заведите на странице <a href="/sprints?project={{.Project.Key}}">«Спринты»</a>.</p>{{end}}
+  {{else}}<p class="muted small">Спринтов нет — заведите на странице <a href="/sprints">«Спринты»</a>.</p>{{end}}
 </article>
 
 <article class="report">
@@ -35,7 +34,7 @@
   {{with .Velocity}}{{if .Sprints}}<p class="legend small"><span class="k committed"></span> обещано <span class="k done"></span> сделано · в среднем {{printf "%.1f" .Average}} SP за спринт (последние {{len .Sprints}})</p>{{end}}{{end}}
 </article>
 
-<article class="report">
+{{if .Project}}<article class="report">
   <h2>Cumulative flow</h2>
   {{.FlowChart}}
   <p class="legend small">{{range .FlowCats}}<span class="k c-{{.Key}}"></span> {{.Label}} {{end}}{{if .FlowApprox}}· штриховка — дни до учёта, восстановлены приблизительно{{end}}</p>
@@ -55,6 +54,6 @@
   {{end}}
   </ul>
 </article>
+{{else}}<article class="report"><h2>Cumulative flow и релизы</h2><p class="muted small">Выберите проект: поток и релизы считаются по проекту.</p></article>{{end}}
 </div>
-{{end}}
 {{end}}

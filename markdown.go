@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Маленький markdown: заголовки, списки, блоки кода, цитаты, `код`, **жирный**,
@@ -88,7 +90,9 @@ func inlineRefs(s string, refs *mdRefs) string {
 			if !ok {
 				return m // такой задачи нет — остаётся текстом
 			}
-			key, title = k, t
+			// Название — из базы: разделитель токенов в нём подсунул бы чужой токен
+			// внутрь title="…" и открыл бы атрибуты ссылки (ревью r5, S3).
+			key, title = k, strings.ReplaceAll(t, "", "")
 		}
 		text := "#" + sm[2]
 		if key != "" {
@@ -121,11 +125,17 @@ func linkPlainKeys(s string, refs *mdRefs, hold func(string) string) string {
 	last := 0
 	for _, loc := range rePlainKey.FindAllStringIndex(s, -1) {
 		st, en := loc[0], loc[1]
-		if st > 0 && strings.ContainsRune("_-/.#&", rune(s[st-1])) || st > 0 && isWordByte(s[st-1]) {
-			continue
+		if st > 0 {
+			r, _ := utf8.DecodeLastRuneInString(s[:st])
+			if strings.ContainsRune("_-/.#&", r) || isWordRune(r) {
+				continue
+			}
 		}
-		if en < len(s) && (strings.ContainsRune("_-/", rune(s[en])) || isWordByte(s[en])) {
-			continue
+		if en < len(s) {
+			r, _ := utf8.DecodeRuneInString(s[en:])
+			if strings.ContainsRune("_-/", r) || isWordRune(r) {
+				continue
+			}
 		}
 		key := s[st:en]
 		if !refs.prefix(key[:strings.IndexByte(key, '-')]) {
@@ -139,8 +149,12 @@ func linkPlainKeys(s string, refs *mdRefs, hold func(string) string) string {
 	return b.String()
 }
 
-func isWordByte(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+// isWordRune — часть слова: буква или цифра любого алфавита. Кавычки-ёлочки,
+// тире, многоточие и неразрывный пробел словом не считаются — ключ рядом с ними
+// ссылается (ревью r5, S4). Разделитель токенов  — граница, к которой
+// ключ не клеится: рядом лежит уже готовая ссылка или код.
+func isWordRune(r rune) bool {
+	return r == '' || unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 func renderMarkdown(src string) template.HTML { return renderMarkdownRefs(src, nil) }

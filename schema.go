@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // migration — шаг схемы. fkOff — шаг пересобирает таблицы, на которые
@@ -848,9 +849,18 @@ func mergeSprints(tx *sql.Tx) error {
 			for n := 2; used[name]; n++ {
 				name = fmt.Sprintf("%s (%s) %d", m.name, m.project, n)
 			}
-			if r := []rune(name); len(r) > sprintNameMax {
-				name = string(r[:sprintNameMax])
+		}
+		if r := []rune(name); len(r) > sprintNameMax {
+			name = string(r[:sprintNameMax])
+		}
+		// После обрезки имя снова проверяем: коллизия уронила бы UNIQUE и запуск доски (ревью r5, N3).
+		for n := 2; used[name]; n++ {
+			suffix := fmt.Sprintf(" %d", n)
+			r := []rune(m.name)
+			if len(r)+len(suffix) > sprintNameMax {
+				r = r[:sprintNameMax-len(suffix)]
 			}
+			name = string(r) + suffix
 		}
 		used[name] = true
 		var goals []string
@@ -887,7 +897,11 @@ func mergeSprints(tx *sql.Tx) error {
 		}
 		goal := strings.Join(goals, "; ")
 		if len(goal) > 2000 {
-			goal = goal[:2000]
+			cut := 2000
+			for cut > 0 && !utf8.RuneStart(goal[cut]) { // по границе руны, не посреди неё (ревью r5, N4)
+				cut--
+			}
+			goal = goal[:cut]
 		}
 		nn := func(v int64, ok bool) any {
 			if !ok {
