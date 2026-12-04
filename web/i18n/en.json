@@ -1243,5 +1243,22 @@
   "js.command.no_target": "Select issues, put the cursor on one or open one to apply a command.",
   "js.command.applied": "Command applied to %s",
   "js.command.retry": "Retry",
-  "js.command.apply_failed": "Command not applied: %s"
+  "js.command.apply_failed": "Command not applied: %s",
+  "status.sec.owner": "Waiting for owner",
+  "status.sec.device": "Waiting for device",
+  "status.sec.review": "In review",
+  "status.sec.blocked": "Blocked",
+  "status.sec.progress": "In progress",
+  "status.cat.active": "In progress",
+  "status.cat.queue": "Ready",
+  "status.cat.waiting": "Waiting",
+  "status.cat.backlog": "Backlog",
+  "status.cat.done": "Done",
+  "status.cat.cancelled": "Cancelled",
+  "status.cat.blocked": "Blocked",
+  "dash.count.active": "In Progress",
+  "dash.count.queue": "To Do",
+  "dash.count.waiting": "Waiting",
+  "dash.count.backlog": "Backlog",
+  "dash.count.blocked": "Blocked"
 }
