@@ -12,7 +12,7 @@ import (
 
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := OpenStore(":memory:", 7*24*time.Hour)
+	s, err := openMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}

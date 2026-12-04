@@ -157,7 +157,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 		}
 		flagged := map[int64]bool{}
 		rows, err := s.db.QueryContext(ctx, `SELECT t.id FROM tasks t JOIN task_state st ON st.task_id = t.id
-			JOIN workflow_statuses ws ON ws.workflow_id = st.workflow_id AND ws.key = t.status WHERE ws.waits_owner = 1`)
+			JOIN workflow_statuses ws ON ws.workflow_id = st.workflow_id AND ws.key = t.status WHERE ws.waits_owner`)
 		if err != nil {
 			return nil, err
 		}

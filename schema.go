@@ -1187,7 +1187,7 @@ func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (er
 func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.f.beginWrite(ctx, s.db)
 	if err != nil {
 		return err
 	}

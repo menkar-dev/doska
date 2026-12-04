@@ -42,7 +42,7 @@ func TestI18nCatalogParity(t *testing.T) {
 
 func i18nServer(t *testing.T) (*httptest.Server, string) {
 	t.Helper()
-	st, err := OpenStore(":memory:", 7*24*time.Hour)
+	st, err := openMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}

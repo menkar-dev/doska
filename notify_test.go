@@ -220,6 +220,7 @@ func TestNotificationsOverMCP(t *testing.T) {
 }
 
 func TestMigration16SeedsWatchers(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v15.db")
 	db := migrateTo(t, path, 15)
@@ -228,7 +229,7 @@ func TestMigration16SeedsWatchers(t *testing.T) {
 	mustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'event', 'владелец', 'Создана', '2026-01-01T00:00:00.000Z'),
 		(1, 'comment', 'claude-b', 'x', '2026-01-02T00:00:00.000Z'), (1, 'event', 'claude-c', 'Статус', '2026-01-03T00:00:00.000Z')`)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v15 → v16: %v", err)
 	}

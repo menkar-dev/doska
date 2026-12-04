@@ -14,7 +14,7 @@ import (
 
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	st, err := OpenStore(":memory:", 7*24*time.Hour)
+	st, err := openMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -129,11 +129,12 @@ func TestRoadmapOverHTTPAndMCP(t *testing.T) {
 }
 
 func TestMigration18StartDate(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v17.db")
 	db := migrateTo(t, path, 17)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v17 → v18: %v", err)
 	}

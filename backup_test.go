@@ -15,9 +15,10 @@ import (
 // fileStore — настоящая база в файле и в WAL, как в контейнере: VACUUM INTO
 // из :memory: проверял бы не то.
 func fileStore(t *testing.T, tasks int) (*Store, string) {
+	skipPG(t, "файл SQLite")
 	t.Helper()
 	dir := t.TempDir()
-	st, err := OpenStore(filepath.Join(dir, "taskboard.db"), 7*24*time.Hour)
+	st, err := openFile(t, filepath.Join(dir, "taskboard.db"), 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,6 +48,7 @@ func countTasks(t *testing.T, path string) int {
 }
 
 func TestBackupSnapshotHasSameTasks(t *testing.T) {
+	skipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	st, dir := fileStore(t, 7)
 	bk := NewBackups(st, dir, 14)
 	if bk.Status() != nil {
@@ -84,6 +86,7 @@ func TestBackupSnapshotHasSameTasks(t *testing.T) {
 }
 
 func TestBackupRotation(t *testing.T) {
+	skipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	st, dir := fileStore(t, 2)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
@@ -133,6 +136,7 @@ func TestBackupRotation(t *testing.T) {
 }
 
 func TestBackupEndpoint(t *testing.T) {
+	skipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	st, dir := fileStore(t, 3)
 	bk := NewBackups(st, dir, 14)
 	h, err := newHandler(st, bk, Config{AllowedHosts: []string{"*"}})

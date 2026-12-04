@@ -151,7 +151,7 @@ func TestCSRFVariants(t *testing.T) {
 }
 
 func TestLoginAndBearerRateLimit(t *testing.T) {
-	st, err := OpenStore(":memory:", 0)
+	st, err := openMem(t, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,8 +206,9 @@ func TestBearerCannotSignAsOwner(t *testing.T) {
 }
 
 func TestHealthzDoesNotLeak(t *testing.T) {
+	skipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	dir := t.TempDir()
-	st, err := OpenStore(filepath.Join(dir, "tb.db"), 0)
+	st, err := openFile(t, filepath.Join(dir, "tb.db"), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -472,6 +473,7 @@ func TestSameWorkflowSwitchNoAudit(t *testing.T) {
 // ---------- старая схема: данные, которых CHECK не примут ----------
 
 func TestMigrationPreflightFixesV1Data(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v1.db")
 	db, err := sql.Open("sqlite", "file:"+path)
@@ -492,7 +494,7 @@ func TestMigrationPreflightFixesV1Data(t *testing.T) {
 	mustExec(t, db, `INSERT INTO task_tags(task_id, tag) VALUES (1, '  '), (2, ?), (3, 'ok')`, strings.Repeat("t", 80))
 	db.Close()
 
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция данных v1 с нарушениями: %v", err)
 	}

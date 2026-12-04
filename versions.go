@@ -211,12 +211,12 @@ func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInp
 		if n > 0 {
 			return fmt.Errorf("%w: версия %q в проекте %q уже есть", ErrConflict, name, project)
 		}
-		res, err := tx.Exec(`INSERT INTO versions(project, name, description, start_date, release_date, created_at)
+		res, err := insertID(tx, `INSERT INTO versions(project, name, description, start_date, release_date, created_at)
 			VALUES (?,?,?,?,?,?)`, project, name, desc, start, rel, s.stamp())
 		if err != nil {
 			return err
 		}
-		id, _ = res.LastInsertId()
+		id = res
 		return s.audit(tx, in.Author, "version:"+strconv.FormatInt(id, 10),
 			fmt.Sprintf("Версия «%s» заведена в проекте %s%s", name, project, datesNote(rel)))
 	})

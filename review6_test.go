@@ -241,6 +241,7 @@ func TestConcurrentSameContentRollback(t *testing.T) {
 // Ревью: снимок базы цел, а вложения к нему не легли — ротация идёт,
 // last_ok ставится, ошибка видна в статусе.
 func TestBackupAttachFailureStillRotates(t *testing.T) {
+	skipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	s, _ := filesStore(t, 1024)
 	ctx := context.Background()
 	id := mk(t, s, "x")
