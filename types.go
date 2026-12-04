@@ -296,7 +296,7 @@ func rememberKey(tx *sql.Tx, key string, id int64) error {
 	if key == "" {
 		return nil
 	}
-	_, err := tx.Exec(`INSERT OR IGNORE INTO task_keys(key, task_id) VALUES (?, ?)`, key, id)
+	_, err := tx.Exec(`INSERT INTO task_keys(key, task_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, key, id)
 	return err
 }
 

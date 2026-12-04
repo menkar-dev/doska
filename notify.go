@@ -288,7 +288,7 @@ func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([
 		}
 		var err error
 		if on {
-			_, err = tx.Exec(`INSERT OR IGNORE INTO watchers(task_id, who, since) VALUES (?,?,?)`, taskID, who, s.stamp())
+			_, err = tx.Exec(`INSERT INTO watchers(task_id, who, since) VALUES (?,?,?) ON CONFLICT DO NOTHING`, taskID, who, s.stamp())
 		} else {
 			_, err = tx.Exec(`DELETE FROM watchers WHERE task_id = ? AND who = ?`, taskID, who)
 		}

@@ -289,12 +289,12 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 		if n >= attachPerTask {
 			return invalid("у задачи уже %d вложений — это предел; удалите ненужные", n)
 		}
-		res, err := tx.Exec(`INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at) VALUES (?,?,?,?,?,?,?)`,
+		res, err := insertID(tx, `INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at) VALUES (?,?,?,?,?,?,?)`,
 			taskID, name, mime, size, sum, author, s.stamp())
 		if err != nil {
 			return err
 		}
-		id, _ = res.LastInsertId()
+		id = res
 		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), taskID); err != nil {
 			return err
 		}

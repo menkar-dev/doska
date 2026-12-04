@@ -230,6 +230,8 @@ type TaskDetail struct {
 
 type Store struct {
 	db *sql.DB
+	// d — диалект: расхождения SQLite и Postgres (dialect.go).
+	d dialect
 	// mu сериализует запись: проверка цикла и вставка связи должны видеть одно
 	// и то же состояние, а соединение у нас всё равно одно.
 	mu           sync.Mutex
@@ -261,7 +263,7 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 	// Одно соединение: SQLite всё равно пишет по одному, а :memory: в тестах
 	// иначе была бы своей базой на каждое соединение.
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, now: time.Now, archiveAfter: archiveAfter}
+	s := &Store{db: db, d: sqliteDialect{}, now: time.Now, archiveAfter: archiveAfter}
 	if len(schemaBackupDir) > 0 && path != ":memory:" {
 		s.schemaBackupDir = schemaBackupDir[0]
 	}
@@ -548,7 +550,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if n.Start != "" {
 		start = n.Start
 	}
-	res, err := tx.Exec(`INSERT INTO tasks
+	res, err := insertID(tx, `INSERT INTO tasks
 		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		n.Title, n.Description, n.Status, n.Project, prio, normAssignee(n.Assignee),
@@ -557,7 +559,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	id, _ := res.LastInsertId()
+	id := res
 	tags := normTags(n.Tags)
 	if err := s.ensureLabels(tx, tags, n.CreateLabels, author); err != nil {
 		return 0, err
@@ -617,12 +619,12 @@ func (s *Store) logTx(tx *sql.Tx, id int64, kind, author, text string) error {
 
 // logIDTx — то же, с номером записи; комментарий будит упомянутых в нём.
 func (s *Store) logIDTx(tx *sql.Tx, id int64, kind, author, text string) (int64, error) {
-	res, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`,
+	res, err := insertID(tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`,
 		id, kind, author, text, s.stamp())
 	if err != nil {
 		return 0, err
 	}
-	eid, _ := res.LastInsertId()
+	eid := res
 	if kind == "comment" {
 		if err := s.mentionTx(tx, id, eid, author, text, ""); err != nil {
 			return 0, err
@@ -2358,7 +2360,7 @@ func (s *Store) notifyAssignee(tx *sql.Tx, taskID int64, author string) error {
 	if assignee == "" || assignee == author || serviceNames[assignee] || eid == 0 {
 		return nil
 	}
-	_, err := tx.Exec(`INSERT OR IGNORE INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?)`,
+	_, err := tx.Exec(`INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?) ON CONFLICT DO NOTHING`,
 		assignee, taskID, eid, s.stamp())
 	return err
 }
