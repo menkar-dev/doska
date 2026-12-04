@@ -16,7 +16,7 @@ func TestProjectMoveSkipsSprintRuleR4S1(t *testing.T) {
 	for _, st := range []string{"in_progress", "ready"} {
 		id := d46Task(t, s, "t "+st, st, cur)
 		tk, err := s.Update(ctx, id, Patch{Project: ptr("doska2"), Author: "test"})
-		if err != nil || tk.Status != st || tk.SprintID != nil || tk.Project != "doska2" {
+		if err != nil || tk.Status != st || tk.SprintID == nil || tk.Project != "doska2" {
 			t.Fatalf("перенос %s: %v %+v", st, err, tk)
 		}
 	}

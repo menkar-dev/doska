@@ -63,7 +63,7 @@ func (a *app) issueData(ctx context.Context, c common, d *TaskDetail) *issuePage
 	}
 	// Закрытых нет: в закрытый спринт задачу не кладут. Порядок — sprintOrder:
 	// идущий, затем запланированные по дате начала (без даты — в конце).
-	p.TaskSprints, _ = a.store.Sprints(ctx, d.Project, false)
+	p.TaskSprints, _ = a.store.Sprints(ctx, false)
 	p.Parents = a.parentCandidates(ctx, d)
 	return p
 }

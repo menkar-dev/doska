@@ -213,7 +213,7 @@
     {{if $t.SprintID}}{{if $t.NoLeave}}<div class="note" data-blocked title="Move it to To Do first">Started work can't leave the sprint. Move it to To Do first.</div>{{else}}<div class="opt" role="option" data-value="" data-label="Backlog"><span class="muted">Remove from sprint (backlog)</span></div>{{end}}{{end}}
     {{$grp := ""}}{{range .TaskSprints}}{{if ne .State $grp}}{{$grp = .State}}<div class="grp">{{if eq .State "active"}}Active{{else}}Planned{{end}}</div>{{end}}
     <div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.SprintID (eq .ID (deref $t.SprintID)))}}><span>{{.Name}}</span><span class="oh">{{if .StartDate}}{{dateEn .StartDate}}{{end}}{{if .EndDate}} – {{dateEn .EndDate}}{{end}} · {{.Points}}{{with .Capacity}} / {{.}}{{end}} SP</span></div>
-    {{else}}<div class="note">No open sprints in this project. Plan one on <a href="/sprints?project={{$t.Project}}">Sprints</a>.</div>{{end}}</template>{{end}}
+    {{else}}<div class="note">No open sprints. Plan one on <a href="/sprints">Sprints</a>.</div>{{end}}</template>{{end}}
 </div>
 <div class="fr" data-field="fix_version" data-kind="list" data-search{{if and $ed $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">Fix version</span>
