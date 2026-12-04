@@ -603,6 +603,10 @@ func TestUIOffersOnlyAllowed(t *testing.T) {
 	if !strings.Contains(all, `data-drop-cat="active"`) || !strings.Contains(all, `waiting=review`) {
 		t.Fatal("общая доска: нет колонок по категориям")
 	}
+	// Колонка-категория цветная (хотфикс): без --st она серая.
+	if !strings.Contains(all, `style="--st:#3b5bdb" data-drop-cat="active"`) || !strings.Contains(all, `style="--st:#2b8a3e" data-drop-cat="done"`) {
+		t.Fatal("общая доска: колонки категорий без цвета")
+	}
 	call(t, srv, "GET", "/settings", nil, 200)
 	call(t, srv, "GET", "/backlog?project=strict", nil, 200)
 }
