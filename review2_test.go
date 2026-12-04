@@ -304,7 +304,7 @@ func TestSameKeyDifferentCategoryMove(t *testing.T) {
 	if err != nil || tk.Status != "done" || tk.Category != "active" || tk.DoneAt != "" {
 		t.Fatalf("перенос в процесс, где done — active: %v %+v", err, tk)
 	}
-	if !logHas(t, s, blocker, "Статус: Готово → Доводим") {
+	if !logHas(t, s, blocker, "Статус: Done → Доводим") {
 		t.Fatal("нет события о смене категории при том же ключе")
 	}
 	if b, _ := s.Get(ctx, blocked); len(b.OpenBlockers) != 1 || !logHas(t, s, blocked, "снова открыт") {
@@ -391,7 +391,7 @@ func TestLabelAndWorkflowOpsSkipArchived(t *testing.T) {
 		t.Fatalf("архивная после слияния: %v", tk.Tags)
 	}
 	// Удаление x: снимать не с кого, кроме архивной — отказ с объяснением.
-	if _, err := s.DeleteLabel(ctx, "x", 0, "test"); err == nil || !strings.Contains(err.Error(), "архив") {
+	if _, err := s.DeleteLabel(ctx, "x", 0, "test"); err == nil || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("удаление метки архивной задачи: %v", err)
 	}
 	// Смена категории статуса doing: архивную карточку не трогаем, считаем.
@@ -406,7 +406,7 @@ func TestLabelAndWorkflowOpsSkipArchived(t *testing.T) {
 	in.Statuses = append(in.Statuses[:1:1], in.Statuses[2:]...)
 	in.Transitions = nil
 	in.Mapping = map[string]string{"doing": "review"}
-	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err == nil || !strings.Contains(err.Error(), "архив") {
+	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err == nil || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("удаление статуса с архивной карточкой: %v", err)
 	}
 	after, _ := s.Detail(ctx, arch)

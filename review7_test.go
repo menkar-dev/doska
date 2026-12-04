@@ -32,7 +32,7 @@ func TestUnparentFromArchivedProjectRefused(t *testing.T) {
 		t.Fatalf("DELETE связи с архивным: %v", err)
 	}
 	_, err := s.Update(ctx, child, Patch{Parent: ptr(""), Author: "test"})
-	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "в архиве") {
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("PATCH parent=null при архивном родителе: %v", err)
 	}
 	after, _ := s.Get(ctx, parent)

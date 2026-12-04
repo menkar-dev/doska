@@ -27,7 +27,7 @@ const maxHours = 10000
 
 func checkHours(what string, h float64) error {
 	if !(h >= 0 && h <= maxHours) {
-		return invalid("%s %v ч: от 0 до %d", what, h, maxHours)
+		return invalid("%s %v h: from 0 to %d", what, h, maxHours)
 	}
 	return nil
 }
@@ -58,7 +58,7 @@ var reDurPart = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(часов|часа
 func parseDuration(s string) (int, error) {
 	s = strings.TrimSpace(strings.ToLower(s))
 	if s == "" {
-		return 0, invalid("пустое время: например 1h 30m, 45m или 1.5")
+		return 0, invalid("empty time: e.g. 1h 30m, 45m or 1.5")
 	}
 	rest := s
 	total := 0.0
@@ -79,17 +79,17 @@ func parseDuration(s string) (int, error) {
 		rest = strings.Replace(rest, s[m[0]:m[1]], "", 1)
 	}
 	if strings.TrimSpace(rest) != "" {
-		return 0, invalid("время %q: ожидается вроде 1h 30m, 45m, 1.5h, 2ч или 1d (8 ч)", s)
+		return 0, invalid("time %q: expected something like 1h 30m, 45m, 1.5h or 1d (8 h)", s)
 	}
 	if !(total < 24*60+1) {
-		return 0, invalid("время %q: одной записью не больше 24 ч — разбейте по дням", s)
+		return 0, invalid("time %q: at most 24 h per entry — split by day", s)
 	}
 	mins := int(math.Round(total))
 	if mins < 1 {
-		return 0, invalid("время %q: не меньше минуты", s)
+		return 0, invalid("time %q: at least a minute", s)
 	}
 	if mins > 24*60 {
-		return 0, invalid("время %q: одной записью не больше 24 ч — разбейте по дням", s)
+		return 0, invalid("time %q: at most 24 h per entry — split by day", s)
 	}
 	return mins, nil
 }
@@ -164,15 +164,15 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 	var err error
 	switch {
 	case strings.TrimSpace(in.Time) != "" && in.Hours != 0:
-		return nil, invalid("укажите что-то одно: time или hours")
+		return nil, invalid("specify exactly one of time or hours")
 	case strings.TrimSpace(in.Time) != "":
 		mins, err = parseDuration(in.Time)
 	default:
 		if !(in.Hours > 0 && in.Hours <= 24) {
-			return nil, invalid("часы %v: больше нуля и не больше 24 одной записью", in.Hours)
+			return nil, invalid("hours %v: more than zero and at most 24 per entry", in.Hours)
 		}
 		if mins = hoursToMin(in.Hours); mins < 1 {
-			return nil, invalid("часы %v: меньше минуты — журнал работ считает минутами", in.Hours)
+			return nil, invalid("hours %v: less than a minute — the work log counts in minutes", in.Hours)
 		}
 	}
 	if err != nil {
@@ -183,18 +183,18 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 		day = s.today()
 	}
 	if err := checkDue(day); err != nil {
-		return nil, invalid("день %q: ожидается YYYY-MM-DD", day)
+		return nil, invalid("day %q: expected YYYY-MM-DD", day)
 	}
 	if day > s.today() {
-		return nil, invalid("день %s ещё не наступил", day)
+		return nil, invalid("day %s has not come yet", day)
 	}
 	comment := strings.TrimSpace(in.Comment)
 	if len(comment) > 4000 {
-		return nil, invalid("комментарий к списанию длиннее 4000 байт")
+		return nil, invalid("the work log comment is longer than 4000 bytes")
 	}
 	var want *int
 	if in.Remaining != nil {
-		if err := checkHours("остаток", *in.Remaining); err != nil {
+		if err := checkHours("remaining", *in.Remaining); err != nil {
 			return nil, err
 		}
 		m := hoursToMin(*in.Remaining)
@@ -207,7 +207,7 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 			return err
 		}
 		if t.ProjectArchived {
-			return invalid("проект %q в архиве: задача %s только для чтения, время на неё не списывают", t.Project, t.Handle())
+			return invalid("project %q is archived: issue %s is read-only, no time is logged on it", t.Project, t.Handle())
 		}
 		before := t.RemainingMin // явный или от оценки
 		after := want
@@ -253,7 +253,7 @@ func (s *Store) worklog(ctx context.Context, id int64) (*Worklog, error) {
 		return nil, err
 	}
 	if len(ws) == 0 {
-		return nil, notFound("запись журнала работ #%d", id)
+		return nil, notFound("work log entry #%d", id)
 	}
 	return ws[0], nil
 }
@@ -300,21 +300,21 @@ func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, any
 			return err
 		}
 		if len(ws) == 0 {
-			return notFound("запись журнала работ #%d", wid)
+			return notFound("work log entry #%d", wid)
 		}
 		w := ws[0]
 		if !anyAuthor && normAssignee(w.Author) == owner {
-			return fmt.Errorf("%w: запись #%d списал владелец — по токену её не удалить, только в интерфейсе", ErrForbidden, wid)
+			return fmt.Errorf("%w: entry #%d was logged by the owner — it cannot be deleted by token, only in the UI", ErrForbidden, wid)
 		}
 		if !anyAuthor && w.Author != author {
-			return fmt.Errorf("%w: запись #%d списал %q — удалить её может он сам или владелец в интерфейсе", ErrForbidden, wid, w.Author)
+			return fmt.Errorf("%w: entry #%d was logged by %q — only they or the owner in the UI can delete it", ErrForbidden, wid, w.Author)
 		}
 		t, err := getTx(tx, w.TaskID)
 		if err != nil {
 			return err
 		}
 		if t.ProjectArchived {
-			return invalid("проект %q в архиве: журнал работ задачи %s только для чтения", t.Project, t.Handle())
+			return invalid("project %q is archived: the work log of issue %s is read-only", t.Project, t.Handle())
 		}
 		after := t.ExplicitMin
 		if after != nil && w.Delta != nil {

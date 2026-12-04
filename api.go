@@ -49,7 +49,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 // errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты
 // от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а
 // application/json — нет.
-var errUnsupportedMedia = errors.New("тело запроса должно быть JSON: нужен Content-Type: application/json")
+var errUnsupportedMedia = errors.New("the request body must be JSON: Content-Type: application/json is required")
 
 func errCode(err error) int {
 	switch {
@@ -149,10 +149,10 @@ func readJSONMax(r *http.Request, v any, max int64) error {
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, max+1))
 	if err != nil {
-		return invalid("тело запроса: %v", err)
+		return invalid("request body: %v", err)
 	}
 	if int64(len(body)) > max {
-		return invalid("тело запроса больше %d КБ", max>>10)
+		return invalid("request body larger than %d KB", max>>10)
 	}
 	return decodeBody(body, v, r.URL.Query().Get("author"))
 }
@@ -187,7 +187,7 @@ func strictUnmarshal(b []byte, v any) error {
 	dec.DisallowUnknownFields()
 	err := dec.Decode(v)
 	if err == nil && dec.More() {
-		err = errors.New("после JSON-значения есть ещё данные")
+		err = errors.New("extra data after the JSON value")
 	}
 	if err == nil {
 		return nil
@@ -196,7 +196,7 @@ func strictUnmarshal(b []byte, v any) error {
 		return err
 	}
 	if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
-		return invalid("неизвестное поле %s — у этого запроса такого нет (опечатка? список полей — в README)", f)
+		return invalid("unknown field %s — this request has no such field (typo? the list of fields is in the README)", f)
 	}
 	return invalid("JSON: %v", err)
 }
@@ -434,7 +434,7 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 	}
 	to, err := a.store.ResolveAny(r.Context(), req.To)
 	if err == nil && to == 0 {
-		err = invalid("укажите to — номер или ключ задачи")
+		err = invalid("specify to — an issue number or key")
 	}
 	if err != nil {
 		writeErr(w, err)
@@ -522,7 +522,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	}
 	// Потолок — до разбора ключей: 10 000 ключей не должны стоить 10 000 запросов.
 	if len(req.IDs) > bulkMax {
-		writeErr(w, invalid("в пакете %d задач: не больше %d за раз", len(req.IDs), bulkMax))
+		writeErr(w, invalid("%d issues in the batch: at most %d at a time", len(req.IDs), bulkMax))
 		return
 	}
 	for _, v := range req.IDs {

@@ -200,7 +200,7 @@ func TestBlocksCycleRefused(t *testing.T) {
 	if err := s.Link(ctx, c, "blocked_by", b, "test"); err != nil { // b блокирует c
 		t.Fatal(err)
 	}
-	if err := s.Link(ctx, c, "blocks", a, "test"); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "цикл") {
+	if err := s.Link(ctx, c, "blocks", a, "test"); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "cycle") {
 		t.Fatalf("c→a замыкает цикл a→b→c, а получили %v", err)
 	}
 	if err := s.Link(ctx, b, "blocks", a, "test"); !errors.Is(err, ErrInvalid) {
@@ -301,7 +301,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	}
 	setStatus(t, s, y, "cancelled") // отменённый блокер — тоже не блокер
 	log2 := logText(t, s, b)
-	if !strings.Contains(log2, "Unblocked: #2 блокер y is Отменена") {
+	if !strings.Contains(log2, "Unblocked: #2 блокер y is Cancelled") {
 		t.Fatalf("после последнего блокера журнал:\n%s", log2)
 	}
 	got, _ := s.Get(ctx, b)

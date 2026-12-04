@@ -57,7 +57,7 @@ func (t jqlTok) is(kw string) bool { return t.kind == jWord && strings.EqualFold
 func (t jqlTok) show() string {
 	switch t.kind {
 	case jEOF:
-		return "конец запроса"
+		return "end of query"
 	case jStr:
 		return strconv.Quote(t.s)
 	}
@@ -65,7 +65,7 @@ func (t jqlTok) show() string {
 }
 
 func jqlErr(pos int, format string, a ...any) error {
-	return invalid("запрос, позиция %d: %s", pos, fmt.Sprintf(format, a...))
+	return invalid("query, position %d: %s", pos, fmt.Sprintf(format, a...))
 }
 
 func lexJQL(src string) ([]jqlTok, error) {
@@ -96,7 +96,7 @@ func lexJQL(src string) ([]jqlTok, error) {
 				b.WriteRune(rs[j])
 			}
 			if j >= len(rs) {
-				return nil, jqlErr(pos, "строка не закрыта кавычкой %c", r)
+				return nil, jqlErr(pos, "string is not closed by a quote %c", r)
 			}
 			out = append(out, jqlTok{jStr, b.String(), pos})
 			i = j + 1
@@ -108,7 +108,7 @@ func lexJQL(src string) ([]jqlTok, error) {
 			switch op {
 			case "=", "!=", "~", "!~", ">", ">=", "<", "<=":
 			default:
-				return nil, jqlErr(pos, "оператор %q: есть =, !=, ~, !~, >, >=, <, <=", op)
+				return nil, jqlErr(pos, "operator %q: available are =, !=, ~, !~, >, >=, <, <=", op)
 			}
 			out = append(out, jqlTok{jOp, op, pos})
 			i += utf8.RuneCountInString(op)
@@ -144,7 +144,7 @@ type jqlParser struct {
 func (p *jqlParser) enter(t jqlTok) error {
 	p.depth++
 	if p.depth > jqlMaxDepth {
-		return jqlErr(t.pos, "слишком глубокая вложенность: больше %d NOT и скобок подряд — упростите запрос", jqlMaxDepth)
+		return jqlErr(t.pos, "nesting too deep: more than %d NOT and parentheses in a row — simplify the query", jqlMaxDepth)
 	}
 	return nil
 }
@@ -164,7 +164,7 @@ type jqlQuery struct {
 func compileJQL(q querier, d dialect, src string, now time.Time) (*jqlQuery, error) {
 	src = strings.TrimSpace(src)
 	if len(src) > jqlMaxLen {
-		return nil, invalid("запрос длиннее %d байт", jqlMaxLen)
+		return nil, invalid("query is longer than %d bytes", jqlMaxLen)
 	}
 	toks, err := lexJQL(src)
 	if err != nil {
@@ -183,17 +183,17 @@ func compileJQL(q querier, d dialect, src string, now time.Time) (*jqlQuery, err
 	if p.peek().is("order") {
 		p.next()
 		if t := p.next(); !t.is("by") {
-			return nil, jqlErr(t.pos, "после ORDER ждали BY, а не %s", t.show())
+			return nil, jqlErr(t.pos, "expected BY after ORDER, not %s", t.show())
 		}
 		var items []string
 		for {
 			t := p.next()
 			if t.kind != jWord && t.kind != jStr {
-				return nil, jqlErr(t.pos, "ждали поле сортировки (%s), а не %s", jqlOrderNames, t.show())
+				return nil, jqlErr(t.pos, "expected a sort field (%s), not %s", jqlOrderNames, t.show())
 			}
 			col, ok := jqlOrder[strings.ToLower(t.s)]
 			if !ok {
-				return nil, jqlErr(t.pos, "сортировки по %q нет: %s", t.s, jqlOrderNames)
+				return nil, jqlErr(t.pos, "no sorting by %q: %s", t.s, jqlOrderNames)
 			}
 			dir := ""
 			if n := p.peek(); n.is("asc") || n.is("desc") {
@@ -220,7 +220,7 @@ func compileJQL(q querier, d dialect, src string, now time.Time) (*jqlQuery, err
 		out.Order = " ORDER BY " + strings.Join(items, ", ") + ", t.id"
 	}
 	if t := p.peek(); t.kind != jEOF {
-		return nil, jqlErr(t.pos, "лишнее %s: условия соединяют AND/OR, сортировка — ORDER BY в конце", t.show())
+		return nil, jqlErr(t.pos, "unexpected %s: conditions are joined by AND/OR, sorting is ORDER BY at the end", t.show())
 	}
 	out.Projects = c.projects
 	return out, nil
@@ -279,7 +279,7 @@ func (p *jqlParser) notExpr() (string, []any, error) {
 			return "", nil, err
 		}
 		if t := p.next(); t.kind != jRP {
-			return "", nil, jqlErr(t.pos, "не закрыта скобка с позиции %d: ждали «)», а не %s", open.pos, t.show())
+			return "", nil, jqlErr(t.pos, "parenthesis opened at position %d is not closed: expected \")\", not %s", open.pos, t.show())
 		}
 		return cond, args, nil
 	}
@@ -293,10 +293,10 @@ func jqlNot(cond string) string { return "NOT COALESCE((" + cond + "), false)" }
 func (p *jqlParser) clause() (string, []any, error) {
 	ft := p.next()
 	if p.clauses++; p.clauses > jqlMaxClauses {
-		return "", nil, jqlErr(ft.pos, "больше %d условий в одном запросе — разбейте его или используйте IN (…)", jqlMaxClauses)
+		return "", nil, jqlErr(ft.pos, "more than %d conditions in one query — split it or use IN (…)", jqlMaxClauses)
 	}
 	if ft.kind != jWord && ft.kind != jStr {
-		return "", nil, jqlErr(ft.pos, "ждали поле (%s), а не %s", jqlFieldNames, ft.show())
+		return "", nil, jqlErr(ft.pos, "expected a field (%s), not %s", jqlFieldNames, ft.show())
 	}
 	// is: blocked / is:blocked — у задачи есть открытые блокеры.
 	if low := strings.ToLower(ft.s); low == "is:" || strings.HasPrefix(low, "is:") {
@@ -305,18 +305,18 @@ func (p *jqlParser) clause() (string, []any, error) {
 		if val == "" {
 			n := p.next()
 			if n.kind != jWord && n.kind != jStr {
-				return "", nil, jqlErr(n.pos, "после is: ждали признак (%s), а не %s", jqlFlagNames, n.show())
+				return "", nil, jqlErr(n.pos, "expected a flag after is: (%s), not %s", jqlFlagNames, n.show())
 			}
 			val, pos = n.s, n.pos
 		}
 		if !strings.EqualFold(val, "blocked") {
-			return "", nil, jqlErr(pos, "признака %q нет: %s", val, jqlFlagNames)
+			return "", nil, jqlErr(pos, "no flag %q: %s", val, jqlFlagNames)
 		}
 		return openBlockerSQL, nil, nil
 	}
 	field, ok := jqlFields[strings.ToLower(ft.s)]
 	if !ok {
-		return "", nil, jqlErr(ft.pos, "поля %q нет: %s", ft.s, jqlFieldNames)
+		return "", nil, jqlErr(ft.pos, "no field %q: %s", ft.s, jqlFieldNames)
 	}
 	// Оператор.
 	var op string
@@ -330,7 +330,7 @@ func (p *jqlParser) clause() (string, []any, error) {
 		if n := p.next(); n.is("in") {
 			op = "not in"
 		} else {
-			return "", nil, jqlErr(n.pos, "после NOT ждали IN, а не %s", n.show())
+			return "", nil, jqlErr(n.pos, "expected IN after NOT, not %s", n.show())
 		}
 	case t.is("is"):
 		neg := false
@@ -339,14 +339,14 @@ func (p *jqlParser) clause() (string, []any, error) {
 			neg = true
 		}
 		if n := p.next(); !n.is("empty") && !n.is("null") {
-			return "", nil, jqlErr(n.pos, "после IS ждали EMPTY, а не %s", n.show())
+			return "", nil, jqlErr(n.pos, "expected EMPTY after IS, not %s", n.show())
 		}
 		op = "empty"
 		if neg {
 			op = "not empty"
 		}
 	default:
-		return "", nil, jqlErr(t.pos, "после поля %s ждали оператор (=, !=, ~, >, <, IN, NOT IN, IS EMPTY), а не %s", ft.s, t.show())
+		return "", nil, jqlErr(t.pos, "expected an operator after field %s (=, !=, ~, >, <, IN, NOT IN, IS EMPTY), not %s", ft.s, t.show())
 	}
 	var vals []jqlVal
 	switch op {
@@ -362,7 +362,7 @@ func (p *jqlParser) clause() (string, []any, error) {
 			break
 		}
 		if n := p.next(); n.kind != jLP {
-			return "", nil, jqlErr(n.pos, "после IN ждали список в скобках: (a, b), а не %s", n.show())
+			return "", nil, jqlErr(n.pos, "expected a parenthesized list after IN: (a, b), not %s", n.show())
 		}
 		for {
 			v, err := p.value()
@@ -371,14 +371,14 @@ func (p *jqlParser) clause() (string, []any, error) {
 			}
 			vals = append(vals, v)
 			if len(vals) > 100 {
-				return "", nil, jqlErr(v.pos, "в списке IN больше 100 значений")
+				return "", nil, jqlErr(v.pos, "more than 100 values in the IN list")
 			}
 			n := p.next()
 			if n.kind == jRP {
 				break
 			}
 			if n.kind != jComma {
-				return "", nil, jqlErr(n.pos, "в списке IN ждали «,» или «)», а не %s", n.show())
+				return "", nil, jqlErr(n.pos, "expected \",\" or \")\" in the IN list, not %s", n.show())
 			}
 		}
 	default:
@@ -393,7 +393,7 @@ func (p *jqlParser) clause() (string, []any, error) {
 			case "!=":
 				op = "not empty"
 			default:
-				return "", nil, jqlErr(v.pos, "EMPTY сравнивают только через = / != или IS [NOT] EMPTY")
+				return "", nil, jqlErr(v.pos, "EMPTY is compared only with = / != or IS [NOT] EMPTY")
 			}
 		} else {
 			vals = []jqlVal{v}
@@ -411,16 +411,16 @@ func (p *jqlParser) value() (jqlVal, error) {
 		if p.peek().kind == jLP {
 			p.next()
 			if n := p.next(); n.kind != jRP {
-				return jqlVal{}, jqlErr(n.pos, "у функции %s() нет аргументов: ждали «)», а не %s", t.s, n.show())
+				return jqlVal{}, jqlErr(n.pos, "function %s() takes no arguments: expected \")\", not %s", t.s, n.show())
 			}
 			return jqlVal{s: strings.ToLower(t.s), fn: true, pos: t.pos}, nil
 		}
 		if strings.EqualFold(t.s, "and") || strings.EqualFold(t.s, "or") || strings.EqualFold(t.s, "order") {
-			return jqlVal{}, jqlErr(t.pos, "ждали значение, а не %s (слово в кавычках — значение)", t.show())
+			return jqlVal{}, jqlErr(t.pos, "expected a value, not %s (a quoted word is a value)", t.show())
 		}
 		return jqlVal{s: t.s, pos: t.pos}, nil
 	}
-	return jqlVal{}, jqlErr(t.pos, "ждали значение, а не %s", t.show())
+	return jqlVal{}, jqlErr(t.pos, "expected a value, not %s", t.show())
 }
 
 // ---------- поля ----------
@@ -501,7 +501,7 @@ func eqOnly(name, op string, pos int) error {
 	case "=", "!=", "in", "not in", "empty", "not empty":
 		return nil
 	}
-	return jqlErr(pos, "поле %s сравнивают через =, !=, IN, NOT IN или IS [NOT] EMPTY, а не %s", name, op)
+	return jqlErr(pos, "field %s is compared with =, !=, IN, NOT IN or IS [NOT] EMPTY, not %s", name, op)
 }
 
 // anyOf собирает «одно из» по условию на значение; != и NOT IN — отрицание.
@@ -550,7 +550,7 @@ func jqlProject(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string
 		var key string
 		err := c.q.QueryRow(`SELECT key FROM projects WHERE key = ulower(?1) OR prefix = upper(?1) OR ulower(name) = ulower(?1)`, v.s).Scan(&key)
 		if err != nil {
-			return "", nil, jqlErr(v.pos, "проекта %q нет; есть: %s", v.s, listOf(c.q, `SELECT key FROM projects ORDER BY `+c.d.byteOrder("key")))
+			return "", nil, jqlErr(v.pos, "project %q does not exist; existing: %s", v.s, listOf(c.q, `SELECT key FROM projects ORDER BY `+c.d.byteOrder("key")))
 		}
 		return "t.project = ?", []any{key}, nil
 	})
@@ -561,7 +561,7 @@ func jqlStatus(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 		return "", nil, err
 	}
 	if op == "empty" || op == "not empty" {
-		return "", nil, jqlErr(pos, "статус есть у каждой задачи — EMPTY не бывает")
+		return "", nil, jqlErr(pos, "every issue has a status — EMPTY is impossible")
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		keys, _ := stringList(c.q, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ? OR ulower(label) = ulower(?)`, v.s, v.s)
@@ -572,7 +572,7 @@ func jqlStatus(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 			return openBlockerSQL, nil, nil
 		}
 		if len(keys) == 0 {
-			return "", nil, jqlErr(v.pos, "статуса %q нет ни в одном процессе; есть: %s", v.s,
+			return "", nil, jqlErr(v.pos, "status %q is not in any workflow; existing: %s", v.s,
 				listOf(c.q, `SELECT key FROM workflow_statuses GROUP BY key ORDER BY `+c.d.byteOrder("key")))
 		}
 		ph := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
@@ -587,7 +587,7 @@ func jqlStatus(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 func jqlCategory(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if err := eqOnly(name, op, pos); err != nil || op == "empty" || op == "not empty" {
 		if err == nil {
-			err = jqlErr(pos, "категория есть у каждой задачи — EMPTY не бывает")
+			err = jqlErr(pos, "every issue has a category — EMPTY is impossible")
 		}
 		return "", nil, err
 	}
@@ -599,7 +599,7 @@ func jqlCategory(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (strin
 			}
 		}
 		if !validCategory(k) {
-			return "", nil, jqlErr(v.pos, "категория %q: backlog, active, waiting, done, cancelled", v.s)
+			return "", nil, jqlErr(v.pos, "category %q: backlog, active, waiting, done, cancelled", v.s)
 		}
 		return "st.category = ?", []any{k}, nil
 	})
@@ -608,14 +608,14 @@ func jqlCategory(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (strin
 func jqlType(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if err := eqOnly(name, op, pos); err != nil || op == "empty" || op == "not empty" {
 		if err == nil {
-			err = jqlErr(pos, "тип есть у каждой задачи — EMPTY не бывает")
+			err = jqlErr(pos, "every issue has a type — EMPTY is impossible")
 		}
 		return "", nil, err
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		t, err := normType(v.s)
 		if err != nil {
-			return "", nil, jqlErr(v.pos, "тип %q: task, bug, story, epic, subtask", v.s)
+			return "", nil, jqlErr(v.pos, "type %q: task, bug, story, epic, subtask", v.s)
 		}
 		return "t.type = ?", []any{t}, nil
 	})
@@ -645,7 +645,7 @@ func jqlAssignee(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (strin
 		a := v.s
 		if v.fn {
 			if v.s != "currentuser" {
-				return "", nil, jqlErr(v.pos, "функции %s() у исполнителя нет: currentUser() — владелец", v.s)
+				return "", nil, jqlErr(v.pos, "assignee has no function %s(): currentUser() is the owner", v.s)
 			}
 			a = owner
 		}
@@ -656,12 +656,12 @@ func jqlAssignee(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (strin
 func jqlPriority(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	switch op {
 	case "empty", "not empty", "~", "!~":
-		return "", nil, jqlErr(pos, "приоритет сравнивают через =, !=, IN, >, <: P0 — самый высокий")
+		return "", nil, jqlErr(pos, "priority is compared with =, !=, IN, >, <: P0 is the highest")
 	}
 	parse := func(v jqlVal) (int, error) {
 		n, err := ParsePriority(v.s)
 		if err != nil {
-			return 0, jqlErr(v.pos, "приоритет %q: P0–P3", v.s)
+			return 0, jqlErr(v.pos, "priority %q: P0–P3", v.s)
 		}
 		return n, nil
 	}
@@ -696,7 +696,7 @@ func jqlSprint(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 		case v.fn && v.s == "closedsprints":
 			return "t.id IN (SELECT task_id FROM sprint_tasks)", nil, nil
 		case v.fn:
-			return "", nil, jqlErr(v.pos, "функции %s() у спринта нет: openSprints(), futureSprints(), closedSprints()", v.s)
+			return "", nil, jqlErr(v.pos, "sprint has no function %s(): openSprints(), futureSprints(), closedSprints()", v.s)
 		}
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v.s, "#"), 10, 64); err == nil && !v.quoted {
 			return "(t.sprint = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))", []any{n, n}, nil
@@ -720,7 +720,7 @@ func jqlFixVersion(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (str
 		case v.fn && v.s == "unreleasedversions":
 			return "fv.status = 'unreleased'", nil, nil
 		case v.fn:
-			return "", nil, jqlErr(v.pos, "функции %s() у версии нет: releasedVersions(), unreleasedVersions()", v.s)
+			return "", nil, jqlErr(v.pos, "version has no function %s(): releasedVersions(), unreleasedVersions()", v.s)
 		}
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v.s, "#"), 10, 64); err == nil && !v.quoted {
 			return "t.fix_version = ?", []any{n}, nil
@@ -732,11 +732,11 @@ func jqlFixVersion(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (str
 func jqlText(col string) jqlFieldFn {
 	return func(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 		if op != "~" && op != "!~" {
-			return "", nil, jqlErr(pos, "поле %s ищут через ~ (содержит) или !~", name)
+			return "", nil, jqlErr(pos, "field %s is searched with ~ (contains) or !~", name)
 		}
 		v := strings.ToLower(strings.TrimSpace(vals[0].s))
 		if v == "" {
-			return "", nil, jqlErr(vals[0].pos, "пустая строка поиска")
+			return "", nil, jqlErr(vals[0].pos, "empty search string")
 		}
 		cond, args := textMatch(col, v)
 		if op == "!~" {
@@ -764,7 +764,7 @@ func (c *jqlCompiler) when(v jqlVal) (t time.Time, dayOnly bool, err error) {
 		case "startofmonth":
 			return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()), false, nil
 		}
-		return t, false, jqlErr(v.pos, "функции %s() у даты нет: now(), startOfDay(), startOfWeek(), startOfMonth()", v.s)
+		return t, false, jqlErr(v.pos, "date has no function %s(): now(), startOfDay(), startOfWeek(), startOfMonth()", v.s)
 	}
 	s := strings.TrimSpace(v.s)
 	if d, err := time.ParseInLocation(dateLayout, s, now.Location()); err == nil {
@@ -791,7 +791,7 @@ func (c *jqlCompiler) when(v jqlVal) (t time.Time, dayOnly bool, err error) {
 			}
 		}
 	}
-	return t, false, jqlErr(v.pos, "дата %q: YYYY-MM-DD, «YYYY-MM-DD HH:MM», -7d, -2w, -3h или now(), startOfDay(), startOfWeek()", v.s)
+	return t, false, jqlErr(v.pos, "date %q: YYYY-MM-DD, \"YYYY-MM-DD HH:MM\", -7d, -2w, -3h or now(), startOfDay(), startOfWeek()", v.s)
 }
 
 func cmpOp(name, op string, pos int) error {
@@ -799,7 +799,7 @@ func cmpOp(name, op string, pos int) error {
 	case "=", "!=", ">", ">=", "<", "<=", "empty", "not empty":
 		return nil
 	}
-	return jqlErr(pos, "поле %s сравнивают через =, !=, >, >=, <, <= или IS [NOT] EMPTY", name)
+	return jqlErr(pos, "field %s is compared with =, !=, >, >=, <, <= or IS [NOT] EMPTY", name)
 }
 
 func jqlTime(col string) jqlFieldFn {
@@ -809,7 +809,7 @@ func jqlTime(col string) jqlFieldFn {
 		}
 		if op == "empty" || op == "not empty" {
 			if col != "t.done_at" {
-				return "", nil, jqlErr(pos, "%s есть у каждой задачи — EMPTY бывает только у resolved", name)
+				return "", nil, jqlErr(pos, "every issue has %s — EMPTY is possible only for resolved", name)
 			}
 			return emptyCond(op, col+" IS NULL"), nil, nil
 		}
@@ -863,7 +863,7 @@ func jqlDateCol(c *jqlCompiler, col, name, op string, vals []jqlVal, pos int) (s
 func jqlKey(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if err := eqOnly(name, op, pos); err != nil || op == "empty" || op == "not empty" {
 		if err == nil {
-			err = jqlErr(pos, "ключ есть у каждой задачи — EMPTY не бывает")
+			err = jqlErr(pos, "every issue has a key — EMPTY is impossible")
 		}
 		return "", nil, err
 	}
@@ -873,7 +873,7 @@ func jqlKey(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []
 			if errors.Is(err, ErrNotFound) {
 				return "t.id = ?", []any{-1}, nil // ключа нет — ничего не найдено, а не ошибка
 			}
-			return "", nil, jqlErr(v.pos, "ключ %q: номер (12) или ключ (TSK-12)", v.s)
+			return "", nil, jqlErr(v.pos, "key %q: a number (12) or a key (TSK-12)", v.s)
 		}
 		return "t.id = ?", []any{id}, nil
 	})
@@ -890,7 +890,7 @@ func jqlParent(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		id, err := resolveRef(c.q, v.s)
 		if err != nil {
-			return "", nil, jqlErr(v.pos, "родитель %q: номер (12) или ключ (TSK-12) существующей задачи", v.s)
+			return "", nil, jqlErr(v.pos, "parent %q: a number (12) or key (TSK-12) of an existing issue", v.s)
 		}
 		return "EXISTS (" + has + " AND p.src = ?)", []any{id}, nil
 	})
@@ -905,7 +905,7 @@ func jqlPoints(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 	}
 	n, err := strconv.Atoi(vals[0].s)
 	if err != nil {
-		return "", nil, jqlErr(vals[0].pos, "оценка %q: число SP", vals[0].s)
+		return "", nil, jqlErr(vals[0].pos, "estimate %q: a number of SP", vals[0].s)
 	}
 	cond := "t.points " + op + " ?"
 	if op == "!=" {
@@ -916,12 +916,12 @@ func jqlPoints(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 
 func jqlBlocked(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if op != "=" && op != "!=" {
-		return "", nil, jqlErr(pos, "blocked = true или blocked = false")
+		return "", nil, jqlErr(pos, "blocked = true or blocked = false")
 	}
 	yes := map[string]bool{"true": true, "yes": true, "да": true, "1": true}[strings.ToLower(vals[0].s)]
 	no := map[string]bool{"false": true, "no": true, "нет": true, "0": true}[strings.ToLower(vals[0].s)]
 	if !yes && !no {
-		return "", nil, jqlErr(vals[0].pos, "blocked: true или false, а не %q", vals[0].s)
+		return "", nil, jqlErr(vals[0].pos, "blocked: true or false, not %q", vals[0].s)
 	}
 	cond := openBlockerSQL
 	if yes == (op == "!=") {

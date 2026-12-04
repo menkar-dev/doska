@@ -28,7 +28,7 @@ func TestJQLDepthAndClauseCaps(t *testing.T) {
 		"смесь":     strings.Repeat("NOT (", 30) + "type = bug" + strings.Repeat(")", 30),
 	} {
 		_, err := s.Search(ctx, SearchInput{JQL: jql})
-		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "позиция") || !strings.Contains(err.Error(), "вложенность") {
+		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "position") || !strings.Contains(err.Error(), "nesting") {
 			t.Errorf("%s: %v", name, err)
 		}
 		// Сохранить такой — тоже нельзя.
@@ -37,7 +37,7 @@ func TestJQLDepthAndClauseCaps(t *testing.T) {
 		}
 	}
 	many := "type = bug" + strings.Repeat(" OR type = bug", 100)
-	if _, err := s.Search(ctx, SearchInput{JQL: many}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "больше 100 условий") {
+	if _, err := s.Search(ctx, SearchInput{JQL: many}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "more than 100 conditions") {
 		t.Errorf("101 условие: %v", err)
 	}
 	if _, err := s.Search(ctx, SearchInput{JQL: "type = bug" + strings.Repeat(" OR type = bug", 99)}); err != nil {
@@ -152,7 +152,7 @@ func TestSaveFilterByNameNotID(t *testing.T) {
 	// создать имя из одних цифр нельзя — отказ, «первый» не тронут.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "save_filter", "arguments": map[string]any{
 		"name": fmt.Sprint(first.ID), "jql": "type = story", "author": "claude-a"}}))
-	if !isErr || !strings.Contains(txt, "одни цифры") {
+	if !isErr || !strings.Contains(txt, "digits only") {
 		t.Fatalf("save_filter с именем-числом: %s", txt)
 	}
 	if f, _ := s.FilterByName(ctx, "первый"); f.JQL != "type = bug" {
@@ -277,7 +277,7 @@ func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 			in.Statuses[i].WaitsOwner = true // не waiting — отказ
 		}
 	}
-	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "только у статуса категории waiting") {
+	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "only possible for a status of category waiting") {
 		t.Fatalf("флаг у todo: %v", err)
 	}
 	for i := range in.Statuses {
@@ -314,11 +314,11 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 	}
 	over := append(append([]any{}, toAny(ids)...), "NOPE-1")
 	out = call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": over, "priority": "P2", "author": "владелец"}, 400)
-	if !strings.Contains(string(out), "не больше 500") {
+	if !strings.Contains(string(out), "at most 500") {
 		t.Fatalf("501 (с несуществующим ключом — отказ по счёту, не по ключу): %s", out)
 	}
 	big := `{"ids":[` + strings.Repeat(`"TSK-1",`, 20000) + `"TSK-1"],"priority":"P1","author":"владелец"}`
-	if resp, body := do(t, "POST", srv.URL+"/api/tasks/bulk", big, header("Content-Type", "application/json")); resp.StatusCode != 400 || !strings.Contains(body, "КБ") {
+	if resp, body := do(t, "POST", srv.URL+"/api/tasks/bulk", big, header("Content-Type", "application/json")); resp.StatusCode != 400 || !strings.Contains(body, "KB") {
 		t.Fatalf("огромное тело: %d %.200s", resp.StatusCode, body)
 	}
 	// Метка заводится в той же транзакции и откатывается, если отказала хоть одна задача.
@@ -351,7 +351,7 @@ func TestReleasedVersionRefusedEverywhere(t *testing.T) {
 	if _, err := s.ReleaseVersion(ctx, v.ID, ReleaseInput{Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Create(ctx, NewTask{Title: "в выпущенную", Project: "infra", FixVersion: "0.9", Author: "test"}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "уже выпущена") {
+	if _, err := s.Create(ctx, NewTask{Title: "в выпущенную", Project: "infra", FixVersion: "0.9", Author: "test"}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "already released") {
 		t.Fatalf("создание: %v", err)
 	}
 	if _, err := s.Update(ctx, id["bug"], Patch{FixVersion: ptr("0.9"), Author: "test"}); !errors.Is(err, ErrInvalid) {
@@ -361,7 +361,7 @@ func TestReleasedVersionRefusedEverywhere(t *testing.T) {
 		t.Fatal("пакет в выпущенную")
 	}
 	if txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{
-		"id": id["bug"], "fix_version": "0.9", "author": "claude-test"}})); !isErr || !strings.Contains(txt, "уже выпущена") {
+		"id": id["bug"], "fix_version": "0.9", "author": "claude-test"}})); !isErr || !strings.Contains(txt, "already released") {
 		t.Fatalf("MCP: %s", txt)
 	}
 }
@@ -380,7 +380,7 @@ func TestWorkflowEditCannotReopenArchived(t *testing.T) {
 		}
 	}
 	_, err := s.SaveWorkflow(ctx, wf.ID, in)
-	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "OLD-1") || !strings.Contains(err.Error(), "в архиве") {
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "OLD-1") || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("переоткрытие архива: %v", err)
 	}
 	if tk, _ := s.Get(ctx, done); tk.Category != "done" {

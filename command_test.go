@@ -92,25 +92,25 @@ func TestCommandParseErrors(t *testing.T) {
 		msg    string
 		expect string // что-то из expected
 	}{
-		{"", 0, 0, "пустая команда", "state"},
-		{"   ", 0, 0, "пустая команда", "sprint"},
-		{"state", 5, 0, "нужно значение", "Бэклог"},
-		{"state done sprint", 17, 0, "после «sprint»", "current"},
-		{"foo bar", 0, 3, "неизвестное слово «foo»", "tag"},
-		{"state done foo", 11, 3, "неизвестное слово «foo»", "untag"},
-		{"state nowhere", 6, 7, "неизвестное значение «nowhere»", "Готово"},
-		{"state in prog", 6, 2, "неизвестное значение «in»", "В работе"},
-		{"priority P9", 9, 2, "неизвестное значение «P9»", "P0"},
-		{"sprint Нету", 7, 4, "неизвестное значение", "next"},
-		{"estimate 4", 9, 1, "неизвестное значение «4»", "5"},
-		{"type epos", 5, 4, "неизвестное значение", "epic"},
-		{"parent NOPE-9", 7, 6, "parent: нет задачи", ""},
-		{"state done state backlog", 11, 5, "«state» уже задано", ""},
-		{"for me assignee none", 7, 8, "«assignee» уже задано", ""},
-		{"tag ui untag UI", 7, 8, "и добавляется, и снимается", ""},
-		{"tag #", 4, 1, "пустая метка", ""},
-		{"«state» done", 0, 7, "неизвестное слово", ""},
-		{"state done 'quoted", 11, 7, "неизвестное слово", ""},
+		{"", 0, 0, "empty command", "state"},
+		{"   ", 0, 0, "empty command", "sprint"},
+		{"state", 5, 0, "a value is required", "Backlog"},
+		{"state done sprint", 17, 0, "after \"sprint\"", "current"},
+		{"foo bar", 0, 3, "unknown word \"foo\"", "tag"},
+		{"state done foo", 11, 3, "unknown word \"foo\"", "untag"},
+		{"state nowhere", 6, 7, "unknown value \"nowhere\"", "Done"},
+		{"state in prog", 6, 2, "unknown value \"in\"", "In Progress"},
+		{"priority P9", 9, 2, "unknown value \"P9\"", "P0"},
+		{"sprint Нету", 7, 4, "unknown value", "next"},
+		{"estimate 4", 9, 1, "unknown value \"4\"", "5"},
+		{"type epos", 5, 4, "unknown value", "epic"},
+		{"parent NOPE-9", 7, 6, "parent: no such issue", ""},
+		{"state done state backlog", 11, 5, "\"state\" is already set above", ""},
+		{"for me assignee none", 7, 8, "\"assignee\" is already set above", ""},
+		{"tag ui untag UI", 7, 8, "is both added and removed", ""},
+		{"tag #", 4, 1, "empty label", ""},
+		{"«state» done", 0, 7, "unknown word", ""},
+		{"state done 'quoted", 11, 7, "unknown word", ""},
 	}
 	for _, c := range cases {
 		ce := cmdErr(t, s, c.text)
@@ -120,7 +120,7 @@ func TestCommandParseErrors(t *testing.T) {
 		if c.expect != "" && !strings.Contains(strings.Join(ce.Expected, "|"), c.expect) {
 			t.Errorf("%q: expected %v без %q", c.text, ce.Expected, c.expect)
 		}
-		if !strings.Contains(ce.Error(), "позиция") {
+		if !strings.Contains(ce.Error(), "position") {
 			t.Errorf("%q: текст ошибки без позиции: %s", c.text, ce)
 		}
 	}
@@ -236,7 +236,7 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 		Expected []string
 	}
 	json.Unmarshal(out, &pe)
-	if pe.Offset == nil || *pe.Offset != 6 || pe.Length != 7 || len(pe.Expected) == 0 || !strings.Contains(pe.Error, "позиция 7") {
+	if pe.Offset == nil || *pe.Offset != 6 || pe.Length != 7 || len(pe.Expected) == 0 || !strings.Contains(pe.Error, "position 7") {
 		t.Fatalf("REST ошибка разбора: %s", out)
 	}
 	// Отказ задачи — failures, как у bulk.
@@ -268,7 +268,7 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "apply_command", "arguments": map[string]any{
 		"ids": []any{"INF-2"}, "command": "state done sprint", "author": "claude-test"}}))
-	if !isErr || !strings.Contains(txt, "позиция 18") {
+	if !isErr || !strings.Contains(txt, "position 18") {
 		t.Fatalf("apply_command ошибка разбора: %s", txt)
 	}
 	_, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "apply_command", "arguments": map[string]any{

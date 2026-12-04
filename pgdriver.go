@@ -257,7 +257,7 @@ func (p *pgRows) Next(dest []driver.Value) error {
 func openPGDB(url string) (*sql.DB, error) {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
-		return nil, fmt.Errorf("DATABASE_URL не разбирается") // сама ошибка могла бы напечатать пароль
+		return nil, fmt.Errorf("DATABASE_URL cannot be parsed") // сама ошибка могла бы напечатать пароль
 	}
 	// Сеанс в UTC: даты и моменты без зоны в запросах не должны зависеть от часового пояса сервера.
 	if cfg.RuntimeParams == nil {

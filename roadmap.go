@@ -214,7 +214,7 @@ func (rm *Roadmap) layout() {
 		it.Y = 28 + i*roadmapRow
 		it.TextY = it.Y + 16
 	}
-	months := []string{"янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"}
+	months := []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
 	m := time.Date(from.Year(), from.Month(), 1, 0, 0, 0, 0, time.UTC)
 	if m.Before(from) {
 		m = m.AddDate(0, 1, 0)

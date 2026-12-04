@@ -46,7 +46,7 @@ func TestUnknownFieldsRefused(t *testing.T) {
 		{"POST", "/api/tasks/bulk"}, {"POST", "/api/projects"}, {"POST", "/api/filters"},
 	} {
 		code, out := raw(t, srv.URL, c.method, c.path, map[string]any{"colour": "red"})
-		if code != 400 || !strings.Contains(out, "неизвестное поле") || !strings.Contains(out, "colour") {
+		if code != 400 || !strings.Contains(out, "unknown field") || !strings.Contains(out, "colour") {
 			t.Fatalf("%s %s с неизвестным полем: %d %s", c.method, c.path, code, out)
 		}
 	}
@@ -114,7 +114,7 @@ func TestUIPayloadsKnown(t *testing.T) {
 		body["author"] = owner
 		b, _ := json.Marshal(body)
 		_, out := do(t, method, srv.URL+path, string(b), withCk(ck), org, header("Content-Type", "application/json"))
-		if strings.Contains(out, "неизвестное поле") || strings.Contains(out, "JSON:") {
+		if strings.Contains(out, "unknown field") || strings.Contains(out, "JSON:") {
 			t.Fatalf("%s %s: %s", method, path, out)
 		}
 	}
@@ -172,7 +172,7 @@ func TestOneAuthor(t *testing.T) {
 	json.Unmarshal([]byte(out), &wf)
 	// Охрана видела бы «bot», журнал записал бы владельца.
 	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, owner), `{"author":"bot"}`, bearer(testToken), json1)
-	if resp.StatusCode != 400 || !strings.Contains(out, "расходятся") {
+	if resp.StatusCode != 400 || !strings.Contains(out, "differ") {
 		t.Fatalf("автор в адресе и теле разный: %d %s", resp.StatusCode, out)
 	}
 	// Автор только в теле DELETE — его и пишут в журнал настроек.
