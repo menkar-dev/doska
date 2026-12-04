@@ -41,13 +41,13 @@ func TestBoardSharedSprintFilter(t *testing.T) {
 	// Спринт общий: шапка и задачи по любому проекту, по умолчанию — идущий.
 	for _, path := range []string{"/", "/?project=web", "/?sprint=active", fmt.Sprintf("/?sprint=%d", sp.ID)} {
 		_, page = do(t, "GET", srv.URL+path, "", withCk(ck))
-		if !strings.Contains(page, `class="sprint-head"`) || !strings.Contains(page, "Релизный") || !strings.Contains(page, "работа в web") ||
+		if !strings.Contains(page, ` sprint-head"`) || !strings.Contains(page, "Релизный") || !strings.Contains(page, "работа в web") ||
 			strings.Contains(page, "вне спринта") {
 			t.Fatalf("%s: доска идущего спринта", path)
 		}
 	}
 	_, page = do(t, "GET", srv.URL+"/?sprint=", "", withCk(ck))
-	if strings.Contains(page, `class="sprint-head"`) || !strings.Contains(page, "вне спринта") {
+	if strings.Contains(page, ` sprint-head"`) || !strings.Contains(page, "вне спринта") {
 		t.Fatal("sprint= пустой — вся доска")
 	}
 	_, page = do(t, "GET", srv.URL+"/?sprint=999", "", withCk(ck))

@@ -1,68 +1,170 @@
 {{define "main"}}
-<section class="bar-row">
-  <form class="filters" method="get" action="/" data-autosubmit>
-    {{template "filters-common" .}}
-    <select name="assignee" aria-label="Исполнитель">
-      <option value="">все исполнители</option>
-      <option value="mine" {{if eq ($.Query.Get "assignee") "mine"}}selected{{end}}>мои</option>
-      <option value="agents" {{if eq ($.Query.Get "assignee") "agents"}}selected{{end}}>агентов</option>
-      <option value="none" {{if eq ($.Query.Get "assignee") "none"}}selected{{end}}>без исполнителя</option>
+<div class="yt-bhead">
+<form class="filters yt-bform" id="board-filters" method="get" action="/" data-autosubmit>
+  <span class="yt-pick" title="Project">
+    <h1>{{.ProjectName}} <span class="muted small" aria-hidden="true">▾</span></h1>
+    <select name="project" aria-label="Project">
+      <option value="">All projects</option>
+      {{range .Projects}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "project")}}selected{{end}}>{{.Name}}{{if .Archived}} (archived){{end}}</option>{{end}}
     </select>
-    <select name="sort" aria-label="Сортировка">
-      <option value="priority">по приоритету</option>
-      <option value="updated" {{if eq ($.Query.Get "sort") "updated"}}selected{{end}}>по обновлению</option>
-      <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>по сроку</option>
+  </span>
+  {{if .Sprints}}<span class="yt-sprint yt-pick{{if .Sprint}} sprint-head{{end}}" title="Sprint selector">
+    {{with .Sprint}}<b>{{.Name}}</b> <span aria-hidden="true">▾</span> <span class="muted">{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{end}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}} · {{$d}} days left{{end}}{{end}}</span><span class="bar-mini" title="{{pct .DonePoints .Points}}% done"><i style="width:{{pct .DonePoints .Points}}%"></i></span><span>{{.DonePoints}} / {{.Points}} SP</span>{{else}}<b>{{if eq ($.Query.Get "sprint") "none"}}Outside sprints{{else}}All sprints{{end}}</b> <span aria-hidden="true">▾</span>{{end}}
+    <select name="sprint" aria-label="Sprint">
+      <option value="">All sprints</option>
+      <option value="active" {{if eq ($.Query.Get "sprint") "active"}}selected{{end}}>Active sprint</option>
+      <option value="none" {{if eq ($.Query.Get "sprint") "none"}}selected{{end}}>Outside sprints</option>
+      {{range .Sprints}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "sprint")}}selected{{end}}>{{.Name}}{{if eq .State "active"}} (active){{end}}</option>{{end}}
     </select>
-    {{if not ($.Query.Get "project")}}{{if not .Sprints}}{{with $.Query.Get "sprint"}}<input type="hidden" name="sprint" value="{{.}}">{{end}}{{end}}{{end}}
-    <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> стоящие</label>
-    <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> архив задач</label>
-    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
-    {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
-    <noscript><button>Показать</button></noscript>
-  </form>
-  <a class="backlog-link" href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">Бэклог: {{.BacklogCount}} →</a>
-</section>
+  </span>{{else}}{{with $.Query.Get "sprint"}}<input type="hidden" name="sprint" value="{{.}}">{{end}}{{end}}
+  <div class="yt-query" title="Board filter, JQL: assignee != owner">
+    <span class="ico" aria-hidden="true">⌕</span>
+    <input type="text" name="jql" value="{{$.Query.Get "jql"}}" placeholder="Filter the board: assignee != owner" aria-label="Board query" autocomplete="off" spellcheck="false">
+    {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="Clear the query" aria-label="Clear the query">×</a>{{end}}
+    <details class="yt-filters">
+      <summary class="ico" title="More filters" aria-label="More filters">⚙</summary>
+      <div class="yt-filters-box">
+        <select name="" aria-label="Type">
+          <option value="">all types</option>
+          {{range .Types}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "type")}}selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+        {{if .Versions}}<select name="" aria-label="Release">
+          <option value="">all releases</option>
+          <option value="none" {{if eq ($.Query.Get "fix_version") "none"}}selected{{end}}>no release</option>
+          {{range .Versions}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "fix_version")}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select>{{end}}
+        <select name="" aria-label="Label">
+          <option value="">all labels</option>
+          {{range .Labels}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "tag")}}selected{{end}}>#{{.Name}}</option>{{end}}
+        </select>
+        <select name="" aria-label="Assignee">
+          <option value="">all assignees</option>
+          <option value="mine" {{if eq ($.Query.Get "assignee") "mine"}}selected{{end}}>mine</option>
+          <option value="agents" {{if eq ($.Query.Get "assignee") "agents"}}selected{{end}}>agents</option>
+          <option value="none" {{if eq ($.Query.Get "assignee") "none"}}selected{{end}}>unassigned</option>
+        </select>
+        <select name="" aria-label="Sort">
+          <option value="priority">by priority</option>
+          <option value="updated" {{if eq ($.Query.Get "sort") "updated"}}selected{{end}}>by update time</option>
+          <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>by due date</option>
+        </select>
+        <label class="check"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> stuck</label>
+        <label class="check"><input type="checkbox" name="archived" value="1" {{if .Archived}}checked{{end}}> archived tasks</label>
+        <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> archived projects</label>
+      </div>
+    </details>
+  </div>
+  {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
+  <input type="hidden" name="lanes" value="{{.LanesMode}}">
+  {{with $.Query.Get "size"}}<input type="hidden" name="size" value="{{.}}">{{end}}
+</form>
+  <div class="yt-tools">
+    <label>Swimlanes <span class="yt-seg" role="group" aria-label="Swimlanes">
+      <a href="{{.LaneURL "none"}}" data-lanes="none" {{if eq .LanesMode "none"}}class="on" aria-current="true"{{end}}>None</a>
+      <a href="{{.LaneURL "epic"}}" data-lanes="epic" {{if eq .LanesMode "epic"}}class="on" aria-current="true"{{end}}>Epic</a>
+      <a href="{{.LaneURL "assignee"}}" data-lanes="assignee" {{if eq .LanesMode "assignee"}}class="on" aria-current="true"{{end}}>Assignee</a>
+    </span></label>
+    <label>Cards <span class="yt-seg" role="group" aria-label="Card size">
+      <button type="button" data-size="s" {{if eq .Size "s"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Small: key and title on one line">S</button>
+      <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Medium">M</button>
+      <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Large: three-line titles">L</button>
+    </span></label>
+    <button type="button" class="yt-btn on backlog-link" data-backlog-toggle aria-pressed="true" title="Show or hide the backlog panel (Ctrl+Shift+Backspace)">Backlog <span class="muted">{{.BacklogCount}}</span></button>
+    <details class="quick yt-new">
+      <summary class="yt-btn primary" title="New task (n)">+ New issue</summary>
+      <form data-form="create" class="quick-form">
+        <select name="type" aria-label="Type">{{template "type-options" .}}</select>
+        <input name="title" required maxlength="200" placeholder="Title" autocomplete="off">
+        {{$cur := $.Query.Get "project"}}
+        <select name="project" aria-label="Project"><option value="">no project</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
+        <select name="priority" aria-label="Priority"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
+        <select name="estimate" aria-label="Estimate"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
+        <input name="tags" list="labels" placeholder="labels, comma-separated">
+        <select name="sprint" aria-label="Sprint" title="New tasks go to the Backlog by default; pick a sprint to plan one right away"><option value="" selected>Backlog</option><option value="current">Current sprint</option><option value="next">Next planned sprint</option></select>
+        <input type="hidden" name="parent" value="" data-card-parent>
+        <input type="hidden" name="assignee" value="" data-card-assignee>
+        <button>Create</button>
+      </form>
+      <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
+    </details>
+  </div>
+</div>
+{{with .SprintNote}}<p class="hint small">{{.}} <a href="/sprints">Sprints →</a></p>{{end}}
 
-{{with .SprintNote}}<p class="hint small">{{.}} <a href="/sprints">Спринты →</a></p>{{end}}
-{{with .Sprint}}<p class="sprint-head"><b>{{.Name}}</b>{{if .Goal}} — {{.Goal}}{{end}} · {{date .StartDate}} — {{date .EndDate}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}} · осталось {{$d}} дн.{{end}}{{end}} · {{.DonePoints}}/{{.Points}} SP · <a href="/sprints">burndown и планирование →</a></p>{{end}}
-{{if .Workflow}}<p class="hint small">Процесс проекта: «{{.Workflow.Name}}»{{if not .Workflow.Free}} — переходы ограничены, карточку можно бросить только в подсвеченные колонки{{end}}.</p>
-{{else}}<p class="hint small">All projects: one column per status. Pick a project to see its workflow, WIP limits and allowed transitions.</p>{{end}}
-
-<details class="quick">
-  <summary>+ Новая задача</summary>
-  <form data-form="create" class="quick-form">
-    <select name="type" aria-label="Тип">{{template "type-options" .}}</select>
-    <input name="title" required maxlength="200" placeholder="Заголовок" autocomplete="off">
-    {{$cur := $.Query.Get "project"}}
-    <select name="project" aria-label="Проект"><option value="">без проекта</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
-    <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-    <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
-    <input name="tags" list="labels" placeholder="метки через запятую">
-    <select name="sprint" aria-label="Sprint" title="New tasks go to the Backlog by default; pick a sprint to plan one right away"><option value="" selected>Backlog</option><option value="current">Current sprint</option><option value="next">Next planned sprint</option></select>
-    <button>Создать</button>
-  </form>
-  <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
-</details>
-
-<section class="board" style="--cols:{{len .Columns}}">
-{{range .Columns}}
-  <div class="col{{if .Over}} over-wip{{end}}" {{with .Color}}style="--st:{{.}}"{{end}} {{if .ByStatus}}data-drop-status="{{.Key}}"{{else}}data-drop-cat="{{.Key}}"{{end}}>
-    <h2>{{.Label}} <span class="count" {{if .WIP}}title="WIP-лимит {{.WIP}}"{{end}}>{{len .Cards}}{{with .WIP}}/{{.}}{{end}}{{if .Points}} · {{.Points}} SP{{end}}</span></h2>
-    {{range .Cards}}
-    <article class="card{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if not .ProjectArchived}}draggable="true"{{end}} data-id="{{.ID}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
+{{$mode := .LanesMode}}
+<div class="yt-wrap" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
+<aside class="yt-backlog" aria-label="Backlog" data-backlog-panel>
+  <h2>Backlog <span>{{.Panel.Total}} issues · {{.Panel.Points}} SP</span></h2>
+  <label class="yt-query sm" title="Backlog filter, JQL">
+    <span class="ico" aria-hidden="true">⌕</span>
+    <input type="text" name="bq" form="board-filters" value="{{.Panel.Query}}" placeholder="Filter the backlog: project = doska" aria-label="Backlog query" autocomplete="off" spellcheck="false">
+  </label>
+  {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
+  <div class="yt-bl-list" data-backlog-list>
+  {{range .Panel.Tasks}}
+    <div class="yt-bl-row" draggable="true" data-id="{{.ID}}" data-handle="{{.Handle}}" data-backlog-row>
+      {{template "tid" .}}
+      <span class="t" title="{{.Title}}">{{.Title}}</span>
+      <span class="prio p{{.Priority}}" title="Priority">{{.PriorityLabel}}</span>
+      {{if $.Sprint}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="Add {{.Handle}} to {{$.Sprint.Name}} (Backlog → To Do)" aria-label="Add {{.Handle}} to {{$.Sprint.Name}}">→</button>{{end}}
+    </div>
+  {{else}}<p class="empty">The backlog is empty.</p>{{end}}
+  </div>
+  <p class="yt-bl-hint">Ranked. {{if .Sprint}}Drag a row onto a column to put it into {{.Sprint.Name}} in that state.{{else}}Pick a sprint to drag rows into the board.{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">Open the backlog</a>. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> hides the panel.</p>
+</aside>
+<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="Board: columns by status{{if ne $mode "none"}}, swimlanes by {{$mode}}{{end}}">
+{{range $i, $c := .Columns}}
+  <h2 class="colh{{if $c.Over}} over{{end}}" data-col="{{$c.Key}}" style="--st:{{$c.Color}}">
+    <button type="button" class="colh-t" data-collapse="{{$c.Key}}" title="Collapse the column" aria-expanded="true">{{$c.Label}}</button>
+    <span class="n" title="Cards / WIP limit{{with $c.WIP}}: limit {{.}}{{end}}">{{$c.WIPText}}</span>
+    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="Expand the column" aria-label="Expand {{$c.Label}}">{{$c.Label}} · {{len $c.Cards}}</button>
+  </h2>
+{{end}}
+{{range $l := .Lanes}}
+  {{if $l.Header}}
+  <div class="yt-lane" data-lane="{{$l.Key}}">
+    <button type="button" class="tw" data-lane-toggle="{{$l.Key}}" aria-expanded="true" title="Collapse the lane">▾</button>
+    {{if $l.Epic}}{{template "tid" $l.Epic}} <b>{{$l.Epic.Title}}</b>
+    {{else if $l.Name}}{{ava $l.Name true}} <b>{{$l.Name}}</b>
+    {{else}}<b>{{if eq $mode "assignee"}}Unassigned{{else}}Uncategorized cards{{end}}</b>{{end}}
+    <span class="meta-l">{{$l.Cards}} cards · {{$l.Points}} SP</span>
+    <span class="bar-mini" title="{{$l.Pct}}% done"><i style="width:{{$l.Pct}}%"></i></span>
+    <button type="button" class="add" data-add-card data-parent="{{$l.Parent}}" data-assignee="{{$l.Assignee}}"{{with $l.Epic}}{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>+ Add card</button>
+  </div>
+  {{end}}
+  {{range $i, $c := $.Columns}}
+  <div class="col yt-cell" data-col="{{$c.Key}}" data-lane="{{$l.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}} {{if $c.ByStatus}}data-drop-status="{{$c.Key}}"{{else}}data-drop-cat="{{$c.Key}}"{{end}}>
+    {{range index $l.Cells $i}}
+    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if not .ProjectArchived}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
       <div class="card-head">
         {{template "tid" .Task}}
-        {{template "badges" .Task}}
+        <span class="prio p{{.Priority}}" title="Priority">{{.PriorityLabel}}</span>
+        <input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="Select {{.Handle}} {{.Title}}">
       </div>
       <a class="title" href="{{taskURL .}}">{{.Title}}</a>
-      {{template "meta" .Task}}
-      {{if .Targets}}<select class="move" data-status-of="{{.ID}}" aria-label="Статус #{{.ID}}">
+      <div class="bot">
+        {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="Label {{.Key}}">#{{.Name}}</span>{{end}}
+        {{if and .Project (not ($.Query.Get "project"))}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="Project">{{.ProjectName}}</a>{{end}}
+        {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="Due">{{date .Due}}</span>{{end}}
+        {{if .Points}}<span class="sp" title="Story points">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="No estimate of its own: sum of subtasks">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="No estimate">no est.</span>{{end}}
+        {{if .Assignee}}{{ava .Assignee false}}{{end}}
+      </div>
+      {{if .OpenBlockers}}<div class="blockers">blocked by {{range $j, $b := .OpenBlockers}}{{if $j}}, {{end}}{{taskRef $b}}{{end}}</div>{{end}}
+      {{if .Targets}}<select class="move" data-status-of="{{.ID}}" aria-label="Status of {{.Handle}}">
         <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
         {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}
       </select>{{end}}
     </article>
-    {{else}}<p class="empty">пусто</p>{{end}}
+    {{end}}
   </div>
+  {{end}}
 {{end}}
 </section>
+</div>
+<div class="yt-selbar" data-board-bar role="status" hidden>
+  <b data-board-count></b>
+  <button type="button" class="yt-btn" data-board-assign>Assign to me <span class="yt-kbd">Ctrl M</span></button>
+  {{with .NextSprint}}<button type="button" class="yt-btn" data-board-sprint="{{.ID}}" data-name="{{.Name}}">Move to {{.Name}}</button>{{end}}
+  <button type="button" class="yt-btn" data-board-clear>Clear <span class="yt-kbd">Esc</span></button>
+</div>
 {{end}}

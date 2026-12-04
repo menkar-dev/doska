@@ -32,7 +32,9 @@
   };
 
   function items() {
-    return [...document.querySelectorAll("#main a.tid")].filter((a) => a.offsetParent !== null);
+    // На доске курсор ходит по карточкам, а не по ключам панели бэклога и дорожек.
+    const sel = document.querySelector("#main .board") ? "#main .board .card a.tid" : "#main a.tid";
+    return [...document.querySelectorAll(sel)].filter((a) => a.offsetParent !== null);
   }
   function mark(i) {
     const list = items();

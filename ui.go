@@ -570,6 +570,18 @@ type column struct {
 	Cards    []card
 	Points   int
 	WIP      *int
+	Category string
+	// wipMixed — у процессов общей доски разные лимиты на один ключ: числа нет.
+	wipMixed bool
+	seen     int // сколько процессов описывают этот ключ
+}
+
+// WIPText — «n» или «n / лимит» для заголовка колонки.
+func (c *column) WIPText() string {
+	if c.WIP == nil {
+		return strconv.Itoa(len(c.Cards))
+	}
+	return strconv.Itoa(len(c.Cards)) + " / " + strconv.Itoa(*c.WIP)
 }
 
 func (c *column) Over() bool { return c.WIP != nil && len(c.Cards) > *c.WIP }
@@ -659,7 +671,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 			if (st.Category == "backlog" && cats[0] != "backlog") || (st.Category == "cancelled" && !f.IncludeArchived) {
 				continue
 			}
-			c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP}
+			c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, Category: st.Category}
 			cols = append(cols, c)
 			byKey[st.Key] = c
 		}
@@ -679,6 +691,11 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 				if c := byKey[st.Key]; c != nil {
+					// Лимит общей колонки — только если все процессы с этим ключом согласны.
+					c.seen++
+					if (c.WIP == nil) != (st.WIP == nil) || (c.WIP != nil && *c.WIP != *st.WIP) {
+						c.wipMixed = true
+					}
 					for i, x := range cols {
 						if x == c {
 							prev = i
@@ -686,11 +703,16 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 					}
 					continue
 				}
-				c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true}
+				c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, seen: 1, Category: st.Category}
 				byKey[st.Key] = c
 				cols = append(cols[:prev+1], append([]*column{c}, cols[prev+1:]...)...)
 				prev++
 			}
+		}
+	}
+	for _, c := range cols {
+		if c.wipMixed {
+			c.WIP = nil
 		}
 	}
 	for _, cd := range a.cards(r, tasks) {
@@ -703,23 +725,35 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 			c.Points += *cd.Points
 		}
 	}
+	// Пустая колонка Backlog на доске спринта — шум: правило «статус ⇔ спринт» не
+	// оставляет в спринте задач бэклога, а ряд колонок и так тесен.
+	kept := cols[:0]
+	for _, c := range cols {
+		if c.Category == "backlog" && len(c.Cards) == 0 {
+			continue
+		}
+		kept = append(kept, c)
+	}
+	cols = kept
 	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
+	lanesMode, size := boardLanesMode(q.Get("lanes")), boardSize(q.Get("size"))
+	panel := a.boardBacklog(r, f, q.Get("bq"))
 	c := a.common(r, "board", "Доска")
+	projName := "All projects"
+	for _, p := range c.Projects {
+		if f.Project != "" && p.Key == f.Project {
+			projName = p.Name
+		}
+	}
 	if f.Sprint != q.Get("sprint") { // выбор в фильтре — как на самом деле открыта доска
 		c.Query.Set("sprint", f.Sprint)
 	}
 	if sprint != nil {
 		c.Title = "Доска спринта · " + sprint.Name
 	}
-	a.render(w, a.pages.board, struct {
-		common
-		Columns      []*column
-		Workflow     *Workflow
-		BacklogCount int
-		Archived     bool
-		Sprint       *Sprint
-		SprintNote   string
-	}{c, cols, wf, len(backlog), f.IncludeArchived, sprint, sprintNote})
+	c.Scripts = []string{"/static/board.js"}
+	a.render(w, a.pages.board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
+		len(backlog), f.IncludeArchived, sprint, sprintNote, projName})
 }
 
 type kv struct {
