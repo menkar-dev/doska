@@ -118,7 +118,7 @@
     <form data-bulk-fields class="inline-form" title="Пустое поле не меняется. Всё или ничего: не пройдёт хоть одна задача — не изменится ни одна">
       <input name="assignee" size="12" placeholder="исполнитель" aria-label="Исполнитель; минус — снять" title="Имя; «-» — снять исполнителя">
       <select name="priority" aria-label="Приоритет"><option value="">приоритет</option><option>P0</option><option>P1</option><option>P2</option><option>P3</option></select>
-      <input name="sprint" size="14" placeholder="спринт" aria-label="Спринт" title="Имя или номер спринта своего проекта, active — идущий, backlog — убрать из спринта">
+      <input name="sprint" size="14" placeholder="спринт" aria-label="Спринт" title="Имя или номер спринта, active — идущий, backlog — убрать из спринта">
       <input name="fix_version" size="10" placeholder="релиз" aria-label="Релиз" title="Имя или номер версии своего проекта, none — снять">
       <input name="add_labels" size="12" list="bulk-labels" placeholder="+ метки" aria-label="Добавить метки через запятую">
       <input name="remove_labels" size="12" list="bulk-labels" placeholder="− метки" aria-label="Снять метки через запятую">
@@ -130,9 +130,9 @@
 
 {{/* sprint-pick — задача и спринт (DOSKA-46): «→ Sprint N» одним щелчком
      (идущий, без него — ближайший запланированный) и «Add to sprint…» с
-     поиском. Нет открытых спринтов у проекта — нет и кнопок. Chip — текущий
+     поиском. Нет открытых спринтов — нет и кнопок. Chip — текущий
      спринт задачи с «×». Сделанную из идущего или закрытого спринта не вынуть. */}}
-{{define "sprint-pick"}}{{$t := .T}}{{if and $t.Project (not $t.ProjectArchived)}}{{$locked := and (or (eq $t.Category "done") (eq $t.Category "cancelled")) (or (eq $t.SprintState "active") (eq $t.SprintState "closed"))}}<span class="sprint-pick" data-pick-of="{{$t.ID}}" data-pick-project="{{$t.Project}}" data-pick-status="{{$t.Status}}" data-pick-status-label="{{$t.StatusLabel}}" data-pick-sprint="{{with $t.SprintID}}{{.}}{{end}}" data-pick-sprint-name="{{$t.SprintName}}" data-pick-handle="{{$t.Handle}}">
+{{define "sprint-pick"}}{{$t := .T}}{{if not $t.ProjectArchived}}{{$locked := and (or (eq $t.Category "done") (eq $t.Category "cancelled")) (or (eq $t.SprintState "active") (eq $t.SprintState "closed"))}}<span class="sprint-pick" data-pick-of="{{$t.ID}}" data-pick-project="{{$t.Project}}" data-pick-status="{{$t.Status}}" data-pick-status-label="{{$t.StatusLabel}}" data-pick-sprint="{{with $t.SprintID}}{{.}}{{end}}" data-pick-sprint-name="{{$t.SprintName}}" data-pick-handle="{{$t.Handle}}">
   {{- if $t.SprintID}}{{if .Chip}}<span class="chip sprint-chip">{{$t.SprintName}}{{if and (not $locked) (ne $t.SprintState "closed")}}{{if $t.NoLeave}}<button type="button" class="x" disabled aria-disabled="true" data-sprint-remove-blocked="{{$t.ID}}" aria-label="Cannot remove {{$t.Handle}} from {{$t.SprintName}}: move it to To Do first" title="Move it to To Do first">×</button>{{else}}<button type="button" class="x" data-sprint-remove="{{$t.ID}}" aria-label="Remove {{$t.Handle}} from {{$t.SprintName}}" title="Remove from sprint">×</button>{{end}}{{end}}</span>{{end}}
   {{- else}}{{with .Quick}}<button type="button" class="quick-sprint" data-sprint-quick="{{$t.ID}}" data-sprint-id="{{.ID}}" title="Add {{$t.Handle}} to {{.Name}} (s)">→ {{.Name}}{{if eq .State "planned"}} (planned){{end}}</button>{{end}}{{end}}
   {{- if and .Quick (not $locked)}} <button type="button" class="sprint-open" data-sprint-pick="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="Shift+S">{{if $t.SprintID}}Change sprint…{{else}}Add to sprint…{{end}}</button>{{end -}}

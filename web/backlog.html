@@ -41,7 +41,7 @@
     <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
     <select name="value" aria-label="Ценность"><option value="">ценность?</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select>
     <input name="tags" list="labels" placeholder="метки через запятую">
-    <select name="sprint" aria-label="Sprint" title="Sprint of the chosen project"><option value="" selected>Backlog</option><option value="current">Current sprint</option><option value="next">Next planned sprint</option></select>
+    <select name="sprint" aria-label="Sprint" title="Sprint (one for all projects)"><option value="" selected>Backlog</option><option value="current">Current sprint</option><option value="next">Next planned sprint</option></select>
     <button>В конец бэклога</button>
   </form>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>

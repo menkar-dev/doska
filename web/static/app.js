@@ -587,7 +587,7 @@
         const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at, author: OWNER };
         run(api("PATCH", "/api/tasks/" + id, back).catch((e) => {
           if (e.status !== 400) throw e;
-          return api("PATCH", "/api/tasks/" + id, { sprint: d.pickSprint || "", author: OWNER });
+          return api("PATCH", "/api/tasks/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at, author: OWNER });
         }), "Undone");
       }));
     }).catch((e) => { say(e.message, true); if (e.status !== 409) return refresh(); }).finally(done);

@@ -947,6 +947,10 @@ type PlanInput struct {
 	Author string  `json:"author"`
 	// IfUpdatedAt — updated_at, которые видел клиент, по номеру задачи.
 	IfUpdatedAt map[string]string `json:"if_updated_at"`
+	// Undo — это отмена прошлого действия: начатая задача выходит из спринта без
+	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
+	// из remove — сервер убеждается, что с момента добавления её не трогали.
+	Undo bool `json:"undo"`
 }
 
 // SprintLoad — объём спринта: SP и число задач.
@@ -991,6 +995,36 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 	}
 	ids := append(append([]int64{}, in.Add...), in.Remove...)
 	ref := strconv.FormatInt(sprintID, 10)
+	// if_updated_at: ключ — номер или ключ задачи (как в add/remove), только из
+	// этого пакета; иначе проверка молча не сработала бы (ревью r5, S1).
+	ifUpdated := map[string]string{}
+	inBatch := map[int64]bool{}
+	for _, id := range ids {
+		inBatch[id] = true
+	}
+	if in.Undo {
+		for _, id := range in.Remove {
+			covered := false
+			for k := range in.IfUpdatedAt {
+				if rid, err := resolveRef(s.db, k); err == nil && rid == id {
+					covered = true
+				}
+			}
+			if !covered {
+				return nil, invalid("undo: for task #%d give if_updated_at — the answer of the action being undone", id)
+			}
+		}
+	}
+	for k, v := range in.IfUpdatedAt {
+		id, err := resolveRef(s.db, k)
+		if err != nil {
+			return nil, invalid("if_updated_at[%q]: %v", k, err)
+		}
+		if !inBatch[id] {
+			return nil, invalid("if_updated_at[%q]: task #%d is not in add or remove", k, id)
+		}
+		ifUpdated[strconv.FormatInt(id, 10)] = v
+	}
 	// Вынуть можно только то, что в этом спринте: иначе «убрать из спринта»
 	// молча выбросило бы задачу из соседнего.
 	check := func(tx *sql.Tx) error {
@@ -1014,12 +1048,13 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 		return nil
 	}
 	res, err := s.bulk(ctx, ids, "", check, func(cur *Task) Patch {
-		p := Patch{Author: in.Author, IfUpdatedAt: in.IfUpdatedAt[strconv.FormatInt(cur.ID, 10)]}
+		p := Patch{Author: in.Author, IfUpdatedAt: ifUpdated[strconv.FormatInt(cur.ID, 10)]}
 		to := ref
 		if isRemove[cur.ID] {
 			to = ""
 		}
 		p.Sprint = &to
+		p.LeaveStarted = in.Undo && isRemove[cur.ID]
 		return p
 	}, in.DryRun)
 	if err != nil {

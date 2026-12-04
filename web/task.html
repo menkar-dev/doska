@@ -206,10 +206,10 @@
   <span class="k">Reporter</span><span class="v{{if not .Reporter}} empty{{end}}">{{with .Reporter}}{{ava . false}} {{.}}{{else}}—{{end}}</span>
 </div>
 <div class="sep"></div>
-<div class="fr" data-field="sprint" data-kind="list" data-search{{if and $ed $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+<div class="fr" data-field="sprint" data-kind="list" data-search{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">Sprint</span>
   <span class="v{{if not $t.SprintName}} empty{{end}}">{{if $t.SprintName}}{{$t.SprintName}}{{range .TaskSprints}}{{if and $t.SprintID (eq .ID (deref $t.SprintID))}}{{if eq .State "active"}}{{with .DaysLeft}} <span class="muted">· {{.}} days left</span>{{end}}{{else}} <span class="muted">· planned</span>{{end}}{{end}}{{end}}{{if eq $t.SprintState "closed"}} <span class="muted">· closed</span>{{end}}{{else}}—{{end}}</span>
-  {{if and $ed $t.Project}}<template>
+  {{if $ed}}<template>
     {{if $t.SprintID}}{{if $t.NoLeave}}<div class="note" data-blocked title="Move it to To Do first">Started work can't leave the sprint. Move it to To Do first.</div>{{else}}<div class="opt" role="option" data-value="" data-label="Backlog"><span class="muted">Remove from sprint (backlog)</span></div>{{end}}{{end}}
     {{$grp := ""}}{{range .TaskSprints}}{{if ne .State $grp}}{{$grp = .State}}<div class="grp">{{if eq .State "active"}}Active{{else}}Planned{{end}}</div>{{end}}
     <div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.SprintID (eq .ID (deref $t.SprintID)))}}><span>{{.Name}}</span><span class="oh">{{if .StartDate}}{{dateEn .StartDate}}{{end}}{{if .EndDate}} – {{dateEn .EndDate}}{{end}} · {{.Points}}{{with .Capacity}} / {{.}}{{end}} SP</span></div>

@@ -371,39 +371,42 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	}
 	if proj != nil {
 		data.Title = "Отчёты · " + proj.Name
-		if data.Sprints, err = a.store.Sprints(ctx, true); err != nil {
-			uiErr(w, err)
-			return
+	}
+	// Спринты общие для всех проектов (DOSKA-31): burndown и velocity не зависят от проекта.
+	if data.Sprints, err = a.store.Sprints(ctx, true); err != nil {
+		uiErr(w, err)
+		return
+	}
+	pick := q.Get("sprint")
+	for _, sp := range data.Sprints {
+		switch {
+		case pick != "" && strconv.FormatInt(sp.ID, 10) == pick:
+			data.Sprint = sp
+		case pick == "" && sp.State == "active":
+			data.Sprint = sp
 		}
-		pick := q.Get("sprint")
+	}
+	if data.Sprint == nil && pick == "" { // идущего нет — последний закрытый
 		for _, sp := range data.Sprints {
-			switch {
-			case pick != "" && strconv.FormatInt(sp.ID, 10) == pick:
-				data.Sprint = sp
-			case pick == "" && sp.State == "active":
+			if sp.State == "closed" && (data.Sprint == nil || sp.CompletedAt > data.Sprint.CompletedAt) {
 				data.Sprint = sp
 			}
 		}
-		if data.Sprint == nil && pick == "" { // идущего нет — последний закрытый
-			for _, sp := range data.Sprints {
-				if sp.State == "closed" && (data.Sprint == nil || sp.CompletedAt > data.Sprint.CompletedAt) {
-					data.Sprint = sp
-				}
-			}
-		}
-		if data.Sprint != nil {
-			bd, err := a.store.Burndown(ctx, data.Sprint.ID)
-			if err != nil {
-				uiErr(w, err)
-				return
-			}
-			data.Burn = burndownSVG(bd)
-		}
-		if data.Velocity, err = a.store.Velocity(ctx, 8); err != nil {
+	}
+	if data.Sprint != nil {
+		bd, err := a.store.Burndown(ctx, data.Sprint.ID)
+		if err != nil {
 			uiErr(w, err)
 			return
 		}
-		data.VelChart = velocitySVG(data.Velocity)
+		data.Burn = burndownSVG(bd)
+	}
+	if data.Velocity, err = a.store.Velocity(ctx, 8); err != nil {
+		uiErr(w, err)
+		return
+	}
+	data.VelChart = velocitySVG(data.Velocity)
+	if proj != nil {
 		flow, err := a.store.Flow(ctx, proj.Key, days, unit)
 		if err != nil {
 			uiErr(w, err)
@@ -848,6 +851,7 @@ func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string)
 			if r.URL.RawQuery != "" {
 				to += "?" + r.URL.RawQuery
 			}
+			w.Header().Set("Cache-Control", "no-cache") // 301 без этого браузер помнит вечно: ключ мог уехать и вернуться (ревью r5, N9)
 			http.Redirect(w, r, to, http.StatusMovedPermanently)
 			return
 		}
