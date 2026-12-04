@@ -1251,12 +1251,57 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 			u.Errorf("один щелчок: %s %s", got.SprintName, got.Status)
 		}
 
-		// Начатую не вынуть: отказ сервера тостом, задача на месте.
-		u.open("/t/" + id(wip.ID))
-		u.click(".card-head.big [data-sprint-remove]")
-		u.waitToast("move it to To Do first", true)
+		// Начатую не вынуть: сервер отказывает (400), а крестик на странице задачи отключён
+		// (см. TestBrowserSprintRemoveStartedDOSKA58); задача на месте.
+		if code, body := u.apiStatus("PATCH", "/api/tasks/"+id(wip.ID), map[string]any{"sprint": ""}); code != 400 || !strings.Contains(string(body), "move it to To Do first") {
+			u.Errorf("снятие начатой: %d %s", code, body)
+		}
 		if got := u.get(wip.ID); got.SprintName != "Sprint 4" || got.Status != "in_progress" {
 			u.Errorf("начатая после отказа: %s %s", got.SprintName, got.Status)
+		}
+	})
+}
+
+// Крестик «убрать из спринта» на странице задачи: у начатой (In Progress, Code Review,
+// Testing) отключён с подсказкой «Move it to To Do first», у To Do работает.
+func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := doskaFlow()
+		// To Do — очередь (как в боевых процессах), плюс Testing после Code Review.
+		f.Statuses[1].Queue = true
+		f.Statuses = append(f.Statuses, WStatus{Key: "qa", Label: "Testing", Category: "active"})
+		f.Transitions = append(f.Transitions, Transition{"review", "qa"}, Transition{"qa", "done"})
+		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
+		u.projectWithWorkflow("alpha", "Alpha", wf)
+		cur := u.sprint("alpha", "Sprint 1", nil)
+		u.startSprint(cur.ID)
+		ready := u.task("alpha", "Waiting", map[string]any{"sprint": cur.ID})
+		u.login()
+		x := ".card-head.big .sprint-chip button.x"
+		for _, st := range []string{"in_progress", "review", "qa"} {
+			tk := u.task("alpha", "Started "+st, map[string]any{"sprint": cur.ID, "status": "in_progress"})
+			for _, hop := range []string{"review", "qa"} {
+				if st == "in_progress" {
+					break
+				}
+				u.api("PATCH", "/api/tasks/"+id(tk.ID), map[string]any{"status": hop}, nil)
+				if hop == st {
+					break
+				}
+			}
+			u.open("/t/" + id(tk.ID))
+			if !u.jsBool(`(() => { const b = document.querySelector(` + jsq(x) + `); return !!b && b.disabled && b.title === "Move it to To Do first" && !b.hasAttribute("data-sprint-remove"); })()`) {
+				u.Errorf("%s: крестик не отключён или без подсказки", st)
+			}
+		}
+		u.open("/t/" + id(ready.ID))
+		if !u.jsBool(`(() => { const b = document.querySelector(` + jsq(x) + `); return !!b && !b.disabled && b.hasAttribute("data-sprint-remove"); })()`) {
+			u.Errorf("у To Do крестик должен работать")
+		}
+		u.click(x)
+		u.wait("снят со спринта", `!document.querySelector(`+jsq(x)+`)`)
+		if got := u.get(ready.ID); got.SprintID != nil || got.Status != "backlog" {
+			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
 		}
 	})
 }
