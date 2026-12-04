@@ -261,17 +261,6 @@ func suggestWalk(toks []sTok) sPos {
 	return p
 }
 
-// Поля, которые предлагаются, в порядке полезности; редкие — в конце: при пустом
-// префиксе в 20 вариантов помещаются не все, остальные находятся набором.
-var suggestFields = []struct{ name, hint string }{
-	{"project", "Project"}, {"status", "Workflow state"}, {"category", "State category"}, {"type", "Task, bug, story…"},
-	{"label", "Label"}, {"assignee", "Person"}, {"priority", "P0 is highest"}, {"sprint", "Sprint"},
-	{"fixVersion", "Release"}, {"parent", "Epic or parent issue"}, {"blocked", "Has open blockers"},
-	{"text", "Title, description, comments"}, {"title", "Title contains"}, {"created", "Date"}, {"updated", "Date"},
-	{"resolved", "Date done"}, {"due", "Date"}, {"estimate", "Story points"}, {"key", "Issue key"},
-	{"description", "Description contains"},
-}
-
 type fieldClass int
 
 const (
@@ -286,30 +275,6 @@ const (
 	fcNumber
 	fcBool
 )
-
-func classOf(field string) fieldClass {
-	switch field {
-	case "project", "label", "labels", "tag", "assignee", "sprint", "fixversion", "version", "release", "parent":
-		return fcEnum
-	case "status", "category", "statuscategory", "type", "issuetype":
-		return fcEnumNoEmpty
-	case "key", "id", "issue", "issuekey":
-		return fcKey
-	case "priority":
-		return fcPriority
-	case "text", "title", "summary", "description":
-		return fcText
-	case "created", "updated":
-		return fcDate
-	case "resolved", "due", "start", "startdate":
-		return fcDateEmpty
-	case "estimate", "points", "storypoints":
-		return fcNumber
-	case "blocked":
-		return fcBool
-	}
-	return fcUnknown
-}
 
 type opDef struct{ text, insert, hint string }
 
@@ -596,12 +561,12 @@ func (s *Store) suggestFuncs(field string) []SuggestItem {
 	case fcDate, fcDateEmpty:
 		return []SuggestItem{fn("now", "This moment"), fn("startOfDay", "Today 00:00"), fn("startOfWeek", "Monday 00:00"), fn("startOfMonth", "The 1st, 00:00")}
 	}
-	switch field {
+	switch valuesOf(field) {
 	case "assignee":
 		return []SuggestItem{fn("currentUser", "The owner")}
 	case "sprint":
 		return []SuggestItem{fn("openSprints", "The running sprint"), fn("futureSprints", "Planned sprints"), fn("closedSprints", "Finished sprints")}
-	case "fixversion", "version", "release":
+	case "version":
 		return []SuggestItem{fn("releasedVersions", "Released"), fn("unreleasedVersions", "Not released yet")}
 	}
 	return nil
@@ -639,7 +604,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		}
 		return out, nil
 	}
-	switch st.field {
+	switch valuesOf(st.field) {
 	case "status":
 		return s.suggestStatuses(ctx, st, sep)
 	case "project":
@@ -664,7 +629,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 			out = append(out, it)
 		}
 		return out, rows.Err()
-	case "label", "labels", "tag":
+	case "label":
 		rows, err := s.db.QueryContext(ctx, `SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key
 			GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, `+s.d.byteOrder("l.key"))
 		if err != nil {
@@ -683,7 +648,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		}
 		return out, rows.Err()
 	case "assignee":
-		out = append(out, s.suggestFuncs("assignee")...)
+		out = append(out, s.suggestFuncs(st.field)...)
 		rows, err := s.db.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY COUNT(*) DESC, `+s.d.byteOrder("assignee"))
 		if err != nil {
 			return nil, err
@@ -705,7 +670,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		}
 		return out, rows.Err()
 	case "sprint":
-		out = append(out, s.suggestFuncs("sprint")...)
+		out = append(out, s.suggestFuncs(st.field)...)
 		rows, err := s.db.QueryContext(ctx, `SELECT s.name, s.state,
 			CASE WHEN s.state = 'closed' THEN (SELECT COUNT(*) FROM sprint_tasks m WHERE m.sprint_id = s.id)
 			     ELSE (SELECT COUNT(*) FROM tasks t WHERE t.sprint = s.id) END
@@ -725,8 +690,8 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 			out = append(out, it)
 		}
 		return out, rows.Err()
-	case "fixversion", "version", "release":
-		out = append(out, s.suggestFuncs("fixversion")...)
+	case "version":
+		out = append(out, s.suggestFuncs(st.field)...)
 		rows, err := s.db.QueryContext(ctx, `SELECT v.name, MIN(v.status), `+s.d.concatDistinct("v.project")+`, COUNT(t.id)
 			FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`)
 		if err != nil {
@@ -744,7 +709,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 			out = append(out, it)
 		}
 		return out, rows.Err()
-	case "type", "issuetype":
+	case "type":
 		counts, err := s.countBy(ctx, `SELECT type, COUNT(*) FROM tasks GROUP BY type`)
 		if err != nil {
 			return nil, err
@@ -753,7 +718,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 			out = append(out, val(t.Key, "type", counts[t.Key]))
 		}
 		return out, nil
-	case "category", "statuscategory":
+	case "category":
 		counts, err := s.countBy(ctx, `SELECT st.category, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY st.category`)
 		if err != nil {
 			return nil, err
@@ -762,10 +727,10 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 			out = append(out, val(c.Key, "category", counts[c.Key]))
 		}
 		return out, nil
-	case "parent", "key", "id", "issue", "issuekey":
+	case "epic", "issue":
 		// Эпики (для parent) или последние тронутые задачи (для key): ключ и название.
 		where := `true`
-		if st.field == "parent" {
+		if valuesOf(st.field) == "epic" {
 			where = `t.type = 'epic'`
 		}
 		rows, err := s.db.QueryContext(ctx, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t

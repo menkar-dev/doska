@@ -435,13 +435,8 @@ type jqlCompiler struct {
 
 type jqlFieldFn func(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error)
 
-var jqlFields map[string]jqlFieldFn
-
 // jqlFlagNames — признаки после is:.
 const jqlFlagNames = "is: blocked"
-
-const jqlFieldNames = "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
-	"description, created, updated, resolved, due, key, parent, estimate, blocked"
 
 // jqlOrderTerm — одно выражение ORDER BY поля. nullFlag — признак «пусто» (X IS NULL): идёт первым без
 // направления, чтобы пустые были в конце при любом направлении; text — текст, сравниваемый побайтово на
@@ -451,23 +446,6 @@ type jqlOrderTerm struct {
 	expr           string
 	text, nullFlag bool
 }
-
-func ordNum(e string) []jqlOrderTerm  { return []jqlOrderTerm{{expr: e}} }
-func ordText(e string) []jqlOrderTerm { return []jqlOrderTerm{{expr: e, text: true}} }
-func ordNullsLast(e string) []jqlOrderTerm {
-	return []jqlOrderTerm{{expr: e + " IS NULL", nullFlag: true}, {expr: e}}
-}
-
-var jqlOrder = map[string][]jqlOrderTerm{
-	"rank": ordNum("t.rank"), "priority": ordNum("t.priority"), "created": ordNum("t.id"), "updated": ordNum("t.updated_at"),
-	"key": ordNum("t.id"), "id": ordNum("t.id"), "due": ordNullsLast("t.due"), "start": ordNullsLast("t.start_date"),
-	"startdate": ordNullsLast("t.start_date"), "status": ordNum("st.pos"), "category": ordText("st.category"),
-	"estimate": ordNullsLast("t.points"), "points": ordNullsLast("t.points"), "type": ordText("t.type"),
-	"assignee": ordText("t.assignee"), "project": ordText("COALESCE(t.project, '')"), "title": ordText("t.title"),
-	"summary": ordText("t.title"), "resolved": ordNullsLast("t.done_at"),
-}
-
-const jqlOrderNames = "rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved"
 
 func init() {
 	// ulower — lower() с Юникодом: встроенный в SQLite понижает только ASCII,
@@ -482,17 +460,6 @@ func init() {
 		}
 		return args[0], nil
 	})
-	jqlFields = map[string]jqlFieldFn{
-		"project": jqlProject, "status": jqlStatus, "category": jqlCategory, "statuscategory": jqlCategory,
-		"type": jqlType, "issuetype": jqlType, "label": jqlLabel, "labels": jqlLabel, "tag": jqlLabel,
-		"assignee": jqlAssignee, "priority": jqlPriority, "sprint": jqlSprint,
-		"fixversion": jqlFixVersion, "version": jqlFixVersion, "release": jqlFixVersion,
-		"text": jqlText("t.search"), "title": jqlText("ulower(t.title)"), "summary": jqlText("ulower(t.title)"),
-		"description": jqlText("ulower(t.description)"),
-		"created":     jqlTime("t.created_at"), "updated": jqlTime("t.updated_at"), "resolved": jqlTime("t.done_at"),
-		"due": jqlDue, "start": jqlStart, "startdate": jqlStart, "key": jqlKey, "id": jqlKey, "issue": jqlKey, "issuekey": jqlKey, "parent": jqlParent,
-		"estimate": jqlPoints, "points": jqlPoints, "storypoints": jqlPoints, "blocked": jqlBlocked,
-	}
 }
 
 // eqOnly — для полей-перечислений: =, !=, IN, NOT IN и EMPTY.

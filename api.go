@@ -29,6 +29,7 @@ func (a *app) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/summary", a.apiSummary)
 	mux.HandleFunc("POST /api/admin/backup", a.apiBackup)
 	mux.HandleFunc("GET /api/meta", a.apiMeta)
+	mux.HandleFunc("GET /api/fields", a.apiFields)
 	a.routesSettings(mux)
 	a.routesPlanning(mux)
 	a.routesSearch(mux)

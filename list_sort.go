@@ -22,29 +22,6 @@ type listCol struct {
 	Fixed bool // не отключается в «Columns»
 }
 
-var listCols = []listCol{
-	{Key: "id", Label: "ID", Order: "key", Fixed: true}, // j/k/x ходят по ссылкам ID
-	{Key: "summary", Label: "Summary", Order: "title", Fixed: true},
-	{Key: "state", Label: "State", Order: "status"},
-	{Key: "priority", Label: "Priority", Order: "priority"},
-	{Key: "assignee", Label: "Assignee", Order: "assignee", Hide: true},
-	{Key: "sp", Label: "SP", Order: "estimate", Num: true, Hide: true},
-	{Key: "updated", Label: "Updated", Order: "updated", Desc: true, Hide: true},
-}
-
-// orderAlias — псевдонимы полей сортировки к одному имени.
-func orderAlias(f string) string {
-	switch f = strings.ToLower(f); f {
-	case "id":
-		return "key"
-	case "summary":
-		return "title"
-	case "points":
-		return "estimate"
-	}
-	return f
-}
-
 // jqlOrderSplit делит запрос на условие и хвост ORDER BY по позиции токена order.
 // ok=false — запрос не разобрался или сортировки в нём нет (тогда head — весь запрос).
 func jqlOrderSplit(src string) (head, field string, desc, ok bool) {
