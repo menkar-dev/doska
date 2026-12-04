@@ -14,14 +14,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed schema_pg.sql schema_pg_002_triggers.sql
+//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql
 var pgSchemaFS embed.FS
 
 // pgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Первая — базовая схема
 // (DOSKA-124), остальные — обычные миграции поверх неё. Применённая миграция не правится: новая
 // схема — новый файл в конец списка. Каждая применяется в своей транзакции и записывается в
 // schema_version; под рабочей базой миграции крутятся ролью-владельцем схемы (README).
-var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql"}
+var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql"}
 
 // pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись write() (транзакция) —
 // разные ключи, но одно пространство int8 на базу.
