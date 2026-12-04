@@ -30,22 +30,49 @@ const (
 	pgLockWrite   = 727502
 )
 
-// OpenPG открывает доску на Postgres по DATABASE_URL и доводит схему до последней миграции.
+// ErrSchemaBehind — схема базы старее этого бинаря: миграции накатывает владелец схемы
+// (taskboard -migrate), приложение под ролью taskboard_app (только DML) DDL не выполняет.
+var ErrSchemaBehind = errors.New("схема базы старее этого бинаря")
+
+// OpenPG открывает доску на Postgres по DATABASE_URL. DDL не выполняет и ничего не блокирует: только
+// читает schema_version, так что служит и под ролью taskboard_app. Схема отстаёт — ErrSchemaBehind
+// (накатить: taskboard -migrate под владельцем, MIGRATE_DATABASE_URL), опережает — ErrNewerSchema.
 func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
-	if err := migratePG(context.Background(), url); err != nil {
-		return nil, fmt.Errorf("миграция: %w", err)
-	}
 	db, err := openPGDB(url)
 	if err != nil {
 		return nil, err
 	}
-	if err := db.PingContext(context.Background()); err != nil {
+	ctx := context.Background()
+	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("база не отвечает: %w", err)
+	}
+	var cur int
+	var have bool
+	if err := db.QueryRowContext(ctx, `SELECT to_regclass('public.schema_version') IS NOT NULL`).Scan(&have); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if have {
+		if err := db.QueryRowContext(ctx, `SELECT COALESCE(max(version), 0) FROM schema_version`).Scan(&cur); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	switch {
+	case cur > len(pgMigrations):
+		db.Close()
+		return nil, fmt.Errorf("%w: версия %d, а этот бинарь знает схемы до №%d — обновите taskboard",
+			ErrNewerSchema, cur, len(pgMigrations))
+	case cur < len(pgMigrations):
+		db.Close()
+		return nil, fmt.Errorf("%w: версия %d, нужна №%d — накатите миграции: taskboard -migrate "+
+			"(под владельцем схемы, MIGRATE_DATABASE_URL)", ErrSchemaBehind, cur, len(pgMigrations))
 	}
 	return &Store{db: db, d: pgDialect{}, f: pgDialect{}, now: time.Now, archiveAfter: archiveAfter}, nil
 }
 
+// migratePG накатывает недостающие миграции; нужен владелец схемы (DDL, CREATE ROLE в базовой схеме).
 func migratePG(ctx context.Context, url string) error {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
@@ -73,7 +100,7 @@ func migratePG(ctx context.Context, url string) error {
 	if cur == 0 {
 		// База, на которую базовую схему накатили вручную (psql -f schema_pg.sql), — первая миграция есть.
 		var have bool
-		if err := conn.QueryRow(ctx, `SELECT to_regclass('public.tasks') IS NOT NULL`).Scan(&have); err != nil {
+		if err := conn.QueryRow(ctx, `SELECT to_regclass('public.tasks') IS NOT NULL AND to_regclass('public.flow_rev') IS NOT NULL`).Scan(&have); err != nil {
 			return err
 		}
 		if have {

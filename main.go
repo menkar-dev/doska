@@ -161,6 +161,19 @@ func main() {
 	if cfg.Token != "" && len(cfg.Token) < 16 {
 		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (README, «Доступ»)")
 	}
+	// taskboard -migrate: накатить миграции Postgres владельцем схемы и выйти. Сервис под ролью приложения
+	// DDL не выполняет (OpenPG), поэтому миграции — отдельный шаг выката.
+	if len(os.Args) > 1 && os.Args[1] == "-migrate" {
+		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
+		if url == "" {
+			log.Fatal("-migrate: задайте MIGRATE_DATABASE_URL (владелец схемы) или DATABASE_URL")
+		}
+		if err := migratePG(context.Background(), url); err != nil {
+			log.Fatalf("миграция: %v", err)
+		}
+		log.Printf("схема Postgres на версии %d", len(pgMigrations))
+		return
+	}
 	dbPath := env("DB_PATH", "/data/taskboard.db")
 	days, err := strconv.Atoi(env("ARCHIVE_DAYS", "7"))
 	if err != nil || days < 0 {
