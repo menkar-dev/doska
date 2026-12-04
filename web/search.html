@@ -3,7 +3,7 @@
   <form class="yt-qrow" method="get" action="/search">
     <div class="yt-query">
       <span class="ico" aria-hidden="true">⌕</span>
-      <input type="text" id="jql" name="jql" value="{{.JQL}}" maxlength="2000" autocomplete="off" spellcheck="false" aria-label="{{tr "srch.query"}}" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
+      <input type="text" id="jql" name="jql" data-jql-suggest value="{{.JQL}}" maxlength="2000" autocomplete="off" spellcheck="false" aria-label="{{tr "srch.query"}}" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
     </div>
     <button class="yt-btn primary">{{tr "srch.search"}}</button>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "srch.archived_projects"}}</label>
