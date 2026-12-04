@@ -224,10 +224,12 @@ func orderAlias(f string) string {
 
 // ---------- GET /api/fields ----------
 
+// apiField — поле для /api/fields. JQL — имя поля в JQL (fixVersion, label), а не имя в REST (fix_version, tags);
+// тип наружу не отдаётся, пока словарь типов не сведён с §4.2 (кастомные поля, DOSKA-95). Ответ предварительный.
 type apiField struct {
-	Key     string   `json:"key"`
+	JQL     string   `json:"jql"`
 	Names   []string `json:"names"`
-	Type    string   `json:"type"`
+	Type    string   `json:"-"`
 	System  bool     `json:"system"`
 	Filter  bool     `json:"filter"`
 	Sort    []string `json:"sort,omitempty"`
@@ -237,16 +239,17 @@ type apiField struct {
 	Command []string `json:"command,omitempty"`
 }
 
-// GET /api/fields — реестр полей (пока только системные), в порядке подсказок полей.
+// GET /api/fields — реестр полей (пока только системные), в порядке объявления в реестре.
+// preliminary: форма изменится с кастомными полями (DOSKA-95).
 func (a *app) apiFields(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"fields": registryJSON()})
+	writeJSON(w, http.StatusOK, map[string]any{"fields": registryJSON(), "preliminary": true})
 }
 
 func registryJSON() []apiField {
 	out := make([]apiField, 0, len(fieldRegistry))
 	for i := range fieldRegistry {
 		f := &fieldRegistry[i]
-		af := apiField{Key: f.Key, Names: f.Names, Type: f.Type, System: f.System, Filter: f.Filter != nil,
+		af := apiField{JQL: f.Key, Names: f.Names, Type: f.Type, System: f.System, Filter: f.Filter != nil,
 			Sort: f.Sort, Values: f.Values, Hint: f.Hint}
 		if af.Names == nil {
 			af.Names = []string{}
