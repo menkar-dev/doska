@@ -49,6 +49,8 @@
 
 {{template "bulk-bar" .}}
 
+{{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>No open sprint to add tasks to. <a href="/sprints">Create one on the Sprints page</a>, then use «Add to sprint…» here.</p>{{end}}
+
 <p class="list-head">{{len .Tasks}} задач · {{.Points}} SP</p>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">
 {{range $i, $t := .Tasks}}
