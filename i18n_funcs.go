@@ -29,14 +29,9 @@ func langFuncs(lang string) template.FuncMap {
 		}
 		return dur(hoursToMin(*h))
 	}
-	typeL := func(t string) string {
-		if _, ok := typeNamesEn[t]; ok {
-			return tl("type." + t)
-		}
-		return t
-	}
+	typeL := func(t string) string { return typeNameLang(lang, t) }
 	catL := func(c string) string {
-		if _, ok := catNamesEn[c]; ok {
+		if validCategory(c) {
 			return tl("cat." + c)
 		}
 		return c
@@ -131,16 +126,13 @@ func langFuncs(lang string) template.FuncMap {
 		"catEn":     catL,
 		"catLabel":  catL,
 		"statusHint": func(cat string) string {
-			if _, ok := catNamesEn[cat]; ok {
+			if validCategory(cat) {
 				return tl("hint." + cat)
 			}
 			return ""
 		},
 		"priorityEn": func(p int) string {
-			if p >= 0 && p < len(priorityNamesEn) {
-				return tl(fmt.Sprintf("prio.%d", p))
-			}
-			return ""
+			return priorityName(lang, p)
 		},
 		"durEn":   dur,
 		"dur":     func(h float64) string { return dur(hoursToMin(h)) },
