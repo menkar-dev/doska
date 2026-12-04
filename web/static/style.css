@@ -811,10 +811,14 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 /* ---------- дашборд ---------- */
 .dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--s4); align-items: start; }
 .dash .count { color: var(--muted); font-weight: 500; font-size: var(--fs-s); }
-.dash-list { list-style: none; padding: 0; margin: 0; }
+.dash-list {
+  list-style: none; padding: 0; margin: 0;
+  /* Колонка ключа — по самому длинному ключу списка (PRILAVOK-11 длиннее DOSKA-9), строки делят её через subgrid. */
+  display: grid; grid-template-columns: minmax(66px, max-content) minmax(0, 1fr) auto; column-gap: 8px;
+}
 .dash-row {
-  padding: 7px 0; border-bottom: 1px solid var(--line-2);
-  display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; column-gap: 8px; row-gap: 3px; align-items: start;
+  padding: 7px 0; border-bottom: 1px solid var(--line-2); grid-column: 1 / -1;
+  display: grid; grid-template-columns: subgrid; row-gap: 3px; align-items: start;
 }
 .dash-row:last-child { border-bottom: 0; }
 .dash-key { grid-column: 1; grid-row: 1; white-space: nowrap; line-height: 1.35; }
@@ -933,7 +937,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-links .kind { width: auto; }
   .yt-links li { flex-wrap: wrap; }
   .yt-links li .t { flex-basis: 100%; order: 5; white-space: normal; }
-  .dash-row { grid-template-columns: 66px minmax(0, 1fr) auto; }
   .rel .rel-title { order: 5; flex-basis: 100%; min-width: 0; }
   .rel .x { margin-left: auto; }
   .row { padding: 8px; gap: 8px; }
