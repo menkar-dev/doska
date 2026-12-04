@@ -1346,5 +1346,18 @@
   "js.settings.status_added": "State «%s» added — Save workflow to apply",
   "js.app.cont_name": "%s (continued)",
   "js.app.required": "Fill in this field",
-  "js.app.link_issues": "Issues"
+  "js.app.link_issues": "Issues",
+  "srch.ss_aria": "Saved searches",
+  "srch.ss_title": "Saved searches",
+  "srch.ss_none": "No saved searches yet.",
+  "srch.ss_recent": "Recent queries",
+  "srch.ss_recent_none": "Queries you run will show here.",
+  "srch.ss_count_aria": "%s issues",
+  "srch.ss_save": "Save search",
+  "srch.ss_save_hint": "Save the query in the box as a named search",
+  "srch.ss_save_do": "Save",
+  "srch.ss_cancel": "Cancel",
+  "js.saved.empty_query": "Type a query first.",
+  "js.saved.saved": "Search saved",
+  "js.saved.failed": "Could not save the search"
 }
