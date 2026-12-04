@@ -1,0 +1,152 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// Интернационализация (DOSKA-37). Один каталог сообщений на язык лежит в
+// web/i18n/<язык>.json и встраивается вместе с остальным web/. Английский —
+// язык по умолчанию и источник ключей: русский обязан содержать тот же набор
+// (проверяет TestI18nCatalogParity). Нет ключа в выбранном языке — берётся
+// английский, нет и там — сам ключ (так названия страниц без перевода, вроде
+// «Search», проходят через T как есть).
+
+const (
+	langEN     = "en"
+	langRU     = "ru"
+	defaultLng = langEN
+	langCookie = "tb_lang"
+	// jsPrefix — ключи с этим префиксом уезжают в браузер для скриптов.
+	jsPrefix = "js."
+)
+
+// langs — поддерживаемые языки в порядке показа.
+var langs = []string{langEN, langRU}
+
+var catalogs = loadCatalogs()
+
+func loadCatalogs() map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for _, l := range langs {
+		raw, err := webFS.ReadFile("web/i18n/" + l + ".json")
+		if err != nil {
+			panic("каталог сообщений " + l + ": " + err.Error())
+		}
+		m := map[string]string{}
+		if err := json.Unmarshal(raw, &m); err != nil {
+			panic("каталог сообщений " + l + ": " + err.Error())
+		}
+		out[l] = m
+	}
+	return out
+}
+
+func validLang(l string) bool { return l == langEN || l == langRU }
+
+// langOf — язык запроса: кука tb_lang, иначе английский. Accept-Language
+// намеренно не смотрим: по решению владельца интерфейс английский, пока не
+// выбрано обратное.
+func langOf(r *http.Request) string {
+	if ck, err := r.Cookie(langCookie); err == nil && validLang(ck.Value) {
+		return ck.Value
+	}
+	return defaultLng
+}
+
+// tr — сообщение по ключу; args подставляются через fmt.Sprintf (%s, %d).
+func tr(lang, key string, args ...any) string {
+	s, ok := catalogs[lang][key]
+	if !ok {
+		if s, ok = catalogs[defaultLng][key]; !ok {
+			return key
+		}
+	}
+	if len(args) == 0 {
+		return s
+	}
+	return fmt.Sprintf(s, args...)
+}
+
+// jsMessages — ключи js.* выбранного языка (с откатом на английский) одним
+// JSON-ом для data-атрибута страницы: скрипты читают его, inline-кода нет.
+func jsMessages(lang string) string {
+	m := map[string]string{}
+	for _, l := range []string{defaultLng, lang} {
+		for k, v := range catalogs[l] {
+			if strings.HasPrefix(k, jsPrefix) {
+				m[k] = v
+			}
+		}
+	}
+	b, _ := json.Marshal(m)
+	return string(b)
+}
+
+// T — перевод для шаблонов: {{$.Tr "nav.board"}}.
+func (c common) Tr(key string, args ...any) string { return tr(c.Lang, key, args...) }
+
+// OtherLang — язык, на который переключает кнопка в шапке.
+func (c common) OtherLang() string {
+	if c.Lang == langEN {
+		return langRU
+	}
+	return langEN
+}
+
+// OtherLangUpper — подпись кнопки: «RU» на английском интерфейсе и «EN» на русском.
+func (c common) OtherLangUpper() string { return strings.ToUpper(c.OtherLang()) }
+
+// JSON — каталог для скриптов (см. jsMessages).
+func (c common) JSON() string { return jsMessages(c.Lang) }
+
+// Date — календарная дата (ГГГГ-ММ-ДД) в формате языка: «Jan 2, 2006» / «02.01.2006».
+func (c common) Date(d string) string {
+	t, err := time.Parse(dateLayout, d)
+	if err != nil {
+		return d
+	}
+	return formatDate(c.Lang, t)
+}
+
+// Stamp — момент времени (RFC3339) в местном часовом поясе, в формате языка.
+func (c common) Stamp(v string) string {
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return v
+	}
+	return formatStamp(c.Lang, t.Local())
+}
+
+func formatDate(lang string, t time.Time) string {
+	if lang == langRU {
+		return t.Format("02.01.2006")
+	}
+	return t.Format("Jan 2, 2006")
+}
+
+func formatStamp(lang string, t time.Time) string {
+	if lang == langRU {
+		return t.Format("02.01.2006 15:04")
+	}
+	return t.Format("2006-01-02 15:04")
+}
+
+// pageTitle — заголовок страницы: ключ каталога или готовая строка.
+func (c common) PageTitle() string { return tr(c.Lang, c.Title) }
+
+// routesLang — POST /lang: запомнить язык в куке и вернуться на страницу.
+// Открыт без токена: переключатель нужен и на странице входа.
+func routesLang(mux *http.ServeMux, secure func(*http.Request) bool) {
+	mux.HandleFunc("POST /lang", func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+		if l := r.PostFormValue("lang"); validLang(l) {
+			http.SetCookie(w, &http.Cookie{Name: langCookie, Value: l, Path: "/",
+				MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+		}
+		http.Redirect(w, r, safeNext(r.PostFormValue("next")), http.StatusSeeOther)
+	})
+}

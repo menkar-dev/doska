@@ -250,7 +250,7 @@ func (a *app) routesUI(mux *http.ServeMux) {
 // pageRoadmap — эпики проекта на шкале времени; проект по умолчанию —
 // первый неархивный.
 func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
-	c := a.common(r, "roadmap", "Роадмап")
+	c := a.common(r, "roadmap", "title.roadmap")
 	want := r.URL.Query().Get("project")
 	if want == "" && len(c.Projects) > 0 {
 		want = c.Projects[0].Key
@@ -262,7 +262,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, err)
 			return
 		}
-		c.Title = "Роадмап · " + want
+		c.Title = c.Tr("title.roadmap") + " · " + want
 	}
 	a.render(w, a.pages.roadmap, struct {
 		common
@@ -280,7 +280,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, err)
 		return
 	}
-	c := a.common(r, "activity", "Активность")
+	c := a.common(r, "activity", "title.activity")
 	var next int64
 	if more && len(items) > 0 {
 		next = items[len(items)-1].ID
@@ -300,7 +300,7 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, err)
 		return
 	}
-	c := a.common(r, "inbox", "Входящие")
+	c := a.common(r, "inbox", "title.inbox")
 	a.render(w, a.pages.inbox, struct {
 		common
 		Items []*Notification
@@ -315,9 +315,9 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, err)
 		return
 	}
-	c := a.common(r, "dashboard", "Дашборд")
+	c := a.common(r, "dashboard", "title.dashboard")
 	if d.Who != owner {
-		c.Title = "Дашборд · " + d.Who
+		c.Title = c.Tr("title.dashboard") + " · " + d.Who
 	}
 	a.render(w, a.pages.dashboard, struct {
 		common
@@ -344,7 +344,7 @@ func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
 func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
-	c := a.common(r, "reports", "Отчёты")
+	c := a.common(r, "reports", "title.reports")
 	var proj *Project
 	want := q.Get("project")
 	for _, p := range c.Projects {
@@ -389,7 +389,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		data.FlowCats = append([]struct{ Key, Label string }{{k, flowLabel(k)}}, data.FlowCats...)
 	}
 	if proj != nil {
-		data.Title = "Отчёты · " + proj.Name
+		data.Title = c.Tr("title.reports") + " · " + proj.Name
 	}
 	// Спринты общие для всех проектов (DOSKA-31): burndown и velocity не зависят от проекта.
 	if data.Sprints, err = a.store.Sprints(ctx, true); err != nil {
@@ -514,6 +514,8 @@ type common struct {
 	Sprints      []*Sprint  // открытые спринты доски — для фильтра
 	Unread       int        // непрочитанные уведомления владельца — значок «Входящие»
 	Quick        *Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
+	Lang         string     // язык интерфейса (i18n.go)
+	URI          string     // адрес страницы — куда вернуться после смены языка
 }
 
 // sprintPick — данные шаблона "sprint-pick": задача и её спринт «в один щелчок».
@@ -536,7 +538,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	sprints, _ := a.store.Sprints(r.Context(), false)
 	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
-		Unread: unread, Quick: quick}
+		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
 }
 
 func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
@@ -764,7 +766,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	panel := a.boardBacklog(r, f, q.Get("bq"))
-	c := a.common(r, "board", "Доска")
+	c := a.common(r, "board", "title.board")
 	projName := "All projects"
 	for _, p := range c.Projects {
 		if f.Project != "" && p.Key == f.Project {
@@ -775,7 +777,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		c.Query.Set("sprint", f.Sprint)
 	}
 	if sprint != nil {
-		c.Title = "Доска спринта · " + sprint.Name
+		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
 	c.Scripts = []string{"/static/board.js"}
 	a.render(w, a.pages.board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
@@ -855,7 +857,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Ranked    bool // ручной порядок: можно таскать и двигать стрелками
 		Points    int
 		Bulk      []bulkOption
-	}{a.common(r, "backlog", "Бэклог"), tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk})
+	}{a.common(r, "backlog", "title.backlog"), tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk})
 }
 
 // pageLegacyTask — старые закладки /t/{id|KEY}: 301 на /browse/KEY.
@@ -945,7 +947,7 @@ type relRow struct {
 
 func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	c := a.common(r, "releases", "Релизы")
+	c := a.common(r, "releases", "title.releases")
 	var proj *Project
 	want := r.URL.Query().Get("project")
 	for _, p := range c.Projects {
@@ -960,7 +962,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 	}
 	var rows []relRow
 	if proj != nil {
-		c.Title = "Релизы · " + proj.Name
+		c.Title = c.Tr("title.releases") + " · " + proj.Name
 		vs, err := a.store.Versions(ctx, proj.Key, true)
 		if err != nil {
 			uiErr(w, err)
@@ -1003,7 +1005,7 @@ type sprintBlock struct {
 
 func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	c := a.common(r, "sprints", "Спринты")
+	c := a.common(r, "sprints", "title.sprints")
 	// Спринты общие (DOSKA-31); проект в адресе — только фильтр бэклога внизу.
 	var proj *Project
 	if want := r.URL.Query().Get("project"); want != "" {
@@ -1094,7 +1096,7 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	if cur != nil {
 		counts, _ = statusCounts(a.store.db, cur.ID, false)
 	}
-	c := a.common(r, "settings", "Проекты и процессы")
+	c := a.common(r, "settings", "title.projects")
 	c.Scripts = []string{"/static/settings.js"}
 	a.render(w, a.pages.settings, struct {
 		common
