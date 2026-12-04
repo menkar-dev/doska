@@ -40,7 +40,8 @@
   function attach(input, n) {
     const wrap = input.closest(".yt-query") || input.parentElement;
     const listId = "jql-sg-" + n;
-    // Класс yt-pop только у открытого списка: автообновление страницы не трогает #main, пока он есть.
+    // Класс yt-pop у открытого списка — ради общих стилей списка выбора. Автообновление страницы
+    // он не блокирует: список открыт только при фокусе в поле, а это ловит typing() в app.js.
     const pop = el("div", "jql-pop");
     pop.hidden = true;
     const list = el("div");
@@ -74,6 +75,10 @@
     let mySeq = 0;
     let lastErr = null;
     let lastFrom = 0;
+    let askQ = null;     // строка и каретка (UTF-16) последнего запроса
+    let askSel = 0;
+    let shownQ = null;   // для какой строки и каретки нарисован список
+    let shownSel = 0;
 
     const isOpen = () => !pop.hidden;
 
@@ -136,6 +141,8 @@
       active = items.length ? 0 : -1;
       explicit = false;
       lastFrom = items.length ? items[0].from : res.pos;
+      shownQ = askQ;
+      shownSel = askSel;
       const open = items.length > 0;
       pop.hidden = !open;
       pop.classList.toggle("yt-pop", open);
@@ -152,7 +159,7 @@
     // Ошибку разбора показываем, когда она позади набираемого слова (или поле потеряло фокус):
     // «status = » посреди набора ошибкой не считается.
     function showError(res) {
-      lastErr = res && res.error ? { e: res.error, from: lastFrom, q: res.q } : null;
+      lastErr = res && res.error ? { e: res.error, from: lastFrom, q: res.q, asked: askQ } : null;
       paintError();
     }
     function paintError() {
@@ -183,7 +190,10 @@
       ctl = new AbortController();
       const me = ++mySeq;
       const q = input.value;
-      const pos = toRunes(q, input.selectionStart == null ? q.length : input.selectionStart);
+      const sel = input.selectionStart == null ? q.length : input.selectionStart;
+      askQ = q;
+      askSel = sel;
+      const pos = toRunes(q, sel);
       let res;
       try {
         const r = await fetch("/api/jql/suggest?q=" + encodeURIComponent(q) + "&pos=" + pos, { signal: ctl.signal, headers: { Accept: "application/json" } });
@@ -206,6 +216,15 @@
     function accept(i) {
       const it = items[i];
       if (!it) return;
+      // Список нарисован для другой строки или каретки (набрали дальше, пока ждали ответ):
+      // from/to устарели, вставка испортила бы запрос — просим свежий список.
+      if (input.value !== shownQ || input.selectionStart !== shownSel) {
+        mySeq++;
+        if (ctl) ctl.abort();
+        close();
+        ask();
+        return;
+      }
       const v = input.value;
       const a = toUnits(v, it.from), b = toUnits(v, it.to);
       input.value = v.slice(0, a) + it.insert + v.slice(b);
@@ -223,12 +242,29 @@
     }
 
     input.addEventListener("input", () => { mySeq++; if (ctl) ctl.abort(); schedule(DEBOUNCE_MS); });
-    input.addEventListener("blur", () => { close(); mySeq++; if (ctl) ctl.abort(); paintError(); });
+    input.addEventListener("blur", () => {
+      close();
+      mySeq++;
+      if (ctl) ctl.abort();
+      if (lastErr && lastErr.asked !== input.value) lastErr = null; // ошибка прошлой строки не висит
+      paintError();
+    });
+    // Каретку сдвинули (стрелки, Home/End, щелчок), строка та же: список под старое место устарел.
+    const caretMoved = () => {
+      if (input.value !== askQ || input.selectionStart === askSel) return;
+      mySeq++;
+      if (ctl) ctl.abort();
+      close();
+      schedule(DEBOUNCE_MS);
+    };
+    input.addEventListener("keyup", caretMoved);
+    input.addEventListener("click", caretMoved);
     input.addEventListener("focus", () => paintError());
     input.addEventListener("keydown", (e) => {
       if (e.isComposing) return;
       if (e.ctrlKey && !e.altKey && !e.metaKey && (e.code === "Space" || e.key === " ")) {
         e.preventDefault();
+        clearTimeout(timer);
         ask();
         return;
       }
@@ -249,10 +285,18 @@
       } else if (e.key === "Escape" && isOpen()) {
         e.preventDefault();
         e.stopPropagation();
+        mySeq++;
+        if (ctl) ctl.abort();
         close();
+      } else if (e.key === "Escape") {
+        // Список закрыт, но запрос мог уйти: отменяем, страница обрабатывает Esc как прежде.
+        mySeq++;
+        if (ctl) ctl.abort();
+        clearTimeout(timer);
       }
     });
-    // Мышь: mousedown не отбирает фокус у поля, click вставляет.
+    // Мышь: mousedown не отбирает фокус у поля, click вставляет; наведение меняет только подсветку
+    // (Enter остаётся «искать», пока пункт не выбран стрелкой).
     pop.addEventListener("mousedown", (e) => e.preventDefault());
     pop.addEventListener("click", (e) => {
       const o = e.target.closest(".opt");
@@ -260,7 +304,7 @@
     });
     pop.addEventListener("mousemove", (e) => {
       const o = e.target.closest(".opt");
-      if (o && Number(o.dataset.index) !== active) { active = Number(o.dataset.index); explicit = true; mark(); }
+      if (o && Number(o.dataset.index) !== active) { active = Number(o.dataset.index); mark(); }
     });
   }
 })();

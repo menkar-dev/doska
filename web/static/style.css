@@ -1241,6 +1241,8 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 
 /* ---------- подсказка JQL (DOSKA-68): combobox над строкой запроса ---------- */
 .jql-pop { left: 0; right: auto; top: calc(100% + 2px); width: max(100%, 320px); max-width: min(560px, calc(100vw - 16px)); }
+/* Поле бэклога лежит в прокручиваемой панели: шире панели список не делаем, иначе он режется. */
+.yt-backlog .jql-pop { width: auto; right: 0; max-width: none; }
 .jql-pop .opt .ot { color: var(--ink); }
 .jql-pop .opt .oh { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
 .yt-query.bad { border-color: var(--bad); }
