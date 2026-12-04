@@ -33,11 +33,12 @@
   <form data-form="create" class="quick-form">
     <select name="type" aria-label="Тип">{{template "type-options" .}}</select>
     <input name="title" required maxlength="200" placeholder="Заголовок" autocomplete="off">
-    <select name="project" aria-label="Проект"><option value="">без проекта</option>{{template "project-options" .}}</select>
+    {{$cur := $.Query.Get "project"}}{{$q := index $.Quick $cur}}{{$inSprint := and $q (eq $q.State "active")}}
+    <select name="project" aria-label="Проект"><option value="">без проекта</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
     <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
     <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
     <input name="tags" list="labels" placeholder="метки через запятую">
-    <select name="sprint" aria-label="Sprint" title="Sprint of the chosen project"><option value="current" selected>Current sprint</option><option value="next">Next planned sprint</option><option value="">Backlog</option></select>
+    <select name="sprint" aria-label="Sprint" title="Sprint of the chosen project"><option value="current" {{if $inSprint}}selected{{end}}>Current sprint</option><option value="next">Next planned sprint</option><option value="" {{if not $inSprint}}selected{{end}}>Backlog</option></select>
     <button>Создать</button>
   </form>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>

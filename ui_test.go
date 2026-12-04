@@ -377,8 +377,9 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		}
 		sp := sps[0].ID
 
-		u.setValue(`select[data-sprint-of="`+id(tk.ID)+`"]`, id(sp))
-		u.waitToast("Задача в спринте", false)
+		// DOSKA-46: «→ Sprint N» в строке бэклога спринтов вместо списка.
+		u.click(`.sprint-backlog [data-sprint-quick="` + id(tk.ID) + `"]`)
+		u.waitToast("→ Альфа-1", false)
 		u.wait("задача в спринте", `!!document.querySelector('article.sprint[data-sprint="`+id(sp)+`"] li.srow[data-id="`+id(tk.ID)+`"]')`)
 
 		u.answerDialogs("Альфа-2")
@@ -1175,6 +1176,87 @@ func TestBrowserBoardMobile390(t *testing.T) {
   return [...b.querySelectorAll(".col")].some((c) => Math.abs(c.getBoundingClientRect().left - edge) < 3); })()`)
 		if u.jsInt("scrollX") != 0 {
 			u.Errorf("свайп по доске сдвинул страницу")
+		}
+	})
+}
+
+// DOSKA-46/53: «Add to sprint…» — один combobox: поиск по имени, группы Active
+// и Planned, закрытых нет, стрелки/Enter/Esc, фокус обратно на кнопку;
+// «→ Sprint N» одним щелчком; Undo; начатую из спринта не вынуть (400);
+// у проекта без открытых спринтов кнопок нет.
+func TestBrowserSprintPickerDOSKA46(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := doskaFlow()
+		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
+		u.projectWithWorkflow("alpha", "Alpha", wf)
+		u.project("beta", "Beta")
+		old := u.sprint("alpha", "Old sprint", nil)
+		u.startSprint(old.ID)
+		u.api("POST", "/api/sprints/"+id(old.ID)+"/complete", map[string]any{"move_to": "backlog"}, nil)
+		cur := u.sprint("alpha", "Sprint 4", nil)
+		u.startSprint(cur.ID)
+		u.sprint("alpha", "Sprint 6", map[string]any{"start_date": "2027-01-10"})
+		u.sprint("alpha", "Sprint 5", map[string]any{"start_date": "2026-12-20"})
+		tk := u.task("alpha", "Pick me", nil)
+		wip := u.task("alpha", "Started", map[string]any{"sprint": cur.ID, "status": "in_progress"})
+		lone := u.task("beta", "No sprints here", nil)
+		u.login()
+
+		u.open("/backlog")
+		row := `li.row[data-id="` + id(tk.ID) + `"] `
+		if got := u.text(row + ".quick-sprint"); !strings.Contains(got, "→ Sprint 4") {
+			u.Errorf("кнопка в один щелчок: %q", got)
+		}
+		if n := u.count(`li.row[data-id="` + id(lone.ID) + `"] .sprint-pick button`); n != 0 {
+			u.Errorf("у проекта без открытых спринтов кнопок: %d", n)
+		}
+		open := func() {
+			u.click(row + "[data-sprint-pick]")
+			u.wait("выбор открыт, фокус в поиске", `!!document.activeElement && document.activeElement.matches(".combo input[role=combobox]")`)
+		}
+		open()
+		if g := u.jsStr(`[...document.querySelectorAll(".combo .combo-group")].map((g) => g.textContent).join(",")`); g != "Active,Planned" {
+			u.Errorf("группы: %q", g)
+		}
+		// Пустой запрос: идущий, затем запланированные по дате начала; закрытого нет.
+		if n := u.jsStr(`[...document.querySelectorAll(".combo [role=option] > span")].map((o) => o.textContent).join(",")`); n != "Sprint 4,Sprint 5,Sprint 6" {
+			u.Errorf("варианты: %q", n)
+		}
+		u.key("Escape")
+		u.wait("Esc: закрыт, фокус на кнопке", `!document.querySelector(".combo") && document.activeElement.matches(`+jsq(row+"[data-sprint-pick]")+`)`)
+
+		// picker_by_name: «spr» → стрелка вниз → Sprint 5 → Enter.
+		open()
+		if err := u.p.call(u.ctx, "Input.insertText", map[string]any{"text": "spr"}, nil); err != nil {
+			u.Fatalf("ввод: %v", err)
+		}
+		u.key("ArrowDown")
+		u.wait("выбран Sprint 5", `document.querySelector(".combo [aria-selected=true] > span").textContent === "Sprint 5"`)
+		u.key("Enter")
+		u.waitToast("→ Sprint 5 (Backlog → To Do)", false)
+		if got := u.get(tk.ID); got.SprintName != "Sprint 5" || got.Status != "ready" {
+			u.Errorf("после выбора: %s %s", got.SprintName, got.Status)
+		}
+		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
+		u.click("#toast .toast-undo")
+		u.waitToast("Undone", false)
+		if got := u.get(tk.ID); got.SprintID != nil || got.Status != "backlog" {
+			u.Errorf("после Undo: %v %s", got.SprintID, got.Status)
+		}
+
+		// Один щелчок — в идущий.
+		u.click(row + ".quick-sprint")
+		u.waitToast("→ Sprint 4", false)
+		if got := u.get(tk.ID); got.SprintName != "Sprint 4" || got.Status != "ready" {
+			u.Errorf("один щелчок: %s %s", got.SprintName, got.Status)
+		}
+
+		// Начатую не вынуть: отказ сервера тостом, задача на месте.
+		u.open("/t/" + id(wip.ID))
+		u.click(".card-head.big [data-sprint-remove]")
+		u.waitToast("move it to To Do first", true)
+		if got := u.get(wip.ID); got.SprintName != "Sprint 4" || got.Status != "in_progress" {
+			u.Errorf("начатая после отказа: %s %s", got.SprintName, got.Status)
 		}
 	})
 }
