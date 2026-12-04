@@ -544,3 +544,92 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 		}
 	})
 }
+
+// Ревью r4, S6: «убрать из спринта» на странице задачи решает процесс, а не флаг
+// очереди: в процессе без флага To Do всё равно снимается, начатая — нет.
+func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := doskaFlow()
+		f.Statuses[1].Queue = false // To Do без флага очереди
+		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
+		u.projectWithWorkflow("alpha", "Alpha", wf)
+		cur := u.sprint("alpha", "Sprint 1", nil)
+		u.startSprint(cur.ID)
+		ready := u.task("alpha", "Todo", map[string]any{"status": "ready"})
+		u.patch(ready.ID, map[string]any{"sprint": id(cur.ID)})
+		wip := u.task("alpha", "Wip", map[string]any{"status": "ready"})
+		u.patch(wip.ID, map[string]any{"status": "in_progress", "sprint": id(cur.ID)})
+		u.login()
+		row := ".fr[data-field=sprint]"
+		open := func(tk *Task) {
+			u.open("/t/" + id(tk.ID))
+			u.click(row)
+			u.wait("выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)
+		}
+		open(ready)
+		if u.count(row+` .yt-pop .opt[data-value=""]`) != 1 || u.count(row+" .yt-pop .note[data-blocked]") != 0 {
+			u.Errorf("To Do без флага очереди должна сниматься со спринта")
+		}
+		u.key("Escape")
+		open(wip)
+		if u.count(row+` .yt-pop .opt[data-value=""]`) != 0 || u.count(row+" .yt-pop .note[data-blocked]") != 1 {
+			u.Errorf("начатая не должна сниматься со спринта")
+		}
+	})
+}
+
+// Ревью r4, S5: Undo после ухода из спринта из Blocked — обратный переход
+// Backlog → Blocked матрица не знает, но спринт возвращается.
+func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := doskaFlow()
+		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
+		u.projectWithWorkflow("alpha", "Alpha", wf)
+		cur := u.sprint("alpha", "Sprint 1", nil)
+		u.startSprint(cur.ID)
+		tk := u.task("alpha", "Stuck", map[string]any{"status": "ready"})
+		u.patch(tk.ID, map[string]any{"sprint": id(cur.ID), "status": "blocked"})
+		u.login()
+		u.open("/t/" + id(tk.ID))
+		// Крестика «убрать» в разметке больше нет, обработчик остался (backlog, доска): зовём его.
+		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
+  document.querySelector(".sprint-pick").append(b); b.click(); })()`, nil)
+		u.waitToast("back in Backlog", false)
+		if got := u.get(tk.ID); got.SprintID != nil || got.Status != "backlog" {
+			u.Fatalf("после снятия: %v %s", got.SprintID, got.Status)
+		}
+		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
+		u.click("#toast .toast-undo")
+		u.waitToast("Undone", false)
+		if got := u.get(tk.ID); got.SprintID == nil || *got.SprintID != cur.ID {
+			u.Errorf("Undo не вернул спринт: %v %s", got.SprintID, got.Status)
+		}
+	})
+}
+
+// Ревью r4, S7: своя загрузка картинки и свой комментарий не дают ложного 409
+// при сохранении описания, открытого до них.
+func TestBrowserIssueOwnWritesNoFalse409R4S7(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.click(`.yt-desc`)
+		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.typeText(" plus text")
+		u.js(`(() => { window.__up = false;
+  const b = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+  TBIssue.upload(new File([b], "p.png", { type: "image/png" }), "p.png").then(() => { window.__up = true; }); })()`, nil)
+		u.wait("картинка загружена", `window.__up === true`)
+		u.fill("form[data-form=comment] textarea", "own comment")
+		u.click("form[data-form=comment] button")
+		u.waitToast("Комментарий добавлен", false)
+		u.wait("правка пережила перечитывание", `document.querySelector("textarea[data-inline-input=description]").value.endsWith("plus text")`)
+		u.click(`textarea[data-inline-input=description]`)
+		u.ctrlEnter()
+		u.waitToast("Description saved", false)
+		if d := u.get(f.Task.ID).Description; !strings.HasSuffix(d, "plus text") {
+			u.Fatalf("описание на сервере: %q", d)
+		}
+	})
+}

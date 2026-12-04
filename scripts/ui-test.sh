@@ -21,12 +21,12 @@ has_run=0
 for a in "$@"; do
   case "$a" in -run|-run=*|--run|--run=*) has_run=1 ;; esac
 done
-[ "$has_run" = 1 ] || args=(-run '^TestBrowser' "${args[@]}")
+[ "$has_run" = 1 ] || args=(-run '^TestBrowser' ${args[@]+"${args[@]}"})
 
 log="${TMPDIR:-/tmp}/taskboard-ui-test.log"
 start=$(date +%s)
 set +e
-go test -tags ui -count=1 -timeout 15m -v "${args[@]}" . 2>&1 | tee "$log" |
+go test -tags ui -count=1 -timeout 15m -v ${args[@]+"${args[@]}"} . 2>&1 | tee "$log" |
   grep -E '^\s*--- (FAIL|SKIP)|^(ok|FAIL|panic)|ОЖИДАЕМЫЙ|^\s+ui_[a-z_]+\.go:[0-9]+: '
 rc=${PIPESTATUS[0]}
 set -e

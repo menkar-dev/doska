@@ -81,6 +81,8 @@ type Task struct {
 	// Queue — статус с флагом «очередь»: взята, но не начата (BOARD-34).
 	// Категория при этом active, но «в работе» такая задача не считается.
 	Queue           bool   `json:"queue,omitempty"`
+	// NoLeave — страница задачи: из спринта в бэклог процесс не пускает (r4 S6). Считает pageTask.
+	NoLeave bool `json:"-"`
 	StatusColor     string `json:"status_color,omitempty"`
 	WorkflowID      int64  `json:"workflow_id"`
 	ProjectName     string `json:"project_name,omitempty"`
@@ -1582,8 +1584,11 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	var why string
 	bySprint := false
-	// Спринт сменился, статус явно не задан — правило «спринт ⇔ статус».
-	if (p.Status == nil || *p.Status == "") && nextWF.ID == curWF.ID && optID(next.SprintID) != optID(cur.SprintID) {
+	// Спринт сменился явно, статус не задан (или задан тот же, что сейчас) —
+	// правило «спринт ⇔ статус». Перенос в другой проект спринт снимает молча и
+	// правило не запускает (DOSKA-46, r4 S1); тот же статус не отключает замки (S3).
+	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
+	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && optID(next.SprintID) != optID(cur.SprintID) {
 		to, err := sprintMoveStatus(nextWF, cur, next.SprintID)
 		if err != nil {
 			return err
@@ -1596,6 +1601,17 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		// Тот же процесс: обычный переход.
 		if nextWF.Status(target) == nil {
 			return nextWF.unknownStatusErr(target)
+		}
+		// S3: явный статус не обходит замки спринта. Незавершённую задачу нельзя
+		// «закрыть и выйти» из идущего спринта, а Backlog-задача не живёт в спринте.
+		if statusGiven && p.Sprint != nil && optID(next.SprintID) != optID(cur.SprintID) {
+			tc := nextWF.Status(target).Category
+			if cur.SprintState == "active" && next.SprintID == nil && isClosed(tc) {
+				return invalid("%s is in the active sprint «%s»: finished work stays in its sprint", cur.Handle(), cur.SprintName)
+			}
+			if next.SprintID != nil && tc == "backlog" && !isClosed(cur.Category) {
+				return invalid("%s would be in Backlog inside a sprint: pick a status outside Backlog or leave the sprint empty", cur.Handle())
+			}
 		}
 		if !nextWF.CanMove(cur.Status, target) {
 			return nextWF.transitionErr(cur.Status, target)

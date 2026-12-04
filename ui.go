@@ -727,6 +727,10 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, err)
 		return
 	}
+	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil && d.SprintID != nil {
+		_, lerr := sprintMoveStatus(wf, &d.Task, nil)
+		d.Task.NoLeave = lerr != nil && !isClosed(d.Category)
+	}
 	c := a.common(r, "task", d.Handle()+" "+d.Title)
 	c.Scripts = []string{"/static/issue.js"}
 	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).

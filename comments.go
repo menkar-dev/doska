@@ -73,7 +73,7 @@ func commentRights(e *Entry, author string, anyAuthor, del bool) error {
 func (s *Store) EditComment(ctx context.Context, id int64, author, text string, anyAuthor bool) (*Entry, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return nil, invalid("пустой комментарий: чтобы убрать его, удалите")
+		return nil, invalid("comment is empty: to remove it, delete the comment")
 	}
 	if err := checkText("комментарий", text); err != nil {
 		return nil, err

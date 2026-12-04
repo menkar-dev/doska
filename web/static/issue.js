@@ -356,7 +356,19 @@
     let data = {};
     try { data = await res.json(); } catch (_) { /* тело без JSON */ }
     if (!res.ok) throw new Error("«" + name + "»: " + (data.error || res.status));
+    resync(); // загрузка сдвинула updated_at задачи — это не чужая правка (r4 S7)
     return data;
+  }
+
+  // resync — своя запись вне PATCH (вложение, комментарий, время, связь) сдвинула
+  // updated_at: правки и страница берут актуальную версию, чтобы не получить ложный 409.
+  async function resync() {
+    try {
+      const t = await TB.api("GET", "/api/tasks/" + taskID());
+      for (const ed of editors.values()) if (!ed.conflict) ed.base = t.updated_at;
+      const a = issue();
+      if (a) a.dataset.updated = t.updated_at;
+    } catch (_) { /* версию возьмёт следующее перечитывание */ }
   }
 
   // pastedName — у картинки из буфера имени нет («image.png»): даём со временем.
@@ -729,5 +741,5 @@
     }
   });
 
-  window.TBIssue = { patch, upload, pastedName, imagesOf, updatedAt, taskID, closePop, startEdit, rebase };
+  window.TBIssue = { resync, patch, upload, pastedName, imagesOf, updatedAt, taskID, closePop, startEdit, rebase };
 })();
