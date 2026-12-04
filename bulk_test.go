@@ -158,3 +158,95 @@ func TestBulkOverRESTMCPAndUI(t *testing.T) {
 		t.Fatal("поиск без массовой правки")
 	}
 }
+
+func TestBulkEditTypeEstimateParent(t *testing.T) {
+	srv, s, id := bulkServer(t)
+	ctx := context.Background()
+	epic := mk(t, s, "Эпик", func(n *NewTask) { n.Project = "infra"; n.Type = "epic" })
+	both := []int64{id["bug"], id["story"]}
+	// dry_run: проверено, не записано.
+	res, err := s.BulkEdit(ctx, BulkInput{IDs: both, Type: "task", Estimate: ptrInt(5), Parent: FlexRef("INF-" + "0"), DryRun: true, Author: "claude-a"})
+	if err == nil {
+		t.Fatalf("parent INF-0 не существует: %+v", res)
+	}
+	ek, _ := s.Get(ctx, epic)
+	res, err = s.BulkEdit(ctx, BulkInput{IDs: both, Type: "task", Estimate: ptrInt(5), Parent: FlexRef(ek.Handle()), DryRun: true, Author: "claude-a"})
+	if err != nil || !res.DryRun || len(res.Tasks) != 2 {
+		t.Fatalf("dry_run: %v", err)
+	}
+	for _, x := range both {
+		if tk, _ := s.Get(ctx, x); tk.Type == "task" || tk.Parent != 0 {
+			t.Fatalf("dry_run записал: %+v", tk)
+		}
+	}
+	if _, err = s.BulkEdit(ctx, BulkInput{IDs: both, Type: "task", Estimate: ptrInt(5), Parent: FlexRef(ek.Handle()), Author: "claude-a"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range both {
+		tk, _ := s.Get(ctx, x)
+		if tk.Type != "task" || *tk.Points != 5 || tk.Parent == 0 || tk.Parent != epic {
+			t.Fatalf("#%d: %+v", x, tk)
+		}
+	}
+	// Снятие: none и 0.
+	if _, err = s.BulkEdit(ctx, BulkInput{IDs: both, Estimate: ptrInt(0), Parent: "none", Author: "claude-a"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range both {
+		if tk, _ := s.Get(ctx, x); tk.Points != nil || tk.Parent != 0 {
+			t.Fatalf("#%d не снято: %+v", x, tk)
+		}
+	}
+	// Оценка вне шкалы и неизвестный тип — отказ всего пакета.
+	var be *BulkError
+	if _, err = s.BulkEdit(ctx, BulkInput{IDs: both, Estimate: ptrInt(4), Author: "claude-a"}); !errors.As(err, &be) || len(be.Failures) != 2 {
+		t.Fatalf("оценка 4: %v", err)
+	}
+	if _, err = s.BulkEdit(ctx, BulkInput{IDs: both, Type: "saga", Author: "claude-a"}); !errors.As(err, &be) {
+		t.Fatalf("тип saga: %v", err)
+	}
+	// Запрещённая смена типа: эпик с родителем нельзя; у подзадачи нет детей; пакет откатывается целиком.
+	if _, err = s.BulkEdit(ctx, BulkInput{IDs: both, Parent: FlexRef(ek.Handle()), Author: "claude-a"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.BulkEdit(ctx, BulkInput{IDs: []int64{id["bug"], id["story"]}, Type: "epic", Priority: "P3", Author: "claude-a"}); !errors.As(err, &be) {
+		t.Fatalf("эпик с родителем: %v", err)
+	}
+	if tk, _ := s.Get(ctx, id["bug"]); tk.Type == "epic" || tk.Priority == 3 {
+		t.Fatalf("откат не весь: %+v", tk)
+	}
+	if _, err = s.BulkEdit(ctx, BulkInput{IDs: []int64{epic}, Type: "subtask", Author: "claude-a"}); !errors.As(err, &be) {
+		t.Fatalf("у подзадачи нет детей: %v", err)
+	}
+	if _, err = s.BulkEdit(ctx, BulkInput{IDs: []int64{epic}, Parent: FlexRef(ek.Handle()), Author: "claude-a"}); !errors.As(err, &be) {
+		t.Fatalf("эпик сам себе родитель: %v", err)
+	}
+	// REST: parent числом и строкой, estimate числом, failures по задачам.
+	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{"INF-1"}, "parent": epic, "estimate": 8, "type": "story", "author": "claude-a"}, 200)
+	if tk, _ := s.Get(ctx, id["bug"]); tk.Type != "story" || *tk.Points != 8 || tk.Parent != epic {
+		t.Fatalf("REST: %+v", tk)
+	}
+	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{"INF-1"}, "parent": "none", "author": "claude-a"}, 200)
+	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{"INF-1", "INF-2"}, "estimate": 4, "author": "claude-a"}, 400)
+	var fe struct{ Failures []BulkFailure }
+	json.Unmarshal(out, &fe)
+	if len(fe.Failures) != 2 {
+		t.Fatalf("REST failures: %s", out)
+	}
+	// MCP.
+	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "bulk_update", "arguments": map[string]any{
+		"ids": []any{"INF-2"}, "type": "bug", "estimate": 2, "parent": ek.Handle(), "dry_run": true, "author": "claude-test"}}))
+	if isErr || !strings.Contains(txt, `"dry_run": true`) {
+		t.Fatalf("MCP прогон: %s", txt)
+	}
+	if tk, _ := s.Get(ctx, id["story"]); tk.Type == "bug" || tk.Parent != epic {
+		t.Fatalf("MCP прогон записал: %+v", tk)
+	}
+	if txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "bulk_update", "arguments": map[string]any{
+		"ids": []any{"INF-2"}, "type": "bug", "estimate": 2, "parent": "none", "author": "claude-test"}})); isErr {
+		t.Fatalf("MCP: %s", txt)
+	}
+	if tk, _ := s.Get(ctx, id["story"]); tk.Type != "bug" || *tk.Points != 2 || tk.Parent != 0 {
+		t.Fatalf("MCP не записал: %+v", tk)
+	}
+}

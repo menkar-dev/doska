@@ -253,9 +253,7 @@ func (r *cmdRefs) values(w *cmdWord) []cmdVal {
 		return r.statuses
 	case "for", "assignee":
 		out := []cmdVal{staticVal("me", "me", "You")}
-		if w.name == "assignee" {
-			out = append(out, staticVal("none", "", "Unassign"))
-		}
+		out = append(out, staticVal("none", "", "Unassign"))
 		return append(out, r.assignees...)
 	case "priority":
 		return []cmdVal{
@@ -278,14 +276,15 @@ func (r *cmdRefs) values(w *cmdWord) []cmdVal {
 		}
 		return out
 	case "estimate":
-		var out []cmdVal
+		out := []cmdVal{staticVal("none", "0", "Clear the estimate")}
 		for _, p := range pointScale {
 			n := strconv.Itoa(p)
 			out = append(out, staticVal(n, n, "SP", n+"sp", n+" sp"))
 		}
 		return out
 	case "parent":
-		return r.epics
+		// Эпики — только подсказка (LIMIT 40); любой ключ задачи проверяется напрямую в разборе.
+		return append([]cmdVal{staticVal("none", "none", "Clear the parent")}, r.epics...)
 	}
 	return nil
 }
@@ -394,6 +393,9 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 			n, value, shown = 1, vt.s, vt.s
 		case w.free:
 			n, value, shown = 1, vt.s, vt.s
+			if w.name == "for" && (strings.EqualFold(value, "none") || strings.TrimSpace(value) == "") {
+				value = "" // for none / for "" — снять исполнителя, как assignee none
+			}
 			if w.name == "parent" {
 				id, err := s.ResolveAny(ctx, vt.s)
 				if err != nil || id == 0 {
@@ -430,8 +432,14 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 			} else {
 				pc.In.RemoveLabels = append(pc.In.RemoveLabels, tags...)
 			}
+		case "type":
+			pc.In.Type = value
 		case "estimate":
+			n, _ := strconv.Atoi(value)
+			pc.In.Estimate = &n
 			step.Value = value
+		case "parent":
+			pc.In.Parent = FlexRef(value)
 		}
 		pc.Steps = append(pc.Steps, step)
 		i += 1 + n
@@ -471,15 +479,6 @@ func (s *Store) ApplyCommand(ctx context.Context, in CommandInput) (*CommandResu
 	pc, err := s.ParseCommand(ctx, in.Command, in.Author)
 	if err != nil {
 		return nil, err
-	}
-	// type, estimate и parent разобраны, но пакетная правка их не умеет (поведение bulk
-	// здесь не меняется): отказ с позицией, а не молчаливый пропуск.
-	for _, st := range pc.Steps {
-		switch st.Field {
-		case "type", "estimate", "parent":
-			return nil, &CommandError{Offset: st.Offset, Length: st.Length,
-				Message: fmt.Sprintf("«%s» разобрано, но пакетная правка этого поля пока не исполняет: правьте update_task по одной задаче", st.Word)}
-		}
 	}
 	bi := pc.In
 	bi.IDs, bi.Comment, bi.Author, bi.DryRun, bi.CreateLabels = in.IDs, in.Comment, in.Author, in.DryRun, in.CreateLabels

@@ -64,10 +64,17 @@ func TestCommandGrammar(t *testing.T) {
 			t.Errorf("%q: разобрано как %+v", c.text, pc.In)
 		}
 	}
-	// type/estimate/parent разбираются (и проверяются), но не исполняются.
 	pc, err := s.ParseCommand(ctx, "type bug estimate 3sp parent INF-1", "claude-a")
-	if err != nil || len(pc.Steps) != 3 || pc.Steps[1].Value != "3" {
+	if err != nil || len(pc.Steps) != 3 || pc.Steps[1].Value != "3" ||
+		pc.In.Type != "bug" || pc.In.Estimate == nil || *pc.In.Estimate != 3 || pc.In.Parent != "INF-1" {
 		t.Fatalf("type/estimate/parent: %+v %v", pc, err)
+	}
+	pc, err = s.ParseCommand(ctx, "estimate none parent none for none", "claude-a")
+	if err != nil || *pc.In.Estimate != 0 || pc.In.Parent != "none" || pc.In.Assignee == nil || *pc.In.Assignee != "" {
+		t.Fatalf("none: %+v %v", pc, err)
+	}
+	if pc, _ = s.ParseCommand(ctx, `for ""`, "claude-a"); pc == nil || *pc.In.Assignee != "" {
+		t.Fatalf(`for "": %+v`, pc)
 	}
 	// «me» без автора — владелец.
 	pc, _ = s.ParseCommand(ctx, "for me", "")
@@ -171,11 +178,9 @@ func TestCommandAllOrNothing(t *testing.T) {
 	if _, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a", CreateLabels: true}); err != nil {
 		t.Fatal(err)
 	}
-	// type/estimate/parent — отказ с позицией, ничего не записано.
-	_, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "priority P3 estimate 5", Author: "claude-a"})
-	var ce *CommandError
-	if !errors.As(err, &ce) || ce.Offset != 12 {
-		t.Fatalf("estimate: %v", err)
+	// Отказ задачи по оценке вне шкалы не оставляет половины правки.
+	if _, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "priority P3 estimate 5 type nonsense", Author: "claude-a"}); err == nil {
+		t.Fatal("неизвестный тип должен быть отказом разбора")
 	}
 	if tk, _ := s.Get(ctx, id["bug"]); tk.Priority != 0 {
 		t.Fatalf("приоритет записан несмотря на отказ: %+v", tk)
@@ -270,5 +275,45 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 		"ids": []any{"INF-2"}, "command": "priority P1", "author": "владелец"}}))
 	if !isErr {
 		t.Fatal("apply_command от имени владельца должен отклоняться")
+	}
+}
+
+func TestCommandTypeEstimateParent(t *testing.T) {
+	_, s, id := bulkServer(t)
+	ctx := context.Background()
+	epic := mk(t, s, "Эпик", func(n *NewTask) { n.Project = "infra"; n.Type = "epic" })
+	ek, _ := s.Get(ctx, epic)
+	// Пробный прогон — ничего не пишет.
+	res, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "estimate 5 parent " + ek.Handle(), Author: "claude-a", DryRun: true})
+	if err != nil || !res.DryRun {
+		t.Fatal(err)
+	}
+	if tk, _ := s.Get(ctx, id["bug"]); *tk.Points != 3 || tk.Parent != 0 {
+		t.Fatalf("прогон записал: %+v", tk)
+	}
+	// Родитель — по ключу напрямую, не из списка эпиков: годится и обычная история.
+	if _, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "type story estimate 13 parent " + ek.Handle(), Author: "claude-a"}); err != nil {
+		t.Fatal(err)
+	}
+	tk, _ := s.Get(ctx, id["bug"])
+	if tk.Type != "story" || *tk.Points != 13 || tk.Parent == 0 || tk.Parent != epic {
+		t.Fatalf("не применилось: %+v", tk)
+	}
+	if _, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "estimate none parent none for none", Author: "claude-a"}); err != nil {
+		t.Fatal(err)
+	}
+	tk, _ = s.Get(ctx, id["bug"])
+	if tk.Points != nil || tk.Parent != 0 || tk.Assignee != "" {
+		t.Fatalf("none не снял: %+v", tk)
+	}
+	// Родитель — любая задача по ключу, даже не эпик (не из LIMIT-списка подсказки).
+	if _, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "parent INF-2", Author: "claude-a"}); err != nil {
+		t.Fatalf("parent по ключу задачи: %v", err)
+	}
+	// Эпик без родителя: пакет отказывает и по команде.
+	_, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{epic}, Command: "parent INF-1", Author: "claude-a"})
+	var be *BulkError
+	if !errors.As(err, &be) {
+		t.Fatalf("эпик с родителем: %v", err)
 	}
 }
