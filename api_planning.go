@@ -23,6 +23,7 @@ func (a *app) routesPlanning(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/sprints/{id}", a.apiSprintDelete)
 	mux.HandleFunc("POST /api/sprints/{id}/start", a.apiSprintStart)
 	mux.HandleFunc("POST /api/sprints/{id}/complete", a.apiSprintComplete)
+	mux.HandleFunc("POST /api/sprints/{id}/plan", a.apiSprintPlan)
 
 	mux.HandleFunc("GET /api/tasks/{id}/worklog", a.apiWorklogs)
 	mux.HandleFunc("POST /api/tasks/{id}/worklog", a.apiLogWork)
@@ -294,4 +295,47 @@ func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := a.store.UnreleaseVersion(r.Context(), id, in.Author)
 	reply(w, http.StatusOK, v, err)
+}
+
+// POST /api/sprints/{id}/plan {"add":[ids|ключи], "remove":[…], "dry_run":bool, "if_updated_at":{"12":"…"}, "author"}.
+// Всё или ничего; пробный прогон ничего не пишет. Ответ — спринт до правки,
+// объём после, velocity и затронутые задачи; отказ — 400 с failures по задачам.
+func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
+	id, err := numID(r, "спринта")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	var req struct {
+		PlanInput
+		Add    []any `json:"add"`
+		Remove []any `json:"remove"`
+	}
+	if err := readJSONMax(r, &req, 64<<10); err != nil {
+		writeErr(w, err)
+		return
+	}
+	in := req.PlanInput
+	if len(req.Add)+len(req.Remove) > bulkMax {
+		writeErr(w, invalid("в пакете %d задач: не больше %d за раз", len(req.Add)+len(req.Remove), bulkMax))
+		return
+	}
+	for _, v := range req.Add {
+		tid, err := a.store.ResolveAny(r.Context(), v)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		in.Add = append(in.Add, tid)
+	}
+	for _, v := range req.Remove {
+		tid, err := a.store.ResolveAny(r.Context(), v)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		in.Remove = append(in.Remove, tid)
+	}
+	res, err := a.store.Plan(r.Context(), id, in)
+	reply(w, http.StatusOK, res, err)
 }

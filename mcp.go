@@ -139,6 +139,15 @@ type sprintsIn struct {
 	Closed  bool   `json:"closed,omitempty" jsonschema:"показать и закрытые"`
 }
 
+type planIn struct {
+	Author      string            `json:"author" jsonschema:"your agent name"`
+	Sprint      string            `json:"sprint" jsonschema:"sprint: id, name, current (= active) or next"`
+	Add         []any             `json:"add,omitempty" jsonschema:"tasks to add: ids (12) or keys (DOSKA-12)"`
+	Remove      []any             `json:"remove,omitempty" jsonschema:"tasks to take out of the sprint (back to Backlog)"`
+	DryRun      bool              `json:"dry_run,omitempty" jsonschema:"check and roll back: nothing is written"`
+	IfUpdatedAt map[string]string `json:"if_updated_at,omitempty" jsonschema:"task id -> updated_at you saw; a changed task is refused"`
+}
+
 type sprintIn struct {
 	Sprint  string `json:"sprint" jsonschema:"номер спринта, имя или active"`
 	Project string `json:"project,omitempty" jsonschema:"игнорируется: спринты общие для всех проектов"`
@@ -978,7 +987,51 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(map[string]any{"sprint": sp, "tasks": compactAll(tasks), "burndown": burn})
+		vel, err := st.velocityAvg(st.db, 3)
+		if err != nil {
+			return nil, nil, err
+		}
+		// Ёмкость уже в sprint.capacity; velocity — среднее «сделано» трёх последних закрытых.
+		return textResult(map[string]any{"sprint": sp, "capacity": sp.Capacity, "velocity": vel, "tasks": compactAll(tasks), "burndown": burn})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "plan_sprint",
+		Annotations: closedW,
+		Description: "Sprint composition in one all-or-nothing batch: add and/or remove tasks (ids or keys). Same rule as everywhere: a Backlog task entering a sprint becomes To Do; leaving returns it to Backlog, refused for started work (move it to To Do first). dry_run=true checks and rolls back: nothing is written. " +
+			"Answer = POST /api/sprints/{id}/plan: sprint (before), after {points, tasks}, velocity (avg of the last 3 closed sprints), tasks; on refusal the error lists every failing task.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in planIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := st.sprintRef(ctx, in.Sprint)
+		if err != nil {
+			return nil, nil, err
+		}
+		pi := PlanInput{DryRun: in.DryRun, Author: in.Author, IfUpdatedAt: in.IfUpdatedAt}
+		if len(in.Add)+len(in.Remove) > bulkMax {
+			return nil, nil, invalid("в пакете %d задач: не больше %d за раз", len(in.Add)+len(in.Remove), bulkMax)
+		}
+		for _, v := range in.Add {
+			tid, err := needRef(ctx, st, v)
+			if err != nil {
+				return nil, nil, err
+			}
+			pi.Add = append(pi.Add, tid)
+		}
+		for _, v := range in.Remove {
+			tid, err := needRef(ctx, st, v)
+			if err != nil {
+				return nil, nil, err
+			}
+			pi.Remove = append(pi.Remove, tid)
+		}
+		res, err := st.Plan(ctx, id, pi)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"sprint": res.Sprint, "after": res.After, "velocity": res.Velocity, "dry_run": res.DryRun,
+			"count": res.Count, "tasks": compactAll(res.Tasks), "failures": res.Failures})
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
