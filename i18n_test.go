@@ -48,6 +48,15 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
+	// Задача со всеми полями блока meta: на пустой базе страницы списков не рисуют ни одной строки,
+	// и проверка «нет кириллицы» прошла бы вхолостую.
+	if _, err := st.CreateVersion(context.Background(), "infra", VersionInput{Name: ptr("1.0")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Create(context.Background(), NewTask{Title: "Seeded", Project: "infra", Sprint: "", FixVersion: "1.0",
+		Assignee: "claude", Tags: []string{"ui"}, CreateLabels: true, Due: "2030-01-01", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
 	tok := strings.Repeat("t", 24)
 	h, err := newHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: tok})
 	if err != nil {
@@ -78,8 +87,10 @@ func i18nGet(t *testing.T, srv *httptest.Server, tok, path, lang string) (int, s
 
 // i18nTranslated — страницы, целиком переведённые на каталог. Список растёт
 // вместе с подзадачами DOSKA-37; здесь же — проверка «нет кириллицы при en».
-// Доска и статус пока несут русские подписи общих блоков (фильтры, бейджи) — это DOSKA-79.
-var i18nTranslated = []string{"/login", "/search", "/sprints/plan"}
+// Доска и статус пока несут русские подписи общих блоков (фильтры, бейджи) — это DOSKA-79;
+// /search и /sprints/plan с задачами рисуют блок meta и подписи статусов из сида — DOSKA-79 и DOSKA-84,
+// их добавить сюда вместе с этими подзадачами.
+var i18nTranslated = []string{"/login"}
 
 // i18nAllPages — все страницы интерфейса: у каждой шапка и подвал (layout) уже переведены.
 var i18nAllPages = []string{"/", "/backlog", "/dashboard", "/status", "/search", "/sprints", "/sprints/plan",
