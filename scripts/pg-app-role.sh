@@ -11,7 +11,10 @@ export COMPOSE_PROFILES=${COMPOSE_PROFILES:-pg}
 docker compose exec -T postgres bash -c '
 set -euo pipefail
 [ -n "${TASKBOARD_APP_PASSWORD:-}" ] || { echo "TASKBOARD_APP_PASSWORD пуст — задайте в .env и пересоздайте postgres (docker compose up -d postgres)" >&2; exit 1; }
-psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v pw="$TASKBOARD_APP_PASSWORD" <<SQL
+psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<SQL
+\getenv pw TASKBOARD_APP_PASSWORD
+-- упавший ALTER ROLE не должен попасть в журнал сервера вместе с паролем
+SET log_min_error_statement = panic;
 SELECT format(\$f\$ALTER ROLE taskboard_app LOGIN PASSWORD %L\$f\$, :'"'"'pw'"'"') \gexec
 SQL
 # Входит ли роль с этим паролем по сети (так сервис и подключится).
