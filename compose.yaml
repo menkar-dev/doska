@@ -1,6 +1,12 @@
 # Доска задач владельца и агентов. Доступ — токен TASKBOARD_TOKEN из .env рядом
 # (в git не попадает); без него compose не стартует. Порт пока опубликован
 # только на 127.0.0.1; для LAN/Nebula поменяйте публикацию и ALLOWED_HOSTS.
+#
+# Postgres (DOSKA-128) — профиль `pg`: сервисы postgres и pgbackup поднимаются только при
+# COMPOSE_PROFILES=pg (его ставит scripts/deploy.sh, когда в .env задан DATABASE_URL; можно
+# прописать и в .env). Пока DATABASE_URL в .env нет, доска работает на SQLite, как раньше, а
+# Postgres не стартует и ключей Postgres не требует. Все пароли и URL — только в .env, здесь
+# ни одного значения (см. .env.example и README, «Postgres в эксплуатации»).
 services:
   taskboard:
     build: .
@@ -15,6 +21,15 @@ services:
       TZ: Asia/Almaty
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml (README, «Доступ»)}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
+      # Пусто — SQLite (DB_PATH). Значение только из .env: URL роли taskboard_app, хост `postgres`.
+      # URL владельца схемы (MIGRATE_DATABASE_URL) сюда намеренно не попадает: долгоживущему
+      # процессу он не нужен, `taskboard -migrate` получает его от deploy.sh через `run -e`.
+      DATABASE_URL: ${DATABASE_URL:-}
+    # required: false — без профиля pg (режим SQLite) postgres не поднимается, и ждать нечего.
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
     volumes:
       - taskboard-data:/data
     # Писать процессу можно только в том с базой (и во временный каталог).
@@ -26,6 +41,75 @@ services:
     security_opt:
       - no-new-privileges:true
 
+
+  postgres:
+    profiles: [pg]
+    image: postgres:17.6
+    restart: unless-stopped
+    # Наружу порт не публикуется: база видна только по сети compose (хост `postgres`, 5432).
+    expose:
+      - "5432"
+    environment:
+      # Владелец схемы и суперпользователь контейнера — для `taskboard -migrate` и pg_dump.
+      # Сервис ходит под taskboard_app (логин ей выдаёт scripts/pg-app-role.sh после миграции).
+      POSTGRES_USER: taskboard_owner
+      POSTGRES_DB: taskboard
+      # Пустой пароль образ отвергает сам; значения — только из .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      TASKBOARD_APP_PASSWORD: ${TASKBOARD_APP_PASSWORD:-}
+      # UTF-8 и ICU: lower()/upper()/ILIKE работают с кириллицей (DOSKA-126). Действует только на
+      # пустом томе (initdb); тот же набор — в scripts/pg-test.sh, проверка — pglocale_test.go.
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=und
+      TZ: Asia/Almaty
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # 127.0.0.1 — чтобы готовность не засчитывалась на временном сервере initdb (он слушает
+    # только сокет).
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U taskboard_owner -d taskboard"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+
+  # Копии базы: pg_dump -Fc раз в сутки в том pgbackups, хранится BACKUP_KEEP (14) последних.
+  # Сайдкар в compose, а не планировщик хоста: на Docker Desktop под Windows он живёт и
+  # перезапускается вместе со стеком, и не зависит ни от Task Scheduler, ни от cron в WSL.
+  # `pgbackup once <префикс>` — разовая копия (так её берёт deploy.sh перед миграцией).
+  pgbackup:
+    profiles: [pg]
+    image: postgres:17.6
+    restart: unless-stopped
+    entrypoint: ["bash", "/pg-backup.sh"]
+    command: ["loop"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: taskboard_owner
+      PGDATABASE: taskboard
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP: ${PG_BACKUP_KEEP:-14}
+      TZ: Asia/Almaty
+    volumes:
+      - pgbackups:/backups
+      - ./scripts/pg-backup.sh:/pg-backup.sh:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   taskboard-data:
     name: taskboard-data
+  # Без явного name: том получает префикс проекта (taskboard_pgdata), в отличие от taskboard-data,
+  # который держит прежнее имя; параллельный проект (-p ...) не заденет рабочие тома.
+  pgdata:
+  pgbackups:

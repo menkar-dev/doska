@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Тесты на Postgres (DOSKA-124 схема, DOSKA-125 весь набор: хелпер openMem берёт базу из шаблона,
 # по базе на тест): одноразовый контейнер postgres:17.6 (Debian, с настоящими
-# локалями — тот же вариант пойдёт в развёртывание, DOSKA-128; PG_IMAGE подменяет) на случайном
+# локалями — тот же образ и параметры initdb в compose.yaml, DOSKA-128; PG_IMAGE подменяет) на случайном
 # порту loopback, пароль сгенерирован на прогон, не лежит в файлах и не попадает в argv docker
 # (передаётся из окружения процесса), контейнер удаляется при любом выходе, в том числе по сигналу. Нужен docker. Аргументы передаются в go test:
 #   scripts/pg-test.sh            # go test -tags pg -run Pg ./...
@@ -19,7 +19,10 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
-docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD -p 127.0.0.1::5432 "$PG_IMAGE" >/dev/null
+# Набор initdb — как у postgres в compose.yaml (UTF-8 + ICU: lower() понижает кириллицу, pglocale_test.go).
+docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD \
+	-e POSTGRES_INITDB_ARGS='--encoding=UTF8 --locale-provider=icu --icu-locale=und' \
+	-p 127.0.0.1::5432 "$PG_IMAGE" >/dev/null
 
 # Порт, который выбрал docker: «127.0.0.1:49153».
 PORT=""
