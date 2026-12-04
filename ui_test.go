@@ -591,7 +591,7 @@ func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
 		}
 		u.wait("карточки обоих проектов в одной колонке", u.inCol(a.ID, "in_progress")+" && "+u.inCol(b.ID, "in_progress")+" && "+u.inCol(q.ID, "qa"))
 		var colors map[string]string
-		u.js(`Object.fromEntries([...document.querySelectorAll(".board .col")].map((c) => [c.dataset.dropStatus, getComputedStyle(c).borderTopColor]))`, &colors)
+		u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c).borderTopColor]))`, &colors)
 		for k, want := range map[string]string{"ready": "#868e96", "in_progress": "#3b5bdb", "review": "#f08c00", "qa": "#7048e8"} {
 			if colors[k] != rgb(want) {
 				u.Errorf("колонка %s: цвет %q, ждали %s", k, colors[k], rgb(want))
@@ -1186,7 +1186,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
     BoardBottom: b.getBoundingClientRect().bottom};
   scrollTo(100000, 0); r.PageScrollX = scrollX; scrollTo(0, 0);
   b.scrollLeft = 100000; r.LastRight = cols[cols.length - 1].getBoundingClientRect().right; r.BoardRight = b.getBoundingClientRect().right; b.scrollLeft = 0;
-  b.scrollTop = 300; const h = b.querySelector('.col[data-drop-status="doing"] h2');
+  b.scrollTop = 300; const h = b.querySelector('.colh[data-col="doing"]');
   r.HeadOffset = h.getBoundingClientRect().top - b.getBoundingClientRect().top; b.scrollTop = 0;
   return r; })()`, &m)
 		if m.Cols != 8 {
@@ -1227,7 +1227,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 
 		colColors := func() map[string]string {
 			var got map[string]string
-			u.js(`Object.fromEntries([...document.querySelectorAll(".board .col")].map((c) => [c.dataset.dropStatus || c.dataset.dropCat, getComputedStyle(c).borderTopColor]))`, &got)
+			u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c).borderTopColor]))`, &got)
 			return got
 		}
 		got := colColors()
@@ -1251,7 +1251,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 			}
 		}
 		var heads []string
-		u.js(`[...document.querySelectorAll(".board .col h2")].map((h) => getComputedStyle(h).backgroundImage + getComputedStyle(h).backgroundColor)`, &heads)
+		u.js(`[...document.querySelectorAll(".board .colh")].map((h) => getComputedStyle(h).backgroundImage + getComputedStyle(h).backgroundColor)`, &heads)
 		if len(heads) > 2 && heads[0] == heads[1] && heads[1] == heads[2] {
 			u.Errorf("заголовки колонок общей доски одного цвета: %q", heads)
 		}
@@ -1290,7 +1290,7 @@ func TestBrowserBoardMobile390(t *testing.T) {
 		}
 		// Свайп справа налево по доске.
 		var pt struct{ X, Y float64 }
-		u.js(`(() => { const r = document.querySelector(".board .col h2").getBoundingClientRect(); return {X: r.left + r.width * 0.8, Y: r.top + r.height / 2}; })()`, &pt)
+		u.js(`(() => { const r = document.querySelector(".board .colh").getBoundingClientRect(); return {X: r.left + r.width * 0.8, Y: r.top + r.height / 2}; })()`, &pt)
 		u.swipe(pt.X, pt.Y, -250)
 		u.wait("доска пролистана", `document.querySelector(".board").scrollLeft > 0`)
 		// Снап: после остановки колонка встаёт к краю доски (с учётом scroll-padding).

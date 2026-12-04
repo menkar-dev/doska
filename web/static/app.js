@@ -96,7 +96,7 @@
   // saveOnChange — списки, которые сохраняют выбор сразу: они не бывают «изменены».
   const saveOnChange = "select[data-status-of], select[data-priority-of], select[data-sprint-of], select[data-filter-pick]";
   function isDirty(el) {
-    if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || el.closest("form[data-autosubmit]")) return false;
+    if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || (el.form && el.form.matches("form[data-autosubmit]"))) return false;
     return el.dataset.init !== undefined && fieldValue(el) !== el.dataset.init;
   }
 
@@ -812,6 +812,9 @@
     switch (form.dataset.form) {
       case "create":
         if (form.dataset.parent) data.parent = Number(form.dataset.parent);
+        // Скрытые поля «+ Add card» на доске: пустые не шлём, родитель — число.
+        if (data.parent === "") delete data.parent; else if (typeof data.parent === "string") data.parent = Number(data.parent);
+        if (data.assignee === "") delete data.assignee;
         for (const k of ["estimate", "value"]) if (!data[k]) delete data[k];
         run(withLabels((b) => api("POST", "/api/tasks", b), data).then((t) => { form.reset(); return t; }),
           form.dataset.parent ? "Подзадача создана" : "").then((t) => { if (t && !form.dataset.parent) announceCreated(t); });
@@ -848,7 +851,7 @@
 
   // Фильтры применяются сразу, без кнопки.
   main.addEventListener("change", (e) => {
-    const f = e.target.closest("form[data-autosubmit]");
+    const f = e.target.closest("form[data-autosubmit]") || (e.target.form && e.target.form.matches("form[data-autosubmit]") ? e.target.form : null);
     if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
     const pr = e.target.closest("select[data-priority-of]");
     if (pr) {
