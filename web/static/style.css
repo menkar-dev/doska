@@ -153,6 +153,7 @@ button.link.bad { color: var(--bad); }
 .top nav a.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
 .search { order: 2; margin-left: auto; }
 .search input { width: 210px; min-height: 30px; background: var(--bg); }
+.cmd-open { order: 3; }
 .keys-hint {
   order: 3; background: none; border: 1px solid var(--line); border-radius: 50%; width: 28px; height: 28px; min-height: 0;
   padding: 0; color: var(--muted); font-weight: 600;
@@ -1260,3 +1261,41 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .jql-pop { width: auto; right: 0; max-width: none; }
   .jql-pop .pf { display: none; }
 }
+
+/* ---------- окно команды (DOSKA-72, §4.4) ---------- */
+.yt-dim { position: fixed; inset: 0; background: rgba(10, 13, 18, .5); z-index: 40; }
+.yt-cmd {
+  position: fixed; z-index: 41; left: 50%; top: 96px; transform: translateX(-50%); width: min(720px, calc(100vw - 24px));
+  max-height: calc(100vh - 120px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-pop);
+}
+.yt-cmd header { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px 6px; }
+.yt-cmd header h2 { margin: 0; font-size: var(--fs-l); }
+.yt-cmd header .to { color: var(--muted); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yt-cmd .body { padding: 4px 16px 12px; position: relative; }
+.yt-cmd .yt-query { font-size: 15px; min-height: 40px; }
+.yt-cmd .yt-pop { position: static; box-shadow: none; border-color: var(--line-2); margin-top: 6px; }
+.yt-cmd .cmd-pop[hidden] { display: none; }
+.yt-cmd .prev { margin-top: 10px; border: 1px solid var(--line-2); border-radius: var(--r-panel); }
+.yt-cmd .prev.stale ul, .yt-cmd .prev.stale .note { opacity: .5; }
+.yt-cmd .prev h4 { margin: 0; padding: 6px 10px; font-size: var(--fs-xs); color: var(--muted); border-bottom: 1px solid var(--line-2); background: var(--sunk); border-radius: var(--r-panel) var(--r-panel) 0 0; }
+.yt-cmd .prev .note { margin: 0; padding: 6px 10px; font-size: var(--fs-s); color: var(--muted); }
+.yt-cmd .prev .note:empty { display: none; }
+.yt-cmd .prev .note.bad { color: var(--bad); }
+.yt-cmd .prev .note .msg { display: block; font-weight: 600; }
+.yt-cmd .prev .note .cmd-ctx { display: block; font: 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.yt-cmd .prev .note mark { background: transparent; color: var(--bad); font-weight: 700; text-decoration: underline wavy var(--bad); }
+.yt-cmd .prev .note .exp { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.yt-cmd .prev ul { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; }
+.yt-cmd .prev li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 5px 10px; border-top: 1px solid var(--line-2); font-size: var(--fs-s); }
+.yt-cmd .prev li:first-child { border-top: 0; }
+.yt-cmd .prev li .ok { color: var(--ok); font-weight: 700; }
+.yt-cmd .prev li .no { color: var(--bad); font-weight: 700; }
+.yt-cmd .prev li .why { color: var(--bad); flex-basis: 100%; padding-left: 22px; font-size: var(--fs-xs); }
+.yt-cmd .prev li .chg { display: inline-flex; gap: 4px; align-items: center; }
+.yt-cmd .prev li .chg .f { color: var(--muted); }
+.yt-cmd .prev .sprintsp { font-size: var(--fs-xs); }
+.yt-cmd textarea.cmt { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; min-height: 56px; resize: vertical; font-size: var(--fs-m); }
+.yt-cmd footer { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line-2); font-size: var(--fs-s); }
+.yt-cmd footer .help { margin-right: auto; color: var(--muted); font-size: var(--fs-xs); display: flex; gap: 10px; flex-wrap: wrap; }
+.yt-cmd .yt-btn:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 760px) { .yt-cmd { top: 12px; max-height: calc(100vh - 24px); } .yt-cmd footer .help { display: none; } }
