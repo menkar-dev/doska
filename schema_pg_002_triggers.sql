@@ -9,6 +9,9 @@
 
 -- ---------- счётчик правок flow_rev ----------
 
+-- Построчно, как в SQLite: оператор без строк (DELETE ... WHERE без совпадений) счётчик не двигает и
+-- лишнего среза cumulative flow в write() не вызывает.
+
 CREATE OR REPLACE FUNCTION flow_rev_bump() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
 	UPDATE flow_rev SET n = n + 1;
@@ -17,26 +20,26 @@ END
 $$;
 
 DROP TRIGGER IF EXISTS flow_rev_task_ins ON tasks;
-CREATE TRIGGER flow_rev_task_ins AFTER INSERT ON tasks FOR EACH STATEMENT EXECUTE FUNCTION flow_rev_bump();
+CREATE TRIGGER flow_rev_task_ins AFTER INSERT ON tasks FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
 DROP TRIGGER IF EXISTS flow_rev_task_del ON tasks;
-CREATE TRIGGER flow_rev_task_del AFTER DELETE ON tasks FOR EACH STATEMENT EXECUTE FUNCTION flow_rev_bump();
+CREATE TRIGGER flow_rev_task_del AFTER DELETE ON tasks FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
 -- Только когда статус, проект или оценка правда другие.
 DROP TRIGGER IF EXISTS flow_rev_task_upd ON tasks;
 CREATE TRIGGER flow_rev_task_upd AFTER UPDATE OF status, project, points ON tasks FOR EACH ROW
 	WHEN (NEW.status IS DISTINCT FROM OLD.status OR NEW.project IS DISTINCT FROM OLD.project OR NEW.points IS DISTINCT FROM OLD.points)
 	EXECUTE FUNCTION flow_rev_bump();
 DROP TRIGGER IF EXISTS flow_rev_st_ins ON workflow_statuses;
-CREATE TRIGGER flow_rev_st_ins AFTER INSERT ON workflow_statuses FOR EACH STATEMENT EXECUTE FUNCTION flow_rev_bump();
+CREATE TRIGGER flow_rev_st_ins AFTER INSERT ON workflow_statuses FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
 DROP TRIGGER IF EXISTS flow_rev_st_del ON workflow_statuses;
-CREATE TRIGGER flow_rev_st_del AFTER DELETE ON workflow_statuses FOR EACH STATEMENT EXECUTE FUNCTION flow_rev_bump();
+CREATE TRIGGER flow_rev_st_del AFTER DELETE ON workflow_statuses FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
 DROP TRIGGER IF EXISTS flow_rev_st_upd ON workflow_statuses;
 CREATE TRIGGER flow_rev_st_upd AFTER UPDATE OF category, queue ON workflow_statuses FOR EACH ROW
 	WHEN (NEW.category IS DISTINCT FROM OLD.category OR NEW.queue IS DISTINCT FROM OLD.queue)
 	EXECUTE FUNCTION flow_rev_bump();
 DROP TRIGGER IF EXISTS flow_rev_proj_upd ON projects;
-CREATE TRIGGER flow_rev_proj_upd AFTER UPDATE OF workflow_id ON projects FOR EACH STATEMENT EXECUTE FUNCTION flow_rev_bump();
+CREATE TRIGGER flow_rev_proj_upd AFTER UPDATE OF workflow_id ON projects FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
 DROP TRIGGER IF EXISTS flow_rev_proj_del ON projects;
-CREATE TRIGGER flow_rev_proj_del AFTER DELETE ON projects FOR EACH STATEMENT EXECUTE FUNCTION flow_rev_bump();
+CREATE TRIGGER flow_rev_proj_del AFTER DELETE ON projects FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
 
 -- ---------- наблюдатели и уведомления ----------
 
