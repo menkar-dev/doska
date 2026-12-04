@@ -567,6 +567,11 @@
     say.t = setTimeout(() => { off(); toast.className = ""; }, 10000);
   }
 
+  // resyncIssue — своя запись (комментарий, время, связь) сдвинула updated_at
+  // задачи: открытые правки на странице задачи берут новую версию, иначе первое
+  // «Save» давало бы ложный 409 «кто-то поменял» (DOSKA-55, r4 S7).
+  function resyncIssue(x) { if (window.TBIssue && TBIssue.resync) TBIssue.resync(); return x; }
+
   // moveSprint — одна задача в спринт (sprint — номер) или из него ("").
   function moveSprint(pick, sprint, el) {
     const d = pick.dataset, id = d.pickOf;
@@ -577,7 +582,13 @@
       const msg = sprint === "" ? d.pickHandle + " left " + d.pickSprintName + " and is back in Backlog" + st
         : d.pickHandle + " → " + t.sprint + st;
       return refresh().then(() => sayUndo(msg, () => {
-        run(api("PATCH", "/api/tasks/" + id, { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at, author: OWNER }), "Undone");
+        // Обратный переход статуса матрица может не разрешать (Blocked → Backlog → Blocked
+        // нет): тогда возвращается только спринт, а статус ставит правило «спринт ⇔ статус».
+        const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at, author: OWNER };
+        run(api("PATCH", "/api/tasks/" + id, back).catch((e) => {
+          if (e.status !== 400) throw e;
+          return api("PATCH", "/api/tasks/" + id, { sprint: d.pickSprint || "", author: OWNER });
+        }), "Undone");
       }));
     }).catch((e) => { say(e.message, true); if (e.status !== 409) return refresh(); }).finally(done);
   }
@@ -803,7 +814,7 @@
         break;
       }
       case "comment":
-        run(api("POST", "/api/tasks/" + id + "/comments", data), "Комментарий добавлен");
+        run(api("POST", "/api/tasks/" + id + "/comments", data).then(resyncIssue), "Комментарий добавлен");
         break;
       case "comment-edit":
         run(api("PATCH", "/api/comments/" + form.dataset.entry, data), "Комментарий изменён");
@@ -811,11 +822,11 @@
       case "worklog":
         if (data.remaining_hours === "") delete data.remaining_hours;
         else data.remaining_hours = Number(String(data.remaining_hours).replace(",", "."));
-        run(api("POST", "/api/tasks/" + id + "/worklog", data).then((w) => { form.reset(); return w; }), "Время списано");
+        run(api("POST", "/api/tasks/" + id + "/worklog", data).then((w) => { form.reset(); return resyncIssue(w); }), "Время списано");
         break;
       case "link":
         data.to = String(data.to).replace("#", "").trim();
-        run(api("POST", "/api/tasks/" + id + "/links", data), "Связь добавлена");
+        run(api("POST", "/api/tasks/" + id + "/links", data).then(resyncIssue), "Связь добавлена");
         break;
     }
   });

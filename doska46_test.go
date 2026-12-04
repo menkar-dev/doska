@@ -14,7 +14,7 @@ func doskaFlow() WorkflowInput {
 		Name: "Doska test",
 		Statuses: []WStatus{
 			{Key: "backlog", Label: "Backlog", Category: "backlog"},
-			{Key: "ready", Label: "To Do", Category: "active"},
+			{Key: "ready", Label: "To Do", Category: "active", Queue: true},
 			{Key: "in_progress", Label: "In Progress", Category: "active"},
 			{Key: "review", Label: "Code Review", Category: "active"},
 			{Key: "blocked", Label: "Blocked", Category: "waiting"},

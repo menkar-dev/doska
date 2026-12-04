@@ -622,7 +622,23 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 				sp.Name, len(tasks), len(tasks)), Tasks: tasks, Count: len(tasks)}
 		}
 		for _, t := range tasks {
-			if err := s.touchLog(tx, t.ID, author, "Спринт: "+sp.Name+" → бэклог (спринт удалён)"); err != nil {
+			msg := "Спринт: " + sp.Name + " → бэклог (спринт удалён)"
+			// Как при завершении спринта: правило «спринт ⇔ статус», где процесс пускает.
+			var tproj string
+			if err := tx.QueryRow(`SELECT project FROM tasks WHERE id = ?`, t.ID).Scan(&tproj); err != nil {
+				return err
+			}
+			wf, err := workflowOf(tx, tproj)
+			if err != nil {
+				return err
+			}
+			if st, err := sprintMoveStatus(wf, &Task{ID: t.ID, Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category}, nil); err == nil && st != "" {
+				if _, err := tx.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, st, t.ID); err != nil {
+					return err
+				}
+				msg += fmt.Sprintf(", Статус: %s → %s", t.StatusLabel, wf.Status(st).Label)
+			}
+			if err := s.touchLog(tx, t.ID, author, msg); err != nil {
 				return err
 			}
 		}
@@ -711,12 +727,11 @@ func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
 		if t.Category != "backlog" {
 			return "", nil
 		}
-		// Сначала очередь (BOARD-34: To Do — взята, но не начата), затем любой active.
-		for _, queue := range []bool{true, false} {
-			for _, st := range wf.Statuses {
-				if st.Category == "active" && st.Queue == queue && wf.CanMove(t.Status, st.Key) {
-					return st.Key, nil
-				}
+		// Только очередь (BOARD-34: To Do — взята, но не начата): работу правило
+		// не начинает. Процесс без статуса-очереди оставляет статус как есть.
+		for _, st := range wf.Statuses {
+			if st.Category == "active" && st.Queue && wf.CanMove(t.Status, st.Key) {
+				return st.Key, nil
 			}
 		}
 		return "", nil
