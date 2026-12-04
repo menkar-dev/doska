@@ -661,5 +661,73 @@
     })();
   }, true);
 
+  // ---------- лента активности: вкладки, порядок, ответ (DOSKA-56) ----------
+  // Выбор вкладки и порядка — на браузер (localStorage), не на задачу: так в
+  // YouTrack. Это атрибуты секции; перечитывание страницы их сбрасывает,
+  // поэтому они ставятся заново после каждой подмены #main (хук).
+  const ACT_TAB = "tb.activity.tab", ACT_ORDER = "tb.activity.order";
+  const TABS = ["all", "comments", "history", "time"];
+  const stored = (k, ok, def) => { try { const v = localStorage.getItem(k); return ok.includes(v) ? v : def; } catch (_) { return def; } };
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* приватный режим — живёт до перезагрузки */ } };
+  function applyActivity() {
+    const sec = main.querySelector("[data-activity]");
+    if (!sec) return;
+    const tab = stored(ACT_TAB, TABS, "all"), order = stored(ACT_ORDER, ["oldest", "newest"], "oldest");
+    sec.dataset.show = tab;
+    sec.dataset.order = order;
+    for (const b of sec.querySelectorAll("[data-act-tab]")) {
+      const on = b.dataset.actTab === tab;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    }
+    const o = sec.querySelector("[data-act-order]");
+    if (o) o.textContent = order === "newest" ? "Newest first" : "Oldest first";
+  }
+  applyActivity();
+  TB.hooks.push({ save() { return null; }, restore() { applyActivity(); } });
+
+  main.addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-act-tab]");
+    if (tab) { store(ACT_TAB, tab.dataset.actTab); applyActivity(); return; }
+    if (e.target.closest("[data-act-order]")) {
+      store(ACT_ORDER, stored(ACT_ORDER, ["oldest", "newest"], "oldest") === "newest" ? "oldest" : "newest");
+      applyActivity();
+      return;
+    }
+    const rep = e.target.closest("button[data-reply]");
+    if (rep) {
+      // Ответ — цитата и упоминание в поле комментария; уведомление получит автор.
+      const li = rep.closest("li.entry");
+      const raw = li.querySelector("template[data-reply-text]");
+      const text = raw ? raw.content.textContent.trim() : "";
+      const ta = main.querySelector("form[data-form=comment] textarea");
+      if (!ta) return;
+      const quote = text.split("\n").slice(0, 6).map((l) => "> " + l).join("\n");
+      const who = rep.dataset.author === TB.owner ? "" : "@" + rep.dataset.author + " ";
+      ta.value = (ta.value ? ta.value.replace(/\s*$/, "\n\n") : "") + quote + "\n\n" + who;
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+      ta.scrollIntoView({ block: "nearest" });
+    }
+  });
+  // Вкладки — стрелками, как положено tablist.
+  main.addEventListener("keydown", (e) => {
+    const tab = e.target.closest && e.target.closest("[data-act-tab]");
+    if (tab && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      e.preventDefault();
+      const all = [...tab.parentElement.querySelectorAll("[data-act-tab]")];
+      const next = all[(all.indexOf(tab) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
+      store(ACT_TAB, next.dataset.actTab);
+      applyActivity();
+      main.querySelector('[data-act-tab="' + next.dataset.actTab + '"]').focus();
+      return;
+    }
+    // Ctrl+Enter в поле комментария — отправить.
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && e.target.matches && e.target.matches("form[data-form=comment] textarea")) {
+      e.preventDefault();
+      e.target.form.requestSubmit();
+    }
+  });
+
   window.TBIssue = { patch, upload, pastedName, imagesOf, updatedAt, taskID, closePop, startEdit, rebase };
 })();

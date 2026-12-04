@@ -192,27 +192,19 @@ func TestBrowserIssueShots(t *testing.T) {
 		u.login()
 		u.ownerAPI("POST", fmt.Sprintf("/api/tasks/%d/comments", f.Task.ID), map[string]any{"text": "Statuses are already renamed. Keep JQL as the query language, just give it completion."})
 		path := fmt.Sprintf("/t/%d", f.Task.ID)
-		for _, theme := range []string{"light", "dark"} {
-			u.dark(theme == "dark")
-			for _, w := range []int{1440, 390} {
-				u.viewport(w, 900)
-				u.open(path)
-				u.wait("панель полей", `document.querySelector(".yt-fields .fr[data-field=status]")`)
-				u.shot(filepath.Join(dir, fmt.Sprintf("issue-%d-%s.png", w, theme)), w)
-			}
-			u.viewport(1440, 900)
+		// Снимки для сверки с макетом: 1440 в тёмной теме и телефон 390.
+		for _, v := range []struct {
+			w    int
+			dark bool
+			name string
+		}{{1440, true, "issue-1440-dark.png"}, {390, false, "issue-390.png"}} {
+			u.dark(v.dark)
+			u.viewport(v.w, 900)
 			u.open(path)
-			u.click(`.yt-fields .fr[data-field=status]`)
-			u.wait("выбор статуса", `document.querySelector(".yt-fields .fr[data-field=status] .yt-pop .opt")`)
-			u.js(`window.scrollTo(0, 0)`, nil)
-			var out struct {
-				Data string `json:"data"`
-			}
-			u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png"}, &out)
-			b, _ := base64.StdEncoding.DecodeString(out.Data)
-			os.WriteFile(filepath.Join(dir, "issue-1440-"+theme+"-state-open.png"), b, 0o644)
-			u.key("Escape")
+			u.wait("панель полей", `document.querySelector(".yt-fields .fr[data-field=status]")`)
+			u.shot(filepath.Join(dir, v.name), v.w)
 		}
+		u.viewport(1440, 900)
 		u.dark(false)
 	})
 }
@@ -475,6 +467,80 @@ func TestBrowserIssueInlineEditSurvivesRefresh(t *testing.T) {
 		u.wait("свежий приоритет", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P0"`)
 		if v := u.jsStr(`document.querySelector("textarea[data-inline-input=description]").value`); !strings.Contains(v, "half-typed ") {
 			u.Fatalf("набранное пропало: %q", v)
+		}
+	})
+}
+
+// DOSKA-56: вкладки ленты и порядок — на браузер: переживают перезагрузку и
+// автообновление; «Newest first» ставит поле комментария наверх; Reply цитирует
+// автора, Ctrl+Enter отправляет.
+func TestBrowserIssueActivityFilters(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		visible := `[...document.querySelectorAll("[data-activity] .entries > li")].filter((l) => l.offsetParent !== null).map((l) => l.dataset.act)`
+		kinds := func() []string {
+			var out []string
+			u.js(visible, &out)
+			return out
+		}
+		all := kinds()
+		has := map[string]bool{}
+		for _, k := range all {
+			has[k] = true
+		}
+		if !has["comment"] || !has["history"] || !has["time"] {
+			u.Fatalf("All: %v", all)
+		}
+		if u.count(`[data-activity] .yt-changes .f`) == 0 || !u.jsBool(`[...document.querySelectorAll("[data-activity] .entry-head span")].some((s) => / changes$/.test(s.textContent))`) {
+			u.Errorf("история без полей или без «N changes»")
+		}
+
+		u.click(`[data-act-tab=comments]`)
+		for _, k := range kinds() {
+			if k != "comment" {
+				u.Fatalf("Comments показывает %v", kinds())
+			}
+		}
+		u.click(`[data-act-order]`)
+		u.wait("свежие сверху", `document.querySelector("[data-activity]").dataset.order === "newest"`)
+		above := `document.querySelector(".yt-compose").getBoundingClientRect().top < document.querySelector("[data-activity] .entries").getBoundingClientRect().top`
+		if !u.jsBool(above) {
+			u.Errorf("Newest first: поле комментария не наверху")
+		}
+
+		// Перезагрузка: выбор помнит браузер.
+		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		if !u.jsBool(`document.querySelector("[data-act-tab=comments]").getAttribute("aria-selected") === "true" && document.querySelector("[data-activity]").dataset.order === "newest"`) {
+			u.Fatalf("выбор не пережил перезагрузку")
+		}
+		// Автообновление (подмена #main) — тоже.
+		u.patch(f.Task.ID, map[string]any{"priority": "P0", "author": "claude-a"})
+		u.js(`window.TB.refresh()`, nil)
+		u.wait("свежий приоритет", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P0"`)
+		if !u.jsBool(`document.querySelector("[data-activity]").dataset.show === "comments" && document.querySelector("[data-activity]").dataset.order === "newest"`) {
+			u.Fatalf("выбор не пережил перечитывание")
+		}
+
+		// Time: только списанное.
+		u.click(`[data-act-tab=time]`)
+		if k := kinds(); len(k) != 1 || k[0] != "time" {
+			u.Errorf("Time: %v", k)
+		}
+		// Стрелкой влево — History.
+		u.arrow("ArrowLeft")
+		u.wait("History стрелкой", `document.querySelector("[data-activity]").dataset.show === "history"`)
+
+		// Reply цитирует и упоминает; Ctrl+Enter отправляет.
+		u.click(`[data-act-tab=all]`)
+		u.click(`button[data-reply]`)
+		u.wait("цитата в поле", `(() => { const t = document.querySelector("form[data-form=comment] textarea"); return document.activeElement === t && t.value.startsWith("> Research done") && t.value.endsWith("@claude-design "); })()`)
+		u.typeText("agreed")
+		u.ctrlEnter()
+		u.waitToast("Комментарий добавлен", false)
+		if c := u.comments(f.Task.ID); len(c) == 0 || !strings.HasSuffix(c[len(c)-1], "@claude-design agreed") {
+			u.Errorf("ответ: %q", c)
 		}
 	})
 }

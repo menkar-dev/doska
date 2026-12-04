@@ -534,8 +534,43 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-wl-list li { padding: 4px 0; border-top: 1px solid var(--line-2); display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .yt-wl-list li .x { margin-left: auto; }
 
-/* Старый журнал (до ленты активности). */
+/* Лента активности (DOSKA-56): вкладки и порядок — атрибуты секции. */
 .yt-body > .log { margin-top: 24px; }
+.yt-acthead { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.yt-acthead h3 { margin: 0; }
+.yt-tabs { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; }
+.yt-tabs button { min-height: 28px; border: 0; border-radius: 0; background: transparent; padding: 0 10px; font-size: var(--fs-s); color: var(--ink-2); }
+.yt-tabs button + button { border-left: 1px solid var(--line); }
+.yt-tabs button span { color: var(--muted); margin-left: 2px; }
+.yt-tabs button[aria-selected=true] { background: var(--hl); color: var(--ink); font-weight: 600; }
+.yt-order { margin-left: auto; }
+.yt-stream { display: flex; flex-direction: column; }
+.yt-activity .entries { display: flex; flex-direction: column; }
+.yt-activity[data-order=newest] .entries { flex-direction: column-reverse; }
+.yt-activity[data-order=newest] .yt-compose { order: -1; margin: 4px 0 10px; }
+.yt-activity[data-show=comments] .entries > li:not([data-act=comment]),
+.yt-activity[data-show=history] .entries > li:not([data-act=history]),
+.yt-activity[data-show=time] .entries > li:not([data-act=time]) { display: none; }
+.yt-none { display: none; margin: 10px 0; }
+.yt-activity[data-show=comments] .yt-none[data-none=comments],
+.yt-activity[data-show=history] .yt-none[data-none=history],
+.yt-activity[data-show=time] .yt-none[data-none=time] { display: block; }
+.yt-activity .entries > li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line-2); font-size: var(--fs-m); }
+.yt-activity .entries > li > .yt-ava { flex: none; }
+.yt-evb { flex: 1 1 auto; min-width: 0; }
+.yt-activity .entry.event .entry-head b { font-weight: 700; color: var(--ink); }
+.yt-changes { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fs-s); display: grid; gap: 3px; }
+.yt-changes .f { color: var(--muted); display: inline-block; min-width: 9em; }
+.yt-changes s { color: var(--muted); }
+.yt-changes .entry-text { color: var(--ink-2); white-space: pre-wrap; }
+.yt-changes .was-text { display: inline-block; margin-left: 6px; }
+.yt-changes .was-text summary { cursor: pointer; color: var(--link); }
+.yt-changes .was-text pre { white-space: pre-wrap; max-height: 16em; overflow: auto; margin: 4px 0; padding: 6px 8px; background: var(--panel-2, var(--hl)); border-radius: var(--r-ctl); font-size: var(--fs-xs); }
+.yt-time .spent { color: var(--ink); }
+.yt-time .entry-text { margin-top: 2px; color: var(--ink-2); font-size: var(--fs-s); }
+.yt-activity .yt-compose { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: start; margin: 12px 0 0; }
+.yt-activity .yt-compose textarea { width: 100%; box-sizing: border-box; }
+.yt-activity .yt-compose button { grid-column: 2; justify-self: end; }
 
 .grid-form { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s3); padding: var(--s3) var(--s4) var(--s4); }
 .grid-form label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-s); color: var(--muted); }

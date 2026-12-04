@@ -743,12 +743,8 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	page := a.issueData(r.Context(), c, d)
-	// В интерфейсе журнал — свежим сверху, рядом с полем комментария; API отдаёт по порядку.
-	for i, j := 0, len(d.Log)-1; i < j; i, j = i+1, j-1 {
-		d.Log[i], d.Log[j] = d.Log[j], d.Log[i]
-	}
-	a.render(w, a.pages.task, page)
+	// Журнал — по порядку записи, как в API; порядок ленты выбирает читатель (DOSKA-56).
+	a.render(w, a.pages.task, a.issueData(r.Context(), c, d))
 }
 
 // attachMax — предел файла для подсказки на странице задачи.

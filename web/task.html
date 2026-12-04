@@ -107,32 +107,65 @@
       </div>{{end}}
     </section>
 
-    <section class="log">
-      <h3>Activity</h3>
-      <form data-form="comment" class="comment-form">
-        <textarea name="text" rows="3" placeholder="Write a comment, @mention to notify… (Markdown)" required aria-label="Comment"></textarea>
-        <button>Comment</button>
-      </form>
+    {{/* Лента активности (DOSKA-56): вкладки и порядок — атрибуты секции,
+         их ставит issue.js из localStorage; без скрипта видно всё по порядку. */}}
+    {{$act := .Activity}}
+    <section class="log yt-activity" data-activity data-show="all" data-order="oldest" aria-label="Activity">
+      <div class="yt-acthead">
+        <h3>Activity</h3>
+        <div class="yt-tabs" role="tablist" aria-label="Show">
+          <button type="button" role="tab" data-act-tab="all" aria-selected="true">All</button>
+          <button type="button" role="tab" data-act-tab="comments" aria-selected="false">Comments <span>{{$act.Comments}}</span></button>
+          <button type="button" role="tab" data-act-tab="history" aria-selected="false">History <span>{{$act.History}}</span></button>
+          <button type="button" role="tab" data-act-tab="time" aria-selected="false">Time <span>{{$act.Times}}</span></button>
+        </div>
+        <button type="button" class="yt-btn yt-order" data-act-order title="Change the order of the activity">Oldest first</button>
+      </div>
+      <div class="yt-stream">
       <ol class="entries">
-        {{range $t.Log}}
-        <li class="entry {{.Kind}}{{if .DeletedAt}} deleted{{end}}" id="e{{.ID}}">
-          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <time>{{whenEn .At}}</time>
+        {{range $act.Items}}{{if eq .Kind "comment"}}{{with .Entry}}
+        <li class="entry comment yt-card{{if .DeletedAt}} deleted{{end}}" id="e{{.ID}}" data-act="comment">{{ava .Author true}}<div class="yt-evb">
+          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <time datetime="{{.At}}" title="{{.At}}">{{whenEn .At}}</time>
             {{if .EditedAt}}<span class="muted small" title="Edited {{whenEn .EditedAt}}">(edited)</span>{{end}}
-            {{if and (eq .Kind "comment") (not .DeletedAt)}}<span class="entry-actions">
+            {{if not .DeletedAt}}<span class="entry-actions">
+              <button type="button" class="link small" data-reply="{{.ID}}" data-author="{{.Author}}">Reply</button>
               {{if eq .Author $.Owner}}<button class="link small" data-comment-edit="{{.ID}}">Edit</button>{{end}}
               <button class="link small" data-comment-delete="{{.ID}}" data-author="{{.Author}}">Delete</button></span>{{end}}</div>
           {{if .DeletedAt}}<div class="entry-text muted">Comment deleted{{if .DeletedBy}} ({{.DeletedBy}}, {{whenEn .DeletedAt}}){{end}}.</div>
-          {{else}}<div class="entry-text">{{if eq .Kind "comment"}}{{md .Text}}{{else}}{{.Text}}{{end}}</div>{{end}}
-          {{if and (eq .Kind "comment") (eq .Author $.Owner) (not .DeletedAt)}}<form data-form="comment-edit" data-entry="{{.ID}}" class="comment-form" hidden>
+          {{else}}<div class="entry-text md">{{md .Text}}</div><template data-reply-text>{{.Text}}</template>{{end}}
+          {{if and (eq .Author $.Owner) (not .DeletedAt)}}<form data-form="comment-edit" data-entry="{{.ID}}" class="comment-form" hidden>
             <textarea name="text" rows="4" required aria-label="Comment text">{{.Text}}</textarea>
             <button>Save</button> <button type="button" class="link" data-comment-cancel>Cancel</button>
           </form>{{end}}
           {{if .History}}<details class="history small"><summary>history: {{len .History}}</summary><ol>
             {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}deleted by{{else}}edited by{{end}} {{.Author}}, {{whenEn .At}}; was:</span>{{if .PurgedAt}} <span class="muted">text erased by the owner {{whenEn .PurgedAt}}</span>{{else}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
           </ol>{{$live := false}}{{range .History}}{{if not .PurgedAt}}{{$live = true}}{{end}}{{end}}{{if $live}}<button class="link small bad" data-history-purge="{{.ID}}" title="Previous texts are erased from the database for good; the log keeps a note that history was erased. Backups keep them until rotation (BACKUP_KEEP days)">Erase for good</button>{{end}}</details>{{end}}
-        </li>
-        {{end}}
+        </div></li>{{end}}
+        {{else if eq .Kind "history"}}
+        <li class="entry event yt-hist" data-act="history">{{ava .Author true}}<div class="yt-evb">
+          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b>{{if gt (len .Changes) 1}} <span>{{len .Changes}} changes</span>{{end}} <time datetime="{{.At}}" title="{{.At}}">{{whenEn .At}}</time></div>
+          <ul class="yt-changes">{{range .Changes}}<li>
+            {{- if .Text}}<span class="entry-text">{{.Text}}</span>
+            {{- else if or .Old .Added}}<span class="f">{{.Field}}</span> {{if .Added}}added{{else}}changed{{end}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
+              {{- with .Old}}<details class="was-text"><summary>Previous text</summary><pre>{{.}}</pre></details>{{end}}
+            {{- else}}<span class="f">{{.Field}}:</span> {{if emptyVal .From}}<span class="muted">None</span>{{else}}<s>{{.From}}</s>{{end}} <span aria-hidden="true">→</span> {{if emptyVal .To}}<span class="muted">None</span>{{else}}<b>{{.To}}</b>{{end}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
+            {{- end}}</li>{{end}}</ul>
+        </div></li>
+        {{else}}{{with .Work}}
+        <li class="entry event yt-time" data-act="time">{{ava .Author true}}<div class="yt-evb">
+          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <span>logged <b class="spent">{{durEn .Minutes}}</b>{{if ne .Day (slice .CreatedAt 0 10)}} for {{dateEn .Day}}{{end}}</span> <time datetime="{{.CreatedAt}}" title="{{.CreatedAt}}">{{whenEn .CreatedAt}}</time></div>
+          {{with .Comment}}<div class="entry-text">{{.}}</div>{{end}}
+        </div></li>{{end}}{{end}}{{end}}
       </ol>
+      {{if not $act.Comments}}<p class="muted yt-none" data-none="comments">No comments yet.</p>{{end}}
+      {{if not $act.History}}<p class="muted yt-none" data-none="history">No changes yet.</p>{{end}}
+      {{if not $act.Times}}<p class="muted yt-none" data-none="time">No time logged. Log it in the Spent time field.</p>{{end}}
+      <form data-form="comment" class="comment-form yt-compose">
+        {{ava $.Owner false}}
+        <textarea name="text" rows="3" placeholder="Write a comment, @mention to notify… (Markdown, Ctrl+Enter to send)" required aria-label="Comment"></textarea>
+        <button>Comment</button>
+      </form>
+      </div>
     </section>
   </div>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>

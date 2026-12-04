@@ -31,11 +31,12 @@ type issuePage struct {
 	ReporterAt   string
 	LastAuthor   string // автор последней записи журнала
 	AttachMax    string
+	Activity     activity // лента: комментарии, история, время (DOSKA-56)
 }
 
 // issueData собирает страницу задачи.
 func (a *app) issueData(ctx context.Context, c common, d *TaskDetail) *issuePage {
-	p := &issuePage{common: c, T: d, AttachMax: a.attachMax()}
+	p := &issuePage{common: c, T: d, AttachMax: a.attachMax(), Activity: buildActivity(d.Log, d.Worklog)}
 	if wf, err := a.store.Workflow(ctx, d.WorkflowID); err == nil {
 		p.Workflow = wf.Name
 	}
@@ -292,6 +293,7 @@ func init() {
 		"fileKind":   fileKind,
 		"whenEn":     whenEn,
 		"dateEn":     dateEn,
+		"emptyVal":   emptyVal,
 		"agoEn":      agoEn,
 		"ava":        avatar,
 	}) {

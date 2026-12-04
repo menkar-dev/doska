@@ -149,3 +149,80 @@ func TestIssueParentCandidates(t *testing.T) {
 		t.Fatalf("у эпика выбора родителя быть не должно: %s", c)
 	}
 }
+
+// DOSKA-56: лента активности — события одной правки складываются, поля по-английски,
+// составное событие спринта со статусом разбирается на два поля, «Списано» — во
+// вкладке Time записью журнала работ, а не в истории.
+func TestIssueActivity(t *testing.T) {
+	// Разбор событий журнала.
+	got := parseEvent("Спринт: — → Sprint 4, Статус: Backlog → To Do")
+	if len(got) != 2 || got[0].Field != "Sprint" || got[0].From != "—" || got[0].To != "Sprint 4" ||
+		got[1].Field != "State" || got[1].From != "Backlog" || got[1].To != "To Do" {
+		t.Fatalf("составное событие: %+v", got)
+	}
+	if got := parseEvent("Статус: To Do → Blocked (ждём ревью)"); got[0].To != "Blocked" || got[0].Note != "ждём ревью" {
+		t.Fatalf("причина: %+v", got)
+	}
+	if got := parseEvent("Заголовок: a, Статус: b → c"); len(got) != 1 || got[0].Field != "Summary" || got[0].From != "a, Статус: b" {
+		t.Fatalf("заголовок с «, Статус: » внутри режется: %+v", got)
+	}
+	if got := parseEvent("Описание — изменено. Прежний текст:\nстарое\nвторая"); got[0].Field != "Description" || got[0].Old != "старое\nвторая" {
+		t.Fatalf("описание: %+v", got)
+	}
+	if got := parseEvent("Ссылки — добавлено"); got[0].Field != "References" || !got[0].Added {
+		t.Fatalf("ссылки: %+v", got)
+	}
+	if got := parseEvent("Связь: блокирует #3"); got[0].Text == "" {
+		t.Fatalf("незнакомое событие — как есть: %+v", got)
+	}
+
+	srv, s, _ := flowServer(t)
+	ctx := context.Background()
+	id := mk(t, s, "лента", inStrict)
+	// Одна правка, два поля — одна запись «2 changes».
+	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"title": "Лента", "priority": "P0", "author": "claude-a"}, 200)
+	must(t, errOnly(s.Comment(ctx, id, "owner", "Первый **комментарий**")))
+	must(t, errOnly(s.LogWork(ctx, id, LogWorkInput{Time: "1h 30m", Comment: "разбор", Author: "claude-a"})))
+	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"description": "новое", "author": "owner"}, 200)
+
+	d, err := s.Detail(ctx, id)
+	must(t, err)
+	a := buildActivity(d.Log, d.Worklog)
+	if a.Comments != 1 || a.Times != 1 {
+		t.Fatalf("счётчики: %d комментариев, %d времени", a.Comments, a.Times)
+	}
+	var kinds []string
+	var two *actItem
+	for i, it := range a.Items {
+		kinds = append(kinds, it.Kind)
+		for _, c := range it.Changes {
+			if strings.HasPrefix(c.Text, "Списано") {
+				t.Fatalf("«Списано» попало в историю: %+v", it)
+			}
+		}
+		if it.Kind == "history" && it.Author == "claude-a" {
+			two = &a.Items[i]
+		}
+		if i > 0 && it.At < a.Items[i-1].At {
+			t.Fatalf("лента не по времени: %v", kinds)
+		}
+	}
+	if two == nil || len(two.Changes) != 2 || two.Changes[0].Field != "Summary" || two.Changes[1].Field != "Priority" {
+		t.Fatalf("правка двух полей одной записью: %+v", two)
+	}
+
+	page := string(call(t, srv, "GET", "/t/"+itoa(id), nil, 200))
+	for _, want := range []string{
+		`data-activity data-show="all" data-order="oldest"`, `Comments <span>1</span>`, `Time <span>1</span>`,
+		`<span>2 changes</span>`, `<span class="f">Summary:</span>`, `<span class="f">Description</span> added`,
+		`data-act="time"`, `logged <b class="spent">1h 30m</b>`, `data-reply=`, `data-form="comment"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("лента на странице: нет %q", want)
+		}
+	}
+	// Порядок журнала на странице — по времени (переворота больше нет): комментарий раньше описания.
+	if strings.Index(page, "Первый <strong>комментарий</strong>") > strings.Index(page, `<span class="f">Description</span>`) {
+		t.Fatalf("лента на странице не по возрастанию времени")
+	}
+}
