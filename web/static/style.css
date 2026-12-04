@@ -278,13 +278,13 @@ p.muted:only-child { margin: var(--s2) 0; }
 .new-item { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--r-panel); padding: var(--s3); margin: 0 0 var(--s5); }
 
 /* ---------- доска ---------- */
-/* Колонки не помещаются — прокручивается страница, а не доска: полоса прокрутки
-   окна видна всегда, а у доски она оказывалась под самой длинной колонкой, за
-   краем экрана. Ширина — по числу колонок (--cols из шаблона): 212px + зазор.
-   Не max-content: дорожки 1fr тогда равняются по самому длинному заголовку. */
+/* Доска — свой контейнер прокрутки, как в Jira/YouTrack: страница вбок не
+   прокручивается никогда (шапка и фильтры во всю ширину), а доска занимает
+   остаток окна (ниже, «экран доски») — её полоса прокрутки всегда у нижнего
+   края окна, карточки листаются вниз внутри неё же, заголовки колонок липнут. */
 .board {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(212px, 1fr); gap: 10px; align-items: start;
-  padding-bottom: var(--s2); width: max(100%, calc(var(--cols, 5) * 222px - 10px));
+  padding-bottom: var(--s2); overflow: auto;
 }
 .col {
   --st-c: var(--st, var(--line));
@@ -296,6 +296,19 @@ p.muted:only-child { margin: var(--s2) 0; }
   color: color-mix(in srgb, var(--st, var(--ink)) 45%, var(--ink)); background: color-mix(in srgb, var(--st-c) 7%, transparent);
 }
 .col .count { color: var(--muted); font-weight: 500; font-size: var(--fs-xs); white-space: nowrap; }
+/* Экран доски (не телефон): body — колонка во весь экран, доска — остаток. */
+@media (min-width: 641px) {
+  body:has(#main > .board) { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  body:has(#main > .board) > .top, body:has(#main > .board) > .foot { flex: none; }
+  body:has(#main > .board) > .foot { padding-top: 2px; padding-bottom: 4px; }
+  body:has(#main > .board) > #main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; box-sizing: border-box; display: flex; flex-direction: column; padding-bottom: 0; }
+  #main:has(> .board) > * { flex: none; }
+  #main > .board { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+  #main > .board .col h2 {
+    position: sticky; top: 0; z-index: 2;
+    background: linear-gradient(color-mix(in srgb, var(--st-c) 7%, transparent), color-mix(in srgb, var(--st-c) 7%, transparent)) var(--sunk);
+  }
+}
 .col.over-wip { box-shadow: inset 0 0 0 2px var(--bad); }
 .col.over-wip .count { color: var(--bad); font-weight: 700; }
 .col.can-drop { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--st-c) 45%, transparent); }
@@ -693,7 +706,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 }
 @media (max-width: 640px) {
   main { padding: 10px; }
-  .board { width: auto; overflow-x: auto; grid-auto-columns: 86%; scroll-snap-type: x mandatory; margin: 0 -10px; padding: 0 10px 8px; scroll-padding: 0 10px; }
+  .board { overflow-x: auto; grid-auto-columns: 86%; scroll-snap-type: x mandatory; margin: 0 -10px; padding: 0 10px 8px; scroll-padding: 0 10px; }
   .col { scroll-snap-align: start; }
   .grid-form { grid-template-columns: 1fr; padding: var(--s3); }
   .backlog-link { margin-left: 0; }
