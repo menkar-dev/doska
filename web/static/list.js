@@ -24,7 +24,7 @@
     const hid = hiddenCols();
     t.dataset.view = view;
     t.dataset.dens = dens;
-    for (const c of ["id", "state", "priority", "assignee", "sp", "updated"]) t.classList.toggle("hc-" + c, hid.includes(c));
+    for (const c of ["state", "priority", "assignee", "sp", "updated"]) t.classList.toggle("hc-" + c, hid.includes(c));
     for (const b of main.querySelectorAll("[data-list-view]")) { const on = b.dataset.listView === view; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     for (const b of main.querySelectorAll("[data-list-dens]")) { const on = b.dataset.listDens === dens; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     for (const c of main.querySelectorAll("[data-list-col]")) c.checked = !hid.includes(c.dataset.listCol);

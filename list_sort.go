@@ -23,7 +23,7 @@ type listCol struct {
 }
 
 var listCols = []listCol{
-	{Key: "id", Label: "ID", Order: "key"},
+	{Key: "id", Label: "ID", Order: "key", Fixed: true}, // j/k/x ходят по ссылкам ID
 	{Key: "summary", Label: "Summary", Order: "title", Fixed: true},
 	{Key: "state", Label: "State", Order: "status"},
 	{Key: "priority", Label: "Priority", Order: "priority"},
