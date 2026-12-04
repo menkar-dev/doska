@@ -549,7 +549,7 @@ func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, 
 			ph = append(ph, "?")
 		}
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE '%, Статус: %' OR text LIKE 'Статус «%')
+	rows, err := s.db.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE 'Спринт: %, Статус: %' OR text LIKE 'Статус «%')
 		AND task_id IN (`+strings.Join(ph, ",")+`) GROUP BY task_id`, args...)
 	if err != nil {
 		return nil, err
