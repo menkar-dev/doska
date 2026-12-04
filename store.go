@@ -1734,6 +1734,11 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	if parentChanged {
 		if curParent != 0 {
+			// Снятие связи пишет событие и прежнему родителю: его проект в
+			// архиве — отказ, как у DELETE …/links (Unlink).
+			if err := linkable(tx, curParent); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(`DELETE FROM task_links WHERE kind = 'parent' AND src = ? AND dst = ?`, curParent, id); err != nil {
 				return err
 			}
