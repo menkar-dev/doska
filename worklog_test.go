@@ -161,7 +161,7 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 		}
 	}
 	page = string(call(t, srv, "GET", "/backlog", nil, 200))
-	if !strings.Contains(page, "⏲ 1/4 ч") {
+	if !strings.Contains(page, "⏲ 1/4 h") {
 		t.Fatal("бэклог: нет значка времени")
 	}
 }

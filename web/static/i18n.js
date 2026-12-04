@@ -9,5 +9,4 @@
     const s = Object.prototype.hasOwnProperty.call(cat, key) ? cat[key] : key;
     return args.length ? s.replace(/%[sd]/g, () => (i < args.length ? String(args[i++]) : "")) : s;
   };
-  document.documentElement.dataset.lang = document.documentElement.lang;
 })();

@@ -1,59 +1,59 @@
 {{define "main"}}
 <section class="bar-row">
   <form class="filters" method="get" action="/reports" data-autosubmit>
-    <select name="project" aria-label="Проект">
-      {{range .Projects}}<option value="{{.Key}}" {{if and $.Project (eq .Key $.Project.Key)}}selected{{end}}>{{.Name}}{{if .Archived}} (архив){{end}}</option>{{end}}
+    <select name="project" aria-label="{{tr "f.project"}}">
+      {{range .Projects}}<option value="{{.Key}}" {{if and $.Project (eq .Key $.Project.Key)}}selected{{end}}>{{.Name}}{{if .Archived}} {{tr "f.archive"}}{{end}}</option>{{end}}
     </select>
-    {{if .Sprints}}<select name="sprint" aria-label="Спринт для burndown">
-      {{range .Sprints}}<option value="{{.ID}}" {{if and $.Sprint (eq .ID $.Sprint.ID)}}selected{{end}}>{{.Name}}{{if eq .State "active"}} (идёт){{else if eq .State "closed"}} (закрыт){{end}}</option>{{end}}
+    {{if .Sprints}}<select name="sprint" aria-label="{{tr "rep.sprint_aria"}}">
+      {{range .Sprints}}<option value="{{.ID}}" {{if and $.Sprint (eq .ID $.Sprint.ID)}}selected{{end}}>{{.Name}}{{if eq .State "active"}} {{tr "f.running"}}{{else if eq .State "closed"}} {{tr "meta.closed"}}{{end}}</option>{{end}}
     </select>{{end}}
-    <select name="days" aria-label="Период cumulative flow">
-      {{range .DayOptions}}<option value="{{.}}" {{if eq . $.Days}}selected{{end}}>{{.}} дн.</option>{{end}}
+    <select name="days" aria-label="{{tr "rep.period_aria"}}">
+      {{range .DayOptions}}<option value="{{.}}" {{if eq . $.Days}}selected{{end}}>{{tr "rep.days" .}}</option>{{end}}
     </select>
-    <select name="unit" aria-label="Единица cumulative flow">
-      <option value="tasks" {{if eq .Unit "tasks"}}selected{{end}}>задачи</option>
+    <select name="unit" aria-label="{{tr "rep.unit_aria"}}">
+      <option value="tasks" {{if eq .Unit "tasks"}}selected{{end}}>{{tr "rep.u_tasks"}}</option>
       <option value="points" {{if eq .Unit "points"}}selected{{end}}>SP</option>
     </select>
-    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
-    <noscript><button>Показать</button></noscript>
+    <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
+    <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
 </section>
 
-{{if and (not .Project) ($.Query.Get "project")}}<p class="muted">Проекта «{{$.Query.Get "project"}}» нет — выберите другой в списке выше. Отчёты по спринтам не зависят от проекта.</p>{{end}}
+{{if and (not .Project) ($.Query.Get "project")}}<p class="muted">{{tr "rep.no_project" ($.Query.Get "project")}}</p>{{end}}
 <div class="reports">
 <article class="report">
   <h2>Burndown{{with .Sprint}} · {{.Name}}{{end}}</h2>
-  {{with .Sprint}}<p class="muted small">{{date .StartDate}} — {{date .EndDate}} · сделано {{.DonePoints}} из {{.Points}} SP{{with .Committed}} · обещано на старте {{num .}} SP{{end}}</p>{{end}}
-  {{if .Sprint}}{{.Burn}}<p class="legend small"><span class="k remaining"></span> осталось <span class="k scope"></span> объём <span class="k ideal"></span> идеально</p>
-  {{else}}<p class="muted small">Спринтов нет — заведите на странице <a href="/sprints">«Спринты»</a>.</p>{{end}}
+  {{with .Sprint}}<p class="muted small">{{date .StartDate}} — {{date .EndDate}} · {{tr "rep.burn_stats" .DonePoints .Points}}{{with .Committed}} · {{tr "rep.burn_committed" (num .)}}{{end}}</p>{{end}}
+  {{if .Sprint}}{{.Burn}}<p class="legend small"><span class="k remaining"></span> {{tr "rep.remaining"}} <span class="k scope"></span> {{tr "rep.scope"}} <span class="k ideal"></span> {{tr "rep.ideal"}}</p>
+  {{else}}<p class="muted small">{{tr "rep.no_sprints"}} <a href="/sprints">{{tr "rep.sprints_page"}}</a>.</p>{{end}}
 </article>
 
 <article class="report">
   <h2>Velocity</h2>
   {{.VelChart}}
-  {{with .Velocity}}{{if .Sprints}}<p class="legend small"><span class="k committed"></span> обещано <span class="k done"></span> сделано · в среднем {{printf "%.1f" .Average}} SP за спринт (последние {{len .Sprints}})</p>{{end}}{{end}}
+  {{with .Velocity}}{{if .Sprints}}<p class="legend small"><span class="k committed"></span> {{tr "rep.committed"}} <span class="k done"></span> {{tr "rep.done"}} · {{tr "rep.avg" (printf "%.1f" .Average) (len .Sprints)}}</p>{{end}}{{end}}
 </article>
 
 {{if .Project}}<article class="report">
   <h2>Cumulative flow</h2>
   {{.FlowChart}}
-  <p class="legend small">{{range .FlowCats}}<span class="k c-{{.Key}}"></span> {{.Label}} {{end}}{{if .FlowApprox}}· штриховка — дни до учёта, восстановлены приблизительно{{end}}</p>
+  <p class="legend small">{{range .FlowCats}}<span class="k c-{{.Key}}"></span> {{.Label}} {{end}}{{if .FlowApprox}}· {{tr "rep.flow_approx"}}{{end}}</p>
 </article>
 
 <article class="report">
-  <h2>Релизы</h2>
-  {{if not .Releases}}<p class="muted small">Релизов нет — заведите на странице <a href="/releases?project={{.Project.Key}}">«Релизы»</a>.</p>{{end}}
+  <h2>{{tr "rep.releases"}}</h2>
+  {{if not .Releases}}<p class="muted small">{{tr "rep.no_releases"}} <a href="/releases?project={{.Project.Key}}">{{tr "rep.releases_page"}}</a>.</p>{{end}}
   <ul class="rel-progress">
   {{range .Releases}}
     <li>
       <a href="/releases?project={{.Version.Project}}">{{.Version.Name}}</a>
-      {{if eq .Version.Status "released"}}<span class="chip">выпущен {{when .Version.ReleasedAt}}</span>{{else if .Overdue}}<span class="chip bad">просрочен: {{date .Version.ReleaseDate}}</span>{{else if .Version.ReleaseDate}}<span class="chip">к {{date .Version.ReleaseDate}}</span>{{end}}
-      <span class="muted small">{{.Version.Done}}/{{.Version.Tasks}} задач · {{.Version.DonePoints}}/{{.Version.Points}} SP{{if .Version.Unestimated}} · без оценки {{.Version.Unestimated}}{{end}}</span>
+      {{if eq .Version.Status "released"}}<span class="chip">{{tr "rep.released_at" (when .Version.ReleasedAt)}}</span>{{else if .Overdue}}<span class="chip bad">{{tr "dash.rel_overdue" (date .Version.ReleaseDate)}}</span>{{else if .Version.ReleaseDate}}<span class="chip">{{tr "dash.rel_by" (date .Version.ReleaseDate)}}</span>{{end}}
+      <span class="muted small">{{tr "rep.rel_issues" .Version.Done .Version.Tasks .Version.DonePoints .Version.Points}}{{if .Version.Unestimated}} · {{tr "rep.unest" .Version.Unestimated}}{{end}}</span>
       {{relbar .}}
     </li>
   {{end}}
   </ul>
 </article>
-{{else}}<article class="report"><h2>Cumulative flow и релизы</h2><p class="muted small">Выберите проект: поток и релизы считаются по проекту.</p></article>{{end}}
+{{else}}<article class="report"><h2>{{tr "rep.flow_and_rel"}}</h2><p class="muted small">{{tr "rep.pick_project"}}</p></article>{{end}}
 </div>
 {{end}}

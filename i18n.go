@@ -71,14 +71,32 @@ func tr(lang, key string, args ...any) string {
 	return fmt.Sprintf(s, args...)
 }
 
+// jsAlways — группы ключей, нужные каждой странице: общий app.js и клавиши (keys.js).
+var jsAlways = []string{"js.app.", "js.keys.", "js.go.", "js.help."}
+
+// jsGroups — префиксы ключей страницы: общие плюс по одному на подключённый скрипт
+// («/static/plan.js» — js.plan.). Так страница не тащит в data-i18n сообщения чужих экранов.
+func jsGroups(scripts []string) []string {
+	out := append([]string(nil), jsAlways...)
+	for _, s := range scripts {
+		name := strings.TrimSuffix(s[strings.LastIndex(s, "/")+1:], ".js")
+		out = append(out, jsPrefix+name+".")
+	}
+	return out
+}
+
 // jsMessages — ключи js.* выбранного языка (с откатом на английский) одним
 // JSON-ом для data-атрибута страницы: скрипты читают его, inline-кода нет.
-func jsMessages(lang string) string {
+func jsMessages(lang string, scripts []string) string {
+	groups := jsGroups(scripts)
 	m := map[string]string{}
 	for _, l := range []string{defaultLng, lang} {
 		for k, v := range catalogs[l] {
-			if strings.HasPrefix(k, jsPrefix) {
-				m[k] = v
+			for _, g := range groups {
+				if strings.HasPrefix(k, g) {
+					m[k] = v
+					break
+				}
 			}
 		}
 	}
@@ -101,7 +119,7 @@ func (c common) OtherLang() string {
 func (c common) OtherLangUpper() string { return strings.ToUpper(c.OtherLang()) }
 
 // JSON — каталог для скриптов (см. jsMessages).
-func (c common) JSON() string { return jsMessages(c.Lang) }
+func (c common) JSON() string { return jsMessages(c.Lang, c.Scripts) }
 
 // Date — календарная дата (ГГГГ-ММ-ДД) в формате языка: «Jan 2, 2006» / «02.01.2006».
 func (c common) Date(d string) string {
@@ -135,8 +153,13 @@ func formatStamp(lang string, t time.Time) string {
 	return t.Format("2006-01-02 15:04")
 }
 
-// pageTitle — заголовок страницы: ключ каталога или готовая строка.
-func (c common) PageTitle() string { return tr(c.Lang, c.Title) }
+// PageTitle — заголовок страницы: готовая строка Title (с именем проекта, задачи), иначе сообщение по TitleKey.
+func (c common) PageTitle() string {
+	if c.Title != "" {
+		return c.Title
+	}
+	return tr(c.Lang, c.TitleKey)
+}
 
 // routesLang — POST /lang: запомнить язык в куке и вернуться на страницу.
 // Открыт без токена: переключатель нужен и на странице входа.
@@ -145,7 +168,7 @@ func routesLang(mux *http.ServeMux, secure func(*http.Request) bool) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 		if l := r.PostFormValue("lang"); validLang(l) {
 			http.SetCookie(w, &http.Cookie{Name: langCookie, Value: l, Path: "/",
-				MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+				MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, Secure: secure(r), HttpOnly: true})
 		}
 		http.Redirect(w, r, safeNext(r.PostFormValue("next")), http.StatusSeeOther)
 	})

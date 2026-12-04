@@ -197,7 +197,7 @@ func TestReportsOverRESTMCPAndUI(t *testing.T) {
 	}
 
 	page := string(call(t, srv, "GET", "/reports?project=infra", nil, 200))
-	for _, want := range []string{`class="burndown"`, `class="chart cfd"`, "Velocity появится", "&lt;script&gt;x&lt;/script&gt;", "&lt;i&gt;v&lt;/i&gt;", `class="relbar"`} {
+	for _, want := range []string{`class="burndown"`, `class="chart cfd"`, "Velocity appears", "&lt;script&gt;x&lt;/script&gt;", "&lt;i&gt;v&lt;/i&gt;", `class="relbar"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("страница отчётов без %q", want)
 		}
@@ -206,7 +206,7 @@ func TestReportsOverRESTMCPAndUI(t *testing.T) {
 		t.Fatal("страница отчётов не экранирует имена")
 	}
 	call(t, srv, "GET", "/reports?project=infra&days=abc", nil, 400)
-	if p := string(call(t, srv, "GET", "/reports?project=nope", nil, 200)); !strings.Contains(p, "Проекта «nope» нет") {
+	if p := string(call(t, srv, "GET", "/reports?project=nope", nil, 200)); !strings.Contains(p, `There is no project &#34;nope&#34;`) {
 		t.Fatal("неизвестный проект")
 	}
 }

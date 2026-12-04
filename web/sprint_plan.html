@@ -2,88 +2,88 @@
 
 {{define "main"}}
 <section class="yt-bhead sp-head">
-  <h1>Sprint planning</h1>
-  <span class="muted small">One sprint for all projects</span>
+  <h1>{{tr "pl.title"}}</h1>
+  <span class="muted small">{{tr "pl.one"}}</span>
   <div class="yt-tools">
-    {{if .Tabs}}<nav class="yt-seg" aria-label="Sprint">
-      {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{.State}}</a>{{end}}
+    {{if .Tabs}}<nav class="yt-seg" aria-label="{{tr "pl.sprint"}}">
+      {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{trk "pl.state." .State}}</a>{{end}}
     </nav>{{end}}
-    <button type="button" class="yt-btn" data-plan-new title="Plan a new empty sprint named «Sprint N»">+ New sprint</button>
-    <a class="yt-btn" href="/sprints" title="Edit, start and complete sprints">Sprints</a>
+    <button type="button" class="yt-btn" data-plan-new title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
+    <a class="yt-btn" href="/sprints" title="{{tr "pl.sprints_hint"}}">{{tr "pl.sprints"}}</a>
   </div>
 </section>
 
 <div class="sp-grid" data-plan data-sprint-id="{{with .Sel}}{{.ID}}{{end}}" data-sprint-name="{{with .Sel}}{{.Name}}{{end}}">
-<section class="sp-panel" aria-label="Backlog" data-plan-side="backlog">
+<section class="sp-panel" aria-label="{{tr "pl.backlog"}}" data-plan-side="backlog">
   <header>
-    <h2>Backlog <span>{{.BacklogTotal}} issues · {{.BacklogSP}} SP{{if .BacklogNoEst}} · {{.BacklogNoEst}} no est.{{end}} · ranked</span></h2>
+    <h2>{{tr "pl.backlog"}} <span>{{tr "pl.bl_stats" .BacklogTotal .BacklogSP}}{{if .BacklogNoEst}}{{tr "pl.no_est_n" .BacklogNoEst}}{{end}}{{tr "pl.ranked"}}</span></h2>
     <form class="filters" method="get" action="/sprints/plan" data-autosubmit>
       {{with .Sel}}<input type="hidden" name="sprint" value="{{.ID}}">{{end}}
-      <select name="project" aria-label="Project filter" title="Show the backlog of one project">
-        <option value="">All projects</option>
+      <select name="project" aria-label="{{tr "pl.proj_filter"}}" title="{{tr "pl.proj_filter_hint"}}">
+        <option value="">{{tr "pl.all_projects"}}</option>
         {{range .Projects}}<option value="{{.Key}}" {{if eq .Key $.Project}}selected{{end}}>{{.Name}}</option>{{end}}
       </select>
-      <noscript><button>Show</button></noscript>
+      <noscript><button>{{tr "pl.show"}}</button></noscript>
     </form>
   </header>
   <ol class="sp-list" data-plan-list="backlog">
   {{range $i, $t := .Backlog}}
     <li class="sp-row" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}" draggable="true">
-      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="Select {{$t.Handle}} {{$t.Title}}">
-      <span class="grip" aria-hidden="true" title="Drag to the sprint, or onto another row to re-rank">⋮⋮</span>
+      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}">
+      <span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}">⋮⋮</span>
       {{template "tid" $t}}
       <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
-      <span class="prio p{{$t.Priority}}" title="Priority">{{$t.PriorityLabel}}</span>
-      {{if $t.Points}}<span class="sp" title="Story points">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="No estimate">no est.</span>{{end}}
-      <span class="acts">{{if $.Sel}}<button type="button" class="add" data-plan-add="{{$t.ID}}" title="Add {{$t.Handle}} to {{$.Sel.Name}} (a)">→ {{$.Sel.Name}}</button><button type="button" class="more" data-sprint-pick="plan" data-plan-of="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="Add {{$t.Handle}} to sprint… (Shift+A)" aria-label="Add {{$t.Handle}} to sprint…">▾</button>{{end}}</span>
+      <span class="prio p{{$t.Priority}}" title="{{tr "pl.prio"}}">{{$t.PriorityLabel}}</span>
+      {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
+      <span class="acts">{{if $.Sel}}<button type="button" class="add" data-plan-add="{{$t.ID}}" title="{{tr "pl.add_hint" $t.Handle $.Sel.Name}}">→ {{$.Sel.Name}}</button><button type="button" class="more" data-sprint-pick="plan" data-plan-of="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="{{tr "pl.add_sprint_hint" $t.Handle}}" aria-label="{{tr "pl.add_sprint_aria" $t.Handle}}">▾</button>{{end}}</span>
     </li>
-  {{else}}<li class="empty">The backlog is empty.</li>{{end}}
+  {{else}}<li class="empty">{{tr "pl.bl_empty"}}</li>{{end}}
   </ol>
-  {{if gt .BacklogTotal (len .Backlog)}}<p class="sp-more">Showing {{len .Backlog}} of {{.BacklogTotal}} · <a href="/sprints/plan?all=1{{with .Sel}}&sprint={{.ID}}{{end}}{{template "plan-qs" $}}">Show all</a></p>{{end}}
+  {{if gt .BacklogTotal (len .Backlog)}}<p class="sp-more">{{tr "pl.showing" (len .Backlog) .BacklogTotal}} · <a href="/sprints/plan?all=1{{with .Sel}}&sprint={{.ID}}{{end}}{{template "plan-qs" $}}">{{tr "pl.show_all"}}</a></p>{{end}}
 </section>
 
 {{with .Sel}}
 <section class="sp-panel sp-cur" aria-label="{{.Name}}" data-plan-side="sprint" data-plan-points="{{.Points}}">
   <header>
-    <h2>{{.Name}} <span>{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{else}}no dates{{end}}{{with .DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{neg $d}} days overdue{{else}}{{$d}} days left{{end}}{{end}} · {{.State}}</span></h2>
-    <p class="goal">{{if .Goal}}Goal: {{.Goal}}{{else}}<span class="muted">No goal set</span>{{end}}</p>
-    <div class="cap" aria-label="Capacity" data-cap-box data-done="{{$.Cap.Done}}" data-open="{{$.Cap.Open}}" data-cap="{{with $.Cap.Capacity}}{{.}}{{end}}" data-vel="{{if $.Cap.Velocity}}{{$.Cap.Velocity}}{{end}}">
-      <div class="cap-bar"><i class="done" style="width:{{$.Cap.DonePct}}%"></i><i class="rest" style="width:{{$.Cap.OpenPct}}%"></i><i class="add" hidden></i>{{if $.Cap.Velocity}}<b class="vel" style="left:{{$.Cap.VelPct}}%" title="Velocity: {{$.Cap.Velocity}} SP"></b>{{end}}{{if $.Cap.Capacity}}<b class="lim" style="left:{{$.Cap.LimPct}}%" title="Capacity: {{$.Cap.Capacity}} SP"></b>{{end}}</div>
-      <div class="cap-legend"><span><i class="k done"></i>Done {{$.Cap.Done}}</span><span><i class="k rest"></i>Open {{$.Cap.Open}}</span><span class="cap-sel" hidden><i class="k add"></i>Selected <b data-cap-add></b></span>{{if $.Cap.Velocity}}<span><i class="k vel"></i>Velocity {{$.Cap.Velocity}} <span class="muted">({{range $i, $h := $.Cap.History}}{{if $i}}, {{end}}{{$h}}{{end}})</span></span>{{end}}{{if $.Cap.Capacity}}<span><i class="k lim"></i>Capacity {{$.Cap.Capacity}}</span>{{end}}</div>
-      <p class="cap-warn" data-cap-warn{{if not .Over}} hidden{{end}}>{{if .Over}}{{.Points}} / {{num .Capacity}} SP: {{sub .Points (num .Capacity)}} over capacity.{{end}}</p>
+    <h2>{{.Name}} <span>{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{else}}{{tr "pl.no_dates"}}{{end}}{{with .DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{tr "pl.overdue" (neg $d)}}{{else}}{{tr "pl.left" $d}}{{end}}{{end}} · {{trk "pl.state." .State}}</span></h2>
+    <p class="goal">{{if .Goal}}{{tr "pl.goal" .Goal}}{{else}}<span class="muted">{{tr "pl.no_goal"}}</span>{{end}}</p>
+    <div class="cap" aria-label="{{tr "pl.cap"}}" data-cap-box data-done="{{$.Cap.Done}}" data-open="{{$.Cap.Open}}" data-cap="{{with $.Cap.Capacity}}{{.}}{{end}}" data-vel="{{if $.Cap.Velocity}}{{$.Cap.Velocity}}{{end}}">
+      <div class="cap-bar"><i class="done" style="width:{{$.Cap.DonePct}}%"></i><i class="rest" style="width:{{$.Cap.OpenPct}}%"></i><i class="add" hidden></i>{{if $.Cap.Velocity}}<b class="vel" style="left:{{$.Cap.VelPct}}%" title="{{tr "pl.velocity" (printf "%g" $.Cap.Velocity)}}"></b>{{end}}{{if $.Cap.Capacity}}<b class="lim" style="left:{{$.Cap.LimPct}}%" title="{{tr "pl.capacity_hint" (num $.Cap.Capacity)}}"></b>{{end}}</div>
+      <div class="cap-legend"><span><i class="k done"></i>{{tr "pl.done" $.Cap.Done}}</span><span><i class="k rest"></i>{{tr "pl.open" $.Cap.Open}}</span><span class="cap-sel" hidden><i class="k add"></i>{{tr "pl.selected"}} <b data-cap-add></b></span>{{if $.Cap.Velocity}}<span><i class="k vel"></i>{{tr "pl.velocity_l" (printf "%g" $.Cap.Velocity)}} <span class="muted">({{range $i, $h := $.Cap.History}}{{if $i}}, {{end}}{{$h}}{{end}})</span></span>{{end}}{{if $.Cap.Capacity}}<span><i class="k lim"></i>{{tr "pl.capacity_l" (num $.Cap.Capacity)}}</span>{{end}}</div>
+      <p class="cap-warn" data-cap-warn{{if not .Over}} hidden{{end}}>{{if .Over}}{{tr "pl.over" .Points (num .Capacity) (sub .Points (num .Capacity))}}{{end}}</p>
     </div>
   </header>
-  <div class="sp-drop" data-plan-drop hidden>Drop here to add to {{.Name}} · Backlog → To Do</div>
+  <div class="sp-drop" data-plan-drop hidden>{{tr "pl.drop" .Name}}</div>
   <ol class="sp-list" data-plan-list="sprint">
   {{range $.Rows}}{{$t := .T}}
     <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}"{{if not .NoLeave}} draggable="true"{{end}}>
-      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="Select {{$t.Handle}} {{$t.Title}}"{{if .NoLeave}} disabled{{end}}>
+      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"{{if .NoLeave}} disabled{{end}}>
       {{template "tid" $t}}
       <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
       {{template "status-pill" $t}}
-      {{if $t.Assignee}}<span class="yt-ava{{if isAgent $t.Assignee}} agent{{end}}" title="{{$t.Assignee}}{{if isAgent $t.Assignee}} (agent){{end}}">{{initials $t.Assignee}}</span>{{else}}<span class="yt-ava" title="Unassigned">–</span>{{end}}
-      {{if $t.Points}}<span class="sp" title="Story points">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="No estimate">no est.</span>{{end}}
-      <span class="acts"><button type="button" class="rm" data-plan-remove="{{$t.ID}}"{{if .NoLeave}} disabled aria-disabled="true" title="{{.Why}}"{{else}} title="Remove {{$t.Handle}} from the sprint: back to Backlog (Delete)"{{end}} aria-label="Remove {{$t.Handle}} from {{$.Sel.Name}}">↩ Backlog</button></span>
+      {{if $t.Assignee}}<span class="yt-ava{{if isAgent $t.Assignee}} agent{{end}}" title="{{$t.Assignee}}{{if isAgent $t.Assignee}}{{tr "pl.agent"}}{{end}}">{{initials $t.Assignee}}</span>{{else}}<span class="yt-ava" title="{{tr "pl.unassigned"}}">–</span>{{end}}
+      {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
+      <span class="acts"><button type="button" class="rm" data-plan-remove="{{$t.ID}}"{{if .NoLeave}} disabled aria-disabled="true" title="{{.Why}}"{{else}} title="{{tr "pl.rm_hint" $t.Handle}}"{{end}} aria-label="{{tr "pl.rm_aria" $t.Handle $.Sel.Name}}">{{tr "pl.rm"}}</button></span>
     </li>
-  {{else}}<li class="empty">Nothing in the sprint yet: add tasks from the backlog.</li>{{end}}
+  {{else}}<li class="empty">{{tr "pl.sprint_empty"}}</li>{{end}}
   </ol>
-  <p class="sp-rule">Joining a sprint moves Backlog → To Do; leaving it moves To Do → Backlog. Started work leaves the sprint only through To Do. Done stays with the sprint when it closes.</p>
+  <p class="sp-rule">{{tr "pl.rule"}}</p>
 </section>
 {{else}}
-<section class="sp-panel" aria-label="No sprint">
-  <header><h2>No open sprint</h2></header>
-  <p class="sp-rule">Plan a sprint first: «+ New sprint» above creates an empty one.</p>
+<section class="sp-panel" aria-label="{{tr "pl.no_sprint"}}">
+  <header><h2>{{tr "pl.no_open"}}</h2></header>
+  <p class="sp-rule">{{tr "pl.plan_first"}}</p>
 </section>
 {{end}}
 </div>
 
 <div class="yt-selbar" data-plan-bar role="status" hidden>
   <b data-plan-count></b>
-  {{if .Sel}}<button type="button" class="yt-btn" data-plan-bulk-add data-side="backlog">Add to {{.Sel.Name}} <span class="yt-kbd">A</span></button>
-  <button type="button" class="yt-btn" data-sprint-pick="plan-bulk" data-side="backlog" aria-haspopup="listbox" aria-expanded="false">Add to sprint… <span class="yt-kbd">Shift A</span></button>
-  <button type="button" class="yt-btn" data-plan-bulk-remove data-side="sprint">Remove from sprint <span class="yt-kbd">Del</span></button>{{end}}
-  <button type="button" class="yt-btn" data-plan-clear>Clear <span class="yt-kbd">Esc</span></button>
+  {{if .Sel}}<button type="button" class="yt-btn" data-plan-bulk-add data-side="backlog">{{tr "pl.add_to" .Sel.Name}} <span class="yt-kbd">A</span></button>
+  <button type="button" class="yt-btn" data-sprint-pick="plan-bulk" data-side="backlog" aria-haspopup="listbox" aria-expanded="false">{{tr "pl.add_to_sprint"}} <span class="yt-kbd">Shift A</span></button>
+  <button type="button" class="yt-btn" data-plan-bulk-remove data-side="sprint">{{tr "pl.remove"}} <span class="yt-kbd">Del</span></button>{{end}}
+  <button type="button" class="yt-btn" data-plan-clear>{{tr "brd.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>
 {{end}}

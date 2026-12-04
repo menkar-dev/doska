@@ -169,8 +169,24 @@ func storeFuncs(st *Store) template.FuncMap {
 	}
 }
 
-func loadPages(st *Store) (*pages, error) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).ParseFS(webFS, "web/layout.html")
+// loadPages — наборы шаблонов по одному на язык: функции языка замкнуты в наборе.
+func loadPages(st *Store) (map[string]*pages, error) {
+	out := map[string]*pages{}
+	for _, l := range langs {
+		p, err := loadPagesLang(st, l)
+		if err != nil {
+			return nil, err
+		}
+		out[l] = p
+	}
+	return out, nil
+}
+
+// pg — набор шаблонов на языке запроса.
+func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
+
+func loadPagesLang(st *Store, lang string) (*pages, error) {
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang)).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +280,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 		}
 		c.Title = c.Tr("title.roadmap") + " · " + want
 	}
-	a.render(w, a.pages.roadmap, struct {
+	a.render(w, a.pg(r).roadmap, struct {
 		common
 		RM *Roadmap
 	}{c, rm})
@@ -285,7 +301,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	if more && len(items) > 0 {
 		next = items[len(items)-1].ID
 	}
-	a.render(w, a.pages.activity, struct {
+	a.render(w, a.pg(r).activity, struct {
 		common
 		Items []*Activity
 		Next  int64
@@ -301,7 +317,7 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := a.common(r, "inbox", "title.inbox")
-	a.render(w, a.pages.inbox, struct {
+	a.render(w, a.pg(r).inbox, struct {
 		common
 		Items []*Notification
 		All   bool
@@ -319,7 +335,7 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 	if d.Who != owner {
 		c.Title = c.Tr("title.dashboard") + " · " + d.Who
 	}
-	a.render(w, a.pages.dashboard, struct {
+	a.render(w, a.pg(r).dashboard, struct {
 		common
 		Dash *Dashboard
 	}{c, d})
@@ -333,10 +349,10 @@ func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, err)
 		return
 	}
-	a.render(w, a.pages.status, struct {
+	a.render(w, a.pg(r).status, struct {
 		common
 		R *StatusReport
-	}{a.common(r, "status", "Status"), rep})
+	}{a.common(r, "status", "title.status"), rep})
 }
 
 // pageReports — отчёты проекта: burndown выбранного спринта (по умолчанию
@@ -386,7 +402,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		Releases   []ReleaseProgress
 	}{common: c, Project: proj, Days: days, DayOptions: []int{14, 30, 90, 180}, Unit: unit}
 	for _, k := range flowCats {
-		data.FlowCats = append([]struct{ Key, Label string }{{k, flowLabel(k)}}, data.FlowCats...)
+		data.FlowCats = append([]struct{ Key, Label string }{{k, flowLabelLang(c.Lang, k)}}, data.FlowCats...)
 	}
 	if proj != nil {
 		data.Title = c.Tr("title.reports") + " · " + proj.Name
@@ -418,20 +434,20 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, err)
 			return
 		}
-		data.Burn = burndownSVG(bd)
+		data.Burn = burndownSVGLang(c.Lang, bd)
 	}
 	if data.Velocity, err = a.store.Velocity(ctx, 8); err != nil {
 		uiErr(w, err)
 		return
 	}
-	data.VelChart = velocitySVG(data.Velocity)
+	data.VelChart = velocitySVGLang(c.Lang, data.Velocity)
 	if proj != nil {
 		flow, err := a.store.Flow(ctx, proj.Key, days, unit)
 		if err != nil {
 			uiErr(w, err)
 			return
 		}
-		data.FlowChart = flowSVG(flow)
+		data.FlowChart = flowSVGLang(c.Lang, flow)
 		for _, d := range flow.Days {
 			data.FlowApprox = data.FlowApprox || d.Approx
 		}
@@ -452,14 +468,14 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			data.Releases = append([]ReleaseProgress{all[i]}, data.Releases...)
 		}
 	}
-	a.render(w, a.pages.reports, data)
+	a.render(w, a.pg(r).reports, data)
 }
 
 // pageSearch — запрос JQL, результаты, сохранение и сохранённые фильтры.
 // Ошибка запроса — на странице (позиция и что ожидалось), а не 400.
 func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	c := a.common(r, "search", "Search")
+	c := a.common(r, "search", "title.search")
 	c.Scripts = []string{"/static/list.js"}
 	q := r.URL.Query()
 	data := struct {
@@ -471,7 +487,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		FieldNames, OrderNames string
 		Bulk                   []bulkOption
 		Heads                  []listHead
-	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames, Bulk: englishBulk(a.bulkOptions(ctx, ""))}
+	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
 	var err error
 	if data.Filters, err = a.store.Filters(ctx); err != nil {
 		uiErr(w, err)
@@ -484,7 +500,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			data.Result, data.Filter, data.JQL = res, res.Filter, res.JQL
 			data.Heads = listHeads(res.JQL, c.ShowArchived)
 			if res.Filter != nil {
-				data.Title = "Filter «" + res.Filter.Name + "»"
+				data.Title = c.Tr("title.filter", res.Filter.Name)
 			}
 		case errCode(err) == http.StatusInternalServerError:
 			uiErr(w, err)
@@ -493,13 +509,14 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			data.Err = err.Error()
 		}
 	}
-	a.render(w, a.pages.search, data)
+	a.render(w, a.pg(r).search, data)
 }
 
 // common — то, что нужно каждой странице: навигация и словари для фильтров.
 type common struct {
 	Nav          string
-	Title        string
+	Title        string // готовый заголовок страницы; пусто — берётся TitleKey
+	TitleKey     string // ключ каталога заголовка
 	Query        url.Values
 	Projects     []*Project // для фильтров и выбора: без архивных, если их не показывают
 	Labels       []*Label
@@ -536,7 +553,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		versions, _ = a.store.Versions(r.Context(), p, true)
 	}
 	sprints, _ := a.store.Sprints(r.Context(), false)
-	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
+	return common{Nav: nav, TitleKey: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
 }
@@ -780,7 +797,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
 	c.Scripts = []string{"/static/board.js"}
-	a.render(w, a.pages.board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
+	a.render(w, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
 		len(backlog), f.IncludeArchived, sprint, sprintNote, projName})
 }
 
@@ -796,7 +813,7 @@ type bulkOption struct{ Value, Label string }
 
 // bulkOptions — пакетная смена статуса: в проекте — статусы его процесса; во
 // всех — категории (каждой задаче — первый разрешённый статус категории).
-func (a *app) bulkOptions(ctx context.Context, project string) []bulkOption {
+func (a *app) bulkOptions(ctx context.Context, project, lang string) []bulkOption {
 	var bulk []bulkOption
 	if project != "" {
 		if wf, err := a.store.WorkflowOf(ctx, project); err == nil {
@@ -807,7 +824,7 @@ func (a *app) bulkOptions(ctx context.Context, project string) []bulkOption {
 		}
 	}
 	for _, c := range categories {
-		bulk = append(bulk, bulkOption{"category:" + c.Key, c.Label + " (по категории)"})
+		bulk = append(bulk, bulkOption{"category:" + c.Key, tr(lang, "cat."+c.Key) + " " + tr(lang, "bulk.by_category")})
 	}
 	return bulk
 }
@@ -847,8 +864,8 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 			pts += *t.Points
 		}
 	}
-	bulk := a.bulkOptions(r.Context(), f.Project)
-	a.render(w, a.pages.backlog, struct {
+	bulk := a.bulkOptions(r.Context(), f.Project, langOf(r))
+	a.render(w, a.pg(r).backlog, struct {
 		common
 		Tasks     []*Task
 		Summary   *Summary
@@ -909,7 +926,8 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *TaskDetail) 
 		_, lerr := sprintMoveStatus(wf, &d.Task, nil)
 		d.Task.NoLeave = lerr != nil && !isClosed(d.Category)
 	}
-	c := a.common(r, "task", d.Handle()+" "+d.Title)
+	c := a.common(r, "task", "")
+	c.Title = d.Handle() + " " + d.Title
 	c.Scripts = []string{"/static/issue.js"}
 	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).
 	open, _ := a.store.Projects(r.Context(), false)
@@ -927,15 +945,15 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *TaskDetail) 
 	}
 
 	// Журнал — по порядку записи, как в API; порядок ленты выбирает читатель (DOSKA-56).
-	a.render(w, a.pages.task, a.issueData(r.Context(), c, d))
+	a.render(w, a.pg(r).task, a.issueData(r.Context(), c, d))
 }
 
 // attachMax — предел файла для подсказки на странице задачи.
-func (a *app) attachMax() string {
+func (a *app) attachMax() int64 {
 	if a.store.Files == nil {
-		return "— вложения выключены —"
+		return 0
 	}
-	return humanSize(a.store.Files.Max)
+	return a.store.Files.Max
 }
 
 // relRow — релиз на странице релизов: прогресс, задачи и куда можно унести хвост.
@@ -988,7 +1006,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, row)
 		}
 	}
-	a.render(w, a.pages.releases, struct {
+	a.render(w, a.pg(r).releases, struct {
 		common
 		Project *Project
 		Rows    []relRow
@@ -1048,7 +1066,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 					uiErr(w, err)
 					return
 				}
-				b.Chart = burndownSVG(days)
+				b.Chart = burndownSVGLang(langOf(r), days)
 				data.Active = b
 			} else {
 				data.Planned = append(data.Planned, b)
@@ -1065,7 +1083,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	a.render(w, a.pages.sprints, data)
+	a.render(w, a.pg(r).sprints, data)
 }
 
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
@@ -1098,7 +1116,7 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	c := a.common(r, "settings", "title.projects")
 	c.Scripts = []string{"/static/settings.js"}
-	a.render(w, a.pages.settings, struct {
+	a.render(w, a.pg(r).settings, struct {
 		common
 		AllProjects []*Project
 		Workflows   []*Workflow

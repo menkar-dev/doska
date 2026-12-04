@@ -3,7 +3,8 @@
 // своего состояния у страницы нет, поэтому и рассинхрона нет.
 (function () {
   "use strict";
-  const OWNER = document.body.dataset.owner || "владелец";
+  const T = window.t; // сообщения каталога (i18n.js); имя t в замыканиях занято задачей
+  const OWNER = document.body.dataset.owner || "";
   const main = document.getElementById("main");
   const toast = document.getElementById("toast");
   let dragging = null;
@@ -24,7 +25,7 @@
     const r = await fetch(url, opt);
     if (r.status === 401) { // cookie истекла или токен сменили — на вход и обратно сюда
       location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
-      throw new Error("нужен вход");
+      throw new Error(T("js.app.login_needed"));
     }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -139,7 +140,7 @@
     return send(body).catch((e) => {
       const miss = e.data && e.data.unknown_labels;
       if (!miss || !miss.length) throw e;
-      if (!confirm("Таких меток ещё нет: " + miss.join(", ") + ". Завести их?")) throw e;
+      if (!confirm(T("js.app.new_labels", miss.join(", ")))) throw e;
       return send(Object.assign({}, body, { create_labels: true }));
     });
   }
@@ -243,8 +244,8 @@
       b = document.createElement("button");
       b.type = "button";
       b.id = "stale";
-      b.textContent = "Page is not auto-refreshing: unsaved input. Refresh";
-      b.title = "Unsaved input is kept on refresh";
+      b.textContent = T("js.app.stale");
+      b.title = T("js.app.stale_hint");
       b.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:11;font-size:13px;padding:6px 12px;border-radius:6px;" +
         "background:#fff3bf;color:#5c3c00;border:1px solid #f08c00;cursor:pointer";
       b.addEventListener("click", () => refresh());
@@ -335,24 +336,24 @@
     const ren = e.target.closest("button[data-sprint-rename]");
     if (ren) {
       e.preventDefault();
-      const name = prompt("Имя спринта", ren.dataset.name);
+      const name = prompt(T("js.app.sprint_name"), ren.dataset.name);
       if (name === null || !name.trim() || name.trim() === ren.dataset.name) return;
-      run(api("PATCH", "/api/sprints/" + ren.dataset.sprintRename, { name: name.trim(), author: OWNER }), "Спринт переименован");
+      run(api("PATCH", "/api/sprints/" + ren.dataset.sprintRename, { name: name.trim(), author: OWNER }), T("js.app.sprint_renamed"));
       return;
     }
     const purge = e.target.closest("button[data-history-purge]");
     if (purge) {
       e.preventDefault();
-      if (!confirm("Стереть прежние тексты комментария навсегда? Вернуть их будет нельзя — ни отсюда, ни из истории. В резервных копиях они останутся, пока те не уйдут по ротации.")) return;
-      run(api("DELETE", "/api/comments/" + purge.dataset.historyPurge + "/history"), "История стёрта");
+      if (!confirm(T("js.app.purge_confirm"))) return;
+      run(api("DELETE", "/api/comments/" + purge.dataset.historyPurge + "/history"), T("js.app.history_erased"));
       return;
     }
     const del = e.target.closest("button[data-comment-delete]");
     if (del) {
       e.preventDefault();
-      const whose = del.dataset.author === OWNER ? "свой комментарий" : "комментарий " + del.dataset.author;
-      if (!confirm("Удалить " + whose + "? Текст останется в истории записи.")) return;
-      run(api("DELETE", "/api/comments/" + del.dataset.commentDelete + "?" + new URLSearchParams({ author: OWNER })), "Комментарий удалён");
+      const whose = del.dataset.author === OWNER ? T("js.app.own_comment") : T("js.app.comment_of", del.dataset.author);
+      if (!confirm(T("js.app.delete_confirm", whose))) return;
+      run(api("DELETE", "/api/comments/" + del.dataset.commentDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.comment_deleted"));
     }
   }, true);
 
@@ -362,19 +363,19 @@
     if (w) {
       e.preventDefault();
       const on = w.dataset.on === "1";
-      run(api("POST", "/api/tasks/" + w.dataset.watch + "/watch", { author: OWNER, watch: on }), on ? "Вы следите за задачей" : "Вы больше не следите");
+      run(api("POST", "/api/tasks/" + w.dataset.watch + "/watch", { author: OWNER, watch: on }), on ? T("js.app.watching") : T("js.app.unwatched"));
       return;
     }
     const all = e.target.closest("button[data-read-all]");
     if (all) {
       e.preventDefault();
-      run(api("POST", "/api/notifications/read", { author: OWNER, all: true }), "Все прочитаны");
+      run(api("POST", "/api/notifications/read", { author: OWNER, all: true }), T("js.app.read_all"));
       return;
     }
     const one = e.target.closest("button[data-read]");
     if (one) {
       e.preventDefault();
-      run(api("POST", "/api/notifications/read", { author: OWNER, ids: [Number(one.dataset.read)] }), "Прочитано");
+      run(api("POST", "/api/notifications/read", { author: OWNER, ids: [Number(one.dataset.read)] }), T("js.app.read"));
       return;
     }
     // Переход из входящих к задаче отмечает уведомление прочитанным.
@@ -405,13 +406,13 @@
         if (!res.ok) {
           let msg = res.status + "";
           try { msg = (await res.json()).error || msg; } catch (_) {}
-          throw new Error("«" + f.name + "»: " + msg);
+          throw new Error("\"" + f.name + "\": " + msg);
         }
         ok++;
       }
-      say("Приложено: " + ok);
+      say(T("js.app.attached", ok));
     } catch (err) {
-      say((ok ? "Приложено " + ok + ", дальше ошибка: " : "") + err.message, true);
+      say((ok ? T("js.app.attached_err", ok) : "") + err.message, true);
     } finally {
       inp.disabled = false;
       inp.value = "";
@@ -422,8 +423,8 @@
     const b = e.target.closest("button[data-attach-delete]");
     if (!b) return;
     e.preventDefault();
-    if (!confirm("Удалить вложение «" + b.dataset.name + "»?")) return;
-    run(api("DELETE", "/api/attachments/" + b.dataset.attachDelete + "?" + new URLSearchParams({ author: OWNER })), "Вложение удалено");
+    if (!confirm(T("js.app.att_delete", b.dataset.name))) return;
+    run(api("DELETE", "/api/attachments/" + b.dataset.attachDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.att_deleted"));
   }, true);
 
   // Массовая правка полей выбранных: всё или ничего.
@@ -437,20 +438,20 @@
     const d = plainForm(f);
     const body = { ids, author: OWNER };
     const what = [];
-    if (d.assignee) { body.assignee = /^[-—]$/.test(d.assignee) ? "" : d.assignee; what.push("исполнитель: " + (body.assignee || "снять")); }
-    if (d.priority) { body.priority = d.priority; what.push("приоритет " + d.priority); }
-    if (d.sprint) { body.sprint = d.sprint; what.push("спринт: " + d.sprint); }
-    if (d.fix_version) { body.fix_version = d.fix_version; what.push("релиз: " + d.fix_version); }
+    if (d.assignee) { body.assignee = /^[-—]$/.test(d.assignee) ? "" : d.assignee; what.push(T("js.app.bf_assignee", body.assignee || T("js.app.bf_clear"))); }
+    if (d.priority) { body.priority = d.priority; what.push(T("js.app.bf_priority", d.priority)); }
+    if (d.sprint) { body.sprint = d.sprint; what.push(T("js.app.bf_sprint", d.sprint)); }
+    if (d.fix_version) { body.fix_version = d.fix_version; what.push(T("js.app.bf_release", d.fix_version)); }
     const list = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
     if (d.add_labels) { body.add_labels = list(d.add_labels); what.push("+ " + body.add_labels.join(", ")); }
     if (d.remove_labels) { body.remove_labels = list(d.remove_labels); what.push("− " + body.remove_labels.join(", ")); }
-    if (!what.length) { say("Заполните хоть одно поле", true); return; }
-    if (!confirm("Изменить " + ids.length + " задач: " + what.join("; ") + "?")) return;
+    if (!what.length) { say(T("js.app.fill_one"), true); return; }
+    if (!confirm(T("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
     run(api("POST", "/api/tasks/bulk", body).catch((err) => {
       const fl = err.data && err.data.failures;
-      if (fl && fl.length) err.message = "Ничего не изменено. " + fl.map((x) => "#" + x.id + ": " + x.error).join("; ");
+      if (fl && fl.length) err.message = T("js.app.nothing_changed") + fl.map((x) => "#" + x.id + ": " + x.error).join("; ");
       throw err;
-    }), "Изменено: " + ids.length);
+    }), T("js.app.changed", ids.length));
   }, true);
 
   // Поиск: сохранить запрос фильтром, выбрать или удалить сохранённый.
@@ -459,7 +460,7 @@
     if (!f) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    run(api("POST", "/api/filters", plainForm(f)).then((x) => { location.href = "/search?filter=" + x.id; return x; }), "Фильтр сохранён");
+    run(api("POST", "/api/filters", plainForm(f)).then((x) => { location.href = "/search?filter=" + x.id; return x; }), T("js.app.filter_saved"));
   }, true);
   main.addEventListener("change", (e) => {
     const s = e.target.closest("select[data-filter-pick]");
@@ -469,8 +470,8 @@
     const b = e.target.closest("button[data-filter-delete]");
     if (!b) return;
     e.preventDefault();
-    if (!confirm("Удалить фильтр «" + b.dataset.name + "»?")) return;
-    run(api("DELETE", "/api/filters/" + b.dataset.filterDelete + "?" + new URLSearchParams({ author: OWNER })), "Фильтр удалён");
+    if (!confirm(T("js.app.filter_delete", b.dataset.name))) return;
+    run(api("DELETE", "/api/filters/" + b.dataset.filterDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.filter_deleted"));
   }, true);
   main.addEventListener("submit", (e) => {
     const f = e.target.closest("form[data-release], form[data-version-edit], form[data-version-create]");
@@ -479,13 +480,13 @@
     const d = plainForm(f);
     if (f.dataset.release) {
       const sel = f.querySelector("select[name=move_to]");
-      const what = sel ? " Незакрытые: " + sel.options[sel.selectedIndex].text + "." : "";
-      if (!confirm("Выпустить релиз?" + what)) return;
-      run(api("POST", "/api/versions/" + f.dataset.release + "/release", d), "Релиз выпущен");
+      const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
+      if (!confirm(T("js.app.release_confirm") + what)) return;
+      run(api("POST", "/api/versions/" + f.dataset.release + "/release", d), T("js.app.released"));
     } else if (f.dataset.versionEdit) {
-      run(api("PATCH", "/api/versions/" + f.dataset.versionEdit, d), "Релиз сохранён");
+      run(api("PATCH", "/api/versions/" + f.dataset.versionEdit, d), T("js.app.release_saved"));
     } else {
-      run(api("POST", "/api/projects/" + encodeURIComponent(f.dataset.versionCreate) + "/versions", d).then((v) => { f.reset(); return v; }), "Релиз заведён");
+      run(api("POST", "/api/projects/" + encodeURIComponent(f.dataset.versionCreate) + "/versions", d).then((v) => { f.reset(); return v; }), T("js.app.release_created"));
     }
   }, true);
   main.addEventListener("click", (e) => {
@@ -493,13 +494,13 @@
     if (!b) return;
     e.preventDefault();
     if (b.dataset.unrelease) {
-      run(api("POST", "/api/versions/" + b.dataset.unrelease + "/unrelease", { author: OWNER }), "Релиз снова не выпущен");
+      run(api("POST", "/api/versions/" + b.dataset.unrelease + "/unrelease", { author: OWNER }), T("js.app.unreleased"));
       return;
     }
     const n = Number(b.dataset.count || 0);
-    if (!confirm(n ? "Релиз стоит у задач: " + n + ". С них он снимется. Удалить?" : "Удалить релиз?")) return;
+    if (!confirm(n ? T("js.app.release_in_use", n) : T("js.app.release_delete"))) return;
     const q = new URLSearchParams({ confirm: n, author: OWNER });
-    run(api("DELETE", "/api/versions/" + b.dataset.versionDelete + "?" + q), "Релиз удалён");
+    run(api("DELETE", "/api/versions/" + b.dataset.versionDelete + "?" + q), T("js.app.release_deleted"));
   }, true);
 
   // ---------- спринты ----------
@@ -510,37 +511,37 @@
     const d = plainForm(f);
     if ("capacity" in d) d.capacity = d.capacity === "" ? 0 : Number(d.capacity);
     if (f.dataset.sprintStart) {
-      run(api("POST", "/api/sprints/" + f.dataset.sprintStart + "/start", d), "Спринт начат");
+      run(api("POST", "/api/sprints/" + f.dataset.sprintStart + "/start", d), T("js.app.sprint_started"));
     } else if (f.dataset.sprintComplete) {
       const sel = f.querySelector("select[name=move_to]");
-      const what = sel ? " Незакрытые: " + sel.options[sel.selectedIndex].text + "." : "";
-      if (!confirm("Завершить спринт?" + what)) return;
-      run(api("POST", "/api/sprints/" + f.dataset.sprintComplete + "/complete", d), "Спринт завершён");
+      const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
+      if (!confirm(T("js.app.sprint_complete") + what)) return;
+      run(api("POST", "/api/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed"));
     } else if (f.dataset.sprintEdit) {
-      run(api("PATCH", "/api/sprints/" + f.dataset.sprintEdit, d), "Спринт сохранён");
+      run(api("PATCH", "/api/sprints/" + f.dataset.sprintEdit, d), T("js.app.sprint_saved"));
     } else {
-      run(api("POST", "/api/sprints", d).then((s) => { f.reset(); return s; }), "Спринт запланирован");
+      run(api("POST", "/api/sprints", d).then((s) => { f.reset(); return s; }), T("js.app.sprint_planned"));
     }
   }, true);
   main.addEventListener("click", (e) => {
     const wl = e.target.closest("button[data-worklog-delete]");
     if (wl) {
       e.preventDefault();
-      if (!confirm("Удалить запись журнала работ? Её время вернётся в остаток.")) return;
-      run(api("DELETE", "/api/worklog/" + wl.dataset.worklogDelete + "?" + new URLSearchParams({ author: OWNER })), "Запись удалена");
+      if (!confirm(T("js.app.wl_confirm"))) return;
+      run(api("DELETE", "/api/worklog/" + wl.dataset.worklogDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.wl_deleted"));
       return;
     }
     const b = e.target.closest("button[data-sprint-task], button[data-sprint-delete]");
     if (!b) return;
     e.preventDefault();
     if (b.dataset.sprintTask) {
-      run(api("PATCH", "/api/tasks/" + b.dataset.sprintTask, { sprint: "", author: OWNER }), "Задача в бэклоге");
+      run(api("PATCH", "/api/tasks/" + b.dataset.sprintTask, { sprint: "", author: OWNER }), T("js.app.in_backlog"));
       return;
     }
     const n = Number(b.dataset.count || 0);
-    if (!confirm(n ? "В спринте задач: " + n + ". Они уйдут в бэклог. Удалить спринт?" : "Удалить спринт?")) return;
+    if (!confirm(n ? T("js.app.sprint_in_use", n) : T("js.app.sprint_delete"))) return;
     const q = new URLSearchParams({ confirm: n, author: OWNER });
-    run(api("DELETE", "/api/sprints/" + b.dataset.sprintDelete + "?" + q), "Спринт удалён");
+    run(api("DELETE", "/api/sprints/" + b.dataset.sprintDelete + "?" + q), T("js.app.sprint_deleted"));
   }, true);
   // ---------- спринт задачи: «→ Sprint N», «Add to sprint…», Undo (DOSKA-46) ----------
   // Один путь на сервере (PATCH sprint): правило «спринт ⇔ статус» там же —
@@ -551,7 +552,7 @@
     const b = document.createElement("button");
     b.type = "button";
     b.className = "toast-undo";
-    b.textContent = "Undo";
+    b.textContent = T("js.app.undo");
     let used = false;
     const off = () => { if (undoKey) document.removeEventListener("keydown", undoKey, true); undoKey = null; toast.classList.remove("has-undo"); };
     const go = () => { if (used) return; used = true; off(); toast.className = ""; undo(); };
@@ -579,8 +580,8 @@
     trigger = null;
     return api("PATCH", "/api/tasks/" + id, { sprint: sprint, author: OWNER }).then((t) => {
       const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
-      const msg = sprint === "" ? d.pickHandle + " left " + d.pickSprintName + " and is back in Backlog" + st
-        : d.pickHandle + " → " + t.sprint + st;
+      const msg = sprint === "" ? T("js.app.left_sprint", d.pickHandle, d.pickSprintName) + st
+        : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
       return refresh().then(() => sayUndo(msg, () => {
         // Обратный переход статуса матрица может не разрешать (Blocked → Backlog → Blocked
         // нет): тогда возвращается только спринт, а статус ставит правило «спринт ⇔ статус».
@@ -588,14 +589,14 @@
         run(api("PATCH", "/api/tasks/" + id, back).catch((e) => {
           if (e.status !== 400) throw e;
           return api("PATCH", "/api/tasks/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at, author: OWNER });
-        }), "Undone");
+        }), T("js.app.undone"));
       }));
     }).catch((e) => { say(e.message, true); if (e.status !== 409) return refresh(); }).finally(done);
   }
 
   function bulkFail(e) {
     const f = e.data && e.data.failures;
-    if (f && f.length) e.message = "Nothing changed. " + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
+    if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
     throw e;
   }
   function pickedIDs() { return [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value)); }
@@ -608,14 +609,14 @@
     try {
       const body = { ids, sprint, author: OWNER };
       const dry = await api("POST", "/api/tasks/bulk", { ...body, dry_run: true }).catch(bulkFail);
-      const lines = (dry.sprints || []).map((s) => s.name + ": " + s.points_before + " → " + s.points_after + " SP" +
-        (s.capacity != null ? ", capacity " + s.capacity : "") + (s.velocity ? ", velocity " + s.velocity : "") +
-        " (" + s.tasks_before + " → " + s.tasks_after + " tasks)");
-      const what = sprint === "backlog" ? "Remove " + ids.length + " from their sprints?" : "Add " + ids.length + " to " + sprint + "?";
+      const lines = (dry.sprints || []).map((s) => T("js.app.dry_line", s.name, s.points_before, s.points_after) +
+        (s.capacity != null ? T("js.app.dry_capacity", s.capacity) : "") + (s.velocity ? T("js.app.dry_velocity", s.velocity) : "") +
+        T("js.app.dry_tasks", s.tasks_before, s.tasks_after));
+      const what = sprint === "backlog" ? T("js.app.bs_remove_q", ids.length) : T("js.app.bs_add_q", ids.length, sprint);
       if (!confirm(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
       await api("POST", "/api/tasks/bulk", body).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
-      say((sprint === "backlog" ? "Back in Backlog: " : "Added to " + sprint + ": ") + ids.length);
+      say(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", sprint, ids.length));
       await refresh();
     } catch (e) {
       say(e.message, true);
@@ -659,7 +660,7 @@
     }
     const all = [...seen.values()].sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1) ||
       (a.start_date ? 0 : 1) - (b.start_date ? 0 : 1) || String(a.start_date || "").localeCompare(String(b.start_date || "")) || a.id - b.id);
-    if (!all.length) { say("No open sprints to choose from", true); return; }
+    if (!all.length) { say(T("js.app.no_open_sprints"), true); return; }
 
     const box = document.createElement("div");
     box.className = "combo";
@@ -667,12 +668,12 @@
     const list = document.createElement("ul");
     list.id = "combo-list";
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "Sprints");
+    list.setAttribute("aria-label", T("js.app.sprints"));
     input.type = "text";
-    input.placeholder = "Search sprints";
+    input.placeholder = T("js.app.search_sprints");
     input.autocomplete = "off";
     input.setAttribute("role", "combobox");
-    input.setAttribute("aria-label", bulk || mode === "plan-bulk" ? "Add the selected tasks to sprint" : plan ? "Add the task to sprint" : "Add " + pick.dataset.pickHandle + " to sprint");
+    input.setAttribute("aria-label", bulk || mode === "plan-bulk" ? T("js.app.combo_bulk") : plan ? T("js.app.combo_one") : T("js.app.combo_handle", pick.dataset.pickHandle));
     input.setAttribute("aria-expanded", "true");
     input.setAttribute("aria-controls", list.id);
     input.setAttribute("aria-autocomplete", "list");
@@ -693,7 +694,7 @@
       const q = input.value.trim().toLowerCase();
       list.textContent = "";
       opts = [];
-      for (const [state, title] of [["active", "Active"], ["planned", "Planned"]]) {
+      for (const [state, title] of [["active", T("js.app.g_active")], ["planned", T("js.app.g_planned")]]) {
         const group = all.filter((s) => s.state === state && (!q || s.name.toLowerCase().includes(q)));
         if (!group.length) continue;
         const h = document.createElement("li");
@@ -720,7 +721,7 @@
         const e = document.createElement("li");
         e.className = "combo-empty";
         e.setAttribute("role", "presentation");
-        e.textContent = "No sprint matches";
+        e.textContent = T("js.app.no_match");
         list.append(e);
       }
       mark(opts.length ? 0 : -1);
@@ -777,7 +778,7 @@
     const row = e.detail.row;
     const b = row && row.querySelector(e.detail.choose ? "button[data-sprint-pick]" : "button[data-sprint-quick]");
     if (b) { remember(b); b.click(); }
-    else say(e.detail.choose ? "No open sprints for this task" : "No sprint to add to: it is already in one or there are no open sprints", true);
+    else say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
   });
 
   // announceCreated — тост «Created KEY Title in Backlog / in Sprint N — Open»
@@ -785,11 +786,11 @@
   // должна «пропадать» из списка, в который смотрел владелец.
   function announceCreated(t) {
     const title = t.title.length > 60 ? t.title.slice(0, 59) + "…" : t.title;
-    toast.textContent = "Created ";
+    toast.textContent = T("js.app.created");
     const a = document.createElement("a");
     a.href = "/browse/" + (t.key || t.id);
     a.textContent = (t.key || "#" + t.id) + " " + title;
-    toast.append(a, t.sprint ? " in " + t.sprint : " in Backlog");
+    toast.append(a, t.sprint ? T("js.app.in_sprint", t.sprint) : T("js.app.in_backlog_suffix"));
     toast.className = "show has-link";
     clearTimeout(say.t);
     say.t = setTimeout(() => { toast.className = ""; }, 8000);
@@ -817,34 +818,34 @@
         if (data.assignee === "") delete data.assignee;
         for (const k of ["estimate", "value"]) if (!data[k]) delete data[k];
         run(withLabels((b) => api("POST", "/api/tasks", b), data).then((t) => { form.reset(); return t; }),
-          form.dataset.parent ? "Подзадача создана" : "").then((t) => { if (t && !form.dataset.parent) announceCreated(t); });
+          form.dataset.parent ? T("js.app.subtask_created") : "").then((t) => { if (t && !form.dataset.parent) announceCreated(t); });
         break;
       case "edit": {
         // Только изменённые поля и updated_at, который видела форма: правка не
         // затрёт то, что агент записал, пока форма была открыта.
         const changed = changedFields(form);
-        if (!Object.keys(changed).length) { say("Нечего сохранять"); break; }
+        if (!Object.keys(changed).length) { say(T("js.app.nothing_to_save")); break; }
         changed.author = OWNER;
         changed.if_updated_at = form.dataset.updated;
         if ("tags" in changed) changed.tags = changed.tags ? [changed.tags] : [];
         if (changed.status === "") delete changed.status;
-        run(withLabels((b) => api("PATCH", "/api/tasks/" + id, b), changed), "Сохранено");
+        run(withLabels((b) => api("PATCH", "/api/tasks/" + id, b), changed), T("js.app.saved"));
         break;
       }
       case "comment":
-        run(api("POST", "/api/tasks/" + id + "/comments", data).then(resyncIssue), "Комментарий добавлен");
+        run(api("POST", "/api/tasks/" + id + "/comments", data).then(resyncIssue), T("js.app.comment_added"));
         break;
       case "comment-edit":
-        run(api("PATCH", "/api/comments/" + form.dataset.entry, data), "Комментарий изменён");
+        run(api("PATCH", "/api/comments/" + form.dataset.entry, data), T("js.app.comment_edited"));
         break;
       case "worklog":
         if (data.remaining_hours === "") delete data.remaining_hours;
         else data.remaining_hours = Number(String(data.remaining_hours).replace(",", "."));
-        run(api("POST", "/api/tasks/" + id + "/worklog", data).then((w) => { form.reset(); return resyncIssue(w); }), "Время списано");
+        run(api("POST", "/api/tasks/" + id + "/worklog", data).then((w) => { form.reset(); return resyncIssue(w); }), T("js.app.time_logged"));
         break;
       case "link":
         data.to = String(data.to).replace("#", "").trim();
-        run(api("POST", "/api/tasks/" + id + "/links", data).then(resyncIssue), "Связь добавлена");
+        run(api("POST", "/api/tasks/" + id + "/links", data).then(resyncIssue), T("js.app.link_added"));
         break;
     }
   });
@@ -855,12 +856,12 @@
     if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
     const pr = e.target.closest("select[data-priority-of]");
     if (pr) {
-      run(api("PATCH", "/api/tasks/" + pr.dataset.priorityOf, { priority: pr.value, author: OWNER }), "Приоритет " + pr.value);
+      run(api("PATCH", "/api/tasks/" + pr.dataset.priorityOf, { priority: pr.value, author: OWNER }), T("js.app.priority_set", pr.value));
       return;
     }
     const sel = e.target.closest("select[data-status-of]");
     if (sel) {
-      run(api("PATCH", "/api/tasks/" + sel.dataset.statusOf, { status: sel.value, author: OWNER }), "Статус изменён");
+      run(api("PATCH", "/api/tasks/" + sel.dataset.statusOf, { status: sel.value, author: OWNER }), T("js.app.status_changed"));
       return;
     }
     if (e.target.matches("input.pick")) updateBulk();
@@ -897,14 +898,14 @@
       const body = { status: st, author: OWNER };
       const cat = b.dataset.category;
       if (cat === "waiting" || cat === "cancelled") {
-        const why = prompt(cat === "waiting" ? "Почему стоит? (" + b.textContent.trim() + ")" : "Почему отменена?");
+        const why = prompt(cat === "waiting" ? T("js.app.why_waiting", b.textContent.trim()) : T("js.app.why_cancelled"));
         if (why === null) return;
         if (why.trim()) body.comment = why.trim();
       }
-      run(api("PATCH", "/api/tasks/" + taskID(), body), "Статус изменён");
+      run(api("PATCH", "/api/tasks/" + taskID(), body), T("js.app.status_changed"));
     } else if (b.dataset.unlink) {
       const q = new URLSearchParams({ type: b.dataset.unlink, to: b.dataset.to, author: OWNER });
-      run(api("DELETE", "/api/tasks/" + taskID() + "/links?" + q), "Связь снята");
+      run(api("DELETE", "/api/tasks/" + taskID() + "/links?" + q), T("js.app.link_removed"));
     } else if (b.dataset.move) {
       const row = b.closest("li.row");
       const sib = b.dataset.move === "up" ? prevRow(row) : nextRow(row);
@@ -921,9 +922,9 @@
       body[kind === "category" ? "category" : "status"] = key;
       run(api("POST", "/api/tasks/bulk", body).catch((e) => {
         const f = e.data && e.data.failures;
-        if (f && f.length) e.message = "Ничего не изменено. " + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
+        if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
         throw e;
-      }), "Изменено: " + ids.length);
+      }), T("js.app.changed", ids.length));
     }
   });
 
@@ -941,9 +942,9 @@
     bar.hidden = n === 0;
     let pts = 0;
     for (const c of main.querySelectorAll("input.pick:checked")) pts += Number((c.closest("[data-points]") || { dataset: {} }).dataset.points) || 0;
-    bar.querySelector("[data-bulk-count]").textContent = n + " selected" + (pts ? " · " + pts + " SP" : "");
+    bar.querySelector("[data-bulk-count]").textContent = T("js.app.selected", n) + (pts ? " · " + pts + " SP" : "");
     const sp = bar.querySelector("[data-sprint-pick=bulk]");
-    if (sp) sp.textContent = "Add " + n + " to sprint ▾";
+    if (sp) sp.textContent = T("js.app.add_n_sprint", n);
   }
 
   // ---------- перетаскивание ----------
@@ -1001,7 +1002,7 @@
     const row = e.target.closest("ol.ranked li.row");
     if (col && dragging.matches(".card")) {
       const st = dropTarget(dragging, col);
-      if (st) run(api("PATCH", "/api/tasks/" + id, { status: st, author: OWNER }), "Статус изменён");
+      if (st) run(api("PATCH", "/api/tasks/" + id, { status: st, author: OWNER }), T("js.app.status_changed"));
     } else if (row && row !== dragging) {
       const after = row.classList.contains("drop-after");
       const body = { author: OWNER };

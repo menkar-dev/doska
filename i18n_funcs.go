@@ -1,0 +1,202 @@
+package main
+
+import (
+	"fmt"
+	"html/template"
+	"time"
+)
+
+// Функции шаблонов, зависящие от языка (DOSKA-79). Шаблоны разбираются по одному
+// набору на язык (loadPages), и в каждый набор эти функции подставлены с замкнутым
+// языком: {{tr "ключ"}}, {{date .Due}}, {{typeLabel .Type}} работают и внутри
+// вложенных шаблонов, куда язык не передаётся. Имена прежних функций сохранены
+// (typeEn, durEn, whenEn…): они переопределяют одноимённые из funcs.
+func langFuncs(lang string) template.FuncMap {
+	tl := func(key string, args ...any) string { return tr(lang, key, args...) }
+	dur := func(mins int) string {
+		h, m := mins/60, mins%60
+		switch {
+		case h == 0:
+			return tl("dur.m", m)
+		case m == 0:
+			return tl("dur.h", h)
+		}
+		return tl("dur.hm", h, m)
+	}
+	hoursOf := func(h *float64) string {
+		if h == nil {
+			return ""
+		}
+		return dur(hoursToMin(*h))
+	}
+	typeL := func(t string) string {
+		if _, ok := typeNamesEn[t]; ok {
+			return tl("type." + t)
+		}
+		return t
+	}
+	catL := func(c string) string {
+		if _, ok := catNamesEn[c]; ok {
+			return tl("cat." + c)
+		}
+		return c
+	}
+	date := func(d string) string {
+		t, err := time.Parse(dateLayout, d)
+		if err != nil {
+			return d
+		}
+		return formatDate(lang, t)
+	}
+	when := func(stamp string) string {
+		t, err := time.Parse(timeLayout, stamp)
+		if err != nil {
+			return stamp
+		}
+		return whenLang(lang, t.In(time.Local))
+	}
+	size := func(n int64) string {
+		switch {
+		case n >= 1<<20:
+			return tl("size.mb", fmt.Sprintf("%.1f", float64(n)/(1<<20)))
+		case n >= 1<<10:
+			return tl("size.kb", fmt.Sprintf("%.0f", float64(n)/(1<<10)))
+		}
+		return tl("size.b", n)
+	}
+	ago := func(stamp string) string {
+		t, err := time.Parse(timeLayout, stamp)
+		if err != nil {
+			return stamp
+		}
+		d := time.Since(t)
+		switch {
+		case d < time.Minute:
+			return tl("ago.now")
+		case d < time.Hour:
+			return tl("ago.min", int(d.Minutes()))
+		case d < 24*time.Hour:
+			return tl("ago.hours", int(d.Hours()))
+		case d < 48*time.Hour:
+			return tl("ago.yesterday")
+		case d < 7*24*time.Hour:
+			return tl("ago.days", int(d.Hours()/24))
+		}
+		return tl("ago.on", whenLang(lang, t.In(time.Local)))
+	}
+	return template.FuncMap{
+		"tr": tl,
+		// tickLabel — подпись деления роадмапа: «02.01» по понедельникам, иначе «Dec 2026» / «дек 2026».
+		"tickLabel": func(tk RoadmapTick) string {
+			if tk.Week {
+				return tk.At.Format("02.01")
+			}
+			l := tl(fmt.Sprintf("month.%d", int(tk.At.Month())))
+			if tk.ShowYear {
+				l += " " + tk.At.Format("2006")
+			}
+			return l
+		},
+		"relbar": func(rp ReleaseProgress) template.HTML { return relBarSVGLang(lang, rp) },
+		// ageOf — «<1 h», «3 h», «2 d» по часам в статусе.
+		"ageOf": func(h int) string {
+			switch {
+			case h < 1:
+				return tl("age.lt1")
+			case h < 48:
+				return tl("age.h", h)
+			}
+			return tl("age.d", h/24)
+		},
+		// trh — то же, что tr, но каталожная строка содержит разметку (<code>): каталог доверенный.
+		"trh": func(key string) template.HTML { return template.HTML(tl(key)) },
+		// trk — сообщение по ключу prefix+name; нет такого — fallback (если дан), иначе само name.
+		"trk": func(prefix, name string, fallback ...string) string {
+			if v, ok := catalogs[lang][prefix+name]; ok {
+				return v
+			}
+			if v, ok := catalogs[defaultLng][prefix+name]; ok {
+				return v
+			}
+			if len(fallback) > 0 && fallback[0] != "" {
+				return fallback[0]
+			}
+			return name
+		},
+		"typeEn":    typeL,
+		"typeLabel": typeL,
+		"catEn":     catL,
+		"catLabel":  catL,
+		"statusHint": func(cat string) string {
+			if _, ok := catNamesEn[cat]; ok {
+				return tl("hint." + cat)
+			}
+			return ""
+		},
+		"priorityEn": func(p int) string {
+			if p >= 0 && p < len(priorityNamesEn) {
+				return tl(fmt.Sprintf("prio.%d", p))
+			}
+			return ""
+		},
+		"durEn":   dur,
+		"dur":     func(h float64) string { return dur(hoursToMin(h)) },
+		"mins":    dur,
+		"hoursEn": hoursOf,
+		"sizeEn":  size,
+		"fsize":   size,
+		"whenEn":  when,
+		"when":    when,
+		"dateEn":  date,
+		"date":    date,
+		"agoEn":   ago,
+		"ago": func(stamp string) string { // столбец Updated: «4 min ago», «yesterday», «Dec 2»
+			t, err := time.Parse(timeLayout, stamp)
+			if err != nil {
+				return stamp
+			}
+			d := time.Since(t)
+			switch {
+			case d < time.Minute:
+				return tl("ago.now")
+			case d < time.Hour:
+				return tl("ago.min", int(d/time.Minute))
+			case d < 24*time.Hour:
+				return tl("ago.h", int(d/time.Hour))
+			case d < 48*time.Hour:
+				return tl("ago.yesterday")
+			case t.Year() == time.Now().Year():
+				return shortLang(lang, t.In(time.Local))
+			}
+			return formatDate(lang, t.In(time.Local))
+		},
+		"shortDate": func(d string) string {
+			t, err := time.Parse(dateLayout, d)
+			if err != nil {
+				return d
+			}
+			if lang == langRU {
+				return t.Format("02.01")
+			}
+			return t.Format("Jan 2")
+		},
+	}
+}
+
+// whenLang — «Dec 4, 08:51» (с годом, если не текущий) / «04.12.2026 08:51».
+func whenLang(lang string, t time.Time) string {
+	if lang == langRU {
+		return t.Format("02.01.2006 15:04")
+	}
+	if t.Year() != time.Now().Year() {
+		return t.Format("Jan 2, 2006 15:04")
+	}
+	return t.Format("Jan 2, 15:04")
+}
+
+func shortLang(lang string, t time.Time) string {
+	if lang == langRU {
+		return t.Format("02.01")
+	}
+	return t.Format("Jan 2")
+}

@@ -3,11 +3,12 @@
 // после изменения страница перечитывается целиком.
 (function () {
   "use strict";
+  const T = window.t; // сообщения каталога (i18n.js)
   const root = document.querySelector("[data-settings]");
   if (!root) return;
-  const OWNER = document.body.dataset.owner || "владелец";
+  const OWNER = document.body.dataset.owner || "";
   const toast = document.getElementById("toast");
-  const CATS = [["backlog", "Бэклог"], ["active", "В работе"], ["waiting", "Ожидание"], ["done", "Готово"], ["cancelled", "Отменено"]];
+  const CATS = ["backlog", "active", "waiting", "done", "cancelled"].map((k) => [k, T("js.settings.cat_" + k)]);
 
   function say(msg, bad) {
     toast.textContent = msg;
@@ -25,7 +26,7 @@
     const r = await fetch(url, opt);
     if (r.status === 401) {
       location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
-      throw new Error("нужен вход");
+      throw new Error(T("js.settings.login_needed"));
     }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -60,7 +61,7 @@
     const moves = (plan.moves || []).filter((m) => m.count > 0);
     if (moves.length) {
       const t = el("table", { class: "set-table" }, el("thead", {}, el("tr", {},
-        el("th", { text: "Статус сейчас" }), el("th", { text: "Карточек" }), el("th", { text: "Куда" }))));
+        el("th", { text: T("js.settings.th_status") }), el("th", { text: T("js.settings.th_cards") }), el("th", { text: T("js.settings.th_to") }))));
       const tb = el("tbody");
       for (const m of moves) {
         const sel = el("select", { "data-from": m.from });
@@ -68,9 +69,9 @@
         tb.append(el("tr", {}, el("td", { text: m.from_label }), el("td", { text: String(m.count) }), el("td", {}, sel)));
       }
       t.append(tb);
-      box.append(el("p", { class: "small", text: "Карточки поедут так (по умолчанию — по категории; поменяйте, если нужно). Каждая получит событие в журнал." }), t);
+      box.append(el("p", { class: "small", text: T("js.settings.plan_intro") }), t);
     } else {
-      box.append(el("p", { class: "small muted", text: "Карточки никуда не переезжают." }));
+      box.append(el("p", { class: "small muted", text: T("js.settings.no_moves") }));
     }
     const btn = el("button", { type: "button", class: "primary", text: applyText });
     btn.addEventListener("click", () => {
@@ -95,8 +96,8 @@
         tr.nextElementSibling.hidden = false;
         renderPlan(box, plan, (mapping) => {
           api("POST", "/api/projects/" + encodeURIComponent(key) + "/workflow", { workflow_id: wid, mapping, author: OWNER })
-            .then((p) => done("Процесс проекта сменён, карточек переехало: " + p.moved)()).catch(fail);
-        }, "Сменить процесс проекта");
+            .then((p) => done(T("js.settings.wf_changed", p.moved))()).catch(fail);
+        }, T("js.settings.change_wf"));
       }).catch(fail);
   });
 
@@ -110,32 +111,31 @@
       if (changed(color)) body.color = color.value;
       if (changed(prefix)) {
         body.prefix = prefix.value.trim().toUpperCase();
-        if (!confirm("Ключи задач проекта станут " + body.prefix + "-…; прежние ключи продолжат находить задачи. Сменить префикс?")) return;
+        if (!confirm(T("js.settings.prefix_confirm", body.prefix))) return;
       }
-      if (!("name" in body) && !("color" in body) && !("prefix" in body)) return say("Нечего сохранять");
-      return api("PATCH", url, body).then(done("Проект сохранён"));
+      if (!("name" in body) && !("color" in body) && !("prefix" in body)) return say(T("js.settings.nothing_to_save"));
+      return api("PATCH", url, body).then(done(T("js.settings.project_saved")));
     }
     if (act === "archive") {
       try {
-        return await api("POST", url + "/archive", { author: OWNER }).then(done("Проект в архиве"));
+        return await api("POST", url + "/archive", { author: OWNER }).then(done(T("js.settings.project_archived")));
       } catch (e) {
         if (!(e.data && e.data.confirm_required)) throw e;
         const list = (e.data.tasks || []).map((t) => "#" + t.id + " " + t.title + " — " + (t.status_label || t.status)).join("\n");
-        if (!confirm("В проекте открытые задачи (" + e.data.count + "). Их статусы не изменятся, но задачи станут только для чтения:\n\n" + list + "\n\nОтправить проект в архив?")) return;
-        return api("POST", url + "/archive", { author: OWNER, confirm: true }).then(done("Проект в архиве"));
+        if (!confirm(T("js.settings.archive_confirm", e.data.count, list))) return;
+        return api("POST", url + "/archive", { author: OWNER, confirm: true }).then(done(T("js.settings.project_archived")));
       }
     }
-    if (act === "unarchive") return api("POST", url + "/unarchive", { author: OWNER }).then(done("Проект возвращён"));
+    if (act === "unarchive") return api("POST", url + "/unarchive", { author: OWNER }).then(done(T("js.settings.project_restored")));
     if (act === "delete-project") {
       const total = Number(tr.dataset.total);
       let q = "?author=" + encodeURIComponent(OWNER);
       if (total > 0) {
-        const typed = prompt("В проекте задач: " + total + ". Они будут удалены вместе с журналами (перед этим — резервная копия базы). " +
-          "Чтобы подтвердить, введите число задач:");
+        const typed = prompt(T("js.settings.delete_prompt", total));
         if (typed === null) return;
         q += "&delete_tasks=" + encodeURIComponent(typed.trim());
-      } else if (!confirm("Удалить пустой проект «" + key + "»?")) return;
-      return api("DELETE", url + q).then(done("Проект удалён"));
+      } else if (!confirm(T("js.settings.delete_empty", key))) return;
+      return api("DELETE", url + q).then(done(T("js.settings.project_deleted")));
     }
   }
 
@@ -149,21 +149,21 @@
         const inp = tr.querySelector("[name=" + f + "]");
         if (changed(inp)) body[f] = inp.value.trim();
       }
-      if (Object.keys(body).length === 1) return say("Нечего сохранять");
-      return api("PATCH", url, body).then(done("Метка сохранена"));
+      if (Object.keys(body).length === 1) return say(T("js.settings.nothing_to_save"));
+      return api("PATCH", url, body).then(done(T("js.settings.label_saved")));
     }
     if (act === "merge-label") {
       const into = tr.querySelector("[name=into]").value;
-      if (!into) return say("Выберите, с какой меткой слить", true);
-      if (!confirm("Слить «" + key + "» в «" + into + "»? На задачах (" + tr.dataset.usage + ") «" + key + "» заменится на «" + into + "», метка «" + key + "» исчезнет.")) return;
+      if (!into) return say(T("js.settings.pick_merge"), true);
+      if (!confirm(T("js.settings.merge_confirm", key, into, tr.dataset.usage, key, into, key))) return;
       return api("POST", url + "/merge", { into, author: OWNER }).then((l) => done(l.skipped_archived
-        ? "Слиты; на задачах архивных проектов (" + l.skipped_archived + ") «" + key + "» осталась" : "Метки слиты")());
+        ? T("js.settings.merged_archived", l.skipped_archived, key) : T("js.settings.merged"))());
     }
     if (act === "delete-label") {
       const n = Number(tr.dataset.usage);
-      if (!confirm(n ? "Метку «" + key + "» потеряют задачи: " + n + ". Удалить?" : "Удалить метку «" + key + "»?")) return;
+      if (!confirm(n ? T("js.settings.label_delete_used", key, n) : T("js.settings.label_delete", key))) return;
       return api("DELETE", url + "?confirm=" + n + "&author=" + encodeURIComponent(OWNER)).then((r) => done(r.skipped_archived
-        ? "Снята с живых задач; на задачах архивных проектов (" + r.skipped_archived + ") осталась" : "Метка удалена")());
+        ? T("js.settings.label_removed_archived", r.skipped_archived) : T("js.settings.label_deleted"))());
     }
   }
 
@@ -176,23 +176,23 @@
     const tb = ed.querySelector("[data-statuses]");
     tb.innerHTML = "";
     wf.statuses.forEach((s, i) => {
-      const cat = el("select", { "data-f": "category", "aria-label": "Категория" });
+      const cat = el("select", { "data-f": "category", "aria-label": T("js.settings.category") });
       CATS.forEach(([k, l]) => cat.add(new Option(l, k, false, k === s.category)));
       const n = counts[s.key] || 0;
       tb.append(el("tr", { "data-i": i },
-        el("td", {}, el("button", { type: "button", "data-mv": "-1", "aria-label": "Выше", text: "↑" }),
-          el("button", { type: "button", "data-mv": "1", "aria-label": "Ниже", text: "↓" })),
-        el("td", {}, s.isNew ? el("input", { "data-f": "key", value: s.key, size: 14, placeholder: "ключ", "aria-label": "Ключ" }) : el("code", { text: s.key })),
-        el("td", {}, el("input", { "data-f": "label", value: s.label, maxlength: 40, "aria-label": "Подпись" })),
-        el("td", {}, el("input", { type: "color", "data-f": "color", value: s.color || "#868e96", "aria-label": "Цвет" })),
+        el("td", {}, el("button", { type: "button", "data-mv": "-1", "aria-label": T("js.settings.up"), text: "↑" }),
+          el("button", { type: "button", "data-mv": "1", "aria-label": T("js.settings.down"), text: "↓" })),
+        el("td", {}, s.isNew ? el("input", { "data-f": "key", value: s.key, size: 14, placeholder: T("js.settings.key_ph"), "aria-label": T("js.settings.key") }) : el("code", { text: s.key })),
+        el("td", {}, el("input", { "data-f": "label", value: s.label, maxlength: 40, "aria-label": T("js.settings.label") })),
+        el("td", {}, el("input", { type: "color", "data-f": "color", value: s.color || "#868e96", "aria-label": T("js.settings.color") })),
         el("td", {}, cat),
         el("td", {}, el("input", { type: "checkbox", "data-f": "waits_owner", checked: !!s.waits_owner, disabled: s.category !== "waiting",
-          "aria-label": "Ждёт владельца", title: "Задача в этом статусе ждёт владельца (дашборд «Ждут меня»); только категория «Ждёт»" }),
+          "aria-label": T("js.settings.waits_owner"), title: T("js.settings.waits_owner_hint") }),
           el("input", { type: "checkbox", "data-f": "queue", checked: !!s.queue, disabled: s.category !== "active",
-          "aria-label": "Queue", title: "Queue: taken but not started (To Do), not counted as in progress; category active only" })),
-        el("td", {}, el("input", { "data-f": "wip", value: s.wip == null ? "" : s.wip, size: 3, inputmode: "numeric", placeholder: "—", "aria-label": "WIP-лимит" })),
+          "aria-label": T("js.settings.queue"), title: T("js.settings.queue_hint") })),
+        el("td", {}, el("input", { "data-f": "wip", value: s.wip == null ? "" : s.wip, size: 3, inputmode: "numeric", placeholder: "—", "aria-label": T("js.settings.wip") })),
         el("td", { text: String(n) }),
-        el("td", {}, el("button", { type: "button", "data-del": i, class: "danger", text: "×", title: n ? "В статусе карточки — при сохранении спросим, куда их" : "Удалить статус" }))));
+        el("td", {}, el("button", { type: "button", "data-del": i, class: "danger", text: "×", title: n ? T("js.settings.del_has_cards") : T("js.settings.del_status") }))));
     });
     drawMatrix();
   }
@@ -201,7 +201,7 @@
     const box = ed.querySelector("[data-matrix]");
     box.innerHTML = "";
     const t = el("table", { class: "matrix" });
-    const head = el("tr", {}, el("th", { text: "из \\ в" }));
+    const head = el("tr", {}, el("th", { text: T("js.settings.from_to") }));
     wf.statuses.forEach((s) => head.append(el("th", { text: s.label || s.key })));
     t.append(el("thead", {}, head));
     const tb = el("tbody");
@@ -218,7 +218,7 @@
       tb.append(tr);
     });
     t.append(tb);
-    box.append(t, el("p", { class: "small muted", text: wf.transitions.size ? "Переходов: " + wf.transitions.size : "Переходы свободные." }));
+    box.append(t, el("p", { class: "small muted", text: wf.transitions.size ? T("js.settings.transitions_n", wf.transitions.size) : T("js.settings.transitions_free") }));
   }
 
   // collect — процесс из редактора в форму для PUT.
@@ -242,8 +242,8 @@
     if (mapping) body.mapping = mapping;
     const box = ed.querySelector("[data-plan]");
     return api("PUT", "/api/workflows/" + ed.dataset.wf, body).then((plan) => {
-      if (!dry) return done("Процесс сохранён" + (plan.moved ? ", карточек переехало: " + plan.moved : ""))();
-      renderPlan(box, plan, (m) => saveWF(false, m).catch(fail), "Сохранить процесс");
+      if (!dry) return done(plan.moved ? T("js.settings.wf_saved_moved", plan.moved) : T("js.settings.wf_saved"))();
+      renderPlan(box, plan, (m) => saveWF(false, m).catch(fail), T("js.settings.save_wf"));
     });
   }
 
@@ -293,7 +293,7 @@
         const s = wf.statuses.splice(Number(b.dataset.del), 1)[0];
         wf.transitions = new Set([...wf.transitions].filter((p) => !p.split(">").includes(s.key)));
         drawStatuses();
-        if (counts[s.key]) say("В статусе «" + s.label + "» карточек: " + counts[s.key] + " — при сохранении выберите, куда их");
+        if (counts[s.key]) say(T("js.settings.status_has_cards", s.label, counts[s.key]));
       } else if (b.dataset.act === "add-status") {
         wf.statuses.push({ key: "", label: "", color: "#868e96", category: "active", isNew: true });
         drawStatuses();
@@ -303,12 +303,12 @@
         // Сначала предпросмотр: если карточкам нужно переехать — показать куда.
         api("PUT", "/api/workflows/" + ed.dataset.wf, Object.assign(collect(), { dry_run: true })).then((plan) => {
           if ((plan.moves || []).some((m) => m.count > 0)) {
-            say("Карточкам нужно переехать — проверьте, куда, и подтвердите");
-            renderPlan(ed.querySelector("[data-plan]"), plan, (m) => saveWF(false, m).catch(fail), "Сохранить процесс");
+            say(T("js.settings.must_move"));
+            renderPlan(ed.querySelector("[data-plan]"), plan, (m) => saveWF(false, m).catch(fail), T("js.settings.save_wf"));
           } else return saveWF(false);
         }).catch(fail);
       } else if (b.dataset.act === "delete-wf") {
-        if (!confirm("Удалить процесс? Только если ни один проект его не использует.")) return;
+        if (!confirm(T("js.settings.wf_delete_confirm"))) return;
         api("DELETE", "/api/workflows/" + ed.dataset.wf + "?author=" + encodeURIComponent(OWNER))
           .then(() => { location.href = "/settings"; }).catch(fail);
       }
@@ -334,12 +334,12 @@
     let p;
     if (f.dataset.set === "create-project") {
       d.workflow_id = Number(d.workflow_id);
-      p = api("POST", "/api/projects", d).then(done("Проект создан"));
+      p = api("POST", "/api/projects", d).then(done(T("js.settings.project_created")));
     } else if (f.dataset.set === "create-workflow") {
       p = api("POST", "/api/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER })
         .then((w) => { location.href = "/settings?wf=" + w.id; });
     } else if (f.dataset.set === "create-label") {
-      p = api("POST", "/api/labels", d).then(done("Метка создана"));
+      p = api("POST", "/api/labels", d).then(done(T("js.settings.label_created")));
     }
     if (p) p.catch(fail);
   });
