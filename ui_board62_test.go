@@ -77,13 +77,13 @@ func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 			u.Errorf("«Card from the lane» не стала дочерней эпика")
 		}
 
-		// Assignee: дорожка исполнителя, «Unassigned» внизу; выбор помнится при
-		// открытии доски без параметра.
+		// Assignee: дорожка исполнителя, «Unassigned» внизу; выбор помнится (кука, её читает сервер)
+		// при открытии доски без параметра.
 		u.nav(func() { u.click(`.yt-seg a[data-lanes="assignee"]`) })
 		if !strings.Contains(u.text(".yt-lane"), "claude") || !strings.Contains(u.text(`.yt-lane[data-lane="uncat"]`), "Unassigned") {
 			u.Errorf("дорожки исполнителей: %q … %q", u.text(".yt-lane"), u.text(`.yt-lane[data-lane="uncat"]`))
 		}
 		u.open("/?project=lanes&sprint=")
-		u.wait("режим восстановлен из localStorage", `location.search.includes("lanes=assignee")`)
+		u.wait("режим восстановлен кукой без редиректа", `document.querySelector(".board").dataset.lanes === "assignee" && !location.search.includes("lanes=")`)
 	})
 }

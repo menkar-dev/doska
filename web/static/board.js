@@ -18,25 +18,23 @@
   const phone = () => matchMedia("(max-width: 640px)").matches;
   const params = () => new URLSearchParams(location.search);
 
-  // ---------- дорожки: режим в адресе, при пустом адресе — из localStorage ----------
-  {
-    const p = params();
-    const saved = LS.get("lanes", "none");
-    if (!p.has("lanes") && saved !== "none") {
-      p.set("lanes", saved);
-      location.replace(location.pathname + "?" + p.toString());
-      return;
-    }
-  }
+  // ---------- дорожки и размер: параметр адреса, иначе кука ----------
+  // Сервер читает tb_lanes / tb_size и рисует доску сразу как надо (review r6, S3):
+  // клиентского редиректа и мигания None-раскладки больше нет. Выбор, сохранённый
+  // старой версией в localStorage, один раз переезжает в куку.
+  const setCookie = (name, v) => { document.cookie = "tb_" + name + "=" + encodeURIComponent(v) + "; path=/; max-age=31536000; SameSite=Lax"; };
+  const hasCookie = (name) => document.cookie.split("; ").some((c) => c.startsWith("tb_" + name + "="));
+  for (const k of ["lanes", "size"]) if (!hasCookie(k)) { const v = LS.get(k, ""); if (v) setCookie(k, v); }
   main.addEventListener("click", (e) => {
     const a = e.target.closest("a[data-lanes]");
-    if (a) LS.set("lanes", a.dataset.lanes);
+    if (a) { LS.set("lanes", a.dataset.lanes); setCookie("lanes", a.dataset.lanes); }
   });
 
   // ---------- наложение выбора клиента на свежую разметку ----------
   function setSize(size, remember) {
     const b = board();
     if (!b) return;
+    if (!/^[sml]$/.test(size)) size = "m"; // из адреса или localStorage — непроверенное
     b.classList.remove("s", "m", "l");
     b.classList.add(size);
     b.dataset.size = size;
@@ -51,6 +49,7 @@
     if (h) h.value = size;
     if (remember) {
       LS.set("size", size);
+      setCookie("size", size);
       const p = params();
       p.set("size", size);
       history.replaceState(null, "", location.pathname + "?" + p.toString());
@@ -66,20 +65,25 @@
       h.classList.toggle("collapsed", c);
       const t = h.querySelector(".cc");
       if (t) t.setAttribute("aria-expanded", c ? "false" : "true");
+      const v = h.querySelector(".vt");
+      if (v) v.setAttribute("aria-expanded", c ? "false" : "true");
     }
     for (const c of b.querySelectorAll(".col")) c.classList.toggle("collapsed", off.has(c.dataset.col));
     b.style.setProperty("--tpl", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "minmax(112px, 1fr)")).join(" "));
     b.style.setProperty("--tpl-s", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "86vw")).join(" "));
   }
+  // Ключ свёрнутой дорожки — «режим:ключ»: «Uncategorized» эпиков и «Unassigned» — разные.
+  // cols хранится по ключу статуса для всех проектов сразу и не чистится — это нарочно.
+  const laneKey = (k) => ((board() || {}).dataset || {}).lanes + ":" + k;
   function applyLanes() {
     const off = new Set(list("lanes-off"));
     for (const l of main.querySelectorAll(".yt-lane")) {
-      const c = off.has(l.dataset.lane);
+      const c = off.has(laneKey(l.dataset.lane));
       l.classList.toggle("collapsed", c);
       const t = l.querySelector("[data-lane-toggle]");
       if (t) t.setAttribute("aria-expanded", c ? "false" : "true");
     }
-    for (const c of main.querySelectorAll(".col[data-lane]")) c.classList.toggle("lane-off", c.dataset.lane !== "" && off.has(c.dataset.lane));
+    for (const c of main.querySelectorAll(".col[data-lane]")) c.classList.toggle("lane-off", c.dataset.lane !== "" && off.has(laneKey(c.dataset.lane)));
   }
   function applyBacklog() {
     const w = wrap();
@@ -117,9 +121,17 @@
     const sz = e.target.closest("button[data-size]");
     if (sz) { setSize(sz.dataset.size, true); return; }
     const col = e.target.closest("button[data-collapse]");
-    if (col) { toggleIn("cols", col.dataset.collapse); applyCols(); return; }
+    if (col) {
+      toggleIn("cols", col.dataset.collapse);
+      applyCols();
+      // Нажатая кнопка скрылась (display: none) — фокус на парную, иначе он падает на body (review r6, S4).
+      const h = col.closest(".colh");
+      const next = h && h.querySelector(col.classList.contains("cc") ? ".vt" : ".cc");
+      if (next) next.focus();
+      return;
+    }
     const ln = e.target.closest("button[data-lane-toggle]");
-    if (ln) { toggleIn("lanes-off", ln.dataset.laneToggle); applyLanes(); return; }
+    if (ln) { toggleIn("lanes-off", laneKey(ln.dataset.laneToggle)); applyLanes(); return; }
     if (e.target.closest("[data-backlog-toggle]")) { toggleBacklog(); return; }
     const add = e.target.closest("button[data-add-card]");
     if (add) { addCard(add); return; }

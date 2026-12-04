@@ -303,7 +303,7 @@ form.filters.yt-bform { display: contents; }
 .yt-sprint b { font-size: var(--fs-m); }
 .bar-mini { width: 80px; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; display: inline-block; flex: none; }
 .bar-mini i { display: block; height: 100%; background: var(--c-done); }
-.yt-tools label { font-size: var(--fs-xs); color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.yt-tools label, .yt-tools .yt-lbl { font-size: var(--fs-xs); color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
 .yt-tools .backlog-link { margin-left: 0; font-weight: 500; }
 .yt-tools .backlog-link.on { font-weight: 600; }
 .yt-seg > button { padding: 3px 10px; font-size: var(--fs-s); color: var(--ink-2); border: 0; border-left: 1px solid var(--line); border-radius: 0; background: transparent; line-height: 22px; min-height: 0; cursor: pointer; }
@@ -1199,4 +1199,16 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .search-page > .yt-selbar[data-bulk] { bottom: 12px; left: 8px; right: 8px; transform: none; max-width: none; }
   .yt-selbar .yt-kbd { display: none; }
   .yt-ltools .yt-tools { margin-left: 0; width: 100%; }
+}
+
+/* ---------- доска: сенсорные экраны и фокус (review r6: S2, S8, N9) ---------- */
+.yt-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-ctl); }
+@media (hover: none) {
+  /* нет наведения — статус и флажок карточки видны всегда, иначе на телефоне их не достать */
+  .card .move { position: static; opacity: 1; pointer-events: auto; max-width: none; }
+  .card .csel { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .colh .cc, .colh .vt, .yt-lane .tw { min-width: 28px; min-height: 28px; }
+  .card-head .csel { width: 24px; height: 24px; }
 }

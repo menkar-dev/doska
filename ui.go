@@ -744,7 +744,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	cols = kept
 	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
-	lanesMode, size := boardLanesMode(q.Get("lanes")), boardSize(q.Get("size"))
+	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	panel := a.boardBacklog(r, f, q.Get("bq"))
 	c := a.common(r, "board", "Доска")
 	projName := "All projects"

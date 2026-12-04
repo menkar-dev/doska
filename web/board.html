@@ -1,13 +1,13 @@
 {{define "main"}}
 <div class="yt-bhead">
 <form class="filters yt-bform" id="board-filters" method="get" action="/" data-autosubmit>
-  <span class="yt-pick" title="Project">
+  <div class="yt-pick" title="Project">
     <h1>{{.ProjectName}} <span class="muted small" aria-hidden="true">▾</span></h1>
     <select name="project" aria-label="Project">
       <option value="">All projects</option>
       {{range .Projects}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "project")}}selected{{end}}>{{.Name}}{{if .Archived}} (archived){{end}}</option>{{end}}
     </select>
-  </span>
+  </div>
   {{if .Sprints}}<span class="yt-sprint yt-pick{{if .Sprint}} sprint-head{{end}}" title="Sprint selector">
     {{with .Sprint}}<b>{{.Name}}</b> <span aria-hidden="true">▾</span> <span class="muted">{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{end}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}} · {{$d}} days left{{end}}{{end}}</span><span class="bar-mini" title="{{pct .DonePoints .Points}}% done"><i style="width:{{pct .DonePoints .Points}}%"></i></span><span>{{.DonePoints}} / {{.Points}} SP</span>{{else}}<b>{{if eq ($.Query.Get "sprint") "none"}}Outside sprints{{else}}All sprints{{end}}</b> <span aria-hidden="true">▾</span>{{end}}
     <select name="sprint" aria-label="Sprint">
@@ -59,16 +59,16 @@
   {{with $.Query.Get "size"}}<input type="hidden" name="size" value="{{.}}">{{end}}
 </form>
   <div class="yt-tools">
-    <label>Swimlanes <span class="yt-seg" role="group" aria-label="Swimlanes">
+    <span class="yt-lbl">Swimlanes <span class="yt-seg" role="group" aria-label="Swimlanes">
       <a href="{{.LaneURL "none"}}" data-lanes="none" {{if eq .LanesMode "none"}}class="on" aria-current="true"{{end}}>None</a>
       <a href="{{.LaneURL "epic"}}" data-lanes="epic" {{if eq .LanesMode "epic"}}class="on" aria-current="true"{{end}}>Epic</a>
       <a href="{{.LaneURL "assignee"}}" data-lanes="assignee" {{if eq .LanesMode "assignee"}}class="on" aria-current="true"{{end}}>Assignee</a>
-    </span></label>
-    <label>Cards <span class="yt-seg" role="group" aria-label="Card size">
+    </span></span>
+    <span class="yt-lbl">Cards <span class="yt-seg" role="group" aria-label="Card size">
       <button type="button" data-size="s" {{if eq .Size "s"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Small: key and title on one line">S</button>
       <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Medium">M</button>
       <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="Large: three-line titles">L</button>
-    </span></label>
+    </span></span>
     <button type="button" class="yt-btn on backlog-link" data-backlog-toggle aria-pressed="true" title="Show or hide the backlog panel (Ctrl+Shift+Backspace)">Backlog <span class="muted">{{.BacklogCount}}</span></button>
     <details class="quick yt-new">
       <summary class="yt-btn primary" title="New task (n)">+ New issue</summary>
@@ -112,19 +112,19 @@
   </div>
   <p class="yt-bl-hint">Ranked. {{if .Sprint}}Drag a row onto a column to put it into {{.Sprint.Name}} in that state.{{else}}Pick a sprint to drag rows into the board.{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">Open the backlog</a>. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> hides the panel.</p>
 </aside>
-<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="Board: columns by status{{if ne $mode "none"}}, swimlanes by {{$mode}}{{end}}">
+<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="Board: columns by status{{if ne $mode "none"}}, swimlanes by {{$mode}}{{end}}">
 {{range $i, $c := .Columns}}
-  <h2 class="colh{{if $c.Over}} over{{end}}" data-col="{{$c.Key}}" style="--st:{{$c.Color}}">
+  <h2 class="colh{{if $c.Over}} over{{end}}" data-col="{{$c.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}}>
     <span class="colh-t">{{$c.Label}}</span>
     <span class="n" title="Cards / WIP limit{{with $c.WIP}}: limit {{.}}{{end}}">{{$c.WIPText}}</span>
     <button type="button" class="cc" data-collapse="{{$c.Key}}" title="Collapse the column" aria-label="Collapse {{$c.Label}}" aria-expanded="true">‹</button>
-    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="Expand the column" aria-label="Expand {{$c.Label}}">{{$c.Label}} · {{len $c.Cards}}</button>
+    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="Expand the column" aria-label="Expand {{$c.Label}}" aria-expanded="false">{{$c.Label}} · {{len $c.Cards}}</button>
   </h2>
 {{end}}
 {{range $l := .Lanes}}
   {{if $l.Header}}
   <div class="yt-lane" data-lane="{{$l.Key}}">
-    <button type="button" class="tw" data-lane-toggle="{{$l.Key}}" aria-expanded="true" title="Collapse the lane">▾</button>
+    <button type="button" class="tw" data-lane-toggle="{{$l.Key}}" aria-expanded="true" aria-label="Toggle lane {{if $l.Epic}}{{$l.Epic.Title}}{{else if $l.Name}}{{$l.Name}}{{else}}Uncategorized{{end}}" title="Collapse or expand the lane">▾</button>
     {{if $l.Epic}}{{template "tid" $l.Epic}} <b>{{$l.Epic.Title}}</b>
     {{else if $l.Name}}{{ava $l.Name true}} <b>{{$l.Name}}</b>
     {{else}}<b>{{if eq $mode "assignee"}}Unassigned{{else}}Uncategorized cards{{end}}</b>{{end}}
