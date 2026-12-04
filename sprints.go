@@ -879,9 +879,11 @@ func (s *Store) Burndown(ctx context.Context, id int64) ([]BurnDay, error) {
 
 // burndownSVG рисует burndown простым SVG: идеальная линия пунктиром,
 // остаток — ступенькой, объём — тонкой линией сверху. Без JS.
-func burndownSVG(days []BurnDay) template.HTML {
+func burndownSVG(days []BurnDay) template.HTML { return burndownSVGLang(defaultLng, days) }
+
+func burndownSVGLang(lang string, days []BurnDay) template.HTML {
 	if len(days) == 0 {
-		return template.HTML(`<p class="muted small">Burndown появится, когда спринт начнётся.</p>`)
+		return template.HTML(`<p class="muted small">` + esc(tr(lang, "burn.empty")) + `</p>`)
 	}
 	const w, h, l, r, t, b = 640.0, 220.0, 36.0, 10.0, 10.0, 28.0
 	top := 1
@@ -899,7 +901,7 @@ func burndownSVG(days []BurnDay) template.HTML {
 	}
 	y := func(v float64) float64 { return t + (h-t-b)*(1-v/float64(top)) }
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<svg class="burndown" viewBox="0 0 %.0f %.0f" role="img" aria-label="Burndown спринта по SP">`, w, h)
+	fmt.Fprintf(&sb, `<svg class="burndown" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, esc(tr(lang, "burn.aria")))
 	// Оси и сетка: 0, половина, верх.
 	for _, v := range []int{0, top / 2, top} {
 		fmt.Fprintf(&sb, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="grid"/><text x="%.1f" y="%.1f" class="ax" text-anchor="end">%d</text>`,
@@ -933,7 +935,7 @@ func burndownSVG(days []BurnDay) template.HTML {
 				last = d
 			}
 		}
-		fmt.Fprintf(&sb, `<title>Осталось %d SP из %d</title>`, *last.Remaining, *last.Scope)
+		fmt.Fprintf(&sb, `<title>%s</title>`, esc(tr(lang, "burn.title", *last.Remaining, *last.Scope)))
 	}
 	sb.WriteString(`</svg>`)
 	return template.HTML(sb.String())

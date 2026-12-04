@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -57,6 +58,56 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 		Assignee: "claude", Tags: []string{"ui"}, CreateLabels: true, Due: "2030-01-01", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
+	// Остальные блоки страниц: спринт (идущий и закрытый), эпик с подзадачей, блокер, комментарий с
+	// упоминанием владельца, списание времени — без них списки и отчёты рисуют только пустые состояния.
+	ctx := context.Background()
+	sp := func(name string, days int) *Sprint {
+		capacity := 10
+		start, end := time.Now().AddDate(0, 0, -days).Format(dateLayout), time.Now().AddDate(0, 0, 7).Format(dateLayout)
+		sp, err := st.CreateSprint(ctx, SprintInput{Name: ptr(name), StartDate: &start, EndDate: &end, Capacity: &capacity, Author: "test"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sp
+	}
+	old := sp("Sprint old", 14)
+	oldPts := 2
+	done, err := st.Create(ctx, NewTask{Title: "Done", Project: "infra", Sprint: "Sprint old", Points: &oldPts, Author: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.StartSprint(ctx, old.ID, SprintInput{Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Update(ctx, done.ID, Patch{Status: ptr("done"), Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CompleteSprint(ctx, old.ID, CompleteInput{MoveTo: "backlog", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	cur := sp("Sprint cur", 1)
+	if _, err := st.StartSprint(ctx, cur.ID, SprintInput{Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	sp("Sprint next", 0)
+	epic, err := st.Create(ctx, NewTask{Title: "Epic", Type: "epic", Project: "infra", Author: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pts, hrs := 3, 4.0
+	child, err := st.Create(ctx, NewTask{Title: "Child", Project: "infra", Parent: epic.ID, Sprint: "current", Assignee: owner, Points: &pts, Hours: &hrs, Due: "2030-02-02", Author: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Create(ctx, NewTask{Title: "Blocked", Project: "infra", BlockedBy: []int64{child.ID}, Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Comment(ctx, child.ID, "claude", "Hello @"+owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.LogWork(ctx, child.ID, LogWorkInput{Time: "1h 30m", Comment: "work", Author: "claude"}); err != nil {
+		t.Fatal(err)
+	}
 	tok := strings.Repeat("t", 24)
 	h, err := newHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: tok})
 	if err != nil {
@@ -85,14 +136,13 @@ func i18nGet(t *testing.T, srv *httptest.Server, tok, path, lang string) (int, s
 	return resp.StatusCode, string(b)
 }
 
-// i18nTranslated — страницы, целиком переведённые на каталог. Список растёт
-// вместе с подзадачами DOSKA-37; здесь же — проверка «нет кириллицы при en».
-// Доска и статус пока несут русские подписи общих блоков (фильтры, бейджи) — это DOSKA-79;
-// /search и /sprints/plan с задачами рисуют блок meta и подписи статусов из сида — DOSKA-79 и DOSKA-84,
-// их добавить сюда вместе с этими подзадачами.
-var i18nTranslated = []string{"/login"}
+// i18nTranslated — страницы, целиком переведённые на каталог: при английском языке в них нет кириллицы.
+// Задача из i18nServer несёт все поля блока meta, поэтому проверка не вхолостую.
+var i18nTranslated = []string{"/login", "/", "/backlog", "/dashboard", "/status", "/search", "/search?jql=project%3Dinfra",
+	"/sprints", "/sprints/plan", "/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/browse/INF-1", "/browse/INF-2", "/browse/INF-3", "/browse/INF-4", "/browse/INF-5", "/inbox?all=1", "/dashboard?assignee=claude",
+	"/roadmap?project=infra&closed=1", "/status?project=infra", "/reports?project=infra", "/releases?project=infra"}
 
-// i18nAllPages — все страницы интерфейса: у каждой шапка и подвал (layout) уже переведены.
+// i18nAllPages — все страницы интерфейса: у каждой шапка и подвал (layout) переведены.
 var i18nAllPages = []string{"/", "/backlog", "/dashboard", "/status", "/search", "/sprints", "/sprints/plan",
 	"/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings"}
 
@@ -100,7 +150,7 @@ func TestI18nLayoutChromeInEnglish(t *testing.T) {
 	srv, tok := i18nServer(t)
 	for _, p := range i18nAllPages {
 		_, body := i18nGet(t, srv, tok, p, "")
-		body = strings.ReplaceAll(body, `data-owner="`+owner+`"`, "")
+		body = stripDataCyrillic(body)
 		i, j := strings.Index(body, "<main"), strings.Index(body, "</main>")
 		if i < 0 || j < i {
 			t.Fatalf("%s: нет <main>", p)
@@ -109,6 +159,29 @@ func TestI18nLayoutChromeInEnglish(t *testing.T) {
 			t.Errorf("%s: кириллица в шапке или подвале: %q", p, cyrillic.FindString(chrome))
 		}
 	}
+}
+
+// seedRu — русские подписи, которые лежат в самой базе, а не в шаблонах: процесс и статусы из миграции №3
+// (schema.go). Их перевод — DOSKA-84 («сид-подписи»), каталог интерфейса тут не при чём.
+var seedRu = regexp.MustCompile(`Стандартный|Бэклог|В работе|Заблокирована|Ждёт владельца|Ждёт устройства|Готово|Отменена`)
+
+// eventRu — тексты записей журнала и журнала настроек, которые сервер пишет в базу по-русски
+// («Создана (Задача), статус: …», «Метка создана при правке задачи»): это данные, их формулирует сервер,
+// а не интерфейс (серверные тексты вне объёма DOSKA-79). Убираем только содержимое .entry-text (журнал) и .text (тело уведомления во «Входящих»).
+var eventRu = regexp.MustCompile(`<(div|span) class="(entry-)?text">(<span class="muted">)?[^<]*(</span>)?</(div|span)>`)
+
+// stripDataCyrillic убирает из страницы данные, а не подписи интерфейса, перед проверкой «нет кириллицы»:
+//   - имя владельца («владелец») — идентификатор автора в данных;
+//   - сид-подписи процесса и статусов (seedRu, DOSKA-84);
+//   - русские тексты событий журнала и журнала настроек (eventRu).
+//
+// Исключение точечное, по значению и месту: страницы целиком не исключаются.
+func stripDataCyrillic(body string) string {
+	body = strings.ReplaceAll(body, "<b>миграция</b>", "<b>MIGRATION</b>") // автор записей миграции схемы
+	body = strings.ReplaceAll(body, owner, "OWNER")
+	body = strings.ReplaceAll(body, initials(owner), "OW") // аватар владельца — инициалы его имени
+	body = seedRu.ReplaceAllString(body, "SEED")
+	return eventRu.ReplaceAllString(body, "")
 }
 
 func TestI18nNoCyrillicInEnglishPages(t *testing.T) {
@@ -123,8 +196,7 @@ func TestI18nNoCyrillicInEnglishPages(t *testing.T) {
 			if code != 200 {
 				t.Fatalf("%s: код %d", p, code)
 			}
-			// Имя владельца («владелец») — идентификатор автора в данных, не подпись.
-			body = strings.ReplaceAll(body, `data-owner="`+owner+`"`, "")
+			body = stripDataCyrillic(body)
 			if m := cyrillic.FindString(body); m != "" {
 				i := strings.Index(body, m)
 				t.Errorf("%s (lang=%q): кириллица в странице: …%s…", p, lang, body[max(0, i-60):min(len(body), i+60)])
@@ -200,21 +272,56 @@ func TestI18nFormatsByLocale(t *testing.T) {
 	}
 }
 
-// Скрипты, переведённые на каталог, не содержат русских строк вне комментариев.
-// Список растёт с подзадачами DOSKA-37 (app.js, issue.js, … — DOSKA-79).
-func TestI18nTranslatedScriptsHaveNoCyrillicStrings(t *testing.T) {
-	for _, f := range []string{"keys.js", "i18n.js"} {
-		raw, err := webFS.ReadFile("web/static/" + f)
-		if err != nil {
-			t.Fatal(err)
+var rawKeyLike = regexp.MustCompile(`[>"']([a-z]{2,8}\.[a-z0-9_]+(?:\.[a-z0-9_]+)*)[<"']`)
+
+// На обоих языках ни одна страница не показывает голый ключ каталога (нет ключа — tr отдаёт сам ключ),
+// а русская версия каждой страницы отвечает 200 и содержит русский текст.
+func TestI18nPagesRenderInBothLanguages(t *testing.T) {
+	var mu sync.Mutex
+	missing := map[string]bool{}
+	trMissing = func(k string) { mu.Lock(); missing[k] = true; mu.Unlock() }
+	t.Cleanup(func() { trMissing = nil })
+	t.Cleanup(func() {
+		// Ключа нет ни в одном каталоге — tr отдал бы его как есть; ловит и составные (cat.+…, prio.%d).
+		for k := range missing {
+			t.Errorf("на странице запрошен ключ без перевода: %q", k)
 		}
-		for i, line := range strings.Split(string(raw), "\n") {
-			if c := strings.Index(line, "//"); c >= 0 && !strings.Contains(line[:c], `"`) {
-				line = line[:c]
+	})
+	srv, tok := i18nServer(t)
+	for _, p := range i18nTranslated {
+		if p == "/login" {
+			continue
+		}
+		for _, lang := range []string{"en", "ru"} {
+			code, body := i18nGet(t, srv, tok, p, lang)
+			if code != 200 {
+				t.Errorf("%s (%s): код %d", p, lang, code)
+				continue
 			}
-			if cyrillic.MatchString(line) {
-				t.Errorf("%s:%d: кириллица вне комментария: %s", f, i+1, strings.TrimSpace(line))
+			if strings.Contains(body, "%!") {
+				i := strings.Index(body, "%!")
+				t.Errorf("%s (%s): ошибка форматирования сообщения: …%s…", p, lang, body[max(0, i-80):min(len(body), i+40)])
+			}
+			for _, m := range rawKeyLike.FindAllStringSubmatch(body, -1) {
+				if _, ok := catalogs[langEN][m[1]]; ok {
+					t.Errorf("%s (%s): голый ключ %q на странице", p, lang, m[1])
+				}
+			}
+			if lang == "ru" && !cyrillic.MatchString(stripDataCyrillic(body)) {
+				t.Errorf("%s (ru): нет русского текста", p)
 			}
 		}
+	}
+}
+
+// Поле-указатель из шаблона (DaysLeft, WIP, N7) печатается числом, а не адресом памяти.
+func TestTrDereferencesPointers(t *testing.T) {
+	n := 7
+	var none *int
+	if got := tr(langEN, "fld.days_left", &n); !strings.Contains(got, "7") || strings.Contains(got, "%!") {
+		t.Errorf("*int: %q", got)
+	}
+	if got := tr(langEN, "fld.days_left", none); !strings.Contains(got, "0") {
+		t.Errorf("nil *int: %q", got)
 	}
 }

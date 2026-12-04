@@ -5,6 +5,7 @@
 // пока хоть одна стоит, автообновление не идёт (app.js typing()).
 (function () {
   "use strict";
+  const T = window.t; // сообщения каталога (i18n.js)
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-plan]")) return;
@@ -33,7 +34,7 @@
     const hatch = box.querySelector("i.add");
     hatch.hidden = add <= 0;
     hatch.style.width = pct(Math.max(add, 0));
-    hatch.title = "Selected: +" + add + " SP";
+    hatch.title = T("js.plan.selected_hint", add);
     const v = box.querySelector("b.vel"), l = box.querySelector("b.lim");
     if (v) v.style.left = pct(vel);
     if (l) l.style.left = pct(cap);
@@ -42,19 +43,19 @@
     box.querySelector("[data-cap-add]").textContent = "+" + add;
     const warn = box.querySelector("[data-cap-warn]");
     const parts = [];
-    if (cap && total > cap) parts.push(total - cap + " over capacity");
-    if (vel && total > vel) parts.push(Math.round((total - vel) * 10) / 10 + " over velocity");
+    if (cap && total > cap) parts.push(T("js.plan.over_cap", total - cap));
+    if (vel && total > vel) parts.push(T("js.plan.over_vel", Math.round((total - vel) * 10) / 10));
     if (add > 0) {
       warn.hidden = false;
       warn.textContent = "";
-      warn.append("With the " + n + " selected: ");
+      warn.append(T("js.plan.with_sel", n));
       const b = document.createElement("b");
       b.textContent = total + (cap ? " / " + cap : "") + " SP";
-      warn.append(b, parts.length ? ", " + parts.join(" and ") + "." : ".");
+      warn.append(b, parts.length ? ", " + parts.join(T("js.plan.and")) + "." : ".");
       warn.style.color = parts.length ? "" : "var(--muted)";
     } else if (parts.length && cap && done + open > cap) {
       warn.hidden = false;
-      warn.textContent = total + " / " + cap + " SP: " + (total - cap) + " over capacity.";
+      warn.textContent = T("js.plan.over_line", total, cap, total - cap);
       warn.style.color = "";
     } else warn.hidden = true;
   }
@@ -69,7 +70,7 @@
     bar.hidden = sel.length === 0;
     const side = sel.length ? sideOf(sel[0].closest("li")) : "";
     for (const b of bar.querySelectorAll("[data-side]")) b.hidden = b.dataset.side !== side;
-    bar.querySelector("[data-plan-count]").textContent = sel.length + " selected · " + spOf(sel) + " SP";
+    bar.querySelector("[data-plan-count]").textContent = T("js.app.selected", sel.length) + " · " + spOf(sel) + " SP";
     for (const r of main.querySelectorAll("li.sp-row")) r.classList.toggle("sel", !!boxOf(r) && boxOf(r).checked);
     // Штриховка «+N»: объём выбранного слева; точное число даёт пробный прогон.
     clearTimeout(dryTimer);
@@ -87,7 +88,7 @@
       if (t !== dryToken) return;
       // Сервер отказал бы: покажем причину сразу, до щелчка.
       const warn = main.querySelector("[data-cap-warn]");
-      if (warn) { warn.hidden = false; warn.style.color = ""; warn.textContent = "Cannot add: " + failText(e); }
+      if (warn) { warn.hidden = false; warn.style.color = ""; warn.textContent = T("js.plan.cannot_add", failText(e)); }
       return;
     }
     if (t !== dryToken) return;
@@ -119,7 +120,7 @@
   function planBody(extra) { return Object.assign({ author: TB.owner }, extra); }
   function planFail(e) {
     const f = e.data && e.data.failures;
-    if (f && f.length) e.message = "Nothing changed. " + failText(e);
+    if (f && f.length) e.message = T("js.app.nothing_changed") + failText(e);
     throw e;
   }
   // Соседняя строка: после перерисовки фокус возвращается на неё (как busy() для кнопки).
@@ -160,8 +161,8 @@
     let msg;
     if (one) {
       const st = prev[0].label && prev[0].label !== one.status_label ? " (" + prev[0].label + " → " + one.status_label + ")" : "";
-      msg = kind === "add" ? prev[0].handle + " → " + name + st : prev[0].handle + " left " + name + " and is back in Backlog" + st;
-    } else msg = res.tasks.length + (kind === "add" ? " tasks added to " + name : " tasks back in Backlog");
+      msg = kind === "add" ? T("js.app.joined_sprint", prev[0].handle, name) + st : T("js.plan.left", prev[0].handle, name) + st;
+    } else msg = kind === "add" ? T("js.plan.n_added", res.tasks.length, name) : T("js.plan.n_back", res.tasks.length);
     const rec = { res, prev, kind, sid };
     TB.sayUndo(msg, () => undo(rec));
     refocus(near, side);
@@ -187,7 +188,7 @@
       return res;
     };
     TB.run(TB.api("POST", "/api/sprints/" + rec.sid + "/plan", body).catch(planFail).then(restore)
-      .catch((e) => TB.refresh().then(() => { throw e; })), "Undone");
+      .catch((e) => TB.refresh().then(() => { throw e; })), T("js.app.undone"));
   }
   const addIDs = (ids, target) => perform("add", ids, target);
   const removeIDs = (ids) => perform("remove", ids);
@@ -313,7 +314,7 @@
       chain = chain.then(() => TB.api("POST", "/api/tasks/" + id + "/move", body));
       prev = id; first = false;
     }
-    TB.run(chain, ids.length === 1 ? "Re-ranked" : ids.length + " tasks re-ranked");
+    TB.run(chain, ids.length === 1 ? T("js.plan.reranked") : T("js.plan.n_reranked", ids.length));
   }
 
   window.TBPlan = { addIDs, removeIDs, perform, layout, sync, rowOf, rows, checked };

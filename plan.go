@@ -53,7 +53,7 @@ func pctOf(v, scale float64) string {
 func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
-	c := a.common(r, "sprints", "Sprint planning")
+	c := a.common(r, "sprints", "title.plan")
 	c.Scripts = []string{"/static/plan.js"}
 	open, err := a.store.Sprints(ctx, false) // идущий, затем запланированные по дате
 	if err != nil {
@@ -93,9 +93,9 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		for _, t := range tasks {
 			row := planRow{T: t}
 			if isClosed(t.Category) {
-				row.NoLeave, row.Why = true, "Done tasks stay in the sprint"
+				row.NoLeave, row.Why = true, tr(langOf(r), "plan.why.done")
 				if t.Category == "cancelled" {
-					row.Why = "Won't Do tasks stay in the sprint"
+					row.Why = tr(langOf(r), "plan.why.cancelled")
 				}
 			} else {
 				wf := wfs[t.WorkflowID]
@@ -107,7 +107,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 					wfs[t.WorkflowID] = wf
 				}
 				if _, lerr := sprintMoveStatus(wf, t, nil); lerr != nil {
-					row.NoLeave, row.Why = true, t.StatusLabel+" work leaves the sprint only through To Do: move it to To Do first"
+					row.NoLeave, row.Why = true, tr(langOf(r), "plan.why.via_todo", t.StatusLabel)
 				}
 			}
 			data.Rows = append(data.Rows, row)
@@ -149,7 +149,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		all = all[:planBacklogLimit]
 	}
 	data.Backlog = all
-	a.render(w, a.pages.plan, data)
+	a.render(w, a.pg(r).plan, data)
 }
 
 // shortDate — «Dec 1» для шапки спринта (интерфейс английский, DOSKA-37).

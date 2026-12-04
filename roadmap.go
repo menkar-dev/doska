@@ -38,6 +38,10 @@ type RoadmapItem struct {
 type RoadmapTick struct {
 	X     float64
 	Label string
+	// Для шаблонов: подпись по языку интерфейса (tickLabel). В JSON не попадают.
+	Week     bool      `json:"-"` // деление по понедельнику: подпись «дд.мм»
+	At       time.Time `json:"-"`
+	ShowYear bool      `json:"-"` // у месяца дописать год
 }
 
 type Roadmap struct {
@@ -218,7 +222,7 @@ func (rm *Roadmap) layout() {
 	if span <= 70 { // короткая шкала — деления по понедельникам
 		w := from.AddDate(0, 0, (8-int(from.Weekday()))%7)
 		for ; w.Before(to); w = w.AddDate(0, 0, 7) {
-			rm.Ticks = append(rm.Ticks, RoadmapTick{X: pos(w), Label: w.Format("02.01")})
+			rm.Ticks = append(rm.Ticks, RoadmapTick{X: pos(w), Label: w.Format("02.01"), Week: true, At: w})
 		}
 	} else {
 		step := 1
@@ -230,7 +234,7 @@ func (rm *Roadmap) layout() {
 			if m.Month() == time.January || len(rm.Ticks) == 0 {
 				label += " " + m.Format("2006")
 			}
-			rm.Ticks = append(rm.Ticks, RoadmapTick{X: pos(m), Label: label})
+			rm.Ticks = append(rm.Ticks, RoadmapTick{X: pos(m), Label: label, At: m, ShowYear: m.Month() == time.January || len(rm.Ticks) == 0})
 		}
 	}
 	rm.TodayX = pos(today)
