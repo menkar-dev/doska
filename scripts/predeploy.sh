@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ворота выката: go vet, unit-тесты и UI-регрессия в headless Chrome.
+# Ворота выката: go vet, unit-тесты, тесты на Postgres, сборка образа и UI-регрессия в headless Chrome.
 # Упало хоть что-то — код возврата не 0, и выкат не идёт: так зовут
 # scripts/deploy.sh и любой другой сценарий выката (первой строкой).
 set -euo pipefail
@@ -9,6 +9,13 @@ go vet ./...
 go vet -tags ui ./...
 echo "== ворота: unit-тесты"
 go test ./... -count=1
+echo "== ворота: тесты на Postgres (одноразовый контейнер)"
+scripts/pg-test.sh
+echo "== ворота: сборка Docker-образа"
+# Урок 04.12: файл, не попавший в Dockerfile (*.sql под go:embed), проходит vet и тесты, но ломает сборку
+# образа — и узнаёшь об этом посреди выката. Образ собирается здесь, до того как что-либо остановлено.
+# Тег отдельный: `taskboard:local` остаётся прежним образом (откат), его перетегирует deploy.sh.
+docker build -q -t taskboard:predeploy .
 echo "== ворота: UI-тесты"
 if ! scripts/ui-test.sh; then
   echo "UI-регрессия не прошла — выкат запрещён. Разбор: лог выше, снимки упавших — в UI_ARTIFACTS (по умолчанию <tmp>/taskboard-ui-artifacts)." >&2
