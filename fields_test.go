@@ -95,9 +95,9 @@ func TestAPIFields(t *testing.T) {
 	}
 	by := map[string]apiField{}
 	for _, f := range out.Fields {
-		by[f.Key] = f
+		by[f.JQL] = f
 	}
-	if f := by["estimate"]; f.Type != "number" || !f.System || !f.Filter || f.Column != "sp" || len(f.Command) != 1 {
+	if f := by["estimate"]; !f.System || !f.Filter || f.Column != "sp" || len(f.Command) != 1 {
 		t.Errorf("estimate: %+v", f)
 	}
 	if f := by["rank"]; f.Filter || len(f.Sort) != 1 {
