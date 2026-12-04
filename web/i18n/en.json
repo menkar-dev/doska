@@ -11,7 +11,6 @@
   "title.inbox": "Inbox",
   "title.projects": "Projects & workflows",
   "title.login": "Log in",
-
   "nav.dashboard": "Dashboard",
   "nav.board": "Board",
   "nav.status": "Status",
@@ -28,7 +27,6 @@
   "nav.inbox": "Inbox",
   "nav.inbox.hint": "Notifications: mentions and updates on issues you watch",
   "nav.unread": "unread: %d",
-
   "top.keys": "Keyboard shortcuts",
   "top.keys.hint": "Keyboard shortcuts (?)",
   "top.logout": "Log out",
@@ -38,12 +36,10 @@
   "top.lang.hint": "Switch the interface language to %s",
   "lang.en": "English",
   "lang.ru": "Russian",
-
   "foot.backup_ok": "backup: %s · %s",
   "foot.backup_fail": "backup %s failed: %s",
   "foot.backup_last_ok": "last successful %s",
   "foot.backup_none": "no backups yet",
-
   "login.title": "Log in",
   "login.token": "Access token",
   "login.submit": "Log in",
@@ -51,7 +47,6 @@
   "login.too_many": "Too many failed attempts: wait and try again.",
   "login.bad_token": "The token was not accepted.",
   "login.session_error": "session: %s",
-
   "js.keys.title": "Keyboard shortcuts",
   "js.keys.close": "Esc or ? — close",
   "js.keys.or": "or",
@@ -82,7 +77,6 @@
   "js.help.plan_add": "sprint planning: add to the shown sprint / choose a sprint",
   "js.help.plan_remove": "sprint planning: back to Backlog",
   "js.help.close": "close, clear selection",
-
   "blk.by": "Blocked by",
   "blk.more": "%d more open blockers",
   "badge.priority": "Priority",
@@ -160,7 +154,6 @@
   "pick.planned": "(planned)",
   "pick.change": "Change sprint…",
   "pick.add": "Add to sprint…",
-
   "act.project": "Project",
   "act.all": "all",
   "act.what": "Show",
@@ -231,7 +224,6 @@
   "rm.no_epics_30": "(open or closed within 30 days)",
   "rm.epic_hint": "An epic is an issue of type Epic; its subtasks and dates give the bar on the roadmap.",
   "rm.no_projects": "No projects.",
-
   "rep.sprint_aria": "Sprint for the burndown",
   "rep.period_aria": "Cumulative flow period",
   "rep.days": "%d d",
@@ -329,9 +321,7 @@
   "rel.new_aria": "New version name",
   "rel.new_desc_aria": "New version description",
   "rel.create": "Create release",
-
   "blk.name": "Blocked",
-
   "spr.unest": "no estimate",
   "spr.remove_hint": "Remove from the sprint to the backlog",
   "spr.remove_aria": "Remove %s from the sprint",
@@ -473,7 +463,6 @@
   "set.create_label": "Create label",
   "set.audit": "Settings log",
   "set.audit_empty": "Empty.",
-
   "iss.link_remove": "Remove link",
   "iss.link_remove_aria": "Remove link to %s",
   "iss.archived": "Project \"%s\" is archived: the issue is read-only, comments are allowed. Restore the project on",
@@ -639,7 +628,6 @@
   "fld.no_value": "No value",
   "fld.label_free": "+ create label \"%s\"",
   "fld.nobody": "nobody",
-
   "fld.h.Summary": "Summary",
   "fld.h.Type": "Type",
   "fld.h.State": "State",
@@ -658,7 +646,6 @@
   "fld.h.Sprint": "Sprint",
   "fld.h.Description": "Description",
   "fld.h.References": "References",
-
   "brd.project": "Project",
   "brd.all_projects": "All projects",
   "brd.archived": "(archived)",
@@ -791,7 +778,6 @@
   "srch.help_sort": "Sorting:",
   "srch.help_examples": "Examples:",
   "srch.help_end": "Closed issues are not hidden by a query. Issues of archived projects appear if the query names the project or \"archived projects\" is ticked.",
-
   "col.id": "ID",
   "col.summary": "Summary",
   "col.state": "State",
@@ -799,7 +785,6 @@
   "col.assignee": "Assignee",
   "col.sp": "SP",
   "col.updated": "Updated",
-
   "st.project": "Project",
   "st.all_projects": "All projects",
   "st.label": "Label",
@@ -886,11 +871,9 @@
   "pl.add_to": "Add to %s",
   "pl.add_to_sprint": "Add to sprint…",
   "pl.remove": "Remove from sprint",
-
   "pl.state.active": "active",
   "pl.state.planned": "planned",
   "pl.state.closed": "closed",
-
   "cat.backlog": "Backlog",
   "cat.active": "In progress",
   "cat.waiting": "Waiting",
@@ -923,9 +906,7 @@
   "ago.yesterday": "yesterday",
   "ago.days": "%d days ago",
   "ago.on": "on %s",
-
   "bulk.by_category": "(by category)",
-
   "vel.empty": "Velocity appears after the first closed sprint.",
   "vel.aria": "Velocity: committed and done per sprint, SP",
   "vel.title": "%s: committed %d SP, done %d SP",
@@ -943,15 +924,12 @@
   "age.lt1": "<1 h",
   "age.h": "%d h",
   "age.d": "%d d",
-
   "title.status": "Status",
   "title.search": "Search",
   "title.plan": "Sprint planning",
   "title.filter": "Filter «%s»",
   "flow.queue": "To Do",
-
   "iss.attach_off": "Attachments are turned off",
-
   "js.app.login_needed": "Log in again",
   "js.app.new_labels": "These labels do not exist yet: %s. Create them?",
   "js.app.stale": "Page is not auto-refreshing: unsaved input. Refresh",
@@ -1045,7 +1023,6 @@
   "js.app.why_cancelled": "Why is it cancelled?",
   "js.app.selected": "%s selected",
   "js.app.add_n_sprint": "Add %s to sprint ▾",
-
   "js.app.assigned": "Assigned to you: %s",
   "js.board.moved": "Moved to %s: %s",
   "js.board.pick_sprint": "Pick a sprint first: rows go into the sprint shown on the board",
@@ -1063,7 +1040,6 @@
   "js.plan.n_back": "%s tasks back in Backlog",
   "js.plan.reranked": "Re-ranked",
   "js.plan.n_reranked": "%s tasks re-ranked",
-
   "js.settings.cat_backlog": "Backlog",
   "js.settings.cat_active": "In progress",
   "js.settings.cat_waiting": "Waiting",
@@ -1120,7 +1096,6 @@
   "js.settings.project_created": "Project created",
   "js.settings.label_created": "Label created",
   "js.settings.login_needed": "Log in again",
-
   "js.issue.not_saved": "Not saved: %s",
   "js.issue.moved_to": "Moved to %s",
   "js.issue.removed_sprint": "Removed from sprint",
@@ -1171,7 +1146,6 @@
   "js.issue.field_saved": "%s saved",
   "js.issue.newest": "Newest first",
   "js.issue.oldest": "Oldest first",
-
   "month.1": "Jan",
   "month.2": "Feb",
   "month.3": "Mar",
@@ -1184,5 +1158,11 @@
   "month.10": "Oct",
   "month.11": "Nov",
   "month.12": "Dec",
-  "dash.waits": "waits for %s"
+  "dash.waits": "waits for %s",
+  "ago.hour": "1 hour ago",
+  "plan.why.done": "Done tasks stay in the sprint",
+  "plan.why.cancelled": "Won't Do tasks stay in the sprint",
+  "plan.why.via_todo": "%s work leaves the sprint only through To Do: move it to To Do first",
+  "brd.note.no_sprint": "There is no such sprint — the sprint filter is cleared.",
+  "brd.note.no_active": "There is no active sprint right now — showing the whole board."
 }

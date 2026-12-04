@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -276,6 +277,16 @@ var rawKeyLike = regexp.MustCompile(`[>"']([a-z]{2,8}\.[a-z0-9_]+(?:\.[a-z0-9_]+
 // На обоих языках ни одна страница не показывает голый ключ каталога (нет ключа — tr отдаёт сам ключ),
 // а русская версия каждой страницы отвечает 200 и содержит русский текст.
 func TestI18nPagesRenderInBothLanguages(t *testing.T) {
+	var mu sync.Mutex
+	missing := map[string]bool{}
+	trMissing = func(k string) { mu.Lock(); missing[k] = true; mu.Unlock() }
+	t.Cleanup(func() { trMissing = nil })
+	t.Cleanup(func() {
+		// Ключа нет ни в одном каталоге — tr отдал бы его как есть; ловит и составные (cat.+…, prio.%d).
+		for k := range missing {
+			t.Errorf("на странице запрошен ключ без перевода: %q", k)
+		}
+	})
 	srv, tok := i18nServer(t)
 	for _, p := range i18nTranslated {
 		if p == "/login" {
@@ -300,5 +311,17 @@ func TestI18nPagesRenderInBothLanguages(t *testing.T) {
 				t.Errorf("%s (ru): нет русского текста", p)
 			}
 		}
+	}
+}
+
+// Поле-указатель из шаблона (DaysLeft, WIP, N7) печатается числом, а не адресом памяти.
+func TestTrDereferencesPointers(t *testing.T) {
+	n := 7
+	var none *int
+	if got := tr(langEN, "fld.days_left", &n); !strings.Contains(got, "7") || strings.Contains(got, "%!") {
+		t.Errorf("*int: %q", got)
+	}
+	if got := tr(langEN, "fld.days_left", none); !strings.Contains(got, "0") {
+		t.Errorf("nil *int: %q", got)
 	}
 }

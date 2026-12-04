@@ -681,9 +681,9 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 			sprint, _ = a.store.Sprint(r.Context(), id)
 		}
 		if sprint == nil {
-			sprintNote = "There is no such sprint — the sprint filter is cleared."
+			sprintNote = tr(langOf(r), "brd.note.no_sprint")
 			if strings.EqualFold(f.Sprint, "active") {
-				sprintNote = "There is no active sprint right now — showing the whole board."
+				sprintNote = tr(langOf(r), "brd.note.no_active")
 			}
 			f.Sprint = ""
 		}

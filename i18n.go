@@ -57,18 +57,51 @@ func langOf(r *http.Request) string {
 	return defaultLng
 }
 
+// trMissing — крючок тестов: зовётся с ключом, которого нет ни в одном каталоге. В работе — nil.
+var trMissing func(key string)
+
 // tr — сообщение по ключу; args подставляются через fmt.Sprintf (%s, %d).
+// Указатели на числа разыменовываются (nil — 0): шаблон передаёт поле как есть, и *int
+// иначе печатался бы адресом памяти — обычным числом, которое не ловит ни %!, ни глаз.
 func tr(lang, key string, args ...any) string {
 	s, ok := catalogs[lang][key]
 	if !ok {
 		if s, ok = catalogs[defaultLng][key]; !ok {
+			if trMissing != nil {
+				trMissing(key)
+			}
 			return key
 		}
 	}
 	if len(args) == 0 {
 		return s
 	}
+	for i, a := range args {
+		switch p := a.(type) {
+		case *int:
+			args[i] = derefInt(p)
+		case *int64:
+			if p == nil {
+				args[i] = int64(0)
+			} else {
+				args[i] = *p
+			}
+		case *float64:
+			if p == nil {
+				args[i] = 0.0
+			} else {
+				args[i] = *p
+			}
+		}
+	}
 	return fmt.Sprintf(s, args...)
+}
+
+func derefInt(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
 }
 
 // jsAlways — группы ключей, нужные каждой странице: общий app.js и клавиши (keys.js).

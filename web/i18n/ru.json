@@ -77,7 +77,6 @@
   "js.help.plan_add": "планирование спринта: добавить в показанный спринт / выбрать спринт",
   "js.help.plan_remove": "планирование спринта: обратно в бэклог",
   "js.help.close": "закрыть, снять выбор",
-
   "blk.by": "Заблокирована:",
   "blk.more": "ещё открытых блокеров: %d",
   "badge.priority": "Приоритет",
@@ -155,7 +154,6 @@
   "pick.planned": "(запланирован)",
   "pick.change": "Сменить спринт…",
   "pick.add": "Добавить в спринт…",
-
   "act.project": "Проект",
   "act.all": "все",
   "act.what": "Что",
@@ -226,7 +224,6 @@
   "rm.no_epics_30": "(открытых или закрытых за 30 дней)",
   "rm.epic_hint": "Эпик — тип задачи «эпик»; его подзадачи и даты дают полосу на роадмапе.",
   "rm.no_projects": "Нет проектов.",
-
   "rep.sprint_aria": "Спринт для burndown",
   "rep.period_aria": "Период cumulative flow",
   "rep.days": "%d дн.",
@@ -324,9 +321,7 @@
   "rel.new_aria": "Имя новой версии",
   "rel.new_desc_aria": "Описание новой версии",
   "rel.create": "Завести релиз",
-
   "blk.name": "Заблокированные",
-
   "spr.unest": "без оценки",
   "spr.remove_hint": "Убрать из спринта в бэклог",
   "spr.remove_aria": "Убрать %s из спринта",
@@ -468,7 +463,6 @@
   "set.create_label": "Создать метку",
   "set.audit": "Журнал настроек",
   "set.audit_empty": "Пусто.",
-
   "iss.link_remove": "Убрать связь",
   "iss.link_remove_aria": "Убрать связь с %s",
   "iss.archived": "Проект «%s» в архиве: задача только для чтения, комментировать можно. Верните проект на странице",
@@ -634,7 +628,6 @@
   "fld.no_value": "Без ценности",
   "fld.label_free": "+ создать метку «%s»",
   "fld.nobody": "никого",
-
   "fld.h.Summary": "Заголовок",
   "fld.h.Type": "Тип",
   "fld.h.State": "Статус",
@@ -653,7 +646,6 @@
   "fld.h.Sprint": "Спринт",
   "fld.h.Description": "Описание",
   "fld.h.References": "Ссылки",
-
   "brd.project": "Проект",
   "brd.all_projects": "Все проекты",
   "brd.archived": "(в архиве)",
@@ -786,7 +778,6 @@
   "srch.help_sort": "Сортировка:",
   "srch.help_examples": "Примеры:",
   "srch.help_end": "Закрытые задачи запрос не прячет. Задачи архивных проектов видны, если в запросе назван проект или отмечено «архивные проекты».",
-
   "col.id": "ID",
   "col.summary": "Заголовок",
   "col.state": "Статус",
@@ -794,7 +785,6 @@
   "col.assignee": "Исполнитель",
   "col.sp": "SP",
   "col.updated": "Изменена",
-
   "st.project": "Проект",
   "st.all_projects": "Все проекты",
   "st.label": "Метка",
@@ -881,11 +871,9 @@
   "pl.add_to": "Добавить в %s",
   "pl.add_to_sprint": "Добавить в спринт…",
   "pl.remove": "Убрать из спринта",
-
   "pl.state.active": "идёт",
   "pl.state.planned": "запланирован",
   "pl.state.closed": "закрыт",
-
   "cat.backlog": "Бэклог",
   "cat.active": "В работе",
   "cat.waiting": "Ждёт",
@@ -918,9 +906,7 @@
   "ago.yesterday": "вчера",
   "ago.days": "%d дн. назад",
   "ago.on": "%s",
-
   "bulk.by_category": "(по категории)",
-
   "vel.empty": "Velocity появится после первого закрытого спринта.",
   "vel.aria": "Velocity: обещано и сделано по спринтам, SP",
   "vel.title": "%s: обещано %d SP, сделано %d SP",
@@ -938,15 +924,12 @@
   "age.lt1": "<1 ч",
   "age.h": "%d ч",
   "age.d": "%d дн.",
-
   "title.status": "Статус",
   "title.search": "Поиск",
   "title.plan": "Планирование спринта",
   "title.filter": "Фильтр «%s»",
   "flow.queue": "To Do",
-
   "iss.attach_off": "Вложения выключены",
-
   "js.app.login_needed": "Нужен вход",
   "js.app.new_labels": "Таких меток ещё нет: %s. Завести их?",
   "js.app.stale": "Страница не обновляется: есть несохранённый ввод. Обновить",
@@ -1040,7 +1023,6 @@
   "js.app.why_cancelled": "Почему отменена?",
   "js.app.selected": "выбрано: %s",
   "js.app.add_n_sprint": "Добавить %s в спринт ▾",
-
   "js.app.assigned": "Назначено на вас: %s",
   "js.board.moved": "Перенесено в %s: %s",
   "js.board.pick_sprint": "Сначала выберите спринт: строки попадают в спринт, показанный на доске",
@@ -1058,7 +1040,6 @@
   "js.plan.n_back": "Задач вернулось в Backlog: %s",
   "js.plan.reranked": "Ранг изменён",
   "js.plan.n_reranked": "Ранг изменён у задач: %s",
-
   "js.settings.cat_backlog": "Бэклог",
   "js.settings.cat_active": "В работе",
   "js.settings.cat_waiting": "Ждёт",
@@ -1115,7 +1096,6 @@
   "js.settings.project_created": "Проект создан",
   "js.settings.label_created": "Метка создана",
   "js.settings.login_needed": "Нужен вход",
-
   "js.issue.not_saved": "Не сохранено: %s",
   "js.issue.moved_to": "Перенесено в %s",
   "js.issue.removed_sprint": "Убрано из спринта",
@@ -1166,7 +1146,6 @@
   "js.issue.field_saved": "%s: сохранено",
   "js.issue.newest": "Сначала новые",
   "js.issue.oldest": "Сначала старые",
-
   "month.1": "янв",
   "month.2": "фев",
   "month.3": "мар",
@@ -1179,5 +1158,11 @@
   "month.10": "окт",
   "month.11": "ноя",
   "month.12": "дек",
-  "dash.waits": "ждёт %s"
+  "dash.waits": "ждёт %s",
+  "ago.hour": "1 ч назад",
+  "plan.why.done": "Готовые задачи остаются в спринте",
+  "plan.why.cancelled": "Задачи Won't Do остаются в спринте",
+  "plan.why.via_todo": "Задача в статусе %s уходит из спринта только через To Do: сначала верните её в To Do",
+  "brd.note.no_sprint": "Такого спринта нет — фильтр по спринту сброшен.",
+  "brd.note.no_active": "Сейчас нет идущего спринта — показана вся доска."
 }

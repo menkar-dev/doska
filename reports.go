@@ -530,7 +530,7 @@ func relBarSVGLang(lang string, rp ReleaseProgress) template.HTML {
 			continue
 		}
 		fmt.Fprintf(&sb, `<rect class="c-%s" x="%.1f" y="0" width="%.1f" height="8"><title>%s</title></rect>`,
-			c.Category, x, w, esc(tr(lang, "relbar.title", tr(lang, "cat."+c.Category), c.Tasks, c.Points)))
+			c.Category, x, w, esc(tr(lang, "relbar.title", flowLabelLang(lang, c.Category), c.Tasks, c.Points)))
 		x += w
 	}
 	sb.WriteString(`</svg>`)

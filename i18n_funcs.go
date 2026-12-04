@@ -76,6 +76,9 @@ func langFuncs(lang string) template.FuncMap {
 		case d < time.Hour:
 			return tl("ago.min", int(d.Minutes()))
 		case d < 24*time.Hour:
+			if int(d.Hours()) == 1 {
+				return tl("ago.hour")
+			}
 			return tl("ago.hours", int(d.Hours()))
 		case d < 48*time.Hour:
 			return tl("ago.yesterday")
