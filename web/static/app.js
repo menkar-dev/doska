@@ -776,6 +776,27 @@
     else say(e.detail.choose ? "No open sprints for this task" : "No sprint to add to: it is already in one or there are no open sprints", true);
   });
 
+  // announceCreated — тост «Created KEY Title in Backlog / in Sprint N — Open»
+  // со ссылкой на задачу и подсветка новой строки (DOSKA-61): новая задача не
+  // должна «пропадать» из списка, в который смотрел владелец.
+  function announceCreated(t) {
+    const title = t.title.length > 60 ? t.title.slice(0, 59) + "…" : t.title;
+    toast.textContent = "Created ";
+    const a = document.createElement("a");
+    a.href = "/browse/" + (t.key || t.id);
+    a.textContent = (t.key || "#" + t.id) + " " + title;
+    toast.append(a, t.sprint ? " in " + t.sprint : " in Backlog");
+    toast.className = "show has-link";
+    clearTimeout(say.t);
+    say.t = setTimeout(() => { toast.className = ""; }, 8000);
+    const row = main.querySelector('[data-id="' + t.id + '"]');
+    if (row) {
+      row.classList.add("just-created");
+      row.scrollIntoView({ block: "nearest" });
+      setTimeout(() => row.classList.remove("just-created"), 4000);
+    }
+  }
+
   // ---------- формы ----------
   main.addEventListener("submit", (e) => {
     const form = e.target.closest("form[data-form]");
@@ -789,7 +810,7 @@
         if (form.dataset.parent) data.parent = Number(form.dataset.parent);
         for (const k of ["estimate", "value"]) if (!data[k]) delete data[k];
         run(withLabels((b) => api("POST", "/api/tasks", b), data).then((t) => { form.reset(); return t; }),
-          form.dataset.parent ? "Подзадача создана" : data.sprint ? "Created in the sprint" : "Создана, лежит в бэклоге");
+          form.dataset.parent ? "Подзадача создана" : "").then((t) => { if (t && !form.dataset.parent) announceCreated(t); });
         break;
       case "edit": {
         // Только изменённые поля и updated_at, который видела форма: правка не

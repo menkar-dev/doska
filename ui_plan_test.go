@@ -140,3 +140,52 @@ func TestBrowserPlanMobileNoHScrollDOSKA49(t *testing.T) {
 		}
 	})
 }
+
+// DOSKA-61: форма создания по умолчанию кладёт в Backlog даже при идущем спринте;
+// тост называет задачу и место со ссылкой «Open», новая строка подсвечена.
+func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
+	uiTest(t, func(u *U) {
+		planSetup(u, false, 10)
+		u.login()
+		for _, page := range []string{"/", "/backlog"} {
+			u.open(page)
+			u.click("details.quick > summary")
+			u.wait("форма раскрыта", `document.querySelector("details.quick").open`)
+			f := `details.quick form[data-form=create] `
+			if v := u.jsStr(`document.querySelector(` + jsq(f+"select[name=sprint]") + `).value`); v != "" {
+				u.Errorf("%s: спринт по умолчанию %q, ждали Backlog", page, v)
+			}
+			u.fill(f+"input[name=title]", "Created from "+page)
+			u.setValue(f+"select[name=project]", "alpha")
+			u.click(f + "button")
+			u.waitToast("in Backlog", false)
+			var list struct{ Tasks []Task }
+			u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
+			var tk *Task
+			for i := range list.Tasks {
+				if list.Tasks[i].Title == "Created from "+page {
+					tk = &list.Tasks[i]
+				}
+			}
+			if tk == nil || tk.SprintID != nil {
+				u.Fatalf("%s: задача не в бэклоге: %+v", page, tk)
+			}
+			if txt := u.toast(); !strings.Contains(txt, "Created "+tk.Key+" Created from "+page) {
+				u.Errorf("%s: тост %q", page, txt)
+			}
+			if h := u.jsStr(`document.querySelector("#toast a").getAttribute("href")`); h != "/browse/"+tk.Key {
+				u.Errorf("%s: ссылка тоста %q", page, h)
+			}
+			if page == "/backlog" {
+				u.wait("новая строка подсвечена", `!!document.querySelector('li.row.just-created[data-id="`+id(tk.ID)+`"]')`)
+			}
+		}
+		// Явный выбор спринта работает, тост называет его.
+		f := `details.quick form[data-form=create] `
+		u.fill(f+"input[name=title]", "Straight into the sprint")
+		u.setValue(f+"select[name=project]", "alpha")
+		u.setValue(f+"select[name=sprint]", "current")
+		u.click(f + "button")
+		u.waitToast("in Sprint 4", false)
+	})
+}
