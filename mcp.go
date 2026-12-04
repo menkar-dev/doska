@@ -272,6 +272,15 @@ type reportIn struct {
 	Unit    string `json:"unit,omitempty" jsonschema:"flow: tasks (по умолчанию) или points"`
 }
 
+type commandIn struct {
+	Author       string `json:"author" jsonschema:"ваше имя агента; «me» в команде — это вы"`
+	IDs          []any  `json:"ids" jsonschema:"задачи: номера (12) или ключи (TSK-12), до 500"`
+	Command      string `json:"command" jsonschema:"команда: пары «слово значение», например «sprint next state in progress tag ui»"`
+	Comment      string `json:"comment,omitempty" jsonschema:"комментарий каждой задаче одной правкой"`
+	DryRun       bool   `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written"`
+	CreateLabels bool   `json:"create_labels,omitempty" jsonschema:"завести метки из tag, которых ещё нет; без этого новая метка — отказ"`
+}
+
 type bulkIn struct {
 	Author       string   `json:"author" jsonschema:"ваше имя агента"`
 	IDs          []any    `json:"ids" jsonschema:"задачи: номера (12) или ключи (TSK-12), до 500"`
@@ -284,6 +293,9 @@ type bulkIn struct {
 	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"добавить метки"`
 	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"снять метки"`
 	CreateLabels bool     `json:"create_labels,omitempty" jsonschema:"завести метки из add_labels, которых ещё нет"`
+	Type         string   `json:"type,omitempty" jsonschema:"тип: task, bug, story, epic, subtask — правила смены те же, что у update_task (эпик без родителя, у подзадачи нет детей)"`
+	Estimate     *int     `json:"estimate,omitempty" jsonschema:"оценка в SP (1, 2, 3, 5, 8, 13); 0 — снять оценку"`
+	Parent       FlexRef  `json:"parent,omitempty" jsonschema:"родитель: номер или ключ (TSK-12); none — снять родителя"`
 	Comment      string   `json:"comment,omitempty" jsonschema:"комментарий каждой задаче (например, причина)"`
 	DryRun       bool     `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity"`
 }
@@ -1210,14 +1222,14 @@ func newMCPServer(st *Store) *mcp.Server {
 		Name:        "bulk_update",
 		Annotations: closedW,
 		Description: "Массовая правка задач — всё или ничего: статус (по переходам каждой) или категория, исполнитель, приоритет, спринт, релиз, " +
-			"метки (добавить/снять). Каждая задача проходит обычные правила (переходы, архив, закрытый спринт, спринт и релиз — своего проекта); " +
+			"тип, оценка (SP), родитель (none — снять), метки (добавить/снять). Каждая задача проходит обычные правила (переходы, архив, закрытый спринт, спринт и релиз — своего проекта); " +
 			"если не прошла хоть одна, не меняется ни одна, а ошибка перечисляет каждую с причиной. Задачи удобно отобрать search_tasks.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in bulkIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
 		bi := BulkInput{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
-			FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
+			Type: in.Type, Estimate: in.Estimate, Parent: in.Parent, FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
 			Comment: in.Comment, Author: in.Author, DryRun: in.DryRun}
 		if len(in.IDs) > bulkMax {
 			return nil, nil, invalid("в пакете %d задач: не больше %d за раз", len(in.IDs), bulkMax)
@@ -1234,6 +1246,46 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		out := map[string]any{"count": res.Count, "tasks": compactAll(res.Tasks)}
+		if res.DryRun {
+			out["dry_run"] = true
+		}
+		if len(res.Sprints) > 0 {
+			out["sprints"] = res.Sprints
+		}
+		return textResult(out)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "apply_command",
+		Annotations: closedW,
+		Description: "Command over tasks, the same grammar as the owner's command window: pairs «word value», case-insensitive, " +
+			"values with spaces match the longest reference value. Words: state <status>, for me|<name>, assignee me|<name>|none, " +
+			"priority P0–P3|Critical|High|Normal|Low, sprint current|next|backlog|<name>, version <name>|none, tag <label>, untag <label>, " +
+			"type task|bug|story|epic|subtask, estimate 1|2|3|5|8|13|none, parent <task key>|none (same rules as update_task). " +
+			"Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. " +
+			"It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. " +
+			"«me» is the author. A new label is refused unless create_labels=true. A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; " +
+			"a refusal lists every failing task with the reason. The answer carries count, tasks, steps (how the command was read) and, for sprints, SP before/after.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in commandIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		ci := CommandInput{Command: in.Command, Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, CreateLabels: in.CreateLabels}
+		if len(in.IDs) > bulkMax {
+			return nil, nil, invalid("в пакете %d задач: не больше %d за раз", len(in.IDs), bulkMax)
+		}
+		for _, v := range in.IDs {
+			id, err := needRef(ctx, st, v)
+			if err != nil {
+				return nil, nil, err
+			}
+			ci.IDs = append(ci.IDs, id)
+		}
+		res, err := st.ApplyCommand(ctx, ci)
+		if err != nil {
+			return nil, nil, err
+		}
+		out := map[string]any{"count": res.Count, "tasks": compactAll(res.Tasks), "steps": res.Steps}
 		if res.DryRun {
 			out["dry_run"] = true
 		}

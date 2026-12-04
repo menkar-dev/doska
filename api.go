@@ -85,6 +85,14 @@ func writeErr(w http.ResponseWriter, err error) {
 			body["tasks"] = ce.Tasks
 		}
 	}
+	var cme *CommandError
+	if errors.As(err, &cme) {
+		body["offset"] = cme.Offset
+		body["length"] = cme.Length
+		if len(cme.Expected) > 0 {
+			body["expected"] = cme.Expected
+		}
+	}
 	var le *LabelsError
 	if errors.As(err, &le) {
 		body["unknown_labels"] = le.Missing
@@ -500,6 +508,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 //
 // Кроме статуса — поля (Э2.2): assignee ("" — снять), priority, sprint
 // (номер, имя, active; backlog — убрать), fix_version (none — снять),
+// type, estimate (0 — снять), parent (номер или ключ, none — снять; правила как у PATCH),
 // add_labels / remove_labels (create_labels — завести новые), comment.
 // ids — номера или ключи (TSK-12).
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
