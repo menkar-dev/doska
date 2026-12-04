@@ -46,7 +46,11 @@
     stale(false);
     const open = [...main.querySelectorAll("details[open]")].map(detailsKey);
     const typed = dirtyFields();
+    const board = main.querySelector(".board"), left = board ? board.scrollLeft : 0;
     main.innerHTML = fresh.innerHTML;
+    // Ряд колонок прокручивается вбок сам: без этого обновление возвращало его к первой колонке.
+    const nb = left && main.querySelector(".board");
+    if (nb) nb.scrollLeft = left;
     for (const d of main.querySelectorAll("details")) if (open.includes(detailsKey(d))) d.open = true;
     restoreFields(typed);
     document.title = doc.title;
@@ -111,19 +115,80 @@
     });
   }
 
+  // trigger — кнопка или селект, с которых начато действие: пока запрос идёт,
+  // они недоступны и показывают индикатор (второй клик не шлёт запрос дважды).
+  // Запоминается на время обработки события, run забирает его синхронно.
+  let trigger = null;
+  function remember(el) { trigger = el; setTimeout(() => { if (trigger === el) trigger = null; }); }
+  document.addEventListener("submit", (e) => {
+    remember(e.submitter || e.target.querySelector("button:not([type=button])"));
+  }, true);
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("button");
+    if (b && !(b.type === "submit" && b.form)) remember(b); // кнопку формы запомнит submit
+  }, true);
+  document.addEventListener("change", (e) => {
+    if (e.target.matches && e.target.matches("select[data-status-of], select[data-sprint-of], select[data-priority-of]")) remember(e.target);
+  }, true);
+  // selectorsOf — как найти тот же элемент после refresh(): #main подменяется
+  // целиком, и прежний узел уже не в документе. Сначала по всем data-атрибутам
+  // и name, затем только по первому (у переключателей вроде «Следить» второй
+  // атрибут — состояние, и он меняется); кнопку формы — через форму.
+  function selectorsOf(el) {
+    const tag = el.tagName.toLowerCase();
+    const attrs = [...el.attributes].filter((a) => a.name.startsWith("data-") || a.name === "name")
+      .map((a) => "[" + a.name + '="' + CSS.escape(a.value) + '"]');
+    if (attrs.length) return [tag + attrs.join(""), tag + attrs[0]];
+    if (el.form) return selectorsOf(el.form).map((f) => f + " " + tag + ":not([type=button])");
+    return [];
+  }
+  // busy выключает элемент на время запроса; возвращает функцию, которая включает
+  // его обратно и возвращает фокус, если он был на нём (или на его копии после refresh).
+  function busy(el) {
+    if (!el || el.disabled) return () => {};
+    const focused = document.activeElement === el;
+    const sels = focused ? selectorsOf(el) : [];
+    el.disabled = true; // disabled снимает фокус — вернём его в конце
+    el.setAttribute("aria-busy", "true");
+    return () => {
+      el.disabled = false;
+      el.removeAttribute("aria-busy");
+      if (!focused) return;
+      // Человек за время запроса ушёл в другое поле — фокус не отнимаем.
+      const now = document.activeElement;
+      if (now && now !== document.body && now !== el && now.isConnected) return;
+      let t = el.isConnected ? el : null;
+      for (const q of sels) { if (t) break; t = document.querySelector(q); }
+      if (t && !t.disabled && document.activeElement !== t) t.focus({ preventScroll: true });
+    };
+  }
+
+  // Липкие панели (массовая правка, колонка задачи) встают под шапку; шапка
+  // переносит меню на второй ряд на средней ширине, поэтому её высоту меряем.
+  const head = document.querySelector("header.top");
+  if (head && window.ResizeObserver) {
+    new ResizeObserver(() => {
+      const sticky = getComputedStyle(head).position === "sticky";
+      document.documentElement.style.setProperty("--top-offset", (sticky ? head.offsetHeight : 0) + "px");
+    }).observe(head);
+  }
+
   // run показывает итог и перечитывает страницу. При конфликте (409) — не
   // перечитывает: иначе пропал бы набранный в форме текст, а он ещё нужен.
   // Отправленная форма после успеха сбрасывается до отрисованного сервером:
   // иначе refresh() принял бы отправленный текст за несохранённый и вернул его
   // в поле (комментарий, связь, массовая правка).
   function run(p, ok) {
+    const done = busy(trigger);
+    trigger = null;
     const form = submitted;
     submitted = null;
     return p.then((res) => {
       if (ok) say(ok);
       if (form && form.isConnected) form.reset();
       return refresh().then(() => res);
-    }).catch((e) => { say(e.message, true); if (e.status !== 409) refresh(); });
+    }).catch((e) => { say(e.message, true); if (e.status !== 409) return refresh(); })
+      .finally(done);
   }
 
   // submitted — форма, чья отправка обрабатывается сейчас; run() забирает её
@@ -162,7 +227,7 @@
   // Автообновление раз в 15 с — только когда пользователь ничего не набирает,
   // не тащит карточку и ничего не выбрал: иначе обновление съело бы ввод.
   // Пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется».
-  function busy() {
+  function typing() {
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
     if (main.querySelector("details.rel-edit[open]")) return true; // правка релиза или спринта
     const a = document.activeElement;
@@ -173,7 +238,7 @@
   }
   setInterval(() => {
     if (document.hidden || dragging) return;
-    if (busy()) {
+    if (typing()) {
       if (++skipped >= 2) stale(true);
       return;
     }

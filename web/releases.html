@@ -53,7 +53,7 @@
 {{else}}<p class="muted">Релизов в проекте нет.</p>{{end}}
 </div>
 
-{{if not $ro}}<form class="inline-form" data-version-create="{{.Project.Key}}">
+{{if not $ro}}<form class="inline-form new-item" data-version-create="{{.Project.Key}}">
   <input name="name" required maxlength="60" placeholder="новая версия: 1.4" aria-label="Имя новой версии">
   <label>начало <input type="date" name="start_date"></label>
   <label>выпуск <input type="date" name="release_date"></label>

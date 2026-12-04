@@ -92,7 +92,7 @@
 </article>
 {{end}}
 
-{{if not $ro}}<form class="inline-form" data-sprint-create="{{.Project.Key}}">
+{{if not $ro}}<form class="inline-form new-item" data-sprint-create="{{.Project.Key}}">
   <input name="name" maxlength="60" placeholder="новый спринт (по умолчанию «Спринт N»)" aria-label="Имя нового спринта" size="30">
   <input name="goal" placeholder="цель" aria-label="Цель нового спринта" size="30">
   <label>начало <input type="date" name="start_date"></label>
