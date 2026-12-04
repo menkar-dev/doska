@@ -591,7 +591,7 @@ var migrations = []migration{
 	{sql: `ALTER TABLE entry_revisions ADD COLUMN purged_at TEXT;
 	ALTER TABLE entry_revisions ADD COLUMN purged_by TEXT;
 	CREATE TRIGGER entry_revisions_frozen BEFORE UPDATE ON entry_revisions
-		WHEN NOT (OLD.purged_at IS NULL AND NEW.purged_at IS NOT NULL AND NEW.purged_by IS NOT NULL AND NEW.purged_by <> '' AND NEW.text = ''
+		WHEN NOT (OLD.purged_at IS NULL AND NEW.purged_at IS NOT NULL AND NEW.purged_by <> '' AND NEW.text = ''
 			AND NEW.id = OLD.id AND NEW.entry_id = OLD.entry_id AND NEW.author = OLD.author
 			AND NEW.at = OLD.at AND NEW.action = OLD.action) BEGIN
 		SELECT RAISE(ABORT, 'история комментария не меняется — стереть её навсегда может только владелец');
@@ -616,6 +616,18 @@ var migrations = []migration{
 	// уезжают из спринта до заморозки состава, и без этого «сделано N из M»
 	// у закрытого спринта всегда выходило «N из N».
 	{sql: `ALTER TABLE sprints ADD COLUMN scope_points INTEGER CHECK (scope_points IS NULL OR scope_points >= 0);`},
+
+	// №22 (BOARD-15): триггер истории комментариев с purged_by IS NOT NULL.
+	// Условие было дописано в текст уже применённой №20, и живые базы (v20+)
+	// остались с прежним: NEW.purged_by <> '' при NULL даёт NULL, WHEN — ложь,
+	// и стирание без «кем» проходило. Теперь триггер пересоздаётся отдельно.
+	{sql: `DROP TRIGGER entry_revisions_frozen;
+	CREATE TRIGGER entry_revisions_frozen BEFORE UPDATE ON entry_revisions
+		WHEN NOT (OLD.purged_at IS NULL AND NEW.purged_at IS NOT NULL AND NEW.purged_by IS NOT NULL AND NEW.purged_by <> '' AND NEW.text = ''
+			AND NEW.id = OLD.id AND NEW.entry_id = OLD.entry_id AND NEW.author = OLD.author
+			AND NEW.at = OLD.at AND NEW.action = OLD.action) BEGIN
+		SELECT RAISE(ABORT, 'история комментария не меняется — стереть её навсегда может только владелец');
+	END;`},
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.
