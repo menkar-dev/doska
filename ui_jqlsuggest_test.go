@@ -5,6 +5,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // DOSKA-68 (Y2): подсказка JQL — combobox над строкой запроса. Две проверки из карточки:
@@ -181,8 +182,141 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 			}
 			u.fill(sel, "pri")
 			u.wait("подсказка на доске "+sel, `!!document.querySelector(".jql-pop:not([hidden]) [role=option]")`)
+			// Список не режется прокручиваемым предком (панель бэклога) и не выходит за окно.
+			if bad := u.jsStr(`(() => { const p = document.querySelector(".jql-pop:not([hidden])"), r = p.getBoundingClientRect();
+				if (r.left < 0 || r.right > innerWidth + 1) return "за окном";
+				for (let a = p.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+					if (getComputedStyle(a).overflow === "visible") continue;
+					const b = a.getBoundingClientRect();
+					if (r.left < b.left - 1 || r.right > b.right + 1 || r.bottom > b.bottom + 1 || r.top < b.top - 1) return "режется " + a.className;
+				}
+				return ""; })()`); bad != "" {
+				u.Errorf("список поля %s: %s", sel, bad)
+			}
 			u.key("Escape")
 			u.wait("закрыта "+sel, `!document.querySelector(".jql-pop:not([hidden])")`)
+		}
+	})
+}
+
+// Задержка ответов подсказки: window.__delay мс на каждый запрос, __sg — число запросов.
+const jqlDelayJS = `(() => { window.__sg = 0; window.__delay = 0; const f = window.fetch; window.fetch = (...a) => {
+	if (!String(a[0]).includes("/api/jql/suggest")) return f(...a);
+	window.__sg++;
+	return new Promise((ok) => setTimeout(ok, window.__delay)).then(() => f(...a)); }; })()`
+
+func (u *U) jqlOpen(prefix string) {
+	u.js(jqlDelayJS, nil)
+	u.click("#jql")
+	for _, c := range prefix {
+		u.key(string(c))
+	}
+	if prefix != "" {
+		u.wait("список по префиксу", `!!document.querySelector("`+jqlPop+` [role=option]")`)
+	}
+}
+
+// Набрали букву и сразу Tab, пока ответ на новую строку не пришёл: вставка по старому списку
+// превратила бы «stat» в «status t». Вместо этого — свежий запрос, вставка уже по нему.
+func TestBrowserJqlSuggestStaleAccept(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.jqlSeed()
+		u.open("/search")
+		u.jqlOpen("sta")
+		u.js(`window.__delay = 700`, nil)
+		u.key("t")
+		u.key("Tab")
+		if v := u.jsStr(`document.querySelector("#jql").value`); v != "stat" {
+			u.Errorf("Tab по устаревшему списку испортил строку: %q", v)
+		}
+		if !u.jsBool(`document.activeElement.id === "jql"`) {
+			u.Errorf("фокус ушёл из поля")
+		}
+		u.js(`window.__delay = 0`, nil)
+		u.wait("свежий список", `!!document.querySelector("`+jqlPop+` [role=option]")`)
+		u.key("Tab")
+		u.wait("вставка по свежему", `document.querySelector("#jql").value.startsWith("status ")`)
+	})
+}
+
+// Esc при запросе в полёте отменяет его: ответ не открывает список заново.
+func TestBrowserJqlSuggestEscCancelsInflight(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.jqlSeed()
+		u.open("/search")
+		u.jqlOpen("sta")
+		u.js(`window.__delay = 600; window.__sg0 = window.__sg`, nil)
+		u.key("t")
+		u.wait("запрос ушёл", `window.__sg > window.__sg0`)
+		u.key("Escape")
+		time.Sleep(1000 * time.Millisecond)
+		if u.count(jqlPop) != 0 {
+			u.Errorf("список открылся после Esc ответом из полёта")
+		}
+	})
+}
+
+// Ушли из поля, не дождавшись ответа: ошибка прошлой строки не висит.
+func TestBrowserJqlSuggestBlurDropsStaleError(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.jqlSeed()
+		u.open("/search")
+		u.jqlOpen("")
+		u.fill("#jql", "nosuchfield = 1")
+		u.wait("ошибка", `!!document.querySelector(".search-page .jql-err:not([hidden]) mark")`)
+		u.js(`window.__delay = 800`, nil)
+		u.key("Backspace")
+		u.js(`document.querySelector("#jql").blur()`, nil)
+		if !u.jsBool(`document.querySelector(".search-page .jql-err").hidden`) {
+			u.Errorf("ошибка прошлой строки осталась после blur")
+		}
+		time.Sleep(1000 * time.Millisecond)
+		if !u.jsBool(`document.querySelector(".search-page .jql-err").hidden`) {
+			u.Errorf("поздний ответ нарисовал ошибку у поля без фокуса")
+		}
+	})
+}
+
+// Сдвиг каретки закрывает список (он был под прежнее место) и запрашивает новый.
+func TestBrowserJqlSuggestCaretShift(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.jqlSeed()
+		u.open("/search")
+		u.jqlOpen("sta")
+		u.js(`window.__delay = 500; window.__sg0 = window.__sg`, nil)
+		u.key("ArrowLeft")
+		if u.count(jqlPop) != 0 {
+			u.Errorf("список остался открытым после сдвига каретки")
+		}
+		u.wait("перезапрос", `window.__sg > window.__sg0`)
+	})
+}
+
+// Наведение мыши меняет подсветку, но Enter остаётся «искать»; Ctrl+Space снимает ожидающий таймер.
+func TestBrowserJqlSuggestHoverAndCtrlSpace(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.jqlSeed()
+		u.open("/search")
+		u.jqlOpen("")
+		u.fill("#jql", "status = ")
+		u.wait("значения", `document.querySelectorAll("`+jqlPop+` [role=option]").length > 1`)
+		u.js(`document.querySelectorAll("`+jqlPop+` .opt")[1].dispatchEvent(new MouseEvent("mousemove", {bubbles: true}))`, nil)
+		if !u.jsBool(`document.querySelectorAll("` + jqlPop + ` .opt")[1].classList.contains("cur")`) {
+			u.Errorf("наведение не сдвинуло подсветку")
+		}
+		u.nav(func() { u.key("Enter") })
+		if !strings.Contains(u.url(), "jql=status") {
+			u.Errorf("Enter после наведения вставил пункт вместо поиска: %s", u.url())
+		}
+
+		u.open("/search")
+		u.jqlOpen("")
+		u.js(`window.__sg = 0`, nil)
+		u.key("s")
+		u.key("Ctrl+Space")
+		time.Sleep(600 * time.Millisecond)
+		if n := u.jsInt(`window.__sg`); n != 1 {
+			u.Errorf("Ctrl+Space после набора дал %d запросов, ждали 1", n)
 		}
 	})
 }

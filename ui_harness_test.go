@@ -636,6 +636,7 @@ var keyDefs = map[string]struct {
 	"Tab":        {"Tab", "Tab", "", 9, 0},
 	"ArrowDown":  {"ArrowDown", "ArrowDown", "", 40, 0},
 	"ArrowUp":    {"ArrowUp", "ArrowUp", "", 38, 0},
+	"ArrowLeft":  {"ArrowLeft", "ArrowLeft", "", 37, 0},
 	"?":          {"?", "Slash", "?", 191, 8},
 	"/":          {"/", "Slash", "/", 191, 0},
 	"Delete":     {"Delete", "Delete", "", 46, 0},
