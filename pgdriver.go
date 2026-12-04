@@ -17,17 +17,24 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-// rebind переводит ? и ?N в $n. Строки в одинарных и двойных кавычках и комментарии не трогаются.
-// Голый ? получает номер на единицу больше наибольшего уже встретившегося — как в SQLite.
+// pgNative — маркер запроса, написанного на родном SQL Postgres: такой запрос уходит в pgx как есть,
+// без rebind, а параметры в нём — сразу $1, $2. Нужен там, где в тексте встречается ? как оператор
+// (jsonb ?, ?|, ?&) или вообще всё, что общий путь не должен трогать. Маркер ставится первым в тексте.
+// Фрагмент, который встраивается в общий запрос (условие JQL), маркера не имеет и пишется с ?.
+const pgNative = "/*pg*/"
+
+// rebind переводит ? и ?N в $n. Не трогаются строки '...' и "...", комментарии -- и /* */, а также
+// $$...$$. Литеральный знак вопроса в общем пути пишется как ?? (на выходе один ?). Голый ? получает номер
+// на единицу больше наибольшего уже встретившегося — как в SQLite. Запрос с маркером pgNative возвращается
+// как есть.
 func rebind(q string) string {
-	if !strings.Contains(q, "?") {
+	if strings.HasPrefix(strings.TrimLeft(q, " \t\r\n"), pgNative) || !strings.Contains(q, "?") {
 		return q
 	}
 	var b strings.Builder
@@ -60,6 +67,27 @@ func rebind(q string) string {
 			}
 			b.WriteString(q[i : i+j])
 			i += j
+		case c == '/' && i+1 < len(q) && q[i+1] == '*':
+			j := strings.Index(q[i+2:], "*/")
+			if j < 0 {
+				j = len(q) - i - 2
+			} else {
+				j += 2
+			}
+			b.WriteString(q[i : i+2+j])
+			i += 2 + j
+		case c == '$' && i+1 < len(q) && q[i+1] == '$':
+			j := strings.Index(q[i+2:], "$$")
+			if j < 0 {
+				j = len(q) - i - 2
+			} else {
+				j += 2
+			}
+			b.WriteString(q[i : i+2+j])
+			i += 2 + j
+		case c == '?' && i+1 < len(q) && q[i+1] == '?':
+			b.WriteByte('?')
+			i += 2
 		case c == '?':
 			j := i + 1
 			for j < len(q) && q[j] >= '0' && q[j] <= '9' {
@@ -84,17 +112,6 @@ func rebind(q string) string {
 	return b.String()
 }
 
-var rebindCache sync.Map // string -> string
-
-func rebindCached(q string) string {
-	if v, ok := rebindCache.Load(q); ok {
-		return v.(string)
-	}
-	r := rebind(q)
-	rebindCache.Store(q, r)
-	return r
-}
-
 type pgConnector struct{ inner driver.Connector }
 
 func (c pgConnector) Connect(ctx context.Context) (driver.Conn, error) {
@@ -110,12 +127,22 @@ func (c pgConnector) Driver() driver.Driver { return c.inner.Driver() }
 // pgConn перенаправляет всё в соединение pgx, подменяя текст запроса и обёртывая строки результата.
 type pgConn struct{ inner driver.Conn }
 
-func (c *pgConn) Prepare(q string) (driver.Stmt, error) { return c.inner.Prepare(rebindCached(q)) }
+func (c *pgConn) Prepare(q string) (driver.Stmt, error) {
+	st, err := c.inner.Prepare(rebind(q))
+	if err != nil {
+		return nil, err
+	}
+	return &pgStmt{st}, nil
+}
 func (c *pgConn) Close() error                          { return c.inner.Close() }
 func (c *pgConn) Begin() (driver.Tx, error)             { return c.inner.Begin() } //nolint:staticcheck
 
 func (c *pgConn) PrepareContext(ctx context.Context, q string) (driver.Stmt, error) {
-	return c.inner.(driver.ConnPrepareContext).PrepareContext(ctx, rebindCached(q))
+	st, err := c.inner.(driver.ConnPrepareContext).PrepareContext(ctx, rebind(q))
+	if err != nil {
+		return nil, err
+	}
+	return &pgStmt{st}, nil
 }
 
 func (c *pgConn) BeginTx(ctx context.Context, o driver.TxOptions) (driver.Tx, error) {
@@ -123,11 +150,11 @@ func (c *pgConn) BeginTx(ctx context.Context, o driver.TxOptions) (driver.Tx, er
 }
 
 func (c *pgConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
-	return c.inner.(driver.ExecerContext).ExecContext(ctx, rebindCached(q), args)
+	return c.inner.(driver.ExecerContext).ExecContext(ctx, rebind(q), args)
 }
 
 func (c *pgConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
-	rows, err := c.inner.(driver.QueryerContext).QueryContext(ctx, rebindCached(q), args)
+	rows, err := c.inner.(driver.QueryerContext).QueryContext(ctx, rebind(q), args)
 	if err != nil {
 		return nil, err
 	}
@@ -154,14 +181,39 @@ func (c *pgConn) CheckNamedValue(nv *driver.NamedValue) error {
 	return c.inner.(driver.NamedValueChecker).CheckNamedValue(nv)
 }
 
+// pgStmt — подготовленный запрос: его строки проходят ту же обёртку, что и у обычных запросов.
+type pgStmt struct{ driver.Stmt }
+
+func (s *pgStmt) Query(args []driver.Value) (driver.Rows, error) {
+	rows, err := s.Stmt.Query(args) //nolint:staticcheck
+	if err != nil {
+		return nil, err
+	}
+	return newPGRows(rows), nil
+}
+
+func (s *pgStmt) QueryContext(ctx context.Context, args []driver.NamedValue) (driver.Rows, error) {
+	rows, err := s.Stmt.(driver.StmtQueryContext).QueryContext(ctx, args)
+	if err != nil {
+		return nil, err
+	}
+	return newPGRows(rows), nil
+}
+
+func (s *pgStmt) ExecContext(ctx context.Context, args []driver.NamedValue) (driver.Result, error) {
+	return s.Stmt.(driver.StmtExecContext).ExecContext(ctx, args)
+}
+
 type pgRows struct {
 	driver.Rows
+	names func(int) string // имя типа колонки из драйвера
 	kinds []byte // 't' — момент, 'd' — календарный день, 0 — как есть
 }
 
 func newPGRows(r driver.Rows) driver.Rows {
 	p := &pgRows{Rows: r, kinds: make([]byte, len(r.Columns()))}
 	if tn, ok := r.(driver.RowsColumnTypeDatabaseTypeName); ok {
+		p.names = tn.ColumnTypeDatabaseTypeName
 		for i := range p.kinds {
 			switch tn.ColumnTypeDatabaseTypeName(i) {
 			case "TIMESTAMPTZ", "TIMESTAMP":
@@ -172,6 +224,14 @@ func newPGRows(r driver.Rows) driver.Rows {
 		}
 	}
 	return p
+}
+
+// ColumnTypeDatabaseTypeName пробрасывается, чтобы rows.ColumnTypes() не беднел.
+func (p *pgRows) ColumnTypeDatabaseTypeName(i int) string {
+	if p.names == nil {
+		return ""
+	}
+	return p.names(i)
 }
 
 func (p *pgRows) Next(dest []driver.Value) error {
@@ -197,6 +257,11 @@ func openPGDB(url string) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("DATABASE_URL не разбирается") // сама ошибка могла бы напечатать пароль
 	}
+	// Сеанс в UTC: даты и моменты без зоны в запросах не должны зависеть от часового пояса сервера.
+	if cfg.RuntimeParams == nil {
+		cfg.RuntimeParams = map[string]string{}
+	}
+	cfg.RuntimeParams["timezone"] = "UTC"
 	db := sql.OpenDB(pgConnector{stdlib.GetConnector(*cfg)})
 	db.SetMaxOpenConns(16)
 	db.SetMaxIdleConns(4)
