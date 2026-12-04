@@ -650,6 +650,12 @@ go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current
 `schema_version` накатывает отдельный шаг `taskboard -migrate` под владельцем схемы, транзакция записи: READ COMMITTED +
 `pg_advisory_xact_lock`, писатели по одному, как у SQLite), триггеры на plpgsql
 (`schema_pg_002_triggers.sql`). Снимки `VACUUM INTO` — только SQLite; копии Postgres — `pg_dump` (см. «Postgres в эксплуатации»).
+Часть «c» (DOSKA-126): JQL, поиск и отчёты отвечают одинаково на обоих бэкендах — текстовый поиск на
+Postgres это `LIKE` по нижнему регистру под триграммные GIN-индексы `pg_trgm` (миграция №3
+`schema_pg_003_search.sql`: `tasks.search`, `ulower(title)`, `ulower(description)`), текстовая сортировка JQL
+и подсказок — побайтовая (`COLLATE "C"`, как BINARY у SQLite, а не локаль базы), `ulower` понижает кириллицу и в базе
+с локалью C (миграция проверяет и при нужде подставляет ICU). Сверка — `jqlparity_test.go` (121 запрос JQL, отчёты,
+`EXPLAIN` на GIN).
 Готова также часть «a» (DOSKA-124): `schema_pg.sql` — базовая схема, эквивалентная SQLite после миграции v25
 (родные типы, внешние ключи вместо триггеров «нет такого проекта», `tasks.custom jsonb` + GIN,
 две роли: владелец схемы и `taskboard_app` только с DML). Файл идемпотентен; триггеры SQLite
@@ -662,8 +668,9 @@ Postgres — основной, SQLite — лёгкий локальный реж
 
 1. **Общий код запросов** — почти всё; один текст на общем подмножестве SQL с `?`; драйвер
    (`pgdriver.go`) сам делает `?` → `$n` и отдаёт моменты строками прежнего формата.
-2. **`dialect`** — расхождение в одном выражении без аргументов (`concatDistinct`, `pos`, `noProject`).
-3. **`Features`** — расхождение целиком, SQL и аргументы (`beginWrite`, `textMatch`; дальше — поле по
+2. **`dialect`** — расхождение в одном выражении без аргументов (`concatDistinct`, `pos`, `noProject`,
+   `byteOrder` — побайтовый порядок текста в ORDER BY).
+3. **`Features`** — расхождение целиком, SQL и аргументы (`beginWrite`; дальше — поле по
    кастомному полю jsonb/json_extract, upsert, отчёты): по реализации на бэкенд, обе обязаны отвечать
    одинаково (сверка — DOSKA-130).
 
@@ -717,8 +724,16 @@ PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -
 Postgres слушает только сеть compose: порт наружу не публикуется (`expose`, не `ports`). Образ `postgres:17.6`,
 кластер создаётся с `--encoding=UTF8 --locale-provider=icu --icu-locale=und` (параметры действуют только на
 пустом томе): `lower()`/`upper()`/`ILIKE` работают с кириллицей — `TestPGLocaleFoldsCyrillic` в наборе `pg`.
-База уже существующего тома параметров не меняет; сверить: `select datlocprovider, pg_encoding_to_char(encoding)
-from pg_database`.
+База уже существующего тома параметров не меняет; сверить: `select datlocprovider, datctype,
+pg_encoding_to_char(encoding) from pg_database`.
+
+**Текстовый поиск требует UTF-8 ctype** (DOSKA-126). В кластере из compose ctype берётся от контейнера
+(`LANG=en_US.utf8` образа) — этого достаточно. В базе с `LC_CTYPE C` `pg_trgm` не строит триграммы из кириллицы:
+ответы остаются верными (условие перепроверяется по строке), но GIN-индекс для русского текста бесполезен и
+поиск идёт последовательным чтением (`TestPGCyrillicByDatabaseLocale`). Миграция №3 при этом всё равно
+подставляет ICU-вариант `ulower`, так что JQL по `title`/`description` отвечает как в SQLite; а `OpenPG` при старте
+делает проверку (`ulower('Ж')` и триграммы `show_trgm('Жук')`) и пишет предупреждение в лог. Миграцию №3 можно
+вести под владельцем базы без суперправ: `pg_trgm` — доверенное расширение (`TestPGMigrateAsDatabaseOwner`).
 
 **Роли.** Схему и миграции ведёт `taskboard_owner`; `taskboard -migrate` создаёт роль `taskboard_app` без входа
 (`schema_pg.sql`), а `scripts/pg-app-role.sh` выдаёт ей вход и пароль из `TASKBOARD_APP_PASSWORD` (идемпотентно;

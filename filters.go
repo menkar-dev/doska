@@ -49,7 +49,7 @@ func (s *Store) checkJQL(q querier, jql string) (string, error) {
 	if jql == "" {
 		return "", invalid("пустой запрос")
 	}
-	if _, err := compileJQL(q, s.f, jql, s.now()); err != nil {
+	if _, err := compileJQL(q, s.d, jql, s.now()); err != nil {
 		return "", err
 	}
 	return jql, nil
