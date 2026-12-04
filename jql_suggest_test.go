@@ -89,7 +89,7 @@ func TestSuggestContexts(t *testing.T) {
 		{"status = done OR NOT |", "field", []string{"project"}, nil},
 		{"(status = done OR |", "field", []string{"label"}, nil},
 		{"status IN (done |", "keyword", []string{",", ")"}, nil},
-		{`status IN ("Готово", |`, "value", []string{"Готово"}, nil},
+		{`status IN ("Done", |`, "value", []string{"Done"}, nil},
 		{"sprint IN openSprints() |", "keyword", []string{"AND", "ORDER BY"}, nil},
 		{"assignee = currentUser() |", "keyword", []string{"AND"}, nil},
 		{"is: blocked |", "keyword", []string{"AND"}, nil},
@@ -122,16 +122,16 @@ func TestSuggestContexts(t *testing.T) {
 func TestSuggestStatusValues(t *testing.T) {
 	s, _ := jqlStore(t)
 	r := sg(t, s, "status = |")
-	wantTexts(t, "status = |", r, "value", "Готово", "Бэклог", "В работе")
-	done := find(r, "Готово")
+	wantTexts(t, "status = |", r, "value", "Done", "Backlog", "In Progress")
+	done := find(r, "Done")
 	if done == nil || done.Category != "done" || done.Count == nil || *done.Count != 1 || done.Kind != "value" {
-		t.Fatalf("статус «Готово»: %+v", done)
+		t.Fatalf("статус «Done»: %+v", done)
 	}
-	if done.Insert != "Готово " {
+	if done.Insert != "Done " {
 		t.Errorf("вставка статуса: %q", done.Insert)
 	}
-	multi := find(r, "В работе")
-	if multi == nil || multi.Insert != `"В работе" ` || multi.Category != "active" {
+	multi := find(r, "In Progress")
+	if multi == nil || multi.Insert != `"In Progress" ` || multi.Category != "active" {
 		t.Errorf("статус с пробелом без кавычек: %+v", multi)
 	}
 	// Последний — «category = active» вместо перечисления, от начала условия.
@@ -153,12 +153,12 @@ func TestSuggestStatusValues(t *testing.T) {
 		t.Errorf("при NOT IN: %+v", r.Items[len(r.Items)-1])
 	}
 	// Фильтр по префиксу — по подписи и по началу слова.
-	r = sg(t, s, "status = в|")
-	if len(r.Items) < 2 || r.Items[0].Text != "В работе" {
-		t.Errorf("префикс «в»: %v", texts(r))
+	r = sg(t, s, "status = in|")
+	if len(r.Items) < 2 || r.Items[0].Text != "In Progress" {
+		t.Errorf("префикс «in»: %v", texts(r))
 	}
-	// Вхождение идёт после начала слова: «Ждёт владельца» содержит «в», но стоит после «В работе».
-	if it := find(r, "Ждёт владельца"); it == nil || r.Items[0].Text != "В работе" {
+	// Вхождение идёт после начала слова: «Waiting for owner» содержит «in», но стоит после «In Progress».
+	if it := find(r, "Waiting for owner"); it == nil || r.Items[0].Text != "In Progress" {
 		t.Errorf("вхождение после префикса: %v", texts(r))
 	}
 	// Нет совпадений — пусто, ярлык «category = active» тоже не навязывается.
@@ -166,11 +166,11 @@ func TestSuggestStatusValues(t *testing.T) {
 		t.Errorf("zzz: %v", texts(r))
 	}
 	// В списке IN пробела после значения нет, ярлык заменяет весь список.
-	r = sg(t, s, `status IN ("Бэклог", |`)
+	r = sg(t, s, `status IN ("Backlog", |`)
 	if r.Context != "value" {
 		t.Fatalf("контекст в списке: %q", r.Context)
 	}
-	if it := find(r, "Готово"); it == nil || it.Insert != "Готово" {
+	if it := find(r, "Done"); it == nil || it.Insert != "Done" {
 		t.Errorf("значение в списке: %+v", it)
 	}
 	if last := r.Items[len(r.Items)-1]; last.Kind != "shortcut" || last.From != 0 {
@@ -181,31 +181,31 @@ func TestSuggestStatusValues(t *testing.T) {
 func TestSuggestPositions(t *testing.T) {
 	s, _ := jqlStore(t)
 	// Курсор внутри кавычек: заменяется вся строка, префикс — до курсора.
-	r := sg(t, s, `status = "В ра|боте" AND type = bug`)
-	if r.Prefix != "В ра" || r.Context != "value" {
+	r := sg(t, s, `status = "In Pr|ogress" AND type = bug`)
+	if r.Prefix != "In Pr" || r.Context != "value" {
 		t.Fatalf("внутри кавычек: prefix %q, контекст %q", r.Prefix, r.Context)
 	}
-	it := find(r, "В работе")
-	if it == nil || it.From != 9 || it.To != 19 {
-		t.Fatalf("В работе: %+v", it)
+	it := find(r, "In Progress")
+	if it == nil || it.From != 9 || it.To != 22 {
+		t.Fatalf("In Progress: %+v", it)
 	}
 	// Тот же запрос — вставка даёт целую строку и не ломает хвост.
-	q := `status = "В работе" AND type = bug`
-	rs := []rune(`status = "В ра` + `боте" AND type = bug`)
+	q := `status = "In Progress" AND type = bug`
+	rs := []rune(`status = "In Pr` + `ogress" AND type = bug`)
 	got := string(rs[:it.From]) + strings.TrimRight(it.Insert, " ") + string(rs[it.To:])
 	if got != q {
 		t.Errorf("после вставки: %q", got)
 	}
 	// Незакрытая кавычка при наборе — не ошибка подсказки.
-	r = sg(t, s, `status = "В р|`)
-	if r.Context != "value" || find(r, "В работе") == nil {
+	r = sg(t, s, `status = "In P|`)
+	if r.Context != "value" || find(r, "In Progress") == nil {
 		t.Errorf("незакрытая кавычка: %v %s", texts(r), r.Context)
 	}
-	if it := find(r, "В работе"); it.From != 9 || it.To != 13 {
+	if it := find(r, "In Progress"); it.From != 9 || it.To != 14 {
 		t.Errorf("незакрытая кавычка, span: %+v", it)
 	}
 	// Курсор сразу за закрытой строкой — дальше AND/OR, а не значения.
-	r = sg(t, s, `status = "Бэклог"|`)
+	r = sg(t, s, `status = "Backlog"|`)
 	if r.Context != "keyword" || find(r, "AND") == nil {
 		t.Errorf("за закрытой строкой: %s %v", r.Context, texts(r))
 	}
@@ -239,11 +239,11 @@ func TestSuggestPositions(t *testing.T) {
 	}
 	// Пробелы вокруг вставки: прилипшую вставку отделяем, лишний хвост не добавляем.
 	r = sg(t, s, "status =|")
-	if it := find(r, "Готово"); it == nil || it.Insert != " Готово " {
+	if it := find(r, "Done"); it == nil || it.Insert != " Done " {
 		t.Errorf("прилипшая вставка: %+v", it)
 	}
 	r = sg(t, s, "status = | AND type = bug")
-	if it := find(r, "Готово"); it == nil || it.Insert != "Готово" {
+	if it := find(r, "Done"); it == nil || it.Insert != "Done" {
 		t.Errorf("вставка перед пробелом: %+v", it)
 	}
 	r = sg(t, s, "(|")

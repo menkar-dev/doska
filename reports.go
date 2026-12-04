@@ -191,7 +191,7 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 		days = 30
 	}
 	if days > 365 {
-		return nil, invalid("за %d дней: не больше 365", days)
+		return nil, invalid("%d days: at most 365", days)
 	}
 	col := "tasks"
 	switch unit {
@@ -200,7 +200,7 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	case "points", "sp":
 		unit, col = "points", "points"
 	default:
-		return nil, invalid("единица %q: tasks или points", unit)
+		return nil, invalid("unit %q: tasks or points", unit)
 	}
 	if project != "" {
 		if _, err := s.Project(ctx, project); err != nil {
@@ -469,7 +469,7 @@ type ReleaseProgress struct {
 // ReleaseReport — релизы проекта (с выпущенными) и разбивка их задач по категориям.
 func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleaseProgress, error) {
 	if project == "" {
-		return nil, invalid("прогресс релизов — по проекту: укажите project")
+		return nil, invalid("release progress is per project: specify project")
 	}
 	vs, err := s.Versions(ctx, project, true)
 	if err != nil {

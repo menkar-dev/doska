@@ -24,7 +24,7 @@ func (a *app) routesComments(mux *http.ServeMux) {
 func (a *app) apiRoadmap(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if q.Get("project") == "" {
-		writeErr(w, invalid("нужен project — ключ проекта"))
+		writeErr(w, invalid("project is required — a project key"))
 		return
 	}
 	rm, err := a.store.Roadmap(r.Context(), q.Get("project"), truthy(q.Get("closed")))
@@ -34,7 +34,7 @@ func (a *app) apiRoadmap(w http.ResponseWriter, r *http.Request) {
 func entryID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("номер записи журнала %q", r.PathValue("id"))
+		return 0, invalid("log entry number %q", r.PathValue("id"))
 	}
 	return id, nil
 }
@@ -87,7 +87,7 @@ func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if authOf(r) == viaBearer {
-		writeErr(w, forbidden("стереть историю комментария может только владелец в интерфейсе, не по токену"))
+		writeErr(w, forbidden("only the owner in the UI can erase a comment history, not by token"))
 		return
 	}
 	n, err := a.store.PurgeCommentHistory(r.Context(), id)

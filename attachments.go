@@ -102,7 +102,7 @@ func (s *Store) Attachment(ctx context.Context, id int64) (*Attachment, error) {
 		return nil, err
 	}
 	if len(as) == 0 {
-		return nil, notFound("вложение #%d", id)
+		return nil, notFound("attachment #%d", id)
 	}
 	return as[0], nil
 }
@@ -112,14 +112,14 @@ func (s *Store) Attachment(ctx context.Context, id int64) (*Attachment, error) {
 func checkFileName(v string) (string, error) {
 	v = strings.TrimSpace(filepath.Base(strings.ReplaceAll(v, `\`, "/")))
 	if v == "" || v == "." || v == "/" {
-		return "", invalid("у файла нет имени")
+		return "", invalid("the file has no name")
 	}
 	if !utf8.ValidString(v) || utf8.RuneCountInString(v) > 200 {
-		return "", invalid("имя файла: UTF-8, до 200 символов")
+		return "", invalid("file name: UTF-8, up to 200 characters")
 	}
 	for _, r := range v {
 		if r < 0x20 || r == 0x7f || r == '"' {
-			return "", invalid("имя файла с управляющими символами или кавычками")
+			return "", invalid("file name with control characters or quotes")
 		}
 	}
 	return v, nil
@@ -169,17 +169,17 @@ func (f *Files) put(r io.Reader) (st *staged, err error) {
 		}
 		if rerr != nil {
 			tmp.Close()
-			return nil, invalid("файл не дочитан: %v", rerr)
+			return nil, invalid("file was not read to the end: %v", rerr)
 		}
 	}
 	if err := tmp.Close(); err != nil {
 		return nil, err
 	}
 	if size > f.Max {
-		return nil, invalid("файл больше %s", humanSize(f.Max))
+		return nil, invalid("file is larger than %s", humanSize(f.Max))
 	}
 	if size == 0 {
-		return nil, invalid("пустой файл")
+		return nil, invalid("empty file")
 	}
 	mime := http.DetectContentType(head)
 	if i := strings.IndexByte(mime, ';'); i > 0 && !strings.HasPrefix(mime, "text/") {
@@ -208,17 +208,17 @@ func (f *Files) publish(st *staged) (created bool, err error) {
 func humanSize(n int64) string {
 	switch {
 	case n >= 1<<20:
-		return fmt.Sprintf("%.1f МБ", float64(n)/(1<<20))
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 	case n >= 1<<10:
-		return fmt.Sprintf("%.1f КБ", float64(n)/(1<<10))
+		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
 	}
-	return fmt.Sprintf("%d Б", n)
+	return fmt.Sprintf("%d B", n)
 }
 
 // Open — содержимое вложения.
 func (f *Files) Open(a *Attachment) (*os.File, error) {
 	if len(a.SHA256) != 64 || strings.Trim(a.SHA256, "0123456789abcdef") != "" {
-		return nil, fmt.Errorf("испорченный хэш вложения #%d", a.ID)
+		return nil, fmt.Errorf("corrupted hash of attachment #%d", a.ID)
 	}
 	return os.Open(filepath.Join(f.Dir, a.SHA256))
 }
@@ -227,7 +227,7 @@ func forbidden(format string, a ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrForbidden}, a...)...)
 }
 
-var errNoFiles = invalid("вложения выключены: не задан каталог (ATTACH_DIR)")
+var errNoFiles = invalid("attachments are disabled: no directory set (ATTACH_DIR)")
 
 // Attach — новое вложение задачи. Задача архивного проекта — только чтение.
 func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r io.Reader) (*Attachment, error) {
@@ -277,7 +277,7 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 					return err
 				}
 				if used+size > s.Files.Total {
-					return invalid("место под вложения кончилось: занято %s из %s (ATTACH_TOTAL_MB)%s — удалите ненужные",
+					return invalid("attachment storage is full: %s of %s used (ATTACH_TOTAL_MB)%s — delete unneeded ones",
 						humanSize(used), humanSize(s.Files.Total), s.Files.keptNote(tx))
 				}
 			}
@@ -287,7 +287,7 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 			return err
 		}
 		if n >= attachPerTask {
-			return invalid("у задачи уже %d вложений — это предел; удалите ненужные", n)
+			return invalid("the issue already has %d attachments — that is the limit; delete unneeded ones", n)
 		}
 		res, err := insertID(tx, `INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at) VALUES (?,?,?,?,?,?,?)`,
 			taskID, name, mime, size, sum, author, s.stamp())
@@ -339,7 +339,7 @@ func (f *Files) keptNote(q querier) string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("; ещё %s в %d файлах удалённых вложений ждут ротации снимков", humanSize(total), n)
+	return fmt.Sprintf("; another %s in %d files of deleted attachments await snapshot rotation", humanSize(total), n)
 }
 
 const attachPerTask = 100
@@ -360,7 +360,7 @@ func projectWritableTask(tx *sql.Tx, taskID int64) error {
 	var p string
 	err := tx.QueryRow(`SELECT COALESCE(project, '') FROM tasks WHERE id = ?`, taskID).Scan(&p)
 	if errors.Is(err, sql.ErrNoRows) {
-		return notFound("задача #%d", taskID)
+		return notFound("issue #%d", taskID)
 	}
 	if err != nil {
 		return err
@@ -379,7 +379,7 @@ func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, a
 			return err
 		}
 		if len(as) == 0 {
-			return notFound("вложение #%d", id)
+			return notFound("attachment #%d", id)
 		}
 		a := as[0]
 		if err := projectWritableTask(tx, a.TaskID); err != nil {
@@ -387,10 +387,10 @@ func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, a
 		}
 		if !anyAuthor {
 			if a.Author == owner {
-				return forbidden("вложение «%s» добавил владелец: по токену его не удаляют", a.Name)
+				return forbidden("attachment \"%s\" was added by the owner: it cannot be deleted by token", a.Name)
 			}
 			if a.Author != author {
-				return forbidden("вложение «%s» добавил %s: удалить его может он сам или владелец", a.Name, a.Author)
+				return forbidden("attachment \"%s\" was added by %s: only they or the owner can delete it", a.Name, a.Author)
 			}
 		}
 		if _, err := tx.Exec(`DELETE FROM attachments WHERE id = ?`, id); err != nil {
@@ -528,7 +528,7 @@ func CheckAttachDir(attach string, others ...string) error {
 		}
 		rel, err := filepath.Rel(a, b)
 		if err == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))) {
-			return fmt.Errorf("ATTACH_DIR=%s совпадает с %s или содержит его — нужен отдельный каталог (по умолчанию attachments/ рядом с базой)", attach, o)
+			return fmt.Errorf("ATTACH_DIR=%s coincides with %s or contains it — a separate directory is required (attachments/ next to the database by default)", attach, o)
 		}
 	}
 	return nil

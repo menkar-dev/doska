@@ -90,7 +90,7 @@ func TestBulkEditAllOrNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.BulkEdit(ctx, BulkInput{IDs: []int64{id["bug"]}, Sprint: "backlog", Author: "claude-a"}); !errors.As(err, &be) ||
-		!strings.Contains(be.Failures[0].Error, "закрытом спринте") {
+		!strings.Contains(be.Failures[0].Error, "closed sprint") {
 		t.Fatalf("закрытый спринт: %v", err)
 	}
 	// Метки: неизвестная — отказ до задач, с create_labels — заводится.
@@ -142,7 +142,7 @@ func TestBulkOverRESTMCPAndUI(t *testing.T) {
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "bulk_update", "arguments": map[string]any{
 		"ids": []any{"INF-1", "WEB-1"}, "fix_version": "1.0", "author": "claude-test"}}))
-	if !isErr || !strings.Contains(txt, "ничего не изменено") {
+	if !isErr || !strings.Contains(txt, "nothing changed") {
 		t.Fatalf("bulk_update отказ: %s", txt)
 	}
 	if tk, _ := s.Get(ctx, id["bug"]); tk.FixVersionID != nil || tk.Assignee != "claude-c" {

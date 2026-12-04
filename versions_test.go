@@ -69,7 +69,7 @@ func TestVersionsLifecycle(t *testing.T) {
 	// Выпуск с незакрытыми без выбора — отказ со списком; ничего не меняется.
 	_, err := s.ReleaseVersion(ctx, v1.ID, ReleaseInput{Author: "test"})
 	var ce *ConfirmError
-	if !errors.As(err, &ce) || ce.Count != 2 || !strings.Contains(ce.Msg, "«1.1»") {
+	if !errors.As(err, &ce) || ce.Count != 2 || !strings.Contains(ce.Msg, "\"1.1\"") {
 		t.Fatalf("выпуск без выбора: %v", err)
 	}
 	if v, _ := s.Version(ctx, v1.ID); v.Status != "unreleased" {
@@ -194,7 +194,7 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "release_version", "arguments": map[string]any{
 		"version": "1.0", "project": "infra", "author": "claude-test"}}))
-	if !isErr || !strings.Contains(txt, "незакрытых задач: 1") {
+	if !isErr || !strings.Contains(txt, "1 unfinished issues") {
 		t.Fatalf("release_version без выбора: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "release_version", "arguments": map[string]any{

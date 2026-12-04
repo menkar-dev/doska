@@ -82,7 +82,7 @@ func seedParity(t *testing.T, s *Store) {
 	add("m", "Подзадача падения", func(n *NewTask) {
 		n.Project, n.Type, n.Parent, n.Points = "infra", "subtask", ids["a"], ptrInt(1)
 	})
-	add("n", "Заблокирована", func(n *NewTask) {
+	add("n", "Blocked", func(n *NewTask) {
 		n.Project, n.BlockedBy, n.Priority, n.Assignee = "infra", []int64{ids["d"]}, "P1", "claude-a"
 	})
 	add("o", "Zebra", pr("web", "task", "P2"), func(n *NewTask) { n.Tags = []string{"ui", "api"} })
@@ -151,7 +151,7 @@ func TestJQLParityTable(t *testing.T) {
 		"type IN (bug, story) ORDER BY key",
 		"type NOT IN (bug, story) ORDER BY key",
 		"status = done ORDER BY key",
-		`status = "В работе" OR status = done ORDER BY key`,
+		`status = "In Progress" OR status = done ORDER BY key`,
 		"status != done ORDER BY key",
 		"category IN (active, done) ORDER BY key",
 		"label = ui ORDER BY key",

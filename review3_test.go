@@ -27,13 +27,13 @@ func TestReleaseMoveToZero(t *testing.T) {
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "fix_version": "1.0", "author": "владелец"}, 201)
 	for _, mv := range []any{0, "0"} {
 		body := call(t, srv, "POST", "/api/versions/"+itoa(v.ID)+"/release", map[string]any{"move_to": mv, "author": "владелец"}, 400)
-		if !strings.Contains(string(body), "не версия") {
+		if !strings.Contains(string(body), "not a version") {
 			t.Fatalf("move_to %v: %s", mv, body)
 		}
 	}
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "release_version", "arguments": map[string]any{
 		"project": "infra", "version": "1.0", "move_unfinished_to": "0", "author": "claude-test"}}))
-	if !isErr || !strings.Contains(txt, "не версия") {
+	if !isErr || !strings.Contains(txt, "not a version") {
 		t.Fatalf("MCP move_unfinished_to=0: %s", txt)
 	}
 	// Сервер жив и версия не выпущена.
@@ -47,7 +47,7 @@ func TestReleaseMoveToZero(t *testing.T) {
 func TestMCPRecoversPanics(t *testing.T) {
 	h := recoverMCP(func(context.Context, string, mcp.Request) (mcp.Result, error) { panic("бум") })
 	res, err := h(context.Background(), "tools/call", nil)
-	if res != nil || err == nil || !strings.Contains(err.Error(), "внутренняя ошибка") {
+	if res != nil || err == nil || !strings.Contains(err.Error(), "internal server error") {
 		t.Fatalf("recover: %v %v", res, err)
 	}
 }
@@ -66,7 +66,7 @@ func TestPrefixHistoryNotReused(t *testing.T) {
 	}
 	// Явно — отказ; выведенный — следующий свободный.
 	_, err := s.CreateProject(ctx, ProjectInput{Key: "beta", Prefix: ptr("alp"), Author: "test"})
-	if !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "уже был в ходу") {
+	if !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "was used before") {
 		t.Fatalf("префикс из истории: %v", err)
 	}
 	p, err := s.CreateProject(ctx, ProjectInput{Key: "alpine", Author: "test"})
@@ -94,13 +94,13 @@ func TestPrefixHistoryNotReused(t *testing.T) {
 	if _, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("alf"), Name: ptr("Альфа"), Author: "test"}); err != nil {
 		t.Fatalf("тот же префикс: %v", err)
 	}
-	if _, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("  "), Author: "test"}); err == nil || !strings.Contains(err.Error(), "пустой префикс") {
+	if _, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("  "), Author: "test"}); err == nil || !strings.Contains(err.Error(), "empty key prefix") {
 		t.Fatalf("пустой префикс: %v", err)
 	}
 	if _, err := s.ArchiveProject(ctx, "alpha", true, "test"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("ALX"), Author: "test"}); err == nil || !strings.Contains(err.Error(), "в архиве") {
+	if _, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: ptr("ALX"), Author: "test"}); err == nil || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("префикс архивного проекта: %v", err)
 	}
 }
@@ -193,7 +193,7 @@ func TestWorklogDeleteByAuthor(t *testing.T) {
 	w2, _ := st.LogWork(ctx, id, LogWorkInput{Time: "1h", Author: "claude-a"})
 	json := header("Content-Type", "application/json")
 	resp, body := do(t, "DELETE", srv.URL+"/api/worklog/"+itoa(w1.ID)+"?author=claude-b", "", bearer(testToken), json)
-	if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, `списал \"claude-a\"`) {
+	if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, `logged by \"claude-a\"`) {
 		t.Fatalf("чужая запись по токену: %d %s", resp.StatusCode, body)
 	}
 	if resp, body := do(t, "DELETE", srv.URL+"/api/worklog/"+itoa(w1.ID)+"?author=claude-a", "", bearer(testToken), json); resp.StatusCode != 200 {

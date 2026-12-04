@@ -52,7 +52,7 @@ func TestDashboard(t *testing.T) {
 			t.Fatal("задача архивного проекта в моих")
 		}
 	}
-	if len(d.WaitingOnMe) != 2 || d.WaitingOnMe[0].Task.ID != w || d.WaitingOnMe[1].Task.ID != c || d.WaitingOnMe[1].Reason != "ждёт INF-1" {
+	if len(d.WaitingOnMe) != 2 || d.WaitingOnMe[0].Task.ID != w || d.WaitingOnMe[1].Task.ID != c || d.WaitingOnMe[1].Reason != "waits for INF-1" {
 		t.Fatalf("ждут меня: %+v", d.WaitingOnMe)
 	}
 	if len(d.Blockers) != 1 || d.Blockers[0].Task.ID != a || len(d.Blockers[0].Blocked) != 1 || d.Blockers[0].Blocked[0] != c {
@@ -104,7 +104,7 @@ func TestDashboardOverRESTMCPAndUI(t *testing.T) {
 		t.Fatalf("get_dashboard: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_dashboard", "arguments": map[string]any{}}))
-	if isErr || !strings.Contains(txt, `"reason": "ждёт INF-1"`) || !strings.Contains(txt, `"blocks": [`) {
+	if isErr || !strings.Contains(txt, `"reason": "waits for INF-1"`) || !strings.Contains(txt, `"blocks": [`) {
 		t.Fatalf("get_dashboard владельца: %s", txt)
 	}
 
