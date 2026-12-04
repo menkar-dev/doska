@@ -29,6 +29,10 @@ func TestBrowserBoardWIPOverDOSKA63(t *testing.T) {
 		if col := u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="doing"] .n')).color`); bad == "" || col == u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="ready"] .n')).color`) {
 			u.Errorf("число превышения не выделено цветом: %q (--bad %q)", col, bad)
 		}
+		// Без красной рамки поверх шапки (владелец 04.12: рамка налезала на полосу статуса) — только фон и число.
+		if sh := u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="doing"]')).boxShadow`); sh != u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="ready"]')).boxShadow`) {
+			u.Errorf("у шапки сверх лимита своя обводка: %q", sh)
+		}
 		// Лимит не запрет: карточку можно положить сверх него.
 		c := u.task("wip", "Four", map[string]any{"status": "ready"})
 		u.refreshMark()

@@ -115,8 +115,9 @@
 <section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="Board: columns by status{{if ne $mode "none"}}, swimlanes by {{$mode}}{{end}}">
 {{range $i, $c := .Columns}}
   <h2 class="colh{{if $c.Over}} over{{end}}" data-col="{{$c.Key}}" style="--st:{{$c.Color}}">
-    <button type="button" class="colh-t" data-collapse="{{$c.Key}}" title="Collapse the column" aria-expanded="true">{{$c.Label}}</button>
+    <span class="colh-t">{{$c.Label}}</span>
     <span class="n" title="Cards / WIP limit{{with $c.WIP}}: limit {{.}}{{end}}">{{$c.WIPText}}</span>
+    <button type="button" class="cc" data-collapse="{{$c.Key}}" title="Collapse the column" aria-label="Collapse {{$c.Label}}" aria-expanded="true">‹</button>
     <button type="button" class="vt" data-collapse="{{$c.Key}}" title="Expand the column" aria-label="Expand {{$c.Label}}">{{$c.Label}} · {{len $c.Cards}}</button>
   </h2>
 {{end}}
