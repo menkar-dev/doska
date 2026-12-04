@@ -84,7 +84,7 @@ func TestSprintReviewFixes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("завершение в новый спринт с длинным именем: %v", err)
 	}
-	if n := len([]rune(res.MovedTo)); n > sprintNameMax || !strings.Contains(res.MovedTo, "(продолжение)") {
+	if n := len([]rune(res.MovedTo)); n > sprintNameMax || !strings.Contains(res.MovedTo, "(continued)") {
 		t.Fatalf("имя хвоста: %q (%d)", res.MovedTo, n)
 	}
 	closed, err := s.Sprint(ctx, sp.ID)

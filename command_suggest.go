@@ -18,7 +18,7 @@ import (
 // CommandSuggest — подсказки к команде q на позиции pos (в символах; <0 — в конце).
 func (s *Store) CommandSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > cmdMax {
-		return nil, invalid("команда длиннее %d байт", cmdMax)
+		return nil, invalid("command is longer than %d bytes", cmdMax)
 	}
 	rs := []rune(q)
 	if pos < 0 || pos > len(rs) {

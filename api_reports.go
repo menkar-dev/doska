@@ -35,7 +35,7 @@ func intParam(v, name string) (int, error) {
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 0 {
-		return 0, invalid("%s=%q: нужно неотрицательное целое", name, v)
+		return 0, invalid("%s=%q: a non-negative integer is required", name, v)
 	}
 	return n, nil
 }

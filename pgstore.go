@@ -33,7 +33,7 @@ const (
 
 // ErrSchemaBehind — схема базы старее этого бинаря: миграции накатывает владелец схемы
 // (taskboard -migrate), приложение под ролью taskboard_app (только DML) DDL не выполняет.
-var ErrSchemaBehind = errors.New("схема базы старее этого бинаря")
+var ErrSchemaBehind = errors.New("the database schema is older than this binary")
 
 // OpenPG открывает доску на Postgres по DATABASE_URL. DDL не выполняет и ничего не блокирует: только
 // читает schema_version, так что служит и под ролью taskboard_app. Схема отстаёт — ErrSchemaBehind
@@ -46,7 +46,7 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	ctx := context.Background()
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("база не отвечает: %w", err)
+		return nil, fmt.Errorf("the database does not respond: %w", err)
 	}
 	var cur int
 	var have bool
@@ -63,12 +63,12 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	switch {
 	case cur > len(pgMigrations):
 		db.Close()
-		return nil, fmt.Errorf("%w: версия %d, а этот бинарь знает схемы до №%d — обновите taskboard",
+		return nil, fmt.Errorf("%w: version %d, but this binary knows schemas up to #%d — update taskboard",
 			ErrNewerSchema, cur, len(pgMigrations))
 	case cur < len(pgMigrations):
 		db.Close()
-		return nil, fmt.Errorf("%w: версия %d, нужна №%d — накатите миграции: taskboard -migrate "+
-			"(под владельцем схемы, MIGRATE_DATABASE_URL)", ErrSchemaBehind, cur, len(pgMigrations))
+		return nil, fmt.Errorf("%w: version %d, #%d is required — apply migrations: taskboard -migrate "+
+			"(as the schema owner, MIGRATE_DATABASE_URL)", ErrSchemaBehind, cur, len(pgMigrations))
 	}
 	pgTextCheck(ctx, db)
 	return &Store{db: db, d: pgDialect{}, f: pgDialect{}, now: time.Now, archiveAfter: archiveAfter}, nil
@@ -100,7 +100,7 @@ func pgTextCheck(ctx context.Context, db *sql.DB) {
 func migratePG(ctx context.Context, url string) error {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
-		return errors.New("DATABASE_URL не разбирается") // сама ошибка могла бы напечатать пароль
+		return errors.New("DATABASE_URL cannot be parsed") // сама ошибка могла бы напечатать пароль
 	}
 	conn, err := pgx.ConnectConfig(ctx, cfg)
 	if err != nil {
@@ -135,7 +135,7 @@ func migratePG(ctx context.Context, url string) error {
 		}
 	}
 	if cur > len(pgMigrations) {
-		return fmt.Errorf("%w: версия %d, а этот бинарь знает схемы до №%d — обновите taskboard",
+		return fmt.Errorf("%w: version %d, but this binary knows schemas up to #%d — update taskboard",
 			ErrNewerSchema, cur, len(pgMigrations))
 	}
 	for i := cur; i < len(pgMigrations); i++ {

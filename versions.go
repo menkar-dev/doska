@@ -111,7 +111,7 @@ func versionTx(s *Store, q querier, id int64) (*Version, error) {
 		return nil, err
 	}
 	if len(vs) == 0 {
-		return nil, notFound("версия #%d", id)
+		return nil, notFound("version #%d", id)
 	}
 	return vs[0], nil
 }
@@ -132,17 +132,17 @@ type VersionInput struct {
 func checkVersionName(v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return "", invalid("пустое имя версии")
+		return "", invalid("empty version name")
 	}
 	if n := utf8.RuneCountInString(v); n > 60 {
-		return "", invalid("имя версии %d символов: не длиннее 60", n)
+		return "", invalid("version name is %d characters: at most 60 allowed", n)
 	}
 	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
 		// Иначе «3» в fix_version было бы не различить: номер версии или имя.
-		return "", invalid("имя версии %q — одни цифры: добавьте букву или точку (v3, 3.0)", v)
+		return "", invalid("version name %q is digits only: add a letter or a dot (v3, 3.0)", v)
 	}
 	if reservedName(v) {
-		return "", invalid("имя версии %q зарезервировано: так в move_to и fix_version пишут выбор, а не версию", v)
+		return "", invalid("version name %q is reserved: move_to and fix_version use it to mean a choice, not a version", v)
 	}
 	return v, nil
 }
@@ -161,7 +161,7 @@ func reservedName(v string) bool {
 func optDate(p *string) (any, string, error) {
 	v := strings.TrimSpace(*p)
 	if err := checkDue(v); err != nil {
-		return nil, "", invalid("дата %q: ожидается YYYY-MM-DD", v)
+		return nil, "", invalid("date %q: expected YYYY-MM-DD", v)
 	}
 	if v == "" {
 		return nil, "", nil
@@ -171,7 +171,7 @@ func optDate(p *string) (any, string, error) {
 
 func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInput) (*Version, error) {
 	if in.Name == nil {
-		return nil, invalid("пустое имя версии")
+		return nil, invalid("empty version name")
 	}
 	name, err := checkVersionName(*in.Name)
 	if err != nil {
@@ -182,7 +182,7 @@ func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInp
 		desc = strings.TrimSpace(*in.Description)
 	}
 	if len(desc) > 2000 {
-		return nil, invalid("описание версии длиннее 2000 байт")
+		return nil, invalid("version description is longer than 2000 bytes")
 	}
 	var start, rel any
 	if in.StartDate != nil {
@@ -196,7 +196,7 @@ func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInp
 		}
 	}
 	if start != nil && rel != nil && start.(string) > rel.(string) {
-		return nil, invalid("начало %s позже выпуска %s", start, rel)
+		return nil, invalid("start %s is later than release %s", start, rel)
 	}
 	var id int64
 	err = s.write(ctx, func(tx *sql.Tx) error {
@@ -204,12 +204,12 @@ func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInp
 			return err
 		}
 		if project == "" {
-			return invalid("версия заводится в проекте: укажите проект")
+			return invalid("a version is created in a project: specify the project")
 		}
 		var n int
 		tx.QueryRow(`SELECT COUNT(*) FROM versions WHERE project = ? AND name = ?`, project, name).Scan(&n)
 		if n > 0 {
-			return fmt.Errorf("%w: версия %q в проекте %q уже есть", ErrConflict, name, project)
+			return fmt.Errorf("%w: version %q already exists in project %q", ErrConflict, name, project)
 		}
 		res, err := insertID(tx, `INSERT INTO versions(project, name, description, start_date, release_date, created_at)
 			VALUES (?,?,?,?,?,?)`, project, name, desc, start, rel, s.stamp())
@@ -262,7 +262,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 				var dup int
 				tx.QueryRow(`SELECT COUNT(*) FROM versions WHERE project = ? AND name = ? AND id <> ?`, v.Project, n, id).Scan(&dup)
 				if dup > 0 {
-					return fmt.Errorf("%w: версия %q в проекте %q уже есть", ErrConflict, n, v.Project)
+					return fmt.Errorf("%w: version %q already exists in project %q", ErrConflict, n, v.Project)
 				}
 				changes = append(changes, fmt.Sprintf("имя «%s» → «%s»", name, n))
 				name = n
@@ -271,7 +271,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 		if in.Description != nil && strings.TrimSpace(*in.Description) != desc {
 			desc = strings.TrimSpace(*in.Description)
 			if len(desc) > 2000 {
-				return invalid("описание версии длиннее 2000 байт")
+				return invalid("version description is longer than 2000 bytes")
 			}
 			changes = append(changes, "описание")
 		}
@@ -296,7 +296,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 			}
 		}
 		if start != "" && rel != "" && start > rel {
-			return invalid("начало %s позже выпуска %s", start, rel)
+			return invalid("start %s is later than release %s", start, rel)
 		}
 		if len(changes) == 0 {
 			return nil
@@ -360,7 +360,7 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 			return err
 		}
 		if v.Status == "released" {
-			return invalid("версия «%s» уже выпущена %s", v.Name, v.ReleasedAt)
+			return invalid("version \"%s\" was already released %s", v.Name, v.ReleasedAt)
 		}
 		open, err := refsTx(tx, `t.fix_version = ? AND st.category NOT IN ('done', 'cancelled')`, id)
 		if err != nil {
@@ -371,11 +371,11 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 		if len(open) > 0 {
 			switch strings.ToLower(choice) {
 			case "":
-				hint := "move_to=none — снять версию"
+				hint := "move_to=none — clear the version"
 				if nv, _ := s.nextVersion(tx, v); nv != nil {
-					hint = fmt.Sprintf("move_to=next — в «%s», %s", nv.Name, hint)
+					hint = fmt.Sprintf("move_to=next — to \"%s\", %s", nv.Name, hint)
 				}
-				return &ConfirmError{Msg: fmt.Sprintf("в версии «%s» незакрытых задач: %d — выберите, куда их: %s, или имя/номер другой версии проекта",
+				return &ConfirmError{Msg: fmt.Sprintf("version \"%s\" has %d unfinished issues — choose where they go: %s, or the name/number of another version of the project",
 					v.Name, len(open), hint), Tasks: open, Count: len(open)}
 			case "none", "-":
 			case "next":
@@ -383,7 +383,7 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 					return err
 				}
 				if target == nil {
-					return invalid("в проекте %q нет другой невыпущенной версии: заведите её или выберите move_to=none", v.Project)
+					return invalid("project %q has no other unreleased version: create one or choose move_to=none", v.Project)
 				}
 			default:
 				vid, err := resolveVersion(tx, v.Project, choice)
@@ -391,16 +391,16 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 					return err
 				}
 				if vid == nil {
-					return invalid("move_to %q — не версия: снять версию — move_to=none, перенести — next или имя/номер невыпущенной версии", choice)
+					return invalid("move_to %q is not a version: to clear the version use move_to=none, to move — next or the name/number of an unreleased version", choice)
 				}
 				if target, err = versionTx(s, tx, *vid); err != nil {
 					return err
 				}
 				if target.ID == id {
-					return invalid("незакрытые задачи нельзя оставить в выпускаемой версии")
+					return invalid("unfinished issues cannot stay in the version being released")
 				}
 				if target.Status == "released" {
-					return invalid("версия «%s» уже выпущена — незакрытые задачи переносят в невыпущенную", target.Name)
+					return invalid("version \"%s\" is already released — unfinished issues move to an unreleased one", target.Name)
 				}
 			}
 		}
@@ -463,7 +463,7 @@ func (s *Store) UnreleaseVersion(ctx context.Context, id int64, author string) (
 			return err
 		}
 		if v.Status != "released" {
-			return invalid("версия «%s» не выпущена", v.Name)
+			return invalid("version \"%s\" is not released", v.Name)
 		}
 		if _, err := tx.Exec(`UPDATE versions SET status = 'unreleased', released_at = NULL WHERE id = ?`, id); err != nil {
 			return err
@@ -490,7 +490,7 @@ func (s *Store) DeleteVersion(ctx context.Context, id int64, confirm int, author
 			return err
 		}
 		if len(tasks) > 0 && confirm != len(tasks) {
-			return &ConfirmError{Msg: fmt.Sprintf("версия «%s» стоит у задач: %d — с них она снимется; повторите с confirm=%d",
+			return &ConfirmError{Msg: fmt.Sprintf("version \"%s\" is set on %d issues — it will be cleared from them; repeat with confirm=%d",
 				v.Name, len(tasks), len(tasks)), Tasks: tasks, Count: len(tasks)}
 		}
 		for _, t := range tasks {
@@ -517,7 +517,7 @@ func resolveVersion(q querier, project, ref string) (*int64, error) {
 		return nil, nil
 	}
 	if project == "" {
-		return nil, invalid("у задачи без проекта версий нет: сначала перенесите её в проект")
+		return nil, invalid("an issue without a project has no versions: move it to a project first")
 	}
 	var id int64
 	var vp string
@@ -530,14 +530,14 @@ func resolveVersion(q querier, project, ref string) (*int64, error) {
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		names, _ := stringList(q, `SELECT name FROM versions WHERE project = ? AND status = 'unreleased' ORDER BY release_date IS NULL, release_date, id`, project)
-		return nil, invalid("версии %q в проекте %q нет; невыпущенные: %s (list_versions / GET /api/projects/%s/versions)",
+		return nil, invalid("version %q does not exist in project %q; unreleased: %s (list_versions / GET /api/projects/%s/versions)",
 			ref, project, optStr(strings.Join(names, ", ")), project)
 	}
 	if err != nil {
 		return nil, err
 	}
 	if vp != project {
-		return nil, invalid("версия #%d — из проекта %q, а задача в %q", id, vp, project)
+		return nil, invalid("version #%d belongs to project %q, but the issue is in %q", id, vp, project)
 	}
 	return &id, nil
 }
@@ -553,7 +553,7 @@ func openVersion(q querier, id *int64) error {
 		return err
 	}
 	if status == "released" {
-		return invalid("версия «%s» уже выпущена: её состав — история выпуска, задачи в неё не добавляют — выберите невыпущенную", name)
+		return invalid("version \"%s\" is already released: its contents are release history, issues are not added to it — choose an unreleased one", name)
 	}
 	return nil
 }
@@ -578,7 +578,7 @@ func stringList(q querier, query string, args ...any) ([]string, error) {
 // versionRef — номер версии по номеру или по имени в проекте (для MCP).
 func (s *Store) versionRef(ctx context.Context, project, ref string) (int64, error) {
 	if _, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(ref), "#"), 10, 64); err != nil && project == "" {
-		return 0, invalid("версия %q по имени — укажите и project", ref)
+		return 0, invalid("version %q by name — specify project as well", ref)
 	}
 	if project == "" {
 		n, _ := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(ref), "#"), 10, 64)
@@ -592,7 +592,7 @@ func (s *Store) versionRef(ctx context.Context, project, ref string) (int64, err
 		return 0, err
 	}
 	if id == nil {
-		return 0, invalid("укажите версию")
+		return 0, invalid("specify a version")
 	}
 	return *id, nil
 }

@@ -50,7 +50,7 @@ func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
 
 // PATCH /api/filters/{id} {"name","jql","author"} — по токену только свой фильтр.
 func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "фильтра")
+	id, err := numID(r, "filter")
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -66,7 +66,7 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/filters/{id}?author= — по токену только свой фильтр.
 func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "фильтра")
+	id, err := numID(r, "filter")
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -83,7 +83,7 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("pos"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			writeErr(w, invalid("pos: неотрицательное число символов, а не %q", v))
+			writeErr(w, invalid("pos: a non-negative number of characters, not %q", v))
 			return
 		}
 		pos = n
@@ -110,7 +110,7 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(req.IDs) > bulkMax {
-		writeErr(w, invalid("в пакете %d задач: не больше %d за раз", len(req.IDs), bulkMax))
+		writeErr(w, invalid("%d issues in the batch: at most %d at a time", len(req.IDs), bulkMax))
 		return
 	}
 	in := CommandInput{Command: req.Command, Comment: req.Comment, Author: req.Author, DryRun: req.DryRun, CreateLabels: req.CreateLabels}
@@ -134,7 +134,7 @@ func (a *app) apiCommandSuggest(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("pos"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			writeErr(w, invalid("pos: неотрицательное число символов, а не %q", v))
+			writeErr(w, invalid("pos: a non-negative number of characters, not %q", v))
 			return
 		}
 		pos = n

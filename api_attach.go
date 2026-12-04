@@ -49,7 +49,7 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	}
 	raw := r.Header.Get("X-Filename")
 	if raw == "" {
-		writeErr(w, invalid("нужен заголовок X-Filename с именем файла (URL-кодированным)"))
+		writeErr(w, invalid("the X-Filename header with the file name (URL-encoded) is required"))
 		return
 	}
 	name, err := url.PathUnescape(raw)
@@ -72,7 +72,7 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 func attachID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("номер вложения %q", r.PathValue("id"))
+		return 0, invalid("attachment number %q", r.PathValue("id"))
 	}
 	return id, nil
 }
@@ -107,7 +107,7 @@ func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := a.store.Files.Open(at)
 	if err != nil {
-		writeErr(w, fmt.Errorf("файл вложения #%d: %w", at.ID, err))
+		writeErr(w, fmt.Errorf("attachment file #%d: %w", at.ID, err))
 		return
 	}
 	defer f.Close()

@@ -103,7 +103,7 @@ func TestTransitionsOnEveryPath(t *testing.T) {
 	// REST: отказ 400 с перечнем, разрешённый — 200.
 	path := "/api/tasks/" + itoa(id)
 	out := call(t, srv, "PATCH", path, map[string]any{"status": "shipped", "author": "test"}, 400)
-	if !strings.Contains(string(out), "можно") || !strings.Contains(string(out), "Делаем") {
+	if !strings.Contains(string(out), "allowed") || !strings.Contains(string(out), "Делаем") {
 		t.Fatalf("REST отказ без перечня: %s", out)
 	}
 	call(t, srv, "PATCH", path, map[string]any{"status": "doing", "author": "test"}, 200)
@@ -306,7 +306,7 @@ func TestSwitchProjectWorkflow(t *testing.T) {
 	if status(t, s, a) != "new" || status(t, s, b) != "shipped" {
 		t.Fatal("карточки не переехали")
 	}
-	if !logHas(t, s, b, "Статус «Готово» → «Выкачено»: изменён процесс проекта") {
+	if !logHas(t, s, b, "Статус «Done» → «Выкачено»: изменён процесс проекта") {
 		t.Fatal("нет события")
 	}
 	if p, _ := s.Project(ctx, "infra"); p.WorkflowID != wf.ID {
@@ -360,7 +360,7 @@ func TestMigrationRollbackMidway(t *testing.T) {
 	// Снимок не удался — миграция и не начиналась.
 	migrationHook = nil
 	s.Snapshot = func(context.Context) error { return errors.New("диск полон") }
-	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err == nil || !strings.Contains(err.Error(), "резервная копия") {
+	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err == nil || !strings.Contains(err.Error(), "backup") {
 		t.Fatalf("без снимка: %v", err)
 	}
 	if status(t, s, b) != "doing" {
@@ -496,15 +496,15 @@ func TestProjectArchive(t *testing.T) {
 	}
 
 	// Новые — нельзя, перенос в него — нельзя, правка — нельзя, комментарий — можно.
-	if _, err := s.Create(ctx, NewTask{Title: "в архив", Project: "strict", Author: "test"}); err == nil || !strings.Contains(err.Error(), "в архиве") {
+	if _, err := s.Create(ctx, NewTask{Title: "в архив", Project: "strict", Author: "test"}); err == nil || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("создание в архивном: %v", err)
 	}
 	p := "strict"
-	if _, err := s.Update(ctx, other, Patch{Project: &p, Author: "test"}); err == nil || !strings.Contains(err.Error(), "в архиве") {
+	if _, err := s.Update(ctx, other, Patch{Project: &p, Author: "test"}); err == nil || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("перенос в архивный: %v", err)
 	}
 	title := "новое имя"
-	if _, err := s.Update(ctx, a, Patch{Title: &title, Author: "test"}); err == nil || !strings.Contains(err.Error(), "только для чтения") {
+	if _, err := s.Update(ctx, a, Patch{Title: &title, Author: "test"}); err == nil || !strings.Contains(err.Error(), "read-only") {
 		t.Fatalf("правка в архивном: %v", err)
 	}
 	if err := s.Link(ctx, a, "blocks", other, "test"); err == nil {
@@ -515,7 +515,7 @@ func TestProjectArchive(t *testing.T) {
 	}
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task",
 		"arguments": map[string]any{"id": a, "status": "review", "author": "claude-test"}}))
-	if !isErr || !strings.Contains(txt, "в архиве") {
+	if !isErr || !strings.Contains(txt, "archived") {
 		t.Fatalf("MCP запись в архивный: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "add_comment",

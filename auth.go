@@ -114,7 +114,7 @@ func hostGuard(allowed []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/healthz" && !hostAllowed(allowed, r.Host) {
 			// Текст не JSON намеренно: сюда приходят браузеры с чужим именем.
-			http.Error(w, "403: Host "+r.Host+" не в ALLOWED_HOSTS", http.StatusForbidden)
+			http.Error(w, "403: Host "+r.Host+" is not in ALLOWED_HOSTS", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -140,7 +140,7 @@ func securityHeaders(next http.Handler) http.Handler {
 func crossOrigin(next http.Handler) http.Handler {
 	p := http.NewCrossOriginProtection()
 	p.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "запрос с чужого сайта отклонён (CSRF)"})
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-site request rejected (CSRF)"})
 	}))
 	return p.Handler(next)
 }
@@ -265,7 +265,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="taskboard"`)
 			msg := "нужен токен: заголовок Authorization: Bearer <TASKBOARD_TOKEN>"
 			if r.URL.Path == "/mcp" {
-				msg += " (cookie интерфейса для /mcp не годится)"
+				msg += " (the UI cookie is not valid for /mcp)"
 			}
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": msg})
 			return
@@ -276,7 +276,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 
 func tooMany(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "30")
-	writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "слишком много неудачных попыток входа — подождите"})
+	writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many failed login attempts — wait"})
 }
 
 // ownerGuard — от имени владельца пишет только интерфейс (cookie). Запись по
@@ -293,8 +293,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
 		author := r.URL.Query().Get("author")
 		if a := strings.TrimSpace(author); a == "" || normAssignee(a) == owner {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": fmt.Sprintf(
-				"по токену пишут своим именем: передайте author (имя агента или скрипта); «%s» — только из интерфейса", owner)})
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "a token writes under its own name: pass author (the agent or script name); \"owner\" is for the UI only"})
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -317,11 +316,11 @@ func oneAuthor(next http.Handler) http.Handler {
 		}
 		b, err := io.ReadAll(io.LimitReader(r.Body, maxJSONBody+1))
 		if err != nil {
-			writeErr(w, invalid("тело запроса: %v", err))
+			writeErr(w, invalid("request body: %v", err))
 			return
 		}
 		if len(b) > maxJSONBody {
-			writeErr(w, invalid("тело запроса больше %d КБ", maxJSONBody>>10))
+			writeErr(w, invalid("request body larger than %d KB", maxJSONBody>>10))
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(b))
@@ -335,7 +334,7 @@ func oneAuthor(next http.Handler) http.Handler {
 		q := r.URL.Query()
 		body, inURL := strings.TrimSpace(*m.Author), strings.TrimSpace(q.Get("author"))
 		if body != "" && inURL != "" && body != inURL {
-			writeErr(w, invalid("author в адресе (%q) и в теле (%q) расходятся — укажите автора один раз", inURL, body))
+			writeErr(w, invalid("author in the URL (%q) and in the body (%q) differ — give the author once", inURL, body))
 			return
 		}
 		if body != "" && inURL == "" {

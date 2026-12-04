@@ -171,7 +171,7 @@ func TestTypeRules(t *testing.T) {
 	if _, err := s.Update(ctx, sub, Patch{Type: ptr("баг"), Author: "test"}); err != nil {
 		t.Fatalf("русское имя типа: %v", err)
 	}
-	if !logHas(t, s, sub, "Тип: Подзадача → Баг") {
+	if !logHas(t, s, sub, "Тип: Subtask → Bug") {
 		t.Fatal("смена типа не в журнале")
 	}
 	if got := mustList(t, s, Filter{Type: []string{"bug", "epic"}}); len(got) != 2 {

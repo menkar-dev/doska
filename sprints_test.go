@@ -101,16 +101,16 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	// Завершение: без выбора — отказ; new — новый спринт с хвостом.
 	_, err = s.CompleteSprint(ctx, s1.ID, CompleteInput{Author: "test"})
 	var ce *ConfirmError
-	if !errors.As(err, &ce) || ce.Count != 2 || !strings.Contains(ce.Msg, "«Спринт 2»") {
+	if !errors.As(err, &ce) || ce.Count != 2 || !strings.Contains(ce.Msg, "\"Спринт 2\"") {
 		t.Fatalf("завершение без выбора: %v", err)
 	}
 	res, err := s.CompleteSprint(ctx, s1.ID, CompleteInput{MoveTo: "new", Author: "test"})
-	if err != nil || len(res.Moved) != 2 || res.MovedTo != "Спринт 1 (продолжение)" || res.Sprint.State != "closed" {
+	if err != nil || len(res.Moved) != 2 || res.MovedTo != "Спринт 1 (continued)" || res.Sprint.State != "closed" {
 		t.Fatalf("завершение: %v %+v", err, res)
 	}
 	for _, id := range []int64{a, c} {
 		tk, _ := s.Get(ctx, id)
-		if tk.SprintName != "Спринт 1 (продолжение)" || !logHas(t, s, id, "Спринт: Спринт 1 → Спринт 1 (продолжение) (завершён «Спринт 1»)") {
+		if tk.SprintName != "Спринт 1 (continued)" || !logHas(t, s, id, "Спринт: Спринт 1 → Спринт 1 (continued) (завершён «Спринт 1»)") {
 			t.Fatalf("хвост #%d: %+v", id, tk)
 		}
 	}
@@ -137,7 +137,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("перенос в другой проект вынул из общего спринта: %v %+v", err, moved)
 	}
 	// Удаление запланированного: задачи — в бэклог с подтверждением.
-	cont, _ := s.sprintRef(ctx, "Спринт 1 (продолжение)")
+	cont, _ := s.sprintRef(ctx, "Спринт 1 (continued)")
 	if err := s.DeleteSprint(ctx, cont, 0, "test"); !errors.As(err, &ce) || ce.Count != 2 {
 		t.Fatalf("удаление без подтверждения: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestClosedSprintIsHistory(t *testing.T) {
 		"оценка в SP":              {Points: ptrInt(5)},
 	} {
 		p.Author = "test"
-		if _, err := s.Update(ctx, done, p); err == nil || !strings.Contains(err.Error(), "закрытом спринте «С1»") {
+		if _, err := s.Update(ctx, done, p); err == nil || !strings.Contains(err.Error(), "closed sprint \"С1\"") {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

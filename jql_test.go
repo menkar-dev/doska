@@ -126,7 +126,7 @@ func TestJQLSemantics(t *testing.T) {
 		{"type IN (bug, story)", []string{"bug", "story"}},
 		{"type NOT IN (bug, story)", []string{"done", "web"}},
 		{"status = done", []string{"done"}},
-		{`status = "Готово"`, []string{"done"}},
+		{`status = "Done"`, []string{"done"}},
 		{"category NOT IN (done, cancelled)", []string{"bug", "story", "web"}},
 		{"label = ui", []string{"bug", "story"}},
 		{"label = api AND label = ui", []string{"story"}},
@@ -196,27 +196,27 @@ func TestJQLSemantics(t *testing.T) {
 func TestJQLErrors(t *testing.T) {
 	s, _ := jqlStore(t)
 	for jql, want := range map[string]string{
-		"colour = red":               "позиция 1: поля \"colour\" нет",
-		"type = bug AND":             "позиция 15: ждали поле",
-		"(type = bug":                "позиция 12: не закрыта скобка с позиции 1",
-		"type == bug":                "оператор \"==\"",
-		"type bug":                   "после поля type ждали оператор",
-		"project = nope":             "проекта \"nope\" нет; есть: infra, web",
-		"status = nope":              "статуса \"nope\" нет",
-		"type = feature":             "тип \"feature\"",
-		"created > yesterday":        "дата \"yesterday\"",
-		"type IN bug":                "после IN ждали список",
-		`text = "x"`:                 "ищут через ~",
-		"title ~ \"x":                "строка не закрыта",
-		"type = bug ORDER BY colour": "сортировки по \"colour\" нет",
-		"type = bug ORDER priority":  "после ORDER ждали BY",
-		"type = bug project = infra": "лишнее «project»",
-		"assignee = nobody()":        "функции nobody() у исполнителя нет",
-		"status IS EMPTY":            "EMPTY не бывает",
-		"estimate > lots":            "оценка \"lots\"",
-		"":                           "пустой запрос",
-		strings.Repeat("a", 2001):    "длиннее 2000",
-		"type IN (" + strings.Repeat("bug,", 101) + "bug)": "больше 100",
+		"colour = red":               "position 1: no field \"colour\"",
+		"type = bug AND":             "position 15: expected a field",
+		"(type = bug":                "position 12: parenthesis opened at position 1 is not closed",
+		"type == bug":                "operator \"==\"",
+		"type bug":                   "expected an operator after field type",
+		"project = nope":             "project \"nope\" does not exist; existing: infra, web",
+		"status = nope":              "status \"nope\" is not in any workflow",
+		"type = feature":             "type \"feature\"",
+		"created > yesterday":        "date \"yesterday\"",
+		"type IN bug":                "expected a parenthesized list after IN",
+		`text = "x"`:                 "is searched with ~",
+		"title ~ \"x":                "string is not closed",
+		"type = bug ORDER BY colour": "no sorting by \"colour\"",
+		"type = bug ORDER priority":  "expected BY after ORDER",
+		"type = bug project = infra": "unexpected «project»",
+		"assignee = nobody()":        "assignee has no function nobody()",
+		"status IS EMPTY":            "EMPTY is impossible",
+		"estimate > lots":            "estimate \"lots\"",
+		"":                           "empty query",
+		strings.Repeat("a", 2001):    "longer than 2000",
+		"type IN (" + strings.Repeat("bug,", 101) + "bug)": "more than 100",
 	} {
 		_, err := s.Search(context.Background(), SearchInput{JQL: jql})
 		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), want) {
@@ -269,7 +269,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 		t.Fatalf("REST search: %+v", res)
 	}
 	body := call(t, srv, "GET", "/api/search?jql="+url.QueryEscape("type = feature"), nil, 400)
-	if !strings.Contains(string(body), "тип") {
+	if !strings.Contains(string(body), "type") {
 		t.Fatalf("REST ошибка запроса: %s", body)
 	}
 	var f SavedFilter
@@ -288,7 +288,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "save_filter", "arguments": map[string]any{
 		"name": "истории", "jql": "type = epic", "author": "claude-test"}}))
-	if !isErr || !strings.Contains(txt, "владельца") {
+	if !isErr || !strings.Contains(txt, "owner") {
 		t.Fatalf("save_filter поверх фильтра владельца: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "list_filters", "arguments": map[string]any{}}))
@@ -306,7 +306,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 		t.Fatal("страница поиска: результат или экранирование")
 	}
 	page = string(call(t, srv, "GET", "/search?jql="+url.QueryEscape(`title ~ "<script>alert(1)</script>" AND colour = x`), nil, 200))
-	if !strings.Contains(page, "поля &#34;colour&#34; нет") || strings.Contains(page, "<script>alert") {
+	if !strings.Contains(page, "no field &#34;colour&#34;") || strings.Contains(page, "<script>alert") {
 		t.Fatal("страница поиска: ошибка или экранирование запроса")
 	}
 	page = string(call(t, srv, "GET", "/search?filter="+itoa(f.ID), nil, 200))

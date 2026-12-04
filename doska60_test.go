@@ -64,7 +64,7 @@ func TestMigration25DropsBlockedStatus(t *testing.T) {
 			t.Fatalf("задача #%d: статус %v, ждали %s (%v)", id, tk, st, err)
 		}
 	}
-	if !logHas(t, s, 1, "Статус «Заблокирована» → «To Do»") || !logHas(t, s, 2, "Статус «Заблокирована» → «Бэклог»") ||
+	if !logHas(t, s, 1, "Статус «Blocked» → «To Do»") || !logHas(t, s, 2, "Статус «Blocked» → «Backlog»") ||
 		!logHas(t, s, 3, "Статус «Blocked» → «Backlog»") {
 		t.Fatalf("события миграции:\n%s\n%s\n%s", logText(t, s, 1), logText(t, s, 2), logText(t, s, 3))
 	}
@@ -138,7 +138,7 @@ func TestUnblockedEventNotifiesAssigneeAndWatchers(t *testing.T) {
 	setStatus(t, s, blk, "in_progress")
 	setStatus(t, s, blk, "done")
 	log := logText(t, s, b)
-	if !strings.Contains(log, "Unblocked: INF-1 Сделать миграцию is Готово") {
+	if !strings.Contains(log, "Unblocked: INF-1 Сделать миграцию is Done") {
 		t.Fatalf("журнал:\n%s", log)
 	}
 	got, _ := s.Get(ctx, b)

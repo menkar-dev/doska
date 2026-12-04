@@ -31,9 +31,9 @@ type CommandError struct {
 }
 
 func (e *CommandError) Error() string {
-	s := fmt.Sprintf("команда, позиция %d: %s", e.Offset+1, e.Message)
+	s := fmt.Sprintf("command, position %d: %s", e.Offset+1, e.Message)
 	if len(e.Expected) > 0 {
-		s += " (ожидается: " + strings.Join(e.Expected, ", ") + ")"
+		s += " (expected: " + strings.Join(e.Expected, ", ") + ")"
 	}
 	return s
 }
@@ -355,12 +355,12 @@ func (s *Store) ParseCommand(ctx context.Context, text, author string) (*ParsedC
 
 func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, author string) (*ParsedCommand, error) {
 	if len(text) > cmdMax {
-		return nil, invalid("команда длиннее %d байт", cmdMax)
+		return nil, invalid("command is longer than %d bytes", cmdMax)
 	}
 	rs := []rune(text)
 	toks := scanCommand(rs)
 	if len(toks) == 0 {
-		return nil, &CommandError{Offset: 0, Message: "пустая команда: нужна пара «слово значение»", Expected: cmdWordNames()}
+		return nil, &CommandError{Offset: 0, Message: "empty command: a \"word value\" pair is required", Expected: cmdWordNames()}
 	}
 	me := normAssignee(author)
 	if strings.TrimSpace(author) == "" {
@@ -372,14 +372,14 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 		wt := toks[i]
 		w := cmdWordOf(wt.s)
 		if w == nil || wt.quoted {
-			return nil, &CommandError{Offset: wt.start, Length: wt.end - wt.start, Message: fmt.Sprintf("неизвестное слово «%s»", wt.s), Expected: cmdWordNames()}
+			return nil, &CommandError{Offset: wt.start, Length: wt.end - wt.start, Message: fmt.Sprintf("unknown word \"%s\"", wt.s), Expected: cmdWordNames()}
 		}
 		if i+1 >= len(toks) {
-			return nil, &CommandError{Offset: len(rs), Message: fmt.Sprintf("после «%s» нужно значение", w.name), Expected: expectedOf(refs.values(w))}
+			return nil, &CommandError{Offset: len(rs), Message: fmt.Sprintf("a value is required after \"%s\"", w.name), Expected: expectedOf(refs.values(w))}
 		}
 		// Одно поле — одно слово; метки копятся, for и assignee — оба про исполнителя.
 		if w.field != "add_labels" && w.field != "remove_labels" && used[w.field] {
-			return nil, &CommandError{Offset: wt.start, Length: wt.end - wt.start, Message: fmt.Sprintf("«%s» уже задано выше: поле %s указывается один раз", w.name, w.field)}
+			return nil, &CommandError{Offset: wt.start, Length: wt.end - wt.start, Message: fmt.Sprintf("\"%s\" is already set above: field %s is given once", w.name, w.field)}
 		}
 		used[w.field] = true
 		vals := refs.values(w)
@@ -399,11 +399,11 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 			if w.name == "parent" {
 				id, err := s.ResolveAny(ctx, vt.s)
 				if err != nil || id == 0 {
-					return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("parent: нет задачи «%s»", vt.s), Expected: expectedOf(vals)}
+					return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("parent: no such issue \"%s\"", vt.s), Expected: expectedOf(vals)}
 				}
 			}
 		default:
-			return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("%s: неизвестное значение «%s»", w.name, vt.s), Expected: expectedOf(vals)}
+			return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("%s: unknown value \"%s\"", w.name, vt.s), Expected: expectedOf(vals)}
 		}
 		end := toks[i+n].end
 		step := CommandStep{Word: w.name, Value: shown, Field: w.field, Offset: wt.start, Length: end - wt.start}
@@ -425,7 +425,7 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 		case "add_labels", "remove_labels":
 			tags := normTags([]string{value})
 			if len(tags) == 0 {
-				return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("%s: пустая метка", w.name)}
+				return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("%s: empty label", w.name)}
 			}
 			if w.field == "add_labels" {
 				pc.In.AddLabels = append(pc.In.AddLabels, tags...)
@@ -449,7 +449,7 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 			if a == r {
 				for _, st := range pc.Steps {
 					if st.Field == "remove_labels" && st.Value == r {
-						return nil, &CommandError{Offset: st.Offset, Length: st.Length, Message: fmt.Sprintf("метка %q и добавляется, и снимается", a)}
+						return nil, &CommandError{Offset: st.Offset, Length: st.Length, Message: fmt.Sprintf("label %q is both added and removed", a)}
 					}
 				}
 			}

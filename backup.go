@@ -110,7 +110,7 @@ func (b *Backups) Status() *BackupStatus {
 
 func snapshotTime(name string) (time.Time, error) {
 	if !strings.HasPrefix(name, backupPrefix) || !strings.HasSuffix(name, backupSuffix) {
-		return time.Time{}, errors.New("не снимок")
+		return time.Time{}, errors.New("not a snapshot")
 	}
 	stamp := strings.TrimSuffix(strings.TrimPrefix(name, backupPrefix), backupSuffix)
 	return time.ParseInLocation(backupStamp, stamp, time.Local)
@@ -185,7 +185,7 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 }
 
 // errSnapshotExists — снимок с этой секундой в имени уже есть.
-var errSnapshotExists = errors.New("снимок с таким временем уже есть — не чаще раза в секунду")
+var errSnapshotExists = errors.New("a snapshot with this timestamp already exists — at most one per second")
 
 // Снимки перед миграциями — карточек (смена процесса) и схемы (новый бинарь) —
 // лежат рядом, но под своим префиксом: суточная ротация их не видит и не
@@ -250,7 +250,7 @@ func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) er
 		// растёт, а снимок восстанавливается вместе со своими файлами.
 		files, missing, err := f.linkSnapshot(ctx, filepath.Join(b.dir, name), filepath.Join(b.dir, filesDir(name)))
 		if err != nil {
-			s.AttachError = "вложения к снимку: " + err.Error()
+			s.AttachError = "attachments of the snapshot: " + err.Error()
 			return nil
 		}
 		if len(missing) > 0 {
@@ -304,7 +304,7 @@ func vacuumSnapshot(ctx context.Context, db *sql.DB, dir, name string) (tasks in
 	n, err := verifySnapshot(ctx, tmp)
 	if err != nil {
 		removeTemp(tmp)
-		return 0, 0, fmt.Errorf("проверка снимка: %w", err)
+		return 0, 0, fmt.Errorf("snapshot check: %w", err)
 	}
 	if err := os.Rename(tmp, final); err != nil {
 		removeTemp(tmp)
@@ -340,7 +340,7 @@ func verifySnapshot(ctx context.Context, path string) (int, error) {
 	db.SetMaxOpenConns(1)
 	var mode string
 	if err := db.QueryRowContext(ctx, `PRAGMA journal_mode=DELETE`).Scan(&mode); err != nil {
-		return 0, fmt.Errorf("открыть: %w", err)
+		return 0, fmt.Errorf("open: %w", err)
 	}
 	rows, err := db.QueryContext(ctx, `PRAGMA integrity_check`)
 	if err != nil {
@@ -379,7 +379,7 @@ func (b *Backups) rotate(s *BackupStatus) (int, error) {
 	for len(names) > b.keep {
 		if err := os.Remove(filepath.Join(b.dir, names[0])); err != nil {
 			s.Kept = len(names)
-			return removed, fmt.Errorf("ротация: %w", err)
+			return removed, fmt.Errorf("rotation: %w", err)
 		}
 		os.RemoveAll(filepath.Join(b.dir, filesDir(names[0])))
 		names = names[1:]

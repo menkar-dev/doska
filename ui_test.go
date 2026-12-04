@@ -631,11 +631,11 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		u.setValue(cf+"select[name=move_to]", "new")
 		u.click(cf + "button")
 		u.waitToast("Sprint completed", false)
-		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("продолжение"))`)
+		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("continued"))`)
 		var resp struct{ Sprints []Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
 		for _, s := range resp.Sprints {
-			if s.State == "planned" && (len([]rune(s.Name)) > 60 || !strings.Contains(s.Name, "продолжение")) {
+			if s.State == "planned" && (len([]rune(s.Name)) > 60 || !strings.Contains(s.Name, "continued")) {
 				u.Errorf("имя продолжения: %q (%d знаков)", s.Name, len([]rune(s.Name)))
 			}
 		}

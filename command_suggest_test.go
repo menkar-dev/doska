@@ -57,18 +57,18 @@ func TestSuggestCommandWords(t *testing.T) {
 func TestSuggestCommandValues(t *testing.T) {
 	s, _ := jqlStore(t)
 	r := cs(t, s, "state |")
-	wantTexts(t, "state |", r, "value", "В работе", "Готово")
-	if r.Field != "state" || find(r, "Готово").Category != "done" || find(r, "Готово").Count == nil || *find(r, "Готово").Count != 1 {
-		t.Errorf("state: %+v", find(r, "Готово"))
+	wantTexts(t, "state |", r, "value", "In Progress", "Done")
+	if r.Field != "state" || find(r, "Done").Category != "done" || find(r, "Done").Count == nil || *find(r, "Done").Count != 1 {
+		t.Errorf("state: %+v", find(r, "Done"))
 	}
 	// Значение из нескольких слов подсказывается целиком, и заменяется всё набранное.
-	r = cs(t, s, "state в ра|")
-	wantTexts(t, "state в ра|", r, "value", "В работе")
-	if it := find(r, "В работе"); it.From != 6 || it.To != 10 {
-		t.Errorf("в ра: %+v", it)
+	r = cs(t, s, "state in pr|")
+	wantTexts(t, "state in pr|", r, "value", "In Progress")
+	if it := find(r, "In Progress"); it.From != 6 || it.To != 11 {
+		t.Errorf("in pr: %+v", it)
 	}
-	r = cs(t, s, "state в |")
-	wantTexts(t, "state в |", r, "value", "В работе")
+	r = cs(t, s, "state in |")
+	wantTexts(t, "state in |", r, "value", "In Progress")
 	// Значение сразу после слова без пробела — слово.
 	wantTexts(t, "state|", cs(t, s, "state|"), "word", "state")
 
