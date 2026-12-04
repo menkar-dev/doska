@@ -44,9 +44,9 @@ func d46Store(t *testing.T) (*Store, *Sprint, *Sprint, *Sprint) {
 	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "doska", WorkflowID: wf.ID, Author: "test"})))
 	cur := mkSprint(t, s, "doska", "Sprint 4", 20)
 	must(t, errOnly(s.StartSprint(ctx, cur.ID, SprintInput{Author: "test"})))
-	later, err := s.CreateSprint(ctx, "doska", SprintInput{Name: ptr("Sprint 6"), StartDate: ptr("2027-01-10"), Author: "test"})
+	later, err := s.CreateSprint(ctx, SprintInput{Name: ptr("Sprint 6"), StartDate: ptr("2027-01-10"), Author: "test"})
 	must(t, err)
-	next, err := s.CreateSprint(ctx, "doska", SprintInput{Name: ptr("Sprint 5"), StartDate: ptr("2026-12-20"), Author: "test"})
+	next, err := s.CreateSprint(ctx, SprintInput{Name: ptr("Sprint 5"), StartDate: ptr("2026-12-20"), Author: "test"})
 	must(t, err)
 	return s, cur, next, later
 }

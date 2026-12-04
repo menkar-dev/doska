@@ -14,9 +14,9 @@ import (
 
 // Спринты.
 //
-// Спринт принадлежит проекту: planned → active → closed. Активный в проекте
-// один (уникальный индекс). Задача — не больше чем в одном спринте и только
-// своего проекта (триггер); в закрытый спринт задачу не добавить. Старт
+// Спринт один на все проекты (DOSKA-31): planned → active → closed. Идущий
+// во всей доске один (уникальный индекс). Задача — не больше чем в одном
+// спринте, из любого проекта; в закрытый спринт задачу не добавить. Старт
 // запоминает обязательство (SP на момент старта). Завершение требует решить,
 // куда незакрытые: в следующий запланированный, в новый или в бэклог; каждая
 // получает событие. Сделанные остаются в закрытом спринте — это его история.
@@ -28,7 +28,6 @@ import (
 
 type Sprint struct {
 	ID          int64  `json:"id"`
-	Project     string `json:"project"`
 	Name        string `json:"name"`
 	Goal        string `json:"goal"`
 	State       string `json:"state"` // planned | active | closed
@@ -58,7 +57,7 @@ func (sp *Sprint) Percent() int {
 }
 
 // Состав спринта — sprint_members: у закрытого замороженный (sprint_tasks), у остальных — tasks.sprint.
-const sprintCols = `s.id, s.project, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
+const sprintCols = `s.id, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
 	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled'),
 	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category = 'done'),
 	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled'),
@@ -81,7 +80,7 @@ func (s *Store) scanSprints(q querier, where string, args ...any) ([]*Sprint, er
 		var sp Sprint
 		var start, end, at, done sql.NullString
 		var capa, comm, scope sql.NullInt64
-		if err := rows.Scan(&sp.ID, &sp.Project, &sp.Name, &sp.Goal, &sp.State, &start, &end, &capa, &at, &done, &comm, &scope,
+		if err := rows.Scan(&sp.ID, &sp.Name, &sp.Goal, &sp.State, &start, &end, &capa, &at, &done, &comm, &scope,
 			&sp.Tasks, &sp.Done, &sp.Points, &sp.DonePoints, &sp.Unestimated); err != nil {
 			return nil, err
 		}
@@ -115,33 +114,23 @@ func daysBetween(a, b string) int {
 	return int(tb.Sub(ta).Hours() / 24)
 }
 
-// Sprints — спринты проекта; closed — и закрытые.
-func (s *Store) Sprints(ctx context.Context, project string, closed bool) ([]*Sprint, error) {
-	if _, err := s.Project(ctx, project); err != nil {
-		return nil, err
-	}
-	where := `s.project = ?`
+// Sprints — спринты доски; closed — и закрытые.
+func (s *Store) Sprints(ctx context.Context, closed bool) ([]*Sprint, error) {
+	where := `1 = 1`
 	if !closed {
-		where += ` AND s.state <> 'closed'`
+		where = `s.state <> 'closed'`
 	}
-	return s.scanSprints(s.db, where, project)
+	return s.scanSprints(s.db, where)
 }
 
-// QuickSprints — куда «→ Sprint N» кладёт задачу проекта одним щелчком:
-// идущий спринт, а без него — ближайший запланированный (DOSKA-46). Проекта
-// без открытых спринтов в ответе нет — и кнопки нет.
-func (s *Store) QuickSprints(ctx context.Context) (map[string]*Sprint, error) {
+// QuickSprint — куда «→ Sprint N» кладёт задачу одним щелчком: идущий спринт,
+// а без него — ближайший запланированный (DOSKA-46). Без открытых спринтов — nil.
+func (s *Store) QuickSprint(ctx context.Context) (*Sprint, error) {
 	all, err := s.scanSprints(s.db, `s.state <> 'closed'`)
-	if err != nil {
+	if err != nil || len(all) == 0 { // sprintOrder: идущий, затем запланированные по дате начала
 		return nil, err
 	}
-	out := map[string]*Sprint{}
-	for _, sp := range all { // sprintOrder: идущий, затем запланированные по дате начала
-		if out[sp.Project] == nil {
-			out[sp.Project] = sp
-		}
-	}
-	return out, nil
+	return all[0], nil
 }
 
 func sprintTx(s *Store, q querier, id int64) (*Sprint, error) {
@@ -157,9 +146,9 @@ func sprintTx(s *Store, q querier, id int64) (*Sprint, error) {
 
 func (s *Store) Sprint(ctx context.Context, id int64) (*Sprint, error) { return sprintTx(s, s.db, id) }
 
-// ActiveSprint — активный спринт проекта или nil.
-func (s *Store) ActiveSprint(ctx context.Context, project string) (*Sprint, error) {
-	ss, err := s.scanSprints(s.db, `s.project = ? AND s.state = 'active'`, project)
+// ActiveSprint — идущий спринт доски или nil.
+func (s *Store) ActiveSprint(ctx context.Context) (*Sprint, error) {
+	ss, err := s.scanSprints(s.db, `s.state = 'active'`)
 	if err != nil || len(ss) == 0 {
 		return nil, err
 	}
@@ -196,27 +185,21 @@ func checkSprintName(v string) (string, error) {
 	return v, nil
 }
 
-func (s *Store) CreateSprint(ctx context.Context, project string, in SprintInput) (*Sprint, error) {
+func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, error) {
 	var id int64
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		if project == "" {
-			return invalid("спринт заводится в проекте: укажите проект")
-		}
-		if err := projectWritable(tx, project); err != nil {
-			return err
-		}
 		name := ""
 		if in.Name != nil {
 			name = *in.Name
 		}
 		if strings.TrimSpace(name) == "" {
-			// Первое свободное «Спринт N» начиная с числа спринтов + 1: после
+			// Первое свободное «Sprint N» начиная с числа спринтов + 1: после
 			// удаления запланированного счёт мог совпасть с занятым именем.
 			var n, dup int
-			tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ?`, project).Scan(&n)
+			tx.QueryRow(`SELECT COUNT(*) FROM sprints`).Scan(&n)
 			for n++; ; n++ {
-				name = fmt.Sprintf("Спринт %d", n)
-				tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ? AND name = ?`, project, name).Scan(&dup)
+				name = fmt.Sprintf("Sprint %d", n)
+				tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
 				if dup == 0 {
 					break
 				}
@@ -227,21 +210,21 @@ func (s *Store) CreateSprint(ctx context.Context, project string, in SprintInput
 			return err
 		}
 		var dup int
-		tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ? AND name = ?`, project, name).Scan(&dup)
+		tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
 		if dup > 0 {
-			return fmt.Errorf("%w: спринт %q в проекте %q уже есть", ErrConflict, name, project)
+			return fmt.Errorf("%w: спринт %q уже есть", ErrConflict, name)
 		}
 		sp := Sprint{}
 		if err := applySprintInput(&sp, in); err != nil {
 			return err
 		}
-		res, err := tx.Exec(`INSERT INTO sprints(project, name, goal, start_date, end_date, capacity, created_at) VALUES (?,?,?,?,?,?,?)`,
-			project, name, sp.Goal, nullStr(sp.StartDate), nullStr(sp.EndDate), sp.Capacity, s.stamp())
+		res, err := tx.Exec(`INSERT INTO sprints(name, goal, start_date, end_date, capacity, created_at) VALUES (?,?,?,?,?,?)`,
+			name, sp.Goal, nullStr(sp.StartDate), nullStr(sp.EndDate), sp.Capacity, s.stamp())
 		if err != nil {
 			return err
 		}
 		id, _ = res.LastInsertId()
-		return s.audit(tx, in.Author, sprintSubject(id), fmt.Sprintf("Спринт «%s» заведён в проекте %s", name, project))
+		return s.audit(tx, in.Author, sprintSubject(id), fmt.Sprintf("Спринт «%s» заведён", name))
 	})
 	if err != nil {
 		return nil, err
@@ -306,13 +289,10 @@ func sprintChanges(sp *Sprint, in SprintInput) ([]string, error) {
 	return ch, nil
 }
 
-// sprintWritable — спринт есть, его проект не в архиве, и он не закрыт.
+// sprintWritable — спринт есть и не закрыт.
 func sprintWritable(s *Store, tx *sql.Tx, id int64) (*Sprint, error) {
 	sp, err := sprintTx(s, tx, id)
 	if err != nil {
-		return nil, err
-	}
-	if err := projectWritable(tx, sp.Project); err != nil {
 		return nil, err
 	}
 	if sp.State == "closed" {
@@ -349,9 +329,9 @@ func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sp
 			}
 			if n != sp.Name {
 				var dup int
-				tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ? AND name = ? AND id <> ?`, sp.Project, n, id).Scan(&dup)
+				tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ? AND id <> ?`, n, id).Scan(&dup)
 				if dup > 0 {
-					return fmt.Errorf("%w: спринт %q в проекте %q уже есть", ErrConflict, n, sp.Project)
+					return fmt.Errorf("%w: спринт %q уже есть", ErrConflict, n)
 				}
 				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", sp.Name, n))
 				sp.Name = n
@@ -385,8 +365,8 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 			return invalid("спринт «%s» уже идёт", sp.Name)
 		}
 		var other string
-		if err := tx.QueryRow(`SELECT name FROM sprints WHERE project = ? AND state = 'active'`, sp.Project).Scan(&other); err == nil {
-			return fmt.Errorf("%w: в проекте %q уже идёт спринт «%s» — сначала завершите его", ErrConflict, sp.Project, other)
+		if err := tx.QueryRow(`SELECT name FROM sprints WHERE state = 'active'`).Scan(&other); err == nil {
+			return fmt.Errorf("%w: уже идёт спринт «%s» — сначала завершите его", ErrConflict, other)
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
@@ -428,7 +408,7 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 
 // CompleteInput — куда незакрытые: "next" — ближайший запланированный,
 // "new" — новый спринт, "backlog" — вне спринта, или номер/имя
-// запланированного спринта проекта. Пусто при незакрытых — отказ.
+// запланированного спринта. Пусто при незакрытых — отказ.
 type CompleteInput struct {
 	MoveTo string `json:"move_to"`
 	Author string `json:"author"`
@@ -441,7 +421,7 @@ type CompleteResult struct {
 }
 
 func (s *Store) nextSprint(q querier, sp *Sprint) (*Sprint, error) {
-	ss, err := s.scanSprints(q, `s.project = ? AND s.state = 'planned' AND s.id <> ?`, sp.Project, sp.ID)
+	ss, err := s.scanSprints(q, `s.state = 'planned' AND s.id <> ?`, sp.ID)
 	if err != nil || len(ss) == 0 {
 		return nil, err
 	}
@@ -484,7 +464,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 					return err
 				}
 				if target == nil {
-					return invalid("в проекте %q нет запланированного спринта: move_to=new — завести, backlog — в бэклог", sp.Project)
+					return invalid("no planned sprint: move_to=new creates one, backlog sends the tail to the backlog")
 				}
 			case "new":
 				// Основа имени укорачивается: «<имя> (продолжение N)» обязано
@@ -496,7 +476,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 				name := base + " (продолжение)"
 				for i := 2; ; i++ {
 					var n int
-					if err := tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE project = ? AND name = ?`, sp.Project, name).Scan(&n); err != nil {
+					if err := tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&n); err != nil {
 						return err
 					}
 					if n == 0 {
@@ -507,8 +487,8 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 				if _, err := checkSprintName(name); err != nil {
 					return err
 				}
-				r, err := tx.Exec(`INSERT INTO sprints(project, name, goal, capacity, created_at) VALUES (?,?,?,?,?)`,
-					sp.Project, name, sp.Goal, sp.Capacity, s.stamp())
+				r, err := tx.Exec(`INSERT INTO sprints(name, goal, capacity, created_at) VALUES (?,?,?,?)`,
+					name, sp.Goal, sp.Capacity, s.stamp())
 				if err != nil {
 					return err
 				}
@@ -520,7 +500,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 					return err
 				}
 			default:
-				tid, err := resolveSprint(tx, sp.Project, choice)
+				tid, err := resolveSprint(tx, choice)
 				if err != nil {
 					return err
 				}
@@ -549,7 +529,11 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 			// (To Do → Backlog); начатая работа статус сохраняет: завершение
 			// спринта из-за неё не отказывают.
 			if to == nil {
-				wf, err := workflowOf(tx, sp.Project)
+				var tproj string
+				if err := tx.QueryRow(`SELECT project FROM tasks WHERE id = ?`, t.ID).Scan(&tproj); err != nil {
+					return err
+				}
+				wf, err := workflowOf(tx, tproj)
 				if err != nil {
 					return err
 				}
@@ -648,56 +632,48 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 		if _, err := tx.Exec(`DELETE FROM sprints WHERE id = ?`, id); err != nil {
 			return err
 		}
-		return s.audit(tx, author, sprintSubject(id), fmt.Sprintf("Спринт «%s» проекта %s удалён, задач в бэклог: %d", sp.Name, sp.Project, len(tasks)))
+		return s.audit(tx, author, sprintSubject(id), fmt.Sprintf("Спринт «%s» удалён, задач в бэклог: %d", sp.Name, len(tasks)))
 	})
 }
 
-// resolveSprint — спринт проекта по номеру, имени или слову: "current"
-// ("active") — идущий, "next" — ближайший запланированный. "", "0", "none",
-// "backlog" — вне спринта.
-func resolveSprint(q querier, project, ref string) (*int64, error) {
+// resolveSprint — спринт по номеру, имени или слову: "current" ("active") —
+// идущий, "next" — ближайший запланированный. "", "0", "none", "backlog" —
+// вне спринта. Спринт общий для всех проектов (DOSKA-31).
+func resolveSprint(q querier, ref string) (*int64, error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {
 	case "", "0", "none", "-", "backlog":
 		return nil, nil
 	}
-	if project == "" {
-		return nil, invalid("у задачи без проекта спринтов нет: сначала перенесите её в проект")
-	}
 	var id int64
-	var sp, state string
+	var state string
 	var err error
 	openNames := func() string {
-		names, _ := stringList(q, `SELECT name FROM sprints WHERE project = ? AND state <> 'closed' ORDER BY id`, project)
+		names, _ := stringList(q, `SELECT name FROM sprints WHERE state <> 'closed' ORDER BY id`)
 		return optStr(strings.Join(names, ", "))
 	}
 	if strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current") {
-		err = q.QueryRow(`SELECT id, project, state FROM sprints WHERE project = ? AND state = 'active'`, project).Scan(&id, &sp, &state)
+		err = q.QueryRow(`SELECT id, state FROM sprints WHERE state = 'active'`).Scan(&id, &state)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, invalid("project %q has no active sprint; open sprints: %s", project, openNames())
+			return nil, invalid("there is no active sprint; open sprints: %s", openNames())
 		}
 	} else if strings.EqualFold(ref, "next") {
 		// Ближайший запланированный: по дате начала, без даты — в конце, затем по номеру.
-		err = q.QueryRow(`SELECT id, project, state FROM sprints WHERE project = ? AND state = 'planned'
-			ORDER BY start_date IS NULL, start_date, id LIMIT 1`, project).Scan(&id, &sp, &state)
+		err = q.QueryRow(`SELECT id, state FROM sprints WHERE state = 'planned'
+			ORDER BY start_date IS NULL, start_date, id LIMIT 1`).Scan(&id, &state)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, invalid("project %q has no planned sprint; open sprints: %s", project, openNames())
+			return nil, invalid("there is no planned sprint; open sprints: %s", openNames())
 		}
 	} else if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
-		err = q.QueryRow(`SELECT id, project, state FROM sprints WHERE id = ?`, n).Scan(&id, &sp, &state)
+		err = q.QueryRow(`SELECT id, state FROM sprints WHERE id = ?`, n).Scan(&id, &state)
 	} else {
-		err = q.QueryRow(`SELECT id, project, state FROM sprints WHERE project = ? AND name = ?`, project, ref).Scan(&id, &sp, &state)
+		err = q.QueryRow(`SELECT id, state FROM sprints WHERE name = ?`, ref).Scan(&id, &state)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
-		names, _ := stringList(q, `SELECT name FROM sprints WHERE project = ? AND state <> 'closed' ORDER BY id`, project)
-		return nil, invalid("спринта %q в проекте %q нет; открытые: %s (list_sprints / GET /api/projects/%s/sprints)",
-			ref, project, optStr(strings.Join(names, ", ")), project)
+		return nil, invalid("sprint %q not found; open sprints: %s (list_sprints / GET /api/sprints)", ref, openNames())
 	}
 	if err != nil {
 		return nil, err
-	}
-	if sp != project {
-		return nil, invalid("спринт #%d — из проекта %q, а задача в %q", id, sp, project)
 	}
 	if state == "closed" {
 		return nil, invalid("спринт #%d закрыт — в него задачи не добавляют", id)
@@ -761,8 +737,8 @@ func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
 	return "", invalid("%s is %s: the workflow has no way back to the backlog", t.Handle(), t.StatusLabel)
 }
 
-// sprintRef — номер спринта по номеру или имени в проекте (для MCP).
-func (s *Store) sprintRef(ctx context.Context, project, ref string) (int64, error) {
+// sprintRef — номер спринта по номеру, имени или слову active (для MCP).
+func (s *Store) sprintRef(ctx context.Context, ref string) (int64, error) {
 	ref = strings.TrimSpace(ref)
 	if n, err := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); err == nil {
 		if _, err := s.Sprint(ctx, n); err != nil {
@@ -770,18 +746,15 @@ func (s *Store) sprintRef(ctx context.Context, project, ref string) (int64, erro
 		}
 		return n, nil
 	}
-	if project == "" {
-		return 0, invalid("спринт %q по имени — укажите и project", ref)
-	}
 	var id int64
-	q := `SELECT id FROM sprints WHERE project = ? AND name = ?`
-	args := []any{project, ref}
-	if strings.EqualFold(ref, "active") {
-		q, args = `SELECT id FROM sprints WHERE project = ? AND state = 'active'`, []any{project}
+	q := `SELECT id FROM sprints WHERE name = ?`
+	args := []any{ref}
+	if strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current") {
+		q, args = `SELECT id FROM sprints WHERE state = 'active'`, nil
 	}
 	err := s.db.QueryRowContext(ctx, q, args...).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, notFound("спринт %q в проекте %q", ref, project)
+		return 0, notFound("спринт %q", ref)
 	}
 	return id, err
 }

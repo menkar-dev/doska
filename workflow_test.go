@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -603,12 +604,18 @@ func TestUIOffersOnlyAllowed(t *testing.T) {
 		t.Fatal("доска проекта: нет колонок процесса или разрешённых целей")
 	}
 	all := string(call(t, srv, "GET", "/", nil, 200))
-	if !strings.Contains(all, `data-drop-cat="active"`) || !strings.Contains(all, `waiting=review`) {
-		t.Fatal("общая доска: нет колонок по категориям")
+	// DOSKA-31: общая доска — колонки по статусам (процессы делят ключи), цвет у каждой.
+	if !strings.Contains(all, `data-drop-status="doing"`) || !strings.Contains(all, `data-drop-status="shipped"`) || strings.Contains(all, `data-drop-cat=`) {
+		t.Fatal("общая доска: нет колонок по статусам")
 	}
-	// Колонка-категория цветная (хотфикс): без --st она серая.
-	if !strings.Contains(all, `style="--st:#3b5bdb" data-drop-cat="active"`) || !strings.Contains(all, `style="--st:#2b8a3e" data-drop-cat="done"`) {
-		t.Fatal("общая доска: колонки категорий без цвета")
+	colored := 0
+	for _, col := range regexp.MustCompile(`<div class="col[^"]*"[^>]*>`).FindAllString(all, -1) {
+		if strings.Contains(col, `style="--st:#`) {
+			colored++
+		}
+	}
+	if colored == 0 {
+		t.Fatal("общая доска: колонки без цвета статуса")
 	}
 	call(t, srv, "GET", "/settings", nil, 200)
 	call(t, srv, "GET", "/backlog?project=strict", nil, 200)

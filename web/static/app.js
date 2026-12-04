@@ -519,7 +519,7 @@
     } else if (f.dataset.sprintEdit) {
       run(api("PATCH", "/api/sprints/" + f.dataset.sprintEdit, d), "Спринт сохранён");
     } else {
-      run(api("POST", "/api/projects/" + encodeURIComponent(f.dataset.sprintCreate) + "/sprints", d).then((s) => { f.reset(); return s; }), "Спринт запланирован");
+      run(api("POST", "/api/sprints", d).then((s) => { f.reset(); return s; }), "Спринт запланирован");
     }
   }, true);
   main.addEventListener("click", (e) => {
@@ -600,8 +600,7 @@
   }
   function pickedIDs() { return [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value)); }
 
-  // bulkSprint — выбранные в спринт по имени (у каждой задачи — спринт её
-  // проекта) или из спринтов (backlog). Сначала пробный прогон: итог по спринтам.
+  // bulkSprint — выбранные в спринт по имени или из спринтов (backlog). Сначала пробный прогон: итог по спринтам.
   async function bulkSprint(sprint, el) {
     const ids = pickedIDs();
     if (!ids.length) return;
@@ -609,7 +608,7 @@
     try {
       const body = { ids, sprint, author: OWNER };
       const dry = await api("POST", "/api/tasks/bulk", { ...body, dry_run: true }).catch(bulkFail);
-      const lines = (dry.sprints || []).map((s) => s.name + (s.project ? " (" + s.project + ")" : "") + ": " + s.points_before + " → " + s.points_after + " SP" +
+      const lines = (dry.sprints || []).map((s) => s.name + ": " + s.points_before + " → " + s.points_after + " SP" +
         (s.capacity != null ? ", capacity " + s.capacity : "") + (s.velocity ? ", velocity " + s.velocity : "") +
         " (" + s.tasks_before + " → " + s.tasks_after + " tasks)");
       const what = sprint === "backlog" ? "Remove " + ids.length + " from their sprints?" : "Add " + ids.length + " to " + sprint + "?";
@@ -645,24 +644,15 @@
     closeCombo(false);
     const bulk = btn.dataset.sprintPick === "bulk";
     const pick = bulk ? null : btn.closest(".sprint-pick");
-    const projects = bulk ? [...new Set([...main.querySelectorAll("input.pick:checked")].map((c) => c.dataset.project).filter(Boolean))]
-      : [pick.dataset.pickProject];
-    if (!projects.length) { say(bulk ? "The selected tasks have no project, so no sprints" : "No project, no sprints", true); return; }
-    let lists;
+    // Спринты общие для всех проектов (DOSKA-31): один список на всех.
+    let list0;
     try {
-      lists = await Promise.all(projects.map((p) => api("GET", "/api/projects/" + encodeURIComponent(p) + "/sprints")));
+      list0 = await api("GET", "/api/sprints");
     } catch (e) { say(e.message, true); return; }
-    // Пакет из нескольких проектов: спринт выбирается по имени, SP складываются.
     const seen = new Map();
-    for (const l of lists) for (const s of l.sprints || []) {
+    for (const s of list0.sprints || []) {
       if (s.state === "closed" || (!bulk && String(s.id) === pick.dataset.pickSprint)) continue;
-      const k = bulk ? s.name : String(s.id);
-      const was = seen.get(k);
-      if (was) {
-        was.points += s.points;
-        if (s.capacity != null) was.capacity = (was.capacity || 0) + s.capacity;
-        if (s.state === "active") was.state = "active";
-      } else seen.set(k, { ...s });
+      seen.set(bulk ? s.name : String(s.id), { ...s });
     }
     const all = [...seen.values()].sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1) ||
       (a.start_date ? 0 : 1) - (b.start_date ? 0 : 1) || String(a.start_date || "").localeCompare(String(b.start_date || "")) || a.id - b.id);
@@ -783,7 +773,7 @@
     const row = e.detail.row;
     const b = row && row.querySelector(e.detail.choose ? "button[data-sprint-pick]" : "button[data-sprint-quick]");
     if (b) { remember(b); b.click(); }
-    else say(e.detail.choose ? "No open sprints for this task" : "No sprint to add to: it is already in one or the project has no open sprints", true);
+    else say(e.detail.choose ? "No open sprints for this task" : "No sprint to add to: it is already in one or there are no open sprints", true);
   });
 
   // ---------- формы ----------

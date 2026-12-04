@@ -381,7 +381,7 @@ func (u *U) sprint(project, name string, extra map[string]any) *Sprint {
 		body[k] = v
 	}
 	var sp Sprint
-	u.api("POST", "/api/projects/"+project+"/sprints", body, &sp)
+	u.api("POST", "/api/sprints", body, &sp)
 	return &sp
 }
 

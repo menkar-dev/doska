@@ -657,7 +657,7 @@ func jqlSprint(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 			return "(t.sprint = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))", []any{n, n}, nil
 		}
 		return `(sp.name = ? OR t.id IN (SELECT m.task_id FROM sprint_tasks m JOIN sprints x ON x.id = m.sprint_id
-			WHERE x.name = ? AND x.project = t.project))`, []any{v.s, v.s}, nil
+			WHERE x.name = ?))`, []any{v.s, v.s}, nil
 	})
 }
 

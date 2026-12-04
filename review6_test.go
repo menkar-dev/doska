@@ -138,7 +138,7 @@ func TestUIPayloadsKnown(t *testing.T) {
 	send("PATCH", "/api/versions/1", map[string]any{"description": "", "name": "1.0", "release_date": "", "start_date": ""})
 	send("POST", "/api/versions/1/release", map[string]any{"move_to": "none"})
 	send("POST", "/api/versions/1/unrelease", map[string]any{})
-	send("POST", "/api/projects/web/sprints", map[string]any{"capacity": 0, "end_date": "", "goal": "", "name": "s1", "start_date": ""})
+	send("POST", "/api/sprints", map[string]any{"capacity": 0, "end_date": "", "goal": "", "name": "s1", "start_date": ""})
 	send("PATCH", "/api/sprints/1", map[string]any{"capacity": 1, "end_date": "", "name": "s1", "start_date": ""})
 	send("POST", "/api/sprints/1/start", map[string]any{"end_date": "", "goal": ""})
 	send("POST", "/api/sprints/1/complete", map[string]any{"move_to": "none"})

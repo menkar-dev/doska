@@ -56,8 +56,8 @@ func TestBulkEditFields(t *testing.T) {
 func TestBulkEditAllOrNothing(t *testing.T) {
 	_, s, id := bulkServer(t)
 	ctx := context.Background()
-	// Спринт чужого проекта у одной — не меняется ни одна, и приоритет тоже.
-	_, err := s.BulkEdit(ctx, BulkInput{IDs: []int64{id["bug"], id["web"]}, Priority: "P3", Sprint: "Спринт 1", Author: "claude-a"})
+	// Релиз чужого проекта у одной — не меняется ни одна, и приоритет тоже (спринт общий, релизы — по проектам).
+	_, err := s.BulkEdit(ctx, BulkInput{IDs: []int64{id["bug"], id["web"]}, Priority: "P3", FixVersion: "1.0", Author: "claude-a"})
 	var be *BulkError
 	if !errors.As(err, &be) || len(be.Failures) != 1 || be.Failures[0].ID != id["web"] {
 		t.Fatalf("чужой спринт: %v", err)
@@ -85,7 +85,7 @@ func TestBulkEditAllOrNothing(t *testing.T) {
 	}
 	// Закрытый спринт — история: сделанную в нём задачу пакетом не вынуть.
 	setStatus(t, s, id["bug"], "done")
-	sp, _ := s.ActiveSprint(ctx, "infra")
+	sp, _ := s.ActiveSprint(ctx)
 	if _, err := s.CompleteSprint(ctx, sp.ID, CompleteInput{Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestBulkOverRESTMCPAndUI(t *testing.T) {
 			t.Fatalf("REST #%d: %+v", x, tk)
 		}
 	}
-	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{id["bug"], "WEB-1"}, "sprint": "Спринт 1", "author": "владелец"}, 400)
+	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{id["bug"], "WEB-1"}, "fix_version": "1.0", "author": "владелец"}, 400)
 	var e struct{ Failures []BulkFailure }
 	json.Unmarshal(out, &e)
 	if len(e.Failures) != 1 || e.Failures[0].ID != id["web"] {

@@ -33,7 +33,7 @@
 
 <article class="report">
   <h2>Идущие спринты</h2>
-  {{if $d.Sprints}}<ul class="dash-list">{{range $d.Sprints}}<li class="dash-row dash-plan"><a href="/sprints?project={{.Project}}">{{index $d.Names .Project}} · {{.Name}}</a>
+  {{if $d.Sprints}}<ul class="dash-list">{{range $d.Sprints}}<li class="dash-row dash-plan"><a href="/sprints">{{.Name}}</a>
     <span class="muted small">{{.DonePoints}}/{{.Points}} SP · {{.Done}}/{{.Tasks}} задач{{with .DaysLeft}}{{$n := num .}} · {{if lt $n 0}}просрочен на {{neg $n}} дн.{{else}}осталось {{$n}} дн.{{end}}{{end}}</span>
     <progress max="100" value="{{.Percent}}" aria-label="Сделано, %">{{.Percent}}%</progress></li>{{end}}</ul>
   {{else}}<p class="muted small">Ни один спринт не идёт.</p>{{end}}

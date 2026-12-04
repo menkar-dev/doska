@@ -98,8 +98,8 @@ var funcs = template.FuncMap{
 		return s
 	},
 	"list": func(v ...any) []any { return v },
-	"pick": func(t *Task, quick map[string]*Sprint, chip bool) sprintPick {
-		return sprintPick{T: t, Quick: quick[t.Project], Chip: chip}
+	"pick": func(t *Task, quick *Sprint, chip bool) sprintPick {
+		return sprintPick{T: t, Quick: quick, Chip: chip}
 	},
 	"dict": func(kv ...any) map[string]any {
 		m := map[string]any{}
@@ -312,7 +312,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	}
 	if proj != nil {
 		data.Title = "Отчёты · " + proj.Name
-		if data.Sprints, err = a.store.Sprints(ctx, proj.Key, true); err != nil {
+		if data.Sprints, err = a.store.Sprints(ctx, true); err != nil {
 			uiErr(w, err)
 			return
 		}
@@ -340,7 +340,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			}
 			data.Burn = burndownSVG(bd)
 		}
-		if data.Velocity, err = a.store.Velocity(ctx, proj.Key, 8); err != nil {
+		if data.Velocity, err = a.store.Velocity(ctx, 8); err != nil {
 			uiErr(w, err)
 			return
 		}
@@ -427,9 +427,9 @@ type common struct {
 	ShowArchived bool // «показать архивные» проекты
 	Scripts      []string
 	Versions     []*Version // версии выбранного проекта — для фильтра
-	Sprints      []*Sprint  // открытые спринты выбранного проекта — для фильтра
+	Sprints      []*Sprint  // открытые спринты доски — для фильтра
 	Unread       int        // непрочитанные уведомления владельца — значок «Входящие»
-	Quick        map[string]*Sprint // проект → спринт кнопки «→ Sprint N»
+	Quick        *Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
 }
 
 // sprintPick — данные шаблона "sprint-pick": задача и её спринт «в один щелчок».
@@ -444,13 +444,12 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	projects, _ := a.store.Projects(r.Context(), show)
 	labels, _ := a.store.Labels(r.Context())
 	unread, _ := a.store.Unread(r.Context(), owner)
-	quick, _ := a.store.QuickSprints(r.Context())
+	quick, _ := a.store.QuickSprint(r.Context())
 	var versions []*Version
-	var sprints []*Sprint
 	if p := r.URL.Query().Get("project"); p != "" {
 		versions, _ = a.store.Versions(r.Context(), p, true)
-		sprints, _ = a.store.Sprints(r.Context(), p, false)
 	}
+	sprints, _ := a.store.Sprints(r.Context(), false)
 	return common{Nav: nav, Title: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
 		Unread: unread, Quick: quick}
@@ -549,23 +548,27 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if f.Sort == "" {
 		f.Sort = "priority"
 	}
-	// Фильтр спринта — только спринта этого проекта. При смене проекта он
-	// остаётся в адресе; чужой или несуществующий спринт дал бы пустую доску
-	// под шапкой чужого спринта, поэтому такой фильтр снимается с пояснением.
+	// Спринт общий для всех проектов (DOSKA-31): доска по умолчанию открывается
+	// на идущем спринте (без параметра sprint), а sprint= пустой — вся доска.
+	// Несуществующий спринт дал бы пустую доску под чужой шапкой, поэтому такой
+	// фильтр снимается с пояснением.
 	var sprint *Sprint
 	sprintNote := ""
-	if f.Project != "" && f.Sprint != "" && !strings.EqualFold(f.Sprint, "none") {
+	if !q.Has("sprint") {
+		if sp, _ := a.store.ActiveSprint(r.Context()); sp != nil {
+			f.Sprint = "active"
+		}
+	}
+	if f.Sprint != "" && !strings.EqualFold(f.Sprint, "none") {
 		if strings.EqualFold(f.Sprint, "active") {
-			sprint, _ = a.store.ActiveSprint(r.Context(), f.Project)
+			sprint, _ = a.store.ActiveSprint(r.Context())
 		} else if id, err := strconv.ParseInt(f.Sprint, 10, 64); err == nil {
-			if sp, _ := a.store.Sprint(r.Context(), id); sp != nil && sp.Project == f.Project {
-				sprint = sp
-			}
+			sprint, _ = a.store.Sprint(r.Context(), id)
 		}
 		if sprint == nil {
-			sprintNote = "В проекте «" + f.Project + "» нет такого спринта — фильтр спринта снят."
+			sprintNote = "There is no such sprint — the sprint filter is cleared."
 			if strings.EqualFold(f.Sprint, "active") {
-				sprintNote = "В проекте «" + f.Project + "» сейчас нет идущего спринта — показана вся доска."
+				sprintNote = "There is no active sprint right now — showing the whole board."
 			}
 			f.Sprint = ""
 		}
@@ -603,19 +606,37 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 			byKey[st.Key] = c
 		}
 	} else {
-		// Все проекты — колонки по категориям, подпись статуса на карточке.
-		for _, cat := range cats {
-			c := &column{Key: cat, Label: categoryLabel(cat), Color: categoryColor(cat)}
-			cols = append(cols, c)
-			byKey[cat] = c
+		// Все проекты — колонки по статусам, цвета статусов (DOSKA-31). Процессы
+		// делят ключи статусов, поэтому колонка одна на ключ: порядок первого
+		// процесса, чужие ключи встают после предыдущего своего соседа.
+		wfs, err := a.store.Workflows(r.Context())
+		if err != nil {
+			uiErr(w, err)
+			return
+		}
+		for _, w := range wfs {
+			prev := -1
+			for _, st := range w.Statuses {
+				if (st.Category == "backlog" && cats[0] != "backlog") || (st.Category == "cancelled" && !f.IncludeArchived) {
+					continue
+				}
+				if c := byKey[st.Key]; c != nil {
+					for i, x := range cols {
+						if x == c {
+							prev = i
+						}
+					}
+					continue
+				}
+				c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true}
+				byKey[st.Key] = c
+				cols = append(cols[:prev+1], append([]*column{c}, cols[prev+1:]...)...)
+				prev++
+			}
 		}
 	}
 	for _, cd := range a.cards(r, tasks) {
-		k := cd.Category
-		if wf != nil {
-			k = cd.Status
-		}
-		c := byKey[k]
+		c := byKey[cd.Status]
 		if c == nil {
 			continue
 		}
@@ -626,6 +647,9 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	c := a.common(r, "board", "Доска")
+	if f.Sprint != q.Get("sprint") { // выбор в фильтре — как на самом деле открыта доска
+		c.Query.Set("sprint", f.Sprint)
+	}
 	if sprint != nil {
 		c.Title = "Доска спринта · " + sprint.Name
 	}
@@ -747,6 +771,7 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+
 	// Журнал — по порядку записи, как в API; порядок ленты выбирает читатель (DOSKA-56).
 	a.render(w, a.pages.task, a.issueData(r.Context(), c, d))
 }
@@ -827,17 +852,10 @@ type sprintBlock struct {
 func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "sprints", "Спринты")
+	// Спринты общие (DOSKA-31); проект в адресе — только фильтр бэклога внизу.
 	var proj *Project
-	want := r.URL.Query().Get("project")
-	for _, p := range c.Projects {
-		if p.Key == want || (want == "" && proj == nil) {
-			proj = p
-		}
-	}
-	if proj == nil && want != "" {
-		if p, err := a.store.Project(ctx, want); err == nil {
-			proj = p
-		}
+	if want := r.URL.Query().Get("project"); want != "" {
+		proj, _ = a.store.Project(ctx, want)
 	}
 	data := struct {
 		common
@@ -848,9 +866,8 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		Backlog []*Task
 		Targets []*Sprint // куда можно добавить задачу: идущий и запланированные
 	}{common: c, Project: proj}
-	if proj != nil {
-		data.Title = "Спринты · " + proj.Name
-		all, err := a.store.Sprints(ctx, proj.Key, true)
+	{
+		all, err := a.store.Sprints(ctx, true)
 		if err != nil {
 			uiErr(w, err)
 			return
@@ -883,8 +900,12 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 				data.Planned = append(data.Planned, b)
 			}
 		}
-		data.Backlog, err = a.store.List(ctx, Filter{Project: proj.Key, Sprint: "none",
-			Category: []string{"backlog", "active", "waiting"}, Sort: "rank", ArchivedProject: true})
+		bf := Filter{Sprint: "none",
+			Category: []string{"backlog", "active", "waiting"}, Sort: "rank"}
+		if proj != nil {
+			bf.Project, bf.ArchivedProject = proj.Key, true
+		}
+		data.Backlog, err = a.store.List(ctx, bf)
 		if err != nil {
 			uiErr(w, err)
 			return

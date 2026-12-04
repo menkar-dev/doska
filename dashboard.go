@@ -215,20 +215,18 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 		}
 	}
 
-	// Идущие спринты и ближайший невыпущенный релиз по каждому проекту.
+	// Идущий спринт (он один на доску) и ближайший невыпущенный релиз по каждому проекту.
+	if sp, err := s.ActiveSprint(ctx); err != nil {
+		return nil, err
+	} else if sp != nil {
+		d.Sprints = append(d.Sprints, sp)
+	}
 	projects, err := s.Projects(ctx, false)
 	if err != nil {
 		return nil, err
 	}
 	for _, p := range projects {
 		d.Names[p.Key] = p.Name
-		sp, err := s.ActiveSprint(ctx, p.Key)
-		if err != nil {
-			return nil, err
-		}
-		if sp != nil {
-			d.Sprints = append(d.Sprints, sp)
-		}
 		vs, err := s.Versions(ctx, p.Key, false)
 		if err != nil {
 			return nil, err

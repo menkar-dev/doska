@@ -39,17 +39,14 @@ func intParam(v, name string) (int, error) {
 	return n, nil
 }
 
-// reportSprint — спринт отчёта: номер, имя в проекте или active (пусто —
-// тоже идущий спринт проекта).
-func (s *Store) reportSprint(ctx context.Context, ref, project string) (*Sprint, error) {
+// reportSprint — спринт отчёта: номер, имя или active (пусто — тоже идущий
+// спринт доски).
+func (s *Store) reportSprint(ctx context.Context, ref string) (*Sprint, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
-		if project == "" {
-			return nil, invalid("укажите sprint (номер или имя) или project — тогда возьмётся идущий спринт")
-		}
 		ref = "active"
 	}
-	id, err := s.sprintRef(ctx, project, ref)
+	id, err := s.sprintRef(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +55,7 @@ func (s *Store) reportSprint(ctx context.Context, ref, project string) (*Sprint,
 
 func (a *app) apiReportBurndown(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	sp, err := a.store.reportSprint(r.Context(), q.Get("sprint"), q.Get("project"))
+	sp, err := a.store.reportSprint(r.Context(), q.Get("sprint"))
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -74,7 +71,7 @@ func (a *app) apiReportVelocity(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	v, err := a.store.Velocity(r.Context(), q.Get("project"), n)
+	v, err := a.store.Velocity(r.Context(), n)
 	reply(w, http.StatusOK, v, err)
 }
 

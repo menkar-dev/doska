@@ -609,11 +609,6 @@ func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, au
 		if arch.Valid {
 			return nil
 		}
-		// Идущий спринт застрял бы: в архивном проекте его не завершить.
-		var active string
-		if tx.QueryRow(`SELECT name FROM sprints WHERE project = ? AND state = 'active'`, key).Scan(&active) == nil {
-			return invalid("в проекте %q идёт спринт «%s»: сначала завершите его (/sprints?project=%s или complete_sprint), потом архивируйте проект", key, active, key)
-		}
 		open, err := refsTx(tx, `t.project = ? AND st.category NOT IN ('done', 'cancelled')`, key)
 		if err != nil {
 			return err

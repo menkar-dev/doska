@@ -403,7 +403,7 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		u.wait("форма создания очищена", `document.querySelector(`+jsq(cf+"input[name=name]")+`).value === ""`)
 		var sps []Sprint
 		var resp struct{ Sprints []Sprint }
-		u.api("GET", "/api/projects/alpha/sprints", nil, &resp)
+		u.api("GET", "/api/sprints", nil, &resp)
 		sps = resp.Sprints
 		if len(sps) != 1 || sps[0].Name != "Альфа-1" || sps[0].Goal != "Цель спринта" {
 			u.Fatalf("спринты: %+v", sps)
@@ -467,7 +467,7 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 		u.click("form[data-sprint-create] button")
 		u.waitToast("Спринт запланирован", false)
 		var resp struct{ Sprints []Sprint }
-		u.api("GET", "/api/projects/alpha/sprints", nil, &resp)
+		u.api("GET", "/api/sprints", nil, &resp)
 		found := false
 		for _, s := range resp.Sprints {
 			found = found || s.Name == "Мой спринт"
@@ -491,38 +491,123 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 	})
 }
 
-// BOARD-26: фильтр спринта не переживает смену проекта — ни active, ни номер
-// чужого спринта; доска нового проекта не пустая, шапки чужого спринта нет,
-// над доской пояснение.
-func TestBrowserSprintFilterProjectSwitchBOARD26(t *testing.T) {
+// DOSKA-31: спринт один на все проекты. Доска без параметра sprint открывается
+// на идущем спринте, фильтр в форме это показывает; при смене проекта шапка
+// спринта остаётся (имя то же), а карточки — только выбранного проекта;
+// «все спринты» показывает всю доску.
+func TestBrowserSharedSprintBoardDOSKA31(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		u.project("beta", "Бета")
-		sp := u.sprint("alpha", "Спринт Альфы", nil)
+		sp := u.sprint("alpha", "Общий спринт", nil)
 		a := u.task("alpha", "Задача Альфы", map[string]any{"sprint": sp.ID, "status": "in_progress"})
+		b := u.task("beta", "Задача Беты", map[string]any{"sprint": sp.ID, "status": "in_progress"})
+		out := u.task("beta", "Вне спринта", map[string]any{"status": "in_progress"})
 		u.startSprint(sp.ID)
-		b := u.task("beta", "Задача Беты", map[string]any{"status": "in_progress"})
 		u.login()
 
+		u.open("/")
+		u.wait("доска идущего спринта по умолчанию", `!!document.querySelector(".sprint-head") && !!document.querySelector('`+cardSel(a.ID)+`')`)
+		if !strings.Contains(u.text(".sprint-head"), "Общий спринт") || u.count(cardSel(b.ID)) != 1 || u.count(cardSel(out.ID)) != 0 {
+			u.Errorf("по умолчанию: шапка %q, карточка беты %d, вне спринта %d", u.text(".sprint-head"), u.count(cardSel(b.ID)), u.count(cardSel(out.ID)))
+		}
+		if v := u.jsStr(`document.querySelector("form.filters select[name=sprint]").value`); v != "active" {
+			u.Errorf("фильтр спринта показывает %q, а доска открыта на идущем", v)
+		}
 		for _, start := range []string{"active", id(sp.ID)} {
-			u.open("/?project=alpha&sprint=" + start)
-			u.wait("доска спринта альфы", `!!document.querySelector(".sprint-head") && !!document.querySelector('`+cardSel(a.ID)+`')`)
+			u.open("/?sprint=" + start)
 			u.nav(func() { u.setValue("form.filters select[name=project]", "beta") })
-			u.wait("доска беты не пустая", `!!document.querySelector('`+cardSel(b.ID)+`')`)
-			if u.count(".sprint-head") != 0 {
-				u.Errorf("sprint=%s: на доске беты шапка чужого спринта: %q", start, u.text(".sprint-head"))
+			u.wait("доска беты на том же спринте", `!!document.querySelector('`+cardSel(b.ID)+`')`)
+			if !strings.Contains(u.text(".sprint-head"), "Общий спринт") || u.count(cardSel(a.ID)) != 0 || u.count(cardSel(out.ID)) != 0 {
+				u.Errorf("sprint=%s, бета: шапка %q, карточка альфы %d, вне спринта %d", start, u.text(".sprint-head"), u.count(cardSel(a.ID)), u.count(cardSel(out.ID)))
 			}
-			if !strings.Contains(u.text("#main"), "фильтр спринта снят") && !strings.Contains(u.text("#main"), "нет идущего спринта") {
-				u.Errorf("sprint=%s: нет пояснения про снятый фильтр", start)
+			if n := u.count("p.hint a[href='/sprints']"); n != 0 {
+				u.Errorf("sprint=%s: пояснения про снятый фильтр быть не должно", start)
 			}
-			if n := u.count(`form.filters input[type=hidden][name=sprint]`); n != 0 {
-				u.Errorf("sprint=%s: на доске проекта скрытое поле sprint — снять фильтр нечем", start)
+		}
+		u.nav(func() { u.setValue("form.filters select[name=sprint]", "") })
+		u.wait("вся доска беты", `!!document.querySelector('`+cardSel(out.ID)+`')`)
+		if u.count(".sprint-head") != 0 {
+			u.Errorf("«все спринты»: осталась шапка спринта")
+		}
+	})
+}
+
+// DOSKA-31: общая доска — колонки по статусам, а не по категориям; процессы
+// делят ключи статусов, поэтому колонка одна на ключ, у каждой цвет статуса,
+// а карточки обоих проектов лежат вместе.
+func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
+	uiTest(t, func(u *U) {
+		colorize := func(f *WorkflowInput) {
+			for i := range f.Statuses {
+				switch f.Statuses[i].Key {
+				case "ready":
+					f.Statuses[i].Color = "#868e96"
+				case "in_progress":
+					f.Statuses[i].Color = "#3b5bdb"
+				case "review":
+					f.Statuses[i].Color = "#f08c00"
+				}
 			}
-			// Назад в альфу из формы беты: фильтр спринта не тянется.
-			u.nav(func() { u.setValue("form.filters select[name=project]", "alpha") })
-			if q, _ := url.ParseQuery(strings.TrimPrefix(u.jsStr("location.search"), "?")); q.Get("sprint") != "" && q.Get("sprint") != "active" {
-				u.Errorf("sprint=%s: вернулись в альфу с sprint=%s", start, q.Get("sprint"))
+		}
+		fa := doskaFlow()
+		colorize(&fa)
+		fb := doskaFlow()
+		fb.Name = "Doska 2"
+		colorize(&fb)
+		qa := WStatus{Key: "qa", Label: "Testing", Color: "#7048e8", Category: "active"}
+		fb.Statuses = append(fb.Statuses[:4], append([]WStatus{qa}, fb.Statuses[4:]...)...)
+		fb.Transitions = append(fb.Transitions, Transition{"review", "qa"}, Transition{"qa", "done"})
+		u.projectWithWorkflow("alpha", "Alpha", u.workflow(fa.Name, fa.Statuses, fa.Transitions))
+		u.projectWithWorkflow("beta", "Beta", u.workflow(fb.Name, fb.Statuses, fb.Transitions))
+		a := u.task("alpha", "Alpha card", map[string]any{"status": "ready"})
+		b := u.task("beta", "Beta card", map[string]any{"status": "ready"})
+		q := u.task("beta", "Beta testing", map[string]any{"status": "ready"})
+		for _, id := range []int64{a.ID, b.ID, q.ID} {
+			u.patch(id, map[string]any{"status": "in_progress"})
+		}
+		u.patch(q.ID, map[string]any{"status": "review"})
+		u.patch(q.ID, map[string]any{"status": "qa"})
+		u.login()
+
+		u.open("/?sprint=")
+		u.wait("общая доска", `!!document.querySelector('`+cardSel(a.ID)+`')`)
+		var keys []string
+		u.js(`[...document.querySelectorAll(".board .col")].map((c) => c.dataset.dropStatus || "категория:" + c.dataset.dropCat)`, &keys)
+		seen := map[string]bool{}
+		for _, k := range keys {
+			if seen[k] || strings.HasPrefix(k, "категория:") {
+				u.Errorf("колонки общей доски: %q повторяется или это категория: %v", k, keys)
 			}
+			seen[k] = true
+		}
+		for _, k := range []string{"ready", "in_progress", "review", "qa", "done"} {
+			if !seen[k] {
+				u.Errorf("нет колонки статуса %s: %v", k, keys)
+			}
+		}
+		if seen["backlog"] || seen["cancelled"] {
+			u.Errorf("в колонках общей доски бэклог или отменённые: %v", keys)
+		}
+		u.wait("карточки обоих проектов в одной колонке", u.inCol(a.ID, "in_progress")+" && "+u.inCol(b.ID, "in_progress")+" && "+u.inCol(q.ID, "qa"))
+		var colors map[string]string
+		u.js(`Object.fromEntries([...document.querySelectorAll(".board .col")].map((c) => [c.dataset.dropStatus, getComputedStyle(c).borderTopColor]))`, &colors)
+		for k, want := range map[string]string{"ready": "#868e96", "in_progress": "#3b5bdb", "review": "#f08c00", "qa": "#7048e8"} {
+			if colors[k] != rgb(want) {
+				u.Errorf("колонка %s: цвет %q, ждали %s", k, colors[k], rgb(want))
+			}
+		}
+		// qa встала после review — рядом со своим соседом из процесса беты.
+		idx := func(k string) int {
+			for i, x := range keys {
+				if x == k {
+					return i
+				}
+			}
+			return -1
+		}
+		if idx("qa") != idx("review")+1 {
+			u.Errorf("порядок колонок: %v", keys)
 		}
 	})
 }
@@ -548,7 +633,7 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		u.waitToast("Спринт завершён", false)
 		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("продолжение"))`)
 		var resp struct{ Sprints []Sprint }
-		u.api("GET", "/api/projects/alpha/sprints", nil, &resp)
+		u.api("GET", "/api/sprints", nil, &resp)
 		for _, s := range resp.Sprints {
 			if s.State == "planned" && (len([]rune(s.Name)) > 60 || !strings.Contains(s.Name, "продолжение")) {
 				u.Errorf("имя продолжения: %q (%d знаков)", s.Name, len([]rune(s.Name)))
@@ -619,10 +704,8 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 		sa := u.sprint("alpha", "Старое имя", nil)
 		ta := u.task("alpha", "Задача Альфы", map[string]any{"sprint": sa.ID, "status": "in_progress"})
 		u.task("alpha", "Бэклог Альфы", map[string]any{"sprint": sa.ID})
+		u.task("beta", "Задача Беты", map[string]any{"sprint": sa.ID, "status": "in_progress"})
 		u.startSprint(sa.ID)
-		sb := u.sprint("beta", "Спринт Беты", nil)
-		u.task("beta", "Задача Беты", map[string]any{"sprint": sb.ID, "status": "in_progress"})
-		u.startSprint(sb.ID)
 		u.login()
 
 		// Страницы открыты до переименования: доска спринта альфы.
@@ -770,7 +853,7 @@ func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 		u.click(cf + "button")
 		u.waitToast("Спринт запланирован", false)
 		var resp struct{ Sprints []Sprint }
-		u.api("GET", "/api/projects/alpha/sprints", nil, &resp)
+		u.api("GET", "/api/sprints", nil, &resp)
 		if len(resp.Sprints) != 1 || resp.Sprints[0].Name != "Имя не пропадёт" || resp.Sprints[0].Goal != "Цель тоже" {
 			u.Fatalf("спринт заведён не с набранным: %+v", resp.Sprints)
 		}
@@ -1159,14 +1242,17 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 
 		u.open("/")
 		got = colColors()
-		for _, cat := range []string{"active", "waiting", "done"} {
-			if want := categoryColor(cat); want == "" || got[cat] != rgb(want) {
-				u.Errorf("общая доска, колонка %s: цвет %q, ждали %q", cat, got[cat], want)
+		for _, s := range wideStatuses { // DOSKA-31: общая доска — колонки по статусам, цвет статуса
+			if s.Category == "backlog" || s.Category == "cancelled" {
+				continue
+			}
+			if got[s.Key] != rgb(s.Color) {
+				u.Errorf("общая доска, колонка %s: цвет %q, ждали %s", s.Key, got[s.Key], rgb(s.Color))
 			}
 		}
 		var heads []string
 		u.js(`[...document.querySelectorAll(".board .col h2")].map((h) => getComputedStyle(h).backgroundImage + getComputedStyle(h).backgroundColor)`, &heads)
-		if len(heads) == 3 && heads[0] == heads[1] && heads[1] == heads[2] {
+		if len(heads) > 2 && heads[0] == heads[1] && heads[1] == heads[2] {
 			u.Errorf("заголовки колонок общей доски одного цвета: %q", heads)
 		}
 	})
@@ -1243,8 +1329,9 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 		if got := u.text(row + ".quick-sprint"); !strings.Contains(got, "→ Sprint 4") {
 			u.Errorf("кнопка в один щелчок: %q", got)
 		}
-		if n := u.count(`li.row[data-id="` + id(lone.ID) + `"] .sprint-pick button`); n != 0 {
-			u.Errorf("у проекта без открытых спринтов кнопок: %d", n)
+		// DOSKA-31: спринт общий — у задачи другого проекта та же кнопка.
+		if got := u.text(`li.row[data-id="` + id(lone.ID) + `"] .quick-sprint`); !strings.Contains(got, "→ Sprint 4") {
+			u.Errorf("кнопка у задачи другого проекта: %q", got)
 		}
 		open := func() {
 			u.click(row + "[data-sprint-pick]")

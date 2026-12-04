@@ -480,7 +480,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err := openVersion(tx, fixv); err != nil {
 		return 0, err
 	}
-	spr, err := resolveSprint(tx, n.Project, n.Sprint)
+	spr, err := resolveSprint(tx, n.Sprint)
 	if err != nil {
 		return 0, err
 	}
@@ -984,7 +984,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 			args = append(args, n, n)
 		} else {
 			where = append(where, `(sp.name = ? OR t.id IN (SELECT m.task_id FROM sprint_tasks m JOIN sprints x ON x.id = m.sprint_id
-				WHERE x.name = ? AND x.project = t.project))`)
+				WHERE x.name = ?))`)
 			args = append(args, v, v)
 		}
 	}
@@ -1549,15 +1549,13 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			next.FixVersionID = want
 		}
 	}
-	// Спринт — так же: из проекта задачи и не закрытый; перенос в другой
-	// проект убирает из спринта.
+	// Спринт общий для всех проектов (DOSKA-31): не закрытый; перенос задачи в
+	// другой проект спринта не меняет.
 	sprintEvent := -1 // событие о смене спринта: статус по правилу «спринт ⇔ статус» пишется в него же
-	if p.Sprint != nil || next.Project != cur.Project {
+	if p.Sprint != nil {
 		var want *int64
-		if p.Sprint != nil {
-			if want, err = resolveSprint(tx, next.Project, *p.Sprint); err != nil {
-				return err
-			}
+		if want, err = resolveSprint(tx, *p.Sprint); err != nil {
+			return err
 		}
 		if optID(want) != optID(cur.SprintID) {
 			name := "бэклог"
@@ -1875,7 +1873,6 @@ type BulkResult struct {
 type SprintDelta struct {
 	ID          int64   `json:"id"`
 	Name        string  `json:"name"`
-	Project     string  `json:"project"`
 	State       string  `json:"state"`
 	Before      int     `json:"points_before"`
 	After       int     `json:"points_after"`
@@ -2122,9 +2119,9 @@ func (s *Store) sprintDeltas(tx *sql.Tx, before map[int64]sprintLoad) ([]SprintD
 		if err != nil {
 			return nil, err
 		}
-		d := SprintDelta{ID: id, Name: sp.Name, Project: sp.Project, State: sp.State, Before: before[id].pts, After: after[id].pts,
+		d := SprintDelta{ID: id, Name: sp.Name, State: sp.State, Before: before[id].pts, After: after[id].pts,
 			TasksBefore: before[id].n, TasksAfter: after[id].n, Capacity: sp.Capacity}
-		if d.Velocity, err = s.velocityAvg(tx, sp.Project, 3); err != nil {
+		if d.Velocity, err = s.velocityAvg(tx, 3); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
