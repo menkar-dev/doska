@@ -158,6 +158,9 @@ button.link.bad { color: var(--bad); }
   padding: 0; color: var(--muted); font-weight: 600;
 }
 .logout { order: 4; margin: 0; }
+.lang { order: 3; margin: 0; }
+header.top form.lang button { background: transparent; color: var(--muted); border-color: var(--line); font-weight: 600; font-size: 11px; padding: 2px 6px; min-height: 0; }
+header.top form.lang button:hover { color: var(--ink); }
 header.top form.logout button { background: transparent; color: var(--muted); border-color: transparent; font-weight: 400; padding: 4px 6px; }
 header.top form.logout button:hover { color: var(--ink); }
 .badge {
