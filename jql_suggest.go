@@ -1,0 +1,852 @@
+package main
+
+import (
+	"context"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Подсказка JQL по мере набора (DOSKA-67): GET /api/jql/suggest?q=&pos=.
+//
+// Сервер разбирает запрос до курсора терпимым сканером (незакрытая кавычка —
+// обычное дело при наборе значения, lexJQL на ней отказал бы) и по состоянию
+// грамматики решает, что предложить: поле, оператор, значение поля, слово
+// AND/OR/ORDER BY или поле сортировки. Значения берутся из базы — статусы
+// процессов, проекты, метки, исполнители, спринты, релизы — с категорией и
+// числом задач. Клиент ничего не угадывает и не собирает: он подставляет
+// Insert на место [From, To) и только.
+//
+// Позиции — в символах (рунах), с нуля; pos — место курсора. Исключение — error.pos:
+// он с единицы, как «позиция N» в сообщении компилятора.
+
+// suggestMax — потолок выдачи; последний пункт у статуса — «category = active».
+const suggestMax = 20
+
+// SuggestItem — один вариант.
+type SuggestItem struct {
+	Text     string `json:"text"`               // что показать
+	Insert   string `json:"insert"`             // чем заменить [from, to): с кавычками, пробелами
+	Kind     string `json:"kind"`               // field | operator | keyword | function | value | shortcut
+	Category string `json:"category,omitempty"` // у статуса — категория процесса; у прочих значений — что это (project, label…)
+	Count    *int   `json:"count,omitempty"`    // сколько задач с этим значением
+	Hint     string `json:"hint,omitempty"`
+	Color    string `json:"color,omitempty"`
+	From     int    `json:"from"`
+	To       int    `json:"to"`
+}
+
+// SuggestError — ошибка разбора всего запроса.
+type SuggestError struct {
+	Pos     int    `json:"pos"` // с единицы; 0 — позиции нет
+	Message string `json:"message"`
+}
+
+// Suggestion — ответ подсказки.
+type Suggestion struct {
+	Query   string        `json:"q"`
+	Pos     int           `json:"pos"`
+	Context string        `json:"context"` // field | operator | value | keyword | order | none
+	Field   string        `json:"field,omitempty"`
+	Prefix  string        `json:"prefix"`
+	Items   []SuggestItem `json:"items"`
+	Error   *SuggestError `json:"error,omitempty"`
+}
+
+// sTok — токен терпимого сканера; start/end — символы, [start, end).
+type sTok struct {
+	kind  jqlKind
+	s     string
+	start int
+	end   int
+	open  bool // строка без закрывающей кавычки
+}
+
+func (t sTok) is(kw string) bool { return t.kind == jWord && strings.EqualFold(t.s, kw) }
+
+func scanSuggest(rs []rune) []sTok {
+	var out []sTok
+	for i := 0; i < len(rs); {
+		r := rs[i]
+		switch {
+		case unicode.IsSpace(r):
+			i++
+		case r == '(':
+			out = append(out, sTok{kind: jLP, s: "(", start: i, end: i + 1})
+			i++
+		case r == ')':
+			out = append(out, sTok{kind: jRP, s: ")", start: i, end: i + 1})
+			i++
+		case r == ',':
+			out = append(out, sTok{kind: jComma, s: ",", start: i, end: i + 1})
+			i++
+		case r == '"' || r == '\'':
+			var b strings.Builder
+			j := i + 1
+			for ; j < len(rs) && rs[j] != r; j++ {
+				if rs[j] == '\\' && j+1 < len(rs) {
+					j++
+				}
+				b.WriteRune(rs[j])
+			}
+			t := sTok{kind: jStr, s: b.String(), start: i, end: j + 1}
+			if j >= len(rs) {
+				t.end, t.open = len(rs), true
+			}
+			out = append(out, t)
+			i = t.end
+		case strings.ContainsRune("=!~<>", r):
+			j := i + 1
+			if j < len(rs) && (rs[j] == '=' || (r == '!' && rs[j] == '~')) {
+				j++
+			}
+			out = append(out, sTok{kind: jOp, s: string(rs[i:j]), start: i, end: j})
+			i = j
+		default:
+			j := i
+			for j < len(rs) && !unicode.IsSpace(rs[j]) && !strings.ContainsRune(`()=!~<>,"'`, rs[j]) {
+				j++
+			}
+			out = append(out, sTok{kind: jWord, s: string(rs[i:j]), start: i, end: j})
+			i = j
+		}
+	}
+	return out
+}
+
+// Состояния грамматики на месте курсора.
+type sState int
+
+const (
+	sField     sState = iota // начало условия
+	sOp                      // после поля
+	sNotKw                   // поле NOT …
+	sIsKw                    // поле IS …
+	sIsNot                   // поле IS NOT …
+	sIsFlag                  // is: …
+	sIn                      // поле IN …
+	sFnOpen                  // имя функции, ждём «(»
+	sFnClose                 // «(» функции, ждём «)»
+	sValue                   // после оператора
+	sList                    // в списке IN: после «(» или «,»
+	sListAfter               // в списке IN: после значения
+	sAfter                   // условие закончено
+	sOrderBy                 // после ORDER
+	sOrderField              // после ORDER BY или «,»
+	sOrderDir                // после поля сортировки
+)
+
+// sPos — где курсор: состояние, поле и оператор текущего условия.
+type sPos struct {
+	state      sState
+	field      string // имя поля в нижнем регистре
+	fieldStart int    // с какого символа начинается условие (для «category = active»)
+	op         string
+	depth      int // открытых групповых скобок
+	afterFn    sState
+}
+
+// suggestWalk проходит токены до курсора и возвращает состояние грамматики.
+func suggestWalk(toks []sTok) sPos {
+	p := sPos{state: sField}
+	for i := 0; i < len(toks); i++ {
+		t := toks[i]
+		word := t.kind == jWord || t.kind == jStr
+		switch p.state {
+		case sField:
+			switch {
+			case t.kind == jLP:
+				p.depth++
+			case t.is("not"):
+			case t.is("order") && !t.open:
+				p.state = sOrderBy
+			case t.kind == jWord && strings.EqualFold(t.s, "is:"):
+				p.state, p.fieldStart = sIsFlag, t.start
+			case t.kind == jWord && strings.HasPrefix(strings.ToLower(t.s), "is:"):
+				p.state = sAfter
+			case word:
+				p.state, p.field, p.fieldStart, p.op = sOp, strings.ToLower(t.s), t.start, ""
+			}
+		case sOp:
+			switch {
+			case t.kind == jOp:
+				p.state, p.op = sValue, t.s
+			case t.is("in"):
+				p.state, p.op = sIn, "in"
+			case t.is("not"):
+				p.state = sNotKw
+			case t.is("is"):
+				p.state = sIsKw
+			default:
+				p.state = sField
+			}
+		case sNotKw:
+			if t.is("in") {
+				p.state, p.op = sIn, "not in"
+			} else {
+				p.state = sField
+			}
+		case sIsKw:
+			if t.is("not") {
+				p.state = sIsNot
+			} else {
+				p.state = sAfter
+			}
+		case sIsNot, sIsFlag:
+			p.state = sAfter
+		case sIn:
+			switch {
+			case t.kind == jLP:
+				p.state = sList
+			case t.kind == jWord:
+				p.state, p.afterFn = sFnOpen, sAfter
+			default:
+				p.state = sAfter
+			}
+		case sFnOpen:
+			if t.kind == jLP {
+				p.state = sFnClose
+			} else {
+				p.state = p.afterFn
+			}
+		case sFnClose:
+			p.state = p.afterFn
+		case sValue:
+			if t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP {
+				p.state, p.afterFn = sFnOpen, sAfter
+			} else if word {
+				p.state = sAfter
+			}
+		case sList:
+			switch {
+			case t.kind == jRP:
+				p.state = sAfter
+			case t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP:
+				p.state, p.afterFn = sFnOpen, sListAfter
+			case word:
+				p.state = sListAfter
+			}
+		case sListAfter:
+			switch t.kind {
+			case jComma:
+				p.state = sList
+			case jRP:
+				p.state = sAfter
+			}
+		case sAfter:
+			switch {
+			case t.is("and"), t.is("or"):
+				p.state = sField
+			case t.is("order"):
+				p.state = sOrderBy
+			case t.kind == jRP && p.depth > 0:
+				p.depth--
+			}
+		case sOrderBy:
+			if t.is("by") {
+				p.state = sOrderField
+			}
+		case sOrderField:
+			if word {
+				p.state = sOrderDir
+			}
+		case sOrderDir:
+			if t.kind == jComma {
+				p.state = sOrderField
+			}
+		}
+	}
+	return p
+}
+
+// Поля, которые предлагаются, в порядке полезности; редкие — в конце: при пустом
+// префиксе в 20 вариантов помещаются не все, остальные находятся набором.
+var suggestFields = []struct{ name, hint string }{
+	{"project", "Project"}, {"status", "Workflow state"}, {"category", "State category"}, {"type", "Task, bug, story…"},
+	{"label", "Label"}, {"assignee", "Person"}, {"priority", "P0 is highest"}, {"sprint", "Sprint"},
+	{"fixVersion", "Release"}, {"parent", "Epic or parent issue"}, {"blocked", "Has open blockers"},
+	{"text", "Title, description, comments"}, {"title", "Title contains"}, {"created", "Date"}, {"updated", "Date"},
+	{"resolved", "Date done"}, {"due", "Date"}, {"estimate", "Story points"}, {"key", "Issue key"},
+	{"description", "Description contains"},
+}
+
+type fieldClass int
+
+const (
+	fcUnknown fieldClass = iota
+	fcEnum               // =, !=, IN, NOT IN, IS EMPTY
+	fcEnumNoEmpty
+	fcKey
+	fcPriority
+	fcText
+	fcDate
+	fcDateEmpty
+	fcNumber
+	fcBool
+)
+
+func classOf(field string) fieldClass {
+	switch field {
+	case "project", "label", "labels", "tag", "assignee", "sprint", "fixversion", "version", "release", "parent":
+		return fcEnum
+	case "status", "category", "statuscategory", "type", "issuetype":
+		return fcEnumNoEmpty
+	case "key", "id", "issue", "issuekey":
+		return fcKey
+	case "priority":
+		return fcPriority
+	case "text", "title", "summary", "description":
+		return fcText
+	case "created", "updated":
+		return fcDate
+	case "resolved", "due", "start", "startdate":
+		return fcDateEmpty
+	case "estimate", "points", "storypoints":
+		return fcNumber
+	case "blocked":
+		return fcBool
+	}
+	return fcUnknown
+}
+
+type opDef struct{ text, insert, hint string }
+
+var (
+	opEq    = opDef{"=", "= ", "equals"}
+	opNe    = opDef{"!=", "!= ", "is not"}
+	opIn    = opDef{"IN", "IN (", "one of (a, b)"}
+	opNotIn = opDef{"NOT IN", "NOT IN (", "none of (a, b)"}
+	opHas   = opDef{"~", "~ ", "contains"}
+	opNotHs = opDef{"!~", "!~ ", "does not contain"}
+	opGt    = opDef{">", "> ", "greater, later, higher"}
+	opGe    = opDef{">=", ">= ", "at least"}
+	opLt    = opDef{"<", "< ", "less, earlier, lower"}
+	opLe    = opDef{"<=", "<= ", "at most"}
+	opEmpty = opDef{"IS EMPTY", "IS EMPTY ", "no value"}
+	opFull  = opDef{"IS NOT EMPTY", "IS NOT EMPTY ", "has a value"}
+)
+
+func opsFor(c fieldClass) []opDef {
+	switch c {
+	case fcEnum:
+		return []opDef{opEq, opNe, opIn, opNotIn, opEmpty, opFull}
+	case fcEnumNoEmpty, fcKey:
+		return []opDef{opEq, opNe, opIn, opNotIn}
+	case fcPriority:
+		return []opDef{opEq, opNe, opIn, opNotIn, opGt, opGe, opLt, opLe}
+	case fcText:
+		return []opDef{opHas, opNotHs}
+	case fcDate:
+		return []opDef{opGe, opLe, opGt, opLt, opEq, opNe}
+	case fcDateEmpty, fcNumber:
+		return []opDef{opGe, opLe, opGt, opLt, opEq, opNe, opEmpty, opFull}
+	case fcBool:
+		return []opDef{opEq, opNe}
+	}
+	return nil
+}
+
+// quoteJQL — значение для вставки: слово как есть, остальное в двойных кавычках.
+func quoteJQL(s string) string {
+	plain := s != "" && !strings.ContainsAny(s, "()=!~<>,\"' \t\r\n\\")
+	if plain {
+		switch strings.ToLower(s) {
+		case "and", "or", "not", "in", "is", "order", "by", "asc", "desc", "empty", "null":
+			plain = false
+		}
+	}
+	if plain {
+		return s
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+}
+
+func ptrCount(n int) *int { return &n }
+
+// JQLSuggest — подсказки к запросу q на позиции pos (в символах; <0 — в конце).
+func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
+	if len(q) > jqlMaxLen {
+		return nil, invalid("запрос длиннее %d байт", jqlMaxLen)
+	}
+	rs := []rune(q)
+	if pos < 0 || pos > len(rs) {
+		pos = len(rs)
+	}
+	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
+
+	if strings.TrimSpace(q) != "" {
+		if _, err := compileJQL(s.db, q, s.now()); err != nil {
+			if errCode(err) == 500 {
+				return nil, err
+			}
+			res.Error = splitJQLError(err, len(rs)-len([]rune(strings.TrimLeftFunc(q, unicode.IsSpace))))
+		}
+	}
+
+	toks := scanSuggest(rs)
+	// Токен под курсором: слово — пока курсор в нём или сразу за ним; строка — между кавычками.
+	var cur *sTok
+	for i := range toks {
+		t := toks[i]
+		switch t.kind {
+		case jWord:
+			if t.start < pos && pos <= t.end {
+				cur = &toks[i]
+			}
+		case jStr:
+			if t.start < pos && (pos < t.end || (t.open && pos <= t.end)) {
+				cur = &toks[i]
+			}
+		}
+	}
+	// До курсора — всё, что закончилось раньше токена под курсором (или самого курсора).
+	limit := pos
+	from, to, prefix := pos, pos, ""
+	quoted := false
+	if cur != nil {
+		limit, from, to = cur.start, cur.start, cur.end
+		quoted = cur.kind == jStr
+		if quoted {
+			prefix = string(rs[cur.start+1 : pos]) // строка до курсора без открывающей кавычки
+		} else {
+			prefix = string(rs[cur.start:pos])
+		}
+	}
+	var before []sTok
+	for _, t := range toks {
+		if t.end <= limit {
+			before = append(before, t)
+		}
+	}
+	res.Prefix = prefix
+	st := suggestWalk(before)
+	res.Field = st.field
+
+	var items []SuggestItem
+	switch st.state {
+	case sField:
+		res.Context = "field"
+		if quoted {
+			break
+		}
+		for _, f := range suggestFields {
+			items = append(items, SuggestItem{Text: f.name, Insert: f.name + " ", Kind: "field", Hint: f.hint})
+		}
+		items = append(items, SuggestItem{Text: "is: blocked", Insert: "is: blocked ", Kind: "field", Hint: "Has open blockers"})
+		if prefix != "" {
+			items = append(items, SuggestItem{Text: "NOT", Insert: "NOT ", Kind: "keyword", Hint: "Negate the next condition"})
+		}
+	case sOp:
+		res.Context = "operator"
+		for _, o := range opsFor(classOf(st.field)) {
+			items = append(items, SuggestItem{Text: o.text, Insert: o.insert, Kind: "operator", Hint: o.hint})
+		}
+		if classOf(st.field) == fcUnknown {
+			res.Context = "none"
+		}
+	case sNotKw:
+		res.Context = "keyword"
+		items = []SuggestItem{{Text: "IN", Insert: "IN (", Kind: "operator", Hint: "none of (a, b)"}}
+	case sIsKw:
+		res.Context = "keyword"
+		items = []SuggestItem{{Text: "EMPTY", Insert: "EMPTY ", Kind: "keyword", Hint: "no value"}, {Text: "NOT EMPTY", Insert: "NOT EMPTY ", Kind: "keyword", Hint: "has a value"}}
+	case sIsNot:
+		res.Context = "keyword"
+		items = []SuggestItem{{Text: "EMPTY", Insert: "EMPTY ", Kind: "keyword", Hint: "has a value"}}
+	case sIsFlag:
+		res.Context = "value"
+		items = []SuggestItem{{Text: "blocked", Insert: "blocked ", Kind: "value", Hint: "Has open blockers"}}
+	case sIn:
+		res.Context = "value"
+		items = append([]SuggestItem{{Text: "(", Insert: "(", Kind: "keyword", Hint: "A list: (a, b)"}}, s.suggestFuncs(st.field)...)
+	case sValue, sList:
+		res.Context = "value"
+		var err error
+		items, err = s.suggestValues(ctx, st, sepFor(st.state))
+		if err != nil {
+			return nil, err
+		}
+	case sListAfter:
+		res.Context = "keyword"
+		items = []SuggestItem{{Text: ",", Insert: ", ", Kind: "keyword", Hint: "Next value"}, {Text: ")", Insert: ") ", Kind: "keyword", Hint: "End of the list"}}
+	case sAfter:
+		res.Context = "keyword"
+		items = []SuggestItem{{Text: "AND", Insert: "AND ", Kind: "keyword"}, {Text: "OR", Insert: "OR ", Kind: "keyword"}, {Text: "ORDER BY", Insert: "ORDER BY ", Kind: "keyword", Hint: "Sort the result"}}
+		if st.depth > 0 {
+			items = append(items, SuggestItem{Text: ")", Insert: ") ", Kind: "keyword", Hint: "Close the group"})
+		}
+	case sOrderBy:
+		res.Context = "order"
+		items = []SuggestItem{{Text: "BY", Insert: "BY ", Kind: "keyword"}}
+	case sOrderField:
+		res.Context = "order"
+		for _, n := range strings.Split(jqlOrderNames, ", ") {
+			items = append(items, SuggestItem{Text: n, Insert: n + " ", Kind: "field"})
+		}
+	case sOrderDir:
+		res.Context = "order"
+		items = []SuggestItem{{Text: "ASC", Insert: "ASC ", Kind: "keyword", Hint: "Ascending"}, {Text: "DESC", Insert: "DESC ", Kind: "keyword", Hint: "Descending"}, {Text: ",", Insert: ", ", Kind: "keyword", Hint: "Another sort key"}}
+	default:
+		res.Context = "none"
+	}
+	if res.Context == "" {
+		res.Context = "none"
+	}
+
+	res.Items = finishSuggest(items, prefix, rs, from, to, st)
+	return res, nil
+}
+
+// sepFor — после значения в списке пробел не нужен (дальше «,» или «)»), после одиночного — нужен.
+func sepFor(s sState) string {
+	if s == sList {
+		return ""
+	}
+	return " "
+}
+
+// finishSuggest фильтрует по префиксу (сначала начало слова, потом вхождение),
+// ставит [from, to) и пробелы вокруг вставки и режет до suggestMax: «shortcut»
+// остаётся последним и место ему оставлено.
+func finishSuggest(items []SuggestItem, prefix string, rs []rune, from, to int, st sPos) []SuggestItem {
+	lp := strings.ToLower(prefix)
+	var head, tail, shortcut []SuggestItem
+	for _, it := range items {
+		if it.Kind == "shortcut" {
+			if lp == "" || strings.Contains(strings.ToLower(it.Text), lp) {
+				shortcut = append(shortcut, it)
+			}
+			continue
+		}
+		name := strings.ToLower(it.Text)
+		switch {
+		case lp == "" || strings.HasPrefix(name, lp) || strings.HasPrefix(strings.ToLower(it.altName()), lp):
+			head = append(head, it)
+		case strings.Contains(name, lp):
+			tail = append(tail, it)
+		}
+	}
+	all := append(head, tail...)
+	if limit := suggestMax - len(shortcut); len(all) > limit {
+		all = all[:limit]
+	}
+	all = append(all, shortcut...)
+	for i := range all {
+		it := &all[i]
+		switch {
+		case it.To == -1: // «category = active»: от начала условия до конца токена под курсором
+			it.To = to
+		case it.From == 0 && it.To == 0:
+			it.From, it.To = from, to
+		}
+		spaceItem(it, rs)
+	}
+	if all == nil {
+		all = []SuggestItem{}
+	}
+	return all
+}
+
+// altName — запасное имя для сопоставления с префиксом: у проекта это его название при ключе в Text.
+func (it SuggestItem) altName() string {
+	if it.Kind == "value" && it.Category == "project" {
+		return strings.TrimSuffix(it.Hint, " (archived)")
+	}
+	return it.Text
+}
+
+// spaceItem добавляет пробел перед вставкой, если она прилипла к слову, и убирает
+// хвостовой, если за ней и так пробел.
+func spaceItem(it *SuggestItem, rs []rune) {
+	punct := it.Insert == "(" || strings.HasPrefix(it.Insert, ",") || strings.HasPrefix(it.Insert, ")")
+	if it.From > 0 && !punct {
+		if p := rs[it.From-1]; !unicode.IsSpace(p) && p != '(' {
+			it.Insert = " " + it.Insert
+		}
+	}
+	if it.To < len(rs) && unicode.IsSpace(rs[it.To]) {
+		it.Insert = strings.TrimRight(it.Insert, " ")
+	}
+}
+
+var jqlErrRe = regexp.MustCompile(`запрос, позиция (\d+): (.*)$`)
+
+// splitJQLError — позиция и текст ошибки компилятора. shift — сколько пробелов
+// компилятор отрезал спереди (его позиции считаются от обрезанной строки).
+func splitJQLError(err error, shift int) *SuggestError {
+	msg := err.Error()
+	if m := jqlErrRe.FindStringSubmatch(msg); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		return &SuggestError{Pos: n + shift, Message: m[2]}
+	}
+	if i := strings.Index(msg, ": "); i >= 0 && utf8.RuneCountInString(msg[:i]) < 24 {
+		msg = msg[i+2:]
+	}
+	return &SuggestError{Message: msg}
+}
+
+// suggestFuncs — функции, годящиеся как значение поля.
+func (s *Store) suggestFuncs(field string) []SuggestItem {
+	fn := func(name, hint string) SuggestItem {
+		return SuggestItem{Text: name + "()", Insert: name + "() ", Kind: "function", Hint: hint}
+	}
+	switch classOf(field) {
+	case fcDate, fcDateEmpty:
+		return []SuggestItem{fn("now", "This moment"), fn("startOfDay", "Today 00:00"), fn("startOfWeek", "Monday 00:00"), fn("startOfMonth", "The 1st, 00:00")}
+	}
+	switch field {
+	case "assignee":
+		return []SuggestItem{fn("currentUser", "The owner")}
+	case "sprint":
+		return []SuggestItem{fn("openSprints", "The running sprint"), fn("futureSprints", "Planned sprints"), fn("closedSprints", "Finished sprints")}
+	case "fixversion", "version", "release":
+		return []SuggestItem{fn("releasedVersions", "Released"), fn("unreleasedVersions", "Not released yet")}
+	}
+	return nil
+}
+
+// suggestValues — значения поля из базы. sep — что дописать после значения.
+func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]SuggestItem, error) {
+	val := func(text string, cat string, n int) SuggestItem {
+		return SuggestItem{Text: text, Insert: quoteJQL(text) + sep, Kind: "value", Category: cat, Count: ptrCount(n)}
+	}
+	var out []SuggestItem
+	switch classOf(st.field) {
+	case fcDate, fcDateEmpty:
+		out = append(out, s.suggestFuncs(st.field)...)
+		for _, r := range [][2]string{{"-1d", "A day ago"}, {"-7d", "A week ago"}, {"-14d", "Two weeks ago"}, {"-30d", "30 days ago"}} {
+			out = append(out, SuggestItem{Text: r[0], Insert: r[0] + sep, Kind: "value", Hint: r[1]})
+		}
+		return out, nil
+	case fcBool:
+		return []SuggestItem{{Text: "true", Insert: "true" + sep, Kind: "value"}, {Text: "false", Insert: "false" + sep, Kind: "value"}}, nil
+	case fcPriority:
+		counts, err := s.countBy(ctx, `SELECT priority, COUNT(*) FROM tasks GROUP BY priority`)
+		if err != nil {
+			return nil, err
+		}
+		for p := 0; p <= 3; p++ {
+			it := val(priorityLabel(p), "priority", counts[strconv.Itoa(p)])
+			switch p {
+			case 0:
+				it.Hint = "Highest"
+			case 3:
+				it.Hint = "Lowest"
+			}
+			out = append(out, it)
+		}
+		return out, nil
+	}
+	switch st.field {
+	case "status":
+		return s.suggestStatuses(ctx, st, sep)
+	case "project":
+		rows, err := s.db.QueryContext(ctx, `SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
+			FROM projects p LEFT JOIN tasks t ON t.project = p.key GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, p.key`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var key, name, color string
+			var arch bool
+			var n int
+			if err := rows.Scan(&key, &name, &color, &arch, &n); err != nil {
+				return nil, err
+			}
+			it := val(key, "project", n)
+			it.Hint, it.Color = name, color
+			if arch {
+				it.Hint += " (archived)"
+			}
+			out = append(out, it)
+		}
+		return out, rows.Err()
+	case "label", "labels", "tag":
+		rows, err := s.db.QueryContext(ctx, `SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key
+			GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var key, color string
+			var n int
+			if err := rows.Scan(&key, &color, &n); err != nil {
+				return nil, err
+			}
+			it := val(key, "label", n)
+			it.Color = color
+			out = append(out, it)
+		}
+		return out, rows.Err()
+	case "assignee":
+		out = append(out, s.suggestFuncs("assignee")...)
+		rows, err := s.db.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var a string
+			var n int
+			if err := rows.Scan(&a, &n); err != nil {
+				return nil, err
+			}
+			it := val(a, "assignee", n)
+			if a == owner {
+				it.Hint = "owner"
+			} else {
+				it.Hint = "agent"
+			}
+			out = append(out, it)
+		}
+		return out, rows.Err()
+	case "sprint":
+		out = append(out, s.suggestFuncs("sprint")...)
+		rows, err := s.db.QueryContext(ctx, `SELECT s.name, s.state,
+			CASE WHEN s.state = 'closed' THEN (SELECT COUNT(*) FROM sprint_tasks m WHERE m.sprint_id = s.id)
+			     ELSE (SELECT COUNT(*) FROM tasks t WHERE t.sprint = s.id) END
+			FROM sprints s ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC LIMIT 60`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var name, state string
+			var n int
+			if err := rows.Scan(&name, &state, &n); err != nil {
+				return nil, err
+			}
+			it := val(name, "sprint", n)
+			it.Hint = state
+			out = append(out, it)
+		}
+		return out, rows.Err()
+	case "fixversion", "version", "release":
+		out = append(out, s.suggestFuncs("fixversion")...)
+		rows, err := s.db.QueryContext(ctx, `SELECT v.name, MIN(v.status), group_concat(DISTINCT v.project), COUNT(t.id)
+			FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var name, status, projects string
+			var n int
+			if err := rows.Scan(&name, &status, &projects, &n); err != nil {
+				return nil, err
+			}
+			it := val(name, "release", n)
+			it.Hint = status + " · " + projects
+			out = append(out, it)
+		}
+		return out, rows.Err()
+	case "type", "issuetype":
+		counts, err := s.countBy(ctx, `SELECT type, COUNT(*) FROM tasks GROUP BY type`)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range taskTypes {
+			out = append(out, val(t.Key, "type", counts[t.Key]))
+		}
+		return out, nil
+	case "category", "statuscategory":
+		counts, err := s.countBy(ctx, `SELECT st.category, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY st.category`)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range categories {
+			out = append(out, val(c.Key, "category", counts[c.Key]))
+		}
+		return out, nil
+	case "parent", "key", "id", "issue", "issuekey":
+		// Эпики (для parent) или последние тронутые задачи (для key): ключ и название.
+		where := `1`
+		if st.field == "parent" {
+			where = `t.type = 'epic'`
+		}
+		rows, err := s.db.QueryContext(ctx, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
+			LEFT JOIN projects p ON p.key = t.project WHERE `+where+` ORDER BY t.updated_at DESC LIMIT 40`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var key, title string
+			if err := rows.Scan(&key, &title); err != nil {
+				return nil, err
+			}
+			out = append(out, SuggestItem{Text: key, Insert: quoteJQL(key) + sep, Kind: "value", Category: "issue", Hint: title})
+		}
+		return out, rows.Err()
+	}
+	return nil, nil
+}
+
+// countBy — «значение → число» из запроса из двух столбцов.
+func (s *Store) countBy(ctx context.Context, query string) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var k any
+		var n int
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		switch v := k.(type) {
+		case string:
+			out[v] = n
+		case int64:
+			out[strconv.FormatInt(v, 10)] = n
+		}
+	}
+	return out, rows.Err()
+}
+
+// suggestStatuses — статусы всех процессов по подписи (jqlStatus читает и подпись, и ключ),
+// с категорией и числом задач. Последний пункт — «category = active» вместо перечисления.
+func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string) ([]SuggestItem, error) {
+	counts, err := s.countBy(ctx, `SELECT status, COUNT(*) FROM tasks GROUP BY status`)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT ws.key, ws.label, ws.category, ws.color, w.name
+		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id ORDER BY w.id, ws.pos`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	seen := map[string]int{}
+	var out []SuggestItem
+	for rows.Next() {
+		var key, label, cat, color, wf string
+		if err := rows.Scan(&key, &label, &cat, &color, &wf); err != nil {
+			return nil, err
+		}
+		if i, ok := seen[key]; ok {
+			if !strings.Contains(out[i].Hint, wf) {
+				out[i].Hint += ", " + wf
+			}
+			continue
+		}
+		seen[key] = len(out)
+		out = append(out, SuggestItem{Text: label, Insert: quoteJQL(label) + sep, Kind: "value", Category: cat, Count: ptrCount(counts[key]), Color: color, Hint: wf})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	op := "="
+	if st.op == "!=" || st.op == "not in" {
+		op = "!="
+	}
+	short := "category " + op + " active"
+	out = append(out, SuggestItem{Text: short, Insert: short + " ", Kind: "shortcut", Hint: "Every «in work» state", From: st.fieldStart, To: -1})
+	return out, nil
+}
