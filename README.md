@@ -39,6 +39,7 @@ docker compose down               # остановить (данные оста�
 | `LISTEN_ADDR` | `:8080` | где слушать |
 | `DATABASE_URL` | пусто | задан — база в Postgres (`postgres://...`), сервис работает под ролью `taskboard_app` (только DML) и схему не меняет; пуст — файл SQLite из `DB_PATH` |
 | `MIGRATE_DATABASE_URL` | = `DATABASE_URL` | для `taskboard -migrate`: URL владельца схемы; накатывает `schema_pg*.sql` (`schema_version`) и выходит |
+| `POSTGRES_PASSWORD`, `TASKBOARD_APP_PASSWORD` | — | пароли владельца схемы и роли `taskboard_app`; нужны, когда задан `DATABASE_URL` (ниже, «Postgres в эксплуатации»), без значений в репозитории |
 | `DB_PATH` | `/data/taskboard.db` | файл SQLite (когда `DATABASE_URL` пуст) |
 | `ARCHIVE_DAYS` | `7` | через сколько дней закрытое уходит в архив |
 | `TZ` | `Asia/Almaty` (и в образе) | время в журнале и в именах снимков |
@@ -648,7 +649,7 @@ go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current
 (открытие без DDL — отстающая схема это отказ `ErrSchemaBehind`; миграции `schema_pg*.sql` с таблицей
 `schema_version` накатывает отдельный шаг `taskboard -migrate` под владельцем схемы, транзакция записи: READ COMMITTED +
 `pg_advisory_xact_lock`, писатели по одному, как у SQLite), триггеры на plpgsql
-(`schema_pg_002_triggers.sql`). Снимки `VACUUM INTO` — только SQLite; копии Postgres — DOSKA-128.
+(`schema_pg_002_triggers.sql`). Снимки `VACUUM INTO` — только SQLite; копии Postgres — `pg_dump` (см. «Postgres в эксплуатации»).
 Готова также часть «a» (DOSKA-124): `schema_pg.sql` — базовая схема, эквивалентная SQLite после миграции v25
 (родные типы, внешние ключи вместо триггеров «нет такого проекта», `tasks.custom jsonb` + GIN,
 две роли: владелец схемы и `taskboard_app` только с DML). Файл идемпотентен; триггеры SQLite
@@ -693,6 +694,76 @@ PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -
 тесту свою базу — копию шаблона с накатанными миграциями. Тесты, привязанные к файлу SQLite
 (миграции v1..v25, снимки `VACUUM INTO`, перезапуск на том же пути), на Postgres пропускаются через
 `skipPG` с причиной. Без тега `go test ./...` — SQLite, как раньше.
+
+## Postgres в эксплуатации
+
+Развёртывание (DOSKA-128): сервисы `postgres` и `pgbackup` в `compose.yaml` под профилем `pg`. Пока в `.env`
+нет `DATABASE_URL`, доска работает на SQLite, как раньше, а Postgres не стартует и его ключей не требует;
+переключение — отдельный шаг после переноса данных (DOSKA-127). `scripts/deploy.sh` включает профиль сам,
+когда `DATABASE_URL` задан; для ручного `docker compose` пропишите в `.env` `COMPOSE_PROFILES=pg`.
+Переменная `DATABASE_URL` в окружении оболочки перебивает `.env` — deploy.sh на это откажется.
+
+**Ключи `.env`** (образец без значений — `.env.example`; пароли случайные и без спецсимволов, они входят в URL:
+`openssl rand -hex 24`):
+
+| Ключ | Что |
+|---|---|
+| `POSTGRES_PASSWORD` | пароль `taskboard_owner` — суперпользователя контейнера и владельца схемы |
+| `TASKBOARD_APP_PASSWORD` | пароль роли `taskboard_app` (только DML), под которой ходит сервис |
+| `DATABASE_URL` | `postgres://taskboard_app:<пароль>@postgres:5432/taskboard?sslmode=disable` — хост `postgres` это имя сервиса compose |
+| `MIGRATE_DATABASE_URL` | то же под `taskboard_owner`; читает только deploy.sh, в контейнер доски не попадает |
+| `COMPOSE_PROFILES`, `PG_BACKUP_KEEP` | `pg` для ручного compose; число копий (14) |
+
+Postgres слушает только сеть compose: порт наружу не публикуется (`expose`, не `ports`). Образ `postgres:17.6`,
+кластер создаётся с `--encoding=UTF8 --locale-provider=icu --icu-locale=und` (параметры действуют только на
+пустом томе): `lower()`/`upper()`/`ILIKE` работают с кириллицей — `TestPGLocaleFoldsCyrillic` в наборе `pg`.
+База уже существующего тома параметров не меняет; сверить: `select datlocprovider, pg_encoding_to_char(encoding)
+from pg_database`.
+
+**Роли.** Схему и миграции ведёт `taskboard_owner`; `taskboard -migrate` создаёт роль `taskboard_app` без входа
+(`schema_pg.sql`), а `scripts/pg-app-role.sh` выдаёт ей вход и пароль из `TASKBOARD_APP_PASSWORD` (идемпотентно;
+смена пароля — правка `.env`, `docker compose up -d postgres`, повторный запуск скрипта и перезапуск доски).
+
+**Выкат** (`scripts/deploy.sh`, при заданном `DATABASE_URL`): ворота → сборка образа (прежний остаётся под тегом
+`taskboard:previous`) → `postgres` поднят и здоров → `pgbackup once predeploy` (копия `predeploy-*.dump`) →
+`taskboard -migrate` одноразовым контейнером под владельцем → `pg-app-role.sh` → `docker compose up -d` →
+`/healthz`. Рабочий контейнер заменяется только на последнем шаге, после готовой сборки, копии и миграций; упало
+раньше — старый экземпляр продолжает работать. Миграции накатываются, пока старый образ ещё жив, поэтому каждая
+обязана быть совместима с предыдущим образом (добавлять, а не ломать); несовместимое — в два выката. Без
+`DATABASE_URL` путь прежний: снимок рабочей базы через `POST /api/admin/backup` (при неудаче — предупреждение, сервис
+и так берёт снимок при старте), сборка, подъём.
+
+**Бэкапы.** Сайдкар `pgbackup` (тот же образ postgres, `scripts/pg-backup.sh`) делает `pg_dump -Fc` раз в сутки
+(и при старте, если последней копии больше суток) в том `pgbackups`, хранит `PG_BACKUP_KEEP` (14) последних каждого
+префикса (`taskboard-*` по расписанию, `predeploy-*` перед выкатом) — как у снимков SQLite. Выбран сайдкар, а не
+планировщик хоста: на Docker Desktop под Windows он живёт и перезапускается вместе со стеком и не зависит от Task
+Scheduler или cron в WSL. Рядом с каждой копией лежит `.dump.counts` — число строк каждой таблицы, снятое в той же
+транзакции и по тому же снимку, что `pg_dump`. Том лежит на том же диске, что и база: от потери диска он не спасёт —
+уносите копии: `docker run --rm -v taskboard_pgbackups:/b -v "$PWD":/o postgres:17.6 cp -r /b /o/pgbackups`.
+Копия сейчас: `docker compose run --rm --no-deps pgbackup once`.
+
+**Проверка восстановления.** `scripts/pg-restore-check.sh` разворачивает последнюю копию (или названную, или файл на
+хосте) в одноразовом контейнере `postgres:17.6` — рабочая база не затрагивается — и сверяет число строк каждой таблицы
+с `.counts`. Расхождение, лишняя или недостающая таблица, ошибка `pg_restore`, отсутствие `.counts` — код не 0.
+Том по умолчанию — `<каталог проекта>_pgbackups` (`taskboard_pgbackups`), другой — `PG_BACKUP_VOLUME`. Гоняйте раз в
+неделю и после каждого изменения схемы.
+
+**Восстановление рабочей базы** (доску остановить: `docker compose stop taskboard`):
+
+```bash
+docker compose exec -T postgres psql -U taskboard_owner -d postgres -c 'DROP DATABASE taskboard WITH (FORCE)' -c 'CREATE DATABASE taskboard'
+docker compose run --rm --no-deps --entrypoint pg_restore pgbackup   -h postgres -U taskboard_owner -d taskboard --no-owner /backups/taskboard-ГГГГММДД-ЧЧММСС.dump
+docker compose up -d taskboard
+```
+
+Вложения лежат в томе доски, а не в Postgres — копии базы их не покрывают.
+
+**Откат выката.** Прежний образ — `docker tag taskboard:previous taskboard:local && docker compose up -d`. Если
+миграции этого выката менялись, а откат несовместим со схемой, — восстановить базу из `predeploy-*.dump` (выше).
+До переключения на Postgres (DOSKA-127) откат к SQLite — убрать `DATABASE_URL` из `.env` и `docker compose up -d`:
+файл `taskboard.db` в томе `taskboard-data` не трогается, пока доска работает на Postgres, и хранится до проверки
+(данные, записанные уже на Postgres, в него не вернутся). После переключения откат — прежний образ плюс SQLite-файл
+и снимки из `/data/backups`.
 
 ## Разработка
 
@@ -762,8 +833,11 @@ go test -tags ui -run '^TestBrowserCommentBOARD35$' -count=1 -v .   # то же 
   «ОЖИДАЕМЫЙ ОТКАЗ», а прохождение — провал с просьбой убрать строку. Починили — уберите строку
   в том же коммите; исправление UI без теста не закрывает карточку.
 
-**Выкат — только через ворота.** `scripts/predeploy.sh` гоняет `go vet`, unit-тесты и
-`scripts/ui-test.sh`; упало хоть что-то — код возврата не 0. `scripts/deploy.sh` зовёт ворота
-первыми и только потом `docker compose build` / `up -d` и ждёт `/healthz`; флага в обход нет.
+**Выкат — только через ворота.** `scripts/predeploy.sh` гоняет `go vet`, unit-тесты, тесты на
+Postgres (`scripts/pg-test.sh`), **сборку Docker-образа** (файл, не попавший в `Dockerfile`, проходил
+vet и тесты и ломал сборку посреди выката — 04.12) и `scripts/ui-test.sh`; упало хоть что-то — код
+возврата не 0. `scripts/deploy.sh` зовёт ворота первыми, затем копия базы, миграции и
+`docker compose up -d` (рабочий контейнер заменяется только здесь) и ждёт `/healthz`; флага в
+обход нет. Подробности по Postgres — «Postgres в эксплуатации».
 Свой сценарий выката — первой строкой `scripts/predeploy.sh`. Без браузера ворота падают
 (`UI_REQUIRE_CHROME=1`): пропущенный набор не сходит за зелёный.
