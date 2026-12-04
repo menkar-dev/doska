@@ -20,7 +20,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 # Набор initdb — как у postgres в compose.yaml (UTF-8 + ICU: lower() понижает кириллицу, pglocale_test.go).
-docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD 	-e POSTGRES_INITDB_ARGS='--encoding=UTF8 --locale-provider=icu --icu-locale=und' 	-p 127.0.0.1::5432 "$PG_IMAGE" >/dev/null
+docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD \
+	-e POSTGRES_INITDB_ARGS='--encoding=UTF8 --locale-provider=icu --icu-locale=und' \
+	-p 127.0.0.1::5432 "$PG_IMAGE" >/dev/null
 
 # Порт, который выбрал docker: «127.0.0.1:49153».
 PORT=""
