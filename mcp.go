@@ -23,7 +23,7 @@ import (
 const mcpInstructionsTpl = `Taskboard — a shared task board for the owner and agents (projects Menkar/Barys).
 Every project has its own workflow: a set of statuses and allowed transitions. Do not guess status keys — see get_workflow(project) or list_statuses; every status has a category ({categories}), and all board logic goes by it. A rejected transition lists where you can go.
 An issue can be named by number (12) or by project key (TSK-12: the project prefix and the number in it) — all tools accept both. Issue type — {types} (an epic has no parent, a subtask has no children of its own).
-Releases (project versions) — list_versions; set an issue's version with fix_version in create_task/update_task. Sprints — list_sprints/get_sprint; put an issue into a sprint with sprint in update_task (sprint=active — the running one). Releasing a version and starting or completing a sprint — only at the owner's request. Log the time spent with log_work (how much, for which day, what was done).
+Releases (project versions) — list_versions; set an issue's version with fix_version in create_task/update_task. Sprints — list_sprints/get_sprint; put an issue into a sprint with sprint in update_task (sprint=active — the running one). Releasing a version and starting or completing a sprint — only at the owner's request (update_sprint cannot start or complete one: it edits name, goal and dates only). Editing and deleting a planned sprint — update_sprint/delete_sprint. Log the time spent with log_work (how much, for which day, what was done).
 For complex selection — search_tasks with a JQL query (project = x AND status != done AND label = ui ORDER BY priority); named queries — list_filters/save_filter.
 How an agent works:
 1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Projects — list_projects, labels — list_labels.
@@ -170,6 +170,23 @@ type sprintActIn struct {
 	Goal    string `json:"goal,omitempty" jsonschema:"for start_sprint: the goal (if not set earlier)"`
 	EndDate string `json:"end_date,omitempty" jsonschema:"for start_sprint: end date YYYY-MM-DD; 14 days ahead by default"`
 	MoveTo  string `json:"move_unfinished_to,omitempty" jsonschema:"for complete_sprint: next — the nearest planned sprint, new — a new one, backlog — the backlog, or a sprint number/name; without it, unfinished issues cause a rejection with a list"`
+}
+
+type updateSprintIn struct {
+	Author    string  `json:"author" jsonschema:"your agent name"`
+	Sprint    string  `json:"sprint" jsonschema:"sprint number or name"`
+	Project   string  `json:"project,omitempty" jsonschema:"ignored: sprints are shared by all projects"`
+	Name      *string `json:"name,omitempty" jsonschema:"new name (unique, at most 60 characters, not digits only)"`
+	Goal      *string `json:"goal,omitempty" jsonschema:"new goal; empty clears it"`
+	StartDate *string `json:"start_date,omitempty" jsonschema:"YYYY-MM-DD; empty clears it; cannot be changed on a running sprint"`
+	EndDate   *string `json:"end_date,omitempty" jsonschema:"YYYY-MM-DD; empty clears it, except on a running sprint (it must keep an end)"`
+}
+
+type deleteSprintIn struct {
+	Author  string `json:"author" jsonschema:"your agent name"`
+	Sprint  string `json:"sprint" jsonschema:"sprint number or name"`
+	Project string `json:"project,omitempty" jsonschema:"ignored: sprints are shared by all projects"`
+	Confirm int    `json:"confirm,omitempty" jsonschema:"the number of issues in the sprint, if it has any: without it the call is rejected and shows how many go to the backlog"`
 }
 
 type logWorkIn struct {
@@ -1068,6 +1085,45 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		return textResult(sp)
+	})
+
+	addTool(s, &mcp.Tool{
+		Name:        "update_sprint",
+		Annotations: closedW,
+		Description: "Edit a planned or running sprint: name, goal, start_date, end_date (the same rules as in the UI and REST; closed sprints are refused, " +
+			"a running sprint keeps its start and its end). It cannot start or complete a sprint — that is start_sprint/complete_sprint, only at the owner's request.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateSprintIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := st.sprintRef(ctx, in.Sprint)
+		if err != nil {
+			return nil, nil, err
+		}
+		sp, err := st.UpdateSprint(ctx, id, SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Author: in.Author})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(sp)
+	})
+
+	addTool(s, &mcp.Tool{
+		Name:        "delete_sprint",
+		Annotations: closedW,
+		Description: "Delete a planned sprint (a running one is completed, a closed one stays as history). Its issues go back to the backlog; " +
+			"if it has any, repeat the call with confirm=<their number> shown in the rejection.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in deleteSprintIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		id, err := st.sprintRef(ctx, in.Sprint)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := st.DeleteSprint(ctx, id, in.Confirm, in.Author); err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"deleted": id})
 	})
 
 	addTool(s, &mcp.Tool{
