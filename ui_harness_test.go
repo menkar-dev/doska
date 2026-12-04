@@ -643,6 +643,8 @@ var keyDefs = map[string]struct {
 	"Escape":    {"Escape", "Escape", "", 27, 0},
 	"Backspace": {"Backspace", "Backspace", "", 8, 0},
 	"Tab":       {"Tab", "Tab", "", 9, 0},
+	"ArrowDown": {"ArrowDown", "ArrowDown", "", 40, 0},
+	"ArrowUp":   {"ArrowUp", "ArrowUp", "", 38, 0},
 	"?":         {"?", "Slash", "?", 191, 8},
 	"/":         {"/", "Slash", "/", 191, 0},
 }
