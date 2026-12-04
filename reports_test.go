@@ -42,23 +42,17 @@ func TestVelocityAndReleaseReport(t *testing.T) {
 	day = day.AddDate(0, 0, 14)
 	must(t, errOnly(s.CompleteSprint(ctx, b.ID, CompleteInput{Author: "test"})))
 
-	v, err := s.Velocity(ctx, "infra", 0)
+	v, err := s.Velocity(ctx, 0)
 	if err != nil || len(v.Sprints) != 2 || v.Sprints[0].Name != "<b>A</b>" || v.Sprints[0].Committed != 8 || v.Sprints[0].Done != 3 ||
 		v.Sprints[1].Done != 5 || v.Average != 4 {
 		t.Fatalf("velocity: %v %+v", err, v)
 	}
-	if v, _ := s.Velocity(ctx, "infra", 1); len(v.Sprints) != 1 || v.Sprints[0].Name != "B" {
+	if v, _ := s.Velocity(ctx, 1); len(v.Sprints) != 1 || v.Sprints[0].Name != "B" {
 		t.Fatalf("velocity n=1: %+v", v)
 	}
 	svg := string(velocitySVG(v))
 	if !strings.Contains(svg, "&lt;b&gt;A&lt;/b&gt;") || strings.Contains(svg, "<b>") {
 		t.Fatalf("velocity SVG не экранирует имя: %s", svg)
-	}
-	if _, err := s.Velocity(ctx, "", 0); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("без проекта: %v", err)
-	}
-	if _, err := s.Velocity(ctx, "nope", 0); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("нет проекта: %v", err)
 	}
 
 	rs, err := s.ReleaseReport(ctx, "infra")
@@ -184,8 +178,7 @@ func TestReportsOverRESTMCPAndUI(t *testing.T) {
 		t.Fatal("REST burndown пуст")
 	}
 	call(t, srv, "GET", "/api/reports/burndown?sprint="+itoa(sp.ID), nil, 200)
-	call(t, srv, "GET", "/api/reports/burndown?sprint=abc", nil, 400)
-	call(t, srv, "GET", "/api/reports/burndown?sprint=abc&project=infra", nil, 404)
+	call(t, srv, "GET", "/api/reports/burndown?sprint=abc", nil, 404)
 	call(t, srv, "GET", "/api/reports/velocity?project=infra&n=3", nil, 200)
 	call(t, srv, "GET", "/api/reports/velocity?project=infra&n=-1", nil, 400)
 	call(t, srv, "GET", "/api/reports/flow?project=infra&days=7&unit=points", nil, 200)

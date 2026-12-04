@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -659,6 +662,194 @@ var migrations = []migration{
 		WHEN NEW.category IS NOT OLD.category OR NEW.queue IS NOT OLD.queue BEGIN
 		UPDATE flow_rev SET n = n + 1;
 	END;`, fn: resnapFlowToday},
+
+	// №24 (DOSKA-31): спринт один на все проекты. Колонка sprints.project и
+	// ограничения «спринт своего проекта» уходят; идущий спринт — один на
+	// доску; имя уникально на всю доску. Спринты разных проектов с одним
+	// именем и датами (три «Спринт 1» 04.12–11.12) сливаются в один «Sprint 1»,
+	// задачи, burndown и замороженный состав переезжают в него.
+	{fkOff: true, sql: `SELECT 1;`, fn: mergeSprints},
+}
+
+// sprintRow — строка sprints до слияния (миграция №24).
+type sprintRow struct {
+	id                                         int64
+	project, name, goal, state                 string
+	start, end, startedAt, completedAt, created sql.NullString
+	capacity, committed, scope                 sql.NullInt64
+}
+
+var oldSprintName = regexp.MustCompile(`^Спринт (\d+)$`)
+
+// mergeSprints — данные миграции №24: пересобрать sprints без project и
+// слить одноимённые спринты разных проектов. Группа — все идущие вместе
+// (идущий на доске один) либо совпадающие имя, состояние и даты.
+func mergeSprints(tx *sql.Tx) error {
+	for _, q := range []string{
+		`DROP TRIGGER tasks_sprint_insert`, `DROP TRIGGER tasks_sprint_update`,
+		`DROP VIEW sprint_members`, `DROP INDEX sprints_one_active`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	rows, err := tx.Query(`SELECT id, project, name, goal, state, start_date, end_date, started_at, completed_at, created_at,
+		capacity, committed, scope_points FROM sprints ORDER BY id`)
+	if err != nil {
+		return err
+	}
+	var all []sprintRow
+	for rows.Next() {
+		var r sprintRow
+		if err := rows.Scan(&r.id, &r.project, &r.name, &r.goal, &r.state, &r.start, &r.end, &r.startedAt, &r.completedAt, &r.created,
+			&r.capacity, &r.committed, &r.scope); err != nil {
+			rows.Close()
+			return err
+		}
+		r.name = oldSprintName.ReplaceAllString(r.name, "Sprint $1")
+		all = append(all, r)
+	}
+	rows.Close()
+
+	// Группы: ключ → представитель (наименьший номер) и участники.
+	type group struct {
+		rep     *sprintRow
+		members []*sprintRow
+	}
+	var groups []*group
+	byKey := map[string]*group{}
+	for i := range all {
+		r := &all[i]
+		key := strings.Join([]string{r.name, r.state, r.start.String, r.end.String}, "\x00")
+		if r.state == "active" {
+			key = "active"
+		}
+		g := byKey[key]
+		if g == nil {
+			g = &group{rep: r}
+			byKey[key] = g
+			groups = append(groups, g)
+		}
+		g.members = append(g.members, r)
+	}
+
+	if _, err := tx.Exec(`CREATE TABLE sprints_new (
+		id           INTEGER PRIMARY KEY,
+		name         TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+		goal         TEXT NOT NULL DEFAULT '' CHECK (length(CAST(goal AS BLOB)) <= 2000),
+		state        TEXT NOT NULL DEFAULT 'planned' CHECK (state IN ('planned', 'active', 'closed')),
+		start_date   TEXT CHECK (start_date IS NULL OR date(start_date) IS start_date),
+		end_date     TEXT CHECK (end_date IS NULL OR date(end_date) IS end_date),
+		capacity     INTEGER CHECK (capacity IS NULL OR capacity > 0),
+		committed    INTEGER CHECK (committed IS NULL OR committed >= 0),
+		started_at   TEXT,
+		completed_at TEXT,
+		created_at   TEXT NOT NULL,
+		scope_points INTEGER CHECK (scope_points IS NULL OR scope_points >= 0),
+		UNIQUE (name)
+	);
+	CREATE TEMP TABLE sprint_merge (old INTEGER PRIMARY KEY, rep INTEGER NOT NULL)`); err != nil {
+		return err
+	}
+	used := map[string]bool{}
+	for _, g := range groups {
+		m := *g.rep
+		name := m.name
+		if used[name] { // то же имя, но другие даты или состояние — различаем проектом
+			name = fmt.Sprintf("%s (%s)", name, m.project)
+			for n := 2; used[name]; n++ {
+				name = fmt.Sprintf("%s (%s) %d", m.name, m.project, n)
+			}
+			if r := []rune(name); len(r) > sprintNameMax {
+				name = string(r[:sprintNameMax])
+			}
+		}
+		used[name] = true
+		var goals []string
+		var capSum, comSum, scopeSum int64
+		var capOK, comOK, scopeOK bool
+		for _, x := range g.members {
+			if x.goal != "" && !slices.Contains(goals, x.goal) {
+				goals = append(goals, x.goal)
+			}
+			if x.capacity.Valid {
+				capSum, capOK = capSum+x.capacity.Int64, true
+			}
+			if x.committed.Valid {
+				comSum, comOK = comSum+x.committed.Int64, true
+			}
+			if x.scope.Valid {
+				scopeSum, scopeOK = scopeSum+x.scope.Int64, true
+			}
+			if x.start.Valid && (!m.start.Valid || x.start.String < m.start.String) {
+				m.start = x.start
+			}
+			if x.end.Valid && (!m.end.Valid || x.end.String > m.end.String) {
+				m.end = x.end
+			}
+			if x.startedAt.Valid && (!m.startedAt.Valid || x.startedAt.String < m.startedAt.String) {
+				m.startedAt = x.startedAt
+			}
+			if x.completedAt.Valid && (!m.completedAt.Valid || x.completedAt.String > m.completedAt.String) {
+				m.completedAt = x.completedAt
+			}
+			if x.created.String < m.created.String {
+				m.created = x.created
+			}
+		}
+		goal := strings.Join(goals, "; ")
+		if len(goal) > 2000 {
+			goal = goal[:2000]
+		}
+		nn := func(v int64, ok bool) any {
+			if !ok {
+				return nil
+			}
+			return v
+		}
+		if _, err := tx.Exec(`INSERT INTO sprints_new(id, name, goal, state, start_date, end_date, capacity, committed, started_at, completed_at, created_at, scope_points)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, g.rep.id, name, goal, m.state, m.start, m.end, nn(capSum, capOK), nn(comSum, comOK),
+			m.startedAt, m.completedAt, m.created.String, nn(scopeSum, scopeOK)); err != nil {
+			return fmt.Errorf("спринт «%s»: %w", name, err)
+		}
+		for _, x := range g.members {
+			if _, err := tx.Exec(`INSERT INTO sprint_merge(old, rep) VALUES (?, ?)`, x.id, g.rep.id); err != nil {
+				return err
+			}
+			if x.id != g.rep.id {
+				log.Printf("миграция №24: спринт #%d «%s» (%s) слит в #%d «%s»", x.id, x.name, x.project, g.rep.id, name)
+			}
+		}
+	}
+	for _, q := range []string{
+		`UPDATE tasks SET sprint = (SELECT rep FROM sprint_merge WHERE old = tasks.sprint) WHERE sprint IS NOT NULL`,
+		// Объём и остаток слитых за один день складываются.
+		`CREATE TEMP TABLE bd AS SELECT m.rep AS sprint_id, b.day AS day, SUM(b.scope) AS scope, SUM(b.remaining) AS remaining
+			FROM sprint_burndown b JOIN sprint_merge m ON m.old = b.sprint_id GROUP BY m.rep, b.day`,
+		`DELETE FROM sprint_burndown`,
+		`INSERT INTO sprint_burndown(sprint_id, day, scope, remaining) SELECT sprint_id, day, scope, remaining FROM bd`,
+		`DROP TABLE bd`,
+		`CREATE TEMP TABLE st AS SELECT m.rep AS sprint_id, t.task_id AS task_id, MAX(t.points) AS points, MIN(t.category) AS category
+			FROM sprint_tasks t JOIN sprint_merge m ON m.old = t.sprint_id GROUP BY m.rep, t.task_id`,
+		`DELETE FROM sprint_tasks`,
+		`INSERT INTO sprint_tasks(sprint_id, task_id, points, category) SELECT sprint_id, task_id, points, category FROM st`,
+		`DROP TABLE st`,
+		`DROP TABLE sprints`,
+		`ALTER TABLE sprints_new RENAME TO sprints`,
+		`DROP TABLE sprint_merge`,
+		`CREATE UNIQUE INDEX sprints_one_active ON sprints(state) WHERE state = 'active'`,
+		`CREATE VIEW sprint_members AS
+		SELECT t.sprint AS sprint_id, t.id AS task_id, t.points AS points, st.category AS category
+		FROM tasks t JOIN task_state st ON st.task_id = t.id JOIN sprints s ON s.id = t.sprint
+		WHERE s.state <> 'closed'
+		UNION ALL
+		SELECT sprint_id, task_id, points, category FROM sprint_tasks`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			return fmt.Errorf("%s: %w", strings.Fields(q)[0], err)
+		}
+	}
+	return nil
 }
 
 // resnapFlowToday — данные миграции №23: сегодняшний срез cumulative flow

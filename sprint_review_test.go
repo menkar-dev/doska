@@ -7,9 +7,10 @@ import (
 	"testing"
 )
 
-// BOARD-26: фильтр спринта чужого проекта не прячет доску и не ставит над
-// ней шапку чужого спринта; sprint=active без идущего — с пояснением.
-func TestBoardForeignSprintFilter(t *testing.T) {
+// DOSKA-31: спринт общий. Доска без параметра sprint открывается на идущем
+// спринте; sprint= пустой — вся доска; несуществующий спринт и active без
+// идущего снимаются с пояснением.
+func TestBoardSharedSprintFilter(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
 	for _, k := range []string{"infra", "web"} {
@@ -17,25 +18,41 @@ func TestBoardForeignSprintFilter(t *testing.T) {
 	}
 	work := mk(t, st, "работа в web", func(n *NewTask) { n.Project = "web" })
 	setStatus(t, st, work, "in_progress")
-	sp, err := st.CreateSprint(ctx, "infra", SprintInput{Name: ptr("Релизный"), Author: "test"})
+	ck := login(t, srv)
+
+	// Идущего спринта нет — вся доска, без пояснения; sprint=active — с пояснением.
+	_, page := do(t, "GET", srv.URL+"/", "", withCk(ck))
+	if strings.Contains(page, "no active sprint") || !strings.Contains(page, "работа в web") {
+		t.Fatal("без идущего спринта доска должна быть целиком и без пояснения")
+	}
+	_, page = do(t, "GET", srv.URL+"/?project=web&sprint=active", "", withCk(ck))
+	if !strings.Contains(page, "no active sprint") || !strings.Contains(page, "работа в web") {
+		t.Fatal("sprint=active без идущего спринта — пустая доска без пояснения")
+	}
+	sp, err := st.CreateSprint(ctx, SprintInput{Name: ptr("Релизный"), Author: "test"})
 	must(t, err)
 	_, err = st.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})
 	must(t, err)
-	ck := login(t, srv)
+	other := mk(t, st, "вне спринта", func(n *NewTask) { n.Project = "infra" })
+	setStatus(t, st, other, "in_progress")
+	_, err = st.Update(ctx, work, Patch{Sprint: ptr(itoa(sp.ID)), Author: "test"})
+	must(t, err)
 
-	_, page := do(t, "GET", fmt.Sprintf("%s/?project=web&sprint=%d", srv.URL, sp.ID), "", withCk(ck))
-	if !strings.Contains(page, "фильтр спринта снят") || strings.Contains(page, `class="sprint-head"`) ||
-		strings.Contains(page, `name="sprint" value=`) || !strings.Contains(page, "работа в web") {
-		t.Fatal("чужой спринт на доске другого проекта")
+	// Спринт общий: шапка и задачи по любому проекту, по умолчанию — идущий.
+	for _, path := range []string{"/", "/?project=web", "/?sprint=active", fmt.Sprintf("/?sprint=%d", sp.ID)} {
+		_, page = do(t, "GET", srv.URL+path, "", withCk(ck))
+		if !strings.Contains(page, `class="sprint-head"`) || !strings.Contains(page, "Релизный") || !strings.Contains(page, "работа в web") ||
+			strings.Contains(page, "вне спринта") {
+			t.Fatalf("%s: доска идущего спринта", path)
+		}
 	}
-	_, page = do(t, "GET", srv.URL+"/?project=web&sprint=active", "", withCk(ck))
-	if !strings.Contains(page, "нет идущего спринта") || !strings.Contains(page, "работа в web") {
-		t.Fatal("sprint=active без идущего спринта — пустая доска без пояснения")
+	_, page = do(t, "GET", srv.URL+"/?sprint=", "", withCk(ck))
+	if strings.Contains(page, `class="sprint-head"`) || !strings.Contains(page, "вне спринта") {
+		t.Fatal("sprint= пустой — вся доска")
 	}
-	// Свой спринт — как раньше: шапка спринта.
-	_, page = do(t, "GET", srv.URL+"/?project=infra&sprint=active", "", withCk(ck))
-	if !strings.Contains(page, `class="sprint-head"`) || strings.Contains(page, "фильтр спринта снят") {
-		t.Fatal("доска своего спринта")
+	_, page = do(t, "GET", srv.URL+"/?sprint=999", "", withCk(ck))
+	if !strings.Contains(page, "sprint filter is cleared") || !strings.Contains(page, "вне спринта") {
+		t.Fatal("несуществующий спринт: нет пояснения или пустая доска")
 	}
 }
 
@@ -44,7 +61,7 @@ func TestSprintReviewFixes(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	long := strings.Repeat("д", 60)
-	sp, err := s.CreateSprint(ctx, "infra", SprintInput{Name: &long, Author: "test"})
+	sp, err := s.CreateSprint(ctx, SprintInput{Name: &long, Author: "test"})
 	must(t, err)
 	done := mk(t, s, "сделана", func(n *NewTask) { n.Project = "infra"; five := 5; n.Points = &five; n.Sprint = fmt.Sprint(sp.ID) })
 	mk(t, s, "хвост", func(n *NewTask) { n.Project = "infra"; three := 3; n.Points = &three; n.Sprint = fmt.Sprint(sp.ID) })
@@ -82,7 +99,7 @@ func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
 	must(t, errOnly(st.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"})))
-	sp, err := st.CreateSprint(ctx, "infra", SprintInput{Name: ptr("Первый"), Author: "test"})
+	sp, err := st.CreateSprint(ctx, SprintInput{Name: ptr("Первый"), Author: "test"})
 	must(t, err)
 	ck := login(t, srv)
 	_, page := do(t, "GET", srv.URL+"/sprints?project=infra", "", withCk(ck))

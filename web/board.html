@@ -24,21 +24,21 @@
 </section>
 
 {{with .SprintNote}}<p class="hint small">{{.}} <a href="/sprints">Спринты →</a></p>{{end}}
-{{with .Sprint}}<p class="sprint-head"><b>{{.Name}}</b>{{if .Goal}} — {{.Goal}}{{end}} · {{date .StartDate}} — {{date .EndDate}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}} · осталось {{$d}} дн.{{end}}{{end}} · {{.DonePoints}}/{{.Points}} SP · <a href="/sprints?project={{.Project}}">burndown и планирование →</a></p>{{end}}
+{{with .Sprint}}<p class="sprint-head"><b>{{.Name}}</b>{{if .Goal}} — {{.Goal}}{{end}} · {{date .StartDate}} — {{date .EndDate}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}} · осталось {{$d}} дн.{{end}}{{end}} · {{.DonePoints}}/{{.Points}} SP · <a href="/sprints">burndown и планирование →</a></p>{{end}}
 {{if .Workflow}}<p class="hint small">Процесс проекта: «{{.Workflow.Name}}»{{if not .Workflow.Free}} — переходы ограничены, карточку можно бросить только в подсвеченные колонки{{end}}.</p>
-{{else}}<p class="hint small">Все проекты: колонки — категории статусов, статус — на карточке. Выберите проект, чтобы увидеть колонки его процесса.</p>{{end}}
+{{else}}<p class="hint small">All projects: one column per status. Pick a project to see its workflow, WIP limits and allowed transitions.</p>{{end}}
 
 <details class="quick">
   <summary>+ Новая задача</summary>
   <form data-form="create" class="quick-form">
     <select name="type" aria-label="Тип">{{template "type-options" .}}</select>
     <input name="title" required maxlength="200" placeholder="Заголовок" autocomplete="off">
-    {{$cur := $.Query.Get "project"}}{{$q := index $.Quick $cur}}{{$inSprint := and $q (eq $q.State "active")}}
+    {{$cur := $.Query.Get "project"}}{{$inSprint := and .Quick (eq .Quick.State "active")}}
     <select name="project" aria-label="Проект"><option value="">без проекта</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
     <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
     <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
     <input name="tags" list="labels" placeholder="метки через запятую">
-    <select name="sprint" aria-label="Sprint" title="Sprint of the chosen project"><option value="current" {{if $inSprint}}selected{{end}}>Current sprint</option><option value="next">Next planned sprint</option><option value="" {{if not $inSprint}}selected{{end}}>Backlog</option></select>
+    <select name="sprint" aria-label="Sprint" title="Sprint shared by all projects"><option value="current" {{if $inSprint}}selected{{end}}>Current sprint</option><option value="next">Next planned sprint</option><option value="" {{if not $inSprint}}selected{{end}}>Backlog</option></select>
     <button>Создать</button>
   </form>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
@@ -53,7 +53,6 @@
       <div class="card-head">
         {{template "tid" .Task}}
         {{template "badges" .Task}}
-        {{if not $.Workflow}}{{template "status-pill" .Task}}{{end}}
       </div>
       <a class="title" href="/t/{{.ID}}">{{.Title}}</a>
       {{template "meta" .Task}}

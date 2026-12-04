@@ -25,7 +25,7 @@ func TestSprintNameAndSingleEndField(t *testing.T) {
 		return out
 	}
 	var sp Sprint
-	json.Unmarshal([]byte(send("POST", "/api/projects/infra/sprints",
+	json.Unmarshal([]byte(send("POST", "/api/sprints",
 		`{"name":"Альфа","goal":"","start_date":"","end_date":"2099-01-10","capacity":0,"author":"владелец"}`, 201)), &sp)
 	if sp.Name != "Альфа" {
 		t.Fatalf("создание с именем: %+v", sp)

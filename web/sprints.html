@@ -10,19 +10,17 @@
 {{define "main"}}
 <section class="bar-row">
   <form class="filters" method="get" action="/sprints" data-autosubmit>
-    <select name="project" aria-label="Проект">
-      {{range .Projects}}<option value="{{.Key}}" {{if and $.Project (eq .Key $.Project.Key)}}selected{{end}}>{{.Name}}{{if .Archived}} (архив){{end}}</option>{{end}}
+    <select name="project" aria-label="Backlog of project" title="Which project's backlog to list below; the sprints are shared by all projects">
+      <option value="">Backlog: all projects</option>
+      {{range .Projects}}<option value="{{.Key}}" {{if and $.Project (eq .Key $.Project.Key)}}selected{{end}}>Backlog: {{.Name}}{{if .Archived}} (архив){{end}}</option>{{end}}
     </select>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
     <noscript><button>Показать</button></noscript>
   </form>
-  {{with .Active}}<a class="backlog-link" href="/?project={{$.Project.Key}}&amp;sprint=active">Доска спринта →</a>{{end}}
+  {{with .Active}}<a class="backlog-link" href="/?sprint=active">Доска спринта →</a>{{end}}
 </section>
 
-{{if not .Project}}<p class="muted">{{with $.Query.Get "project"}}Проекта «{{.}}» нет — выберите другой в списке выше.{{else}}Проектов нет — заведите на странице «Проекты и процессы».{{end}}</p>
-{{else}}
-{{$ro := .Project.Archived}}
-{{if $ro}}<p class="banner">Проект «{{.Project.Name}}» в архиве: спринты только для чтения.</p>{{end}}
+{{$ro := false}}
 
 {{with .Active}}
 <article class="sprint active" data-sprint="{{.Sprint.ID}}">
@@ -92,8 +90,8 @@
 </article>
 {{end}}
 
-{{if not $ro}}<form class="inline-form new-item" data-sprint-create="{{.Project.Key}}">
-  <input name="name" maxlength="60" placeholder="новый спринт (по умолчанию «Спринт N»)" aria-label="Имя нового спринта" size="30">
+{{if not $ro}}<form class="inline-form new-item" data-sprint-create>
+  <input name="name" maxlength="60" placeholder="новый спринт (по умолчанию «Sprint N»)" aria-label="Имя нового спринта" size="30">
   <input name="goal" placeholder="цель" aria-label="Цель нового спринта" size="30">
   <label>начало <input type="date" name="start_date"></label>
   <label>конец <input type="date" name="end_date"></label>
@@ -102,7 +100,7 @@
 </form>
 
 <section class="sprint-backlog">
-  <h2>Бэклог проекта <small class="muted">— открытые задачи вне спринтов, в порядке ранга</small></h2>
+  <h2>Backlog <small class="muted">— открытые задачи вне спринтов, в порядке ранга</small></h2>
   <ul>
   {{range .Backlog}}
     <li class="srow">
@@ -110,7 +108,7 @@
       {{if .Points}}<span class="sp">{{pts .Points}} SP</span>{{else}}<span class="sp none">без оценки</span>{{end}}
       {{template "sprint-pick" (pick . $.Quick false)}}
     </li>
-  {{else}}<li class="muted">Все открытые задачи проекта уже в спринтах.</li>{{end}}
+  {{else}}<li class="muted">All open tasks are already in sprints.</li>{{end}}
   </ul>
 </section>{{end}}
 
@@ -121,5 +119,4 @@
     <tbody>{{range .Closed}}<tr><td>{{.Name}}</td><td>{{date .StartDate}} — {{date .EndDate}}</td><td>{{.DonePoints}} из {{.Points}}</td><td>{{with .Committed}}{{.}}{{end}}</td><td>{{.Goal}}</td></tr>{{end}}</tbody>
   </table>
 </details>{{end}}
-{{end}}
 {{end}}

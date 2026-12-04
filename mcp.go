@@ -68,7 +68,7 @@ type createIn struct {
 	Author        string   `json:"author" jsonschema:"ваше имя агента"`
 	Type          string   `json:"type,omitempty" jsonschema:"task (по умолчанию), bug, story, epic, subtask; с parent по умолчанию: в эпике task, иначе subtask"`
 	FixVersion    string   `json:"fix_version,omitempty" jsonschema:"релиз: имя или номер версии проекта (list_versions)"`
-	Sprint        string   `json:"sprint,omitempty" jsonschema:"project sprint: id, name, current (= active) or next (list_sprints); a task created in a sprint starts in To Do"`
+	Sprint        string   `json:"sprint,omitempty" jsonschema:"sprint (shared by all projects): id, name, current (= active) or next (list_sprints); a task created in a sprint starts in To Do"`
 	Title         string   `json:"title" jsonschema:"короткий заголовок"`
 	Description   string   `json:"description,omitempty" jsonschema:"описание, markdown: что сделать и как проверить"`
 	Project       string   `json:"project,omitempty" jsonschema:"ключ проекта — смотри list_projects; в архивный нельзя"`
@@ -135,19 +135,19 @@ type releaseIn struct {
 }
 
 type sprintsIn struct {
-	Project string `json:"project" jsonschema:"ключ проекта"`
+	Project string `json:"project,omitempty" jsonschema:"игнорируется: спринты общие для всех проектов"`
 	Closed  bool   `json:"closed,omitempty" jsonschema:"показать и закрытые"`
 }
 
 type sprintIn struct {
-	Sprint  string `json:"sprint" jsonschema:"номер спринта, имя (с project) или active (с project)"`
-	Project string `json:"project,omitempty" jsonschema:"ключ проекта, если sprint — имя или active"`
+	Sprint  string `json:"sprint" jsonschema:"номер спринта, имя или active"`
+	Project string `json:"project,omitempty" jsonschema:"игнорируется: спринты общие для всех проектов"`
 }
 
 type createSprintIn struct {
 	Author    string `json:"author" jsonschema:"ваше имя агента"`
-	Project   string `json:"project" jsonschema:"ключ проекта"`
-	Name      string `json:"name,omitempty" jsonschema:"имя; по умолчанию «Спринт N»"`
+	Project   string `json:"project,omitempty" jsonschema:"игнорируется: спринты общие для всех проектов"`
+	Name      string `json:"name,omitempty" jsonschema:"имя; по умолчанию «Sprint N»"`
 	Goal      string `json:"goal,omitempty" jsonschema:"цель спринта"`
 	StartDate string `json:"start_date,omitempty" jsonschema:"YYYY-MM-DD"`
 	EndDate   string `json:"end_date,omitempty" jsonschema:"YYYY-MM-DD"`
@@ -156,8 +156,8 @@ type createSprintIn struct {
 
 type sprintActIn struct {
 	Author  string `json:"author" jsonschema:"ваше имя агента"`
-	Sprint  string `json:"sprint" jsonschema:"номер спринта или имя (с project)"`
-	Project string `json:"project,omitempty" jsonschema:"ключ проекта, если sprint — имя"`
+	Sprint  string `json:"sprint" jsonschema:"номер спринта или имя"`
+	Project string `json:"project,omitempty" jsonschema:"игнорируется: спринты общие для всех проектов"`
 	Goal    string `json:"goal,omitempty" jsonschema:"для start_sprint: цель (если не задана раньше)"`
 	EndDate string `json:"end_date,omitempty" jsonschema:"для start_sprint: конец YYYY-MM-DD; по умолчанию через 14 дней"`
 	MoveTo  string `json:"move_unfinished_to,omitempty" jsonschema:"для complete_sprint: next — в ближайший запланированный, new — в новый, backlog — в бэклог, или номер/имя спринта; без него при незакрытых — отказ со списком"`
@@ -228,7 +228,7 @@ type activityIn struct {
 }
 
 type roadmapIn struct {
-	Project string `json:"project" jsonschema:"ключ проекта"`
+	Project string `json:"project,omitempty" jsonschema:"игнорируется: спринты общие для всех проектов"`
 	Closed  bool   `json:"closed,omitempty" jsonschema:"и давно закрытые эпики (по умолчанию — открытые и закрытые за 30 дней)"`
 }
 
@@ -947,10 +947,10 @@ func newMCPServer(st *Store) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_sprints",
 		Annotations: readOnly,
-		Description: "Спринты проекта: идущий, запланированные (и закрытые с closed=true) — цель, даты, ёмкость, обязательство на старте, " +
+		Description: "Спринты доски (общие для всех проектов): идущий, запланированные (и закрытые с closed=true) — цель, даты, ёмкость, обязательство на старте, " +
 			"задач и SP готово/всего, дней до конца. Задачу в спринт — sprint в create_task/update_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintsIn) (*mcp.CallToolResult, any, error) {
-		ss, err := st.Sprints(ctx, in.Project, in.Closed)
+		ss, err := st.Sprints(ctx, in.Closed)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -962,7 +962,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: readOnly,
 		Description: "Спринт целиком: цель, даты, ёмкость, его задачи (кратко) и burndown по дням (scope и remaining SP, ideal).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintIn) (*mcp.CallToolResult, any, error) {
-		id, err := st.sprintRef(ctx, in.Project, in.Sprint)
+		id, err := st.sprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -984,13 +984,13 @@ func newMCPServer(st *Store) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "create_sprint",
 		Annotations: closedW,
-		Description: "Запланировать спринт в проекте (state=planned). Задачи в него — update_task sprint=<номер или имя>. Планирование — решение владельца: заводите по его просьбе.",
+		Description: "Запланировать спринт (state=planned; спринт общий для всех проектов). Задачи в него — update_task sprint=<номер или имя>. Планирование — решение владельца: заводите по его просьбе.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createSprintIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
 		capa := in.Capacity
-		sp, err := st.CreateSprint(ctx, in.Project, SprintInput{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
+		sp, err := st.CreateSprint(ctx, SprintInput{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
 			EndDate: &in.EndDate, Capacity: &capa, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1001,12 +1001,12 @@ func newMCPServer(st *Store) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "start_sprint",
 		Annotations: closedW,
-		Description: "Начать запланированный спринт: идущий в проекте может быть только один. Обязательство — SP задач спринта на момент старта. Только по просьбе владельца.",
+		Description: "Начать запланированный спринт: идущий на всей доске может быть только один. Обязательство — SP задач спринта на момент старта. Только по просьбе владельца.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintActIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.sprintRef(ctx, in.Project, in.Sprint)
+		id, err := st.sprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1033,7 +1033,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.sprintRef(ctx, in.Project, in.Sprint)
+		id, err := st.sprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1101,7 +1101,7 @@ func newMCPServer(st *Store) *mcp.Server {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in reportIn) (*mcp.CallToolResult, any, error) {
 		switch in.Kind {
 		case "burndown":
-			sp, err := st.reportSprint(ctx, in.Sprint, in.Project)
+			sp, err := st.reportSprint(ctx, in.Sprint)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -1111,7 +1111,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			}
 			return textResult(map[string]any{"sprint": sp, "burndown": days})
 		case "velocity":
-			v, err := st.Velocity(ctx, in.Project, in.N)
+			v, err := st.Velocity(ctx, in.N)
 			if err != nil {
 				return nil, nil, err
 			}

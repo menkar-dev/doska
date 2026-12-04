@@ -16,8 +16,8 @@ func (a *app) routesPlanning(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/versions/{id}/release", a.apiVersionRelease)
 	mux.HandleFunc("POST /api/versions/{id}/unrelease", a.apiVersionUnrelease)
 
-	mux.HandleFunc("GET /api/projects/{key}/sprints", a.apiSprints)
-	mux.HandleFunc("POST /api/projects/{key}/sprints", a.apiSprintCreate)
+	mux.HandleFunc("GET /api/sprints", a.apiSprints)
+	mux.HandleFunc("POST /api/sprints", a.apiSprintCreate)
 	mux.HandleFunc("GET /api/sprints/{id}", a.apiSprintGet)
 	mux.HandleFunc("PATCH /api/sprints/{id}", a.apiSprintUpdate)
 	mux.HandleFunc("DELETE /api/sprints/{id}", a.apiSprintDelete)
@@ -67,9 +67,9 @@ func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// GET /api/projects/{key}/sprints?closed=1 — спринты проекта: идущий, запланированные, (закрытые).
+// GET /api/sprints?closed=1 — спринты доски: идущий, запланированные, (закрытые).
 func (a *app) apiSprints(w http.ResponseWriter, r *http.Request) {
-	ss, err := a.store.Sprints(r.Context(), r.PathValue("key"), truthy(r.URL.Query().Get("closed")))
+	ss, err := a.store.Sprints(r.Context(), truthy(r.URL.Query().Get("closed")))
 	reply(w, http.StatusOK, map[string]any{"sprints": ss}, err)
 }
 
@@ -79,7 +79,7 @@ func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	sp, err := a.store.CreateSprint(r.Context(), r.PathValue("key"), in)
+	sp, err := a.store.CreateSprint(r.Context(), in)
 	reply(w, http.StatusCreated, sp, err)
 }
 

@@ -28,24 +28,18 @@ type VelocitySprint struct {
 }
 
 type Velocity struct {
-	Project string           `json:"project"`
 	Sprints []VelocitySprint `json:"sprints"` // от старых к новым
 	Average float64          `json:"average"` // среднее сделанное за спринт
 }
 
 // Velocity — сделанное и обещанное (SP) по последним n закрытым спринтам
-// проекта. Состав закрытых заморожен (sprint_tasks), так что цифры не плывут.
-func (s *Store) Velocity(ctx context.Context, project string, n int) (*Velocity, error) {
-	if project == "" {
-		return nil, invalid("velocity считается по проекту: укажите project")
-	}
-	if _, err := s.Project(ctx, project); err != nil {
-		return nil, err
-	}
+// доски (спринт общий, DOSKA-31). Состав закрытых заморожен (sprint_tasks),
+// так что цифры не плывут.
+func (s *Store) Velocity(ctx context.Context, n int) (*Velocity, error) {
 	if n <= 0 || n > 50 {
 		n = 8
 	}
-	all, err := s.scanSprints(s.db, "s.project = ? AND s.state = 'closed'", project)
+	all, err := s.scanSprints(s.db, "s.state = 'closed'")
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +47,7 @@ func (s *Store) Velocity(ctx context.Context, project string, n int) (*Velocity,
 	if len(all) > n {
 		all = all[:n]
 	}
-	v := &Velocity{Project: project, Sprints: []VelocitySprint{}}
+	v := &Velocity{Sprints: []VelocitySprint{}}
 	sum := 0
 	for i := len(all) - 1; i >= 0; i-- {
 		sp := all[i]
@@ -71,8 +65,8 @@ func (s *Store) Velocity(ctx context.Context, project string, n int) (*Velocity,
 }
 
 // velocityAvg — среднее «сделано» n последних закрытых спринтов проекта (0 — закрытых нет).
-func (s *Store) velocityAvg(q querier, project string, n int) (float64, error) {
-	all, err := s.scanSprints(q, "s.project = ? AND s.state = 'closed'", project)
+func (s *Store) velocityAvg(q querier, n int) (float64, error) {
+	all, err := s.scanSprints(q, "s.state = 'closed'")
 	if err != nil {
 		return 0, err
 	}

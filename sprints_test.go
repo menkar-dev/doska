@@ -11,7 +11,7 @@ import (
 
 func mkSprint(t *testing.T, s *Store, project, name string, capacity int) *Sprint {
 	t.Helper()
-	sp, err := s.CreateSprint(context.Background(), project, SprintInput{Name: &name, Capacity: &capacity, Author: "test"})
+	sp, err := s.CreateSprint(context.Background(), SprintInput{Name: &name, Capacity: &capacity, Author: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	s1 := mkSprint(t, s, "infra", "Спринт 1", 10)
 	s2 := mkSprint(t, s, "infra", "Спринт 2", 0)
 	so := mkSprint(t, s, "other", "Чужой", 0)
-	if _, err := s.CreateSprint(ctx, "infra", SprintInput{Name: ptr("Спринт 1"), Author: "test"}); err == nil {
+	if _, err := s.CreateSprint(ctx, SprintInput{Name: ptr("Спринт 1"), Author: "test"}); err == nil {
 		t.Fatal("дубль имени спринта")
 	}
 
@@ -46,11 +46,13 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if sp, _ := s.Sprint(ctx, s1.ID); sp.Points != 16 || !sp.Over() {
 		t.Fatalf("ёмкость: %+v", sp)
 	}
-	if _, err := s.Update(ctx, c, Patch{Sprint: ptr(itoa(so.ID)), Author: "test"}); err == nil {
-		t.Fatal("спринт чужого проекта")
+	// DOSKA-31: спринт общий — задача другого проекта в него тоже ложится.
+	oth := mk(t, s, "чужая", func(n *NewTask) { n.Project = "other" })
+	if _, err := s.Update(ctx, oth, Patch{Sprint: ptr(itoa(s1.ID)), Author: "test"}); err != nil {
+		t.Fatalf("задача другого проекта в общий спринт: %v", err)
 	}
-	if _, err := s.db.Exec(`UPDATE tasks SET sprint = ? WHERE id = ?`, so.ID, c); err == nil {
-		t.Fatal("триггер пропустил спринт чужого проекта")
+	if _, err := s.Update(ctx, oth, Patch{Sprint: ptr(""), Author: "test"}); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := s.Update(ctx, c, Patch{Sprint: ptr("active"), Author: "test"}); err == nil {
 		t.Fatal("active без идущего спринта")
@@ -102,9 +104,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if !errors.As(err, &ce) || ce.Count != 2 || !strings.Contains(ce.Msg, "«Спринт 2»") {
 		t.Fatalf("завершение без выбора: %v", err)
 	}
-	if _, err := s.CompleteSprint(ctx, s1.ID, CompleteInput{MoveTo: itoa(so.ID), Author: "test"}); err == nil {
-		t.Fatal("хвост в спринт чужого проекта")
-	}
 	res, err := s.CompleteSprint(ctx, s1.ID, CompleteInput{MoveTo: "new", Author: "test"})
 	if err != nil || len(res.Moved) != 2 || res.MovedTo != "Спринт 1 (продолжение)" || res.Sprint.State != "closed" {
 		t.Fatalf("завершение: %v %+v", err, res)
@@ -132,17 +131,17 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("burndown закрытого: %+v", closedDays)
 	}
 
-	// Перенос задачи в другой проект убирает из спринта.
+	// DOSKA-31: спринт общий — перенос задачи в другой проект оставляет её в спринте.
 	moved, err := s.Update(ctx, a, Patch{Project: ptr("other"), Author: "test"})
-	if err != nil || moved.SprintID != nil {
-		t.Fatalf("перенос не убрал из спринта: %v %+v", err, moved)
+	if err != nil || moved.SprintID == nil {
+		t.Fatalf("перенос в другой проект вынул из общего спринта: %v %+v", err, moved)
 	}
 	// Удаление запланированного: задачи — в бэклог с подтверждением.
-	cont, _ := s.sprintRef(ctx, "infra", "Спринт 1 (продолжение)")
-	if err := s.DeleteSprint(ctx, cont, 0, "test"); !errors.As(err, &ce) || ce.Count != 1 {
+	cont, _ := s.sprintRef(ctx, "Спринт 1 (продолжение)")
+	if err := s.DeleteSprint(ctx, cont, 0, "test"); !errors.As(err, &ce) || ce.Count != 2 {
 		t.Fatalf("удаление без подтверждения: %v", err)
 	}
-	must(t, s.DeleteSprint(ctx, cont, 1, "test"))
+	must(t, s.DeleteSprint(ctx, cont, 2, "test"))
 	if tk, _ := s.Get(ctx, c); tk.SprintID != nil || !logHas(t, s, c, "(спринт удалён)") {
 		t.Fatalf("удаление спринта: %+v", tk)
 	}
@@ -154,12 +153,9 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatal(err)
 	}
 	must(t, s.DeleteSprint(ctx, so.ID, 0, "test"))
+	must(t, s.DeleteSprint(ctx, s2.ID, 0, "test")) // планируемых больше нет: спринты общие
 	if _, err := s.CompleteSprint(ctx, s3.ID, CompleteInput{MoveTo: "next", Author: "test"}); err == nil {
 		t.Fatal("next без запланированных")
-	}
-	// Пока спринт идёт, проект не архивируют: в архиве его было бы не завершить.
-	if _, err := s.ArchiveProject(ctx, "other", true, "test"); err == nil || !strings.Contains(err.Error(), "идёт спринт «Чужой 2»") {
-		t.Fatalf("архив с идущим спринтом: %v", err)
 	}
 	s4 := mkSprint(t, s, "other", "Чужой 3", 0)
 	if _, err := s.CompleteSprint(ctx, s3.ID, CompleteInput{MoveTo: "backlog", Author: "test"}); err != nil {
@@ -168,11 +164,9 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if _, err := s.ArchiveProject(ctx, "other", true, "test"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateSprint(ctx, "other", SprintInput{Author: "test"}); err == nil {
-		t.Fatal("спринт в архивном проекте")
-	}
-	if _, err := s.UpdateSprint(ctx, s4.ID, SprintInput{Goal: ptr("x"), Author: "test"}); err == nil {
-		t.Fatal("правка спринта архивного проекта")
+	// Спринт общий: архив одного проекта его не замораживает.
+	if _, err := s.UpdateSprint(ctx, s4.ID, SprintInput{Goal: ptr("x"), Author: "test"}); err != nil {
+		t.Fatalf("правка общего спринта после архива проекта: %v", err)
 	}
 	if _, err := s.Update(ctx, a, Patch{Sprint: ptr("Чужой 3"), Author: "test"}); err == nil {
 		t.Fatal("задачу архивного проекта добавили в спринт")
@@ -221,25 +215,26 @@ func TestReservedNamesAndDefaultSprintName(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	for _, n := range []string{"backlog", "Next", "new", "none", "-", "active", "#5", "12"} {
-		if _, err := s.CreateSprint(ctx, "infra", SprintInput{Name: ptr(n), Author: "test"}); err == nil {
+		if _, err := s.CreateSprint(ctx, SprintInput{Name: ptr(n), Author: "test"}); err == nil {
 			t.Errorf("спринт %q принят", n)
 		}
 		if _, err := s.CreateVersion(ctx, "infra", VersionInput{Name: ptr(n), Author: "test"}); err == nil {
 			t.Errorf("версия %q принята", n)
 		}
 	}
-	mkSprint(t, s, "infra", "Спринт 2", 0)
-	a, err := s.CreateSprint(ctx, "infra", SprintInput{Author: "test"})
-	if err != nil || a.Name != "Спринт 3" {
+	mkSprint(t, s, "infra", "Sprint 2", 0)
+	a, err := s.CreateSprint(ctx, SprintInput{Author: "test"})
+	if err != nil || a.Name != "Sprint 3" {
 		t.Fatalf("имя по умолчанию: %v %+v", err, a)
 	}
-	b, err := s.CreateSprint(ctx, "infra", SprintInput{Author: "test"})
-	if err != nil || b.Name != "Спринт 4" {
+	b, err := s.CreateSprint(ctx, SprintInput{Author: "test"})
+	if err != nil || b.Name != "Sprint 4" {
 		t.Fatalf("второе имя по умолчанию: %v %+v", err, b)
 	}
 	// Неизвестный ?project — страница, а не ошибка шаблона.
 	srv := newTestServer(t)
-	for _, path := range []string{"/sprints?project=nope", "/releases?project=nope"} {
+	call(t, srv, "GET", "/sprints?project=nope", nil, 200)
+	for _, path := range []string{"/releases?project=nope"} {
 		if page := string(call(t, srv, "GET", path, nil, 200)); !strings.Contains(page, "Проекта «nope» нет") {
 			t.Errorf("%s: нет сообщения о неизвестном проекте", path)
 		}
@@ -252,21 +247,21 @@ func errOnly(_ any, err error) error { return err }
 func TestSprintsOverRESTAndMCP(t *testing.T) {
 	srv := newTestServer(t)
 	var sp Sprint
-	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/sprints", map[string]any{"goal": "цель", "capacity": 5, "author": "владелец"}, 201), &sp)
-	if sp.Name != "Спринт 1" || sp.State != "planned" || *sp.Capacity != 5 {
+	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"goal": "цель", "capacity": 5, "author": "владелец"}, 201), &sp)
+	if sp.Name != "Sprint 1" || sp.State != "planned" || *sp.Capacity != 5 {
 		t.Fatalf("создание: %+v", sp)
 	}
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "estimate": 3, "sprint": sp.ID, "author": "владелец"}, 201)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "b", "project": "infra", "estimate": 2, "author": "владелец"}, 201)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "start_sprint", "arguments": map[string]any{
-		"sprint": "Спринт 1", "project": "infra", "end_date": "2099-01-01", "author": "claude-test"}}))
+		"sprint": "Sprint 1", "end_date": "2099-01-01", "author": "claude-test"}}))
 	if isErr || !strings.Contains(txt, `"state": "active"`) || !strings.Contains(txt, `"committed": 3`) {
 		t.Fatalf("start_sprint: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{
 		"id": "INF-2", "sprint": "active", "author": "claude-test"}}))
-	if isErr || !strings.Contains(txt, `"sprint": "Спринт 1"`) {
+	if isErr || !strings.Contains(txt, `"sprint": "Sprint 1"`) {
 		t.Fatalf("update_task sprint=active: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "list_tasks", "arguments": map[string]any{"sprint": "active"}}))
