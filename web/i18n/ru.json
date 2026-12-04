@@ -1346,5 +1346,18 @@
   "js.settings.status_added": "Статус «%s» добавлен — сохраните процесс",
   "js.app.cont_name": "%s (продолжение)",
   "js.app.required": "Заполните поле",
-  "js.app.link_issues": "Задачи"
+  "js.app.link_issues": "Задачи",
+  "srch.ss_aria": "Сохранённые поиски",
+  "srch.ss_title": "Сохранённые поиски",
+  "srch.ss_none": "Сохранённых поисков пока нет.",
+  "srch.ss_recent": "Недавние запросы",
+  "srch.ss_recent_none": "Выполненные запросы появятся здесь.",
+  "srch.ss_count_aria": "задач: %s",
+  "srch.ss_save": "Сохранить поиск",
+  "srch.ss_save_hint": "Сохранить запрос из строки как именованный поиск",
+  "srch.ss_save_do": "Сохранить",
+  "srch.ss_cancel": "Отмена",
+  "js.saved.empty_query": "Сначала введите запрос.",
+  "js.saved.saved": "Поиск сохранён",
+  "js.saved.failed": "Не удалось сохранить поиск"
 }
