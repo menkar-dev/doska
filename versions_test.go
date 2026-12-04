@@ -210,7 +210,7 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 			t.Fatalf("страница релизов: нет %q", want)
 		}
 	}
-	page = string(call(t, srv, "GET", "/t/INF-2", nil, 200))
+	page = string(call(t, srv, "GET", "/browse/INF-2", nil, 200))
 	if !strings.Contains(page, `data-field="fix_version"`) || !strings.Contains(page, `<span class="ver">1.1</span>`) {
 		t.Fatal("страница задачи: нет релиза")
 	}

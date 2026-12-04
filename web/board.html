@@ -54,7 +54,7 @@
         {{template "tid" .Task}}
         {{template "badges" .Task}}
       </div>
-      <a class="title" href="/t/{{.ID}}">{{.Title}}</a>
+      <a class="title" href="{{taskURL .}}">{{.Title}}</a>
       {{template "meta" .Task}}
       {{if .Targets}}<select class="move" data-status-of="{{.ID}}" aria-label="Статус #{{.ID}}">
         <option value="{{.Status}}" selected>{{.StatusLabel}}</option>

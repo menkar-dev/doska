@@ -232,7 +232,7 @@ func TestMarkdownXSS(t *testing.T) {
 var (
 	reAnyTag = regexpMust(`<\s*/?\s*([a-zA-Z][a-zA-Z0-9]*)`)
 	reOpenA  = regexpMust(`<a [^>]*>`)
-	reSafeA  = regexpMust(`^<a href="(https?://[^"<>]*|/t/[0-9]+)"( rel="noopener noreferrer" target="_blank")?>$`)
+	reSafeA  = regexpMust(`^<a href="(https?://[^"<>]*|/browse/[A-Za-z0-9-]+)"( rel="noopener noreferrer" target="_blank")?>$`)
 )
 
 func TestCreateWithBadLinkLeavesNoTask(t *testing.T) {

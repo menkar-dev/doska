@@ -88,7 +88,7 @@ func TestSecureCookieBehindProxyOnlyWhenTrusted(t *testing.T) {
 func TestSafeNext(t *testing.T) {
 	for in, want := range map[string]string{
 		"/backlog?x=1":      "/backlog?x=1",
-		"/t/5":              "/t/5",
+		"/browse/5":              "/browse/5",
 		"//evil.example":    "/",
 		"/\\evil.example":   "/",
 		"/\t/evil.example":  "/",

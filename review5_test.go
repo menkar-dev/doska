@@ -307,7 +307,9 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 	if resp, _ := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d/history", srv.URL, c.ID), "", withCk(ck), org); resp.StatusCode != 400 {
 		t.Fatalf("повторное стирание: %d", resp.StatusCode)
 	}
-	_, page := do(t, "GET", fmt.Sprintf("%s/t/%d", srv.URL, id), "", withCk(ck))
+	tk, err := st.Get(ctx, id)
+	must(t, err)
+	_, page := do(t, "GET", srv.URL+tk.URL(), "", withCk(ck))
 	if !strings.Contains(page, "text erased by the owner") || strings.Contains(page, "data-history-purge") {
 		t.Fatal("страница после стирания")
 	}

@@ -38,7 +38,8 @@ var funcs = template.FuncMap{
 		}
 		return *p
 	},
-	"md":     renderMarkdown,
+	"md":      renderMarkdown,
+	"taskURL": taskURL,
 	"fsize":  humanSize,
 	"f1":     func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) },
 	"relbar": relBarSVG,
@@ -114,8 +115,57 @@ type pages struct {
 	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox, activity, roadmap *template.Template
 }
 
-func loadPages() (*pages, error) {
-	base, err := template.New("").Funcs(funcs).ParseFS(webFS, "web/layout.html")
+// taskURL — адрес задачи для шаблонов: *Task, Ref или номер с необязательным ключом.
+func taskURL(v any, key ...string) string {
+	switch x := v.(type) {
+	case interface{ URL() string }:
+		return x.URL()
+	case int64:
+		k := ""
+		if len(key) > 0 {
+			k = key[0]
+		}
+		return taskHref(x, k)
+	}
+	return "/browse/"
+}
+
+// storeFuncs — функции шаблонов, которым нужна база: markdown со ссылками на
+// задачи и подпись «KEY Название» по номеру.
+func storeFuncs(st *Store) template.FuncMap {
+	ctx := context.Background()
+	refs := &mdRefs{
+		key: func(id int64) (string, string, bool) {
+			k, t, ok := taskInfo(st.db, id)
+			return k, t, ok
+		},
+		prefix: func(p string) bool {
+			var n int
+			err := st.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM projects WHERE prefix = ?) +
+				(SELECT COUNT(*) FROM task_keys WHERE key LIKE ?)`, p, p+"-%").Scan(&n)
+			return err == nil && n > 0
+		},
+	}
+	return template.FuncMap{
+		"md": func(s string) template.HTML { return renderMarkdownRefs(s, refs) },
+		// taskRef — ссылка «KEY Название» с полным названием в подсказке.
+		"taskRef": func(id int64) template.HTML {
+			key, title, ok := taskInfo(st.db, id)
+			if !ok {
+				return template.HTML("#" + strconv.FormatInt(id, 10))
+			}
+			text := key
+			if text == "" {
+				text = "#" + strconv.FormatInt(id, 10)
+			}
+			return template.HTML(`<a href="` + template.HTMLEscapeString(taskHref(id, key)) + `" title="` +
+				template.HTMLEscapeString(title) + `">` + template.HTMLEscapeString(text+" "+shortTitle(title)) + `</a>`)
+		},
+	}
+}
+
+func loadPages(st *Store) (*pages, error) {
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +221,8 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	mux.HandleFunc("GET /{$}", a.pageBoard)
 	mux.HandleFunc("GET /backlog", a.pageBacklog)
-	mux.HandleFunc("GET /t/{id}", a.pageTask)
+	mux.HandleFunc("GET /browse/{key}", a.pageBrowse)
+	mux.HandleFunc("GET /t/{key}", a.pageLegacyTask)
 	mux.HandleFunc("GET /settings", a.pageSettings)
 	mux.HandleFunc("GET /releases", a.pageReleases)
 	mux.HandleFunc("GET /sprints", a.pageSprints)
@@ -740,8 +791,33 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	}{a.common(r, "backlog", "Бэклог"), tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk})
 }
 
-func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
-	id, err := a.pathID(r)
+// pageLegacyTask — старые закладки /t/{id|KEY}: 301 на /browse/KEY.
+func (a *app) pageLegacyTask(w http.ResponseWriter, r *http.Request) {
+	a.browseRedirect(w, r, r.PathValue("key"))
+}
+
+// browseRedirect отвечает 301 на текущий адрес задачи; неизвестная — 404.
+func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string) {
+	id, err := a.store.Resolve(r.Context(), ref)
+	if err == nil {
+		var d *Task
+		if d, err = a.store.Get(r.Context(), id); err == nil {
+			to := d.URL()
+			if r.URL.RawQuery != "" {
+				to += "?" + r.URL.RawQuery
+			}
+			http.Redirect(w, r, to, http.StatusMovedPermanently)
+			return
+		}
+	}
+	uiErr(w, err)
+}
+
+// pageBrowse — страница задачи по ключу. Ключ без учёта регистра; номер и
+// прежние ключи (после переноса или смены префикса) уводят 301 на текущий.
+func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
+	raw := r.PathValue("key")
+	id, err := a.store.Resolve(r.Context(), raw)
 	if err != nil {
 		uiErr(w, err)
 		return
@@ -751,6 +827,14 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, err)
 		return
 	}
+	if d.Key == "" && raw != strconv.FormatInt(id, 10) || d.Key != "" && !strings.EqualFold(raw, d.Key) {
+		a.browseRedirect(w, r, raw)
+		return
+	}
+	a.renderTask(w, r, d)
+}
+
+func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *TaskDetail) {
 	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil && d.SprintID != nil {
 		_, lerr := sprintMoveStatus(wf, &d.Task, nil)
 		d.Task.NoLeave = lerr != nil && !isClosed(d.Category)

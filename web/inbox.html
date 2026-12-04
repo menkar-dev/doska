@@ -11,7 +11,7 @@
   <li class="notif{{if not .Read}} unread{{end}}">
     <div class="head">
       {{if eq .Kind "mention"}}<span class="chip">упоминание</span>{{end}}
-      <a href="/t/{{.TaskID}}" data-notif="{{.ID}}">{{if .TaskKey}}{{.TaskKey}}{{else}}#{{.TaskID}}{{end}} · {{.TaskTitle}}</a>
+      <a href="{{taskURL .TaskID .TaskKey}}" data-notif="{{.ID}}">{{if .TaskKey}}{{.TaskKey}}{{else}}#{{.TaskID}}{{end}} · {{.TaskTitle}}</a>
       <b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b>
       <time class="muted small">{{when .At}}</time>
       {{if not .Read}}<button class="x" data-read="{{.ID}}" title="Отметить прочитанным" aria-label="Отметить прочитанным">✓</button>{{end}}

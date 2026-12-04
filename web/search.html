@@ -28,7 +28,7 @@
       <input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Выбрать {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}>
       <div class="row-body">
         <div class="card-head">{{template "tid" .}}{{template "badges" .}}{{template "status-pill" .}}</div>
-        <a class="title" href="/t/{{.ID}}">{{.Title}}</a>
+        <a class="title" href="{{taskURL .}}">{{.Title}}</a>
         {{template "meta" .}}
       </div>
     </li>

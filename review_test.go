@@ -248,7 +248,7 @@ func TestBlockerEventsOnUnlinkAndReopen(t *testing.T) {
 	shutLog := logText(t, s, shut)
 	setStatus(t, s, x, "in_progress")
 	after, _ := s.Get(ctx, open)
-	if !strings.Contains(logText(t, s, open), "Блокер #1 снова открыт") || after.UpdatedAt == before.UpdatedAt {
+	if !strings.Contains(logText(t, s, open), "Блокер #1 «блокер» снова открыт") || after.UpdatedAt == before.UpdatedAt {
 		t.Fatalf("переоткрытие: событие и updated_at (%s → %s)\n%s", before.UpdatedAt, after.UpdatedAt, logText(t, s, open))
 	}
 	if logText(t, s, shut) != shutLog {

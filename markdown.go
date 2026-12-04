@@ -23,15 +23,34 @@ var (
 	reImg = regexp.MustCompile(`!\[([^\]]*)\]\((/api/attachments/[0-9]+/raw)\)`)
 	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)]+)`)
 	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
+	// Ключ в тексте: границы (что до и после) проверяет код — в RE2 нет lookaround.
+	rePlainKey = regexp.MustCompile(`[A-Z][A-Z0-9]{1,9}-[0-9]+`)
 	reOL     = regexp.MustCompile(`^\d+[.)]\s+`)
 	reTok    = regexp.MustCompile("\uE000[0-9]+\uE000")
 )
+
+// mdRefs — справочник для ссылок на задачи в тексте. nil-поля и сам nil
+// допустимы: тогда #id ссылается по номеру, а голые ключи не размечаются.
+type mdRefs struct {
+	key    func(id int64) (key, title string, exists bool) // ключ и название задачи по номеру
+	prefix func(p string) bool                      // есть ли такой префикс проекта
+}
+
+// taskHref — адрес страницы задачи: по ключу, а без ключа (задача вне проекта) по номеру.
+func taskHref(id int64, key string) string {
+	if key != "" {
+		return "/browse/" + key
+	}
+	return "/browse/" + strconv.FormatInt(id, 10)
+}
 
 // inline размечает строку. Код, ссылки и голые URL вырезаются в токены
 // сразу, как только найдены, — дальше правила работают только по оставшемуся
 // тексту. Иначе #12 внутри href превращался бы во вложенную <a> посреди
 // атрибута, а URL в подписи ссылки — во вторую ссылку.
-func inline(s string) string {
+func inline(s string) string { return inlineRefs(s, nil) }
+
+func inlineRefs(s string, refs *mdRefs) string {
 	s = strings.ReplaceAll(s, "\uE000", "") // \uE000 — разделитель токенов (символ частной зоны Unicode), во входе ему не место
 	s = html.EscapeString(s)
 	var toks []string
@@ -55,7 +74,34 @@ func inline(s string) string {
 		return sm[1] + hold(`<a href="`+sm[2]+`" rel="noopener noreferrer" target="_blank">`+sm[2]+`</a>`)
 	})
 	s = reBold.ReplaceAllString(s, `<strong>$1</strong>`)
-	s = reTaskID.ReplaceAllString(s, `$1<a href="/t/$2">#$2</a>`)
+	// Голые ключи KEY-123: только существующие префиксы, и до #id, чтобы
+	// ключ в тексте уже готовой ссылки не размечался второй раз.
+	if refs != nil && refs.prefix != nil {
+		s = linkPlainKeys(s, refs, hold)
+	}
+	s = reTaskID.ReplaceAllStringFunc(s, func(m string) string {
+		sm := reTaskID.FindStringSubmatch(m)
+		id, _ := strconv.ParseInt(sm[2], 10, 64)
+		key, title := "", ""
+		if refs != nil && refs.key != nil {
+			k, t, ok := refs.key(id)
+			if !ok {
+				return m // такой задачи нет — остаётся текстом
+			}
+			key, title = k, t
+		}
+		text := "#" + sm[2]
+		if key != "" {
+			text = key
+		}
+		attr := ""
+		if title != "" {
+			// Название уже экранировано вместе со всей строкой? Нет — оно из базы, экранируем здесь.
+			text += " " + html.EscapeString(shortTitle(title))
+			attr = ` title="` + html.EscapeString(strings.TrimSpace(title)) + `"`
+		}
+		return sm[1] + hold(`<a href="`+taskHref(id, key)+`"`+attr+`>`+text+`</a>`)
+	})
 	// Токены могут лежать один в другом (код в подписи ссылки): раскрываем,
 	// пока есть что раскрывать; глубже числа токенов вложенность не бывает.
 	for i := 0; i <= len(toks) && strings.Contains(s, "\uE000"); i++ {
@@ -67,7 +113,39 @@ func inline(s string) string {
 	return s
 }
 
-func renderMarkdown(src string) template.HTML {
+// linkPlainKeys заменяет KEY-123 на ссылку-токен. Слева и справа от ключа не
+// должно быть буквы, цифры, «_», «-», «/», «.» и «#»: так не трогаются куски
+// слов, путей и версий.
+func linkPlainKeys(s string, refs *mdRefs, hold func(string) string) string {
+	var b strings.Builder
+	last := 0
+	for _, loc := range rePlainKey.FindAllStringIndex(s, -1) {
+		st, en := loc[0], loc[1]
+		if st > 0 && strings.ContainsRune("_-/.#&", rune(s[st-1])) || st > 0 && isWordByte(s[st-1]) {
+			continue
+		}
+		if en < len(s) && (strings.ContainsRune("_-/", rune(s[en])) || isWordByte(s[en])) {
+			continue
+		}
+		key := s[st:en]
+		if !refs.prefix(key[:strings.IndexByte(key, '-')]) {
+			continue
+		}
+		b.WriteString(s[last:st])
+		b.WriteString(hold(`<a href="/browse/` + key + `">` + key + `</a>`))
+		last = en
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func isWordByte(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}
+
+func renderMarkdown(src string) template.HTML { return renderMarkdownRefs(src, nil) }
+
+func renderMarkdownRefs(src string, refs *mdRefs) template.HTML {
 	var b strings.Builder
 	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
 	var para []string
@@ -107,7 +185,7 @@ func renderMarkdown(src string) template.HTML {
 				level = 3
 			}
 			h := string(rune('3' + level - 1)) // # → h3, ## → h4, ### → h5: внутри страницы задачи
-			b.WriteString("<h" + h + ">" + inline(strings.TrimSpace(strings.TrimLeft(t, "#"))) + "</h" + h + ">")
+			b.WriteString("<h" + h + ">" + inlineRefs(strings.TrimSpace(strings.TrimLeft(t, "#")), refs) + "</h" + h + ">")
 		case strings.HasPrefix(t, "- ") || strings.HasPrefix(t, "* ") || reOL.MatchString(t):
 			flush()
 			kind, item := "ul", ""
@@ -121,14 +199,14 @@ func renderMarkdown(src string) template.HTML {
 				b.WriteString("<" + kind + ">")
 				list = kind
 			}
-			b.WriteString("<li>" + inline(item) + "</li>")
+			b.WriteString("<li>" + inlineRefs(item, refs) + "</li>")
 		case strings.HasPrefix(t, "> "):
 			flush()
 			closeList()
-			b.WriteString("<blockquote>" + inline(t[2:]) + "</blockquote>")
+			b.WriteString("<blockquote>" + inlineRefs(t[2:], refs) + "</blockquote>")
 		default:
 			closeList()
-			para = append(para, inline(t))
+			para = append(para, inlineRefs(t, refs))
 		}
 	}
 	flush()

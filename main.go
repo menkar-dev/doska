@@ -44,7 +44,7 @@ func env(key, def string) string {
 }
 
 func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
-	p, err := loadPages()
+	p, err := loadPages(st)
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}

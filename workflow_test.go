@@ -591,7 +591,7 @@ func TestUIOffersOnlyAllowed(t *testing.T) {
 	srv, s, _ := flowServer(t)
 	id := mk(t, s, "строгая", inStrict)
 	setStatus(t, s, id, "doing")
-	page := string(call(t, srv, "GET", "/t/"+itoa(id), nil, 200))
+	page := string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
 	// Выбор статуса в панели полей (DOSKA-54): пункты лежат в строке поля State.
 	page = page[strings.Index(page, `data-field="status"`):]
 	page = page[:strings.Index(page, `data-field="priority"`)]

@@ -127,6 +127,12 @@ func (t *Task) Handle() string {
 	return "#" + strconv.FormatInt(t.ID, 10)
 }
 
+// URL — адрес страницы задачи: единственное место, где он собирается.
+func (t *Task) URL() string { return taskHref(t.ID, t.Key) }
+
+// URL — то же для конца связи.
+func (r Ref) URL() string { return taskHref(r.ID, r.Key) }
+
 // Handle — то же для конца связи.
 func (r Ref) Handle() string {
 	if r.Key != "" {
@@ -1766,7 +1772,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			if _, err := tx.Exec(`DELETE FROM task_links WHERE kind = 'parent' AND src = ? AND dst = ?`, curParent, id); err != nil {
 				return err
 			}
-			onSrc, onDst := linkPhrases("parent", curParent, id)
+			onSrc, onDst := linkPhrases(tx, "parent", curParent, id)
 			if err := s.touchLog(tx, curParent, author, "Связь снята: "+onSrc); err != nil {
 				return err
 			}
@@ -2194,11 +2200,11 @@ func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author stri
 		var msg string
 		switch {
 		case nowClosed && len(open) == 0:
-			msg = fmt.Sprintf("Блокеров не осталось: последний, #%d, закрыт. Статус не менялся — переведите сами.", id)
+			msg = fmt.Sprintf("Блокеров не осталось: последний, %s, закрыт. Статус не менялся — переведите сами.", taskLabel(tx, id))
 		case nowClosed:
-			msg = fmt.Sprintf("Блокер #%d закрыт; ещё открыты: %s", id, hashList(open))
+			msg = fmt.Sprintf("Блокер %s закрыт; ещё открыты: %s", taskLabel(tx, id), labelList(tx, open))
 		default:
-			msg = fmt.Sprintf("Блокер #%d снова открыт", id)
+			msg = fmt.Sprintf("Блокер %s снова открыт", taskLabel(tx, id))
 		}
 		if err := s.touchLog(tx, d, author, msg); err != nil {
 			return err
@@ -2283,10 +2289,10 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 				return err
 			}
 			if t.Category != "backlog" {
-				return invalid("#%d не в бэклоге (статус «%s»): порядок есть только у бэклога", x, t.StatusLabel)
+				return invalid("%s не в бэклоге (статус «%s»): порядок есть только у бэклога", taskLabel(tx, x), t.StatusLabel)
 			}
 			if x == id && t.ProjectArchived {
-				return invalid("проект %q в архиве: задача #%d только для чтения", t.Project, x)
+				return invalid("проект %q в архиве: задача %s только для чтения", t.Project, taskLabel(tx, x))
 			}
 			tr = t.Rank
 		}
@@ -2297,13 +2303,13 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 				return err
 			}
 			rank = rankBetween(nb.String, tr)
-			msg = fmt.Sprintf("Бэклог: перемещена перед #%d", target)
+			msg = fmt.Sprintf("Бэклог: перемещена перед %s", taskLabel(tx, target))
 		} else {
 			if err := tx.QueryRow(`SELECT MIN(rank) FROM tasks WHERE rank > ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
 				return err
 			}
 			rank = rankBetween(tr, nb.String)
-			msg = fmt.Sprintf("Бэклог: перемещена после #%d", target)
+			msg = fmt.Sprintf("Бэклог: перемещена после %s", taskLabel(tx, target))
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET rank = ?, updated_at = ? WHERE id = ?`, rank, s.stamp(), id); err != nil {
 			return err

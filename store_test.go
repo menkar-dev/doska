@@ -293,7 +293,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	}
 	setStatus(t, s, x, "done")
 	log1 := logText(t, s, b)
-	if !strings.Contains(log1, "Блокер #1 закрыт; ещё открыты: #2") {
+	if !strings.Contains(log1, "Блокер #1 «блокер x» закрыт; ещё открыты: #2 «блокер y»") {
 		t.Fatalf("после первого блокера журнал:\n%s", log1)
 	}
 	if strings.Contains(log1, "Блокеров не осталось") {
@@ -301,7 +301,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	}
 	setStatus(t, s, y, "cancelled") // отменённый блокер — тоже не блокер
 	log2 := logText(t, s, b)
-	if !strings.Contains(log2, "Блокеров не осталось: последний, #2, закрыт") {
+	if !strings.Contains(log2, "Блокеров не осталось: последний, #2 «блокер y», закрыт") {
 		t.Fatalf("после последнего блокера журнал:\n%s", log2)
 	}
 	got, _ := s.Get(ctx, b)
@@ -318,7 +318,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 		t.Fatal("blocked=true должен находить статус blocked")
 	}
 	setStatus(t, s, x, "in_progress")
-	if !strings.Contains(logText(t, s, b), "Блокер #1 снова открыт") {
+	if !strings.Contains(logText(t, s, b), "Блокер #1 «блокер x» снова открыт") {
 		t.Fatal("переоткрытие блокера не записано")
 	}
 }

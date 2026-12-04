@@ -25,7 +25,7 @@
     </nav>
     <h1 class="yt-summary"{{if not $ro}} data-inline="title" tabindex="0" title="Click or press e to edit"{{end}}>{{$t.Title}}</h1>
     <div class="yt-created">{{with .Reporter}}Created by {{.}} {{whenEn $.ReporterAt}} · {{end}}updated {{agoEn $t.UpdatedAt}}{{with .LastAuthor}} by {{.}}{{end}}{{if $t.DoneAt}} · resolved {{whenEn $t.DoneAt}}{{end}}</div>
-    {{if $t.OpenBlockers}}<p class="blockers">Blocked by {{range $i, $b := $t.OpenBlockers}}{{if $i}}, {{end}}<a href="/t/{{$b}}">#{{$b}}</a>{{end}}</p>{{end}}
+    {{if $t.OpenBlockers}}<p class="blockers">Blocked by {{range $i, $b := $t.OpenBlockers}}{{if $i}}, {{end}}{{taskRef $b}}{{end}}</p>{{end}}
   </header>
 
   <aside class="yt-fields" aria-label="Fields">

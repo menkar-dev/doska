@@ -53,16 +53,17 @@ func canonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 }
 
 // Подписи события на каждой из сторон.
-func linkPhrases(kind string, src, dst int64) (onSrc, onDst string) {
+func linkPhrases(q querier, kind string, src, dst int64) (onSrc, onDst string) {
+	ls, ld := taskLabel(q, src), taskLabel(q, dst)
 	switch kind {
 	case "blocks":
-		return fmt.Sprintf("блокирует #%d", dst), fmt.Sprintf("заблокирована задачей #%d", src)
+		return "блокирует " + ld, "заблокирована задачей " + ls
 	case "parent":
-		return fmt.Sprintf("подзадача #%d", dst), fmt.Sprintf("подзадача эпика #%d", src)
+		return "подзадача " + ld, "подзадача эпика " + ls
 	case "duplicates":
-		return fmt.Sprintf("дублирует #%d", dst), fmt.Sprintf("дублируется задачей #%d", src)
+		return "дублирует " + ld, "дублируется задачей " + ls
 	default:
-		return fmt.Sprintf("связана с #%d", dst), fmt.Sprintf("связана с #%d", src)
+		return "связана с " + ld, "связана с " + ls
 	}
 }
 
@@ -132,9 +133,9 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 		}
 		if cyc {
 			if kind == "blocks" {
-				return invalid("цикл блокировок: #%d уже (через цепочку) блокирует #%d", dst, src)
+				return invalid("цикл блокировок: %s уже (через цепочку) блокирует %s", taskLabel(tx, dst), taskLabel(tx, src))
 			}
-			return invalid("цикл в иерархии: #%d уже предок #%d", dst, src)
+			return invalid("цикл в иерархии: %s уже предок %s", taskLabel(tx, dst), taskLabel(tx, src))
 		}
 	case "duplicates":
 		// «A дублирует B» и «B дублирует A» вместе не значат ничего: какая из
@@ -144,14 +145,14 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 			return err
 		}
 		if back > 0 {
-			return invalid("#%d уже дублирует #%d: взаимных дубликатов не бывает — снимите ту связь, если перепутали", dst, src)
+			return invalid("%s уже дублирует %s: взаимных дубликатов не бывает — снимите ту связь, если перепутали", taskLabel(tx, dst), taskLabel(tx, src))
 		}
 	}
 	if kind == "parent" {
 		var p int64
 		err := tx.QueryRow(`SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, dst).Scan(&p)
 		if err == nil {
-			return invalid("у #%d уже есть родитель #%d — сначала снимите эту связь", dst, p)
+			return invalid("у %s уже есть родитель %s — сначала снимите эту связь", taskLabel(tx, dst), taskLabel(tx, p))
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -168,7 +169,7 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 			}
 		}
 	}
-	onSrc, onDst := linkPhrases(kind, src, dst)
+	onSrc, onDst := linkPhrases(tx, kind, src, dst)
 	if err := s.touchLog(tx, src, author, "Связь добавлена: "+onSrc); err != nil {
 		return err
 	}
@@ -196,7 +197,7 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 		if n, _ := res.RowsAffected(); n == 0 {
 			return fmt.Errorf("%w: такой связи нет", ErrNotFound)
 		}
-		onSrc, onDst := linkPhrases(kind, src, dst)
+		onSrc, onDst := linkPhrases(tx, kind, src, dst)
 		if err := s.touchLog(tx, src, author, "Связь снята: "+onSrc); err != nil {
 			return err
 		}
@@ -233,7 +234,7 @@ func linkable(tx *sql.Tx, id int64) error {
 		return err
 	}
 	if t.ProjectArchived {
-		return invalid("проект %q в архиве: задача #%d только для чтения, связи не меняются", t.Project, id)
+		return invalid("проект %q в архиве: задача %s только для чтения, связи не меняются", t.Project, taskLabel(tx, id))
 	}
 	return nil
 }

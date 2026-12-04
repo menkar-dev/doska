@@ -154,7 +154,7 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 	call(t, srv, "DELETE", "/api/worklog/"+itoa(got.Worklog[0].ID)+"?author=владелец", nil, 200)
 	call(t, srv, "DELETE", "/api/worklog/99999?author=владелец", nil, 404)
 
-	page := string(call(t, srv, "GET", "/t/INF-1", nil, 200))
+	page := string(call(t, srv, "GET", "/browse/INF-1", nil, 200))
 	for _, want := range []string{"Spent time", `data-form="worklog"`, "<b>1h</b>", "старт", `name="remaining_hours"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("страница задачи: нет %q", want)
