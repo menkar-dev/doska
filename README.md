@@ -727,9 +727,14 @@ from pg_database`.
 **Выкат** (`scripts/deploy.sh`, при заданном `DATABASE_URL`): ворота → сборка образа (прежний остаётся под тегом
 `taskboard:previous`) → `postgres` поднят и здоров → `pgbackup once predeploy` (копия `predeploy-*.dump`) →
 `taskboard -migrate` одноразовым контейнером под владельцем → `pg-app-role.sh` → `docker compose up -d` →
-`/healthz`. Рабочий контейнер заменяется только на последнем шаге, после готовой сборки, копии и миграций; упало
-раньше — старый экземпляр продолжает работать. Миграции накатываются, пока старый образ ещё жив, поэтому каждая
-обязана быть совместима с предыдущим образом (добавлять, а не ломать); несовместимое — в два выката. Без
+`/healthz`. Рабочий контейнер заменяется только на последнем шаге, после готовой сборки, копии, миграций и проверки входа
+по `DATABASE_URL` (пароль в нём обязан совпасть с паролем роли); упало раньше — старый экземпляр продолжает
+работать. Прежний образ (`taskboard:previous`) — тот, на котором контейнер работает сейчас. **Выкат с миграцией
+обратно не откатывается одним образом:** `OpenPG` отказывает с `ErrNewerSchema`, если схема новее, чем знает
+бинарь, поэтому после любой миграции `taskboard:previous` не стартует (и старый контейнер, перезапущенный между
+`-migrate` и `up -d`, падает в цикле); миграции коммитятся по одной, и упавшая №k оставляет схему новее старого
+образа и старее нового. Откат — восстановление `predeploy-*.dump` плюс прежний образ (ниже); при сбое после начала
+миграций `deploy.sh` печатает эту подсказку с именем копии. Без
 `DATABASE_URL` путь прежний: снимок рабочей базы через `POST /api/admin/backup` (при неудаче — предупреждение, сервис
 и так берёт снимок при старте), сборка, подъём.
 
@@ -751,19 +756,30 @@ Scheduler или cron в WSL. Рядом с каждой копией лежит
 **Восстановление рабочей базы** (доску остановить: `docker compose stop taskboard`):
 
 ```bash
-docker compose exec -T postgres psql -U taskboard_owner -d postgres -c 'DROP DATABASE taskboard WITH (FORCE)' -c 'CREATE DATABASE taskboard'
-docker compose run --rm --no-deps --entrypoint pg_restore pgbackup   -h postgres -U taskboard_owner -d taskboard --no-owner /backups/taskboard-ГГГГММДД-ЧЧММСС.dump
+export COMPOSE_PROFILES=pg   # если не прописан в .env
+docker compose stop taskboard
+docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
+  -c 'DROP DATABASE taskboard WITH (FORCE)' -c 'CREATE DATABASE taskboard' \
+  -c 'REVOKE TEMPORARY ON DATABASE taskboard FROM PUBLIC'
+docker compose run --rm --no-deps --entrypoint pg_restore pgbackup \
+  -h postgres -U taskboard_owner -d taskboard --no-owner --exit-on-error --single-transaction \
+  /backups/taskboard-ГГГГММДД-ЧЧММСС.dump
 docker compose up -d taskboard
 ```
 
-Вложения лежат в томе доски, а не в Postgres — копии базы их не покрывают.
+`REVOKE TEMPORARY` повторяет строку из `schema_pg.sql`: права уровня базы в дамп без `--create` не попадают.
+Права на таблицы и пароль роли `taskboard_app` (он принадлежит кластеру, не базе) восстанавливаются сами. Команда
+прогнана целиком в одноразовом проекте compose. Вложения лежат в томе доски, а не в Postgres — копии базы их не
+покрывают.
 
-**Откат выката.** Прежний образ — `docker tag taskboard:previous taskboard:local && docker compose up -d`. Если
-миграции этого выката менялись, а откат несовместим со схемой, — восстановить базу из `predeploy-*.dump` (выше).
-До переключения на Postgres (DOSKA-127) откат к SQLite — убрать `DATABASE_URL` из `.env` и `docker compose up -d`:
-файл `taskboard.db` в томе `taskboard-data` не трогается, пока доска работает на Postgres, и хранится до проверки
-(данные, записанные уже на Postgres, в него не вернутся). После переключения откат — прежний образ плюс SQLite-файл
-и снимки из `/data/backups`.
+**Откат выката.** С миграциями: `docker compose stop taskboard`, восстановить базу из `predeploy-*.dump` (блок выше),
+затем `docker tag taskboard:previous taskboard:local && docker compose up -d`. Без миграций в выкате (схема не
+менялась) достаточно второй команды. До переключения на Postgres (DOSKA-127) откат к SQLite — убрать `DATABASE_URL` из
+`.env` и `docker compose up -d`: файл `taskboard.db` в томе `taskboard-data` не трогается, пока доска работает на
+Postgres, и хранится до проверки (данные, записанные уже на Postgres, в него не вернутся). После переключения откат —
+прежний образ плюс SQLite-файл и снимки из `/data/backups`.
+
+Нужен Docker Compose не старше 2.20 (`depends_on.required`).
 
 ## Разработка
 
