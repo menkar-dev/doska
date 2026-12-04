@@ -3,7 +3,7 @@
   const GO = {
     d: ["/dashboard", "Дашборд"], b: ["/", "Доска"], l: ["/backlog", "Бэклог"], s: ["/sprints", "Спринты"],
     r: ["/releases", "Релизы"], f: ["/search", "Поиск (JQL)"], o: ["/reports", "Отчёты"], m: ["/roadmap", "Роадмап"],
-    a: ["/activity", "Активность"], n: ["/sprints/plan", "Sprint planning"], i: ["/inbox", "Входящие"], p: ["/settings", "Проекты и процессы"],
+    a: ["/activity", "Активность"], t: ["/status", "Status"], n: ["/sprints/plan", "Sprint planning"], i: ["/inbox", "Входящие"], p: ["/settings", "Проекты и процессы"],
   };
   const HELP = [
     ["?", "эта подсказка"], ["/", "поиск в шапке"], ["j / k", "следующая / предыдущая задача в списке"],
@@ -28,7 +28,7 @@
   // Проект из адреса сохраняется при переходе: g r на странице проекта — его релизы.
   const withProject = (path) => {
     const p = new URLSearchParams(location.search).get("project");
-    return p && /^\/(sprints|releases|reports|roadmap|activity)$/.test(path) ? path + "?project=" + encodeURIComponent(p) : path;
+    return p && /^\/(sprints|releases|reports|roadmap|activity|status)$/.test(path) ? path + "?project=" + encodeURIComponent(p) : path;
   };
 
   function items() {

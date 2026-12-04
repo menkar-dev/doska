@@ -19,6 +19,7 @@ func (a *app) routesReports(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/reports/flow", a.apiReportFlow)
 	mux.HandleFunc("GET /api/reports/releases", a.apiReportReleases)
 	mux.HandleFunc("GET /api/dashboard", a.apiDashboard)
+	mux.HandleFunc("GET /api/status", a.apiStatus)
 }
 
 // GET /api/dashboard?assignee= — сводка (Э2.4): пусто — владелец.
@@ -89,4 +90,11 @@ func (a *app) apiReportFlow(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiReportReleases(w http.ResponseWriter, r *http.Request) {
 	rs, err := a.store.ReleaseReport(r.Context(), r.URL.Query().Get("project"))
 	reply(w, http.StatusOK, rs, err)
+}
+
+// GET /api/status?project=&label= — сводка экрана статуса (status.go).
+func (a *app) apiStatus(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	rep, err := a.store.Status(r.Context(), q.Get("project"), q.Get("label"))
+	reply(w, http.StatusOK, rep, err)
 }

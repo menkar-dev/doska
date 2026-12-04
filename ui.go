@@ -117,7 +117,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox, activity, roadmap, plan *template.Template
+	board, backlog, task, settings, releases, sprints, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
 // taskURL — адрес задачи для шаблонов: *Task, Ref или номер с необязательным ключом.
@@ -212,6 +212,9 @@ func loadPages(st *Store) (*pages, error) {
 	if p.dashboard, err = one("dashboard.html"); err != nil {
 		return nil, err
 	}
+	if p.status, err = one("status.html"); err != nil {
+		return nil, err
+	}
 	if p.inbox, err = one("inbox.html"); err != nil {
 		return nil, err
 	}
@@ -238,6 +241,7 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /search", a.pageSearch)
 	mux.HandleFunc("GET /reports", a.pageReports)
 	mux.HandleFunc("GET /dashboard", a.pageDashboard)
+	mux.HandleFunc("GET /status", a.pageStatus)
 	mux.HandleFunc("GET /inbox", a.pageInbox)
 	mux.HandleFunc("GET /activity", a.pageActivity)
 	mux.HandleFunc("GET /roadmap", a.pageRoadmap)
@@ -319,6 +323,20 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 		common
 		Dash *Dashboard
 	}{c, d})
+}
+
+// pageStatus — экран статуса (DOSKA-19).
+func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	rep, err := a.store.Status(r.Context(), q.Get("project"), q.Get("label"))
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	a.render(w, a.pages.status, struct {
+		common
+		R *StatusReport
+	}{a.common(r, "status", "Status"), rep})
 }
 
 // pageReports — отчёты проекта: burndown выбранного спринта (по умолчанию

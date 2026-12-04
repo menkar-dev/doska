@@ -431,6 +431,7 @@ docker compose down               # остановить (данные оста�
 | GET | `/api/reports/flow?project=&days=&unit=` | cumulative flow: по дням — задачи (`unit=points` — SP) по категориям |
 | GET | `/api/reports/releases?project=` | релизы проекта и их задачи по категориям |
 | GET | `/api/dashboard?assignee=` | дашборд: пусто — владелец, иначе имя агента |
+| GET | `/api/status?project=&label=` | экран статуса (DOSKA-19, страница `/status`, MCP `get_status`, клавиши `g t`): счётчики с SP, проекты и эпики, матрица эпик × статус, списки с давностью в статусе; Blocked — маркер по блокерам |
 | GET | `/api/audit?limit=` | журнал настроек |
 | POST | `/api/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
 

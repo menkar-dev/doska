@@ -254,6 +254,11 @@ type saveFilterIn struct {
 	JQL    string `json:"jql" jsonschema:"запрос JQL"`
 }
 
+type statusIn struct {
+	Project string `json:"project,omitempty" jsonschema:"только этот проект (ключ); пусто — все неархивные"`
+	Label   string `json:"label,omitempty" jsonschema:"только задачи с этой меткой (например, платформа)"`
+}
+
 type dashboardIn struct {
 	Assignee string `json:"assignee,omitempty" jsonschema:"для кого: ваше имя агента; пусто — владелец"`
 }
@@ -1123,6 +1128,20 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		return textResult(map[string]any{"worklog": wl, "task": t.Handle(), "spent_hours": t.Spent,
 			"estimate_hours": t.Hours, "remaining_hours": t.RemainingHours})
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_status",
+		Annotations: readOnly,
+		Description: "Экран статуса: счётчики по статусам с SP (у «сделано» — ещё за 7 дней), «Blocked» — маркер по открытым блокерам, " +
+			"разрез по проектам и эпикам с долей готовности, матрица эпик × статус и списки: ждёт владельца, ждёт устройства, на ревью, " +
+			"заблокировано, в работе — с давностью в статусе. Фильтры: project, label.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in statusIn) (*mcp.CallToolResult, any, error) {
+		rep, err := st.Status(ctx, in.Project, in.Label)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(rep)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

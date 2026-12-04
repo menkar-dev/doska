@@ -1212,3 +1212,23 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .colh .cc, .colh .vt, .yt-lane .tw { min-width: 28px; min-height: 28px; }
   .card-head .csel { width: 24px; height: 24px; }
 }
+
+/* Экран статуса (DOSKA-19) */
+.st-counters{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:12px 0}
+.st-card{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line,#444);border-left:4px solid var(--st,#868e96);border-radius:6px;color:inherit;text-decoration:none;background:var(--panel,transparent)}
+.st-card.marker{border-left-color:#c0362c}
+.st-card:hover{border-color:var(--st,#868e96)}
+.st-n{font-size:28px;font-weight:600;line-height:1.1}
+.st-l{font-weight:500}
+.st-sp{font-size:12px;opacity:.7}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin:12px 0}
+.st-groups{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.st-groups li{display:grid;gap:3px}
+.st-gname{font-weight:500}
+.st-bar{display:block;height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden}
+.st-bar i{display:block;height:100%;background:#2b8a3e}
+.st-scroll{overflow-x:auto}
+.st-matrix th,.st-matrix td{text-align:center;white-space:nowrap}
+.st-matrix tbody th{text-align:left;white-space:normal}
+.st-matrix thead th{border-bottom:2px solid var(--st,transparent)}
+@media (max-width:600px){.st-grid{grid-template-columns:1fr}.st-counters{grid-template-columns:repeat(2,1fr)}}
