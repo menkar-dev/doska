@@ -448,8 +448,8 @@ const jqlFieldNames = "project, status, category, type, label, assignee, priorit
 // обоих бэкендах (dialect.byteOrder). Выражение хранится целиком, а не строкой с разделителем: в нём
 // могут быть и запятая, и пробел (COALESCE(t.project, '')).
 type jqlOrderTerm struct {
-	expr             string
-	text, nullFlag   bool
+	expr           string
+	text, nullFlag bool
 }
 
 func ordNum(e string) []jqlOrderTerm  { return []jqlOrderTerm{{expr: e}} }
