@@ -544,12 +544,13 @@ func jqlStatus(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 		return "", nil, jqlErr(pos, "статус есть у каждой задачи — EMPTY не бывает")
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		keys, _ := stringList(c.q, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ? OR ulower(label) = ulower(?)`, v.s, v.s)
 		// Статуса blocked больше нет (DOSKA-60): старые запросы и сохранённые
-		// фильтры читаются как «есть открытые блокеры», а не падают.
-		if !v.quoted && !v.fn && strings.EqualFold(v.s, "blocked") {
+		// фильтры читаются как «есть открытые блокеры», а не падают — и в кавычках
+		// тоже. Статус с таким именем, заведённый владельцем позже, имеет приоритет.
+		if len(keys) == 0 && !v.fn && strings.EqualFold(v.s, "blocked") {
 			return openBlockerSQL, nil, nil
 		}
-		keys, _ := stringList(c.q, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ? OR ulower(label) = ulower(?)`, v.s, v.s)
 		if len(keys) == 0 {
 			return "", nil, jqlErr(v.pos, "статуса %q нет ни в одном процессе; есть: %s", v.s,
 				listOf(c.q, `SELECT DISTINCT key FROM workflow_statuses ORDER BY key`))
