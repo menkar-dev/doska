@@ -232,6 +232,8 @@ type Store struct {
 	db *sql.DB
 	// d — диалект: расхождения SQLite и Postgres (dialect.go).
 	d dialect
+	// f — Features: возможности, у которых SQL и аргументы разные (dialect.go). Тот же объект, что и d.
+	f Features
 	// mu сериализует запись: проверка цикла и вставка связи должны видеть одно
 	// и то же состояние, а соединение у нас всё равно одно.
 	mu           sync.Mutex
@@ -263,7 +265,7 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 	// Одно соединение: SQLite всё равно пишет по одному, а :memory: в тестах
 	// иначе была бы своей базой на каждое соединение.
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, d: sqliteDialect{}, now: time.Now, archiveAfter: archiveAfter}
+	s := &Store{db: db, d: sqliteDialect{}, f: sqliteDialect{}, now: time.Now, archiveAfter: archiveAfter}
 	if len(schemaBackupDir) > 0 && path != ":memory:" {
 		s.schemaBackupDir = schemaBackupDir[0]
 	}
@@ -1038,7 +1040,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var jq *jqlQuery
 	if strings.TrimSpace(f.JQL) != "" {
 		var err error
-		if jq, err = compileJQL(s.db, f.JQL, s.now()); err != nil {
+		if jq, err = compileJQL(s.db, s.f, f.JQL, s.now()); err != nil {
 			return nil, err
 		}
 		if jq.Where != "" {
@@ -1066,8 +1068,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		args = append(args, strings.ToLower(strings.TrimPrefix(f.Tag, "#")))
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
-		cond := "t.search LIKE ? ESCAPE '\\'"
-		args = append(args, "%"+likeEscape(strings.ToLower(q))+"%")
+		cond, targs := s.f.textMatch("t.search", strings.ToLower(q))
+		args = append(args, targs...)
 		if n, err := strconv.ParseInt(strings.TrimPrefix(q, "#"), 10, 64); err == nil {
 			cond += " OR t.id = ?"
 			args = append(args, n)

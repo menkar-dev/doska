@@ -18,6 +18,7 @@ package main
 // Выбор бэкенда — по DATABASE_URL (main.go): задан — Postgres, пуст — файл SQLite.
 
 import (
+	"context"
 	"database/sql"
 	"strings"
 )
@@ -34,9 +35,31 @@ type dialect interface {
 	noProject(p string) any
 }
 
+// Features — маленький явный шов для возможностей, которые у бэкендов разные не фрагментом, а целиком:
+// другой текст SQL и другие аргументы. Сигнатуры — (sql, args): фрагмент встраивается в общий запрос
+// и пишется с ? (маркера pgNative у него нет; родной $n — только у запроса целиком). Растёт по
+// необходимости, пока в нём то, что уже различается: транзакция записи и условие текстового поиска.
+// Следующие — условие и порядок по кастомному полю (jsonb @> / json_extract), upsert, аналитика.
+// Обе реализации обязаны отвечать одинаково (сверка — DOSKA-130), но не обязаны быть одинаково быстрыми.
+type Features interface {
+	// beginWrite открывает транзакцию записи: писатели идут строго по одному.
+	beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error)
+	// textMatch — условие «col содержит v»; и col (в нижнем регистре), и v приходят в нижнем регистре.
+	textMatch(col, v string) (string, []any)
+}
+
 type sqliteDialect struct{}
 
 func (sqliteDialect) name() string { return "sqlite" }
+
+// Единственное соединение пула плюс s.mu дают порядок записи; отдельной блокировки не нужно.
+func (sqliteDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
+	return db.BeginTx(ctx, nil)
+}
+
+func (sqliteDialect) textMatch(col, v string) (string, []any) {
+	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
+}
 func (sqliteDialect) concatDistinct(expr string) string {
 	return "group_concat(DISTINCT " + expr + ")"
 }
@@ -46,6 +69,11 @@ func (sqliteDialect) noProject(p string) any     { return p }
 type pgDialect struct{}
 
 func (pgDialect) name() string { return "postgres" }
+
+// Подстрока без LIKE: ни экранирования, ни ESCAPE; под pg_trgm (DOSKA-126) заменяется здесь же.
+func (pgDialect) textMatch(col, v string) (string, []any) {
+	return "strpos(" + col + ", ?) > 0", []any{v}
+}
 func (pgDialect) concatDistinct(expr string) string {
 	return "string_agg(DISTINCT " + expr + ", ',')"
 }
