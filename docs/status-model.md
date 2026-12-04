@@ -26,7 +26,6 @@
 | In Progress | `in_progress` | active | доска | агент-разработчик взял задачу и пишет код; WIP ≤ 3 |
 | Code Review | `review` | active | доска | код сдан, идёт или ждёт ревью; WIP ≤ 3 |
 | Testing | `qa` | active | доска | QA: автотесты, регресс, эмулятор; приёмка эпика; WIP ≤ 2 |
-| Blocked | `blocked` | waiting | доска | ждёт другую задачу — всегда со связью `blocked_by` |
 | Waiting for Owner | `waiting_owner` | waiting | доска, «ждут меня» | решение или «да» владельца (только «Стандартный») |
 | Waiting for Device | `waiting_device` | waiting | доска | осталась только проверка на реальном телефоне (только «Стандартный») |
 | Done | `done` | done | доска, затем архив | слито (и выкачено, если это часть задачи), QA пройден |
@@ -49,15 +48,31 @@ Backlog ──планирование спринта──▶ To Do ──ра�
 | Из | Куда можно |
 |---|---|
 | Backlog | To Do, Waiting for Owner, Won't Do |
-| To Do | Backlog, In Progress, Testing (приёмка эпика), Blocked, Waiting for Owner, Won't Do |
-| In Progress | Code Review, To Do (отдал), Testing (задача без кода), Blocked, Waiting for Owner, Waiting for Device, Won't Do |
-| Code Review | To Do (находки), Testing (чисто), Blocked, Waiting for Owner |
-| Testing | Done, To Do (дефект), Blocked, Waiting for Owner, Waiting for Device |
-| Blocked | Backlog, To Do, In Progress, Code Review, Testing, Won't Do |
+| To Do | Backlog, In Progress, Testing (приёмка эпика), Waiting for Owner, Won't Do |
+| In Progress | Code Review, To Do (отдал), Testing (задача без кода), Waiting for Owner, Waiting for Device, Won't Do |
+| Code Review | To Do (находки), Testing (чисто), Waiting for Owner |
+| Testing | Done, To Do (дефект), Waiting for Owner, Waiting for Device |
 | Waiting for Owner | Backlog, To Do, In Progress, Code Review, Testing, Done, Won't Do |
 | Waiting for Device | To Do, Testing, Waiting for Owner, Done, Won't Do |
 | Done | To Do (переоткрыть в спринт), Backlog |
 | Won't Do | Backlog |
+
+## Блокировка — маркер, не статус
+
+Статуса Blocked нет (DOSKA-60, решение владельца 04.12.2026; миграция №25 убрала его из «Стандартного» и «Доски» вместе
+с переходами, а задачи из него отправила в To Do — если они в спринте, иначе в Backlog, с событием в журнале).
+Заблокированная задача стоит в своей колонке (обычно To Do), а на карточке — красная плашка **«Blocked by KEY Title»**
+со ссылкой на блокер; блокеров несколько — первый и «+N». Плашка есть на доске, в бэклоге, планировании, поиске и на
+странице задачи.
+
+- Признак **выводится из связей** `blocked_by`: он горит, пока хоть один блокер не Done / Won't Do; отдельного поля нет.
+  В REST и MCP — `blocked_by_open` (ключи открытых блокеров).
+- Закрылся последний блокер — блокируемой пишется событие «Unblocked: KEY Title is Done» (или Won't Do), исполнитель и
+  наблюдатели получают уведомление, плашка гаснет. **Статус сам не меняется.** Блокер переоткрыли — плашка возвращается.
+- Поиск: `is: blocked` (то же, что `blocked = true`); старое `status = blocked` читается как `is: blocked`.
+  На доске и в бэклоге — фильтр «Blocked». На дашборде счётчик «Blocked» считается по плашке, колонки Blocked нет.
+- Агенту, которого остановила другая задача: `link_tasks type=blocked_by`, статус не менять. Остановка из-за владельца
+  или устройства — по-прежнему статусы Waiting for Owner / Waiting for Device.
 
 Чего нельзя намеренно:
 - **из Backlogа сразу в работу** — сначала задача попадает в спринт;

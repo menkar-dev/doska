@@ -104,7 +104,7 @@ func TestRESTRoundTrip(t *testing.T) {
 		t.Fatalf("связи #2 %+v, открытые блокеры %v", d.Relations, d.OpenBlockers)
 	}
 	last := d.Log[len(d.Log)-1].Text
-	if !strings.Contains(last, "Блокеров не осталось") {
+	if !strings.Contains(last, "Unblocked: ") {
 		t.Fatalf("последнее событие #2: %q", last)
 	}
 	call(t, srv, "DELETE", "/api/tasks/2/links?type=blocked_by&to=1", nil, 200)
@@ -222,7 +222,7 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("list_tasks backlog: %s", txt)
 	}
 	txt, _ = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": 2}}))
-	if !strings.Contains(txt, "Блокеров не осталось") || !strings.Contains(txt, `"blocked_by"`) {
+	if !strings.Contains(txt, "Unblocked: ") || !strings.Contains(txt, `"blocked_by"`) {
 		t.Fatalf("get_task: %s", txt)
 	}
 }

@@ -104,7 +104,7 @@ var seedPlan = map[string]seedItem{
 // statusFromEmoji: если в ячейке несколько значков, побеждает самый «стоящий».
 func statusFromEmoji(cell string) string {
 	for _, m := range []struct{ e, s string }{
-		{"⏸", "blocked"}, {"❓", "waiting_owner"}, {"📱", "waiting_device"},
+		{"⏸", "todo"}, {"❓", "waiting_owner"}, {"📱", "waiting_device"},
 		{"🔄", "in_progress"}, {"📋", "todo"}, {"✅", "done"},
 	} {
 		if strings.Contains(cell, m.e) {

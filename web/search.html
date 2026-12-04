@@ -59,6 +59,7 @@
       <li>Операторы: <code>=</code>, <code>!=</code>, <code>IN (a, b)</code>, <code>NOT IN</code>, <code>~</code> (содержит — для text, title, description), <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code> (даты, приоритет, оценка), <code>IS EMPTY</code>, <code>IS NOT EMPTY</code>.</li>
       <li>Даты: <code>2026-12-01</code>, <code>"2026-12-01 14:00"</code>, <code>-7d</code>, <code>-2w</code>, <code>-3h</code>, <code>now()</code>, <code>startOfDay()</code>, <code>startOfWeek()</code>, <code>startOfMonth()</code>.</li>
       <li>Функции: <code>currentUser()</code> — владелец; <code>openSprints()</code>, <code>futureSprints()</code>, <code>closedSprints()</code>; <code>releasedVersions()</code>, <code>unreleasedVersions()</code>.</li>
+      <li>Признаки: <code>is: blocked</code> — есть открытые блокеры (то же, что <code>blocked = true</code>; прежнее <code>status = blocked</code> читается так же — статуса Blocked больше нет).</li>
       <li>Сортировка: <code>{{.OrderNames}}</code>.</li>
     </ul>
     <p>Примеры:</p>

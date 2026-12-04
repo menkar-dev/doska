@@ -295,6 +295,22 @@ func (p *jqlParser) clause() (string, []any, error) {
 	if ft.kind != jWord && ft.kind != jStr {
 		return "", nil, jqlErr(ft.pos, "ждали поле (%s), а не %s", jqlFieldNames, ft.show())
 	}
+	// is: blocked / is:blocked — у задачи есть открытые блокеры.
+	if low := strings.ToLower(ft.s); low == "is:" || strings.HasPrefix(low, "is:") {
+		val := ft.s[3:]
+		pos := ft.pos
+		if val == "" {
+			n := p.next()
+			if n.kind != jWord && n.kind != jStr {
+				return "", nil, jqlErr(n.pos, "после is: ждали признак (%s), а не %s", jqlFlagNames, n.show())
+			}
+			val, pos = n.s, n.pos
+		}
+		if !strings.EqualFold(val, "blocked") {
+			return "", nil, jqlErr(pos, "признака %q нет: %s", val, jqlFlagNames)
+		}
+		return openBlockerSQL, nil, nil
+	}
 	field, ok := jqlFields[strings.ToLower(ft.s)]
 	if !ok {
 		return "", nil, jqlErr(ft.pos, "поля %q нет: %s", ft.s, jqlFieldNames)
@@ -417,6 +433,9 @@ type jqlFieldFn func(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (s
 
 var jqlFields map[string]jqlFieldFn
 
+// jqlFlagNames — признаки после is:.
+const jqlFlagNames = "is: blocked"
+
 const jqlFieldNames = "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
 	"description, created, updated, resolved, due, key, parent, estimate, blocked"
 
@@ -525,6 +544,11 @@ func jqlStatus(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 		return "", nil, jqlErr(pos, "статус есть у каждой задачи — EMPTY не бывает")
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		// Статуса blocked больше нет (DOSKA-60): старые запросы и сохранённые
+		// фильтры читаются как «есть открытые блокеры», а не падают.
+		if !v.quoted && !v.fn && strings.EqualFold(v.s, "blocked") {
+			return openBlockerSQL, nil, nil
+		}
 		keys, _ := stringList(c.q, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ? OR ulower(label) = ulower(?)`, v.s, v.s)
 		if len(keys) == 0 {
 			return "", nil, jqlErr(v.pos, "статуса %q нет ни в одном процессе; есть: %s", v.s,
@@ -878,7 +902,7 @@ func jqlBlocked(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string
 	if !yes && !no {
 		return "", nil, jqlErr(vals[0].pos, "blocked: true или false, а не %q", vals[0].s)
 	}
-	cond := "(st.category = 'waiting' OR " + openBlockerSQL + ")"
+	cond := openBlockerSQL
 	if yes == (op == "!=") {
 		cond = jqlNot(cond)
 	}

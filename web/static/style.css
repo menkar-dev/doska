@@ -230,6 +230,13 @@ h1 .ti svg { width: 20px; height: 20px; }
 .meta { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
 .blockers { color: var(--bad); font-size: var(--fs-s); margin-top: 4px; font-weight: 600; }
 .blockers a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+/* Маркер «Blocked by KEY Title» (DOSKA-60): красная плашка, ссылка на блокер; «+N» — остальные. */
+.blk { display: inline-block; max-width: 100%; box-sizing: border-box; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 7px; border-radius: 10px; font-size: var(--fs-xs); font-weight: 600; text-decoration: none;
+  color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
+.blk:hover { background: color-mix(in srgb, var(--bad) 20%, transparent); }
+.blk-more { margin-left: 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--bad); }
+.sp-row .t .blk { max-width: 60%; margin-right: 4px; }
 .progress { font-size: var(--fs-xs); color: var(--muted); margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 span.bar { flex: 0 0 64px; height: 6px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line-2); border-radius: 3px; overflow: hidden; display: block; }
 span.bar i { display: block; height: 100%; background: var(--ok); border-radius: 3px; }

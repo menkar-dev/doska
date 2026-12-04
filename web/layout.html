@@ -41,6 +41,10 @@
 </body>
 </html>{{end}}
 
+{{/* Красный маркер «Blocked by KEY Title» (DOSKA-60): первый открытый блокер ссылкой, остальные — «+N». Признак выводится из связей, статуса нет. */}}
+{{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="Blocked by {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}">Blocked by {{$f.Handle}} {{shortTitle $f.Title}}</a>{{if gt (len .) 1}}<span class="blk-more" title="{{sub (len .) 1}} more open blockers">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
+{{define "blocker-mark"}}{{if .BlockerRefs}}<div class="blockers">{{template "blk" .}}</div>{{end}}{{end}}
+
 {{define "badges"}}
 <span class="prio p{{.Priority}}" title="Приоритет">{{.PriorityLabel}}</span>
 {{if or .Spent .Hours}}<span class="sp tm{{if .TimeOver}} over{{end}}" title="Потрачено / оценка, ч">⏲ {{fh .Spent}}{{with .Hours}}/{{hours .}}{{end}} ч</span>{{end}}
@@ -58,7 +62,7 @@
   {{if .Start}}<span class="due" title="Начало">с {{date .Start}}</span>{{end}}
   {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="Срок">до {{date .Due}}</span>{{end}}
 </div>
-{{if .OpenBlockers}}<div class="blockers">заблокирована: {{range $i, $b := .OpenBlockers}}{{if $i}}, {{end}}{{taskRef $b}}{{end}}</div>{{end}}
+{{template "blocker-mark" .}}
 {{with .Subtasks}}<div class="progress" title="Подзадачи: готово / всего; SP готово / всего">
   <span class="bar"><i style="width:{{pct .Done .Total}}%"></i></span>
   {{.Done}}/{{.Total}} · {{.DonePoints}}/{{.Points}} SP{{if .Unestimated}} · {{.Unestimated}} без оценки{{end}}

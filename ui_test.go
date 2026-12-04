@@ -874,7 +874,7 @@ func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
 		tk := u.task("alpha", "Двигаем", map[string]any{"status": "in_progress"})
 		u.login()
 		u.open("/?project=alpha")
-		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "blocked")
+		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "waiting_owner")
 		u.waitToast("Статус изменён", false)
 		// Щелчок мимо: фокус на списке после действия держит автообновление —
 		// это отдельный баг, его стережёт TestBrowserAutoRefreshAfterSelectFocus.
@@ -913,7 +913,7 @@ func TestBrowserAutoRefreshAfterSelectFocus(t *testing.T) {
 		tk := u.task("alpha", "Двигаем", map[string]any{"status": "in_progress"})
 		u.login()
 		u.open("/?project=alpha")
-		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "blocked")
+		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "waiting_owner")
 		u.waitToast("Статус изменён", false)
 		u.wait("перечитано после действия", `!document.querySelector("select[data-status-of]").hasAttribute("aria-busy")`)
 		fresh := u.task("alpha", "Новая от агента", map[string]any{"status": "in_progress"})

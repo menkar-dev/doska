@@ -32,7 +32,7 @@
       <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="Select {{$t.Handle}} {{$t.Title}}">
       <span class="grip" aria-hidden="true" title="Drag to the sprint, or onto another row to re-rank">⋮⋮</span>
       {{template "tid" $t}}
-      <span class="t" title="{{$t.Title}}">{{$t.Title}}</span>
+      <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
       <span class="prio p{{$t.Priority}}" title="Priority">{{$t.PriorityLabel}}</span>
       {{if $t.Points}}<span class="sp" title="Story points">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="No estimate">no est.</span>{{end}}
@@ -60,7 +60,7 @@
     <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}"{{if not .NoLeave}} draggable="true"{{end}}>
       <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="Select {{$t.Handle}} {{$t.Title}}"{{if .NoLeave}} disabled{{end}}>
       {{template "tid" $t}}
-      <span class="t" title="{{$t.Title}}">{{$t.Title}}</span>
+      <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
       {{template "status-pill" $t}}
       {{if $t.Assignee}}<span class="yt-ava{{if isAgent $t.Assignee}} agent{{end}}" title="{{$t.Assignee}}{{if isAgent $t.Assignee}} (agent){{end}}">{{initials $t.Assignee}}</span>{{else}}<span class="yt-ava" title="Unassigned">–</span>{{end}}

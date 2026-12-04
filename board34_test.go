@@ -46,7 +46,7 @@ func TestQueueFlagOnlyForActive(t *testing.T) {
 	wf, _ := s.WorkflowOf(ctx, "infra")
 	in := WorkflowInput{Name: wf.Name, Statuses: append([]WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
-		if in.Statuses[i].Key == "blocked" {
+		if in.Statuses[i].Key == "waiting_owner" {
 			in.Statuses[i].Queue = true
 		}
 	}
@@ -80,7 +80,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	r1 := mk(t, s, "готова 1", in, who(owner), withStatus("ready"), rel)
 	mk(t, s, "готова 2", in, withStatus("ready"), rel)
 	w := mk(t, s, "в работе", in, who(owner), withStatus("in_progress"), rel)
-	mk(t, s, "ждёт", in, who(owner), withStatus("blocked"))
+	mk(t, s, "ждёт", in, who(owner), withStatus("waiting_owner"))
 	mk(t, s, "бэклог", in, who(owner))
 
 	if tk, _ := s.Get(ctx, r1); !tk.Queue || tk.Category != "active" {
