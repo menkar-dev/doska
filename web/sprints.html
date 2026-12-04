@@ -17,7 +17,8 @@
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> показать архивные проекты</label>
     <noscript><button>Показать</button></noscript>
   </form>
-  {{with .Active}}<a class="backlog-link" href="/?sprint=active">Доска спринта →</a>{{end}}
+  <a class="backlog-link" href="/sprints/plan" title="Backlog and sprint side by side (g n)">Sprint planning →</a>
+  {{with .Active}}<a href="/?sprint=active">Доска спринта →</a>{{end}}
 </section>
 
 {{$ro := false}}

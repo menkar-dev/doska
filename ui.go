@@ -22,6 +22,7 @@ var funcs = template.FuncMap{
 	"catLabel":  categoryLabel,
 	"typeLabel": typeLabel,
 	"neg":       func(n int) int { return -n },
+	"sub":       func(a, b int) int { return a - b },
 	"fh":        func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
 	"dur":       fmtHours,
 	"mins":      fmtMinutes,
@@ -40,6 +41,8 @@ var funcs = template.FuncMap{
 	},
 	"md":      renderMarkdown,
 	"taskURL": taskURL,
+	"shortDate": shortDate,
+	"initials":  initials,
 	"fsize":  humanSize,
 	"f1":     func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) },
 	"relbar": relBarSVG,
@@ -112,7 +115,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox, activity, roadmap *template.Template
+	board, backlog, task, settings, releases, sprints, search, reports, dashboard, inbox, activity, roadmap, plan *template.Template
 }
 
 // taskURL — адрес задачи для шаблонов: *Task, Ref или номер с необязательным ключом.
@@ -195,6 +198,9 @@ func loadPages(st *Store) (*pages, error) {
 	if p.sprints, err = one("sprints.html"); err != nil {
 		return nil, err
 	}
+	if p.plan, err = one("sprint_plan.html"); err != nil {
+		return nil, err
+	}
 	if p.search, err = one("search.html"); err != nil {
 		return nil, err
 	}
@@ -226,6 +232,7 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /settings", a.pageSettings)
 	mux.HandleFunc("GET /releases", a.pageReleases)
 	mux.HandleFunc("GET /sprints", a.pageSprints)
+	mux.HandleFunc("GET /sprints/plan", a.pagePlan)
 	mux.HandleFunc("GET /search", a.pageSearch)
 	mux.HandleFunc("GET /reports", a.pageReports)
 	mux.HandleFunc("GET /dashboard", a.pageDashboard)
