@@ -164,6 +164,8 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	scope := statusScope(project, label)
 
 	// Статусы процессов проектов, из которых пришли задачи, — в порядке процесса.
+	// Один ключ в двух процессах сливается в запись первого (подпись и категория
+	// первого, флаг «ждёт владельца» — если он есть хоть у одного).
 	type stInfo struct {
 		StatusCounter
 		queue, waitsOwner bool
@@ -173,7 +175,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	var keys []string
 	rows, err := s.db.QueryContext(ctx, `SELECT ws.key, ws.label, ws.color, ws.category, ws.queue, ws.waits_owner
 		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id
-		WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE archived_at IS NULL AND (?1 = '' OR key = ?1))
+		WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE (?1 = '' AND archived_at IS NULL) OR key = ?1)
 		ORDER BY w.id, ws.pos`, project)
 	if err != nil {
 		return nil, err
@@ -206,38 +208,43 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Задача со статусом вне собранных процессов (без проекта, проект в архиве
+	// без ?project=) не пропадает: запись заводим из самой задачи.
+	for _, t := range tasks {
+		if infos[t.Status] != nil {
+			continue
+		}
+		in := stInfo{queue: t.Queue}
+		in.Key, in.Label, in.Category, in.Color = t.Status, t.StatusLabel, t.Category, t.StatusColor
+		if in.Label == "" {
+			in.Label = t.Status
+		}
+		cat := in.Category
+		if cat == "active" && in.queue {
+			cat = queueCat
+		}
+		in.order = statusCatRank[cat]*1000 + len(keys)
+		in.Href = statusSearch("status = " + quoteJQL(in.Label) + scope)
+		if in.Category == "done" {
+			z := 0
+			in.N7, in.SP7 = &z, ptrCount(0)
+		}
+		c := in
+		infos[in.Key] = &c
+		keys = append(keys, in.Key)
+	}
 	sort.SliceStable(keys, func(i, j int) bool { return infos[keys[i]].order < infos[keys[j]].order })
 
-	owner7 := map[int64]bool{} // ждут владельца
-	orows, err := s.db.QueryContext(ctx, `SELECT t.id FROM tasks t JOIN task_state st ON st.task_id = t.id
-		JOIN workflow_statuses ws ON ws.workflow_id = st.workflow_id AND ws.key = t.status WHERE ws.waits_owner = 1`)
-	if err != nil {
-		return nil, err
-	}
-	for orows.Next() {
-		var id int64
-		if err := orows.Scan(&id); err != nil {
-			orows.Close()
-			return nil, err
-		}
-		owner7[id] = true
-	}
-	orows.Close()
-
 	since := now.AddDate(0, 0, -statusDays)
-	blocked := StatusCounter{Key: "blocked", Label: "Blocked", Marker: true, Href: statusSearch("is: blocked" + scope)}
+	blocked := StatusCounter{Key: "blocked", Label: "Blocked", Marker: true, Href: statusSearch(blockedJQL + scope)}
 	pts := func(t *Task) int {
 		if t.Points != nil {
 			return *t.Points
 		}
 		return 0
 	}
-	isOpen := func(t *Task) bool { return t.Category != "done" && t.Category != "cancelled" }
 	for _, t := range tasks {
 		in := infos[t.Status]
-		if in == nil { // статус процесса, которого нет среди проектов выборки — не теряем задачу
-			continue
-		}
 		in.N++
 		in.SP += pts(t)
 		if t.Category == "done" && in.N7 != nil {
@@ -246,7 +253,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 				*in.SP7 += pts(t)
 			}
 		}
-		if isOpen(t) && len(t.BlockedByOpen) > 0 {
+		if isBlockedOpen(t) {
 			blocked.N++
 			blocked.SP += pts(t)
 		}
@@ -279,24 +286,55 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	}
 
 	// Эпики: прямые дети; всё остальное — «No epic».
+	// Эпики-родители грузим отдельно: фильтр по метке или проекту их из выборки
+	// убирает, а дети без своего эпика ушли бы в «No epic».
 	epicOf := map[int64]*Task{}
+	var need []int64
 	for _, t := range tasks {
 		if t.Type == "epic" {
 			epicOf[t.ID] = t
 		}
 	}
-	childOf := func(t *Task) *Task {
-		if t.Type == "epic" {
-			return nil
+	for _, t := range tasks {
+		if t.Type != "epic" && t.Parent != 0 && epicOf[t.Parent] == nil {
+			need = append(need, t.Parent)
+			epicOf[t.Parent] = nil
 		}
-		return epicOf[t.Parent]
+	}
+	if len(need) > 0 {
+		ps, err := s.List(ctx, Filter{IDs: need})
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range ps {
+			if p.Type == "epic" {
+				epicOf[p.ID] = p
+			}
+		}
+	}
+	// epicGroup — в какой строке «по эпикам» и матрицы стоит задача: ключ строки,
+	// эпик (nil — «No epic») и учитывать ли её. «No epic» — задачи без родителя:
+	// ссылка `parent IS EMPTY AND type != epic` находит ровно их. Подзадачи
+	// историй (родитель не эпик) считаются в своей истории и сюда не попадают.
+	epicGroup := func(t *Task) (string, *Task, bool) {
+		if t.Type == "epic" {
+			return "", nil, false
+		}
+		if e := epicOf[t.Parent]; e != nil {
+			return "e" + strconv.FormatInt(e.ID, 10), e, true
+		}
+		if t.Parent != 0 {
+			return "", nil, false
+		}
+		return "none", nil, true
 	}
 	rep.Epics = statusGroups(tasks, func(t *Task) (string, string, string, string, bool) {
-		if t.Type == "epic" {
-			return "", "", "", "", false // сам эпик — не его ребёнок
+		key, e, ok := epicGroup(t)
+		if !ok {
+			return "", "", "", "", false
 		}
-		if e := childOf(t); e != nil {
-			return "e" + strconv.FormatInt(e.ID, 10), e.Title, "", statusSearch("parent = " + quoteJQL(e.Handle()) + scope), true
+		if e != nil {
+			return key, e.Title, "", statusSearch("parent = " + quoteJQL(e.Handle()) + scope), true
 		}
 		return "none", "No epic", "", statusSearch("parent IS EMPTY AND type != epic" + scope), true
 	}, func(g *StatusGroup) {
@@ -315,12 +353,13 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	rowHandle := map[string]string{}
 	var rowOrder []string
 	for _, t := range tasks {
-		if t.Type == "epic" {
+		key, e, ok := epicGroup(t)
+		if !ok {
 			continue
 		}
-		key, name, handle := "none", "No epic", ""
-		if e := childOf(t); e != nil {
-			key, name, handle = "e"+strconv.FormatInt(e.ID, 10), e.Title, e.Handle()
+		name, handle := "No epic", ""
+		if e != nil {
+			name, handle = e.Title, e.Handle()
 		}
 		if cells[key] == nil {
 			cells[key] = map[string]int{}
@@ -341,7 +380,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		if (a == "none") != (b == "none") {
 			return b == "none"
 		}
-		return rowHandle[a] < rowHandle[b]
+		return epicLess(a, rowHandle[a], b, rowHandle[b])
 	})
 	rep.Matrix.Rows = []MatrixRow{}
 	for _, rk := range rowOrder {
@@ -362,19 +401,43 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		rep.Matrix.Rows = append(rep.Matrix.Rows, row)
 	}
 
-	// Списки.
-	lowLabel := func(t *Task) string { return strings.ToLower(t.StatusLabel) }
-	isReview := func(t *Task) bool { return t.Category == "active" && strings.Contains(lowLabel(t), "review") }
+	// Списки. Условие каждого — по ключам статусов, и ссылка строится из тех же
+	// ключей: число в заголовке совпадает с выдачей поиска.
+	var ownerKeys, progressKeys []string
+	isOwner := map[string]bool{}
+	for _, k := range keys {
+		in := infos[k]
+		switch {
+		case in.waitsOwner && in.Category == "waiting":
+			isOwner[k] = true
+			ownerKeys = append(ownerKeys, k)
+		case in.Category == "active" && !in.queue && k != reviewKey:
+			progressKeys = append(progressKeys, k)
+		}
+	}
+	isReview := func(t *Task) bool { return t.Category == "active" && t.Status == reviewKey }
+	deviceJQL := "category = waiting"
+	if len(ownerKeys) > 0 {
+		deviceJQL += " AND status NOT IN " + jqlKeyList(ownerKeys)
+	}
+	listJQL := func(keys []string, extra string) string {
+		if len(keys) == 0 {
+			return ""
+		}
+		return "status IN " + jqlKeyList(keys) + extra
+	}
 	specs := []struct {
 		key, title string
 		in         func(*Task) bool
 		jql        string
 	}{
-		{"owner", "Waiting for owner", func(t *Task) bool { return owner7[t.ID] && t.Category == "waiting" }, ""},
-		{"device", "Waiting for device", func(t *Task) bool { return t.Category == "waiting" && !owner7[t.ID] }, "category = waiting"},
-		{"review", "In review", isReview, ""},
-		{"blocked", "Blocked", func(t *Task) bool { return isOpen(t) && len(t.BlockedByOpen) > 0 }, "is: blocked"},
-		{"progress", "In progress", func(t *Task) bool { return t.Category == "active" && !t.Queue && !isReview(t) }, ""},
+		{"owner", "Waiting for owner", func(t *Task) bool { return isOwner[t.Status] && t.Category == "waiting" },
+			listJQL(ownerKeys, " AND category = waiting")},
+		{"device", "Waiting for device", func(t *Task) bool { return t.Category == "waiting" && !isOwner[t.Status] }, deviceJQL},
+		{"review", "In review", isReview, "category = active AND status = " + quoteJQL(reviewKey)},
+		{"blocked", "Blocked", isBlockedOpen, blockedJQL},
+		{"progress", "In progress", func(t *Task) bool { return t.Category == "active" && !isReview(t) && !infos[t.Status].queue },
+			listJQL(progressKeys, " AND category = active")},
 	}
 	var shown []*Task
 	picked := make([][]*Task, len(specs))
@@ -412,19 +475,42 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		if len(l.Rows) > statusListMax {
 			l.Rows = l.Rows[:statusListMax]
 		}
-		switch sp.key {
-		case "owner", "review", "progress":
-			if len(picked[i]) > 0 {
-				l.Href = statusSearch("status = " + quoteJQL(picked[i][0].StatusLabel) + scope)
-			}
-		default:
-			if sp.jql != "" {
-				l.Href = statusSearch(sp.jql + scope)
-			}
+		if sp.jql != "" {
+			l.Href = statusSearch(sp.jql + scope)
 		}
 		rep.Lists = append(rep.Lists, l)
 	}
 	return rep, nil
+}
+
+// reviewKey — ключ статуса «на ревью»; подпись («Ревью», «CR») ничего не решает.
+const reviewKey = "review"
+
+// blockedJQL — условие «Blocked» экрана: открытая задача с открытым блокером
+// (`is: blocked` сам находит и закрытые, у которых блокер ещё открыт).
+const blockedJQL = "is: blocked AND category NOT IN (done, cancelled)"
+
+func isBlockedOpen(t *Task) bool {
+	return t.Category != "done" && t.Category != "cancelled" && len(t.BlockedByOpen) > 0
+}
+
+func jqlKeyList(keys []string) string {
+	q := make([]string, len(keys))
+	for i, k := range keys {
+		q[i] = quoteJQL(k)
+	}
+	return "(" + strings.Join(q, ", ") + ")"
+}
+
+// epicLess — эпики по номеру задачи, а не по строке («DOSKA-18» раньше «DOSKA-100»);
+// ключ строки группы — «e<id>», «none» (без эпика) идёт в конце.
+func epicLess(ka, ha, kb, hb string) bool {
+	ia, ea := strconv.ParseInt(strings.TrimPrefix(ka, "e"), 10, 64)
+	ib, eb := strconv.ParseInt(strings.TrimPrefix(kb, "e"), 10, 64)
+	if ea == nil && eb == nil && ka != "none" && kb != "none" && ia != ib {
+		return ia < ib
+	}
+	return ha < hb
 }
 
 func scopeNoProject(label string) string {
@@ -444,6 +530,9 @@ func filterGroups(gs []StatusGroup, keep func(StatusGroup) bool) []StatusGroup {
 	return out
 }
 
+// Формы события смены статуса: «Статус: A → B» (store.go), «Спринт: …, Статус: A → B»
+// (store.go, sprints.go) и «Статус «A» → «B»…» (правка процесса, миграции).
+
 // statusSince — когда задачи в последний раз сменили статус: по журналу событий.
 func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, error) {
 	out := map[int64]string{}
@@ -460,7 +549,7 @@ func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, 
 			ph = append(ph, "?")
 		}
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND text LIKE 'Статус «%'
+	rows, err := s.db.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE '%, Статус: %' OR text LIKE 'Статус «%')
 		AND task_id IN (`+strings.Join(ph, ",")+`) GROUP BY task_id`, args...)
 	if err != nil {
 		return nil, err
@@ -537,7 +626,7 @@ func statusGroups(tasks []*Task, of func(*Task) (key, name, color, href string, 
 			return b.Key == "none" || b.Key == ""
 		}
 		if a.Handle != b.Handle {
-			return a.Handle < b.Handle
+			return epicLess(a.Key, a.Handle, b.Key, b.Handle)
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
