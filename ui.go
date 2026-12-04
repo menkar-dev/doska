@@ -727,12 +727,8 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, err)
 		return
 	}
-	// В интерфейсе журнал — свежим сверху, рядом с полем комментария; API отдаёт по порядку.
-	for i, j := 0, len(d.Log)-1; i < j; i, j = i+1, j-1 {
-		d.Log[i], d.Log[j] = d.Log[j], d.Log[i]
-	}
-	assignees, _ := a.store.Assignees(r.Context())
 	c := a.common(r, "task", d.Handle()+" "+d.Title)
+	c.Scripts = []string{"/static/issue.js"}
 	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).
 	open, _ := a.store.Projects(r.Context(), false)
 	c.Projects = open
@@ -747,28 +743,12 @@ func (a *app) pageTask(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	// Релизы — невыпущенные версии проекта задачи плюс её текущая.
-	var versions []*Version
-	if d.Project != "" {
-		all, _ := a.store.Versions(r.Context(), d.Project, true)
-		for _, v := range all {
-			if v.Status == "unreleased" || (d.FixVersionID != nil && v.ID == *d.FixVersionID) {
-				versions = append(versions, v)
-			}
-		}
+	page := a.issueData(r.Context(), c, d)
+	// В интерфейсе журнал — свежим сверху, рядом с полем комментария; API отдаёт по порядку.
+	for i, j := 0, len(d.Log)-1; i < j; i, j = i+1, j-1 {
+		d.Log[i], d.Log[j] = d.Log[j], d.Log[i]
 	}
-	var sprints []*Sprint
-	if d.Project != "" {
-		sprints, _ = a.store.Sprints(r.Context(), d.Project, false)
-	}
-	a.render(w, a.pages.task, struct {
-		common
-		T            *TaskDetail
-		Assignees    []string
-		TaskVersions []*Version
-		TaskSprints  []*Sprint
-		AttachMax    string
-	}{c, d, assignees, versions, sprints, a.attachMax()})
+	a.render(w, a.pages.task, page)
 }
 
 // attachMax — предел файла для подсказки на странице задачи.

@@ -169,7 +169,7 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 	if len(ws.Watchers) != 2 || ws.Watchers[0].Who != owner || ws.Watchers[1].Who != "claude-a" { // создатель следит сам
 		t.Fatalf("наблюдатели: %+v", ws)
 	}
-	if !strings.Contains(string(call(t, srv, "GET", fmt.Sprintf("/t/%d", task.ID), nil, 200)), "Не следить") {
+	if !strings.Contains(string(call(t, srv, "GET", fmt.Sprintf("/t/%d", task.ID), nil, 200)), "Unwatch") {
 		t.Fatal("кнопка «Не следить»")
 	}
 	call(t, srv, "POST", "/api/notifications/read", map[string]any{"author": owner}, 400)

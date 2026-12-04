@@ -1,170 +1,260 @@
-{{define "rel"}}
-{{range .List}}
-<li class="rel">
-  {{template "tid" .}} {{template "status-pill" .}}
-  <span class="rel-title">{{.Title}}</span>{{if .Points}} <span class="sp">{{pts .Points}} SP</span>{{end}}
-  {{if not $.RO}}<button class="x" data-unlink="{{$.Type}}" data-to="{{.ID}}" title="Снять связь" aria-label="Снять связь с {{.Handle}}">×</button>{{end}}
-</li>
-{{end}}
-{{end}}
+{{/* Строка связи: вид, задача, статус и «×». */}}
+{{define "link-row"}}<li class="rel">
+  <span class="kind">{{.Kind}}</span>{{template "tid" .R}}<span class="t">{{.R.Title}}</span>
+  {{if .R.Points}}<span class="sp">{{pts .R.Points}} SP</span>{{end}}{{template "status-pill" .R}}
+  {{if not .RO}}<button type="button" class="x" data-unlink="{{.Type}}" data-to="{{.R.ID}}" title="Remove link" aria-label="Remove link to {{.R.Handle}}">×</button>{{end}}
+</li>{{end}}
+
+{{/* Пункт выбора: значение и отметка текущего. */}}
+{{define "opt-mark"}}{{if .}} aria-selected="true"{{end}}{{end}}
 
 {{define "main"}}
-{{$t := .T}}
-<article class="task" data-task="{{$t.ID}}">
-  {{if $t.ProjectArchived}}<p class="banner">Проект «{{$t.ProjectName}}» в архиве: задача только для чтения, комментировать можно. Вернуть проект — на странице <a href="/settings">«Проекты и процессы»</a>.</p>{{end}}
-  <p class="crumbs"><a href="{{if eq $t.Category "backlog"}}/backlog{{else}}/{{end}}">← {{if eq $t.Category "backlog"}}бэклог{{else}}доска{{end}}</a>
-    {{with $t.Relations.Parent}} · {{if eq .Type "epic"}}эпик{{else}}родитель{{end}} {{template "tid" .}} {{.Title}}{{end}}</p>
-  <h1>{{template "type-icon" $t.Type}} <span class="tid" title="#{{$t.ID}}">{{$t.Handle}}</span> {{$t.Title}}</h1>
-  <div class="card-head big">
-    {{template "status-pill" $t.Task}}
-    {{if $t.ProjectArchived}}<span class="chip">{{$t.PriorityLabel}}</span>{{else}}<select class="chip" data-priority-of="{{$t.ID}}" aria-label="Приоритет" title="Приоритет">{{range $p := (list "P0" "P1" "P2" "P3")}}<option {{if eq $p $t.PriorityLabel}}selected{{end}}>{{$p}}</option>{{end}}</select>{{end}}
-    {{template "sprint-pick" (pick $t.Task $.Quick true)}}
-    {{template "badges" $t.Task}}
-    {{if $t.Value}}<span class="val">ценность {{pts $t.Value}}</span>{{end}}
-    {{if $t.Score}}<span class="score">score {{score $t.Score}}</span>{{end}}
-  </div>
-  {{template "meta" $t.Task}}
+{{$t := .T}}{{$ro := $t.ProjectArchived}}
+<article class="task yt-issue" data-task="{{$t.ID}}" data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
+  {{if $ro}}<p class="banner yt-banner">Project «{{$t.ProjectName}}» is archived: the issue is read-only, comments are allowed. Restore the project on <a href="/settings">Projects</a>.</p>{{end}}
 
-  {{if not $t.ProjectArchived}}<div class="status-buttons" role="group" aria-label="Статус">
-    <button class="current" aria-pressed="true" disabled {{with $t.StatusColor}}style="--st:{{.}}"{{end}}>{{$t.StatusLabel}}</button>
-    {{range $t.Allowed}}<button data-set-status="{{.Key}}" data-category="{{.Category}}" {{with .Color}}style="--st:{{.}}"{{end}} title="{{catLabel .Category}}">→ {{.Label}}</button>{{else}}<span class="muted small">из этого статуса процесс никуда не ведёт</span>{{end}}
-  </div>{{end}}
+  <header class="yt-ihead">
+    <nav class="yt-crumbs" aria-label="Breadcrumb">
+      {{if $t.Project}}<a href="/?project={{$t.Project}}">{{$t.ProjectName}}</a>{{else}}<span>No project</span>{{end}}
+      {{with $t.Relations.Parent}}<span class="sep" aria-hidden="true">›</span>{{template "tid" .}}{{end}}
+      <span class="sep" aria-hidden="true">›</span>{{template "type-icon" $t.Type}}<span class="tid cur" title="#{{$t.ID}}">{{$t.Handle}}</span>
+      <span class="yt-tools">{{template "sprint-pick" (pick $t.Task $.Quick false)}}
+        {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}
+        <button type="button" class="yt-btn{{if $me}} on{{end}}" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" aria-pressed="{{if $me}}true{{else}}false{{end}}" title="Watchers are notified of every comment and change (w)">{{if $me}}Watching{{else}}Watch{{end}}</button>
+      </span>
+    </nav>
+    <h1 class="yt-summary">{{$t.Title}}</h1>
+    <div class="yt-created">{{with .Reporter}}Created by {{.}} {{whenEn $.ReporterAt}} · {{end}}updated {{agoEn $t.UpdatedAt}}{{with .LastAuthor}} by {{.}}{{end}}{{if $t.DoneAt}} · resolved {{whenEn $t.DoneAt}}{{end}}</div>
+    {{if $t.OpenBlockers}}<p class="blockers">Blocked by {{range $i, $b := $t.OpenBlockers}}{{if $i}}, {{end}}<a href="/t/{{$b}}">#{{$b}}</a>{{end}}</p>{{end}}
+  </header>
 
-  <div class="task-grid">
-  <div class="task-main">
-  <section class="desc">
-    {{if $t.Description}}{{md $t.Description}}{{else}}<p class="muted">Описания нет.</p>{{end}}
-  </section>
+  <aside class="yt-fields" aria-label="Fields">
+    {{template "fields" .}}
+  </aside>
 
-  {{if $t.Refs}}<section class="refs"><h3>Ссылки</h3>{{md $t.Refs}}</section>{{end}}
+  <div class="yt-body">
+    <section class="yt-desc-wrap" aria-label="Description">
+      <div class="yt-desc md">{{if $t.Description}}{{md $t.Description}}{{else}}<p class="muted yt-empty">No description.</p>{{end}}</div>
+    </section>
 
-  <section class="links">
-    <h3>Связи</h3>
-    {{with $t.Relations}}
-      {{if .BlockedBy}}<h4>Заблокирована задачами</h4><ul>{{template "rel" (dict "List" .BlockedBy "Type" "blocked_by" "RO" $t.ProjectArchived)}}</ul>{{end}}
-      {{if .Blocks}}<h4>Блокирует</h4><ul>{{template "rel" (dict "List" .Blocks "Type" "blocks" "RO" $t.ProjectArchived)}}</ul>{{end}}
-      {{if .Parent}}<h4>{{if eq .Parent.Type "epic"}}Эпик{{else}}Родитель{{end}}</h4><ul>{{template "rel" (dict "List" (list .Parent) "Type" "subtask_of" "RO" $t.ProjectArchived)}}</ul>{{end}}
-      {{if .Subtasks}}<h4>Подзадачи {{with $t.Subtasks}}<small>{{.Done}}/{{.Total}} готово · {{.DonePoints}}/{{.Points}} SP{{if .Unestimated}} · {{.Unestimated}} без оценки{{end}}</small>{{end}}</h4>
-        <ul>{{template "rel" (dict "List" .Subtasks "Type" "parent_of" "RO" $t.ProjectArchived)}}</ul>{{end}}
-      {{if .RelatesTo}}<h4>Связана с</h4><ul>{{template "rel" (dict "List" .RelatesTo "Type" "relates_to" "RO" $t.ProjectArchived)}}</ul>{{end}}
-      {{if .Duplicates}}<h4>Дублирует</h4><ul>{{template "rel" (dict "List" .Duplicates "Type" "duplicates" "RO" $t.ProjectArchived)}}</ul>{{end}}
-      {{if .DuplicatedBy}}<h4>Дублируется задачами</h4><ul>{{template "rel" (dict "List" .DuplicatedBy "Type" "duplicated_by" "RO" $t.ProjectArchived)}}</ul>{{end}}
-    {{end}}
-    {{if not $t.ProjectArchived}}<form data-form="link" class="inline-form">
-      <span>Эта задача</span>
-      <select name="type" aria-label="Тип связи">{{range .LinkTypes}}<option value="{{.Type}}">{{.Label}}</option>{{end}}</select>
-      <input name="to" placeholder="#номер или ключ" required aria-label="Номер или ключ задачи" size="10">
-      <button>Связать</button>
-    </form>
-    <details class="sub-create">
-      <summary>+ {{if eq $t.Type "epic"}}задача в эпик{{else}}подзадача{{end}}</summary>
-      <form data-form="create" data-parent="{{$t.ID}}" class="quick-form">
-        <select name="type" aria-label="Тип">{{range .Types}}{{if or (and (eq $t.Type "epic") (ne .Key "epic") (ne .Key "subtask")) (and (ne $t.Type "epic") (eq .Key "subtask"))}}<option value="{{.Key}}">{{.Label}}</option>{{end}}{{end}}</select>
-        <input name="title" required placeholder="Заголовок" autocomplete="off">
-        <input type="hidden" name="project" value="{{$t.Project}}">
-        <input name="tags" list="labels" placeholder="метки">
-        <select name="priority" aria-label="Приоритет"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-        <select name="estimate" aria-label="Оценка"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
-        <button>Создать</button>
+    {{if $t.Refs}}<section class="yt-block yt-refs-wrap"><h3>References</h3><div class="yt-refs md">{{md $t.Refs}}</div></section>{{end}}
+
+    {{if not $ro}}<details class="edit">
+      <summary>Edit summary, description, references</summary>
+      <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}">
+        <label class="wide">Summary <input name="title" value="{{$t.Title}}" required></label>
+        <label class="wide">Description (Markdown) <textarea name="description" rows="8">{{$t.Description}}</textarea></label>
+        <label class="wide">References: branches, commits, doc paths <textarea name="refs" rows="3">{{$t.Refs}}</textarea></label>
+        <div class="wide"><button>Save</button></div>
       </form>
     </details>{{end}}
-  </section>
 
+    {{with $t.Relations}}
+    <section class="yt-block" aria-label="Links">
+      <h3>Links <span>{{$.LinkCount}}</span></h3>
+      {{if $.LinkCount}}<ul class="yt-links">
+        {{with .Parent}}{{template "link-row" (dict "R" . "Kind" (print (or (and (eq .Type "epic") "epic") "parent")) "Type" "subtask_of" "RO" $ro)}}{{end}}
+        {{range .BlockedBy}}{{template "link-row" (dict "R" . "Kind" "blocked by" "Type" "blocked_by" "RO" $ro)}}{{end}}
+        {{range .Blocks}}{{template "link-row" (dict "R" . "Kind" "blocks" "Type" "blocks" "RO" $ro)}}{{end}}
+        {{range .RelatesTo}}{{template "link-row" (dict "R" . "Kind" "relates to" "Type" "relates_to" "RO" $ro)}}{{end}}
+        {{range .Duplicates}}{{template "link-row" (dict "R" . "Kind" "duplicates" "Type" "duplicates" "RO" $ro)}}{{end}}
+        {{range .DuplicatedBy}}{{template "link-row" (dict "R" . "Kind" "duplicated by" "Type" "duplicated_by" "RO" $ro)}}{{end}}
+      </ul>{{end}}
+      {{if not $ro}}<details class="yt-add">
+        <summary>+ Add link</summary>
+        <form data-form="link" class="inline-form">
+          <span>This issue</span>
+          <select name="type" aria-label="Link type">
+            <option value="blocks">blocks</option><option value="blocked_by">is blocked by</option><option value="relates_to">relates to</option>
+            <option value="subtask_of">is a subtask of</option><option value="parent_of">is the parent of</option>
+            <option value="duplicates">duplicates</option><option value="duplicated_by">is duplicated by</option>
+          </select>
+          <input name="to" placeholder="Key or #number" required aria-label="Issue key or number" size="12">
+          <button>Link</button>
+        </form>
+      </details>{{end}}
+    </section>
 
+    <section class="yt-block" aria-label="{{if eq $t.Type "epic"}}Issues in epic{{else}}Subtasks{{end}}">
+      <h3>{{if eq $t.Type "epic"}}Issues in epic{{else}}Subtasks{{end}} <span>{{len .Subtasks}}</span>
+        {{with $t.Subtasks}}<span class="yt-prog" title="Done / total; SP done / total">
+          <span class="bar"><i style="width:{{pct .Done .Total}}%"></i></span>{{.Done}}/{{.Total}} done · {{.DonePoints}}/{{.Points}} SP{{if .Unestimated}} · {{.Unestimated}} unestimated{{end}}</span>{{end}}
+      </h3>
+      {{if .Subtasks}}<ul class="yt-links yt-subs">
+        {{range .Subtasks}}{{template "link-row" (dict "R" . "Kind" "" "Type" "parent_of" "RO" $ro)}}{{end}}
+      </ul>{{end}}
+      {{if and (not $ro) (ne $t.Type "subtask")}}<details class="yt-add">
+        <summary>+ {{if eq $t.Type "epic"}}Add issue to epic{{else}}Add subtask{{end}}</summary>
+        <form data-form="create" data-parent="{{$t.ID}}" class="quick-form">
+          <select name="type" aria-label="Type">{{range $.Types}}{{if or (and (eq $t.Type "epic") (ne .Key "epic") (ne .Key "subtask")) (and (ne $t.Type "epic") (eq .Key "subtask"))}}<option value="{{.Key}}">{{typeEn .Key}}</option>{{end}}{{end}}</select>
+          <input name="title" required placeholder="Summary" autocomplete="off" aria-label="Summary">
+          <input type="hidden" name="project" value="{{$t.Project}}">
+          <input name="tags" list="labels" placeholder="labels" aria-label="Labels">
+          <select name="priority" aria-label="Priority"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
+          <select name="estimate" aria-label="Estimation"><option value="">SP?</option>{{range $.PointScale}}<option>{{.}}</option>{{end}}</select>
+          <button>Create</button>
+        </form>
+      </details>{{end}}
+    </section>
+    {{end}}
 
-  {{if not $t.ProjectArchived}}<details class="edit">
-    <summary>Редактировать поля</summary>
-    <form data-form="edit" class="grid-form" data-updated="{{$t.UpdatedAt}}" data-status="{{$t.Status}}" data-category="{{$t.Category}}">
-      <label class="wide">Заголовок <input name="title" value="{{$t.Title}}" required></label>
-      <label>Тип <select name="type">{{range .Types}}<option value="{{.Key}}" {{if eq .Key $t.Type}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-      <label class="wide">Описание (markdown) <textarea name="description" rows="8">{{$t.Description}}</textarea></label>
-      <label>Проект <select name="project"><option value="" {{if not $t.Project}}selected{{end}}>без проекта</option>{{range .Projects}}<option value="{{.Key}}" {{if eq .Key $t.Project}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-      <label data-status-map hidden>Статус в процессе «<span data-wf-name></span>» <select name="status"></select></label>
-      <label>Релиз <select name="fix_version"><option value="" {{if not $t.FixVersionID}}selected{{end}}>— нет —</option>{{range .TaskVersions}}{{$cur := and $t.FixVersionID (eq .ID (deref $t.FixVersionID))}}<option value="{{.ID}}" {{if $cur}}selected{{else if eq .Status "released"}}disabled{{end}}>{{.Name}}{{if eq .Status "released"}} (выпущена){{end}}</option>{{end}}</select></label>
-      <label>Спринт <select name="sprint"><option value="" {{if not $t.SprintID}}selected{{end}}>— бэклог —</option>{{if and $t.SprintID (eq $t.SprintState "closed")}}<option value="{{deref $t.SprintID}}" selected disabled>{{$t.SprintName}} (закрыт)</option>{{end}}{{range .TaskSprints}}<option value="{{.ID}}" {{if and $t.SprintID (eq .ID (deref $t.SprintID))}}selected{{end}}>{{.Name}}{{if eq .State "active"}} (идёт){{end}}</option>{{end}}</select></label>
-      <label>Приоритет <select name="priority">{{range $p := (list "P0" "P1" "P2" "P3")}}<option {{if eq $p $t.PriorityLabel}}selected{{end}}>{{$p}}</option>{{end}}</select></label>
-      <label>Исполнитель <input name="assignee" list="assignees" value="{{$t.Assignee}}" placeholder="владелец или имя агента"></label>
-      <label>Метки <input name="tags" list="labels" value="{{join $t.Tags ", "}}" placeholder="через запятую"></label>
-      <label>Начало <input type="date" name="start_date" value="{{$t.Start}}"></label>
-      <label>Срок <input type="date" name="due" value="{{$t.Due}}"></label>
-      <label>Оценка, SP <select name="estimate"><option value="">— нет —</option>{{range .PointScale}}<option {{if eqi $t.Points .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
-      <label>Оценка, часы <input name="estimate_hours" inputmode="decimal" value="{{hours $t.Hours}}"></label>
-      <label>Остаток, часы <input name="remaining_hours" inputmode="decimal" value="{{hours $t.ExplicitRemaining}}" placeholder="от оценки" title="Пусто — считать как оценка минус потрачено"></label>
-      <label>Ценность 1–5 <select name="value"><option value="">— нет —</option>{{range seq 5}}<option {{if eqi $t.Value .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
-      <label class="wide">Ссылки: ветки, коммиты, пути к докам <textarea name="refs" rows="3">{{$t.Refs}}</textarea></label>
-      <div class="wide"><button>Сохранить</button></div>
-    </form>
-    <datalist id="assignees"><option>{{.Owner}}</option>{{range .Assignees}}<option>{{.}}</option>{{end}}</datalist>
-  </details>{{end}}
+    <section class="yt-block" aria-label="Attachments">
+      <h3>Attachments <span>{{len $t.Attachments}}</span></h3>
+      {{if $t.Attachments}}<ul class="yt-links yt-files">{{range $t.Attachments}}
+        <li class="file"><span class="kind">{{fileKind .Name .Mime}} · {{sizeEn .Size}}</span>
+          {{if .Image}}<a class="thumb-a" href="{{.URL}}" target="_blank" rel="noopener"><img class="thumb" src="{{.URL}}" alt="{{.Name}}" loading="lazy"></a>{{end}}
+          <a class="t" href="{{.URL}}" {{if .Image}}target="_blank" rel="noopener"{{else}}download="{{.Name}}"{{end}}>{{.Name}}</a>
+          <span class="muted small">{{.Author}} · {{whenEn .CreatedAt}}</span>
+          {{if not $ro}}<button type="button" class="x" data-attach-delete="{{.ID}}" data-name="{{.Name}}" title="Delete attachment" aria-label="Delete attachment {{.Name}}">×</button>{{end}}</li>
+      {{end}}</ul>{{end}}
+      {{if not $ro}}<div class="yt-upload">
+        <label class="yt-btn">Attach files <input type="file" multiple data-attach="{{$t.ID}}"></label>
+        <span class="muted small">or paste an image anywhere on the page · up to {{.AttachMax}} per file</span>
+      </div>{{end}}
+    </section>
+
+    <section class="log">
+      <h3>Activity</h3>
+      <form data-form="comment" class="comment-form">
+        <textarea name="text" rows="3" placeholder="Write a comment, @mention to notify… (Markdown)" required aria-label="Comment"></textarea>
+        <button>Comment</button>
+      </form>
+      <ol class="entries">
+        {{range $t.Log}}
+        <li class="entry {{.Kind}}{{if .DeletedAt}} deleted{{end}}" id="e{{.ID}}">
+          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <time>{{whenEn .At}}</time>
+            {{if .EditedAt}}<span class="muted small" title="Edited {{whenEn .EditedAt}}">(edited)</span>{{end}}
+            {{if and (eq .Kind "comment") (not .DeletedAt)}}<span class="entry-actions">
+              {{if eq .Author $.Owner}}<button class="link small" data-comment-edit="{{.ID}}">Edit</button>{{end}}
+              <button class="link small" data-comment-delete="{{.ID}}" data-author="{{.Author}}">Delete</button></span>{{end}}</div>
+          {{if .DeletedAt}}<div class="entry-text muted">Comment deleted{{if .DeletedBy}} ({{.DeletedBy}}, {{whenEn .DeletedAt}}){{end}}.</div>
+          {{else}}<div class="entry-text">{{if eq .Kind "comment"}}{{md .Text}}{{else}}{{.Text}}{{end}}</div>{{end}}
+          {{if and (eq .Kind "comment") (eq .Author $.Owner) (not .DeletedAt)}}<form data-form="comment-edit" data-entry="{{.ID}}" class="comment-form" hidden>
+            <textarea name="text" rows="4" required aria-label="Comment text">{{.Text}}</textarea>
+            <button>Save</button> <button type="button" class="link" data-comment-cancel>Cancel</button>
+          </form>{{end}}
+          {{if .History}}<details class="history small"><summary>history: {{len .History}}</summary><ol>
+            {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}deleted by{{else}}edited by{{end}} {{.Author}}, {{whenEn .At}}; was:</span>{{if .PurgedAt}} <span class="muted">text erased by the owner {{whenEn .PurgedAt}}</span>{{else}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
+          </ol>{{$live := false}}{{range .History}}{{if not .PurgedAt}}{{$live = true}}{{end}}{{end}}{{if $live}}<button class="link small bad" data-history-purge="{{.ID}}" title="Previous texts are erased from the database for good; the log keeps a note that history was erased. Backups keep them until rotation (BACKUP_KEEP days)">Erase for good</button>{{end}}</details>{{end}}
+        </li>
+        {{end}}
+      </ol>
+    </section>
+  </div>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
-
-  <section class="log">
-    <h3>Журнал</h3>
-    <form data-form="comment" class="comment-form">
-      <textarea name="text" rows="3" placeholder="Комментарий (markdown)" required></textarea>
-      <button>Добавить</button>
-    </form>
-    <ol class="entries">
-      {{range $t.Log}}
-      <li class="entry {{.Kind}}{{if .DeletedAt}} deleted{{end}}" id="e{{.ID}}">
-        <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <time>{{when .At}}</time>
-          {{if .EditedAt}}<span class="muted small" title="Изменён {{when .EditedAt}}">(изменён)</span>{{end}}
-          {{if and (eq .Kind "comment") (not .DeletedAt)}}<span class="entry-actions">
-            {{if eq .Author $.Owner}}<button class="link small" data-comment-edit="{{.ID}}">изменить</button>{{end}}
-            <button class="link small" data-comment-delete="{{.ID}}" data-author="{{.Author}}">удалить</button></span>{{end}}</div>
-        {{if .DeletedAt}}<div class="entry-text muted">Комментарий удалён{{if .DeletedBy}} ({{.DeletedBy}}, {{when .DeletedAt}}){{end}}.</div>
-        {{else}}<div class="entry-text">{{if eq .Kind "comment"}}{{md .Text}}{{else}}{{.Text}}{{end}}</div>{{end}}
-        {{if and (eq .Kind "comment") (eq .Author $.Owner) (not .DeletedAt)}}<form data-form="comment-edit" data-entry="{{.ID}}" class="comment-form" hidden>
-          <textarea name="text" rows="4" required>{{.Text}}</textarea>
-          <button>Сохранить</button> <button type="button" class="link" data-comment-cancel>отмена</button>
-        </form>{{end}}
-        {{if .History}}<details class="history small"><summary>история: {{len .History}}</summary><ol>
-          {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}удалил{{else}}правил{{end}} {{.Author}}, {{when .At}}; было:</span>{{if .PurgedAt}} <span class="muted">текст стёрт владельцем {{when .PurgedAt}}</span>{{else}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
-        </ol>{{$live := false}}{{range .History}}{{if not .PurgedAt}}{{$live = true}}{{end}}{{end}}{{if $live}}<button class="link small bad" data-history-purge="{{.ID}}" title="Прежние тексты исчезнут из базы без возврата; в журнале останется отметка, что история стёрта. В резервных копиях они живут, пока те не уйдут по ротации (BACKUP_KEEP дней)">стереть навсегда</button>{{end}}</details>{{end}}
-      </li>
-      {{end}}
-    </ol>
-  </section>
-  </div>
-  <aside class="task-side" aria-label="Время, наблюдатели, вложения">
-  <section class="time">
-    <h3>Учёт времени</h3>
-    <div class="progress wide{{if $t.TimeOver}} over{{end}}" title="Потрачено против потрачено + осталось">
-      <span class="bar"><i style="width:{{$t.TimePct}}%"></i></span>
-      оценка {{with $t.Hours}}{{dur (deref64 .)}}{{else}}—{{end}} · потрачено {{dur $t.Spent}} · осталось {{with $t.RemainingHours}}{{dur (deref64 .)}}{{else}}—{{end}}{{if $t.TimeOver}} · больше оценки{{end}}
-    </div>
-    {{if not $t.ProjectArchived}}<form data-form="worklog" class="inline-form">
-      <input name="time" required size="9" placeholder="1h 30m" aria-label="Сколько времени" title="1h 30m, 45m, 1.5h, 2ч, 1d (= 8 ч)">
-      <input type="date" name="day" value="{{today}}" max="{{today}}" aria-label="За какой день">
-      <input name="comment" size="32" placeholder="что сделано" aria-label="Что сделано">
-      <input name="remaining_hours" inputmode="decimal" size="12" placeholder="остаток, ч" aria-label="Остаток после списания, часы" title="Пусто — уменьшится на списанное">
-      <button>Списать</button>
-    </form>{{end}}
-    {{if $t.Worklog}}<ul class="worklog">{{range $t.Worklog}}
-      <li><b>{{mins .Minutes}}</b> · {{date .Day}} · <span class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</span>{{with .Comment}} — {{.}}{{end}}
-        {{if not $t.ProjectArchived}}<button class="x" data-worklog-delete="{{.ID}}" title="Удалить запись: время вернётся в остаток" aria-label="Удалить запись {{mins .Minutes}} за {{.Day}}">×</button>{{end}}</li>
-    {{end}}</ul>{{end}}
-  </section>
-
-  <section class="watch">
-    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}
-    <button class="small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" title="Наблюдатели получают уведомление о каждой записи в журнале задачи">{{if $me}}Не следить{{else}}Следить{{end}}</button>
-    <span class="muted small">Следят: {{range $i, $w := $t.Watchers}}{{if $i}}, {{end}}<span class="{{if isAgent $w.Who}}agent{{end}}">{{$w.Who}}</span>{{else}}никто{{end}}</span>
-  </section>
-
-  <section class="attachments">
-    <h3>Вложения{{with $t.Attachments}} <span class="muted small">{{len .}}</span>{{end}}</h3>
-    {{if $t.Attachments}}<ul class="files">{{range $t.Attachments}}
-      <li class="file">{{if .Image}}<a href="{{.URL}}" target="_blank" rel="noopener"><img class="thumb" src="{{.URL}}" alt="{{.Name}}" loading="lazy"></a>{{end}}
-        <a href="{{.URL}}" {{if .Image}}target="_blank" rel="noopener"{{else}}download="{{.Name}}"{{end}}>{{.Name}}</a>
-        <span class="muted small">{{fsize .Size}} · {{.Author}} · {{when .CreatedAt}}</span>
-        {{if not $t.ProjectArchived}}<button class="x" data-attach-delete="{{.ID}}" data-name="{{.Name}}" title="Удалить вложение" aria-label="Удалить вложение {{.Name}}">×</button>{{end}}</li>
-    {{end}}</ul>{{else}}<p class="muted small">Вложений нет.</p>{{end}}
-    {{if not $t.ProjectArchived}}<label class="upload">Приложить файлы <input type="file" multiple data-attach="{{$t.ID}}"></label>
-    <p class="muted small">До {{.AttachMax}} на файл. Картинки PNG, JPEG, GIF, WebP показываются превью, остальное скачивается.</p>{{end}}
-  </section>
-  <p class="muted small">Создана {{when $t.CreatedAt}} · обновлена {{when $t.UpdatedAt}}{{if $t.DoneAt}} · закрыта {{when $t.DoneAt}}{{end}}</p>
-  </aside>
-  </div>
 </article>
+{{end}}
+
+{{/* Панель полей: каждое поле правится на месте обычным PATCH (issue.js).
+     Пункты выбора лежат в <template> строки: сервер отрисовал их и экранировал,
+     скрипт только показывает. data-field — имя поля в PATCH. */}}
+{{define "fields"}}{{$t := .T}}{{$ro := $t.ProjectArchived}}
+{{$ed := not $ro}}
+<div class="fr" data-field="project" data-kind="list" data-search{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Project</span>
+  <span class="v{{if not $t.Project}} empty{{end}}">{{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}—{{end}}</span>
+  {{if $ed}}<template>{{range .Projects}}{{if not .Archived}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{.Name}}"{{template "opt-mark" (eq .Key $t.Project)}}><span class="proj" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span><span class="oh">{{.Key}}</span></div>{{end}}{{end}}
+    <div class="note">Moving gives the issue a new key and clears its sprint and fix version.</div></template>{{end}}
+</div>
+<div class="fr" data-field="type" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Type</span><span class="v">{{template "type-icon" $t.Type}}{{typeEn $t.Type}}</span>
+  {{if $ed}}<template>{{range .Types}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{typeEn .Key}}"{{template "opt-mark" (eq .Key $t.Type)}}>{{template "type-icon" .Key}}{{typeEn .Key}}</div>{{end}}</template>{{end}}
+</div>
+<div class="fr" data-field="status" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">State</span><span class="v">{{template "status-pill" $t.Task}}</span>
+  {{if $ed}}<template><div class="grp">Allowed from {{$t.StatusLabel}}{{with .Workflow}} · workflow «{{.}}»{{end}}</div>
+    {{range $t.Allowed}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{.Label}}" data-category="{{.Category}}"><span class="pill" {{with .Color}}style="--st:{{.}}"{{end}}>{{.Label}}</span><span class="oh">{{statusHint .Category}}</span></div>{{else}}<div class="note">The workflow allows no transition from here.</div>{{end}}</template>{{end}}
+</div>
+<div class="fr" data-field="priority" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Priority</span><span class="v"><span class="prio p{{$t.Priority}}">{{$t.PriorityLabel}}</span> {{priorityEn $t.Priority}}</span>
+  {{if $ed}}<template>{{range $i, $p := (list 0 1 2 3)}}<div class="opt" role="option" data-value="P{{$p}}" data-label="P{{$p}}"{{template "opt-mark" (eq $p $t.Priority)}}><span class="prio p{{$p}}">P{{$p}}</span>{{priorityEn $p}}</div>{{end}}</template>{{end}}
+</div>
+<div class="fr" data-field="assignee" data-kind="list" data-search data-free="Assign to «%s»"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Assignee</span>
+  <span class="v{{if not $t.Assignee}} empty{{end}}">{{if $t.Assignee}}{{ava $t.Assignee false}} {{$t.Assignee}}{{else}}Unassigned{{end}}</span>
+  {{if $ed}}<template><div class="opt" role="option" data-value="" data-label="Unassigned"{{template "opt-mark" (not $t.Assignee)}}><span class="muted">Unassigned</span></div>
+    {{range .Assignees}}<div class="opt" role="option" data-value="{{.}}" data-label="{{.}}"{{template "opt-mark" (eq . $t.Assignee)}}>{{ava . false}}{{.}}</div>{{end}}</template>{{end}}
+</div>
+<div class="fr ro" data-field="reporter">
+  <span class="k">Reporter</span><span class="v{{if not .Reporter}} empty{{end}}">{{with .Reporter}}{{ava . false}} {{.}}{{else}}—{{end}}</span>
+</div>
+<div class="sep"></div>
+<div class="fr" data-field="sprint" data-kind="list" data-search{{if and $ed $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Sprint</span>
+  <span class="v{{if not $t.SprintName}} empty{{end}}">{{if $t.SprintName}}{{$t.SprintName}}{{range .TaskSprints}}{{if and $t.SprintID (eq .ID (deref $t.SprintID))}}{{if eq .State "active"}}{{with .DaysLeft}} <span class="muted">· {{.}} days left</span>{{end}}{{else}} <span class="muted">· planned</span>{{end}}{{end}}{{end}}{{if eq $t.SprintState "closed"}} <span class="muted">· closed</span>{{end}}{{else}}—{{end}}</span>
+  {{if and $ed $t.Project}}<template>
+    {{if $t.SprintID}}{{if and (eq $t.Category "active") (not $t.Queue)}}<div class="note" data-blocked title="Move it to To Do first">Started work can't leave the sprint. Move it to To Do first.</div>{{else}}<div class="opt" role="option" data-value="" data-label="Backlog"><span class="muted">Remove from sprint (backlog)</span></div>{{end}}{{end}}
+    {{$grp := ""}}{{range .TaskSprints}}{{if ne .State $grp}}{{$grp = .State}}<div class="grp">{{if eq .State "active"}}Active{{else}}Planned{{end}}</div>{{end}}
+    <div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.SprintID (eq .ID (deref $t.SprintID)))}}><span>{{.Name}}</span><span class="oh">{{if .StartDate}}{{dateEn .StartDate}}{{end}}{{if .EndDate}} – {{dateEn .EndDate}}{{end}} · {{.Points}}{{with .Capacity}} / {{.}}{{end}} SP</span></div>
+    {{else}}<div class="note">No open sprints in this project. Plan one on <a href="/sprints?project={{$t.Project}}">Sprints</a>.</div>{{end}}</template>{{end}}
+</div>
+<div class="fr" data-field="fix_version" data-kind="list" data-search{{if and $ed $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Fix version</span>
+  <span class="v{{if not $t.FixVersion}} empty{{end}}">{{if $t.FixVersion}}<span class="ver">{{$t.FixVersion}}</span>{{else}}—{{end}}</span>
+  {{if and $ed $t.Project}}<template>{{if $t.FixVersionID}}<div class="opt" role="option" data-value="none" data-label="None"><span class="muted">No fix version</span></div>{{end}}
+    {{range .TaskVersions}}<div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.FixVersionID (eq .ID (deref $t.FixVersionID)))}}{{if eq .Status "released"}} aria-disabled="true"{{end}}><span class="ver">{{.Name}}</span><span class="oh">{{if eq .Status "released"}}released{{else}}{{with .ReleaseDate}}{{dateEn .}}{{end}}{{end}}</span></div>
+    {{else}}<div class="note">No unreleased versions. Add one on <a href="/releases?project={{$t.Project}}">Releases</a>.</div>{{end}}</template>{{end}}
+</div>
+<div class="fr" data-field="parent" data-kind="list" data-search data-free="Use «%s» as parent"{{if and $ed (ne $t.Type "epic")}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Parent</span>
+  <span class="v{{if not $t.Relations.Parent}} empty{{end}}">{{with $t.Relations.Parent}}{{template "tid" .}}{{else}}—{{end}}</span>
+  {{if and $ed (ne $t.Type "epic")}}<template>{{if $t.Relations.Parent}}<div class="opt" role="option" data-value="" data-label="None"><span class="muted">No parent</span></div>{{end}}
+    {{range .Parents}}<div class="opt" role="option" data-value="{{.Handle}}" data-label="{{.Handle}} {{.Title}}"{{template "opt-mark" (and $t.Relations.Parent (eq .ID $t.Relations.Parent.ID))}}>{{template "type-icon" .Type}}<b>{{.Handle}}</b><span class="ot">{{.Title}}</span></div>{{end}}
+    <div class="note">Type a key to pick any other issue.</div></template>{{end}}
+</div>
+<div class="fr" data-field="estimate" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Estimation</span>
+  <span class="v{{if and (not $t.Points) (not $t.Subtasks)}} empty{{end}}">{{if $t.Points}}{{pts $t.Points}} SP{{else if $t.Subtasks}}<span title="No own estimate: sum of subtasks">Σ {{$t.Subtasks.Points}} SP</span>{{else}}—{{end}}</span>
+  {{if $ed}}<template><div class="opt" role="option" data-value="0" data-label="None"{{template "opt-mark" (not $t.Points)}}><span class="muted">No estimate</span></div>
+    {{range .PointScale}}<div class="opt" role="option" data-value="{{.}}" data-label="{{.}} SP"{{template "opt-mark" (eqi $t.Points .)}}>{{.}} SP</div>{{end}}</template>{{end}}
+</div>
+<div class="fr" data-field="estimate_hours" data-kind="input" data-input="hours" data-current="{{hours $t.Hours}}"{{if $ed}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
+  <span class="k">Original estimate</span>
+  <span class="v{{if not $t.Hours}} empty{{end}}">{{with $t.Hours}}{{hoursEn .}}{{else}}—{{end}}</span>
+</div>
+<div class="fr" data-field="remaining_hours" data-kind="input" data-input="hours" data-current="{{hours $t.ExplicitRemaining}}" data-placeholder="from estimate"{{if $ed}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
+  <span class="k">Remaining</span>
+  <span class="v{{if not $t.RemainingHours}} empty{{end}}">{{with $t.RemainingHours}}{{hoursEn .}}{{if not $t.ExplicitMin}} <span class="muted">· from estimate</span>{{end}}{{else}}—{{end}}</span>
+</div>
+<div class="fr" data-field="spent" data-kind="worklog"{{if $ed}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
+  <span class="k">Spent time</span>
+  <span class="v{{if and (not $t.SpentMin) (not $t.Hours)}} empty{{end}}">{{if or $t.SpentMin $t.Hours}}{{durEn $t.SpentMin}}{{with $t.Hours}} <span class="muted">of {{hoursEn .}}</span>{{end}}{{if $t.TimeOver}} <span class="bad">· over</span>{{end}}
+    <span class="tbar{{if $t.TimeOver}} over{{end}}" title="Spent against spent + remaining"><i style="width:{{$t.TimePct}}%"></i></span>{{else}}—{{end}}</span>
+  {{if $ed}}<template>
+    <form data-form="worklog" class="yt-wl">
+      <div class="row2"><input name="time" required placeholder="1h 30m" aria-label="Time spent" title="1h 30m, 45m, 1.5h, 1d (= 8h)" autocomplete="off">
+        <input type="date" name="day" value="{{today}}" max="{{today}}" aria-label="Day"></div>
+      <input name="comment" placeholder="What was done" aria-label="What was done" autocomplete="off">
+      <input name="remaining_hours" inputmode="decimal" placeholder="Remaining after, h (optional)" aria-label="Remaining after, hours" title="Empty: remaining goes down by the time logged" autocomplete="off">
+      <div class="acts"><button>Log work</button><span class="muted small">Enter log · Esc close</span></div>
+    </form>
+    {{if $t.Worklog}}<ul class="yt-wl-list">{{range $t.Worklog}}
+      <li><b>{{durEn .Minutes}}</b> <span class="muted">{{dateEn .Day}} · {{.Author}}</span>{{with .Comment}} — {{.}}{{end}}
+        <button type="button" class="x" data-worklog-delete="{{.ID}}" title="Delete: the time goes back to remaining" aria-label="Delete {{durEn .Minutes}} logged on {{.Day}}">×</button></li>
+    {{end}}</ul>{{end}}</template>{{end}}
+</div>
+<div class="fr" data-field="start_date" data-kind="input" data-input="date" data-current="{{$t.Start}}"{{if $ed}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
+  <span class="k">Start date</span><span class="v{{if not $t.Start}} empty{{end}}">{{with $t.Start}}{{dateEn .}}{{else}}—{{end}}</span>
+</div>
+<div class="fr" data-field="due" data-kind="input" data-input="date" data-current="{{$t.Due}}"{{if $ed}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
+  <span class="k">Due date</span><span class="v{{if not $t.Due}} empty{{end}}">{{with $t.Due}}<span class="{{if $t.Overdue}}due overdue{{end}}">{{dateEn .}}</span>{{else}}—{{end}}</span>
+</div>
+<div class="fr" data-field="value" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Value</span>
+  <span class="v{{if not $t.Value}} empty{{end}}">{{with $t.Value}}{{pts .}}{{with $t.Score}} <span class="muted">· score {{score .}}</span>{{end}}{{else}}—{{end}}</span>
+  {{if $ed}}<template><div class="opt" role="option" data-value="0" data-label="None"{{template "opt-mark" (not $t.Value)}}><span class="muted">No value</span></div>
+    {{range seq 5}}<div class="opt" role="option" data-value="{{.}}" data-label="{{.}}"{{template "opt-mark" (eqi $t.Value .)}}>{{.}}</div>{{end}}</template>{{end}}
+</div>
+<div class="fr" data-field="tags" data-kind="multi" data-search data-free="+ create label «%s»"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+  <span class="k">Labels</span>
+  <span class="v{{if not $t.LabelInfo}} empty{{end}}">{{range $t.LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="Label {{.Key}}">#{{.Name}}</span>{{else}}—{{end}}</span>
+  {{if $ed}}<template>{{range .Labels}}{{$k := .Key}}{{$on := false}}{{range $t.Tags}}{{if eq . $k}}{{$on = true}}{{end}}{{end}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{.Name}} {{.Key}}"{{template "opt-mark" $on}}><span class="tag" {{with .Color}}style="--c:{{.}}"{{end}}>#{{.Name}}</span></div>{{end}}</template>{{end}}
+</div>
+<div class="sep"></div>
+<div class="fr ro" data-field="watchers">
+  <span class="k">Watchers</span>
+  <span class="v">{{range $t.Watchers}}{{ava .Who false}}{{end}}{{if not $t.Watchers}}<span class="muted">nobody</span>{{end}}
+    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}<button type="button" class="link small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}">{{if $me}}Unwatch{{else}}Watch{{end}}</button></span>
+</div>
+<p class="pf">{{with .Reporter}}Created by {{.}} {{whenEn $.ReporterAt}} · {{end}}updated {{agoEn $t.UpdatedAt}}{{if $t.DoneAt}} · resolved {{whenEn $t.DoneAt}}{{end}} · #{{$t.ID}}</p>
 {{end}}

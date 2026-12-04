@@ -125,7 +125,7 @@ func TestPagesRender(t *testing.T) {
 				t.Fatalf("%s: заголовок не экранирован", p)
 			}
 		}
-		if p == "/t/1" && (!strings.Contains(body, "<strong>жирный</strong>") || !strings.Contains(body, "0/1 готово")) {
+		if p == "/t/1" && (!strings.Contains(body, "<strong>жирный</strong>") || !strings.Contains(body, "0/1 done")) {
 			t.Fatalf("/t/1 без markdown или сводки подзадач")
 		}
 		if p == "/backlog" && !strings.Contains(body, "до 01.01.2020") {

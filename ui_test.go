@@ -821,25 +821,28 @@ func TestBrowserPriorityChipBOARD32(t *testing.T) {
 		u.api("POST", "/api/projects/old/archive", map[string]any{"confirm": true}, nil)
 		u.login()
 		u.open("/t/" + id(tk.ID))
-		chip := `.card-head select[data-priority-of="` + id(tk.ID) + `"]`
-		if v := u.jsStr(`(document.querySelector(` + jsq(chip) + `) || {}).value || ""`); v != "P2" {
-			u.Fatalf("приоритет в шапке: %q", v)
+		// Приоритет — строка панели полей (DOSKA-54), выбор сразу пишет.
+		row := ".yt-fields .fr[data-field=priority]"
+		if v := u.text(row + " .prio"); v != "P2" {
+			u.Fatalf("приоритет в панели: %q", v)
 		}
-		u.setValue(chip, "P0")
-		u.waitToast("Приоритет P0", false)
-		u.wait("после перечитывания P0", `document.querySelector(`+jsq(chip)+`).value === "P0" && !document.querySelector(`+jsq(chip)+`).disabled`)
+		u.click(row)
+		u.wait("выбор приоритета", `document.querySelector(`+jsq(row+" .yt-pop .opt[data-value=P0]")+`)`)
+		u.click(row + " .yt-pop .opt[data-value=P0]")
+		u.waitToast("Priority: P0", false)
+		u.wait("после перечитывания P0", `document.querySelector(`+jsq(row+" .prio")+`).textContent.trim() === "P0"`)
 		if p := u.get(tk.ID).Priority; p != 0 {
 			u.Errorf("приоритет на сервере P%d", p)
 		}
 		u.viewport(390, 844)
-		u.point(chip) // виден и не перекрыт на телефоне
+		u.point(row) // виден и не перекрыт на телефоне
 		u.viewport(1440, 900)
 
 		u.open("/t/" + id(ro.ID))
-		if u.count("select[data-priority-of]") != 0 {
+		if u.count(row+"[tabindex]") != 0 {
 			u.Errorf("у задачи архивного проекта приоритет правится")
 		}
-		if txt := u.text(".card-head.big .chip"); txt != "P3" {
+		if txt := u.text(row + " .prio"); txt != "P3" {
 			u.Errorf("значок приоритета архивной задачи: %q", txt)
 		}
 	})
@@ -861,14 +864,14 @@ func TestBrowserAttachmentUpload(t *testing.T) {
 		u.open("/t/" + id(tk.ID))
 		u.attach(`input[data-attach="`+id(tk.ID)+`"]`, png, txt)
 		u.waitToast("Приложено: 2", false)
-		u.wait("два файла в списке", `document.querySelectorAll("ul.files li.file").length === 2`)
-		u.wait("превью картинки загрузилось", `(() => { const i = document.querySelector("ul.files img.thumb"); return i && i.complete && i.naturalWidth === 1; })()`)
-		if !u.jsBool(`[...document.querySelectorAll("ul.files a[download]")].some((a) => a.getAttribute("download") === "notes.txt")`) {
+		u.wait("два файла в списке", `document.querySelectorAll("ul.yt-files li.file").length === 2`)
+		u.wait("превью картинки загрузилось", `(() => { const i = document.querySelector("ul.yt-files img.thumb"); return i && i.complete && i.naturalWidth === 1; })()`)
+		if !u.jsBool(`[...document.querySelectorAll("ul.yt-files a[download]")].some((a) => a.getAttribute("download") === "notes.txt")`) {
 			u.Errorf("текстовый файл не скачивается ссылкой")
 		}
 		u.click(`button[data-attach-delete][data-name="notes.txt"]`)
 		u.waitToast("Вложение удалено", false)
-		u.wait("один файл", `document.querySelectorAll("ul.files li.file").length === 1`)
+		u.wait("один файл", `document.querySelectorAll("ul.yt-files li.file").length === 1`)
 		var list struct{ Attachments []map[string]any }
 		u.api("GET", "/api/tasks/"+id(tk.ID)+"/attachments", nil, &list)
 		if len(list.Attachments) != 1 || list.Attachments[0]["name"] != "shot.png" {
@@ -1277,7 +1280,11 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 		u.startSprint(cur.ID)
 		ready := u.task("alpha", "Waiting", map[string]any{"sprint": cur.ID})
 		u.login()
-		x := ".card-head.big .sprint-chip button.x"
+		row := ".fr[data-field=sprint]"
+		openSprint := func() {
+			u.click(row)
+			u.wait("выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)
+		}
 		for _, st := range []string{"in_progress", "review", "qa"} {
 			tk := u.task("alpha", "Started "+st, map[string]any{"sprint": cur.ID, "status": "in_progress"})
 			for _, hop := range []string{"review", "qa"} {
@@ -1290,16 +1297,21 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 				}
 			}
 			u.open("/t/" + id(tk.ID))
-			if !u.jsBool(`(() => { const b = document.querySelector(` + jsq(x) + `); return !!b && b.disabled && b.title === "Move it to To Do first" && !b.hasAttribute("data-sprint-remove"); })()`) {
-				u.Errorf("%s: крестик не отключён или без подсказки", st)
+			// Страница задачи (DOSKA-54): вместо крестика — пункт выбора спринта в панели;
+			// у начатой его нет, вместо него подсказка.
+			openSprint()
+			if !u.jsBool(`(() => { const p = document.querySelector(` + jsq(row+" .yt-pop") + `); const n = p.querySelector(".note[data-blocked]"); return !p.querySelector('.opt[data-value=""]') && !!n && n.textContent.includes("Move it to To Do first"); })()`) {
+				u.Errorf("%s: «убрать из спринта» не отключено или без подсказки", st)
 			}
+			u.key("Escape")
 		}
 		u.open("/t/" + id(ready.ID))
-		if !u.jsBool(`(() => { const b = document.querySelector(` + jsq(x) + `); return !!b && !b.disabled && b.hasAttribute("data-sprint-remove"); })()`) {
-			u.Errorf("у To Do крестик должен работать")
+		openSprint()
+		if u.count(row+` .yt-pop .opt[data-value=""]`) != 1 || u.count(row+" .yt-pop .note[data-blocked]") != 0 {
+			u.Errorf("у To Do «убрать из спринта» должно работать")
 		}
-		u.click(x)
-		u.wait("снят со спринта", `!document.querySelector(`+jsq(x)+`)`)
+		u.click(row + ` .yt-pop .opt[data-value=""]`)
+		u.wait("снят со спринта", `document.querySelector(`+jsq(row+" .v")+`).textContent.trim() === "—"`)
 		if got := u.get(ready.ID); got.SprintID != nil || got.Status != "backlog" {
 			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
 		}

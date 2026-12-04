@@ -1,0 +1,370 @@
+//go:build ui
+
+package main
+
+// UI-тесты страницы задачи в духе YouTrack (DOSKA-54…56): панель полей,
+// правка на месте, лента активности. Обвязка — ui_harness_test.go (qa/ui-suite).
+// Снимки экрана для глаз — TestBrowserIssueShots, только с ISSUE_SHOTS=каталог.
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// ytWorkflow — процесс как у доски владельца (docs/status-model.md), с
+// английскими подписями из спецификации.
+func (u *U) ytWorkflow() int64 {
+	st := []WStatus{
+		{Key: "todo", Label: "Backlog", Color: "#868e96", Category: "backlog"},
+		{Key: "ready", Label: "To Do", Color: "#5c7080", Category: "active"},
+		{Key: "in_progress", Label: "In Progress", Color: "#3b5bdb", Category: "active"},
+		{Key: "review", Label: "Code Review", Color: "#1098ad", Category: "active"},
+		{Key: "qa", Label: "Testing", Color: "#0ca678", Category: "active"},
+		{Key: "blocked", Label: "Blocked", Color: "#c0362c", Category: "waiting"},
+		{Key: "done", Label: "Done", Color: "#2b8a3e", Category: "done"},
+		{Key: "cancelled", Label: "Won't Do", Color: "#adb5bd", Category: "cancelled"},
+	}
+	tr := []Transition{
+		{"todo", "ready"}, {"todo", "cancelled"},
+		{"ready", "todo"}, {"ready", "in_progress"}, {"ready", "qa"}, {"ready", "blocked"}, {"ready", "cancelled"},
+		{"in_progress", "review"}, {"in_progress", "ready"}, {"in_progress", "qa"}, {"in_progress", "blocked"}, {"in_progress", "cancelled"},
+		{"review", "ready"}, {"review", "qa"}, {"review", "blocked"},
+		{"qa", "done"}, {"qa", "ready"}, {"qa", "blocked"},
+		{"blocked", "todo"}, {"blocked", "ready"}, {"blocked", "in_progress"}, {"blocked", "review"}, {"blocked", "qa"}, {"blocked", "cancelled"},
+		{"done", "ready"}, {"done", "todo"}, {"cancelled", "todo"},
+	}
+	return u.workflow("Doska", st, tr)
+}
+
+// pngBytes — маленькая картинка для вложений и вставки.
+func issuePNG(w, h int) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.Set(x, y, color.RGBA{uint8(40 + x*3%200), uint8(90 + y*5%150), 200, 255})
+		}
+	}
+	var b bytes.Buffer
+	png.Encode(&b, img)
+	return b.Bytes()
+}
+
+// uploadAs — вложение по токену от имени агента.
+func (u *U) uploadAs(id int64, name string, body []byte, author string) {
+	req, _ := http.NewRequestWithContext(u.ctx, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=%s", u.base, id, author), bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+u.token)
+	req.Header.Set("X-Filename", name)
+	req.Header.Set("Content-Type", "image/png")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil || resp.StatusCode != 201 {
+		u.Fatalf("вложение: %v %v", err, resp)
+	}
+	resp.Body.Close()
+}
+
+// ownerAPI — запрос из страницы, сессией владельца (подпись «владелец»).
+func (u *U) ownerAPI(method, path string, body map[string]any) {
+	body["author"] = owner
+	var res string
+	u.js(fmt.Sprintf(`fetch(%s, {method: %s, headers: {"Content-Type": "application/json"}, body: JSON.stringify(%s)})
+  .then((r) => r.ok ? "" : r.text())`, jsq(path), jsq(method), mustJSON(body)), &res)
+	if res != "" {
+		u.Fatalf("%s %s от владельца: %s", method, path, res)
+	}
+}
+
+func mustJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// issueFixture — задача со всем, что показывает страница: эпик, связи,
+// подзадачи, вложение, спринты, релиз, метки, время, комментарии.
+type issueFixture struct {
+	Epic, Task, Dep, Blocks1, Blocks2, Sub1, Sub2 *Task
+	Active, Planned, Later                       *Sprint
+}
+
+func (u *U) seedIssue() *issueFixture {
+	f := &issueFixture{}
+	u.projectWithWorkflow("doska", "Doska", u.ytWorkflow())
+	u.project("infra", "Infrastructure")
+	f.Epic = u.task("doska", "English UI and YouTrack-like UX", map[string]any{"type": "epic"})
+	f.Dep = u.task("doska", "i18n: English by default, one message catalog", map[string]any{"parent": f.Epic.ID, "estimate": 5})
+	f.Task = u.task("doska", "YouTrack-like UX: research and design spec", map[string]any{
+		"parent": f.Epic.ID, "estimate": 3, "estimate_hours": 4, "value": 4, "priority": "P1", "assignee": "claude-design",
+		"tags": []string{"ux", "i18n"}, "create_labels": true, "start_date": time.Now().Format(dateLayout),
+		"due":         time.Now().AddDate(0, 0, 4).Format(dateLayout),
+		"description": "Take JetBrains YouTrack as the reference: board, issue view,\nissue list, command dialog, shortcuts.\n\n**Deliver**\n- docs/youtrack-ux-spec.md: copy / skip / why, mapped onto JQL search, hotkeys and MCP\n- mockups in web/mockups/ (EN, light and dark)\n- implementation slices of ≤3 SP",
+		"refs":        "branch `design/youtrack`, commit 40b65dc",
+	})
+	f.Blocks1 = u.task("doska", "Issue view: fields panel on the right", map[string]any{"estimate": 3})
+	f.Blocks2 = u.task("doska", "Command API: parse «state … for me …», dry run", map[string]any{"estimate": 3})
+	f.Sub1 = u.task("doska", "Collect YouTrack help pages", map[string]any{"type": "subtask", "parent": f.Task.ID, "estimate": 1})
+	f.Sub2 = u.task("doska", "Draw the issue view mockup", map[string]any{"type": "subtask", "parent": f.Task.ID, "estimate": 2})
+	u.api("POST", fmt.Sprintf("/api/tasks/%d/links", f.Task.ID), map[string]any{"type": "blocked_by", "to": f.Dep.ID}, nil)
+	u.api("POST", fmt.Sprintf("/api/tasks/%d/links", f.Task.ID), map[string]any{"type": "blocks", "to": f.Blocks1.ID}, nil)
+	u.api("POST", fmt.Sprintf("/api/tasks/%d/links", f.Task.ID), map[string]any{"type": "blocks", "to": f.Blocks2.ID}, nil)
+	today := time.Now()
+	f.Active = u.sprint("doska", "Sprint 4", map[string]any{"start_date": today.AddDate(0, 0, -6).Format(dateLayout), "end_date": today.AddDate(0, 0, 8).Format(dateLayout), "capacity": 20})
+	u.startSprint(f.Active.ID)
+	f.Later = u.sprint("doska", "Sprint 6", map[string]any{"start_date": today.AddDate(0, 0, 23).Format(dateLayout), "end_date": today.AddDate(0, 0, 36).Format(dateLayout)})
+	f.Planned = u.sprint("doska", "Sprint 5", map[string]any{"start_date": today.AddDate(0, 0, 9).Format(dateLayout), "end_date": today.AddDate(0, 0, 22).Format(dateLayout), "capacity": 18})
+	u.api("POST", "/api/projects/doska/versions", map[string]any{"name": "0.4"}, nil)
+	u.patch(f.Task.ID, map[string]any{"sprint": f.Active.ID, "fix_version": "0.4", "author": "claude-design"})
+	for _, st := range []string{"ready", "in_progress"} {
+		u.patch(f.Task.ID, map[string]any{"status": st, "author": "claude-design"})
+	}
+	for _, st := range []string{"ready", "in_progress", "review", "qa", "done"} {
+		u.patch(f.Sub1.ID, map[string]any{"status": st})
+	}
+	u.api("POST", fmt.Sprintf("/api/tasks/%d/comments", f.Task.ID), map[string]any{"author": "claude-design",
+		"text": "Research done: public help pages for the board, commands, shortcuts, activity stream and saved searches. Mockups are in `web/mockups/`.\n\nStatus names follow the owner's list: **To Do** is the old `ready`, **Backlog** is `todo` and is not a board column."}, nil)
+	u.api("POST", fmt.Sprintf("/api/tasks/%d/worklog", f.Task.ID), map[string]any{"author": "claude-design", "time": "2h 10m", "comment": "research and mockups"}, nil)
+	u.uploadAs(f.Task.ID, "board-1440-dark.png", issuePNG(120, 80), "claude-design")
+	return f
+}
+
+// arrow — клавиша без текста (стрелки, Home, End): rawKeyDown и keyUp.
+func (u *U) arrow(name string) {
+	vk := map[string]int{"ArrowDown": 40, "ArrowUp": 38, "Home": 36, "End": 35}[name]
+	for _, typ := range []string{"rawKeyDown", "keyUp"} {
+		if err := u.p.call(u.ctx, "Input.dispatchKeyEvent", map[string]any{"type": typ, "key": name, "code": name, "windowsVirtualKeyCode": vk}, nil); err != nil {
+			u.Fatalf("клавиша %s: %v", name, err)
+		}
+	}
+}
+
+func (u *U) dark(on bool) {
+	v := "light"
+	if on {
+		v = "dark"
+	}
+	if err := u.p.call(u.ctx, "Emulation.setEmulatedMedia", map[string]any{
+		"features": []map[string]any{{"name": "prefers-color-scheme", "value": v}}}, nil); err != nil {
+		u.Fatalf("тема: %v", err)
+	}
+}
+
+// shot — снимок всей страницы шириной w в файл.
+func (u *U) shot(file string, w int) {
+	u.viewport(w, 900)
+	h := u.jsInt(`Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)`)
+	if h < 600 {
+		h = 600
+	}
+	u.viewport(w, h)
+	time.Sleep(150 * time.Millisecond)
+	var out struct {
+		Data string `json:"data"`
+	}
+	if err := u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png"}, &out); err != nil {
+		u.Fatalf("снимок: %v", err)
+	}
+	b, _ := base64.StdEncoding.DecodeString(out.Data)
+	if err := os.WriteFile(file, b, 0o644); err != nil {
+		u.Fatalf("снимок: %v", err)
+	}
+	u.viewport(w, 900)
+}
+
+// TestBrowserIssueShots — снимки страницы задачи для глаз: 1440 и 390, светлая и
+// тёмная тема, и выбор статуса открытым. Только с ISSUE_SHOTS=каталог.
+func TestBrowserIssueShots(t *testing.T) {
+	dir := os.Getenv("ISSUE_SHOTS")
+	if dir == "" {
+		t.Skip("ISSUE_SHOTS не задан")
+	}
+	os.MkdirAll(dir, 0o755)
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.ownerAPI("POST", fmt.Sprintf("/api/tasks/%d/comments", f.Task.ID), map[string]any{"text": "Statuses are already renamed. Keep JQL as the query language, just give it completion."})
+		path := fmt.Sprintf("/t/%d", f.Task.ID)
+		for _, theme := range []string{"light", "dark"} {
+			u.dark(theme == "dark")
+			for _, w := range []int{1440, 390} {
+				u.viewport(w, 900)
+				u.open(path)
+				u.wait("панель полей", `document.querySelector(".yt-fields .fr[data-field=status]")`)
+				u.shot(filepath.Join(dir, fmt.Sprintf("issue-%d-%s.png", w, theme)), w)
+			}
+			u.viewport(1440, 900)
+			u.open(path)
+			u.click(`.yt-fields .fr[data-field=status]`)
+			u.wait("выбор статуса", `document.querySelector(".yt-fields .fr[data-field=status] .yt-pop .opt")`)
+			u.js(`window.scrollTo(0, 0)`, nil)
+			var out struct {
+				Data string `json:"data"`
+			}
+			u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png"}, &out)
+			b, _ := base64.StdEncoding.DecodeString(out.Data)
+			os.WriteFile(filepath.Join(dir, "issue-1440-"+theme+"-state-open.png"), b, 0o644)
+			u.key("Escape")
+		}
+		u.dark(false)
+	})
+}
+
+// fields_state_allowed_only: выбор статуса предлагает только разрешённые
+// процессом переходы, выбранный уходит PATCH и показывается в панели.
+func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.click(`.yt-fields .fr[data-field=status]`)
+		u.wait("выбор статуса", `document.querySelector(".yt-fields .fr[data-field=status] .yt-pop")`)
+		var got []string
+		u.js(`[...document.querySelectorAll(".yt-fields .fr[data-field=status] .yt-pop .opt")].map((o) => o.dataset.value)`, &got)
+		want := "ready,review,qa,blocked,cancelled" // порядок процесса, без текущего и без запрещённых
+		if strings.Join(got, ",") != want {
+			u.Fatalf("переходы из In Progress: %v, ждали %s", got, want)
+		}
+		u.arrow("ArrowDown") // курсор на первом — To Do; вниз — Code Review
+		u.key("Enter")
+		u.waitToast("State: Code Review", false)
+		u.wait("статус в панели", `document.querySelector(".yt-fields .fr[data-field=status] .pill").textContent.trim() === "Code Review"`)
+		if s := u.get(f.Task.ID).Status; s != "review" {
+			u.Fatalf("статус на сервере: %s", s)
+		}
+		// Фокус вернулся на строку поля: с клавиатуры можно продолжать.
+		u.wait("фокус на строке статуса", `document.activeElement && document.activeElement.matches(".fr[data-field=status]")`)
+		// В «ожидание» — с вопросом «почему», ответ ложится комментарием.
+		u.answerDialogs("waits for the i18n catalog")
+		u.key("Enter")
+		u.wait("выбор открыт", `document.querySelector(".fr[data-field=status] .yt-pop")`)
+		u.js(`document.querySelector('.fr[data-field=status] .yt-pop .opt[data-value=blocked]').click()`, nil)
+		u.waitToast("State: Blocked", false)
+		if !strings.Contains(strings.Join(u.comments(f.Task.ID), "|"), "waits for the i18n catalog") {
+			u.Fatalf("причина не легла комментарием: %v", u.comments(f.Task.ID))
+		}
+	})
+}
+
+// fields_conflict_409: правка поля, пока задачу поменял агент, — отказ 409 с
+// сообщением, ничего не записано, страница перечитана и показывает правду.
+func TestBrowserIssueFieldsConflict409(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.patch(f.Task.ID, map[string]any{"priority": "P3", "author": "claude-a"}) // агент успел раньше
+		u.click(`.yt-fields .fr[data-field=priority]`)
+		u.wait("выбор приоритета", `document.querySelector(".fr[data-field=priority] .yt-pop")`)
+		u.click(`.fr[data-field=priority] .yt-pop .opt[data-value=P0]`)
+		u.waitToast("Not saved", true)
+		if p := u.get(f.Task.ID).PriorityLabel; p != "P3" {
+			u.Fatalf("приоритет записан мимо 409: %s", p)
+		}
+		u.wait("страница перечитана: видно P3 агента", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P3"`)
+	})
+}
+
+// Спринт: поиск по имени, идущий первым, затем запланированные по дате;
+// закрытых нет; выбор уходит PATCH sprint.
+func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.sprint("doska", "Sprint 3", nil) // без дат — после датированных
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Blocks1.ID))
+		u.click(`.yt-fields .fr[data-field=sprint]`)
+		u.wait("выбор спринта", `document.querySelector(".fr[data-field=sprint] .yt-pop .q")`)
+		var names []string
+		u.js(`[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt")].map((o) => o.dataset.label)`, &names)
+		if strings.Join(names, ",") != "Sprint 4,Sprint 5,Sprint 6,Sprint 3" {
+			u.Fatalf("порядок спринтов: %v", names)
+		}
+		u.fill(`.fr[data-field=sprint] .yt-pop .q`, "5")
+		u.wait("фильтр", `[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt")].filter((o) => !o.hidden).length === 1`)
+		u.key("Enter")
+		u.waitToast("Moved to Sprint 5", false)
+		if sp := u.get(f.Blocks1.ID).SprintName; sp != "Sprint 5" {
+			u.Fatalf("спринт на сервере: %q", sp)
+		}
+	})
+}
+
+// Остальные поля: исполнитель новым именем, метки (+ новая), оценка в часах,
+// срок; Esc отменяет и не пишет ничего.
+func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Blocks1.ID))
+
+		u.click(`.fr[data-field=assignee]`)
+		u.fill(`.fr[data-field=assignee] .yt-pop .q`, "claude-review")
+		u.wait("пункт нового имени", `document.querySelector(".fr[data-field=assignee] .yt-pop .opt.free")`)
+		u.key("Enter")
+		u.waitToast("Assignee: claude-review", false)
+
+		u.click(`.fr[data-field=tags]`)
+		u.wait("метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt[data-value=ux]")`)
+		u.click(`.fr[data-field=tags] .yt-pop .opt[data-value=ux]`)
+		u.fill(`.fr[data-field=tags] .yt-pop .q`, "board")
+		u.key("Enter") // «+ create label «board»»
+		u.click(`.yt-created`) // щелчок мимо применяет
+		u.waitToast("Labels: ", false)
+		if tags := strings.Join(u.get(f.Blocks1.ID).Tags, ","); tags != "board,ux" && tags != "ux,board" {
+			u.Fatalf("метки: %s", tags)
+		}
+
+		u.click(`.fr[data-field=estimate_hours]`)
+		u.fill(`.fr[data-field=estimate_hours] .yt-pop input`, "6")
+		u.key("Enter")
+		u.waitToast("Original estimate: 6", false)
+		if h := u.get(f.Blocks1.ID).Hours; h == nil || *h != 6 {
+			u.Fatalf("оценка в часах: %v", h)
+		}
+
+		before := u.get(f.Blocks1.ID).UpdatedAt
+		u.click(`.fr[data-field=due]`)
+		u.setValue(`.fr[data-field=due] .yt-pop input`, "2030-01-02")
+		u.key("Escape")
+		u.wait("выбор закрыт", `!document.querySelector(".yt-pop")`)
+		if after := u.get(f.Blocks1.ID).UpdatedAt; after != before {
+			u.Fatalf("Esc записал срок")
+		}
+		u.click(`.fr[data-field=due]`)
+		u.setValue(`.fr[data-field=due] .yt-pop input`, "2030-01-02")
+		u.click(`.fr[data-field=due] .yt-pop button.primary`)
+		u.waitToast("Due date: 2030-01-02", false)
+		if d := u.get(f.Blocks1.ID).Due; d != "2030-01-02" {
+			u.Fatalf("срок: %s", d)
+		}
+	})
+}
+
+// Открытый выбор поля переживает автообновление: страница не перечитывается
+// под ним, а после закрытия обновляется снова.
+func TestBrowserIssuePopupSurvivesAutoRefresh(t *testing.T) {
+	uiTest(t, func(u *U) {
+		f := u.seedIssue()
+		u.login()
+		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.click(`.fr[data-field=assignee]`)
+		u.fill(`.fr[data-field=assignee] .yt-pop .q`, "half-typed")
+		u.refreshMark()
+		u.patch(f.Task.ID, map[string]any{"priority": "P0", "author": "claude-a"})
+		u.never("перечитывание под открытым выбором", `!document.querySelector("#main [data-qa-stale]")`, refreshWait())
+		if v := u.jsStr(`document.querySelector(".fr[data-field=assignee] .yt-pop .q").value`); v != "half-typed" {
+			u.Fatalf("набранное пропало: %q", v)
+		}
+		u.key("Escape")
+		u.waitRefreshed("после закрытия выбора")
+		u.wait("свежий приоритет", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P0"`)
+	})
+}
