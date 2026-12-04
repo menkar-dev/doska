@@ -91,7 +91,7 @@
     d.pseq = -1; d.sseq = -1;
     document.removeEventListener("focusin", d.onFocusIn);
     if (d.onKey) document.removeEventListener("keydown", d.onKey, true);
-    d.root.remove();
+    if (d.root) d.root.remove();
     setInert(false);
     // Вернуть фокус тому, кто вызвал; если его уже нет (страница перерисована) — на кнопку «Command».
     let back = d.opener && d.opener.isConnected && d.opener.offsetParent !== null && d.opener !== document.body ? d.opener : null;
@@ -119,7 +119,7 @@
     const dim = el("div", "yt-dim");
     const box = el("section", "yt-cmd");
     box.tabIndex = -1; // щелчок по пустому месту окна оставляет фокус внутри
-    box.addEventListener("mousedown", (e) => { if (!e.target.closest("input, textarea, button, a")) { e.preventDefault(); box.focus(); } });
+    box.addEventListener("mousedown", (e) => { if (!e.target.closest("input, textarea, button, a, .cmd-pop")) { e.preventDefault(); box.focus(); } });
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
     const title = el("h2", null, T("js.command.title"));
@@ -625,7 +625,7 @@
       else if (e.key === "Enter" && e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); doApply(d); }
       else if (e.key === "Tab") trap(d, e);
       else if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey && !(e.getModifierState && e.getModifierState("AltGraph"))) {
-        if (e.code === "KeyK") { e.preventDefault(); input.value = lsGet(); input.setSelectionRange(input.value.length, input.value.length); preview(d, 0); }
+        if (e.code === "KeyK") { e.preventDefault(); if (d.busy || !lsGet()) return true; input.value = lsGet(); input.setSelectionRange(input.value.length, input.value.length); preview(d, 0); }
         else if (e.code === "KeyJ") { e.preventDefault(); input.focus(); }
       }
       return true;
@@ -633,7 +633,7 @@
     root.addEventListener("keydown", (e) => { if (keys(e)) e.stopPropagation(); });
     d.onKey = (e) => {
       if (d.box.contains(e.target)) return; // внутри окна — как обычно
-      if (keys(e)) e.stopPropagation();
+      if (keys(e)) e.stopImmediatePropagation(); // и capture-слушатели document (undo в app.js)
     };
     document.addEventListener("keydown", d.onKey, true);
   }
