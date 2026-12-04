@@ -630,17 +630,18 @@ var keyDefs = map[string]struct {
 	key, code, text string
 	vk, mod         int
 }{
-	"Enter":     {"Enter", "Enter", "\r", 13, 0},
-	"Escape":    {"Escape", "Escape", "", 27, 0},
-	"Backspace": {"Backspace", "Backspace", "", 8, 0},
-	"Tab":       {"Tab", "Tab", "", 9, 0},
-	"ArrowDown": {"ArrowDown", "ArrowDown", "", 40, 0},
-	"ArrowUp":   {"ArrowUp", "ArrowUp", "", 38, 0},
-	"?":         {"?", "Slash", "?", 191, 8},
-	"/":         {"/", "Slash", "/", 191, 0},
-	"Delete":    {"Delete", "Delete", "", 46, 0},
-	"Shift+A":   {"A", "KeyA", "A", 65, 8},
-	"Ctrl+Z":    {"z", "KeyZ", "", 90, 2},
+	"Enter":      {"Enter", "Enter", "\r", 13, 0},
+	"Escape":     {"Escape", "Escape", "", 27, 0},
+	"Backspace":  {"Backspace", "Backspace", "", 8, 0},
+	"Tab":        {"Tab", "Tab", "", 9, 0},
+	"ArrowDown":  {"ArrowDown", "ArrowDown", "", 40, 0},
+	"ArrowUp":    {"ArrowUp", "ArrowUp", "", 38, 0},
+	"?":          {"?", "Slash", "?", 191, 8},
+	"/":          {"/", "Slash", "/", 191, 0},
+	"Delete":     {"Delete", "Delete", "", 46, 0},
+	"Shift+A":    {"A", "KeyA", "A", 65, 8},
+	"Ctrl+Z":     {"z", "KeyZ", "", 90, 2},
+	"Ctrl+Space": {" ", "Space", "", 32, 2},
 }
 
 // key — нажатие клавиши с физическим кодом (e.code), как от клавиатуры.
