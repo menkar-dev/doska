@@ -29,6 +29,8 @@
     {{range $t.Allowed}}<button data-set-status="{{.Key}}" data-category="{{.Category}}" {{with .Color}}style="--st:{{.}}"{{end}} title="{{catLabel .Category}}">→ {{.Label}}</button>{{else}}<span class="muted small">из этого статуса процесс никуда не ведёт</span>{{end}}
   </div>{{end}}
 
+  <div class="task-grid">
+  <div class="task-main">
   <section class="desc">
     {{if $t.Description}}{{md $t.Description}}{{else}}<p class="muted">Описания нет.</p>{{end}}
   </section>
@@ -67,42 +69,7 @@
     </details>{{end}}
   </section>
 
-  <section class="time">
-    <h3>Учёт времени</h3>
-    <div class="progress wide{{if $t.TimeOver}} over{{end}}" title="Потрачено против потрачено + осталось">
-      <span class="bar"><i style="width:{{$t.TimePct}}%"></i></span>
-      оценка {{with $t.Hours}}{{dur (deref64 .)}}{{else}}—{{end}} · потрачено {{dur $t.Spent}} · осталось {{with $t.RemainingHours}}{{dur (deref64 .)}}{{else}}—{{end}}{{if $t.TimeOver}} · больше оценки{{end}}
-    </div>
-    {{if not $t.ProjectArchived}}<form data-form="worklog" class="inline-form">
-      <input name="time" required size="9" placeholder="1h 30m" aria-label="Сколько времени" title="1h 30m, 45m, 1.5h, 2ч, 1d (= 8 ч)">
-      <input type="date" name="day" value="{{today}}" max="{{today}}" aria-label="За какой день">
-      <input name="comment" size="32" placeholder="что сделано" aria-label="Что сделано">
-      <input name="remaining_hours" inputmode="decimal" size="12" placeholder="остаток, ч" aria-label="Остаток после списания, часы" title="Пусто — уменьшится на списанное">
-      <button>Списать</button>
-    </form>{{end}}
-    {{if $t.Worklog}}<ul class="worklog">{{range $t.Worklog}}
-      <li><b>{{mins .Minutes}}</b> · {{date .Day}} · <span class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</span>{{with .Comment}} — {{.}}{{end}}
-        {{if not $t.ProjectArchived}}<button class="x" data-worklog-delete="{{.ID}}" title="Удалить запись: время вернётся в остаток" aria-label="Удалить запись {{mins .Minutes}} за {{.Day}}">×</button>{{end}}</li>
-    {{end}}</ul>{{end}}
-  </section>
 
-  <section class="watch">
-    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}
-    <button class="small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" title="Наблюдатели получают уведомление о каждой записи в журнале задачи">{{if $me}}Не следить{{else}}Следить{{end}}</button>
-    <span class="muted small">Следят: {{range $i, $w := $t.Watchers}}{{if $i}}, {{end}}<span class="{{if isAgent $w.Who}}agent{{end}}">{{$w.Who}}</span>{{else}}никто{{end}}</span>
-  </section>
-
-  <section class="attachments">
-    <h3>Вложения{{with $t.Attachments}} <span class="muted small">{{len .}}</span>{{end}}</h3>
-    {{if $t.Attachments}}<ul class="files">{{range $t.Attachments}}
-      <li class="file">{{if .Image}}<a href="{{.URL}}" target="_blank" rel="noopener"><img class="thumb" src="{{.URL}}" alt="{{.Name}}" loading="lazy"></a>{{end}}
-        <a href="{{.URL}}" {{if .Image}}target="_blank" rel="noopener"{{else}}download="{{.Name}}"{{end}}>{{.Name}}</a>
-        <span class="muted small">{{fsize .Size}} · {{.Author}} · {{when .CreatedAt}}</span>
-        {{if not $t.ProjectArchived}}<button class="x" data-attach-delete="{{.ID}}" data-name="{{.Name}}" title="Удалить вложение" aria-label="Удалить вложение {{.Name}}">×</button>{{end}}</li>
-    {{end}}</ul>{{else}}<p class="muted small">Вложений нет.</p>{{end}}
-    {{if not $t.ProjectArchived}}<label class="upload">Приложить файлы <input type="file" multiple data-attach="{{$t.ID}}"></label>
-    <p class="muted small">До {{.AttachMax}} на файл. Картинки PNG, JPEG, GIF, WebP показываются превью, остальное скачивается.</p>{{end}}
-  </section>
 
   {{if not $t.ProjectArchived}}<details class="edit">
     <summary>Редактировать поля</summary>
@@ -157,6 +124,46 @@
       {{end}}
     </ol>
   </section>
+  </div>
+  <aside class="task-side" aria-label="Время, наблюдатели, вложения">
+  <section class="time">
+    <h3>Учёт времени</h3>
+    <div class="progress wide{{if $t.TimeOver}} over{{end}}" title="Потрачено против потрачено + осталось">
+      <span class="bar"><i style="width:{{$t.TimePct}}%"></i></span>
+      оценка {{with $t.Hours}}{{dur (deref64 .)}}{{else}}—{{end}} · потрачено {{dur $t.Spent}} · осталось {{with $t.RemainingHours}}{{dur (deref64 .)}}{{else}}—{{end}}{{if $t.TimeOver}} · больше оценки{{end}}
+    </div>
+    {{if not $t.ProjectArchived}}<form data-form="worklog" class="inline-form">
+      <input name="time" required size="9" placeholder="1h 30m" aria-label="Сколько времени" title="1h 30m, 45m, 1.5h, 2ч, 1d (= 8 ч)">
+      <input type="date" name="day" value="{{today}}" max="{{today}}" aria-label="За какой день">
+      <input name="comment" size="32" placeholder="что сделано" aria-label="Что сделано">
+      <input name="remaining_hours" inputmode="decimal" size="12" placeholder="остаток, ч" aria-label="Остаток после списания, часы" title="Пусто — уменьшится на списанное">
+      <button>Списать</button>
+    </form>{{end}}
+    {{if $t.Worklog}}<ul class="worklog">{{range $t.Worklog}}
+      <li><b>{{mins .Minutes}}</b> · {{date .Day}} · <span class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</span>{{with .Comment}} — {{.}}{{end}}
+        {{if not $t.ProjectArchived}}<button class="x" data-worklog-delete="{{.ID}}" title="Удалить запись: время вернётся в остаток" aria-label="Удалить запись {{mins .Minutes}} за {{.Day}}">×</button>{{end}}</li>
+    {{end}}</ul>{{end}}
+  </section>
+
+  <section class="watch">
+    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}
+    <button class="small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" title="Наблюдатели получают уведомление о каждой записи в журнале задачи">{{if $me}}Не следить{{else}}Следить{{end}}</button>
+    <span class="muted small">Следят: {{range $i, $w := $t.Watchers}}{{if $i}}, {{end}}<span class="{{if isAgent $w.Who}}agent{{end}}">{{$w.Who}}</span>{{else}}никто{{end}}</span>
+  </section>
+
+  <section class="attachments">
+    <h3>Вложения{{with $t.Attachments}} <span class="muted small">{{len .}}</span>{{end}}</h3>
+    {{if $t.Attachments}}<ul class="files">{{range $t.Attachments}}
+      <li class="file">{{if .Image}}<a href="{{.URL}}" target="_blank" rel="noopener"><img class="thumb" src="{{.URL}}" alt="{{.Name}}" loading="lazy"></a>{{end}}
+        <a href="{{.URL}}" {{if .Image}}target="_blank" rel="noopener"{{else}}download="{{.Name}}"{{end}}>{{.Name}}</a>
+        <span class="muted small">{{fsize .Size}} · {{.Author}} · {{when .CreatedAt}}</span>
+        {{if not $t.ProjectArchived}}<button class="x" data-attach-delete="{{.ID}}" data-name="{{.Name}}" title="Удалить вложение" aria-label="Удалить вложение {{.Name}}">×</button>{{end}}</li>
+    {{end}}</ul>{{else}}<p class="muted small">Вложений нет.</p>{{end}}
+    {{if not $t.ProjectArchived}}<label class="upload">Приложить файлы <input type="file" multiple data-attach="{{$t.ID}}"></label>
+    <p class="muted small">До {{.AttachMax}} на файл. Картинки PNG, JPEG, GIF, WebP показываются превью, остальное скачивается.</p>{{end}}
+  </section>
   <p class="muted small">Создана {{when $t.CreatedAt}} · обновлена {{when $t.UpdatedAt}}{{if $t.DoneAt}} · закрыта {{when $t.DoneAt}}{{end}}</p>
+  </aside>
+  </div>
 </article>
 {{end}}
