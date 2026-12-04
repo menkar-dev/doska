@@ -594,8 +594,10 @@ func jqlCategory(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (strin
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		k := strings.ToLower(v.s)
 		for _, cat := range []string{"backlog", "active", "waiting", "done", "cancelled"} {
-			if strings.EqualFold(categoryLabel(cat), v.s) {
-				k = cat
+			for _, l := range langs { // подпись категории на любом языке каталога: «In progress», «В работе»
+				if strings.EqualFold(tr(l, "cat."+cat), v.s) {
+					k = cat
+				}
 			}
 		}
 		if !validCategory(k) {
