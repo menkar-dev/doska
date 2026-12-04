@@ -5,6 +5,8 @@
 -- обычными миграциями поверх него (DOSKA-125 и позже). План — docs/architecture-data-driven.md
 -- §5.1 и §4.3, целевая модель — docs/data-schema.md §2.
 --
+-- Первый прогон создаёт роль taskboard_app — исполнителю нужно право CREATEROLE (или суперпользователь);
+-- если роль уже есть, достаточно владения схемой.
 -- Запуск: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f schema_pg.sql — под ролью-ВЛАДЕЛЬЦЕМ схемы.
 -- Идемпотентен: повторный прогон ничего не меняет и не падает (IF NOT EXISTS, CREATE OR REPLACE,
 -- ON CONFLICT DO NOTHING). Изменение уже созданной таблицы сюда НЕ вносится — это миграция.
@@ -47,7 +49,8 @@
 --       -> plpgsql AFTER INSERT / UPDATE OF assignee на tasks либо код;
 --   attachments_orphan (удалённое вложение -> attachment_orphans)
 --       -> plpgsql AFTER DELETE на attachments либо код (DELETE ... RETURNING sha256);
---   flow_rev_task_ins/upd/del, flow_rev_st_ins/upd/del, flow_rev_proj_upd/del (счётчик правок)
+--   flow_rev_task_ins, flow_rev_task_upd, flow_rev_task_del, flow_rev_st_ins, flow_rev_st_upd,
+--   flow_rev_st_del, flow_rev_proj_upd, flow_rev_proj_del (счётчик правок)
 --       -> код слоя хранилища (инкремент в write()) либо statement-level plpgsql; flow_rev
 --          уходит целиком с DOSKA-122.
 --
@@ -388,24 +391,38 @@ CREATE OR REPLACE VIEW sprint_members AS
 
 -- ---------- начальные данные (как у свежей базы SQLite) ----------
 
-INSERT INTO workflows (id, name, is_default, created_at, updated_at)
-	VALUES (1, 'Стандартный', true, now(), now())
-	ON CONFLICT DO NOTHING;
--- Состав после миграций v1..v25 (статус blocked снят миграцией: блокировка — связь, не статус).
-INSERT INTO workflow_statuses (workflow_id, key, label, color, category, pos, waits_owner) VALUES
-	(1, 'todo',           'Бэклог',          '#868e96', 'backlog',   0, false),
-	(1, 'in_progress',    'В работе',        '#3b5bdb', 'active',    1, false),
-	(1, 'waiting_owner',  'Ждёт владельца',  '#b54708', 'waiting',   3, true),
-	(1, 'waiting_device', 'Ждёт устройства', '#7048e8', 'waiting',   4, false),
-	(1, 'done',           'Готово',          '#2b8a3e', 'done',      5, false),
-	(1, 'cancelled',      'Отменена',        '#adb5bd', 'cancelled', 6, false)
-	ON CONFLICT DO NOTHING;
+-- Процесс по умолчанию и его статусы — только в пустой таблице workflows: на живой базе (процесс
+-- переименован, статус удалён, процесс №1 заменён другим) повторный прогон ничего не воскрешает,
+-- не падает и не двигает последовательность назад.
+DO $$
+BEGIN
+	IF NOT EXISTS (SELECT 1 FROM workflows) THEN
+		INSERT INTO workflows (id, name, is_default, created_at, updated_at)
+			VALUES (1, 'Стандартный', true, now(), now());
+		-- Состав после миграций v1..v25 (статус blocked снят миграцией: блокировка — связь, не статус).
+		INSERT INTO workflow_statuses (workflow_id, key, label, color, category, pos, waits_owner) VALUES
+			(1, 'todo',           'Бэклог',          '#868e96', 'backlog',   0, false),
+			(1, 'in_progress',    'В работе',        '#3b5bdb', 'active',    1, false),
+			(1, 'waiting_owner',  'Ждёт владельца',  '#b54708', 'waiting',   3, true),
+			(1, 'waiting_device', 'Ждёт устройства', '#7048e8', 'waiting',   4, false),
+			(1, 'done',           'Готово',          '#2b8a3e', 'done',      5, false),
+			(1, 'cancelled',      'Отменена',        '#adb5bd', 'cancelled', 6, false);
+		-- Явный id=1 не двигает последовательность: следующий процесс получил бы тот же id.
+		PERFORM setval(pg_get_serial_sequence('workflows', 'id'), 1);
+	END IF;
+END
+$$;
 INSERT INTO flow_rev (id, n) VALUES (1, 0) ON CONFLICT DO NOTHING;
--- Явный id=1 не двигает последовательность: следующий процесс получил бы тот же id.
-SELECT setval(pg_get_serial_sequence('workflows', 'id'), GREATEST((SELECT max(id) FROM workflows), 1));
 
 -- ---------- права приложения: только DML ----------
 
+-- Схема рассчитана на ОТДЕЛЬНУЮ базу под доску: права выдаются на все таблицы схемы public.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+DO $$
+BEGIN
+	EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database());
+END
+$$;
 GRANT USAGE ON SCHEMA public TO taskboard_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO taskboard_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO taskboard_app;

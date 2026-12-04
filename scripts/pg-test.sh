@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Тесты схемы Postgres (DOSKA-124): одноразовый контейнер postgres:17-alpine на случайном
-# порту loopback, пароль сгенерирован на прогон и нигде не сохраняется, контейнер удаляется
-# при любом выходе. Нужен docker. Аргументы передаются в go test:
+# Тесты схемы Postgres (DOSKA-124): одноразовый контейнер postgres:17.6 (Debian, с настоящими
+# локалями — тот же вариант пойдёт в развёртывание, DOSKA-128; PG_IMAGE подменяет) на случайном
+# порту loopback, пароль сгенерирован на прогон, не лежит в файлах и не попадает в argv docker
+# (передаётся из окружения процесса), контейнер удаляется при любом выходе, в том числе по сигналу. Нужен docker. Аргументы передаются в go test:
 #   scripts/pg-test.sh            # go test -tags pg -run Pg ./...
 #   scripts/pg-test.sh -v         # то же подробно
 set -euo pipefail
@@ -9,11 +10,15 @@ cd "$(dirname "$0")/.."
 
 NAME="taskboard-pgtest-$$-$RANDOM"
 PASS=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+PG_IMAGE=${PG_IMAGE:-postgres:17.6}
+export POSTGRES_PASSWORD="$PASS"
 
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
 
-docker run -d --name "$NAME" -e POSTGRES_PASSWORD="$PASS" -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
+docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD -p 127.0.0.1::5432 "$PG_IMAGE" >/dev/null
 
 # Порт, который выбрал docker: «127.0.0.1:49153».
 PORT=""
