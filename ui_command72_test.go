@@ -321,3 +321,60 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 		}
 	})
 }
+
+// Ревью: у задачи с родителем предпросмотр не рисует «Parent → none» (dry-run отдаёт задачи без decorate),
+// показывает только названное в команде; Ctrl+Alt+K работает и внутри окна.
+func TestBrowserCommandPreviewShowsOnlyNamedFields(t *testing.T) {
+	uiTest(t, func(u *U) {
+		ready, _ := u.cmdSeed()
+		child := u.task("cm", "Child", map[string]any{"status": "ready", "parent": ready.Handle()})
+		u.login()
+		u.viewport(1440, 900)
+		u.open("/search?jql=project+%3D+cm")
+		u.wait("список", `document.querySelectorAll("table.yt-tbl tbody tr.yt-row").length === 3`)
+		u.cmdPick(child.ID)
+		u.js(`localStorage.setItem("tb.command.last", "priority P0")`, nil)
+		u.key("Ctrl+Alt+J")
+		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)
+		u.key("Ctrl+Alt+K")
+		u.wait("последняя команда внутри окна", `document.querySelector("`+cmdBox+` input").value === "priority P0"`)
+		u.wait("прогон", `document.getElementById("cmd-root").dataset.state === "ok"`)
+		txt := u.text(cmdBox + " .prev ul")
+		if strings.Contains(txt, "Parent") || strings.Contains(txt, "State") || !strings.Contains(txt, "Priority") || !strings.Contains(txt, "P2") || !strings.Contains(txt, "P0") {
+			u.Errorf("предпросмотр: %q", txt)
+		}
+	})
+}
+
+// Ревью B2: щелчок по пустому месту окна не отдаёт клавиши странице под ним; Esc закрывает.
+func TestBrowserCommandKeysDoNotReachPage(t *testing.T) {
+	uiTest(t, func(u *U) {
+		ready, _ := u.cmdSeed()
+		u.login()
+		u.viewport(1440, 900)
+		u.open("/search?jql=project+%3D+cm+ORDER+BY+title")
+		u.wait("список", `document.querySelectorAll("table.yt-tbl tbody tr.yt-row").length === 2`)
+		u.cmdPick(ready.ID)
+		u.key("Ctrl+Alt+J")
+		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)
+		u.click(cmdBox + ` header h2`)
+		if !u.jsBool(`document.querySelector("` + cmdBox + `").contains(document.activeElement)`) {
+			u.Errorf("фокус ушёл из окна после щелчка по заголовку")
+		}
+		u.js(`(() => { document.activeElement.blur(); document.body.focus(); })()`, nil) // фокус на body, как после щелчка мимо
+		u.key("j")
+		u.key("x")
+		u.key("Delete")
+		if n := u.count(".kb-cur"); n != 0 {
+			u.Errorf("j дошла до страницы под окном: %d", n)
+		}
+		if n := u.jsInt(`document.querySelectorAll("#main input.pick:checked").length`); n != 1 {
+			u.Errorf("x/Delete дошли до страницы: выбрано %d", n)
+		}
+		u.key("Escape")
+		u.wait("Esc закрыл окно", `!document.querySelector("`+cmdBox+`")`)
+		if n := u.jsInt(`document.querySelectorAll("#main input.pick:checked").length`); n != 1 {
+			u.Errorf("Esc снял выбор вместо закрытия окна: %d", n)
+		}
+	})
+}

@@ -1215,7 +1215,7 @@
   "js.command.apply": "Применить к %s",
   "js.command.cancel": "Отмена",
   "js.command.off_stale": "Дождитесь предпросмотра именно этой команды",
-  "js.command.off_refused": "Часть задач отклоняет команду: поправьте её или снимите выбор",
+  "js.command.off_refused": "Часть задач отклоняет команду: поправьте её или закройте окно и снимите выбор",
   "js.command.off_empty": "Сначала введите команду",
   "js.command.k_complete": "дополнить",
   "js.command.k_apply": "применить",
@@ -1223,5 +1223,6 @@
   "js.command.k_last": "последняя команда",
   "js.command.no_target": "Выберите задачи, поставьте курсор на одну или откройте её, чтобы применить команду.",
   "js.command.applied": "Команда применена: %s",
+  "js.command.retry": "Повторить",
   "js.command.apply_failed": "Команда не применена: %s"
 }

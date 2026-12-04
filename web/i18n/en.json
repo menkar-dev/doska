@@ -1215,7 +1215,7 @@
   "js.command.apply": "Apply to %s",
   "js.command.cancel": "Cancel",
   "js.command.off_stale": "Wait for the preview of this exact command",
-  "js.command.off_refused": "Some issues refuse the command: fix it or unselect them",
+  "js.command.off_refused": "Some issues refuse the command: fix it, or close the window and unselect them",
   "js.command.off_empty": "Type a command first",
   "js.command.k_complete": "complete",
   "js.command.k_apply": "apply",
@@ -1223,5 +1223,6 @@
   "js.command.k_last": "last command",
   "js.command.no_target": "Select issues, put the cursor on one or open one to apply a command.",
   "js.command.applied": "Command applied to %s",
+  "js.command.retry": "Retry",
   "js.command.apply_failed": "Command not applied: %s"
 }
