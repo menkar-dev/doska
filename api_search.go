@@ -9,6 +9,8 @@ import (
 func (a *app) routesSearch(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/search", a.apiSearch)
 	mux.HandleFunc("GET /api/jql/suggest", a.apiJQLSuggest)
+	mux.HandleFunc("POST /api/command", a.apiCommand)
+	mux.HandleFunc("GET /api/command/suggest", a.apiCommandSuggest)
 	mux.HandleFunc("GET /api/filters", a.apiFilters)
 	mux.HandleFunc("POST /api/filters", a.apiFilterCreate)
 	mux.HandleFunc("GET /api/filters/{id}", a.apiFilterGet)
@@ -87,5 +89,56 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 		pos = n
 	}
 	res, err := a.store.JQLSuggest(r.Context(), q.Get("q"), pos)
+	reply(w, http.StatusOK, res, err)
+}
+
+// POST /api/command {"ids":[1,"TSK-2"], "command":"sprint next state in progress", "comment":"",
+// "author":"…", "dry_run":true, "create_labels":false} — команда §4.4 через пакетную правку
+// (command.go → BulkEdit): её правила, всё или ничего, пробный прогон без записи. Ответ — как у
+// /api/tasks/bulk плюс steps (разбор). Ошибка разбора — 400 с offset, length и expected.
+func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IDs          []any  `json:"ids"`
+		Command      string `json:"command"`
+		Comment      string `json:"comment"`
+		Author       string `json:"author"`
+		DryRun       bool   `json:"dry_run"`
+		CreateLabels bool   `json:"create_labels"`
+	}
+	if err := readJSONMax(r, &req, 64<<10); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if len(req.IDs) > bulkMax {
+		writeErr(w, invalid("в пакете %d задач: не больше %d за раз", len(req.IDs), bulkMax))
+		return
+	}
+	in := CommandInput{Command: req.Command, Comment: req.Comment, Author: req.Author, DryRun: req.DryRun, CreateLabels: req.CreateLabels}
+	for _, v := range req.IDs {
+		id, err := a.store.ResolveAny(r.Context(), v)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		in.IDs = append(in.IDs, id)
+	}
+	out, err := a.store.ApplyCommand(r.Context(), in)
+	reply(w, http.StatusOK, out, err)
+}
+
+// GET /api/command/suggest?q=&pos= — подсказка команды на позиции курсора (command_suggest.go),
+// форма ответа та же, что у /api/jql/suggest.
+func (a *app) apiCommandSuggest(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	pos := -1
+	if v := q.Get("pos"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			writeErr(w, invalid("pos: неотрицательное число символов, а не %q", v))
+			return
+		}
+		pos = n
+	}
+	res, err := a.store.CommandSuggest(r.Context(), q.Get("q"), pos)
 	reply(w, http.StatusOK, res, err)
 }

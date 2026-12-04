@@ -85,6 +85,14 @@ func writeErr(w http.ResponseWriter, err error) {
 			body["tasks"] = ce.Tasks
 		}
 	}
+	var cme *CommandError
+	if errors.As(err, &cme) {
+		body["offset"] = cme.Offset
+		body["length"] = cme.Length
+		if len(cme.Expected) > 0 {
+			body["expected"] = cme.Expected
+		}
+	}
 	var le *LabelsError
 	if errors.As(err, &le) {
 		body["unknown_labels"] = le.Missing
