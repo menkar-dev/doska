@@ -1299,3 +1299,4 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-cmd footer .help { margin-right: auto; color: var(--muted); font-size: var(--fs-xs); display: flex; gap: 10px; flex-wrap: wrap; }
 .yt-cmd .yt-btn:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 760px) { .yt-cmd { top: 12px; max-height: calc(100vh - 24px); } .yt-cmd footer .help { display: none; } }
+#keys-help td.sec { padding-top: var(--s3); color: var(--ink); font-weight: 600; }
