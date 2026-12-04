@@ -78,6 +78,9 @@ type Task struct {
 	// Статус глазами процесса проекта.
 	StatusLabel     string `json:"status_label"`
 	Category        string `json:"category"` // backlog | active | waiting | done | cancelled
+	// Queue — статус с флагом «очередь»: взята, но не начата (BOARD-34).
+	// Категория при этом active, но «в работе» такая задача не считается.
+	Queue           bool   `json:"queue,omitempty"`
 	StatusColor     string `json:"status_color,omitempty"`
 	WorkflowID      int64  `json:"workflow_id"`
 	ProjectName     string `json:"project_name,omitempty"`
@@ -602,7 +605,7 @@ const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
-	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date`
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -617,7 +620,7 @@ func scanTask(r scanner) (*Task, error) {
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
@@ -1281,6 +1284,13 @@ func optStr(s string) string {
 		return "—"
 	}
 	return s
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
 }
 
 // textChange — событие о смене длинного текста. Прежний текст остаётся в

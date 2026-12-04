@@ -7,11 +7,13 @@
     <label>Для кого <input name="assignee" size="16" value="{{if ne $d.Who $.Owner}}{{$d.Who}}{{end}}" placeholder="{{$.Owner}}" aria-label="Исполнитель: пусто — владелец, или имя агента"></label>
     <button>Показать</button>
   </form>
+  <p class="small dash-counts" data-counts="board">On the board: {{range $i, $c := $d.BoardCounts}}{{if $i}} · {{end}}<span data-k="{{$c.Key}}">{{$c.Label}} <b>{{$c.N}}</b></span>{{end}}</p>
 </section>
 
 <div class="dash">
 <article class="report">
   <h2>{{if eq $d.Who $.Owner}}Мои задачи{{else}}Задачи {{$d.Who}}{{end}} <span class="count">{{$d.MineTotal}}</span></h2>
+  <p class="small muted dash-counts" data-counts="mine">{{range $i, $c := $d.MineCounts}}{{if $i}} · {{end}}<span data-k="{{$c.Key}}">{{$c.Label}} {{$c.N}}</span>{{end}}</p>
   {{if $d.Mine}}<ul class="dash-list">{{range $d.Mine}}{{template "dash-task" .}}{{end}}</ul>
   {{if gt $d.MineTotal (len $d.Mine)}}<p class="small"><a href="/backlog?assignee={{if eq $d.Who $.Owner}}mine{{else}}{{$d.Who}}{{end}}">все {{$d.MineTotal}} →</a></p>{{end}}
   {{else}}<p class="muted small">Открытых задач нет.</p>{{end}}

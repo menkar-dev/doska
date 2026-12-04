@@ -133,8 +133,28 @@ func velocitySVG(v *Velocity) template.HTML {
 
 // ---------- cumulative flow ----------
 
-// flowCats — снизу вверх, как принято в CFD: закрытое внизу.
-var flowCats = []string{"done", "cancelled", "waiting", "active", "backlog"}
+// flowCats — снизу вверх, как принято в CFD: закрытое внизу. queue — не
+// категория процесса, а статусы категории active с флагом «очередь» (To Do): взятые, но не начатые задачи идут своей полосой между бэклогом и
+// работой, а «в работе» остаётся только то, что правда делают (BOARD-34).
+var flowCats = []string{"done", "cancelled", "waiting", "active", "queue", "backlog"}
+
+// queueCat — псевдокатегория очереди в срезах и отчётах.
+const queueCat = "queue"
+
+// flowLabel — подпись полосы cumulative flow и доли релиза.
+func flowLabel(c string) string {
+	if c == queueCat {
+		return "To Do"
+	}
+	return categoryLabel(c)
+}
+
+// flowCatSQL — категория задачи для срезов: очередь отдельно от работы.
+const flowCatSQL = `CASE WHEN st.category = 'active' AND st.queue = 1 THEN 'queue' ELSE st.category END`
+
+// flowSnapSelect — срез по проектам и категориям на день (параметр — день).
+const flowSnapSelect = `SELECT t.project, ?, ` + flowCatSQL + `, COUNT(*), COALESCE(SUM(t.points), 0), 0
+	FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY t.project, ` + flowCatSQL
 
 type FlowDay struct {
 	Day    string         `json:"day"`
@@ -154,9 +174,7 @@ func (s *Store) snapFlow(tx *sql.Tx) error {
 	if _, err := tx.Exec(`DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
 		return err
 	}
-	_, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx)
-		SELECT t.project, ?, st.category, COUNT(*), COALESCE(SUM(t.points), 0), 0
-		FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY t.project, st.category`, day)
+	_, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx) `+flowSnapSelect, day)
 	return err
 }
 
@@ -318,7 +336,7 @@ func flowSVG(f *Flow) template.HTML {
 		}
 		last := f.Days[n-1].Values[c]
 		fmt.Fprintf(&sb, `<polygon class="c-%s" points="%s"><title>%s: %d %s (%s)</title></polygon>`,
-			c, strings.Join(pts, " "), categoryLabel(c), last, unit, f.Days[n-1].Day)
+			c, strings.Join(pts, " "), flowLabel(c), last, unit, f.Days[n-1].Day)
 		lower = upper
 	}
 	for _, v := range []int{0, top / 2, top} {
@@ -453,8 +471,8 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 	for _, v := range vs {
 		rp := ReleaseProgress{Version: v, Overdue: v.Status == "unreleased" && v.ReleaseDate != "" && v.ReleaseDate < today}
 		cnt := map[string]*CatCount{}
-		rows, err := s.db.QueryContext(ctx, `SELECT st.category, COUNT(*), COALESCE(SUM(t.points), 0) FROM tasks t
-			JOIN task_state st ON st.task_id = t.id WHERE t.fix_version = ? GROUP BY st.category`, v.ID)
+		rows, err := s.db.QueryContext(ctx, `SELECT `+flowCatSQL+`, COUNT(*), COALESCE(SUM(t.points), 0) FROM tasks t
+			JOIN task_state st ON st.task_id = t.id WHERE t.fix_version = ? GROUP BY 1`, v.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -470,12 +488,12 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 			points += c.Points
 		}
 		rows.Close()
-		for _, c := range []string{"done", "active", "waiting", "backlog", "cancelled"} {
+		for _, c := range []string{"done", "active", "queue", "waiting", "backlog", "cancelled"} {
 			x := cnt[c]
 			if x == nil {
 				continue
 			}
-			x.Label = categoryLabel(c)
+			x.Label = flowLabel(c)
 			switch {
 			case points > 0:
 				x.Pct = x.Points * 100 / points

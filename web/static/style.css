@@ -30,7 +30,7 @@
   --st-waiting_device: #7048e8; --st-done: #2b8a3e; --st-cancelled: #adb5bd;
 
   /* категории статусов — для графиков; совпадают с цветами статусов процесса */
-  --c-backlog: #aab1ba; --c-active: #3b5bdb; --c-waiting: #d9730d; --c-done: #2b8a3e; --c-cancelled: #6e7681;
+  --c-backlog: #aab1ba; --c-queue: #9db4f5; --c-active: #3b5bdb; --c-waiting: #d9730d; --c-done: #2b8a3e; --c-cancelled: #6e7681;
   --c-scope: #c98a00; --c-committed: #b4bac3;
 
   /* приоритеты: заливка с белым текстом, контраст ≥ 4.5 в обеих темах */
@@ -60,7 +60,7 @@
     --hl: #2c2a1c;
     --ok: #63c27a; --warn: #f0a050; --bad: #ff7b72;
     --bad-bg: #3a1d1c; --warn-bg: #36260f; --ok-bg: #16301d;
-    --c-backlog: #59616e; --c-active: #6f8cff; --c-waiting: #e8913a; --c-done: #4cb866; --c-cancelled: #8a929e;
+    --c-backlog: #59616e; --c-queue: #3d4f8f; --c-active: #6f8cff; --c-waiting: #e8913a; --c-done: #4cb866; --c-cancelled: #8a929e;
     --c-scope: #e0b040; --c-committed: #4b525e;
     --tint-mix: #fff; --tint-k: 55%; --tint-bg: 20%;
     --shadow-pop: 0 12px 34px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .4);
@@ -570,6 +570,7 @@ svg.velocity .avg { stroke: var(--c-active); stroke-dasharray: 5 4; stroke-width
 svg.cfd polygon { stroke: var(--panel); stroke-width: .75; }
 svg.cfd .approx { fill: var(--muted); opacity: .12; }
 .c-backlog { fill: var(--c-backlog); background: var(--c-backlog); }
+.c-queue { fill: var(--c-queue); background: var(--c-queue); }
 .c-active { fill: var(--c-active); background: var(--c-active); }
 .c-waiting { fill: var(--c-waiting); background: var(--c-waiting); }
 .c-done { fill: var(--c-done); background: var(--c-done); }

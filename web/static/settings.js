@@ -187,7 +187,9 @@
         el("td", {}, el("input", { type: "color", "data-f": "color", value: s.color || "#868e96", "aria-label": "Цвет" })),
         el("td", {}, cat),
         el("td", {}, el("input", { type: "checkbox", "data-f": "waits_owner", checked: !!s.waits_owner, disabled: s.category !== "waiting",
-          "aria-label": "Ждёт владельца", title: "Задача в этом статусе ждёт владельца (дашборд «Ждут меня»); только категория «Ждёт»" })),
+          "aria-label": "Ждёт владельца", title: "Задача в этом статусе ждёт владельца (дашборд «Ждут меня»); только категория «Ждёт»" }),
+          el("input", { type: "checkbox", "data-f": "queue", checked: !!s.queue, disabled: s.category !== "active",
+          "aria-label": "Queue", title: "Queue: taken but not started (To Do), not counted as in progress; category active only" })),
         el("td", {}, el("input", { "data-f": "wip", value: s.wip == null ? "" : s.wip, size: 3, inputmode: "numeric", placeholder: "—", "aria-label": "WIP-лимит" })),
         el("td", { text: String(n) }),
         el("td", {}, el("button", { type: "button", "data-del": i, class: "danger", text: "×", title: n ? "В статусе карточки — при сохранении спросим, куда их" : "Удалить статус" }))));
@@ -224,6 +226,7 @@
     const statuses = wf.statuses.map((s) => {
       const out = { key: s.key.trim(), label: s.label.trim(), color: s.color, category: s.category };
       if (s.waits_owner && s.category === "waiting") out.waits_owner = true;
+      if (s.queue && s.category === "active") out.queue = true;
       const w = String(s.wip == null ? "" : s.wip).trim();
       if (w !== "") out.wip = Number(w);
       return out;
@@ -272,9 +275,10 @@
         const st = wf.statuses[Number(e.target.closest("tr").dataset.i)];
         st.category = e.target.value;
         if (st.category !== "waiting") st.waits_owner = false;
+        if (st.category !== "active") st.queue = false;
         drawStatuses();
-      } else if (e.target.dataset.f === "waits_owner") {
-        wf.statuses[Number(e.target.closest("tr").dataset.i)].waits_owner = e.target.checked;
+      } else if (e.target.dataset.f === "waits_owner" || e.target.dataset.f === "queue") {
+        wf.statuses[Number(e.target.closest("tr").dataset.i)][e.target.dataset.f] = e.target.checked;
       }
     });
     ed.addEventListener("click", (e) => {

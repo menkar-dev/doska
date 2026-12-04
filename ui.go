@@ -308,7 +308,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		Releases   []ReleaseProgress
 	}{common: c, Project: proj, Days: days, DayOptions: []int{14, 30, 90, 180}, Unit: unit}
 	for _, k := range flowCats {
-		data.FlowCats = append([]struct{ Key, Label string }{{k, categoryLabel(k)}}, data.FlowCats...)
+		data.FlowCats = append([]struct{ Key, Label string }{{k, flowLabel(k)}}, data.FlowCats...)
 	}
 	if proj != nil {
 		data.Title = "Отчёты · " + proj.Name
