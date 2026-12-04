@@ -161,7 +161,7 @@ type jqlQuery struct {
 }
 
 // compileJQL — запрос в условие и порядок SQL.
-func compileJQL(q querier, src string, now time.Time) (*jqlQuery, error) {
+func compileJQL(q querier, f Features, src string, now time.Time) (*jqlQuery, error) {
 	src = strings.TrimSpace(src)
 	if len(src) > jqlMaxLen {
 		return nil, invalid("запрос длиннее %d байт", jqlMaxLen)
@@ -170,7 +170,7 @@ func compileJQL(q querier, src string, now time.Time) (*jqlQuery, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &jqlCompiler{q: q, now: now}
+	c := &jqlCompiler{q: q, f: f, now: now}
 	p := &jqlParser{toks: toks, c: c}
 	out := &jqlQuery{}
 	if !p.peek().is("order") && p.peek().kind != jEOF {
@@ -424,6 +424,7 @@ func (p *jqlParser) value() (jqlVal, error) {
 
 type jqlCompiler struct {
 	q        querier
+	f        Features
 	now      time.Time
 	projects bool
 	neg      int // сколько NOT над текущим условием
@@ -718,11 +719,11 @@ func jqlText(col string) jqlFieldFn {
 		if v == "" {
 			return "", nil, jqlErr(vals[0].pos, "пустая строка поиска")
 		}
-		cond := col + ` LIKE ? ESCAPE '\'`
+		cond, args := c.f.textMatch(col, v)
 		if op == "!~" {
 			cond = jqlNot(cond)
 		}
-		return cond, []any{"%" + likeEscape(v) + "%"}, nil
+		return cond, args, nil
 	}
 }
 

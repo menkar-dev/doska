@@ -43,7 +43,7 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("база не отвечает: %w", err)
 	}
-	return &Store{db: db, d: pgDialect{}, now: time.Now, archiveAfter: archiveAfter}, nil
+	return &Store{db: db, d: pgDialect{}, f: pgDialect{}, now: time.Now, archiveAfter: archiveAfter}, nil
 }
 
 func migratePG(ctx context.Context, url string) error {
@@ -115,12 +115,11 @@ func migratePG(ctx context.Context, url string) error {
 // beginWrite открывает транзакцию записи. Postgres: READ COMMITTED плюс рекомендательная блокировка
 // на транзакцию — писатели идут строго по одному (как у SQLite с единственным соединением и s.mu),
 // поэтому проверка цикла связей и вставка видят одно состояние, а повторять после serialization
-// failure не нужно; читатели блокировки не берут и пул не простаивает.
-func (s *Store) beginWrite(ctx context.Context) (*sql.Tx, error) {
-	if s.d.name() != "postgres" {
-		return s.db.BeginTx(ctx, nil)
-	}
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+// failure не нужно; читатели блокировки не берут и пул не простаивает. В одном процессе порядок уже
+// даёт s.mu; блокировка защищает от второго экземпляра на той же базе (его запускать нельзя: уборка
+// вложений гонится с Attach, README) и от ручной записи.
+func (pgDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return nil, err
 	}
