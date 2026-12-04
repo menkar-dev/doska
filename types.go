@@ -158,6 +158,54 @@ func normPrefix(v string) (string, error) {
 	return v, nil
 }
 
+// labelMax — сколько символов названия попадает в подпись задачи.
+const labelMax = 60
+
+// shortTitle обрезает название по рунам, добавляя «…».
+func shortTitle(t string) string {
+	r := []rune(strings.TrimSpace(t))
+	if len(r) <= labelMax {
+		return string(r)
+	}
+	return strings.TrimSpace(string(r[:labelMax-1])) + "…"
+}
+
+// taskInfo — ключ и полное название задачи; ok=false, если задачи нет.
+func taskInfo(q querier, id int64) (key, title string, ok bool) {
+	var prefix sql.NullString
+	var seq sql.NullInt64
+	if err := q.QueryRow(`SELECT COALESCE(p.prefix, ''), t.seq, t.title FROM tasks t
+		LEFT JOIN projects p ON p.key = t.project WHERE t.id = ?`, id).Scan(&prefix, &seq, &title); err != nil {
+		return "", "", false
+	}
+	if seq.Valid {
+		key = taskKey(prefix.String, &seq.Int64)
+	}
+	return key, title, true
+}
+
+// taskLabel — как задача называется людям: «DOSKA-123 «Название»» (название
+// обрезано). Номер голым остаётся, только если задачи уже нет.
+func taskLabel(q querier, id int64) string {
+	key, title, ok := taskInfo(q, id)
+	if !ok {
+		return "#" + strconv.FormatInt(id, 10)
+	}
+	if key == "" {
+		key = "#" + strconv.FormatInt(id, 10)
+	}
+	return key + " «" + shortTitle(title) + "»"
+}
+
+// labelList — taskLabel через запятую.
+func labelList(q querier, ids []int64) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = taskLabel(q, id)
+	}
+	return strings.Join(parts, ", ")
+}
+
 // resolveRef — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе
 // прежнему, до переноса или смены префикса).
 func resolveRef(q querier, ref string) (int64, error) {
@@ -290,17 +338,17 @@ func typeConflict(tx *sql.Tx, id int64) error {
 	switch typ {
 	case "epic":
 		if parent != 0 {
-			return invalid("#%d — эпик, а у эпика не бывает родителя (сейчас #%d): снимите связь или смените тип", id, parent)
+			return invalid("%s — эпик, а у эпика не бывает родителя (сейчас %s): снимите связь или смените тип", taskLabel(tx, id), taskLabel(tx, parent))
 		}
 		if len(kids["subtask"]) > 0 {
-			return invalid("#%d — эпик, а подзадачи (subtask) %s могут быть только у задачи, истории или бага: у эпика дети — задачи, истории и баги", id, hashList(kids["subtask"]))
+			return invalid("%s — эпик, а подзадачи (subtask) %s могут быть только у задачи, истории или бага: у эпика дети — задачи, истории и баги", taskLabel(tx, id), labelList(tx, kids["subtask"]))
 		}
 	case "subtask":
 		if n > 0 {
-			return invalid("#%d — подзадача, а у подзадачи не бывает своих подзадач (%d шт.): смените тип на task", id, n)
+			return invalid("%s — подзадача, а у подзадачи не бывает своих подзадач (%d шт.): смените тип на task", taskLabel(tx, id), n)
 		}
 		if ptype == "epic" {
-			return invalid("#%d — подзадача, а её родитель #%d — эпик: у эпика дети — задачи, истории и баги", id, parent)
+			return invalid("%s — подзадача, а её родитель %s — эпик: у эпика дети — задачи, истории и баги", taskLabel(tx, id), taskLabel(tx, parent))
 		}
 	}
 	return nil

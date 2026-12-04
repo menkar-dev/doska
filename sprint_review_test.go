@@ -113,7 +113,9 @@ func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 		t.Fatal("в заголовке идущего спринта нет переименования")
 	}
 	id := mk(t, st, "задача", func(n *NewTask) { n.Project = "infra"; n.Priority = "P1" })
-	_, page = do(t, "GET", fmt.Sprintf("%s/t/%d", srv.URL, id), "", withCk(ck))
+	tk, err := st.Get(ctx, id)
+	must(t, err)
+	_, page = do(t, "GET", srv.URL+tk.URL(), "", withCk(ck))
 	// С DOSKA-54 приоритет — поле панели справа: значение и выбор на месте.
 	head := page[strings.Index(page, `data-field="priority"`):]
 	head = head[:strings.Index(head, `data-field="assignee"`)]

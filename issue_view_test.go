@@ -83,7 +83,7 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 	must(t, errOnly(s.CreateSprint(ctx, SprintInput{Name: ptr("Поздний"), StartDate: ptr("2030-02-01"), Author: "test"})))
 	must(t, errOnly(s.CreateSprint(ctx, SprintInput{Name: ptr("Ранний"), StartDate: ptr("2030-01-01"), Author: "test"})))
 
-	page := string(call(t, srv, "GET", "/t/"+itoa(id), nil, 200))
+	page := string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
 	for _, want := range []string{
 		`data-inline="title"`, `data-inline="description"`, `<template data-raw="description">**жирный** и &lt;img src=x onerror=alert(1)&gt;</template>`,
 		`data-field="status" data-kind="list"`, `data-field="sprint" data-kind="list" data-search`, `data-field="tags" data-kind="multi"`,
@@ -114,7 +114,7 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 	// Архивный проект: значения видны, правки на месте нет.
 	must(t, errOnly(s.CompleteSprint(ctx, active.ID, CompleteInput{MoveTo: "backlog", Author: "test"})))
 	must(t, errOnly(s.ArchiveProject(ctx, "strict", true, "test")))
-	page = string(call(t, srv, "GET", "/t/"+itoa(id), nil, 200))
+	page = string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
 	if strings.Contains(page, "data-inline=") || strings.Contains(page, `aria-haspopup`) || strings.Contains(page, "<template data-raw") ||
 		!strings.Contains(page, "data-readonly") || !strings.Contains(page, `data-field="status"`) {
 		t.Fatal("архивная задача: правка на месте не должна предлагаться")
@@ -135,7 +135,7 @@ func TestIssueParentCandidates(t *testing.T) {
 	task := mkT(map[string]any{"title": "Задача", "project": "infra"})
 	sub := mkT(map[string]any{"title": "Подзадача", "project": "infra", "type": "subtask"})
 	cand := func(id int64) string {
-		p := string(call(t, srv, "GET", "/t/"+itoa(id), nil, 200))
+		p := string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
 		p = p[strings.Index(p, `data-field="parent"`):]
 		return p[:strings.Index(p, `data-field="estimate"`)]
 	}
@@ -211,7 +211,7 @@ func TestIssueActivity(t *testing.T) {
 		t.Fatalf("правка двух полей одной записью: %+v", two)
 	}
 
-	page := string(call(t, srv, "GET", "/t/"+itoa(id), nil, 200))
+	page := string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
 	for _, want := range []string{
 		`data-activity data-show="all" data-order="oldest"`, `Comments <span>1</span>`, `Time <span>1</span>`,
 		`<span>2 changes</span>`, `<span class="f">Summary:</span>`, `<span class="f">Description</span> added`,

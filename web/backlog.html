@@ -62,7 +62,7 @@
         {{if .Value}}<span class="val" title="Ценность 1–5">ценность {{pts .Value}}</span>{{end}}
         {{if .Score}}<span class="score" title="score = ценность / SP">score {{score .Score}}</span>{{end}}
       </div>
-      <a class="title" href="/t/{{.ID}}">{{.Title}}</a>
+      <a class="title" href="{{taskURL .}}">{{.Title}}</a>
       {{template "meta" .}}
       {{template "sprint-pick" (pick . $.Quick false)}}
     </div>

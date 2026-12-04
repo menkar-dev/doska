@@ -300,7 +300,7 @@ func TestKeysOverRESTAndMCP(t *testing.T) {
 	if !strings.Contains(page, ">INF-3<") || !strings.Contains(page, "ti-story") || strings.Contains(page, ">INF-2<") {
 		t.Fatal("бэклог с фильтром типа: нет ключа/иконки или лишняя задача")
 	}
-	page = string(call(t, srv, "GET", "/t/INF-1", nil, 200))
+	page = string(call(t, srv, "GET", "/browse/INF-1", nil, 200))
 	if !strings.Contains(page, "ti-epic") || !strings.Contains(page, "Add issue to epic") {
 		t.Fatal("страница эпика по ключу")
 	}

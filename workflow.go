@@ -626,7 +626,7 @@ func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, au
 			for i, r := range open {
 				ids[i] = r.ID
 			}
-			msg += fmt.Sprintf("; открытые задачи остались как были: %s", hashList(ids))
+			msg += fmt.Sprintf("; открытые задачи остались как были: %s", labelList(tx, ids))
 		}
 		return s.audit(tx, author, "project:"+key, msg)
 	})

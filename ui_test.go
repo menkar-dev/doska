@@ -118,7 +118,7 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Старое имя", map[string]any{"priority": "P2"})
 		u.login()
-		u.open("/t/" + id(tk.ID))
+		u.open("/browse/" + id(tk.ID))
 		// Форма «Изменить» ушла (DOSKA-54/55): поля правятся в панели справа,
 		// заголовок, описание и ссылки — на месте.
 		u.click("h1.yt-summary")
@@ -343,7 +343,7 @@ func TestBrowserCommentBOARD35(t *testing.T) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Обсуждаем", nil)
 		u.login()
-		u.open("/t/" + id(tk.ID))
+		u.open("/browse/" + id(tk.ID))
 		ta := "form[data-form=comment] textarea"
 		btn := "form[data-form=comment] button"
 
@@ -754,7 +754,7 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 		// Общая доска и страница задачи.
 		u.open("/")
 		noOld("общая доска")
-		u.open("/t/" + id(ta.ID))
+		u.open("/browse/" + id(ta.ID))
 		noOld("страница задачи")
 
 		// Страница открыта, спринт переименовали в другом месте (вкладка, агент):
@@ -788,7 +788,7 @@ func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
 			tk := u.task("alpha", "Появилась в бэклоге", nil)
 			return `!!document.querySelector('li.row[data-id="` + id(tk.ID) + `"]')`
 		}},
-		{"task", "/t/{id}", func(u *U, base *Task) string {
+		{"task", "/browse/{id}", func(u *U, base *Task) string {
 			u.api("POST", "/api/tasks/"+id(base.ID)+"/comments", map[string]any{"text": "Комментарий агента"}, nil)
 			return `document.querySelector("ol.entries").textContent.includes("Комментарий агента")`
 		}},
@@ -936,7 +936,7 @@ func TestBrowserPriorityChipBOARD32(t *testing.T) {
 		ro := u.task("old", "Только читать", map[string]any{"priority": "P3"})
 		u.api("POST", "/api/projects/old/archive", map[string]any{"confirm": true}, nil)
 		u.login()
-		u.open("/t/" + id(tk.ID))
+		u.open("/browse/" + id(tk.ID))
 		// Приоритет — строка панели полей (DOSKA-54), выбор сразу пишет.
 		row := ".yt-fields .fr[data-field=priority]"
 		if v := u.text(row + " .prio"); v != "P2" {
@@ -954,7 +954,7 @@ func TestBrowserPriorityChipBOARD32(t *testing.T) {
 		u.point(row) // виден и не перекрыт на телефоне
 		u.viewport(1440, 900)
 
-		u.open("/t/" + id(ro.ID))
+		u.open("/browse/" + id(ro.ID))
 		if u.count(row+"[tabindex]") != 0 {
 			u.Errorf("у задачи архивного проекта приоритет правится")
 		}
@@ -977,7 +977,7 @@ func TestBrowserAttachmentUpload(t *testing.T) {
 		txt := filepath.Join(dir, "notes.txt")
 		os.WriteFile(txt, []byte("заметки"), 0o644)
 		u.login()
-		u.open("/t/" + id(tk.ID))
+		u.open("/browse/" + id(tk.ID))
 		u.attach(`input[data-attach="`+id(tk.ID)+`"]`, png, txt)
 		u.waitToast("Приложено: 2", false)
 		u.wait("два файла в списке", `document.querySelectorAll("ul.yt-files li.file").length === 2`)
@@ -1416,7 +1416,7 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 					break
 				}
 			}
-			u.open("/t/" + id(tk.ID))
+			u.open("/browse/" + id(tk.ID))
 			// Страница задачи (DOSKA-54): вместо крестика — пункт выбора спринта в панели;
 			// у начатой его нет, вместо него подсказка.
 			openSprint()
@@ -1425,7 +1425,7 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 			}
 			u.key("Escape")
 		}
-		u.open("/t/" + id(ready.ID))
+		u.open("/browse/" + id(ready.ID))
 		openSprint()
 		if u.count(row+` .yt-pop .opt[data-value=""]`) != 1 || u.count(row+" .yt-pop .note[data-blocked]") != 0 {
 			u.Errorf("у To Do «убрать из спринта» должно работать")
@@ -1435,5 +1435,23 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 		if got := u.get(ready.ID); got.SprintID != nil || got.Status != "backlog" {
 			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
 		}
+	})
+}
+
+// DOSKA-47: щелчок по карточке открывает /browse/KEY, а старая закладка /t/id
+// приводит на тот же адрес.
+func TestBrowserBrowseURLsDOSKA47(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Alpha")
+		tk := u.task("alpha", "Открываемая", nil)
+		u.login()
+		u.open("/backlog?project=alpha")
+		u.wait("строка в бэклоге", `!!document.querySelector("a.title")`)
+		u.nav(func() { u.click("a.title") })
+		want := "/browse/" + u.get(tk.ID).Key
+		u.wait("адрес по ключу", `location.pathname === `+jsq(want))
+		u.wait("страница задачи", `document.querySelector("h1.yt-summary").textContent.includes("Открываемая")`)
+		u.open("/t/" + id(tk.ID))
+		u.wait("закладка /t/ ведёт на ключ", `location.pathname === `+jsq(want))
 	})
 }

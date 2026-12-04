@@ -109,7 +109,7 @@ func TestCommentsOverHTTP(t *testing.T) {
 		t.Fatalf("история: %d %s", resp.StatusCode, out)
 	}
 	// Страница задачи: пометка, история, кнопки, экранирование.
-	_, page := do(t, "GET", fmt.Sprintf("%s/t/%d", srv.URL, id), "", withCk(ck))
+	_, page := do(t, "GET", fmt.Sprintf("%s/browse/%d", srv.URL, id), "", withCk(ck))
 	for _, want := range []string{"Comment deleted", "history: 2", `data-comment-edit="` + fmt.Sprint(own.ID), "&lt;script&gt;"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("страница задачи: нет %q", want)

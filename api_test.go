@@ -118,21 +118,21 @@ func TestPagesRender(t *testing.T) {
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Эпик", "description": "**жирный** и `код`, см. #2"}, 201)
 	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"status": "in_progress"}, 200)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Подзадача <script>", "parent": 1, "estimate": 2, "due": "2020-01-01"}, 201)
-	for _, p := range []string{"/", "/?archived=1&assignee=mine&sort=updated", "/backlog", "/backlog?sort=score&unestimated=1", "/t/1", "/t/2", "/static/app.js", "/static/style.css", "/healthz"} {
+	for _, p := range []string{"/", "/?archived=1&assignee=mine&sort=updated", "/backlog", "/backlog?sort=score&unestimated=1", "/browse/1", "/browse/2", "/static/app.js", "/static/style.css", "/healthz"} {
 		body := string(call(t, srv, "GET", p, nil, 200))
 		if strings.Contains(body, "<script>") && !strings.HasPrefix(p, "/static") {
 			if strings.Contains(body, "Подзадача <script>") {
 				t.Fatalf("%s: заголовок не экранирован", p)
 			}
 		}
-		if p == "/t/1" && (!strings.Contains(body, "<strong>жирный</strong>") || !strings.Contains(body, "0/1 done")) {
-			t.Fatalf("/t/1 без markdown или сводки подзадач")
+		if p == "/browse/1" && (!strings.Contains(body, "<strong>жирный</strong>") || !strings.Contains(body, "0/1 done")) {
+			t.Fatalf("/browse/1 без markdown или сводки подзадач")
 		}
 		if p == "/backlog" && !strings.Contains(body, "до 01.01.2020") {
 			t.Fatalf("/backlog без срока")
 		}
 	}
-	call(t, srv, "GET", "/t/99", nil, 404)
+	call(t, srv, "GET", "/browse/99", nil, 404)
 }
 
 // mcpCall — JSON-RPC поверх streamable HTTP; сервер stateless и отвечает JSON.

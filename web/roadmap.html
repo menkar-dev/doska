@@ -10,7 +10,7 @@
 <section class="roadmap report" aria-label="Роадмап эпиков с {{date .From}} по {{date .To}}">
   <div class="rm">
     <div class="labels" style="height: {{.Height}}px">
-      {{range .Items}}<div class="lbl" style="top: {{.Y}}px">{{template "tid" .Epic}} <a href="/t/{{.Epic.ID}}" title="{{.Epic.Title}}">{{.Epic.Title}}</a></div>{{end}}
+      {{range .Items}}<div class="lbl" style="top: {{.Y}}px">{{template "tid" .Epic}} <a href="{{taskURL .Epic}}" title="{{.Epic.Title}}">{{.Epic.Title}}</a></div>{{end}}
     </div>
     <svg height="{{.Height}}" role="img" aria-label="Шкала времени">
       {{range .Ticks}}<g class="tick"><line x1="{{f1 .X}}%" x2="{{f1 .X}}%" y1="18" y2="100%"></line><text x="{{f1 .X}}%" dx="3" y="12">{{.Label}}</text></g>{{end}}
@@ -27,7 +27,7 @@
 <table class="rm-table small">
   <thead><tr><th>Эпик</th><th>Статус</th><th>Начало</th><th>Конец</th><th>Готово</th></tr></thead>
   <tbody>{{range .Items}}<tr>
-    <td>{{template "tid" .Epic}} <a href="/t/{{.Epic.ID}}">{{.Epic.Title}}</a></td>
+    <td>{{template "tid" .Epic}} <a href="{{taskURL .Epic}}">{{.Epic.Title}}</a></td>
     <td>{{template "status-pill" .Epic}}</td>
     <td>{{date .Start}} <span class="src">{{if eq .StartFrom "subtasks"}}по подзадачам{{else if eq .StartFrom "created"}}создан{{end}}</span></td>
     <td>{{if .End}}<span class="{{if .Overdue}}bad{{end}}">{{date .End}}</span> <span class="src">{{if eq .EndFrom "subtasks"}}по подзадачам{{else if eq .EndFrom "version"}}выпуск версии{{end}}</span>{{else}}<span class="muted">без срока</span>{{end}}</td>

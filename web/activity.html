@@ -14,7 +14,7 @@
 {{if .Items}}<ol class="activity">{{range .Items}}
   <li>
     <div class="head">
-      <a href="/t/{{.TaskID}}#e{{.ID}}">{{if .TaskKey}}{{.TaskKey}}{{else}}#{{.TaskID}}{{end}} · {{.TaskTitle}}</a>
+      <a href="{{taskURL .TaskID .TaskKey}}#e{{.ID}}">{{if .TaskKey}}{{.TaskKey}}{{else}}#{{.TaskID}}{{end}} · {{.TaskTitle}}</a>
       <b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b>
       <time class="muted small">{{when .At}}</time>
       {{if .EditedAt}}<span class="muted small">(изменён)</span>{{end}}

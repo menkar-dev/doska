@@ -191,7 +191,7 @@ func TestBrowserIssueShots(t *testing.T) {
 		f := u.seedIssue()
 		u.login()
 		u.ownerAPI("POST", fmt.Sprintf("/api/tasks/%d/comments", f.Task.ID), map[string]any{"text": "Statuses are already renamed. Keep JQL as the query language, just give it completion."})
-		path := fmt.Sprintf("/t/%d", f.Task.ID)
+		path := fmt.Sprintf("/browse/%d", f.Task.ID)
 		// Снимки для сверки с макетом: 1440 в тёмной теме и телефон 390.
 		for _, v := range []struct {
 			w    int
@@ -215,7 +215,7 @@ func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
 		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 		u.click(`.yt-fields .fr[data-field=status]`)
 		u.wait("выбор статуса", `document.querySelector(".yt-fields .fr[data-field=status] .yt-pop")`)
 		var got []string
@@ -251,7 +251,7 @@ func TestBrowserIssueFieldsConflict409(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
 		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 		u.patch(f.Task.ID, map[string]any{"priority": "P3", "author": "claude-a"}) // агент успел раньше
 		u.click(`.yt-fields .fr[data-field=priority]`)
 		u.wait("выбор приоритета", `document.querySelector(".fr[data-field=priority] .yt-pop")`)
@@ -271,7 +271,7 @@ func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 		f := u.seedIssue()
 		u.sprint("doska", "Sprint 3", nil) // без дат — после датированных
 		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Blocks1.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Blocks1.ID))
 		u.click(`.yt-fields .fr[data-field=sprint]`)
 		u.wait("выбор спринта", `document.querySelector(".fr[data-field=sprint] .yt-pop .q")`)
 		var names []string
@@ -295,7 +295,7 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
 		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Blocks1.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Blocks1.ID))
 
 		u.click(`.fr[data-field=assignee]`)
 		u.fill(`.fr[data-field=assignee] .yt-pop .q`, "claude-review")
@@ -346,7 +346,7 @@ func TestBrowserIssuePopupSurvivesAutoRefresh(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
 		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 		u.click(`.fr[data-field=assignee]`)
 		u.fill(`.fr[data-field=assignee] .yt-pop .q`, "half-typed")
 		u.refreshMark()
@@ -385,7 +385,7 @@ func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
 		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 
 		u.key("e")
 		u.wait("заголовок в правке", `document.activeElement && document.activeElement.matches("h1 [data-inline-input=title]")`)
@@ -453,7 +453,7 @@ func TestBrowserIssueInlineEditSurvivesRefresh(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
 		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 		u.click(`.yt-desc`)
 		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.typeText("half-typed ")
@@ -478,7 +478,7 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
 		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 		visible := `[...document.querySelectorAll("[data-activity] .entries > li")].filter((l) => l.offsetParent !== null).map((l) => l.dataset.act)`
 		kinds := func() []string {
 			var out []string
@@ -511,7 +511,7 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 		}
 
 		// Перезагрузка: выбор помнит браузер.
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
+		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 		if !u.jsBool(`document.querySelector("[data-act-tab=comments]").getAttribute("aria-selected") === "true" && document.querySelector("[data-activity]").dataset.order === "newest"`) {
 			u.Fatalf("выбор не пережил перезагрузку")
 		}
