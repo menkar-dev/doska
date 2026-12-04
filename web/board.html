@@ -24,26 +24,26 @@
     <details class="yt-filters">
       <summary class="ico" title="More filters" aria-label="More filters">⚙</summary>
       <div class="yt-filters-box">
-        <select name="" aria-label="Type">
+        <select name="type" aria-label="Type">
           <option value="">all types</option>
           {{range .Types}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "type")}}selected{{end}}>{{.Label}}</option>{{end}}
         </select>
-        {{if .Versions}}<select name="" aria-label="Release">
+        {{if .Versions}}<select name="fix_version" aria-label="Release">
           <option value="">all releases</option>
           <option value="none" {{if eq ($.Query.Get "fix_version") "none"}}selected{{end}}>no release</option>
           {{range .Versions}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "fix_version")}}selected{{end}}>{{.Name}}</option>{{end}}
         </select>{{end}}
-        <select name="" aria-label="Label">
+        <select name="tag" aria-label="Label">
           <option value="">all labels</option>
           {{range .Labels}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "tag")}}selected{{end}}>#{{.Name}}</option>{{end}}
         </select>
-        <select name="" aria-label="Assignee">
+        <select name="assignee" aria-label="Assignee">
           <option value="">all assignees</option>
           <option value="mine" {{if eq ($.Query.Get "assignee") "mine"}}selected{{end}}>mine</option>
           <option value="agents" {{if eq ($.Query.Get "assignee") "agents"}}selected{{end}}>agents</option>
           <option value="none" {{if eq ($.Query.Get "assignee") "none"}}selected{{end}}>unassigned</option>
         </select>
-        <select name="" aria-label="Sort">
+        <select name="sort" aria-label="Sort">
           <option value="priority">by priority</option>
           <option value="updated" {{if eq ($.Query.Get "sort") "updated"}}selected{{end}}>by update time</option>
           <option value="due" {{if eq ($.Query.Get "sort") "due"}}selected{{end}}>by due date</option>
