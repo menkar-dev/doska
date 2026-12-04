@@ -148,3 +148,57 @@ func TestBrowserPlanPickerDOSKA50(t *testing.T) {
 		}
 	})
 }
+
+// DOSKA-52 plan_undo: после действия в тосте role=status кнопка Undo и Ctrl+Z; возвращает тот же спринт
+// и прежний статус; если задачу за это время тронули — 409 показан, ничего не откатано.
+func TestBrowserPlanUndoDOSKA52(t *testing.T) {
+	uiTest(t, func(u *U) {
+		w := planSetup(u, false, 12)
+		u.login()
+		u.open("/sprints/plan")
+		if r := u.jsStr(`document.getElementById("toast").getAttribute("role")`); r != "status" {
+			u.Errorf("тост без role=status: %q", r)
+		}
+		// Снятие и Undo кнопкой: вернулась в тот же спринт, в To Do.
+		u.click(u.planRow(w.todo.ID) + " button[data-plan-remove]")
+		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
+		u.click("#toast .toast-undo")
+		u.waitToast("Undone", false)
+		if got := u.get(w.todo.ID); got.SprintID == nil || *got.SprintID != w.cur.ID || got.Status != "ready" {
+			u.Errorf("после Undo снятия: %v %s", got.SprintID, got.Status)
+		}
+		// Добавление и Ctrl+Z.
+		u.wait("перерисовка", `!!document.querySelector(`+jsq(`.sp-panel[data-plan-side=backlog] `+u.planRow(w.b1.ID)+" button[data-plan-add]")+`)`)
+		u.click(u.planRow(w.b1.ID) + " button[data-plan-add]")
+		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
+		u.js(`document.activeElement.blur()`, nil)
+		u.key("Ctrl+Z")
+		u.waitToast("Undone", false)
+		if got := u.get(w.b1.ID); got.SprintID != nil || got.Status != "backlog" {
+			u.Errorf("после Ctrl+Z: %v %s", got.SprintID, got.Status)
+		}
+		// Группа: два добавлены, оба откатываются.
+		u.wait("перерисовка", `!!document.querySelector(`+jsq(u.planRow(w.b1.ID)+" input.pick")+`)`)
+		u.click(u.planRow(w.b1.ID) + " input.pick")
+		u.click(u.planRow(w.b2.ID) + " input.pick")
+		u.click("[data-plan-bulk-add]")
+		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
+		u.click("#toast .toast-undo")
+		u.waitToast("Undone", false)
+		for _, tk := range []*Task{w.b1, w.b2} {
+			if got := u.get(tk.ID); got.SprintID != nil || got.Status != "backlog" {
+				u.Errorf("%s после Undo группы: %v %s", tk.Title, got.SprintID, got.Status)
+			}
+		}
+		// 409: задачу тронули между действием и Undo.
+		u.wait("перерисовка", `!!document.querySelector(`+jsq(u.planRow(w.b3.ID)+" button[data-plan-add]")+`)`)
+		u.click(u.planRow(w.b3.ID) + " button[data-plan-add]")
+		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
+		u.patch(w.b3.ID, map[string]any{"title": "Changed meanwhile"})
+		u.click("#toast .toast-undo")
+		u.wait("отказ 409 показан", `document.getElementById("toast").classList.contains("bad")`)
+		if got := u.get(w.b3.ID); got.SprintID == nil {
+			u.Errorf("Undo прошёл вопреки 409")
+		}
+	})
+}
