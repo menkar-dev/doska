@@ -49,7 +49,7 @@ func (s *Store) checkJQL(q querier, jql string) (string, error) {
 	if jql == "" {
 		return "", invalid("пустой запрос")
 	}
-	if _, err := compileJQL(q, jql, s.now()); err != nil {
+	if _, err := compileJQL(q, s.f, jql, s.now()); err != nil {
 		return "", err
 	}
 	return jql, nil
@@ -73,7 +73,7 @@ func scanFilters(q querier, where string, args ...any) ([]*SavedFilter, error) {
 }
 
 func (s *Store) Filters(ctx context.Context) ([]*SavedFilter, error) {
-	return scanFilters(s.db, "1")
+	return scanFilters(s.db, "true")
 }
 
 // FilterByRef — фильтр по номеру или имени (без учёта регистра).
@@ -131,12 +131,12 @@ func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter,
 		if f, _ := filterByRef(tx, name); f != nil {
 			return fmt.Errorf("%w: фильтр «%s» уже есть (#%d)", ErrConflict, f.Name, f.ID)
 		}
-		res, err := tx.Exec(`INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
+		res, err := insertID(tx, `INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
 			name, strings.ToLower(name), jql, authorOr(in.Author), s.stamp(), s.stamp())
 		if err != nil {
 			return err
 		}
-		id, _ = res.LastInsertId()
+		id = res
 		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), fmt.Sprintf("Фильтр «%s» сохранён: %s", name, jql))
 	})
 	if err != nil {

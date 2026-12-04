@@ -1,7 +1,8 @@
 // Taskboard — маленькая доска задач владельца и агентов (Menkar/Barys).
 //
 // Один статический бинарь: веб-интерфейс для владельца, REST под /api и MCP
-// (streamable HTTP) на /mcp для агентов. Данные — один файл SQLite.
+// (streamable HTTP) на /mcp для агентов. Данные — Postgres (DATABASE_URL) или, когда он пуст,
+// один файл SQLite — лёгкий локальный режим (dialect.go).
 //
 // Учёток нет намеренно: доступ — один общий токен (TASKBOARD_TOKEN) плюс
 // проверка Host и Origin (auth.go), а автор записи — просто поле: «владелец»
@@ -160,6 +161,19 @@ func main() {
 	if cfg.Token != "" && len(cfg.Token) < 16 {
 		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (README, «Доступ»)")
 	}
+	// taskboard -migrate: накатить миграции Postgres владельцем схемы и выйти. Сервис под ролью приложения
+	// DDL не выполняет (OpenPG), поэтому миграции — отдельный шаг выката.
+	if len(os.Args) > 1 && os.Args[1] == "-migrate" {
+		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
+		if url == "" {
+			log.Fatal("-migrate: задайте MIGRATE_DATABASE_URL (владелец схемы) или DATABASE_URL")
+		}
+		if err := migratePG(context.Background(), url); err != nil {
+			log.Fatalf("миграция: %v", err)
+		}
+		log.Printf("схема Postgres на версии %d", len(pgMigrations))
+		return
+	}
 	dbPath := env("DB_PATH", "/data/taskboard.db")
 	days, err := strconv.Atoi(env("ARCHIVE_DAYS", "7"))
 	if err != nil || days < 0 {
@@ -170,9 +184,18 @@ func main() {
 	if err != nil || keep < 1 {
 		log.Fatalf("BACKUP_KEEP=%q: ожидается число снимков, не меньше 1", os.Getenv("BACKUP_KEEP"))
 	}
-	st, err := OpenStore(dbPath, time.Duration(days)*24*time.Hour, backupDir)
+	// Бэкенд — по DATABASE_URL, как у menkar-web: задан — Postgres, пуст — файл SQLite.
+	dbURL := os.Getenv("DATABASE_URL")
+	var st *Store
+	dbDesc := dbPath
+	if dbURL != "" {
+		st, err = OpenPG(dbURL, time.Duration(days)*24*time.Hour)
+		dbDesc = "postgres"
+	} else {
+		st, err = OpenStore(dbPath, time.Duration(days)*24*time.Hour, backupDir)
+	}
 	if err != nil {
-		log.Fatalf("база %s: %v", dbPath, err)
+		log.Fatalf("база %s: %v", dbDesc, err)
 	}
 	defer st.Close()
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
@@ -191,8 +214,12 @@ func main() {
 		log.Fatalf("каталог вложений %s: %v", attachDir, err)
 	}
 	st.Files.Total = int64(totalMB) << 20
-	bk := NewBackups(st, backupDir, keep)
-	st.Files.Oldest = bk.Oldest
+	// Снимки (VACUUM INTO) — только у SQLite; копии Postgres снимает pg_dump снаружи (DOSKA-128).
+	var bk *Backups
+	if dbURL == "" {
+		bk = NewBackups(st, backupDir, keep)
+		st.Files.Oldest = bk.Oldest
+	}
 	if n, err := st.GCFiles(time.Hour); err != nil {
 		log.Printf("уборка вложений: %v", err)
 	} else {
@@ -210,8 +237,10 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
-	go bk.Loop(ctx)
+	if bk != nil {
+		log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
+		go bk.Loop(ctx)
+	}
 	go func() { // уборка файлов удалённых вложений — раз в сутки
 		t := time.NewTicker(24 * time.Hour)
 		defer t.Stop()
@@ -239,7 +268,7 @@ func main() {
 			auth = "БЕЗ токена (только loopback)"
 		}
 		log.Printf("taskboard %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
-			version, addr, dbPath, days, auth, strings.Join(cfg.AllowedHosts, ","))
+			version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}

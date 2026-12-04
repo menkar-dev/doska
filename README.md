@@ -37,7 +37,9 @@ docker compose down               # остановить (данные оста�
 | `TASKBOARD_OWNER_BEARER` | `false` | `true` — разрешить запись от имени владельца по токену; иначе владелец — только интерфейс |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` — верить `X-Forwarded-Proto: https` от TLS-прокси и ставить cookie `Secure`; без прокси не включать |
 | `LISTEN_ADDR` | `:8080` | где слушать |
-| `DB_PATH` | `/data/taskboard.db` | база |
+| `DATABASE_URL` | пусто | задан — база в Postgres (`postgres://...`), сервис работает под ролью `taskboard_app` (только DML) и схему не меняет; пуст — файл SQLite из `DB_PATH` |
+| `MIGRATE_DATABASE_URL` | = `DATABASE_URL` | для `taskboard -migrate`: URL владельца схемы; накатывает `schema_pg*.sql` (`schema_version`) и выходит |
+| `DB_PATH` | `/data/taskboard.db` | файл SQLite (когда `DATABASE_URL` пуст) |
 | `ARCHIVE_DAYS` | `7` | через сколько дней закрытое уходит в архив |
 | `TZ` | `Asia/Almaty` (и в образе) | время в журнале и в именах снимков |
 | `BACKUP_DIR` | `backups/` рядом с базой | в контейнере `/data/backups` — тот же том |
@@ -639,23 +641,58 @@ go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current
 
 ## Postgres (в работе, DOSKA-75)
 
-Доска переезжает с SQLite на Postgres по частям; **сервис пока работает на SQLite**. Готова
-часть «a» (DOSKA-124): `schema_pg.sql` — базовая схема, эквивалентная SQLite после миграции v25
+Доска переезжает с SQLite на Postgres по частям; два бэкенда за одним кодом запросов, выбор — по
+`DATABASE_URL` (пуст — прежний файл SQLite, рабочий режим не меняется). Готова часть «b»
+(DOSKA-125): слой хранилища на Postgres — `dialect.go` (расхождения диалекта), `pgdriver.go`
+(pgx/v5 под `database/sql`: `?` → `$n`, моменты и даты строками прежнего формата), `pgstore.go`
+(открытие без DDL — отстающая схема это отказ `ErrSchemaBehind`; миграции `schema_pg*.sql` с таблицей
+`schema_version` накатывает отдельный шаг `taskboard -migrate` под владельцем схемы, транзакция записи: READ COMMITTED +
+`pg_advisory_xact_lock`, писатели по одному, как у SQLite), триггеры на plpgsql
+(`schema_pg_002_triggers.sql`). Снимки `VACUUM INTO` — только SQLite; копии Postgres — DOSKA-128.
+Готова также часть «a» (DOSKA-124): `schema_pg.sql` — базовая схема, эквивалентная SQLite после миграции v25
 (родные типы, внешние ключи вместо триггеров «нет такого проекта», `tasks.custom jsonb` + GIN,
 две роли: владелец схемы и `taskboard_app` только с DML). Файл идемпотентен; триггеры SQLite
 перечислены в его шапке с указанием, куда каждый поедет (DOSKA-125).
 
+### Как устроены два бэкенда
+
+Postgres — основной, SQLite — лёгкий локальный режим: ответы одни, скорость не обещана. Три слоя
+(подробно — шапка `dialect.go`):
+
+1. **Общий код запросов** — почти всё; один текст на общем подмножестве SQL с `?`; драйвер
+   (`pgdriver.go`) сам делает `?` → `$n` и отдаёт моменты строками прежнего формата.
+2. **`dialect`** — расхождение в одном выражении без аргументов (`concatDistinct`, `pos`, `noProject`).
+3. **`Features`** — расхождение целиком, SQL и аргументы (`beginWrite`, `textMatch`; дальше — поле по
+   кастомному полю jsonb/json_extract, upsert, отчёты): по реализации на бэкенд, обе обязаны отвечать
+   одинаково (сверка — DOSKA-130).
+
+Postgres-специфичный запрос целиком (jsonb `?`, `?|`, `?&`, `@>`) пишут на родном синтаксисе с
+маркером `/*pg*/` первым в тексте и параметрами `$n` — такой запрос драйвер не переписывает. Литеральный
+`?` в общем запросе — `??`.
+
 ```bash
-scripts/pg-test.sh          # одноразовый postgres:17.6 в docker, пароль на прогон, go test -tags pg -run Pg
+scripts/pg-test.sh          # одноразовый postgres:17.6 в docker, пароль на прогон; весь набор на Postgres (go test -tags pg ./...)
 scripts/pg-test.sh -v       # подробно
-PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -run Pg -count=1 .   # свой сервер
+scripts/pg-test.sh -run Pg  # только тесты схемы
+PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -count=1 .   # свой сервер
 ```
+
+Осознанные отличия Postgres: номера (`id`, `#N`) после отклонённой вставки не переиспользуются
+(`IDENTITY` сжигает значение; у SQLite без AUTOINCREMENT номер возвращался); второй экземпляр на той же
+базе запускать нельзя — уборка файлов вложений гонится с `Attach` (запись идёт под advisory lock, но файлы
+общие); UI-тесты (`-tags ui`) только на SQLite — с тегами `pg ui` вместе набор не собирается; упавший
+прогон на «своём» сервере оставляет базы `tb_t_*`/`tb_tpl_*`/`tb_e_*` — удалите вручную.
 
 Тесты (`schema_pg_test.go`, тег `pg`; обычный `go test` их не видит) применяют схему дважды,
 сверяют её со свежей базой SQLite (таблицы, колонки, типы по таблице соответствия, ключи, индексы,
 внешние ключи; осознанные отличия перечислены в тесте с причинами) и проверяют поведение
 ограничений и прав роли приложения. Нужен Docker; под `PG_TEST_URL` — суперпользователь, тесты
 создают и удаляют свои базы `tb_test_*`.
+
+С тегом `pg` весь набор идёт на Postgres: хелпер `openMem` (`backend_pg_test.go`) отдаёт каждому
+тесту свою базу — копию шаблона с накатанными миграциями. Тесты, привязанные к файлу SQLite
+(миграции v1..v25, снимки `VACUUM INTO`, перезапуск на том же пути), на Postgres пропускаются через
+`skipPG` с причиной. Без тега `go test ./...` — SQLite, как раньше.
 
 ## Разработка
 

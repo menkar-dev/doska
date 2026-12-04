@@ -85,7 +85,7 @@ func (s *Store) Roadmap(ctx context.Context, project string, closed bool) (*Road
 	}
 	if len(ids) > 0 {
 		q := `SELECT l.src, MIN(c.start_date), MAX(c.due),
-			SUM(cs.category <> 'cancelled'), SUM(cs.category = 'done'),
+			COUNT(CASE WHEN cs.category <> 'cancelled' THEN 1 END), COUNT(CASE WHEN cs.category = 'done' THEN 1 END),
 			COALESCE(SUM(CASE WHEN cs.category <> 'cancelled' THEN c.points END), 0),
 			COALESCE(SUM(CASE WHEN cs.category = 'done' THEN c.points END), 0)
 			FROM task_links l JOIN tasks c ON c.id = l.dst JOIN task_state cs ON cs.task_id = c.id

@@ -11,6 +11,7 @@ import (
 // в один «Sprint 1»; задачи, burndown и объём переезжают в него; закрытый и
 // запланированный спринты переименовываются и остаются; база целостна.
 func TestMigration24MergesPerProjectSprints(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v23.db")
 	db := migrateTo(t, path, 23) // база на текущей схеме, как на живой доске
@@ -35,7 +36,7 @@ func TestMigration24MergesPerProjectSprints(t *testing.T) {
 	mustExec(t, db, `INSERT INTO sprint_tasks(sprint_id, task_id, points, category) VALUES (4, 4, 3, 'done')`)
 	db.Close()
 
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v23 → v24: %v", err)
 	}

@@ -262,6 +262,7 @@ func TestParallelCreatesGetDistinctKeys(t *testing.T) {
 // Миграция №9: остаток в часах → минуты с округлением, прежним записям
 // журнала дельта — их минуты; перед миграцией — снимок.
 func TestMigrationV8RemainingToMinutes(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v8.db")
 	db := migrateTo(t, path, 8)
@@ -270,7 +271,7 @@ func TestMigrationV8RemainingToMinutes(t *testing.T) {
 		(1, 'a', 'todo', 'p', 'ia', 'x', 'x', 1, 4, 1.3333333), (2, 'b', 'todo', 'p', 'ib', 'x', 'x', 2, NULL, NULL)`)
 	mustExec(t, db, `INSERT INTO worklogs(task_id, author, minutes, day, created_at) VALUES (1, 'claude-a', 160, '2026-12-01', 'x')`)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v8 → v9: %v", err)
 	}
@@ -369,6 +370,7 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 
 // Миграция №10: уже закрытые спринты замораживаются, незакрытые задачи в них вынимаются.
 func TestMigrationV9FreezesClosedSprints(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v9.db")
 	db := migrateTo(t, path, 9)
@@ -379,7 +381,7 @@ func TestMigrationV9FreezesClosedSprints(t *testing.T) {
 		(2, 'переоткрыта раньше', 'todo', 'p', 'ib', 'x', 'x', 2, 2, 1),
 		(3, 'в идущем', 'todo', 'p', 'ic', 'x', 'x', 3, 1, 2)`)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v9 → v10: %v", err)
 	}
@@ -481,6 +483,7 @@ func TestProjectReturnsToOwnPrefix(t *testing.T) {
 // Миграция №11: оценки за потолком и бесконечные сняты с событием; задачам,
 // вынутым миграцией №10, дописано событие.
 func TestMigration11HoursAndDetachEvents(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v9.db")
 	db := migrateTo(t, path, 9)
@@ -492,7 +495,7 @@ func TestMigration11HoursAndDetachEvents(t *testing.T) {
 		(3, 'нормальная', 'done', 'p', 'ic', 'x', 'x', 3, 8, 1),
 		(4, 'переоткрыта раньше', 'todo', 'p', 'id', 'x', 'x', 4, NULL, 1)`)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v9 → v11: %v", err)
 	}

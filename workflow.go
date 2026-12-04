@@ -235,7 +235,7 @@ type querier interface {
 
 func loadWorkflow(q querier, id int64) (*Workflow, error) {
 	w := &Workflow{ID: id, Statuses: []WStatus{}, Transitions: []Transition{}, Projects: []string{}}
-	var def int
+	var def bool
 	err := q.QueryRow(`SELECT name, is_default, updated_at FROM workflows WHERE id = ?`, id).Scan(&w.Name, &def, &w.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, notFound("процесс #%d", id)
@@ -243,7 +243,7 @@ func loadWorkflow(q querier, id int64) (*Workflow, error) {
 	if err != nil {
 		return nil, err
 	}
-	w.Default = def == 1
+	w.Default = def
 	rows, err := q.Query(`SELECT key, label, color, category, wip, waits_owner, queue FROM workflow_statuses WHERE workflow_id = ? ORDER BY pos`, id)
 	if err != nil {
 		return nil, err
@@ -295,7 +295,7 @@ func loadWorkflow(q querier, id int64) (*Workflow, error) {
 
 func defaultWorkflowID(q querier) (int64, error) {
 	var id int64
-	err := q.QueryRow(`SELECT id FROM workflows WHERE is_default = 1`).Scan(&id)
+	err := q.QueryRow(`SELECT id FROM workflows WHERE is_default`).Scan(&id)
 	return id, err
 }
 
@@ -514,8 +514,8 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 			// Прежние ключи задач остаются искомыми: TSK-3 после смены на TB
 			// всё ещё находит ту же задачу.
 			if prefix != "" {
-				if _, err := tx.Exec(`INSERT OR IGNORE INTO task_keys(key, task_id)
-					SELECT ? || '-' || seq, id FROM tasks WHERE project = ? AND seq IS NOT NULL`, prefix, key); err != nil {
+				if _, err := tx.Exec(`INSERT INTO task_keys(key, task_id)
+					SELECT ? || '-' || seq, id FROM tasks WHERE project = ? AND seq IS NOT NULL ON CONFLICT DO NOTHING`, prefix, key); err != nil {
 					return err
 				}
 			}
@@ -551,9 +551,10 @@ func (s *Store) pickPrefix(tx *sql.Tx, key string, want *string) (string, error)
 		// Свой прежний префикс проект может вернуть, если все прежние ключи
 		// с ним — задачи этого же проекта: номера в проекте не переиспользуются,
 		// так что старый ключ найдёт ту же задачу.
-		{`SELECT substr(k.key, 1, instr(k.key, '-') - 1) AS pfx FROM task_keys k JOIN tasks t ON t.id = k.task_id
-			GROUP BY pfx HAVING pfx IS NOT (SELECT prefix FROM projects WHERE key = ?1)
-				AND SUM(t.project IS NOT ?1) > 0`, retired},
+		{`SELECT pfx FROM (SELECT substr(k.key, 1, ` + s.d.pos("'-'", "k.key") + ` - 1) AS pfx, t.project AS p
+				FROM task_keys k JOIN tasks t ON t.id = k.task_id) x
+			GROUP BY pfx HAVING pfx IS DISTINCT FROM (SELECT prefix FROM projects WHERE key = ?1)
+				AND COUNT(CASE WHEN p IS DISTINCT FROM ?1 THEN 1 END) > 0`, retired},
 	} {
 		ps, err := stringList(tx, q.sql, key)
 		if err != nil {
@@ -1088,11 +1089,11 @@ func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*Workflow
 		if n > 0 {
 			return fmt.Errorf("%w: процесс «%s» уже есть", ErrConflict, in.Name)
 		}
-		res, err := tx.Exec(`INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, in.Name, s.stamp(), s.stamp())
+		res, err := insertID(tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, in.Name, s.stamp(), s.stamp())
 		if err != nil {
 			return err
 		}
-		id, _ = res.LastInsertId()
+		id = res
 		if err := writeStatuses(tx, id, in.Statuses, in.Transitions); err != nil {
 			return err
 		}
@@ -1807,7 +1808,7 @@ func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Lab
 		}
 		skipped = len(arch)
 		for _, id := range ids {
-			if _, err := tx.Exec(`INSERT OR IGNORE INTO task_tags(task_id, tag) VALUES (?, ?)`, id, into); err != nil {
+			if _, err := tx.Exec(`INSERT INTO task_tags(task_id, tag) VALUES (?, ?) ON CONFLICT DO NOTHING`, id, into); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, id, from); err != nil {

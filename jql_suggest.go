@@ -377,7 +377,7 @@ func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion,
 	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
 
 	if strings.TrimSpace(q) != "" {
-		if _, err := compileJQL(s.db, q, s.now()); err != nil {
+		if _, err := compileJQL(s.db, s.f, q, s.now()); err != nil {
 			if errCode(err) == 500 {
 				return nil, err
 			}
@@ -727,7 +727,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		return out, rows.Err()
 	case "fixversion", "version", "release":
 		out = append(out, s.suggestFuncs("fixversion")...)
-		rows, err := s.db.QueryContext(ctx, `SELECT v.name, MIN(v.status), group_concat(DISTINCT v.project), COUNT(t.id)
+		rows, err := s.db.QueryContext(ctx, `SELECT v.name, MIN(v.status), `+s.d.concatDistinct("v.project")+`, COUNT(t.id)
 			FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`)
 		if err != nil {
 			return nil, err
@@ -764,7 +764,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		return out, nil
 	case "parent", "key", "id", "issue", "issuekey":
 		// Эпики (для parent) или последние тронутые задачи (для key): ключ и название.
-		where := `1`
+		where := `true`
 		if st.field == "parent" {
 			where = `t.type = 'epic'`
 		}

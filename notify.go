@@ -112,10 +112,10 @@ func knownIdentity(q querier, who string) (bool, error) {
 	if serviceNames[who] {
 		return false, nil
 	}
-	var x int
+	var x bool
 	err := q.QueryRow(`SELECT EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)
 		OR EXISTS (SELECT 1 FROM tasks WHERE assignee = ?)`, who, who, who).Scan(&x)
-	return x == 1, err
+	return x, err
 }
 
 // Notification — уведомление вместе с тем, о чём оно.
@@ -288,7 +288,7 @@ func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([
 		}
 		var err error
 		if on {
-			_, err = tx.Exec(`INSERT OR IGNORE INTO watchers(task_id, who, since) VALUES (?,?,?)`, taskID, who, s.stamp())
+			_, err = tx.Exec(`INSERT INTO watchers(task_id, who, since) VALUES (?,?,?) ON CONFLICT DO NOTHING`, taskID, who, s.stamp())
 		} else {
 			_, err = tx.Exec(`DELETE FROM watchers WHERE task_id = ? AND who = ?`, taskID, who)
 		}

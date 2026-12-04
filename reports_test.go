@@ -115,6 +115,7 @@ func TestCumulativeFlow(t *testing.T) {
 }
 
 func TestMigration13BackfillsFlow(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v12.db")
 	db := migrateTo(t, path, 12)
@@ -125,7 +126,7 @@ func TestMigration13BackfillsFlow(t *testing.T) {
 		(1, 'давняя готовая', 'done', 'p', 'ia', ?, 'x', 1, 2, ?),
 		(2, 'открытая', 'todo', 'p', 'ib', ?, 'x', 2, 3, NULL)`, stamp(5), stamp(3), stamp(4))
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v12 → v13: %v", err)
 	}

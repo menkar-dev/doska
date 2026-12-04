@@ -267,11 +267,11 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 		// Новое ли содержимое — по строкам, а не по файлу на диске: файл без
 		// строк (его держат старые снимки) квоту не обходит.
 		if s.Files.Total > 0 {
-			var known int
+			var known bool
 			if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM attachments WHERE sha256 = ?)`, sum).Scan(&known); err != nil {
 				return err
 			}
-			if known == 0 {
+			if !known {
 				used, err := usedBytes(tx)
 				if err != nil {
 					return err
@@ -289,12 +289,12 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 		if n >= attachPerTask {
 			return invalid("у задачи уже %d вложений — это предел; удалите ненужные", n)
 		}
-		res, err := tx.Exec(`INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at) VALUES (?,?,?,?,?,?,?)`,
+		res, err := insertID(tx, `INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at) VALUES (?,?,?,?,?,?,?)`,
 			taskID, name, mime, size, sum, author, s.stamp())
 		if err != nil {
 			return err
 		}
-		id, _ = res.LastInsertId()
+		id = res
 		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), taskID); err != nil {
 			return err
 		}
@@ -358,7 +358,7 @@ func (s *Store) dropUnusedLocked(sum string) {
 // projectWritableTask — проект задачи не в архиве (внутри транзакции).
 func projectWritableTask(tx *sql.Tx, taskID int64) error {
 	var p string
-	err := tx.QueryRow(`SELECT project FROM tasks WHERE id = ?`, taskID).Scan(&p)
+	err := tx.QueryRow(`SELECT COALESCE(project, '') FROM tasks WHERE id = ?`, taskID).Scan(&p)
 	if errors.Is(err, sql.ErrNoRows) {
 		return notFound("задача #%d", taskID)
 	}

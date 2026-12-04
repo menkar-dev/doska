@@ -328,7 +328,7 @@ func TestSuggestInsertCompiles(t *testing.T) {
 			}
 			rs := []rune(q)
 			full := strings.TrimSpace(string(rs[:it.From]) + it.Insert + string(rs[it.To:]))
-			if _, err := compileJQL(s.db, full, s.now()); err != nil {
+			if _, err := compileJQL(s.db, s.f, full, s.now()); err != nil {
 				t.Errorf("%q → %q не разбирается: %v", q, full, err)
 			}
 		}
@@ -337,7 +337,7 @@ func TestSuggestInsertCompiles(t *testing.T) {
 	r := sg(t, s, "status = |")
 	last := r.Items[len(r.Items)-1]
 	rs := []rune("status = ")
-	if _, err := compileJQL(s.db, string(rs[:last.From])+last.Insert+string(rs[last.To:]), s.now()); err != nil {
+	if _, err := compileJQL(s.db, s.f, string(rs[:last.From])+last.Insert+string(rs[last.To:]), s.now()); err != nil {
 		t.Errorf("ярлык: %v", err)
 	}
 }

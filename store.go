@@ -230,6 +230,10 @@ type TaskDetail struct {
 
 type Store struct {
 	db *sql.DB
+	// d — диалект: расхождения SQLite и Postgres (dialect.go).
+	d dialect
+	// f — Features: возможности, у которых SQL и аргументы разные (dialect.go). Тот же объект, что и d.
+	f Features
 	// mu сериализует запись: проверка цикла и вставка связи должны видеть одно
 	// и то же состояние, а соединение у нас всё равно одно.
 	mu           sync.Mutex
@@ -261,7 +265,7 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 	// Одно соединение: SQLite всё равно пишет по одному, а :memory: в тестах
 	// иначе была бы своей базой на каждое соединение.
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, now: time.Now, archiveAfter: archiveAfter}
+	s := &Store{db: db, d: sqliteDialect{}, f: sqliteDialect{}, now: time.Now, archiveAfter: archiveAfter}
 	if len(schemaBackupDir) > 0 && path != ":memory:" {
 		s.schemaBackupDir = schemaBackupDir[0]
 	}
@@ -548,16 +552,16 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if n.Start != "" {
 		start = n.Start
 	}
-	res, err := tx.Exec(`INSERT INTO tasks
+	res, err := insertID(tx, `INSERT INTO tasks
 		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		n.Title, n.Description, n.Status, n.Project, prio, normAssignee(n.Assignee),
+		n.Title, n.Description, n.Status, s.d.noProject(n.Project), prio, normAssignee(n.Assignee),
 		n.Refs, due, n.Points, n.Hours, n.Value, rank,
 		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq, fixv, spr, start)
 	if err != nil {
 		return 0, err
 	}
-	id, _ := res.LastInsertId()
+	id := res
 	tags := normTags(n.Tags)
 	if err := s.ensureLabels(tx, tags, n.CreateLabels, author); err != nil {
 		return 0, err
@@ -617,12 +621,12 @@ func (s *Store) logTx(tx *sql.Tx, id int64, kind, author, text string) error {
 
 // logIDTx — то же, с номером записи; комментарий будит упомянутых в нём.
 func (s *Store) logIDTx(tx *sql.Tx, id int64, kind, author, text string) (int64, error) {
-	res, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`,
+	res, err := insertID(tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`,
 		id, kind, author, text, s.stamp())
 	if err != nil {
 		return 0, err
 	}
-	eid, _ := res.LastInsertId()
+	eid := res
 	if kind == "comment" {
 		if err := s.mentionTx(tx, id, eid, author, text, ""); err != nil {
 			return 0, err
@@ -636,7 +640,7 @@ func (s *Store) logIDTx(tx *sql.Tx, id int64, kind, author, text string) (int64,
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
-const taskCols = `t.id, t.title, t.description, t.status, t.project, t.priority, t.assignee, t.refs,
+const taskCols = `t.id, t.title, t.description, t.status, COALESCE(t.project, ''), t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
@@ -1036,7 +1040,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var jq *jqlQuery
 	if strings.TrimSpace(f.JQL) != "" {
 		var err error
-		if jq, err = compileJQL(s.db, f.JQL, s.now()); err != nil {
+		if jq, err = compileJQL(s.db, s.f, f.JQL, s.now()); err != nil {
 			return nil, err
 		}
 		if jq.Where != "" {
@@ -1064,8 +1068,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		args = append(args, strings.ToLower(strings.TrimPrefix(f.Tag, "#")))
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
-		cond := "t.search LIKE ? ESCAPE '\\'"
-		args = append(args, "%"+likeEscape(strings.ToLower(q))+"%")
+		cond, targs := s.f.textMatch("t.search", strings.ToLower(q))
+		args = append(args, targs...)
 		if n, err := strconv.ParseInt(strings.TrimPrefix(q, "#"), 10, 64); err == nil {
 			cond += " OR t.id = ?"
 			args = append(args, n)
@@ -1778,7 +1782,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
 			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=? WHERE id=?`,
-			next.Title, next.Description, next.Status, next.Project, next.Priority, next.Assignee, next.Refs,
+			next.Title, next.Description, next.Status, s.d.noProject(next.Project), next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
 			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.ExplicitMin, start, id); err != nil {
 			return err
@@ -2358,7 +2362,7 @@ func (s *Store) notifyAssignee(tx *sql.Tx, taskID int64, author string) error {
 	if assignee == "" || assignee == author || serviceNames[assignee] || eid == 0 {
 		return nil
 	}
-	_, err := tx.Exec(`INSERT OR IGNORE INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?)`,
+	_, err := tx.Exec(`INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?) ON CONFLICT DO NOTHING`,
 		assignee, taskID, eid, s.stamp())
 	return err
 }

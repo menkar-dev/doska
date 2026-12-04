@@ -11,6 +11,7 @@ import (
 // переходами; сидевшие в нём задачи — в To Do (в спринте) или в Backlog, с
 // событием; маркер блокировки остаётся (связь blocked_by не тронута).
 func TestMigration25DropsBlockedStatus(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v24.db")
 	db := migrateTo(t, path, 24) // копия базы на схеме до миграции
@@ -33,7 +34,7 @@ func TestMigration25DropsBlockedStatus(t *testing.T) {
 	mustExec(t, db, `INSERT INTO task_links(kind, src, dst, created_at) VALUES ('blocks', 4, 1, 'x')`)
 	db.Close()
 
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v24 → v25: %v", err)
 	}
@@ -84,7 +85,7 @@ func TestMigration25DropsBlockedStatus(t *testing.T) {
 	}
 	// Второй запуск на той же базе ничего не меняет.
 	s.Close()
-	s2, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s2, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatal(err)
 	}

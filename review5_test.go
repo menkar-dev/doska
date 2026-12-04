@@ -145,6 +145,7 @@ func TestCheckAttachDir(t *testing.T) {
 }
 
 func TestBackupCarriesAttachments(t *testing.T) {
+	skipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	s, _ := filesStore(t, 1024)
 	ctx := context.Background()
 	id := mk(t, s, "x")
@@ -230,6 +231,7 @@ func TestBulkWakesEveryWatcher(t *testing.T) {
 }
 
 func TestMigration19DropsServiceWatchers(t *testing.T) {
+	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v18.db")
 	db := migrateTo(t, path, 18)
@@ -238,7 +240,7 @@ func TestMigration19DropsServiceWatchers(t *testing.T) {
 	mustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'event', 'api', 'Создана', '2026-01-01T00:00:00.000Z')`)
 	mustExec(t, db, `INSERT INTO watchers(task_id, who, since) VALUES (1, 'неизвестно', 'x'), (1, 'claude-b', 'x')`)
 	db.Close()
-	s, err := OpenStore(path, 0, filepath.Join(dir, "backups"))
+	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v18 → v19: %v", err)
 	}

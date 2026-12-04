@@ -163,7 +163,7 @@ func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revisio
 }
 
 func revisionsOf(q querier, id int64) ([]Revision, error) {
-	rows, err := q.Query(`SELECT text, author, at, action, COALESCE(purged_at, '') FROM entry_revisions WHERE entry_id = ? ORDER BY id`, id)
+	rows, err := q.Query(`SELECT text, author, at, action, purged_at FROM entry_revisions WHERE entry_id = ? ORDER BY id`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -171,9 +171,11 @@ func revisionsOf(q querier, id int64) ([]Revision, error) {
 	out := []Revision{}
 	for rows.Next() {
 		var r Revision
-		if err := rows.Scan(&r.Text, &r.Author, &r.At, &r.Action, &r.PurgedAt); err != nil {
+		var purged sql.NullString
+		if err := rows.Scan(&r.Text, &r.Author, &r.At, &r.Action, &purged); err != nil {
 			return nil, err
 		}
+		r.PurgedAt = purged.String
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -246,7 +248,7 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 		cond = append(cond, "t.project = ?")
 		args = append(args, p.Key)
 	} else {
-		cond = append(cond, "st.project_archived = 0")
+		cond = append(cond, "NOT st.project_archived")
 	}
 	if a := strings.TrimSpace(f.Author); a != "" {
 		cond = append(cond, "e.author = ?")
@@ -265,7 +267,7 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 		args = append(args, f.Before)
 	}
 	q := `SELECT e.id, e.kind, e.author, e.text, e.at, e.edited_at, e.deleted_at, e.deleted_by,
-		t.id, t.seq, st.project_prefix, t.title, t.project
+		t.id, t.seq, st.project_prefix, t.title, COALESCE(t.project, '')
 		FROM entries e JOIN tasks t ON t.id = e.task_id JOIN task_state st ON st.task_id = t.id
 		WHERE ` + strings.Join(cond, " AND ") + ` ORDER BY e.id DESC LIMIT ` + strconv.Itoa(lim+1)
 	rows, err := s.db.QueryContext(ctx, q, args...)
