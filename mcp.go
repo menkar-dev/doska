@@ -1260,8 +1260,8 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: closedW,
 		Description: "Command over tasks, the same grammar as the owner's command window: pairs «word value», case-insensitive, " +
 			"values with spaces match the longest reference value. Words: state <status>, for me|<name>, assignee me|<name>|none, " +
-			"priority P0–P3|Critical|High|Normal|Low, sprint current|next|backlog|<name>, version <name>|none, tag <label>, untag <label>, " +
-			"type task|bug|story|epic|subtask, estimate 1|2|3|5|8|13|none, parent <task key>|none (same rules as update_task). " +
+			"priority {priorities} or a name ({prioritynames}), sprint current|next|backlog|<name>, version <name>|none, tag <label>, untag <label>, " +
+			"type {types}, estimate {points} or none, parent <task key>|none (same rules as update_task). " +
 			"Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. " +
 			"It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. " +
 			"«me» is the author. A new label is refused unless create_labels=true. A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; " +

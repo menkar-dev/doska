@@ -272,7 +272,7 @@ func (r *cmdRefs) values(w *cmdWord) []cmdVal {
 	case "type":
 		var out []cmdVal
 		for _, t := range taskTypes {
-			out = append(out, staticVal(t.Key, t.Key, t.Label, t.Label))
+			out = append(out, staticVal(t.Key, t.Key, t.Label, t.Label, tr(langRU, "type."+t.Key)))
 		}
 		return out
 	case "estimate":
