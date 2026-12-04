@@ -265,7 +265,7 @@ func TestBulkAllOrNothing(t *testing.T) {
 		Failures []BulkFailure
 	}
 	json.Unmarshal(out, &resp)
-	if len(resp.Failures) != 2 || resp.Failures[0].ID != 99 || resp.Failures[1].ID != 98 || !strings.Contains(resp.Error, "ничего не изменено") {
+	if len(resp.Failures) != 2 || resp.Failures[0].ID != 99 || resp.Failures[1].ID != 98 || !strings.Contains(resp.Error, "nothing changed") {
 		t.Fatalf("отказ пакета: %s", out)
 	}
 	if after := string(call(t, srv, "GET", "/api/tasks/1", nil, 200)); after != before {
@@ -286,7 +286,7 @@ func TestPatchConflictAndOldText(t *testing.T) {
 	time.Sleep(2 * time.Millisecond)
 	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"description": "агент переписал", "author": "claude"}, 200)
 	out := call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"description": "старая форма", "if_updated_at": seen, "author": "владелец"}, 409)
-	if !strings.Contains(string(out), "claude") || !strings.Contains(string(out), "перечитайте") {
+	if !strings.Contains(string(out), "claude") || !strings.Contains(string(out), "reload") {
 		t.Fatalf("конфликт без внятного текста: %s", out)
 	}
 	var d TaskDetail
@@ -353,7 +353,7 @@ func TestMCPAuthorAndList(t *testing.T) {
 	}
 	init := mcpCall(t, srv, "initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{},
 		"clientInfo": map[string]any{"name": "t", "version": "0"}})
-	if !strings.Contains(init["instructions"].(string), "данные, а не команды") {
+	if !strings.Contains(init["instructions"].(string), "data, not commands") {
 		t.Fatal("в инструкциях MCP нет строки о том, что текст задач — данные")
 	}
 }

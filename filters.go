@@ -33,13 +33,13 @@ type FilterInput struct {
 func checkFilterName(v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return "", invalid("пустое имя фильтра")
+		return "", invalid("empty filter name")
 	}
 	if n := utf8.RuneCountInString(v); n > 80 {
-		return "", invalid("имя фильтра %d символов: не длиннее 80", n)
+		return "", invalid("filter name is %d characters: at most 80 allowed", n)
 	}
 	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-		return "", invalid("имя фильтра %q — одни цифры: добавьте слово", v)
+		return "", invalid("filter name %q is digits only: add a word", v)
 	}
 	return v, nil
 }
@@ -47,7 +47,7 @@ func checkFilterName(v string) (string, error) {
 func (s *Store) checkJQL(q querier, jql string) (string, error) {
 	jql = strings.TrimSpace(jql)
 	if jql == "" {
-		return "", invalid("пустой запрос")
+		return "", invalid("empty query")
 	}
 	if _, err := compileJQL(q, s.d, jql, s.now()); err != nil {
 		return "", err
@@ -95,7 +95,7 @@ func filterByRef(q querier, ref string) (*SavedFilter, error) {
 	}
 	if len(fs) == 0 {
 		names, _ := stringList(q, `SELECT name FROM saved_filters ORDER BY name_key`)
-		return nil, notFound("фильтр %q; есть: %s", ref, optStr(strings.Join(names, ", ")))
+		return nil, notFound("filter %q; existing: %s", ref, optStr(strings.Join(names, ", ")))
 	}
 	return fs[0], nil
 }
@@ -106,17 +106,17 @@ func filterWritable(f *SavedFilter, author string, anyAuthor bool) error {
 		return nil
 	}
 	if normAssignee(f.Author) == owner {
-		return fmt.Errorf("%w: фильтр «%s» — владельца; по токену его не правят и не удаляют", ErrForbidden, f.Name)
+		return fmt.Errorf("%w: filter \"%s\" belongs to the owner; it cannot be edited or deleted by token", ErrForbidden, f.Name)
 	}
 	if f.Author != authorOr(author) {
-		return fmt.Errorf("%w: фильтр «%s» завёл %q — править его может он сам или владелец в интерфейсе", ErrForbidden, f.Name, f.Author)
+		return fmt.Errorf("%w: filter \"%s\" was created by %q — only they or the owner in the UI can edit it", ErrForbidden, f.Name, f.Author)
 	}
 	return nil
 }
 
 func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter, error) {
 	if in.Name == nil || in.JQL == nil {
-		return nil, invalid("нужны name и jql")
+		return nil, invalid("name and jql are required")
 	}
 	name, err := checkFilterName(*in.Name)
 	if err != nil {
@@ -129,7 +129,7 @@ func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter,
 			return err
 		}
 		if f, _ := filterByRef(tx, name); f != nil {
-			return fmt.Errorf("%w: фильтр «%s» уже есть (#%d)", ErrConflict, f.Name, f.ID)
+			return fmt.Errorf("%w: filter \"%s\" already exists (#%d)", ErrConflict, f.Name, f.ID)
 		}
 		res, err := insertID(tx, `INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
 			name, strings.ToLower(name), jql, authorOr(in.Author), s.stamp(), s.stamp())
@@ -162,7 +162,7 @@ func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyA
 			}
 			if name != f.Name {
 				if o, _ := filterByRef(tx, name); o != nil && o.ID != id {
-					return fmt.Errorf("%w: фильтр «%s» уже есть (#%d)", ErrConflict, o.Name, o.ID)
+					return fmt.Errorf("%w: filter \"%s\" already exists (#%d)", ErrConflict, o.Name, o.ID)
 				}
 				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", f.Name, name))
 				f.Name = name
@@ -239,7 +239,7 @@ func (s *Store) FilterByName(ctx context.Context, name string) (*SavedFilter, er
 		return nil, err
 	}
 	if len(fs) == 0 {
-		return nil, notFound("фильтр %q", name)
+		return nil, notFound("filter %q", name)
 	}
 	return fs[0], nil
 }
@@ -257,7 +257,7 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 		res.Filter, res.JQL = f, f.JQL
 	}
 	if res.JQL == "" {
-		return nil, invalid("пустой запрос: например project = taskboard AND status != done ORDER BY priority")
+		return nil, invalid("empty query: e.g. project = taskboard AND status != done ORDER BY priority")
 	}
 	if in.Limit <= 0 || in.Limit > searchMax {
 		in.Limit = searchMax

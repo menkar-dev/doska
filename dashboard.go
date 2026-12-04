@@ -82,7 +82,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 	case "", "mine":
 		who = owner
 	case "agents", "none":
-		return nil, invalid("дашборд строится для одного исполнителя: владелец или имя агента, а не %q", who)
+		return nil, invalid("the dashboard is built for one assignee: the owner or an agent name, not %q", who)
 	}
 	d := &Dashboard{Who: who, Mine: []*Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*Sprint{},
 		Releases: []*Version{}, Names: map[string]string{}}
@@ -187,7 +187,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 			}
 		}
 		if _, me := myOpen[t.ID]; len(mineBlocks) > 0 && !seen[t.ID] && !me {
-			d.WaitingOnMe = append(d.WaitingOnMe, WaitingTask{Task: t, Reason: "ждёт " + strings.Join(mineBlocks, ", "), Blocks: mineBlocks})
+			d.WaitingOnMe = append(d.WaitingOnMe, WaitingTask{Task: t, Reason: "waits for " + strings.Join(mineBlocks, ", "), Blocks: mineBlocks})
 			seen[t.ID] = true
 		}
 	}

@@ -20,13 +20,13 @@ import (
 
 // LinkTypes — что принимают REST и MCP, с подписями для интерфейса.
 var LinkTypes = []struct{ Type, Label string }{
-	{"blocks", "блокирует"},
-	{"blocked_by", "заблокирована задачей"},
-	{"relates_to", "связана с"},
-	{"parent_of", "родитель для (эпик → задача)"},
-	{"subtask_of", "подзадача задачи"},
-	{"duplicates", "дублирует"},
-	{"duplicated_by", "дублируется задачей"},
+	{"blocks", "blocks"},
+	{"blocked_by", "is blocked by"},
+	{"relates_to", "relates to"},
+	{"parent_of", "is the parent of (epic → issue)"},
+	{"subtask_of", "is a subtask of"},
+	{"duplicates", "duplicates"},
+	{"duplicated_by", "is duplicated by"},
 }
 
 func canonLink(from int64, typ string, to int64) (kind string, src, dst int64, err error) {
@@ -49,7 +49,7 @@ func canonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 	case "duplicated_by":
 		return "duplicates", to, from, nil
 	}
-	return "", 0, 0, invalid("тип связи %q: blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by", typ)
+	return "", 0, 0, invalid("link type %q: blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by", typ)
 }
 
 // Подписи события на каждой из сторон.
@@ -110,7 +110,7 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 		return err
 	}
 	if src == dst {
-		return invalid("связь задачи с самой собой")
+		return invalid("an issue cannot be linked to itself")
 	}
 	for _, id := range []int64{src, dst} {
 		if err := linkable(tx, id); err != nil {
@@ -133,9 +133,9 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 		}
 		if cyc {
 			if kind == "blocks" {
-				return invalid("цикл блокировок: %s уже (через цепочку) блокирует %s", taskLabel(tx, dst), taskLabel(tx, src))
+				return invalid("blocking cycle: %s already blocks %s (through a chain)", taskLabel(tx, dst), taskLabel(tx, src))
 			}
-			return invalid("цикл в иерархии: %s уже предок %s", taskLabel(tx, dst), taskLabel(tx, src))
+			return invalid("hierarchy cycle: %s is already an ancestor of %s", taskLabel(tx, dst), taskLabel(tx, src))
 		}
 	case "duplicates":
 		// «A дублирует B» и «B дублирует A» вместе не значат ничего: какая из
@@ -145,14 +145,14 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 			return err
 		}
 		if back > 0 {
-			return invalid("%s уже дублирует %s: взаимных дубликатов не бывает — снимите ту связь, если перепутали", taskLabel(tx, dst), taskLabel(tx, src))
+			return invalid("%s already duplicates %s: mutual duplicates are impossible — remove that link if you mixed them up", taskLabel(tx, dst), taskLabel(tx, src))
 		}
 	}
 	if kind == "parent" {
 		var p int64
 		err := tx.QueryRow(`SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, dst).Scan(&p)
 		if err == nil {
-			return invalid("у %s уже есть родитель %s — сначала снимите эту связь", taskLabel(tx, dst), taskLabel(tx, p))
+			return invalid("%s already has a parent %s — remove that link first", taskLabel(tx, dst), taskLabel(tx, p))
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -195,7 +195,7 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 			return err
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: такой связи нет", ErrNotFound)
+			return fmt.Errorf("%w: no such link", ErrNotFound)
 		}
 		onSrc, onDst := linkPhrases(tx, kind, src, dst)
 		if err := s.touchLog(tx, src, author, "Связь снята: "+onSrc); err != nil {
@@ -234,7 +234,7 @@ func linkable(tx *sql.Tx, id int64) error {
 		return err
 	}
 	if t.ProjectArchived {
-		return invalid("проект %q в архиве: задача %s только для чтения, связи не меняются", t.Project, taskLabel(tx, id))
+		return invalid("project %q is archived: issue %s is read-only, its links do not change", t.Project, taskLabel(tx, id))
 	}
 	return nil
 }

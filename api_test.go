@@ -209,7 +209,7 @@ func TestMCP(t *testing.T) {
 		"author": "claude-test", "title": "Вторая", "blocked_by": []int{1}, "estimate": 1}}))
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "link_tasks", "arguments": map[string]any{
 		"author": "claude-test", "from": 1, "type": "blocked_by", "to": 2}}))
-	if !isErr || !strings.Contains(txt, "цикл") {
+	if !isErr || !strings.Contains(txt, "cycle") {
 		t.Fatalf("цикл через MCP: %s", txt)
 	}
 	txt, _ = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{

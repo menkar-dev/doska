@@ -187,7 +187,7 @@ func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
 func wfID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("номер процесса %q", r.PathValue("id"))
+		return 0, invalid("workflow number %q", r.PathValue("id"))
 	}
 	return id, nil
 }

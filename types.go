@@ -31,12 +31,23 @@ type TaskType struct {
 	Label string `json:"label"`
 }
 
-var taskTypes = []TaskType{
-	{"task", "Задача"},
-	{"bug", "Баг"},
-	{"story", "История"},
-	{"epic", "Эпик"},
-	{"subtask", "Подзадача"},
+// Подписи типов — из каталога (ключи type.<ключ>), на языке по умолчанию: второго списка
+// подписей в коде нет. Для языка запроса — typeNameLang.
+var taskTypes = func() []TaskType {
+	keys := []string{"task", "bug", "story", "epic", "subtask"}
+	out := make([]TaskType, len(keys))
+	for i, k := range keys {
+		out[i] = TaskType{k, tr(defaultLng, "type."+k)}
+	}
+	return out
+}()
+
+// typeNameLang — подпись типа на языке lang; незнакомый ключ возвращается как есть.
+func typeNameLang(lang, t string) string {
+	if !validType(t) {
+		return t
+	}
+	return tr(lang, "type."+t)
 }
 
 func validType(t string) bool {
@@ -48,14 +59,7 @@ func validType(t string) bool {
 	return false
 }
 
-func typeLabel(t string) string {
-	for _, x := range taskTypes {
-		if x.Key == t {
-			return x.Label
-		}
-	}
-	return t
-}
+func typeLabel(t string) string { return typeNameLang(defaultLng, t) }
 
 // normType принимает ключ типа и русские подписи. Пусто — пусто: решает вызывающий.
 func normType(v string) (string, error) {
@@ -77,7 +81,7 @@ func normType(v string) (string, error) {
 	if validType(v) {
 		return v, nil
 	}
-	return "", invalid("тип %q: task, bug, story, epic или subtask", v)
+	return "", invalid("type %q: task, bug, story, epic or subtask", v)
 }
 
 // ---------- префиксы и ключи ----------
@@ -153,7 +157,7 @@ func derivePrefix(projectKey string, taken map[string]bool) string {
 func normPrefix(v string) (string, error) {
 	v = strings.ToUpper(strings.TrimSpace(v))
 	if !rePrefix.MatchString(v) {
-		return "", invalid("префикс ключей %q: 2–10 латинских букв и цифр, с буквы (например TSK)", v)
+		return "", invalid("key prefix %q: 2–10 Latin letters and digits, starting with a letter (e.g. TSK)", v)
 	}
 	return v, nil
 }
@@ -211,22 +215,22 @@ func labelList(q querier, ids []int64) string {
 func resolveRef(q querier, ref string) (int64, error) {
 	ref = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
 	if ref == "" {
-		return 0, invalid("пустая ссылка на задачу: нужен номер (12) или ключ (TSK-12)")
+		return 0, invalid("empty issue reference: a number (12) or a key (TSK-12) is required")
 	}
 	if n, err := strconv.ParseInt(ref, 10, 64); err == nil {
 		if n <= 0 {
-			return 0, invalid("номер задачи %d", n)
+			return 0, invalid("issue number %d", n)
 		}
 		return n, nil
 	}
 	m := reKey.FindStringSubmatch(ref)
 	if m == nil {
-		return 0, invalid("ссылка на задачу %q: нужен номер (12) или ключ (TSK-12)", ref)
+		return 0, invalid("issue reference %q: a number (12) or a key (TSK-12) is required", ref)
 	}
 	// Ключ собирается из разобранного числа: TSK-012 — это TSK-12.
 	seq, perr := strconv.ParseInt(m[2], 10, 64)
 	if perr != nil || seq <= 0 {
-		return 0, invalid("ключ %q: номер после дефиса — положительное число", ref)
+		return 0, invalid("key %q: the number after the hyphen must be a positive integer", ref)
 	}
 	key := strings.ToUpper(m[1]) + "-" + strconv.FormatInt(seq, 10)
 	var id int64
@@ -240,7 +244,7 @@ func resolveRef(q querier, ref string) (int64, error) {
 	}
 	err = q.QueryRow(`SELECT task_id FROM task_keys WHERE key = ?`, key).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, notFound("задача %s", key)
+		return 0, notFound("issue %s", key)
 	}
 	return id, err
 }
@@ -258,7 +262,7 @@ func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {
 		return 0, nil
 	case float64:
 		if x != float64(int64(x)) || x < 0 {
-			return 0, invalid("номер задачи %v", x)
+			return 0, invalid("issue number %v", x)
 		}
 		return int64(x), nil
 	case int64:
@@ -273,7 +277,7 @@ func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {
 		}
 		return s.Resolve(ctx, x)
 	}
-	return 0, invalid("ссылка на задачу: номер (12) или ключ (TSK-12), а не %T", v)
+	return 0, invalid("issue reference: a number (12) or a key (TSK-12), not %T", v)
 }
 
 // nextSeq выдаёт следующий номер задачи в проекте. Пустой проект — без номера.
@@ -338,17 +342,17 @@ func typeConflict(tx *sql.Tx, id int64) error {
 	switch typ {
 	case "epic":
 		if parent != 0 {
-			return invalid("%s — эпик, а у эпика не бывает родителя (сейчас %s): снимите связь или смените тип", taskLabel(tx, id), taskLabel(tx, parent))
+			return invalid("%s is an epic, and an epic has no parent (currently %s): remove the link or change the type", taskLabel(tx, id), taskLabel(tx, parent))
 		}
 		if len(kids["subtask"]) > 0 {
-			return invalid("%s — эпик, а подзадачи (subtask) %s могут быть только у задачи, истории или бага: у эпика дети — задачи, истории и баги", taskLabel(tx, id), labelList(tx, kids["subtask"]))
+			return invalid("%s is an epic, but subtasks (%s) can only belong to a task, story or bug: an epic's children are tasks, stories and bugs", taskLabel(tx, id), labelList(tx, kids["subtask"]))
 		}
 	case "subtask":
 		if n > 0 {
-			return invalid("%s — подзадача, а у подзадачи не бывает своих подзадач (%d шт.): смените тип на task", taskLabel(tx, id), n)
+			return invalid("%s is a subtask, and a subtask has no subtasks of its own (%d): change the type to task", taskLabel(tx, id), n)
 		}
 		if ptype == "epic" {
-			return invalid("%s — подзадача, а её родитель %s — эпик: у эпика дети — задачи, истории и баги", taskLabel(tx, id), taskLabel(tx, parent))
+			return invalid("%s is a subtask, and its parent %s is an epic: an epic's children are tasks, stories and bugs", taskLabel(tx, id), taskLabel(tx, parent))
 		}
 	}
 	return nil

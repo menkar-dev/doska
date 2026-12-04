@@ -46,7 +46,7 @@ func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	}
 	// Обычный JSON больше 1 МБ — понятный отказ, а не обрезанный разбор.
 	huge := `{"author":"claude-a","text":"` + strings.Repeat("a", 1<<20) + `"}`
-	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/comments", srv.URL, id), huge, tok, js); resp.StatusCode != 400 || !strings.Contains(out, "1024 КБ") {
+	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/comments", srv.URL, id), huge, tok, js); resp.StatusCode != 400 || !strings.Contains(out, "1024 KB") {
 		t.Fatalf("JSON больше 1 МБ: %d %.200s", resp.StatusCode, out)
 	}
 }

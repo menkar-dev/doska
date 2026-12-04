@@ -368,7 +368,7 @@ func ptrCount(n int) *int { return &n }
 // JQLSuggest — подсказки к запросу q на позиции pos (в символах; <0 — в конце).
 func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > jqlMaxLen {
-		return nil, invalid("запрос длиннее %d байт", jqlMaxLen)
+		return nil, invalid("query is longer than %d bytes", jqlMaxLen)
 	}
 	rs := []rune(q)
 	if pos < 0 || pos > len(rs) {
@@ -571,7 +571,7 @@ func spaceItem(it *SuggestItem, rs []rune) {
 	}
 }
 
-var jqlErrRe = regexp.MustCompile(`запрос, позиция (\d+): (.*)$`)
+var jqlErrRe = regexp.MustCompile(`query, position (\d+): (.*)$`)
 
 // splitJQLError — позиция и текст ошибки компилятора. shift — сколько пробелов
 // компилятор отрезал спереди (его позиции считаются от обрезанной строки).

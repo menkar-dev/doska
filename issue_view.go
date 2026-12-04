@@ -96,23 +96,9 @@ func (a *app) parentCandidates(ctx context.Context, d *TaskDetail) []*Task {
 
 // ---------- подписи и форматы интерфейса задачи ----------
 
-var typeNamesEn = map[string]string{"task": "Task", "bug": "Bug", "story": "Story", "epic": "Epic", "subtask": "Subtask"}
+func typeEn(t string) string { return typeLabel(t) }
 
-func typeEn(t string) string {
-	if v, ok := typeNamesEn[t]; ok {
-		return v
-	}
-	return t
-}
-
-var catNamesEn = map[string]string{"backlog": "Backlog", "active": "In progress", "waiting": "Waiting", "done": "Done", "cancelled": "Cancelled"}
-
-func catEn(c string) string {
-	if v, ok := catNamesEn[c]; ok {
-		return v
-	}
-	return c
-}
+func catEn(c string) string { return categoryLabel(c) }
 
 // statusHint — пояснение к переходу в выборе статуса: что произойдёт.
 func statusHint(category string) string {
@@ -129,14 +115,15 @@ func statusHint(category string) string {
 	return ""
 }
 
-var priorityNamesEn = []string{"Critical", "High", "Normal", "Low"}
-
-func priorityEn(p int) string {
-	if p >= 0 && p < len(priorityNamesEn) {
-		return priorityNamesEn[p]
+// priorityName — подпись приоритета 0–3 на языке lang (ключи prio.<n> каталога); вне шкалы — пусто.
+func priorityName(lang string, p int) string {
+	if p < 0 || p > 3 {
+		return ""
 	}
-	return ""
+	return tr(lang, fmt.Sprintf("prio.%d", p))
 }
+
+func priorityEn(p int) string { return priorityName(defaultLng, p) }
 
 // durEn — минуты как «2h 10m».
 func durEn(mins int) string {
