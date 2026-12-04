@@ -24,6 +24,7 @@
     <a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}} title="{{.Tr "nav.projects.hint"}}">{{.Tr "nav.projects"}}</a>
     <a href="/inbox" {{if eq .Nav "inbox"}}class="on"{{end}} title="{{.Tr "nav.inbox.hint"}}">{{.Tr "nav.inbox"}}{{if .Unread}} <span class="badge" aria-label="{{.Tr "nav.unread" .Unread}}">{{.Unread}}</span>{{end}}</a>
   </nav>
+  <button class="yt-btn cmd-open" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}">{{.Tr "cmd.open"}}</button>
   <button class="keys-hint" type="button" data-keys-help title="{{.Tr "top.keys.hint"}}" aria-label="{{.Tr "top.keys"}}">?</button>
   <form class="lang" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button name="lang" value="{{.OtherLang}}" title="{{.Tr "top.lang.hint" (.Tr (printf "lang.%s" .OtherLang))}}">{{.OtherLangUpper}}</button></form>
   <form class="logout" method="post" action="/logout"><button title="{{.Tr "top.logout.hint"}}">{{.Tr "top.logout"}}</button></form>
@@ -40,6 +41,7 @@
 <script src="/static/app.js"></script>
 <script src="/static/keys.js"></script>
 <script src="/static/jqlsuggest.js"></script>
+<script src="/static/command.js"></script>
 {{range .Scripts}}<script src="{{.}}"></script>
 {{end}}
 </body>
@@ -156,6 +158,7 @@
     </form>
     <datalist id="bulk-labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
   </details>
+  <button type="button" class="yt-btn" data-command-open title="{{tr "cmd.open_hint"}}">{{tr "cmd.open"}} <span class="yt-kbd">Ctrl Alt J</span></button>
   <button type="button" class="yt-btn" data-bulk-clear>{{tr "bulk.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>{{end}}
 
