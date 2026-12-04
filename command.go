@@ -187,17 +187,17 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 	}
 
 	if err := s.cmdQuery(ctx, `SELECT s.name, s.state FROM sprints s
-		ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC LIMIT 60`, func(a, b string) {
+		ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC`, func(a, b string) {
 		r.sprints = append(r.sprints, cmdVal{text: a, accept: []string{a}, value: a, category: "sprint", hint: b})
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.cmdQuery(ctx, `SELECT name, MIN(status) FROM versions GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC LIMIT 60`, func(a, b string) {
+	if err := s.cmdQuery(ctx, `SELECT name, MIN(status) FROM versions GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`, func(a, b string) {
 		r.versions = append(r.versions, cmdVal{text: a, accept: []string{a}, value: a, category: "release", hint: b})
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.cmdQuery(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY COUNT(*) DESC, assignee LIMIT 60`, func(a, n string) {
+	if err := s.cmdQuery(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`, func(a, n string) {
 		c, _ := strconv.Atoi(n)
 		v := cmdVal{text: a, accept: []string{a}, value: a, category: "assignee", count: ptrCount(c), hint: "agent"}
 		if a == owner {
@@ -208,7 +208,7 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 		return nil, err
 	}
 	if err := s.cmdQuery(ctx, `SELECT l.key, l.color || '|' || COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key
-		GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key LIMIT 200`, func(a, b string) {
+		GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key`, func(a, b string) {
 		color, n, _ := strings.Cut(b, "|")
 		c, _ := strconv.Atoi(n)
 		r.labels = append(r.labels, cmdVal{text: a, accept: []string{a}, value: a, category: "label", color: color, count: ptrCount(c)})
