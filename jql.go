@@ -161,7 +161,7 @@ type jqlQuery struct {
 }
 
 // compileJQL — запрос в условие и порядок SQL.
-func compileJQL(q querier, f Features, src string, now time.Time) (*jqlQuery, error) {
+func compileJQL(q querier, d dialect, f Features, src string, now time.Time) (*jqlQuery, error) {
 	src = strings.TrimSpace(src)
 	if len(src) > jqlMaxLen {
 		return nil, invalid("запрос длиннее %d байт", jqlMaxLen)
@@ -170,7 +170,7 @@ func compileJQL(q querier, f Features, src string, now time.Time) (*jqlQuery, er
 	if err != nil {
 		return nil, err
 	}
-	c := &jqlCompiler{q: q, f: f, now: now}
+	c := &jqlCompiler{q: q, d: d, f: f, now: now}
 	p := &jqlParser{toks: toks, c: c}
 	out := &jqlQuery{}
 	if !p.peek().is("order") && p.peek().kind != jEOF {
@@ -203,9 +203,12 @@ func compileJQL(q querier, f Features, src string, now time.Time) (*jqlQuery, er
 				}
 			}
 			for _, part := range strings.Split(col, ", ") {
-				if strings.HasSuffix(part, " IS NULL") {
+				switch {
+				case strings.HasSuffix(part, " IS NULL"):
 					items = append(items, part) // пустые — в конце при любом направлении
-				} else {
+				case jqlTextOrder[part]:
+					items = append(items, d.byteOrder(part)+dir)
+				default:
 					items = append(items, part+dir)
 				}
 			}
@@ -424,6 +427,7 @@ func (p *jqlParser) value() (jqlVal, error) {
 
 type jqlCompiler struct {
 	q        querier
+	d        dialect
 	f        Features
 	now      time.Time
 	projects bool
@@ -444,9 +448,13 @@ var jqlOrder = map[string]string{
 	"rank": "t.rank", "priority": "t.priority", "created": "t.id", "updated": "t.updated_at",
 	"key": "t.id", "id": "t.id", "due": "t.due IS NULL, t.due", "start": "t.start_date IS NULL, t.start_date", "startdate": "t.start_date IS NULL, t.start_date", "status": "st.pos", "category": "st.category",
 	"estimate": "t.points IS NULL, t.points", "points": "t.points IS NULL, t.points", "type": "t.type",
-	"assignee": "t.assignee", "project": "COALESCE(t.project, '')", "title": "t.title", "summary": "t.title",
+	"assignee": "t.assignee", "project": "COALESCE(t.project,'')", "title": "t.title", "summary": "t.title",
 	"resolved": "t.done_at IS NULL, t.done_at",
 }
+
+// jqlTextOrder — текстовые выражения порядка: сравниваются побайтово на обоих бэкендах (dialect.byteOrder).
+var jqlTextOrder = map[string]bool{"t.type": true, "t.assignee": true, "COALESCE(t.project,'')": true,
+	"t.title": true, "st.category": true}
 
 const jqlOrderNames = "rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved"
 
@@ -531,7 +539,7 @@ func jqlProject(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string
 		var key string
 		err := c.q.QueryRow(`SELECT key FROM projects WHERE key = ulower(?1) OR prefix = upper(?1) OR ulower(name) = ulower(?1)`, v.s).Scan(&key)
 		if err != nil {
-			return "", nil, jqlErr(v.pos, "проекта %q нет; есть: %s", v.s, listOf(c.q, `SELECT key FROM projects ORDER BY key`))
+			return "", nil, jqlErr(v.pos, "проекта %q нет; есть: %s", v.s, listOf(c.q, `SELECT key FROM projects ORDER BY `+c.d.byteOrder("key")))
 		}
 		return "t.project = ?", []any{key}, nil
 	})
@@ -554,7 +562,7 @@ func jqlStatus(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 		}
 		if len(keys) == 0 {
 			return "", nil, jqlErr(v.pos, "статуса %q нет ни в одном процессе; есть: %s", v.s,
-				listOf(c.q, `SELECT DISTINCT key FROM workflow_statuses ORDER BY key`))
+				listOf(c.q, `SELECT key FROM workflow_statuses GROUP BY key ORDER BY `+c.d.byteOrder("key")))
 		}
 		ph := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
 		args := make([]any, len(keys))

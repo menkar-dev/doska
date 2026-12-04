@@ -650,6 +650,12 @@ go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current
 `schema_version` накатывает отдельный шаг `taskboard -migrate` под владельцем схемы, транзакция записи: READ COMMITTED +
 `pg_advisory_xact_lock`, писатели по одному, как у SQLite), триггеры на plpgsql
 (`schema_pg_002_triggers.sql`). Снимки `VACUUM INTO` — только SQLite; копии Postgres — `pg_dump` (см. «Postgres в эксплуатации»).
+Часть «c» (DOSKA-126): JQL, поиск и отчёты отвечают одинаково на обоих бэкендах — текстовый поиск на
+Postgres это `LIKE` по нижнему регистру под триграммные GIN-индексы `pg_trgm` (миграция №3
+`schema_pg_003_search.sql`: `tasks.search`, `ulower(title)`, `ulower(description)`), текстовая сортировка JQL
+и подсказок — побайтовая (`COLLATE "C"`, как BINARY у SQLite, а не локаль базы), `ulower` понижает кириллицу и в базе
+с локалью C (миграция проверяет и при нужде подставляет ICU). Сверка — `jqlparity_test.go` (121 запрос JQL, отчёты,
+`EXPLAIN` на GIN).
 Готова также часть «a» (DOSKA-124): `schema_pg.sql` — базовая схема, эквивалентная SQLite после миграции v25
 (родные типы, внешние ключи вместо триггеров «нет такого проекта», `tasks.custom jsonb` + GIN,
 две роли: владелец схемы и `taskboard_app` только с DML). Файл идемпотентен; триггеры SQLite
@@ -662,7 +668,8 @@ Postgres — основной, SQLite — лёгкий локальный реж
 
 1. **Общий код запросов** — почти всё; один текст на общем подмножестве SQL с `?`; драйвер
    (`pgdriver.go`) сам делает `?` → `$n` и отдаёт моменты строками прежнего формата.
-2. **`dialect`** — расхождение в одном выражении без аргументов (`concatDistinct`, `pos`, `noProject`).
+2. **`dialect`** — расхождение в одном выражении без аргументов (`concatDistinct`, `pos`, `noProject`,
+   `byteOrder` — побайтовый порядок текста в ORDER BY).
 3. **`Features`** — расхождение целиком, SQL и аргументы (`beginWrite`, `textMatch`; дальше — поле по
    кастомному полю jsonb/json_extract, upsert, отчёты): по реализации на бэкенд, обе обязаны отвечать
    одинаково (сверка — DOSKA-130).

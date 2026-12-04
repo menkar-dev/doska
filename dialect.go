@@ -10,7 +10,7 @@ package main
 //     булев флаг без "= 1", COALESCE(t.project, ''). Не писать: LastInsertId, INSERT OR IGNORE, strftime,
 //     GLOB, SUM(bool). Расхождение, которое прячется ниже запроса (плейсхолдеры, формат времени строкой),
 //     решается в драйвере (pgdriver.go), а не в запросах.
-//  2. dialect — мелкие расхождения фрагментом строки без аргументов: concatDistinct, pos, noProject.
+//  2. dialect — мелкие расхождения фрагментом строки без аргументов: concatDistinct, pos, noProject, byteOrder.
 //     Добавляйте метод, когда различается одно выражение и аргументы те же.
 //  3. Features — когда различаются SQL и аргументы целиком (jsonb @> против json_extract, strpos/pg_trgm
 //     против LIKE/FTS5, upsert, отчёты): сигнатуры (sql, args), по реализации на бэкенд. Добавляйте метод,
@@ -37,6 +37,10 @@ type dialect interface {
 	// в Postgres — NULL (иначе внешнему ключу на projects нечего указывать). Читается обратно через
 	// COALESCE(t.project, '') — в обоих.
 	noProject(p string) any
+	// byteOrder — текстовое выражение в ORDER BY с побайтовым порядком, как в SQLite (BINARY): у Postgres
+	// порядок текста иначе берётся из локали базы (en_US игнорирует дефис и регистр), и ответ расходился бы.
+	// Порядок кодовых точек у UTF-8 и побайтового совпадает.
+	byteOrder(expr string) string
 }
 
 // Features — маленький явный шов для возможностей, которые у бэкендов разные не фрагментом, а целиком:
@@ -69,19 +73,24 @@ func (sqliteDialect) concatDistinct(expr string) string {
 }
 func (sqliteDialect) pos(sub, str string) string { return "instr(" + str + ", " + sub + ")" }
 func (sqliteDialect) noProject(p string) any     { return p }
+func (sqliteDialect) byteOrder(expr string) string { return expr }
 
 type pgDialect struct{}
 
 func (pgDialect) name() string { return "postgres" }
 
-// Подстрока без LIKE: ни экранирования, ни ESCAPE; под pg_trgm (DOSKA-126) заменяется здесь же.
+// LIKE по нижнему регистру, а не strpos: только LIKE/ILIKE умеют ходить в GIN-индекс pg_trgm
+// (миграция №3: tasks.search, ulower(title), ulower(description)). Регистр уже снят с обеих сторон, так что
+// ILIKE не нужен; шаблон короче трёх символов индекс не использует и идёт последовательным чтением —
+// ответ тот же. Строку ищет LIKE ... ESCAPE, как в SQLite: ответы побайтно одни.
 func (pgDialect) textMatch(col, v string) (string, []any) {
-	return "strpos(" + col + ", ?) > 0", []any{v}
+	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
 }
 func (pgDialect) concatDistinct(expr string) string {
 	return "string_agg(DISTINCT " + expr + ", ',')"
 }
 func (pgDialect) pos(sub, str string) string { return "strpos(" + str + ", " + sub + ")" }
+func (pgDialect) byteOrder(expr string) string { return expr + ` COLLATE "C"` }
 func (pgDialect) noProject(p string) any {
 	if p == "" {
 		return nil

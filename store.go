@@ -1040,7 +1040,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var jq *jqlQuery
 	if strings.TrimSpace(f.JQL) != "" {
 		var err error
-		if jq, err = compileJQL(s.db, s.f, f.JQL, s.now()); err != nil {
+		if jq, err = compileJQL(s.db, s.d, s.f, f.JQL, s.now()); err != nil {
 			return nil, err
 		}
 		if jq.Where != "" {
@@ -1201,7 +1201,7 @@ func likeEscape(s string) string {
 }
 
 func (s *Store) Assignees(ctx context.Context) ([]string, error) {
-	return s.strings(ctx, `SELECT DISTINCT assignee FROM tasks WHERE assignee <> '' ORDER BY assignee`)
+	return s.strings(ctx, `SELECT assignee FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY `+s.d.byteOrder("assignee"))
 }
 
 func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
