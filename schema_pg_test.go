@@ -14,6 +14,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"sort"
@@ -44,7 +45,7 @@ func pgFreshDB(t *testing.T) *sql.DB {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal("PG_TEST_URL не разбирается") // сама ошибка печатала бы URL вместе с паролем
 	}
 	u.Path = "/" + name
 	db, err := sql.Open("pgx", u.String())
@@ -139,6 +140,37 @@ func TestPgSchemaIdempotent(t *testing.T) {
 	if err := db.QueryRow(`INSERT INTO workflows(name,created_at,updated_at) VALUES ('Второй',now(),now()) RETURNING id`).Scan(&id); err != nil || id != 2 {
 		t.Errorf("следующий id процесса = %d, %v; ждали 2", id, err)
 	}
+	// Живая база: процесс переименован, статус удалён, №1 заменён другим, последний процесс удалён.
+	// Повторный прогон ничего не воскрешает, не падает и не двигает последовательность назад.
+	for _, q := range []string{
+		`INSERT INTO workflows(id,name,is_default,created_at,updated_at) VALUES (5,'Standard',false,now(),now())`,
+		`INSERT INTO workflow_statuses(workflow_id,key,label,category,pos) VALUES (5,'ready','Ready','active',0)`,
+		`UPDATE workflows SET is_default=false WHERE id=1`,
+		`UPDATE workflows SET is_default=true WHERE id=5`,
+		`DELETE FROM workflows WHERE id=1`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	var seqBefore int
+	if err := db.QueryRow(`SELECT nextval(pg_get_serial_sequence('workflows','id'))`).Scan(&seqBefore); err != nil {
+		t.Fatal(err)
+	}
+	pgApplySchema(t, db)
+	if n := pgCount(t, db, "workflows WHERE id = 1"); n != 0 {
+		t.Error("повторный прогон воскресил процесс №1")
+	}
+	if n := pgCount(t, db, "workflow_statuses WHERE workflow_id = 5"); n != 1 {
+		t.Errorf("статусов процесса №5: %d, ждали 1 (сид не должен трогать живую базу)", n)
+	}
+	if n := pgCount(t, db, "workflow_statuses WHERE workflow_id = 1"); n != 0 {
+		t.Error("повторный прогон воскресил статусы процесса №1")
+	}
+	var seqAfter int
+	if err := db.QueryRow(`SELECT nextval(pg_get_serial_sequence('workflows','id'))`).Scan(&seqAfter); err != nil || seqAfter <= seqBefore {
+		t.Errorf("последовательность workflows: было %d, стало %d (%v) — двигать назад нельзя", seqBefore, seqAfter, err)
+	}
 }
 
 // ---------- сверка с моделью SQLite ----------
@@ -150,6 +182,8 @@ var (
 	pgDroppedTables = map[string]string{}
 	// Таблицы Postgres, которых нет в SQLite. Пусто: новые таблицы — в DOSKA-92 и далее.
 	pgAddedTables = map[string]string{}
+	// Строки, а не таблицы: в audit свежей SQLite лежат записи миграций («процесс создан»), в Postgres
+	// схема их не пишет — журнал начинается с первой операции (перенос DOSKA-127 принесёт старые).
 	// Колонки Postgres, которых нет в SQLite.
 	pgAddedColumns = map[string]string{
 		"tasks.custom": "значения кастомных полей (jsonb), DOSKA-92/95, §4.3",
@@ -157,6 +191,10 @@ var (
 	// Колонки, у которых nullability другая: SQLite NOT NULL, Postgres NULL.
 	pgNullableColumns = map[string]string{
 		"tasks.project": "'' (нет проекта) заменено на NULL, иначе внешнему ключу на projects нечего указывать",
+	}
+	// Колонки, у которых DEFAULT другой.
+	pgDefaultDiffs = map[string]string{
+		"tasks.project": "'' заменено на NULL (см. pgNullableColumns): значения по умолчанию больше нет",
 	}
 	// Внешние ключи SQLite, которых нет в таком виде (они заменены, см. pgAddedFKs).
 	pgReplacedFKs = map[string]string{
@@ -177,8 +215,7 @@ var (
 )
 
 // pgExpectedType — таблица соответствия типов SQLite -> Postgres (information_schema data_type).
-func pgExpectedType(table, col, sqliteType string, pkSingle bool) string {
-	key := table + "." + col
+func pgExpectedType(col, sqliteType string) string {
 	switch strings.ToUpper(sqliteType) {
 	case "REAL":
 		return "double precision"
@@ -189,7 +226,6 @@ func pgExpectedType(table, col, sqliteType string, pkSingle bool) string {
 		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id":
 			return "bigint"
 		}
-		_ = key
 		return "integer"
 	case "TEXT":
 		switch col {
@@ -208,8 +244,35 @@ func pgExpectedType(table, col, sqliteType string, pkSingle bool) string {
 
 type sqliteCol struct {
 	name, typ string
+	dflt      string // dflt_value как есть; "" — без значения по умолчанию
 	notnull   bool
 	pk        int
+}
+
+// pgNormDefault приводит значение по умолчанию к общему виду. Таблица соответствия выражений:
+//
+//	SQLite 0 / 1 (флаг)            Postgres false / true
+//	SQLite 'x'                     Postgres 'x'::text  (приведение типа отбрасывается)
+//	SQLite CURRENT_TIMESTAMP       Postgres now() / CURRENT_TIMESTAMP
+//	SQLite 2, 1 (числа)            Postgres 2, 1
+func pgNormDefault(v string, isBool bool) string {
+	v = strings.TrimSpace(v)
+	for _, c := range []string{"::text", "::jsonb", "::character varying"} {
+		v = strings.ReplaceAll(v, c, "")
+	}
+	switch strings.ToLower(v) {
+	case "current_timestamp", "now()", "(now())":
+		return "now()"
+	}
+	if isBool {
+		switch v {
+		case "0":
+			return "false"
+		case "1":
+			return "true"
+		}
+	}
+	return v
 }
 
 func TestPgSchemaMatchesSQLite(t *testing.T) {
@@ -248,6 +311,44 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		if _, err := pg.Exec(`SELECT * FROM ` + v); err != nil {
 			t.Errorf("представление %s не читается: %v", v, err)
 		}
+		lc := pgLiteStrings0(t, lite, `SELECT name FROM pragma_table_info(?) ORDER BY cid`, v)
+		pc := pgQueryStrings0(t, pg, `SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 ORDER BY ordinal_position`, v)
+		if strings.Join(lc, ",") != strings.Join(pc, ",") {
+			t.Errorf("колонки представления %s: SQLite %v, Postgres %v", v, lc, pc)
+		}
+	}
+
+	// Триггеры SQLite: каждый обязан быть в карте «куда уедет» (и в шапке schema_pg.sql).
+	// Новый триггер в миграции №26 и дальше роняет тест, пока ему не назначена судьба.
+	liteTriggers := pgLiteStrings(t, lite, `SELECT name FROM sqlite_master WHERE type='trigger'`)
+	for _, name := range liteTriggers {
+		if pgTriggerFate[name] == "" {
+			t.Errorf("триггер SQLite %s: нет в pgTriggerFate — решите, куда он уедет, и допишите шапку schema_pg.sql", name)
+		}
+	}
+	for name := range pgTriggerFate {
+		if !pgContains(liteTriggers, name) {
+			t.Errorf("pgTriggerFate: триггера %s в SQLite больше нет", name)
+		}
+	}
+	if head := pgSchemaHeader(t); head != "" {
+		for name := range pgTriggerFate {
+			if !strings.Contains(head, name) {
+				t.Errorf("триггер %s не упомянут в шапке schema_pg.sql", name)
+			}
+		}
+	}
+
+	// rank сравнивается побайтово, как в SQLite: колонка и её уникальный индекс — COLLATE "C".
+	var colColl, idxColl string
+	if err := pg.QueryRow(`SELECT collation_name FROM information_schema.columns WHERE table_schema='public' AND table_name='tasks' AND column_name='rank'`).Scan(&colColl); err != nil || colColl != "C" {
+		t.Errorf("tasks.rank: collation %q (%v), ждали C", colColl, err)
+	}
+	if err := pg.QueryRow(`SELECT co.collname FROM pg_index i
+		JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attname = 'rank'
+		JOIN pg_collation co ON co.oid = i.indcollation[0]
+		WHERE i.indrelid = 'tasks'::regclass AND i.indnatts = 1 AND i.indkey[0] = a.attnum`).Scan(&idxColl); err != nil || idxColl != "C" {
+		t.Errorf("индекс по tasks.rank: collation %q (%v), ждали C", idxColl, err)
 	}
 
 	pgIdx := pgIndexes(t, pg)
@@ -259,16 +360,16 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		}
 		// --- колонки и типы ---
 		cols := liteColumns(t, lite, tb)
-		pgCols := map[string][3]string{} // имя -> тип, nullable, identity
-		rows, err := pg.Query(`SELECT column_name, data_type, is_nullable, is_identity||':'||coalesce(identity_generation,'')
+		pgCols := map[string][4]string{} // имя -> тип, nullable, identity, default
+		rows, err := pg.Query(`SELECT column_name, data_type, is_nullable, is_identity||':'||coalesce(identity_generation,''), coalesce(column_default,'')
 			FROM information_schema.columns WHERE table_schema='public' AND table_name=$1`, tb)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for rows.Next() {
-			var n, ty, nl, id string
-			rows.Scan(&n, &ty, &nl, &id)
-			pgCols[n] = [3]string{ty, nl, id}
+			var n, ty, nl, id, df string
+			rows.Scan(&n, &ty, &nl, &id, &df)
+			pgCols[n] = [4]string{ty, nl, id, df}
 		}
 		rows.Close()
 		pkCols := 0
@@ -283,7 +384,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 				t.Errorf("%s.%s: колонки нет в Postgres", tb, c.name)
 				continue
 			}
-			if want := pgExpectedType(tb, c.name, c.typ, pkCols == 1); p[0] != want {
+			if want := pgExpectedType(c.name, c.typ); p[0] != want {
 				t.Errorf("%s.%s: SQLite %s -> ждали %s, в Postgres %s", tb, c.name, c.typ, want, p[0])
 			}
 			// NOT NULL: у INTEGER PRIMARY KEY SQLite notnull=0, в Postgres PK всегда NOT NULL.
@@ -293,6 +394,13 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			}
 			if gotNull := p[1] == "YES"; gotNull != wantNull {
 				t.Errorf("%s.%s: nullable SQLite-модель=%v, Postgres=%v", tb, c.name, wantNull, gotNull)
+			}
+			// DEFAULT: сверяется через таблицу соответствия выражений (pgNormDefault).
+			if _, skip := pgDefaultDiffs[tb+"."+c.name]; !skip {
+				got, want := pgNormDefault(p[3], p[0] == "boolean"), pgNormDefault(c.dflt, p[0] == "boolean")
+				if got != want {
+					t.Errorf("%s.%s: DEFAULT SQLite %q, Postgres %q", tb, c.name, c.dflt, p[3])
+				}
 			}
 			// INTEGER PRIMARY KEY (кроме flow_rev с id = 1) — идентичность BY DEFAULT.
 			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" {
@@ -354,6 +462,16 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 					t.Errorf("индекс %s: SQLite (%s: %s unique=%v partial=%v), Postgres (%s: %s unique=%v partial=%v)",
 						x.name, tb, cs, x.unique, x.partial, p.table, p.cols, p.unique, p.partial)
 				}
+				if x.partial {
+					var ddl string
+					if err := lite.QueryRow(`SELECT sql FROM sqlite_master WHERE type='index' AND name=?`, x.name).Scan(&ddl); err != nil {
+						t.Fatal(err)
+					}
+					want := pgNormPredicate(ddl[strings.Index(ddl, " WHERE ")+len(" WHERE "):])
+					if got := pgNormPredicate(p.pred); got != want {
+						t.Errorf("индекс %s: предикат SQLite %q, Postgres %q", x.name, want, got)
+					}
+				}
 			case "u": // UNIQUE-ограничение: уникальный индекс на тех же колонках, имя не важно
 				if !pgIdx.uniqueCols[tb+"("+cs+")"] {
 					t.Errorf("%s: UNIQUE (%s) нет в Postgres", tb, cs)
@@ -405,6 +523,15 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		t.Errorf("tasks_custom: %q", def)
 	}
 
+	// Начальные данные: те же строки, что у свежей SQLite.
+	for _, q := range []string{
+		`SELECT name, CAST(is_default AS integer) FROM workflows ORDER BY id`,
+		`SELECT workflow_id, key, label, color, category, coalesce(wip, 0), pos, CAST(waits_owner AS integer), CAST(queue AS integer) FROM workflow_statuses ORDER BY workflow_id, key`,
+	} {
+		if l, p := pgRowsText(t, lite, q), pgRowsText(t, pg, q); l != p {
+			t.Errorf("начальные строки (%s):\nSQLite:   %s\nPostgres: %s", q, l, p)
+		}
+	}
 	// Начальные данные: те же счётчики, что у свежей SQLite.
 	for _, tb := range []string{"workflows", "workflow_statuses", "flow_rev", "projects", "labels"} {
 		var ln int
@@ -576,7 +703,7 @@ func TestPgSchemaBehavior(t *testing.T) {
 			tx.Exec(`SAVEPOINT s`)
 			_, err := tx.Exec(s)
 			var pe *pgconn.PgError
-			if !errors.As(err, &pe) || (pe.Code != "42501" && pe.Code != "42P01") {
+			if !errors.As(err, &pe) || pe.Code != "42501" {
 				t.Errorf("приложению нельзя: %s: получили %v", s, err)
 			}
 			tx.Exec(`ROLLBACK TO SAVEPOINT s`)
@@ -622,7 +749,7 @@ func pgLiteStrings0(t *testing.T, db *sql.DB, q string, args ...any) []string {
 
 func liteColumns(t *testing.T, db *sql.DB, table string) []sqliteCol {
 	t.Helper()
-	rows, err := db.Query(`SELECT name, type, "notnull", pk FROM pragma_table_info(?)`, table)
+	rows, err := db.Query(`SELECT name, type, "notnull", pk, coalesce(dflt_value, '') FROM pragma_table_info(?)`, table)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -631,7 +758,7 @@ func liteColumns(t *testing.T, db *sql.DB, table string) []sqliteCol {
 	for rows.Next() {
 		var c sqliteCol
 		var nn int
-		if err := rows.Scan(&c.name, &c.typ, &nn, &c.pk); err != nil {
+		if err := rows.Scan(&c.name, &c.typ, &nn, &c.pk, &c.dflt); err != nil {
 			t.Fatal(err)
 		}
 		c.notnull = nn == 1
@@ -676,8 +803,8 @@ func liteForeignKeys(t *testing.T, db *sql.DB, table string) []string {
 }
 
 type pgIndexInfo struct {
-	table, cols, def string
-	unique, partial  bool
+	table, cols, def, pred string
+	unique, partial        bool
 }
 
 type pgIndexSet struct {
@@ -691,7 +818,7 @@ func pgIndexes(t *testing.T, db *sql.DB) pgIndexSet {
 	rows, err := db.Query(`
 		SELECT c.relname, ic.relname, i.indisunique, i.indisprimary, i.indpred IS NOT NULL,
 		       EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.indexrelid),
-		       pg_get_indexdef(i.indexrelid),
+		       pg_get_indexdef(i.indexrelid), coalesce(pg_get_expr(i.indpred, i.indrelid), ''),
 		       coalesce((SELECT string_agg(a.attname, ',' ORDER BY k.ord)
 		                 FROM unnest(i.indkey::int2[]) WITH ORDINALITY k(attnum, ord)
 		                 JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum), '')
@@ -705,9 +832,9 @@ func pgIndexes(t *testing.T, db *sql.DB) pgIndexSet {
 	defer rows.Close()
 	set := pgIndexSet{named: map[string]pgIndexInfo{}, uniqueCols: map[string]bool{}, pk: map[string][]string{}}
 	for rows.Next() {
-		var tb, name, def, cols string
+		var tb, name, def, pred, cols string
 		var uniq, primary, partial, byConstraint bool
-		if err := rows.Scan(&tb, &name, &uniq, &primary, &partial, &byConstraint, &def, &cols); err != nil {
+		if err := rows.Scan(&tb, &name, &uniq, &primary, &partial, &byConstraint, &def, &pred, &cols); err != nil {
 			t.Fatal(err)
 		}
 		if primary {
@@ -718,7 +845,7 @@ func pgIndexes(t *testing.T, db *sql.DB) pgIndexSet {
 			set.uniqueCols[tb+"("+cols+")"] = true
 		}
 		if !byConstraint {
-			set.named[name] = pgIndexInfo{table: tb, cols: cols, def: def, unique: uniq, partial: partial}
+			set.named[name] = pgIndexInfo{table: tb, cols: cols, def: def, pred: pred, unique: uniq, partial: partial}
 		}
 	}
 	return set
@@ -746,4 +873,80 @@ func pgForeignKeys(t *testing.T, db *sql.DB) map[string]bool {
 		out[tb+": "+cols+"->"+ref+"("+refCols+") "+act] = true
 	}
 	return out
+}
+
+// pgNormPredicate приводит предикат частичного индекса к общему виду:
+// без скобок, пробелов и приведений типа; флаг is_default = 1 ~ is_default.
+func pgNormPredicate(v string) string {
+	v = strings.ReplaceAll(v, "::text", "")
+	v = strings.NewReplacer("(", "", ")", "", " ", "").Replace(strings.ToLower(v))
+	return strings.ReplaceAll(v, "is_default=1", "is_default")
+}
+
+// pgRowsText — строки запроса одним текстом (для сравнения начальных данных).
+func pgRowsText(t *testing.T, db *sql.DB, q string) string {
+	t.Helper()
+	rows, err := db.Query(q)
+	if err != nil {
+		t.Fatalf("%s: %v", q, err)
+	}
+	defer rows.Close()
+	cols, _ := rows.Columns()
+	var out []string
+	for rows.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, fmt.Sprint(vals...))
+	}
+	return strings.Join(out, "\n")
+}
+
+func pgQueryStrings0(t *testing.T, db *sql.DB, q string, args ...any) []string {
+	return pgLiteStrings0(t, db, q, args...)
+}
+
+// pgSchemaHeader — шапка schema_pg.sql (всё до первого оператора).
+func pgSchemaHeader(t *testing.T) string {
+	t.Helper()
+	src, err := os.ReadFile("schema_pg.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := strings.Index(string(src), "\nDO $$")
+	if i < 0 {
+		t.Fatal("в schema_pg.sql нет первого DO-блока: не найти конец шапки")
+	}
+	return string(src[:i])
+}
+
+// pgTriggerFate — все 22 триггера SQLite v25 и то, куда каждый уехал или уедет.
+var pgTriggerFate = map[string]string{
+	"projects_delete":        "внешний ключ tasks.project RESTRICT (сделано в DOSKA-124)",
+	"tasks_project_insert":   "внешний ключ tasks.project (сделано в DOSKA-124)",
+	"tasks_project_update":   "внешний ключ tasks.project (сделано в DOSKA-124)",
+	"tasks_version_insert":   "составной внешний ключ (fix_version, project) (сделано в DOSKA-124)",
+	"tasks_version_update":   "составной внешний ключ (fix_version, project) (сделано в DOSKA-124)",
+	"tasks_start_due_ins":    "CHECK tasks_start_le_due (сделано в DOSKA-124)",
+	"tasks_start_due_upd":    "CHECK tasks_start_le_due (сделано в DOSKA-124)",
+	"entries_events_frozen":  "plpgsql BEFORE UPDATE (DOSKA-125; журнал только-дописывание — DOSKA-119)",
+	"entry_revisions_frozen": "plpgsql BEFORE UPDATE (DOSKA-125)",
+	"entry_revisions_kept":   "plpgsql BEFORE DELETE (DOSKA-125)",
+	"notify_watchers":        "plpgsql AFTER INSERT или код (DOSKA-125)",
+	"watch_assignee_ins":     "plpgsql или код (DOSKA-125)",
+	"watch_assignee_upd":     "plpgsql или код (DOSKA-125)",
+	"attachments_orphan":     "plpgsql или код (DOSKA-125)",
+	"flow_rev_task_ins":      "код или statement-level plpgsql; уходит с DOSKA-122 (DOSKA-125)",
+	"flow_rev_task_upd":      "то же; IS DISTINCT FROM для project (DOSKA-125)",
+	"flow_rev_task_del":      "то же (DOSKA-125)",
+	"flow_rev_st_ins":        "то же (DOSKA-125)",
+	"flow_rev_st_upd":        "то же (DOSKA-125)",
+	"flow_rev_st_del":        "то же (DOSKA-125)",
+	"flow_rev_proj_upd":      "то же (DOSKA-125)",
+	"flow_rev_proj_del":      "то же (DOSKA-125)",
 }
