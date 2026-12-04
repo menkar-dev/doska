@@ -166,6 +166,7 @@
   <b data-board-count></b>
   <button type="button" class="yt-btn" data-board-assign>{{tr "brd.assign_me"}} <span class="yt-kbd">Ctrl M</span></button>
   {{with .NextSprint}}<button type="button" class="yt-btn" data-board-sprint="{{.ID}}" data-name="{{.Name}}">{{tr "brd.move_to" .Name}}</button>{{end}}
+  <button type="button" class="yt-btn" data-command-open title="{{tr "cmd.open_hint"}}">{{tr "cmd.open"}} <span class="yt-kbd">Ctrl Alt J</span></button>
   <button type="button" class="yt-btn" data-board-clear>{{tr "brd.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>
 {{end}}

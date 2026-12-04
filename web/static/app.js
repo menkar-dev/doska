@@ -258,7 +258,7 @@
   // не тащит карточку и ничего не выбрал: иначе обновление съело бы ввод.
   // Пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется».
   function typing() {
-    if (document.querySelector(".combo")) return true; // открыт выбор спринта
+    if (document.querySelector(".combo, .yt-cmd")) return true; // открыт выбор спринта или окно команды
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
     if (main.querySelector("details.rel-edit[open]")) return true; // правка релиза или спринта
     // Фокус в текстовом поле — человек вот-вот наберёт: перечитывание отняло
