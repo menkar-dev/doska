@@ -13,6 +13,7 @@
   <nav>
     <a href="/dashboard" {{if eq .Nav "dashboard"}}class="on"{{end}}>Дашборд</a>
     <a href="/" {{if eq .Nav "board"}}class="on"{{end}}>Доска</a>
+    <a href="/status{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "status"}}class="on"{{end}} title="Сводка по статусам, проектам и эпикам">Статус</a>
     <a href="/backlog" {{if eq .Nav "backlog"}}class="on"{{end}}>Бэклог</a>
     <a href="/sprints{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "sprints"}}class="on"{{end}}>Спринты</a>
     <a href="/releases{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "releases"}}class="on"{{end}}>Релизы</a>
