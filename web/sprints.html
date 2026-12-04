@@ -108,10 +108,7 @@
     <li class="srow">
       {{template "tid" .}} {{template "status-pill" .}} <span class="rel-title">{{.Title}}</span>
       {{if .Points}}<span class="sp">{{pts .Points}} SP</span>{{else}}<span class="sp none">без оценки</span>{{end}}
-      {{if $.Targets}}<select data-sprint-of="{{.ID}}" aria-label="В спринт: {{.Handle}}">
-        <option value="" selected>в спринт…</option>
-        {{range $.Targets}}<option value="{{.ID}}">→ {{.Name}}{{if eq .State "active"}} (идёт){{end}}</option>{{end}}
-      </select>{{end}}
+      {{template "sprint-pick" (pick . $.Quick false)}}
     </li>
   {{else}}<li class="muted">Все открытые задачи проекта уже в спринтах.</li>{{end}}
   </ul>

@@ -230,6 +230,7 @@
   // не тащит карточку и ничего не выбрал: иначе обновление съело бы ввод.
   // Пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется».
   function typing() {
+    if (document.querySelector(".combo")) return true; // открыт выбор спринта
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
     if (main.querySelector("details.rel-edit[open]")) return true; // правка релиза или спринта
     const a = document.activeElement;
@@ -509,12 +510,238 @@
     const q = new URLSearchParams({ confirm: n, author: OWNER });
     run(api("DELETE", "/api/sprints/" + b.dataset.sprintDelete + "?" + q), "Спринт удалён");
   }, true);
-  main.addEventListener("change", (e) => {
-    const sel = e.target.closest("select[data-sprint-of]");
-    if (!sel || !sel.value) return;
-    e.stopPropagation();
-    run(api("PATCH", "/api/tasks/" + sel.dataset.sprintOf, { sprint: sel.value, author: OWNER }), "Задача в спринте");
-  }, true);
+  // ---------- спринт задачи: «→ Sprint N», «Add to sprint…», Undo (DOSKA-46) ----------
+  // Один путь на сервере (PATCH sprint): правило «спринт ⇔ статус» там же —
+  // из бэклога в спринт задача встаёт в To Do, обратно — в Backlog.
+  let undoKey = null;
+  function sayUndo(msg, undo) {
+    say(msg);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "toast-undo";
+    b.textContent = "Undo";
+    let used = false;
+    const off = () => { if (undoKey) document.removeEventListener("keydown", undoKey, true); undoKey = null; toast.classList.remove("has-undo"); };
+    const go = () => { if (used) return; used = true; off(); toast.className = ""; undo(); };
+    b.addEventListener("click", go);
+    undoKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyZ" &&
+        !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); go(); }
+    };
+    document.addEventListener("keydown", undoKey, true);
+    toast.append(" ", b);
+    toast.classList.add("has-undo");
+    clearTimeout(say.t);
+    say.t = setTimeout(() => { off(); toast.className = ""; }, 10000);
+  }
+
+  // moveSprint — одна задача в спринт (sprint — номер) или из него ("").
+  function moveSprint(pick, sprint, el) {
+    const d = pick.dataset, id = d.pickOf;
+    const done = busy(el || trigger);
+    trigger = null;
+    return api("PATCH", "/api/tasks/" + id, { sprint: sprint, author: OWNER }).then((t) => {
+      const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
+      const msg = sprint === "" ? d.pickHandle + " left " + d.pickSprintName + " and is back in Backlog" + st
+        : d.pickHandle + " → " + t.sprint + st;
+      return refresh().then(() => sayUndo(msg, () => {
+        run(api("PATCH", "/api/tasks/" + id, { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at, author: OWNER }), "Undone");
+      }));
+    }).catch((e) => { say(e.message, true); if (e.status !== 409) return refresh(); }).finally(done);
+  }
+
+  function bulkFail(e) {
+    const f = e.data && e.data.failures;
+    if (f && f.length) e.message = "Nothing changed. " + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
+    throw e;
+  }
+  function pickedIDs() { return [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value)); }
+
+  // bulkSprint — выбранные в спринт по имени (у каждой задачи — спринт её
+  // проекта) или из спринтов (backlog). Сначала пробный прогон: итог по спринтам.
+  async function bulkSprint(sprint, el) {
+    const ids = pickedIDs();
+    if (!ids.length) return;
+    const done = busy(el);
+    try {
+      const body = { ids, sprint, author: OWNER };
+      const dry = await api("POST", "/api/tasks/bulk", { ...body, dry_run: true }).catch(bulkFail);
+      const lines = (dry.sprints || []).map((s) => s.name + (s.project ? " (" + s.project + ")" : "") + ": " + s.points_before + " → " + s.points_after + " SP" +
+        (s.capacity != null ? ", capacity " + s.capacity : "") + (s.velocity ? ", velocity " + s.velocity : "") +
+        " (" + s.tasks_before + " → " + s.tasks_after + " tasks)");
+      const what = sprint === "backlog" ? "Remove " + ids.length + " from their sprints?" : "Add " + ids.length + " to " + sprint + "?";
+      if (!confirm(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
+      await api("POST", "/api/tasks/bulk", body).catch(bulkFail);
+      main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
+      say((sprint === "backlog" ? "Back in Backlog: " : "Added to " + sprint + ": ") + ids.length);
+      await refresh();
+    } catch (e) {
+      say(e.message, true);
+      if (e.status !== 409) await refresh();
+    } finally { done(); }
+  }
+
+  // Выбор спринта — ARIA combobox + listbox: поиск по имени, группы Active и
+  // Planned, закрытых нет; стрелки, Enter, Esc, фокус возвращается на кнопку.
+  // Пустой запрос: идущий и ближайшие запланированные по дате начала — сверху.
+  let combo = null;
+  function closeCombo(focusBack) {
+    if (!combo) return;
+    const c = combo;
+    combo = null;
+    c.box.remove();
+    document.removeEventListener("mousedown", c.outside, true);
+    c.btn.setAttribute("aria-expanded", "false");
+    if (!focusBack) return;
+    let b = c.btn.isConnected ? c.btn : null;
+    for (const q of c.sels) { if (b) break; b = document.querySelector(q); }
+    if (b) b.focus();
+  }
+  const ymd = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) : "";
+  async function openCombo(btn) {
+    closeCombo(false);
+    const bulk = btn.dataset.sprintPick === "bulk";
+    const pick = bulk ? null : btn.closest(".sprint-pick");
+    const projects = bulk ? [...new Set([...main.querySelectorAll("input.pick:checked")].map((c) => c.dataset.project).filter(Boolean))]
+      : [pick.dataset.pickProject];
+    if (!projects.length) { say(bulk ? "The selected tasks have no project, so no sprints" : "No project, no sprints", true); return; }
+    let lists;
+    try {
+      lists = await Promise.all(projects.map((p) => api("GET", "/api/projects/" + encodeURIComponent(p) + "/sprints")));
+    } catch (e) { say(e.message, true); return; }
+    // Пакет из нескольких проектов: спринт выбирается по имени, SP складываются.
+    const seen = new Map();
+    for (const l of lists) for (const s of l.sprints || []) {
+      if (s.state === "closed" || (!bulk && String(s.id) === pick.dataset.pickSprint)) continue;
+      const k = bulk ? s.name : String(s.id);
+      const was = seen.get(k);
+      if (was) {
+        was.points += s.points;
+        if (s.capacity != null) was.capacity = (was.capacity || 0) + s.capacity;
+        if (s.state === "active") was.state = "active";
+      } else seen.set(k, { ...s });
+    }
+    const all = [...seen.values()].sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1) ||
+      (a.start_date ? 0 : 1) - (b.start_date ? 0 : 1) || String(a.start_date || "").localeCompare(String(b.start_date || "")) || a.id - b.id);
+    if (!all.length) { say("No open sprints to choose from", true); return; }
+
+    const box = document.createElement("div");
+    box.className = "combo";
+    const input = document.createElement("input");
+    const list = document.createElement("ul");
+    list.id = "combo-list";
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", "Sprints");
+    input.type = "text";
+    input.placeholder = "Search sprints";
+    input.autocomplete = "off";
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-label", bulk ? "Add the selected tasks to sprint" : "Add " + pick.dataset.pickHandle + " to sprint");
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-controls", list.id);
+    input.setAttribute("aria-autocomplete", "list");
+    box.append(input, list);
+    let opts = [], cur = -1;
+    const mark = (i) => {
+      cur = opts.length ? (i + opts.length) % opts.length : -1;
+      opts.forEach((o, j) => o.setAttribute("aria-selected", j === cur ? "true" : "false"));
+      if (cur >= 0) {
+        const o = opts[cur];
+        input.setAttribute("aria-activedescendant", o.id);
+        if (o.offsetTop < list.scrollTop) list.scrollTop = o.offsetTop;
+        else if (o.offsetTop + o.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = o.offsetTop + o.offsetHeight - list.clientHeight;
+      }
+      else input.removeAttribute("aria-activedescendant");
+    };
+    const draw = () => {
+      const q = input.value.trim().toLowerCase();
+      list.textContent = "";
+      opts = [];
+      for (const [state, title] of [["active", "Active"], ["planned", "Planned"]]) {
+        const group = all.filter((s) => s.state === state && (!q || s.name.toLowerCase().includes(q)));
+        if (!group.length) continue;
+        const h = document.createElement("li");
+        h.className = "combo-group";
+        h.setAttribute("role", "presentation");
+        h.textContent = title;
+        list.append(h);
+        for (const s of group) {
+          const o = document.createElement("li");
+          o.id = "combo-opt-" + opts.length;
+          o.setAttribute("role", "option");
+          o.dataset.value = bulk ? s.name : String(s.id);
+          const name = document.createElement("span");
+          name.textContent = s.name;
+          const info = document.createElement("small");
+          const dates = s.start_date || s.end_date ? ymd(s.start_date) + "–" + ymd(s.end_date) + " · " : "";
+          info.textContent = dates + s.points + (s.capacity != null ? " / " + s.capacity : "") + " SP";
+          o.append(name, info);
+          list.append(o);
+          opts.push(o);
+        }
+      }
+      if (!opts.length) {
+        const e = document.createElement("li");
+        e.className = "combo-empty";
+        e.setAttribute("role", "presentation");
+        e.textContent = "No sprint matches";
+        list.append(e);
+      }
+      mark(opts.length ? 0 : -1);
+    };
+    const choose = (o) => {
+      if (!o) return;
+      closeCombo(true);
+      if (bulk) bulkSprint(o.dataset.value, btn);
+      else moveSprint(pick, o.dataset.value, btn.isConnected ? btn : null);
+    };
+    input.addEventListener("input", draw);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); mark(cur + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); mark(cur - 1); }
+      else if (e.key === "Home" && e.altKey) { e.preventDefault(); mark(0); }
+      else if (e.key === "Enter") { e.preventDefault(); choose(opts[cur]); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeCombo(true); }
+      else if (e.key === "Tab") closeCombo(false);
+    });
+    list.addEventListener("mousedown", (e) => e.preventDefault()); // фокус остаётся в поле
+    list.addEventListener("click", (e) => choose(e.target.closest("[role=option]")));
+    const outside = (e) => { if (!box.contains(e.target) && e.target !== btn) closeCombo(false); };
+    document.addEventListener("mousedown", outside, true);
+    combo = { box, btn, outside, sels: selectorsOf(btn) };
+    btn.setAttribute("aria-expanded", "true");
+    document.body.append(box);
+    const r = btn.getBoundingClientRect();
+    box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + "px";
+    const below = r.bottom + 4;
+    box.style.top = (below + box.offsetHeight > innerHeight && r.top > box.offsetHeight + 8 ? r.top - box.offsetHeight - 4 : below) + "px";
+    draw();
+    input.focus({ preventScroll: true });
+  }
+  window.addEventListener("scroll", () => { if (combo) closeCombo(false); }, { passive: true });
+
+  main.addEventListener("click", (e) => {
+    const open = e.target.closest("button[data-sprint-pick]");
+    if (open) {
+      e.preventDefault();
+      if (combo && combo.btn === open) closeCombo(true);
+      else openCombo(open);
+      return;
+    }
+    const q = e.target.closest("button[data-sprint-quick]");
+    if (q) { e.preventDefault(); moveSprint(q.closest(".sprint-pick"), q.dataset.sprintId, q); return; }
+    const rm = e.target.closest("button[data-sprint-remove]");
+    if (rm) { e.preventDefault(); moveSprint(rm.closest(".sprint-pick"), "", rm); return; }
+    const brm = e.target.closest("button[data-bulk-sprint-remove]");
+    if (brm) { e.preventDefault(); bulkSprint("backlog", brm); }
+  });
+  // Клавиши s / Shift+S на выбранной строке (keys.js): «→ Sprint N» и выбор спринта.
+  document.addEventListener("tb:sprint", (e) => {
+    const row = e.detail.row;
+    const b = row && row.querySelector(e.detail.choose ? "button[data-sprint-pick]" : "button[data-sprint-quick]");
+    if (b) { remember(b); b.click(); }
+    else say(e.detail.choose ? "No open sprints for this task" : "No sprint to add to: it is already in one or the project has no open sprints", true);
+  });
 
   // ---------- формы ----------
   main.addEventListener("submit", (e) => {
@@ -529,7 +756,7 @@
         if (form.dataset.parent) data.parent = Number(form.dataset.parent);
         for (const k of ["estimate", "value"]) if (!data[k]) delete data[k];
         run(withLabels((b) => api("POST", "/api/tasks", b), data).then((t) => { form.reset(); return t; }),
-          form.dataset.parent ? "Подзадача создана" : "Создана, лежит в бэклоге");
+          form.dataset.parent ? "Подзадача создана" : data.sprint ? "Created in the sprint" : "Создана, лежит в бэклоге");
         break;
       case "edit": {
         // Только изменённые поля и updated_at, который видела форма: правка не
@@ -648,6 +875,8 @@
     const n = main.querySelectorAll("input.pick:checked").length;
     bar.hidden = n === 0;
     bar.querySelector("[data-bulk-count]").textContent = "Выбрано: " + n;
+    const sp = bar.querySelector("[data-sprint-pick=bulk]");
+    if (sp) sp.textContent = "Add " + n + " to sprint ▾";
   }
 
   // ---------- перетаскивание ----------

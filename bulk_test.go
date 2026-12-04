@@ -26,9 +26,9 @@ func TestBulkEditFields(t *testing.T) {
 	_, s, id := bulkServer(t)
 	ctx := context.Background()
 	both := []int64{id["bug"], id["story"]}
-	ts, err := s.BulkEdit(ctx, BulkInput{IDs: both, Assignee: ptr("claude-b"), Priority: "P1", Sprint: "Спринт 1",
+	res, err := s.BulkEdit(ctx, BulkInput{IDs: both, Assignee: ptr("claude-b"), Priority: "P1", Sprint: "Спринт 1",
 		FixVersion: "1.0", AddLabels: []string{"api"}, RemoveLabels: []string{"ui"}, Comment: "пакетом", Author: "claude-a"})
-	if err != nil || len(ts) != 2 {
+	if err != nil || len(res.Tasks) != 2 {
 		t.Fatalf("bulk: %v", err)
 	}
 	for _, x := range both {

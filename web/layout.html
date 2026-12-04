@@ -107,6 +107,8 @@
     {{range .Bulk}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
   </select>
   <button data-bulk-apply>Применить</button>
+  <button type="button" data-sprint-pick="bulk" aria-haspopup="listbox" aria-expanded="false" title="Add the selected tasks to a sprint of their project; all or nothing">Add to sprint ▾</button>
+  <button type="button" data-bulk-sprint-remove title="Back to Backlog; started work has to go to To Do first">Remove from sprint</button>
   <details class="bulk-fields">
     <summary>Поля…</summary>
     <form data-bulk-fields class="inline-form" title="Пустое поле не меняется. Всё или ничего: не пройдёт хоть одна задача — не изменится ни одна">
@@ -121,6 +123,16 @@
     <datalist id="bulk-labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
   </details>
 </div>{{end}}
+
+{{/* sprint-pick — задача и спринт (DOSKA-46): «→ Sprint N» одним щелчком
+     (идущий, без него — ближайший запланированный) и «Add to sprint…» с
+     поиском. Нет открытых спринтов у проекта — нет и кнопок. Chip — текущий
+     спринт задачи с «×». Сделанную из идущего или закрытого спринта не вынуть. */}}
+{{define "sprint-pick"}}{{$t := .T}}{{if and $t.Project (not $t.ProjectArchived)}}{{$locked := and (or (eq $t.Category "done") (eq $t.Category "cancelled")) (or (eq $t.SprintState "active") (eq $t.SprintState "closed"))}}<span class="sprint-pick" data-pick-of="{{$t.ID}}" data-pick-project="{{$t.Project}}" data-pick-status="{{$t.Status}}" data-pick-status-label="{{$t.StatusLabel}}" data-pick-sprint="{{with $t.SprintID}}{{.}}{{end}}" data-pick-sprint-name="{{$t.SprintName}}" data-pick-handle="{{$t.Handle}}">
+  {{- if $t.SprintID}}{{if .Chip}}<span class="chip sprint-chip">{{$t.SprintName}}{{if and (not $locked) (ne $t.SprintState "closed")}}<button type="button" class="x" data-sprint-remove="{{$t.ID}}" aria-label="Remove {{$t.Handle}} from {{$t.SprintName}}" title="Remove from sprint">×</button>{{end}}</span>{{end}}
+  {{- else}}{{with .Quick}}<button type="button" class="quick-sprint" data-sprint-quick="{{$t.ID}}" data-sprint-id="{{.ID}}" title="Add {{$t.Handle}} to {{.Name}} (s)">→ {{.Name}}{{if eq .State "planned"}} (planned){{end}}</button>{{end}}{{end}}
+  {{- if and .Quick (not $locked)}} <button type="button" class="sprint-open" data-sprint-pick="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="Shift+S">{{if $t.SprintID}}Change sprint…{{else}}Add to sprint…{{end}}</button>{{end -}}
+</span>{{end}}{{end}}
 
 {{define "type-options"}}{{range .Types}}<option value="{{.Key}}" {{if eq .Key "task"}}selected{{end}}>{{.Label}}</option>{{end}}{{end}}
 

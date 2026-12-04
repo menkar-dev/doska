@@ -529,7 +529,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tasks": out, "count": len(out)})
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {

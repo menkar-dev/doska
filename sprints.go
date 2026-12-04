@@ -127,6 +127,23 @@ func (s *Store) Sprints(ctx context.Context, project string, closed bool) ([]*Sp
 	return s.scanSprints(s.db, where, project)
 }
 
+// QuickSprints — куда «→ Sprint N» кладёт задачу проекта одним щелчком:
+// идущий спринт, а без него — ближайший запланированный (DOSKA-46). Проекта
+// без открытых спринтов в ответе нет — и кнопки нет.
+func (s *Store) QuickSprints(ctx context.Context) (map[string]*Sprint, error) {
+	all, err := s.scanSprints(s.db, `s.state <> 'closed'`)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]*Sprint{}
+	for _, sp := range all { // sprintOrder: идущий, затем запланированные по дате начала
+		if out[sp.Project] == nil {
+			out[sp.Project] = sp
+		}
+	}
+	return out, nil
+}
+
 func sprintTx(s *Store, q querier, id int64) (*Sprint, error) {
 	ss, err := s.scanSprints(q, `s.id = ?`, id)
 	if err != nil {
@@ -527,7 +544,23 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 			if _, err := tx.Exec(`UPDATE tasks SET sprint = ?, updated_at = ? WHERE id = ?`, to, s.stamp(), t.ID); err != nil {
 				return err
 			}
-			if err := s.logTx(tx, t.ID, "event", author, fmt.Sprintf("Спринт: %s → %s (завершён «%s»)", sp.Name, strings.Trim(name, "«»"), sp.Name)); err != nil {
+			msg := fmt.Sprintf("Спринт: %s → %s (завершён «%s»)", sp.Name, strings.Trim(name, "«»"), sp.Name)
+			// Хвост в бэклог — по правилу «спринт ⇔ статус», где процесс пускает
+			// (To Do → Backlog); начатая работа статус сохраняет: завершение
+			// спринта из-за неё не отказывают.
+			if to == nil {
+				wf, err := workflowOf(tx, sp.Project)
+				if err != nil {
+					return err
+				}
+				if st, err := sprintMoveStatus(wf, &Task{ID: t.ID, Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category}, nil); err == nil && st != "" {
+					if _, err := tx.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, st, t.ID); err != nil {
+						return err
+					}
+					msg += fmt.Sprintf(", Статус: %s → %s", t.StatusLabel, wf.Status(st).Label)
+				}
+			}
+			if err := s.logTx(tx, t.ID, "event", author, msg); err != nil {
 				return err
 			}
 		}
@@ -603,8 +636,9 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 	})
 }
 
-// resolveSprint — спринт проекта по номеру, имени или "active". "", "0",
-// "none", "backlog" — вне спринта.
+// resolveSprint — спринт проекта по номеру, имени или слову: "current"
+// ("active") — идущий, "next" — ближайший запланированный. "", "0", "none",
+// "backlog" — вне спринта.
 func resolveSprint(q querier, project, ref string) (*int64, error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {
@@ -617,10 +651,21 @@ func resolveSprint(q querier, project, ref string) (*int64, error) {
 	var id int64
 	var sp, state string
 	var err error
-	if strings.EqualFold(ref, "active") {
+	openNames := func() string {
+		names, _ := stringList(q, `SELECT name FROM sprints WHERE project = ? AND state <> 'closed' ORDER BY id`, project)
+		return optStr(strings.Join(names, ", "))
+	}
+	if strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current") {
 		err = q.QueryRow(`SELECT id, project, state FROM sprints WHERE project = ? AND state = 'active'`, project).Scan(&id, &sp, &state)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, invalid("в проекте %q нет идущего спринта", project)
+			return nil, invalid("project %q has no active sprint; open sprints: %s", project, openNames())
+		}
+	} else if strings.EqualFold(ref, "next") {
+		// Ближайший запланированный: по дате начала, без даты — в конце, затем по номеру.
+		err = q.QueryRow(`SELECT id, project, state FROM sprints WHERE project = ? AND state = 'planned'
+			ORDER BY start_date IS NULL, start_date, id LIMIT 1`, project).Scan(&id, &sp, &state)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, invalid("project %q has no planned sprint; open sprints: %s", project, openNames())
 		}
 	} else if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
 		err = q.QueryRow(`SELECT id, project, state FROM sprints WHERE id = ?`, n).Scan(&id, &sp, &state)
@@ -642,6 +687,60 @@ func resolveSprint(q querier, project, ref string) (*int64, error) {
 		return nil, invalid("спринт #%d закрыт — в него задачи не добавляют", id)
 	}
 	return &id, nil
+}
+
+// sprintMoveStatus — правило «спринт ⇔ статус» (DOSKA-46, спецификация
+// youtrack-ux-spec §1.1), одно на все пути: интерфейс, REST, MCP, пакет,
+// создание. Вызывается, когда спринт задачи сменился, а статус явно не задан:
+//   - задача из бэклога получила спринт — встаёт в первый статус категории
+//     active, куда процесс пускает из текущего (To Do); у задачи, которая уже
+//     на доске, при смене спринта статус не меняется;
+//   - спринт снят — задача уходит в бэклог по правилам процесса: из To Do,
+//     Blocked, Waiting for Owner можно, из начатой (In Progress, Code Review…)
+//     — отказ «move it to To Do first»;
+//   - сделанную или отменённую из идущего спринта не вынуть и не переносят.
+// "" — статус не меняется.
+func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
+	if isClosed(t.Category) {
+		if t.SprintState == "active" {
+			return "", invalid("%s is %s: finished work stays in its sprint", t.Handle(), t.StatusLabel)
+		}
+		return "", nil
+	}
+	if to != nil {
+		if t.Category != "backlog" {
+			return "", nil
+		}
+		for _, st := range wf.Statuses {
+			if st.Category == "active" && wf.CanMove(t.Status, st.Key) {
+				return st.Key, nil
+			}
+		}
+		return "", nil
+	}
+	if t.Category == "backlog" {
+		return "", nil
+	}
+	for _, st := range wf.Statuses {
+		if st.Category == "backlog" && wf.CanMove(t.Status, st.Key) {
+			return st.Key, nil
+		}
+	}
+	// Подсказка: статус, из которого процесс пускает в бэклог (To Do), —
+	// сначала категории active, затем любой открытый.
+	for _, cat := range []string{"active", "waiting"} {
+		for _, mid := range wf.Statuses {
+			if mid.Category != cat || mid.Key == t.Status {
+				continue
+			}
+			for _, st := range wf.Statuses {
+				if st.Category == "backlog" && wf.CanMove(mid.Key, st.Key) {
+					return "", invalid("%s is %s: move it to %s first", t.Handle(), t.StatusLabel, mid.Label)
+				}
+			}
+		}
+	}
+	return "", invalid("%s is %s: the workflow has no way back to the backlog", t.Handle(), t.StatusLabel)
 }
 
 // sprintRef — номер спринта по номеру или имени в проекте (для MCP).

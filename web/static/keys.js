@@ -9,7 +9,7 @@
     ["?", "эта подсказка"], ["/", "поиск в шапке"], ["j / k", "следующая / предыдущая задача в списке"],
     ["Enter или o", "открыть выбранную"], ["n", "новая задача (где есть форма)"],
     ["e", "на странице задачи: править поля"], ["c", "на странице задачи: комментарий"],
-    ["w", "на странице задачи: следить / не следить"], ["Esc", "закрыть, снять выбор"],
+    ["w", "на странице задачи: следить / не следить"], ["s", "add the selected task to the current sprint"], ["Shift+S", "choose a sprint for the selected task"], ["Esc", "закрыть, снять выбор"],
   ];
   let pendingG = 0;
   let cur = -1;
@@ -140,6 +140,15 @@
       case "c": {
         const t = document.querySelector("form[data-form=comment] textarea");
         if (t) { e.preventDefault(); t.focus(); }
+        return;
+      }
+      case "s": {
+        // s — «→ Sprint N» выбранной строки, Shift+S — выбор спринта (DOSKA-46);
+        // на странице задачи — её собственные кнопки.
+        const row = cur >= 0 ? document.querySelector(".kb-cur") : document.querySelector("#main .card-head.big");
+        if (!row) return;
+        e.preventDefault();
+        document.dispatchEvent(new CustomEvent("tb:sprint", { detail: { row, choose: e.shiftKey } }));
         return;
       }
       case "w": {
