@@ -221,5 +221,74 @@
     }
   });
 
+  // ---------- перетаскивание (DOSKA-51) ----------
+  // Ускоритель, а не единственный путь: кнопки и клавиши делают то же. Строку (или
+  // группу отмеченных) тянут из бэклога в спринт и обратно; внутри бэклога — меняют ранг.
+  let drag = null;
+  const panel = (side) => main.querySelector('[data-plan-side="' + side + '"]');
+  function dragEnd() {
+    drag = null;
+    main.querySelectorAll(".dragging, .over-drop, .drop-before, .drop-after").forEach((x) => x.classList.remove("dragging", "over-drop", "drop-before", "drop-after"));
+    const z = main.querySelector("[data-plan-drop]");
+    if (z) { z.hidden = true; z.classList.remove("over"); }
+  }
+  main.addEventListener("dragstart", (e) => {
+    const row = e.target.closest && e.target.closest("li.sp-row[draggable=true]");
+    if (!row || !main.querySelector("[data-plan]")) return;
+    const sel = checked().filter((c) => sideOf(c.closest("li")) === sideOf(row));
+    const group = boxOf(row) && boxOf(row).checked ? sel.map((c) => c.closest("li")) : [row];
+    drag = { side: sideOf(row), rows: group, ids: group.map((r) => Number(r.dataset.id)) };
+    group.forEach((r) => r.classList.add("dragging"));
+    const z = main.querySelector("[data-plan-drop]");
+    if (z && drag.side === "backlog") z.hidden = false;
+  });
+  main.addEventListener("dragend", dragEnd);
+  const target = (e) => {
+    if (!drag) return null;
+    const row = e.target.closest("[data-plan-list=backlog] > li.sp-row");
+    if (drag.side === "backlog") {
+      if (e.target.closest("[data-plan-side=sprint]") && sprintID()) return { kind: "add" };
+      if (row && !drag.ids.includes(Number(row.dataset.id))) return { kind: "rank", row };
+      return null;
+    }
+    return e.target.closest("[data-plan-side=backlog]") ? { kind: "remove" } : null;
+  };
+  main.addEventListener("dragover", (e) => {
+    const t = target(e);
+    main.querySelectorAll(".over-drop, .drop-before, .drop-after").forEach((x) => x.classList.remove("over-drop", "drop-before", "drop-after"));
+    const z = main.querySelector("[data-plan-drop]");
+    if (z) z.classList.toggle("over", !!t && t.kind === "add");
+    if (!t) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (t.kind === "rank") {
+      const after = e.clientY > t.row.getBoundingClientRect().top + t.row.offsetHeight / 2;
+      t.row.classList.add(after ? "drop-after" : "drop-before");
+    } else panel(t.kind === "add" ? "sprint" : "backlog").classList.add("over-drop");
+  });
+  main.addEventListener("drop", (e) => {
+    const t = target(e);
+    if (!t) return;
+    e.preventDefault();
+    const d = drag;
+    const after = t.row && e.clientY > t.row.getBoundingClientRect().top + t.row.offsetHeight / 2;
+    dragEnd();
+    if (t.kind === "add") addIDs(d.ids);
+    else if (t.kind === "remove") removeIDs(d.ids);
+    else rankMove(d.ids, Number(t.row.dataset.id), after);
+  });
+  // rankMove — ранг внутри бэклога: /move, как в бэклоге проекта. Группа встаёт подряд, в прежнем порядке.
+  function rankMove(ids, anchor, after) {
+    let chain = Promise.resolve();
+    let prev = anchor, first = true;
+    for (const id of ids) {
+      const body = { author: TB.owner };
+      body[first ? (after ? "after" : "before") : "after"] = prev;
+      chain = chain.then(() => TB.api("POST", "/api/tasks/" + id + "/move", body));
+      prev = id; first = false;
+    }
+    TB.run(chain, ids.length === 1 ? "Re-ranked" : ids.length + " tasks re-ranked");
+  }
+
   window.TBPlan = { addIDs, removeIDs, perform, layout, sync, rowOf, rows, checked };
 })();
