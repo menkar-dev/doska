@@ -356,6 +356,10 @@ form.filters.yt-bform { display: contents; }
    вставала у свёрнутой колонки. */
 .colh.over { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
 .colh.over .n { color: var(--bad); font-weight: 700; }
+/* Свёрнутая колонка — одна сплошная полоса: вертикальная подпись длиннее шапки и уходит в тело колонки,
+   поэтому у шапки фон тела и нет шва снизу, а превышение показывает только цвет подписи (владелец 04.12). */
+.colh.collapsed, .colh.collapsed.over { background: var(--sunk); box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2); border-radius: var(--r-ctl) var(--r-ctl) 0 0; }
+.col.collapsed { box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2), inset 0 -1px 0 var(--line-2); }
 .colh.collapsed.over .vt { color: var(--bad); }
 /* Свернуть — отдельная маленькая кнопка: заголовок-кнопка сворачивал колонку от случайного нажатия. */
 .colh .cc { flex: none; width: 18px; height: 18px; line-height: 16px; text-align: center; border-radius: 4px; color: var(--muted); font-weight: 700; opacity: .55; }
