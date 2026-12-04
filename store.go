@@ -1928,11 +1928,37 @@ type BulkInput struct {
 	AddLabels    []string `json:"add_labels"`
 	RemoveLabels []string `json:"remove_labels"`
 	CreateLabels bool     `json:"create_labels"`
+	Type         string   `json:"type"`     // task, bug, story, epic, subtask — правила смены типа те же, что у PATCH
+	Estimate     *int     `json:"estimate"` // SP из шкалы; 0 — снять оценку
+	Parent       FlexRef  `json:"parent"`   // номер или ключ родителя; none, 0 или "-" — снять
 	Comment      string   `json:"comment"`
 	Author       string   `json:"author"`
 	// DryRun — те же проверки в транзакции, которая откатывается: без записи,
 	// истории, аудита и уведомлений. Ответ — задачи «после» и итоги спринтов.
 	DryRun bool `json:"dry_run"`
+}
+
+// FlexRef — ссылка на задачу, которую присылают числом или строкой: 12, "12", "TSK-12".
+type FlexRef string
+
+func (r *FlexRef) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		return nil
+	}
+	if len(b) > 0 && b[0] == '"' {
+		var s string
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+		*r = FlexRef(s)
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(b, &n); err != nil {
+		return invalid("parent: номер или ключ задачи")
+	}
+	*r = FlexRef(n.String())
+	return nil
 }
 
 // BulkResult — итог пакета: задачи после правки и спринты, чей состав
@@ -1999,9 +2025,23 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 		}
 		p.FixVersion = &v
 	}
+	if v := strings.TrimSpace(in.Type); v != "" {
+		p.Type = &v
+	}
+	if in.Estimate != nil {
+		n := *in.Estimate
+		p.Points = &n // 0 — снять; шкалу проверяет updateTx
+	}
+	if v := strings.TrimSpace(string(in.Parent)); v != "" {
+		v = strings.TrimSpace(strings.TrimPrefix(v, "#"))
+		if v == "0" || v == "-" || strings.EqualFold(v, "none") {
+			v = ""
+		}
+		p.Parent = &v
+	}
 	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
-		p.FixVersion == nil && len(add) == 0 && len(remove) == 0 {
-		return nil, invalid("нечего менять: укажите status/category, assignee, priority, sprint, fix_version, add_labels или remove_labels")
+		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {
+		return nil, invalid("нечего менять: укажите status/category, assignee, priority, sprint, fix_version, type, estimate, parent, add_labels или remove_labels")
 	}
 	var labels func(tx *sql.Tx) error
 	if len(add) > 0 {
