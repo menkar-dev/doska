@@ -40,7 +40,7 @@
     <summary>{{tr "spr.issues" (len .Tasks)}}</summary>
     <ul>{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" (not $ro))}}{{else}}<li class="muted">{{tr "spr.empty"}}</li>{{end}}</ul>
   </details>
-  {{if not $ro}}<form class="inline-form" data-sprint-complete="{{.Sprint.ID}}">
+  {{if not $ro}}<form class="inline-form" data-sprint-complete="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" data-goal="{{.Sprint.Goal}}" data-capacity="{{with .Sprint.Capacity}}{{.}}{{end}}">
     {{if .Open}}<label>{{tr "spr.unclosed" .Open}}
       <select name="move_to" aria-label="{{tr "spr.move_aria"}}">
         {{range $.Planned}}<option value="{{.Sprint.ID}}">{{tr "spr.to_sprint" .Sprint.Name}}</option>{{end}}

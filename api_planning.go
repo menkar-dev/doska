@@ -158,14 +158,15 @@ func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		MoveTo any    `json:"move_to"`
-		Author string `json:"author"`
+		MoveTo    any          `json:"move_to"`
+		Author    string       `json:"author"`
+		NewSprint *SprintInput `json:"new_sprint"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, err)
 		return
 	}
-	ci := CompleteInput{Author: in.Author}
+	ci := CompleteInput{Author: in.Author, NewSprint: in.NewSprint}
 	switch v := in.MoveTo.(type) {
 	case nil:
 	case string:

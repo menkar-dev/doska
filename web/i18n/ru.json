@@ -1301,5 +1301,6 @@
   "set.dlg_status_ok": "Добавить статус",
   "set.description": "Описание",
   "set.dlg_key": "Ключ (из названия, можно поправить)",
-  "js.settings.status_added": "Статус «%s» добавлен — сохраните процесс"
+  "js.settings.status_added": "Статус «%s» добавлен — сохраните процесс",
+  "js.app.cont_name": "%s (продолжение)"
 }
