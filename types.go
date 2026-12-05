@@ -270,7 +270,28 @@ func resolveRef(q querier, ref string) (int64, error) {
 
 // Resolve — то же для REST и MCP.
 func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
-	return resolveRef(s.db, ref)
+	id, err := resolveRef(s.db, ref)
+	if err != nil || principalOf(ctx) == nil {
+		return id, err
+	}
+	if s.canSeeTask(ctx, id) != nil { // тот же отказ, что у несуществующего: существование не выдаётся
+		if n, perr := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#")), 10, 64); perr == nil && n == id {
+			return id, nil // номер: дальше «issue #N», как у несуществующего
+		}
+		return 0, notFound("issue %s", normKeyRef(ref))
+	}
+	return id, nil
+}
+
+// normKeyRef — ключ в том же виде, что в отказе resolveRef для несуществующей задачи (TSK-012 → TSK-12).
+func normKeyRef(ref string) string {
+	ref = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
+	if m := reKey.FindStringSubmatch(ref); m != nil {
+		if seq, err := strconv.ParseInt(m[2], 10, 64); err == nil {
+			return strings.ToUpper(m[1]) + "-" + strconv.FormatInt(seq, 10)
+		}
+	}
+	return strings.ToUpper(ref)
 }
 
 // ResolveAny — номер из значения JSON: число или строка (номер или ключ).

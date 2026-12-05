@@ -96,7 +96,11 @@ func (s *Store) AllVersions(ctx context.Context, released bool) ([]*Version, err
 	if !released {
 		where += ` AND v.status = 'unreleased'`
 	}
-	return s.scanVersions(s.db, where)
+	vis, vargs := visSQL(ctx, "v.project")
+	if vis != "" {
+		where += ` AND ` + vis
+	}
+	return s.scanVersions(s.db, where, vargs...)
 }
 
 func versionTx(s *Store, q querier, id int64) (*Version, error) {
@@ -111,7 +115,11 @@ func versionTx(s *Store, q querier, id int64) (*Version, error) {
 }
 
 func (s *Store) Version(ctx context.Context, id int64) (*Version, error) {
-	return versionTx(s, s.db, id)
+	v, err := versionTx(s, s.db, id)
+	if err == nil && !canSee(ctx, v.Project) {
+		return nil, notFound("version #%d", id)
+	}
+	return v, err
 }
 
 // VersionInput — создание и правка версии; nil — не трогать.
@@ -164,6 +172,9 @@ func optDate(p *string) (any, string, error) {
 }
 
 func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInput) (*Version, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if in.Name == nil {
 		return nil, invalid("empty version name")
 	}
@@ -240,6 +251,9 @@ func versionWritable(s *Store, tx *sql.Tx, id int64) (*Version, error) {
 }
 
 func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*Version, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		v, err := versionWritable(s, tx, id)
 		if err != nil {
@@ -345,6 +359,9 @@ func (s *Store) nextVersion(q querier, v *Version) (*Version, error) {
 }
 
 func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (*ReleaseResult, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	author := authorOr(in.Author)
 	res := &ReleaseResult{Moved: []Ref{}}
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -450,6 +467,9 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 
 // UnreleaseVersion возвращает версию в невыпущенные. Задачи не трогает.
 func (s *Store) UnreleaseVersion(ctx context.Context, id int64, author string) (*Version, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		v, err := versionWritable(s, tx, id)
 		if err != nil {
@@ -472,6 +492,9 @@ func (s *Store) UnreleaseVersion(ctx context.Context, id int64, author string) (
 // DeleteVersion удаляет версию; с задачами — только с подтверждением их
 // числа (confirm), каждая получает событие.
 func (s *Store) DeleteVersion(ctx context.Context, id int64, confirm int, author string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
 	author = authorOr(author)
 	return s.write(ctx, func(tx *sql.Tx) error {
 		v, err := versionWritable(s, tx, id)

@@ -135,7 +135,7 @@ const notifyMax = 200
 
 // Notifications — уведомления адресата, свежие сверху, и сколько непрочитанных.
 func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notification, int, error) {
-	who := normAssignee(f.Who)
+	who := normAssignee(whoFor(ctx, f.Who))
 	if who == "" {
 		who = owner
 	}
@@ -150,16 +150,28 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 	q := `SELECT n.id, n.kind, n.task_id, t.seq, st.project_prefix, t.title, n.entry_id, e.kind, e.author, e.text, n.at, n.read_at IS NOT NULL
 		FROM notifications n JOIN tasks t ON t.id = n.task_id JOIN task_state st ON st.task_id = t.id JOIN entries e ON e.id = n.entry_id
 		WHERE n.who = ?`
+	qargs := []any{who}
+	if vis, va := visSQL(ctx, "t.project"); vis != "" {
+		q += ` AND ` + vis
+		qargs = append(qargs, va...)
+	}
 	if f.UnreadOnly {
 		q += ` AND n.read_at IS NULL`
 	}
 	q += ` ORDER BY n.id DESC LIMIT ?`
-	rows, err := s.db.QueryContext(ctx, q, who, lim)
+	var hv *hiddenView
+	if principalOf(ctx) != nil && !isAdmin(ctx) {
+		if hv, err = s.newHiddenView(ctx); err != nil {
+			return nil, 0, err
+		}
+	}
+	rows, err := s.db.QueryContext(ctx, q, append(qargs, lim)...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
 	out := []*Notification{}
+	var raw []string
 	for rows.Next() {
 		var n Notification
 		var seq sql.NullInt64
@@ -172,8 +184,22 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 		}
 		n.Text = excerpt(text, 240)
 		out = append(out, &n)
+		raw = append(raw, text)
 	}
-	return out, unread, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	rows.Close() // одно соединение: проверки видимости идут после чтения
+	if hv != nil {
+		keep := out[:0:0]
+		for i, n := range out {
+			if n.EntryKind != "event" || !hv.hides(raw[i]) {
+				keep = append(keep, n)
+			}
+		}
+		out = keep
+	}
+	return out, unread, nil
 }
 
 func excerpt(s string, n int) string {
@@ -188,14 +214,19 @@ func excerpt(s string, n int) string {
 // Unread — сколько непрочитанных у адресата (значок в шапке).
 func (s *Store) Unread(ctx context.Context, who string) (int, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notifications WHERE who = ? AND read_at IS NULL`, normAssignee(who)).Scan(&n)
+	q, args := `SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id = n.task_id WHERE n.who = ? AND n.read_at IS NULL`, []any{normAssignee(whoFor(ctx, who))}
+	if vis, va := visSQL(ctx, "t.project"); vis != "" {
+		q += ` AND ` + vis
+		args = append(args, va...)
+	}
+	err := s.db.QueryRowContext(ctx, q, args...).Scan(&n)
 	return n, err
 }
 
 // MarkRead — отметить прочитанными свои уведомления: перечисленные или все
 // (ids пусто и all). Чужие номера молча не трогаются — адресат в условии.
 func (s *Store) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
-	who = normAssignee(who)
+	who = normAssignee(whoFor(ctx, who))
 	if who == "" {
 		return 0, invalid("whose notifications: author is required")
 	}
@@ -232,6 +263,9 @@ type Watcher struct {
 }
 
 func (s *Store) Watchers(ctx context.Context, taskID int64) ([]Watcher, error) {
+	if err := s.canSeeTask(ctx, taskID); err != nil {
+		return nil, err
+	}
 	if _, err := s.Get(ctx, taskID); err != nil {
 		return nil, err
 	}
@@ -258,6 +292,9 @@ func watchersOf(q querier, taskID int64) ([]Watcher, error) {
 // Watch — подписаться на задачу или отписаться. Подписывают только себя: who — это
 // автор запроса.
 func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([]Watcher, error) {
+	if err := s.canWriteTask(ctx, taskID); err != nil {
+		return nil, err
+	}
 	who = normAssignee(who)
 	if who == "" {
 		return nil, invalid("who watches: author is required")

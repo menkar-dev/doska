@@ -541,7 +541,7 @@ func (u *U) markNavSafe() string {
 // login — вход через форму, как владелец.
 func (u *U) login() {
 	u.open("/login")
-	u.fill(`input[name=token]`, u.token)
+	u.fill(`input[name=password]`, u.token)
 	u.nav(func() { u.click(`main.login form button`) })
 	if strings.HasPrefix(u.url(), "/login") {
 		u.Fatalf("вход не удался: %s", u.url())

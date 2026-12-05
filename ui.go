@@ -121,7 +121,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, releases, sprints, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
+	board, backlog, task, settings, users, account, releases, sprints, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
 // taskURL — адрес задачи для шаблонов: *Task, Ref или номер с необязательным ключом.
@@ -141,10 +141,15 @@ func taskURL(v any, key ...string) string {
 
 // storeFuncs — функции шаблонов, которым нужна база: markdown со ссылками на
 // задачи и подпись «KEY Название» по номеру.
-func storeFuncs(st *Store) template.FuncMap {
-	ctx := context.Background()
+func storeFuncs(st *Store) template.FuncMap { return storeFuncsCtx(context.Background(), st) }
+
+// storeFuncsCtx — те же функции для запроса: ссылки на невидимые задачи остаются обычным текстом.
+func storeFuncsCtx(ctx context.Context, st *Store) template.FuncMap {
 	refs := &mdRefs{
 		key: func(id int64) (string, string, bool) {
+			if st.canSeeTask(ctx, id) != nil {
+				return "", "", false
+			}
 			k, t, ok := taskInfo(st.db, id)
 			return k, t, ok
 		},
@@ -160,7 +165,7 @@ func storeFuncs(st *Store) template.FuncMap {
 		// taskRef — ссылка «KEY Название» с полным названием в подсказке.
 		"taskRef": func(id int64) template.HTML {
 			key, title, ok := taskInfo(st.db, id)
-			if !ok {
+			if !ok || st.canSeeTask(ctx, id) != nil {
 				return template.HTML("#" + strconv.FormatInt(id, 10))
 			}
 			text := key
@@ -214,6 +219,12 @@ func loadPagesLang(st *Store, lang string) (*pages, error) {
 	if p.settings, err = one("settings.html"); err != nil {
 		return nil, err
 	}
+	if p.users, err = one("users.html"); err != nil {
+		return nil, err
+	}
+	if p.account, err = one("account.html"); err != nil {
+		return nil, err
+	}
 	if p.releases, err = one("releases.html"); err != nil {
 		return nil, err
 	}
@@ -260,6 +271,8 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /browse/{key}", a.pageBrowse)
 	mux.HandleFunc("GET /t/{key}", a.pageLegacyTask)
 	mux.HandleFunc("GET /settings", a.pageSettings)
+	mux.HandleFunc("GET /settings/users", a.pageUsers)
+	mux.HandleFunc("GET /account", a.pageAccount)
 	mux.HandleFunc("GET /releases", a.pageReleases)
 	mux.HandleFunc("GET /sprints", a.pageSprints)
 	mux.HandleFunc("GET /sprints/plan", a.pagePlan)
@@ -543,11 +556,23 @@ type common struct {
 	Lang         string     // язык интерфейса (i18n.go)
 	URI          string     // адрес страницы — куда вернуться после смены языка
 	NextSprint   string     // имя по умолчанию для диалога «New sprint»
+	Me           string     // вошедший пользователь; пусто — вход без учёток (токен, loopback)
+	IsAdmin      bool       // видны настройки и пользователи
+	OwnerNoPw    bool       // у owner нет пароля: админу — баннер «задайте пароль»
+	ctx          context.Context
+	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
 	SN           snMap      // имена статусов по ролям в процессе страницы (statusnames.go)
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
 func (c common) language() string { return c.Lang }
+
+func (c common) reqCtx() context.Context {
+	if c.ctx == nil {
+		return context.Background()
+	}
+	return c.ctx
+}
 
 func (c common) names() snMap {
 	if c.SN == nil {
@@ -581,13 +606,33 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if nav != "task" {
 		sn = a.store.namesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))
 	}
-	return common{Nav: nav, TitleKey: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
+	me, ro := "", false
+	ownerName := owner
+	if p := principalOf(r.Context()); p != nil {
+		me = p.Name
+		if p.Name != ownerUser {
+			ownerName = p.Name // подпись записей из интерфейса: данные самого пользователя (userAuthor)
+		}
+		ro = !p.Admin
+		for _, role := range p.Roles {
+			ro = ro && role != roleEditor
+		}
+	}
+	noPw := false
+	if isAdmin(r.Context()) && principalOf(r.Context()) != nil {
+		if o, err := a.store.UserByName(context.Background(), ownerUser); err == nil && !o.HasPassword {
+			noPw = true
+		}
+	}
+	return common{Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
+		Me: me, IsAdmin: isAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
+		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
 		Unread: unread, Quick: quick, NextSprint: nextSprintName(a.store.db), Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
 // pageNames — страница, знающая язык и имена статусов своего процесса (common).
 type pageNames interface {
+	reqCtx() context.Context
 	names() snMap
 	language() string
 }
@@ -602,7 +647,7 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames
 		return
 	}
 	cache := map[int64]string{}
-	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(template.FuncMap{
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(template.FuncMap{
 		// у каждого проекта на странице настроек свой процесс; каждый грузится раз
 		"backlogName": func(wf int64) string {
 			if v, ok := cache[wf]; ok {
@@ -1189,6 +1234,10 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if err := requireAdmin(ctx); err != nil {
+		uiErr(w, err)
+		return
+	}
 	projects, err := a.store.Projects(ctx, true)
 	if err != nil {
 		uiErr(w, err)
@@ -1226,4 +1275,35 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 		Categories  any
 		Audit       []AuditEntry
 	}{c, projects, wfs, cur, counts, categories, audit})
+}
+
+// pageUsers — пользователи и участники проектов (только администратор).
+func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	users, err := a.store.Users(ctx)
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	c := a.common(r, "settings", "title.users")
+	c.Scripts = []string{"/static/users.js"}
+	members := map[string][]*Member{}
+	for _, p := range c.Projects {
+		if members[p.Key], err = a.store.Members(ctx, p.Key); err != nil {
+			uiErr(w, err)
+			return
+		}
+	}
+	a.render(w, a.pg(r).users, struct {
+		common
+		Users   []*User
+		Members map[string][]*Member
+	}{c, users, members})
+}
+
+// pageAccount — смена своего пароля.
+func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
+	c := a.common(r, "account", "title.account")
+	c.Scripts = []string{"/static/users.js"}
+	a.render(w, a.pg(r).account, struct{ common }{c})
 }

@@ -48,19 +48,34 @@ func (sp *Sprint) Percent() int {
 }
 
 // Состав спринта — sprint_members: у закрытого замороженный (sprint_tasks), у остальных — tasks.sprint.
-const sprintCols = `s.id, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
-	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled'),
-	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category = 'done'),
-	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled'),
-	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category = 'done'),
-	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id AND m.category <> 'cancelled' AND m.points IS NULL)`
+func sprintColsFor(vis string) string {
+	return `s.id, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
+	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled'),
+	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category = 'done'),
+	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled'),
+	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category = 'done'),
+	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled' AND m.points IS NULL)`
+}
 
 // Порядок: активный, запланированные по дате начала и заведению, закрытые — свежие сверху.
 const sprintOrder = ` ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,
 	CASE WHEN s.state = 'closed' THEN s.completed_at END DESC, s.start_date IS NULL, s.start_date, s.id`
 
 func (s *Store) scanSprints(q querier, where string, args ...any) ([]*Sprint, error) {
-	rows, err := q.Query(`SELECT `+sprintCols+` FROM sprints s WHERE `+where+sprintOrder, args...)
+	return s.scanSprintsFor(context.Background(), q, where, args...)
+}
+
+// scanSprintsFor — спринты, где числа считаются только по задачам, видимым принципалу контекста.
+func (s *Store) scanSprintsFor(ctx context.Context, q querier, where string, args ...any) ([]*Sprint, error) {
+	vis, vargs := "", []any(nil)
+	if cond, a := visSQL(ctx, "t.project"); cond != "" {
+		vis, vargs = " AND m.task_id IN (SELECT t.id FROM tasks t WHERE "+cond+")", a
+	}
+	var all []any
+	for i := 0; i < 5; i++ {
+		all = append(all, vargs...)
+	}
+	rows, err := q.Query(`SELECT `+sprintColsFor(vis)+` FROM sprints s WHERE `+where+sprintOrder, append(all, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +90,7 @@ func (s *Store) scanSprints(q querier, where string, args ...any) ([]*Sprint, er
 			&sp.Tasks, &sp.Done, &sp.Points, &sp.DonePoints, &sp.Unestimated); err != nil {
 			return nil, err
 		}
-		if sp.State == "closed" && scope.Valid {
+		if sp.State == "closed" && scope.Valid && vis == "" {
 			// Объём закрытого — каким он был при завершении, вместе с уехавшим хвостом.
 			sp.Points = int(scope.Int64)
 		}
@@ -84,7 +99,7 @@ func (s *Store) scanSprints(q querier, where string, args ...any) ([]*Sprint, er
 			v := int(capa.Int64)
 			sp.Capacity = &v
 		}
-		if comm.Valid {
+		if comm.Valid && vis == "" { // обещанное и объём при завершении — суммы по всей доске
 			v := int(comm.Int64)
 			sp.Committed = &v
 		}
@@ -111,13 +126,13 @@ func (s *Store) Sprints(ctx context.Context, closed bool) ([]*Sprint, error) {
 	if !closed {
 		where = `s.state <> 'closed'`
 	}
-	return s.scanSprints(s.db, where)
+	return s.scanSprintsFor(ctx, s.db, where)
 }
 
 // QuickSprint — куда «→ Sprint N» кладёт задачу одним щелчком: идущий спринт,
 // а без него — ближайший запланированный. Без открытых спринтов — nil.
 func (s *Store) QuickSprint(ctx context.Context) (*Sprint, error) {
-	all, err := s.scanSprints(s.db, `s.state <> 'closed'`)
+	all, err := s.scanSprintsFor(ctx, s.db, `s.state <> 'closed'`)
 	if err != nil || len(all) == 0 { // sprintOrder: идущий, затем запланированные по дате начала
 		return nil, err
 	}
@@ -125,7 +140,11 @@ func (s *Store) QuickSprint(ctx context.Context) (*Sprint, error) {
 }
 
 func sprintTx(s *Store, q querier, id int64) (*Sprint, error) {
-	ss, err := s.scanSprints(q, `s.id = ?`, id)
+	return sprintTxFor(context.Background(), s, q, id)
+}
+
+func sprintTxFor(ctx context.Context, s *Store, q querier, id int64) (*Sprint, error) {
+	ss, err := s.scanSprintsFor(ctx, q, `s.id = ?`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -135,11 +154,11 @@ func sprintTx(s *Store, q querier, id int64) (*Sprint, error) {
 	return ss[0], nil
 }
 
-func (s *Store) Sprint(ctx context.Context, id int64) (*Sprint, error) { return sprintTx(s, s.db, id) }
+func (s *Store) Sprint(ctx context.Context, id int64) (*Sprint, error) { return sprintTxFor(ctx, s, s.db, id) }
 
 // ActiveSprint — идущий спринт доски или nil.
 func (s *Store) ActiveSprint(ctx context.Context) (*Sprint, error) {
-	ss, err := s.scanSprints(s.db, `s.state = 'active'`)
+	ss, err := s.scanSprintsFor(ctx, s.db, `s.state = 'active'`)
 	if err != nil || len(ss) == 0 {
 		return nil, err
 	}
@@ -223,6 +242,9 @@ func (s *Store) insertSprintTx(tx *sql.Tx, in SprintInput, author string) (int64
 }
 
 func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	var id int64
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
@@ -305,6 +327,9 @@ func sprintWritable(s *Store, tx *sql.Tx, id int64) (*Sprint, error) {
 }
 
 func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sprint, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		sp, err := sprintWritable(s, tx, id)
 		if err != nil {
@@ -358,6 +383,9 @@ func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sp
 // StartSprint запускает запланированный спринт. Даты: начало — сегодня,
 // если не задано; конец — через две недели, если не задан.
 func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Sprint, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	author := authorOr(in.Author)
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		sp, err := sprintWritable(s, tx, id)
@@ -432,6 +460,9 @@ func (s *Store) nextSprint(q querier, sp *Sprint) (*Sprint, error) {
 }
 
 func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) (*CompleteResult, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	author := authorOr(in.Author)
 	res := &CompleteResult{Moved: []Ref{}}
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -601,6 +632,9 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 // DeleteSprint удаляет запланированный спринт; задачи из него уходят в бэклог
 // (с подтверждением числа и событием на каждой). Идущий и закрытый не удаляют.
 func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
 	author = authorOr(author)
 	return s.write(ctx, func(tx *sql.Tx) error {
 		sp, err := sprintWritable(s, tx, id)
@@ -804,7 +838,7 @@ func (s *Store) Burndown(ctx context.Context, id int64) ([]BurnDay, error) {
 	if err != nil {
 		return nil, err
 	}
-	if sp.StartDate == "" || sp.State == "planned" {
+	if sp.StartDate == "" || sp.State == "planned" || !isAdmin(ctx) { // точки сняты по всей доске
 		return []BurnDay{}, nil
 	}
 	end := sp.EndDate
@@ -964,6 +998,9 @@ type PlanResult struct {
 // Plan — добавить и вынуть задачи спринта одной транзакцией: всё или ничего.
 // Пробный прогон откатывается.
 func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanResult, error) {
+	if err := s.writeIDs(ctx, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
+		return nil, err
+	}
 	before, err := s.Sprint(ctx, sprintID)
 	if err != nil {
 		return nil, err

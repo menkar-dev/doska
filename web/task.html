@@ -9,9 +9,9 @@
 {{define "opt-mark"}}{{if .}} aria-selected="true"{{end}}{{end}}
 
 {{define "main"}}
-{{$t := .T}}{{$ro := $t.ProjectArchived}}
+{{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}
 <article class="task yt-issue" data-task="{{$t.ID}}" data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
-  {{if $ro}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}} <a href="/settings">{{tr "iss.projects_link"}}</a>.</p>{{end}}
+  {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}} <a href="/settings">{{tr "iss.projects_link"}}</a>.</p>{{else if $t.ReadOnly}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
 
   <header class="yt-ihead">
     <nav class="yt-crumbs" aria-label="{{tr "iss.breadcrumb"}}">
@@ -150,11 +150,11 @@
       {{if not $act.Comments}}<p class="muted yt-none" data-none="comments">{{tr "iss.no_comments"}}</p>{{end}}
       {{if not $act.History}}<p class="muted yt-none" data-none="history">{{tr "iss.no_history"}}</p>{{end}}
       {{if not $act.Times}}<p class="muted yt-none" data-none="time">{{tr "iss.no_time"}}</p>{{end}}
-      <form data-form="comment" class="comment-form yt-compose">
+{{if not $ro}}      <form data-form="comment" class="comment-form yt-compose">
         {{ava $.Owner false}}
         <textarea name="text" rows="3" placeholder="{{tr "iss.comment_ph"}}" required aria-label="{{tr "iss.comment_aria"}}"></textarea>
         <button>{{tr "iss.comment_btn"}}</button>
-      </form>
+      </form>{{end}}
       </div>
     </section>
   </div>
@@ -164,8 +164,8 @@
 {{/* Чеклисты DoR/DoD: блок есть, только если список включён в проекте; пункты у каждой задачи свои.
      Раскрыт тот, что соответствует стадии: Ready — пока задача в Backlog/To Do, Done — дальше. */}}
 {{define "checklists"}}{{$t := .T}}{{$ready := or (eq $t.Category "backlog") (and (eq $t.Category "active") $t.Queue)}}
-{{template "checklist" (dict "T" $t "Key" "cf_dor" "Title" (tr "cl.dor") "Open" $ready "RO" $t.ProjectArchived)}}
-{{template "checklist" (dict "T" $t "Key" "cf_dod" "Title" (tr "cl.dod") "Open" (not $ready) "RO" $t.ProjectArchived)}}
+{{template "checklist" (dict "T" $t "Key" "cf_dor" "Title" (tr "cl.dor") "Open" $ready "RO" (or $t.ProjectArchived $t.ReadOnly))}}
+{{template "checklist" (dict "T" $t "Key" "cf_dod" "Title" (tr "cl.dod") "Open" (not $ready) "RO" (or $t.ProjectArchived $t.ReadOnly))}}
 {{end}}
 
 {{define "checklist"}}{{with index .T.Fields .Key}}{{$n := len .Items}}
@@ -192,7 +192,7 @@
 {{/* Панель полей: каждое поле правится на месте обычным PATCH (issue.js).
      Пункты выбора лежат в <template> строки: сервер отрисовал их и экранировал,
      скрипт только показывает. data-field — имя поля в PATCH. */}}
-{{define "fields"}}{{$t := .T}}{{$ro := $t.ProjectArchived}}
+{{define "fields"}}{{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}
 {{$ed := not $ro}}
 <div class="fr" data-field="project" data-kind="list" data-search{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.project"}}</span>
