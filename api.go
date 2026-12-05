@@ -47,8 +47,9 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	enc.Encode(v)
 }
 
-// errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты от CSRF:
-// text/plain браузер шлёт с чужого сайта без preflight, а application/json — нет.
+// errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты
+// от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а
+// application/json — нет.
 var errUnsupportedMedia = errors.New("the request body must be JSON: Content-Type: application/json is required")
 
 func errCode(err error) int {

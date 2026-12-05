@@ -28,8 +28,9 @@ const (
 	backupCheck = time.Hour
 )
 
-// BackupStatus — итог последней попытки. File/At — сама попытка; LastOK — время
-// последнего удачного снимка (при ошибке он показывает, насколько всё плохо).
+// BackupStatus — итог последней попытки. File/At — сама попытка; LastOK —
+// время последнего удачного снимка (при ошибке он показывает, насколько всё
+// плохо).
 type BackupStatus struct {
 	File  string `json:"file"`
 	At    string `json:"at"`
@@ -259,8 +260,9 @@ func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) er
 // filesDir — каталог вложений снимка: taskboard-<штамп>.files.
 func filesDir(snapshot string) string { return strings.TrimSuffix(snapshot, backupSuffix) + ".files" }
 
-// Oldest — время самого старого снимка: суточного или перед миграцией (нулевое —
-// снимков нет).
+// Oldest — время самого старого снимка: суточного или перед миграцией (нулевое — снимков нет).
+// Пока снимок лежит, уборка вложений держит файлы, на которые он может сослаться; снимкам
+// перед миграцией своих каталогов файлов не нужно.
 func (b *Backups) Oldest() time.Time {
 	var oldest time.Time
 	if names, err := b.list(); err == nil && len(names) > 0 {

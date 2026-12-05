@@ -944,7 +944,7 @@ type Filter struct {
 	Q               string // поиск по заголовку, описанию, ссылкам; "#12" или "12" ищет и по номеру
 	Assignee        string // "mine" — владелец, "agents" — любой не-владелец, иначе точное имя, "none" — без исполнителя
 	Priority        *int
-	Blocked         bool   // есть открытые блокеры по связям blocked_by (DOSKA-60: статуса blocked нет)
+	Blocked         bool   // есть открытые блокеры по связям blocked_by (статуса blocked нет)
 	HasOpenBlockers bool   // то же; оставлено для прежних клиентов
 	Parent          int64  // прямые подзадачи
 	ParentRef       string // то же ключом (TSK-12); разрешается в List
@@ -971,7 +971,9 @@ const (
 	linkBlocks = "blocks"
 	// closedCategoriesSQL — закрытые категории для SQL; то же, что isClosed в Go.
 	closedCategoriesSQL = `'done', 'cancelled'`
-	// legacyBlockedKey — ключ удалённого статуса Blocked.
+	// legacyBlockedKey — ключ удалённого статуса Blocked: `status = blocked` в старых запросах и
+	// фильтрах читается как «есть открытые блокеры». Статус с таким ключом, заведённый владельцем
+	// позже, имеет приоритет.
 	legacyBlockedKey = "blocked"
 )
 
@@ -1227,8 +1229,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	return out, s.decorate(ctx, out)
 }
 
-// textMatch — условие «col содержит v»; и col (в нижнем регистре), и v приходят в
-// нижнем регистре.
+// textMatch — условие «col содержит v»; и col, и v приходят в нижнем регистре. LIKE … ESCAPE —
+// единственный оператор, который ходит в триграммный GIN Postgres (strpos индекс не использует).
 func textMatch(col, v string) (string, []any) {
 	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
 }
@@ -1642,7 +1644,8 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	var why string
 	bySprint := false
 	// Спринт сменился явно, статус не задан (или задан тот же, что сейчас) —
-	// правило «спринт ⇔ статус».
+	// правило «спринт ⇔ статус». Перенос в другой проект спринт не меняет и правило не запускает;
+	// тот же статус не отключает замки.
 	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
 	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && optID(next.SprintID) != optID(cur.SprintID) {
 		to, err := sprintMoveStatus(nextWF, cur, next.SprintID)
@@ -1726,7 +1729,8 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 	}
 	// Закрытый спринт — история: пока задача в нём сделана (или отменена), её из
-	// него не переносят и SP не меняют.
+	// него не переносят и SP не меняют. Переоткрытая вынимается из него и планируется заново;
+	// отчёт закрытого читает замороженный sprint_tasks.
 	if cur.SprintState == "closed" && isClosed(cur.Category) {
 		reopened := !isClosed(next.Category)
 		switch {
@@ -1938,8 +1942,8 @@ func (e *BulkError) Is(target error) bool {
 	return soft && !hard
 }
 
-// Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или
-// ничего.
+// Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или ничего. category
+// вместо p.Status — у каждой задачи свой процесс: берётся первый статус категории, куда можно.
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
 	res, err := s.bulk(ctx, ids, category, p.AckWarnings, nil, func(*Task) Patch { return p }, false)
 	if err != nil {
@@ -2518,7 +2522,8 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 
 // rebalanceTx раздаёт всем задачам короткие равномерные ранги в прежнем порядке.
 // Сначала всем — временные ключи заведомо выше любых настоящих (иначе UNIQUE(rank)
-// споткнулся бы о ещё не переписанного соседа), потом окончательные.
+// споткнулся бы о ещё не переписанного соседа), потом окончательные. Ранг — служебное поле:
+// в журнал не пишется, updated_at не трогает.
 func rebalanceTx(tx *sql.Tx) error {
 	rows, err := tx.Query(`SELECT id FROM tasks ORDER BY rank`)
 	if err != nil {

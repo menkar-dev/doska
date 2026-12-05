@@ -114,7 +114,7 @@ func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	tk, err := st.Get(ctx, id)
 	must(t, err)
 	_, page = do(t, "GET", srv.URL+tk.URL(), "", withCk(ck))
-	// С DOSKA-54 приоритет — поле панели справа: значение и выбор на месте.
+	// Приоритет — поле панели справа: значение и выбор на месте.
 	head := page[strings.Index(page, `data-field="priority"`):]
 	head = head[:strings.Index(head, `data-field="assignee"`)]
 	if !strings.Contains(head, `<span class="prio p1">P1</span> High`) || !strings.Contains(head, `data-value="P1" data-label="P1" aria-selected="true"`) {

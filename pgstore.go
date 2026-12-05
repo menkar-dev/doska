@@ -40,9 +40,9 @@ const (
 // (doska -migrate), приложение под ролью taskboard_app (только DML) DDL не выполняет.
 var ErrSchemaBehind = errors.New("the database schema is older than this binary")
 
-// OpenPG открывает доску на Postgres по DATABASE_URL. DDL не выполняет и ничего не
-// блокирует: только читает schema_version, так что служит и под ролью
-// taskboard_app.
+// OpenPG открывает доску на Postgres по DATABASE_URL. DDL не выполняет и ничего не блокирует:
+// только читает schema_version, так что служит и под ролью taskboard_app. Схема отстаёт —
+// ErrSchemaBehind (накатить: doska -migrate под владельцем), опережает — ErrNewerSchema.
 func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	db, err := openPGDB(url)
 	if err != nil {
@@ -177,7 +177,9 @@ func migratePG(ctx context.Context, url string) error {
 
 // beginWrite открывает транзакцию записи: READ COMMITTED плюс рекомендательная блокировка,
 // писатели идут строго по одному (как у SQLite), поэтому проверка цикла связей и вставка
-// видят одно состояние. Блокировка защищает от второго экземпляра на той же базе.
+// видят одно состояние, а повторять после serialization failure не нужно; читатели блокировку
+// не берут. Блокировка защищает от второго экземпляра на той же базе — его запускать нельзя:
+// уборка вложений гонится с Attach.
 func (pgDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {

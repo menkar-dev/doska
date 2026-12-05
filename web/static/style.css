@@ -47,7 +47,7 @@
   --top-h: 48px;
   --top-offset: 48px;    /* высота липкой шапки; app.js уточняет её, когда меню переносится */
   --shadow-pop: 0 10px 30px rgba(15, 20, 30, .18), 0 2px 6px rgba(15, 20, 30, .12);
-  --radius: var(--r-panel);
+  --radius: var(--r-panel); /* прежнее имя, на него ссылаются */
 
   font: var(--fs-m)/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light dark;

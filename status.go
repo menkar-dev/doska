@@ -162,7 +162,8 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		Counters: []StatusCounter{}, Projects: []StatusGroup{}, Epics: []StatusGroup{}, Lists: []StatusList{}}
 	scope := statusScope(project, label)
 
-	// Статусы процессов проектов, из которых пришли задачи, — в порядке процесса.
+	// Статусы процессов проектов, из которых пришли задачи, — в порядке процесса. Один ключ в двух
+	// процессах сливается в запись первого.
 	type stInfo struct {
 		StatusCounter
 		queue, waitsOwner bool
@@ -282,7 +283,8 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		rep.Projects = filterGroups(rep.Projects, func(g StatusGroup) bool { return g.Key == project })
 	}
 
-	// Эпики: прямые дети; всё остальное — «No epic».
+	// Эпики: прямые дети; всё остальное — «No epic». Эпики-родители грузим отдельно: фильтр по
+	// метке или проекту их убирает, а дети без своего эпика ушли бы в «No epic».
 	epicOf := map[int64]*Task{}
 	var need []int64
 	for _, t := range tasks {
@@ -455,10 +457,10 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	return rep, nil
 }
 
-// statusSection — список экрана статуса: ключ, ключ подписи в каталоге, чьи задачи
-// в нём (роль статуса; пустая роль — своя проверка) и условие JQL по ключам
-// статусов процесса. Ссылка строится из тех же ключей, что и отбор: число в
-// заголовке совпадает с выдачей поиска.
+// statusSection — список экрана статуса: ключ, ключ подписи в каталоге, чьи
+// задачи в нём (роль статуса; пустая роль — своя проверка) и условие JQL по
+// ключам статусов процесса. Ссылка строится из тех же ключей, что и отбор:
+// число в заголовке совпадает с выдачей поиска.
 type statusSection struct {
 	key, titleKey string
 	role          string // пусто — не роль статуса, а своя проверка задачи (blocked)

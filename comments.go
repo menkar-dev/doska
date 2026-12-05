@@ -220,8 +220,9 @@ type ActivityFilter struct {
 
 const activityMax = 200
 
-// Activity — журнал задач проекта (или всех), свежее сверху. Архивный проект —
-// только если назван явно. Текст удалённых комментариев не показывается.
+// Activity — журнал задач проекта (или всех), свежее сверху. Архивный
+// проект — только если назван явно. Текст удалённых комментариев не
+// показывается.
 func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bool, error) {
 	lim := f.Limit
 	if lim <= 0 || lim > activityMax {

@@ -184,7 +184,7 @@ func TestPgSchemaIdempotent(t *testing.T) {
 var (
 	// Таблицы SQLite, которых нет в Postgres.
 	pgDroppedTables = map[string]string{}
-	// Таблицы Postgres, которых нет в SQLite. Пусто: новые таблицы — в DOSKA-92 и далее.
+	// Таблицы Postgres, которых нет в SQLite. Пусто: новые таблицы — позже.
 	pgAddedTables = map[string]string{}
 	// Строки, а не таблицы: в audit свежей SQLite лежат записи миграций, в Postgres схема их не
 	// пишет. Колонки Postgres, которых нет в SQLite.
@@ -307,8 +307,8 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
-	pgApplyStandardStep(t, pg) // шаг №4 миграций (DOSKA-144): та же форма «Standard», что у SQLite №26
-	pgApplyFile(t, pg, "schema_pg_005_fields.sql") // №5 (DOSKA-153): fields, как SQLite №27
+	pgApplyStandardStep(t, pg) // шаг №4 миграций: та же форма «Standard», что у SQLite №26
+	pgApplyFile(t, pg, "schema_pg_005_fields.sql") // №5: fields, как SQLite №27
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -611,7 +611,7 @@ func TestPgSchemaBehavior(t *testing.T) {
 		stmts []string
 		code  string // SQLSTATE; пусто — успех
 	}{
-		// Сняты: код проверяет сам, словари — DOSKA-92.
+		// Сняты: код проверяет сам, словари — позже.
 		{"снят CHECK приоритета", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,priority,created_at,updated_at) VALUES ('t','p','a1',9,now(),now())`}, ""},
 		{"снят CHECK типа", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,type,created_at,updated_at) VALUES ('t','p','a1','вообще-другой',now(),now())`}, ""},
 		{"снят CHECK шкалы SP", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,points,created_at,updated_at) VALUES ('t','p','a1',4,now(),now())`}, ""},

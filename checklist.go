@@ -516,7 +516,7 @@ func dropChecklistProject(tx *sql.Tx, project string) error {
 }
 
 // DropChecklistTemplates убирает из настроек проектов шаблоны пунктов прежней
-// модели (они лежали там до 05.12, в том числе посев TRACKER).
+// модели (они лежали там раньше, в том числе посев TRACKER).
 func (s *Store) DropChecklistTemplates(ctx context.Context) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
 		fs, err := loadChecklistFields(tx)

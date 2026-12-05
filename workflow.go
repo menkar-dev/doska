@@ -161,7 +161,7 @@ func (w *Workflow) FirstOf(cat string) *WStatus {
 }
 
 // InitialStatus — статус, в который встаёт новая задача: первый статус
-// категории backlog (F4). Шов под initial_status правил процесса.
+// категории backlog. Шов под initial_status правил процесса.
 func (w *Workflow) InitialStatus() *WStatus { return w.FirstOf("backlog") }
 
 // InitialStatuses — все статусы, в которых задачу можно создать (категория
@@ -187,7 +187,7 @@ func (w *Workflow) SprintEnterStatus(from string) string {
 	return ""
 }
 
-// SprintLeaveStatus — статус, в который уходит задача при снятии со спринта (F3):
+// SprintLeaveStatus — статус, в который уходит задача при снятии со спринта:
 // первый backlog, куда процесс пускает из from.
 func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {
 	for _, st := range w.Statuses {
@@ -710,9 +710,9 @@ func (s *Store) UnarchiveProject(ctx context.Context, key, author string) (*Proj
 	return s.Project(ctx, key)
 }
 
-// DeleteProject удаляет проект. С задачами — только если confirmTasks совпадает с
-// их числом: задачи удаляются вместе с журналом, связи с другими задачами
-// снимаются, и тем пишется событие.
+// DeleteProject удаляет проект. С задачами — только если confirmTasks
+// совпадает с их числом: задачи удаляются вместе с журналом, связи с другими
+// задачами снимаются, и тем пишется событие.
 func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int, author string) error {
 	if s.Snapshot != nil {
 		var n int
@@ -1825,9 +1825,9 @@ type StatusInfo struct {
 	Workflows []string `json:"workflows"`
 }
 
-// MergeLabel вливает метку from в into одной транзакцией: на каждой задаче from
-// заменяется на into, событие на каждой. Задачи архивных проектов только для чтения
-// — их не трогаем (Skipped), и from остаётся ради них.
+// MergeLabel вливает метку from в into одной транзакцией: на каждой задаче
+// from заменяется на into, событие на каждой. Задачи архивных проектов только
+// для чтения — их не трогаем (Skipped), и from остаётся ради них.
 func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Label, error) {
 	if from == into {
 		return nil, invalid("a label cannot be merged into itself")
@@ -1907,8 +1907,8 @@ func labelTasks(tx *sql.Tx, key string, archived bool) ([]int64, error) {
 }
 
 // DeleteLabel снимает метку с задач (confirm — их число, иначе ConfirmError) и
-// удаляет её. Задачи архивных проектов не трогаются: если метка есть на них, она
-// снимается только с живых и остаётся (skipped — сколько таких задач).
+// удаляет её. Задачи архивных проектов не трогаются: если метка есть на них,
+// она снимается только с живых и остаётся (skipped — сколько таких задач).
 func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author string) (skipped int, err error) {
 	author = authorOr(author)
 	err = s.write(ctx, func(tx *sql.Tx) error {
@@ -2006,11 +2006,11 @@ const (
 )
 
 // reviewStatusKey — ключ статуса «на ревью»; подпись («Ревью», «CR») ничего не решает.
-// Читает его только statusRole.
+// Единственное место, где движок знает ключ «ревью»; читает его только statusRole.
 const reviewStatusKey = "review"
 
 // statusRole — роль статуса по ключу, категории и флагам; "" — у статуса нет роли
-// (backlog, done, cancelled).
+// (backlog, done, cancelled). Ревью сильнее очереди.
 func statusRole(key, category string, queue, waitsOwner bool) string {
 	switch category {
 	case "active":
@@ -2044,7 +2044,7 @@ func (w *Workflow) Roles() StatusRoles {
 	return r
 }
 
-// Keys — ключи роли.
+// Keys — ключи роли. У роли «ревью» без статусов остаётся ключ движка.
 func (r StatusRoles) Keys(role string) []string {
 	if ks := r[role]; len(ks) > 0 || role != roleReview {
 		return ks

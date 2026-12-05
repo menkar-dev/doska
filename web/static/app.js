@@ -87,7 +87,7 @@
   }
   // snapshot — запомнить в data-init значения полей, как их отрисовал сервер.
   // «Изменено» — только отличие от этого снимка: ни пустой скрытый список, ни
-  // textarea без placeholder, ни поле JQL с запросом больше не держат автообновление.
+  // textarea без placeholder, ни поле JQL с запросом не держат автообновление.
   const fieldSel = "input, textarea, select";
   function snapshot(root) {
     for (const el of root.querySelectorAll(fieldSel)) el.dataset.init = fieldValue(el);
@@ -248,9 +248,9 @@
     if (e.target.matches && e.target.matches("select[data-status-of], select[data-sprint-of], select[data-priority-of]")) remember(e.target);
   }, true);
   // selectorsOf — как найти тот же элемент после refresh(): #main подменяется
-  // целиком, и прежний узел уже не в документе. Сначала по всем data-атрибутам и
-  // name, затем только по первому (у переключателей вроде «Следить» второй атрибут —
-  // состояние, и он меняется); кнопку формы — через форму.
+  // целиком, и прежний узел уже не в документе. Сначала по всем data-атрибутам
+  // и name, затем только по первому (у переключателей вроде «Следить» второй
+  // атрибут — состояние, и он меняется); кнопку формы — через форму.
   function selectorsOf(el) {
     const tag = el.tagName.toLowerCase();
     const attrs = [...el.attributes].filter((a) => a.name.startsWith("data-") || a.name === "name")
@@ -314,7 +314,7 @@
   }
 
   // submitted — форма, чья отправка обрабатывается сейчас; run() забирает её
-  // синхронно, в том же событии.
+  // синхронно, в том же событии. Слушатель — раньше всех обработчиков отправки.
   let submitted = null;
   main.addEventListener("submit", (e) => {
     const f = e.target;

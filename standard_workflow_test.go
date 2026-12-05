@@ -51,7 +51,7 @@ func stdVerify(t testing.TB, s *Store) {
 }
 
 // stdReseed возвращает процесс №1 к начальному посеву (шесть статусов без переходов) —
-// таким его оставляют SQLite №3+№25 и schema_pg.sql, пока шаг DOSKA-144 не отработал.
+// таким его оставляют SQLite №3+№25 и schema_pg.sql, пока шаг миграции не отработал.
 func stdReseed(t testing.TB, s *Store) {
 	t.Helper()
 	w, err := loadStandardWorkflow()
