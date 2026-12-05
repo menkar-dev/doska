@@ -319,7 +319,7 @@
       const prev = document.activeElement;
       const n = rows.reduce((a, r) => a + r.items.length, 0);
       const mk = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
-      const wrap = mk("div"), box = mk("div", "box"), title = mk("h3", "", (n === 1 ? T("js.app.ack_title_one") : T("js.app.ack_title", n)));
+      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", (n === 1 ? T("js.app.ack_title_one") : T("js.app.ack_title", n)));
       wrap.id = "ack-dialog";
       wrap.setAttribute("role", "dialog");
       wrap.setAttribute("aria-modal", "true");
@@ -360,6 +360,7 @@
       yes.addEventListener("click", () => close(true));
       wrap.addEventListener("mousedown", (e) => { if (e.target === wrap) close(false); });
       document.body.append(wrap);
+      wrap.showModal(); // в top layer: поверх открытого модального диалога создания
       no.focus();
     });
   }

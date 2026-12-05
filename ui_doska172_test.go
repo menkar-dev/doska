@@ -334,3 +334,21 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		}
 	})
 }
+
+// Подтверждение DoR/DoD открывается поверх модального «New issue» и нажимается настоящим щелчком.
+func TestBrowserAckOverIssueDialogDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		u.login()
+		u.open("/?project=alpha")
+		u.click("#main [data-new=issue]:not([data-parent])")
+		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		u.js(`window.__ack = "";
+TB.ack((x) => x.ack_warnings ? Promise.resolve("ok") : Promise.reject(Object.assign(new Error("w"), {status: 409, data: {unmet: [{label: "DoR", items: ["AC written"]}]}})))
+  .then((v) => { window.__ack = v; }, () => { window.__ack = "cancelled"; }); 0`, nil)
+		u.ackDialog()
+		u.click("#ack-dialog [data-ack-yes]")
+		u.wait("подтверждено", `window.__ack === "ok"`)
+		u.wait("диалог создания остался", `document.querySelector("#dlg-issue").open`)
+	})
+}
