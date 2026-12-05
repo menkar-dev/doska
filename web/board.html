@@ -94,13 +94,13 @@
 {{$mode := .LanesMode}}
 <div class="yt-wrap" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
 <aside class="yt-backlog" aria-label="{{tr "brd.backlog"}}" data-backlog-panel>
-  <h2>{{tr "brd.backlog"}} <span>{{tr "brd.panel_count" .Panel.Total .Panel.Points}}</span></h2>
+  <h2><button type="button" class="tw" data-lane-toggle="panel:backlog" aria-expanded="true" aria-controls="bl-body" aria-label="{{tr "brd.bl_toggle"}}" title="{{tr "brd.bl_toggle"}}">▾</button><b class="bl-t">{{tr "brd.backlog"}}</b> <span>{{tr "brd.panel_count" .Panel.Total .Panel.Points}}</span></h2>
   <label class="yt-query sm" title="{{tr "brd.bl_jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
     <input type="text" name="bq" data-jql-suggest form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}" aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false">
   </label>
   {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
-  <div class="yt-bl-list" data-backlog-list>
+  <div class="yt-bl-list" id="bl-body" data-backlog-list>
   {{range .Panel.Tasks}}
     <div class="yt-bl-row" draggable="true" data-id="{{.ID}}" data-handle="{{.Handle}}" data-backlog-row>
       {{template "tid" .}}
