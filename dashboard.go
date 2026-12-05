@@ -44,10 +44,10 @@ func dashKey(t *Task) string {
 	return t.Category
 }
 
-func dashCounts(n map[string]int) []DashCount {
+func dashCounts(n map[string]int, names snMap) []DashCount {
 	out := make([]DashCount, 0, len(dashCountKeys))
 	for _, k := range dashCountKeys {
-		out = append(out, DashCount{Key: k.Key, Label: tr(defaultLng, k.I18n), N: n[k.Key]})
+		out = append(out, DashCount{Key: k.Key, Label: names.Expand(rawTr(defaultLng, k.I18n)), N: n[k.Key]})
 	}
 	return out
 }
@@ -86,6 +86,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 	}
 	d := &Dashboard{Who: who, Mine: []*Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*Sprint{},
 		Releases: []*Version{}, Names: map[string]string{}}
+	names := s.namesOfProject(ctx, "", defaultLng)
 	assignee := who
 	if who == owner {
 		assignee = "mine"
@@ -105,7 +106,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 			mineN["blocked"]++
 		}
 	}
-	d.MineCounts = dashCounts(mineN)
+	d.MineCounts = dashCounts(mineN, names)
 	// Сначала в работе, потом готовые к работе, ждущие и бэклог; внутри — как
 	// отсортировал List.
 	rank := map[string]int{"active": 0, queueCat: 1, "waiting": 2, "backlog": 3}
@@ -137,7 +138,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 		return nil, err
 	}
 	boardN["blocked"] = nBlocked
-	d.BoardCounts = dashCounts(boardN)
+	d.BoardCounts = dashCounts(boardN, names)
 	if len(mine) > dashLimit {
 		mine = mine[:dashLimit]
 	}

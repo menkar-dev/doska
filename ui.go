@@ -189,7 +189,11 @@ func loadPages(st *Store) (map[string]*pages, error) {
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
 
 func loadPagesLang(st *Store, lang string) (*pages, error) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang)).ParseFS(webFS, "web/layout.html")
+	// backlogName — имя статуса бэклога в процессе проекта (настройки, где проектов несколько).
+	own := template.FuncMap{"backlogName": func(project string) string {
+		return st.namesOfProject(context.Background(), project, lang)["backlog"]
+	}}
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang)).Funcs(own).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -541,7 +545,19 @@ type common struct {
 	Quick        *Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
 	Lang         string     // язык интерфейса (i18n.go)
 	URI          string     // адрес страницы — куда вернуться после смены языка
+	SN           snMap // имена статусов по ролям в процессе страницы (statusnames.go)
 }
+
+// names — имена статусов страницы; без процесса — запасные из каталога.
+func (c common) names() snMap {
+	if c.SN == nil {
+		return fallbackNames(c.Lang)
+	}
+	return c.SN
+}
+
+// forWorkflow переключает имена статусов страницы на процесс w (страница задачи).
+func (c *common) forWorkflow(w *Workflow) { c.SN = namesOfWorkflow(w, c.Lang) }
 
 // sprintPick — данные шаблона "sprint-pick": задача и её спринт «в один щелчок».
 type sprintPick struct {
@@ -563,7 +579,8 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	sprints, _ := a.store.Sprints(r.Context(), false)
 	return common{Nav: nav, TitleKey: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
-		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
+		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(),
+		SN: a.store.namesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))}
 }
 
 func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
@@ -572,6 +589,11 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
 		log.Printf("шаблон: %v", err)
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
+	}
+	if p, ok := data.(interface{ names() snMap }); ok {
+		out := []byte(p.names().expand(buf.String(), true))
+		buf.Reset()
+		buf.Write(out)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -778,17 +800,6 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	// Пустая колонка Backlog на доске спринта — шум: правило «статус ⇔ спринт» не
 	// оставляет в спринте задач бэклога, а ряд колонок и так тесен.
-	// Панель бэклога зовётся как статус категории backlog в процессе, если имя одно.
-	panelTitle := ""
-	for _, c := range cols {
-		if c.Category == "backlog" && c.Label != panelTitle {
-			if panelTitle != "" {
-				panelTitle = ""
-				break
-			}
-			panelTitle = c.Label
-		}
-	}
 	kept := cols[:0]
 	for _, c := range cols {
 		if c.Category == "backlog" && len(c.Cards) == 0 {
@@ -818,7 +829,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	c.Scripts = []string{"/static/board.js"}
 	a.render(w, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName, panelTitle})
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName})
 }
 
 type kv struct {
@@ -942,11 +953,14 @@ func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *TaskDetail) {
-	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil && d.SprintID != nil {
-		_, lerr := sprintMoveStatus(wf, &d.Task, nil)
-		d.Task.NoLeave = lerr != nil && !isClosed(d.Category)
-	}
 	c := a.common(r, "task", "")
+	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil {
+		c.forWorkflow(wf)
+		if d.SprintID != nil {
+			_, lerr := sprintMoveStatus(wf, &d.Task, nil)
+			d.Task.NoLeave = lerr != nil && !isClosed(d.Category)
+		}
+	}
 	c.Title = d.Handle() + " " + d.Title
 	c.Scripts = []string{"/static/issue.js"}
 	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).
