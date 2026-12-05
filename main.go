@@ -56,6 +56,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	cfg.accounts = st
 	mux := http.NewServeMux()
 	a.routesAPI(mux)
+	a.routesUsers(mux)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
 	routesLang(mux, cfg.secure)

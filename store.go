@@ -89,6 +89,7 @@ type Task struct {
 	ProjectName     string `json:"project_name,omitempty"`
 	ProjectColor    string `json:"project_color,omitempty"`
 	ProjectArchived bool   `json:"project_archived,omitempty"`
+	ReadOnly        bool   `json:"read_only,omitempty"` // у читающего нет права писать в проект задачи (viewer)
 	Seq             *int64 `json:"-"`
 
 	// Релиз (fix version) — версия проекта задачи.
@@ -743,6 +744,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 		t.Tags = []string{}
 		t.BlockedByOpen = []string{}
 		t.PriorityLabel = priorityLabel(t.Priority)
+		t.ReadOnly = !principalOf(ctx).canWrite(t.Project)
 		if t.Value != nil && t.Points != nil && *t.Points > 0 {
 			sc := scoreOf(*t.Value, *t.Points)
 			t.Score = &sc

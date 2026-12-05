@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
+	"os"
 	"strings"
 	"testing"
 )
@@ -191,5 +193,71 @@ func TestInboxIsPersonalAndVisible(t *testing.T) {
 	out = string(w.b.want(t, "GET", "/api/notifications", nil, 200))
 	if strings.Contains(out, "visible") || strings.Contains(out, "hidden-text") {
 		t.Errorf("чужие уведомления у bob: %s", out)
+	}
+}
+
+func TestAdminUsersAPIAndSecrets(t *testing.T) {
+	w, st := accessSetup(t)
+	var logs strings.Builder
+	log.SetOutput(&logs)
+	defer log.SetOutput(os.Stderr)
+	const pw = "s3cret-Pass-word-xyz"
+	// Не администратор не видит и не правит пользователей и настройки.
+	w.a.want(t, "GET", "/api/users", nil, 403)
+	w.a.want(t, "POST", "/api/users", map[string]any{"username": "mallory", "password": pw}, 403)
+	w.a.want(t, "PUT", "/api/projects/doska/members", map[string]any{"user_id": 1, "role": "editor"}, 403)
+	w.a.want(t, "GET", "/settings", nil, 403)
+	w.a.want(t, "GET", "/settings/users", nil, 403)
+	// Администратор заводит пользователя, даёт доступ; новый пользователь входит.
+	var u User
+	json.Unmarshal(w.adm.want(t, "POST", "/api/users", map[string]any{"username": "Erin", "name": "Erin E", "password": pw, "role": "member"}, 201), &u)
+	w.adm.want(t, "PUT", "/api/projects/doska/members", map[string]any{"user_id": u.ID, "role": "viewer"}, 200)
+	w.adm.want(t, "POST", "/api/users", map[string]any{"username": "erin", "password": pw}, 409)
+	w.adm.want(t, "GET", "/settings/users", nil, 200)
+	erin := mustLogin(t, w.adm.srv, "erin", pw)
+	erin.want(t, "GET", "/api/tasks/"+fmt.Sprint(w.dID), nil, 200)
+	erin.want(t, "PATCH", "/api/tasks/"+fmt.Sprint(w.dID), map[string]any{"title": "x"}, 403)
+	// Страница задачи у viewer без формы комментария, у editor — с ней.
+	if page := string(erin.want(t, "GET", "/browse/DSK-"+fmt.Sprint(w.dID), nil, 200)); strings.Contains(page, `data-form="comment"`) {
+		t.Error("viewer видит форму комментария")
+	}
+	if page := string(w.a.want(t, "GET", "/browse/DSK-"+fmt.Sprint(w.dID), nil, 200)); !strings.Contains(page, `data-form="comment"`) {
+		t.Error("editor не видит форму комментария")
+	}
+	// Смена своего пароля: неверный текущий — отказ; верный — старые входы мертвы.
+	erin.want(t, "POST", "/api/account/password", map[string]any{"current": "nope-nope-nope", "password": "new-Pass-word-123"}, 400)
+	erin.want(t, "POST", "/api/account/password", map[string]any{"current": pw, "password": "new-Pass-word-123"}, 200)
+	erin.want(t, "GET", "/api/meta", nil, 401)
+	if s, _ := loginAs(t, w.adm.srv, "erin", pw); s != nil {
+		t.Error("старый пароль работает")
+	}
+	mustLogin(t, w.adm.srv, "erin", "new-Pass-word-123")
+	// Сброс администратором.
+	w.adm.want(t, "POST", fmt.Sprintf("/api/users/%d/password", u.ID), map[string]any{"password": "reset-Pass-word-9"}, 200)
+	mustLogin(t, w.adm.srv, "erin", "reset-Pass-word-9")
+	// Пароли и хэши не видны ни в одном ответе и ни в журнале.
+	hash := ""
+	st.db.QueryRow(`SELECT pw_hash FROM users WHERE username = 'erin'`).Scan(&hash)
+	if !strings.HasPrefix(hash, "$2") || strings.Contains(hash, "reset-Pass") {
+		t.Fatalf("хэш: %q", hash)
+	}
+	for _, path := range []string{"/api/users", "/api/projects/doska/members", "/api/summary", "/api/meta", "/api/projects", "/settings/users", "/account",
+		"/api/tasks", "/api/audit", "/api/activity"} {
+		out := string(w.adm.want(t, "GET", path, nil, 200))
+		for _, bad := range []string{pw, "new-Pass-word-123", "reset-Pass-word-9", hash, "pw_hash", "$2a$", "$2b$"} {
+			if strings.Contains(out, bad) {
+				t.Errorf("%s: в ответе %q", path, bad)
+			}
+		}
+	}
+	if l := logs.String(); strings.Contains(l, pw) || strings.Contains(l, hash) || strings.Contains(l, "new-Pass-word") {
+		t.Errorf("пароль или хэш в журнале: %s", l)
+	}
+	// Отключение: сессия мертва сразу, вход закрыт.
+	live := mustLogin(t, w.adm.srv, "erin", "reset-Pass-word-9")
+	w.adm.want(t, "PATCH", fmt.Sprintf("/api/users/%d", u.ID), map[string]any{"disabled": true}, 200)
+	live.want(t, "GET", "/api/meta", nil, 401)
+	if s, _ := loginAs(t, w.adm.srv, "erin", "reset-Pass-word-9"); s != nil {
+		t.Error("отключённый вошёл")
 	}
 }
