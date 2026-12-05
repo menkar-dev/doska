@@ -30,7 +30,6 @@
 
   <aside class="yt-fields" aria-label="{{tr "iss.fields"}}">
     {{template "fields" .}}
-    {{template "checklists" .}}
   </aside>
 
   <div class="yt-body">
@@ -41,6 +40,7 @@
     {{if $t.Refs}}<section class="yt-block yt-refs-wrap"><h3>{{tr "iss.references"}}</h3><div class="yt-refs md"{{if not $ro}} data-inline="refs" tabindex="0" title="{{tr "iss.refs_edit"}}"{{end}}>{{md $t.Refs}}</div></section>
     {{else if not $ro}}<section class="yt-block yt-refs-wrap" hidden data-refs-empty><h3>{{tr "iss.references"}}</h3><div class="yt-refs md" data-inline="refs" tabindex="0"></div></section>
     <button type="button" class="link small yt-add-refs" data-add-refs>{{tr "iss.add_refs"}}</button>{{end}}
+    <section class="yt-checklists">{{template "checklists" .}}</section>
     {{/* Исходный текст для правки на месте: markdown как есть, экранирован шаблоном. */}}
     {{if not $ro}}<template data-raw="title">{{$t.Title}}</template><template data-raw="description">{{$t.Description}}</template><template data-raw="refs">{{$t.Refs}}</template>{{end}}
 

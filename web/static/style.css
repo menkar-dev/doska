@@ -1319,6 +1319,9 @@ dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
 .modal-acts { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s2); }
 /* ---------- чеклисты DoR/DoD ---------- */
 .yt-cl { border-top: 1px solid var(--line-2); padding: 6px 14px 8px; }
+.yt-checklists { margin-top: 12px; }
+.yt-checklists .yt-cl { padding: 6px 0 8px; }
+.yt-checklists .yt-cl:last-child { border-bottom: 1px solid var(--line-2); }
 .yt-cl summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; font-weight: 600; padding: 2px 0; }
 .yt-cl .cl-prog { margin-left: auto; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cl-items { list-style: none; margin: 6px 0 0; padding: 0; }
