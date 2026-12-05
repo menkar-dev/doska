@@ -1037,14 +1037,39 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 type sprintBlock struct {
 	Sprint *Sprint
 	Tasks  []*Task
+	All    int // задач в спринте без фильтра проекта — для подтверждения удаления
 	Open   int
 	Chart  template.HTML
+}
+
+// sprintOfProject — копия спринта со сводкой только по задачам проекта; ёмкость и обязательство остаются общими.
+func sprintOfProject(sp *Sprint, tasks []*Task, project string) *Sprint {
+	c := *sp
+	c.Tasks, c.Done, c.Points, c.DonePoints, c.Unestimated = 0, 0, 0, 0, 0
+	for _, t := range tasks {
+		if t.Project != project || t.Category == "cancelled" {
+			continue
+		}
+		c.Tasks++
+		pts := 0
+		if t.Points != nil {
+			pts = *t.Points
+		} else {
+			c.Unestimated++
+		}
+		c.Points += pts
+		if t.Category == "done" {
+			c.Done++
+			c.DonePoints += pts
+		}
+	}
+	return &c
 }
 
 func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "sprints", "title.sprints")
-	// Спринты общие; проект в адресе — только фильтр бэклога внизу.
+	// Спринты общие; проект в адресе фильтрует их задачи и бэклог.
 	var proj *Project
 	if want := r.URL.Query().Get("project"); want != "" {
 		proj, _ = a.store.Project(ctx, want)
@@ -1074,10 +1099,24 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 				uiErr(w, err)
 				return
 			}
+			// Открытые и общее число — по всему спринту: завершение и удаление действуют на весь.
+			b.All = len(b.Tasks)
 			for _, t := range b.Tasks {
 				if !isClosed(t.Category) {
 					b.Open++
 				}
+			}
+			if proj != nil {
+				b.Sprint = sprintOfProject(sp, b.Tasks, proj.Key)
+				kept := b.Tasks[:0]
+				for _, t := range b.Tasks {
+					if t.Project == proj.Key {
+						kept = append(kept, t)
+					}
+				}
+				b.Tasks = kept
+			} else {
+				sort.SliceStable(b.Tasks, func(i, j int) bool { return b.Tasks[i].Project < b.Tasks[j].Project })
 			}
 			data.Targets = append(data.Targets, sp)
 			if sp.State == "active" {
