@@ -27,9 +27,9 @@ Releases (project versions) — list_versions; set an issue's version with fix_v
 For complex selection — search_tasks with a JQL query (project = x AND status != done AND label = ui ORDER BY priority); named queries — list_filters/save_filter.
 How an agent works:
 1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Projects — list_projects, labels — list_labels.
-2. Started — update_task: a status of category active (in the "Standard" workflow — in_progress), assignee=<your name>.
+2. Started — update_task: a status of category active{started}, assignee=<your name>.
 3. Along the way — add_comment: commits (hash, branch), test run numbers and results, paths to documents.
-4. Finished — update_task to a status of category done with comment "what was done, where it was verified". Stuck — a status of category waiting (in "Standard" — waiting_owner, waiting_device) with a comment giving the reason; if another issue is in the way, do not change the status but link_tasks type=blocked_by: there is no Blocked status, the issue gets a red "Blocked by KEY" marker until the blocker is closed.
+4. Finished — update_task to a status of category done with comment "what was done, where it was verified". Stuck — a status of category waiting{waiting} with a comment giving the reason; if another issue is in the way, do not change the status but link_tasks type=blocked_by: there is no Blocked status, the issue gets a red "Blocked by KEY" marker until the blocker is closed.
 5. When creating an issue, estimate it right away (estimate in SP: {points}; value 1–5) and set priority {priorities}. Labels — from list_labels; create a new one only deliberately (create_labels=true).
 6. The backlog order is the owner's decision: move_in_backlog only at his direct request.
 7. An archived project is read-only: commenting is allowed, everything else is rejected.
@@ -453,7 +453,7 @@ func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 }
 
 func newMCPServer(st *Store) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "taskboard", Version: version}, &mcp.ServerOptions{Instructions: mcpEnums().Replace(mcpInstructionsTpl)})
+	s := mcp.NewServer(&mcp.Implementation{Name: "taskboard", Version: version}, &mcp.ServerOptions{Instructions: mcpInstructions(defaultRoles(st))})
 	s.AddReceivingMiddleware(recoverMCP)
 
 	addTool(s, &mcp.Tool{

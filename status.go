@@ -122,9 +122,10 @@ type StatusReport struct {
 // statusCatRank — порядок видов в счётчиках: работа, ждёт, очередь, бэклог, сделано.
 var statusCatRank = map[string]int{"active": 0, "waiting": 1, queueCat: 2, "backlog": 3, "done": 4, "cancelled": 5}
 
-var statusCatLabels = []StatusCat{
-	{Key: "active", Label: "In progress"}, {Key: queueCat, Label: "Ready"}, {Key: "waiting", Label: "Waiting"},
-	{Key: "backlog", Label: "Backlog"}, {Key: "done", Label: "Done"}, {Key: "cancelled", Label: "Cancelled"},
+// statusCatLabels — виды счётчиков группы: ключ и ключ подписи в каталоге.
+var statusCatLabels = []struct{ Key, I18n string }{
+	{"active", "st.cat.active"}, {queueCat, "st.cat.queue"}, {"waiting", "st.cat.waiting"},
+	{"backlog", "st.cat.backlog"}, {"done", "st.cat.done"}, {"cancelled", "st.cat.cancelled"},
 }
 
 func statusSearch(jql string) string { return "/search?" + url.Values{"jql": {jql}}.Encode() }
@@ -236,7 +237,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	sort.SliceStable(keys, func(i, j int) bool { return infos[keys[i]].order < infos[keys[j]].order })
 
 	since := now.AddDate(0, 0, -statusDays)
-	blocked := StatusCounter{Key: "blocked", Label: "Blocked", Marker: true, Href: statusSearch(blockedJQL + scope)}
+	blocked := StatusCounter{Key: "blocked", Label: tr(defaultLng, "st.cat.blocked"), Marker: true, Href: statusSearch(blockedJQL + scope)}
 	pts := func(t *Task) int {
 		if t.Points != nil {
 			return *t.Points
@@ -403,47 +404,25 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 
 	// Списки. Условие каждого — по ключам статусов, и ссылка строится из тех же
 	// ключей: число в заголовке совпадает с выдачей поиска.
-	var ownerKeys, progressKeys []string
-	isOwner := map[string]bool{}
+	roleKeys := StatusRoles{}
 	for _, k := range keys {
 		in := infos[k]
-		switch {
-		case in.waitsOwner && in.Category == "waiting":
-			isOwner[k] = true
-			ownerKeys = append(ownerKeys, k)
-		case in.Category == "active" && !in.queue && k != reviewKey:
-			progressKeys = append(progressKeys, k)
+		if role := statusRole(k, in.Category, in.queue, in.waitsOwner); role != "" {
+			roleKeys[role] = append(roleKeys[role], k)
 		}
 	}
-	isReview := func(t *Task) bool { return t.Category == "active" && t.Status == reviewKey }
-	deviceJQL := "category = waiting"
-	if len(ownerKeys) > 0 {
-		deviceJQL += " AND status NOT IN " + jqlKeyList(ownerKeys)
+	// Роль задачи — по её собственной категории и флагам статуса из infos.
+	taskRole := func(t *Task) string {
+		in := infos[t.Status]
+		// Как на master: «ждёт владельца» — по категории из infos, а не по задаче.
+		return statusRole(t.Status, t.Category, in.queue, in.waitsOwner && in.Category == "waiting")
 	}
-	listJQL := func(keys []string, extra string) string {
-		if len(keys) == 0 {
-			return ""
-		}
-		return "status IN " + jqlKeyList(keys) + extra
-	}
-	specs := []struct {
-		key, title string
-		in         func(*Task) bool
-		jql        string
-	}{
-		{"owner", "Waiting for owner", func(t *Task) bool { return isOwner[t.Status] && t.Category == "waiting" },
-			listJQL(ownerKeys, " AND category = waiting")},
-		{"device", "Waiting for device", func(t *Task) bool { return t.Category == "waiting" && !isOwner[t.Status] }, deviceJQL},
-		{"review", "In review", isReview, "category = active AND status = " + quoteJQL(reviewKey)},
-		{"blocked", "Blocked", isBlockedOpen, blockedJQL},
-		{"progress", "In progress", func(t *Task) bool { return t.Category == "active" && !isReview(t) && !infos[t.Status].queue },
-			listJQL(progressKeys, " AND category = active")},
-	}
+	specs := statusSections
 	var shown []*Task
 	picked := make([][]*Task, len(specs))
 	for i, sp := range specs {
 		for _, t := range tasks {
-			if sp.in(t) {
+			if sp.picks(t, taskRole) {
 				picked[i] = append(picked[i], t)
 			}
 		}
@@ -455,7 +434,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		return nil, err
 	}
 	for i, sp := range specs {
-		l := StatusList{Key: sp.key, Title: sp.title, Total: len(picked[i]), Rows: []StatusRow{}}
+		l := StatusList{Key: sp.key, Title: tr(defaultLng, sp.titleKey), Total: len(picked[i]), Rows: []StatusRow{}}
 		for _, t := range picked[i] {
 			st := at[t.ID]
 			if st == "" {
@@ -475,16 +454,62 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		if len(l.Rows) > statusListMax {
 			l.Rows = l.Rows[:statusListMax]
 		}
-		if sp.jql != "" {
-			l.Href = statusSearch(sp.jql + scope)
+		if jql := sp.jql(roleKeys); jql != "" {
+			l.Href = statusSearch(jql + scope)
 		}
 		rep.Lists = append(rep.Lists, l)
 	}
 	return rep, nil
 }
 
-// reviewKey — ключ статуса «на ревью»; подпись («Ревью», «CR») ничего не решает.
-const reviewKey = "review"
+// statusSection — список экрана статуса: ключ, ключ подписи в каталоге, чьи
+// задачи в нём (роль статуса; пустая роль — своя проверка) и условие JQL по
+// ключам статусов процесса. Ссылка строится из тех же ключей, что и отбор:
+// число в заголовке совпадает с выдачей поиска.
+type statusSection struct {
+	key, titleKey string
+	role          string // пусто — не роль статуса, а своя проверка задачи (blocked)
+	jql           func(roles StatusRoles) string
+}
+
+// statusSections — порядок и состав списков экрана статуса.
+var statusSections = []statusSection{
+	{"owner", "st.list.owner", roleWaitsOwner, func(r StatusRoles) string {
+		return roleJQL(r[roleWaitsOwner], " AND category = waiting")
+	}},
+	{"device", "st.list.device", roleWaitsDevice, func(r StatusRoles) string {
+		jql := "category = waiting"
+		if len(r[roleWaitsOwner]) > 0 {
+			jql += " AND status NOT IN " + jqlKeyList(r[roleWaitsOwner])
+		}
+		return jql
+	}},
+	{"review", "st.list.review", roleReview, func(r StatusRoles) string {
+		// Ключи в infos уникальны: у роли ревью ровно один статус (или ключ движка).
+		return "category = active AND status = " + quoteJQL(r.Keys(roleReview)[0])
+	}},
+	{"blocked", "st.list.blocked", "",
+		func(StatusRoles) string { return blockedJQL }},
+	{"progress", "st.list.progress", roleProgress, func(r StatusRoles) string {
+		return roleJQL(r[roleProgress], " AND category = active")
+	}},
+}
+
+// picks — входит ли задача в список.
+func (sp statusSection) picks(t *Task, roleOf func(*Task) string) bool {
+	if sp.role == "" {
+		return isBlockedOpen(t)
+	}
+	return roleOf(t) == sp.role
+}
+
+// roleJQL — «status IN (...)» по ключам роли; пусто, если у роли нет статусов.
+func roleJQL(keys []string, extra string) string {
+	if len(keys) == 0 {
+		return ""
+	}
+	return "status IN " + jqlKeyList(keys) + extra
+}
 
 // blockedJQL — условие «Blocked» экрана: открытая задача с открытым блокером
 // (`is: blocked` сам находит и закрытые, у которых блокер ещё открыт).
@@ -607,7 +632,7 @@ func statusGroups(tasks []*Task, of func(*Task) (key, name, color, href string, 
 	for _, key := range order {
 		g := byKey[key]
 		for _, c := range statusCatLabels {
-			g.Cats = append(g.Cats, StatusCat{Key: c.Key, Label: c.Label, N: counts[key][c.Key]})
+			g.Cats = append(g.Cats, StatusCat{Key: c.Key, Label: tr(defaultLng, c.I18n), N: counts[key][c.Key]})
 		}
 		switch {
 		case g.SP > 0:

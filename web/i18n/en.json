@@ -1243,5 +1243,10 @@
   "js.command.no_target": "Select issues, put the cursor on one or open one to apply a command.",
   "js.command.applied": "Command applied to %s",
   "js.command.retry": "Retry",
-  "js.command.apply_failed": "Command not applied: %s"
+  "js.command.apply_failed": "Command not applied: %s",
+  "dash.count.active": "In Progress",
+  "dash.count.queue": "To Do",
+  "dash.count.waiting": "Waiting",
+  "dash.count.backlog": "Backlog",
+  "dash.count.blocked": "Blocked"
 }
