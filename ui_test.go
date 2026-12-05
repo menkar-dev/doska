@@ -76,17 +76,20 @@ func TestBrowserCreateTask(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/?project=alpha")
-		u.click("details.quick > summary")
-		u.wait("форма раскрыта", `document.querySelector("details.quick").open`)
-		f := `details.quick form[data-form=create] `
+		u.click("#main [data-new=issue]:not([data-parent])")
+		u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+		f := `#dlg-issue `
 		u.fill(f+"input[name=title]", "Новая из интерфейса")
+		u.fill(f+"textarea[name=description]", "Описание из диалога")
+		u.fill(f+"input[name=assignee]", "claude-dev")
+		u.setValue(f+"input[name=due]", "2026-12-31")
 		u.setValue(f+"select[name=type]", "bug")
 		u.setValue(f+"select[name=project]", "alpha")
 		u.setValue(f+"select[name=priority]", "P1")
 		u.setValue(f+"select[name=estimate]", "3")
-		u.click(f + "button")
+		u.click(f + "button.primary")
 		u.waitToast("Created", false)
-		u.wait("заголовок очищен", `document.querySelector(`+jsq(f+"input[name=title]")+`).value === ""`)
+		u.wait("диалог закрыт", `!document.querySelector("#dlg-issue").open`)
 
 		var list struct{ Tasks []Task }
 		u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
@@ -94,7 +97,7 @@ func TestBrowserCreateTask(t *testing.T) {
 			u.Fatalf("в бэклоге alpha %d задач, ждали 1", len(list.Tasks))
 		}
 		tk := list.Tasks[0]
-		if tk.Title != "Новая из интерфейса" || tk.Type != "bug" || tk.Priority != 1 || tk.Points == nil || *tk.Points != 3 || tk.Category != "backlog" {
+		if tk.Title != "Новая из интерфейса" || tk.Type != "bug" || tk.Priority != 1 || tk.Description != "Описание из диалога" || tk.Assignee != "claude-dev" || tk.Due != "2026-12-31" || tk.Points == nil || *tk.Points != 3 || tk.Category != "backlog" {
 			u.Errorf("создана не такая: %+v", tk)
 		}
 		u.wait("счётчик бэклога на доске", `document.querySelector("[data-backlog-panel] .colh .n").textContent.includes("1 issue")`)
@@ -193,9 +196,11 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		}
 
 		// Подзадача из страницы задачи: родитель — эта задача.
-		u.click("details.yt-add:has(form[data-parent]) > summary")
-		u.fill("form[data-parent] input[name=title]", "Подзадача из интерфейса")
-		u.click("form[data-parent] button")
+		u.click("#main [data-new=issue][data-parent]")
+		u.wait("диалог подзадачи", `document.querySelector("#dlg-issue").open`)
+		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-issue input[name=title]")`)
+		u.fill("#dlg-issue input[name=title]", "Подзадача из интерфейса")
+		u.click("#dlg-issue button.primary")
 		u.waitToast("Subtask created", false)
 		var list struct{ Tasks []Task }
 		u.api("GET", "/api/tasks?project=alpha", nil, &list)
@@ -229,9 +234,6 @@ func TestBrowserStatusSelect(t *testing.T) {
 		u.wait("карточка в «Готово»", u.inCol(tk.ID, "done"))
 		if st := u.get(tk.ID).Status; st != "done" {
 			u.Errorf("статус на сервере %q", st)
-		}
-		if u.jsBool(`document.querySelector("details.quick").open`) {
-			u.Errorf("«+ Новая задача» раскрылась после смены статуса (BOARD-40)")
 		}
 	})
 }
@@ -862,25 +864,18 @@ func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
 		u.click("footer.foot")
 		u.refreshMark()
 		u.waitRefreshed("доска после смены статуса")
-		if u.jsBool(`document.querySelector("details.quick").open`) {
-			u.Errorf("«+ Новая задача» раскрылась сама после действия")
+		if u.jsBool(`document.querySelector("#dlg-issue").open`) {
+			u.Errorf("диалог «New issue» открылся сам после действия")
 		}
 
-		u.click("details.quick > summary")
-		u.fill("details.quick input[name=title]", "Из быстрой формы")
-		u.click("details.quick form button")
+		u.click("#main [data-new=issue]:not([data-parent])")
+		u.fill("#dlg-issue input[name=title]", "Из быстрой формы")
+		u.click("#dlg-issue button.primary")
 		u.waitToast("Created", false)
-		u.wait("заголовок очищен", `document.querySelector("details.quick input[name=title]").value === ""`)
+		u.wait("диалог закрыт", `!document.querySelector("#dlg-issue").open`)
 		u.js(`document.activeElement && document.activeElement.blur()`, nil)
-		u.click("details.quick > summary") // свернуть: пустая форма больше не нужна
 		u.refreshMark()
 		u.waitRefreshed("доска после создания")
-		if v := u.jsStr(`document.querySelector("details.quick input[name=title]").value`); v != "" {
-			u.Errorf("отправленный заголовок вернулся в форму: %q", v)
-		}
-		if u.jsBool(`document.querySelector("details.quick").open`) {
-			u.Errorf("«+ Новая задача» раскрылась сама после автообновления")
-		}
 	})
 }
 

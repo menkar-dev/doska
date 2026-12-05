@@ -31,21 +31,7 @@
 
 {{if not .Ranked}}<p class="hint">{{tr "bl.hint_order"}}</p>{{end}}
 
-<details class="quick">
-  <summary>{{tr "bl.new"}}</summary>
-  <form data-form="create" class="quick-form">
-    <select name="type" aria-label="{{tr "f.type"}}">{{template "type-options" .}}</select>
-    <input name="title" required maxlength="200" placeholder="{{tr "bl.title"}}" autocomplete="off">
-    <select name="project" aria-label="{{tr "f.project"}}"><option value="">{{tr "bl.no_project"}}</option>{{$cur := $.Query.Get "project"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
-    <select name="priority" aria-label="{{tr "badge.priority"}}"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-    <select name="estimate" aria-label="{{tr "bl.estimate"}}"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
-    <select name="value" aria-label="{{tr "bl.value"}}"><option value="">{{tr "bl.value_q"}}</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select>
-    <input name="tags" list="labels" placeholder="{{tr "bl.labels"}}">
-    <select name="sprint" aria-label="{{tr "f.sprint"}}" title="{{tr "bl.sprint_hint"}}"><option value="" selected>{{tr "bl.backlog"}}</option><option value="current">{{tr "bl.cur_sprint"}}</option><option value="next">{{tr "bl.next_sprint"}}</option></select>
-    <button>{{tr "bl.to_end"}}</button>
-  </form>
-  <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
-</details>
+<p><button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button></p>
 
 {{template "bulk-bar" .}}
 

@@ -78,18 +78,7 @@
       {{if .Subtasks}}<ul class="yt-links yt-subs">
         {{range .Subtasks}}{{template "link-row" (dict "R" . "Kind" "" "Type" "parent_of" "RO" $ro)}}{{end}}
       </ul>{{end}}
-      {{if and (not $ro) (ne $t.Type "subtask")}}<details class="yt-add">
-        <summary>+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}</summary>
-        <form data-form="create" data-parent="{{$t.ID}}" class="quick-form">
-          <select name="type" aria-label="{{tr "iss.type"}}">{{range $.Types}}{{if or (and (eq $t.Type "epic") (ne .Key "epic") (ne .Key "subtask")) (and (ne $t.Type "epic") (eq .Key "subtask"))}}<option value="{{.Key}}">{{typeEn .Key}}</option>{{end}}{{end}}</select>
-          <input name="title" required placeholder="{{tr "iss.summary"}}" autocomplete="off" aria-label="{{tr "iss.summary"}}">
-          <input type="hidden" name="project" value="{{$t.Project}}">
-          <input name="tags" list="labels" placeholder="{{tr "iss.labels_ph"}}" aria-label="{{tr "iss.labels"}}">
-          <select name="priority" aria-label="{{tr "iss.priority"}}"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-          <select name="estimate" aria-label="{{tr "iss.estimation"}}"><option value="">SP?</option>{{range $.PointScale}}<option>{{.}}</option>{{end}}</select>
-          <button>{{tr "iss.create"}}</button>
-        </form>
-      </details>{{end}}
+      {{if and (not $ro) (ne $t.Type "subtask")}}<button type="button" class="link yt-add-btn" data-new="issue" data-parent="{{$t.ID}}" data-project="{{$t.Project}}" data-type="{{if eq $t.Type "epic"}}task{{else}}subtask{{end}}" data-hide="type,project,sprint" data-title="{{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}">+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}</button>{{end}}
     </section>
     {{end}}
 
@@ -169,7 +158,6 @@
       </div>
     </section>
   </div>
-  <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
 </article>
 {{end}}
 
