@@ -27,8 +27,10 @@
     const row = field && fieldRow(field);
     if (row) row.classList.add("saving");
     const sent = body.if_updated_at;
-    const p = TB.api("PATCH", "/api/tasks/" + taskID(), body).then((res) => { rebase(sent, res.updated_at); return res; }).catch((e) => {
-      if (e.status === 409) {
+    const p = TB.ack((x) => TB.api("PATCH", "/api/tasks/" + taskID(), { ...body, ...x })).then((res) => { rebase(sent, res.updated_at); return res; }).catch((e) => {
+      // 409 с warnings — не «поменяли», а предупреждение DoR/DoD: его уже показал диалог.
+      if (row) row.classList.remove("saving");
+      if (e.status === 409 && !(e.data && e.data.warnings)) {
         e.message = T("js.issue.not_saved", e.message);
         TB.refresh();
       }
@@ -739,6 +741,28 @@
       e.preventDefault();
       e.target.form.requestSubmit();
     }
+  });
+
+  // ---------- чеклисты DoR/DoD ----------
+  // Отметка — тот же PATCH с fields.cf_*.check|uncheck, без if_updated_at: сервер сливает отметки
+  // разных пунктов сам. Свёрнутость блока клиентская: перечитывание #main её не теряет.
+  main.addEventListener("change", (e) => {
+    const box = e.target.closest("input[data-cl-item]");
+    if (!box) return;
+    const key = box.closest("[data-checklist]").dataset.checklist;
+    const ops = { check: [], uncheck: [] };
+    ops[box.checked ? "check" : "uncheck"].push(box.dataset.clItem);
+    box.disabled = true;
+    TB.run(TB.api("PATCH", "/api/tasks/" + taskID(), { fields: { [key]: ops }, author: TB.owner }).then((res) => { resync(); return res; }));
+  });
+  TB.hooks.push({
+    save() { return [...main.querySelectorAll("details[data-checklist]")].map((d) => [d.dataset.checklist, d.open]); },
+    restore(st) {
+      for (const [k, open] of st) {
+        const d = main.querySelector('details[data-checklist="' + k + '"]');
+        if (d) d.open = open;
+      }
+    },
   });
 
   window.TBIssue = { resync, patch, upload, pastedName, imagesOf, updatedAt, taskID, closePop, startEdit, rebase };

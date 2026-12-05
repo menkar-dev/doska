@@ -37,6 +37,13 @@
   </form>
 </section>
 
+<section class="set-block" data-checklists>
+  <h2>{{tr "cl.set_title"}}</h2>
+  <p class="hint small">{{tr "cl.set_hint"}}</p>
+  <label>{{tr "cl.project"}} <select data-cl-project aria-label="{{tr "cl.project"}}">{{range .AllProjects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}</select></label>
+  <div class="cl-editors" data-cl-editors></div>
+</section>
+
 <section class="set-block">
   <h2>{{tr "set.workflows"}}</h2>
   <nav class="tabs">

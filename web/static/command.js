@@ -193,7 +193,7 @@
     input.focus();
     input.setSelectionRange(prefill.length, prefill.length);
 
-    d.onFocusIn = (e) => { if (dlg === d && !box.contains(e.target)) input.focus(); };
+    d.onFocusIn = (e) => { if (dlg === d && !box.contains(e.target) && !e.target.closest("#ack-dialog")) input.focus(); };
     document.addEventListener("focusin", d.onFocusIn);
     dim.addEventListener("click", close);
     cancel.addEventListener("click", close);
@@ -240,7 +240,8 @@
   const targetsKey = (d) => idRefs(d).join(",");
 
   function payload(d, cmd, dry, create) {
-    return { ids: idRefs(d), command: cmd, comment: d.cmt.value.trim(), author: TB.owner, dry_run: dry, create_labels: create };
+    // Предпросмотр ничего не пишет, поэтому предупреждения DoR/DoD в нём приняты: спросим при Apply.
+    return { ids: idRefs(d), command: cmd, comment: d.cmt.value.trim(), author: TB.owner, dry_run: dry, create_labels: create, ...(dry ? { ack_warnings: true } : {}) };
   }
 
   function preview(d, ms) {
@@ -448,7 +449,7 @@
     d.input.readOnly = d.cmt.readOnly = true; // пока идёт запись, строка и комментарий не меняются
     paintApply();
     try {
-      const res = await TB.api("POST", "/api/command", payload(d, p.cmd, false, p.create));
+      const res = await TB.ack((x) => TB.api("POST", "/api/command", { ...payload(d, p.cmd, false, p.create), ...x }));
       lsSet(p.cmd);
       for (const c of document.querySelectorAll("#main input.pick:checked")) {
         c.checked = false;
@@ -459,6 +460,12 @@
       TB.refresh();
     } catch (e) {
       if (dlg !== d) return;
+      if (e.cancelled) { // отказ в диалоге DoR/DoD: окно остаётся как было
+        d.busy = false;
+        d.input.readOnly = d.cmt.readOnly = false;
+        paintApply();
+        return;
+      }
       // Между прогоном и записью что-то изменилось: показываем ответ сервера как предпросмотр и ждём решения.
       d.busy = false;
       d.input.readOnly = d.cmt.readOnly = false;
@@ -632,7 +639,7 @@
     };
     root.addEventListener("keydown", (e) => { if (keys(e)) e.stopPropagation(); });
     d.onKey = (e) => {
-      if (d.box.contains(e.target)) return; // внутри окна — как обычно
+      if (d.box.contains(e.target) || e.target.closest("#ack-dialog")) return; // внутри окна или диалога DoR/DoD — как обычно
       if (keys(e)) e.stopImmediatePropagation(); // и capture-слушатели document (undo в app.js)
     };
     document.addEventListener("keydown", d.onKey, true);
