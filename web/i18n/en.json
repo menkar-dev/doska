@@ -1303,5 +1303,7 @@
   "cl.up": "Move up",
   "cl.down": "Move down",
   "cl.make_req": "Make required",
-  "cl.make_opt": "Make optional"
+  "cl.make_opt": "Make optional",
+  "dlg.ok": "OK",
+  "dlg.cancel": "Cancel"
 }

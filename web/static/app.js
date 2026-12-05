@@ -16,6 +16,43 @@
     say.t = setTimeout(() => { toast.className = ""; }, bad ? 6000 : 2500);
   }
 
+  // Общие диалоги на <dialog>: подтверждение и ввод строки вместо нативных окон,
+  // создание сущностей — openDialog. Esc и «Cancel» закрывают без действия.
+  const askDlg = document.querySelector("[data-ask]");
+  function openDialog(dlg, focusSel) {
+    dlg.returnValue = "";
+    if (!dlg.open) dlg.showModal();
+    const f = dlg.querySelector(focusSel || "[autofocus], input:not([type=hidden]):not([disabled]), textarea, select");
+    if (f) { f.focus(); if (f.select && f.tagName !== "SELECT") f.select(); }
+  }
+  // ask — null при отмене, иначе введённая строка (o.field) или true.
+  function ask(text, o) {
+    o = o || {};
+    const d = askDlg, field = d.querySelector("[data-ask-field]"), inp = field.querySelector("input");
+    d.querySelector("[data-ask-text]").textContent = text;
+    field.hidden = !o.field;
+    inp.value = o.value || "";
+    inp.setAttribute("aria-label", text);
+    d.querySelector("[data-ask-ok]").classList.toggle("danger", !!o.danger);
+    d.dataset.askKind = o.field ? "prompt" : "confirm";
+    return new Promise((resolve) => {
+      d.addEventListener("close", () => resolve(d.returnValue === "ok" ? (o.field ? inp.value : true) : null), { once: true });
+      openDialog(d, o.field ? "input" : "[data-ask-ok]");
+    });
+  }
+  const yes = (text, o) => ask(text, o).then((v) => v !== null);
+  const askText = (text, value, o) => ask(text, { ...o, field: true, value });
+  document.addEventListener("click", (e) => {
+    const c = e.target.closest("[data-dialog-close]");
+    if (c) { e.preventDefault(); c.closest("dialog").close(); return; }
+    const op = e.target.closest("[data-dialog-open]");
+    if (op) {
+      e.preventDefault();
+      const d = document.getElementById(op.dataset.dialogOpen);
+      if (d) { if (d.prepare) d.prepare(op); openDialog(d); }
+    }
+  });
+
   async function api(method, url, body) {
     const opt = { method, headers: {} };
     if (body !== undefined) {
@@ -135,10 +172,10 @@
   // withLabels — запись с метками: если среди них есть незаведённые, сервер
   // отвечает 400 с unknown_labels; спрашиваем и повторяем с create_labels.
   function withLabels(send, body) {
-    return send(body).catch((e) => {
+    return send(body).catch(async (e) => {
       const miss = e.data && e.data.unknown_labels;
       if (!miss || !miss.length) throw e;
-      if (!confirm(T("js.app.new_labels", miss.join(", ")))) throw e;
+      if (!await yes(T("js.app.new_labels", miss.join(", ")))) throw e;
       return send(Object.assign({}, body, { create_labels: true }));
     });
   }
@@ -406,7 +443,7 @@
     return d;
   }
   // Правка и удаление комментариев.
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const ed = e.target.closest("button[data-comment-edit]");
     if (ed) {
       e.preventDefault();
@@ -427,7 +464,7 @@
     const ren = e.target.closest("button[data-sprint-rename]");
     if (ren) {
       e.preventDefault();
-      const name = prompt(T("js.app.sprint_name"), ren.dataset.name);
+      const name = await askText(T("js.app.sprint_name"), ren.dataset.name);
       if (name === null || !name.trim() || name.trim() === ren.dataset.name) return;
       run(api("PATCH", "/api/sprints/" + ren.dataset.sprintRename, { name: name.trim(), author: OWNER }), T("js.app.sprint_renamed"));
       return;
@@ -435,7 +472,7 @@
     const purge = e.target.closest("button[data-history-purge]");
     if (purge) {
       e.preventDefault();
-      if (!confirm(T("js.app.purge_confirm"))) return;
+      if (!await yes(T("js.app.purge_confirm"))) return;
       run(api("DELETE", "/api/comments/" + purge.dataset.historyPurge + "/history"), T("js.app.history_erased"));
       return;
     }
@@ -443,7 +480,7 @@
     if (del) {
       e.preventDefault();
       const whose = del.dataset.author === OWNER ? T("js.app.own_comment") : T("js.app.comment_of", del.dataset.author);
-      if (!confirm(T("js.app.delete_confirm", whose))) return;
+      if (!await yes(T("js.app.delete_confirm", whose))) return;
       run(api("DELETE", "/api/comments/" + del.dataset.commentDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.comment_deleted"));
     }
   }, true);
@@ -510,16 +547,16 @@
       refresh();
     }
   });
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-attach-delete]");
     if (!b) return;
     e.preventDefault();
-    if (!confirm(T("js.app.att_delete", b.dataset.name))) return;
+    if (!await yes(T("js.app.att_delete", b.dataset.name))) return;
     run(api("DELETE", "/api/attachments/" + b.dataset.attachDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.att_deleted"));
   }, true);
 
   // Массовая правка полей выбранных: всё или ничего.
-  main.addEventListener("submit", (e) => {
+  main.addEventListener("submit", async (e) => {
     const f = e.target.closest("form[data-bulk-fields]");
     if (!f) return;
     e.preventDefault();
@@ -538,7 +575,7 @@
       what.push(T("js.app." + el.dataset.what, body[el.name] || T("js.app.bf_clear")));
     }
     if (!what.length) { say(T("js.app.fill_one"), true); return; }
-    if (!confirm(T("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
+    if (!await yes(T("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
     run(ack((x) => api("POST", "/api/tasks/bulk", { ...body, ...x })).catch((err) => {
       const fl = err.data && err.data.failures;
       if (fl && fl.length) err.message = T("js.app.nothing_changed") + fl.map((x) => "#" + x.id + ": " + x.error).join("; ");
@@ -558,14 +595,14 @@
     const s = e.target.closest("select[data-filter-pick]");
     if (s && s.value) location.href = "/search?filter=" + encodeURIComponent(s.value);
   });
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-filter-delete]");
     if (!b) return;
     e.preventDefault();
-    if (!confirm(T("js.app.filter_delete", b.dataset.name))) return;
+    if (!await yes(T("js.app.filter_delete", b.dataset.name))) return;
     run(api("DELETE", "/api/filters/" + b.dataset.filterDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.filter_deleted"));
   }, true);
-  main.addEventListener("submit", (e) => {
+  main.addEventListener("submit", async (e) => {
     const f = e.target.closest("form[data-release], form[data-version-edit], form[data-version-create]");
     if (!f) return;
     e.preventDefault();
@@ -573,7 +610,7 @@
     if (f.dataset.release) {
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
-      if (!confirm(T("js.app.release_confirm") + what)) return;
+      if (!await yes(T("js.app.release_confirm") + what)) return;
       run(api("POST", "/api/versions/" + f.dataset.release + "/release", d), T("js.app.released"));
     } else if (f.dataset.versionEdit) {
       run(api("PATCH", "/api/versions/" + f.dataset.versionEdit, d), T("js.app.release_saved"));
@@ -581,7 +618,7 @@
       run(api("POST", "/api/projects/" + encodeURIComponent(f.dataset.versionCreate) + "/versions", d).then((v) => { f.reset(); return v; }), T("js.app.release_created"));
     }
   }, true);
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-unrelease], button[data-version-delete]");
     if (!b) return;
     e.preventDefault();
@@ -590,12 +627,12 @@
       return;
     }
     const n = Number(b.dataset.count || 0);
-    if (!confirm(n ? T("js.app.release_in_use", n) : T("js.app.release_delete"))) return;
+    if (!await yes(n ? T("js.app.release_in_use", n) : T("js.app.release_delete"))) return;
     const q = new URLSearchParams({ confirm: n, author: OWNER });
     run(api("DELETE", "/api/versions/" + b.dataset.versionDelete + "?" + q), T("js.app.release_deleted"));
   }, true);
 
-  main.addEventListener("submit", (e) => {
+  main.addEventListener("submit", async (e) => {
     const f = e.target.closest("form[data-sprint-start], form[data-sprint-complete], form[data-sprint-edit], form[data-sprint-create]");
     if (!f) return;
     e.preventDefault();
@@ -606,7 +643,7 @@
     } else if (f.dataset.sprintComplete) {
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
-      if (!confirm(T("js.app.sprint_complete") + what)) return;
+      if (!await yes(T("js.app.sprint_complete") + what)) return;
       run(api("POST", "/api/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed"));
     } else if (f.dataset.sprintEdit) {
       run(api("PATCH", "/api/sprints/" + f.dataset.sprintEdit, d), T("js.app.sprint_saved"));
@@ -614,11 +651,11 @@
       run(api("POST", "/api/sprints", d).then((s) => { f.reset(); return s; }), T("js.app.sprint_planned"));
     }
   }, true);
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const wl = e.target.closest("button[data-worklog-delete]");
     if (wl) {
       e.preventDefault();
-      if (!confirm(T("js.app.wl_confirm"))) return;
+      if (!await yes(T("js.app.wl_confirm"))) return;
       run(api("DELETE", "/api/worklog/" + wl.dataset.worklogDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.wl_deleted"));
       return;
     }
@@ -630,7 +667,7 @@
       return;
     }
     const n = Number(b.dataset.count || 0);
-    if (!confirm(n ? T("js.app.sprint_in_use", n) : T("js.app.sprint_delete"))) return;
+    if (!await yes(n ? T("js.app.sprint_in_use", n) : T("js.app.sprint_delete"))) return;
     const q = new URLSearchParams({ confirm: n, author: OWNER });
     run(api("DELETE", "/api/sprints/" + b.dataset.sprintDelete + "?" + q), T("js.app.sprint_deleted"));
   }, true);
@@ -709,7 +746,7 @@
         (s.capacity != null ? T("js.app.dry_capacity", s.capacity) : "") + (s.velocity ? T("js.app.dry_velocity", s.velocity) : "") +
         T("js.app.dry_tasks", s.tasks_before, s.tasks_after));
       const what = sprint === "backlog" ? T("js.app.bs_remove_q", ids.length) : T("js.app.bs_add_q", ids.length, sprint);
-      if (!confirm(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
+      if (!await yes(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
       await api("POST", "/api/tasks/bulk", { ...body, ...acked }).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
       say(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", sprint, ids.length));
@@ -986,7 +1023,7 @@
     box.hidden = false;
   }
 
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.setStatus) {
@@ -994,7 +1031,7 @@
       const body = { status: st, author: OWNER };
       const cat = b.dataset.category;
       if (cat === "waiting" || cat === "cancelled") {
-        const why = prompt(cat === "waiting" ? T("js.app.why_waiting", b.textContent.trim()) : T("js.app.why_cancelled"));
+        const why = await askText(cat === "waiting" ? T("js.app.why_waiting", b.textContent.trim()) : T("js.app.why_cancelled"));
         if (why === null) return;
         if (why.trim()) body.comment = why.trim();
       }
@@ -1026,7 +1063,7 @@
 
   // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
   // индикатор и перечитывание, то же правило про несохранённый ввод.
-  window.TB = { api, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
+  window.TB = { yes, askText, openDialog, api, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }
