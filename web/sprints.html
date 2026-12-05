@@ -85,7 +85,7 @@
       <label>{{tr "spr.end"}} <input type="date" name="end_date" value="{{$sp.EndDate}}"></label>
       <label>{{tr "spr.capacity_l"}} <input name="capacity" inputmode="numeric" size="4" value="{{with $sp.Capacity}}{{.}}{{end}}"></label>
       <button>{{tr "spr.save"}}</button>
-      <button type="button" class="danger" data-sprint-delete="{{$sp.ID}}" data-count="{{len .Tasks}}">{{tr "spr.delete"}}</button>
+      <button type="button" class="danger" data-sprint-delete="{{$sp.ID}}" data-count="{{.All}}">{{tr "spr.delete"}}</button>
     </form>
   </details>{{end}}
 </article>
