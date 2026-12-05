@@ -1,7 +1,5 @@
 package main
 
-// Тесты к третьему ревью (Э1): находки Fable по планированию и учёту времени.
-
 import (
 	"context"
 	"encoding/json"
@@ -325,7 +323,7 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 		return sp.Tasks, sp.Points, sp.DonePoints, ids
 	}
 	n0, p0, d0, ids0 := report()
-	// Объём — на момент завершения, вместе с хвостом (BOARD-29): 3+2+8.
+	// Объём — на момент завершения, вместе с хвостом: 3+2+8.
 	if n0 != 2 || p0 != 13 || d0 != 5 || len(ids0) != 2 {
 		t.Fatalf("отчёт при завершении: %d задач, %d/%d SP, %v", n0, d0, p0, ids0)
 	}

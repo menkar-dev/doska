@@ -6,10 +6,8 @@ import (
 	"testing"
 )
 
-// База в UTF-8, а lower()/upper()/ILIKE понимают кириллицу: от этого зависят поиск и JQL по тексту
-// (DOSKA-126). Кластер в compose.yaml и в scripts/pg-test.sh создаётся с одним набором параметров
-// initdb (--encoding=UTF8 --locale-provider=icu --icu-locale=und); тест падает, если кто-то
-// развернул базу с локалью C/POSIX, где регистр кириллицы не меняется.
+// База в UTF-8, а lower()/upper()/ILIKE понимают кириллицу: от этого зависят поиск и JQL по
+// тексту. Тест падает, если базу развернули с локалью C/POSIX.
 func TestPGLocaleFoldsCyrillic(t *testing.T) {
 	raw := pgAdminURL(t)
 	_, admin, err := pgTemplate(raw)

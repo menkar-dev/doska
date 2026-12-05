@@ -2,10 +2,8 @@
 
 package main
 
-// Сверка JQL, текстового поиска и отчётов на двух бэкендах (DOSKA-126): одни данные, одни часы,
-// ответы — ключи задач в порядке выдачи — совпадают. Расхождение пишет оба ответа. Второй тест
-// проверяет, что поиск по подстроке на Postgres ходит в триграммный GIN-индекс, а ulower понижает
-// кириллицу и в базе с локалью C.
+// Сверка JQL, текстового поиска и отчётов на двух бэкендах: одни данные, одни часы,
+// ответы — ключи задач в порядке выдачи — совпадают. Расхождение пишет оба ответа.
 
 import (
 	"context"
@@ -416,11 +414,9 @@ func probeDatabase(t *testing.T, with string) ctypeProbe {
 	return p
 }
 
-// TestPGCyrillicByDatabaseLocale — что даёт локаль базы. ulower обязан понижать кириллицу в любой (миграция
-// №3 подставляет ICU); а вот pg_trgm при LC_CTYPE C не видит букв в многобайтовых символах и триграмм из
-// кириллицы не строит — GIN-индекс для русского текста в такой базе бесполезен (ответ при этом верный:
-// условие перепроверяется по строке). Поэтому для эксплуатации нужна UTF-8 ctype (compose.yaml, README), а
-// OpenPG предупреждает в лог (pgTextCheck).
+// TestPGCyrillicByDatabaseLocale — что даёт локаль базы: ulower понижает кириллицу в любой, а
+// pg_trgm при LC_CTYPE C триграмм из кириллицы не строит (GIN бесполезен, ответ верный).
+// Поэтому нужна UTF-8 ctype, а OpenPG предупреждает в лог (pgTextCheck).
 func TestPGCyrillicByDatabaseLocale(t *testing.T) {
 	// Как кластер в compose.yaml / pg-test.sh: UTF-8, провайдер ICU, ctype контейнера.
 	good := probeDatabase(t, `LOCALE_PROVIDER icu ICU_LOCALE 'und'`)
@@ -446,9 +442,8 @@ func TestPGCyrillicByDatabaseLocale(t *testing.T) {
 	}
 }
 
-// TestPGMigrateAsDatabaseOwner — миграции (в том числе CREATE EXTENSION pg_trgm) проходят под ролью-владельцем
-// базы без суперпользователя: pg_trgm «доверенное» расширение. Нужны только LOGIN и CREATEROLE (базовая схема
-// заводит роль приложения).
+// TestPGMigrateAsDatabaseOwner — миграции (в том числе CREATE EXTENSION pg_trgm) проходят под
+// ролью-владельцем базы без суперпользователя; нужны только LOGIN и CREATEROLE.
 func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 	raw := pgAdminURL(t)
 	_, admin, err := pgTemplate(raw)
@@ -479,7 +474,7 @@ func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 	}
 }
 
-// DOSKA-154: условия dor/dod на двух бэкендах — ключи в порядке выдачи совпадают.
+// условия dor/dod на двух бэкендах — ключи в порядке выдачи совпадают.
 func TestJQLChecklistParity(t *testing.T) {
 	lite, pg := parityStores(t, func(t *testing.T, s *Store) { seedChecklistJQL(t, s) })
 	for _, c := range checklistJQLCases {

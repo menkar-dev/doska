@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// DOSKA-139: sort=score в SQL и scoreOf в Go — одна формула. Порядок списка
-// не возрастает по scoreOf (равные после округления — вперемешку), задачи без
-// ценности или оценки идут в конце.
+// sort=score в SQL и scoreOf в Go — одна формула. Порядок списка не возрастает по
+// scoreOf (равные после округления — вперемешку), задачи без ценности или оценки
+// идут в конце.
 func TestScoreOrderMatchesScoreOf(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -76,7 +76,7 @@ func TestScoreOrderMatchesScoreOf(t *testing.T) {
 	}
 }
 
-// DOSKA-139: ключ удалённого статуса Blocked записан один раз — константой
+// ключ удалённого статуса Blocked записан один раз — константой
 // legacyBlockedKey; в прочих несистемных .go его нет ни в сравнениях, ни в SQL.
 func TestLegacyBlockedKeyDefinedOnce(t *testing.T) {
 	files, _ := filepath.Glob("*.go")

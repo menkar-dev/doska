@@ -206,7 +206,7 @@ func TestMigration17EntryHistory(t *testing.T) {
 	}
 }
 
-// DOSKA-35: пустой и пробельный комментарий — 400 с понятным английским текстом и по REST, и по MCP.
+// пустой и пробельный комментарий — 400 с понятным английским текстом и по REST, и по MCP.
 func TestEmptyCommentRefusedDOSKA35(t *testing.T) {
 	srv := newTestServer(t)
 	var tk Task

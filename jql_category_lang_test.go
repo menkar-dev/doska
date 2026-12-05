@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-// DOSKA-84, ревью: подпись категории принимается на любом языке каталога, а не только на текущем.
+// Подпись категории принимается на любом языке каталога, а не только на текущем.
 func TestJQLCategoryAcceptsLabelInAnyLanguage(t *testing.T) {
 	s := newTestStore(t)
 	for _, l := range langs {

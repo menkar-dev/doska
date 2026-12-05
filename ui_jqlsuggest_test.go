@@ -8,10 +8,7 @@ import (
 	"time"
 )
 
-// DOSKA-68 (Y2): подсказка JQL — combobox над строкой запроса. Две проверки из карточки:
-// jql_suggest_status_values — значения статуса из процесса с категорией и числом, последним
-// пунктом «category = active»; jql_suggest_keyboard — Tab, Enter, Esc, Ctrl+Space, стрелки,
-// задержка запросов и ошибка разбора.
+// (Y2): подсказка JQL — combobox над строкой запроса.
 
 func (u *U) jqlSeed() {
 	wf := u.ytWorkflow()
@@ -216,8 +213,8 @@ func (u *U) jqlOpen(prefix string) {
 	}
 }
 
-// Набрали букву и сразу Tab, пока ответ на новую строку не пришёл: вставка по старому списку
-// превратила бы «stat» в «status t». Вместо этого — свежий запрос, вставка уже по нему.
+// Набрали букву и сразу Tab, пока ответ на новую строку не пришёл: вставка по
+// старому списку превратила бы «stat» в «status t».
 func TestBrowserJqlSuggestStaleAccept(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()

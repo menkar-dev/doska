@@ -2,7 +2,7 @@
 
 package main
 
-// Общее для UI-тестов доски в духе YouTrack (DOSKA-62…65); сами тесты — ui_board62_test.go … ui_board65_test.go.
+// Общее для UI-тестов доски в духе YouTrack; сами тесты — ui_board62_test.go … ui_board65_test.go.
 
 import "fmt"
 
@@ -26,4 +26,3 @@ func (u *U) clickJS(sel string) {
 		u.Fatalf("нет элемента %s", sel)
 	}
 }
-

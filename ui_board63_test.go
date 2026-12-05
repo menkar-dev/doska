@@ -4,7 +4,7 @@ package main
 
 import "testing"
 
-// DOSKA-63: «n / лимит» в заголовке, превышение — рамкой и числом, у колонки
+// «n / лимит» в заголовке, превышение — рамкой и числом, у колонки
 // без лимита просто «n».
 func TestBrowserBoardWIPOverDOSKA63(t *testing.T) {
 	uiTest(t, func(u *U) {

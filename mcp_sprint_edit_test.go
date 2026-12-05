@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// DOSKA-30: update_sprint и delete_sprint в MCP — те же правила, что у REST/UI.
+// update_sprint и delete_sprint в MCP — те же правила, что у REST/UI.
 func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 	st, err := openMem(t, 7*24*time.Hour)
 	if err != nil {

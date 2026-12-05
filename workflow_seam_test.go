@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// DOSKA-140: шов начального статуса и статусов входа/выхода из спринта.
+// шов начального статуса и статусов входа/выхода из спринта.
 
 func seamFlow(trans []Transition, sts ...WStatus) *Workflow {
 	return &Workflow{Statuses: sts, Transitions: trans}
