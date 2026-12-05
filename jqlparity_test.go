@@ -478,3 +478,14 @@ func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 		t.Fatal("роль оказалась суперпользователем: тест ничего не доказывает")
 	}
 }
+
+// DOSKA-154: условия dor/dod на двух бэкендах — ключи в порядке выдачи совпадают.
+func TestJQLChecklistParity(t *testing.T) {
+	lite, pg := parityStores(t, func(t *testing.T, s *Store) { seedChecklistJQL(t, s) })
+	for _, c := range checklistJQLCases {
+		q := c.jql + " ORDER BY key"
+		if a, b := keysOf(t, lite, q), keysOf(t, pg, q); a != b || strings.HasPrefix(a, "ОШИБКА") {
+			t.Errorf("%s: sqlite %q, postgres %q", c.jql, a, b)
+		}
+	}
+}
