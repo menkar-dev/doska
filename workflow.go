@@ -179,6 +179,7 @@ func (w *Workflow) InitialStatuses() []WStatus {
 // спринт (F3): первый active со Queue (To Do), куда процесс пускает из from.
 // Только очередь: работу правило не начинает. "" — такого статуса нет,
 // статус остаётся как есть.
+// Годится ли from (задача в бэклоге) — проверяет вызывающий.
 func (w *Workflow) SprintEnterStatus(from string) string {
 	for _, st := range w.Statuses {
 		if st.Category == "active" && st.Queue && w.CanMove(from, st.Key) {
@@ -192,6 +193,7 @@ func (w *Workflow) SprintEnterStatus(from string) string {
 // (F3): первый backlog, куда процесс пускает из from. Если прямого пути нет,
 // hint — статус, из которого путь в бэклог есть («move it to X first»;
 // сначала категории active, затем waiting); и ключ, и hint пусты — пути нет совсем.
+// Годится ли from (задача не в бэклоге) — проверяет вызывающий.
 func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {
 	for _, st := range w.Statuses {
 		if st.Category == "backlog" && w.CanMove(from, st.Key) {
