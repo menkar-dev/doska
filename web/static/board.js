@@ -16,7 +16,6 @@
   const list = (k) => { try { const v = JSON.parse(LS.get(k, "[]")); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
   const wrap = () => main.querySelector("[data-board]");
   const board = () => main.querySelector(".board");
-  const phone = () => matchMedia("(max-width: 640px)").matches;
   const params = () => new URLSearchParams(location.search);
 
   // ---------- дорожки и размер: параметр адреса, иначе кука ----------
@@ -61,11 +60,7 @@
     if (!b) return;
     const off = new Set(list("cols"));
     const heads = [...b.querySelectorAll(".colh")];
-    // Панель бэклога — та же шапка .colh под ключом «panel:backlog» в том же списке.
-    const panel = main.querySelector("[data-backlog-panel]");
-    const ph = panel && panel.querySelector(".colh");
-    if (panel) panel.classList.toggle("collapsed", off.has("panel:backlog"));
-    for (const h of ph ? [...heads, ph] : heads) {
+    for (const h of heads) {
       const c = off.has(h.dataset.col);
       h.classList.toggle("collapsed", c);
       const t = h.querySelector(".cc");
@@ -90,31 +85,14 @@
     }
     for (const c of main.querySelectorAll(".col[data-lane]")) c.classList.toggle("lane-off", c.dataset.lane !== "" && off.has(laneKey(c.dataset.lane)));
   }
-  function applyBacklog() {
-    const w = wrap();
-    if (!w) return;
-    const def = phone() ? "0" : "1";
-    const on = LS.get("backlog", def) === "1";
-    w.classList.toggle("nobacklog", !on);
-    const b = main.querySelector("[data-backlog-toggle]");
-    if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); }
-  }
   function apply() {
     const p = params();
     setSize(p.get("size") || LS.get("size", "m"), false);
     applyCols();
     applyLanes();
-    applyBacklog();
     syncBar();
   }
-  TB.hooks.push({
-    save() { const a = main.querySelector("[data-backlog-panel]"); return { aside: a ? a.scrollTop : 0 }; },
-    restore(k) {
-      apply();
-      const a = main.querySelector("[data-backlog-panel]");
-      if (a && k && k.aside) a.scrollTop = k.aside;
-    },
-  });
+  TB.hooks.push({ save() {}, restore() { apply(); } });
 
   // ---------- переключатели ----------
   function toggleIn(key, v) {
@@ -137,18 +115,9 @@
     }
     const ln = e.target.closest("button[data-lane-toggle]");
     if (ln) { toggleIn("lanes-off", laneKey(ln.dataset.laneToggle)); applyLanes(); return; }
-    if (e.target.closest("[data-backlog-toggle]")) { toggleBacklog(); return; }
     const add = e.target.closest("button[data-add-card]");
     if (add) { addCard(add); return; }
-    const bl = e.target.closest("button[data-backlog-add]");
-    if (bl) { backlogAdd(bl.dataset.backlogAdd, null, bl); return; }
   });
-  function toggleBacklog() {
-    const w = wrap();
-    if (!w) return;
-    LS.set("backlog", w.classList.contains("nobacklog") ? "1" : "0");
-    applyBacklog();
-  }
 
   // «+ Add card»: форма «+ New issue» раскрывается с родителем-эпиком (или
   // исполнителем дорожки) и проектом эпика.
@@ -206,7 +175,6 @@
   const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   document.addEventListener("keydown", (e) => {
     if (!wrap()) return;
-    if (e.ctrlKey && e.shiftKey && e.code === "Backspace") { e.preventDefault(); toggleBacklog(); return; }
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyM" && picked().length) { e.preventDefault(); assignToMe(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape" && picked().length && !document.querySelector("#keys-help")) { clearSel(); return; }
@@ -216,71 +184,6 @@
       if (cur) { e.preventDefault(); cur.checked = !cur.checked; syncBar(); }
     }
   });
-
-  // ---------- панель бэклога: строка → колонка ----------
-  // Строка на колонку кладёт задачу в спринт доски (Backlog → To Do одним
-  // шагом, правило сервера), а если колонка не To Do — переводит дальше
-  // обычным переходом. Отказ сервера показывается как есть.
-  let drag = null;
-  const sprintID = () => (wrap() || {}).dataset ? wrap().dataset.sprintId : "";
-  main.addEventListener("dragstart", (e) => {
-    const row = e.target.closest(".yt-bl-row");
-    if (!row) return;
-    drag = row;
-    for (const c of main.querySelectorAll(".col[data-drop-status]:not(.collapsed)")) c.classList.add("can-drop");
-  });
-  main.addEventListener("dragend", () => {
-    drag = null;
-    for (const c of main.querySelectorAll(".can-drop, .drop-col")) c.classList.remove("can-drop", "drop-col");
-  });
-  main.addEventListener("dragover", (e) => {
-    if (!drag) return;
-    const col = e.target.closest(".col[data-drop-status]");
-    if (!col || col.classList.contains("collapsed")) return;
-    e.preventDefault();
-    for (const x of main.querySelectorAll(".drop-col")) if (x !== col) x.classList.remove("drop-col");
-    col.classList.add("drop-col");
-  });
-  main.addEventListener("drop", (e) => {
-    if (!drag) return;
-    const col = e.target.closest(".col[data-drop-status]");
-    if (!col) return;
-    e.preventDefault();
-    const id = drag.dataset.id;
-    drag = null;
-    backlogAdd(id, col.dataset.dropStatus, null);
-  });
-  async function backlogAdd(id, status, el) {
-    const sid = sprintID();
-    const row = main.querySelector('.yt-bl-row[data-id="' + id + '"]');
-    const handle = row ? row.dataset.handle : "#" + id;
-    if (!sid) { TB.say(T("js.board.pick_sprint"), true); return; }
-    const name = wrap().dataset.sprintName;
-    try {
-      await TB.api("POST", "/api/sprints/" + sid + "/plan", { add: [Number(id)], author: TB.owner }).catch((e) => {
-        const f = e.data && e.data.failures;
-        if (f && f.length) e.message = handle + ": " + f.map((x) => x.error).join("; ");
-        throw e;
-      });
-    } catch (e) {
-      TB.say(e.message, true);
-      return;
-    }
-    if (status) {
-      const t = await TB.api("GET", "/api/tasks/" + id);
-      if (t.status !== status) {
-        try {
-          await TB.api("PATCH", "/api/tasks/" + id, { status, author: TB.owner });
-        } catch (e) {
-          await TB.refresh();
-          TB.say(T("js.board.cannot_col", handle, name, t.status_label, e.message), true);
-          return;
-        }
-      }
-    }
-    await TB.refresh();
-    TB.say(T("js.board.added", handle, name));
-  }
 
   apply();
 })();
