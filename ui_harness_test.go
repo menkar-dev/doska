@@ -167,7 +167,7 @@ func newU(t *testing.T, b *browser) *U {
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacyStandardWorkflow(t, st)
+	freeStandardWorkflow(t, st)
 	if st.Files, err = NewFiles(filepath.Join(dir, "attachments"), 10<<20, 24*time.Hour); err != nil {
 		st.Close()
 		t.Fatal(err)
