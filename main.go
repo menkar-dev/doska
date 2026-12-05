@@ -199,8 +199,8 @@ func main() {
 		log.Fatalf("база %s: %v", dbDesc, err)
 	}
 	defer st.Close()
-	if err := st.SeedTrackerChecklists(context.Background()); err != nil {
-		log.Printf("шаблон DoR/DoD для TRACKER не положен: %v", err)
+	if err := st.DropChecklistTemplates(context.Background()); err != nil {
+		log.Printf("шаблоны DoR/DoD прежней модели не сняты: %v", err)
 	}
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
 	attachMB, err := strconv.Atoi(env("ATTACH_MAX_MB", "10"))

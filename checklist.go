@@ -1,15 +1,16 @@
 package main
 
-// Чеклисты DoR/DoD (DOSKA-153, часть 1 из DOSKA-89): два поля типа checklist в таблице fields.
-// Шаблон, переключатель и режим лежат в fields.config по проектам, галочки — в tasks.custom.
+// Чеклисты DoR/DoD: два поля типа checklist в таблице fields. Проект только включает список и задаёт
+// режим (fields.config по проектам); пункты пишутся в каждой задаче свои — tasks.custom[поле] = [пункты].
 // Проверки переходов по режиму списка — в rules.go.
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 )
@@ -20,24 +21,12 @@ const (
 
 	checklistMaxItems = 30
 	checklistMaxText  = 200
-	checklistMaxID    = 64
 )
-
-// id пункта — постоянный ключ в tasks.custom, поэтому узкий алфавит.
-var reChecklistID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-
-// ChecklistItem — пункт шаблона.
-type ChecklistItem struct {
-	ID       string `json:"id"`
-	Text     string `json:"text"`
-	Required bool   `json:"required"`
-}
 
 // ChecklistCfg — настройка списка в проекте. Проект без записи — выключен, режим none.
 type ChecklistCfg struct {
-	Enabled bool            `json:"enabled"`
-	Mode    string          `json:"mode"` // none | warn | block
-	Items   []ChecklistItem `json:"items"`
+	Enabled bool   `json:"enabled"`
+	Mode    string `json:"mode"` // none | warn | block
 }
 
 // ChecklistView — настройка вместе с именем поля, как её отдают GET и MCP.
@@ -46,7 +35,7 @@ type ChecklistView struct {
 	ChecklistCfg
 }
 
-// ChecklistItemState — пункт на карточке: текст берётся из шаблона, отметка — из задачи.
+// ChecklistItemState — пункт списка задачи, так же он и хранится в tasks.custom.
 type ChecklistItemState struct {
 	ID       string `json:"id"`
 	Text     string `json:"text"`
@@ -68,16 +57,32 @@ type ChecklistBlock struct {
 	Progress ChecklistProgress    `json:"progress"`
 }
 
-// ChecklistOps — правка отметок одного поля: PATCH /api/tasks/{id} {"fields": {"cf_dod": {...}}}.
+// ChecklistOps — правка списка задачи: PATCH /api/tasks/{id} {"fields": {"cf_dod": {...}}}.
+// Порядок применения: add, edit, check, uncheck, move, remove.
 type ChecklistOps struct {
-	Check   []string `json:"check"`
-	Uncheck []string `json:"uncheck"`
+	Add     []ChecklistNew  `json:"add,omitempty"`
+	Edit    []ChecklistEdit `json:"edit,omitempty"`
+	Remove  []string        `json:"remove,omitempty"`
+	Move    []ChecklistMove `json:"move,omitempty"`
+	Check   []string        `json:"check,omitempty"`
+	Uncheck []string        `json:"uncheck,omitempty"`
 }
 
-type tick struct {
-	Done bool   `json:"done"`
-	By   string `json:"by"`
-	At   string `json:"at"`
+type ChecklistNew struct {
+	Text     string `json:"text"`
+	Required bool   `json:"required,omitempty"`
+}
+
+type ChecklistEdit struct {
+	ID       string  `json:"id"`
+	Text     *string `json:"text,omitempty"`
+	Required *bool   `json:"required,omitempty"`
+}
+
+// ChecklistMove — новая позиция пункта, с нуля.
+type ChecklistMove struct {
+	ID string `json:"id"`
+	To int    `json:"to"`
 }
 
 type checklistField struct {
@@ -85,6 +90,7 @@ type checklistField struct {
 	rest      map[string]json.RawMessage // всё в config, кроме projects
 	projects  map[string]ChecklistCfg
 	raw       map[string]json.RawMessage // записи проектов как лежат: незнакомые ключи не теряем
+	stale     bool                       // в config остался шаблон пунктов прежней модели
 }
 
 func loadChecklistFields(q querier) (map[string]*checklistField, error) {
@@ -110,6 +116,16 @@ func loadChecklistFields(q querier) (map[string]*checklistField, error) {
 			if err := json.Unmarshal(raw, &f.raw); err != nil {
 				return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
 			}
+			for p, r := range f.raw {
+				var e map[string]json.RawMessage
+				if json.Unmarshal(r, &e) == nil {
+					if _, ok := e["items"]; ok {
+						delete(e, "items")
+						f.raw[p], _ = json.Marshal(e)
+						f.stale = true
+					}
+				}
+			}
 			delete(f.rest, "projects")
 		}
 		if f.raw == nil {
@@ -122,14 +138,8 @@ func loadChecklistFields(q querier) (map[string]*checklistField, error) {
 
 func (f *checklistField) cfg(project string) ChecklistCfg {
 	c, ok := f.projects[project]
-	if !ok {
-		return ChecklistCfg{Mode: "none", Items: []ChecklistItem{}}
-	}
-	if c.Mode == "" {
+	if !ok || c.Mode == "" {
 		c.Mode = "none"
-	}
-	if c.Items == nil {
-		c.Items = []ChecklistItem{}
 	}
 	return c
 }
@@ -141,7 +151,7 @@ func (f *checklistField) set(project string, c ChecklistCfg) error {
 			return err
 		}
 	}
-	for k, v := range map[string]any{"enabled": c.Enabled, "mode": c.Mode, "items": c.Items} {
+	for k, v := range map[string]any{"enabled": c.Enabled, "mode": c.Mode} {
 		b, err := json.Marshal(v)
 		if err != nil {
 			return err
@@ -216,33 +226,6 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 	if c.Mode != "none" && c.Mode != "warn" && c.Mode != "block" {
 		return invalid("%s: mode %q — expected none, warn or block", key, c.Mode)
 	}
-	if c.Items == nil {
-		c.Items = []ChecklistItem{}
-	}
-	if len(c.Items) > checklistMaxItems {
-		return invalid("%s: %d items, at most %d allowed", key, len(c.Items), checklistMaxItems)
-	}
-	if c.Enabled && len(c.Items) == 0 {
-		return invalid("%s: enabled with no items — add at least one item or leave it off", key)
-	}
-	seen := map[string]bool{}
-	for i := range c.Items {
-		it := &c.Items[i]
-		it.ID, it.Text = strings.TrimSpace(it.ID), strings.TrimSpace(it.Text)
-		switch {
-		case it.ID == "":
-			return invalid("%s: item %d has an empty id", key, i+1)
-		case !reChecklistID.MatchString(it.ID):
-			return invalid("%s: item id %q — lowercase Latin letters, digits, - _; up to 64 characters, starts with a letter or digit", key, it.ID)
-		case seen[it.ID]:
-			return invalid("%s: duplicate item id %q", key, it.ID)
-		case it.Text == "":
-			return invalid("%s: item %q has an empty text", key, it.ID)
-		case len([]rune(it.Text)) > checklistMaxText:
-			return invalid("%s: item %q text is longer than %d characters", key, it.ID, checklistMaxText)
-		}
-		seen[it.ID] = true
-	}
 	return nil
 }
 
@@ -278,7 +261,7 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 			if err := f.save(tx); err != nil {
 				return err
 			}
-			if err := s.audit(tx, author, "checklist "+k, fmt.Sprintf("project %s: enabled=%v, mode=%s, %d items", project, c.Enabled, c.Mode, len(c.Items))); err != nil {
+			if err := s.audit(tx, author, "checklist "+k, fmt.Sprintf("project %s: enabled=%v, mode=%s", project, c.Enabled, c.Mode)); err != nil {
 				return err
 			}
 		}
@@ -299,14 +282,17 @@ func parseCustom(raw string) (map[string]json.RawMessage, error) {
 	return m, nil
 }
 
-func ticksOf(custom map[string]json.RawMessage, key string) (map[string]tick, error) {
-	m := map[string]tick{}
-	if raw, ok := custom[key]; ok {
-		if err := json.Unmarshal(raw, &m); err != nil {
-			return nil, fmt.Errorf("tasks.custom.%s: %w", key, err)
-		}
+// itemsOf — пункты списка задачи. Прежний формат (объект отметок по шаблону) читается как пустой список.
+func itemsOf(custom map[string]json.RawMessage, key string) ([]ChecklistItemState, error) {
+	raw, ok := custom[key]
+	if !ok || !strings.HasPrefix(strings.TrimSpace(string(raw)), "[") {
+		return []ChecklistItemState{}, nil
 	}
-	return m, nil
+	var items []ChecklistItemState
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, fmt.Errorf("tasks.custom.%s: %w", key, err)
+	}
+	return items, nil
 }
 
 // decorateChecklists добавляет в JSON задач блоки fields.cf_* — только для списков, включённых
@@ -328,8 +314,7 @@ func (s *Store) decorateChecklists(tasks []*Task) error {
 	for _, t := range tasks {
 		var custom map[string]json.RawMessage
 		for _, k := range sortedKeys(fs) {
-			c := fs[k].cfg(t.Project)
-			if !c.Enabled {
+			if !fs[k].cfg(t.Project).Enabled {
 				continue
 			}
 			if custom == nil {
@@ -337,26 +322,24 @@ func (s *Store) decorateChecklists(tasks []*Task) error {
 					return err
 				}
 			}
-			ticks, err := ticksOf(custom, k)
+			items, err := itemsOf(custom, k)
 			if err != nil {
 				return err
 			}
 			if t.Fields == nil {
 				t.Fields = map[string]*ChecklistBlock{}
 			}
-			t.Fields[k] = checklistBlock(c, ticks)
+			t.Fields[k] = checklistBlock(items)
 		}
 	}
 	return nil
 }
 
-func checklistBlock(c ChecklistCfg, ticks map[string]tick) *ChecklistBlock {
-	b := &ChecklistBlock{Items: make([]ChecklistItemState, 0, len(c.Items))}
-	for _, it := range c.Items {
-		tk := ticks[it.ID]
-		b.Items = append(b.Items, ChecklistItemState{ID: it.ID, Text: it.Text, Required: it.Required, Done: tk.Done, By: tk.By, At: tk.At})
+func checklistBlock(items []ChecklistItemState) *ChecklistBlock {
+	b := &ChecklistBlock{Items: items}
+	for _, it := range items {
 		b.Progress.Total++
-		if tk.Done {
+		if it.Done {
 			b.Progress.Done++
 		} else if it.Required {
 			b.Progress.RequiredLeft++
@@ -365,9 +348,25 @@ func checklistBlock(c ChecklistCfg, ticks map[string]tick) *ChecklistBlock {
 	return b
 }
 
-// applyChecks применяет отметки к tasks.custom и возвращает новое значение и события журнала
-// (по одному на отметку). Вызывается внутри updateTx: чтение и запись одной транзакцией
-// под мьютексом записи, поэтому две отметки разных пунктов не затирают друг друга.
+func newItemID() string {
+	b := make([]byte, 4)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func checkItemText(k, text string) (string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "", invalid("%s: empty item text", k)
+	}
+	if len([]rune(text)) > checklistMaxText {
+		return "", invalid("%s: item text is longer than %d characters", k, checklistMaxText)
+	}
+	return text, nil
+}
+
+// applyChecks применяет правки списков к tasks.custom и возвращает новое значение и события журнала.
+// Вызывается внутри updateTx: чтение и запись одной транзакцией под мьютексом записи.
 func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []string, error) {
 	custom, err := parseCustom(customRaw)
 	if err != nil {
@@ -383,28 +382,56 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 		if f == nil {
 			return "", nil, invalid("unknown checklist field %q (have %s)", k, strings.Join(sortedKeys(fs), ", "))
 		}
-		c := f.cfg(project)
-		if !c.Enabled {
+		if !f.cfg(project).Enabled {
 			return "", nil, invalid("checklist %s is off in project %q", k, project)
 		}
-		texts := map[string]string{}
-		for _, it := range c.Items {
-			texts[it.ID] = it.Text
-		}
-		ticks, err := ticksOf(custom, k)
+		items, err := itemsOf(custom, k)
 		if err != nil {
 			return "", nil, err
+		}
+		find := func(id string) (int, error) {
+			for i := range items {
+				if items[i].ID == id {
+					return i, nil
+				}
+			}
+			return -1, invalid("%s: no item with id %q in this issue", k, id)
+		}
+		for _, a := range op.Add {
+			text, err := checkItemText(k, a.Text)
+			if err != nil {
+				return "", nil, err
+			}
+			items = append(items, ChecklistItemState{ID: newItemID(), Text: text, Required: a.Required})
+			events = append(events, fmt.Sprintf("%s: + %s", f.name, text))
+		}
+		for _, e := range op.Edit {
+			i, err := find(e.ID)
+			if err != nil {
+				return "", nil, err
+			}
+			if e.Text != nil {
+				text, err := checkItemText(k, *e.Text)
+				if err != nil {
+					return "", nil, err
+				}
+				if text != items[i].Text {
+					events = append(events, fmt.Sprintf("%s: %s → %s", f.name, items[i].Text, text))
+					items[i].Text = text
+				}
+			}
+			if e.Required != nil && *e.Required != items[i].Required {
+				items[i].Required = *e.Required
+				mark := "optional"
+				if *e.Required {
+					mark = "required"
+				}
+				events = append(events, fmt.Sprintf("%s: %s — %s", f.name, items[i].Text, mark))
+			}
 		}
 		both := map[string]bool{}
 		for _, id := range op.Check {
 			both[id] = true
-		}
-		for _, list := range [][]string{op.Check, op.Uncheck} {
-			for _, id := range list {
-				if _, ok := texts[id]; !ok {
-					return "", nil, invalid("%s: no item with id %q in the template of project %q", k, id, project)
-				}
-			}
 		}
 		for _, id := range op.Uncheck {
 			if both[id] {
@@ -412,24 +439,54 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 			}
 		}
 		for _, id := range op.Check {
-			if ticks[id].Done {
-				continue
+			i, err := find(id)
+			if err != nil {
+				return "", nil, err
 			}
-			ticks[id] = tick{Done: true, By: author, At: at}
-			events = append(events, fmt.Sprintf("%s: ☑ %s", f.name, texts[id]))
+			if !items[i].Done {
+				items[i].Done, items[i].By, items[i].At = true, author, at
+				events = append(events, fmt.Sprintf("%s: ☑ %s", f.name, items[i].Text))
+			}
 		}
 		for _, id := range op.Uncheck {
-			if !ticks[id].Done {
-				continue
+			i, err := find(id)
+			if err != nil {
+				return "", nil, err
 			}
-			delete(ticks, id)
-			events = append(events, fmt.Sprintf("%s: ☐ %s", f.name, texts[id]))
+			if items[i].Done {
+				items[i].Done, items[i].By, items[i].At = false, "", ""
+				events = append(events, fmt.Sprintf("%s: ☐ %s", f.name, items[i].Text))
+			}
 		}
-		if len(ticks) == 0 {
+		for _, id := range op.Remove {
+			i, err := find(id)
+			if err != nil {
+				return "", nil, err
+			}
+			events = append(events, fmt.Sprintf("%s: − %s", f.name, items[i].Text))
+			items = append(items[:i], items[i+1:]...)
+		}
+		for _, m := range op.Move {
+			i, err := find(m.ID)
+			if err != nil {
+				return "", nil, err
+			}
+			to := min(max(m.To, 0), len(items)-1)
+			it := items[i]
+			items = append(items[:i], items[i+1:]...)
+			items = append(items[:to], append([]ChecklistItemState{it}, items[to:]...)...)
+			if to != i {
+				events = append(events, fmt.Sprintf("%s: ↕ %s", f.name, it.Text))
+			}
+		}
+		if len(items) > checklistMaxItems {
+			return "", nil, invalid("%s: %d items, at most %d allowed", k, len(items), checklistMaxItems)
+		}
+		if len(items) == 0 {
 			delete(custom, k)
 			continue
 		}
-		raw, err := json.Marshal(ticks)
+		raw, err := json.Marshal(items)
 		if err != nil {
 			return "", nil, err
 		}
@@ -458,49 +515,21 @@ func dropChecklistProject(tx *sql.Tx, project string) error {
 	return nil
 }
 
-// Шаблон TRACKER из docs/dev-process-v1.md §3–4. Посев выключен и в режиме none: включает владелец.
-var trackerSeed = map[string][]ChecklistItem{
-	fieldDoR: {
-		{ID: "ac-checkable", Text: "Acceptance criteria are checkable items", Required: true},
-		{ID: "platform-epic-sp", Text: "Platform label, epic and estimate in SP are set", Required: true},
-		{ID: "spec-link", Text: "Spec link, or «no spec impact» stated"},
-		{ID: "blocked-by", Text: "Dependencies are linked as blocked_by"},
-		{ID: "owner-decisions", Text: "Owner decisions needed are received"},
-		{ID: "test-plan", Text: "Test plan line: which tests and where"},
-	},
-	fieldDoD: {
-		{ID: "review-clean", Text: "Review passed: the last report has no BLOCKER or SHOULD-FIX", Required: true},
-		{ID: "tests-green", Text: "Tests are green, with numbers from the XML", Required: true},
-		{ID: "autotests-added", Text: "Autotests for the new behaviour are added"},
-		{ID: "docs-updated", Text: "Spec and docs are updated in the same task"},
-		{ID: "merged-deployed", Text: "Merged by the lead; deployed if the deploy is part of the task"},
-		{ID: "device-check-split", Text: "Real-device check is split out into its own card"},
-		{ID: "card-evidence", Text: "Card has commits, version and test numbers"},
-	},
-}
-
-// SeedTrackerChecklists кладёт шаблон в проект TRACKER, если такой проект есть, а настройки списка в
-// нём ещё нет. Повторный вызов и правки владельца не затрагивает.
-func (s *Store) SeedTrackerChecklists(ctx context.Context) error {
-	const project = "tracker"
-	if projectExists(s.db, project) != nil {
-		return nil
-	}
-	fs, err := loadChecklistFields(s.db)
-	if err != nil {
-		return err
-	}
-	in := map[string]ChecklistCfg{}
-	for k, items := range trackerSeed {
-		if f := fs[k]; f != nil {
-			if _, ok := f.raw[project]; !ok {
-				in[k] = ChecklistCfg{Mode: "none", Items: items}
+// DropChecklistTemplates убирает из настроек проектов шаблоны пунктов прежней модели (они лежали
+// там до 05.12, в том числе посев TRACKER). Повторный вызов ничего не меняет.
+func (s *Store) DropChecklistTemplates(ctx context.Context) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		fs, err := loadChecklistFields(tx)
+		if err != nil {
+			return err
+		}
+		for _, f := range fs {
+			if f.stale {
+				if err := f.save(tx); err != nil {
+					return err
+				}
 			}
 		}
-	}
-	if len(in) == 0 {
 		return nil
-	}
-	_, err = s.SetChecklists(ctx, project, in, "doska")
-	return err
+	})
 }
