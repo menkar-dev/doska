@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -20,7 +21,7 @@ type boardCfg struct {
 func loadBoardSettings(q querier) (map[string]bool, error) {
 	var cfg string
 	err := q.QueryRow(`SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&cfg)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return map[string]bool{}, nil
 	}
 	if err != nil {
@@ -116,4 +117,37 @@ func (s *Store) SetBoardSettings(ctx context.Context, project string, c boardCfg
 		return s.audit(tx, author, "board settings", fmt.Sprintf("project %s: show_backlog=%v", project, c.ShowBacklog))
 	})
 	return c, err
+}
+
+// dropBoardSettings убирает настройку удалённого проекта: новый проект с тем же ключом стартует с панелью.
+func dropBoardSettings(tx *sql.Tx, project string) error {
+	var raw string
+	err := tx.QueryRow(`SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return err
+	}
+	projects := map[string]json.RawMessage{}
+	if p, ok := m["projects"]; ok {
+		if err := json.Unmarshal(p, &projects); err != nil {
+			return err
+		}
+	}
+	if _, ok := projects[project]; !ok {
+		return nil
+	}
+	delete(projects, project)
+	m["projects"], _ = json.Marshal(projects)
+	out, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(`UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings)
+	return err
 }
