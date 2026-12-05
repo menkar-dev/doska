@@ -19,19 +19,19 @@ import (
 var webFS embed.FS
 
 var funcs = template.FuncMap{
-	"catLabel":  categoryLabel,
-	"typeLabel": typeLabel,
-	"typeIcon":  typeIcon,
-	"typeColor": typeColor,
-	"bulkPanel": bulkPanelFields,
-	"neg":       func(n int) int { return -n },
-	"sub":       func(a, b int) int { return a - b },
+	"catLabel":   categoryLabel,
+	"typeLabel":  typeLabel,
+	"typeIcon":   typeIcon,
+	"typeColor":  typeColor,
+	"bulkPanel":  bulkPanelFields,
+	"neg":        func(n int) int { return -n },
+	"sub":        func(a, b int) int { return a - b },
 	"shortTitle": shortTitle,
-	"fh":        func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
-	"dur":       fmtHours,
-	"mins":      fmtMinutes,
-	"ago":       ago,
-	"today":     func() string { return time.Now().Format(dateLayout) },
+	"fh":         func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
+	"dur":        fmtHours,
+	"mins":       fmtMinutes,
+	"ago":        ago,
+	"today":      func() string { return time.Now().Format(dateLayout) },
 	"deref64": func(p *float64) float64 {
 		if p == nil {
 			return 0
@@ -44,15 +44,15 @@ var funcs = template.FuncMap{
 		}
 		return *p
 	},
-	"md":      renderMarkdown,
-	"taskURL": taskURL,
+	"md":        renderMarkdown,
+	"taskURL":   taskURL,
 	"shortDate": shortDate,
 	"initials":  initials,
-	"fsize":  humanSize,
-	"f1":     func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) },
-	"relbar": relBarSVG,
-	"hashes": hashList,
-	"join":   strings.Join,
+	"fsize":     humanSize,
+	"f1":        func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) },
+	"relbar":    relBarSVG,
+	"hashes":    hashList,
+	"join":      strings.Join,
 	"pts": func(p *int) string {
 		if p == nil {
 			return ""
@@ -541,7 +541,7 @@ type common struct {
 	Quick        *Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
 	Lang         string     // язык интерфейса (i18n.go)
 	URI          string     // адрес страницы — куда вернуться после смены языка
-	SN           snMap // имена статусов по ролям в процессе страницы (statusnames.go)
+	SN           snMap      // имена статусов по ролям в процессе страницы (statusnames.go)
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
@@ -592,29 +592,31 @@ type pageNames interface {
 
 // render исполняет клон набора шаблонов с функциями перевода, замкнутыми на имена статусов страницы:
 // токены раскрываются внутри tr/trk/trh до экранирования, готовый HTML не трогаем.
-func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
-	if p, ok := data.(pageNames); ok {
-		c, err := t.Clone()
-		if err != nil {
-			log.Printf("шаблон: %v", err)
-			http.Error(w, "template error", http.StatusInternalServerError)
-			return
-		}
-		cache := map[int64]string{}
-		t = c.Funcs(langFuncs(p.language(), p.names())).Funcs(template.FuncMap{
-			// backlogName — имя бэклога в процессе (настройки: у каждого проекта свой; процесс грузится раз).
-			"backlogName": func(wf int64) string {
-				if v, ok := cache[wf]; ok {
-					return v
-				}
-				if w, err := a.store.Workflow(context.Background(), wf); err == nil {
-					cache[wf] = namesOfWorkflow(w, p.language())["backlog"]
-				}
-				return cache[wf]
-			}})
+func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames) {
+	c, err := t.Clone()
+	if err != nil {
+		log.Printf("шаблон: %v", err)
+		http.Error(w, "template error", http.StatusInternalServerError)
+		return
 	}
+	cache := map[int64]string{}
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(template.FuncMap{
+		// у каждого проекта на странице настроек свой процесс; каждый грузится раз
+		"backlogName": func(wf int64) string {
+			if v, ok := cache[wf]; ok {
+				return v
+			}
+			name := data.names()["backlog"]
+			if flow, err := a.store.Workflow(context.Background(), wf); err == nil {
+				if n := namesOfWorkflow(flow, data.language())["backlog"]; n != "" {
+					name = n
+				}
+			}
+			cache[wf] = name
+			return name
+		}})
 	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "layout", data); err != nil {
+	if err := c.ExecuteTemplate(&buf, "layout", data); err != nil {
 		log.Printf("шаблон: %v", err)
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
