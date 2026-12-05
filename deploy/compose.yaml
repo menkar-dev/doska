@@ -1,0 +1,31 @@
+# Доска из опубликованного образа, без исходников. Положите файл в пустой каталог, рядом .env с токеном:
+#   echo "TASKBOARD_TOKEN=$(openssl rand -hex 24)" > .env
+#   docker compose up -d
+# Обновление: docker compose pull && docker compose up -d. Данные — в томе taskboard-data.
+# База — SQLite; Postgres разворачивается из репозитория (README, «Postgres в эксплуатации»).
+name: doska
+services:
+  doska:
+    image: grinevr/doska:${DOSKA_TAG:-latest}
+    container_name: doska
+    restart: unless-stopped
+    ports:
+      - "${DOSKA_BIND:-127.0.0.1:8095}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Almaty}
+      ARCHIVE_DAYS: ${ARCHIVE_DAYS:-7}
+      TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
+    volumes:
+      - taskboard-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  taskboard-data:
+    name: taskboard-data

@@ -33,7 +33,9 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
 ```
 
 Токен потом читается командой `docker inspect doska --format '{{range .Config.Env}}{{println .}}{{end}}' | grep TOKEN`.
-С клоном репозитория то же через compose: `DOSKA_IMAGE=grinevr/doska:latest docker compose up -d --no-build`.
+Без клона, через compose — `deploy/compose.yaml` (единственный файл, нужен только он и `.env` с токеном):
+`docker compose up -d`, обновление — `docker compose pull && docker compose up -d`.
+С клоном репозитория то же через основной compose: `DOSKA_IMAGE=grinevr/doska:latest docker compose up -d --no-build`.
 Обновление — `docker pull grinevr/doska:latest` и пересоздание контейнера; данные в томе `taskboard-data`.
 Публикация новой версии — `scripts/publish.sh` (чистый HEAD, тесты, сборка, push).
 
