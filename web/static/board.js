@@ -16,7 +16,6 @@
   const list = (k) => { try { const v = JSON.parse(LS.get(k, "[]")); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
   const wrap = () => main.querySelector("[data-board]");
   const board = () => main.querySelector(".board");
-  const phone = () => matchMedia("(max-width: 640px)").matches;
   const params = () => new URLSearchParams(location.search);
 
   // ---------- дорожки и размер: параметр адреса, иначе кука ----------
@@ -90,21 +89,11 @@
     }
     for (const c of main.querySelectorAll(".col[data-lane]")) c.classList.toggle("lane-off", c.dataset.lane !== "" && off.has(laneKey(c.dataset.lane)));
   }
-  function applyBacklog() {
-    const w = wrap();
-    if (!w) return;
-    const def = phone() ? "0" : "1";
-    const on = LS.get("backlog", def) === "1";
-    w.classList.toggle("nobacklog", !on);
-    const b = main.querySelector("[data-backlog-toggle]");
-    if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); }
-  }
   function apply() {
     const p = params();
     setSize(p.get("size") || LS.get("size", "m"), false);
     applyCols();
     applyLanes();
-    applyBacklog();
     syncBar();
   }
   TB.hooks.push({
@@ -137,18 +126,11 @@
     }
     const ln = e.target.closest("button[data-lane-toggle]");
     if (ln) { toggleIn("lanes-off", laneKey(ln.dataset.laneToggle)); applyLanes(); return; }
-    if (e.target.closest("[data-backlog-toggle]")) { toggleBacklog(); return; }
     const add = e.target.closest("button[data-add-card]");
     if (add) { addCard(add); return; }
     const bl = e.target.closest("button[data-backlog-add]");
     if (bl) { backlogAdd(bl.dataset.backlogAdd, null, bl); return; }
   });
-  function toggleBacklog() {
-    const w = wrap();
-    if (!w) return;
-    LS.set("backlog", w.classList.contains("nobacklog") ? "1" : "0");
-    applyBacklog();
-  }
 
   // «+ Add card»: форма «+ New issue» раскрывается с родителем-эпиком (или
   // исполнителем дорожки) и проектом эпика.
@@ -206,7 +188,6 @@
   const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   document.addEventListener("keydown", (e) => {
     if (!wrap()) return;
-    if (e.ctrlKey && e.shiftKey && e.code === "Backspace") { e.preventDefault(); toggleBacklog(); return; }
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyM" && picked().length) { e.preventDefault(); assignToMe(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape" && picked().length && !document.querySelector("#keys-help")) { clearSel(); return; }

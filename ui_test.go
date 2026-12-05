@@ -104,7 +104,7 @@ func TestBrowserCreateTask(t *testing.T) {
 		if tk.Title != "Новая из интерфейса" || tk.Type != "bug" || tk.Priority != 1 || tk.Points == nil || *tk.Points != 3 || tk.Category != "backlog" {
 			u.Errorf("создана не такая: %+v", tk)
 		}
-		u.wait("счётчик бэклога на доске", `document.querySelector(".backlog-link").textContent.includes("1")`)
+		u.wait("счётчик бэклога на доске", `document.querySelector("[data-backlog-panel] .colh .n").textContent.includes("1 issue")`)
 		u.open("/backlog?project=alpha")
 		u.wait("задача в бэклоге", `!!document.querySelector('li.row[data-id="`+id(tk.ID)+`"]')`)
 	})

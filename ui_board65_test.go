@@ -80,14 +80,5 @@ func TestBrowserBoardBacklogDragInDOSKA65(t *testing.T) {
 		if got := u.get(onBoard.ID); got.Assignee != owner {
 			u.Errorf("«Assign to me»: исполнитель %q", got.Assignee)
 		}
-
-		// Панель прячется кнопкой и запоминает это.
-		u.click("[data-backlog-toggle]")
-		u.wait("панель скрыта", `document.querySelector(".yt-wrap").classList.contains("nobacklog")`)
-		u.open("/?project=bl")
-		u.wait("скрыта после перезагрузки", `document.querySelector(".yt-wrap").classList.contains("nobacklog")`)
-		if u.jsBool(`document.querySelector(".yt-backlog").offsetParent !== null`) {
-			u.Errorf("панель видна при nobacklog")
-		}
 	})
 }
