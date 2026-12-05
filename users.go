@@ -91,6 +91,9 @@ func normUsername(v string) string { return strings.ToLower(strings.TrimSpace(v)
 func userNotFound(who string) error { return fmt.Errorf("%w: user %q", ErrNotFound, who) }
 
 func (s *Store) Users(ctx context.Context) ([]*User, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT `+userCols+` FROM users ORDER BY username`)
 	if err != nil {
 		return nil, err
@@ -124,6 +127,9 @@ func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 }
 
 func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	name := normUsername(in.Username)
 	if !usernameRE.MatchString(name) {
 		return nil, invalid("username: 2–32 characters, latin letters, digits, . _ -")
@@ -211,6 +217,9 @@ type UserPatch struct {
 // UpdateUser меняет имя, роль, блокировку. Блокировка отзывает сессии; последнего
 // действующего администратора не отключить и не понизить.
 func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if p.Role != nil && *p.Role != roleAdmin && *p.Role != roleMember {
 		return nil, invalid("role must be admin or member")
 	}
@@ -309,6 +318,9 @@ func (s *Store) Memberships(ctx context.Context, userID int64) (map[string]strin
 }
 
 func (s *Store) Members(ctx context.Context, project string) ([]*Member, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if _, err := s.Project(ctx, project); err != nil {
 		return nil, err
 	}
@@ -331,6 +343,9 @@ func (s *Store) Members(ctx context.Context, project string) ([]*Member, error) 
 
 // SetMember задаёт роль пользователя в проекте; пустая роль снимает доступ.
 func (s *Store) SetMember(ctx context.Context, project string, userID int64, role string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
 	if role != "" && role != roleEditor && role != roleViewer {
 		return invalid("project role must be editor or viewer")
 	}

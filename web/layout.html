@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='4' height='12' rx='1' fill='%23667'/%3E%3Crect x='6' y='2' width='4' height='8' rx='1' fill='%23667'/%3E%3Crect x='11' y='2' width='4' height='5' rx='1' fill='%23667'/%3E%3C/svg%3E">
 </head>
-<body data-owner="{{.Owner}}" data-i18n="{{.JSON}}">
+<body data-owner="{{.Owner}}" data-i18n="{{.JSON}}"{{if .ReadOnly}} class="ro"{{end}}>
 <header class="top">
   <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="2" width="4.5" height="14" rx="1.2" fill="#868e96"/><rect x="6.75" y="2" width="4.5" height="9.5" rx="1.2" fill="#3b5bdb"/><rect x="12.5" y="2" width="4.5" height="5.5" rx="1.2" fill="#2b8a3e"/></svg>taskboard</a>
   <nav>
@@ -21,12 +21,13 @@
     <a href="/reports{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "reports"}}class="on"{{end}}>{{.Tr "nav.reports"}}</a>
     <a href="/roadmap{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "roadmap"}}class="on"{{end}}>{{.Tr "nav.roadmap"}}</a>
     <a href="/activity{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "activity"}}class="on"{{end}}>{{.Tr "nav.activity"}}</a>
-    <a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}} title="{{.Tr "nav.projects.hint"}}">{{.Tr "nav.projects"}}</a>
+    {{if .IsAdmin}}<a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}} title="{{.Tr "nav.projects.hint"}}">{{.Tr "nav.projects"}}</a>{{end}}
     <a href="/inbox" {{if eq .Nav "inbox"}}class="on"{{end}} title="{{.Tr "nav.inbox.hint"}}">{{.Tr "nav.inbox"}}{{if .Unread}} <span class="badge" aria-label="{{.Tr "nav.unread" .Unread}}">{{.Unread}}</span>{{end}}</a>
   </nav>
   <button class="yt-btn cmd-open" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}">{{.Tr "cmd.open"}}</button>
   <button class="keys-hint" type="button" data-keys-help title="{{.Tr "top.keys.hint"}}" aria-label="{{.Tr "top.keys"}}">?</button>
   <form class="lang" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button name="lang" value="{{.OtherLang}}" title="{{.Tr "top.lang.hint" (.Tr (printf "lang.%s" .OtherLang))}}">{{.OtherLangUpper}}</button></form>
+  {{if .Me}}<a class="who" href="/account" title="{{.Tr "nav.account.hint"}}">{{.Me}}</a>{{end}}
   <form class="logout" method="post" action="/logout"><button title="{{.Tr "top.logout.hint"}}">{{.Tr "top.logout"}}</button></form>
   <form class="search" action="{{if eq .Nav "backlog"}}/backlog{{else}}/{{end}}" method="get">
     <input type="search" name="q" value="{{.Query.Get "q"}}" placeholder="{{.Tr "top.search.placeholder"}}" aria-label="{{.Tr "top.search"}}">

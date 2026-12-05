@@ -121,7 +121,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, releases, sprints, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
+	board, backlog, task, settings, users, account, releases, sprints, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
 // taskURL — адрес задачи для шаблонов: *Task, Ref или номер с необязательным ключом.
@@ -214,6 +214,12 @@ func loadPagesLang(st *Store, lang string) (*pages, error) {
 	if p.settings, err = one("settings.html"); err != nil {
 		return nil, err
 	}
+	if p.users, err = one("users.html"); err != nil {
+		return nil, err
+	}
+	if p.account, err = one("account.html"); err != nil {
+		return nil, err
+	}
 	if p.releases, err = one("releases.html"); err != nil {
 		return nil, err
 	}
@@ -260,6 +266,8 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /browse/{key}", a.pageBrowse)
 	mux.HandleFunc("GET /t/{key}", a.pageLegacyTask)
 	mux.HandleFunc("GET /settings", a.pageSettings)
+	mux.HandleFunc("GET /settings/users", a.pageUsers)
+	mux.HandleFunc("GET /account", a.pageAccount)
 	mux.HandleFunc("GET /releases", a.pageReleases)
 	mux.HandleFunc("GET /sprints", a.pageSprints)
 	mux.HandleFunc("GET /sprints/plan", a.pagePlan)
@@ -543,6 +551,9 @@ type common struct {
 	Lang         string     // язык интерфейса (i18n.go)
 	URI          string     // адрес страницы — куда вернуться после смены языка
 	NextSprint   string     // имя по умолчанию для диалога «New sprint»
+	Me           string     // вошедший пользователь; пусто — вход без учёток (токен, loopback)
+	IsAdmin      bool       // видны настройки и пользователи
+	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
 	SN           snMap      // имена статусов по ролям в процессе страницы (statusnames.go)
 }
 
@@ -581,8 +592,21 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if nav != "task" {
 		sn = a.store.namesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))
 	}
+	me, ro := "", false
+	ownerName := owner
+	if p := principalOf(r.Context()); p != nil {
+		me = p.Name
+		if p.Name != ownerUser {
+			ownerName = p.Name // подпись записей из интерфейса: данные самого пользователя (userAuthor)
+		}
+		ro = !p.Admin
+		for _, role := range p.Roles {
+			ro = ro && role != roleEditor
+		}
+	}
 	return common{Nav: nav, TitleKey: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
+		Me: me, IsAdmin: isAdmin(r.Context()), ReadOnly: ro,
+		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
 		Unread: unread, Quick: quick, NextSprint: nextSprintName(a.store.db), Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
@@ -1189,6 +1213,10 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if err := requireAdmin(ctx); err != nil {
+		uiErr(w, err)
+		return
+	}
 	projects, err := a.store.Projects(ctx, true)
 	if err != nil {
 		uiErr(w, err)
@@ -1226,4 +1254,35 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 		Categories  any
 		Audit       []AuditEntry
 	}{c, projects, wfs, cur, counts, categories, audit})
+}
+
+// pageUsers — пользователи и участники проектов (только администратор).
+func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	users, err := a.store.Users(ctx)
+	if err != nil {
+		uiErr(w, err)
+		return
+	}
+	c := a.common(r, "settings", "title.users")
+	c.Scripts = []string{"/static/users.js"}
+	members := map[string][]*Member{}
+	for _, p := range c.Projects {
+		if members[p.Key], err = a.store.Members(ctx, p.Key); err != nil {
+			uiErr(w, err)
+			return
+		}
+	}
+	a.render(w, a.pg(r).users, struct {
+		common
+		Users   []*User
+		Members map[string][]*Member
+	}{c, users, members})
+}
+
+// pageAccount — смена своего пароля.
+func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
+	c := a.common(r, "account", "title.account")
+	c.Scripts = []string{"/static/users.js"}
+	a.render(w, a.pg(r).account, struct{ common }{c})
 }
