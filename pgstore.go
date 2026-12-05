@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql
+//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql
 var pgSchemaFS embed.FS
 
 // pgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Первая — базовая схема
@@ -25,7 +25,7 @@ var pgSchemaFS embed.FS
 //
 // Имя с префиксом pgGoStep — не файл, а шаг на Go (pgGoSteps): данные, которые лежат в одном описании
 // на оба бэкенда (DOSKA-144, standard_workflow.json), а не копией в SQL.
-var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow"}
+var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql"}
 
 const pgGoStep = "go:"
 

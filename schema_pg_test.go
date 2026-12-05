@@ -72,6 +72,17 @@ func pgApplySchema(t *testing.T, db *sql.DB) {
 	}
 }
 
+func pgApplyFile(t *testing.T, db *sql.DB, name string) {
+	t.Helper()
+	src, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(string(src)); err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+}
+
 func pgQueryStrings(t *testing.T, db *sql.DB, q string, args ...any) []string {
 	t.Helper()
 	rows, err := db.Query(q, args...)
@@ -185,9 +196,7 @@ var (
 	// Строки, а не таблицы: в audit свежей SQLite лежат записи миграций («процесс создан»), в Postgres
 	// схема их не пишет — журнал начинается с первой операции (перенос DOSKA-127 принесёт старые).
 	// Колонки Postgres, которых нет в SQLite.
-	pgAddedColumns = map[string]string{
-		"tasks.custom": "значения кастомных полей (jsonb), DOSKA-92/95, §4.3",
-	}
+	pgAddedColumns = map[string]string{}
 	// Колонки, у которых nullability другая: SQLite NOT NULL, Postgres NULL.
 	pgNullableColumns = map[string]string{
 		"tasks.project": "'' (нет проекта) заменено на NULL, иначе внешнему ключу на projects нечего указывать",
@@ -236,6 +245,9 @@ func pgExpectedType(col, sqliteType string) string {
 		}
 		if strings.HasSuffix(col, "_at") {
 			return "timestamp with time zone"
+		}
+		if col == "custom" || col == "config" { // JSON-текст в SQLite, jsonb в Postgres
+			return "jsonb"
 		}
 		return "text"
 	}
@@ -304,6 +316,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
 	pgApplyStandardStep(t, pg) // шаг №4 миграций (DOSKA-144): та же форма «Standard», что у SQLite №26
+	pgApplyFile(t, pg, "schema_pg_005_fields.sql") // №5 (DOSKA-153): fields, как SQLite №27
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
