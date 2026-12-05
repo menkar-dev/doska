@@ -262,7 +262,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="taskboard"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="doska"`)
 			msg := "нужен токен: заголовок Authorization: Bearer <TASKBOARD_TOKEN>"
 			if r.URL.Path == "/mcp" {
 				msg += " (the UI cookie is not valid for /mcp)"
@@ -348,9 +348,9 @@ func oneAuthor(next http.Handler) http.Handler {
 // loginPage — страница входа; T — перевод на язык запроса (i18n.go).
 var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
 <html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{call .T "title.login"}} · taskboard</title><link rel="stylesheet" href="/static/style.css"></head>
+<title>{{call .T "title.login"}} · Doska</title><link rel="stylesheet" href="/static/style.css"></head>
 <body><main class="login">
-<h1>taskboard</h1>
+<h1>Doska</h1>
 <form method="post" action="/login">
   <label>{{call .T "login.token"}} <input type="password" name="token" autocomplete="current-password" required autofocus></label>
   <input type="hidden" name="next" value="{{.Next}}">

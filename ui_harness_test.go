@@ -16,7 +16,7 @@ package main
 //	                 до загрузки страницы: код приложения не трогается.
 //	UI_TIMEOUT       сколько ждать условия, с (по умолчанию 10)
 //	UI_ARTIFACTS     куда класть снимок и HTML упавшего теста
-//	                 (по умолчанию <tmp>/taskboard-ui-artifacts)
+//	                 (по умолчанию <tmp>/doska-ui-artifacts)
 
 import (
 	"bytes"
@@ -251,7 +251,7 @@ func (u *U) checkPage() {
 func (u *U) artifacts() {
 	dir := os.Getenv("UI_ARTIFACTS")
 	if dir == "" {
-		dir = filepath.Join(os.TempDir(), "taskboard-ui-artifacts")
+		dir = filepath.Join(os.TempDir(), "doska-ui-artifacts")
 	}
 	if os.MkdirAll(dir, 0o755) != nil {
 		return

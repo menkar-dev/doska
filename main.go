@@ -1,4 +1,4 @@
-// Taskboard — маленькая доска задач владельца и агентов (Menkar/Barys).
+// Doska — маленькая доска задач владельца и агентов (Menkar/Barys).
 //
 // Один статический бинарь: веб-интерфейс для владельца, REST под /api и MCP
 // (streamable HTTP) на /mcp для агентов. Данные — Postgres (DATABASE_URL) или, когда он пуст,
@@ -162,7 +162,7 @@ func main() {
 	if cfg.Token != "" && len(cfg.Token) < 16 {
 		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (README, «Доступ»)")
 	}
-	// taskboard -migrate: накатить миграции Postgres владельцем схемы и выйти. Сервис под ролью приложения
+	// doska -migrate: накатить миграции Postgres владельцем схемы и выйти. Сервис под ролью приложения
 	// DDL не выполняет (OpenPG), поэтому миграции — отдельный шаг выката.
 	if *migrate {
 		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
@@ -268,7 +268,7 @@ func main() {
 		if cfg.Token == "" {
 			auth = "БЕЗ токена (только loopback)"
 		}
-		log.Printf("taskboard %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
+		log.Printf("doska %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
 			version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)

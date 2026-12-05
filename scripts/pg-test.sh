@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NAME="taskboard-pgtest-$$-$RANDOM"
+NAME="doska-pgtest-$$-$RANDOM"
 PASS=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 PG_IMAGE=${PG_IMAGE:-postgres:17.6}
 export POSTGRES_PASSWORD="$PASS"

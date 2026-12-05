@@ -2,7 +2,7 @@
 # Дымовая проверка работающего сервиса: UI, REST create/list, MCP initialize,
 # tools/list, create_task и list_tasks через streamable HTTP (JSON-RPC).
 # ЗАПИСЫВАЕТ задачи — гоняйте против одноразового контейнера, не против рабочей базы:
-#   docker run --rm -d --name taskboard-smoke -p 127.0.0.1:8096:8080 \
+#   docker run --rm -d --name doska-smoke -p 127.0.0.1:8096:8080 \
 #     -e TASKBOARD_TOKEN=smoke-token-0123456789 -e ALLOWED_HOSTS=127.0.0.1:8096 taskboard:local
 #   TASKBOARD_TOKEN=smoke-token-0123456789 scripts/smoke.sh http://127.0.0.1:8096
 set -euo pipefail

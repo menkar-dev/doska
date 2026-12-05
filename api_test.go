@@ -175,7 +175,7 @@ func TestMCP(t *testing.T) {
 		"protocolVersion": "2025-06-18", "capabilities": map[string]any{},
 		"clientInfo": map[string]any{"name": "test", "version": "0"},
 	})
-	if init["serverInfo"].(map[string]any)["name"] != "taskboard" {
+	if init["serverInfo"].(map[string]any)["name"] != "doska" {
 		t.Fatalf("initialize: %v", init)
 	}
 	tools := mcpCall(t, srv, "tools/list", map[string]any{})["tools"].([]any)

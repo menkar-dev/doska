@@ -6,14 +6,14 @@
 # и проверки входа под ролью приложения. Обойти ворота флагом нельзя намеренно.
 #
 # Режим выбирает .env рядом с compose.yaml:
-#   DATABASE_URL задан  -> Postgres: pg_dump (predeploy-*.dump) -> `taskboard -migrate` под владельцем
+#   DATABASE_URL задан  -> Postgres: pg_dump (predeploy-*.dump) -> `doska -migrate` под владельцем
 #                          (MIGRATE_DATABASE_URL) -> вход taskboard_app -> проверка DATABASE_URL -> подъём.
 #   DATABASE_URL нет    -> SQLite, как раньше: снимок рабочей базы (POST /api/admin/backup), подъём.
 #
 #   scripts/deploy.sh
 #   HEALTH_URL=http://127.0.0.1:8095/healthz scripts/deploy.sh
 # Какой проект compose и какой файл — решают стандартные COMPOSE_PROJECT_NAME / COMPOSE_FILE;
-# контейнер доски скрипт находит через compose (`ps -q taskboard`), а не по имени.
+# контейнер доски скрипт находит через compose (`ps -q doska`), а не по имени.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,13 +46,13 @@ scripts/predeploy.sh
 echo "== сборка образа"
 # Прежний образ — тот, на котором работает контейнер СЕЙЧАС (не тег local: после неудачного выката
 # local уже новый, а контейнер ещё на старом). Нет контейнера — previous не трогаем.
-live=$(docker compose ps -q taskboard 2>/dev/null | head -n 1 || true)
+live=$(docker compose ps -q doska 2>/dev/null | head -n 1 || true)
 if [ -n "$live" ]; then
-	docker tag "$(docker inspect -f '{{.Image}}' "$live")" taskboard:previous
+	docker tag "$(docker inspect -f '{{.Image}}' "$live")" doska:previous
 fi
 docker compose build -q
 
-# После первой же миграции образ taskboard:previous на этой схеме не стартует (ErrNewerSchema), поэтому
+# После первой же миграции образ doska:previous на этой схеме не стартует (ErrNewerSchema), поэтому
 # откат выката с миграциями — это копия + прежний образ; подсказку печатаем при любом сбое дальше.
 PREDEPLOY_DUMP=""
 MIGRATING=""
@@ -61,10 +61,10 @@ hint() {
 	if [ "$rc" -ne 0 ] && [ -n "$MIGRATING" ]; then
 		cat >&2 <<HINT
 
-ВЫКАТ УПАЛ ПОСЛЕ НАЧАЛА МИГРАЦИЙ. Прежний образ (taskboard:previous) на схеме новее не стартует
+ВЫКАТ УПАЛ ПОСЛЕ НАЧАЛА МИГРАЦИЙ. Прежний образ (doska:previous) на схеме новее не стартует
 (ErrNewerSchema); миграции коммитятся по одной, так что схема могла уйти вперёд частично.
 Откат: восстановить базу из ${PREDEPLOY_DUMP:-последней predeploy-*.dump в томе pgbackups} (README,
-«Откат выката»), затем docker tag taskboard:previous taskboard:local && docker compose up -d.
+«Откат выката»), затем docker tag doska:previous doska:local && docker compose up -d.
 Либо починить причину и повторить scripts/deploy.sh (миграции идемпотентны).
 HINT
 	fi
@@ -83,7 +83,7 @@ if [ -n "$PG" ]; then
 	MIGRATING=1
 	# URL владельца — из .env, через окружение этого процесса (в argv и в compose-файл не попадает).
 	MIGRATE_DATABASE_URL=$(envval MIGRATE_DATABASE_URL) \
-		docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL taskboard -migrate
+		docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
 	scripts/pg-app-role.sh
 	echo "== Postgres: вход по DATABASE_URL"
 	# До замены контейнера: расхождение URL и пароля роли иначе роняет доску уже после неё. Значение

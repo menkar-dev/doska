@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Выдаёт роли taskboard_app вход и пароль из TASKBOARD_APP_PASSWORD (DOSKA-128). Роль создаёт
-# `taskboard -migrate` (schema_pg.sql, NOLOGIN, только DML), пароль в файлы схемы не пишем — его
+# `doska -migrate` (schema_pg.sql, NOLOGIN, только DML), пароль в файлы схемы не пишем — его
 # задаёт развёртывание. Идемпотентно: повторный запуск — смена пароля (ротация = правка .env и
 # повтор). Зовётся после миграции; нужен поднятый и здоровый сервис postgres.
 set -euo pipefail

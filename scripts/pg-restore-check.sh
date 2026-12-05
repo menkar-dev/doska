@@ -13,10 +13,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PG_IMAGE=${PG_IMAGE:-postgres:17.6}
-# Проект compose по умолчанию называется по каталогу (taskboard) — у рабочего стека том taskboard_pgbackups.
-VOL=${PG_BACKUP_VOLUME:-$(basename "$PWD" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9_-')_pgbackups}
+# Проект compose закреплён в compose.yaml (name: doska) — у рабочего стека том doska_pgbackups.
+VOL=${PG_BACKUP_VOLUME:-${COMPOSE_PROJECT_NAME:-doska}_pgbackups}
 ARG=${1:-latest}
-NAME="taskboard-pgrestore-$$-$RANDOM"
+NAME="doska-pgrestore-$$-$RANDOM"
 PASS=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 export POSTGRES_PASSWORD="$PASS"
 export MSYS_NO_PATHCONV=1 # git bash на Windows не должен переписывать /backups в путь хоста

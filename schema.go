@@ -1050,7 +1050,7 @@ func (s *Store) migrate() error {
 	}
 	if v > len(migrations) {
 		return fmt.Errorf("%w: user_version %d, but this binary knows schemas up to #%d — "+
-			"update taskboard or restore the database from a snapshot of this version", ErrNewerSchema, v, len(migrations))
+			"update doska or restore the database from a snapshot of this version", ErrNewerSchema, v, len(migrations))
 	}
 	// Перед миграцией существующей базы — проверенный снимок файла: если
 	// миграция или подготовка данных окажутся не тем, есть куда вернуться.

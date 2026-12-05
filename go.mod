@@ -1,4 +1,4 @@
-module github.com/menkar-dev/taskboard
+module github.com/menkar-dev/doska
 
 go 1.25.0
 

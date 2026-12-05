@@ -7,11 +7,13 @@
 # прописать и в .env). Пока DATABASE_URL в .env нет, доска работает на SQLite, как раньше, а
 # Postgres не стартует и ключей Postgres не требует. Все пароли и URL — только в .env, здесь
 # ни одного значения (см. .env.example и README, «Postgres в эксплуатации»).
+# Имя проекта закреплено: тома pgdata/pgbackups не зависят от каталога, в который склонирован репозиторий.
+name: doska
 services:
-  taskboard:
+  doska:
     build: .
-    image: taskboard:local
-    container_name: taskboard
+    image: doska:local
+    container_name: doska
     restart: unless-stopped
     ports:
       - "127.0.0.1:8095:8080"
@@ -23,7 +25,7 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
       # Пусто — SQLite (DB_PATH). Значение только из .env: URL роли taskboard_app, хост `postgres`.
       # URL владельца схемы (MIGRATE_DATABASE_URL) сюда намеренно не попадает: долгоживущему
-      # процессу он не нужен, `taskboard -migrate` получает его от deploy.sh через `run -e`.
+      # процессу он не нужен, `doska -migrate` получает его от deploy.sh через `run -e`.
       DATABASE_URL: ${DATABASE_URL:-}
     # required: false — без профиля pg (режим SQLite) postgres не поднимается, и ждать нечего.
     depends_on:
@@ -50,7 +52,7 @@ services:
     expose:
       - "5432"
     environment:
-      # Владелец схемы и суперпользователь контейнера — для `taskboard -migrate` и pg_dump.
+      # Владелец схемы и суперпользователь контейнера — для `doska -migrate` и pg_dump.
       # Сервис ходит под taskboard_app (логин ей выдаёт scripts/pg-app-role.sh после миграции).
       POSTGRES_USER: taskboard_owner
       POSTGRES_DB: taskboard
