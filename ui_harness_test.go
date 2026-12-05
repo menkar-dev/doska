@@ -107,7 +107,9 @@ func refreshScript() string {
 // knownBugs — тесты на ещё не исправленные баги: провал такого теста — пропуск
 // с ключом карточки, а прохождение — провал с просьбой убрать строку отсюда
 // (баг починен, тест должен стеречь его дальше как обычный).
-var knownBugs = map[string]string{}
+var knownBugs = map[string]string{
+	"TestBrowserPlanNewSprintAsksNameGoalDOSKA159": "DOSKA-159",
+}
 
 // U — один UI-тест: свой сервер, своя база, своя вкладка. Fatalf/Errorf
 // копят сообщения: uiTest решает, провал это или ожидаемый отказ.
