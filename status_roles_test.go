@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -72,23 +73,73 @@ func TestWorkflowRoles(t *testing.T) {
 
 // DOSKA-138: ключ «ревью» читает только помощник ролей — остальной код не сравнивает ключи статусов.
 func TestReviewKeyOnlyInRoleHelper(t *testing.T) {
-	cmp := regexp.MustCompile(`(?i)(status|key)\w*\s*[!=]=\s*"review"|"review"\s*[!=]=\s*\w*(status|key)`)
+	cmp := regexp.MustCompile(`[!=]=\s*"review"|"review"\s*[!=]=|case\s+"review"|[!=]=\s*roleReview|roleReview\s*[!=]=`)
 	files, _ := filepath.Glob("*.go")
 	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") || f == "workflow.go" {
+		if strings.HasSuffix(f, "_test.go") {
 			continue
 		}
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		src := string(b)
-		if strings.Contains(src, "reviewStatusKey") {
-			t.Errorf("%s: reviewStatusKey читает только workflow.go (statusRole)", f)
+		src := strings.ReplaceAll(string(b), "\r\n", "\n")
+		if f == "workflow.go" { // исключено только тело statusRole
+			i := strings.Index(src, "func statusRole(")
+			j := strings.Index(src[i:], "\n}\n")
+			if i < 0 || j < 0 {
+				t.Fatal("в workflow.go нет statusRole")
+			}
+			src = src[:i] + src[i+j:]
+		}
+		if strings.Contains(src, "reviewStatusKey") && f != "workflow.go" {
+			t.Errorf("%s: reviewStatusKey читает только statusRole", f)
+		}
+		if f == "workflow.go" && codeUses(src, "reviewStatusKey") != 2 {
+			t.Errorf("workflow.go: reviewStatusKey вне statusRole — только объявление и StatusRoles.Keys")
 		}
 		if m := cmp.FindString(src); m != "" {
-			t.Errorf("%s: сравнение ключа статуса с review: %q", f, m)
+			t.Errorf("%s: сравнение со статусом ревью: %q", f, m)
 		}
+	}
+}
+
+// DOSKA-138 (ревью): ключ в двух процессах — active в первом, waiting + waits_owner во втором.
+// Задача второго, как на master, в «device», и число совпадает с выдачей своей ссылки.
+func TestStatusSharedKeyAcrossWorkflows(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	for _, c := range []struct {
+		proj string
+		k    WStatus
+	}{
+		{"pa", WStatus{Key: "shared", Label: "Shared", Category: "active"}},
+		{"pb", WStatus{Key: "shared", Label: "Shared", Category: "waiting", WaitsOwner: true}},
+	} {
+		wf, err := s.CreateWorkflow(ctx, WorkflowInput{Name: "WF " + c.proj, Author: "test", Statuses: []WStatus{
+			{Key: "todo", Label: "Backlog", Category: "backlog"}, c.k,
+			{Key: "done", Label: "Done", Category: "done"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.CreateProject(ctx, ProjectInput{Key: c.proj, WorkflowID: wf.ID, Author: "test"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk(t, s, "во втором", func(n *NewTask) { n.Project = "pb" }, withStatus("shared"))
+	rep, err := s.Status(ctx, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, l := range rep.Lists {
+		got[l.Key] = l.Total
+		if l.Href != "" && l.Key != "review" && statusTotal(t, s, l.Href) != l.Total {
+			t.Errorf("секция %s: число %d, выдача своей ссылки %d", l.Key, l.Total, statusTotal(t, s, l.Href))
+		}
+	}
+	if got["device"] != 1 || got["owner"] != 0 {
+		t.Errorf("как на master задача в device, а не owner: %v", got)
 	}
 }
 
@@ -98,7 +149,7 @@ func TestMCPInstructionsFromRoles(t *testing.T) {
 		WStatus{Key: "in_progress", Category: "active"},
 		WStatus{Key: "waiting_owner", Category: "waiting", WaitsOwner: true},
 		WStatus{Key: "waiting_device", Category: "waiting"}).Roles()
-	got := mcpInstructions(std)
+	got := mcpInstructions("Standard", std)
 	for _, k := range []string{"in_progress", "waiting_owner", "waiting_device"} {
 		if !strings.Contains(got, k) {
 			t.Errorf("в инструкции нет %q", k)
@@ -111,7 +162,10 @@ func TestMCPInstructionsFromRoles(t *testing.T) {
 		WStatus{Key: "doing", Category: "active"},
 		WStatus{Key: "wait_me", Category: "waiting", WaitsOwner: true},
 		WStatus{Key: "wait_hw", Category: "waiting"}).Roles()
-	got = mcpInstructions(renamed)
+	got = mcpInstructions("Flow", renamed)
+	if !strings.Contains(got, `"Flow" workflow`) {
+		t.Errorf("в инструкции нет имени процесса: %q", got)
+	}
 	for _, k := range []string{"doing", "wait_me", "wait_hw"} {
 		if !strings.Contains(got, k) {
 			t.Errorf("в инструкции нет переименованного %q", k)
@@ -123,7 +177,7 @@ func TestMCPInstructionsFromRoles(t *testing.T) {
 		}
 	}
 	// Нет ролей — оговорки опущены, а не оставлены литералом.
-	got = mcpInstructions(roleWF(WStatus{Key: "wip", Category: "active"}).Roles())
+	got = mcpInstructions("Min", roleWF(WStatus{Key: "wip", Category: "active"}).Roles())
 	if strings.Contains(got, "waiting_") || strings.ContainsAny(got, "{}") || strings.Contains(got, "waiting (") {
 		t.Errorf("процесс без ждущих статусов: %q", got)
 	}
@@ -143,6 +197,9 @@ func TestMCPInstructionsDefaultWorkflow(t *testing.T) {
 	}
 	if strings.ContainsAny(got, "{}") {
 		t.Errorf("остались заготовки")
+	}
+	if !strings.Contains(got, `"Standard" workflow`) {
+		t.Errorf("нет имени процесса по умолчанию")
 	}
 }
 
@@ -165,4 +222,15 @@ func TestCounterLabelsAreCatalogKeys(t *testing.T) {
 			}
 		}
 	}
+}
+
+// codeUses — сколько строк кода (не комментариев) называют идентификатор.
+func codeUses(src, id string) int {
+	n := 0
+	for _, l := range strings.Split(src, "\n") {
+		if l = strings.TrimSpace(l); strings.Contains(l, id) && !strings.HasPrefix(l, "//") {
+			n++
+		}
+	}
+	return n
 }
