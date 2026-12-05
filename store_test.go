@@ -468,3 +468,14 @@ func freeStandardWorkflow(t testing.TB, s *Store) {
 		t.Fatal(err)
 	}
 }
+
+// legacyStandardWorkflow — фикстура браузерных тестов: «Standard» как до DOSKA-144, шесть статусов без
+// переходов. Колонки общей доски берут цвет и порядок первого процесса, и тесты, которые заводят свои
+// процессы с ключами ready/review/qa, не должны упираться в одноимённые статусы процесса по умолчанию.
+func legacyStandardWorkflow(t testing.TB, s *Store) {
+	t.Helper()
+	freeStandardWorkflow(t, s)
+	if _, err := s.db.Exec(`DELETE FROM workflow_statuses WHERE workflow_id = 1 AND key IN ('ready', 'review', 'qa')`); err != nil {
+		t.Fatal(err)
+	}
+}
