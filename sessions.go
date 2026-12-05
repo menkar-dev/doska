@@ -17,12 +17,13 @@ const sessionTTL = 30 * 24 * time.Hour
 
 // SessionStore — где сервер помнит выданные сессии (Store, база).
 type SessionStore interface {
-	CreateSession(ctx context.Context, issued, expires time.Time) (string, error)
-	SessionAlive(ctx context.Context, id string, now time.Time) bool
+	CreateSession(ctx context.Context, userID int64, issued, expires time.Time) (string, error)
+	// SessionUser — пользователь живой сессии; сессия отключённого пользователя мертва.
+	SessionUser(ctx context.Context, id string, now time.Time) (*User, bool)
 	RevokeSession(ctx context.Context, id string) error
 }
 
-func (s *Store) CreateSession(ctx context.Context, issued, expires time.Time) (string, error) {
+func (s *Store) CreateSession(ctx context.Context, userID int64, issued, expires time.Time) (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -33,18 +34,25 @@ func (s *Store) CreateSession(ctx context.Context, issued, expires time.Time) (s
 		if _, err := tx.Exec(`DELETE FROM sessions WHERE expires_at < ?`, issued.UTC().Format(timeLayout)); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`INSERT INTO sessions(id, created_at, expires_at) VALUES (?,?,?)`,
-			id, issued.UTC().Format(timeLayout), expires.UTC().Format(timeLayout))
+		_, err := tx.Exec(`INSERT INTO sessions(id, user_id, created_at, expires_at) VALUES (?,?,?,?)`,
+			id, userID, issued.UTC().Format(timeLayout), expires.UTC().Format(timeLayout))
 		return err
 	})
 	return id, err
 }
 
-func (s *Store) SessionAlive(ctx context.Context, id string, now time.Time) bool {
-	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sessions WHERE id = ? AND expires_at > ?`,
-		id, now.UTC().Format(timeLayout)).Scan(&n)
-	return err == nil && n == 1
+func (s *Store) SessionUser(ctx context.Context, id string, now time.Time) (*User, bool) {
+	var uid int64
+	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM sessions WHERE id = ? AND expires_at > ? AND user_id IS NOT NULL`,
+		id, now.UTC().Format(timeLayout)).Scan(&uid)
+	if err != nil {
+		return nil, false
+	}
+	u, err := s.UserByID(ctx, uid)
+	if err != nil || u.Disabled {
+		return nil, false
+	}
+	return u, true
 }
 
 func (s *Store) RevokeSession(ctx context.Context, id string) error {

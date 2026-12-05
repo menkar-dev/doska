@@ -89,6 +89,7 @@ type Task struct {
 	ProjectName     string `json:"project_name,omitempty"`
 	ProjectColor    string `json:"project_color,omitempty"`
 	ProjectArchived bool   `json:"project_archived,omitempty"`
+	ReadOnly        bool   `json:"read_only,omitempty"` // у читающего нет права писать в проект задачи (viewer)
 	Seq             *int64 `json:"-"`
 
 	// Релиз (fix version) — версия проекта задачи.
@@ -192,6 +193,8 @@ type Ref struct {
 	StatusColor string `json:"status_color,omitempty"`
 	Priority    int    `json:"priority"`
 	Points      *int   `json:"estimate,omitempty"`
+	// Hidden — задача из проекта, который читающему не виден: ни номера, ни заголовка.
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 // Relations — связи задачи, показанные с её стороны.
@@ -277,6 +280,10 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migration: %w", err)
+	}
+	if err := s.EnsureOwner(context.Background()); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("owner: %w", err)
 	}
 	return s, nil
 }
@@ -411,9 +418,20 @@ func checkText(field, v string) error {
 }
 
 func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
+	if err := requireWrite(ctx, n.Project); err != nil {
+		return nil, err
+	}
 	var id int64
 	var warned []string
 	n.warned = &warned
+	if n.Parent != 0 {
+		if err := s.canWriteTask(ctx, n.Parent); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.writeIDs(ctx, n.BlockedBy...); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
 		id, err = s.createTx(tx, n)
@@ -734,6 +752,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 		t.Tags = []string{}
 		t.BlockedByOpen = []string{}
 		t.PriorityLabel = priorityLabel(t.Priority)
+		t.ReadOnly = !principalOf(ctx).canWrite(t.Project)
 		if t.Value != nil && t.Points != nil && *t.Points > 0 {
 			sc := scoreOf(*t.Value, *t.Points)
 			t.Score = &sc
@@ -764,7 +783,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 	}
 	rows.Close()
 
-	rows, err = s.db.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix
+	rows, err = s.db.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix, o.project
 		FROM task_links l JOIN tasks o ON o.id = CASE l.kind WHEN '`+linkBlocks+`' THEN l.src ELSE l.dst END
 		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.kind IN ('`+linkBlocks+`', 'parent') ORDER BY l.src`)
@@ -777,12 +796,13 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 		var src, dst int64
 		var pts, oseq sql.NullInt64
 		var otitle, oprefix string
-		if err := rows.Scan(&kind, &src, &dst, &cat, &pts, &otitle, &oseq, &oprefix); err != nil {
+		var oproject sql.NullString
+		if err := rows.Scan(&kind, &src, &dst, &cat, &pts, &otitle, &oseq, &oprefix, &oproject); err != nil {
 			return err
 		}
 		switch kind {
 		case linkBlocks: // o — блокер src; интересует блокируемая dst
-			if t := byID[dst]; t != nil && !isClosed(cat) {
+			if t := byID[dst]; t != nil && !isClosed(cat) && canSee(ctx, oproject.String) {
 				t.OpenBlockers = append(t.OpenBlockers, src)
 				var sq *int64
 				if oseq.Valid {
@@ -820,6 +840,9 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 }
 
 func (s *Store) Get(ctx context.Context, id int64) (*Task, error) {
+	if err := s.canSeeTask(ctx, id); err != nil {
+		return nil, err
+	}
 	t, err := getTx(s.db, id)
 	if err != nil {
 		return nil, err
@@ -845,7 +868,7 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	if !t.ProjectArchived {
 		d.Allowed = append(d.Allowed, w.AllowedFrom(t.Status)...)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.type, o.seq, ost.project_prefix, o.title, o.status, ost.label, ost.category, ost.color, o.priority, o.points
+	rows, err := s.db.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.type, o.seq, ost.project_prefix, o.title, o.status, ost.label, ost.category, ost.color, o.priority, o.points, o.project
 		FROM task_links l JOIN tasks o ON o.id = CASE WHEN l.src = ? THEN l.dst ELSE l.src END
 		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.src = ? OR l.dst = ? ORDER BY o.rank`, id, id, id, id)
@@ -858,9 +881,15 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		var r Ref
 		var pts, seq sql.NullInt64
 		var prefix string
-		if err := rows.Scan(&kind, &outgoing, &r.ID, &r.Type, &seq, &prefix, &r.Title, &r.Status, &r.StatusLabel, &r.Category, &r.StatusColor, &r.Priority, &pts); err != nil {
+		var oproject sql.NullString
+		if err := rows.Scan(&kind, &outgoing, &r.ID, &r.Type, &seq, &prefix, &r.Title, &r.Status, &r.StatusLabel, &r.Category, &r.StatusColor, &r.Priority, &pts, &oproject); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if !canSee(ctx, oproject.String) {
+			// Связь видна, а задача за ней — нет: остаётся пустая ссылка без номера и без текста.
+			r = Ref{Hidden: true}
+			seq.Valid, pts.Valid = false, false
 		}
 		if seq.Valid {
 			r.Key = taskKey(prefix, &seq.Int64)
@@ -929,6 +958,7 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		}
 		d.Log[i].Revisions = len(d.Log[i].History)
 	}
+	d.Log = s.redactLog(ctx, d.Log)
 	return d, nil
 }
 
@@ -993,6 +1023,10 @@ const scoreOrderSQL = `(t.value IS NULL OR t.points IS NULL), CAST(t.value AS RE
 func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var where []string
 	var args []any
+	if vis, va := visSQL(ctx, "t.project"); vis != "" {
+		where = append(where, vis)
+		args = append(args, va...)
+	}
 	if f.Backlog {
 		f.Category = []string{"backlog"}
 		if f.Sort == "" {
@@ -1241,7 +1275,7 @@ func likeEscape(s string) string {
 }
 
 func (s *Store) Assignees(ctx context.Context) ([]string, error) {
-	return s.strings(ctx, `SELECT assignee FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY `+s.d.byteOrder("assignee"))
+	return s.strings(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+andVis(ctx, "project")+` GROUP BY assignee ORDER BY `+s.d.byteOrder("assignee"))
 }
 
 func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
@@ -1360,6 +1394,12 @@ func textChange(field, old, suffix string) string {
 }
 
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
+	if err := s.canWriteTask(ctx, id); err != nil {
+		return nil, err
+	}
+	if err := s.checkPatchTargets(ctx, p); err != nil {
+		return nil, err
+	}
 	var warned []string
 	p.warned = &warned
 	err := s.write(ctx, func(tx *sql.Tx) error { return s.updateTx(tx, id, p) })
@@ -1946,6 +1986,9 @@ func (e *BulkError) Is(target error) bool {
 // Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или ничего. category
 // вместо p.Status — у каждой задачи свой процесс: берётся первый статус категории, куда можно.
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
+	if err := s.checkPatchTargets(ctx, p); err != nil {
+		return nil, err
+	}
 	res, err := s.bulk(ctx, ids, category, p.AckWarnings, nil, func(*Task) Patch { return p }, false)
 	if err != nil {
 		return nil, err
@@ -2083,6 +2126,9 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 		}
 		p.Parent = &v
 	}
+	if err := s.checkPatchTargets(ctx, p); err != nil {
+		return nil, err
+	}
 	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
 		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {
 		return nil, invalid("%s", bulkNothingMsg())
@@ -2119,6 +2165,9 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool, before func(*sql.Tx) error, patch func(*Task) Patch, dry bool) (*BulkResult, error) {
 	if len(ids) == 0 {
 		return nil, invalid("empty issue list")
+	}
+	if err := s.writeIDs(ctx, ids...); err != nil {
+		return nil, err
 	}
 	if len(ids) > bulkMax {
 		return nil, invalid("%d issues in the batch: at most %d at a time", len(ids), bulkMax)
@@ -2436,6 +2485,9 @@ func hashList(ids []int64) string {
 }
 
 func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*Entry, error) {
+	if err := s.canWriteTask(ctx, id); err != nil {
+		return nil, err
+	}
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, invalid("comment is empty: write some text")
@@ -2467,6 +2519,9 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 // тоже из бэклога. Если ключ от этого стал длиннее rankMaxLen, ранги всей доски
 // пересчитываются той же транзакцией.
 func (s *Store) Move(ctx context.Context, id, before, after int64, author string) (*Task, error) {
+	if err := s.writeIDs(ctx, id, before, after); err != nil {
+		return nil, err
+	}
 	if (before == 0) == (after == 0) {
 		return nil, invalid("exactly one of before or after is required")
 	}

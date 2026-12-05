@@ -87,6 +87,9 @@ func scanAttachments(q querier, where string, args ...any) ([]*Attachment, error
 }
 
 func (s *Store) Attachments(ctx context.Context, taskID int64) ([]*Attachment, error) {
+	if err := s.canSeeTask(ctx, taskID); err != nil {
+		return nil, err
+	}
 	if _, err := s.Get(ctx, taskID); err != nil {
 		return nil, err
 	}
@@ -94,6 +97,9 @@ func (s *Store) Attachments(ctx context.Context, taskID int64) ([]*Attachment, e
 }
 
 func (s *Store) Attachment(ctx context.Context, id int64) (*Attachment, error) {
+	if err := s.seeVia(ctx, "attachments", id); err != nil {
+		return nil, err
+	}
 	as, err := scanAttachments(s.db, "id = ?", id)
 	if err != nil {
 		return nil, err
@@ -226,6 +232,9 @@ var errNoFiles = invalid("attachments are disabled: no directory set (ATTACH_DIR
 
 // Attach — новое вложение задачи. Задача архивного проекта — только чтение.
 func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r io.Reader) (*Attachment, error) {
+	if err := s.canWriteTask(ctx, taskID); err != nil {
+		return nil, err
+	}
 	if s.Files == nil {
 		return nil, errNoFiles
 	}
@@ -367,6 +376,9 @@ func projectWritableTask(tx *sql.Tx, taskID int64) error {
 // (anyAuthor — владелец в интерфейсе). Файл уходит, когда на него больше
 // никто не ссылается.
 func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, anyAuthor bool) error {
+	if err := s.writeVia(ctx, "attachments", id); err != nil {
+		return err
+	}
 	author = authorOr(author)
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		as, err := scanAttachments(tx, "id = ?", id)

@@ -1,0 +1,74 @@
+{{define "main"}}
+<div class="settings" data-users>
+<p class="hint small">{{tr "users.hint"}}</p>
+<section class="set-block">
+  <h2>{{tr "users.title"}}</h2>
+  <table class="set-table">
+    <thead><tr><th>{{tr "users.username"}}</th><th>{{tr "users.name"}}</th><th>{{tr "users.role"}}</th><th>{{tr "users.status"}}</th><th></th></tr></thead>
+    <tbody>
+    {{range .Users}}
+      <tr data-user="{{.ID}}" data-username="{{.Username}}" {{if .Disabled}}class="archived"{{end}}>
+        <td><code>{{.Username}}</code></td>
+        <td>{{.Name}}</td>
+        <td><select data-role aria-label="{{tr "users.role_aria" .Username}}">
+          <option value="admin" {{if eq .Role "admin"}}selected{{end}}>{{tr "users.role.admin"}}</option>
+          <option value="member" {{if eq .Role "member"}}selected{{end}}>{{tr "users.role.member"}}</option>
+        </select></td>
+        <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if not .HasPassword}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
+        <td class="acts">
+          <button type="button" data-act="reset">{{tr "users.reset"}}</button>
+          <button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  <p><button type="button" class="yt-btn primary" data-new="user">{{tr "users.new"}}</button></p>
+</section>
+
+<section class="set-block">
+  <h2>{{tr "users.access"}}</h2>
+  <p class="hint small">{{tr "users.access_hint"}}</p>
+  {{range .Projects}}{{$key := .Key}}
+  <div class="mem" data-project="{{.Key}}">
+    <h3>{{.Name}} <code>{{.Key}}</code></h3>
+    <ul>{{range index $.Members $key}}
+      <li data-member="{{.UserID}}"><code>{{.Username}}</code>
+        <select data-mrole aria-label="{{tr "users.role_aria" .Username}}">
+          <option value="editor" {{if eq .Role "editor"}}selected{{end}}>{{tr "users.proj_role.editor"}}</option>
+          <option value="viewer" {{if eq .Role "viewer"}}selected{{end}}>{{tr "users.proj_role.viewer"}}</option>
+          <option value="">{{tr "users.no_access"}}</option>
+        </select></li>{{end}}
+    </ul>
+    <form data-add-member>
+      <select name="user_id" required aria-label="{{tr "users.pick_user"}}"><option value="">{{tr "users.pick_user"}}</option>{{range $.Users}}{{if not .Disabled}}<option value="{{.ID}}">{{.Username}}</option>{{end}}{{end}}</select>
+      <select name="role" aria-label="{{tr "users.role"}}"><option value="editor">{{tr "users.proj_role.editor"}}</option><option value="viewer">{{tr "users.proj_role.viewer"}}</option></select>
+      <button>{{tr "users.add"}}</button>
+    </form>
+  </div>
+  {{end}}
+</section>
+</div>
+{{end}}
+
+{{define "dialogs"}}
+<dialog class="modal" id="dlg-user" aria-labelledby="dlg-user-h">
+  <form class="modal-form" method="dialog" data-user-create>
+    <h2 id="dlg-user-h">{{tr "users.new_title"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "users.username"}}</span><input name="username" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{1,31}" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "users.name"}}</span><input name="name" maxlength="80" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "users.password"}}</span><input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+    <label><span class="f-l">{{tr "users.role"}}</span><select name="role"><option value="member">{{tr "users.role.member"}}</option><option value="admin">{{tr "users.role.admin"}}</option></select></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.create"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-pw" aria-labelledby="dlg-pw-h">
+  <form class="modal-form" method="dialog" data-user-pw>
+    <h2 id="dlg-pw-h" data-pw-title>{{tr "users.reset"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "users.password"}}</span><input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.reset"}}</button></div>
+  </form>
+</dialog>
+{{end}}

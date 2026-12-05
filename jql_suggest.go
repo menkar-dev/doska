@@ -605,8 +605,12 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 			{Text: "unmet", Insert: "unmet" + sep, Kind: "value", Hint: "The list is on and a required item is open"},
 		}, nil
 	case "project":
+		pvis, pargs := visSQL(ctx, "p.key")
+		if pvis == "" {
+			pvis = "1 = 1"
+		}
 		rows, err := s.db.QueryContext(ctx, `SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
-			FROM projects p LEFT JOIN tasks t ON t.project = p.key GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.d.byteOrder("p.key"))
+			FROM projects p LEFT JOIN tasks t ON t.project = p.key WHERE `+pvis+` GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.d.byteOrder("p.key"), pargs...)
 		if err != nil {
 			return nil, err
 		}
@@ -627,7 +631,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		}
 		return out, rows.Err()
 	case "label":
-		rows, err := s.db.QueryContext(ctx, `SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key
+		rows, err := s.db.QueryContext(ctx, `SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`+andVisTags(ctx)+`
 			GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, `+s.d.byteOrder("l.key"))
 		if err != nil {
 			return nil, err
@@ -646,7 +650,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 		return out, rows.Err()
 	case "assignee":
 		out = append(out, s.suggestFuncs(st.field)...)
-		rows, err := s.db.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY COUNT(*) DESC, `+s.d.byteOrder("assignee"))
+		rows, err := s.db.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`+andVis(ctx, "project")+` GROUP BY assignee ORDER BY COUNT(*) DESC, `+s.d.byteOrder("assignee"))
 		if err != nil {
 			return nil, err
 		}
@@ -669,8 +673,8 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 	case "sprint":
 		out = append(out, s.suggestFuncs(st.field)...)
 		rows, err := s.db.QueryContext(ctx, `SELECT s.name, s.state,
-			CASE WHEN s.state = 'closed' THEN (SELECT COUNT(*) FROM sprint_tasks m WHERE m.sprint_id = s.id)
-			     ELSE (SELECT COUNT(*) FROM tasks t WHERE t.sprint = s.id) END
+			CASE WHEN s.state = 'closed' THEN (SELECT COUNT(*) FROM sprint_tasks m WHERE m.sprint_id = s.id`+andTaskVis(ctx)+`)
+			     ELSE (SELECT COUNT(*) FROM tasks t WHERE t.sprint = s.id`+andVis(ctx, "t.project")+`) END
 			FROM sprints s ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC LIMIT 60`)
 		if err != nil {
 			return nil, err
@@ -690,7 +694,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 	case "version":
 		out = append(out, s.suggestFuncs(st.field)...)
 		rows, err := s.db.QueryContext(ctx, `SELECT v.name, MIN(v.status), `+s.d.concatDistinct("v.project")+`, COUNT(t.id)
-			FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`)
+			FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id`+versionVis(ctx)+` GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`)
 		if err != nil {
 			return nil, err
 		}
@@ -727,11 +731,16 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 	case "epic", "issue":
 		// Эпики (для parent) или последние тронутые задачи (для key): ключ и название.
 		where := `true`
+		var sargs []any
 		if valuesOf(st.field) == "epic" {
 			where = `t.type = 'epic'`
 		}
+		if vis, va := visSQL(ctx, "t.project"); vis != "" {
+			where += ` AND ` + vis
+			sargs = va
+		}
 		rows, err := s.db.QueryContext(ctx, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
-			LEFT JOIN projects p ON p.key = t.project WHERE `+where+` ORDER BY t.updated_at DESC LIMIT 40`)
+			LEFT JOIN projects p ON p.key = t.project WHERE `+where+` ORDER BY t.updated_at DESC LIMIT 40`, sargs...)
 		if err != nil {
 			return nil, err
 		}
@@ -750,6 +759,14 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 
 // countBy — «значение → число» из запроса из двух столбцов.
 func (s *Store) countBy(ctx context.Context, query string) (map[string]int, error) {
+	// Счётчики — по видимым задачам: условие вставляется перед GROUP BY.
+	if vis := visLit(ctx, "project"); vis != "" {
+		glue := " WHERE "
+		if strings.Contains(query, " WHERE ") {
+			glue = " AND "
+		}
+		query = strings.Replace(query, " GROUP BY", glue+vis+" GROUP BY", 1)
+	}
 	rows, err := s.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err

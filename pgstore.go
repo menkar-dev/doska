@@ -15,13 +15,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql
+//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql
 var pgSchemaFS embed.FS
 
 // pgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Применённая миграция не
 // правится: новая схема — новый файл в конец. Имя с префиксом pgGoStep — шаг на Go
 // (pgGoSteps), а не файл.
-var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql"}
+var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql"}
 
 const pgGoStep = "go:"
 
@@ -76,7 +76,12 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 			"(as the schema owner, MIGRATE_DATABASE_URL)", ErrSchemaBehind, cur, len(pgMigrations))
 	}
 	pgTextCheck(ctx, db)
-	return &Store{db: db, d: pgDialect{}, f: pgDialect{}, now: time.Now, archiveAfter: archiveAfter}, nil
+	s := &Store{db: db, d: pgDialect{}, f: pgDialect{}, now: time.Now, archiveAfter: archiveAfter}
+	if err := s.EnsureOwner(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("owner: %w", err)
+	}
+	return s, nil
 }
 
 // pgTextCheck проверяет, что поиск по тексту работает по-русски: ulower понижает кириллицу, а

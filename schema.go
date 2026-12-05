@@ -690,6 +690,26 @@ var migrations = []migration{
 	INSERT INTO fields(key, name, type, config) VALUES
 		('cf_dor', 'Ready', 'checklist', '{"projects":{}}'),
 		('cf_dod', 'Done', 'checklist', '{"projects":{}}');`},
+	// №28 (DOSKA-174): пользователи, участники проектов, сессия с пользователем.
+	// username хранится в нижнем регистре (уникальность без учёта регистра — в Go).
+	{sql: `CREATE TABLE users (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		username   TEXT NOT NULL UNIQUE CHECK (length(username) BETWEEN 2 AND 32),
+		name       TEXT NOT NULL DEFAULT '',
+		pw_hash    TEXT NOT NULL DEFAULT '',
+		role       TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
+		disabled_at TEXT,
+		created_at TEXT NOT NULL
+	);
+	CREATE TABLE project_members (
+		project TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		role    TEXT NOT NULL CHECK (role IN ('editor', 'viewer')),
+		PRIMARY KEY (project, user_id)
+	);
+	CREATE INDEX project_members_user ON project_members(user_id);
+	ALTER TABLE sessions ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
+	CREATE INDEX sessions_user ON sessions(user_id);`},
 }
 
 // dropBlockedStatus — данные миграции №25: убрать статус с ключом blocked из

@@ -67,6 +67,9 @@ func (s *Store) BoardBacklogShown(ctx context.Context, project string, visible [
 
 // BoardSettings — настройка доски одного проекта.
 func (s *Store) BoardSettings(ctx context.Context, project string) (boardCfg, error) {
+	if project != "" && !canSee(ctx, project) {
+		return boardCfg{}, hiddenProject(project)
+	}
 	if err := projectExists(s.db, project); err != nil {
 		return boardCfg{}, err
 	}
@@ -79,6 +82,9 @@ func (s *Store) BoardSettings(ctx context.Context, project string) (boardCfg, er
 }
 
 func (s *Store) SetBoardSettings(ctx context.Context, project string, c boardCfg, author string) (boardCfg, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return boardCfg{}, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		if err := projectExists(tx, project); err != nil {
 			return err

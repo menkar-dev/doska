@@ -35,7 +35,7 @@ func (s *Store) Velocity(ctx context.Context, n int) (*Velocity, error) {
 	if n <= 0 || n > 50 {
 		n = 8
 	}
-	all, err := s.scanSprints(s.db, "s.state = 'closed'")
+	all, err := s.scanSprintsFor(ctx, s.db, "s.state = 'closed'")
 	if err != nil {
 		return nil, err
 	}
@@ -206,6 +206,8 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	proj, pargs := "f.project NOT IN (SELECT key FROM projects WHERE archived_at IS NOT NULL)", []any{}
 	if project != "" {
 		proj, pargs = "f.project = ?", []any{project}
+	} else if vis, va := visSQL(ctx, "f.project"); vis != "" {
+		proj, pargs = proj+" AND "+vis, va
 	}
 	// День «есть», если в нём записан срез хоть какого-то проекта: срез пишется по
 	// всем сразу, и проекта, которого в нём нет, в тот день было ноль. Иначе

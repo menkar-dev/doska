@@ -129,6 +129,6 @@ func (a *app) apiAttachDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	err = a.store.DeleteAttachment(r.Context(), id, r.URL.Query().Get("author"), authOf(r) != viaBearer)
+	err = a.store.DeleteAttachment(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
 	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
 }

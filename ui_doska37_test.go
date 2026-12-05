@@ -15,7 +15,7 @@ func TestBrowserLanguageSwitchDOSKA37(t *testing.T) {
 		cyr := regexp.MustCompile(`[\x{0400}-\x{04FF}]`)
 		// Вход: английский по умолчанию, без кириллицы.
 		u.open("/login")
-		if txt := u.text("main.login"); cyr.MatchString(txt) || !strings.Contains(txt, "Access token") {
+		if txt := u.text("main.login"); cyr.MatchString(txt) || !strings.Contains(txt, "Username") {
 			u.Errorf("страница входа по умолчанию: %q", txt)
 		}
 		u.login()

@@ -207,7 +207,7 @@ func TestI18nRussianCatalogIsUsed(t *testing.T) {
 		}
 	}
 	_, login := i18nGet(t, srv, "", "/login", "ru")
-	if !strings.Contains(login, "Токен доступа") {
+	if !strings.Contains(login, "Логин") {
 		t.Errorf("ru: страница входа не переведена")
 	}
 	// Каталог для скриптов едет в data-атрибуте тега body (HTML-экранированный JSON).
