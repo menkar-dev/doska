@@ -202,3 +202,94 @@ func TestNoFieldNameListsOutsideRegistry(t *testing.T) {
 		}
 	}
 }
+
+// bulkPanelMissingKeys — ключи панели пакетной правки (js.app.<What>, Ph, Aria, Hint), которых нет в каталоге.
+// Ключи собираются в шаблоне и в app.js из реестра, поэтому сторожа i18n по литералам их не видят (DOSKA-143).
+func bulkPanelMissingKeys(cat map[string]string) []string {
+	var miss []string
+	for _, f := range bulkPanelFields() {
+		keys := []string{f.Ph, f.Aria}
+		if f.What != "" {
+			keys = append(keys, "js.app."+f.What)
+		}
+		if f.Hint != "" {
+			keys = append(keys, f.Hint)
+		}
+		for _, k := range keys {
+			if _, ok := cat[k]; !ok {
+				miss = append(miss, k)
+			}
+		}
+	}
+	return miss
+}
+
+func TestBulkPanelI18nKeys(t *testing.T) {
+	for _, f := range bulkPanelFields() {
+		if f.What == "" && f.Sign == "" {
+			t.Errorf("поле панели %s: не задан ни What, ни Sign", f.Name)
+		}
+	}
+	for _, l := range langs {
+		if miss := bulkPanelMissingKeys(catalogs[l]); len(miss) > 0 {
+			t.Errorf("%s: в каталоге нет ключей панели: %v", l, miss)
+		}
+	}
+	// Сторож действительно ловит пропажу ключа.
+	cp := map[string]string{}
+	for k, v := range catalogs[langEN] {
+		cp[k] = v
+	}
+	delete(cp, "bulk.release_aria")
+	if miss := bulkPanelMissingKeys(cp); len(miss) != 1 || miss[0] != "bulk.release_aria" {
+		t.Errorf("сторож не заметил удалённый ключ: %v", miss)
+	}
+}
+
+// coerceREST: приведение значений тела в обоих режимах.
+func TestCoerceRESTTable(t *testing.T) {
+	type tc struct {
+		name, key, in string // in пусто — поля нет в теле
+		mode          restMode
+		want          string // "" — ключ удалён из тела
+		parent        string // ожидаемый parent ("<nil>" — не вынут)
+	}
+	for _, c := range []tc{
+		{"нет поля", "priority", "", restPatch, "", "<nil>"},
+		{"priority числом", "priority", `1`, restCreate, `"1"`, "<nil>"},
+		{"priority null", "priority", `null`, restPatch, `null`, "<nil>"},
+		{"priority строкой", "sprint", `"x"`, restPatch, `"x"`, "<nil>"},
+		{"estimate строкой, create", "estimate", `" #5 "`, restCreate, `5`, "<nil>"},
+		{"estimate пусто, create", "estimate", `""`, restCreate, "", "<nil>"},
+		{"estimate пусто, patch", "estimate", `" "`, restPatch, `0`, "<nil>"},
+		{"estimate строкой, patch", "value", `"3"`, restPatch, `3`, "<nil>"},
+		{"estimate null", "estimate", `null`, restPatch, `null`, "<nil>"},
+		{"estimate неверный тип", "estimate", `"abc"`, restPatch, `abc`, "<nil>"},
+		{"remaining пусто, patch", "remaining_hours", `""`, restPatch, `-1`, "<nil>"},
+		{"remaining запятая, patch", "remaining_hours", `"1,5"`, restPatch, `1.5`, "<nil>"},
+		{"remaining, create не трогает", "remaining_hours", `"1,5"`, restCreate, `"1,5"`, "<nil>"},
+		{"parent ключ, create", "parent", `"TSK-12"`, restCreate, "", "TSK-12"},
+		{"parent номер строкой, create", "parent", `"#12"`, restCreate, `12`, "<nil>"},
+		{"parent пусто, create", "parent", `""`, restCreate, "", "<nil>"},
+		{"parent null, patch", "parent", `null`, restPatch, "", ""},
+		{"parent none, patch", "parent", `"none"`, restPatch, "", ""},
+		{"parent 0, patch", "parent", `0`, restPatch, "", ""},
+		{"parent ключ, patch", "parent", `"#TSK-3"`, restPatch, "", "TSK-3"},
+	} {
+		raw := map[string]json.RawMessage{}
+		if c.in != "" {
+			raw[c.key] = json.RawMessage(c.in)
+		}
+		p := coerceREST(raw, c.mode)
+		got := "<nil>"
+		if p != nil {
+			got = *p
+		}
+		if got != c.parent {
+			t.Errorf("%s: parent %q, ждали %q", c.name, got, c.parent)
+		}
+		if c.in != "" && string(raw[c.key]) != c.want {
+			t.Errorf("%s: значение %q, ждали %q", c.name, raw[c.key], c.want)
+		}
+	}
+}
