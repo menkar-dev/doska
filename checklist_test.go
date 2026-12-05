@@ -85,7 +85,7 @@ func TestChecklistOffByDefault(t *testing.T) {
 			t.Errorf("%s по умолчанию: %+v", k, v)
 		}
 	}
-	call(t, srv, "GET", "/api/projects/nope/checklists", nil, 400)
+	call(t, srv, "GET", "/api/projects/nope/checklists", nil, 404)
 }
 
 // Включён один список — блок только у него; второй и в JSON, и в check отсутствует; режимы независимы.
@@ -224,6 +224,7 @@ func TestChecklistInvalidPut(t *testing.T) {
 		"длинный текст":       {map[string]any{"enabled": true, "items": []map[string]any{{"id": "a", "text": long}}}, "200"},
 		"31 пункт":            {map[string]any{"enabled": true, "items": many}, "30"},
 		"плохой режим":        {map[string]any{"enabled": true, "mode": "strict", "items": one}, "mode"},
+		"недопустимый id":     {map[string]any{"enabled": true, "items": []map[string]any{{"id": "Bad Id", "text": "A"}}}, "item id"},
 		"включён без пунктов": {map[string]any{"enabled": true, "items": []any{}}, "no items"},
 	} {
 		body := string(call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": c.cfg}, 400))
@@ -232,7 +233,7 @@ func TestChecklistInvalidPut(t *testing.T) {
 		}
 	}
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_nope": map[string]any{"enabled": false}}, 400)
-	call(t, srv, "PUT", "/api/projects/nope/checklists", map[string]any{"cf_dod": map[string]any{"enabled": false}}, 400)
+	call(t, srv, "PUT", "/api/projects/nope/checklists", map[string]any{"cf_dod": map[string]any{"enabled": false}}, 404)
 	// Ничего не записалось.
 	var cl map[string]ChecklistView
 	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
@@ -280,6 +281,18 @@ func TestChecklistMCP(t *testing.T) {
 	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "check": map[string][]string{"cf_dor": {"x"}}}); !bad {
 		t.Fatalf("check выключенного списка принят: %s", txt)
 	}
+	if txt, bad = tool("get_workflow", map[string]any{"project": "beta"}); bad || !strings.Contains(txt, `"checklists"`) {
+		t.Fatalf("get_workflow beta: %s", txt)
+	}
+	{
+		tid := newTaskIn(t, srv, "beta")
+		if txt, bad = tool("update_task", map[string]any{"id": tid, "author": "claude-dev", "check": map[string][]string{"cf_dod": {"tests"}}}); !bad {
+			t.Fatalf("check в проекте с выключенными списками принят: %s", txt)
+		}
+		if txt, _ = tool("get_task", map[string]any{"id": tid}); strings.Contains(txt, `"fields"`) {
+			t.Fatalf("блок в проекте без списков: %s", txt)
+		}
+	}
 	// Проект без списков: get_workflow показывает enabled:false.
 	txt, _ = tool("get_workflow", map[string]any{"project": "beta"})
 	json.Unmarshal([]byte(txt), &wf)
@@ -319,5 +332,46 @@ func TestChecklistMigration27KeepsData(t *testing.T) {
 	s.db.QueryRow(`SELECT count(*) FROM fields WHERE type = 'checklist' AND config = '{"projects":{}}'`).Scan(&n)
 	if n != 2 {
 		t.Fatalf("посев fields: %d строк", n)
+	}
+}
+
+// Удаление проекта чистит его настройку: новый проект с тем же ключом стартует с выключенными списками.
+func TestChecklistDroppedWithProject(t *testing.T) {
+	st, srv := checklistBoard(t)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{
+		"cf_dor": map[string]any{"enabled": true, "mode": "warn", "items": dodItems},
+		"cf_dod": map[string]any{"enabled": true, "mode": "block", "items": dodItems},
+	}, 200)
+	call(t, srv, "PUT", "/api/projects/beta/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "items": dodItems}}, 200)
+	if err := st.DeleteProject(context.Background(), "alpha", 0, "t"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "alpha", Author: "t"}); err != nil {
+		t.Fatal(err)
+	}
+	var cl map[string]ChecklistView
+	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
+	if cl["cf_dor"].Enabled || cl["cf_dod"].Enabled || cl["cf_dod"].Mode != "none" || len(cl["cf_dod"].Items) != 0 {
+		t.Fatalf("настройка пережила удаление проекта: %+v", cl)
+	}
+	json.Unmarshal(call(t, srv, "GET", "/api/projects/beta/checklists", nil, 200), &cl)
+	if !cl["cf_dod"].Enabled {
+		t.Fatal("настройка чужого проекта потеряна")
+	}
+}
+
+// Незнакомые ключи записи проекта в fields.config переживают правку.
+func TestChecklistKeepsUnknownKeys(t *testing.T) {
+	st, srv := checklistBoard(t)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "items": dodItems}}, 200)
+	if _, err := st.db.Exec(`UPDATE fields SET config = ? WHERE key = 'cf_dod'`,
+		`{"projects":{"alpha":{"enabled":true,"mode":"none","items":[{"id":"tests","text":"T","required":true}],"future":7}},"x":1}`); err != nil {
+		t.Fatal(err)
+	}
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn", "items": dodItems}}, 200)
+	var cfg string
+	st.db.QueryRow(`SELECT config FROM fields WHERE key = 'cf_dod'`).Scan(&cfg)
+	if !strings.Contains(cfg, `"future"`) || !strings.Contains(cfg, `"x"`) || !strings.Contains(cfg, `"warn"`) {
+		t.Fatalf("config: %s", cfg)
 	}
 }

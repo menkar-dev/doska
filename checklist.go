@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -21,6 +22,9 @@ const (
 	checklistMaxText  = 200
 	checklistMaxID    = 64
 )
+
+// id пункта — постоянный ключ в tasks.custom, поэтому узкий алфавит.
+var reChecklistID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 // ChecklistItem — пункт шаблона.
 type ChecklistItem struct {
@@ -80,6 +84,7 @@ type checklistField struct {
 	key, name string
 	rest      map[string]json.RawMessage // всё в config, кроме projects
 	projects  map[string]ChecklistCfg
+	raw       map[string]json.RawMessage // записи проектов как лежат: незнакомые ключи не теряем
 }
 
 func loadChecklistFields(q querier) (map[string]*checklistField, error) {
@@ -102,7 +107,13 @@ func loadChecklistFields(q querier) (map[string]*checklistField, error) {
 			if err := json.Unmarshal(raw, &f.projects); err != nil {
 				return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
 			}
+			if err := json.Unmarshal(raw, &f.raw); err != nil {
+				return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
+			}
 			delete(f.rest, "projects")
+		}
+		if f.raw == nil {
+			f.raw = map[string]json.RawMessage{}
 		}
 		out[f.key] = f
 	}
@@ -123,8 +134,31 @@ func (f *checklistField) cfg(project string) ChecklistCfg {
 	return c
 }
 
+func (f *checklistField) set(project string, c ChecklistCfg) error {
+	entry := map[string]json.RawMessage{}
+	if old, ok := f.raw[project]; ok {
+		if err := json.Unmarshal(old, &entry); err != nil {
+			return err
+		}
+	}
+	for k, v := range map[string]any{"enabled": c.Enabled, "mode": c.Mode, "items": c.Items} {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		entry[k] = b
+	}
+	b, err := json.Marshal(entry)
+	if err != nil {
+		return err
+	}
+	f.raw[project] = b
+	f.projects[project] = c
+	return nil
+}
+
 func (f *checklistField) save(tx *sql.Tx) error {
-	m := map[string]any{"projects": f.projects}
+	m := map[string]any{"projects": f.raw}
 	for k, v := range f.rest {
 		m[k] = v
 	}
@@ -169,7 +203,7 @@ func projectExists(q querier, key string) error {
 	var one int
 	err := q.QueryRow(`SELECT 1 FROM projects WHERE key = ?`, key).Scan(&one)
 	if err == sql.ErrNoRows {
-		return projectMissing(q, key)
+		return notFound("project %q", key)
 	}
 	return err
 }
@@ -198,8 +232,8 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 		switch {
 		case it.ID == "":
 			return invalid("%s: item %d has an empty id", key, i+1)
-		case len([]rune(it.ID)) > checklistMaxID:
-			return invalid("%s: item id %q is longer than %d characters", key, it.ID, checklistMaxID)
+		case !reChecklistID.MatchString(it.ID):
+			return invalid("%s: item id %q — lowercase Latin letters, digits, - _; up to 64 characters, starts with a letter or digit", key, it.ID)
 		case seen[it.ID]:
 			return invalid("%s: duplicate item id %q", key, it.ID)
 		case it.Text == "":
@@ -219,6 +253,9 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 		if project == "" {
 			return invalid("project key is required")
 		}
+		if err := projectExists(tx, project); err != nil {
+			return err
+		}
 		if err := projectWritable(tx, project); err != nil {
 			return err
 		}
@@ -235,7 +272,9 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 			if err := validateChecklist(k, &c); err != nil {
 				return err
 			}
-			f.projects[project] = c
+			if err := f.set(project, c); err != nil {
+				return err
+			}
 			if err := f.save(tx); err != nil {
 				return err
 			}
@@ -398,4 +437,23 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 	}
 	b, err := json.Marshal(custom)
 	return string(b), events, err
+}
+
+// dropChecklistProject убирает настройку проекта из обоих полей: новый проект с тем же ключом
+// не должен унаследовать включённый список.
+func dropChecklistProject(tx *sql.Tx, project string) error {
+	fs, err := loadChecklistFields(tx)
+	if err != nil {
+		return err
+	}
+	for _, f := range fs {
+		if _, ok := f.raw[project]; !ok {
+			continue
+		}
+		delete(f.raw, project)
+		if err := f.save(tx); err != nil {
+			return err
+		}
+	}
+	return nil
 }

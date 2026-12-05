@@ -330,7 +330,10 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	var author string
 	if b, ok := raw["author"]; ok {
-		json.Unmarshal(b, &author)
+		if err := json.Unmarshal(b, &author); err != nil {
+			writeErr(w, invalid("author: expected a string"))
+			return
+		}
 		delete(raw, "author")
 	}
 	in := map[string]ChecklistCfg{}
