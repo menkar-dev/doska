@@ -35,7 +35,7 @@ func (s *Store) Velocity(ctx context.Context, n int) (*Velocity, error) {
 	if n <= 0 || n > 50 {
 		n = 8
 	}
-	all, err := s.scanSprints(s.db, "s.state = 'closed'")
+	all, err := s.scanSprintsFor(ctx, s.db, "s.state = 'closed'")
 	if err != nil {
 		return nil, err
 	}

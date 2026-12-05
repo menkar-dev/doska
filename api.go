@@ -527,6 +527,10 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 // POST /api/admin/backup — снимок базы сейчас, не дожидаясь суточного.
 // Отвечает статусом снимка: 200 — записан и проверен, 500 — нет (причина в error).
 func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
+	if err := requireAdmin(r.Context()); err != nil {
+		writeErr(w, err)
+		return
+	}
 	if a.backups == nil {
 		http.NotFound(w, r)
 		return

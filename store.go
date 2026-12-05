@@ -424,6 +424,14 @@ func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
 	var id int64
 	var warned []string
 	n.warned = &warned
+	if n.Parent != 0 {
+		if err := s.canWriteTask(ctx, n.Parent); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.writeIDs(ctx, n.BlockedBy...); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
 		id, err = s.createTx(tx, n)
@@ -1267,7 +1275,7 @@ func likeEscape(s string) string {
 }
 
 func (s *Store) Assignees(ctx context.Context) ([]string, error) {
-	return s.strings(ctx, `SELECT assignee FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY `+s.d.byteOrder("assignee"))
+	return s.strings(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+andVis(ctx, "project")+` GROUP BY assignee ORDER BY `+s.d.byteOrder("assignee"))
 }
 
 func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
@@ -1387,6 +1395,9 @@ func textChange(field, old, suffix string) string {
 
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 	if err := s.canWriteTask(ctx, id); err != nil {
+		return nil, err
+	}
+	if err := s.checkPatchTargets(ctx, p); err != nil {
 		return nil, err
 	}
 	var warned []string
@@ -1975,6 +1986,9 @@ func (e *BulkError) Is(target error) bool {
 // Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или ничего. category
 // вместо p.Status — у каждой задачи свой процесс: берётся первый статус категории, куда можно.
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
+	if err := s.checkPatchTargets(ctx, p); err != nil {
+		return nil, err
+	}
 	res, err := s.bulk(ctx, ids, category, p.AckWarnings, nil, func(*Task) Patch { return p }, false)
 	if err != nil {
 		return nil, err
@@ -2111,6 +2125,9 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 			v = ""
 		}
 		p.Parent = &v
+	}
+	if err := s.checkPatchTargets(ctx, p); err != nil {
+		return nil, err
 	}
 	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
 		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {

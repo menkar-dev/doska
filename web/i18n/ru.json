@@ -48,6 +48,7 @@
   "login.too_many": "Слишком много неудачных попыток — подождите и повторите.",
   "login.bad": "Неверный логин или пароль.",
   "login.session_error": "сессия: %s",
+  "banner.owner_pw": "У учётной записи owner нет пароля: в браузер по-прежнему пускает токен сервиса при пустом логине. Задайте пароль: DOSKA_ADMIN_PASSWORD или doska -set-password owner.",
   "title.users": "Пользователи",
   "title.account": "Учётная запись",
   "nav.account.hint": "Ваша учётная запись: смена пароля",

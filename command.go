@@ -175,12 +175,12 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.cmdQuery(ctx, `SELECT name, MIN(status) FROM versions GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`, nil, func(a, b string) {
+	if err := s.cmdQuery(ctx, `SELECT name, MIN(status) FROM versions`+versionVis2(ctx)+` GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`, nil, func(a, b string) {
 		r.versions = append(r.versions, cmdVal{text: a, accept: []string{a}, value: a, category: "release", hint: b})
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.cmdQuery(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> '' GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`, nil, func(a, n string) {
+	if err := s.cmdQuery(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`+andVis(ctx, "project")+` GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`, nil, func(a, n string) {
 		c, _ := strconv.Atoi(n)
 		v := cmdVal{text: a, accept: []string{a}, value: a, category: "assignee", count: ptrCount(c), hint: "agent"}
 		if a == owner {
@@ -190,7 +190,7 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.cmdQuery(ctx, `SELECT l.key, l.color || '|' || COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key
+	if err := s.cmdQuery(ctx, `SELECT l.key, l.color || '|' || COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`+andVisTags(ctx)+`
 		GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key`, nil, func(a, b string) {
 		color, n, _ := strings.Cut(b, "|")
 		c, _ := strconv.Atoi(n)

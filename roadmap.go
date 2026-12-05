@@ -85,7 +85,7 @@ func (s *Store) Roadmap(ctx context.Context, project string, closed bool) (*Road
 			COALESCE(SUM(CASE WHEN cs.category <> 'cancelled' THEN c.points END), 0),
 			COALESCE(SUM(CASE WHEN cs.category = 'done' THEN c.points END), 0)
 			FROM task_links l JOIN tasks c ON c.id = l.dst JOIN task_state cs ON cs.task_id = c.id
-			WHERE l.kind = 'parent' AND l.src IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `) GROUP BY l.src`
+			WHERE l.kind = 'parent' AND l.src IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)` + andVis(ctx, "c.project") + ` GROUP BY l.src`
 		args := make([]any, len(ids))
 		for i, id := range ids {
 			args[i] = id

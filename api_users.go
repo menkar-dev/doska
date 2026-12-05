@@ -1,9 +1,19 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 )
+
+// cookieAdmin — управление пользователями только администратору в интерфейсе: общий токен
+// агентов им не пользуется (иначе он сбросил бы пароль человека и вошёл им).
+func cookieAdmin(r *http.Request) error {
+	if authOf(r) == viaBearer {
+		return fmt.Errorf("%w: users are managed by an administrator in the UI, not by token", ErrForbidden)
+	}
+	return requireAdmin(r.Context())
+}
 
 // REST пользователей и участников проектов (DOSKA-174). Всё, кроме смены своего пароля,
 // — администратору; ни пароль, ни хэш в ответы не попадают (User хэша не содержит).
@@ -18,7 +28,7 @@ func (a *app) routesUsers(mux *http.ServeMux) {
 }
 
 func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {
-	if err := requireAdmin(r.Context()); err != nil {
+	if err := cookieAdmin(r); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -34,7 +44,7 @@ type userReq struct {
 }
 
 func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
-	if err := requireAdmin(r.Context()); err != nil {
+	if err := cookieAdmin(r); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -48,7 +58,7 @@ func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiUserUpdate(w http.ResponseWriter, r *http.Request) {
-	if err := requireAdmin(r.Context()); err != nil {
+	if err := cookieAdmin(r); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -71,7 +81,7 @@ func (a *app) apiUserUpdate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiUserPassword(w http.ResponseWriter, r *http.Request) {
-	if err := requireAdmin(r.Context()); err != nil {
+	if err := cookieAdmin(r); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -95,7 +105,7 @@ func (a *app) apiUserPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiMembers(w http.ResponseWriter, r *http.Request) {
-	if err := requireAdmin(r.Context()); err != nil {
+	if err := cookieAdmin(r); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -105,7 +115,7 @@ func (a *app) apiMembers(w http.ResponseWriter, r *http.Request) {
 
 // PUT /api/projects/{key}/members {"user_id", "role": "editor"|"viewer"|""} — пустая роль снимает доступ.
 func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
-	if err := requireAdmin(r.Context()); err != nil {
+	if err := cookieAdmin(r); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -136,9 +146,17 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	key := "pw:" + p.Name
+	if a.limiter != nil && !a.limiter.Acquire(key) {
+		tooMany(w)
+		return
+	}
 	if _, err := a.store.Authenticate(r.Context(), p.Name, in.Current); err != nil {
 		writeErr(w, invalid("the current password is wrong"))
 		return
+	}
+	if a.limiter != nil {
+		a.limiter.Refund(key)
 	}
 	err := a.store.SetPassword(r.Context(), p.Name, in.Password)
 	reply(w, http.StatusOK, map[string]bool{"ok": true}, err)
