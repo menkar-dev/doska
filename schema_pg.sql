@@ -400,6 +400,8 @@ BEGIN
 		INSERT INTO workflows (id, name, is_default, created_at, updated_at)
 			VALUES (1, 'Standard', true, now(), now());
 		-- Состав после миграций v1..v25 (статус blocked снят миграцией: блокировка — связь, не статус).
+		-- Форму живой доски (9 статусов, флаги, WIP, 35 переходов) достраивает шаг №4 миграций
+		-- (standard_workflow.json, DOSKA-144) — только пока этот посев не правили; здесь копии нет.
 		INSERT INTO workflow_statuses (workflow_id, key, label, color, category, pos, waits_owner) VALUES
 			(1, 'todo',           'Backlog',          '#868e96', 'backlog',   0, false),
 			(1, 'in_progress',    'In Progress',      '#3b5bdb', 'active',    1, false),

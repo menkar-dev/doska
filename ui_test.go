@@ -538,6 +538,7 @@ func TestBrowserSharedSprintBoardDOSKA31(t *testing.T) {
 // а карточки обоих проектов лежат вместе.
 func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
 	uiTest(t, func(u *U) {
+		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
 		colorize := func(f *WorkflowInput) {
 			for i := range f.Statuses {
 				switch f.Statuses[i].Key {
@@ -1164,6 +1165,7 @@ func TestBrowserHotkeys(t *testing.T) {
 // цветом категории.
 func TestBrowserBoardLayout1440(t *testing.T) {
 	uiTest(t, func(u *U) {
+		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
 		wf := u.workflow("Широкий", wideStatuses, nil)
 		u.projectWithWorkflow("wide", "Широкий проект", wf)
 		for _, st := range []string{"ready", "review", "verify", "done"} {

@@ -1,0 +1,164 @@
+{
+ "name": "Standard",
+ "untouched": [
+  {
+   "key": "todo",
+   "label": "Backlog",
+   "color": "#868e96",
+   "category": "backlog",
+   "pos": 0
+  },
+  {
+   "key": "in_progress",
+   "label": "In Progress",
+   "color": "#3b5bdb",
+   "category": "active",
+   "pos": 1
+  },
+  {
+   "key": "waiting_owner",
+   "label": "Waiting for owner",
+   "color": "#b54708",
+   "category": "waiting",
+   "pos": 3,
+   "waits_owner": true
+  },
+  {
+   "key": "waiting_device",
+   "label": "Waiting for device",
+   "color": "#7048e8",
+   "category": "waiting",
+   "pos": 4
+  },
+  {
+   "key": "done",
+   "label": "Done",
+   "color": "#2b8a3e",
+   "category": "done",
+   "pos": 5
+  },
+  {
+   "key": "cancelled",
+   "label": "Cancelled",
+   "color": "#adb5bd",
+   "category": "cancelled",
+   "pos": 6
+  }
+ ],
+ "statuses": [
+  {
+   "key": "todo",
+   "label": "Backlog",
+   "color": "#868e96",
+   "category": "backlog"
+  },
+  {
+   "key": "ready",
+   "label": "To Do",
+   "color": "#495057",
+   "category": "active",
+   "queue": true
+  },
+  {
+   "key": "in_progress",
+   "label": "In Progress",
+   "color": "#3b5bdb",
+   "category": "active",
+   "wip": 3
+  },
+  {
+   "key": "review",
+   "label": "Code Review",
+   "color": "#0c8599",
+   "category": "active",
+   "wip": 3
+  },
+  {
+   "key": "qa",
+   "label": "Testing",
+   "color": "#5f3dc4",
+   "category": "active",
+   "wip": 2
+  },
+  {
+   "key": "waiting_owner",
+   "label": "Waiting for Owner",
+   "color": "#b54708",
+   "category": "waiting",
+   "waits_owner": true
+  },
+  {
+   "key": "waiting_device",
+   "label": "Waiting for Device",
+   "color": "#7048e8",
+   "category": "waiting"
+  },
+  {
+   "key": "done",
+   "label": "Done",
+   "color": "#2b8a3e",
+   "category": "done"
+  },
+  {
+   "key": "cancelled",
+   "label": "Won't Do",
+   "color": "#adb5bd",
+   "category": "cancelled"
+  }
+ ],
+ "transitions": {
+  "todo": [
+   "ready",
+   "waiting_owner",
+   "cancelled"
+  ],
+  "ready": [
+   "todo",
+   "in_progress",
+   "waiting_owner",
+   "cancelled"
+  ],
+  "in_progress": [
+   "ready",
+   "review",
+   "qa",
+   "waiting_owner",
+   "waiting_device",
+   "cancelled"
+  ],
+  "review": [
+   "ready",
+   "qa",
+   "waiting_owner"
+  ],
+  "qa": [
+   "ready",
+   "waiting_owner",
+   "waiting_device",
+   "done"
+  ],
+  "waiting_owner": [
+   "todo",
+   "ready",
+   "in_progress",
+   "review",
+   "qa",
+   "done",
+   "cancelled"
+  ],
+  "waiting_device": [
+   "ready",
+   "qa",
+   "waiting_owner",
+   "done",
+   "cancelled"
+  ],
+  "done": [
+   "todo",
+   "ready"
+  ],
+  "cancelled": [
+   "todo"
+  ]
+ }
+}

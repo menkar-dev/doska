@@ -24,6 +24,7 @@ func parityStores(t *testing.T, seed func(*testing.T, *Store)) (lite, pg *Store)
 	if lite, err = OpenStore(":memory:", 7*24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
+	freeStandardWorkflow(t, lite)
 	t.Cleanup(func() { lite.Close() })
 	must(t, errOnly(lite.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"})))
 	pg = newTestStore(t)

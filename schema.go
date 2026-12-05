@@ -675,6 +675,11 @@ var migrations = []migration{
 	// маркер по связи blocked_by (пока блокер не закрыт), а не место на доске.
 	// Задачи в таком статусе уезжают в To Do (если в спринте) или в Backlog.
 	{sql: `SELECT 1;`, fn: dropBlockedStatus},
+
+	// №26 (DOSKA-144): процесс «Standard» — как он работает на живой доске: девять статусов
+	// с флагами и WIP и 35 переходов (standard_workflow.json). Только если процесс №1 всё ещё
+	// нетронутый посев №3; правленый (живая доска) остаётся как есть.
+	{sql: `SELECT 1;`, fn: standardWorkflowSQLite},
 }
 
 // dropBlockedStatus — данные миграции №25: убрать статус с ключом blocked из
