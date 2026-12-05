@@ -111,8 +111,9 @@ type updateIn struct {
 	Remaining     *float64 `json:"remaining_hours,omitempty" jsonschema:"remaining hours (0 — nothing left; -1 — clear, count from the estimate); usually moved by log_work"`
 	Value         *int     `json:"value,omitempty" jsonschema:"value 1–5; 0 clears it"`
 	Parent        *string  `json:"parent,omitempty" jsonschema:"new parent: number or key (TSK-12); empty string or none clears it"`
-	Check         map[string][]string `json:"check,omitempty" jsonschema:"tick checklist items: {\"cf_dod\": [\"item-id\"]}; ids and switches — get_task (fields) and get_workflow (checklists); a list that is off in the project is rejected"`
-	Uncheck       map[string][]string `json:"uncheck,omitempty" jsonschema:"untick checklist items, same shape as check"`
+	Checklist     map[string]ChecklistOps `json:"checklist,omitempty" jsonschema:"edit the issue's own DoR/DoD lists: {\"cf_dod\": {\"add\": [{\"text\": \"Tests green\", \"required\": true}], \"edit\": [{\"id\": \"…\", \"text\": \"…\"}], \"remove\": [\"id\"], \"move\": [{\"id\": \"…\", \"to\": 0}], \"check\": [\"id\"], \"uncheck\": [\"id\"]}}; item ids — get_task (fields); a list that is off in the project (get_workflow) is rejected"`
+	Check         map[string][]string     `json:"check,omitempty" jsonschema:"tick items of the issue's lists: {\"cf_dod\": [\"item-id\"]} — shorthand for checklist.check"`
+	Uncheck       map[string][]string     `json:"uncheck,omitempty" jsonschema:"untick items, same shape as check"`
 	AckWarnings   bool                `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn (get_workflow) has unmet required items; without it the error lists them and nothing changes. In mode block the move is refused regardless"`
 }
 
@@ -593,6 +594,12 @@ func newMCPServer(st *Store) *mcp.Server {
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
 			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining, AckWarnings: in.AckWarnings}
+		for k, op := range in.Checklist {
+			if p.Fields == nil {
+				p.Fields = map[string]ChecklistOps{}
+			}
+			p.Fields[k] = op
+		}
 		for _, m := range []struct {
 			src   map[string][]string
 			check bool
@@ -603,9 +610,9 @@ func newMCPServer(st *Store) *mcp.Server {
 				}
 				op := p.Fields[k]
 				if m.check {
-					op.Check = ids
+					op.Check = append(op.Check, ids...)
 				} else {
-					op.Uncheck = ids
+					op.Uncheck = append(op.Uncheck, ids...)
 				}
 				p.Fields[k] = op
 			}
@@ -661,7 +668,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: readOnly,
 		Description: "A project's workflow: statuses in order (key, label, category, wip) and allowed transitions — allowed[from] = [to]. " +
 			"free=true — transitions are unrestricted. Without project — the workflow of issues without a project. " +
-			"checklists — the project's DoR/DoD lists (cf_dor, cf_dod): enabled, mode (none/warn/block) and items with ids for update_task check/uncheck.",
+			"checklists — the project's DoR/DoD switches (cf_dor, cf_dod): enabled and mode (none/warn/block). The items are written per issue: update_task checklist.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in workflowIn) (*mcp.CallToolResult, any, error) {
 		w, err := st.WorkflowOf(ctx, in.Project)
 		if err != nil {

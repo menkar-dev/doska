@@ -173,20 +173,32 @@
 </article>
 {{end}}
 
-{{/* Чеклисты DoR/DoD (DOSKA-155): блок есть, только если список включён в проекте. Раскрыт по умолчанию тот,
-     что соответствует стадии: Ready — пока задача в Backlog/To Do, Done — дальше; свёрнутый остаётся доступен. */}}
+{{/* Чеклисты DoR/DoD: блок есть, только если список включён в проекте; пункты у каждой задачи свои.
+     Раскрыт тот, что соответствует стадии: Ready — пока задача в Backlog/To Do, Done — дальше. */}}
 {{define "checklists"}}{{$t := .T}}{{$ready := or (eq $t.Category "backlog") (and (eq $t.Category "active") $t.Queue)}}
 {{template "checklist" (dict "T" $t "Key" "cf_dor" "Title" (tr "cl.dor") "Open" $ready "RO" $t.ProjectArchived)}}
 {{template "checklist" (dict "T" $t "Key" "cf_dod" "Title" (tr "cl.dod") "Open" (not $ready) "RO" $t.ProjectArchived)}}
 {{end}}
 
-{{define "checklist"}}{{with index .T.Fields .Key}}
+{{define "checklist"}}{{with index .T.Fields .Key}}{{$n := len .Items}}
 <details class="yt-cl" data-checklist="{{$.Key}}"{{if $.Open}} open{{end}}>
-  <summary><span class="cl-title">{{$.Title}}</span> <span class="cl-prog" data-cl-prog title="{{tr "cl.prog_hint"}}">{{.Progress.Done}} / {{.Progress.Total}}</span></summary>
-  <ul class="cl-items">{{range .Items}}
-    <li class="cl-item{{if .Done}} done{{end}}"><label{{if .Done}} title="{{tr "cl.ticked_by" .By}}"{{end}}><input type="checkbox" data-cl-item="{{.ID}}"{{if .Done}} checked{{end}}{{if $.RO}} disabled{{end}}> <span class="cl-text">{{.Text}}</span>{{if .Required}} <span class="cl-req" title="{{tr "cl.required"}}">{{tr "cl.req_mark"}}</span>{{end}}</label></li>{{end}}
-  </ul>
+  <summary><span class="cl-title">{{$.Title}}</span>{{if $n}} <span class="cl-prog" data-cl-prog title="{{tr "cl.prog_hint"}}">{{.Progress.Done}} / {{.Progress.Total}}</span>{{end}}</summary>
+  {{if $n}}<ul class="cl-items">{{range $i, $it := .Items}}
+    <li class="cl-item{{if $it.Done}} done{{end}}" data-cl-id="{{$it.ID}}" data-cl-pos="{{$i}}"><label{{if $it.Done}} title="{{tr "cl.ticked_by" $it.By}}"{{end}}><input type="checkbox" data-cl-item="{{$it.ID}}"{{if $it.Done}} checked{{end}}{{if $.RO}} disabled{{end}}> <span class="cl-text">{{$it.Text}}</span></label>{{if $it.Required}} <span class="cl-req" title="{{tr "cl.required"}}">{{tr "cl.req_mark"}}</span>{{end}}
+      {{- if not $.RO}}<span class="cl-acts">
+        <button type="button" data-cl-act="req" aria-pressed="{{$it.Required}}" title="{{if $it.Required}}{{tr "cl.make_opt"}}{{else}}{{tr "cl.make_req"}}{{end}}" aria-label="{{if $it.Required}}{{tr "cl.make_opt"}}{{else}}{{tr "cl.make_req"}}{{end}}">!</button>
+        <button type="button" data-cl-act="up" title="{{tr "cl.up"}}" aria-label="{{tr "cl.up"}}">↑</button>
+        <button type="button" data-cl-act="down" title="{{tr "cl.down"}}" aria-label="{{tr "cl.down"}}">↓</button>
+        <button type="button" data-cl-act="edit" title="{{tr "cl.edit"}}" aria-label="{{tr "cl.edit"}}">✎</button>
+        <button type="button" data-cl-act="del" class="danger" title="{{tr "cl.remove"}}" aria-label="{{tr "cl.remove"}}">×</button>
+      </span>{{end}}</li>{{end}}
+  </ul>{{else}}<p class="cl-empty muted small">{{tr "cl.empty"}}</p>{{end}}
   {{if .Progress.RequiredLeft}}<p class="cl-left muted small">{{tr "cl.req_left" .Progress.RequiredLeft}}</p>{{end}}
+  {{if not $.RO}}<form class="cl-add" data-cl-add>
+    <input name="text" maxlength="200" required placeholder="{{tr "cl.add_ph"}}" aria-label="{{tr "cl.add_ph"}}">
+    <label class="cl-rq"><input type="checkbox" name="required"> {{tr "cl.required"}}</label>
+    <button type="submit">{{tr "cl.add"}}</button>
+  </form>{{end}}
 </details>{{end}}{{end}}
 
 {{/* Панель полей: каждое поле правится на месте обычным PATCH (issue.js).

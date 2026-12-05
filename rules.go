@@ -11,17 +11,17 @@ import (
 )
 
 // checklistComplete возвращает тексты неотмеченных пунктов; requiredOnly — только обязательные.
-func checklistComplete(c ChecklistCfg, ticks map[string]tick, requiredOnly bool) []string {
+func checklistComplete(items []ChecklistItemState, requiredOnly bool) []string {
 	var unmet []string
-	for _, it := range c.Items {
-		if (it.Required || !requiredOnly) && !ticks[it.ID].Done {
+	for _, it := range items {
+		if (it.Required || !requiredOnly) && !it.Done {
 			unmet = append(unmet, it.Text)
 		}
 	}
 	return unmet
 }
 
-var validators = map[string]func(ChecklistCfg, map[string]tick, bool) []string{
+var validators = map[string]func([]ChecklistItemState, bool) []string{
 	"checklist_complete": checklistComplete,
 }
 
@@ -105,11 +105,11 @@ func evalTransitionRules(q querier, project, custom, from, to string) (block, wa
 				return nil, nil, err
 			}
 		}
-		ticks, err := ticksOf(cm, r.field)
+		items, err := itemsOf(cm, r.field)
 		if err != nil {
 			return nil, nil, err
 		}
-		unmet := validators[r.validator](c, ticks, true)
+		unmet := validators[r.validator](items, true)
 		if len(unmet) == 0 {
 			continue
 		}
@@ -174,9 +174,9 @@ func warnsOf(err error) []string {
 	return nil
 }
 
-// jqlChecklist — условие по списку: met (все обязательные пункты отмечены), unmet (список включён и не met),
-// IS EMPTY (в проекте задачи список выключен). Настройка читается при разборе запроса, поэтому
-// условие — по включённым проектам: в проекте с выключенным списком задача никогда не met.
+// jqlChecklist — условие по списку: met (список включён и все обязательные пункты задачи отмечены,
+// пустой список тоже met), unmet (включён и есть неотмеченный обязательный), IS EMPTY (список выключен
+// в проекте задачи или пунктов нет). Настройка проектов читается при разборе запроса.
 func jqlChecklist(field string) jqlFieldFn {
 	return func(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 		if err := eqOnly(name, op, pos); err != nil {
@@ -186,37 +186,29 @@ func jqlChecklist(field string) jqlFieldFn {
 		if err != nil {
 			return "", nil, err
 		}
-		var on, met []string
-		var onArgs, metArgs []any
+		var on []string
+		var onArgs []any
 		if f := fs[field]; f != nil {
 			for _, p := range sortedKeys(f.projects) {
-				cfg := f.projects[p]
-				if !cfg.Enabled {
-					continue
+				if f.projects[p].Enabled {
+					on, onArgs = append(on, "t.project = ?"), append(onArgs, p)
 				}
-				on, onArgs = append(on, "t.project = ?"), append(onArgs, p)
-				cond := "t.project = ?"
-				for _, it := range cfg.Items {
-					if it.Required {
-						cond += " AND " + c.d.tickDone(field, it.ID)
-					}
-				}
-				met, metArgs = append(met, "("+cond+")"), append(metArgs, p)
 			}
 		}
-		anyOn, anyMet := "1 = 0", "1 = 0"
+		anyOn := "1 = 0"
 		if len(on) > 0 {
-			anyOn, anyMet = "("+strings.Join(on, " OR ")+")", "("+strings.Join(met, " OR ")+")"
+			anyOn = "(" + strings.Join(on, " OR ") + ")"
 		}
+		pending := c.d.checklistPending(field)
 		if op == "empty" || op == "not empty" {
-			return emptyCond(op, jqlNot(anyOn)), onArgs, nil
+			return emptyCond(op, "("+jqlNot(anyOn)+" OR "+jqlNot(c.d.checklistAny(field))+")"), onArgs, nil
 		}
 		return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 			switch strings.ToLower(v.s) {
 			case "met":
-				return anyMet, metArgs, nil
+				return "(" + anyOn + " AND " + jqlNot(pending) + ")", onArgs, nil
 			case "unmet":
-				return "(" + anyOn + " AND " + jqlNot(anyMet) + ")", append(append([]any{}, onArgs...), metArgs...), nil
+				return "(" + anyOn + " AND " + pending + ")", onArgs, nil
 			}
 			return "", nil, jqlErr(v.pos, "%s: met or unmet, not %q", name, v.s)
 		})
