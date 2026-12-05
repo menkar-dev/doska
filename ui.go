@@ -23,6 +23,7 @@ var funcs = template.FuncMap{
 	"typeLabel": typeLabel,
 	"typeIcon":  typeIcon,
 	"typeColor": typeColor,
+	"bulkPanel": bulkPanelFields,
 	"neg":       func(n int) int { return -n },
 	"sub":       func(a, b int) int { return a - b },
 	"shortTitle": shortTitle,
