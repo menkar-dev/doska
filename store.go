@@ -1296,47 +1296,7 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	for _, k := range []string{"priority", "fix_version", "sprint"} {
-		if v, ok := raw[k]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
-			raw[k] = json.RawMessage(strconv.Quote(string(v)))
-		}
-	}
-	if v, ok := raw["remaining_hours"]; ok && len(v) > 1 && v[0] == '"' {
-		var str string
-		json.Unmarshal(v, &str)
-		if str = strings.TrimSpace(strings.ReplaceAll(str, ",", ".")); str == "" {
-			str = "-1" // снять явный остаток
-		}
-		raw["remaining_hours"] = json.RawMessage(str)
-	}
-	for _, k := range []string{"estimate", "value", "estimate_hours"} {
-		if v, ok := raw[k]; ok && len(v) > 1 && v[0] == '"' {
-			var str string
-			json.Unmarshal(v, &str)
-			if strings.TrimSpace(str) == "" {
-				str = "0"
-			}
-			raw[k] = json.RawMessage(strings.TrimSpace(str))
-		}
-	}
-	// parent — номер или ключ родителя; 0, "", "none" или null — снять.
-	var parent *string
-	if v, ok := raw["parent"]; ok {
-		var str string
-		switch {
-		case string(v) == "null":
-		case len(v) > 0 && v[0] == '"':
-			json.Unmarshal(v, &str)
-		default:
-			str = string(v)
-		}
-		str = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(str), "#"))
-		if str == "0" || strings.EqualFold(str, "none") {
-			str = ""
-		}
-		parent = &str
-		delete(raw, "parent")
-	}
+	parent := coerceREST(raw, restPatch)
 	fixed, _ := json.Marshal(raw)
 	var pp plain
 	if err := strictUnmarshal(fixed, &pp); err != nil {
@@ -2071,7 +2031,7 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 	}
 	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
 		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {
-		return nil, invalid("nothing to change: specify status/category, assignee, priority, sprint, fix_version, type, estimate, parent, add_labels or remove_labels")
+		return nil, invalid("%s", bulkNothingMsg())
 	}
 	var labels func(tx *sql.Tx) error
 	if len(add) > 0 {
