@@ -21,6 +21,8 @@ var webFS embed.FS
 var funcs = template.FuncMap{
 	"catLabel":  categoryLabel,
 	"typeLabel": typeLabel,
+	"typeIcon":  typeIcon,
+	"typeColor": typeColor,
 	"neg":       func(n int) int { return -n },
 	"sub":       func(a, b int) int { return a - b },
 	"shortTitle": shortTitle,

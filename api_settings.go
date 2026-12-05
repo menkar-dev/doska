@@ -116,11 +116,7 @@ type workflowView struct {
 }
 
 func viewWorkflow(w *Workflow) workflowView {
-	cats := make([]map[string]string, len(categories))
-	for i, c := range categories {
-		cats[i] = map[string]string{"key": c.Key, "label": c.Label}
-	}
-	return workflowView{Workflow: w, Allowed: w.AllowedMap(), Free: w.Free(), Categories: cats}
+	return workflowView{Workflow: w, Allowed: w.AllowedMap(), Free: w.Free(), Categories: categoryViews(defaultLng)}
 }
 
 func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
