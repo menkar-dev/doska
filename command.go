@@ -453,6 +453,7 @@ type CommandInput struct {
 	Author       string
 	DryRun       bool
 	CreateLabels bool // завести метки из tag, которых ещё нет; по умолчанию новая метка — отказ
+	AckWarnings  bool // принять переходы с неотмеченными пунктами списков в режиме warn
 }
 
 // CommandResult — итог пакетной правки и разбор команды.
@@ -468,7 +469,7 @@ func (s *Store) ApplyCommand(ctx context.Context, in CommandInput) (*CommandResu
 		return nil, err
 	}
 	bi := pc.In
-	bi.IDs, bi.Comment, bi.Author, bi.DryRun, bi.CreateLabels = in.IDs, in.Comment, in.Author, in.DryRun, in.CreateLabels
+	bi.IDs, bi.Comment, bi.Author, bi.DryRun, bi.CreateLabels, bi.AckWarnings = in.IDs, in.Comment, in.Author, in.DryRun, in.CreateLabels, in.AckWarnings
 	res, err := s.BulkEdit(ctx, bi)
 	if err != nil {
 		return nil, err

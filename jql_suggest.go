@@ -607,6 +607,11 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 	switch valuesOf(st.field) {
 	case "status":
 		return s.suggestStatuses(ctx, st, sep)
+	case "checklist":
+		return []SuggestItem{
+			{Text: "met", Insert: "met" + sep, Kind: "value", Hint: "All required items are checked"},
+			{Text: "unmet", Insert: "unmet" + sep, Kind: "value", Hint: "The list is on and a required item is open"},
+		}, nil
 	case "project":
 		rows, err := s.db.QueryContext(ctx, `SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
 			FROM projects p LEFT JOIN tasks t ON t.project = p.key GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.d.byteOrder("p.key"))

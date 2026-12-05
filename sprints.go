@@ -936,6 +936,8 @@ type PlanInput struct {
 	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
 	// из remove — сервер убеждается, что с момента добавления её не трогали.
 	Undo bool `json:"undo"`
+	// AckWarnings — принять переходы с неотмеченными пунктами DoR в режиме warn.
+	AckWarnings bool `json:"ack_warnings"`
 }
 
 // SprintLoad — объём спринта: SP и число задач.
@@ -953,6 +955,7 @@ type PlanResult struct {
 	Count    int           `json:"count"`
 	Tasks    []*Task       `json:"tasks"`
 	Failures []BulkFailure `json:"failures"`
+	Warnings []TaskWarnings `json:"warnings,omitempty"`
 }
 
 // Plan — добавить и вынуть задачи спринта одной транзакцией: всё или ничего.
@@ -1032,7 +1035,7 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 		}
 		return nil
 	}
-	res, err := s.bulk(ctx, ids, "", check, func(cur *Task) Patch {
+	res, err := s.bulk(ctx, ids, "", in.AckWarnings, check, func(cur *Task) Patch {
 		p := Patch{Author: in.Author, IfUpdatedAt: ifUpdated[strconv.FormatInt(cur.ID, 10)]}
 		to := ref
 		if isRemove[cur.ID] {
@@ -1045,7 +1048,7 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 	if err != nil {
 		return nil, err
 	}
-	out := &PlanResult{Sprint: before, DryRun: in.DryRun, Count: res.Count, Tasks: res.Tasks, Failures: []BulkFailure{},
+	out := &PlanResult{Sprint: before, DryRun: in.DryRun, Count: res.Count, Tasks: res.Tasks, Failures: []BulkFailure{}, Warnings: res.Warnings,
 		After: SprintLoad{Points: before.Points, Tasks: before.Tasks}}
 	for _, d := range res.Sprints {
 		if d.ID == sprintID {

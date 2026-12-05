@@ -112,6 +112,7 @@ type updateIn struct {
 	Parent        *string  `json:"parent,omitempty" jsonschema:"new parent: number or key (TSK-12); empty string or none clears it"`
 	Check         map[string][]string `json:"check,omitempty" jsonschema:"tick checklist items: {\"cf_dod\": [\"item-id\"]}; ids and switches — get_task (fields) and get_workflow (checklists); a list that is off in the project is rejected"`
 	Uncheck       map[string][]string `json:"uncheck,omitempty" jsonschema:"untick checklist items, same shape as check"`
+	AckWarnings   bool                `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn (get_workflow) has unmet required items; without it the error lists them and nothing changes. In mode block the move is refused regardless"`
 }
 
 type versionsIn struct {
@@ -148,6 +149,7 @@ type planIn struct {
 	Remove      []any             `json:"remove,omitempty" jsonschema:"tasks to take out of the sprint (back to Backlog)"`
 	DryRun      bool              `json:"dry_run,omitempty" jsonschema:"check and roll back: nothing is written"`
 	IfUpdatedAt map[string]string `json:"if_updated_at,omitempty" jsonschema:"task id -> updated_at you saw; a changed task is refused"`
+	AckWarnings bool              `json:"ack_warnings,omitempty" jsonschema:"move anyway when the DoR checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
 }
 
 type sprintIn struct {
@@ -298,6 +300,7 @@ type commandIn struct {
 	Comment      string `json:"comment,omitempty" jsonschema:"a comment on each issue, in the same edit"`
 	DryRun       bool   `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written"`
 	CreateLabels bool   `json:"create_labels,omitempty" jsonschema:"create labels from tag that do not exist yet; without this a new label is rejected"`
+	AckWarnings  bool   `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
 }
 
 type bulkIn struct {
@@ -317,6 +320,7 @@ type bulkIn struct {
 	Parent       FlexRef  `json:"parent,omitempty" jsonschema:"parent: number or key (TSK-12); none clears the parent"`
 	Comment      string   `json:"comment,omitempty" jsonschema:"a comment on each issue (e.g. the reason)"`
 	DryRun       bool     `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity"`
+	AckWarnings  bool     `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
 }
 
 type projectsIn struct {
@@ -587,7 +591,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
-			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining}
+			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining, AckWarnings: in.AckWarnings}
 		for _, m := range []struct {
 			src   map[string][]string
 			check bool
@@ -1075,7 +1079,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		pi := PlanInput{DryRun: in.DryRun, Author: in.Author, IfUpdatedAt: in.IfUpdatedAt}
+		pi := PlanInput{DryRun: in.DryRun, Author: in.Author, IfUpdatedAt: in.IfUpdatedAt, AckWarnings: in.AckWarnings}
 		if len(in.Add)+len(in.Remove) > bulkMax {
 			return nil, nil, invalid("%d issues in the batch: at most %d at a time", len(in.Add)+len(in.Remove), bulkMax)
 		}
@@ -1097,8 +1101,12 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(map[string]any{"sprint": res.Sprint, "after": res.After, "velocity": res.Velocity, "dry_run": res.DryRun,
-			"count": res.Count, "tasks": compactAll(res.Tasks), "failures": res.Failures})
+		out := map[string]any{"sprint": res.Sprint, "after": res.After, "velocity": res.Velocity, "dry_run": res.DryRun,
+			"count": res.Count, "tasks": compactAll(res.Tasks), "failures": res.Failures}
+		if len(res.Warnings) > 0 {
+			out["warnings"] = res.Warnings
+		}
+		return textResult(out)
 	})
 
 	addTool(s, &mcp.Tool{
@@ -1330,7 +1338,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		bi := BulkInput{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
 			Type: in.Type, Estimate: in.Estimate, Parent: in.Parent, FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
-			Comment: in.Comment, Author: in.Author, DryRun: in.DryRun}
+			Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, AckWarnings: in.AckWarnings}
 		if len(in.IDs) > bulkMax {
 			return nil, nil, invalid("%d issues in the batch: at most %d at a time", len(in.IDs), bulkMax)
 		}
@@ -1352,6 +1360,9 @@ func newMCPServer(st *Store) *mcp.Server {
 		if len(res.Sprints) > 0 {
 			out["sprints"] = res.Sprints
 		}
+		if len(res.Warnings) > 0 {
+			out["warnings"] = res.Warnings
+		}
 		return textResult(out)
 	})
 
@@ -1370,7 +1381,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		ci := CommandInput{Command: in.Command, Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, CreateLabels: in.CreateLabels}
+		ci := CommandInput{Command: in.Command, Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings}
 		if len(in.IDs) > bulkMax {
 			return nil, nil, invalid("%d issues in the batch: at most %d at a time", len(in.IDs), bulkMax)
 		}
@@ -1391,6 +1402,9 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		if len(res.Sprints) > 0 {
 			out["sprints"] = res.Sprints
+		}
+		if len(res.Warnings) > 0 {
+			out["warnings"] = res.Warnings
 		}
 		return textResult(out)
 	})

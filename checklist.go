@@ -457,3 +457,50 @@ func dropChecklistProject(tx *sql.Tx, project string) error {
 	}
 	return nil
 }
+
+// Шаблон TRACKER из docs/dev-process-v1.md §3–4. Посев выключен и в режиме none: включает владелец.
+var trackerSeed = map[string][]ChecklistItem{
+	fieldDoR: {
+		{ID: "ac-checkable", Text: "Acceptance criteria are checkable items", Required: true},
+		{ID: "platform-epic-sp", Text: "Platform label, epic and estimate in SP are set", Required: true},
+		{ID: "spec-link", Text: "Spec link, or «no spec impact» stated"},
+		{ID: "blocked-by", Text: "Dependencies are linked as blocked_by"},
+		{ID: "owner-decisions", Text: "Owner decisions needed are received"},
+		{ID: "test-plan", Text: "Test plan line: which tests and where"},
+	},
+	fieldDoD: {
+		{ID: "review-clean", Text: "Review passed: the last report has no BLOCKER or SHOULD-FIX", Required: true},
+		{ID: "tests-green", Text: "Tests are green, with numbers from the XML", Required: true},
+		{ID: "autotests-added", Text: "Autotests for the new behaviour are added"},
+		{ID: "docs-updated", Text: "Spec and docs are updated in the same task"},
+		{ID: "merged-deployed", Text: "Merged by the lead; deployed if the deploy is part of the task"},
+		{ID: "device-check-split", Text: "Real-device check is split out into its own card"},
+		{ID: "card-evidence", Text: "Card has commits, version and test numbers"},
+	},
+}
+
+// SeedTrackerChecklists кладёт шаблон в проект TRACKER, если такой проект есть, а настройки списка в
+// нём ещё нет. Повторный вызов и правки владельца не затрагивает.
+func (s *Store) SeedTrackerChecklists(ctx context.Context) error {
+	const project = "tracker"
+	if projectExists(s.db, project) != nil {
+		return nil
+	}
+	fs, err := loadChecklistFields(s.db)
+	if err != nil {
+		return err
+	}
+	in := map[string]ChecklistCfg{}
+	for k, items := range trackerSeed {
+		if f := fs[k]; f != nil {
+			if _, ok := f.raw[project]; !ok {
+				in[k] = ChecklistCfg{Mode: "none", Items: items}
+			}
+		}
+	}
+	if len(in) == 0 {
+		return nil
+	}
+	_, err = s.SetChecklists(ctx, project, in, "doska")
+	return err
+}
