@@ -20,7 +20,7 @@ import (
 
 // LinkTypes — что принимают REST и MCP, с подписями для интерфейса.
 var LinkTypes = []struct{ Type, Label string }{
-	{"blocks", "blocks"},
+	{linkBlocks, "blocks"},
 	{"blocked_by", "is blocked by"},
 	{"relates_to", "relates to"},
 	{"parent_of", "is the parent of (epic → issue)"},
@@ -32,9 +32,9 @@ var LinkTypes = []struct{ Type, Label string }{
 func canonLink(from int64, typ string, to int64) (kind string, src, dst int64, err error) {
 	switch strings.ToLower(strings.TrimSpace(typ)) {
 	case "blocks":
-		return "blocks", from, to, nil
+		return linkBlocks, from, to, nil
 	case "blocked_by":
-		return "blocks", to, from, nil
+		return linkBlocks, to, from, nil
 	case "relates_to", "relates", "related":
 		if from > to {
 			from, to = to, from
@@ -56,7 +56,7 @@ func canonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 func linkPhrases(q querier, kind string, src, dst int64) (onSrc, onDst string) {
 	ls, ld := taskLabel(q, src), taskLabel(q, dst)
 	switch kind {
-	case "blocks":
+	case linkBlocks:
 		return "блокирует " + ld, "заблокирована задачей " + ls
 	case "parent":
 		return "подзадача " + ld, "подзадача эпика " + ls
@@ -125,14 +125,14 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 		return nil
 	}
 	switch kind {
-	case "blocks", "parent":
+	case linkBlocks, "parent":
 		// Ребро src→dst замыкает цикл, если dst уже ведёт к src.
 		cyc, err := reaches(tx, kind, dst, src)
 		if err != nil {
 			return err
 		}
 		if cyc {
-			if kind == "blocks" {
+			if kind == linkBlocks {
 				return invalid("blocking cycle: %s already blocks %s (through a chain)", taskLabel(tx, dst), taskLabel(tx, src))
 			}
 			return invalid("hierarchy cycle: %s is already an ancestor of %s", taskLabel(tx, dst), taskLabel(tx, src))
@@ -204,7 +204,7 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 		if err := s.touchLog(tx, dst, author, "Связь снята: "+onDst); err != nil {
 			return err
 		}
-		if kind == "blocks" {
+		if kind == linkBlocks {
 			var srcSt, dstSt string
 			if err := tx.QueryRow(`SELECT category FROM task_state WHERE task_id = ?`, src).Scan(&srcSt); err != nil {
 				return err
