@@ -1,14 +1,6 @@
-// Окно команды (DOSKA-72, слайс C3, docs/youtrack-ux-spec.md §4.4). Ctrl+Alt+J открывает окно над
-// выбранными задачами (нет выбора — задача под курсором или открытая), Ctrl+Alt+K — с последней
-// командой. Разбор и пробный прогон — на сервере: POST /api/command (dry_run), подсказка —
-// GET /api/command/suggest; клиент ничего не разбирает и не угадывает правил.
-//
-// Главное правило: «Apply» применяет то, что показал предпросмотр. Предпросмотр помнит строку, набор
-// задач и признак «метки созданы по явному выбору»; любое изменение строки сразу делает его
-// устаревшим (Apply гаснет), свежий прогон уходит через 250 мс. Apply шлёт запомненную команду, а не
-// заново прочитанное поле, и включён, только если запомненная строка равна текущей.
-// Окно — role=dialog, aria-modal: фокус заперт внутри, Esc закрывает (первым — список подсказок),
-// после закрытия фокус возвращается на вызвавший элемент. Тексты с сервера — только textContent.
+// Окно команды. Ctrl+Alt+J
+// открывает окно над выбранными задачами (нет выбора — задача под курсором или
+// открытая), Ctrl+Alt+K — с последней командой.
 (function () {
   "use strict";
   const T = window.t;
@@ -45,7 +37,6 @@
   const lsGet = () => { try { return localStorage.getItem(LAST_KEY) || ""; } catch (_) { return ""; } };
   const lsSet = (v) => { try { localStorage.setItem(LAST_KEY, v); } catch (_) { /* приватный режим */ } };
 
-  // ---------- цель: выбор, иначе строка под курсором, иначе открытая задача ----------
   const handleOf = (node) => {
     const row = node.closest("tr, li, .card");
     const a = row && row.querySelector("a.tid");
@@ -69,7 +60,6 @@
     return [];
   }
 
-  // ---------- открыть / закрыть ----------
   function open(prefill) {
     if (dlg) { dlg.input.focus(); return; }
     const targets = collectTargets();
@@ -99,7 +89,6 @@
     if (back) back.focus();
   }
 
-  // ---------- построение окна ----------
   function build(targets, prefill) {
     const n = ++seq;
     const d = {
@@ -233,7 +222,6 @@
     d.to.textContent = labels.length === 1 ? T("js.command.to_one", shown) : T("js.command.to_many", labels.length, shown);
   }
 
-  // ---------- предпросмотр ----------
   // ref — номер или ключ (задача под курсором известна только по ключу): сервер принимает и то и другое.
   // Он же — ключ набора для сверки предпросмотра, поэтому после чтения «было» не меняется.
   const idRefs = (d) => d.targets.map((t) => t.ref);
@@ -415,7 +403,6 @@
     return li;
   }
 
-  // ---------- Apply ----------
   // Свежий предпросмотр именно этой строки и именно этого набора, без отказов, и не в полёте запрос.
   function fresh(d) {
     const p = d.prev;
@@ -477,7 +464,6 @@
     }
   }
 
-  // ---------- подсказка (combobox по образцу jqlsuggest.js) ----------
   function wire(d) {
     const { input, pop, list, root, cmt } = d;
     const isOpen = () => !pop.hidden;
@@ -623,9 +609,9 @@
       }
     });
 
-    // Клавиши окна. Внутри окна — обработчик на корне; снаружи (фокус на body, щелчок по пустому месту)
-    // их ловит document в фазе capture, иначе клавиши страницы (j/k, a, Delete, Ctrl+M…) дошли бы
-    // до страницы под окном. Страницам ничего не уходит, пока окно открыто.
+    // Клавиши окна. Внутри окна — обработчик на корне; снаружи (фокус на body, щелчок
+    // по пустому месту) их ловит document в фазе capture, иначе клавиши страницы (j/k,
+    // a, Delete, Ctrl+M…) дошли бы до страницы под окном.
     const keys = (e) => {
       if (e.isComposing) return false;
       if (e.key === "Escape") { e.preventDefault(); close(); }
@@ -653,7 +639,6 @@
     else if (!e.shiftKey && (a === last || !d.box.contains(a))) { e.preventDefault(); first.focus(); }
   }
 
-  // ---------- вход: клавиши и кнопки ----------
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-command-open]");
     if (b) { e.preventDefault(); open(""); }
