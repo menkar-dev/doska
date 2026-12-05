@@ -1301,5 +1301,6 @@
   "set.dlg_status_ok": "Add state",
   "set.description": "Description",
   "set.dlg_key": "Key (from the name, editable)",
-  "js.settings.status_added": "State «%s» added — Save workflow to apply"
+  "js.settings.status_added": "State «%s» added — Save workflow to apply",
+  "js.app.cont_name": "%s (continued)"
 }

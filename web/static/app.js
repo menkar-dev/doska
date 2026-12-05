@@ -82,6 +82,8 @@
       focus: "input[name=name]",
       prepare(f) {
         f.elements.name.value = o.name || d.dataset.next;
+        f.elements.goal.value = o.goal || "";
+        f.elements.capacity.value = o.capacity || "";
         const t = d.querySelector("[data-dlg-title]"), ok = d.querySelector("[data-dlg-ok]");
         t.textContent = o.title || t.dataset.default;
         ok.textContent = o.ok || ok.dataset.default;
@@ -90,7 +92,7 @@
         const b = { author: OWNER };
         new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
         b.capacity = b.capacity === "" ? 0 : Number(b.capacity);
-        return api("POST", "/api/sprints", b);
+        return o.collect ? b : api("POST", "/api/sprints", b);
       },
     });
   }
@@ -755,11 +757,11 @@
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
       if (sel && sel.value === "new") {
-        const cur = f.closest("article.sprint").querySelector("[data-sprint-rename]");
-        const base = cur ? cur.dataset.name + " (continued)" : "";
-        const sp = await newSprint({ name: base.length <= 60 ? base : "", title: T("js.app.cont_title"), ok: T("js.app.cont_ok") });
-        if (!sp) return;
-        d.move_to = String(sp.id);
+        const fd = f.dataset;
+        const base = T("js.app.cont_name", fd.name);
+        const ns = await newSprint({ collect: true, name: base.length <= 60 ? base : "", goal: fd.goal, capacity: fd.capacity, title: T("js.app.cont_title"), ok: T("js.app.cont_ok") });
+        if (!ns) return;
+        d.new_sprint = ns;
       } else if (!await yes(T("js.app.sprint_complete") + what)) return;
       run(api("POST", "/api/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed"));
     } else if (f.dataset.sprintEdit) {

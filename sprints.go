@@ -192,36 +192,42 @@ func nextSprintName(q interface {
 	}
 }
 
+// insertSprintTx заводит спринт в открытой транзакции: общий путь POST /api/sprints и завершения с new_sprint.
+func (s *Store) insertSprintTx(tx *sql.Tx, in SprintInput, author string) (int64, error) {
+	name := ""
+	if in.Name != nil {
+		name = *in.Name
+	}
+	if strings.TrimSpace(name) == "" {
+		name = nextSprintName(tx)
+	}
+	name, err := checkSprintName(name)
+	if err != nil {
+		return 0, err
+	}
+	var dup int
+	tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
+	if dup > 0 {
+		return 0, fmt.Errorf("%w: sprint %q already exists", ErrConflict, name)
+	}
+	sp := Sprint{}
+	if err := applySprintInput(&sp, in); err != nil {
+		return 0, err
+	}
+	id, err := insertID(tx, `INSERT INTO sprints(name, goal, start_date, end_date, capacity, created_at) VALUES (?,?,?,?,?,?)`,
+		name, sp.Goal, nullStr(sp.StartDate), nullStr(sp.EndDate), sp.Capacity, s.stamp())
+	if err != nil {
+		return 0, err
+	}
+	return id, s.audit(tx, author, sprintSubject(id), fmt.Sprintf("Спринт «%s» заведён", name))
+}
+
 func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, error) {
 	var id int64
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		name := ""
-		if in.Name != nil {
-			name = *in.Name
-		}
-		if strings.TrimSpace(name) == "" {
-			name = nextSprintName(tx)
-		}
-		name, err := checkSprintName(name)
-		if err != nil {
-			return err
-		}
-		var dup int
-		tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
-		if dup > 0 {
-			return fmt.Errorf("%w: sprint %q already exists", ErrConflict, name)
-		}
-		sp := Sprint{}
-		if err := applySprintInput(&sp, in); err != nil {
-			return err
-		}
-		res, err := insertID(tx, `INSERT INTO sprints(name, goal, start_date, end_date, capacity, created_at) VALUES (?,?,?,?,?,?)`,
-			name, sp.Goal, nullStr(sp.StartDate), nullStr(sp.EndDate), sp.Capacity, s.stamp())
-		if err != nil {
-			return err
-		}
-		id = res
-		return s.audit(tx, in.Author, sprintSubject(id), fmt.Sprintf("Спринт «%s» заведён", name))
+		var err error
+		id, err = s.insertSprintTx(tx, in, in.Author)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -407,6 +413,8 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 type CompleteInput struct {
 	MoveTo string `json:"move_to"`
 	Author string `json:"author"`
+	// NewSprint — при move_to=new: имя, цель, даты и ёмкость нового спринта вместо «<имя> (continued)».
+	NewSprint *SprintInput `json:"new_sprint,omitempty"`
 }
 
 type CompleteResult struct {
@@ -462,6 +470,16 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 					return invalid("no planned sprint: move_to=new creates one, backlog sends the tail to the backlog")
 				}
 			case "new":
+				if in.NewSprint != nil && in.NewSprint.Name != nil && strings.TrimSpace(*in.NewSprint.Name) != "" {
+					nid, err := s.insertSprintTx(tx, *in.NewSprint, author)
+					if err != nil {
+						return err
+					}
+					if target, err = sprintTx(s, tx, nid); err != nil {
+						return err
+					}
+					break
+				}
 				// Основа имени укорачивается: «<имя> (продолжение N)» обязано
 				// влезть в 60 символов, иначе CHECK базы давал 500.
 				base := sp.Name
