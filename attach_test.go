@@ -121,7 +121,6 @@ func TestAttachmentsOverREST(t *testing.T) {
 	call(t, srv, "GET", "/api/attachments/abc", nil, 400)
 	call(t, srv, "GET", "/api/attachments/999", nil, 404)
 
-	// Страница задачи: превью и экранирование имени.
 	upload(t, srv, id, "<img src=x onerror=alert(1)>.txt", []byte("hi"), "владелец", 201)
 	page := string(call(t, srv, "GET", "/browse/INF-1", nil, 200))
 	if !strings.Contains(page, `class="thumb" src="`+png.URL+`"`) || !strings.Contains(page, "&lt;img src=x onerror=alert(1)&gt;.txt") || strings.Contains(page, "<img src=x") {

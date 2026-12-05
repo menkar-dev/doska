@@ -1,9 +1,5 @@
 package main
 
-// Тесты к повторному ревью: доступ (сессии, next, Host, CSRF, лимит, подпись
-// владельцем), переходы и категории, метки и процессы на архивных проектах,
-// подготовка данных старой схемы.
-
 import (
 	"context"
 	"database/sql"
@@ -225,8 +221,6 @@ func TestHealthzDoesNotLeak(t *testing.T) {
 	}
 }
 
-// ---------- переходы и категории ----------
-
 func TestCreateOnlyInBacklogStatus(t *testing.T) {
 	s, _ := flowStore(t)
 	ctx := context.Background()
@@ -260,7 +254,7 @@ func TestProjectHopBypassClosed(t *testing.T) {
 	if tk, _ := s.Get(ctx, id); tk.Project != "strict" || tk.Status != "doing" {
 		t.Fatalf("отказ, а задача изменилась: %+v", tk)
 	}
-	// Без статуса — по категории; в «Standard» после DOSKA-144 первый активный статус — очередь ready.
+	// Без статуса — по категории; в «Standard» первый активный статус — очередь ready.
 	if tk, err := s.Update(ctx, id, Patch{Project: &infra, Author: "test"}); err != nil || tk.Status != "ready" {
 		t.Fatalf("перенос по категории: %v %+v", err, tk)
 	}
@@ -362,8 +356,6 @@ func TestCardEditedBetweenDryRunAndApply(t *testing.T) {
 		t.Fatal("отказ, а процесс или карточка изменились")
 	}
 }
-
-// ---------- архивные проекты: метки и процессы их не трогают ----------
 
 func TestLabelAndWorkflowOpsSkipArchived(t *testing.T) {
 	s, wf := flowStore(t)
@@ -469,8 +461,6 @@ func TestSameWorkflowSwitchNoAudit(t *testing.T) {
 		t.Fatal("запись в журнале настроек при смене процесса на тот же")
 	}
 }
-
-// ---------- старая схема: данные, которых CHECK не примут ----------
 
 func TestMigrationPreflightFixesV1Data(t *testing.T) {
 	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")

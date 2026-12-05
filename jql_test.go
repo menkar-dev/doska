@@ -81,7 +81,7 @@ func sameSet(a, b []int64) bool {
 	return true
 }
 
-// ORDER BY project с направлением: выражение порядка содержит и запятую, и пробел (DOSKA-126 — раньше
+// ORDER BY project с направлением: выражение порядка содержит и запятую, и пробел (раньше
 // ORDER BY project DESC рвалось по «, » и падало синтаксической ошибкой).
 func TestJQLOrderByProject(t *testing.T) {
 	s, id := jqlStore(t)

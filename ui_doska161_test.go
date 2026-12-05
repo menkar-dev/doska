@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// DOSKA-161: панель Backlog управляется настройкой проекта; шапка панели вплотную к списку, как у колонки.
+// панель Backlog управляется настройкой проекта; шапка панели вплотную к списку, как у колонки.
 func TestBrowserBacklogPanelSettingDOSKA161(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Панель", laneStatuses, nil)

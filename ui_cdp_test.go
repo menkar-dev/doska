@@ -2,12 +2,9 @@
 
 package main
 
-// Минимальный клиент Chrome DevTools Protocol для UI-тестов (ui_test.go):
-// WebSocket по RFC 6455 (только клиентская сторона: маска, фрагменты,
-// ping/pong), запуск headless Chrome и сессии страниц в плоском режиме
-// (Target.attachToTarget с flatten). Внешних модулей нет намеренно: chromedp
-// притащил бы в go.mod десяток зависимостей ради сотни строк, а go.mod
-// здесь общий с образом.
+// Минимальный клиент Chrome DevTools Protocol для UI-тестов: WebSocket по RFC 6455 (клиентская
+// сторона), запуск headless Chrome, сессии страниц в плоском режиме. Внешних модулей нет
+// намеренно: go.mod общий с образом.
 
 import (
 	"bufio"
@@ -33,8 +30,6 @@ import (
 	"sync"
 	"time"
 )
-
-// ---------- WebSocket ----------
 
 type wsConn struct {
 	conn net.Conn
@@ -157,8 +152,6 @@ func (w *wsConn) readMessage() ([]byte, error) {
 	}
 }
 
-// ---------- CDP ----------
-
 type cdpMsg struct {
 	ID     int64           `json:"id,omitempty"`
 	Method string          `json:"method,omitempty"`
@@ -268,8 +261,6 @@ func (c *cdpConn) call(ctx context.Context, session, method string, params, out 
 		return fmt.Errorf("%s: %w", method, ctx.Err())
 	}
 }
-
-// ---------- браузер ----------
 
 var errNoChrome = errors.New("не найден Chrome, Chromium или Edge")
 
@@ -434,8 +425,6 @@ func (w *limitedWriter) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
-
-// ---------- страница ----------
 
 // page — вкладка в своём контексте браузера (свои cookie): тесты не
 // делят вход и хранилище.

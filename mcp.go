@@ -445,9 +445,7 @@ func compactAll(ts []*Task) []compact {
 	return out
 }
 
-// recoverMCP — паника в обработчике MCP не должна ронять процесс: go-sdk её не
-// перехватывает, а обработчик может работать вне горутины net/http. Транзакция
-// и мьютекс Store.write освобождаются его defer'ами, клиент получает ошибку.
+// recoverMCP — паника в обработчике MCP не должна ронять процесс: go-sdk её не перехватывает.
 func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (res mcp.Result, err error) {
 		defer func() {

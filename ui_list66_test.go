@@ -15,10 +15,7 @@ func init() {
 	}{"X", "KeyX", "X", 88, 8}
 }
 
-// DOSKA-66 list_select_range: список задач — таблица. Сортировка по заголовку
-// переписывает ORDER BY, флажок и Shift-щелчок выбирают диапазон, x и Shift+X —
-// то же с клавиатуры, панель выбора считает задачи и SP и действует на выбранных;
-// вид (List) переживает автообновление.
+// list_select_range: список задач — таблица.
 func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("ls", "Lists")

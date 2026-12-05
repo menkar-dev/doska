@@ -14,9 +14,9 @@ import (
 	"time"
 )
 
-// Блокер ревью Э3: загрузка с Content-Type: application/json по токену.
-// Автор — только из ?author= (тело «JSON» с другим автором не подменяет
-// владельца), а файл больше 1 МБ хранится целиком, не обрезается.
+// загрузка с Content-Type: application/json по токену. Автор — только из ?author=
+// (тело «JSON» с другим автором не подменяет владельца), а файл больше 1 МБ
+// хранится целиком, не обрезается.
 func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	srv, st := newSecureServer(t)
 	f, _ := NewFiles(t.TempDir(), 4<<20, time.Hour)

@@ -2,7 +2,7 @@
 
 package main
 
-// DOSKA-51: перетаскивание между панелями экрана планирования.
+// перетаскивание между панелями экрана планирования.
 
 import (
 	"fmt"
@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// dnd — HTML5 DnD событиями с общим DataTransfer (как dragJS доски): тянет src, роняет на dst.
-// Возвращает, принял ли dst бросок (dragover отменён) и была ли зона «Drop here» видна во время.
+// dnd — HTML5 DnD событиями с общим DataTransfer (как dragJS доски): тянет src,
+// роняет на dst.
 const planDragJS = `((src, dst, frac) => {
   const s = document.querySelector(src), d = document.querySelector(dst);
   if (!s) return {err: "нет " + src};
@@ -44,7 +44,7 @@ func (u *U) planDrag(src, dst string, frac float64) planDragRes {
 	return r
 }
 
-// DOSKA-51 plan_drag_to_sprint / plan_drag_back / plan_drag_rank / группа.
+// plan_drag_to_sprint / plan_drag_back / plan_drag_rank / группа.
 func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
@@ -107,7 +107,7 @@ func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 	})
 }
 
-// DOSKA-51 plan_drag_group: отмеченные строки тянутся вместе, одним пакетом.
+// plan_drag_group: отмеченные строки тянутся вместе, одним пакетом.
 func TestBrowserPlanDragGroupDOSKA51(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)

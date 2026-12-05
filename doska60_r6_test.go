@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Review r6, S6: процесс с blocked, но без статуса active, не роняет запуск —
+// процесс с blocked, но без статуса active, не роняет запуск —
 // задача из спринта уходит в бэклог и выходит из спринта, в аудит попадают
 // ключи, а задача закрытого спринта не мешает.
 func TestMigration25WorkflowWithoutActiveR6(t *testing.T) {
@@ -56,7 +56,7 @@ func TestMigration25WorkflowWithoutActiveR6(t *testing.T) {
 	}
 }
 
-// Review r6, S7: status = "Blocked" в кавычках читается как маркер, как и без них.
+// status = "Blocked" в кавычках читается как маркер, как и без них.
 func TestJQLStatusBlockedQuotedR6(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()

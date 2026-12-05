@@ -1,10 +1,7 @@
 package main
 
-// Страница задачи в духе YouTrack (DOSKA-54…56): основная колонка слева и
-// панель полей справа. Здесь — то, что странице нужно сверх TaskDetail, и
-// английские подписи интерфейса (DOSKA-37 переведёт их в каталог сообщений).
-// Правка идёт обычным PATCH /api/tasks/{id} со всеми его проверками: сервер
-// здесь ничего не решает за API, только готовит списки для выбора.
+// Страница задачи: основная колонка и панель полей. Правка идёт обычным PATCH со всеми его
+// проверками: сервер здесь только готовит списки для выбора.
 
 import (
 	"context"
@@ -31,7 +28,7 @@ type issuePage struct {
 	ReporterAt   string
 	LastAuthor   string // автор последней записи журнала
 	AttachMax    int64 // 0 — вложения выключены
-	Activity     activity // лента: комментарии, история, время (DOSKA-56)
+	Activity     activity // лента: комментарии, история, время
 }
 
 // issueData собирает страницу задачи.
@@ -68,10 +65,8 @@ func (a *app) issueData(ctx context.Context, c common, d *TaskDetail) *issuePage
 	return p
 }
 
-// parentCandidates — кого предложить в родители. У эпика родителя нет;
-// подзадаче — открытые задачи, истории и баги проекта; остальным — открытые
-// эпики проекта. Сервер всё равно проверит иерархию и циклы, а любой другой
-// ключ можно ввести руками.
+// parentCandidates — кого предложить в родители. У эпика родителя нет; подзадаче —
+// открытые задачи, истории и баги проекта; остальным — открытые эпики проекта.
 func (a *app) parentCandidates(ctx context.Context, d *TaskDetail) []*Task {
 	if d.Type == "epic" {
 		return nil
@@ -93,8 +88,6 @@ func (a *app) parentCandidates(ctx context.Context, d *TaskDetail) []*Task {
 	}
 	return out
 }
-
-// ---------- подписи и форматы интерфейса задачи ----------
 
 func typeEn(t string) string { return typeLabel(t) }
 

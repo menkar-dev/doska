@@ -10,11 +10,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Перечисления в описаниях MCP (DOSKA-84). Типы, категории, приоритеты, шкала SP и
-// виды связей живут в одном месте — в списках кода и каталоге i18n; в текстах
-// описаний стоят только заготовки {types}, {categories}, {priorities},
-// {prioritynames}, {points}, {links}, а подставляет их этот хелпер (DOSKA-105 перейдёт
-// на справочники в базе, поменяется только он).
+// Перечисления в описаниях MCP живут в одном месте — в списках кода и каталоге i18n; в
+// описаниях стоят заготовки {types}, {categories}, …, подставляет их этот хелпер.
 
 func mcpEnums() *strings.Replacer {
 	var types, cats, links, points, prios, prioNames []string
@@ -104,8 +101,8 @@ func defaultRoles(st *Store) (string, StatusRoles) {
 	return w.Name, w.Roles()
 }
 
-// mcpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов из
-// ролей процесса по умолчанию (DOSKA-138). Роли нет — оговорка опущена, а не оставлена литералом.
+// mcpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов
+// из ролей процесса по умолчанию.
 func mcpInstructions(workflow string, roles StatusRoles) string {
 	var waiting []string
 	for _, role := range []string{roleWaitsOwner, roleWaitsDevice} {

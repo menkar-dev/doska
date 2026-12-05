@@ -6,11 +6,8 @@ import (
 	"time"
 )
 
-// Функции шаблонов, зависящие от языка (DOSKA-79). Шаблоны разбираются по одному
-// набору на язык (loadPages), и в каждый набор эти функции подставлены с замкнутым
-// языком: {{tr "ключ"}}, {{date .Due}}, {{typeLabel .Type}} работают и внутри
-// вложенных шаблонов, куда язык не передаётся. Имена прежних функций сохранены
-// (typeEn, durEn, whenEn…): они переопределяют одноимённые из funcs.
+// Функции шаблонов, зависящие от языка. Имена прежних функций сохранены (typeEn,
+// durEn, whenEn…): они переопределяют одноимённые из funcs.
 func langFuncs(lang string) template.FuncMap {
 	tl := func(key string, args ...any) string { return tr(lang, key, args...) }
 	dur := func(mins int) string {

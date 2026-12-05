@@ -8,9 +8,8 @@ import (
 	"testing"
 )
 
-// DOSKA-62 (review r6, B1): каждый фильтр из «More filters» действительно
-// сужает доску — меняет параметр адреса и набор карточек. Имя поля с
-// управляющим байтом молча ломало пять фильтров из шести.
+// каждый фильтр из «More filters» действительно сужает доску —
+// меняет параметр адреса и набор карточек.
 func TestBrowserBoardMoreFiltersNarrowDOSKA62(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("fl", "Filters")

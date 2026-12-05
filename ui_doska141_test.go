@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// DOSKA-141: выбор категории в редакторе процесса берёт список и подписи из /api/meta —
+// выбор категории в редакторе процесса берёт список и подписи из /api/meta —
 // пять категорий в порядке колонок, подписи каталога на en и ru.
 func TestBrowserSettingsCategoriesDOSKA141(t *testing.T) {
 	uiTest(t, func(u *U) {

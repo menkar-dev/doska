@@ -15,7 +15,7 @@ import (
 
 var cyrillic = regexp.MustCompile(`[\x{0400}-\x{04FF}]`)
 
-// DOSKA-37: русский каталог содержит ровно те же ключи, что английский, и с
+// русский каталог содержит ровно те же ключи, что английский, и с
 // тем же числом подстановок — иначе язык молча теряет строки.
 func TestI18nCatalogParity(t *testing.T) {
 	en, ru := catalogs[langEN], catalogs[langRU]
@@ -136,8 +136,8 @@ func i18nGet(t *testing.T, srv *httptest.Server, tok, path, lang string) (int, s
 	return resp.StatusCode, string(b)
 }
 
-// i18nTranslated — страницы, целиком переведённые на каталог: при английском языке в них нет кириллицы.
-// Задача из i18nServer несёт все поля блока meta, поэтому проверка не вхолостую.
+// i18nTranslated — страницы, целиком переведённые на каталог: при английском языке
+// в них нет кириллицы.
 var i18nTranslated = []string{"/login", "/", "/backlog", "/dashboard", "/status", "/search", "/search?jql=project%3Dinfra",
 	"/sprints", "/sprints/plan", "/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/browse/INF-1", "/browse/INF-2", "/browse/INF-3", "/browse/INF-4", "/browse/INF-5", "/inbox?all=1", "/dashboard?assignee=claude",
 	"/roadmap?project=infra&closed=1", "/status?project=infra", "/reports?project=infra", "/releases?project=infra"}
@@ -161,16 +161,12 @@ func TestI18nLayoutChromeInEnglish(t *testing.T) {
 	}
 }
 
-// eventRu — тексты записей журнала и журнала настроек, которые сервер пишет в базу по-русски
-// («Создана (Задача), статус: …», «Метка создана при правке задачи»): это данные, их формулирует сервер,
-// а не интерфейс (серверные тексты вне объёма DOSKA-79). Убираем только содержимое .entry-text (журнал) и .text (тело уведомления во «Входящих»).
+// eventRu — тексты журнала и журнала настроек, которые сервер пишет в базу по-русски: это
+// данные, а не интерфейс. Убираем только содержимое .entry-text и .text (тело уведомления).
 var eventRu = regexp.MustCompile(`<(div|span) class="(entry-)?text">(<span class="muted">)?[^<]*(</span>)?</(div|span)>`)
 
-// stripDataCyrillic убирает из страницы данные, а не подписи интерфейса, перед проверкой «нет кириллицы»:
-//   - имя владельца («владелец») — идентификатор автора в данных;
-//   - русские тексты событий журнала и журнала настроек (eventRu).
-//
-// Исключение точечное, по значению и месту: страницы целиком не исключаются.
+// stripDataCyrillic убирает из страницы данные, а не подписи интерфейса, перед проверкой
+// «нет кириллицы»: имя владельца и русские тексты событий (eventRu). Исключение точечное.
 func stripDataCyrillic(body string) string {
 	body = strings.ReplaceAll(body, "<b>миграция</b>", "<b>MIGRATION</b>") // автор записей миграции схемы
 	body = strings.ReplaceAll(body, owner, "OWNER")

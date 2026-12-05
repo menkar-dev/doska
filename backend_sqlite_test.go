@@ -37,7 +37,7 @@ func openFile(t testing.TB, path string, archiveAfter time.Duration, schemaBacku
 	return OpenStore(path, archiveAfter, schemaBackupDir...)
 }
 
-// applyStandardStep прогоняет шаг DOSKA-144 (миграция №26) на открытой базе.
+// applyStandardStep прогоняет шаг миграции №26 на открытой базе.
 func applyStandardStep(t testing.TB, s *Store) {
 	t.Helper()
 	tx, err := s.db.Begin()

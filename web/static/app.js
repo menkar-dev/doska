@@ -85,10 +85,9 @@
     if (el.tagName === "SELECT" && el.multiple) return [...el.options].filter((o) => o.selected).map((o) => o.value).join(",");
     return el.value;
   }
-  // snapshot — запомнить в data-init значения полей, как их отрисовал сервер
-  // (DOSKA-57). «Изменено» — только отличие от этого снимка: ни пустой
-  // скрытый список, ни textarea без placeholder, ни поле JQL с запросом
-  // больше не держат автообновление.
+  // snapshot — запомнить в data-init значения полей, как их отрисовал сервер.
+  // «Изменено» — только отличие от этого снимка: ни пустой скрытый список, ни
+  // textarea без placeholder, ни поле JQL с запросом не держат автообновление.
   const fieldSel = "input, textarea, select";
   function snapshot(root) {
     for (const el of root.querySelectorAll(fieldSel)) el.dataset.init = fieldValue(el);
@@ -101,10 +100,9 @@
     return el.dataset.init !== undefined && fieldValue(el) !== el.dataset.init;
   }
 
-  // dirtyFields — поля форм с несохранённым вводом (значение не то, что
-  // отрисовал сервер). Перечитывание страницы их не трогает: иначе набранное
-  // имя нового спринта молча пропадало, и спринт заводился «Спринтом N».
-  // Фильтры (data-autosubmit) и галки выбора — не ввод.
+  // dirtyFields — поля форм с несохранённым вводом (значение не то, что отрисовал
+  // сервер). Перечитывание страницы их не трогает: иначе набранное имя нового спринта
+  // молча пропадало, и спринт заводился «Спринтом N».
   function dirtyFields() {
     const out = [];
     for (const el of main.querySelectorAll(fieldSel)) {
@@ -113,10 +111,10 @@
     }
     return out;
   }
-  // selectChanged — список выбран не так, как отрисовал сервер. Без атрибута
-  // selected браузер выбирает первый пункт, а defaultSelected у него false:
-  // сравнивать по пунктам нельзя, иначе такой список «изменён» с загрузки и
-  // автообновление не идёт никогда (BOARD-40).
+  // selectChanged — список выбран не так, как отрисовал сервер. Без атрибута selected
+  // браузер выбирает первый пункт, а defaultSelected у него false: сравнивать по
+  // пунктам нельзя, иначе такой список «изменён» с загрузки и автообновление не идёт
+  // никогда.
   function selectChanged(el) {
     if (el.multiple) return [...el.options].some((o) => o.selected !== o.defaultSelected);
     const def = [...el.options].findIndex((o) => o.defaultSelected);
@@ -401,7 +399,6 @@
     return out;
   }
 
-  // ---------- релизы ----------
   function plainForm(form) {
     const d = {};
     new FormData(form).forEach((v, k) => { d[k] = String(v).trim(); });
@@ -598,7 +595,6 @@
     run(api("DELETE", "/api/versions/" + b.dataset.versionDelete + "?" + q), T("js.app.release_deleted"));
   }, true);
 
-  // ---------- спринты ----------
   main.addEventListener("submit", (e) => {
     const f = e.target.closest("form[data-sprint-start], form[data-sprint-complete], form[data-sprint-edit], form[data-sprint-create]");
     if (!f) return;
@@ -638,7 +634,6 @@
     const q = new URLSearchParams({ confirm: n, author: OWNER });
     run(api("DELETE", "/api/sprints/" + b.dataset.sprintDelete + "?" + q), T("js.app.sprint_deleted"));
   }, true);
-  // ---------- спринт задачи: «→ Sprint N», «Add to sprint…», Undo (DOSKA-46) ----------
   // Один путь на сервере (PATCH sprint): правило «спринт ⇔ статус» там же —
   // из бэклога в спринт задача встаёт в To Do, обратно — в Backlog.
   let undoKey = null;
@@ -663,9 +658,9 @@
     say.t = setTimeout(() => { off(); toast.className = ""; }, 10000);
   }
 
-  // resyncIssue — своя запись (комментарий, время, связь) сдвинула updated_at
-  // задачи: открытые правки на странице задачи берут новую версию, иначе первое
-  // «Save» давало бы ложный 409 «кто-то поменял» (DOSKA-55, r4 S7).
+  // resyncIssue — своя запись (комментарий, время, связь) сдвинула updated_at задачи:
+  // открытые правки на странице задачи берут новую версию, иначе первое «Save» давало
+  // бы ложный 409 «кто-то поменял».
   function resyncIssue(x) { if (window.TBIssue && TBIssue.resync) TBIssue.resync(); return x; }
 
   // moveSprint — одна задача в спринт (sprint — номер) или из него ("").
@@ -750,7 +745,7 @@
     // plan, plan-bulk — экран планирования (plan.js): значение — номер спринта, выбор отдаётся ему.
     const plan = mode === "plan" || mode === "plan-bulk";
     const pick = bulk || plan ? null : btn.closest(".sprint-pick");
-    // Спринты общие для всех проектов (DOSKA-31): один список на всех.
+    // Спринты общие для всех проектов: один список на всех.
     let list0;
     try {
       list0 = await api("GET", "/api/sprints");
@@ -883,9 +878,9 @@
     else say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
   });
 
-  // announceCreated — тост «Created KEY Title in Backlog / in Sprint N — Open»
-  // со ссылкой на задачу и подсветка новой строки (DOSKA-61): новая задача не
-  // должна «пропадать» из списка, в который смотрел владелец.
+  // announceCreated — тост «Created KEY Title in Backlog / in Sprint N — Open» со
+  // ссылкой на задачу и подсветка новой строки: новая задача не должна «пропадать» из
+  // списка, в который смотрел владелец.
   function announceCreated(t) {
     const title = t.title.length > 60 ? t.title.slice(0, 59) + "…" : t.title;
     toast.textContent = T("js.app.created");
@@ -904,7 +899,6 @@
     }
   }
 
-  // ---------- формы ----------
   main.addEventListener("submit", (e) => {
     const form = e.target.closest("form[data-form]");
     if (!form) return;
@@ -1049,7 +1043,6 @@
     if (sp) sp.textContent = T("js.app.add_n_sprint", n);
   }
 
-  // ---------- перетаскивание ----------
   // Доска: карточку в колонку — смена статуса. Бэклог: строку на строку — новый ранг.
   main.addEventListener("dragstart", (e) => {
     const el = e.target.closest("[draggable=true][data-id]");

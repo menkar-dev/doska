@@ -8,11 +8,8 @@ import (
 	"strings"
 )
 
-// Реестр системных полей (DOSKA-93, docs/architecture-data-driven.md §4.2, §4.8). Одно поле описано
-// одним дескриптором; из него при старте строятся списки, которые раньше велись параллельно:
-// jqlFields, jqlFieldNames, jqlOrder, jqlOrderNames (jql.go), suggestFields и classOf
-// (jql_suggest.go), listCols (list_sort.go), cmdWords (command.go). Добавить поле — значит добавить
-// дескриптор сюда и вызвать rebuildFieldTables.
+// Реестр системных полей. Добавить поле — значит добавить дескриптор сюда и вызвать
+// rebuildFieldTables.
 
 // fieldDesc описывает одно поле.
 type fieldDesc struct {
@@ -28,15 +25,15 @@ type fieldDesc struct {
 	Col    *listCol    // столбец списка задач
 	Cmd    []cmdWord   // слова командного окна
 	Bulk   []bulkParam // параметры пакетной правки (POST /api/tasks/bulk)
-	Rest   []restField // приведение типов в теле REST (DOSKA-143)
+	Rest   []restField // приведение типов в теле REST
 	Pos    fieldPos
 	System bool
 	// Internal — служебный дескриптор: только приведение типов REST, наружу (/api/fields) не отдаётся.
 	Internal bool
 }
 
-// bulkParam — параметр пакетной правки: имя ключа в теле запроса, место в перечне и, если есть, поле панели
-// «Fields» над списком и бэклогом. Panel == nil — параметр есть в API, а панели у него нет.
+// bulkParam — параметр пакетной правки: имя ключа в теле запроса, место в перечне
+// и, если есть, поле панели «Fields» над списком и бэклогом.
 type bulkParam struct {
 	Name  string
 	Pos   int
@@ -308,9 +305,8 @@ const (
 	restPatch                  // PATCH /api/tasks/{id}: пустое число — 0 (снять), parent разбирается отдельно
 )
 
-// coerceREST приводит значения тела запроса по реестру: число вместо строки и наоборот, как присылают формы
-// и curl. Возвращает parent, вынутый из тела, — ссылкой (create: ключ TSK-12 для разрешения позже;
-// patch: номер или ключ, "" — снять); nil — parent не присылали.
+// coerceREST приводит значения тела запроса по реестру: число вместо строки и
+// наоборот, как присылают формы и curl. Возвращает parent, вынутый из тела (nil — не присылали).
 func coerceREST(raw map[string]json.RawMessage, mode restMode) *string {
 	var parent *string
 	for k, kind := range restFields {
@@ -411,10 +407,7 @@ func orderAlias(f string) string {
 	return f
 }
 
-// ---------- GET /api/fields ----------
-
-// apiField — поле для /api/fields. JQL — имя поля в JQL (fixVersion, label), а не имя в REST (fix_version, tags);
-// тип наружу не отдаётся, пока словарь типов не сведён с §4.2 (кастомные поля, DOSKA-95). Ответ предварительный.
+// apiField — поле для /api/fields. Ответ предварительный.
 type apiField struct {
 	JQL     string   `json:"jql"`
 	Names   []string `json:"names"`
@@ -429,7 +422,7 @@ type apiField struct {
 }
 
 // GET /api/fields — реестр полей (пока только системные), в порядке объявления в реестре.
-// preliminary: форма изменится с кастомными полями (DOSKA-95).
+// preliminary: форма изменится с кастомными полями.
 func (a *app) apiFields(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"fields": registryJSON(), "preliminary": true})
 }

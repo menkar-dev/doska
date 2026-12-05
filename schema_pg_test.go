@@ -2,11 +2,7 @@
 
 package main
 
-// Тесты базовой схемы Postgres (DOSKA-124). Нужен Postgres в PG_TEST_URL
-// (суперпользователь: создаются базы и роль); проще всего — scripts/pg-test.sh,
-// который поднимает одноразовый контейнер. Без PG_TEST_URL тесты пропускаются.
-// Рабочий код сервиса остаётся на SQLite: здесь схема сверяется с моделью SQLite
-// (свежая база через OpenStore, то есть после всех 25 миграций).
+// Тесты базовой схемы Postgres. Без PG_TEST_URL тесты пропускаются.
 
 import (
 	"context"
@@ -151,8 +147,8 @@ func TestPgSchemaIdempotent(t *testing.T) {
 	if err := db.QueryRow(`INSERT INTO workflows(name,created_at,updated_at) VALUES ('Второй',now(),now()) RETURNING id`).Scan(&id); err != nil || id != 2 {
 		t.Errorf("следующий id процесса = %d, %v; ждали 2", id, err)
 	}
-	// Живая база: процесс переименован, статус удалён, №1 заменён другим, последний процесс удалён.
-	// Повторный прогон ничего не воскрешает, не падает и не двигает последовательность назад.
+	// Живая база: процесс переименован, статус удалён, №1 заменён другим, последний
+	// процесс удалён.
 	for _, q := range []string{
 		`INSERT INTO workflows(id,name,is_default,created_at,updated_at) VALUES (5,'Основной',false,now(),now())`,
 		`INSERT INTO workflow_statuses(workflow_id,key,label,category,pos) VALUES (5,'ready','Ready','active',0)`,
@@ -184,18 +180,14 @@ func TestPgSchemaIdempotent(t *testing.T) {
 	}
 }
 
-// ---------- сверка с моделью SQLite ----------
-
 // Осознанные отличия от SQLite v25. Всё остальное обязано совпасть.
 var (
-	// Таблицы SQLite, которых нет в Postgres. Пусто: служебные таблицы тоже перенесены
-	// (flow_rev уйдёт с DOSKA-122, но пока триггеры SQLite заменяют, а не отменяют).
+	// Таблицы SQLite, которых нет в Postgres.
 	pgDroppedTables = map[string]string{}
-	// Таблицы Postgres, которых нет в SQLite. Пусто: новые таблицы — в DOSKA-92 и далее.
+	// Таблицы Postgres, которых нет в SQLite. Пусто: новые таблицы — позже.
 	pgAddedTables = map[string]string{}
-	// Строки, а не таблицы: в audit свежей SQLite лежат записи миграций («процесс создан»), в Postgres
-	// схема их не пишет — журнал начинается с первой операции (перенос DOSKA-127 принесёт старые).
-	// Колонки Postgres, которых нет в SQLite.
+	// Строки, а не таблицы: в audit свежей SQLite лежат записи миграций, в Postgres схема их не
+	// пишет. Колонки Postgres, которых нет в SQLite.
 	pgAddedColumns = map[string]string{}
 	// Колонки, у которых nullability другая: SQLite NOT NULL, Postgres NULL.
 	pgNullableColumns = map[string]string{
@@ -218,9 +210,9 @@ var (
 	pgAddedIndexes = map[string]string{
 		"tasks_custom": "GIN jsonb_path_ops по tasks.custom, §4.3",
 	}
-	// CHECK SQLite, не перенесённые в Postgres (проверяются в TestPgSchemaBehavior).
-	// tasks.type, tasks.priority, tasks.points, tasks.value — код проверяет сам, DOSKA-92 даст словари;
-	// date(x) IS x — тип date; «начало позже срока» — теперь CHECK вместо триггера.
+	// CHECK SQLite, не перенесённые в Postgres (проверяются в TestPgSchemaBehavior): tasks.type,
+	// priority, points, value — код проверяет сам; date(x) IS x — тип date; «начало позже срока» —
+	// теперь CHECK вместо триггера.
 )
 
 // pgExpectedType — таблица соответствия типов SQLite -> Postgres (information_schema data_type).
@@ -315,8 +307,8 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
-	pgApplyStandardStep(t, pg) // шаг №4 миграций (DOSKA-144): та же форма «Standard», что у SQLite №26
-	pgApplyFile(t, pg, "schema_pg_005_fields.sql") // №5 (DOSKA-153): fields, как SQLite №27
+	pgApplyStandardStep(t, pg) // шаг №4 миграций: та же форма «Standard», что у SQLite №26
+	pgApplyFile(t, pg, "schema_pg_005_fields.sql") // №5: fields, как SQLite №27
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -357,8 +349,8 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		}
 	}
 
-	// Триггеры SQLite: каждый обязан быть в карте «куда уедет» (и в шапке schema_pg.sql).
-	// Новый триггер в миграции №26 и дальше роняет тест, пока ему не назначена судьба.
+	// Триггеры SQLite: каждый обязан быть в карте «куда уедет» (и в шапке
+	// schema_pg.sql).
 	liteTriggers := pgLiteStrings(t, lite, `SELECT name FROM sqlite_master WHERE type='trigger'`)
 	for _, name := range liteTriggers {
 		if pgTriggerFate[name] == "" {
@@ -583,8 +575,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	}
 }
 
-// ---------- поведение ограничений и ролей ----------
-
 // pgTry выполняет операторы в транзакции и откатывает её; отдаёт ошибку последнего оператора.
 func pgTry(t *testing.T, db *sql.DB, stmts ...string) error {
 	t.Helper()
@@ -621,7 +611,7 @@ func TestPgSchemaBehavior(t *testing.T) {
 		stmts []string
 		code  string // SQLSTATE; пусто — успех
 	}{
-		// Сняты: код проверяет сам, словари — DOSKA-92.
+		// Сняты: код проверяет сам, словари — позже.
 		{"снят CHECK приоритета", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,priority,created_at,updated_at) VALUES ('t','p','a1',9,now(),now())`}, ""},
 		{"снят CHECK типа", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,type,created_at,updated_at) VALUES ('t','p','a1','вообще-другой',now(),now())`}, ""},
 		{"снят CHECK шкалы SP", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,points,created_at,updated_at) VALUES ('t','p','a1',4,now(),now())`}, ""},
@@ -749,8 +739,6 @@ func TestPgSchemaBehavior(t *testing.T) {
 		}
 	})
 }
-
-// ---------- помощники сверки ----------
 
 func pgContains(ss []string, s string) bool {
 	for _, x := range ss {

@@ -2,8 +2,8 @@
 
 package main
 
-// UI-тесты экрана планирования спринта (DOSKA-43, /sprints/plan; карточки
-// DOSKA-49…52). Названия — из спецификации docs/youtrack-ux-spec.md §1.5.
+// UI-тесты экрана планирования спринта (/sprints/plan). Названия — из спецификации
+// docs/youtrack-ux-spec.md §1.5.
 
 import (
 	"fmt"
@@ -50,7 +50,7 @@ func planSetup(u *U, withHistory bool, capacity any) *planWorld {
 const planRowSel = `.sp-panel[data-plan-side=backlog] .sp-row`
 const sprintRowSel = `.sp-panel[data-plan-side=sprint] .sp-row[data-id]`
 
-// DOSKA-49 plan_renders_both_panels: оба списка и счётчики SP совпадают с API.
+// plan_renders_both_panels: оба списка и счётчики SP совпадают с API.
 func TestBrowserPlanRendersBothPanelsDOSKA49(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
@@ -95,8 +95,8 @@ func TestBrowserPlanRendersBothPanelsDOSKA49(t *testing.T) {
 	})
 }
 
-// DOSKA-49 plan_capacity_markers: красная риска capacity и пунктирная velocity
-// на месте; нет ёмкости или закрытых спринтов — нет и риски.
+// plan_capacity_markers: красная риска capacity и пунктирная velocity на месте; нет
+// ёмкости или закрытых спринтов — нет и риски.
 func TestBrowserPlanCapacityMarkersDOSKA49(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, true, 12)
@@ -120,7 +120,8 @@ func TestBrowserPlanCapacityMarkersDOSKA49(t *testing.T) {
 	})
 }
 
-// DOSKA-49 plan_mobile_no_hscroll: на 390 и на 1440 страница не едет вбок, панели друг под другом.
+// plan_mobile_no_hscroll: на 390 и на 1440 страница не едет вбок, панели друг под
+// другом.
 func TestBrowserPlanMobileNoHScrollDOSKA49(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, true, 12)
@@ -141,7 +142,7 @@ func TestBrowserPlanMobileNoHScrollDOSKA49(t *testing.T) {
 	})
 }
 
-// DOSKA-61: форма создания по умолчанию кладёт в Backlog даже при идущем спринте;
+// форма создания по умолчанию кладёт в Backlog даже при идущем спринте;
 // тост называет задачу и место со ссылкой «Open», новая строка подсвечена.
 func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 	uiTest(t, func(u *U) {

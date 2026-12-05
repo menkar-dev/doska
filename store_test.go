@@ -467,7 +467,7 @@ func freeStandardWorkflow(t testing.TB, s *Store) {
 	}
 }
 
-// legacyStandardWorkflow — «Standard» как до DOSKA-144 (без ready/review/qa и переходов).
+// legacyStandardWorkflow — «Standard» как до миграции (без ready/review/qa и переходов).
 func legacyStandardWorkflow(t testing.TB, s *Store) {
 	t.Helper()
 	freeStandardWorkflow(t, s)

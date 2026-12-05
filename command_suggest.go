@@ -6,14 +6,8 @@ import (
 	"unicode"
 )
 
-// Подсказка команды (DOSKA-71): GET /api/command/suggest?q=&pos= — устроена как подсказка JQL
-// (jql_suggest.go): та же форма ответа Suggestion, те же From/To/Insert, тот же потолок suggestMax,
-// те же позиции в символах с нуля (error.pos — с единицы).
-//
-// Context: word — ждём слово команды (state, sprint…); value — ждём значение слова Field; none — разбор
-// сломан и подсказывать нечего. Новую метку подсказка предлагает только явным пунктом
-// «+ create label «u»» (Kind create): набранное слово молча в метку не превращается, а команда
-// уходит с create_labels=true лишь тогда, когда клиент это выбрал.
+// Подсказка команды: GET /api/command/suggest?q=&pos= той же формы, что подсказка JQL. Новую
+// метку предлагает только явным пунктом «+ create label»: слово молча в метку не превращается.
 
 // CommandSuggest — подсказки к команде q на позиции pos (в символах; <0 — в конце).
 func (s *Store) CommandSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {

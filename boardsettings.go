@@ -1,8 +1,7 @@
 package main
 
-// Настройка проекта «показывать общую панель Backlog на доске» (DOSKA-161). Лежит там же, где
-// чеклисты, — в fields.config, отдельной строкой типа settings: {"projects": {"<KEY>": {"show_backlog": false}}}.
-// Нет записи — включено. Строка создаётся при первой записи, миграция не нужна.
+// Настройка проекта «показывать панель Backlog на доске» лежит в fields.config строкой типа
+// settings: {"projects": {"<KEY>": {"show_backlog": false}}}. Нет записи — включено.
 
 import (
 	"context"

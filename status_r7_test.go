@@ -16,7 +16,7 @@ func statusWF(t *testing.T, s *Store, project string) {
 		{Key: "todo", Label: "Backlog", Category: "backlog"},
 		{Key: "ready", Label: "Ready", Category: "active", Queue: true},
 		{Key: "in_progress", Label: "In Progress", Category: "active"},
-		{Key: "testing", Label: "Verification", Category: "active"}, // не «Testing»: совпадение подписей с qa — баг DOSKA-156
+		{Key: "testing", Label: "Verification", Category: "active"}, // не «Testing»: совпадение подписей с qa — баг
 		{Key: "review", Label: "Review", Category: "active"},
 		{Key: "waiting_owner", Label: "Wait owner", Category: "waiting", WaitsOwner: true},
 		{Key: "waiting_device", Label: "Wait device", Category: "waiting"},
@@ -44,7 +44,7 @@ func statusTotal(t *testing.T, s *Store, href string) int {
 	return res.Total
 }
 
-// DOSKA-19 r7 B1: давность — по реальному событию смены статуса, а не по created_at.
+// r7 B1: давность — по реальному событию смены статуса, а не по created_at.
 func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -90,7 +90,7 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	}
 }
 
-// DOSKA-19 r7 S1: метка не растворяет эпики; N12: эпики по номеру.
+// метка не растворяет эпики; эпики по номеру.
 func TestStatusLabelKeepsEpics(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -128,7 +128,7 @@ func TestEpicLessNumeric(t *testing.T) {
 	}
 }
 
-// DOSKA-19 r7 S2: задача со статусом вне собранных процессов не пропадает.
+// задача со статусом вне собранных процессов не пропадает.
 func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -162,7 +162,7 @@ func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
 	}
 }
 
-// DOSKA-19 r7 S3: число рядом со ссылкой равно выдаче поиска по этой ссылке.
+// число рядом со ссылкой равно выдаче поиска по этой ссылке.
 func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
