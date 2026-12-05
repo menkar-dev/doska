@@ -21,6 +21,8 @@ func (a *app) routesSettings(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects/{key}/workflow", a.apiProjectSetWorkflow)
 	mux.HandleFunc("GET /api/projects/{key}/checklists", a.apiChecklists)
 	mux.HandleFunc("PUT /api/projects/{key}/checklists", a.apiChecklistsSet)
+	mux.HandleFunc("GET /api/projects/{key}/board", a.apiBoardSettings)
+	mux.HandleFunc("PUT /api/projects/{key}/board", a.apiBoardSettingsSet)
 
 	mux.HandleFunc("GET /api/workflows", a.apiWorkflows)
 	mux.HandleFunc("POST /api/workflows", a.apiWorkflowCreate)
@@ -346,5 +348,29 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 		in[k] = c
 	}
 	v, err := a.store.SetChecklists(r.Context(), r.PathValue("key"), in, author)
+	reply(w, http.StatusOK, v, err)
+}
+
+// GET /api/projects/{key}/board — настройка доски проекта: {"show_backlog": bool}, по умолчанию true.
+func (a *app) apiBoardSettings(w http.ResponseWriter, r *http.Request) {
+	v, err := a.store.BoardSettings(r.Context(), r.PathValue("key"))
+	reply(w, http.StatusOK, v, err)
+}
+
+// PUT /api/projects/{key}/board {"show_backlog": bool, "author"}.
+func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ShowBacklog *bool  `json:"show_backlog"`
+		Author      string `json:"author"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if in.ShowBacklog == nil {
+		writeErr(w, invalid("show_backlog: expected true or false"))
+		return
+	}
+	v, err := a.store.SetBoardSettings(r.Context(), r.PathValue("key"), boardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
 	reply(w, http.StatusOK, v, err)
 }
