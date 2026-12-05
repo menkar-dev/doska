@@ -190,6 +190,10 @@ func systemFields() []fieldDesc {
 			Cmd: []cmdWord{{name: "estimate", field: "estimate", hint: "Story points: 1, 2, 3, 5, 8, 13", pos: 10}}},
 		{Key: "blocked", Names: []string{"blocked"}, Type: "bool", Class: fcBool, Filter: jqlBlocked, Hint: "Has open blockers",
 			Pos: fieldPos{Names: 20, Suggest: 11}},
+		{Key: "dor", Names: []string{"dor"}, Type: "enum", Class: fcEnum, Filter: jqlChecklist(fieldDoR), Hint: "Ready checklist: met, unmet", Values: "checklist",
+			Pos: fieldPos{Names: 21, Suggest: 21}},
+		{Key: "dod", Names: []string{"dod"}, Type: "enum", Class: fcEnum, Filter: jqlChecklist(fieldDoD), Hint: "Done checklist: met, unmet", Values: "checklist",
+			Pos: fieldPos{Names: 22, Suggest: 22}},
 		// Только приведение типов REST: поля задачи, которых нет ни в JQL, ни в списках.
 		{Key: "value", Type: "number", Internal: true, Rest: []restField{{"value", restNumber}}},
 		{Key: "estimate_hours", Type: "number", Internal: true, Rest: []restField{{"estimate_hours", restNumber}}},

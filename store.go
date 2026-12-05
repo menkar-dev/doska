@@ -125,6 +125,8 @@ type Task struct {
 	LeftSprint bool `json:"left_sprint,omitempty"`
 	// Fields — значения полей-чеклистов; только для списков, включённых в проекте задачи.
 	Fields map[string]*ChecklistBlock `json:"fields,omitempty"`
+	// Warnings — предупреждения режима warn, принятые этим запросом (ack_warnings); только в ответе на правку.
+	Warnings []string `json:"warnings,omitempty"`
 	// Custom — tasks.custom как есть (JSON); отметки чеклистов.
 	Custom string `json:"-"`
 }
@@ -1278,6 +1280,10 @@ type Patch struct {
 	Value       *int      `json:"value"`
 	// Fields — отметки чеклистов: {"cf_dod": {"check": [id], "uncheck": [id]}}.
 	Fields map[string]ChecklistOps `json:"fields"`
+	// AckWarnings — подтверждение переходов с неотмеченными пунктами списков в режиме warn.
+	AckWarnings bool `json:"ack_warnings"`
+	// warned собирает принятые предупреждения: Update кладёт их в ответ, bulk — в итог пакета.
+	warned *[]string
 	Author      string    `json:"author"`
 	Comment     string    `json:"comment"` // ложится в журнал комментарием (причина блокировки и т. п.)
 	Reason      string    `json:"reason"`  // приписывается к событиям изменения полей, например «оценка агента»
@@ -1354,11 +1360,17 @@ func textChange(field, old, suffix string) string {
 }
 
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
+	var warned []string
+	p.warned = &warned
 	err := s.write(ctx, func(tx *sql.Tx) error { return s.updateTx(tx, id, p) })
 	if err != nil {
 		return nil, err
 	}
-	return s.Get(ctx, id)
+	t, err := s.Get(ctx, id)
+	if err == nil {
+		t.Warnings = warned
+	}
+	return t, err
 }
 
 func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
@@ -1763,6 +1775,14 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			events = append(events, evs...)
 		}
 	}
+	// Единственное место проверки DoR/DoD. После отметок запроса: «отметить и закрыть» — один вызов.
+	if next.Category != cur.Category {
+		evs, err := checkTransition(tx, &p, next.Project, next.Custom, cur.Category, next.Category, cur.Handle())
+		if err != nil {
+			return err
+		}
+		events = append(events, evs...)
+	}
 
 	comment := strings.TrimSpace(p.Comment)
 	if err := checkText("comment", comment); err != nil {
@@ -1885,6 +1905,8 @@ type BulkFailure struct {
 	// Conflict — задачу изменили после if_updated_at: клиент перечитывает и
 	// повторяет, а не правит запрос (ответ — 409, а не 400).
 	Conflict bool `json:"conflict,omitempty"`
+	// Warnings — режим warn без ack_warnings: задача пошла бы с неотмеченными пунктами (ответ — 409).
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // BulkError — пакет не применён целиком; Failures — все задачи, которые не прошли.
@@ -1906,7 +1928,7 @@ func (e *BulkError) Is(target error) bool {
 		return false
 	}
 	for _, f := range e.Failures {
-		if f.Conflict {
+		if f.Conflict || len(f.Warnings) > 0 {
 			return true
 		}
 	}
@@ -1918,7 +1940,7 @@ func (e *BulkError) Is(target error) bool {
 // category вместо p.Status — у каждой задачи свой процесс: берётся первый
 // статус этой категории, куда задачу можно перевести («Взять в работу»).
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
-	res, err := s.bulk(ctx, ids, category, nil, func(*Task) Patch { return p }, false)
+	res, err := s.bulk(ctx, ids, category, p.AckWarnings, nil, func(*Task) Patch { return p }, false)
 	if err != nil {
 		return nil, err
 	}
@@ -1946,6 +1968,8 @@ type BulkInput struct {
 	// DryRun — те же проверки в транзакции, которая откатывается: без записи,
 	// истории, аудита и уведомлений. Ответ — задачи «после» и итоги спринтов.
 	DryRun bool `json:"dry_run"`
+	// AckWarnings — принять переходы с неотмеченными пунктами списков в режиме warn.
+	AckWarnings bool `json:"ack_warnings"`
 }
 
 // FlexRef — ссылка на задачу, которую присылают числом или строкой: 12, "12", "TSK-12".
@@ -1978,6 +2002,13 @@ type BulkResult struct {
 	Count   int           `json:"count"`
 	DryRun  bool          `json:"dry_run,omitempty"`
 	Sprints []SprintDelta `json:"sprints,omitempty"`
+	// Warnings — принятые (ack_warnings) предупреждения режима warn по задачам.
+	Warnings []TaskWarnings `json:"warnings,omitempty"`
+}
+
+type TaskWarnings struct {
+	ID       int64    `json:"id"`
+	Warnings []string `json:"warnings"`
 }
 
 type SprintDelta struct {
@@ -2057,7 +2088,7 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 	if len(add) > 0 {
 		labels = func(tx *sql.Tx) error { return s.ensureLabels(tx, add, in.CreateLabels, in.Author) }
 	}
-	return s.bulk(ctx, in.IDs, in.Category, labels, func(cur *Task) Patch {
+	return s.bulk(ctx, in.IDs, in.Category, in.AckWarnings, labels, func(cur *Task) Patch {
 		one := p
 		if len(add) > 0 || len(remove) > 0 {
 			drop := map[string]bool{}
@@ -2082,7 +2113,7 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 
 // bulk — общий проход пакета: before — проверка до задач (метки), patch —
 // правка для каждой по её текущему состоянию.
-func (s *Store) bulk(ctx context.Context, ids []int64, category string, before func(*sql.Tx) error, patch func(*Task) Patch, dry bool) (*BulkResult, error) {
+func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool, before func(*sql.Tx) error, patch func(*Task) Patch, dry bool) (*BulkResult, error) {
 	if len(ids) == 0 {
 		return nil, invalid("empty issue list")
 	}
@@ -2134,14 +2165,20 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, before f
 				}
 				one.Status = st
 			}
+			var warned []string
+			one.warned = &warned
+			one.AckWarnings = one.AckWarnings || ack
 			if err := s.updateTx(tx, id, one); err != nil {
 				if !errors.Is(err, ErrInvalid) && !errors.Is(err, ErrNotFound) && !errors.Is(err, ErrConflict) {
 					return err
 				}
-				fails = append(fails, BulkFailure{ID: id, Error: err.Error(), Conflict: errors.Is(err, ErrConflict)})
+				w := warnsOf(err)
+				fails = append(fails, BulkFailure{ID: id, Error: err.Error(), Conflict: errors.Is(err, ErrConflict) && w == nil, Warnings: w})
 				if _, err := tx.Exec(`ROLLBACK TO bulk_one`); err != nil {
 					return err
 				}
+			} else if len(warned) > 0 {
+				res.Warnings = append(res.Warnings, TaskWarnings{ID: id, Warnings: warned})
 			}
 			if _, err := tx.Exec(`RELEASE bulk_one`); err != nil {
 				return err

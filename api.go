@@ -78,6 +78,10 @@ func writeErr(w http.ResponseWriter, err error) {
 	if errors.As(err, &be) {
 		body["failures"] = be.Failures
 	}
+	var we *WarnError
+	if errors.As(err, &we) {
+		body["warnings"] = we.Warnings
+	}
 	var ce *ConfirmError
 	if errors.As(err, &ce) {
 		body["confirm_required"] = true
