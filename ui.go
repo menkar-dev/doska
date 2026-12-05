@@ -99,6 +99,7 @@ var funcs = template.FuncMap{
 	},
 	"isAgent": func(a string) bool { return a != "" && a != owner },
 	"eqi":     func(a *int, b int) bool { return a != nil && *a == b },
+	"filterJQL": filterJQL,
 	"seq": func(n int) []int {
 		s := make([]int, n)
 		for i := range s {

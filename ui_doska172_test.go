@@ -172,8 +172,8 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		u.open("/browse/" + epic.Handle())
 		u.click("#main [data-new=issue][data-parent]")
 		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
-		if !u.jsBool(`document.querySelector("#dlg-issue .f-type").hidden && document.querySelector("#dlg-issue .f-project").hidden`) {
-			t.Fatal("тип и проект с карточки не скрыты")
+		if !u.jsBool(`!document.querySelector("#dlg-issue .f-type").hidden && document.querySelector("#dlg-issue .f-project").hidden && document.querySelector("#dlg-issue option[value=epic]").disabled`) {
+			t.Fatal("в эпике тип выбирается (без epic/subtask), проект скрыт")
 		}
 		u.fill("#dlg-issue input[name=title]", "В эпик")
 		u.key("Enter")
@@ -234,7 +234,7 @@ func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
 			Filters []struct{ Name, JQL string } `json:"filters"`
 		}
 		u.api("GET", "/api/filters", nil, &r)
-		if len(r.Filters) != 1 || r.Filters[0].JQL != "project = alpha" {
+		if len(r.Filters) != 1 || r.Filters[0].JQL != `project = "alpha"` {
 			t.Fatalf("фильтры: %+v", r.Filters)
 		}
 	})
@@ -350,5 +350,48 @@ TB.ack((x) => x.ack_warnings ? Promise.resolve("ok") : Promise.reject(Object.ass
 		u.click("#ack-dialog [data-ack-yes]")
 		u.wait("подтверждено", `window.__ack === "ok"`)
 		u.wait("диалог создания остался", `document.querySelector("#dlg-issue").open`)
+	})
+}
+
+// «Save filter…» с доски: сохраняется весь фильтр панели (проект, тип, JQL), без ухода со страницы.
+func TestBrowserSaveFilterFromBoardDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		u.login()
+		u.open("/?project=alpha&type=bug&jql=priority+%3D+P1")
+		u.click("[data-new=filter]")
+		u.wait("диалог", `document.querySelector("#dlg-filter").open`)
+		u.fill("#dlg-filter input[name=name]", "Баги P1")
+		u.key("Enter")
+		u.waitToast("Filter saved", false)
+		var r struct {
+			Filters []struct{ Name, JQL string } `json:"filters"`
+		}
+		u.api("GET", "/api/filters", nil, &r)
+		want := `project = "alpha" AND type in ("bug") AND (priority = P1)`
+		if len(r.Filters) != 1 || r.Filters[0].JQL != want {
+			t.Fatalf("фильтры: %+v, ждали %q", r.Filters, want)
+		}
+		if !strings.Contains(u.url(), "type=bug") {
+			t.Fatalf("ушли со страницы: %s", u.url())
+		}
+	})
+}
+
+// Автообновление под открытым диалогом не теряет набранное и не закрывает его.
+func TestBrowserDialogSurvivesRefreshDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		u.login()
+		u.open("/sprints?project=alpha")
+		u.click("[data-new=sprint]")
+		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
+		u.fill("#dlg-sprint input[name=name]", "Набрано")
+		u.task("alpha", "Появилась", nil)
+		u.refreshMark()
+		u.waitFor("страница обновилась под диалогом", `!document.querySelector("#main [data-qa-stale]") || document.getElementById("stale") && !document.getElementById("stale").hidden`, refreshWait())
+		if !u.jsBool(`document.querySelector("#dlg-sprint").open && document.querySelector("#dlg-sprint input[name=name]").value === "Набрано"`) {
+			t.Fatal("диалог потерял ввод или закрылся")
+		}
 	})
 }

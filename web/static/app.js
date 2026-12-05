@@ -108,6 +108,8 @@
         f.elements.parent.value = parent;
         f.elements.assignee.value = o.assignee || "";
         if (o.project) f.elements.project.value = o.project;
+        const skip = (o.exclude || "").split(",");
+        for (const op of f.elements.type.options) { op.hidden = op.disabled = skip.includes(op.value); }
         if (o.type) f.elements.type.value = o.type;
         const t = d.querySelector("[data-dlg-title]");
         t.textContent = o.title || t.dataset.default;
@@ -153,11 +155,16 @@
         return api("POST", "/api/filters", b);
       },
     });
-    if (x) say(T("js.app.filter_saved"));
+    if (x) { say(T("js.app.filter_saved")); refresh(); }
   };
-  creators.sprint = async () => {
+  creators.sprint = async (btn) => {
     const sp = await newSprint();
     if (!sp) return;
+    if (btn && btn.dataset.task) {
+      await api("PATCH", "/api/tasks/" + btn.dataset.task, { sprint: String(sp.id), author: OWNER }).catch((e) => say(e.message, true));
+      refresh();
+      return;
+    }
     if (document.querySelector("[data-plan]")) { location.href = "/sprints/plan?sprint=" + sp.id; return; }
     say(T("js.app.sprint_planned"));
     refresh();
