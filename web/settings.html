@@ -27,14 +27,7 @@
     {{end}}
     </tbody>
   </table>
-  <form data-set="create-project" class="inline-form">
-    <input name="key" required pattern="[a-z0-9][a-z0-9._\-]{0,59}" placeholder="{{tr "set.new_key_ph"}}" aria-label="{{tr "set.new_key_aria"}}">
-    <input name="prefix" placeholder="{{tr "set.new_prefix_ph"}}" size="8" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" aria-label="{{tr "set.new_prefix_aria"}}" title="{{tr "set.new_prefix_hint"}}">
-    <input name="name" placeholder="{{tr "set.new_name_ph"}}" maxlength="80" aria-label="{{tr "set.new_name_aria"}}">
-    <input type="color" name="color" value="#5c7cfa" aria-label="{{tr "set.new_color_aria"}}">
-    <select name="workflow_id" aria-label="{{tr "set.new_wf_aria"}}">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select>
-    <button>{{tr "set.create_project"}}</button>
-  </form>
+  <p><button type="button" class="yt-btn primary" data-new="project">{{tr "set.new_project"}}</button></p>
 </section>
 
 <section class="set-block" data-checklists>
@@ -57,11 +50,7 @@
   <nav class="tabs">
     {{range .Workflows}}<a href="/settings?wf={{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}class="on"{{end}}>{{.Name}}{{if .Default}}{{tr "set.default"}}{{end}}</a>{{end}}
   </nav>
-  <form data-set="create-workflow" class="inline-form">
-    <input name="name" required maxlength="80" placeholder="{{tr "set.new_wf_ph"}}" aria-label="{{tr "set.new_wf_aria2"}}">
-    <select name="copy_from" aria-label="{{tr "set.copy_from"}}">{{range .Workflows}}<option value="{{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}selected{{end}}>{{tr "set.copy_of" .Name}}</option>{{end}}</select>
-    <button>{{tr "set.create_wf"}}</button>
-  </form>
+  <p><button type="button" class="yt-btn" data-new="workflow">{{tr "set.new_workflow"}}</button></p>
   {{with .Current}}
   <div class="wf-editor" data-wf="{{.ID}}" data-default="{{.Default}}">
     <label>{{tr "set.wf_title"}} <input name="wf-name" value="{{.Name}}" maxlength="80"></label>
@@ -71,7 +60,7 @@
       <thead><tr><th></th><th>{{tr "set.st_key"}}</th><th>{{tr "set.st_label"}}</th><th>{{tr "set.st_color"}}</th><th>{{tr "set.st_cat"}}</th><th title="{{tr "set.st_wait_hint"}}">{{tr "set.st_wait"}}</th><th>{{tr "set.st_wip"}}</th><th>{{tr "set.st_cards"}}</th><th></th></tr></thead>
       <tbody data-statuses></tbody>
     </table>
-    <button type="button" data-act="add-status">{{tr "set.add_status"}}</button>
+    <button type="button" data-new="status">{{tr "set.add_status"}}</button>
     <h3>{{tr "set.transitions"}}</h3>
     <p class="small muted">{{tr "set.matrix_hint"}}</p>
     <div data-matrix></div>
@@ -107,13 +96,7 @@
     {{else}}<tr><td colspan="6" class="muted">{{tr "set.no_labels"}}</td></tr>{{end}}
     </tbody>
   </table>
-  <form data-set="create-label" class="inline-form">
-    <input name="key" required maxlength="60" placeholder="{{tr "set.new_label_ph"}}" aria-label="{{tr "set.new_label_aria"}}">
-    <input name="name" maxlength="60" placeholder="{{tr "set.new_name_ph"}}" aria-label="{{tr "set.new_label_name_aria"}}">
-    <input type="color" name="color" value="#868e96" aria-label="{{tr "set.new_label_color_aria"}}">
-    <input name="description" maxlength="500" placeholder="{{tr "set.new_label_desc_ph"}}" aria-label="{{tr "set.new_label_desc_aria"}}">
-    <button>{{tr "set.create_label"}}</button>
-  </form>
+  <p><button type="button" class="yt-btn primary" data-new="label">{{tr "set.new_label"}}</button></p>
 </section>
 
 <section class="set-block">
@@ -124,4 +107,49 @@
   </ol>
 </section>
 </div>
+{{end}}
+
+{{define "dialogs"}}
+<dialog class="modal" id="dlg-project" aria-labelledby="dlg-project-h">
+  <form class="modal-form" method="dialog" data-set-create="project">
+    <h2 id="dlg-project-h">{{tr "set.dlg_project"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="80" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.dlg_key"}}</span><input name="key" required pattern="[a-z0-9][a-z0-9._\-]{0,59}" data-key-from="name" autocomplete="off"></label>
+    <label title="{{tr "set.new_prefix_hint"}}"><span class="f-l">{{tr "set.prefix"}}</span><input name="prefix" size="8" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.color"}}</span><input type="color" name="color" value="#5c7cfa"></label>
+    <label><span class="f-l">{{tr "set.workflow"}}</span><select name="workflow_id">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.create_project"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-label" aria-labelledby="dlg-label-h">
+  <form class="modal-form" method="dialog" data-set-create="label">
+    <h2 id="dlg-label-h">{{tr "set.dlg_label"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="60" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.dlg_key"}}</span><input name="key" required maxlength="60" data-key-from="name" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.color"}}</span><input type="color" name="color" value="#868e96"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.description"}}</span><input name="description" maxlength="500" autocomplete="off"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.create_label"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-workflow" aria-labelledby="dlg-workflow-h">
+  <form class="modal-form" method="dialog" data-set-create="workflow">
+    <h2 id="dlg-workflow-h">{{tr "set.dlg_workflow"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="80" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.copy_from"}}</span><select name="copy_from">{{range .Workflows}}<option value="{{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}selected{{end}}>{{tr "set.copy_of" .Name}}</option>{{end}}</select></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.create_wf"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-status" aria-labelledby="dlg-status-h">
+  <form class="modal-form" method="dialog" data-set-create="status">
+    <h2 id="dlg-status-h">{{tr "set.dlg_status"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.st_label"}}</span><input name="label" required maxlength="40" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.st_cat"}}</span><select name="category" data-cats></select></label>
+    <label><span class="f-l">{{tr "set.st_color"}}</span><input type="color" name="color" value="#868e96"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.dlg_status_ok"}}</button></div>
+  </form>
+</dialog>
 {{end}}
