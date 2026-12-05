@@ -1316,6 +1316,8 @@ dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
 .modal-form input, .modal-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .modal-form textarea { resize: vertical; }
 .modal-form .f-cap input { width: 8em; }
+.modal-form .ask-text { grid-column: 1 / -1; margin: 0; white-space: pre-line; }
+.modal-form .f-wide { grid-column: 1 / -1; }
 .modal-acts { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s2); }
 /* ---------- чеклисты DoR/DoD ---------- */
 .yt-cl { border-top: 1px solid var(--line-2); padding: 6px 14px 8px; }

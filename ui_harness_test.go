@@ -83,6 +83,28 @@ func waitTimeout() time.Duration { return time.Duration(envInt("UI_TIMEOUT", 10)
 
 // refreshScript — подмена периода автообновления: app.js ставит setInterval
 // на 15 с; всё, что не короче 10 с, в тесте тикает быстрее.
+// dialogScript — отвечает на общие диалоги доски (data-ask) так же, как раньше CDP на
+// нативные confirm/prompt: подтверждает, в prompt вводит u.answerDialogs, а
+// dismissNextDialog нажимает «Cancel». Журнал — в sessionStorage, переживает навигацию.
+// __dlgManual=1 — не отвечать (тест сам работает с диалогом).
+const dialogScript = `(() => {
+  const S = sessionStorage;
+  const answer = (d) => {
+    if (!d.open || S.getItem("__dlgManual") === "1") return;
+    const kind = d.dataset.askKind || "confirm";
+    const log = JSON.parse(S.getItem("__dlg") || "[]");
+    log.push(kind + ": " + d.querySelector("[data-ask-text]").textContent);
+    S.setItem("__dlg", JSON.stringify(log));
+    if (S.getItem("__dlgDismiss") === "1") { S.removeItem("__dlgDismiss"); d.close("cancel"); return; }
+    if (kind === "prompt") d.querySelector("input").value = S.getItem("__dlgText") || "";
+    d.close("ok");
+  };
+  document.addEventListener("DOMContentLoaded", () => {
+    const d = document.querySelector("[data-ask]");
+    if (d) new MutationObserver(() => answer(d)).observe(d, { attributes: true, attributeFilter: ["open"] });
+  });
+})();`
+
 func refreshScript() string {
 	ms := refreshMS()
 	if ms == 0 {
@@ -181,7 +203,7 @@ func newU(t *testing.T, b *browser) *U {
 	srv.Start()
 	t.Cleanup(func() { srv.Close(); st.Close() })
 
-	p, err := b.newPage(ctx, refreshScript())
+	p, err := b.newPage(ctx, refreshScript()+dialogScript)
 	if err != nil {
 		t.Fatalf("вкладка Chrome: %v", err)
 	}
@@ -669,22 +691,21 @@ func (u *U) swipe(x, y, dx float64) {
 
 // answerDialogs — чем отвечать на prompt (confirm принимается всегда).
 func (u *U) answerDialogs(promptText string) {
-	u.p.mu.Lock()
-	u.p.promptText = promptText
-	u.p.mu.Unlock()
+	u.js(`sessionStorage.setItem("__dlgText", `+jsq(promptText)+`)`, nil)
 }
+
+// manualDialogs — общие диалоги не отвечаются сами: тест нажимает кнопки.
+func (u *U) manualDialogs() { u.js(`sessionStorage.setItem("__dlgManual", "1")`, nil) }
 
 // dismissNextDialog — следующий confirm/prompt — «Отмена».
-func (u *U) dismissNextDialog() {
-	u.p.mu.Lock()
-	u.p.dismiss = true
-	u.p.mu.Unlock()
-}
+func (u *U) dismissNextDialog() { u.js(`sessionStorage.setItem("__dlgDismiss", "1")`, nil) }
 
 func (u *U) dialogs() []string {
+	var in []string
+	u.js(`JSON.parse(sessionStorage.getItem("__dlg") || "[]")`, &in)
 	u.p.mu.Lock()
 	defer u.p.mu.Unlock()
-	return append([]string(nil), u.p.dialogs...)
+	return append(append([]string(nil), u.p.dialogs...), in...)
 }
 
 // attach — файлы в <input type=file>, как выбранные в диалоге (событие change).

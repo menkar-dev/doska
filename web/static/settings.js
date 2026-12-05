@@ -4,6 +4,7 @@
 (function () {
   "use strict";
   const T = window.t; // сообщения каталога (i18n.js)
+  const { yes, askText } = window.TB;
   const root = document.querySelector("[data-settings]");
   if (!root) return;
   const OWNER = document.body.dataset.owner || "";
@@ -109,7 +110,7 @@
       if (changed(color)) body.color = color.value;
       if (changed(prefix)) {
         body.prefix = prefix.value.trim().toUpperCase();
-        if (!confirm(T("js.settings.prefix_confirm", body.prefix))) return;
+        if (!await yes(T("js.settings.prefix_confirm", body.prefix))) return;
       }
       if (!("name" in body) && !("color" in body) && !("prefix" in body)) return say(T("js.settings.nothing_to_save"));
       return api("PATCH", url, body).then(done(T("js.settings.project_saved")));
@@ -120,7 +121,7 @@
       } catch (e) {
         if (!(e.data && e.data.confirm_required)) throw e;
         const list = (e.data.tasks || []).map((t) => "#" + t.id + " " + t.title + " — " + (t.status_label || t.status)).join("\n");
-        if (!confirm(T("js.settings.archive_confirm", e.data.count, list))) return;
+        if (!await yes(T("js.settings.archive_confirm", e.data.count, list))) return;
         return api("POST", url + "/archive", { author: OWNER, confirm: true }).then(done(T("js.settings.project_archived")));
       }
     }
@@ -129,10 +130,10 @@
       const total = Number(tr.dataset.total);
       let q = "?author=" + encodeURIComponent(OWNER);
       if (total > 0) {
-        const typed = prompt(T("js.settings.delete_prompt", total));
+        const typed = await askText(T("js.settings.delete_prompt", total));
         if (typed === null) return;
         q += "&delete_tasks=" + encodeURIComponent(typed.trim());
-      } else if (!confirm(T("js.settings.delete_empty", key))) return;
+      } else if (!await yes(T("js.settings.delete_empty", key))) return;
       return api("DELETE", url + q).then(done(T("js.settings.project_deleted")));
     }
   }
@@ -152,13 +153,13 @@
     if (act === "merge-label") {
       const into = tr.querySelector("[name=into]").value;
       if (!into) return say(T("js.settings.pick_merge"), true);
-      if (!confirm(T("js.settings.merge_confirm", key, into, tr.dataset.usage, key, into, key))) return;
+      if (!await yes(T("js.settings.merge_confirm", key, into, tr.dataset.usage, key, into, key))) return;
       return api("POST", url + "/merge", { into, author: OWNER }).then((l) => done(l.skipped_archived
         ? T("js.settings.merged_archived", l.skipped_archived, key) : T("js.settings.merged"))());
     }
     if (act === "delete-label") {
       const n = Number(tr.dataset.usage);
-      if (!confirm(n ? T("js.settings.label_delete_used", key, n) : T("js.settings.label_delete", key))) return;
+      if (!await yes(n ? T("js.settings.label_delete_used", key, n) : T("js.settings.label_delete", key))) return;
       return api("DELETE", url + "?confirm=" + n + "&author=" + encodeURIComponent(OWNER)).then((r) => done(r.skipped_archived
         ? T("js.settings.label_removed_archived", r.skipped_archived) : T("js.settings.label_deleted"))());
     }
@@ -278,7 +279,7 @@
         wf.statuses[Number(e.target.closest("tr").dataset.i)][e.target.dataset.f] = e.target.checked;
       }
     });
-    ed.addEventListener("click", (e) => {
+    ed.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.mv) {
@@ -305,7 +306,7 @@
           } else return saveWF(false);
         }).catch(fail);
       } else if (b.dataset.act === "delete-wf") {
-        if (!confirm(T("js.settings.wf_delete_confirm"))) return;
+        if (!await yes(T("js.settings.wf_delete_confirm"))) return;
         api("DELETE", "/api/workflows/" + ed.dataset.wf + "?author=" + encodeURIComponent(OWNER))
           .then(() => { location.href = "/settings"; }).catch(fail);
       }

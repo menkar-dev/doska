@@ -5,6 +5,7 @@
   "use strict";
   const T = window.t; // сообщения каталога (i18n.js)
   const TB = window.TB;
+  const { yes, askText } = TB || {};
   const main = document.getElementById("main");
   if (!TB || !main) return;
 
@@ -201,7 +202,7 @@
   // selected — отмеченные значения (для меток — все, для списка — одно).
   const selected = (st) => [...st.list.querySelectorAll('.opt[aria-selected="true"]')].map((o) => o.dataset.value);
 
-  function choose(st, opt) {
+  async function choose(st, opt) {
     if (!opt || opt.getAttribute("aria-disabled") === "true") return;
     if (st.kind === "multi") {
       const on = opt.getAttribute("aria-selected") === "true";
@@ -238,14 +239,14 @@
       case "status": {
         const cat = opt.dataset.category;
         if (cat === "waiting" || cat === "cancelled") {
-          const why = prompt(cat === "waiting" ? T("js.app.why_waiting", name) : T("js.app.why_cancelled"));
+          const why = await askText(cat === "waiting" ? T("js.app.why_waiting", name) : T("js.app.why_cancelled"));
           if (why === null) return;
           if (why.trim()) body.comment = why.trim();
         }
         break;
       }
       case "project":
-        if (!confirm(T("js.issue.why_move", name))) return;
+        if (!await yes(T("js.issue.why_move", name))) return;
         break;
       case "sprint":
         wantFocus = true;
