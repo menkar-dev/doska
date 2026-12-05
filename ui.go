@@ -788,9 +788,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		kept = append(kept, c)
 	}
 	cols = kept
-	backlog, _ := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
-	panel := a.boardBacklog(r, f, q.Get("bq"))
 	c := a.common(r, "board", "title.board")
 	projName := "All projects"
 	for _, p := range c.Projects {
@@ -805,8 +803,8 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
 	c.Scripts = []string{"/static/board.js"}
-	a.render(w, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		len(backlog), f.IncludeArchived, sprint, sprintNote, projName})
+	a.render(w, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, wf,
+		f.IncludeArchived, sprint, sprintNote, projName})
 }
 
 type kv struct {

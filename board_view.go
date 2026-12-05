@@ -192,39 +192,6 @@ func boardLanesMode(v string) string {
 	return "none"
 }
 
-// backlogPanel — левая панель доски: ранжированный бэклог с запросом.
-type backlogPanel struct {
-	Tasks  []*Task
-	Total  int
-	Points int
-	Query  string
-	Error  string
-}
-
-// boardBacklog читает бэклог для панели. Ошибка разбора запроса показывается в
-// панели, а не роняет доску.
-func (a *app) boardBacklog(r *http.Request, f Filter, q string) backlogPanel {
-	p := backlogPanel{Query: q}
-	bf := Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
-	tasks, err := a.store.List(r.Context(), bf)
-	if err != nil {
-		p.Error = err.Error()
-		bf.JQL = ""
-		tasks, _ = a.store.List(r.Context(), bf)
-	}
-	for _, t := range tasks {
-		if t.Points != nil {
-			p.Points += *t.Points
-		}
-	}
-	p.Total = len(tasks)
-	if len(tasks) > 60 {
-		tasks = tasks[:60]
-	}
-	p.Tasks = tasks
-	return p
-}
-
 // boardPage — данные шаблона доски.
 type boardPage struct {
 	common
@@ -232,9 +199,7 @@ type boardPage struct {
 	Lanes        []*boardLane
 	LanesMode    string
 	Size         string
-	Panel        backlogPanel
 	Workflow     *Workflow
-	BacklogCount int
 	Archived     bool
 	Sprint       *Sprint
 	SprintNote   string

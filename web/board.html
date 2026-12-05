@@ -69,7 +69,6 @@
       <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_m"}}">M</button>
       <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_l"}}">L</button>
     </span></span>
-    <button type="button" class="yt-btn on backlog-link" data-backlog-toggle aria-pressed="true" title="{{tr "brd.backlog_toggle"}}">{{tr "brd.backlog"}} <span class="muted">{{.BacklogCount}}</span></button>
     <details class="quick yt-new">
       <summary class="yt-btn primary" title="{{tr "brd.new_hint"}}">{{tr "brd.new"}}</summary>
       <form data-form="create" class="quick-form">
@@ -93,30 +92,6 @@
 
 {{$mode := .LanesMode}}
 <div class="yt-wrap" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
-<aside class="yt-backlog" aria-label="{{tr "brd.backlog"}}" data-backlog-panel>
-  <h2 class="colh" data-col="panel:backlog" style="--st:var(--muted)">
-    <span class="colh-t">{{tr "brd.backlog"}}</span>
-    <span class="n">{{tr "brd.panel_count" .Panel.Total .Panel.Points}}</span>
-    <button type="button" class="cc" data-collapse="panel:backlog" aria-controls="bl-body" title="{{tr "brd.collapse"}}" aria-label="{{tr "brd.collapse_aria" (tr "brd.backlog")}}" aria-expanded="true">‹</button>
-    <button type="button" class="vt" data-collapse="panel:backlog" aria-controls="bl-body" title="{{tr "brd.expand"}}" aria-label="{{tr "brd.expand_aria" (tr "brd.backlog")}}" aria-expanded="false">{{tr "brd.backlog"}} · {{.Panel.Total}}</button>
-  </h2>
-  <label class="yt-query sm" title="{{tr "brd.bl_jql_hint"}}">
-    <span class="ico" aria-hidden="true">⌕</span>
-    <input type="text" name="bq" data-jql-suggest form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}" aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false">
-  </label>
-  {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
-  <div class="yt-bl-list" id="bl-body" data-backlog-list>
-  {{range .Panel.Tasks}}
-    <div class="yt-bl-row" draggable="true" data-id="{{.ID}}" data-handle="{{.Handle}}" data-backlog-row>
-      {{template "tid" .}}
-      <span class="t" title="{{.Title}}">{{.Title}}</span>
-      <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
-      {{if $.Sprint}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="{{tr "brd.bl_add_hint" .Handle $.Sprint.Name}}" aria-label="{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}">→</button>{{end}}
-    </div>
-  {{else}}<p class="empty">{{tr "brd.bl_empty"}}</p>{{end}}
-  </div>
-  <p class="yt-bl-hint">{{tr "brd.bl_ranked"}} {{if .Sprint}}{{tr "brd.bl_drag" .Sprint.Name}}{{else}}{{tr "brd.bl_pick"}}{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">{{tr "brd.bl_open"}}</a>. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> {{tr "brd.bl_hides"}}</p>
-</aside>
 <section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="{{tr "brd.aria"}}{{if ne $mode "none"}}{{tr "brd.aria_lanes" $mode}}{{end}}">
 {{range $i, $c := .Columns}}
   <h2 class="colh{{if $c.Over}} over{{end}}" data-col="{{$c.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}}>
