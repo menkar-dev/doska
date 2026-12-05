@@ -110,6 +110,8 @@ type updateIn struct {
 	Remaining     *float64 `json:"remaining_hours,omitempty" jsonschema:"remaining hours (0 — nothing left; -1 — clear, count from the estimate); usually moved by log_work"`
 	Value         *int     `json:"value,omitempty" jsonschema:"value 1–5; 0 clears it"`
 	Parent        *string  `json:"parent,omitempty" jsonschema:"new parent: number or key (TSK-12); empty string or none clears it"`
+	Check         map[string][]string `json:"check,omitempty" jsonschema:"tick checklist items: {\"cf_dod\": [\"item-id\"]}; ids and switches — get_task (fields) and get_workflow (checklists); a list that is off in the project is rejected"`
+	Uncheck       map[string][]string `json:"uncheck,omitempty" jsonschema:"untick checklist items, same shape as check"`
 }
 
 type versionsIn struct {
@@ -586,6 +588,23 @@ func newMCPServer(st *Store) *mcp.Server {
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
 			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining}
+		for _, m := range []struct {
+			src   map[string][]string
+			check bool
+		}{{in.Check, true}, {in.Uncheck, false}} {
+			for k, ids := range m.src {
+				if p.Fields == nil {
+					p.Fields = map[string]ChecklistOps{}
+				}
+				op := p.Fields[k]
+				if m.check {
+					op.Check = ids
+				} else {
+					op.Uncheck = ids
+				}
+				p.Fields[k] = op
+			}
+		}
 		if in.Parent != nil {
 			v := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(*in.Parent), "#"))
 			if v == "0" || strings.EqualFold(v, "none") {
@@ -636,13 +655,23 @@ func newMCPServer(st *Store) *mcp.Server {
 		Name:        "get_workflow",
 		Annotations: readOnly,
 		Description: "A project's workflow: statuses in order (key, label, category, wip) and allowed transitions — allowed[from] = [to]. " +
-			"free=true — transitions are unrestricted. Without project — the workflow of issues without a project.",
+			"free=true — transitions are unrestricted. Without project — the workflow of issues without a project. " +
+			"checklists — the project's DoR/DoD lists (cf_dor, cf_dod): enabled, mode (none/warn/block) and items with ids for update_task check/uncheck.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in workflowIn) (*mcp.CallToolResult, any, error) {
 		w, err := st.WorkflowOf(ctx, in.Project)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(viewWorkflow(w))
+		out := struct {
+			workflowView
+			Checklists map[string]ChecklistView `json:"checklists,omitempty"`
+		}{workflowView: viewWorkflow(w)}
+		if in.Project != "" {
+			if out.Checklists, err = st.Checklists(ctx, in.Project); err != nil {
+				return nil, nil, err
+			}
+		}
+		return textResult(out)
 	})
 
 	addTool(s, &mcp.Tool{

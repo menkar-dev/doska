@@ -123,6 +123,10 @@ type Task struct {
 	// LeftSprint — в списке закрытого спринта: задача была в нём при
 	// завершении, потом переоткрыта и вынута (его состав заморожен).
 	LeftSprint bool `json:"left_sprint,omitempty"`
+	// Fields — значения полей-чеклистов; только для списков, включённых в проекте задачи.
+	Fields map[string]*ChecklistBlock `json:"fields,omitempty"`
+	// Custom — tasks.custom как есть (JSON); отметки чеклистов.
+	Custom string `json:"-"`
 }
 
 // Handle — как задачу называть людям: ключ, а без проекта — #номер.
@@ -638,7 +642,7 @@ const taskCols = `t.id, t.title, t.description, t.status, COALESCE(t.project, ''
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
-	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue`
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -653,7 +657,7 @@ func scanTask(r scanner) (*Task, error) {
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
@@ -708,6 +712,9 @@ func getTx(q querier, id int64) (*Task, error) {
 func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 	if len(tasks) == 0 {
 		return nil
+	}
+	if err := s.decorateChecklists(tasks); err != nil {
+		return err
 	}
 	byID := map[int64]*Task{}
 	for _, t := range tasks {
@@ -1269,6 +1276,8 @@ type Patch struct {
 	Points      *int      `json:"estimate"`
 	Hours       *float64  `json:"estimate_hours"`
 	Value       *int      `json:"value"`
+	// Fields — отметки чеклистов: {"cf_dod": {"check": [id], "uncheck": [id]}}.
+	Fields map[string]ChecklistOps `json:"fields"`
 	Author      string    `json:"author"`
 	Comment     string    `json:"comment"` // ложится в журнал комментарием (причина блокировки и т. п.)
 	Reason      string    `json:"reason"`  // приписывается к событиям изменения полей, например «оценка агента»
@@ -1744,6 +1753,17 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	parentChanged := newParent != curParent
 
+	if len(p.Fields) > 0 {
+		custom, evs, err := applyChecks(tx, next.Project, cur.Custom, p.Fields, author, s.stamp())
+		if err != nil {
+			return err
+		}
+		if len(evs) > 0 {
+			next.Custom = custom
+			events = append(events, evs...)
+		}
+	}
+
 	comment := strings.TrimSpace(p.Comment)
 	if err := checkText("comment", comment); err != nil {
 		return err
@@ -1767,10 +1787,10 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			doneAt = next.DoneAt
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
-			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=? WHERE id=?`,
+			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=? WHERE id=?`,
 			next.Title, next.Description, next.Status, s.d.noProject(next.Project), next.Priority, next.Assignee, next.Refs,
 			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
-			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.ExplicitMin, start, id); err != nil {
+			s.stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.ExplicitMin, start, next.Custom, id); err != nil {
 			return err
 		}
 		if typeChanged {
