@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,8 +16,8 @@ import (
 // Разовый импорт из docs/status-current.md трекера в работающий сервис через REST.
 // Таблицы «Задачи», «Выпуск в сторы», «Решения владельца» разбираются из файла
 // (статус, «Где», «Следующий шаг», «Кто», «Рекомендация»), а то, чего в файле
-// нет — короткий заголовок, проект, первичная оценка, связи — лежит в seedPlan
-// ниже. Оценки ставятся вторым шагом с пометкой «оценка агента», чтобы в журнале
+// нет — короткий заголовок, проект, метки, первичная оценка, связи — лежит в
+// seed_plan.json (встроен через go:embed). Оценки ставятся вторым шагом с пометкой «оценка агента», чтобы в журнале
 // было видно, что это не решение владельца.
 //
 // Идемпотентно по заголовку: существующая задача не создаётся и не правится,
@@ -24,80 +25,61 @@ import (
 
 const seedAuthor = "seed"
 
+// seedItem — запись плана из seed_plan.json (рядом с этим файлом).
 type seedItem struct {
-	Title    string
-	Project  string
-	Prio     string
-	Points   int // 0 — без оценки (эпик: у него сумма подзадач)
-	Value    int
-	Tags     []string
-	Assignee string
-	Status   string // если пусто — из эмодзи в файле
-	Desc     string // для задач, которых в файле нет строкой
-	Links    [][2]string
+	Title    string     `json:"title"`
+	Project  string     `json:"project"`
+	Prio     string     `json:"priority"`
+	Points   int        `json:"points"` // 0 — без оценки (эпик: у него сумма подзадач)
+	Value    int        `json:"value"`
+	Tags     []string   `json:"tags"`
+	Assignee string     `json:"assignee"`
+	Status   string     `json:"status"`      // если пусто — из эмодзи в файле
+	Desc     string     `json:"description"` // для задач, которых в файле нет строкой
+	Links    []seedLink `json:"links"`
 }
 
-// Ключи: номер строки «Задачи», R1…R6, D1…D4 и две задачи, которых в таблицах
-// нет, но которые из файла следуют: NET (стенды недоступны вне домашней сети)
-// и EPIC (выпуск в сторы — родитель для R1–R6).
-var seedOrder = []string{"NET", "EPIC", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
-	"R1", "R2", "R3", "R4", "R5", "R6", "D1", "D2", "D3", "D4"}
+type seedLink struct {
+	Type string `json:"type"`
+	To   string `json:"to"`
+}
 
-var seedPlan = map[string]seedItem{
-	"NET": {Title: "Пример задачи", Project: "infra", Prio: "P1", Points: 1, Value: 5,
-		Tags: []string{"стенд"}, Assignee: owner, Status: "waiting_owner",
-		Desc: "Описание примера."},
-	"EPIC": {Title: "Пример задачи", Project: "release", Prio: "P1", Value: 5,
-		Tags: []string{"эпик", "store"}, Status: "in_progress",
-		Desc: "Описание примера."},
-	"1": {Title: "Пример задачи", Project: "tracker-backend", Prio: "P1",
-		Points: 5, Value: 4, Tags: []string{"push", "tests"}, Links: [][2]string{{"blocked_by", "NET"}}},
-	"2": {Title: "Пример задачи", Project: "tracker-backend", Prio: "P2",
-		Points: 2, Value: 3, Tags: []string{"push"}, Links: [][2]string{{"blocked_by", "1"}}},
-	"3": {Title: "Пример задачи", Project: "tracker-backend", Prio: "P2",
-		Points: 2, Value: 3, Tags: []string{"push", "spec"}, Links: [][2]string{{"relates_to", "1"}}},
-	"4": {Title: "Пример задачи", Project: "research", Prio: "P2",
-		Points: 3, Value: 3, Tags: []string{"rewards"}, Links: [][2]string{{"blocks", "D3"}}},
-	"5": {Title: "Пример задачи", Project: "child-android", Prio: "P1",
-		Points: 1, Value: 4, Tags: []string{"push", "телефон"}, Assignee: owner},
-	"6": {Title: "Пример задачи", Project: "parent-app", Prio: "P1",
-		Points: 1, Value: 4, Tags: []string{"push", "телефон"}, Assignee: owner, Links: [][2]string{{"relates_to", "5"}}},
-	"7": {Title: "Пример задачи", Project: "parent-app", Prio: "P1",
-		Points: 1, Value: 4, Tags: []string{"push", "телефон"}, Assignee: owner, Links: [][2]string{{"relates_to", "6"}}},
-	"8": {Title: "Пример задачи", Project: "infra", Prio: "P3",
-		Points: 1, Value: 2, Tags: []string{"prod"}, Links: [][2]string{{"blocked_by", "5"}, {"blocked_by", "6"}, {"blocked_by", "7"}}},
-	"9": {Title: "Пример задачи", Project: "child-android", Prio: "P3",
-		Points: 1, Value: 2, Tags: []string{"ux"}, Assignee: owner},
-	"10": {Title: "Пример задачи", Project: "tracker-backend", Prio: "P2",
-		Points: 3, Value: 3, Tags: []string{"push", "chat"}, Assignee: owner, Links: [][2]string{{"relates_to", "5"}}},
-	"11": {Title: "Пример задачи", Project: "protocol", Prio: "P3",
-		Points: 1, Value: 2, Tags: []string{"spec"}, Links: [][2]string{{"blocked_by", "2"}}},
-	"R1": {Title: "Пример задачи", Project: "release", Prio: "P0",
-		Points: 5, Value: 5, Tags: []string{"store", "домен"}, Assignee: owner,
-		Links: [][2]string{{"subtask_of", "EPIC"}, {"relates_to", "D4"}}},
-	"R2": {Title: "Пример задачи", Project: "release", Prio: "P0",
-		Points: 2, Value: 5, Tags: []string{"store"}, Assignee: owner,
-		Links: [][2]string{{"subtask_of", "EPIC"}, {"relates_to", "D4"}}},
-	"R3": {Title: "Пример задачи", Project: "release", Prio: "P1",
-		Points: 2, Value: 4, Tags: []string{"store", "policy"}, Assignee: owner,
-		Links: [][2]string{{"subtask_of", "EPIC"}, {"relates_to", "D4"}}},
-	"R4": {Title: "Пример задачи", Project: "release", Prio: "P1",
-		Points: 3, Value: 4, Tags: []string{"store"}, Assignee: "claude",
-		Links: [][2]string{{"subtask_of", "EPIC"}, {"blocked_by", "D4"}}},
-	"R5": {Title: "Пример задачи", Project: "release", Prio: "P1",
-		Points: 8, Value: 4, Tags: []string{"store", "ios"}, Assignee: "claude",
-		Links: [][2]string{{"subtask_of", "EPIC"}, {"blocked_by", "R2"}}},
-	"R6": {Title: "Пример задачи", Project: "release", Prio: "P1",
-		Points: 3, Value: 5, Tags: []string{"store"}, Assignee: owner,
-		Links: [][2]string{{"subtask_of", "EPIC"}, {"blocked_by", "R2"}}},
-	"D1": {Title: "Пример задачи", Project: "release", Prio: "P1",
-		Points: 2, Value: 4, Tags: []string{"решение"}, Assignee: owner, Links: [][2]string{{"relates_to", "EPIC"}}},
-	"D2": {Title: "Пример задачи", Project: "release", Prio: "P2",
-		Points: 2, Value: 3, Tags: []string{"решение"}, Assignee: owner},
-	"D3": {Title: "Пример задачи", Project: "research", Prio: "P2",
-		Points: 2, Value: 3, Tags: []string{"решение", "rewards"}, Assignee: owner},
-	"D4": {Title: "Пример задачи", Project: "release", Prio: "P0",
-		Points: 3, Value: 5, Tags: []string{"решение", "store"}, Assignee: owner, Links: [][2]string{{"subtask_of", "EPIC"}}},
+// seedPlanFile — план импорта: порядок и записи по ключам. Ключи: номер строки
+// «Задачи», R1…R6, D1…D4 и две задачи, которых в таблицах нет, но которые из файла
+// следуют: NET (стенды недоступны вне домашней сети) и EPIC (выпуск в сторы —
+// родитель для R1–R6).
+type seedPlanFile struct {
+	Order []string            `json:"order"`
+	Items map[string]seedItem `json:"items"`
+}
+
+//go:embed seed_plan.json
+var seedPlanJSON []byte
+
+// loadSeedPlan разбирает встроенный план строго: неизвестное поле, ключ порядка
+// без записи и связь на несуществующий ключ — ошибка, а не молчаливый пропуск.
+func loadSeedPlan(raw []byte) (seedPlanFile, error) {
+	var p seedPlanFile
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&p); err != nil {
+		return p, fmt.Errorf("seed_plan.json: %w", err)
+	}
+	if dec.More() {
+		return p, fmt.Errorf("seed_plan.json: лишние данные после документа")
+	}
+	for _, key := range p.Order {
+		it, ok := p.Items[key]
+		if !ok {
+			return p, fmt.Errorf("seed_plan.json: ключ %q из order без записи", key)
+		}
+		for _, l := range it.Links {
+			if _, ok := p.Items[l.To]; !ok {
+				return p, fmt.Errorf("seed_plan.json: %s: связь %s на неизвестный ключ %q", key, l.Type, l.To)
+			}
+		}
+	}
+	return p, nil
 }
 
 // statusFromEmoji: если в ячейке несколько значков, побеждает самый «стоящий».
@@ -214,6 +196,10 @@ func (s *seedClient) do(method, path string, body, out any) error {
 }
 
 func runSeed(file, base string, dry bool) error {
+	planFile, err := loadSeedPlan(seedPlanJSON)
+	if err != nil {
+		return err
+	}
 	f, err := os.Open(file)
 	if err != nil {
 		return err
@@ -243,8 +229,8 @@ func runSeed(file, base string, dry bool) error {
 	}
 	ids := map[string]int64{}
 	created := 0
-	for _, key := range seedOrder {
-		plan := seedPlan[key]
+	for _, key := range planFile.Order {
+		plan := planFile.Items[key]
 		row, inDoc := rows[key]
 		if !inDoc && plan.Desc == "" {
 			fmt.Printf("  %-4s нет в файле — пропускаю\n", key)
@@ -306,15 +292,15 @@ func runSeed(file, base string, dry bool) error {
 		return nil
 	}
 	links := 0
-	for _, key := range seedOrder {
-		for _, l := range seedPlan[key].Links {
-			from, to := ids[key], ids[l[1]]
+	for _, key := range planFile.Order {
+		for _, l := range planFile.Items[key].Links {
+			from, to := ids[key], ids[l.To]
 			if from == 0 || to == 0 {
 				continue
 			}
 			if err := cl.do("POST", fmt.Sprintf("/api/tasks/%d/links", from),
-				map[string]any{"type": l[0], "to": to, "author": seedAuthor}, nil); err != nil {
-				return fmt.Errorf("связь %s %s %s: %w", key, l[0], l[1], err)
+				map[string]any{"type": l.Type, "to": to, "author": seedAuthor}, nil); err != nil {
+				return fmt.Errorf("связь %s %s %s: %w", key, l.Type, l.To, err)
 			}
 			links++
 		}
