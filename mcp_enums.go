@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"fmt"
 	"strconv"
 	"strings"
@@ -89,21 +90,23 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 
 // defaultRoles — роли статусов процесса по умолчанию; нет процесса или базы — пусто,
 // и оговорки со статусами в инструкции просто опускаются.
-func defaultRoles(st *Store) StatusRoles {
+func defaultRoles(st *Store) (string, StatusRoles) {
 	id, err := defaultWorkflowID(st.db)
 	if err != nil {
-		return StatusRoles{}
+		log.Printf("MCP: процесс по умолчанию не найден, инструкция без ключей статусов: %v", err)
+		return "", StatusRoles{}
 	}
 	w, err := loadWorkflow(st.db, id)
 	if err != nil {
-		return StatusRoles{}
+		log.Printf("MCP: процесс по умолчанию не прочитан, инструкция без ключей статусов: %v", err)
+		return "", StatusRoles{}
 	}
-	return w.Roles()
+	return w.Name, w.Roles()
 }
 
 // mcpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов из
 // ролей процесса по умолчанию (DOSKA-138). Роли нет — оговорка опущена, а не оставлена литералом.
-func mcpInstructions(roles StatusRoles) string {
+func mcpInstructions(workflow string, roles StatusRoles) string {
 	var waiting []string
 	for _, role := range []string{roleWaitsOwner, roleWaitsDevice} {
 		if k := roles.First(role); k != "" {
@@ -114,7 +117,7 @@ func mcpInstructions(roles StatusRoles) string {
 		if len(keys) == 0 {
 			return ""
 		}
-		return ` (in the "Standard" workflow — ` + strings.Join(keys, ", ") + `)`
+		return ` (in the "` + workflow + `" workflow — ` + strings.Join(keys, ", ") + `)`
 	}
 	var started []string
 	if k := roles.First(roleProgress); k != "" {
