@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +109,96 @@ func TestAPIFields(t *testing.T) {
 	for _, k := range []string{"workflows", "categories", "link_types", "types", "points", "priorities", "projects", "labels"} {
 		if _, ok := meta[k]; !ok {
 			t.Errorf("/api/meta потерял ключ %s", k)
+		}
+	}
+}
+
+// DOSKA-143 (D10, D11): параметры пакетной правки, поля её панели и приведение типов REST — из реестра.
+// Сверка с прежними рукописными перечнями: поведение не изменилось.
+func TestBulkAndRestFromRegistryMatchLegacyLists(t *testing.T) {
+	var names, panel []string
+	for _, b := range bulkParams {
+		names = append(names, b.Name)
+	}
+	for _, f := range bulkPanelFields() {
+		panel = append(panel, f.Name)
+	}
+	if got, want := strings.Join(names, " "), "assignee priority sprint fix_version type estimate parent add_labels remove_labels"; got != want {
+		t.Errorf("параметры пакетной правки: %s", got)
+	}
+	if got, want := strings.Join(panel, " "), "assignee priority sprint fix_version add_labels remove_labels"; got != want {
+		t.Errorf("поля панели: %s", got)
+	}
+	if got, want := bulkNothingMsg(), "nothing to change: specify status/category, assignee, priority, sprint, fix_version, type, estimate, parent, add_labels or remove_labels"; got != want {
+		t.Errorf("текст отказа:\n%s", got)
+	}
+	want := map[string]restKind{"priority": restString, "fix_version": restString, "sprint": restString,
+		"estimate": restNumber, "value": restNumber, "estimate_hours": restNumber, "parent": restRef, "remaining_hours": restHours}
+	if len(restFields) != len(want) {
+		t.Errorf("приведение типов: %v", restFields)
+	}
+	for k, v := range want {
+		if restFields[k] != v {
+			t.Errorf("приведение %s: %v, ждали %v", k, restFields[k], v)
+		}
+	}
+	for _, f := range registryJSON() {
+		if f.JQL == "value" || f.JQL == "estimate_hours" || f.JQL == "remaining_hours" {
+			t.Errorf("служебное поле %s попало в /api/fields", f.JQL)
+		}
+	}
+}
+
+// Поле, отмеченное как правимое пакетно и с приведением типа, видят проверка пакетной правки,
+// панель и разбор тела REST.
+func TestBulkAndRestFakeDescriptor(t *testing.T) {
+	saved := fieldRegistry
+	t.Cleanup(func() { fieldRegistry = saved; rebuildFieldTables() })
+	fieldRegistry = append(append([]fieldDesc{}, saved...), fieldDesc{
+		Key: "zork", Type: "number", Internal: true,
+		Bulk: []bulkParam{{Name: "zork_n", Pos: 99, Panel: &bulkPanel{Size: 5, Ph: "bulk.sprint", Aria: "bulk.sprint_aria", What: "bf_sprint"}}},
+		Rest: []restField{{"zork_n", restString}, {"zork_s", restNumber}},
+	})
+	rebuildFieldTables()
+
+	if msg := bulkNothingMsg(); !strings.HasSuffix(msg, "remove_labels or zork_n") {
+		t.Errorf("отказ пакетной правки не знает поля: %s", msg)
+	}
+	s, _ := jqlStore(t)
+	if _, err := s.BulkEdit(t.Context(), BulkInput{IDs: []int64{1}, Author: "claude-a"}); err == nil || !strings.Contains(err.Error(), "or zork_n") {
+		t.Errorf("BulkEdit без изменений: %v", err)
+	}
+	if p := bulkPanelFields(); p[len(p)-1].Name != "zork_n" {
+		t.Errorf("панель: %+v", p)
+	}
+	raw := map[string]json.RawMessage{"zork_n": json.RawMessage("7"), "zork_s": json.RawMessage(`" 5 "`)}
+	coerceREST(raw, restPatch)
+	if string(raw["zork_n"]) != `"7"` || string(raw["zork_s"]) != "5" {
+		t.Errorf("приведение: %s %s", raw["zork_n"], raw["zork_s"])
+	}
+}
+
+// В обработке пакетной правки и приведении типов нет рукописных перечней имён полей: они в реестре.
+func TestNoFieldNameListsOutsideRegistry(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	for file, banned := range map[string][]string{
+		"api.go":   {`"fix_version", "sprint"`, `"estimate", "value"`},
+		"store.go": {`"fix_version", "sprint"`, `"estimate", "value"`, `raw["remaining_hours"]`, "specify status/category, assignee"},
+		"web/layout.html": {`name="add_labels"`, `name="remove_labels"`, `data-bulk-fields class="inline-form" title="{{tr "bulk.fields_hint"}}">
+      <input`},
+		"web/static/app.js": {"d.fix_version", "d.add_labels", "d.assignee"},
+	} {
+		src := read(file)
+		for _, b := range banned {
+			if strings.Contains(src, b) {
+				t.Errorf("%s: рукописный перечень %s", file, b)
+			}
 		}
 	}
 }
