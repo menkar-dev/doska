@@ -438,13 +438,14 @@
     const d = plainForm(f);
     const body = { ids, author: OWNER };
     const what = [];
-    if (d.assignee) { body.assignee = /^[-—]$/.test(d.assignee) ? "" : d.assignee; what.push(T("js.app.bf_assignee", body.assignee || T("js.app.bf_clear"))); }
-    if (d.priority) { body.priority = d.priority; what.push(T("js.app.bf_priority", d.priority)); }
-    if (d.sprint) { body.sprint = d.sprint; what.push(T("js.app.bf_sprint", d.sprint)); }
-    if (d.fix_version) { body.fix_version = d.fix_version; what.push(T("js.app.bf_release", d.fix_version)); }
-    const list = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
-    if (d.add_labels) { body.add_labels = list(d.add_labels); what.push("+ " + body.add_labels.join(", ")); }
-    if (d.remove_labels) { body.remove_labels = list(d.remove_labels); what.push("− " + body.remove_labels.join(", ")); }
+    // Поля панели рисуются из реестра (fields.go): подпись и вид значения — в data-атрибутах.
+    for (const el of f.elements) {
+      const v = el.name && d[el.name];
+      if (!v) continue;
+      if (el.dataset.list) { body[el.name] = v.split(",").map((x) => x.trim()).filter(Boolean); what.push(el.dataset.list + " " + body[el.name].join(", ")); continue; }
+      body[el.name] = el.hasAttribute("data-clear") && /^[-—]$/.test(v) ? "" : v;
+      what.push(T("js.app." + el.dataset.what, body[el.name] || T("js.app.bf_clear")));
+    }
     if (!what.length) { say(T("js.app.fill_one"), true); return; }
     if (!confirm(T("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
     run(api("POST", "/api/tasks/bulk", body).catch((err) => {

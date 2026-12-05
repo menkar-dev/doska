@@ -307,30 +307,9 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	for _, k := range []string{"priority", "fix_version", "sprint"} {
-		if v, ok := raw[k]; ok && len(v) > 0 && v[0] != '"' && string(v) != "null" {
-			raw[k] = json.RawMessage(strconv.Quote(string(v)))
-		}
-	}
 	var parentKey string
-	for _, k := range []string{"estimate", "value", "estimate_hours", "parent"} {
-		if v, ok := raw[k]; ok && len(v) > 1 && v[0] == '"' {
-			var str string
-			json.Unmarshal(v, &str)
-			str = strings.TrimPrefix(strings.TrimSpace(str), "#")
-			if str == "" {
-				delete(raw, k)
-				continue
-			}
-			if k == "parent" {
-				if _, err := strconv.ParseInt(str, 10, 64); err != nil {
-					parentKey = str
-					delete(raw, k)
-					continue
-				}
-			}
-			raw[k] = json.RawMessage(str)
-		}
+	if p := coerceREST(raw, restCreate); p != nil {
+		parentKey = *p
 	}
 	fixed, _ := json.Marshal(raw)
 	var p plain
