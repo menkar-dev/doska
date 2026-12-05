@@ -1,13 +1,6 @@
-// Doska — маленькая доска задач владельца и агентов (Menkar/Barys).
-//
-// Один статический бинарь: веб-интерфейс для владельца, REST под /api и MCP
-// (streamable HTTP) на /mcp для агентов. Данные — Postgres (DATABASE_URL) или, когда он пуст,
-// один файл SQLite — лёгкий локальный режим (dialect.go).
-//
-// Учёток нет намеренно: доступ — один общий токен (TASKBOARD_TOKEN) плюс
-// проверка Host и Origin (auth.go), а автор записи — просто поле: «владелец»
-// из интерфейса, имя агента из MCP. Без токена сервис стартует только на
-// loopback.
+// Doska — маленькая доска задач владельца и агентов: веб-интерфейс, REST под /api и
+// MCP на /mcp. Данные — Postgres (DATABASE_URL) или файл SQLite. Учёток нет: общий
+// токен плюс проверка Host и Origin (auth.go), автор записи — просто поле.
 package main
 
 import (
@@ -162,8 +155,7 @@ func main() {
 	if cfg.Token != "" && len(cfg.Token) < 16 {
 		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (README, «Доступ»)")
 	}
-	// doska -migrate: накатить миграции Postgres владельцем схемы и выйти. Сервис под ролью приложения
-	// DDL не выполняет (OpenPG), поэтому миграции — отдельный шаг выката.
+	// doska -migrate: накатить миграции Postgres владельцем схемы и выйти.
 	if *migrate {
 		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
 		if url == "" {
@@ -218,7 +210,7 @@ func main() {
 		log.Fatalf("каталог вложений %s: %v", attachDir, err)
 	}
 	st.Files.Total = int64(totalMB) << 20
-	// Снимки (VACUUM INTO) — только у SQLite; копии Postgres снимает pg_dump снаружи (DOSKA-128).
+	// Снимки (VACUUM INTO) — только у SQLite; копии Postgres снимает pg_dump снаружи.
 	var bk *Backups
 	if dbURL == "" {
 		bk = NewBackups(st, backupDir, keep)

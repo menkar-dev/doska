@@ -12,19 +12,10 @@ import (
 	"unicode/utf8"
 )
 
-// Спринты.
-//
-// Спринт один на все проекты (DOSKA-31): planned → active → closed. Идущий
-// во всей доске один (уникальный индекс). Задача — не больше чем в одном
-// спринте, из любого проекта; в закрытый спринт задачу не добавить. Старт
-// запоминает обязательство (SP на момент старта). Завершение требует решить,
-// куда незакрытые: в следующий запланированный, в новый или в бэклог; каждая
-// получает событие. Сделанные остаются в закрытом спринте — это его история.
-//
-// Burndown: после каждой записи (Store.write) для активных спринтов
-// пересчитывается строка за сегодня в sprint_burndown — объём и остаток SP.
-// Поэтому его кормит любой путь записи, включая будущие, а график строится
-// без пересчёта истории.
+// Спринты. Один на все проекты: planned → active → closed, идущий на всю доску один
+// (уникальный индекс); задача — не более чем в одном. После каждой записи
+// (Store.write) пересчитывается строка burndown за сегодня, поэтому его кормит любой
+// путь записи.
 
 type Sprint struct {
 	ID          int64  `json:"id"`
@@ -124,7 +115,7 @@ func (s *Store) Sprints(ctx context.Context, closed bool) ([]*Sprint, error) {
 }
 
 // QuickSprint — куда «→ Sprint N» кладёт задачу одним щелчком: идущий спринт,
-// а без него — ближайший запланированный (DOSKA-46). Без открытых спринтов — nil.
+// а без него — ближайший запланированный. Без открытых спринтов — nil.
 func (s *Store) QuickSprint(ctx context.Context) (*Sprint, error) {
 	all, err := s.scanSprints(s.db, `s.state <> 'closed'`)
 	if err != nil || len(all) == 0 { // sprintOrder: идущий, затем запланированные по дате начала
@@ -382,8 +373,6 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 		}
 		today := s.today()
 		if sp.StartDate == "" || sp.StartDate > today {
-			// Спринт, начатый раньше плановой даты, начинается сегодня: иначе
-			// burndown начинался бы в будущем.
 			sp.StartDate = today
 		}
 		if sp.EndDate == "" {
@@ -412,9 +401,8 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 	return s.Sprint(ctx, id)
 }
 
-// CompleteInput — куда незакрытые: "next" — ближайший запланированный,
-// "new" — новый спринт, "backlog" — вне спринта, или номер/имя
-// запланированного спринта. Пусто при незакрытых — отказ.
+// CompleteInput — куда незакрытые: "next" — ближайший запланированный, "new" —
+// новый спринт, "backlog" — вне спринта, или номер/имя запланированного спринта.
 type CompleteInput struct {
 	MoveTo string `json:"move_to"`
 	Author string `json:"author"`
@@ -642,9 +630,8 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 	})
 }
 
-// resolveSprint — спринт по номеру, имени или слову: "current" ("active") —
-// идущий, "next" — ближайший запланированный. "", "0", "none", "backlog" —
-// вне спринта. Спринт общий для всех проектов (DOSKA-31).
+// resolveSprint — спринт по номеру, имени или слову: "current" ("active") — идущий,
+// "next" — ближайший запланированный. "", "0", "none", "backlog" — вне спринта.
 func resolveSprint(q querier, ref string) (*int64, error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {
@@ -687,17 +674,11 @@ func resolveSprint(q querier, ref string) (*int64, error) {
 	return &id, nil
 }
 
-// sprintMoveStatus — правило «спринт ⇔ статус» (DOSKA-46, спецификация
-// youtrack-ux-spec §1.1), одно на все пути: интерфейс, REST, MCP, пакет,
-// создание. Вызывается, когда спринт задачи сменился, а статус явно не задан:
-//   - задача из бэклога получила спринт — встаёт в первый статус категории
-//     active, куда процесс пускает из текущего (To Do); у задачи, которая уже
-//     на доске, при смене спринта статус не меняется;
-//   - спринт снят — задача уходит в бэклог по правилам процесса: из To Do,
-//     Blocked, Waiting for Owner можно, из начатой (In Progress, Code Review…)
-//     — отказ «move it to To Do first»;
-//   - сделанную или отменённую из идущего спринта не вынуть и не переносят.
-// "" — статус не меняется.
+// sprintMoveStatus — правило «спринт ⇔ статус», одно на все пути (интерфейс, REST, MCP,
+// пакет, создание); вызывается, когда спринт сменился, а статус явно не задан. Задача
+// из бэклога с новым спринтом встаёт в первый active-статус, куда пускает процесс;
+// со снятым спринтом уходит в бэклог по правилам процесса; из идущего спринта
+// сделанную не вынуть. "" — статус не меняется.
 func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
 	if isClosed(t.Category) {
 		if t.SprintState == "active" {
@@ -709,7 +690,7 @@ func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
 		if t.Category != "backlog" {
 			return "", nil
 		}
-		// Только очередь (BOARD-34: To Do — взята, но не начата): работу правило
+		// Только очередь (To Do — взята, но не начата): работу правило
 		// не начинает. Процесс без статуса-очереди оставляет статус как есть.
 		return wf.SprintEnterStatus(t.Status), nil
 	}
@@ -776,8 +757,6 @@ func (s *Store) detachFromClosedSprint(tx *sql.Tx, id int64, author, why string)
 func (s *Store) SprintTasks(ctx context.Context, id int64) ([]*Task, error) {
 	return s.List(ctx, Filter{Sprint: strconv.FormatInt(id, 10), IncludeArchived: true, ArchivedProject: true, Sort: "rank"})
 }
-
-// ---------- burndown ----------
 
 // snapBurndown пересчитывает сегодняшнюю точку всех активных спринтов.
 func (s *Store) snapBurndown(tx *sql.Tx) error {
@@ -930,7 +909,7 @@ func burndownSVGLang(lang string, days []BurnDay) template.HTML {
 	return template.HTML(sb.String())
 }
 
-// PlanInput — состав спринта одним пакетом (DOSKA-48, ux-spec §1.5 P2).
+// PlanInput — состав спринта одним пакетом.
 type PlanInput struct {
 	Add    []int64 `json:"-"`
 	Remove []int64 `json:"-"`
@@ -939,8 +918,8 @@ type PlanInput struct {
 	// IfUpdatedAt — updated_at, которые видел клиент, по номеру задачи.
 	IfUpdatedAt map[string]string `json:"if_updated_at"`
 	// Undo — это отмена прошлого действия: начатая задача выходит из спринта без
-	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
-	// из remove — сервер убеждается, что с момента добавления её не трогали.
+	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу из
+	// remove — сервер убеждается, что с момента добавления её не трогали.
 	Undo bool `json:"undo"`
 	AckWarnings bool `json:"ack_warnings"`
 }
@@ -964,8 +943,7 @@ type PlanResult struct {
 }
 
 // Plan — добавить и вынуть задачи спринта одной транзакцией: всё или ничего.
-// Каждая задача идёт обычной правкой (updateTx), поэтому правило «спринт ⇔
-// статус» то же, что на любом другом пути. Пробный прогон откатывается.
+// Пробный прогон откатывается.
 func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanResult, error) {
 	before, err := s.Sprint(ctx, sprintID)
 	if err != nil {

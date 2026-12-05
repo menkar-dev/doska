@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Отчёты (Э2.3), только чтение:
+// Отчёты, только чтение:
 //
 //	GET /api/reports/burndown?sprint=&project= — номер, имя или active (пусто — идущий)
 //	GET /api/reports/velocity?project=&n=
@@ -22,7 +22,7 @@ func (a *app) routesReports(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/status", a.apiStatus)
 }
 
-// GET /api/dashboard?assignee= — сводка (Э2.4): пусто — владелец.
+// GET /api/dashboard?assignee= — сводка: пусто — владелец.
 func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
 	d, err := a.store.Dashboard(r.Context(), r.URL.Query().Get("assignee"))
 	reply(w, http.StatusOK, d, err)

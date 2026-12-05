@@ -78,10 +78,11 @@ type Task struct {
 	// Статус глазами процесса проекта.
 	StatusLabel     string `json:"status_label"`
 	Category        string `json:"category"` // backlog | active | waiting | done | cancelled
-	// Queue — статус с флагом «очередь»: взята, но не начата (BOARD-34).
+	// Queue — статус с флагом «очередь»: взята, но не начата.
 	// Категория при этом active, но «в работе» такая задача не считается.
 	Queue           bool   `json:"queue,omitempty"`
-	// NoLeave — страница задачи: из спринта в бэклог процесс не пускает (r4 S6). Считает pageTask.
+	// NoLeave — страница задачи: из спринта в бэклог процесс не пускает. Считает
+	// pageTask.
 	NoLeave bool `json:"-"`
 	StatusColor     string `json:"status_color,omitempty"`
 	WorkflowID      int64  `json:"workflow_id"`
@@ -111,8 +112,7 @@ type Task struct {
 	Overdue       bool     `json:"overdue,omitempty"`
 	OpenBlockers  []int64  `json:"open_blockers,omitempty"`
 	// BlockedByOpen — ключи открытых блокеров (у задачи без проекта — #номер);
-	// пусто, если блокеров нет или все закрыты. Признак выводится из связей
-	// blocked_by, отдельного поля в базе нет (DOSKA-60).
+	// пусто, если блокеров нет или все закрыты.
 	BlockedByOpen []string `json:"blocked_by_open"`
 	// BlockerRefs — те же блокеры с названиями, для маркера «Blocked by KEY Title».
 	BlockerRefs []BlockerRef `json:"-"`
@@ -212,7 +212,7 @@ type Entry struct {
 	Author string `json:"author"`
 	Text   string `json:"text"`
 	At     string `json:"at"`
-	// Правка и удаление комментариев (Э3.3).
+	// Правка и удаление комментариев.
 	EditedAt  string     `json:"edited_at,omitempty"`
 	DeletedAt string     `json:"deleted_at,omitempty"`
 	DeletedBy string     `json:"deleted_by,omitempty"`
@@ -228,9 +228,9 @@ type TaskDetail struct {
 	Allowed []WStatus `json:"allowed_statuses"`
 	// Worklog — журнал работ, свежие сверху.
 	Worklog []*Worklog `json:"worklog"`
-	// Attachments — вложения (Э3.1).
+	// Attachments — вложения.
 	Attachments []*Attachment `json:"attachments"`
-	// Watchers — кто следит (Э3.2).
+	// Watchers — кто следит.
 	Watchers []Watcher `json:"watchers"`
 }
 
@@ -254,9 +254,8 @@ type Store struct {
 	Files *Files
 }
 
-// OpenStore открывает базу и доводит схему до текущей. schemaBackupDir —
-// куда положить проверенный снимок базы перед миграцией схемы (пусто — без
-// снимка: тесты и :memory:).
+// OpenStore открывает базу и доводит схему до текущей. schemaBackupDir — куда класть снимок
+// перед миграцией (пусто — без снимка).
 func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...string) (*Store, error) {
 	// secure_delete: стёртое (история комментария, удалённые записи) затирается
 	// нулями в файле базы, а не лежит в свободных страницах до перезаписи.
@@ -285,8 +284,6 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) stamp() string { return s.now().UTC().Format(timeLayout) }
-
-// ---------- нормализация полей ----------
 
 // ParsePriority принимает P0–P3, 0–3 и старые low/normal/high/critical.
 func ParsePriority(v string) (int, error) {
@@ -363,12 +360,8 @@ func searchText(title, desc, refs, project string) string {
 	return strings.ToLower(title + "\n" + desc + "\n" + refs + "\n" + project)
 }
 
-// ---------- создание ----------
-
-// NewTask — то, что можно задать при создании. Пустой статус — первый
-// backlog-статус процесса проекта.
-// Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи
-// нет вовсе, а не задача без связи.
+// NewTask — то, что можно задать при создании. Parent и BlockedBy создаются той же
+// транзакцией: неверный номер — и задачи нет вовсе, а не задача без связи.
 type NewTask struct {
 	Type        string   `json:"type"`        // пусто — task, а с родителем: в эпике task, иначе subtask
 	FixVersion  string   `json:"fix_version"` // номер или имя версии проекта
@@ -655,8 +648,6 @@ func (s *Store) logIDTx(tx *sql.Tx, id int64, kind, author, text string) (int64,
 	return eid, nil
 }
 
-// ---------- чтение ----------
-
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
@@ -728,9 +719,8 @@ func getTx(q querier, id int64) (*Task, error) {
 	return t, err
 }
 
-// decorate дописывает вычисляемые поля: теги, открытые блокеры, родителя,
-// сводку подзадач, просрочку и score. База маленькая (личная доска), поэтому
-// связи читаются целиком одним проходом, а не запросом на задачу.
+// decorate дописывает вычисляемые поля: теги, открытые блокеры, родителя, сводку
+// подзадач, просрочку и score.
 func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 	if len(tasks) == 0 {
 		return nil
@@ -965,9 +955,8 @@ type Filter struct {
 	ArchivedProject bool   // и задачи проектов в архиве (по умолчанию скрыты, кроме фильтра по самому проекту)
 	Sort            string // rank | priority | updated | score | due | created
 	Limit           int
-	// JQL — запрос на языке запросов (jql.go); его ORDER BY важнее Sort,
-	// а упомянутый в нём project показывает и проекты в архиве. С запросом
-	// давно закрытые не прячутся (как в /api/search): он решает сам.
+	// JQL — запрос на языке запросов (jql.go); его ORDER BY важнее Sort, а
+	// упомянутый в нём project показывает и проекты в архиве.
 	JQL string
 	// IDs — только эти задачи (вместе с архивом и давно закрытыми).
 	IDs []int64
@@ -975,18 +964,14 @@ type Filter struct {
 	CountInto *int
 }
 
-// Маркер «Blocked» — одно определение: связь вида linkBlocks, чей блокер (src)
-// ещё не в закрытой категории. Все запросы про блокеров берут kind и категории
-// отсюда, а не из своих литералов.
+// Маркер «Blocked» — одно определение: связь вида linkBlocks, чей блокер (src) ещё
+// не в закрытой категории.
 const (
-	// linkBlocks — вид связи «src блокирует dst» в task_links (CHECK в схеме, DOSKA-98).
+	// linkBlocks — вид связи «src блокирует dst» в task_links (CHECK в схеме).
 	linkBlocks = "blocks"
 	// closedCategoriesSQL — закрытые категории для SQL; то же, что isClosed в Go.
 	closedCategoriesSQL = `'done', 'cancelled'`
-	// legacyBlockedKey — ключ удалённого статуса Blocked (DOSKA-60). Старые запросы
-	// и сохранённые фильтры с `status = blocked` читаются как «есть открытые блокеры»
-	// (JQL) или отклоняются понятным сообщением (list_tasks); статус с таким ключом,
-	// заведённый владельцем позже, имеет приоритет.
+	// legacyBlockedKey — ключ удалённого статуса Blocked.
 	legacyBlockedKey = "blocked"
 )
 
@@ -1242,10 +1227,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	return out, s.decorate(ctx, out)
 }
 
-// textMatch — условие «col содержит v»; и col (в нижнем регистре), и v приходят в нижнем регистре.
-// Один текст на оба бэкенда: LIKE ... ESCAPE умеет и SQLite, и Postgres, а там это единственный оператор,
-// который ходит в триграммный GIN (миграция №3; strpos индекс не использует). Если появится бэкенд-
-// специфичный полнотекст (FTS5, tsvector), это снова метод Features.
+// textMatch — условие «col содержит v»; и col (в нижнем регистре), и v приходят в
+// нижнем регистре.
 func textMatch(col, v string) (string, []any) {
 	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
 }
@@ -1276,8 +1259,6 @@ func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
 	return out, rows.Err()
 }
 
-// ---------- изменение ----------
-
 // Patch — частичное изменение. nil — поле не трогаем. Обнулить оценку,
 // ценность или часы — 0; срок — пустая строка.
 type Patch struct {
@@ -1307,14 +1288,11 @@ type Patch struct {
 	Author      string    `json:"author"`
 	Comment     string    `json:"comment"` // ложится в журнал комментарием (причина блокировки и т. п.)
 	Reason      string    `json:"reason"`  // приписывается к событиям изменения полей, например «оценка агента»
-	// IfUpdatedAt — updated_at, который видел клиент. Если задачу с тех пор
-	// меняли, правка отклоняется (ErrConflict): форма, открытая час назад, не
-	// должна молча затереть то, что за это время записал агент.
+	// IfUpdatedAt — updated_at, который видел клиент: если задачу с тех пор меняли, правка
+	// отклоняется (ErrConflict), а не затирает чужую запись.
 	IfUpdatedAt string `json:"if_updated_at"`
-	// LeaveStarted — отмена добавления в спринт (DOSKA-52): начатая задача, которую
-	// только что в него добавили и которой с тех пор никто не касался (проверяет
-	// IfUpdatedAt), выходит из спринта без смены статуса, а не отказом «move it to
-	// To Do first». Только из PlanInput.Undo; в JSON не читается.
+	// LeaveStarted — отмена добавления в спринт: начатая задача выходит без смены статуса. Только
+	// из PlanInput.Undo; в JSON не читается.
 	LeaveStarted bool `json:"-"`
 	// CreateLabels — завести метки, которых ещё нет (см. NewTask).
 	CreateLabels bool `json:"create_labels"`
@@ -1630,7 +1608,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			next.FixVersionID = want
 		}
 	}
-	// Спринт общий для всех проектов (DOSKA-31): не закрытый; перенос задачи в
+	// Спринт общий для всех проектов: не закрытый; перенос задачи в
 	// другой проект спринта не меняет.
 	sprintEvent := -1 // событие о смене спринта: статус по правилу «спринт ⇔ статус» пишется в него же
 	if p.Sprint != nil {
@@ -1664,8 +1642,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	var why string
 	bySprint := false
 	// Спринт сменился явно, статус не задан (или задан тот же, что сейчас) —
-	// правило «спринт ⇔ статус». Перенос в другой проект спринт не меняет (он общий,
-	// DOSKA-31) и правило не запускает (DOSKA-46, r4 S1); тот же статус не отключает замки (S3).
+	// правило «спринт ⇔ статус».
 	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
 	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && optID(next.SprintID) != optID(cur.SprintID) {
 		to, err := sprintMoveStatus(nextWF, cur, next.SprintID)
@@ -1712,8 +1689,8 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		if ts == nil {
 			return nextWF.unknownStatusErr(target)
 		}
-		// Как и в одном процессе (S3): Backlog-задача не живёт в спринте — карточка
-		// не должна оказаться в Backlog внутри спринта после переезда.
+		// Как и в одном процессе: Backlog-задача не живёт в спринте — карточка не
+		// должна оказаться в Backlog внутри спринта после переезда.
 		if next.SprintID != nil && ts.Category == "backlog" && !isClosed(cur.Category) {
 			return invalid("%s would be in Backlog inside a sprint: pick a status outside Backlog for the new process or take it out of the sprint first", cur.Handle())
 		}
@@ -1748,10 +1725,8 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			next.DoneAt = ""
 		}
 	}
-	// Закрытый спринт — история: пока задача в нём сделана (или отменена),
-	// её из него не переносят и SP не меняют. Переоткрытая — вынимается из
-	// закрытого спринта и снова планируется; его отчёт читает замороженный
-	// состав (sprint_tasks) и не меняется.
+	// Закрытый спринт — история: пока задача в нём сделана (или отменена), её из
+	// него не переносят и SP не меняют.
 	if cur.SprintState == "closed" && isClosed(cur.Category) {
 		reopened := !isClosed(next.Category)
 		switch {
@@ -1964,9 +1939,7 @@ func (e *BulkError) Is(target error) bool {
 }
 
 // Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или
-// ничего. Проверяются все задачи, и ошибка называет каждую, что не прошла.
-// category вместо p.Status — у каждой задачи свой процесс: берётся первый
-// статус этой категории, куда задачу можно перевести («Взять в работу»).
+// ничего.
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
 	res, err := s.bulk(ctx, ids, category, p.AckWarnings, nil, func(*Task) Patch { return p }, false)
 	if err != nil {
@@ -2023,7 +1996,7 @@ func (r *FlexRef) UnmarshalJSON(b []byte) error {
 }
 
 // BulkResult — итог пакета: задачи после правки и спринты, чей состав
-// изменился, — SP до и после, ёмкость, velocity (DOSKA-46, ux-spec §1.1 п.7).
+// изменился, — SP до и после, ёмкость, velocity.
 type BulkResult struct {
 	Tasks   []*Task       `json:"tasks"`
 	Count   int           `json:"count"`
@@ -2055,10 +2028,8 @@ var errDryRun = errors.New("dry run")
 
 const bulkMax = 500
 
-// BulkEdit — массовая правка: статус (по переходам каждой задачи) или
-// категория, исполнитель, приоритет, спринт, версия, метки. Каждая задача
-// проходит обычную правку (updateTx) со всеми её правилами: переходы,
-// архив, закрытый спринт, проект спринта и версии. Всё или ничего.
+// BulkEdit — массовая правка: статус (по переходам каждой задачи) или категория,
+// исполнитель, приоритет, спринт, версия, метки. Всё или ничего.
 func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error) {
 	if in.Status != "" && in.Category != "" {
 		return nil, invalid("exactly one of status or category is required")
@@ -2350,12 +2321,9 @@ func statusForCategory(tx *sql.Tx, id int64, cat string) (*string, error) {
 	return &k, nil
 }
 
-// blockerChanged пишет событие задачам, которые блокирует id, когда тот
-// закрылся или снова открылся. Статус блокируемой не трогаем никогда: «блокеров
-// не осталось» ещё не значит «можно работать», решает исполнитель, а маркер
-// «Blocked by» на карточке пропадает и возвращается сам — он выводится из связей
-// (DOSKA-60). Когда закрылся последний блокер, событие «Unblocked: …» будит
-// исполнителя и наблюдателей. Закрытым блокируемым писать нечего.
+// blockerChanged пишет событие задачам, которые блокирует id, когда тот закрылся или открылся
+// снова. Статус блокируемой не трогаем: «Blocked by» выводится из связей, а исполнителя будит
+// событие «Unblocked: …» при закрытии последнего блокера.
 func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author string) error {
 	// Задачи архивных проектов только для чтения — и событий им не пишем.
 	rows, err := tx.Query(`SELECT l.dst, ds.category FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
@@ -2420,9 +2388,8 @@ func blockerName(q querier, id int64) string {
 	return key + " " + shortTitle(title)
 }
 
-// notifyAssignee — уведомление исполнителю о последней записи журнала задачи,
-// если триггер наблюдателей его не позвал (исполнитель мог не следить за
-// задачей). Автору записи — не нужно: он сам её сделал.
+// notifyAssignee — уведомление исполнителю о последней записи журнала задачи, если
+// триггер наблюдателей его не позвал (исполнитель мог не следить за задачей).
 func (s *Store) notifyAssignee(tx *sql.Tx, taskID int64, author string) error {
 	var assignee string
 	var eid int64
@@ -2491,11 +2458,8 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 	return &e, nil
 }
 
-// ---------- ранг ----------
-
-// Move ставит задачу бэклога перед before или после after (ровно одно из
-// двух), тоже из бэклога. Пишется одна строка: новый ранг — середина между
-// соседями. Если ключ от этого стал длиннее rankMaxLen, ранги всей доски
+// Move ставит задачу бэклога перед before или после after (ровно одно из двух),
+// тоже из бэклога. Если ключ от этого стал длиннее rankMaxLen, ранги всей доски
 // пересчитываются той же транзакцией.
 func (s *Store) Move(ctx context.Context, id, before, after int64, author string) (*Task, error) {
 	if (before == 0) == (after == 0) {
@@ -2552,11 +2516,9 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 	return s.Get(ctx, id)
 }
 
-// rebalanceTx раздаёт всем задачам короткие равномерные ранги в прежнем
-// порядке. Сначала всем — временные ключи заведомо выше любых настоящих
-// (иначе UNIQUE(rank) споткнулся бы о ещё не переписанного соседа), потом
-// окончательные. Ранг — служебное поле: в журнал не пишется, updated_at не
-// трогает.
+// rebalanceTx раздаёт всем задачам короткие равномерные ранги в прежнем порядке.
+// Сначала всем — временные ключи заведомо выше любых настоящих (иначе UNIQUE(rank)
+// споткнулся бы о ещё не переписанного соседа), потом окончательные.
 func rebalanceTx(tx *sql.Tx) error {
 	rows, err := tx.Query(`SELECT id FROM tasks ORDER BY rank`)
 	if err != nil {
@@ -2589,8 +2551,6 @@ func rebalanceTx(tx *sql.Tx) error {
 	return nil
 }
 
-// ---------- сводка ----------
-
 type Summary struct {
 	PointsByStatus  map[string]int `json:"points_by_status"`
 	PointsByProject map[string]int `json:"open_points_by_project"`
@@ -2611,9 +2571,8 @@ type StatusPoints struct {
 	Points   int    `json:"points"`
 }
 
-// Summary — итоги для шапки бэклога: очки по статусам (без архива) и по
-// проектам (только незакрытое), остаток работы и сколько не оценено. Проекты
-// в архиве не считаются, если не просили archivedProjects.
+// Summary — итоги для шапки бэклога: очки по статусам (без архива) и по проектам
+// (только незакрытое), остаток работы и сколько не оценено.
 func (s *Store) Summary(ctx context.Context, archivedProjects bool) (*Summary, error) {
 	tasks, err := s.List(ctx, Filter{ArchivedProject: archivedProjects})
 	if err != nil {

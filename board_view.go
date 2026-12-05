@@ -1,8 +1,7 @@
 package main
 
-// Данные экрана доски в духе YouTrack (DOSKA-62…65): дорожки по эпику и
-// исполнителю, размер карточек, панель бэклога. Всё считается на сервере,
-// клиент только рисует и запоминает выбор.
+// Данные экрана доски: дорожки по эпику и исполнителю, размер карточек, панель бэклога.
+// Считается на сервере, клиент только рисует.
 
 import (
 	"log"
@@ -61,9 +60,8 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 		return []*boardLane{l}
 	}
 	byKey := map[string]*boardLane{}
-	// Родители карточек одним запросом (review r6, S1): раньше — Store.Get на каждого
-	// с полным проходом по связям. Дорожку заводит только прямой родитель-эпик;
-	// подзадача истории под эпиком попадает в «Uncategorized» (README, «Доска»).
+	// Родители карточек одним запросом. Дорожку заводит только прямой родитель-эпик; подзадача
+	// под эпиком попадает в «Uncategorized».
 	epics := map[int64]*Task{}
 	if lanes == "epic" {
 		var ids []int64
@@ -170,9 +168,7 @@ func boardSize(v string) string {
 	return "m"
 }
 
-// boardPref — настройка вида доски: параметр адреса, а при его отсутствии кука
-// tb_lanes / tb_size, которую ставит board.js при выборе (review r6, S3: раньше
-// выбор жил в localStorage и страница после рендера перезагружала себя).
+// boardPref — настройка вида: параметр адреса, иначе кука tb_lanes / tb_size.
 func boardPref(r *http.Request, name string) string {
 	if v := r.URL.Query().Get(name); v != "" {
 		return v

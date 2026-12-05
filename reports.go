@@ -12,11 +12,8 @@ import (
 	"unicode/utf8"
 )
 
-// Отчёты: burndown спринта (sprints.go), velocity по закрытым спринтам,
-// cumulative flow по дням и прогресс релизов. Графики — простой SVG без JS;
-// всё, что приходит из данных (имена спринтов, версий), экранируется.
-
-// ---------- velocity ----------
+// Отчёты: burndown, velocity, cumulative flow, прогресс релизов. Графики — SVG без JS; всё из
+// данных (имена спринтов, версий) экранируется.
 
 type VelocitySprint struct {
 	ID          int64  `json:"id"`
@@ -32,9 +29,8 @@ type Velocity struct {
 	Average float64          `json:"average"` // среднее сделанное за спринт
 }
 
-// Velocity — сделанное и обещанное (SP) по последним n закрытым спринтам
-// доски (спринт общий, DOSKA-31). Состав закрытых заморожен (sprint_tasks),
-// так что цифры не плывут.
+// Velocity — сделанное и обещанное (SP) по последним n закрытым спринтам доски
+// (спринт общий).
 func (s *Store) Velocity(ctx context.Context, n int) (*Velocity, error) {
 	if n <= 0 || n > 50 {
 		n = 8
@@ -128,11 +124,8 @@ func velocitySVGLang(lang string, v *Velocity) template.HTML {
 	return template.HTML(sb.String())
 }
 
-// ---------- cumulative flow ----------
-
-// flowCats — снизу вверх, как принято в CFD: закрытое внизу. queue — не
-// категория процесса, а статусы категории active с флагом «очередь» (To Do): взятые, но не начатые задачи идут своей полосой между бэклогом и
-// работой, а «в работе» остаётся только то, что правда делают (BOARD-34).
+// flowCats — снизу вверх, как в CFD: закрытое внизу. queue — не категория, а статусы active с
+// флагом «очередь»: идут своей полосой между бэклогом и работой.
 var flowCats = []string{"done", "cancelled", "waiting", "active", "queue", "backlog"}
 
 // queueCat — псевдокатегория очереди в срезах и отчётах.
@@ -183,9 +176,8 @@ func (s *Store) snapFlow(tx *sql.Tx) error {
 	return err
 }
 
-// Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню —
-// сколько задач (или SP) в каждой категории. project "" — все проекты, кроме
-// архивных.
+// Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню — сколько
+// задач (или SP) в каждой категории. project "" — все проекты, кроме архивных.
 func (s *Store) Flow(ctx context.Context, project string, days int, unit string) (*Flow, error) {
 	if days <= 0 {
 		days = 30
@@ -213,11 +205,9 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	if project != "" {
 		proj, pargs = "f.project = ?", []any{project}
 	}
-	// День «есть», если в нём записан срез хоть какого-то проекта: срез пишется
-	// по всем сразу, и проекта, которого в нём нет, в тот день было ноль. Иначе
-	// опустевший проект вечно наследовал бы вчерашние цифры. Дни без срезов
-	// (никто ничего не писал) наследуют предыдущий; для начала окна — последний
-	// срез до него.
+	// День «есть», если в нём записан срез хоть какого-то проекта: срез пишется по
+	// всем сразу, и проекта, которого в нём нет, в тот день было ноль. Иначе
+	// опустевший проект вечно наследовал бы вчерашние цифры.
 	var seedDay sql.NullString
 	if err := s.db.QueryRowContext(ctx, `SELECT MAX(day) FROM flow_daily WHERE day < ?`, from).Scan(&seedDay); err != nil {
 		return nil, err
@@ -360,11 +350,8 @@ func flowSVGLang(lang string, f *Flow) template.HTML {
 	return template.HTML(sb.String())
 }
 
-// backfillFlow — срезы за прошлые дни для миграции: по датам создания и
-// закрытия. Закрытая к этому дню задача — в своей закрытой категории (или
-// «готово», если её с тех пор переоткрыли); открытая — в своей нынешней
-// открытой категории, а ныне закрытая до закрытия — «в работе». Помечается
-// approx: точной истории категорий до этого дня нет.
+// backfillFlow — срезы за прошлые дни для миграции: по датам создания и закрытия.
+// Помечается approx: точной истории категорий до этого дня нет.
 func backfillFlow(tx *sql.Tx) error {
 	type tk struct {
 		project, cat  string
@@ -449,8 +436,6 @@ func backfillFlow(tx *sql.Tx) error {
 	}
 	return nil
 }
-
-// ---------- прогресс релизов ----------
 
 type CatCount struct {
 	Category string `json:"category"`

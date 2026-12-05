@@ -47,9 +47,8 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	enc.Encode(v)
 }
 
-// errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты
-// от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а
-// application/json — нет.
+// errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты от CSRF:
+// text/plain браузер шлёт с чужого сайта без preflight, а application/json — нет.
 var errUnsupportedMedia = errors.New("the request body must be JSON: Content-Type: application/json is required")
 
 func errCode(err error) int {
@@ -128,11 +127,8 @@ func requireJSON(next http.Handler) http.Handler {
 	})
 }
 
-// isUpload — загрузка вложения: тело — сам файл, не JSON. Вместо JSON
-// защиту от подделки с чужого сайта даёт обязательный X-Filename (без него
-// обработчик отказывает, не читая тела): с нестандартным заголовком браузер
-// без разрешения (preflight) запрос не пошлёт; вдобавок для входа по cookie
-// проверяется источник.
+// isUpload — загрузка вложения: тело — сам файл. От подделки с чужого сайта защищает
+// обязательный X-Filename (нестандартный заголовок требует preflight) и Origin для cookie.
 func isUpload(r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		return false
@@ -163,10 +159,8 @@ func readJSONMax(r *http.Request, v any, max int64) error {
 	return decodeBody(body, v, r.URL.Query().Get("author"))
 }
 
-// decodeBody — строгий разбор тела: неизвестное поле — отказ, а не молча
-// пропущенная правка (PATCH {"parent": …} отвечал 200 и ничего не делал).
-// author — общий для всех запросов: он вынимается из тела (oneAuthor уже
-// свёл его в адрес) и ставится в поле Author, если оно у запроса есть.
+// decodeBody — строгий разбор тела: неизвестное поле — отказ, а не молча пропущенная
+// правка. author вынимается из тела и ставится в поле Author, если оно есть.
 func decodeBody(body []byte, v any, author string) error {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(body, &obj) == nil && obj != nil {
@@ -485,17 +479,8 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, t)
 }
 
-// POST /api/tasks/bulk {"ids":[1,2], "status":"in_progress", "author":"владелец"}
-// или {"ids":[…], "category":"active"} — у каждой задачи первый статус этой
-// категории, куда её можно перевести. Всё или ничего: при отказе хоть одной
-// задачи не меняется ни одна, а ответ (400) перечисляет в failures каждую не
-// прошедшую с причиной (переход не разрешён — с перечнем разрешённых).
-//
-// Кроме статуса — поля (Э2.2): assignee ("" — снять), priority, sprint
-// (номер, имя, active; backlog — убрать), fix_version (none — снять),
-// type, estimate (0 — снять), parent (номер или ключ, none — снять; правила как у PATCH),
-// add_labels / remove_labels (create_labels — завести новые), comment.
-// ids — номера или ключи (TSK-12).
+// POST /api/tasks/bulk {"ids":[…], "status"|"category":…, поля…}. Всё или ничего: при отказе
+// хоть одной задачи не меняется ни одна, ответ (400) перечисляет failures.
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		BulkInput

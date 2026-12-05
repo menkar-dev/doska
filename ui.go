@@ -349,7 +349,7 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 	}{c, d})
 }
 
-// pageStatus — экран статуса (DOSKA-19).
+// pageStatus — экран статуса.
 func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	rep, err := a.store.Status(r.Context(), q.Get("project"), q.Get("label"))
@@ -415,7 +415,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	if proj != nil {
 		data.Title = c.Tr("title.reports") + " · " + proj.Name
 	}
-	// Спринты общие для всех проектов (DOSKA-31): burndown и velocity не зависят от проекта.
+	// Спринты общие для всех проектов: burndown и velocity не зависят от проекта.
 	if data.Sprints, err = a.store.Sprints(ctx, true); err != nil {
 		uiErr(w, err)
 		return
@@ -671,10 +671,8 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if f.Sort == "" {
 		f.Sort = "priority"
 	}
-	// Спринт общий для всех проектов (DOSKA-31): доска по умолчанию открывается
-	// на идущем спринте (без параметра sprint), а sprint= пустой — вся доска.
-	// Несуществующий спринт дал бы пустую доску под чужой шапкой, поэтому такой
-	// фильтр снимается с пояснением.
+	// Спринт общий для всех проектов: доска по умолчанию открывается на идущем
+	// спринте (без параметра sprint), а sprint= пустой — вся доска.
 	var sprint *Sprint
 	sprintNote := ""
 	if !q.Has("sprint") {
@@ -729,7 +727,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 			byKey[st.Key] = c
 		}
 	} else {
-		// Все проекты — колонки по статусам, цвета статусов (DOSKA-31). Процессы
+		// Все проекты — колонки по статусам, цвета статусов. Процессы
 		// делят ключи статусов, поэтому колонка одна на ключ: порядок первого
 		// процесса, чужие ключи встают после предыдущего своего соседа.
 		wfs, err := a.store.Workflows(r.Context())
@@ -955,7 +953,7 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *TaskDetail) 
 		}
 	}
 
-	// Журнал — по порядку записи, как в API; порядок ленты выбирает читатель (DOSKA-56).
+	// Журнал — по порядку записи, как в API; порядок ленты выбирает читатель.
 	a.render(w, a.pg(r).task, a.issueData(r.Context(), c, d))
 }
 
@@ -1035,7 +1033,7 @@ type sprintBlock struct {
 func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "sprints", "title.sprints")
-	// Спринты общие (DOSKA-31); проект в адресе — только фильтр бэклога внизу.
+	// Спринты общие; проект в адресе — только фильтр бэклога внизу.
 	var proj *Project
 	if want := r.URL.Query().Get("project"); want != "" {
 		proj, _ = a.store.Project(ctx, want)
