@@ -489,8 +489,22 @@ docker compose down               # остановить (данные оста�
 
 ## MCP для агентов
 
+**Быстрый старт с Claude Code.** В репозитории всё, что нужно агенту: `compose.yaml` (сама доска),
+MCP и скилл `doska` (`claude/skills/doska/SKILL.md`: модель доски, порядок работы с задачей, авторство,
+JQL, пакетная правка и команды — без процесса конкретной команды). После `docker compose up -d --build`:
+
+```bash
+scripts/claude-setup.sh          # или scripts/claude-setup.ps1 в PowerShell
+```
+
+Скрипт берёт токен из `.env` (на экран не выводит), регистрирует MCP-сервер `taskboard` на уровне
+пользователя (`claude mcp add --scope user`) и кладёт скилл в `~/.claude/skills/doska`; адрес доски —
+`TASKBOARD_URL` (по умолчанию `http://127.0.0.1:8095`). `.mcp.json` в корень намеренно не положен: проектный
+сервер перекрыл бы пользовательский у каждого агента, работающего в этом репозитории, а без токена в окружении
+сломал бы ему доступ к доске. Правите скилл — правьте его здесь и перезапустите скрипт.
+
 Эндпоинт: `http://127.0.0.1:8095/mcp` (streamable HTTP, stateless, ответы JSON), токен —
-заголовком. Подключить агента Claude Code (`<token>` — значение `TASKBOARD_TOKEN` из `.env`):
+заголовком. Подключить агента Claude Code вручную (`<token>` — значение `TASKBOARD_TOKEN` из `.env`):
 
 ```bash
 claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp --header "Authorization: Bearer <token>"
