@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// DOSKA-19: счётчики, маркер Blocked, матрица и фильтр по проекту.
+// счётчики, маркер Blocked, матрица и фильтр по проекту.
 func TestStatusReport(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()

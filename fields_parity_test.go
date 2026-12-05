@@ -10,10 +10,8 @@ import (
 	"testing"
 )
 
-// TestFieldsParityDump — сверка «до и после» DOSKA-93 на копии живой базы. Включается переменными
-// FIELDS_PARITY_DB (путь к копии taskboard.db) и FIELDS_PARITY_OUT (куда писать); обычный прогон пропускает.
-// Не зависит от реестра: имена полей и запросы записаны здесь, так что тот же файл кладётся рядом с
-// кодом master и даёт сравнимый вывод. Строки: запрос | число строк | хэш номеров | ошибка.
+// TestFieldsParityDump — сверка «до и после» DOSKA-93 на копии живой базы. Строки:
+// запрос | число строк | хэш номеров | ошибка.
 func TestFieldsParityDump(t *testing.T) {
 	db, out := os.Getenv("FIELDS_PARITY_DB"), os.Getenv("FIELDS_PARITY_OUT")
 	if db == "" || out == "" {

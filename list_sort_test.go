@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// DOSKA-66: заголовок столбца переписывает ORDER BY по позициям лексера.
+// заголовок столбца переписывает ORDER BY по позициям лексера.
 func TestJQLOrderSplit(t *testing.T) {
 	cases := []struct {
 		in, head, field string

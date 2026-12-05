@@ -7,9 +7,7 @@ import (
 	"testing"
 )
 
-// DOSKA-159: «New sprint» в планировщике должен спросить название и цель до
-// создания спринта. Сейчас plan.js шлёт POST /api/sprints с одним author —
-// спринт создаётся сразу, с названием по умолчанию и пустой целью.
+// «New sprint» в планировщике должен спросить название и цель до создания спринта.
 // Снимки: DOSKA159_SHOTS=<каталог>.
 func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 	uiTest(t, func(u *U) {

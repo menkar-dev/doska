@@ -7,9 +7,8 @@ import (
 	"testing"
 )
 
-// `doska -migrate` обязан доходить до своей ветки: раньше flag.Parse() отвергал незнакомый флаг
-// раньше, чем main смотрел os.Args, и шаг миграций выката не работал (DOSKA-128). Без URL ветка
-// отвечает своей ошибкой — по ней и узнаём, что флаг разобран.
+// `doska -migrate` обязан доходить до своей ветки: flag.Parse() не должен отвергать флаг до
+// того, как main посмотрит os.Args.
 func TestMigrateFlagIsParsed(t *testing.T) {
 	if os.Getenv("TASKBOARD_TEST_MIGRATE_CHILD") == "1" {
 		os.Args = []string{"doska", "-migrate"}

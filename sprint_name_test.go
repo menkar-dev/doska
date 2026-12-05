@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// BOARD-21: имя спринта сохраняется при создании и правке — и у
-// запланированного, и у идущего; у запланированного одно поле «конец».
+// имя спринта сохраняется при создании и правке — и у запланированного, и у
+// идущего; у запланированного одно поле «конец».
 func TestSprintNameAndSingleEndField(t *testing.T) {
 	srv, st := newSecureServer(t)
 	must(t, errOnly(st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"})))

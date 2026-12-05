@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// DOSKA-141: таблицы представления — категории и иконки типов — живут в одном месте.
+// таблицы представления — категории и иконки типов — живут в одном месте.
 
 func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
 	srv := newTestServer(t)

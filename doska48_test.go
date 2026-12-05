@@ -161,7 +161,7 @@ func TestPlanRESTAndMCP(t *testing.T) {
 	}
 }
 
-// DOSKA-61: без поля sprint задача идёт в общий Backlog (REST и MCP); спринт — только явным выбором, и тогда To Do.
+// без поля sprint задача идёт в общий Backlog (REST и MCP); спринт — только явным выбором, и тогда To Do.
 func TestCreateDefaultsToBacklog(t *testing.T) {
 	s, cur, _, _ := d46Store(t)
 	srv := d48Server(t, s)

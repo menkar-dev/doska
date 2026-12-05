@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// Ревью раунда 616534f..819366d: S1 (BOARD-16), S2 и S3 (BOARD-15).
-
 // S1: снять родителя из архивного проекта через PATCH parent нельзя — как и
 // через DELETE …/links: снятие пишет событие и в прежнего родителя.
 func TestUnparentFromArchivedProjectRefused(t *testing.T) {

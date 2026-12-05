@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// DOSKA-64: размер карточек S/M/L и свёрнутые колонки; всё — в localStorage и
+// размер карточек S/M/L и свёрнутые колонки; всё — в localStorage и
 // переживает перезагрузку и автообновление.
 func TestBrowserBoardDensityCollapseDOSKA64(t *testing.T) {
 	uiTest(t, func(u *U) {

@@ -2,9 +2,8 @@
 
 package main
 
-// UI-тесты страницы задачи в духе YouTrack (DOSKA-54…56): панель полей,
-// правка на месте, лента активности. Обвязка — ui_harness_test.go (qa/ui-suite).
-// Снимки экрана для глаз — TestBrowserIssueShots, только с ISSUE_SHOTS=каталог.
+// UI-тесты страницы задачи: панель полей, правка на месте, лента активности. Снимки для глаз —
+// TestBrowserIssueShots, только с ISSUE_SHOTS=каталог.
 
 import (
 	"bytes"
@@ -471,7 +470,7 @@ func TestBrowserIssueInlineEditSurvivesRefresh(t *testing.T) {
 	})
 }
 
-// DOSKA-56: вкладки ленты и порядок — на браузер: переживают перезагрузку и
+// вкладки ленты и порядок — на браузер: переживают перезагрузку и
 // автообновление; «Newest first» ставит поле комментария наверх; Reply цитирует
 // автора, Ctrl+Enter отправляет.
 func TestBrowserIssueActivityFilters(t *testing.T) {

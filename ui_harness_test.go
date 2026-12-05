@@ -2,21 +2,9 @@
 
 package main
 
-// Обвязка UI-тестов: сервер в процессе теста на случайном порту со свежей
-// базой во временном каталоге и одноразовым токеном, данные — через REST,
-// один headless Chrome на весь прогон (по вкладке в своём контексте на тест).
-// Ждём состояния DOM, а не время: sleep здесь только в опросе условий.
-//
-// Окружение:
-//
-//	CHROME           путь к Chrome/Chromium/Edge (иначе — стандартные места)
-//	UI_REQUIRE_CHROME=1  нет браузера — провал, а не пропуск (так зовёт выкат)
-//	UI_REFRESH_MS    период автообновления страниц в тесте, мс (по умолчанию 1000;
-//	                 0 — настоящий, 15 с). Укорачивается подменой setInterval
-//	                 до загрузки страницы: код приложения не трогается.
-//	UI_TIMEOUT       сколько ждать условия, с (по умолчанию 10)
-//	UI_ARTIFACTS     куда класть снимок и HTML упавшего теста
-//	                 (по умолчанию <tmp>/doska-ui-artifacts)
+// Обвязка UI-тестов: сервер в процессе теста на случайном порту со свежей базой и одноразовым
+// токеном, данные — через REST, один headless Chrome на весь прогон. Ждём состояния DOM, а не
+// время: sleep только в опросе условий.
 
 import (
 	"bytes"
@@ -104,9 +92,8 @@ func refreshScript() string {
   window.setInterval = (f, d, ...a) => si(f, d >= 10000 ? %d : d, ...a); })();`, ms)
 }
 
-// knownBugs — тесты на ещё не исправленные баги: провал такого теста — пропуск
-// с ключом карточки, а прохождение — провал с просьбой убрать строку отсюда
-// (баг починен, тест должен стеречь его дальше как обычный).
+// knownBugs — тесты на ещё не исправленные баги: провал — пропуск с ключом карточки, а
+// прохождение — провал с просьбой убрать строку отсюда.
 var knownBugs = map[string]string{
 }
 
@@ -203,8 +190,6 @@ func newU(t *testing.T, b *browser) *U {
 	return u
 }
 
-// ---------- провалы ----------
-
 func (u *U) record(msg string) {
 	u.mu.Lock()
 	u.failed = true
@@ -281,8 +266,6 @@ func (u *U) artifacts() {
 	u.msgs = append(u.msgs, fmt.Sprintf("снимок и HTML: %s.{png,html}\n%s", filepath.Join(dir, name), extra))
 	u.mu.Unlock()
 }
-
-// ---------- REST ----------
 
 // apiStatus — запрос по токену; автор подставляется (qa-bot), если не задан.
 func (u *U) apiStatus(method, path string, body any) (int, []byte) {
@@ -398,8 +381,6 @@ func (u *U) getSprint(id int64) *Sprint {
 	u.api("GET", fmt.Sprintf("/api/sprints/%d", id), nil, &out)
 	return &out.Sprint
 }
-
-// ---------- страница ----------
 
 func jsq(s string) string {
 	b, _ := json.Marshal(s)

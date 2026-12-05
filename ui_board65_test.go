@@ -8,9 +8,7 @@ import (
 	"testing"
 )
 
-// DOSKA-65: панель бэклога слева. Строку можно тянуть в колонку — задача уходит
-// в спринт с этим статусом; отказ сервера виден, состав не меняется; панель
-// прячется и это помнится; выбор карточек даёт панель действий.
+// панель бэклога слева.
 func TestBrowserBoardBacklogDragInDOSKA65(t *testing.T) {
 	uiTest(t, func(u *U) {
 		tr := []Transition{{"todo", "ready"}, {"ready", "doing"}, {"doing", "review"}, {"review", "done"}, {"doing", "ready"}}

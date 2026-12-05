@@ -46,7 +46,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if sp, _ := s.Sprint(ctx, s1.ID); sp.Points != 16 || !sp.Over() {
 		t.Fatalf("ёмкость: %+v", sp)
 	}
-	// DOSKA-31: спринт общий — задача другого проекта в него тоже ложится.
+	// спринт общий — задача другого проекта в него тоже ложится.
 	oth := mk(t, s, "чужая", func(n *NewTask) { n.Project = "other" })
 	if _, err := s.Update(ctx, oth, Patch{Sprint: ptr(itoa(s1.ID)), Author: "test"}); err != nil {
 		t.Fatalf("задача другого проекта в общий спринт: %v", err)
@@ -131,7 +131,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("burndown закрытого: %+v", closedDays)
 	}
 
-	// DOSKA-31: спринт общий — перенос задачи в другой проект оставляет её в спринте.
+	// спринт общий — перенос задачи в другой проект оставляет её в спринте.
 	moved, err := s.Update(ctx, a, Patch{Project: ptr("other"), Author: "test"})
 	if err != nil || moved.SprintID == nil {
 		t.Fatalf("перенос в другой проект вынул из общего спринта: %v %+v", err, moved)

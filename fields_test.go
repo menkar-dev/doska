@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Перечни, собранные из реестра, совпадают с прежними рукописными (DOSKA-93): они попадают в тексты
+// Перечни, собранные из реестра, совпадают с прежними рукописными: они попадают в тексты
 // ошибок и в описание search_tasks.
 func TestFieldRegistryGeneratedLists(t *testing.T) {
 	if want := "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
@@ -113,8 +113,8 @@ func TestAPIFields(t *testing.T) {
 	}
 }
 
-// DOSKA-143 (D10, D11): параметры пакетной правки, поля её панели и приведение типов REST — из реестра.
-// Сверка с прежними рукописными перечнями: поведение не изменилось.
+// (D10, D11): параметры пакетной правки, поля её панели и приведение типов REST —
+// из реестра. Сверка с прежними рукописными перечнями: поведение не изменилось.
 func TestBulkAndRestFromRegistryMatchLegacyLists(t *testing.T) {
 	var names, panel []string
 	for _, b := range bulkParams {
@@ -203,8 +203,8 @@ func TestNoFieldNameListsOutsideRegistry(t *testing.T) {
 	}
 }
 
-// bulkPanelMissingKeys — ключи панели пакетной правки (js.app.<What>, Ph, Aria, Hint), которых нет в каталоге.
-// Ключи собираются в шаблоне и в app.js из реестра, поэтому сторожа i18n по литералам их не видят (DOSKA-143).
+// bulkPanelMissingKeys — ключи панели пакетной правки (js.app.<What>, Ph, Aria,
+// Hint), которых нет в каталоге.
 func bulkPanelMissingKeys(cat map[string]string) []string {
 	var miss []string
 	for _, f := range bulkPanelFields() {
