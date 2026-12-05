@@ -88,7 +88,7 @@
     </details>
   </div>
 </div>
-{{with .SprintNote}}<p class="hint small">{{.}} <a href="/sprints">{{tr "brd.sprints_link"}}</a></p>{{end}}
+{{with .SprintNote}}<p class="hint small">{{.}} <button type="button" class="link" data-new="sprint">{{tr "pl.new"}}</button></p>{{end}}
 
 {{$mode := .LanesMode}}
 <div class="yt-wrap{{if not .ShowPanel}} nobacklog{{end}}" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">

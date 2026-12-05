@@ -308,7 +308,7 @@
   "bl.next_sprint": "Next planned sprint",
   "bl.to_end": "To the end of {sn:backlog}",
   "bl.no_sprint1": "No open sprint to add issues to.",
-  "bl.no_sprint2": "Create one on the Sprints page",
+  "bl.no_sprint2": "Create one here",
   "bl.no_sprint3": ", then use \"Add to sprint…\" here.",
   "bl.count": "%d issues · %d SP",
   "bl.pick": "Select %s",
@@ -404,7 +404,7 @@
   "spr.finish_first": "Complete the running sprint first",
   "spr.capacity_l": "capacity, SP",
   "spr.delete": "Delete",
-  "spr.new_ph": "new sprint (default \"Sprint N\")",
+  "spr.new_ph": "Sprint name",
   "spr.name_l": "Name",
   "spr.goal_l": "Goal",
   "spr.new_aria": "New sprint name",
@@ -1305,5 +1305,8 @@
   "cl.make_req": "Make required",
   "cl.make_opt": "Make optional",
   "dlg.ok": "OK",
-  "dlg.cancel": "Cancel"
+  "dlg.cancel": "Cancel",
+  "js.app.cont_title": "New sprint for the unfinished issues",
+  "js.app.cont_ok": "Create and complete",
+  "js.app.new_sprint_opt": "+ New sprint…"
 }

@@ -17,6 +17,7 @@
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
+  <button type="button" class="yt-btn primary" data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
   <a class="backlog-link" href="/sprints/plan" title="{{tr "spr.plan_hint"}}">{{tr "spr.plan"}}</a>
   {{with .Active}}<a href="/?sprint=active">{{tr "spr.board"}}</a>{{end}}
 </section>
@@ -91,12 +92,7 @@
 </article>
 {{end}}
 
-{{if not $ro}}<form class="inline-form new-item" data-sprint-create>
-  {{template "sprint-create-fields" dict "Name" ""}}
-  <button>{{tr "spr.plan_btn"}}</button>
-</form>
-
-<section class="sprint-backlog">
+{{if not $ro}}<section class="sprint-backlog">
   <h2>{{tr "spr.backlog"}} <small class="muted">{{tr "spr.backlog_sub"}}</small></h2>
   {{if and .Backlog (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "spr.no_open"}}</p>{{end}}
   <ul>
