@@ -278,6 +278,10 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 		db.Close()
 		return nil, fmt.Errorf("migration: %w", err)
 	}
+	if err := s.EnsureOwner(context.Background()); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("owner: %w", err)
+	}
 	return s, nil
 }
 

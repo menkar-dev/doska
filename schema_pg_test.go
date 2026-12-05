@@ -224,7 +224,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "is_default", "waits_owner", "queue", "approx":
 			return "boolean"
-		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id":
+		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id":
 			return "bigint"
 		}
 		return "integer"
@@ -309,6 +309,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplySchema(t, pg)
 	pgApplyStandardStep(t, pg) // шаг №4 миграций: та же форма «Standard», что у SQLite №26
 	pgApplyFile(t, pg, "schema_pg_005_fields.sql") // №5: fields, как SQLite №27
+	pgApplyFile(t, pg, "schema_pg_006_users.sql")  // №6: users, как SQLite №28
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
