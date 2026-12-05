@@ -936,7 +936,6 @@ type PlanInput struct {
 	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
 	// из remove — сервер убеждается, что с момента добавления её не трогали.
 	Undo bool `json:"undo"`
-	// AckWarnings — принять переходы с неотмеченными пунктами DoR в режиме warn.
 	AckWarnings bool `json:"ack_warnings"`
 }
 

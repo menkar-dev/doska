@@ -1019,6 +1019,7 @@ func planMoves(from []WStatus, counts map[string]int, to *Workflow, mapping map[
 	return moves, nil
 }
 
+// Намеренно без проверки DoR/DoD: смена процесса — административная операция (TestTransitionRulesAdminMovesBypass).
 // applyMoves переводит карточки по плану: статус, done_at по категории,
 // updated_at и событие на каждой. where/args выбирают задачи (процесс или проект).
 func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string, args []any, author, why string) (int, error) {

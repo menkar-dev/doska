@@ -453,7 +453,7 @@ type CommandInput struct {
 	Author       string
 	DryRun       bool
 	CreateLabels bool // завести метки из tag, которых ещё нет; по умолчанию новая метка — отказ
-	AckWarnings  bool // принять переходы с неотмеченными пунктами списков в режиме warn
+	AckWarnings  bool
 }
 
 // CommandResult — итог пакетной правки и разбор команды.

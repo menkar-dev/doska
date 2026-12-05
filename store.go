@@ -392,6 +392,8 @@ type NewTask struct {
 	// CreateLabels — завести метки, которых ещё нет; без него неизвестная
 	// метка — отказ со списком существующих.
 	CreateLabels bool `json:"create_labels"`
+	AckWarnings  bool `json:"ack_warnings"`
+	warned       *[]string
 }
 
 // checkTitle и checkText — пределы длины (те же, что в CHECK таблицы).
@@ -417,6 +419,8 @@ func checkText(field, v string) error {
 
 func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
 	var id int64
+	var warned []string
+	n.warned = &warned
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
 		id, err = s.createTx(tx, n)
@@ -425,7 +429,11 @@ func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.Get(ctx, id)
+	t, err := s.Get(ctx, id)
+	if err == nil {
+		t.Warnings = warned
+	}
+	return t, err
 }
 
 func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
@@ -532,6 +540,13 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 			n.Status, st, statusWhy = to, w.Status(to), " (in a sprint)"
 		}
 	}
+	// Создание сразу в спринт — выход из Backlog: у новой задачи нет отметок, DoR проверяется как на переходе.
+	var checkEvents []string
+	if st.Category != "backlog" {
+		if checkEvents, err = checkTransition(tx, n.AckWarnings, n.warned, n.Project, "{}", "backlog", st.Category, "the new issue"); err != nil {
+			return 0, err
+		}
+	}
 
 	// Новая задача встаёт в конец бэклога.
 	var last sql.NullString
@@ -581,6 +596,11 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	}
 	if err := s.mentionTx(tx, id, eid, author, n.Description, ""); err != nil {
 		return 0, err
+	}
+	for _, e := range checkEvents {
+		if err := s.logTx(tx, id, "event", author, e); err != nil {
+			return 0, err
+		}
 	}
 	if n.Parent != 0 {
 		if err := s.linkTx(tx, id, "subtask_of", n.Parent, author); err != nil {
@@ -1777,7 +1797,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	// Единственное место проверки DoR/DoD. После отметок запроса: «отметить и закрыть» — один вызов.
 	if next.Category != cur.Category {
-		evs, err := checkTransition(tx, &p, next.Project, next.Custom, cur.Category, next.Category, cur.Handle())
+		evs, err := checkTransition(tx, p.AckWarnings, p.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle())
 		if err != nil {
 			return err
 		}
@@ -1923,16 +1943,23 @@ func (e *BulkError) Error() string {
 func (e *BulkError) Unwrap() error { return ErrInvalid }
 
 // Is — пакет с отказом-конфликтом отвечает 409: errCode проверяет ErrConflict раньше ErrInvalid.
+// Мягкие отказы (warn) дают 409 только когда жёстких нет: иначе повтор с ack_warnings ответил бы 400.
 func (e *BulkError) Is(target error) bool {
 	if target != ErrConflict {
 		return false
 	}
+	soft, hard := false, false
 	for _, f := range e.Failures {
-		if f.Conflict || len(f.Warnings) > 0 {
+		switch {
+		case f.Conflict:
 			return true
+		case len(f.Warnings) > 0:
+			soft = true
+		default:
+			hard = true
 		}
 	}
-	return false
+	return soft && !hard
 }
 
 // Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или
@@ -1968,7 +1995,6 @@ type BulkInput struct {
 	// DryRun — те же проверки в транзакции, которая откатывается: без записи,
 	// истории, аудита и уведомлений. Ответ — задачи «после» и итоги спринтов.
 	DryRun bool `json:"dry_run"`
-	// AckWarnings — принять переходы с неотмеченными пунктами списков в режиме warn.
 	AckWarnings bool `json:"ack_warnings"`
 }
 

@@ -32,6 +32,7 @@ type transitionRule struct {
 }
 
 // Отменённая задача не проверяется ни там, ни там; переход внутри одной категории — тоже.
+// Возврат из cancelled в работу не «выход из Backlog»: DoR на нём не срабатывает (зафиксировано тестом).
 var transitionRules = []transitionRule{
 	{fieldDoR, "DoR", "checklist_complete", func(from, to string) bool {
 		return from == "backlog" && to != "backlog" && to != "cancelled"
@@ -113,7 +114,7 @@ func evalTransitionRules(q querier, project, custom, from, to string) (block, wa
 
 // checkTransition применяет итог правил к переходу: block — отказ 400, warn без ack — WarnError,
 // с ack — события журнала и список для ответа. Возвращает события, которые надо дописать задаче.
-func checkTransition(q querier, p *Patch, project, custom, from, to, handle string) ([]string, error) {
+func checkTransition(q querier, ack bool, warned *[]string, project, custom, from, to, handle string) ([]string, error) {
 	block, warn, err := evalTransitionRules(q, project, custom, from, to)
 	if err != nil {
 		return nil, err
@@ -133,11 +134,11 @@ func checkTransition(q querier, p *Patch, project, custom, from, to, handle stri
 		warnings = append(warnings, h.String())
 		events = append(events, "Moved with unmet "+h.label+": "+strings.Join(h.unmet, "; "))
 	}
-	if !p.AckWarnings {
+	if !ack {
 		return nil, &WarnError{Warnings: warnings}
 	}
-	if p.warned != nil {
-		*p.warned = append(*p.warned, warnings...)
+	if warned != nil {
+		*warned = append(*warned, warnings...)
 	}
 	return events, nil
 }
