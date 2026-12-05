@@ -1,0 +1,25 @@
+--- stdout
+  NET  создам [waiting_owner] пример
+  EPIC создам [in_progress] пример
+  1    создам [in_progress] пример
+  2    создам [todo] пример
+  3    создам [todo] пример
+  4    создам [done] пример
+  5    создам [waiting_device] пример
+  6    создам [waiting_owner] пример
+  7    создам [waiting_device] пример
+  8    создам [todo] пример
+  9    создам [todo] пример
+  10   создам [in_progress] пример
+  11   нет в файле — пропускаю
+  R1   создам [in_progress] пример
+  R2   создам [waiting_owner] пример
+  R3   создам [todo] пример
+  R4   создам [todo] пример
+  R5   создам [todo] пример
+  R6   создам [todo] пример
+  D1   создам [waiting_owner] пример
+  D2   уже есть: #1 пример
+  D3   создам [waiting_owner] пример
+  D4   создам [waiting_owner] пример
+--- requests

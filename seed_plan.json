@@ -1,0 +1,424 @@
+{
+  "order": [
+    "NET",
+    "EPIC",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+  ],
+  "items": {
+    "1": {
+      "title": "Пример задачи 1",
+      "project": "tracker-backend",
+      "priority": "P1",
+      "points": 5,
+      "value": 4,
+      "tags": [
+        "push",
+        "tests"
+      ],
+      "links": [
+        {
+          "type": "blocked_by",
+          "to": "NET"
+        }
+      ]
+    },
+    "10": {
+      "title": "Пример задачи 10",
+      "project": "tracker-backend",
+      "priority": "P2",
+      "points": 3,
+      "value": 3,
+      "tags": [
+        "push",
+        "chat"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "5"
+        }
+      ]
+    },
+    "11": {
+      "title": "Пример задачи 11",
+      "project": "protocol",
+      "priority": "P3",
+      "points": 1,
+      "value": 2,
+      "tags": [
+        "spec"
+      ],
+      "links": [
+        {
+          "type": "blocked_by",
+          "to": "2"
+        }
+      ]
+    },
+    "2": {
+      "title": "Пример задачи 2",
+      "project": "tracker-backend",
+      "priority": "P2",
+      "points": 2,
+      "value": 3,
+      "tags": [
+        "push"
+      ],
+      "links": [
+        {
+          "type": "blocked_by",
+          "to": "1"
+        }
+      ]
+    },
+    "3": {
+      "title": "Пример задачи 3",
+      "project": "tracker-backend",
+      "priority": "P2",
+      "points": 2,
+      "value": 3,
+      "tags": [
+        "push",
+        "spec"
+      ],
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "1"
+        }
+      ]
+    },
+    "4": {
+      "title": "Пример задачи 4",
+      "project": "research",
+      "priority": "P2",
+      "points": 3,
+      "value": 3,
+      "tags": [
+        "rewards"
+      ],
+      "links": [
+        {
+          "type": "blocks",
+          "to": "D3"
+        }
+      ]
+    },
+    "5": {
+      "title": "Пример задачи 5",
+      "project": "child-android",
+      "priority": "P1",
+      "points": 1,
+      "value": 4,
+      "tags": [
+        "push",
+        "телефон"
+      ],
+      "assignee": "владелец"
+    },
+    "6": {
+      "title": "Пример задачи 6",
+      "project": "parent-app",
+      "priority": "P1",
+      "points": 1,
+      "value": 4,
+      "tags": [
+        "push",
+        "телефон"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "5"
+        }
+      ]
+    },
+    "7": {
+      "title": "Пример задачи 7",
+      "project": "parent-app",
+      "priority": "P1",
+      "points": 1,
+      "value": 4,
+      "tags": [
+        "push",
+        "телефон"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "6"
+        }
+      ]
+    },
+    "8": {
+      "title": "Пример задачи 8",
+      "project": "infra",
+      "priority": "P3",
+      "points": 1,
+      "value": 2,
+      "tags": [
+        "prod"
+      ],
+      "links": [
+        {
+          "type": "blocked_by",
+          "to": "5"
+        },
+        {
+          "type": "blocked_by",
+          "to": "6"
+        },
+        {
+          "type": "blocked_by",
+          "to": "7"
+        }
+      ]
+    },
+    "9": {
+      "title": "Пример задачи 9",
+      "project": "child-android",
+      "priority": "P3",
+      "points": 1,
+      "value": 2,
+      "tags": [
+        "ux"
+      ],
+      "assignee": "владелец"
+    },
+    "D1": {
+      "title": "Пример задачи D1",
+      "project": "release",
+      "priority": "P1",
+      "points": 2,
+      "value": 4,
+      "tags": [
+        "решение"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "EPIC"
+        }
+      ]
+    },
+    "D2": {
+      "title": "Пример задачи D2",
+      "project": "release",
+      "priority": "P2",
+      "points": 2,
+      "value": 3,
+      "tags": [
+        "решение"
+      ],
+      "assignee": "владелец"
+    },
+    "D3": {
+      "title": "Пример задачи D3",
+      "project": "research",
+      "priority": "P2",
+      "points": 2,
+      "value": 3,
+      "tags": [
+        "решение",
+        "rewards"
+      ],
+      "assignee": "владелец"
+    },
+    "D4": {
+      "title": "Пример задачи D4",
+      "project": "release",
+      "priority": "P0",
+      "points": 3,
+      "value": 5,
+      "tags": [
+        "решение",
+        "store"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        }
+      ]
+    },
+    "EPIC": {
+      "title": "Пример задачи EPIC",
+      "project": "release",
+      "priority": "P1",
+      "value": 5,
+      "tags": [
+        "эпик",
+        "store"
+      ],
+      "status": "in_progress",
+      "description": "Описание примера EPIC."
+    },
+    "NET": {
+      "title": "Пример задачи NET",
+      "project": "infra",
+      "priority": "P1",
+      "points": 1,
+      "value": 5,
+      "tags": [
+        "стенд"
+      ],
+      "assignee": "владелец",
+      "status": "waiting_owner",
+      "description": "Описание примера NET."
+    },
+    "R1": {
+      "title": "Пример задачи R1",
+      "project": "release",
+      "priority": "P0",
+      "points": 5,
+      "value": 5,
+      "tags": [
+        "store",
+        "домен"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "relates_to",
+          "to": "D4"
+        }
+      ]
+    },
+    "R2": {
+      "title": "Пример задачи R2",
+      "project": "release",
+      "priority": "P0",
+      "points": 2,
+      "value": 5,
+      "tags": [
+        "store"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "relates_to",
+          "to": "D4"
+        }
+      ]
+    },
+    "R3": {
+      "title": "Пример задачи R3",
+      "project": "release",
+      "priority": "P1",
+      "points": 2,
+      "value": 4,
+      "tags": [
+        "store",
+        "policy"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "relates_to",
+          "to": "D4"
+        }
+      ]
+    },
+    "R4": {
+      "title": "Пример задачи R4",
+      "project": "release",
+      "priority": "P1",
+      "points": 3,
+      "value": 4,
+      "tags": [
+        "store"
+      ],
+      "assignee": "claude",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "blocked_by",
+          "to": "D4"
+        }
+      ]
+    },
+    "R5": {
+      "title": "Пример задачи R5",
+      "project": "release",
+      "priority": "P1",
+      "points": 8,
+      "value": 4,
+      "tags": [
+        "store",
+        "ios"
+      ],
+      "assignee": "claude",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "blocked_by",
+          "to": "R2"
+        }
+      ]
+    },
+    "R6": {
+      "title": "Пример задачи R6",
+      "project": "release",
+      "priority": "P1",
+      "points": 3,
+      "value": 5,
+      "tags": [
+        "store"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "blocked_by",
+          "to": "R2"
+        }
+      ]
+    }
+  }
+}
