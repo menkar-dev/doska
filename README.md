@@ -24,6 +24,19 @@ docker compose logs -f            # лог
 docker compose down               # остановить (данные остаются в томе)
 ```
 
+### Из образа, одной командой
+
+Образ публикуется в Docker Hub: `grinevr/doska` (`latest` и `<версия>-<коммит>`). Исходники не нужны:
+
+```bash
+docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v taskboard-data:/data -e TASKBOARD_TOKEN="$(openssl rand -hex 24)" grinevr/doska:latest
+```
+
+Токен потом читается командой `docker inspect doska --format '{{range .Config.Env}}{{println .}}{{end}}' | grep TOKEN`.
+С клоном репозитория то же через compose: `DOSKA_IMAGE=grinevr/doska:latest docker compose up -d --no-build`.
+Обновление — `docker pull grinevr/doska:latest` и пересоздание контейнера; данные в томе `taskboard-data`.
+Публикация новой версии — `scripts/publish.sh` (чистый HEAD, тесты, сборка, push).
+
 Интерфейс: <http://127.0.0.1:8095/> — доска; <http://127.0.0.1:8095/backlog> — бэклог;
 <http://127.0.0.1:8095/settings> — «Проекты и процессы».
 Порт `127.0.0.1:8095` → `8080` в контейнере, `restart: unless-stopped`.
