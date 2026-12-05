@@ -39,14 +39,14 @@ func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 		before := count()
 		u.click("[data-plan-new]")
 		// Ждём либо поле названия (диалог/форма), либо уход на созданный спринт.
-		u.waitFor("форма или переход", `!!document.querySelector("dialog[open] input[name=name], [data-plan-newform] input[name=name], .sp-newform input[name=name]") || location.search.includes("sprint=")`, waitTimeout())
+		u.waitFor("форма или переход", `!!document.querySelector("dialog[open] input[name=name]") || location.search.includes("sprint=")`, waitTimeout())
 		shot("2-after-new-sprint")
-		if !u.jsBool(`!!document.querySelector("dialog[open] input[name=name], [data-plan-newform] input[name=name], .sp-newform input[name=name]")`) {
+		if !u.jsBool(`!!document.querySelector("dialog[open] input[name=name]")`) {
 			l := list()
 			u.Errorf("нет формы названия/цели; спринт создан сразу (было %d, стало %d): %+v", before, len(l), l)
 			// Сравнение: форма на /sprints спрашивает название и цель.
 			u.open("/sprints")
-			u.wait("форма на /sprints", `!!document.querySelector("form[data-sprint-create] input[name=goal]")`)
+			u.wait("форма на /sprints", `!!document.querySelector("form[data-sprint-create] textarea[name=goal]")`)
 			shot("3-sprints-page-create-form")
 			return
 		}
@@ -72,8 +72,15 @@ func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 		u.click("[data-plan-new]")
 		u.waitFor("форма в третий раз", `!!document.querySelector("dialog[open] input[name=name]")`, waitTimeout())
 		shot("2b-form-open")
-		u.fill(`dialog[open] input[name=name], [data-plan-newform] input[name=name], .sp-newform input[name=name]`, "Release 9")
-		u.fill(`dialog[open] input[name=goal], [data-plan-newform] input[name=goal], .sp-newform input[name=goal]`, "Ship the thing")
+		if !u.jsBool(`document.activeElement.name === "name" && document.activeElement.selectionStart === 0 && document.activeElement.selectionEnd === document.activeElement.value.length`) {
+			u.Errorf("фокус не на названии с выделенным текстом")
+		}
+		u.dark(true)
+		shot("2c-form-dark")
+		u.dark(false)
+		u.fill(`dialog[open] input[name=name]`, "Release 9")
+		u.fill(`dialog[open] textarea[name=goal]`, "Ship the thing")
+		u.click("dialog[open] input[name=name]")
 		u.key("Enter")
 		u.wait("переход на новый спринт", `location.search.includes("sprint=")`)
 		l := list()

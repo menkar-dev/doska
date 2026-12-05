@@ -395,7 +395,7 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		u.open("/sprints?project=alpha")
 		cf := "form[data-sprint-create] "
 		u.fill(cf+"input[name=name]", "Альфа-1")
-		u.fill(cf+"input[name=goal]", "Цель спринта")
+		u.fill(cf+"textarea[name=goal]", "Цель спринта")
 		u.click(cf + "button")
 		u.waitToast("Sprint planned", false)
 		u.wait("спринт на странице", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("Альфа-1"))`)
@@ -829,7 +829,7 @@ func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 		u.open("/sprints?project=alpha")
 		cf := "form[data-sprint-create] "
 		u.fill(cf+"input[name=name]", "Имя не пропадёт")
-		u.fill(cf+"input[name=goal]", "Цель тоже")
+		u.fill(cf+"textarea[name=goal]", "Цель тоже")
 		u.js("document.activeElement.blur()", nil)
 		u.task("alpha", "Задача из API", nil)
 
@@ -845,7 +845,7 @@ func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 		u.wait("перечитана по кнопке", `!document.querySelector("#main [data-qa-stale]")`)
 		u.wait("новые данные", `document.querySelector("#main").textContent.includes("Задача из API")`)
 		for name, want := range map[string]string{"name": "Имя не пропадёт", "goal": "Цель тоже"} {
-			if v := u.jsStr(`document.querySelector(` + jsq(cf+"input[name="+name+"]") + `).value`); v != want {
+			if v := u.jsStr(`document.querySelector(` + jsq(cf+"[name="+name+"]") + `).value`); v != want {
 				u.Errorf("после перечитывания по кнопке %s = %q", name, v)
 			}
 		}
