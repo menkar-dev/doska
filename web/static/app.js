@@ -16,6 +16,172 @@
     say.t = setTimeout(() => { toast.className = ""; }, bad ? 6000 : 2500);
   }
 
+  // Общие диалоги на <dialog>: подтверждение и ввод строки вместо нативных окон,
+  // создание сущностей — openDialog. Esc и «Cancel» закрывают без действия.
+  const askDlg = document.querySelector("[data-ask]");
+  function openDialog(dlg, focusSel) {
+    dlg.returnValue = "";
+    if (!dlg.open) dlg.showModal();
+    const f = dlg.querySelector(focusSel || "[autofocus], input:not([type=hidden]):not([disabled]), textarea, select");
+    if (f) { f.focus(); if (f.select && f.tagName !== "SELECT") f.select(); }
+  }
+  // ask — null при отмене, иначе введённая строка (o.field) или true.
+  function ask(text, o) {
+    o = o || {};
+    const d = askDlg, field = d.querySelector("[data-ask-field]"), inp = field.querySelector("input");
+    d.querySelector("[data-ask-text]").textContent = text;
+    field.hidden = !o.field;
+    inp.value = o.value || "";
+    inp.setAttribute("aria-label", text);
+    d.querySelector("[data-ask-ok]").classList.toggle("danger", !!o.danger);
+    d.dataset.askKind = o.field ? "prompt" : "confirm";
+    return new Promise((resolve) => {
+      d.addEventListener("close", () => resolve(d.returnValue === "ok" ? (o.field ? inp.value : true) : null), { once: true });
+      openDialog(d, o.field ? "input" : "[data-ask-ok]");
+    });
+  }
+  const yes = (text, o) => ask(text, o).then((v) => v !== null);
+  const askText = (text, value, o) => ask(text, { ...o, field: true, value });
+  document.addEventListener("click", (e) => {
+    const c = e.target.closest("[data-dialog-close]");
+    if (c) { e.preventDefault(); c.closest("dialog").close(); return; }
+    const n = e.target.closest("[data-new]");
+    if (n && creators[n.dataset.new]) { e.preventDefault(); creators[n.dataset.new](n); }
+  });
+  // creators — «+ New …» по месту: data-new="вид" открывает диалог этого вида.
+  const creators = {};
+
+  // formDialog — диалог создания: submit(form) шлёт запрос, ошибка остаётся внутри
+  // (тост под модальным слоем не виден); промис — результат или null, если закрыли.
+  function formDialog(dlg, o) {
+    return new Promise((resolve) => {
+      const f = dlg.querySelector("form"), err = dlg.querySelector("[data-dialog-err]");
+      let result = null;
+      const onSubmit = async (e) => {
+        e.preventDefault();
+        const btn = f.querySelector("button.primary");
+        err.hidden = true;
+        for (const el of f.elements) { // required без пробелов: браузер пустое из пробелов пропускает
+          if (el.required && /^(text|search)$|^textarea$/.test(el.type) && !el.value.trim()) {
+            err.textContent = T("js.app.required");
+            err.hidden = false;
+            el.focus();
+            return;
+          }
+        }
+        btn.disabled = true;
+        try { result = await o.submit(f); dlg.close("ok"); } catch (x) { err.textContent = x.message; err.hidden = false; }
+        btn.disabled = false;
+      };
+      f.addEventListener("submit", onSubmit);
+      const onCancel = (e) => { if (f.querySelector("button.primary").disabled) e.preventDefault(); }; // запрос идёт — Esc не закрывает
+      dlg.addEventListener("cancel", onCancel);
+      dlg.addEventListener("close", () => { f.removeEventListener("submit", onSubmit); dlg.removeEventListener("cancel", onCancel); resolve(result); }, { once: true });
+      f.reset();
+      err.hidden = true;
+      if (o.prepare) o.prepare(f);
+      openDialog(dlg, o.focus);
+    });
+  }
+
+  // newSprint — общий диалог «New sprint»; o.name/title/ok меняют предзаполнение и надписи.
+  function newSprint(o) {
+    o = o || {};
+    const d = document.getElementById("dlg-sprint");
+    return formDialog(d, {
+      focus: "input[name=name]",
+      prepare(f) {
+        f.elements.name.value = o.name || d.dataset.next;
+        f.elements.goal.value = o.goal || "";
+        f.elements.capacity.value = o.capacity || "";
+        const t = d.querySelector("[data-dlg-title]"), ok = d.querySelector("[data-dlg-ok]");
+        t.textContent = o.title || t.dataset.default;
+        ok.textContent = o.ok || ok.dataset.default;
+      },
+      submit(f) {
+        const b = { author: OWNER };
+        new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
+        b.capacity = b.capacity === "" ? 0 : Number(b.capacity);
+        return o.collect ? b : api("POST", "/api/sprints", b);
+      },
+    });
+  }
+  // newIssue — общий диалог «New issue». btn.dataset: parent, type, project, assignee —
+  // предустановки; hide — через запятую поля, которые не спрашивать (type, project, sprint).
+  function newIssue(btn) {
+    const o = btn ? btn.dataset : {};
+    const d = document.getElementById("dlg-issue");
+    const parent = o.parent && o.parent !== "0" ? o.parent : "";
+    return formDialog(d, {
+      focus: "input[name=title]",
+      prepare(f) {
+        const hide = (o.hide || "").split(",");
+        for (const k of ["type", "project", "sprint"]) d.querySelector(".f-" + k).hidden = hide.includes(k);
+        f.elements.parent.value = parent;
+        f.elements.assignee.value = o.assignee || "";
+        if (o.project) f.elements.project.value = o.project;
+        const skip = (o.exclude || "").split(",");
+        for (const op of f.elements.type.options) { op.hidden = op.disabled = skip.includes(op.value); }
+        if (o.type) f.elements.type.value = o.type;
+        const t = d.querySelector("[data-dlg-title]");
+        t.textContent = o.title || t.dataset.default;
+      },
+      submit(f) {
+        const data = formJSON(f);
+        data.author = OWNER;
+        if (data.parent === "") delete data.parent; else data.parent = Number(data.parent);
+        for (const k of ["estimate", "value", "assignee", "due", "description"]) if (!data[k]) delete data[k];
+        return withLabels((b) => ack((x) => api("POST", "/api/tasks", { ...b, ...x })), data);
+      },
+    }).then((t) => { if (t) refresh().then(() => (parent && o.hide ? say(T("js.app.subtask_created")) : announceCreated(t))); return t; });
+  }
+  creators.issue = newIssue;
+  creators.release = async () => {
+    const d = document.getElementById("dlg-release");
+    const v = await formDialog(d, {
+      focus: "input[name=name]",
+      prepare(f) { const p = new URLSearchParams(location.search).get("project"); if (p && f.elements.project.querySelector('[value="' + CSS.escape(p) + '"]')) f.elements.project.value = p; },
+      submit(f) {
+        const b = { author: OWNER };
+        new FormData(f).forEach((x, k) => { b[k] = String(x).trim(); });
+        const project = b.project;
+        delete b.project;
+        return api("POST", "/api/projects/" + encodeURIComponent(project) + "/versions", b);
+      },
+    });
+    if (!v) return;
+    say(T("js.app.release_created"));
+    refresh();
+  };
+  // Фильтр сохраняется с того места, где его набрали; без перехода на /search.
+  creators.filter = async (btn) => {
+    const q = main.querySelector("input[name=jql]");
+    const jql = btn.dataset.jql !== undefined ? btn.dataset.jql : q ? q.value.trim() : "";
+    const d = document.getElementById("dlg-filter");
+    const x = await formDialog(d, {
+      focus: "input[name=name]",
+      prepare(f) { f.elements.jql.value = jql; },
+      submit(f) {
+        const b = { author: OWNER };
+        new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
+        return api("POST", "/api/filters", b);
+      },
+    });
+    if (x) { say(T("js.app.filter_saved")); refresh(); }
+  };
+  creators.sprint = async (btn) => {
+    const sp = await newSprint();
+    if (!sp) return;
+    if (btn && btn.dataset.task) {
+      await api("PATCH", "/api/tasks/" + btn.dataset.task, { sprint: String(sp.id), author: OWNER }).catch((e) => say(e.message, true));
+      refresh();
+      return;
+    }
+    if (document.querySelector("[data-plan]")) { location.href = "/sprints/plan?sprint=" + sp.id; return; }
+    say(T("js.app.sprint_planned"));
+    refresh();
+  };
+
   async function api(method, url, body) {
     const opt = { method, headers: {} };
     if (body !== undefined) {
@@ -57,6 +223,8 @@
     // (правка на месте на странице задачи): снять до подмены, вернуть после.
     const kept = hooks.map((h) => h.save());
     main.innerHTML = fresh.innerHTML;
+    const nd = doc.getElementById("dlg-sprint"), cd = document.getElementById("dlg-sprint");
+    if (nd && cd) cd.dataset.next = nd.dataset.next;
     snapshot(main);
     hooks.forEach((h, i) => h.restore(kept[i]));
     // Доска — свой контейнер прокрутки (вбок и вниз): без этого обновление
@@ -135,10 +303,10 @@
   // withLabels — запись с метками: если среди них есть незаведённые, сервер
   // отвечает 400 с unknown_labels; спрашиваем и повторяем с create_labels.
   function withLabels(send, body) {
-    return send(body).catch((e) => {
+    return send(body).catch(async (e) => {
       const miss = e.data && e.data.unknown_labels;
       if (!miss || !miss.length) throw e;
-      if (!confirm(T("js.app.new_labels", miss.join(", ")))) throw e;
+      if (!await yes(T("js.app.new_labels", miss.join(", ")))) throw e;
       return send(Object.assign({}, body, { create_labels: true }));
     });
   }
@@ -170,7 +338,7 @@
       const prev = document.activeElement;
       const n = rows.reduce((a, r) => a + r.items.length, 0);
       const mk = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
-      const wrap = mk("div"), box = mk("div", "box"), title = mk("h3", "", (n === 1 ? T("js.app.ack_title_one") : T("js.app.ack_title", n)));
+      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", (n === 1 ? T("js.app.ack_title_one") : T("js.app.ack_title", n)));
       wrap.id = "ack-dialog";
       wrap.setAttribute("role", "dialog");
       wrap.setAttribute("aria-modal", "true");
@@ -211,6 +379,7 @@
       yes.addEventListener("click", () => close(true));
       wrap.addEventListener("mousedown", (e) => { if (e.target === wrap) close(false); });
       document.body.append(wrap);
+      wrap.showModal(); // в top layer: поверх открытого модального диалога создания
       no.focus();
     });
   }
@@ -406,7 +575,7 @@
     return d;
   }
   // Правка и удаление комментариев.
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const ed = e.target.closest("button[data-comment-edit]");
     if (ed) {
       e.preventDefault();
@@ -427,7 +596,7 @@
     const ren = e.target.closest("button[data-sprint-rename]");
     if (ren) {
       e.preventDefault();
-      const name = prompt(T("js.app.sprint_name"), ren.dataset.name);
+      const name = await askText(T("js.app.sprint_name"), ren.dataset.name);
       if (name === null || !name.trim() || name.trim() === ren.dataset.name) return;
       run(api("PATCH", "/api/sprints/" + ren.dataset.sprintRename, { name: name.trim(), author: OWNER }), T("js.app.sprint_renamed"));
       return;
@@ -435,7 +604,7 @@
     const purge = e.target.closest("button[data-history-purge]");
     if (purge) {
       e.preventDefault();
-      if (!confirm(T("js.app.purge_confirm"))) return;
+      if (!await yes(T("js.app.purge_confirm"))) return;
       run(api("DELETE", "/api/comments/" + purge.dataset.historyPurge + "/history"), T("js.app.history_erased"));
       return;
     }
@@ -443,7 +612,7 @@
     if (del) {
       e.preventDefault();
       const whose = del.dataset.author === OWNER ? T("js.app.own_comment") : T("js.app.comment_of", del.dataset.author);
-      if (!confirm(T("js.app.delete_confirm", whose))) return;
+      if (!await yes(T("js.app.delete_confirm", whose))) return;
       run(api("DELETE", "/api/comments/" + del.dataset.commentDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.comment_deleted"));
     }
   }, true);
@@ -510,16 +679,16 @@
       refresh();
     }
   });
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-attach-delete]");
     if (!b) return;
     e.preventDefault();
-    if (!confirm(T("js.app.att_delete", b.dataset.name))) return;
+    if (!await yes(T("js.app.att_delete", b.dataset.name))) return;
     run(api("DELETE", "/api/attachments/" + b.dataset.attachDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.att_deleted"));
   }, true);
 
   // Массовая правка полей выбранных: всё или ничего.
-  main.addEventListener("submit", (e) => {
+  main.addEventListener("submit", async (e) => {
     const f = e.target.closest("form[data-bulk-fields]");
     if (!f) return;
     e.preventDefault();
@@ -538,7 +707,7 @@
       what.push(T("js.app." + el.dataset.what, body[el.name] || T("js.app.bf_clear")));
     }
     if (!what.length) { say(T("js.app.fill_one"), true); return; }
-    if (!confirm(T("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
+    if (!await yes(T("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
     run(ack((x) => api("POST", "/api/tasks/bulk", { ...body, ...x })).catch((err) => {
       const fl = err.data && err.data.failures;
       if (fl && fl.length) err.message = T("js.app.nothing_changed") + fl.map((x) => "#" + x.id + ": " + x.error).join("; ");
@@ -546,42 +715,33 @@
     }), T("js.app.changed", ids.length));
   }, true);
 
-  // Поиск: сохранить запрос фильтром, выбрать или удалить сохранённый.
-  main.addEventListener("submit", (e) => {
-    const f = e.target.closest("form[data-filter-save]");
-    if (!f) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    run(api("POST", "/api/filters", plainForm(f)).then((x) => { location.href = "/search?filter=" + x.id; return x; }), T("js.app.filter_saved"));
-  }, true);
+  // Поиск: выбрать или удалить сохранённый фильтр (сохранение — диалог creators.filter).
   main.addEventListener("change", (e) => {
     const s = e.target.closest("select[data-filter-pick]");
     if (s && s.value) location.href = "/search?filter=" + encodeURIComponent(s.value);
   });
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-filter-delete]");
     if (!b) return;
     e.preventDefault();
-    if (!confirm(T("js.app.filter_delete", b.dataset.name))) return;
+    if (!await yes(T("js.app.filter_delete", b.dataset.name))) return;
     run(api("DELETE", "/api/filters/" + b.dataset.filterDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.filter_deleted"));
   }, true);
-  main.addEventListener("submit", (e) => {
-    const f = e.target.closest("form[data-release], form[data-version-edit], form[data-version-create]");
+  main.addEventListener("submit", async (e) => {
+    const f = e.target.closest("form[data-release], form[data-version-edit]");
     if (!f) return;
     e.preventDefault();
     const d = plainForm(f);
     if (f.dataset.release) {
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
-      if (!confirm(T("js.app.release_confirm") + what)) return;
+      if (!await yes(T("js.app.release_confirm") + what)) return;
       run(api("POST", "/api/versions/" + f.dataset.release + "/release", d), T("js.app.released"));
     } else if (f.dataset.versionEdit) {
       run(api("PATCH", "/api/versions/" + f.dataset.versionEdit, d), T("js.app.release_saved"));
-    } else {
-      run(api("POST", "/api/projects/" + encodeURIComponent(f.dataset.versionCreate) + "/versions", d).then((v) => { f.reset(); return v; }), T("js.app.release_created"));
     }
   }, true);
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-unrelease], button[data-version-delete]");
     if (!b) return;
     e.preventDefault();
@@ -590,13 +750,13 @@
       return;
     }
     const n = Number(b.dataset.count || 0);
-    if (!confirm(n ? T("js.app.release_in_use", n) : T("js.app.release_delete"))) return;
+    if (!await yes(n ? T("js.app.release_in_use", n) : T("js.app.release_delete"))) return;
     const q = new URLSearchParams({ confirm: n, author: OWNER });
     run(api("DELETE", "/api/versions/" + b.dataset.versionDelete + "?" + q), T("js.app.release_deleted"));
   }, true);
 
-  main.addEventListener("submit", (e) => {
-    const f = e.target.closest("form[data-sprint-start], form[data-sprint-complete], form[data-sprint-edit], form[data-sprint-create]");
+  main.addEventListener("submit", async (e) => {
+    const f = e.target.closest("form[data-sprint-start], form[data-sprint-complete], form[data-sprint-edit]");
     if (!f) return;
     e.preventDefault();
     const d = plainForm(f);
@@ -606,19 +766,23 @@
     } else if (f.dataset.sprintComplete) {
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
-      if (!confirm(T("js.app.sprint_complete") + what)) return;
+      if (sel && sel.value === "new") {
+        const fd = f.dataset;
+        const base = T("js.app.cont_name", fd.name);
+        const ns = await newSprint({ collect: true, name: base.length <= 60 ? base : "", goal: fd.goal, capacity: fd.capacity, title: T("js.app.cont_title"), ok: T("js.app.cont_ok") });
+        if (!ns) return;
+        d.new_sprint = ns;
+      } else if (!await yes(T("js.app.sprint_complete") + what)) return;
       run(api("POST", "/api/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed"));
     } else if (f.dataset.sprintEdit) {
       run(api("PATCH", "/api/sprints/" + f.dataset.sprintEdit, d), T("js.app.sprint_saved"));
-    } else {
-      run(api("POST", "/api/sprints", d).then((s) => { f.reset(); return s; }), T("js.app.sprint_planned"));
     }
   }, true);
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const wl = e.target.closest("button[data-worklog-delete]");
     if (wl) {
       e.preventDefault();
-      if (!confirm(T("js.app.wl_confirm"))) return;
+      if (!await yes(T("js.app.wl_confirm"))) return;
       run(api("DELETE", "/api/worklog/" + wl.dataset.worklogDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.wl_deleted"));
       return;
     }
@@ -630,7 +794,7 @@
       return;
     }
     const n = Number(b.dataset.count || 0);
-    if (!confirm(n ? T("js.app.sprint_in_use", n) : T("js.app.sprint_delete"))) return;
+    if (!await yes(n ? T("js.app.sprint_in_use", n) : T("js.app.sprint_delete"))) return;
     const q = new URLSearchParams({ confirm: n, author: OWNER });
     run(api("DELETE", "/api/sprints/" + b.dataset.sprintDelete + "?" + q), T("js.app.sprint_deleted"));
   }, true);
@@ -709,7 +873,7 @@
         (s.capacity != null ? T("js.app.dry_capacity", s.capacity) : "") + (s.velocity ? T("js.app.dry_velocity", s.velocity) : "") +
         T("js.app.dry_tasks", s.tasks_before, s.tasks_after));
       const what = sprint === "backlog" ? T("js.app.bs_remove_q", ids.length) : T("js.app.bs_add_q", ids.length, sprint);
-      if (!confirm(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
+      if (!await yes(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
       await api("POST", "/api/tasks/bulk", { ...body, ...acked }).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
       say(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", sprint, ids.length));
@@ -738,6 +902,7 @@
     if (b) b.focus();
   }
   const ymd = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) : "";
+  const NEW_SPRINT = "__new";
   async function openCombo(btn) {
     closeCombo(false);
     const mode = btn.dataset.sprintPick;
@@ -757,7 +922,6 @@
     }
     const all = [...seen.values()].sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1) ||
       (a.start_date ? 0 : 1) - (b.start_date ? 0 : 1) || String(a.start_date || "").localeCompare(String(b.start_date || "")) || a.id - b.id);
-    if (!all.length) { say(T("js.app.no_open_sprints"), true); return; }
 
     const box = document.createElement("div");
     box.className = "combo";
@@ -818,14 +982,30 @@
         const e = document.createElement("li");
         e.className = "combo-empty";
         e.setAttribute("role", "presentation");
-        e.textContent = T("js.app.no_match");
+        e.textContent = all.length ? T("js.app.no_match") : T("js.app.no_open_sprints");
         list.append(e);
       }
-      mark(opts.length ? 0 : -1);
+      const nw = document.createElement("li");
+      nw.id = "combo-opt-" + opts.length;
+      nw.className = "combo-new";
+      nw.setAttribute("role", "option");
+      nw.dataset.value = NEW_SPRINT;
+      nw.textContent = T("js.app.new_sprint_opt");
+      list.append(nw);
+      opts.push(nw);
+      mark(0);
     };
-    const choose = (o) => {
+    const choose = async (o) => {
       if (!o) return;
       closeCombo(true);
+      if (o.dataset.value === NEW_SPRINT) {
+        const sp = await newSprint();
+        if (!sp) return;
+        if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, String(sp.id)); }
+        else if (bulk) bulkSprint(sp.name, btn);
+        else moveSprint(pick, String(sp.id), btn.isConnected ? btn : null);
+        return;
+      }
       if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, o.dataset.value); }
       else if (bulk) bulkSprint(o.dataset.value, btn);
       else moveSprint(pick, o.dataset.value, btn.isConnected ? btn : null);
@@ -907,15 +1087,6 @@
     data.author = OWNER;
     const id = taskID();
     switch (form.dataset.form) {
-      case "create":
-        if (form.dataset.parent) data.parent = Number(form.dataset.parent);
-        // Скрытые поля «+ Add card» на доске: пустые не шлём, родитель — число.
-        if (data.parent === "") delete data.parent; else if (typeof data.parent === "string") data.parent = Number(data.parent);
-        if (data.assignee === "") delete data.assignee;
-        for (const k of ["estimate", "value"]) if (!data[k]) delete data[k];
-        run(withLabels((b) => ack((x) => api("POST", "/api/tasks", { ...b, ...x })), data).then((t) => { form.reset(); return t; }),
-          form.dataset.parent ? T("js.app.subtask_created") : "").then((t) => { if (t && !form.dataset.parent) announceCreated(t); });
-        break;
       case "edit": {
         // Только изменённые поля и updated_at, который видела форма: правка не
         // затрёт то, что агент записал, пока форма была открыта.
@@ -944,6 +1115,86 @@
         run(api("POST", "/api/tasks/" + id + "/links", data).then(resyncIssue), T("js.app.link_added"));
         break;
     }
+  });
+
+  // «Add link»: поле «ключ» — комбобокс с поиском задачи; раскрытие ставит фокус в поле.
+  main.addEventListener("toggle", (e) => {
+    const d = e.target;
+    if (d.matches && d.matches("details.yt-add") && d.open) { const i = d.querySelector("input[name=to]"); if (i) i.focus(); }
+  }, true);
+  let linkTimer = 0, linkSeq = 0;
+  const linkList = (inp) => inp.parentNode.querySelector("ul.link-combo");
+  const linkClose = (inp) => {
+    const ul = linkList(inp);
+    if (ul) ul.textContent = "";
+    inp.setAttribute("aria-expanded", "false");
+    inp.removeAttribute("aria-activedescendant");
+  };
+  const linkMark = (inp, i) => {
+    const opts = [...linkList(inp).querySelectorAll("[role=option]")];
+    if (!opts.length) return;
+    const n = (i + opts.length) % opts.length;
+    opts.forEach((o, j) => o.setAttribute("aria-selected", j === n ? "true" : "false"));
+    inp.setAttribute("aria-activedescendant", opts[n].id);
+  };
+  const linkPick = (inp, o) => { inp.value = o.dataset.value; linkClose(inp); inp.focus(); };
+  main.addEventListener("input", (e) => {
+    const inp = e.target.closest("form[data-form=link] input[name=to]");
+    if (!inp) return;
+    clearTimeout(linkTimer);
+    linkTimer = setTimeout(async () => {
+      let ul = linkList(inp);
+      const q = inp.value.trim().replace(/^#/, "");
+      if (!ul) {
+        ul = document.createElement("ul");
+        ul.className = "link-combo";
+        ul.id = "link-combo-list";
+        ul.setAttribute("role", "listbox");
+        ul.setAttribute("aria-label", T("js.app.link_issues"));
+        inp.setAttribute("role", "combobox");
+        inp.setAttribute("aria-controls", ul.id);
+        inp.setAttribute("aria-autocomplete", "list");
+        inp.after(ul);
+      }
+      const my = ++linkSeq;
+      if (!q) { linkClose(inp); return; }
+      let r;
+      try { r = await api("GET", "/api/tasks?limit=8&q=" + encodeURIComponent(q)); } catch (x) { return; }
+      if (my !== linkSeq) return; // устаревший ответ
+      ul.textContent = "";
+      (r.tasks || []).forEach((t, i) => {
+        const li = document.createElement("li");
+        li.id = "link-opt-" + i;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", "false");
+        li.dataset.value = t.key || String(t.id);
+        li.textContent = (t.key || "#" + t.id) + " " + t.title;
+        ul.append(li);
+      });
+      if (!ul.children.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = T("js.app.link_none"); ul.append(li); }
+      inp.setAttribute("aria-expanded", "true");
+      linkMark(inp, 0);
+    }, 200);
+  });
+  main.addEventListener("keydown", (e) => {
+    const inp = e.target.closest("form[data-form=link] input[name=to]");
+    if (!inp || !linkList(inp) || !linkList(inp).querySelector("[role=option]")) return;
+    const cur = linkList(inp).querySelector("[aria-selected=true]");
+    const idx = cur ? [...linkList(inp).children].indexOf(cur) : 0;
+    if (e.key === "ArrowDown") { e.preventDefault(); linkMark(inp, idx + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); linkMark(inp, idx - 1); }
+    else if (e.key === "Enter" && cur) { e.preventDefault(); linkPick(inp, cur); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); linkClose(inp); }
+  }, true);
+  main.addEventListener("focusout", (e) => {
+    const inp = e.target.closest && e.target.closest("form[data-form=link] input[name=to]");
+    if (inp) setTimeout(() => { if (inp.isConnected && document.activeElement !== inp) linkClose(inp); }, 150);
+  });
+  main.addEventListener("mousedown", (e) => {
+    const o = e.target.closest("ul.link-combo [role=option]");
+    if (!o) return;
+    e.preventDefault();
+    linkPick(o.closest("form").querySelector("input[name=to]"), o);
   });
 
   // Фильтры применяются сразу, без кнопки.
@@ -986,7 +1237,7 @@
     box.hidden = false;
   }
 
-  main.addEventListener("click", (e) => {
+  main.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.setStatus) {
@@ -994,7 +1245,7 @@
       const body = { status: st, author: OWNER };
       const cat = b.dataset.category;
       if (cat === "waiting" || cat === "cancelled") {
-        const why = prompt(cat === "waiting" ? T("js.app.why_waiting", b.textContent.trim()) : T("js.app.why_cancelled"));
+        const why = await askText(cat === "waiting" ? T("js.app.why_waiting", b.textContent.trim()) : T("js.app.why_cancelled"));
         if (why === null) return;
         if (why.trim()) body.comment = why.trim();
       }
@@ -1026,7 +1277,7 @@
 
   // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
   // индикатор и перечитывание, то же правило про несохранённый ввод.
-  window.TB = { api, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, creators, api, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

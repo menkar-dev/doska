@@ -62,7 +62,7 @@ func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 		if !u.jsBool(`document.querySelector("dialog[open] input[name=name]").value === "Sprint 1"`) {
 			u.Errorf("название по умолчанию не «Sprint 1»")
 		}
-		u.click("dialog[open] [data-plan-newcancel]")
+		u.click("dialog[open] [data-dialog-close]")
 		u.wait("диалог закрыт кнопкой", `!document.querySelector("dialog[open]")`)
 		if n := count(); n != before {
 			u.Errorf("Cancel создал спринт: %d -> %d", before, n)

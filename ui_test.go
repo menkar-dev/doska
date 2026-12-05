@@ -76,17 +76,20 @@ func TestBrowserCreateTask(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/?project=alpha")
-		u.click("details.quick > summary")
-		u.wait("форма раскрыта", `document.querySelector("details.quick").open`)
-		f := `details.quick form[data-form=create] `
+		u.click("#main [data-new=issue]:not([data-parent])")
+		u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+		f := `#dlg-issue `
 		u.fill(f+"input[name=title]", "Новая из интерфейса")
+		u.fill(f+"textarea[name=description]", "Описание из диалога")
+		u.fill(f+"input[name=assignee]", "claude-dev")
+		u.setValue(f+"input[name=due]", "2026-12-31")
 		u.setValue(f+"select[name=type]", "bug")
 		u.setValue(f+"select[name=project]", "alpha")
 		u.setValue(f+"select[name=priority]", "P1")
 		u.setValue(f+"select[name=estimate]", "3")
-		u.click(f + "button")
+		u.click(f + "button.primary")
 		u.waitToast("Created", false)
-		u.wait("заголовок очищен", `document.querySelector(`+jsq(f+"input[name=title]")+`).value === ""`)
+		u.wait("диалог закрыт", `!document.querySelector("#dlg-issue").open`)
 
 		var list struct{ Tasks []Task }
 		u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
@@ -94,7 +97,7 @@ func TestBrowserCreateTask(t *testing.T) {
 			u.Fatalf("в бэклоге alpha %d задач, ждали 1", len(list.Tasks))
 		}
 		tk := list.Tasks[0]
-		if tk.Title != "Новая из интерфейса" || tk.Type != "bug" || tk.Priority != 1 || tk.Points == nil || *tk.Points != 3 || tk.Category != "backlog" {
+		if tk.Title != "Новая из интерфейса" || tk.Type != "bug" || tk.Priority != 1 || tk.Description != "Описание из диалога" || tk.Assignee != "claude-dev" || tk.Due != "2026-12-31" || tk.Points == nil || *tk.Points != 3 || tk.Category != "backlog" {
 			u.Errorf("создана не такая: %+v", tk)
 		}
 		u.wait("счётчик бэклога на доске", `document.querySelector("[data-backlog-panel] .colh .n").textContent.includes("1 issue")`)
@@ -193,9 +196,11 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		}
 
 		// Подзадача из страницы задачи: родитель — эта задача.
-		u.click("details.yt-add:has(form[data-parent]) > summary")
-		u.fill("form[data-parent] input[name=title]", "Подзадача из интерфейса")
-		u.click("form[data-parent] button")
+		u.click("#main [data-new=issue][data-parent]")
+		u.wait("диалог подзадачи", `document.querySelector("#dlg-issue").open`)
+		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-issue input[name=title]")`)
+		u.fill("#dlg-issue input[name=title]", "Подзадача из интерфейса")
+		u.click("#dlg-issue button.primary")
 		u.waitToast("Subtask created", false)
 		var list struct{ Tasks []Task }
 		u.api("GET", "/api/tasks?project=alpha", nil, &list)
@@ -229,9 +234,6 @@ func TestBrowserStatusSelect(t *testing.T) {
 		u.wait("карточка в «Готово»", u.inCol(tk.ID, "done"))
 		if st := u.get(tk.ID).Status; st != "done" {
 			u.Errorf("статус на сервере %q", st)
-		}
-		if u.jsBool(`document.querySelector("details.quick").open`) {
-			u.Errorf("«+ Новая задача» раскрылась после смены статуса (BOARD-40)")
 		}
 	})
 }
@@ -377,13 +379,14 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		tk := u.task("alpha", "В спринт", map[string]any{"estimate": 3})
 		u.login()
 		u.open("/sprints?project=alpha")
-		cf := "form[data-sprint-create] "
+		u.click("[data-new=sprint]")
+		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
+		cf := "#dlg-sprint "
 		u.fill(cf+"input[name=name]", "Альфа-1")
 		u.fill(cf+"textarea[name=goal]", "Цель спринта")
-		u.click(cf + "button")
+		u.click(cf + "button.primary")
 		u.waitToast("Sprint planned", false)
 		u.wait("спринт на странице", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("Альфа-1"))`)
-		u.wait("форма создания очищена", `document.querySelector(`+jsq(cf+"input[name=name]")+`).value === ""`)
 		var sps []Sprint
 		var resp struct{ Sprints []Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
@@ -445,8 +448,10 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 			u.Errorf("у запланированного спринта с концом полей «конец»: %d, ждали одно (в «Изменить»)", n)
 		}
 
-		u.fill("form[data-sprint-create] input[name=name]", "Мой спринт")
-		u.click("form[data-sprint-create] button")
+		u.click("[data-new=sprint]")
+		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
+		u.fill("#dlg-sprint input[name=name]", "Мой спринт")
+		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint planned", false)
 		var resp struct{ Sprints []Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
@@ -613,6 +618,8 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		cf := `form[data-sprint-complete="` + id(sp.ID) + `"] `
 		u.setValue(cf+"select[name=move_to]", "new")
 		u.click(cf + "button")
+		u.wait("диалог продолжения", `document.querySelector("#dlg-sprint").open`)
+		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint completed", false)
 		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("continued"))`)
 		var resp struct{ Sprints []Sprint }
@@ -806,11 +813,13 @@ func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
 func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
+		sp := u.sprint("alpha", "Исходный", nil)
 		u.login()
 		u.open("/sprints?project=alpha")
-		cf := "form[data-sprint-create] "
+		cf := `form[data-sprint-edit="` + id(sp.ID) + `"] `
+		u.click(`article[data-sprint="` + id(sp.ID) + `"] details.rel-edit > summary`)
 		u.fill(cf+"input[name=name]", "Имя не пропадёт")
-		u.fill(cf+"textarea[name=goal]", "Цель тоже")
+		u.fill(cf+"input[name=capacity]", "21")
 		u.js("document.activeElement.blur()", nil)
 		u.task("alpha", "Задача из API", nil)
 
@@ -825,24 +834,16 @@ func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 		u.click("#stale")
 		u.wait("перечитана по кнопке", `!document.querySelector("#main [data-qa-stale]")`)
 		u.wait("новые данные", `document.querySelector("#main").textContent.includes("Задача из API")`)
-		for name, want := range map[string]string{"name": "Имя не пропадёт", "goal": "Цель тоже"} {
+		for name, want := range map[string]string{"name": "Имя не пропадёт", "capacity": "21"} {
 			if v := u.jsStr(`document.querySelector(` + jsq(cf+"[name="+name+"]") + `).value`); v != want {
 				u.Errorf("после перечитывания по кнопке %s = %q", name, v)
 			}
 		}
 
 		u.click(cf + "button")
-		u.waitToast("Sprint planned", false)
-		var resp struct{ Sprints []Sprint }
-		u.api("GET", "/api/sprints", nil, &resp)
-		if len(resp.Sprints) != 1 || resp.Sprints[0].Name != "Имя не пропадёт" || resp.Sprints[0].Goal != "Цель тоже" {
-			u.Fatalf("спринт заведён не с набранным: %+v", resp.Sprints)
-		}
-		u.wait("форма очищена", `document.querySelector(`+jsq(cf+"input[name=name]")+`).value === ""`)
-		u.refreshMark()
-		u.waitRefreshed("после отправки страница снова обновляется")
-		if v := u.jsStr(`document.querySelector(` + jsq(cf+"input[name=name]") + `).value`); v != "" {
-			u.Errorf("отправленное имя вернулось в форму: %q", v)
+		u.waitToast("Sprint saved", false)
+		if s := u.getSprint(sp.ID); s.Name != "Имя не пропадёт" {
+			u.Fatalf("спринт сохранён не с набранным: %+v", s)
 		}
 	})
 }
@@ -863,25 +864,18 @@ func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
 		u.click("footer.foot")
 		u.refreshMark()
 		u.waitRefreshed("доска после смены статуса")
-		if u.jsBool(`document.querySelector("details.quick").open`) {
-			u.Errorf("«+ Новая задача» раскрылась сама после действия")
+		if u.jsBool(`document.querySelector("#dlg-issue").open`) {
+			u.Errorf("диалог «New issue» открылся сам после действия")
 		}
 
-		u.click("details.quick > summary")
-		u.fill("details.quick input[name=title]", "Из быстрой формы")
-		u.click("details.quick form button")
+		u.click("#main [data-new=issue]:not([data-parent])")
+		u.fill("#dlg-issue input[name=title]", "Из быстрой формы")
+		u.click("#dlg-issue button.primary")
 		u.waitToast("Created", false)
-		u.wait("заголовок очищен", `document.querySelector("details.quick input[name=title]").value === ""`)
+		u.wait("диалог закрыт", `!document.querySelector("#dlg-issue").open`)
 		u.js(`document.activeElement && document.activeElement.blur()`, nil)
-		u.click("details.quick > summary") // свернуть: пустая форма больше не нужна
 		u.refreshMark()
 		u.waitRefreshed("доска после создания")
-		if v := u.jsStr(`document.querySelector("details.quick input[name=title]").value`); v != "" {
-			u.Errorf("отправленный заголовок вернулся в форму: %q", v)
-		}
-		if u.jsBool(`document.querySelector("details.quick").open`) {
-			u.Errorf("«+ Новая задача» раскрылась сама после автообновления")
-		}
 	})
 }
 
@@ -1038,9 +1032,18 @@ func TestBrowserSearchJQL(t *testing.T) {
 			u.Errorf("в результатах лишняя задача")
 		}
 
-		u.fill(`form[data-filter-save] input[name=name]`, "Мои баги")
-		u.nav(func() { u.click(`form[data-filter-save] button`) })
-		u.wait("открыт сохранённый фильтр", `location.search.includes("filter=") && document.querySelector(".yt-ltools").textContent.includes("Мои баги")`)
+		u.click(`[data-new=filter]`)
+		u.wait("диалог фильтра", `document.querySelector("#dlg-filter").open`)
+		if v := u.jsStr(`document.querySelector("#dlg-filter textarea[name=jql]").value`); v != "project = alpha AND type = bug" {
+			u.Errorf("запрос в диалоге %q", v)
+		}
+		u.fill(`#dlg-filter input[name=name]`, "Мои баги")
+		u.click(`#dlg-filter button.primary`)
+		u.waitToast("Filter saved", false)
+		if strings.Contains(u.url(), "filter=") {
+			u.Errorf("сохранение увело со страницы: %s", u.url())
+		}
+		u.wait("фильтр виден в списке", `[...document.querySelectorAll("select[data-filter-pick] option")].some((o) => o.textContent.includes("Мои баги"))`)
 
 		u.open("/search")
 		u.fill("#jql", "project = = alpha")

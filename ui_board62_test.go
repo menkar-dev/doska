@@ -58,12 +58,12 @@ func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 
 		// «+ Add card» — родитель эпик.
 		u.clickJS(fmt.Sprintf(`.yt-lane[data-lane="e%d"] [data-add-card]`, epic.ID))
-		u.wait("форма раскрыта", `document.querySelector("details.yt-new").open`)
-		if v := u.jsStr(`document.querySelector("[data-card-parent]").value`); v != id(epic.ID) {
+		u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+		if v := u.jsStr(`document.querySelector("#dlg-issue input[name=parent]").value`); v != id(epic.ID) {
 			u.Errorf("родитель в форме %q, ждали %d", v, epic.ID)
 		}
-		u.fill("details.yt-new input[name=title]", "Card from the lane")
-		u.click("details.yt-new form button")
+		u.fill("#dlg-issue input[name=title]", "Card from the lane")
+		u.click("#dlg-issue button.primary")
 		u.waitToast("Created", false)
 		var list struct{ Tasks []Task }
 		u.api("GET", "/api/tasks?parent="+id(epic.ID), nil, &list)

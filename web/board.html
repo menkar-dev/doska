@@ -20,6 +20,7 @@
   <div class="yt-query" title="{{tr "brd.jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
     <input type="text" name="jql" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}" aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
+    <button type="button" class="ico" data-new="filter" data-jql="{{filterJQL $.Query}}" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
     {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
     <details class="yt-filters">
       <summary class="ico" title="{{tr "brd.more_filters"}}" aria-label="{{tr "brd.more_filters"}}">⚙</summary>
@@ -69,26 +70,10 @@
       <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_m"}}">M</button>
       <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_l"}}">L</button>
     </span></span>
-    <details class="quick yt-new">
-      <summary class="yt-btn primary" title="{{tr "brd.new_hint"}}">{{tr "brd.new"}}</summary>
-      <form data-form="create" class="quick-form">
-        <select name="type" aria-label="{{tr "f.type"}}">{{template "type-options" .}}</select>
-        <input name="title" required maxlength="200" placeholder="{{tr "brd.title_ph"}}" autocomplete="off">
-        {{$cur := $.Query.Get "project"}}
-        <select name="project" aria-label="{{tr "brd.project"}}"><option value="">{{tr "brd.no_project"}}</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
-        <select name="priority" aria-label="{{tr "brd.priority"}}"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-        <select name="estimate" aria-label="{{tr "brd.estimate"}}"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
-        <input name="tags" list="labels" placeholder="{{tr "brd.labels_ph"}}">
-        <select name="sprint" aria-label="{{tr "f.sprint"}}" title="{{tr "brd.sprint_new_hint"}}"><option value="" selected>{{tr "bl.backlog"}}</option><option value="current">{{tr "bl.cur_sprint"}}</option><option value="next">{{tr "bl.next_sprint"}}</option></select>
-        <input type="hidden" name="parent" value="" data-card-parent>
-        <input type="hidden" name="assignee" value="" data-card-assignee>
-        <button>{{tr "brd.create"}}</button>
-      </form>
-      <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
-    </details>
+    <button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button>
   </div>
 </div>
-{{with .SprintNote}}<p class="hint small">{{.}} <a href="/sprints">{{tr "brd.sprints_link"}}</a></p>{{end}}
+{{with .SprintNote}}<p class="hint small">{{.}} <button type="button" class="link" data-new="sprint">{{tr "pl.new"}}</button></p>{{end}}
 
 {{$mode := .LanesMode}}
 <div class="yt-wrap{{if not .ShowPanel}} nobacklog{{end}}" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
@@ -134,7 +119,7 @@
     {{else}}<b>{{if eq $mode "assignee"}}{{tr "brd.unassigned_lane"}}{{else}}{{tr "brd.uncategorized_cards"}}{{end}}</b>{{end}}
     <span class="meta-l">{{tr "brd.lane_stats" $l.Cards $l.Points}}</span>
     <span class="bar-mini" title="{{tr "brd.done_pct" $l.Pct}}"><i style="width:{{$l.Pct}}%"></i></span>
-    <button type="button" class="add" data-add-card data-parent="{{$l.Parent}}" data-assignee="{{$l.Assignee}}"{{with $l.Epic}}{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>{{tr "brd.add_card"}}</button>
+    <button type="button" class="add" data-add-card data-new="issue" data-parent="{{$l.Parent}}" data-assignee="{{$l.Assignee}}"{{with $l.Epic}}{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>{{tr "brd.add_card"}}</button>
   </div>
   {{end}}
   {{range $i, $c := $.Columns}}

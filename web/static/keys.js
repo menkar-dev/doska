@@ -155,13 +155,8 @@
         return;
       }
       case "n": {
-        const t = document.querySelector("form[data-form=create] input[name=title]");
-        if (t) {
-          e.preventDefault();
-          const d = t.closest("details");
-          if (d) d.open = true;
-          t.focus();
-        }
+        const b = document.querySelector("#main [data-new=issue]:not([data-parent])");
+        if (b) { e.preventDefault(); b.click(); }
         return;
       }
       case "e": {

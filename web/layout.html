@@ -37,6 +37,51 @@
 </main>
 <footer class="foot small muted">{{with .Backup}}{{if .OK}}{{$.Tr "foot.backup_ok" ($.Stamp .At) .File}}{{else}}<span class="bad">{{$.Tr "foot.backup_fail" ($.Stamp .At) .Error}}</span>{{if .LastOK}} · {{$.Tr "foot.backup_last_ok" ($.Stamp .LastOK)}}{{end}}{{end}}{{else}}{{$.Tr "foot.backup_none"}}{{end}}</footer>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog class="modal" id="dlg-sprint" data-next="{{.NextSprint}}" aria-labelledby="dlg-sprint-h">
+  <form class="modal-form sprint-fields" method="dialog" data-sprint-create>
+    <h2 id="dlg-sprint-h" data-dlg-title data-default="{{.Tr "pl.new_title"}}">{{.Tr "pl.new_title"}}</h2>
+    {{template "sprint-create-fields" dict "Name" .NextSprint}}
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary" data-dlg-ok data-default="{{.Tr "pl.create"}}">{{.Tr "pl.create"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-issue" aria-labelledby="dlg-issue-h">
+  <form class="modal-form issue-fields" method="dialog" data-issue-create>
+    <h2 id="dlg-issue-h" data-dlg-title data-default="{{.Tr "ic.title"}}">{{.Tr "ic.title"}}</h2>
+    {{template "issue-create-fields" .}}
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{.Tr "ic.create"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-release" aria-labelledby="dlg-release-h">
+  <form class="modal-form" method="dialog" data-release-create>
+    <h2 id="dlg-release-h">{{.Tr "rel.new_title"}}</h2>
+    <label class="f-name"><span class="f-l">{{.Tr "rel.name_l"}}</span><input name="name" required maxlength="60" autocomplete="off"></label>
+    {{$cur := .Query.Get "project"}}<label class="f-wide"><span class="f-l">{{.Tr "f.project"}}</span><select name="project" required>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
+    <label><span class="f-l">{{.Tr "rel.start_l"}}</span><input type="date" name="start_date"></label>
+    <label><span class="f-l">{{.Tr "rel.release_l"}}</span><input type="date" name="release_date"></label>
+    <label class="f-wide"><span class="f-l">{{.Tr "rel.desc_l"}}</span><input name="description" autocomplete="off"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{.Tr "rel.create"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-filter" aria-labelledby="dlg-filter-h">
+  <form class="modal-form" method="dialog" data-filter-create>
+    <h2 id="dlg-filter-h">{{.Tr "fl.title"}}</h2>
+    <label class="f-name"><span class="f-l">{{.Tr "fl.name_l"}}</span><input name="name" required maxlength="80" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{.Tr "fl.jql_l"}}</span><textarea name="jql" rows="3" required spellcheck="false"></textarea></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{.Tr "fl.save"}}</button></div>
+  </form>
+</dialog>
+{{block "dialogs" .}}{{end}}
+<dialog class="modal ask" data-ask aria-labelledby="ask-t">
+  <form class="modal-form" method="dialog">
+    <p id="ask-t" class="ask-text" data-ask-text></p>
+    <label class="f-name" data-ask-field hidden><input name="v" maxlength="500" autocomplete="off"></label>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary" value="ok" data-ask-ok>{{.Tr "dlg.ok"}}</button></div>
+  </form>
+</dialog>
 <script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/keys.js"></script>
@@ -165,16 +210,31 @@
 {{/* sprint-pick — «→ Sprint N» одним щелчком (идущий, без него — ближайший запланированный) и
      «Add to sprint…» с поиском. Нет открытых спринтов — нет и кнопок. Сделанную из идущего или
      закрытого спринта не вынуть. */}}
-{{define "sprint-create-fields"}}<label class="f-name"><span class="f-l">{{tr "spr.name_l"}}</span><input name="name" maxlength="60" value="{{.Name}}" placeholder="{{tr "spr.new_ph"}}" aria-label="{{tr "spr.new_aria"}}" size="30"></label>
+{{define "sprint-create-fields"}}<label class="f-name"><span class="f-l">{{tr "spr.name_l"}}</span><input name="name" maxlength="60" required value="{{.Name}}" placeholder="{{tr "spr.new_ph"}}" aria-label="{{tr "spr.new_aria"}}" size="30"></label>
   <label class="f-goal"><span class="f-l">{{tr "spr.goal_l"}}</span><textarea name="goal" rows="3" placeholder="{{tr "spr.new_goal_ph"}}" aria-label="{{tr "spr.new_goal_aria"}}" cols="30"></textarea></label>
   <label class="f-start"><span class="f-l">{{tr "spr.start"}}</span><input type="date" name="start_date"></label>
   <label class="f-end"><span class="f-l">{{tr "spr.end"}}</span><input type="date" name="end_date"></label>
   <label class="f-cap"><span class="f-l">{{tr "spr.capacity_l"}}</span><input name="capacity" inputmode="numeric" size="4"></label>{{end}}
 
+{{/* issue-create-fields — единственная форма новой задачи (доска, бэклог, подзадача с карточки); ключи ic.* */}}
+{{define "issue-create-fields"}}<label class="f-name"><span class="f-l">{{tr "ic.summary"}}</span><input name="title" required maxlength="200" autocomplete="off"></label>
+  <label class="f-wide"><span class="f-l">{{tr "ic.description"}}</span><textarea name="description" rows="3"></textarea></label>
+  <label class="f-type"><span class="f-l">{{tr "f.type"}}</span><select name="type">{{template "type-options" .}}</select></label>
+  {{$cur := .Query.Get "project"}}<label class="f-project"><span class="f-l">{{tr "f.project"}}</span><select name="project"><option value="">{{tr "ic.no_project"}}</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
+  <label><span class="f-l">{{tr "ic.assignee"}}</span><input name="assignee" autocomplete="off"></label>
+  <label><span class="f-l">{{tr "ic.due"}}</span><input type="date" name="due"></label>
+  <label><span class="f-l">{{tr "ic.priority"}}</span><select name="priority"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select></label>
+  <label><span class="f-l">{{tr "ic.estimate"}}</span><select name="estimate"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select></label>
+  <label><span class="f-l">{{tr "ic.value"}}</span><select name="value"><option value="">{{tr "ic.value_q"}}</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select></label>
+  <label class="f-sprint"><span class="f-l">{{tr "f.sprint"}}</span><select name="sprint" title="{{tr "ic.sprint_hint"}}"><option value="" selected>{{tr "bl.backlog"}}</option><option value="current">{{tr "bl.cur_sprint"}}</option><option value="next">{{tr "bl.next_sprint"}}</option></select></label>
+  <label class="f-wide"><span class="f-l">{{tr "ic.labels"}}</span><input name="tags" list="labels" placeholder="{{tr "ic.labels_ph"}}" autocomplete="off"></label>
+  <input type="hidden" name="parent" value="">
+  <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>{{end}}
+
 {{define "sprint-pick"}}{{$t := .T}}{{if not $t.ProjectArchived}}{{$locked := and (or (eq $t.Category "done") (eq $t.Category "cancelled")) (or (eq $t.SprintState "active") (eq $t.SprintState "closed"))}}<span class="sprint-pick" data-pick-of="{{$t.ID}}" data-pick-project="{{$t.Project}}" data-pick-status="{{$t.Status}}" data-pick-status-label="{{$t.StatusLabel}}" data-pick-sprint="{{with $t.SprintID}}{{.}}{{end}}" data-pick-sprint-name="{{$t.SprintName}}" data-pick-handle="{{$t.Handle}}">
   {{- if $t.SprintID}}{{if .Chip}}<span class="chip sprint-chip">{{$t.SprintName}}{{if and (not $locked) (ne $t.SprintState "closed")}}{{if $t.NoLeave}}<button type="button" class="x" disabled aria-disabled="true" data-sprint-remove-blocked="{{$t.ID}}" aria-label="{{tr "pick.cannot_remove" $t.Handle $t.SprintName}}" title="{{tr "pick.todo_first"}}">×</button>{{else}}<button type="button" class="x" data-sprint-remove="{{$t.ID}}" aria-label="{{tr "pick.remove_aria" $t.Handle $t.SprintName}}" title="{{tr "pick.remove"}}">×</button>{{end}}{{end}}</span>{{end}}
   {{- else}}{{with .Quick}}<button type="button" class="quick-sprint" data-sprint-quick="{{$t.ID}}" data-sprint-id="{{.ID}}" title="{{tr "pick.quick" $t.Handle .Name}}">→ {{.Name}}{{if eq .State "planned"}} {{tr "pick.planned"}}{{end}}</button>{{end}}{{end}}
-  {{- if and .Quick (not $locked)}} <button type="button" class="sprint-open" data-sprint-pick="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="Shift+S">{{if $t.SprintID}}{{tr "pick.change"}}{{else}}{{tr "pick.add"}}{{end}}</button>{{end -}}
+  {{- if and (or .Quick .Chip) (not $locked)}} <button type="button" class="sprint-open" data-sprint-pick="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="Shift+S">{{if $t.SprintID}}{{tr "pick.change"}}{{else}}{{tr "pick.add"}}{{end}}</button>{{end -}}
 </span>{{end}}{{end}}
 
 {{define "type-options"}}{{range .Types}}<option value="{{.Key}}" {{if eq .Key "task"}}selected{{end}}>{{typeLabel .Key}}</option>{{end}}{{end}}

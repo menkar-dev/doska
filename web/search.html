@@ -28,11 +28,7 @@
       </details>
     </div>
   </div>
-  {{if not .Filter}}<form class="inline-form" data-filter-save>
-    <input type="hidden" name="jql" value="{{.JQL}}">
-    <input name="name" required maxlength="80" placeholder="{{tr "srch.filter_name_ph"}}" aria-label="{{tr "srch.filter_name_aria"}}">
-    <button>{{tr "srch.save_filter"}}</button>
-  </form>{{end}}
+  {{if not .Filter}}<p><button type="button" class="yt-btn" data-new="filter" data-jql="{{.JQL}}">{{tr "fl.btn"}}</button></p>{{end}}
   <table class="yt-tbl search-results" data-list-table>
     <thead><tr>
       <th class="c-pick"><input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}"></th>

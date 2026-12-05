@@ -4,6 +4,7 @@
 (function () {
   "use strict";
   const T = window.t; // сообщения каталога (i18n.js)
+  const { yes, askText } = window.TB;
   const root = document.querySelector("[data-settings]");
   if (!root) return;
   const OWNER = document.body.dataset.owner || "";
@@ -109,7 +110,7 @@
       if (changed(color)) body.color = color.value;
       if (changed(prefix)) {
         body.prefix = prefix.value.trim().toUpperCase();
-        if (!confirm(T("js.settings.prefix_confirm", body.prefix))) return;
+        if (!await yes(T("js.settings.prefix_confirm", body.prefix))) return;
       }
       if (!("name" in body) && !("color" in body) && !("prefix" in body)) return say(T("js.settings.nothing_to_save"));
       return api("PATCH", url, body).then(done(T("js.settings.project_saved")));
@@ -120,7 +121,7 @@
       } catch (e) {
         if (!(e.data && e.data.confirm_required)) throw e;
         const list = (e.data.tasks || []).map((t) => "#" + t.id + " " + t.title + " — " + (t.status_label || t.status)).join("\n");
-        if (!confirm(T("js.settings.archive_confirm", e.data.count, list))) return;
+        if (!await yes(T("js.settings.archive_confirm", e.data.count, list))) return;
         return api("POST", url + "/archive", { author: OWNER, confirm: true }).then(done(T("js.settings.project_archived")));
       }
     }
@@ -129,10 +130,10 @@
       const total = Number(tr.dataset.total);
       let q = "?author=" + encodeURIComponent(OWNER);
       if (total > 0) {
-        const typed = prompt(T("js.settings.delete_prompt", total));
+        const typed = await askText(T("js.settings.delete_prompt", total));
         if (typed === null) return;
         q += "&delete_tasks=" + encodeURIComponent(typed.trim());
-      } else if (!confirm(T("js.settings.delete_empty", key))) return;
+      } else if (!await yes(T("js.settings.delete_empty", key))) return;
       return api("DELETE", url + q).then(done(T("js.settings.project_deleted")));
     }
   }
@@ -152,13 +153,13 @@
     if (act === "merge-label") {
       const into = tr.querySelector("[name=into]").value;
       if (!into) return say(T("js.settings.pick_merge"), true);
-      if (!confirm(T("js.settings.merge_confirm", key, into, tr.dataset.usage, key, into, key))) return;
+      if (!await yes(T("js.settings.merge_confirm", key, into, tr.dataset.usage, key, into, key))) return;
       return api("POST", url + "/merge", { into, author: OWNER }).then((l) => done(l.skipped_archived
         ? T("js.settings.merged_archived", l.skipped_archived, key) : T("js.settings.merged"))());
     }
     if (act === "delete-label") {
       const n = Number(tr.dataset.usage);
-      if (!confirm(n ? T("js.settings.label_delete_used", key, n) : T("js.settings.label_delete", key))) return;
+      if (!await yes(n ? T("js.settings.label_delete_used", key, n) : T("js.settings.label_delete", key))) return;
       return api("DELETE", url + "?confirm=" + n + "&author=" + encodeURIComponent(OWNER)).then((r) => done(r.skipped_archived
         ? T("js.settings.label_removed_archived", r.skipped_archived) : T("js.settings.label_deleted"))());
     }
@@ -278,7 +279,7 @@
         wf.statuses[Number(e.target.closest("tr").dataset.i)][e.target.dataset.f] = e.target.checked;
       }
     });
-    ed.addEventListener("click", (e) => {
+    ed.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.mv) {
@@ -291,9 +292,6 @@
         wf.transitions = new Set([...wf.transitions].filter((p) => !p.split(">").includes(s.key)));
         drawStatuses();
         if (counts[s.key]) say(T("js.settings.status_has_cards", s.label, counts[s.key]));
-      } else if (b.dataset.act === "add-status") {
-        wf.statuses.push({ key: "", label: "", color: "#868e96", category: "active", isNew: true });
-        drawStatuses();
       } else if (b.dataset.act === "preview-wf") {
         saveWF(true).catch(fail);
       } else if (b.dataset.act === "save-wf") {
@@ -305,7 +303,7 @@
           } else return saveWF(false);
         }).catch(fail);
       } else if (b.dataset.act === "delete-wf") {
-        if (!confirm(T("js.settings.wf_delete_confirm"))) return;
+        if (!await yes(T("js.settings.wf_delete_confirm"))) return;
         api("DELETE", "/api/workflows/" + ed.dataset.wf + "?author=" + encodeURIComponent(OWNER))
           .then(() => { location.href = "/settings"; }).catch(fail);
       }
@@ -386,23 +384,55 @@
     if (p && p.catch) p.catch(fail);
   });
 
-  root.addEventListener("submit", (e) => {
-    const f = e.target.closest("form[data-set]");
-    if (!f) return;
-    e.preventDefault();
-    const d = {};
-    new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
-    d.author = OWNER;
-    let p;
-    if (f.dataset.set === "create-project") {
-      d.workflow_id = Number(d.workflow_id);
-      p = api("POST", "/api/projects", d).then(done(T("js.settings.project_created")));
-    } else if (f.dataset.set === "create-workflow") {
-      p = api("POST", "/api/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER })
-        .then((w) => { location.href = "/settings?wf=" + w.id; });
-    } else if (f.dataset.set === "create-label") {
-      p = api("POST", "/api/labels", d).then(done(T("js.settings.label_created")));
-    }
-    if (p) p.catch(fail);
-  });
+  // Создание по месту — общие диалоги из layout/settings.html (TB.formDialog).
+  const slug = (v, sep) => v.toLowerCase().replace(/[^a-z0-9._-]+/g, sep).replace(/^[^a-z0-9]+|[-_]+$/g, "");
+  const dlgOf = (id, o) => {
+    const d = document.getElementById(id);
+    return window.TB.formDialog(d, {
+      focus: "input[name=" + (o.focus || "name") + "]",
+      prepare(f) {
+        const key = f.querySelector("[data-key-from]");
+        if (key) {
+          key.dataset.touched = "";
+          key.oninput = () => { key.dataset.touched = "1"; };
+          f.elements[key.dataset.keyFrom].oninput = (e) => { if (!key.dataset.touched) key.value = slug(e.target.value, "-"); };
+        }
+        if (o.prepare) o.prepare(f);
+      },
+      submit: (f) => {
+        const d = {};
+        new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
+        d.author = OWNER;
+        return o.submit(d);
+      },
+    });
+  };
+  const C = window.TB.creators;
+  C.project = async () => {
+    const p = await dlgOf("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/projects", d); } });
+    if (p) done(T("js.settings.project_created"))();
+  };
+  C.label = async () => {
+    const l = await dlgOf("dlg-label", { submit: (d) => api("POST", "/api/labels", d) });
+    if (l) done(T("js.settings.label_created"))();
+  };
+  C.workflow = async () => {
+    const w = await dlgOf("dlg-workflow", { submit: (d) => api("POST", "/api/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER }) });
+    if (w) location.href = "/settings?wf=" + w.id;
+  };
+  C.status = async () => {
+    if (!wf) return;
+    const d = document.getElementById("dlg-status");
+    const sel = d.querySelector("[data-cats]");
+    if (!sel.options.length) CATS.forEach(([k, l]) => sel.add(new Option(l, k)));
+    const st = await dlgOf("dlg-status", { focus: "label", prepare(f) { f.elements.category.value = "active"; }, submit: async (x) => x });
+    if (!st) return;
+    let key = slug(st.label.toLowerCase().replace(/[\s.-]+/g, "_"), "_").replace(/^[^a-z]+/, "") || "status";
+    key = key.slice(0, 36);
+    const taken = new Set(wf.statuses.map((x) => x.key));
+    for (let n = 2, base = key; taken.has(key); n++) key = base + "_" + n;
+    wf.statuses.push({ key, label: st.label, color: st.color, category: st.category, isNew: true });
+    drawStatuses();
+    say(T("js.settings.status_added", st.label));
+  };
 })();
