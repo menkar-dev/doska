@@ -223,11 +223,7 @@ a.tid:hover { color: var(--link); }
 /* Типы задач: иконка перед ключом. Форма глифа различает тип и без цвета. */
 .ti { display: inline-flex; width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; flex: none; }
 .ti svg { width: 14px; height: 14px; }
-.ti-task svg > rect:first-child { fill: #3d7be6; }
-.ti-bug svg > rect { fill: #d9443a; }
-.ti-story svg > rect { fill: #2f9e6a; }
-.ti-epic svg > rect { fill: #8146d8; }
-.ti-subtask svg > rect:first-child { fill: #3b93cf; }
+.ti svg > rect:first-child { fill: var(--ti); }
 h1 .ti { width: 20px; height: 20px; vertical-align: -2px; margin-right: 6px; }
 h1 .ti svg { width: 20px; height: 20px; }
 

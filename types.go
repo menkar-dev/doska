@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"regexp"
 	"sort"
 	"strconv"
@@ -41,6 +42,34 @@ var taskTypes = func() []TaskType {
 	}
 	return out
 }()
+
+// typeStyle — как рисуется иконка типа: цвет плашки и содержимое SVG поверх неё (белым).
+// Одна таблица вместо цепочки eq в шаблоне и CSS-классов на каждый тип.
+type typeStyleRow struct{ Color, Body string }
+
+var typeStyle = map[string]typeStyleRow{
+	"task":    {"#3d7be6", `<path d="M4 5h6M4 7.5h6M4 10h3.5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`},
+	"bug":     {"#d9443a", `<circle cx="7" cy="7" r="3.2" fill="#fff"/>`},
+	"story":   {"#2f9e6a", `<path d="M4.5 3.5h5v7.5L7 9.2l-2.5 1.8z" fill="#fff"/>`},
+	"epic":    {"#8146d8", `<path d="M8 2.5 4 8h3l-1 3.5L10 6H7z" fill="#fff"/>`},
+	"subtask": {"#3b93cf", `<rect x="3" y="3" width="5" height="5" rx="1" fill="none" stroke="#fff" stroke-width="1.3"/><rect x="6" y="6" width="5" height="5" rx="1" fill="#fff"/>`},
+}
+
+// typeStyleOf — строка таблицы для типа; незнакомый тип рисуется как task.
+func typeStyleOf(t string) typeStyleRow {
+	if st, ok := typeStyle[t]; ok {
+		return st
+	}
+	return typeStyle["task"]
+}
+
+// typeColor — цвет иконки типа (для --ti).
+func typeColor(t string) string { return typeStyleOf(t).Color }
+
+// typeIcon — SVG иконки типа. Содержимое из таблицы выше, не из ввода: HTML доверенный.
+func typeIcon(t string) template.HTML {
+	return template.HTML(`<svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3"/>` + typeStyleOf(t).Body + `</svg>`)
+}
 
 // typeNameLang — подпись типа на языке lang; незнакомый ключ возвращается как есть.
 func typeNameLang(lang, t string) string {

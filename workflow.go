@@ -24,29 +24,44 @@ import (
 	"strings"
 )
 
+// category — категория статусов: ключ, подпись и цвет колонки общей доски.
+type category struct{ Key, Label, Color string }
+
 // Категории статусов. Порядок — порядок колонок общей доски.
 // Подписи — из каталога (cat.<ключ>) на языке по умолчанию; второго списка в коде нет.
-var categories = func() []struct{ Key, Label string } {
-	keys := []string{"backlog", "active", "waiting", "done", "cancelled"}
-	out := make([]struct{ Key, Label string }, len(keys))
-	for i, k := range keys {
-		out[i].Key, out[i].Label = k, tr(defaultLng, "cat."+k)
+// Цвет — колонки общей доски, где колонки — категории (все проекты): у категории
+// своего цвета в процессе нет, а без него колонка серая. Активная — цветом «В работе»,
+// остальные — как их статусы в «Стандартном».
+var categories = func() []category {
+	rows := [][2]string{
+		{"backlog", "#868e96"}, {"active", "#3b5bdb"}, {"waiting", "#b54708"},
+		{"done", "#2b8a3e"}, {"cancelled", "#adb5bd"},
+	}
+	out := make([]category, len(rows))
+	for i, r := range rows {
+		out[i] = category{r[0], tr(defaultLng, "cat."+r[0]), r[1]}
 	}
 	return out
 }()
 
-// categoryColors — цвет колонки общей доски, где колонки — категории (все
-// проекты): у категории своего цвета в процессе нет, а без него колонка серая.
-// Активная — цветом «В работе», остальные — как их статусы в «Стандартном».
-var categoryColors = map[string]string{
-	"backlog":   "#868e96",
-	"active":    "#3b5bdb",
-	"waiting":   "#b54708",
-	"done":      "#2b8a3e",
-	"cancelled": "#adb5bd",
+func categoryColor(c string) string {
+	for _, x := range categories {
+		if x.Key == c {
+			return x.Color
+		}
+	}
+	return ""
 }
 
-func categoryColor(c string) string { return categoryColors[c] }
+// categoryViews — категории для клиентов (/api/meta, процесс): ключ, подпись на
+// языке lang и цвет, в порядке колонок доски.
+func categoryViews(lang string) []map[string]string {
+	out := make([]map[string]string, len(categories))
+	for i, c := range categories {
+		out[i] = map[string]string{"key": c.Key, "label": tr(lang, "cat."+c.Key), "color": c.Color}
+	}
+	return out
+}
 
 func categoryLabel(c string) string {
 	for _, x := range categories {
