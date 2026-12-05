@@ -67,38 +67,48 @@
     "href": "/search?jql=status+%3D+%22In+Progress%22"
    },
    {
-    "key": "testing",
-    "label": "Testing",
+    "key": "review",
+    "label": "Code Review",
     "category": "active",
+    "color": "#0c8599",
     "n": 1,
     "sp": 2,
+    "href": "/search?jql=status+%3D+%22Code+Review%22"
+   },
+   {
+    "key": "qa",
+    "label": "Testing",
+    "category": "active",
+    "color": "#5f3dc4",
+    "n": 0,
+    "sp": 0,
     "href": "/search?jql=status+%3D+Testing"
    },
    {
-    "key": "review",
-    "label": "Review",
+    "key": "testing",
+    "label": "Verification",
     "category": "active",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+Review"
+    "href": "/search?jql=status+%3D+Verification"
    },
    {
     "key": "waiting_owner",
-    "label": "Waiting for owner",
+    "label": "Waiting for Owner",
     "category": "waiting",
     "color": "#b54708",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Waiting+for+owner%22"
+    "href": "/search?jql=status+%3D+%22Waiting+for+Owner%22"
    },
    {
     "key": "waiting_device",
-    "label": "Waiting for device",
+    "label": "Waiting for Device",
     "category": "waiting",
     "color": "#7048e8",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Waiting+for+device%22"
+    "href": "/search?jql=status+%3D+%22Waiting+for+Device%22"
    },
    {
     "key": "blocked",
@@ -110,11 +120,12 @@
    },
    {
     "key": "ready",
-    "label": "Ready",
+    "label": "To Do",
     "category": "active",
+    "color": "#495057",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+Ready"
+    "href": "/search?jql=status+%3D+%22To+Do%22"
    },
    {
     "key": "todo",
@@ -138,12 +149,12 @@
    },
    {
     "key": "cancelled",
-    "label": "Cancelled",
+    "label": "Won't Do",
     "category": "cancelled",
     "color": "#adb5bd",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+Cancelled"
+    "href": "/search?jql=status+%3D+%22Won%27t+Do%22"
    }
   ],
   "epics": [
@@ -229,7 +240,7 @@
    {
     "Key": "progress",
     "Title": "In progress",
-    "Href": "/search?jql=status+IN+%28in_progress%2C+testing%29+AND+category+%3D+active",
+    "Href": "/search?jql=status+IN+%28in_progress%2C+qa%2C+testing%29+AND+category+%3D+active",
     "Total": 4,
     "Rows": [
      "PRW-2",
@@ -337,22 +348,40 @@
     "href": "/search?jql=status+%3D+%22In+Progress%22+AND+project+%3D+infra"
    },
    {
+    "key": "review",
+    "label": "Code Review",
+    "category": "active",
+    "color": "#0c8599",
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+%22Code+Review%22+AND+project+%3D+infra"
+   },
+   {
+    "key": "qa",
+    "label": "Testing",
+    "category": "active",
+    "color": "#5f3dc4",
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+Testing+AND+project+%3D+infra"
+   },
+   {
     "key": "waiting_owner",
-    "label": "Waiting for owner",
+    "label": "Waiting for Owner",
     "category": "waiting",
     "color": "#b54708",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22Waiting+for+owner%22+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+%22Waiting+for+Owner%22+AND+project+%3D+infra"
    },
    {
     "key": "waiting_device",
-    "label": "Waiting for device",
+    "label": "Waiting for Device",
     "category": "waiting",
     "color": "#7048e8",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22Waiting+for+device%22+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+%22Waiting+for+Device%22+AND+project+%3D+infra"
    },
    {
     "key": "blocked",
@@ -361,6 +390,15 @@
     "n": 0,
     "sp": 0,
     "href": "/search?jql=is%3A+blocked+AND+category+NOT+IN+%28done%2C+cancelled%29+AND+project+%3D+infra"
+   },
+   {
+    "key": "ready",
+    "label": "To Do",
+    "category": "active",
+    "color": "#495057",
+    "n": 0,
+    "sp": 0,
+    "href": "/search?jql=status+%3D+%22To+Do%22+AND+project+%3D+infra"
    },
    {
     "key": "todo",
@@ -384,12 +422,12 @@
    },
    {
     "key": "cancelled",
-    "label": "Cancelled",
+    "label": "Won't Do",
     "category": "cancelled",
     "color": "#adb5bd",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+Cancelled+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+%22Won%27t+Do%22+AND+project+%3D+infra"
    }
   ],
   "epics": [
@@ -467,7 +505,7 @@
    {
     "Key": "progress",
     "Title": "In progress",
-    "Href": "/search?jql=status+IN+%28in_progress%29+AND+category+%3D+active+AND+project+%3D+infra",
+    "Href": "/search?jql=status+IN+%28in_progress%2C+qa%29+AND+category+%3D+active+AND+project+%3D+infra",
     "Total": 1,
     "Rows": [
      "INF-2"
@@ -531,11 +569,11 @@
    },
    {
     "key": "testing",
-    "label": "Testing",
+    "label": "Verification",
     "category": "active",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+Testing+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+Verification+AND+project+%3D+w"
    },
    {
     "key": "review",

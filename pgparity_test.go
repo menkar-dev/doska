@@ -19,6 +19,7 @@ func TestPGParityOneScenario(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	freeStandardWorkflow(t, lite)
 	defer lite.Close()
 	pg, err := openMem(t, 7*24*time.Hour)
 	if err != nil {

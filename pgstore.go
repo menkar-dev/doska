@@ -22,7 +22,16 @@ var pgSchemaFS embed.FS
 // (DOSKA-124), остальные — обычные миграции поверх неё. Применённая миграция не правится: новая
 // схема — новый файл в конец списка. Каждая применяется в своей транзакции и записывается в
 // schema_version; под рабочей базой миграции крутятся ролью-владельцем схемы (README).
-var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql"}
+//
+// Имя с префиксом pgGoStep — не файл, а шаг на Go (pgGoSteps): данные, которые лежат в одном описании
+// на оба бэкенда (DOSKA-144, standard_workflow.json), а не копией в SQL.
+var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow"}
+
+const pgGoStep = "go:"
+
+var pgGoSteps = map[string]func(context.Context, pgx.Tx) error{
+	pgGoStep + "standard-workflow": standardWorkflowPG,
+}
 
 // pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись write() (транзакция) —
 // разные ключи, но одно пространство int8 на базу.
@@ -139,16 +148,25 @@ func migratePG(ctx context.Context, url string) error {
 			ErrNewerSchema, cur, len(pgMigrations))
 	}
 	for i := cur; i < len(pgMigrations); i++ {
-		src, err := pgSchemaFS.ReadFile(pgMigrations[i])
-		if err != nil {
-			return err
+		step := pgGoSteps[pgMigrations[i]]
+		var src []byte
+		if step == nil {
+			var err error
+			if src, err = pgSchemaFS.ReadFile(pgMigrations[i]); err != nil {
+				return err
+			}
 		}
 		tx, err := conn.Begin(ctx)
 		if err != nil {
 			return err
 		}
-		// Без аргументов pgx шлёт простым протоколом — несколько операторов за раз.
-		if _, err := tx.Exec(ctx, string(src)); err != nil {
+		if step != nil {
+			err = step(ctx, tx)
+		} else {
+			// Без аргументов pgx шлёт простым протоколом — несколько операторов за раз.
+			_, err = tx.Exec(ctx, string(src))
+		}
+		if err != nil {
 			tx.Rollback(ctx)
 			return fmt.Errorf("№%d (%s): %w", i+1, pgMigrations[i], err)
 		}
