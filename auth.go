@@ -505,7 +505,8 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			loginPage.Execute(w, loginData(r, next, msg))
 		}
 		ip := clientIP(r)
-		keys := []string{ip, "login:" + normUsername(r.PostFormValue("username"))}
+		// ведро логина — на пару (логин, адрес): посторонний не запирает чужой вход
+		keys := []string{ip, "login:" + normUsername(r.PostFormValue("username")) + "@" + ip}
 		if c.Limiter != nil {
 			for i, k := range keys {
 				if !c.Limiter.Acquire(k) {

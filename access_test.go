@@ -383,3 +383,25 @@ func TestLimiterAcquireIsAtomic(t *testing.T) {
 		t.Errorf("прошло %d попыток при burst 10", n.Load())
 	}
 }
+
+func TestRedactLogOldKeyOfHiddenPrefix(t *testing.T) {
+	_, st := accessSetup(t)
+	alice, _ := st.UserByName(context.Background(), "alice")
+	p, _ := st.principalFor(context.Background(), alice)
+	ctx := withPrincipal(context.Background(), p)
+	id, err := resolveRef(st.db, "DSK-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// задача alice когда-то жила в скрытом проекте под ключом TRC-77
+	if _, err := st.db.Exec(`INSERT INTO task_keys (key, task_id) VALUES ('TRC-77', ?)`, id); err != nil {
+		t.Fatal(err)
+	}
+	out := st.redactLog(ctx, []Entry{{ID: 1, Kind: "event", Text: "Ключ: TRC-77 → DSK-1"}})
+	if len(out) != 0 {
+		t.Errorf("префикс скрытого проекта виден: %v", out)
+	}
+	if got := normKeyRef("#trc-012"); got != "TRC-12" {
+		t.Errorf("normKeyRef = %q", got)
+	}
+}
