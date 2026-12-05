@@ -159,6 +159,62 @@ func (w *Workflow) FirstOf(cat string) *WStatus {
 	return nil
 }
 
+// InitialStatus — статус, в который встаёт новая задача: первый статус
+// категории backlog (F4). Шов под initial_status правил процесса (DOSKA-108).
+func (w *Workflow) InitialStatus() *WStatus { return w.FirstOf("backlog") }
+
+// InitialStatuses — все статусы, в которых задачу можно создать (категория
+// backlog), в порядке процесса: для текста отказа.
+func (w *Workflow) InitialStatuses() []WStatus {
+	var out []WStatus
+	for _, x := range w.Statuses {
+		if x.Category == "backlog" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// SprintEnterStatus — статус, в который встаёт задача из бэклога, получив
+// спринт (F3): первый active со Queue (To Do), куда процесс пускает из from.
+// Только очередь: работу правило не начинает. "" — такого статуса нет,
+// статус остаётся как есть.
+// Годится ли from (задача в бэклоге) — проверяет вызывающий.
+func (w *Workflow) SprintEnterStatus(from string) string {
+	for _, st := range w.Statuses {
+		if st.Category == "active" && st.Queue && w.CanMove(from, st.Key) {
+			return st.Key
+		}
+	}
+	return ""
+}
+
+// SprintLeaveStatus — статус, в который уходит задача при снятии со спринта
+// (F3): первый backlog, куда процесс пускает из from. Если прямого пути нет,
+// hint — статус, из которого путь в бэклог есть («move it to X first»;
+// сначала категории active, затем waiting); и ключ, и hint пусты — пути нет совсем.
+// Годится ли from (задача не в бэклоге) — проверяет вызывающий.
+func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {
+	for _, st := range w.Statuses {
+		if st.Category == "backlog" && w.CanMove(from, st.Key) {
+			return st.Key, nil
+		}
+	}
+	for _, cat := range []string{"active", "waiting"} {
+		for i, mid := range w.Statuses {
+			if mid.Category != cat || mid.Key == from {
+				continue
+			}
+			for _, st := range w.Statuses {
+				if st.Category == "backlog" && w.CanMove(mid.Key, st.Key) {
+					return "", &w.Statuses[i]
+				}
+			}
+		}
+	}
+	return "", nil
+}
+
 // MapTo — куда по умолчанию попадает карточка из статуса from (чужого
 // процесса или удаляемого): тот же ключ, если он есть, иначе первый статус
 // той же категории, иначе первый бэклог.
