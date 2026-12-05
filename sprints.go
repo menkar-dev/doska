@@ -705,34 +705,17 @@ func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
 		}
 		// Только очередь (BOARD-34: To Do — взята, но не начата): работу правило
 		// не начинает. Процесс без статуса-очереди оставляет статус как есть.
-		for _, st := range wf.Statuses {
-			if st.Category == "active" && st.Queue && wf.CanMove(t.Status, st.Key) {
-				return st.Key, nil
-			}
-		}
-		return "", nil
+		return wf.SprintEnterStatus(t.Status), nil
 	}
 	if t.Category == "backlog" {
 		return "", nil
 	}
-	for _, st := range wf.Statuses {
-		if st.Category == "backlog" && wf.CanMove(t.Status, st.Key) {
-			return st.Key, nil
-		}
+	key, hint := wf.SprintLeaveStatus(t.Status)
+	if key != "" {
+		return key, nil
 	}
-	// Подсказка: статус, из которого процесс пускает в бэклог (To Do), —
-	// сначала категории active, затем любой открытый.
-	for _, cat := range []string{"active", "waiting"} {
-		for _, mid := range wf.Statuses {
-			if mid.Category != cat || mid.Key == t.Status {
-				continue
-			}
-			for _, st := range wf.Statuses {
-				if st.Category == "backlog" && wf.CanMove(mid.Key, st.Key) {
-					return "", invalid("%s is %s: move it to %s first", t.Handle(), t.StatusLabel, mid.Label)
-				}
-			}
-		}
+	if hint != nil {
+		return "", invalid("%s is %s: move it to %s first", t.Handle(), t.StatusLabel, hint.Label)
 	}
 	return "", invalid("%s is %s: the workflow has no way back to the backlog", t.Handle(), t.StatusLabel)
 }
