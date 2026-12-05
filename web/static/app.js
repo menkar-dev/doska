@@ -94,6 +94,34 @@
       },
     });
   }
+  // newIssue — общий диалог «New issue». btn.dataset: parent, type, project, assignee —
+  // предустановки; hide — через запятую поля, которые не спрашивать (type, project, sprint).
+  function newIssue(btn) {
+    const o = btn ? btn.dataset : {};
+    const d = document.getElementById("dlg-issue");
+    const parent = o.parent && o.parent !== "0" ? o.parent : "";
+    return formDialog(d, {
+      focus: "input[name=title]",
+      prepare(f) {
+        const hide = (o.hide || "").split(",");
+        for (const k of ["type", "project", "sprint"]) d.querySelector(".f-" + k).hidden = hide.includes(k);
+        f.elements.parent.value = parent;
+        f.elements.assignee.value = o.assignee || "";
+        if (o.project) f.elements.project.value = o.project;
+        if (o.type) f.elements.type.value = o.type;
+        const t = d.querySelector("[data-dlg-title]");
+        t.textContent = o.title || t.dataset.default;
+      },
+      submit(f) {
+        const data = formJSON(f);
+        data.author = OWNER;
+        if (data.parent === "") delete data.parent; else data.parent = Number(data.parent);
+        for (const k of ["estimate", "value", "assignee", "due", "description"]) if (!data[k]) delete data[k];
+        return withLabels((b) => ack((x) => api("POST", "/api/tasks", { ...b, ...x })), data);
+      },
+    }).then((t) => { if (t) refresh().then(() => (parent && o.hide ? say(T("js.app.subtask_created")) : announceCreated(t))); return t; });
+  }
+  creators.issue = newIssue;
   creators.sprint = async () => {
     const sp = await newSprint();
     if (!sp) return;
@@ -1015,15 +1043,6 @@
     data.author = OWNER;
     const id = taskID();
     switch (form.dataset.form) {
-      case "create":
-        if (form.dataset.parent) data.parent = Number(form.dataset.parent);
-        // Скрытые поля «+ Add card» на доске: пустые не шлём, родитель — число.
-        if (data.parent === "") delete data.parent; else if (typeof data.parent === "string") data.parent = Number(data.parent);
-        if (data.assignee === "") delete data.assignee;
-        for (const k of ["estimate", "value"]) if (!data[k]) delete data[k];
-        run(withLabels((b) => ack((x) => api("POST", "/api/tasks", { ...b, ...x })), data).then((t) => { form.reset(); return t; }),
-          form.dataset.parent ? T("js.app.subtask_created") : "").then((t) => { if (t && !form.dataset.parent) announceCreated(t); });
-        break;
       case "edit": {
         // Только изменённые поля и updated_at, который видела форма: правка не
         // затрёт то, что агент записал, пока форма была открыта.

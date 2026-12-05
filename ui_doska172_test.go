@@ -132,3 +132,55 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 		}
 	})
 }
+
+// DOSKA-172 (4, 5, 6): один диалог «New issue»: фокус на имени, Esc ничего не создаёт, Enter отправляет;
+// с карточки родитель и тип предзаданы и скрыты.
+func TestBrowserIssueDialogDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		epic := u.task("alpha", "Эпик", map[string]any{"type": "epic"})
+		count := func() int {
+			var r struct{ Tasks []Task }
+			u.api("GET", "/api/tasks?project=alpha", nil, &r)
+			return len(r.Tasks)
+		}
+		u.login()
+		u.open("/?project=alpha")
+		u.click("#main [data-new=issue]:not([data-parent])")
+		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-issue input[name=title]")`)
+		u.fill("#dlg-issue input[name=title]", "Не создастся")
+		u.key("Escape")
+		u.wait("закрыт", `!document.querySelector("#dlg-issue").open`)
+		if n := count(); n != 1 {
+			t.Fatalf("Esc создал задачу: %d", n)
+		}
+		u.click("#main [data-new=issue]:not([data-parent])")
+		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		if v := u.jsStr(`document.querySelector("#dlg-issue input[name=title]").value`); v != "" {
+			t.Fatalf("форма не очищена: %q", v)
+		}
+		u.key("n") // не должно ничего печатать мимо поля
+		u.fill("#dlg-issue input[name=title]", "Создастся по Enter")
+		u.key("Enter")
+		u.waitToast("Created", false)
+		if n := count(); n != 2 {
+			t.Fatalf("после Enter задач %d", n)
+		}
+
+		u.open("/browse/" + epic.Handle())
+		u.click("#main [data-new=issue][data-parent]")
+		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		if !u.jsBool(`document.querySelector("#dlg-issue .f-type").hidden && document.querySelector("#dlg-issue .f-project").hidden`) {
+			t.Fatal("тип и проект с карточки не скрыты")
+		}
+		u.fill("#dlg-issue input[name=title]", "В эпик")
+		u.key("Enter")
+		u.waitToast("Subtask created", false)
+		var r struct{ Tasks []Task }
+		u.api("GET", "/api/tasks?parent="+id(epic.ID), nil, &r)
+		if len(r.Tasks) != 1 || r.Tasks[0].Title != "В эпик" {
+			t.Fatalf("дочерние эпика: %+v", r.Tasks)
+		}
+	})
+}
