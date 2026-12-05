@@ -3,8 +3,9 @@ package main
 // Защита сервиса, доступного не только на 127.0.0.1. Учёток нет, есть один общий
 // токен. Слои снаружи внутрь — в newHandler: securityHeaders (CSP), hostGuard (Host
 // из ALLOWED_HOSTS — от DNS rebinding), CrossOrigin (CSRF), requireJSON, requireAuth,
-// oneAuthor, ownerGuard (по токену нельзя подписаться владельцем).
-// /healthz открыт всем слоям и отдаёт только «ok» или «degraded», без текстов ошибок.
+// oneAuthor, ownerGuard (по токену нельзя подписаться владельцем); неудачные попытки входа
+// ограничивает Limiter. /healthz открыт всем слоям: его дёргает HEALTHCHECK контейнера с
+// Host 127.0.0.1; отдаёт только «ok» или «degraded», без текстов ошибок.
 
 import (
 	"bytes"
@@ -40,7 +41,8 @@ type Config struct {
 	// Limiter — неудачные попытки входа и неверные Bearer; nil — без лимита.
 	Limiter *Limiter
 	// TrustForwardedProto — верить X-Forwarded-Proto (TRUST_FORWARDED_PROTO=true),
-	// чтобы ставить cookie флаг Secure за TLS-прокси.
+	// чтобы ставить cookie флаг Secure за TLS-прокси. Без прокси заголовок
+	// подделывает кто угодно.
 	TrustForwardedProto bool
 	// OwnerBearer — разрешить запись от имени владельца по токену
 	// (TASKBOARD_OWNER_BEARER=true). По умолчанию владелец — только интерфейс.
@@ -202,7 +204,8 @@ func authOf(r *http.Request) authVia {
 	return v
 }
 
-// authorize — как запрос доказал право. cookie принимается только для страниц и /api: /mcp для
+// authorize — как запрос доказал право. bearerBad — заголовок был, но токен не тот (неудачная
+// попытка). cookie принимается только для страниц и /api: /mcp для
 // агентов, ему нужен заголовок.
 func (c Config) authorize(r *http.Request) (via authVia, bearerBad bool) {
 	if c.Token == "" {
@@ -264,7 +267,8 @@ func tooMany(w http.ResponseWriter) {
 }
 
 // ownerGuard — от имени владельца пишет только интерфейс (cookie); запись по токену
-// подписывается своим именем, иначе журнал врал бы, кто что решил.
+// подписывается своим именем, иначе журнал врал бы, кто что решил. Пустой author и есть
+// владелец; исключение — TASKBOARD_OWNER_BEARER=true.
 func (c Config) ownerGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c.OwnerBearer || authOf(r) != viaBearer || r.Method == http.MethodGet || r.Method == http.MethodHead ||
@@ -282,7 +286,9 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 	})
 }
 
-// oneAuthor — у записи один автор. Тело загрузки — файл, а не JSON: автор только из ?author=.
+// oneAuthor — у записи один автор: author из тела переносится в адрес, расхождение — 400. Иначе
+// {"author":"bot"} + ?author=владелец обошли бы ownerGuard. Тело загрузки — файл, а не JSON:
+// автор только из ?author=.
 func oneAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || !strings.HasPrefix(r.URL.Path, "/api/") ||

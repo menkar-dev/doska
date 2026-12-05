@@ -91,8 +91,9 @@ func reaches(tx *sql.Tx, kind string, start, goal int64) (bool, error) {
 	return false, nil
 }
 
-// Link создаёт связь. Повтор существующей — не ошибка и не событие. Отказывает:
-// связь с собой, цикл в blocks или parent, второй родитель, взаимные дубликаты.
+// Link создаёт связь. Повтор существующей — не ошибка и не событие.
+// Отказывает: связь с собой, цикл в blocks или parent, второй родитель,
+// взаимные дубликаты.
 func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, author string) error {
 	return s.write(ctx, func(tx *sql.Tx) error { return s.linkTx(tx, from, typ, to, authorOr(author)) })
 }

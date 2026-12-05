@@ -372,6 +372,7 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 			return err
 		}
 		today := s.today()
+		// Старт раньше плановой даты — сегодня: иначе burndown начинался бы в будущем.
 		if sp.StartDate == "" || sp.StartDate > today {
 			sp.StartDate = today
 		}
@@ -918,8 +919,8 @@ type PlanInput struct {
 	// IfUpdatedAt — updated_at, которые видел клиент, по номеру задачи.
 	IfUpdatedAt map[string]string `json:"if_updated_at"`
 	// Undo — это отмена прошлого действия: начатая задача выходит из спринта без
-	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу из
-	// remove — сервер убеждается, что с момента добавления её не трогали.
+	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
+	// из remove — сервер убеждается, что с момента добавления её не трогали.
 	Undo bool `json:"undo"`
 	AckWarnings bool `json:"ack_warnings"`
 }
@@ -967,7 +968,7 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 	ids := append(append([]int64{}, in.Add...), in.Remove...)
 	ref := strconv.FormatInt(sprintID, 10)
 	// if_updated_at: ключ — номер или ключ задачи (как в add/remove), только из
-	// этого пакета; иначе проверка молча не сработала бы (ревью r5, S1).
+	// этого пакета; иначе проверка молча не сработала бы.
 	ifUpdated := map[string]string{}
 	inBatch := map[int64]bool{}
 	for _, id := range ids {

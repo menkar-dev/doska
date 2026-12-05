@@ -28,7 +28,7 @@ type issuePage struct {
 	ReporterAt   string
 	LastAuthor   string // автор последней записи журнала
 	AttachMax    int64 // 0 — вложения выключены
-	Activity     activity // лента: комментарии, история, время (DOSKA-56)
+	Activity     activity // лента: комментарии, история, время
 }
 
 // issueData собирает страницу задачи.

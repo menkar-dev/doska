@@ -43,8 +43,9 @@ func loadCatalogs() map[string]map[string]string {
 
 func validLang(l string) bool { return l == langEN || l == langRU }
 
-// langOf — язык запроса: кука tb_lang, иначе английский. Accept-Language намеренно
-// не смотрим: по решению владельца интерфейс английский, пока не выбрано обратное.
+// langOf — язык запроса: кука tb_lang, иначе английский. Accept-Language
+// намеренно не смотрим: по решению владельца интерфейс английский, пока не
+// выбрано обратное.
 func langOf(r *http.Request) string {
 	if ck, err := r.Cookie(langCookie); err == nil && validLang(ck.Value) {
 		return ck.Value

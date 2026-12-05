@@ -30,8 +30,8 @@ type transitionRule struct {
 	applies                 func(from, to string) bool
 }
 
-// Отменённая задача не проверяется ни там, ни там; переход внутри одной категории —
-// тоже.
+// Отменённая задача не проверяется ни там, ни там; переход внутри одной категории — тоже.
+// Возврат из cancelled в работу — не «выход из Backlog»: DoR на нём не срабатывает.
 var transitionRules = []transitionRule{
 	{fieldDoR, "DoR", "checklist_complete", func(from, to string) bool {
 		return from == "backlog" && to != "backlog" && to != "cancelled"

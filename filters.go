@@ -243,9 +243,9 @@ func (s *Store) FilterByName(ctx context.Context, name string) (*SavedFilter, er
 	return fs[0], nil
 }
 
-// Search выполняет запрос. Закрытые задачи не прячутся (запрос сам решает, нужны ли
-// они); задачи проектов в архиве — только с ArchivedProjects или если запрос
-// называет проект.
+// Search выполняет запрос. Закрытые задачи не прячутся (запрос сам решает,
+// нужны ли они); задачи проектов в архиве — только с ArchivedProjects или
+// если запрос называет проект.
 func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, error) {
 	res := &SearchResult{JQL: strings.TrimSpace(in.JQL)}
 	if strings.TrimSpace(in.Filter) != "" {

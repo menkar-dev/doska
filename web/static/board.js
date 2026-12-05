@@ -1,6 +1,6 @@
-// Экран доски: дорожки, размер карточек, свёрнутые колонки, панель
-// бэклога и панель выбора. Свой код поверх app.js: тот же api(), тот же refresh() и
-// тот же тост.
+// Экран доски: дорожки, размер карточек, свёрнутые колонки, панель бэклога и панель выбора. Свой код
+// поверх app.js. Разметка сервера — источник правды: выбор клиента (размер, свёрнутое, панель) лежит
+// в localStorage и накладывается заново после каждой подмены #main (хук refresh).
 (function () {
   "use strict";
   const T = window.t; // сообщения каталога (i18n.js)
@@ -54,7 +54,7 @@
     if (!b) return;
     const off = new Set(list("cols"));
     const heads = [...b.querySelectorAll(".colh")];
-    // Панель бэклога — та же шапка.colh под ключом «panel:backlog» в том же списке.
+    // Панель бэклога — та же шапка .colh под ключом «panel:backlog» в том же списке.
     const panel = main.querySelector("[data-backlog-panel]");
     const ph = panel && panel.querySelector(".colh");
     if (panel) panel.classList.toggle("collapsed", off.has("panel:backlog"));
@@ -111,6 +111,7 @@
     if (col) {
       toggleIn("cols", col.dataset.collapse);
       applyCols();
+      // Нажатая кнопка скрылась (display: none) — фокус на парную, иначе он падает на body.
       const h = col.closest(".colh");
       const next = h && h.querySelector(col.classList.contains("cc") ? ".vt" : ".cc");
       if (next) next.focus();

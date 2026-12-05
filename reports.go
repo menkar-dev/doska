@@ -176,8 +176,9 @@ func (s *Store) snapFlow(tx *sql.Tx) error {
 	return err
 }
 
-// Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню — сколько
-// задач (или SP) в каждой категории. project "" — все проекты, кроме архивных.
+// Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню —
+// сколько задач (или SP) в каждой категории. project "" — все проекты, кроме
+// архивных.
 func (s *Store) Flow(ctx context.Context, project string, days int, unit string) (*Flow, error) {
 	if days <= 0 {
 		days = 30

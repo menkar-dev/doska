@@ -25,7 +25,7 @@ type fieldDesc struct {
 	Col    *listCol    // столбец списка задач
 	Cmd    []cmdWord   // слова командного окна
 	Bulk   []bulkParam // параметры пакетной правки (POST /api/tasks/bulk)
-	Rest   []restField // приведение типов в теле REST (DOSKA-143)
+	Rest   []restField // приведение типов в теле REST
 	Pos    fieldPos
 	System bool
 	// Internal — служебный дескриптор: только приведение типов REST, наружу (/api/fields) не отдаётся.
@@ -306,7 +306,7 @@ const (
 )
 
 // coerceREST приводит значения тела запроса по реестру: число вместо строки и
-// наоборот, как присылают формы и curl.
+// наоборот, как присылают формы и curl. Возвращает parent, вынутый из тела (nil — не присылали).
 func coerceREST(raw map[string]json.RawMessage, mode restMode) *string {
 	var parent *string
 	for k, kind := range restFields {

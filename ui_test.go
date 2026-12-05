@@ -271,9 +271,10 @@ func (u *U) drag(taskID int64, col string) dragResult {
 	return r
 }
 
-// Перетаскивание по матрице переходов: подсвечены только разрешённые колонки, в
-// запрещённую карточка не падает и запроса нет; если процесс сменился под открытой
-// страницей, отказ сервера виден тостом, карточка остаётся где была.
+// Перетаскивание по матрице переходов: подсвечены только разрешённые
+// колонки, в запрещённую карточка не падает и запроса нет; если процесс
+// сменился под открытой страницей, отказ сервера виден тостом, карточка
+// остаётся где была.
 func TestBrowserStatusDragDrop(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Строгий", strictStatuses, strictTransitions)
@@ -1212,7 +1213,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 
 		u.open("/")
 		got = colColors()
-		for _, s := range wideStatuses { // DOSKA-31: общая доска — колонки по статусам, цвет статуса
+		for _, s := range wideStatuses { // общая доска — колонки по статусам, цвет статуса
 			if s.Category == "backlog" || s.Category == "cancelled" {
 				continue
 			}

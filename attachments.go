@@ -363,8 +363,9 @@ func projectWritableTask(tx *sql.Tx, taskID int64) error {
 	return projectWritable(tx, p)
 }
 
-// DeleteAttachment — по токену только своё и никогда не владельца (anyAuthor —
-// владелец в интерфейсе). Файл уходит, когда на него больше никто не ссылается.
+// DeleteAttachment — по токену только своё и никогда не владельца
+// (anyAuthor — владелец в интерфейсе). Файл уходит, когда на него больше
+// никто не ссылается.
 func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, anyAuthor bool) error {
 	author = authorOr(author)
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -420,7 +421,9 @@ func (f *Files) keep() time.Duration {
 	return k
 }
 
-// GCFiles удаляет файлы без строк старше keep() (от последнего изменения или удаления вложения).
+// GCFiles удаляет файлы без строк старше keep() (от последнего изменения или удаления
+// вложения): база, восстановленная из старого снимка, не сотрёт файлы моложе срока.
+// Недописанные загрузки (.upload-*) уходят через grace.
 func (s *Store) GCFiles(grace time.Duration) (int, error) {
 	if s.Files == nil {
 		return 0, nil

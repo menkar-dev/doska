@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// TestFieldsParityDump — сверка «до и после» DOSKA-93 на копии живой базы. Строки:
+// TestFieldsParityDump — сверка «до и после» переноса на копии живой базы. Строки:
 // запрос | число строк | хэш номеров | ошибка.
 func TestFieldsParityDump(t *testing.T) {
 	db, out := os.Getenv("FIELDS_PARITY_DB"), os.Getenv("FIELDS_PARITY_OUT")

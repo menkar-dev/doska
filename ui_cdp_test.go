@@ -216,9 +216,9 @@ func (c *cdpConn) loop() {
 	}
 }
 
-// call — команда CDP; session "" — сам браузер. Обработчики событий вызываются из
-// читающей горутины: из них call звать нельзя (взаимная блокировка), только из
-// отдельной горутины.
+// call — команда CDP; session "" — сам браузер. Обработчики событий
+// вызываются из читающей горутины: из них call звать нельзя (взаимная
+// блокировка), только из отдельной горутины.
 func (c *cdpConn) call(ctx context.Context, session, method string, params, out any) error {
 	c.mu.Lock()
 	if c.pending == nil {

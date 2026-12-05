@@ -130,7 +130,7 @@ func openFile(t testing.TB, _ string, archiveAfter time.Duration, _ ...string) (
 	return openMem(t, archiveAfter)
 }
 
-// pgURLs — адрес базы каждой открытой доски: шагу DOSKA-144 нужен путь миграции, а не голый SQL.
+// pgURLs — адрес базы каждой открытой доски: шагу нужен путь миграции, а не голый SQL.
 var pgURLs sync.Map
 
 // applyStandardStep прогоняет шаг №4 миграций Postgres на открытой базе: версия
