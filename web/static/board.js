@@ -60,7 +60,11 @@
     if (!b) return;
     const off = new Set(list("cols"));
     const heads = [...b.querySelectorAll(".colh")];
-    for (const h of heads) {
+    // Панель бэклога — та же шапка .colh под ключом «panel:backlog» в том же списке.
+    const panel = main.querySelector("[data-backlog-panel]");
+    const ph = panel && panel.querySelector(".colh");
+    if (panel) panel.classList.toggle("collapsed", off.has("panel:backlog"));
+    for (const h of ph ? [...heads, ph] : heads) {
       const c = off.has(h.dataset.col);
       h.classList.toggle("collapsed", c);
       const t = h.querySelector(".cc");
@@ -92,7 +96,14 @@
     applyLanes();
     syncBar();
   }
-  TB.hooks.push({ save() {}, restore() { apply(); } });
+  TB.hooks.push({
+    save() { const a = main.querySelector("[data-backlog-panel]"); return { aside: a ? a.scrollTop : 0 }; },
+    restore(k) {
+      apply();
+      const a = main.querySelector("[data-backlog-panel]");
+      if (a && k && k.aside) a.scrollTop = k.aside;
+    },
+  });
 
   // ---------- переключатели ----------
   function toggleIn(key, v) {
@@ -117,6 +128,8 @@
     if (ln) { toggleIn("lanes-off", laneKey(ln.dataset.laneToggle)); applyLanes(); return; }
     const add = e.target.closest("button[data-add-card]");
     if (add) { addCard(add); return; }
+    const bl = e.target.closest("button[data-backlog-add]");
+    if (bl) { backlogAdd(bl.dataset.backlogAdd, null, bl); return; }
   });
 
   // «+ Add card»: форма «+ New issue» раскрывается с родителем-эпиком (или
@@ -184,6 +197,71 @@
       if (cur) { e.preventDefault(); cur.checked = !cur.checked; syncBar(); }
     }
   });
+
+  // ---------- панель бэклога: строка → колонка ----------
+  // Строка на колонку кладёт задачу в спринт доски (Backlog → To Do одним
+  // шагом, правило сервера), а если колонка не To Do — переводит дальше
+  // обычным переходом. Отказ сервера показывается как есть.
+  let drag = null;
+  const sprintID = () => (wrap() || {}).dataset ? wrap().dataset.sprintId : "";
+  main.addEventListener("dragstart", (e) => {
+    const row = e.target.closest(".yt-bl-row");
+    if (!row) return;
+    drag = row;
+    for (const c of main.querySelectorAll(".col[data-drop-status]:not(.collapsed)")) c.classList.add("can-drop");
+  });
+  main.addEventListener("dragend", () => {
+    drag = null;
+    for (const c of main.querySelectorAll(".can-drop, .drop-col")) c.classList.remove("can-drop", "drop-col");
+  });
+  main.addEventListener("dragover", (e) => {
+    if (!drag) return;
+    const col = e.target.closest(".col[data-drop-status]");
+    if (!col || col.classList.contains("collapsed")) return;
+    e.preventDefault();
+    for (const x of main.querySelectorAll(".drop-col")) if (x !== col) x.classList.remove("drop-col");
+    col.classList.add("drop-col");
+  });
+  main.addEventListener("drop", (e) => {
+    if (!drag) return;
+    const col = e.target.closest(".col[data-drop-status]");
+    if (!col) return;
+    e.preventDefault();
+    const id = drag.dataset.id;
+    drag = null;
+    backlogAdd(id, col.dataset.dropStatus, null);
+  });
+  async function backlogAdd(id, status, el) {
+    const sid = sprintID();
+    const row = main.querySelector('.yt-bl-row[data-id="' + id + '"]');
+    const handle = row ? row.dataset.handle : "#" + id;
+    if (!sid) { TB.say(T("js.board.pick_sprint"), true); return; }
+    const name = wrap().dataset.sprintName;
+    try {
+      await TB.api("POST", "/api/sprints/" + sid + "/plan", { add: [Number(id)], author: TB.owner }).catch((e) => {
+        const f = e.data && e.data.failures;
+        if (f && f.length) e.message = handle + ": " + f.map((x) => x.error).join("; ");
+        throw e;
+      });
+    } catch (e) {
+      TB.say(e.message, true);
+      return;
+    }
+    if (status) {
+      const t = await TB.api("GET", "/api/tasks/" + id);
+      if (t.status !== status) {
+        try {
+          await TB.api("PATCH", "/api/tasks/" + id, { status, author: TB.owner });
+        } catch (e) {
+          await TB.refresh();
+          TB.say(T("js.board.cannot_col", handle, name, t.status_label, e.message), true);
+          return;
+        }
+      }
+    }
+    await TB.refresh();
+    TB.say(T("js.board.added", handle, name));
+  }
 
   apply();
 })();
