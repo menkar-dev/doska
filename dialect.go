@@ -41,6 +41,9 @@ type dialect interface {
 	// порядок текста иначе берётся из локали базы (en_US игнорирует дефис и регистр), и ответ расходился бы.
 	// Порядок кодовых точек у UTF-8 и побайтового совпадает.
 	byteOrder(expr string) string
+	// tickDone — условие «пункт id списка field отмечен» по tasks.custom. field и id — проверенные
+	// ключи (reChecklistID и ключ поля), их можно вставлять в текст запроса.
+	tickDone(field, id string) string
 }
 
 // Features — маленький явный шов для возможностей, которые у бэкендов разные не фрагментом, а целиком:
@@ -69,6 +72,9 @@ func (sqliteDialect) concatDistinct(expr string) string {
 func (sqliteDialect) pos(sub, str string) string   { return "instr(" + str + ", " + sub + ")" }
 func (sqliteDialect) noProject(p string) any       { return p }
 func (sqliteDialect) byteOrder(expr string) string { return expr }
+func (sqliteDialect) tickDone(field, id string) string {
+	return `json_extract(t.custom, '$.` + field + `."` + id + `".done') = 1`
+}
 
 type pgDialect struct{}
 
@@ -79,6 +85,9 @@ func (pgDialect) concatDistinct(expr string) string {
 }
 func (pgDialect) pos(sub, str string) string   { return "strpos(" + str + ", " + sub + ")" }
 func (pgDialect) byteOrder(expr string) string { return expr + ` COLLATE "C"` }
+func (pgDialect) tickDone(field, id string) string {
+	return `(t.custom -> '` + field + `' -> '` + id + `' ->> 'done') = 'true'`
+}
 func (pgDialect) noProject(p string) any {
 	if p == "" {
 		return nil

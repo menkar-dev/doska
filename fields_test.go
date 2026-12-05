@@ -12,7 +12,7 @@ import (
 // ошибок и в описание search_tasks.
 func TestFieldRegistryGeneratedLists(t *testing.T) {
 	if want := "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
-		"description, created, updated, resolved, due, key, parent, estimate, blocked"; jqlFieldNames != want {
+		"description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod"; jqlFieldNames != want {
 		t.Errorf("поля: %q", jqlFieldNames)
 	}
 	if want := "rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved"; jqlOrderNames != want {
@@ -34,10 +34,10 @@ func TestFieldRegistryGeneratedLists(t *testing.T) {
 	if got := strings.Join(words, " "); got != "state for assignee priority sprint version tag untag type estimate parent" {
 		t.Errorf("слова: %s", got)
 	}
-	if got := strings.Join(sug, " "); got != "project status category type label assignee priority sprint fixVersion parent blocked text title created updated resolved due estimate key description" {
+	if got := strings.Join(sug, " "); got != "project status category type label assignee priority sprint fixVersion parent blocked text title created updated resolved due estimate key description dor dod" {
 		t.Errorf("подсказки: %s", got)
 	}
-	if len(jqlFields) != 34 || len(jqlOrder) != 19 {
+	if len(jqlFields) != 36 || len(jqlOrder) != 19 {
 		t.Errorf("имён: фильтр %d, сортировка %d", len(jqlFields), len(jqlOrder))
 	}
 }
@@ -63,7 +63,7 @@ func TestFieldRegistryFakeDescriptor(t *testing.T) {
 	if !strings.Contains(q.Where, "t.points") || !strings.Contains(q.Order, "t.points") {
 		t.Errorf("SQL: where %q order %q", q.Where, q.Order)
 	}
-	if _, err := compileJQL(s.db, s.d, "nosuch = 1", time.Now()); err == nil || !strings.Contains(err.Error(), "blocked, zork") {
+	if _, err := compileJQL(s.db, s.d, "nosuch = 1", time.Now()); err == nil || !strings.Contains(err.Error(), "dod, zork") {
 		t.Errorf("перечень полей в ошибке: %v", err)
 	}
 	if r := sg(t, s, "zo|"); find(r, "zork") == nil {

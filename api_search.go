@@ -104,6 +104,7 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 		Author       string `json:"author"`
 		DryRun       bool   `json:"dry_run"`
 		CreateLabels bool   `json:"create_labels"`
+		AckWarnings  bool   `json:"ack_warnings"`
 	}
 	if err := readJSONMax(r, &req, 64<<10); err != nil {
 		writeErr(w, err)
@@ -113,7 +114,7 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, invalid("%d issues in the batch: at most %d at a time", len(req.IDs), bulkMax))
 		return
 	}
-	in := CommandInput{Command: req.Command, Comment: req.Comment, Author: req.Author, DryRun: req.DryRun, CreateLabels: req.CreateLabels}
+	in := CommandInput{Command: req.Command, Comment: req.Comment, Author: req.Author, DryRun: req.DryRun, CreateLabels: req.CreateLabels, AckWarnings: req.AckWarnings}
 	for _, v := range req.IDs {
 		id, err := a.store.ResolveAny(r.Context(), v)
 		if err != nil {
