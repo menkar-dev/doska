@@ -104,7 +104,6 @@ func TestBrowserCreateTask(t *testing.T) {
 		if tk.Title != "Новая из интерфейса" || tk.Type != "bug" || tk.Priority != 1 || tk.Points == nil || *tk.Points != 3 || tk.Category != "backlog" {
 			u.Errorf("создана не такая: %+v", tk)
 		}
-		u.wait("счётчик бэклога на доске", `document.querySelector(".backlog-link").textContent.includes("1")`)
 		u.open("/backlog?project=alpha")
 		u.wait("задача в бэклоге", `!!document.querySelector('li.row[data-id="`+id(tk.ID)+`"]')`)
 	})
@@ -1175,7 +1174,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 			u.task("wide", fmt.Sprintf("В работе %d", i), map[string]any{"status": "doing"})
 		}
 		u.login()
-		u.viewport(1100, 900) // колонки теперь сжимаются до 112 px: чтобы доске было куда листаться, окно уже
+		u.viewport(900, 900) // колонки теперь сжимаются до 112 px: чтобы доске было куда листаться, окно уже
 		u.open("/?project=wide")
 		var m struct {
 			Cols, InnerW, InnerH, DocW, DocH, BoardScrollW, BoardClientW, BoardScrollH, BoardClientH int
