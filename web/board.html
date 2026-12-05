@@ -126,6 +126,7 @@
       <div class="bot">
         {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="{{tr "meta.label" .Key}}">#{{.Name}}</span>{{end}}
         {{if and .Project (not ($.Query.Get "project"))}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="{{tr "brd.proj"}}">{{.ProjectName}}</a>{{end}}
+        {{template "cl-badges" .Task}}
         {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="{{tr "brd.due"}}">{{date .Due}}</span>{{end}}
         {{if .Points}}<span class="sp" title="{{tr "brd.sp_hint"}}">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "badge.no_estimate_hint"}}">{{tr "brd.no_est"}}</span>{{end}}
         {{if .Assignee}}{{ava .Assignee false}}{{end}}

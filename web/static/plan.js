@@ -83,7 +83,7 @@
     const t = ++dryToken;
     let res;
     try {
-      res = await TB.api("POST", "/api/sprints/" + sprintID() + "/plan", { add: ids, dry_run: true, author: TB.owner });
+      res = await TB.api("POST", "/api/sprints/" + sprintID() + "/plan", { add: ids, dry_run: true, ack_warnings: true, author: TB.owner });
     } catch (e) {
       if (t !== dryToken) return;
       // Сервер отказал бы: покажем причину сразу, до щелчка.
@@ -153,7 +153,7 @@
     const seen = {};
     prev.forEach((it) => { if (it.updated) seen[it.id] = it.updated; });
     const body = planBody(Object.assign(kind === "add" ? { add: ids } : { remove: ids }, Object.keys(seen).length ? { if_updated_at: seen } : {}));
-    const res = await TB.run(TB.api("POST", "/api/sprints/" + sid + "/plan", body).catch(planFail));
+    const res = await TB.run(TB.ack((x) => TB.api("POST", "/api/sprints/" + sid + "/plan", { ...body, ...x })).catch(planFail));
     if (!res) return;
     lastBox = null;
     const name = res.sprint.name;
