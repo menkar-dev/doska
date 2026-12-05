@@ -66,6 +66,7 @@ type idIn struct {
 
 type createIn struct {
 	Author        string   `json:"author" jsonschema:"your agent name"`
+	AckWarnings   bool     `json:"ack_warnings,omitempty" jsonschema:"with sprint: create anyway when the DoR checklist in mode warn has unmet required items (mode block refuses regardless)"`
 	Type          string   `json:"type,omitempty" jsonschema:"{types}; default task; with parent the default is task under an epic, otherwise subtask"`
 	FixVersion    string   `json:"fix_version,omitempty" jsonschema:"release: name or number of a project version (list_versions)"`
 	Sprint        string   `json:"sprint,omitempty" jsonschema:"sprint (shared by all projects): id, name, current (= active) or next (list_sprints); a task created in a sprint starts in To Do"`
@@ -550,7 +551,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		n := NewTask{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
-			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Start: in.StartDate, Author: in.Author, CreateLabels: in.CreateLabels}
+			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Start: in.StartDate, Author: in.Author, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings}
 		var err error
 		if n.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
 			return nil, nil, err

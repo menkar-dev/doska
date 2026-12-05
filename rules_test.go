@@ -588,3 +588,159 @@ func TestJQLChecklist(t *testing.T) {
 		t.Errorf("подсказки значений: %v", texts(r))
 	}
 }
+
+// Создание сразу в спринт — выход из Backlog: DoR проверяется как на переходе.
+func TestTransitionRulesCreateIntoSprint(t *testing.T) {
+	ctx := context.Background()
+	for _, mode := range []string{"block", "warn", "none", "off"} {
+		t.Run(mode, func(t *testing.T) {
+			st := ruleStore(t)
+			if _, err := st.CreateSprint(ctx, SprintInput{Name: ptr("S"), Author: "test"}); err != nil {
+				t.Fatal(err)
+			}
+			if mode != "off" {
+				setList(t, st, "alpha", fieldDoR, mode, true)
+			}
+			mk := func(sprint string, ack bool) (*Task, error) {
+				return st.Create(ctx, NewTask{Title: "T", Project: "alpha", Sprint: sprint, AckWarnings: ack, Author: "test"})
+			}
+			if tk, err := mk("", false); err != nil || tk.Status != "todo" { // в бэклог — без проверок
+				t.Fatalf("в бэклог: %v", err)
+			}
+			switch mode {
+			case "block":
+				for _, ack := range []bool{false, true} {
+					if _, err := mk("S", ack); !errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "Tests green") {
+						t.Fatalf("block ack=%v: %v", ack, err)
+					}
+				}
+			case "warn":
+				if _, err := mk("S", false); !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), "Tests green") {
+					t.Fatalf("warn: %v", err)
+				}
+				tk, err := mk("S", true)
+				if err != nil || tk.Status != "ready" || len(tk.Warnings) != 1 || !logHas(t, st, tk.ID, "Moved with unmet DoR: Tests green") {
+					t.Fatalf("warn с ack: %v %+v", err, tk)
+				}
+			default:
+				tk, err := mk("S", false)
+				if err != nil || tk.Status != "ready" || len(tk.Warnings) != 0 {
+					t.Fatalf("%s: %v %+v", mode, err, tk)
+				}
+			}
+			var n int
+			st.db.QueryRow(`SELECT COUNT(*) FROM tasks`).Scan(&n)
+			want := map[string]int{"block": 1, "warn": 2, "none": 2, "off": 2}[mode]
+			if n != want {
+				t.Fatalf("задач %d, ждали %d: отказ не должен оставлять задачу", n, want)
+			}
+		})
+	}
+	// REST и MCP принимают ack_warnings при создании.
+	_, srv := checklistBoard(t)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "warn", "items": dodItems}}, 200)
+	call(t, srv, "POST", "/api/sprints", map[string]any{"name": "S"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": "alpha", "sprint": "S"}, 409)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": "alpha", "sprint": "S", "ack_warnings": true}, 201)
+	txt, bad := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
+		"author": "claude-dev", "title": "T", "project": "alpha", "sprint": "S"}}))
+	if !bad || !strings.Contains(txt, "ack_warnings") {
+		t.Fatalf("mcp без ack: %v %s", bad, txt)
+	}
+	if txt, bad = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
+		"author": "claude-dev", "title": "T", "project": "alpha", "sprint": "S", "ack_warnings": true}})); bad {
+		t.Fatalf("mcp с ack: %s", txt)
+	}
+}
+
+// Пакет, где есть и мягкие, и жёсткие отказы, отвечает 400 со всеми причинами; одни мягкие — 409.
+func TestTransitionRulesMixedBatchStatus(t *testing.T) {
+	st := ruleStore(t)
+	ctx := context.Background()
+	hardT := ruleTask(t, st, "alpha", "in_progress", nil)
+	softT := ruleTask(t, st, "beta", "in_progress", nil)
+	setList(t, st, "alpha", fieldDoD, "block", true)
+	setList(t, st, "beta", fieldDoD, "warn", true)
+	_, err := st.BulkEdit(ctx, BulkInput{IDs: []int64{hardT.ID, softT.ID}, Status: "done", Author: "test"})
+	var be *BulkError
+	if !errors.As(err, &be) || len(be.Failures) != 2 || !errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) {
+		t.Fatalf("смешанный пакет: %v", err)
+	}
+	if _, err = st.BulkEdit(ctx, BulkInput{IDs: []int64{softT.ID}, Status: "done", Author: "test"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("только мягкие: %v", err)
+	}
+	// Повтор смешанного пакета с ack остаётся 400: жёсткий отказ не снимается.
+	if _, err = st.BulkEdit(ctx, BulkInput{IDs: []int64{hardT.ID, softT.ID}, Status: "done", AckWarnings: true, Author: "test"}); !errors.Is(err, ErrInvalid) || errors.Is(err, ErrConflict) {
+		t.Fatalf("повтор с ack: %v", err)
+	}
+}
+
+// Завершение спринта и смена процесса проекта — административные переносы: списки их не проверяют.
+func TestTransitionRulesAdminMovesBypass(t *testing.T) {
+	ctx := context.Background()
+	st := ruleStore(t)
+	sp, err := st.CreateSprint(ctx, SprintInput{Name: ptr("S"), Author: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := mkIn(t, st, "alpha", "S")
+	b := mkIn(t, st, "alpha", "S")
+	if _, err := st.StartSprint(ctx, sp.ID, SprintInput{Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	done := "done"
+	if _, err := st.Update(ctx, b, Patch{Status: &done, Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	setList(t, st, "alpha", fieldDoR, "block", true)
+	setList(t, st, "alpha", fieldDoD, "block", true)
+	res, err := st.CompleteSprint(ctx, sp.ID, CompleteInput{MoveTo: "new", Author: "test"})
+	if err != nil || len(res.Moved) != 1 || res.Moved[0].ID != a {
+		t.Fatalf("завершение с переносом: %v %+v", err, res)
+	}
+	// Смена процесса проекта: карточки уезжают в другую категорию без проверок.
+	s2, wf := flowStore(t)
+	setList(t, s2, "infra", fieldDoR, "block", true)
+	setList(t, s2, "infra", fieldDoD, "block", true)
+	x := mk(t, s2, "x", func(n *NewTask) { n.Project = "infra" })
+	y := mk(t, s2, "y", func(n *NewTask) { n.Project = "infra" })
+	setStatusUnchecked(t, s2, y, "in_progress")
+	if _, err := s2.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: wf.ID,
+		Mapping: map[string]string{"todo": "doing", "in_progress": "shipped"}, Author: "test"}); err != nil {
+		t.Fatalf("смена процесса: %v", err)
+	}
+	if got := status(t, s2, x); got != "doing" {
+		t.Fatalf("x: %s", got)
+	}
+	if got := status(t, s2, y); got != "shipped" {
+		t.Fatalf("y: %s", got)
+	}
+}
+
+func mkIn(t *testing.T, st *Store, project, sprint string) int64 {
+	t.Helper()
+	tk, err := st.Create(context.Background(), NewTask{Title: "T", Project: project, Sprint: sprint, Author: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tk.ID
+}
+
+func setStatusUnchecked(t *testing.T, st *Store, id int64, status string) {
+	t.Helper()
+	if _, err := st.db.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, status, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Возврат из cancelled в работу — не выход из Backlog: DoR на нём не срабатывает (rules.go).
+func TestTransitionRulesCancelledReopenSkipsDoR(t *testing.T) {
+	st := ruleStore(t)
+	setList(t, st, "alpha", fieldDoR, "block", true)
+	tk := ruleTask(t, st, "alpha", "todo", nil)
+	for _, to := range []string{"cancelled", "in_progress"} {
+		if _, err := st.Update(context.Background(), tk.ID, Patch{Status: &to, Author: "test"}); err != nil {
+			t.Fatalf("→ %s: %v", to, err)
+		}
+	}
+}
