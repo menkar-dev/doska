@@ -442,7 +442,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		return 0, err
 	}
 	if n.Status == "" {
-		n.Status = w.FirstOf("backlog").Key
+		n.Status = w.InitialStatus().Key
 	}
 	st := w.Status(n.Status)
 	if st == nil {
@@ -451,14 +451,8 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	// Новая задача — только в бэклог: иначе создание было бы переходом в
 	// обход процесса («сразу готово»). Дальше — обычными переходами.
 	if st.Category != "backlog" {
-		var ok []WStatus
-		for _, x := range w.Statuses {
-			if x.Category == "backlog" {
-				ok = append(ok, x)
-			}
-		}
 		return 0, invalid("a new issue is created in a backlog status (%s), but \"%s\" is in category \"%s\"; move it after creating",
-			statusNames(ok), st.Label, categoryLabel(st.Category))
+			statusNames(w.InitialStatuses()), st.Label, categoryLabel(st.Category))
 	}
 	prio, err := ParsePriority(n.Priority)
 	if err != nil {
