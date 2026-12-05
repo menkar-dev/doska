@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -23,10 +25,51 @@ type fieldDesc struct {
 	Values string     // источник значений для подсказок: status, project, label, assignee, sprint, version, type, category, epic, issue
 	Sort   []string   // имена в ORDER BY, строчными
 	Order  []jqlOrderTerm
-	Col    *listCol  // столбец списка задач
-	Cmd    []cmdWord // слова командного окна
+	Col    *listCol    // столбец списка задач
+	Cmd    []cmdWord   // слова командного окна
+	Bulk   []bulkParam // параметры пакетной правки (POST /api/tasks/bulk)
+	Rest   []restField // приведение типов в теле REST (DOSKA-143)
 	Pos    fieldPos
 	System bool
+	// Internal — служебный дескриптор: только приведение типов REST, наружу (/api/fields) не отдаётся.
+	Internal bool
+}
+
+// bulkParam — параметр пакетной правки: имя ключа в теле запроса, место в перечне и, если есть, поле панели
+// «Fields» над списком и бэклогом. Panel == nil — параметр есть в API, а панели у него нет.
+type bulkParam struct {
+	Name  string
+	Pos   int
+	Panel *bulkPanel
+}
+
+// bulkPanel — как параметр рисуется в панели пакетной правки. Тексты — ключи словаря интерфейса.
+type bulkPanel struct {
+	Select []string // непусто — выпадающий список с этими значениями; пусто — строка ввода
+	Size   int      // ширина строки ввода
+	List   string   // id datalist подсказок
+	Ph     string   // подпись (placeholder или первый пункт списка)
+	Aria   string   // aria-label
+	Hint   string   // title; пусто — без подсказки
+	What   string   // ключ скрипта: «что меняем» в подтверждении; пусто — список через запятую
+	Sign   string   // знак перед списком в подтверждении (для What == "")
+	Clear  bool     // «-» или «—» означает снять значение
+}
+
+// restKind — как приводится значение поля в теле REST.
+type restKind int
+
+const (
+	restString restKind = iota + 1 // число принимается как строка: priority, fix_version, sprint
+	restNumber                     // строка принимается как число: estimate, value, estimate_hours
+	restRef                        // номер или ключ задачи: parent
+	restHours                      // часы с запятой; пусто — снять (-1): remaining_hours
+)
+
+// restField — имя ключа тела REST и вид приведения.
+type restField struct {
+	Name string
+	Kind restKind
 }
 
 // fieldPos — место поля в каждом из упорядоченных списков; 0 — в список не входит.
@@ -52,6 +95,8 @@ var (
 	suggestFields []struct{ name, hint string }
 	listCols      []listCol
 	cmdWords      []cmdWord
+	bulkParams    []bulkParam         // параметры пакетной правки по порядку
+	restFields    map[string]restKind // имя ключа тела REST -> вид приведения
 )
 
 func init() {
@@ -76,31 +121,43 @@ func systemFields() []fieldDesc {
 		{Key: "category", Names: []string{"category", "statuscategory"}, Type: "enum", Class: fcEnumNoEmpty, Filter: jqlCategory, Hint: "State category", Values: "category",
 			Sort: []string{"category"}, Order: ordText("st.category"), Pos: fieldPos{Names: 3, Suggest: 3, Order: 8}},
 		{Key: "type", Names: []string{"type", "issuetype"}, Type: "enum", Class: fcEnumNoEmpty, Filter: jqlType, Hint: "Task, bug, story…", Values: "type",
-			Sort: []string{"type"}, Order: ordText("t.type"), Pos: fieldPos{Names: 4, Suggest: 4, Order: 10},
+			Sort: []string{"type"}, Order: ordText("t.type"), Bulk: []bulkParam{{Name: "type", Pos: 5}}, Pos: fieldPos{Names: 4, Suggest: 4, Order: 10},
 			Cmd: []cmdWord{{name: "type", field: "type", hint: "Task, Bug, Story, Epic, Subtask", pos: 9}}},
 		{Key: "label", Names: []string{"label", "labels", "tag"}, Type: "enum", Class: fcEnum, Filter: jqlLabel, Hint: "Label", Values: "label",
+			Bulk: []bulkParam{
+				{Name: "add_labels", Pos: 8, Panel: &bulkPanel{Size: 12, List: "bulk-labels", Ph: "bulk.add_labels", Aria: "bulk.add_labels_aria", Sign: "+"}},
+				{Name: "remove_labels", Pos: 9, Panel: &bulkPanel{Size: 12, List: "bulk-labels", Ph: "bulk.remove_labels", Aria: "bulk.remove_labels_aria", Sign: "\u2212"}},
+			},
 			Pos: fieldPos{Names: 5, Suggest: 5},
 			Cmd: []cmdWord{
 				{name: "tag", field: "add_labels", hint: "Add a label", free: true, pos: 7},
 				{name: "untag", field: "remove_labels", hint: "Remove a label", free: true, pos: 8},
 			}},
 		{Key: "assignee", Names: []string{"assignee"}, Type: "user", Class: fcEnum, Filter: jqlAssignee, Hint: "Person", Values: "assignee",
-			Sort: []string{"assignee"}, Order: ordText("t.assignee"), Pos: fieldPos{Names: 6, Suggest: 6, Order: 11, Col: 5},
-			Col: &listCol{Key: "assignee", Label: "Assignee", Order: "assignee", Hide: true},
+			Sort: []string{"assignee"}, Order: ordText("t.assignee"),
+			Bulk: []bulkParam{{Name: "assignee", Pos: 1, Panel: &bulkPanel{Size: 12, Ph: "bulk.assignee", Aria: "bulk.assignee_aria", Hint: "bulk.assignee_hint", What: "bf_assignee", Clear: true}}},
+			Pos:  fieldPos{Names: 6, Suggest: 6, Order: 11, Col: 5},
+			Col:  &listCol{Key: "assignee", Label: "Assignee", Order: "assignee", Hide: true},
 			Cmd: []cmdWord{
 				{name: "for", field: "assignee", hint: "Assign to me or a name", free: true, pos: 2},
 				{name: "assignee", field: "assignee", hint: "Assign to me, a name or none", free: true, pos: 3},
 			}},
 		{Key: "priority", Names: []string{"priority"}, Type: "enum", Class: fcPriority, Filter: jqlPriority, Hint: "P0 is highest",
-			Sort: []string{"priority"}, Order: ordNum("t.priority"), Pos: fieldPos{Names: 7, Suggest: 7, Order: 2, Col: 4},
+			Sort: []string{"priority"}, Order: ordNum("t.priority"),
+			Bulk: []bulkParam{{Name: "priority", Pos: 2, Panel: &bulkPanel{Select: []string{"P0", "P1", "P2", "P3"}, Ph: "bulk.priority", Aria: "bulk.priority_aria", What: "bf_priority"}}},
+			Rest: []restField{{"priority", restString}}, Pos: fieldPos{Names: 7, Suggest: 7, Order: 2, Col: 4},
 			Col: &listCol{Key: "priority", Label: "Priority", Order: "priority"},
 			Cmd: []cmdWord{{name: "priority", field: "priority", hint: "P0–P3 or Critical, High, Normal, Low", pos: 4}}},
 		{Key: "sprint", Names: []string{"sprint"}, Type: "enum", Class: fcEnum, Filter: jqlSprint, Hint: "Sprint", Values: "sprint",
-			Pos: fieldPos{Names: 8, Suggest: 8},
-			Cmd: []cmdWord{{name: "sprint", field: "sprint", hint: "current, next, backlog or a name", numeric: true, pos: 5}}},
+			Bulk: []bulkParam{{Name: "sprint", Pos: 3, Panel: &bulkPanel{Size: 14, Ph: "bulk.sprint", Aria: "bulk.sprint_aria", Hint: "bulk.sprint_hint", What: "bf_sprint"}}},
+			Rest: []restField{{"sprint", restString}},
+			Pos:  fieldPos{Names: 8, Suggest: 8},
+			Cmd:  []cmdWord{{name: "sprint", field: "sprint", hint: "current, next, backlog or a name", numeric: true, pos: 5}}},
 		{Key: "fixVersion", Names: []string{"fixversion", "version", "release"}, Type: "enum", Class: fcEnum, Filter: jqlFixVersion, Hint: "Release", Values: "version",
-			Pos: fieldPos{Names: 9, Suggest: 9},
-			Cmd: []cmdWord{{name: "version", field: "fix_version", hint: "Release name or none", numeric: true, pos: 6}}},
+			Bulk: []bulkParam{{Name: "fix_version", Pos: 4, Panel: &bulkPanel{Size: 10, Ph: "bulk.release", Aria: "bulk.release_aria", Hint: "bulk.release_hint", What: "bf_release"}}},
+			Rest: []restField{{"fix_version", restString}},
+			Pos:  fieldPos{Names: 9, Suggest: 9},
+			Cmd:  []cmdWord{{name: "version", field: "fix_version", hint: "Release name or none", numeric: true, pos: 6}}},
 		{Key: "text", Names: []string{"text"}, Type: "text", Class: fcText, Filter: jqlText("t.search"), Hint: "Title, description, comments",
 			Pos: fieldPos{Names: 10, Suggest: 12}},
 		{Key: "title", Names: []string{"title", "summary"}, Type: "text", Class: fcText, Filter: jqlText("ulower(t.title)"), Hint: "Title contains",
@@ -123,14 +180,20 @@ func systemFields() []fieldDesc {
 			Sort: []string{"key", "id"}, Order: ordNum("t.id"), Pos: fieldPos{Names: 17, Suggest: 19, Order: 5, Col: 1},
 			Col: &listCol{Key: "id", Label: "ID", Order: "key", Fixed: true}}, // j/k/x ходят по ссылкам ID
 		{Key: "parent", Names: []string{"parent"}, Type: "key", Class: fcEnum, Filter: jqlParent, Hint: "Epic or parent issue", Values: "epic",
+			Bulk: []bulkParam{{Name: "parent", Pos: 7}}, Rest: []restField{{"parent", restRef}},
 			Pos: fieldPos{Names: 18, Suggest: 10},
 			Cmd: []cmdWord{{name: "parent", field: "parent", hint: "Parent task key", free: true, pos: 11}}},
 		{Key: "estimate", Names: []string{"estimate", "points", "storypoints"}, Type: "number", Class: fcNumber, Filter: jqlPoints, Hint: "Story points",
-			Sort: []string{"estimate", "points"}, Order: ordNullsLast("t.points"), Pos: fieldPos{Names: 19, Suggest: 18, Order: 9, Col: 6},
+			Sort: []string{"estimate", "points"}, Order: ordNullsLast("t.points"),
+			Bulk: []bulkParam{{Name: "estimate", Pos: 6}}, Rest: []restField{{"estimate", restNumber}}, Pos: fieldPos{Names: 19, Suggest: 18, Order: 9, Col: 6},
 			Col: &listCol{Key: "sp", Label: "SP", Order: "estimate", Num: true, Hide: true},
 			Cmd: []cmdWord{{name: "estimate", field: "estimate", hint: "Story points: 1, 2, 3, 5, 8, 13", pos: 10}}},
 		{Key: "blocked", Names: []string{"blocked"}, Type: "bool", Class: fcBool, Filter: jqlBlocked, Hint: "Has open blockers",
 			Pos: fieldPos{Names: 20, Suggest: 11}},
+		// Только приведение типов REST: поля задачи, которых нет ни в JQL, ни в списках.
+		{Key: "value", Type: "number", Internal: true, Rest: []restField{{"value", restNumber}}},
+		{Key: "estimate_hours", Type: "number", Internal: true, Rest: []restField{{"estimate_hours", restNumber}}},
+		{Key: "remaining_hours", Type: "number", Internal: true, Rest: []restField{{"remaining_hours", restHours}}},
 		// Только сортировка: порядок ранга доски.
 		{Key: "rank", Type: "number", Sort: []string{"rank"}, Order: ordNum("t.rank"), Pos: fieldPos{Order: 1}},
 	}
@@ -150,6 +213,8 @@ func rebuildFieldTables() {
 	suggestFields = nil
 	listCols = nil
 	cmdWords = nil
+	bulkParams = nil
+	restFields = map[string]restKind{}
 	for i := range fieldRegistry {
 		f := &fieldRegistry[i]
 		for _, n := range f.Names {
@@ -195,6 +260,126 @@ func rebuildFieldTables() {
 	}
 	sort.SliceStable(cw, func(a, b int) bool { return cw[a].pos < cw[b].pos })
 	cmdWords = cw
+	for i := range fieldRegistry {
+		bulkParams = append(bulkParams, fieldRegistry[i].Bulk...)
+		for _, r := range fieldRegistry[i].Rest {
+			restFields[r.Name] = r.Kind
+		}
+	}
+	sort.SliceStable(bulkParams, func(a, b int) bool { return bulkParams[a].Pos < bulkParams[b].Pos })
+}
+
+// bulkNothingMsg — текст отказа пакетной правки, когда не задано ни одного изменения. Перечень параметров — из реестра.
+func bulkNothingMsg() string {
+	names := []string{"status/category"}
+	for _, b := range bulkParams {
+		names = append(names, b.Name)
+	}
+	n := len(names)
+	return "nothing to change: specify " + strings.Join(names[:n-1], ", ") + " or " + names[n-1]
+}
+
+// bulkPanelField — поле панели пакетной правки для шаблона.
+type bulkPanelField struct {
+	Name string
+	bulkPanel
+}
+
+// bulkPanelFields — поля панели «Fields» в порядке параметров; параметры без панели пропускаются.
+func bulkPanelFields() []bulkPanelField {
+	var out []bulkPanelField
+	for _, b := range bulkParams {
+		if b.Panel != nil {
+			out = append(out, bulkPanelField{Name: b.Name, bulkPanel: *b.Panel})
+		}
+	}
+	return out
+}
+
+// restMode — чем приведение для создания задачи отличается от приведения для PATCH.
+type restMode int
+
+const (
+	restCreate restMode = iota // POST /api/tasks: пустое число — поле не задано, «#» в начале срезается
+	restPatch                  // PATCH /api/tasks/{id}: пустое число — 0 (снять), parent разбирается отдельно
+)
+
+// coerceREST приводит значения тела запроса по реестру: число вместо строки и наоборот, как присылают формы
+// и curl. Возвращает parent, вынутый из тела, — ссылкой (create: ключ TSK-12 для разрешения позже;
+// patch: номер или ключ, "" — снять); nil — parent не присылали.
+func coerceREST(raw map[string]json.RawMessage, mode restMode) *string {
+	var parent *string
+	for k, kind := range restFields {
+		v, ok := raw[k]
+		if !ok {
+			continue
+		}
+		switch kind {
+		case restString:
+			if len(v) > 0 && v[0] != '"' && string(v) != "null" {
+				raw[k] = json.RawMessage(strconv.Quote(string(v)))
+			}
+		case restNumber:
+			if len(v) > 1 && v[0] == '"' {
+				var str string
+				json.Unmarshal(v, &str)
+				if mode == restCreate {
+					str = strings.TrimPrefix(strings.TrimSpace(str), "#")
+					if str == "" {
+						delete(raw, k)
+						continue
+					}
+				} else if strings.TrimSpace(str) == "" {
+					str = "0"
+				}
+				raw[k] = json.RawMessage(strings.TrimSpace(str))
+			}
+		case restHours:
+			if mode == restPatch && len(v) > 1 && v[0] == '"' {
+				var str string
+				json.Unmarshal(v, &str)
+				if str = strings.TrimSpace(strings.ReplaceAll(str, ",", ".")); str == "" {
+					str = "-1" // снять явный остаток
+				}
+				raw[k] = json.RawMessage(str)
+			}
+		case restRef:
+			if mode == restCreate {
+				if len(v) > 1 && v[0] == '"' {
+					var str string
+					json.Unmarshal(v, &str)
+					str = strings.TrimPrefix(strings.TrimSpace(str), "#")
+					if str == "" {
+						delete(raw, k)
+						continue
+					}
+					if _, err := strconv.ParseInt(str, 10, 64); err != nil {
+						parent = &str
+						delete(raw, k)
+						continue
+					}
+					raw[k] = json.RawMessage(str)
+				}
+				continue
+			}
+			// patch: номер или ключ родителя; 0, "", "none" или null — снять.
+			var str string
+			switch {
+			case string(v) == "null":
+			case len(v) > 0 && v[0] == '"':
+				json.Unmarshal(v, &str)
+			default:
+				str = string(v)
+			}
+			str = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(str), "#"))
+			if str == "0" || strings.EqualFold(str, "none") {
+				str = ""
+			}
+			parent = &str
+			delete(raw, k)
+		}
+	}
+	return parent
 }
 
 // classOf — класс операторов поля по любому его имени в JQL; для незнакомого — fcUnknown.
@@ -249,6 +434,9 @@ func registryJSON() []apiField {
 	out := make([]apiField, 0, len(fieldRegistry))
 	for i := range fieldRegistry {
 		f := &fieldRegistry[i]
+		if f.Internal {
+			continue
+		}
 		af := apiField{JQL: f.Key, Names: f.Names, Type: f.Type, System: f.System, Filter: f.Filter != nil,
 			Sort: f.Sort, Values: f.Values, Hint: f.Hint}
 		if af.Names == nil {
