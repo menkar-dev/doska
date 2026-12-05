@@ -21,7 +21,7 @@ func TestBrowserKeysHelpListsAll(t *testing.T) {
 		u.wait("справка", `!!document.querySelector("#keys-help")`)
 		h := u.text("#keys-help")
 		for _, want := range []string{
-			"Ctrl+Alt+J", "Ctrl+Alt+K", "Ctrl+Z", "Ctrl+M", "Ctrl+Enter", "Ctrl+Space",
+			"Ctrl+Alt+J", "Ctrl+Alt+K", "Ctrl+Z", "Ctrl+M", "Ctrl+Shift+Backspace", "Ctrl+Enter", "Ctrl+Space",
 			"Shift+X", "Delete", "Esc", "Command window", "JQL query field", "Go to",
 		} {
 			if !strings.Contains(h, want) {
