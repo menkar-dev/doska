@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// DOSKA-152: секция бэклога сворачивается треугольником, состояние помнится и
-// не пересекается с состоянием колонок.
-func TestBrowserBoardBacklogCollapseDOSKA152(t *testing.T) {
+// DOSKA-152: панель бэклога сворачивается кнопкой ‹ шапки, как колонка статуса:
+// во всех режимах дорожек и в тёмной теме, состояние помнится, колонки и дорожки не задеты.
+func TestBrowserBacklogCollapseLikeColumnDOSKA152(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Свёртка", laneStatuses, nil)
 		u.projectWithWorkflow("fold", "Fold", wf)
@@ -19,70 +19,88 @@ func TestBrowserBoardBacklogCollapseDOSKA152(t *testing.T) {
 		epic := u.task("fold", "Epic", map[string]any{"type": "epic"})
 		u.task("fold", "In epic", map[string]any{"parent": epic.ID, "status": "ready"})
 		u.login()
+		u.dark(true)
 		u.viewport(1440, 900)
-		u.open("/?project=fold&sprint=")
-		u.wait("доска", u.inCol(a.ID, "ready"))
-		u.nav(func() { u.click(`.yt-seg a[data-lanes="epic"]`) })
 
 		const panel = `[data-backlog-panel]`
-		const tw = panel + ` [data-lane-toggle="panel:backlog"]`
-		shown := `document.querySelector('` + panel + ` [data-backlog-list]').offsetParent !== null`
-		if v := u.jsStr(`document.querySelector('` + tw + `').getAttribute("aria-expanded")`); v != "true" {
-			u.Errorf("развёрнутая секция: aria-expanded=%q", v)
+		const cc = panel + ` .cc[data-collapse="panel:backlog"]`
+		const vt = panel + ` .vt[data-collapse="panel:backlog"]`
+		isOff := `document.querySelector('` + panel + `').classList.contains("collapsed")`
+		visible := func(sel string) string {
+			return `(function(){var e=document.querySelector('` + sel + `');if(!e)return false;var r=e.getBoundingClientRect();return r.width>0&&r.height>0})()`
 		}
-
-		u.clickJS(tw)
-		u.wait("бэклог свёрнут", `!(`+shown+`)`)
-		for _, sel := range []string{panel + " h2 .bl-t", panel + " h2 span"} {
-			if !u.jsBool(`(function(){var r=document.querySelector('` + sel + `').getBoundingClientRect();return r.width>0&&r.height>0})()`) {
-				u.Errorf("%s не виден в свёрнутой секции", sel)
+		shot := func(name string) {
+			if d := os.Getenv("DOSKA152_SHOTS"); d != "" {
+				u.shot(d+"/"+name+".png", 1440)
 			}
 		}
-		if h := u.text(panel + " h2 span"); h != "2 issues · 3 SP" {
-			u.Errorf("счётчик свёрнутой секции: %q", h)
-		}
-		if w := u.jsInt(`Math.round(document.querySelector('` + panel + `').getBoundingClientRect().width)`); w > 40 {
-			u.Errorf("свёрнутый бэклог шириной %d, ждали ≤ 40", w)
-		}
-		if w := u.jsInt(`Math.round(document.querySelector(".board").getBoundingClientRect().width)`); w < 1000 {
-			u.Errorf("спринт не занял освободившееся место: %d", w)
-		}
-		if p := os.Getenv("DOSKA152_SHOT"); p != "" {
-			u.shot(p, 1440)
-		}
-		if n := u.count(".yt-lane.collapsed"); n != 0 {
-			u.Errorf("свёртка бэклога задела дорожки: %d", n)
-		}
-		if v := u.jsStr(`document.querySelector('` + tw + `').getAttribute("aria-expanded")`); v != "false" {
-			u.Errorf("свёрнутая секция: aria-expanded=%q", v)
-		}
-		if n := u.count(".colh.collapsed"); n != 0 {
-			u.Errorf("свёртка бэклога задела колонки: %d", n)
+
+		for _, mode := range []string{"none", "epic", "assignee"} {
+			u.open("/?project=fold&sprint=&lanes=" + mode)
+			u.wait(mode+": доска", u.inCol(a.ID, "ready"))
+			u.js(`localStorage.removeItem("tb.board.cols")`, nil)
+			u.open("/?project=fold&sprint=&lanes=" + mode)
+			u.wait(mode+": доска", u.inCol(a.ID, "ready"))
+
+			if !u.jsBool(visible(cc)) || u.jsBool(visible(vt)) {
+				u.Fatalf("%s: в развёрнутой панели должна быть видна только ‹", mode)
+			}
+			if mode == "none" {
+				shot("expanded")
+			}
+			u.clickJS(cc)
+			u.wait(mode+": свёрнут", isOff)
+			u.wait(mode+": ‹ скрыта, подпись видна", `!(`+visible(cc)+`) && `+visible(vt))
+			if v := u.jsStr(`document.querySelector('` + vt + `').textContent`); v != "Backlog · 2" {
+				u.Errorf("%s: подпись свёрнутой панели %q", mode, v)
+			}
+			if w := u.jsInt(`Math.round(document.querySelector('` + panel + `').getBoundingClientRect().width)`); w > 40 {
+				u.Errorf("%s: свёрнутый бэклог шириной %d, ждали ≤ 40", mode, w)
+			}
+			if w := u.jsInt(`Math.round(document.querySelector(".board").getBoundingClientRect().width)`); w < 1000 {
+				u.Errorf("%s: спринт не занял место: %d", mode, w)
+			}
+			if mode == "none" {
+				shot("collapsed")
+			}
+			if n := u.count(".colh.collapsed:not([data-col='panel:backlog'])"); n != 0 {
+				u.Errorf("%s: свёртка бэклога задела колонки: %d", mode, n)
+			}
+
+			u.open("/?project=fold&sprint=&lanes=" + mode)
+			u.wait(mode+": после перезагрузки свёрнут", isOff)
+			if v := u.jsStr(`document.querySelector('` + vt + `').getAttribute("aria-expanded")`); v != "false" {
+				u.Errorf("%s: aria-expanded подписи после перезагрузки %q", mode, v)
+			}
+
+			u.clickJS(vt)
+			u.wait(mode+": развёрнут", `!(`+isOff+`)`)
+			if !u.jsBool(visible(cc)) {
+				u.Errorf("%s: ‹ не вернулась", mode)
+			}
 		}
 
-		u.open("/?project=fold&sprint=")
-		u.wait("после перезагрузки свёрнут", `document.querySelector('`+panel+`').classList.contains("collapsed")`)
-
-		// Колонка не трогает бэклог.
-		u.clickJS(`.colh .cc`)
-		u.wait("колонка свёрнута", `document.querySelector(".colh.collapsed") !== null`)
-		if !u.jsBool(`document.querySelector('` + panel + `').classList.contains("collapsed")`) {
-			u.Errorf("свёртка колонки развернула бэклог")
+		// Колонка и бэклог независимы в обе стороны.
+		u.open("/?project=fold&sprint=&lanes=epic")
+		u.wait("доска", u.inCol(a.ID, "ready"))
+		u.clickJS(`.board .colh[data-col="ready"] .cc`)
+		u.wait("колонка свёрнута", `document.querySelector('.board .colh[data-col="ready"]').classList.contains("collapsed")`)
+		if u.jsBool(isOff) {
+			u.Errorf("свёртка колонки свернула бэклог")
+		}
+		u.clickJS(cc)
+		u.wait("бэклог свёрнут", isOff)
+		u.clickJS(vt)
+		u.wait("бэклог развёрнут", `!(`+isOff+`)`)
+		if !u.jsBool(`document.querySelector('.board .colh[data-col="ready"]').classList.contains("collapsed")`) {
+			u.Errorf("разворот бэклога развернул колонку")
 		}
 
-		// Дорожка не трогает бэклог (общий список lanes-off).
+		// Дорожка не задевает бэклог.
 		u.clickJS(fmt.Sprintf(`[data-lane-toggle="e%d"]`, epic.ID))
 		u.wait("дорожка свёрнута", `document.querySelector(".yt-lane.collapsed") !== null`)
-		if !u.jsBool(`document.querySelector('` + panel + `').classList.contains("collapsed")`) {
-			u.Errorf("свёртка дорожки развернула бэклог")
-		}
-		u.clickJS(tw)
-		u.wait("бэклог развёрнут", shown)
-		if u.count(".yt-lane.collapsed") != 1 {
-			u.Errorf("разворот бэклога задел дорожки")
-		}
-		if u.count(".colh.collapsed") != 1 {
-			u.Errorf("разворот бэклога задел колонки")
+		if u.jsBool(isOff) {
+			u.Errorf("свёртка дорожки свернула бэклог")
 		}
 	})
 }
