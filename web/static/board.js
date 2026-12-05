@@ -61,7 +61,11 @@
     if (!b) return;
     const off = new Set(list("cols"));
     const heads = [...b.querySelectorAll(".colh")];
-    for (const h of heads) {
+    // Панель бэклога — та же шапка .colh под ключом «panel:backlog» в том же списке.
+    const panel = main.querySelector("[data-backlog-panel]");
+    const ph = panel && panel.querySelector(".colh");
+    if (panel) panel.classList.toggle("collapsed", off.has("panel:backlog"));
+    for (const h of ph ? [...heads, ph] : heads) {
       const c = off.has(h.dataset.col);
       h.classList.toggle("collapsed", c);
       const t = h.querySelector(".cc");
@@ -75,8 +79,7 @@
   }
   // Ключ свёрнутой дорожки — «режим:ключ»: «Uncategorized» эпиков и «Unassigned» — разные.
   // cols хранится по ключу статуса для всех проектов сразу и не чистится — это нарочно.
-  // Секция бэклога живёт в том же списке под ключом «panel:backlog» — без префикса режима.
-  const laneKey = (k) => (k.startsWith("panel:") ? k : ((board() || {}).dataset || {}).lanes + ":" + k);
+  const laneKey = (k) => ((board() || {}).dataset || {}).lanes + ":" + k;
   function applyLanes() {
     const off = new Set(list("lanes-off"));
     for (const l of main.querySelectorAll(".yt-lane")) {
@@ -84,12 +87,6 @@
       l.classList.toggle("collapsed", c);
       const t = l.querySelector("[data-lane-toggle]");
       if (t) t.setAttribute("aria-expanded", c ? "false" : "true");
-    }
-    const bl = main.querySelector("[data-backlog-panel]");
-    if (bl) {
-      const c = off.has("panel:backlog");
-      bl.classList.toggle("collapsed", c);
-      bl.querySelector("[data-lane-toggle]").setAttribute("aria-expanded", c ? "false" : "true");
     }
     for (const c of main.querySelectorAll(".col[data-lane]")) c.classList.toggle("lane-off", c.dataset.lane !== "" && off.has(laneKey(c.dataset.lane)));
   }
