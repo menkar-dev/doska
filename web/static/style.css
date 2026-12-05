@@ -333,7 +333,10 @@ form.filters.yt-bform { display: contents; }
 .yt-backlog h2 .tw { margin-right: 2px; font-size: inherit; }
 .yt-backlog h2 span:last-child { margin-left: auto; }
 .yt-backlog.collapsed > :not(h2) { display: none; }
-.yt-backlog.collapsed h2 { margin-bottom: 2px; }
+.yt-backlog h2 .bl-t { font-weight: 700; }
+.yt-backlog.collapsed { padding: 6px 0; }
+.yt-backlog.collapsed h2 { margin: 0; flex-direction: column; align-items: center; justify-content: flex-start; }
+.yt-backlog.collapsed h2 .bl-t, .yt-backlog.collapsed h2 span:last-child { writing-mode: vertical-rl; white-space: nowrap; margin-left: 0; }
 .yt-backlog h2 span { color: var(--muted); font-weight: 500; font-size: var(--fs-xs); }
 .yt-backlog .yt-query { min-height: 28px; font-size: 12px; margin-bottom: 6px; padding: 2px 8px; }
 .yt-bl-err { margin: 0 4px 6px; color: var(--bad); font-size: var(--fs-xs); }
@@ -440,6 +443,10 @@ form.filters.yt-bform { display: contents; }
 }
 @media (max-width: 1100px) and (min-width: 641px) {
   .yt-wrap { grid-template-columns: 220px minmax(0, 1fr); }
+}
+
+@media (min-width: 641px) {
+  .yt-wrap:not(.nobacklog):has(> .yt-backlog.collapsed) { grid-template-columns: 40px minmax(0, 1fr); }
 }
 
 /* ---------- бэклог и поиск: строки ---------- */
