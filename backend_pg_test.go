@@ -88,6 +88,16 @@ func TestMain(m *testing.M) {
 // openMem открывает свежую пустую доску: новую базу Postgres из шаблона.
 func openMem(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 	t.Helper()
+	s, err := openMemSeeded(t, archiveAfter)
+	if err == nil {
+		freeStandardWorkflow(t, s)
+	}
+	return s, err
+}
+
+// openMemSeeded — то же, но «Standard» остаётся таким, каким его оставили миграции (с переходами).
+func openMemSeeded(t testing.TB, archiveAfter time.Duration) (*Store, error) {
+	t.Helper()
 	raw := pgAdminURL(t)
 	tpl, admin, err := pgTemplate(raw)
 	if err != nil {
@@ -102,6 +112,7 @@ func openMem(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 		admin.Exec(`DROP DATABASE ` + name + ` WITH (FORCE)`)
 		return nil, err
 	}
+	pgURLs.Store(st, pgDBURL(raw, name))
 	t.Cleanup(func() {
 		st.Close()
 		admin.Exec(`DROP DATABASE ` + name + ` WITH (FORCE)`)
@@ -121,4 +132,23 @@ func skipPG(t testing.TB, reason string) {
 func openFile(t testing.TB, _ string, archiveAfter time.Duration, _ ...string) (*Store, error) {
 	t.Helper()
 	return openMem(t, archiveAfter)
+}
+
+// pgURLs — адрес базы каждой открытой доски: шагу DOSKA-144 нужен путь миграции, а не голый SQL.
+var pgURLs sync.Map
+
+// applyStandardStep прогоняет шаг №4 миграций Postgres (DOSKA-144) на открытой базе: версия схемы
+// отматывается на шаг назад, и migratePG накатывает его заново — как на живой базе.
+func applyStandardStep(t testing.TB, s *Store) {
+	t.Helper()
+	u, ok := pgURLs.Load(s)
+	if !ok {
+		t.Fatal("доска открыта не через openMem")
+	}
+	if _, err := s.db.Exec(`DELETE FROM schema_version WHERE version >= 4`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migratePG(context.Background(), u.(string)); err != nil {
+		t.Fatal(err)
+	}
 }

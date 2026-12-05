@@ -301,7 +301,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	}
 	setStatus(t, s, y, "cancelled") // отменённый блокер — тоже не блокер
 	log2 := logText(t, s, b)
-	if !strings.Contains(log2, "Unblocked: #2 блокер y is Cancelled") {
+	if !strings.Contains(log2, "Unblocked: #2 блокер y is Won't Do") {
 		t.Fatalf("после последнего блокера журнал:\n%s", log2)
 	}
 	got, _ := s.Get(ctx, b)
@@ -456,5 +456,22 @@ func TestListFiltersAndArchive(t *testing.T) {
 	}
 	if _, err := s.List(ctx, Filter{Sort: "nonsense"}); !errors.Is(err, ErrInvalid) {
 		t.Fatal("неизвестная сортировка должна быть 400")
+	}
+}
+
+// freeStandardWorkflow — фикстура: «Standard» без переходов; тесты графа берут openMemSeeded.
+func freeStandardWorkflow(t testing.TB, s *Store) {
+	t.Helper()
+	if _, err := s.db.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = 1`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// legacyStandardWorkflow — «Standard» как до DOSKA-144 (без ready/review/qa и переходов).
+func legacyStandardWorkflow(t testing.TB, s *Store) {
+	t.Helper()
+	freeStandardWorkflow(t, s)
+	if _, err := s.db.Exec(`DELETE FROM workflow_statuses WHERE workflow_id = 1 AND key IN ('ready', 'review', 'qa')`); err != nil {
+		t.Fatal(err)
 	}
 }

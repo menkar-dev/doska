@@ -22,7 +22,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5/stdlib"
 )
 
 // pgFreshDB создаёт пустую базу в сервере из PG_TEST_URL и отдаёт соединение с ней.
@@ -143,7 +143,7 @@ func TestPgSchemaIdempotent(t *testing.T) {
 	// Живая база: процесс переименован, статус удалён, №1 заменён другим, последний процесс удалён.
 	// Повторный прогон ничего не воскрешает, не падает и не двигает последовательность назад.
 	for _, q := range []string{
-		`INSERT INTO workflows(id,name,is_default,created_at,updated_at) VALUES (5,'Standard',false,now(),now())`,
+		`INSERT INTO workflows(id,name,is_default,created_at,updated_at) VALUES (5,'Основной',false,now(),now())`,
 		`INSERT INTO workflow_statuses(workflow_id,key,label,category,pos) VALUES (5,'ready','Ready','active',0)`,
 		`UPDATE workflows SET is_default=false WHERE id=1`,
 		`UPDATE workflows SET is_default=true WHERE id=5`,
@@ -275,9 +275,35 @@ func pgNormDefault(v string, isBool bool) string {
 	return v
 }
 
+// pgApplyStandardStep прогоняет шаг №4 (standardWorkflowPG) на базе, куда накатана только schema_pg.sql.
+func pgApplyStandardStep(t *testing.T, db *sql.DB) {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	err = conn.Raw(func(dc any) error {
+		tx, err := dc.(*stdlib.Conn).Conn().Begin(ctx)
+		if err != nil {
+			return err
+		}
+		if err := standardWorkflowPG(ctx, tx); err != nil {
+			tx.Rollback(ctx)
+			return err
+		}
+		return tx.Commit(ctx)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
+	pgApplyStandardStep(t, pg) // шаг №4 миграций (DOSKA-144): та же форма «Standard», что у SQLite №26
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)

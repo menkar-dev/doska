@@ -23,6 +23,7 @@ func TestFieldsParityDump(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	freeStandardWorkflow(t, s)
 	defer s.Close()
 	ctx := context.Background()
 

@@ -14,6 +14,7 @@ import (
 // закрытый блокер маркер гасит, переоткрытый возвращает; статус не меняется.
 func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 	uiTest(t, func(u *U) {
+		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
 		u.project("mk", "Marker")
 		sp := u.sprint("", "Sprint M", nil)
 		u.startSprint(sp.ID)

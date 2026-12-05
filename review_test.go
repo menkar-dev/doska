@@ -25,6 +25,7 @@ func TestParallelWriters(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
+	freeStandardWorkflow(t, s)
 	ctx := context.Background()
 	root := mk(t, s, "корень")
 	const workers, each = 8, 15

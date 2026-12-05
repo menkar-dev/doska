@@ -157,8 +157,8 @@ func TestSuggestStatusValues(t *testing.T) {
 	if len(r.Items) < 2 || r.Items[0].Text != "In Progress" {
 		t.Errorf("префикс «in»: %v", texts(r))
 	}
-	// Вхождение идёт после начала слова: «Waiting for owner» содержит «in», но стоит после «In Progress».
-	if it := find(r, "Waiting for owner"); it == nil || r.Items[0].Text != "In Progress" {
+	// Вхождение идёт после начала слова: «Waiting for Owner» содержит «in», но стоит после «In Progress».
+	if it := find(r, "Waiting for Owner"); it == nil || r.Items[0].Text != "In Progress" {
 		t.Errorf("вхождение после префикса: %v", texts(r))
 	}
 	// Нет совпадений — пусто, ярлык «category = active» тоже не навязывается.
