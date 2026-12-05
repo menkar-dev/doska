@@ -330,6 +330,10 @@ form.filters.yt-bform { display: contents; }
 .yt-wrap.nobacklog > .yt-backlog { display: none; }
 .yt-backlog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; min-width: 0; }
 .yt-backlog h2 { font-size: var(--fs-m); margin: 2px 4px 8px; display: flex; justify-content: space-between; gap: 6px; }
+.yt-backlog h2 .tw { margin-right: 2px; font-size: inherit; }
+.yt-backlog h2 span:last-child { margin-left: auto; }
+.yt-backlog.collapsed > :not(h2) { display: none; }
+.yt-backlog.collapsed h2 { margin-bottom: 2px; }
 .yt-backlog h2 span { color: var(--muted); font-weight: 500; font-size: var(--fs-xs); }
 .yt-backlog .yt-query { min-height: 28px; font-size: 12px; margin-bottom: 6px; padding: 2px 8px; }
 .yt-bl-err { margin: 0 4px 6px; color: var(--bad); font-size: var(--fs-xs); }
@@ -380,8 +384,8 @@ form.filters.yt-bform { display: contents; }
   grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 8px 4px 6px; margin-top: 6px; border-top: 1px solid var(--line);
   font-size: var(--fs-s); position: sticky; left: 0; z-index: 1; background: var(--bg); width: calc(100cqw - 24px); justify-self: start; box-sizing: border-box;
 }
-.yt-lane .tw { color: var(--muted); width: 18px; background: none; border: 0; padding: 0; min-height: 0; cursor: pointer; box-shadow: none; }
-.yt-lane.collapsed .tw { transform: rotate(-90deg); }
+.yt-lane .tw, .yt-backlog .tw { color: var(--muted); width: 18px; background: none; border: 0; padding: 0; min-height: 0; cursor: pointer; box-shadow: none; }
+.yt-lane.collapsed .tw, .yt-backlog.collapsed .tw { transform: rotate(-90deg); }
 .yt-lane .ti { margin: 0; }
 .yt-lane b { font-size: var(--fs-m); }
 .yt-lane .meta-l { color: var(--muted); font-size: var(--fs-xs); }
@@ -1212,7 +1216,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .card .csel { opacity: 1; }
 }
 @media (pointer: coarse) {
-  .colh .cc, .colh .vt, .yt-lane .tw { min-width: 28px; min-height: 28px; }
+  .colh .cc, .colh .vt, .yt-lane .tw, .yt-backlog .tw { min-width: 28px; min-height: 28px; }
   .card-head .csel { width: 24px; height: 24px; }
 }
 
