@@ -58,7 +58,7 @@
 {{end}}
 
 {{/* Значки DoR n/m и DoD n/m: только у списков, включённых в проекте задачи (Fields без выключенных). */}}
-{{define "cl-badges"}}{{with index .Fields "cf_dor"}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dor" title="{{tr "cl.badge_dor"}}">DoR {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{with index .Fields "cf_dod"}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dod" title="{{tr "cl.badge_dod"}}">DoD {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}
+{{define "cl-badges"}}{{with index .Fields "cf_dor"}}{{if .Progress.Total}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dor" title="{{tr "cl.badge_dor"}}">DoR {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}{{with index .Fields "cf_dod"}}{{if .Progress.Total}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dod" title="{{tr "cl.badge_dod"}}">DoD {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}{{end}}
 
 {{define "meta"}}
 <div class="meta">

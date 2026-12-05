@@ -314,7 +314,7 @@ func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, map[string]any{"audit": es}, err)
 }
 
-// GET /api/projects/{key}/checklists — настройка DoR/DoD проекта: переключатель, режим, пункты.
+// GET /api/projects/{key}/checklists — настройка DoR/DoD проекта: переключатель и режим. Пункты — в задачах.
 func (a *app) apiChecklists(w http.ResponseWriter, r *http.Request) {
 	v, err := a.store.Checklists(r.Context(), r.PathValue("key"))
 	reply(w, http.StatusOK, v, err)

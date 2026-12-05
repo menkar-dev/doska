@@ -317,43 +317,23 @@
   }
 
   // ---------- DoR / DoD проекта ----------
-  // Черновик живёт в памяти и уходит одним PUT; после сохранения список перечитывается с сервера.
+  // Проект только включает список и задаёт режим; пункты пишутся в задачах.
   const clBox = root.querySelector("[data-cl-editors]");
   const clSel = root.querySelector("[data-cl-project]");
   const CL_FIELDS = ["cf_dor", "cf_dod"];
   let clDraft = {};
-
-  // Суффикс случайный: id постоянный ключ отметок, и номер удалённого пункта нельзя отдавать новому.
-  const clSlug = (text, taken) => {
-    const base = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "item";
-    let id;
-    do id = base + "-" + Math.random().toString(36).slice(2, 8); while (taken.has(id));
-    return id;
-  };
 
   function clDraw() {
     clBox.innerHTML = "";
     for (const key of CL_FIELDS) {
       const c = clDraft[key];
       if (!c) continue;
-      const fs = el("fieldset", { class: "cl-set", "data-cl": key });
       const on = el("input", { type: "checkbox", "data-cl-on": "", checked: c.enabled });
       const mode = el("select", { "data-cl-mode": "", "aria-label": T("js.settings.cl_mode") });
       for (const m of ["none", "warn", "block"]) mode.add(new Option(T("js.settings.cl_mode_" + m), m, false, m === c.mode));
-      fs.append(el("legend", { text: c.name }),
+      clBox.append(el("fieldset", { class: "cl-set", "data-cl": key }, el("legend", { text: c.name }),
         el("label", { class: "cl-sw" }, on, " " + T("js.settings.cl_enabled")),
-        el("label", {}, T("js.settings.cl_mode") + " ", mode));
-      const list = el("ol", { class: "cl-edit" });
-      c.items.forEach((it, i) => {
-        list.append(el("li", { "data-i": i },
-          el("button", { type: "button", "data-cl-mv": "-1", "aria-label": T("js.settings.up"), text: "↑" }),
-          el("button", { type: "button", "data-cl-mv": "1", "aria-label": T("js.settings.down"), text: "↓" }),
-          el("input", { "data-cl-text": "", value: it.text, maxlength: 200, "aria-label": T("js.settings.cl_item_text") }),
-          el("label", { class: "cl-rq" }, el("input", { type: "checkbox", "data-cl-req": "", checked: it.required }), " " + T("js.settings.cl_required")),
-          el("button", { type: "button", "data-cl-del": "", class: "danger", "aria-label": T("js.settings.cl_remove"), title: T("js.settings.cl_remove"), text: "×" })));
-      });
-      fs.append(list, el("button", { type: "button", "data-cl-add": "", text: T("js.settings.cl_add_item") }));
-      clBox.append(fs);
+        el("label", {}, T("js.settings.cl_mode") + " ", mode)));
     }
     clBox.append(el("div", { class: "wf-actions" }, el("button", { type: "button", "data-cl-save": "", class: "primary", text: T("js.settings.cl_save") })));
   }
@@ -362,7 +342,7 @@
     if (!clSel || !clSel.value) return Promise.resolve();
     return api("GET", "/api/projects/" + encodeURIComponent(clSel.value) + "/checklists").then((v) => {
       clDraft = {};
-      for (const k of CL_FIELDS) if (v[k]) clDraft[k] = { name: v[k].name, enabled: !!v[k].enabled, mode: v[k].mode || "none", items: (v[k].items || []).map((i) => Object.assign({}, i)) };
+      for (const k of CL_FIELDS) if (v[k]) clDraft[k] = { name: v[k].name, enabled: !!v[k].enabled, mode: v[k].mode || "none" };
       clDraw();
     }).catch(fail);
   }
@@ -378,58 +358,19 @@
     });
     clLoad();
 
-    clBox.addEventListener("input", (e) => {
-      const li = e.target.closest("li[data-i]");
-      if (!li || !e.target.matches("[data-cl-text]")) return;
-      clDraft[li.closest("[data-cl]").dataset.cl].items[Number(li.dataset.i)].text = e.target.value;
-    });
     clBox.addEventListener("change", (e) => {
       const fs = e.target.closest("[data-cl]");
       if (!fs) return;
       const c = clDraft[fs.dataset.cl];
       if (e.target.matches("[data-cl-on]")) c.enabled = e.target.checked;
       else if (e.target.matches("[data-cl-mode]")) c.mode = e.target.value;
-      else if (e.target.matches("[data-cl-req]")) c.items[Number(e.target.closest("li").dataset.i)].required = e.target.checked;
     });
     clBox.addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      if (b.hasAttribute("data-cl-save")) {
-        const body = { author: OWNER };
-        for (const k of CL_FIELDS) {
-          const c = clDraft[k];
-          if (!c) continue;
-          const taken = new Set(c.items.map((i) => i.id).filter(Boolean));
-          body[k] = { enabled: c.enabled, mode: c.mode, items: c.items.map((i) => {
-            const id = i.id || clSlug(i.text.trim(), taken);
-            taken.add(id);
-            return { id, text: i.text.trim(), required: !!i.required };
-          }) };
-        }
-        api("PUT", "/api/projects/" + encodeURIComponent(clSel.value) + "/checklists", body)
-          .then(() => { say(T("js.settings.cl_saved")); return clLoad(); }).catch(fail);
-        return;
-      }
-      const fs = b.closest("[data-cl]");
-      if (!fs) return;
-      const c = clDraft[fs.dataset.cl];
-      if (b.hasAttribute("data-cl-add")) {
-        c.items.push({ id: "", text: "", required: false });
-        clDraw();
-        const inputs = clBox.querySelectorAll('[data-cl="' + fs.dataset.cl + '"] [data-cl-text]');
-        inputs[inputs.length - 1].focus();
-        return;
-      }
-      const li = b.closest("li[data-i]");
-      if (!li) return;
-      const i = Number(li.dataset.i);
-      if (b.hasAttribute("data-cl-del")) c.items.splice(i, 1);
-      else if (b.dataset.clMv) {
-        const j = i + Number(b.dataset.clMv);
-        if (j < 0 || j >= c.items.length) return;
-        [c.items[i], c.items[j]] = [c.items[j], c.items[i]];
-      } else return;
-      clDraw();
+      if (!e.target.closest("button[data-cl-save]")) return;
+      const body = { author: OWNER };
+      for (const k of CL_FIELDS) if (clDraft[k]) body[k] = { enabled: clDraft[k].enabled, mode: clDraft[k].mode };
+      api("PUT", "/api/projects/" + encodeURIComponent(clSel.value) + "/checklists", body)
+        .then(() => { say(T("js.settings.cl_saved")); return clLoad(); }).catch(fail);
     });
   }
 
