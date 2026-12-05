@@ -304,6 +304,8 @@ form.filters.yt-bform { display: contents; }
 .bar-mini { width: 80px; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; display: inline-block; flex: none; }
 .bar-mini i { display: block; height: 100%; background: var(--c-done); }
 .yt-tools label, .yt-tools .yt-lbl { font-size: var(--fs-xs); color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.yt-tools .backlog-link { margin-left: 0; font-weight: 500; }
+.yt-tools .backlog-link.on { font-weight: 600; }
 .yt-seg > button { padding: 3px 10px; font-size: var(--fs-s); color: var(--ink-2); border: 0; border-left: 1px solid var(--line); border-radius: 0; background: transparent; line-height: 22px; min-height: 0; cursor: pointer; }
 .yt-seg > button:first-child { border-left: 0; }
 .yt-seg > button.on { background: var(--ink); color: var(--on-ink); font-weight: 600; }
@@ -323,7 +325,22 @@ form.filters.yt-bform { display: contents; }
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow-pop);
 }
 
-.yt-wrap { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.yt-wrap { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 12px; align-items: start; }
+.yt-wrap.nobacklog { grid-template-columns: minmax(0, 1fr); }
+.yt-wrap.nobacklog > .yt-backlog { display: none; }
+.yt-backlog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; min-width: 0; }
+.yt-backlog > .colh { margin-bottom: 8px; }
+.yt-backlog.collapsed { padding: 0; background: var(--sunk); box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2); }
+.yt-backlog.collapsed > :not(.colh) { display: none; }
+.yt-backlog .yt-query { min-height: 28px; font-size: 12px; margin-bottom: 6px; padding: 2px 8px; }
+.yt-bl-err { margin: 0 4px 6px; color: var(--bad); font-size: var(--fs-xs); }
+.yt-bl-row { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 5px 4px; border-top: 1px solid var(--line-2); font-size: var(--fs-s); cursor: grab; }
+.yt-bl-row .ti { margin: 0; }
+.yt-bl-row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.yt-bl-row.dragging { opacity: .45; }
+.yt-backlog .empty { margin: 6px 4px; padding: var(--s3); }
+.yt-bl-hint { font-size: var(--fs-xs); color: var(--muted); padding: 6px 4px 2px; border-top: 1px solid var(--line-2); margin: 0; }
+.yt-bl-hint kbd { font: 11px/16px ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
 
 .board { display: grid; grid-template-columns: var(--tpl); grid-auto-rows: min-content; gap: 0 8px; align-content: start; container-type: inline-size; overflow: auto; padding-bottom: 8px; position: relative; min-width: 0; }
 .colh {
@@ -415,7 +432,15 @@ form.filters.yt-bform { display: contents; }
   body:has(#main > .yt-wrap) > #main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; box-sizing: border-box; display: flex; flex-direction: column; padding-bottom: 0; }
   #main:has(> .yt-wrap) > * { flex: none; }
   #main > .yt-wrap { flex: 1 1 auto; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  #main > .yt-wrap > .yt-backlog { overflow: auto; }
   #main > .yt-wrap > .board { height: 100%; }
+}
+@media (max-width: 1100px) and (min-width: 641px) {
+  .yt-wrap { grid-template-columns: 220px minmax(0, 1fr); }
+}
+
+@media (min-width: 641px) {
+  .yt-wrap:not(.nobacklog):has(> .yt-backlog.collapsed) { grid-template-columns: 34px minmax(0, 1fr); }
 }
 
 /* ---------- бэклог и поиск: строки ---------- */
@@ -893,8 +918,11 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 }
 @media (max-width: 640px) {
   main { padding: 10px; }
+  .yt-wrap { grid-template-columns: minmax(0, 1fr); }
+  .yt-wrap > .yt-backlog { order: 2; }
   .board { grid-template-columns: var(--tpl-s); overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -10px; padding: 0 10px 8px; scroll-padding: 0 10px; }
   .colh, .col { scroll-snap-align: start; }
+  .yt-backlog.collapsed > .colh .vt { position: static; transform: none; writing-mode: horizontal-tb; }
   .yt-lane { width: calc(100vw - 20px); box-sizing: border-box; }
   .yt-bhead .yt-query { flex-basis: 100%; max-width: none; }
   .yt-bhead .yt-tools { margin-left: 0; width: 100%; }
@@ -1081,6 +1109,10 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .sp-drop.over { background: color-mix(in srgb, var(--c-active) 18%, var(--panel)); }
 .sp-row.bad { box-shadow: inset 3px 0 0 var(--bad); }
 .sp-panel .filters { margin: 0; }
+.yt-bl-row { position: relative; }
+.yt-bl-row .bl-add { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); min-height: 0; padding: 0 6px; line-height: 20px; opacity: 0; background: var(--panel); }
+.yt-bl-row:hover .bl-add, .yt-bl-row .bl-add:focus-visible { opacity: 1; }
+.yt-bl-row:hover .prio, .yt-bl-row:focus-within .prio { visibility: hidden; }
 @media (max-width: 640px) {
   .yt-bhead .yt-tools button, .yt-bhead .yt-tools input:not([type=checkbox]) { width: auto; }
   form.filters.yt-bform .yt-query input { width: 100%; }
@@ -1212,6 +1244,8 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 
 /* ---------- подсказка JQL (DOSKA-68): combobox над строкой запроса ---------- */
 .jql-pop { left: 0; right: auto; top: calc(100% + 2px); width: max(100%, 320px); max-width: min(560px, calc(100vw - 16px)); }
+/* Поле бэклога лежит в прокручиваемой панели: шире панели список не делаем, иначе он режется. */
+.yt-backlog .jql-pop { width: auto; right: 0; max-width: none; }
 .jql-pop .opt .ot { color: var(--ink); }
 .jql-pop .opt .oh { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
 .yt-query.bad { border-color: var(--bad); }

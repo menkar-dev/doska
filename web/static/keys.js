@@ -14,7 +14,7 @@
   //    Shift не читает), Shift+щелчок на доске — тоже обычный щелчок;
   //  - спека: «Esc — снять выбор» везде; в коде Esc снимает выбор на доске, в планировании и в списке (board.js, plan.js, list.js);
   //  - спека: Ctrl+Enter — «применить» только в окне команды; в коде он ещё сохраняет поле на месте и комментарий (issue.js);
-  //  - в спеке нет, в коде есть: Ctrl+M на доске, Alt+Home в выпадающем выборе (app.js).
+  //  - в спеке нет, в коде есть: Ctrl+M и Ctrl+Shift+Backspace на доске, Alt+Home в выпадающем выборе (app.js).
   // В «клавишах» " / " — запятая между равноправными клавишами, " | " — слово «или» (js.keys.or).
   // Раздел — [ключ заголовка js.keys.sec.*, [[клавиши, ключ js.help.*], ...]].
   const HELP = [
@@ -27,7 +27,7 @@
       ["e", "edit"], ["c", "comment"], ["w", "watch"], ["s", "sprint"], ["Shift+S", "sprint_pick"],
       ["x", "select"], ["Shift+X", "select_range"], ["a / Shift+A", "plan_add"], ["Delete", "plan_remove"],
     ]],
-    ["board", [["Ctrl+M", "assign_me"]]],
+    ["board", [["Ctrl+M", "assign_me"], ["Ctrl+Shift+Backspace", "backlog_toggle"]]],
     ["command", [
       ["Ctrl+Enter", "cmd_apply"], ["Tab", "suggest_tab"], ["Ctrl+Space", "suggest_ask"],
       ["↑ / ↓", "suggest_move"], ["Esc", "cmd_esc"],

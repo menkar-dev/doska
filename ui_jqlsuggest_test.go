@@ -173,7 +173,7 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 		u.dark(false)
 
 		u.viewport(1280, 800)
-		for _, sel := range []string{`input[name=jql]`} {
+		for _, sel := range []string{`input[name=jql]`, `input[name=bq]`} {
 			// Свежая страница на поле: смена значения и уход фокуса отправляют форму фильтров доски.
 			u.open("/?project=ys")
 			if u.count(sel+"[data-jql-suggest]") != 1 {
@@ -182,7 +182,7 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 			}
 			u.fill(sel, "pri")
 			u.wait("подсказка на доске "+sel, `!!document.querySelector(".jql-pop:not([hidden]) [role=option]")`)
-			// Список не режется прокручиваемым предком и не выходит за окно.
+			// Список не режется прокручиваемым предком (панель бэклога) и не выходит за окно.
 			if bad := u.jsStr(`(() => { const p = document.querySelector(".jql-pop:not([hidden])"), r = p.getBoundingClientRect();
 				if (r.left < 0 || r.right > innerWidth + 1) return "за окном";
 				for (let a = p.parentElement; a && a !== document.documentElement; a = a.parentElement) {
