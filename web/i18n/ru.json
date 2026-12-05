@@ -398,7 +398,6 @@
   "spr.new_aria": "Имя нового спринта",
   "spr.new_goal_ph": "цель",
   "spr.new_goal_aria": "Цель нового спринта",
-  "spr.plan_btn": "Запланировать спринт",
   "spr.backlog": "{sn:backlog}",
   "spr.backlog_sub": "— открытые задачи вне спринтов, в порядке ранга",
   "spr.no_open": "Нет открытого спринта, куда можно добавить эти задачи. Запланируйте его формой выше, затем выберите здесь.",
@@ -595,7 +594,6 @@
   "fld.g_active": "Идущий",
   "fld.g_planned": "Запланированные",
   "fld.no_open_sprints": "Нет открытых спринтов. Запланируйте на странице",
-  "fld.sprints_link": "Спринты",
   "fld.none": "Нет",
   "fld.no_fix": "Без версии",
   "fld.released": "выпущена",
@@ -686,8 +684,6 @@
   "brd.size_m": "Средние",
   "brd.size_l": "Крупные: заголовки в три строки",
   "brd.backlog": "{sn:backlog}",
-  "brd.estimate": "Оценка",
-  "brd.sprints_link": "Спринты →",
   "brd.panel_count": "%d задач · %d SP",
   "brd.bl_jql_hint": "Фильтр «{sn:backlog}», JQL",
   "brd.bl_jql_ph": "Фильтр «{sn:backlog}»: project = doska",
@@ -1269,7 +1265,6 @@
   "ic.hint": "Новая задача (n)",
   "ic.summary": "Заголовок",
   "ic.description": "Описание",
-  "ic.project": "Проект",
   "ic.no_project": "без проекта",
   "ic.assignee": "Исполнитель",
   "ic.due": "Срок",
@@ -1302,5 +1297,7 @@
   "set.description": "Описание",
   "set.dlg_key": "Ключ (из названия, можно поправить)",
   "js.settings.status_added": "Статус «%s» добавлен — сохраните процесс",
-  "js.app.cont_name": "%s (продолжение)"
+  "js.app.cont_name": "%s (продолжение)",
+  "js.app.required": "Заполните поле",
+  "js.app.link_issues": "Задачи"
 }

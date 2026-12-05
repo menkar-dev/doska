@@ -3,6 +3,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -252,7 +254,10 @@ func TestBrowserLinkComboDOSKA172(t *testing.T) {
 		u.wait("фокус в поле", `document.activeElement === document.querySelector("form[data-form=link] input[name=to]")`)
 		u.fill("form[data-form=link] input[name=to]", "Редкоеслово")
 		u.wait("подсказка", `!!document.querySelector("ul.link-combo li[data-value]")`)
-		u.click("ul.link-combo li[data-value]")
+		if !u.jsBool(`document.querySelector("form[data-form=link] input[name=to]").getAttribute("aria-expanded") === "true"`) {
+			t.Fatal("нет aria-expanded у комбобокса")
+		}
+		u.key("Enter") // выбор с клавиатуры
 		if v := u.jsStr(`document.querySelector("form[data-form=link] input[name=to]").value`); v != b.Handle() {
 			t.Fatalf("ключ в поле %q, ждали %q", v, b.Handle())
 		}
@@ -393,5 +398,63 @@ func TestBrowserDialogSurvivesRefreshDOSKA172(t *testing.T) {
 		if !u.jsBool(`document.querySelector("#dlg-sprint").open && document.querySelector("#dlg-sprint input[name=name]").value === "Набрано"`) {
 			t.Fatal("диалог потерял ввод или закрылся")
 		}
+	})
+}
+
+// Обязательное имя из одних пробелов не создаёт сущность: ошибка остаётся в диалоге.
+func TestBrowserDialogRejectsBlankNameDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.login()
+		u.open("/sprints")
+		u.click("[data-new=sprint]")
+		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
+		u.fill("#dlg-sprint input[name=name]", "   ")
+		u.key("Enter")
+		u.wait("ошибка в диалоге", `!document.querySelector("#dlg-sprint [data-dialog-err]").hidden`)
+		if n := len(sprintNames(u)); n != 0 {
+			t.Fatalf("создан спринт из пробелов: %d", n)
+		}
+	})
+}
+
+// Снимки диалогов 1440, светлая и тёмная тема (DOSKA172_SHOTS=каталог).
+func TestBrowserDialogShotsDOSKA172(t *testing.T) {
+	dir := os.Getenv("DOSKA172_SHOTS")
+	if dir == "" {
+		t.Skip("DOSKA172_SHOTS не задан")
+	}
+	os.MkdirAll(dir, 0o755)
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		sp := u.sprint("alpha", "Старый", nil)
+		u.login()
+		u.viewport(1440, 900)
+		shoot := func(name, path, open, dlg string, before func()) {
+			u.open(path)
+			if before != nil {
+				before()
+			}
+			u.click(open)
+			u.wait(name, `document.querySelector("`+dlg+`").open`)
+			for _, dark := range []bool{false, true} {
+				u.dark(dark)
+				theme := "light"
+				if dark {
+					theme = "dark"
+				}
+				u.shot(filepath.Join(dir, name+"-"+theme+".png"), 1440)
+			}
+			u.dark(false)
+			u.key("Escape")
+		}
+		shoot("new-sprint", "/sprints?project=alpha", "[data-new=sprint]", "#dlg-sprint", nil)
+		shoot("new-issue", "/?project=alpha", "#main [data-new=issue]:not([data-parent])", "#dlg-issue", nil)
+		shoot("new-release", "/releases?project=alpha", "[data-new=release]", "#dlg-release", nil)
+		shoot("save-filter", "/backlog?project=alpha", "[data-new=filter]", "#dlg-filter", nil)
+		shoot("new-project", "/settings", "[data-new=project]", "#dlg-project", nil)
+		shoot("new-label", "/settings", "[data-new=label]", "#dlg-label", nil)
+		shoot("new-workflow", "/settings", "[data-new=workflow]", "#dlg-workflow", nil)
+		u.manualDialogs()
+		shoot("ask-rename", "/sprints?project=alpha", `button[data-sprint-rename="`+id(sp.ID)+`"]`, "[data-ask]", nil)
 	})
 }
