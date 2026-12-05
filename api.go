@@ -588,13 +588,9 @@ func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	cats := make([]map[string]string, len(categories))
-	for i, c := range categories {
-		cats[i] = map[string]string{"key": c.Key, "label": c.Label}
-	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"workflows":  wfs,
-		"categories": cats,
+		"categories": categoryViews(langOf(r)),
 		"link_types": LinkTypes,
 		"types":      taskTypes,
 		"points":     pointScale,
