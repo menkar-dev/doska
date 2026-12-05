@@ -8,7 +8,7 @@
   if (!root) return;
   const OWNER = document.body.dataset.owner || "";
   const toast = document.getElementById("toast");
-  const CATS = ["backlog", "active", "waiting", "done", "cancelled"].map((k) => [k, T("js.settings.cat_" + k)]);
+  let CATS = []; // [ключ, подпись] из /api/meta (categories): порядок, подписи и цвета — на сервере
 
   function say(msg, bad) {
     toast.textContent = msg;
@@ -248,7 +248,8 @@
   }
 
   if (ed) {
-    api("GET", "/api/workflows/" + ed.dataset.wf).then((w) => {
+    Promise.all([api("GET", "/api/meta"), api("GET", "/api/workflows/" + ed.dataset.wf)]).then(([meta, w]) => {
+      CATS = meta.categories.map((c) => [c.key, c.label]);
       wf = { statuses: w.statuses.map((s) => Object.assign({}, s)), transitions: new Set(w.transitions.map((t) => t.from + ">" + t.to)) };
       counts = w.counts || {};
       drawStatuses();
