@@ -25,31 +25,18 @@
     <label class="check"><input type="checkbox" name="unestimated" value="1" {{if $.Query.Get "unestimated"}}checked{{end}}> {{tr "bl.unest"}}</label>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
     {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
+    <button type="button" class="yt-btn" data-new="filter" data-jql="{{filterJQL $.Query}}">{{tr "fl.btn"}}</button>
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
 </section>
 
 {{if not .Ranked}}<p class="hint">{{tr "bl.hint_order"}}</p>{{end}}
 
-<details class="quick">
-  <summary>{{tr "bl.new"}}</summary>
-  <form data-form="create" class="quick-form">
-    <select name="type" aria-label="{{tr "f.type"}}">{{template "type-options" .}}</select>
-    <input name="title" required maxlength="200" placeholder="{{tr "bl.title"}}" autocomplete="off">
-    <select name="project" aria-label="{{tr "f.project"}}"><option value="">{{tr "bl.no_project"}}</option>{{$cur := $.Query.Get "project"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select>
-    <select name="priority" aria-label="{{tr "badge.priority"}}"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-    <select name="estimate" aria-label="{{tr "bl.estimate"}}"><option value="">SP?</option>{{range .PointScale}}<option>{{.}}</option>{{end}}</select>
-    <select name="value" aria-label="{{tr "bl.value"}}"><option value="">{{tr "bl.value_q"}}</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select>
-    <input name="tags" list="labels" placeholder="{{tr "bl.labels"}}">
-    <select name="sprint" aria-label="{{tr "f.sprint"}}" title="{{tr "bl.sprint_hint"}}"><option value="" selected>{{tr "bl.backlog"}}</option><option value="current">{{tr "bl.cur_sprint"}}</option><option value="next">{{tr "bl.next_sprint"}}</option></select>
-    <button>{{tr "bl.to_end"}}</button>
-  </form>
-  <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
-</details>
+<p><button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button></p>
 
 {{template "bulk-bar" .}}
 
-{{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} {{$pq := $.Query.Get "project"}}<a href="/sprints{{if $pq}}?project={{$pq}}{{end}}">{{tr "bl.no_sprint2"}}</a>{{tr "bl.no_sprint3"}}</p>{{end}}
+{{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} <button type="button" class="link" data-new="sprint">{{tr "bl.no_sprint2"}}</button>{{tr "bl.no_sprint3"}}</p>{{end}}
 
 <p class="list-head">{{tr "bl.count" (len .Tasks) .Points}}</p>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">

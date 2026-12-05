@@ -7,6 +7,7 @@
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
+  {{if not (and .Project .Project.Archived)}}<button type="button" class="yt-btn primary" data-new="release">{{tr "rel.new_btn"}}</button>{{end}}
 </section>
 
 {{if not .Project}}<p class="muted">{{with $.Query.Get "project"}}{{tr "rel.no_project" .}}{{else}}{{tr "rel.no_projects"}}{{end}}</p>
@@ -53,12 +54,5 @@
 {{else}}<p class="muted">{{tr "rel.none"}}</p>{{end}}
 </div>
 
-{{if not $ro}}<form class="inline-form new-item" data-version-create="{{.Project.Key}}">
-  <input name="name" required maxlength="60" placeholder="{{tr "rel.new"}}" aria-label="{{tr "rel.new_aria"}}">
-  <label>{{tr "rel.start_l"}} <input type="date" name="start_date"></label>
-  <label>{{tr "rel.release_l"}} <input type="date" name="release_date"></label>
-  <input name="description" placeholder="{{tr "rel.desc"}}" aria-label="{{tr "rel.new_desc_aria"}}">
-  <button>{{tr "rel.create"}}</button>
-</form>{{end}}
 {{end}}
 {{end}}

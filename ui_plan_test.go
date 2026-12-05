@@ -150,15 +150,15 @@ func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 		u.login()
 		for _, page := range []string{"/", "/backlog"} {
 			u.open(page)
-			u.click("details.quick > summary")
-			u.wait("форма раскрыта", `document.querySelector("details.quick").open`)
-			f := `details.quick form[data-form=create] `
+			u.click("#main [data-new=issue]:not([data-parent])")
+			u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+			f := `#dlg-issue `
 			if v := u.jsStr(`document.querySelector(` + jsq(f+"select[name=sprint]") + `).value`); v != "" {
 				u.Errorf("%s: спринт по умолчанию %q, ждали Backlog", page, v)
 			}
 			u.fill(f+"input[name=title]", "Created from "+page)
 			u.setValue(f+"select[name=project]", "alpha")
-			u.click(f + "button")
+			u.click(f + "button.primary")
 			u.waitToast("in Backlog", false)
 			var list struct{ Tasks []Task }
 			u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
@@ -182,11 +182,13 @@ func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 			}
 		}
 		// Явный выбор спринта работает, тост называет его.
-		f := `details.quick form[data-form=create] `
+		u.click("#main [data-new=issue]:not([data-parent])")
+		u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+		f := `#dlg-issue `
 		u.fill(f+"input[name=title]", "Straight into the sprint")
 		u.setValue(f+"select[name=project]", "alpha")
 		u.setValue(f+"select[name=sprint]", "current")
-		u.click(f + "button")
+		u.click(f + "button.primary")
 		u.waitToast("in Sprint 4", false)
 	})
 }

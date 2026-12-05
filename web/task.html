@@ -64,7 +64,7 @@
             <option value="subtask_of">{{tr "iss.l_subtask_of"}}</option><option value="parent_of">{{tr "iss.l_parent_of"}}</option>
             <option value="duplicates">{{tr "iss.l_duplicates"}}</option><option value="duplicated_by">{{tr "iss.l_duplicated_by"}}</option>
           </select>
-          <input name="to" placeholder="{{tr "iss.link_to_ph"}}" required aria-label="{{tr "iss.link_to_aria"}}" size="12">
+          <input name="to" autocomplete="off" placeholder="{{tr "iss.link_to_ph"}}" required aria-label="{{tr "iss.link_to_aria"}}" size="12">
           <button>{{tr "iss.link_btn"}}</button>
         </form>
       </details>{{end}}
@@ -78,18 +78,7 @@
       {{if .Subtasks}}<ul class="yt-links yt-subs">
         {{range .Subtasks}}{{template "link-row" (dict "R" . "Kind" "" "Type" "parent_of" "RO" $ro)}}{{end}}
       </ul>{{end}}
-      {{if and (not $ro) (ne $t.Type "subtask")}}<details class="yt-add">
-        <summary>+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}</summary>
-        <form data-form="create" data-parent="{{$t.ID}}" class="quick-form">
-          <select name="type" aria-label="{{tr "iss.type"}}">{{range $.Types}}{{if or (and (eq $t.Type "epic") (ne .Key "epic") (ne .Key "subtask")) (and (ne $t.Type "epic") (eq .Key "subtask"))}}<option value="{{.Key}}">{{typeEn .Key}}</option>{{end}}{{end}}</select>
-          <input name="title" required placeholder="{{tr "iss.summary"}}" autocomplete="off" aria-label="{{tr "iss.summary"}}">
-          <input type="hidden" name="project" value="{{$t.Project}}">
-          <input name="tags" list="labels" placeholder="{{tr "iss.labels_ph"}}" aria-label="{{tr "iss.labels"}}">
-          <select name="priority" aria-label="{{tr "iss.priority"}}"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select>
-          <select name="estimate" aria-label="{{tr "iss.estimation"}}"><option value="">SP?</option>{{range $.PointScale}}<option>{{.}}</option>{{end}}</select>
-          <button>{{tr "iss.create"}}</button>
-        </form>
-      </details>{{end}}
+      {{if and (not $ro) (ne $t.Type "subtask")}}<button type="button" class="link yt-add-btn" data-new="issue" data-parent="{{$t.ID}}" data-project="{{$t.Project}}" data-type="{{if eq $t.Type "epic"}}task{{else}}subtask{{end}}" data-hide="{{if eq $t.Type "epic"}}project,sprint{{else}}type,project,sprint{{end}}"{{if eq $t.Type "epic"}} data-exclude="epic,subtask"{{end}} data-title="{{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}">+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}</button>{{end}}
     </section>
     {{end}}
 
@@ -169,7 +158,6 @@
       </div>
     </section>
   </div>
-  <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
 </article>
 {{end}}
 
@@ -242,7 +230,7 @@
     {{if $t.SprintID}}{{if $t.NoLeave}}<div class="note" data-blocked title="{{tr "pick.todo_first"}}">{{tr "fld.sprint_blocked"}}</div>{{else}}<div class="opt" role="option" data-value="" data-label="{{tr "fld.backlog"}}"><span class="muted">{{tr "fld.sprint_remove"}}</span></div>{{end}}{{end}}
     {{$grp := ""}}{{range .TaskSprints}}{{if ne .State $grp}}{{$grp = .State}}<div class="grp">{{if eq .State "active"}}{{tr "fld.g_active"}}{{else}}{{tr "fld.g_planned"}}{{end}}</div>{{end}}
     <div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.SprintID (eq .ID (deref $t.SprintID)))}}><span>{{.Name}}</span><span class="oh">{{if .StartDate}}{{dateEn .StartDate}}{{end}}{{if .EndDate}} – {{dateEn .EndDate}}{{end}} · {{.Points}}{{with .Capacity}} / {{.}}{{end}} SP</span></div>
-    {{else}}<div class="note">{{tr "fld.no_open_sprints"}} <a href="/sprints">{{tr "fld.sprints_link"}}</a>.</div>{{end}}</template>{{end}}
+    {{else}}<div class="note">{{tr "fld.no_open_sprints"}} <button type="button" class="link" data-new="sprint" data-task="{{$t.ID}}">{{tr "pl.new"}}</button></div>{{end}}</template>{{end}}
 </div>
 <div class="fr" data-field="fix_version" data-kind="list" data-search{{if and $ed $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.fix_version"}}</span>

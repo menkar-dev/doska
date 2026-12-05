@@ -119,24 +119,9 @@
     }
     const ln = e.target.closest("button[data-lane-toggle]");
     if (ln) { toggleIn("lanes-off", laneKey(ln.dataset.laneToggle)); applyLanes(); return; }
-    const add = e.target.closest("button[data-add-card]");
-    if (add) { addCard(add); return; }
     const bl = e.target.closest("button[data-backlog-add]");
     if (bl) { backlogAdd(bl.dataset.backlogAdd, null, bl); return; }
   });
-
-  // «+ Add card»: форма «+ New issue» раскрывается с родителем-эпиком (или
-  // исполнителем дорожки) и проектом эпика.
-  function addCard(btn) {
-    const d = main.querySelector("details.yt-new");
-    if (!d) return;
-    d.open = true;
-    const f = d.querySelector("form[data-form=create]");
-    f.querySelector("[data-card-parent]").value = btn.dataset.parent && btn.dataset.parent !== "0" ? btn.dataset.parent : "";
-    f.querySelector("[data-card-assignee]").value = btn.dataset.assignee || "";
-    if (btn.dataset.project) f.querySelector("select[name=project]").value = btn.dataset.project;
-    f.querySelector("input[name=title]").focus();
-  }
 
   const picked = () => [...main.querySelectorAll(".board input.pick:checked")];
   function syncBar() {
