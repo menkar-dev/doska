@@ -140,23 +140,26 @@ var refTokenRe = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9]*-\d+\b|#\d+\b`)
 type hiddenView struct {
 	s      *Store
 	ctx    context.Context
-	hidden []string // ключи невидимых проектов (нижний регистр)
+	hidden []string        // ключи невидимых проектов (нижний регистр)
+	pref   map[string]bool // префиксы видимых проектов (верхний регистр)
 	seen   map[string]bool
 }
 
 func (s *Store) newHiddenView(ctx context.Context) (*hiddenView, error) {
-	h := &hiddenView{s: s, ctx: ctx, seen: map[string]bool{}}
-	rows, err := s.db.QueryContext(ctx, `SELECT key FROM projects`)
+	h := &hiddenView{s: s, ctx: ctx, pref: map[string]bool{}, seen: map[string]bool{}}
+	rows, err := s.db.QueryContext(ctx, `SELECT key, prefix FROM projects`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var k string
-		if err := rows.Scan(&k); err != nil {
+		var k, pfx string
+		if err := rows.Scan(&k, &pfx); err != nil {
 			return nil, err
 		}
-		if !canSee(ctx, k) {
+		if canSee(ctx, k) {
+			h.pref[strings.ToUpper(pfx)] = true
+		} else {
 			h.hidden = append(h.hidden, strings.ToLower(k))
 		}
 	}
@@ -171,6 +174,10 @@ func (h *hiddenView) hides(text string) bool {
 		if !ok {
 			id, err := resolveRef(h.s.db, tok)
 			bad = err != nil || h.s.canSeeTask(h.ctx, id) != nil
+			// прежний ключ видимой задачи может нести префикс скрытого проекта
+			if i := strings.LastIndexByte(tok, '-'); !bad && i > 0 && !h.pref[strings.ToUpper(tok[:i])] {
+				bad = true
+			}
 			h.seen[tok] = bad
 		}
 		if bad {

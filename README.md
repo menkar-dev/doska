@@ -132,7 +132,7 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
 - **Интерфейс администратора.** `/settings/users`: создать пользователя (общий диалог), роль, сбросить
   пароль, отключить/включить, участники проектов. Отключение отзывает живые сессии. `/account` —
   смена своего пароля (все входы пользователя завершаются).
-- **REST** (только администратор, по токену тоже): `GET|POST /api/users`, `PATCH /api/users/{id}`
+- **REST** (только администратор, вошедший в браузере; по токену — 403): `GET|POST /api/users`, `PATCH /api/users/{id}`
   (`name`, `role`, `disabled`), `POST /api/users/{id}/password`, `GET|PUT /api/projects/{key}/members`
   (`{"user_id","role"}`, пустая роль снимает доступ), своё: `POST /api/account/password`.
 - **Секреты.** Пароль и хэш не попадают в ответы, журнал и выдачу (`User` хэша не содержит; тест
