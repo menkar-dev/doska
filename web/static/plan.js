@@ -201,13 +201,22 @@
     if (e.target.closest("button[data-plan-bulk-add]")) { e.preventDefault(); addIDs(checked().map((c) => Number(c.value))); return; }
     if (e.target.closest("button[data-plan-bulk-remove]")) { e.preventDefault(); removeIDs(checked().map((c) => Number(c.value))); return; }
     if (e.target.closest("button[data-plan-clear]")) { e.preventDefault(); clearSel(); return; }
-    const nb = e.target.closest("button[data-plan-new]");
-    if (nb) {
-      nb.disabled = true;
-      TB.api("POST", "/api/sprints", { author: TB.owner })
-        .then((sp) => { location.href = "/sprints/plan?sprint=" + sp.id; })
-        .catch((err) => { TB.say(err.message, true); nb.disabled = false; });
-    }
+    if (e.target.closest("button[data-plan-new]")) { dlg.showModal(); dlg.querySelector("input[name=goal]").focus(); return; }
+    if (e.target.closest("button[data-plan-newcancel]")) dlg.close();
+  });
+
+  // Форма создания — тот же набор полей, что на /sprints; Esc закрывает диалог без запроса.
+  const dlg = document.querySelector("[data-plan-newform]");
+  dlg.querySelector("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const d = { author: TB.owner };
+    new FormData(e.target).forEach((v, k) => { d[k] = String(v).trim(); });
+    d.capacity = d.capacity === "" ? 0 : Number(d.capacity);
+    const btn = e.target.querySelector("button:not([type])");
+    btn.disabled = true;
+    TB.api("POST", "/api/sprints", d)
+      .then((sp) => { location.href = "/sprints/plan?sprint=" + sp.id; })
+      .catch((err) => { TB.say(err.message, true); btn.disabled = false; });
   });
 
   // «Add to sprint…»: выбор спринта по имени (app.js openCombo) отдаёт сюда номер.

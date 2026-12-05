@@ -162,6 +162,12 @@
      (идущий, без него — ближайший запланированный) и «Add to sprint…» с
      поиском. Нет открытых спринтов — нет и кнопок. Chip — текущий
      спринт задачи с «×». Сделанную из идущего или закрытого спринта не вынуть. */}}
+{{define "sprint-create-fields"}}<input name="name" maxlength="60" value="{{.Name}}" placeholder="{{tr "spr.new_ph"}}" aria-label="{{tr "spr.new_aria"}}" size="30">
+  <input name="goal" placeholder="{{tr "spr.new_goal_ph"}}" aria-label="{{tr "spr.new_goal_aria"}}" size="30">
+  <label>{{tr "spr.start"}} <input type="date" name="start_date"></label>
+  <label>{{tr "spr.end"}} <input type="date" name="end_date"></label>
+  <label>{{tr "spr.capacity_l"}} <input name="capacity" inputmode="numeric" size="4"></label>{{end}}
+
 {{define "sprint-pick"}}{{$t := .T}}{{if not $t.ProjectArchived}}{{$locked := and (or (eq $t.Category "done") (eq $t.Category "cancelled")) (or (eq $t.SprintState "active") (eq $t.SprintState "closed"))}}<span class="sprint-pick" data-pick-of="{{$t.ID}}" data-pick-project="{{$t.Project}}" data-pick-status="{{$t.Status}}" data-pick-status-label="{{$t.StatusLabel}}" data-pick-sprint="{{with $t.SprintID}}{{.}}{{end}}" data-pick-sprint-name="{{$t.SprintName}}" data-pick-handle="{{$t.Handle}}">
   {{- if $t.SprintID}}{{if .Chip}}<span class="chip sprint-chip">{{$t.SprintName}}{{if and (not $locked) (ne $t.SprintState "closed")}}{{if $t.NoLeave}}<button type="button" class="x" disabled aria-disabled="true" data-sprint-remove-blocked="{{$t.ID}}" aria-label="{{tr "pick.cannot_remove" $t.Handle $t.SprintName}}" title="{{tr "pick.todo_first"}}">×</button>{{else}}<button type="button" class="x" data-sprint-remove="{{$t.ID}}" aria-label="{{tr "pick.remove_aria" $t.Handle $t.SprintName}}" title="{{tr "pick.remove"}}">×</button>{{end}}{{end}}</span>{{end}}
   {{- else}}{{with .Quick}}<button type="button" class="quick-sprint" data-sprint-quick="{{$t.ID}}" data-sprint-id="{{.ID}}" title="{{tr "pick.quick" $t.Handle .Name}}">→ {{.Name}}{{if eq .State "planned"}} {{tr "pick.planned"}}{{end}}</button>{{end}}{{end}}
