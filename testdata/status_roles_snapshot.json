@@ -166,12 +166,12 @@
     "by_category": [
      {
       "key": "active",
-      "label": "In Progress",
+      "label": "In progress",
       "n": 5
      },
      {
       "key": "queue",
-      "label": "To Do",
+      "label": "Ready",
       "n": 1
      },
      {
@@ -191,7 +191,7 @@
      },
      {
       "key": "cancelled",
-      "label": "Won't Do",
+      "label": "Cancelled",
       "n": 0
      }
     ],
@@ -203,7 +203,7 @@
   "lists": [
    {
     "Key": "owner",
-    "Title": "Waiting for Owner",
+    "Title": "Waiting for owner",
     "Href": "/search?jql=status+IN+%28waiting_owner%29+AND+category+%3D+waiting",
     "Total": 1,
     "Rows": [
@@ -212,7 +212,7 @@
    },
    {
     "Key": "device",
-    "Title": "Waiting for Device",
+    "Title": "Waiting for device",
     "Href": "/search?jql=category+%3D+waiting+AND+status+NOT+IN+%28waiting_owner%29",
     "Total": 1,
     "Rows": [
@@ -221,7 +221,7 @@
    },
    {
     "Key": "review",
-    "Title": "Code Review",
+    "Title": "In review",
     "Href": "/search?jql=category+%3D+active+AND+status+%3D+review",
     "Total": 1,
     "Rows": [
@@ -239,7 +239,7 @@
    },
    {
     "Key": "progress",
-    "Title": "In Progress",
+    "Title": "In progress",
     "Href": "/search?jql=status+IN+%28in_progress%2C+qa%2C+testing%29+AND+category+%3D+active",
     "Total": 4,
     "Rows": [
@@ -259,12 +259,12 @@
     "by_category": [
      {
       "key": "active",
-      "label": "In Progress",
+      "label": "In progress",
       "n": 1
      },
      {
       "key": "queue",
-      "label": "To Do",
+      "label": "Ready",
       "n": 0
      },
      {
@@ -284,7 +284,7 @@
      },
      {
       "key": "cancelled",
-      "label": "Won't Do",
+      "label": "Cancelled",
       "n": 0
      }
     ],
@@ -300,12 +300,12 @@
     "by_category": [
      {
       "key": "active",
-      "label": "In Progress",
+      "label": "In progress",
       "n": 4
      },
      {
       "key": "queue",
-      "label": "To Do",
+      "label": "Ready",
       "n": 1
      },
      {
@@ -325,7 +325,7 @@
      },
      {
       "key": "cancelled",
-      "label": "Won't Do",
+      "label": "Cancelled",
       "n": 0
      }
     ],
@@ -439,12 +439,12 @@
     "by_category": [
      {
       "key": "active",
-      "label": "In Progress",
+      "label": "In progress",
       "n": 1
      },
      {
       "key": "queue",
-      "label": "To Do",
+      "label": "Ready",
       "n": 0
      },
      {
@@ -464,7 +464,7 @@
      },
      {
       "key": "cancelled",
-      "label": "Won't Do",
+      "label": "Cancelled",
       "n": 0
      }
     ],
@@ -476,21 +476,21 @@
   "lists": [
    {
     "Key": "owner",
-    "Title": "Waiting for Owner",
+    "Title": "Waiting for owner",
     "Href": "/search?jql=status+IN+%28waiting_owner%29+AND+category+%3D+waiting+AND+project+%3D+infra",
     "Total": 0,
     "Rows": null
    },
    {
     "Key": "device",
-    "Title": "Waiting for Device",
+    "Title": "Waiting for device",
     "Href": "/search?jql=category+%3D+waiting+AND+status+NOT+IN+%28waiting_owner%29+AND+project+%3D+infra",
     "Total": 0,
     "Rows": null
    },
    {
     "Key": "review",
-    "Title": "Code Review",
+    "Title": "In review",
     "Href": "/search?jql=category+%3D+active+AND+status+%3D+review+AND+project+%3D+infra",
     "Total": 0,
     "Rows": null
@@ -504,7 +504,7 @@
    },
    {
     "Key": "progress",
-    "Title": "In Progress",
+    "Title": "In progress",
     "Href": "/search?jql=status+IN+%28in_progress%2C+qa%29+AND+category+%3D+active+AND+project+%3D+infra",
     "Total": 1,
     "Rows": [
@@ -521,12 +521,12 @@
     "by_category": [
      {
       "key": "active",
-      "label": "In Progress",
+      "label": "In progress",
       "n": 1
      },
      {
       "key": "queue",
-      "label": "To Do",
+      "label": "Ready",
       "n": 0
      },
      {
@@ -546,7 +546,7 @@
      },
      {
       "key": "cancelled",
-      "label": "Won't Do",
+      "label": "Cancelled",
       "n": 0
      }
     ],
@@ -651,7 +651,7 @@
     "by_category": [
      {
       "key": "active",
-      "label": "In Progress",
+      "label": "In progress",
       "n": 4
      },
      {
@@ -688,7 +688,7 @@
   "lists": [
    {
     "Key": "owner",
-    "Title": "Wait owner",
+    "Title": "Waiting for owner",
     "Href": "/search?jql=status+IN+%28waiting_owner%29+AND+category+%3D+waiting+AND+project+%3D+w",
     "Total": 1,
     "Rows": [
@@ -697,7 +697,7 @@
    },
    {
     "Key": "device",
-    "Title": "Wait device",
+    "Title": "Waiting for device",
     "Href": "/search?jql=category+%3D+waiting+AND+status+NOT+IN+%28waiting_owner%29+AND+project+%3D+w",
     "Total": 1,
     "Rows": [
@@ -706,7 +706,7 @@
    },
    {
     "Key": "review",
-    "Title": "Review",
+    "Title": "In review",
     "Href": "/search?jql=category+%3D+active+AND+status+%3D+review+AND+project+%3D+w",
     "Total": 1,
     "Rows": [
@@ -724,7 +724,7 @@
    },
    {
     "Key": "progress",
-    "Title": "In Progress",
+    "Title": "In progress",
     "Href": "/search?jql=status+IN+%28in_progress%2C+testing%29+AND+category+%3D+active+AND+project+%3D+w",
     "Total": 3,
     "Rows": [
@@ -743,7 +743,7 @@
     "by_category": [
      {
       "key": "active",
-      "label": "In Progress",
+      "label": "In progress",
       "n": 4
      },
      {

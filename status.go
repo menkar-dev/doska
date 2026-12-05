@@ -161,7 +161,6 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	rep := &StatusReport{Project: project, Label: label, Total: len(tasks), At: s.stamp(),
 		Counters: []StatusCounter{}, Projects: []StatusGroup{}, Epics: []StatusGroup{}, Lists: []StatusList{}}
 	scope := statusScope(project, label)
-	names := s.namesOfProject(ctx, project, defaultLng)
 
 	// Статусы процессов проектов, из которых пришли задачи, — в порядке процесса. Один ключ в двух
 	// процессах сливается в запись первого.
@@ -274,7 +273,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		rep.Counters = append(rep.Counters, blocked)
 	}
 
-	rep.Projects = statusGroups(names, tasks, func(t *Task) (string, string, string, string, bool) {
+	rep.Projects = statusGroups(tasks, func(t *Task) (string, string, string, string, bool) {
 		if t.Project == "" {
 			return "", "No project", "", "", true
 		}
@@ -325,7 +324,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		}
 		return "none", nil, true
 	}
-	rep.Epics = statusGroups(names, tasks, func(t *Task) (string, string, string, string, bool) {
+	rep.Epics = statusGroups(tasks, func(t *Task) (string, string, string, string, bool) {
 		key, e, ok := epicGroup(t)
 		if !ok {
 			return "", "", "", "", false
@@ -430,7 +429,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		return nil, err
 	}
 	for i, sp := range specs {
-		l := StatusList{Key: sp.key, Title: names.Expand(rawTr(defaultLng, sp.titleKey)), Total: len(picked[i]), Rows: []StatusRow{}}
+		l := StatusList{Key: sp.key, Title: tr(defaultLng, "api."+sp.titleKey), Total: len(picked[i]), Rows: []StatusRow{}}
 		for _, t := range picked[i] {
 			st := at[t.ID]
 			if st == "" {
@@ -589,7 +588,7 @@ func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, 
 
 // statusGroups группирует задачи: of возвращает ключ, имя, цвет и ссылку группы
 // (ok=false — задачу не считать).
-func statusGroups(names snMap, tasks []*Task, of func(*Task) (key, name, color, href string, ok bool), fix func(*StatusGroup)) []StatusGroup {
+func statusGroups(tasks []*Task, of func(*Task) (key, name, color, href string, ok bool), fix func(*StatusGroup)) []StatusGroup {
 	byKey := map[string]*StatusGroup{}
 	counts := map[string]map[string]int{}
 	live := map[string]int{}
@@ -627,7 +626,7 @@ func statusGroups(names snMap, tasks []*Task, of func(*Task) (key, name, color, 
 	for _, key := range order {
 		g := byKey[key]
 		for _, c := range statusCatLabels {
-			g.Cats = append(g.Cats, StatusCat{Key: c.Key, Label: names.Expand(rawTr(defaultLng, c.I18n)), N: counts[key][c.Key]})
+			g.Cats = append(g.Cats, StatusCat{Key: c.Key, Label: tr(defaultLng, "api."+c.I18n), N: counts[key][c.Key]})
 		}
 		switch {
 		case g.SP > 0:

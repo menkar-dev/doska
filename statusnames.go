@@ -7,19 +7,15 @@ import (
 	"strings"
 )
 
-// Имена статусов в интерфейсе берутся из процесса, а не из каталога сообщений.
-// В строке каталога имя статуса пишется токеном {sn:роль}; роли — snRoles.
-// Раскрывает токены тот, кто знает процесс страницы: render (HTML), jsMessages
-// (строки для скриптов). Go-функция tr раскрывает их запасными именами из
-// каталога (cat.*, role.*), поэтому токен не просачивается в JSON API.
+// Имя статуса в строке каталога — токен {sn:роль}. Его раскрывает функция перевода (trWith,
+// tr/trk/trh шаблонов страницы) до подстановки аргументов и экранирования; пользовательский текст
+// через раскрытие не проходит. Роль без статуса в процессе — запасная подпись cat.*/role.*.
 
-// snRoles — роль → ключ запасной подписи в каталоге, если в процессе такой роли нет.
 var snRoles = []struct{ Role, Fallback string }{
 	{"backlog", "cat.backlog"},
 	{"queue", "role.queue"},
 	{"active", "cat.active"},
 	{"review", "role.review"},
-	{"waiting", "cat.waiting"},
 	{"owner", "role.waits_owner"},
 	{"device", "role.waits_device"},
 	{"done", "cat.done"},
@@ -31,54 +27,31 @@ var snToken = regexp.MustCompile(`\{sn:([a-z]+)\}`)
 // snMap — имена статусов по ролям одного процесса.
 type snMap map[string]string
 
-// namesOfWorkflow — имена по ролям процесса w (nil — только запасные имена).
+// namesOfWorkflow — имена по ролям процесса w: у каждой роли первый статус в порядке процесса.
 func namesOfWorkflow(w *Workflow, lang string) snMap {
 	n := snMap{}
 	var roles StatusRoles
 	if w != nil {
 		roles = w.Roles()
 	}
-	label := func(key string) string {
-		if key == "" {
-			return ""
-		}
-		if st := w.Status(key); st != nil {
+	byRole := func(role string) string {
+		if st := w.Status(roles.First(role)); st != nil {
 			return st.Label
 		}
 		return ""
 	}
-	first := func(cat string) string {
-		if w == nil {
-			return ""
-		}
-		if st := w.FirstOf(cat); st != nil {
-			return st.Label
-		}
-		return ""
-	}
-	// «Ждёт» — вся категория, а не один статус: имя берём, только если статус единственный.
-	waiting := ""
-	if w != nil {
-		var ws []WStatus
-		for _, st := range w.Statuses {
-			if st.Category == "waiting" {
-				ws = append(ws, st)
+	byCat := func(cat string) string {
+		if w != nil {
+			if st := w.FirstOf(cat); st != nil {
+				return st.Label
 			}
 		}
-		if len(ws) == 1 {
-			waiting = ws[0].Label
-		}
+		return ""
 	}
-	got := map[string]string{
-		"backlog":   first("backlog"),
-		"queue":     label(roles.First(roleQueue)),
-		"active":    label(roles.First(roleProgress)),
-		"review":    label(roles.First(roleReview)),
-		"waiting":   waiting,
-		"owner":     label(roles.First(roleWaitsOwner)),
-		"device":    label(roles.First(roleWaitsDevice)),
-		"done":      first("done"),
-		"cancelled": first("cancelled"),
+	got := map[string]string{"backlog": byCat("backlog"), "done": byCat("done"), "cancelled": byCat("cancelled")}
+	if w != nil {
+		got["queue"], got["active"], got["review"] = byRole(roleQueue), byRole(roleProgress), byRole(roleReview)
+		got["owner"], got["device"] = byRole(roleWaitsOwner), byRole(roleWaitsDevice)
 	}
 	for _, r := range snRoles {
 		if got[r.Role] != "" {
@@ -90,31 +63,33 @@ func namesOfWorkflow(w *Workflow, lang string) snMap {
 	return n
 }
 
-// Expand подставляет имена вместо токенов; неизвестная роль остаётся как есть.
-// esc — экранировать ли имя для HTML.
-func (n snMap) expand(s string, esc bool) string {
-	if !strings.Contains(s, "{sn:") {
+func (n snMap) sub(s string, f func(string) string) string {
+	if n == nil || !strings.Contains(s, "{sn:") {
 		return s
 	}
 	return snToken.ReplaceAllStringFunc(s, func(m string) string {
-		v, ok := n[m[4:len(m)-1]]
-		if !ok {
-			return m
+		if v, ok := n[m[4:len(m)-1]]; ok {
+			return f(v)
 		}
-		if esc {
-			return template.HTMLEscapeString(v)
-		}
-		return v
+		return m
 	})
 }
 
-// Expand — строка с именами статусов без экранирования (для текстов вне HTML).
-func (n snMap) Expand(s string) string { return n.expand(s, false) }
+// Expand — имена вместо токенов, как есть.
+func (n snMap) Expand(s string) string { return n.sub(s, func(v string) string { return v }) }
+
+// expandFmt — для строки, которую дальше разберёт Sprintf или i18n.js: «%» в имени удваивается.
+func (n snMap) expandFmt(s string) string {
+	return n.sub(s, func(v string) string { return strings.ReplaceAll(v, "%", "%%") })
+}
+
+// expandHTML — для каталожной разметки (trh): имя экранируется.
+func (n snMap) expandHTML(s string) string { return n.sub(s, template.HTMLEscapeString) }
 
 // fallbackNames — имена без процесса: подписи категорий из каталога.
 func fallbackNames(lang string) snMap { return namesOfWorkflow(nil, lang) }
 
-// namesOfProject — имена статусов процесса проекта ("" или неизвестный — процесс по умолчанию).
+// namesOfProject — имена процесса проекта ("" или неизвестный — процесс по умолчанию).
 func (s *Store) namesOfProject(ctx context.Context, project, lang string) snMap {
 	w, err := s.WorkflowOf(ctx, project)
 	if err != nil && project != "" {

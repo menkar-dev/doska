@@ -35,7 +35,7 @@ func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
 
 // Прежний вид иконки — снимок вывода старого шаблона (цепочка eq): форма SVG не должна измениться.
 func TestTypeIconSnapshotDOSKA141(t *testing.T) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs(langFuncs("en")).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs(langFuncs("en", fallbackNames("en"))).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		t.Fatal(err)
 	}

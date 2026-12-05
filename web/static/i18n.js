@@ -7,6 +7,7 @@
   window.t = (key, ...args) => {
     let i = 0;
     const s = Object.prototype.hasOwnProperty.call(cat, key) ? cat[key] : key;
-    return args.length ? s.replace(/%[sd]/g, () => (i < args.length ? String(args[i++]) : "")) : s;
+    // «%%» — буквальный «%» (в имени статуса из процесса его удваивает сервер).
+    return s.replace(/%([sd%])/g, (m, c) => (c === "%" ? "%" : args.length ? (i < args.length ? String(args[i++]) : "") : m));
   };
 })();

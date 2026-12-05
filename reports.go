@@ -131,9 +131,22 @@ var flowCats = []string{"done", "cancelled", "waiting", "active", "queue", "back
 // queueCat — псевдокатегория очереди в срезах и отчётах.
 const queueCat = "queue"
 
-// flowLabelLang — подпись категории потока: имя статуса из процесса страницы (токен,
-// его раскрывает render), а не слово из каталога.
-func flowLabelLang(_, c string) string { return "{sn:" + c + "}" }
+// flowLabelUI — подпись категории потока на странице: имя статуса процесса, у «ждёт» (в процессе
+// их несколько) — подпись категории.
+func flowLabelUI(lang string, names snMap, c string) string {
+	if v, ok := names[c]; ok {
+		return v
+	}
+	return tr(lang, "cat."+c)
+}
+
+// flowLabel — подпись категории потока в JSON API (на языке по умолчанию, не зависит от процесса).
+func flowLabel(c string) string {
+	if c == queueCat {
+		return tr(defaultLng, "api.flow.queue")
+	}
+	return categoryLabel(c)
+}
 
 // flowCatSQL — категория задачи для срезов: очередь отдельно от работы.
 const flowCatSQL = `CASE WHEN st.category = 'active' AND st.queue THEN 'queue' ELSE st.category END`
@@ -263,9 +276,9 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	return f, nil
 }
 
-func flowSVG(f *Flow) template.HTML { return flowSVGLang(defaultLng, f) }
+func flowSVG(f *Flow) template.HTML { return flowSVGLang(defaultLng, f, fallbackNames(defaultLng)) }
 
-func flowSVGLang(lang string, f *Flow) template.HTML {
+func flowSVGLang(lang string, f *Flow, names snMap) template.HTML {
 	if f == nil || len(f.Days) == 0 {
 		return template.HTML(`<p class="muted small">` + esc(tr(lang, "flow.empty")) + `</p>`)
 	}
@@ -322,7 +335,7 @@ func flowSVGLang(lang string, f *Flow) template.HTML {
 		}
 		last := f.Days[n-1].Values[c]
 		fmt.Fprintf(&sb, `<polygon class="c-%s" points="%s"><title>%s: %d %s (%s)</title></polygon>`,
-			c, strings.Join(pts, " "), flowLabelLang(lang, c), last, unit, f.Days[n-1].Day)
+			c, strings.Join(pts, " "), esc(flowLabelUI(lang, names, c)), last, unit, f.Days[n-1].Day)
 		lower = upper
 	}
 	for _, v := range []int{0, top / 2, top} {
@@ -450,7 +463,6 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 		return nil, err
 	}
 	out := []ReleaseProgress{}
-	names := s.namesOfProject(ctx, project, defaultLng)
 	today := s.today()
 	for _, v := range vs {
 		rp := ReleaseProgress{Version: v, Overdue: v.Status == "unreleased" && v.ReleaseDate != "" && v.ReleaseDate < today}
@@ -477,7 +489,7 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 			if x == nil {
 				continue
 			}
-			x.Label = names.Expand(flowLabelLang(defaultLng, c))
+			x.Label = flowLabel(c)
 			switch {
 			case points > 0:
 				x.Pct = x.Points * 100 / points
@@ -492,9 +504,11 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 }
 
 // relBarSVG — полоса релиза: доли категорий слева направо.
-func relBarSVG(rp ReleaseProgress) template.HTML { return relBarSVGLang(defaultLng, rp) }
+func relBarSVG(rp ReleaseProgress) template.HTML {
+	return relBarSVGLang(defaultLng, rp, fallbackNames(defaultLng))
+}
 
-func relBarSVGLang(lang string, rp ReleaseProgress) template.HTML {
+func relBarSVGLang(lang string, rp ReleaseProgress, names snMap) template.HTML {
 	if len(rp.Cats) == 0 {
 		return template.HTML(`<span class="muted small">` + esc(tr(lang, "relbar.empty")) + `</span>`)
 	}
@@ -507,7 +521,7 @@ func relBarSVGLang(lang string, rp ReleaseProgress) template.HTML {
 			continue
 		}
 		fmt.Fprintf(&sb, `<rect class="c-%s" x="%.1f" y="0" width="%.1f" height="8"><title>%s</title></rect>`,
-			c.Category, x, w, esc(tr(lang, "relbar.title", flowLabelLang(lang, c.Category), c.Tasks, c.Points)))
+			c.Category, x, w, esc(tr(lang, "relbar.title", flowLabelUI(lang, names, c.Category), c.Tasks, c.Points)))
 		x += w
 	}
 	sb.WriteString(`</svg>`)

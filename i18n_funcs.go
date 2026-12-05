@@ -8,8 +8,8 @@ import (
 
 // Функции шаблонов, зависящие от языка. Имена прежних функций сохранены (typeEn,
 // durEn, whenEn…): они переопределяют одноимённые из funcs.
-func langFuncs(lang string) template.FuncMap {
-	tl := func(key string, args ...any) string { return rawTr(lang, key, args...) }
+func langFuncs(lang string, names snMap) template.FuncMap {
+	tl := func(key string, args ...any) string { return trWith(lang, key, names, args...) }
 	dur := func(mins int) string {
 		h, m := mins/60, mins%60
 		switch {
@@ -92,7 +92,7 @@ func langFuncs(lang string) template.FuncMap {
 			}
 			return l
 		},
-		"relbar": func(rp ReleaseProgress) template.HTML { return relBarSVGLang(lang, rp) },
+		"relbar": func(rp ReleaseProgress) template.HTML { return relBarSVGLang(lang, rp, names) },
 		// ageOf — «<1 h», «3 h», «2 d» по часам в статусе.
 		"ageOf": func(h int) string {
 			switch {
@@ -104,14 +104,14 @@ func langFuncs(lang string) template.FuncMap {
 			return tl("age.d", h/24)
 		},
 		// trh — то же, что tr, но каталожная строка содержит разметку (<code>): каталог доверенный.
-		"trh": func(key string) template.HTML { return template.HTML(tl(key)) },
+		"trh": func(key string) template.HTML { return template.HTML(names.expandHTML(rawTr(lang, key))) },
 		// trk — сообщение по ключу prefix+name; нет такого — fallback (если дан), иначе само name.
 		"trk": func(prefix, name string, fallback ...string) string {
 			if v, ok := catalogs[lang][prefix+name]; ok {
-				return v
+				return names.Expand(v)
 			}
 			if v, ok := catalogs[defaultLng][prefix+name]; ok {
-				return v
+				return names.Expand(v)
 			}
 			if len(fallback) > 0 && fallback[0] != "" {
 				return fallback[0]
