@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// Комментарии и лента по REST (Э3.3):
+// Комментарии и лента по REST:
 //
 //	PATCH  /api/comments/{id}           — {"author", "text"}: правка своего; прежний текст — в историю
 //	DELETE /api/comments/{id}?author=   — удалить (по токену — только свой; владелец — любой)
@@ -77,9 +77,9 @@ func (a *app) apiCommentHistory(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, map[string]any{"entry": e, "revisions": revs}, err)
 }
 
-// apiCommentPurge — DELETE /api/comments/{id}/history: стереть прежние
-// тексты навсегда. Только владелец в интерфейсе: по токену — никогда, даже
-// с TASKBOARD_OWNER_BEARER.
+// apiCommentPurge — DELETE /api/comments/{id}/history: стереть прежние тексты
+// навсегда. Только владелец в интерфейсе: по токену — никогда, даже с
+// TASKBOARD_OWNER_BEARER.
 func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
 	id, err := entryID(r)
 	if err != nil {

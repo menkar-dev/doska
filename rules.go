@@ -1,8 +1,7 @@
 package main
 
-// Проверки переходов по чеклистам DoR/DoD (DOSKA-154). Один вызов — в updateTx после отметок
-// запроса: так UI, REST, MCP, Bulk/BulkEdit, Plan и ApplyCommand получают её без отдельных путей.
-// Каталог валидаторов — крошечная карта по имени; DOSKA-103 заменит её таблицей правил.
+// Проверки переходов по чеклистам DoR/DoD — один вызов в updateTx, чтобы UI, REST, MCP, Bulk,
+// Plan и ApplyCommand получали её без отдельных путей.
 
 import (
 	"encoding/json"
@@ -31,8 +30,8 @@ type transitionRule struct {
 	applies                 func(from, to string) bool
 }
 
-// Отменённая задача не проверяется ни там, ни там; переход внутри одной категории — тоже.
-// Возврат из cancelled в работу не «выход из Backlog»: DoR на нём не срабатывает (зафиксировано тестом).
+// Отменённая задача не проверяется ни там, ни там; переход внутри одной категории —
+// тоже.
 var transitionRules = []transitionRule{
 	{fieldDoR, "DoR", "checklist_complete", func(from, to string) bool {
 		return from == "backlog" && to != "backlog" && to != "cancelled"
@@ -123,8 +122,8 @@ func evalTransitionRules(q querier, project, custom, from, to string) (block, wa
 	return block, warn, nil
 }
 
-// checkTransition применяет итог правил к переходу: block — отказ 400, warn без ack — WarnError,
-// с ack — события журнала и список для ответа. Возвращает события, которые надо дописать задаче.
+// checkTransition применяет итог правил к переходу: block — отказ 400, warn без ack
+// — WarnError, с ack — события журнала и список для ответа.
 func checkTransition(q querier, ack bool, warned *[]string, project, custom, from, to, handle string) ([]string, error) {
 	block, warn, err := evalTransitionRules(q, project, custom, from, to)
 	if err != nil {
@@ -174,9 +173,9 @@ func warnsOf(err error) []string {
 	return nil
 }
 
-// jqlChecklist — условие по списку: met (список включён и все обязательные пункты задачи отмечены,
-// пустой список тоже met), unmet (включён и есть неотмеченный обязательный), IS EMPTY (список выключен
-// в проекте задачи или пунктов нет). Настройка проектов читается при разборе запроса.
+// jqlChecklist — условие по списку: met (список включён и все обязательные пункты
+// задачи отмечены, пустой список тоже met), unmet (включён и есть неотмеченный
+// обязательный), IS EMPTY (список выключен в проекте задачи или пунктов нет).
 func jqlChecklist(field string) jqlFieldFn {
 	return func(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 		if err := eqOnly(name, op, pos); err != nil {

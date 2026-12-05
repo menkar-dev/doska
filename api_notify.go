@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// Наблюдатели и уведомления по REST (Э3.2):
+// Наблюдатели и уведомления по REST:
 //
 //	GET  /api/notifications?who=&unread=1&limit=  — уведомления (пусто — владелец) и сколько непрочитанных
 //	POST /api/notifications/read                  — {"author", "ids": [..]} или {"author", "all": true}; только свои

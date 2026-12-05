@@ -18,11 +18,9 @@ import (
 	"unicode/utf8"
 )
 
-// Вложения (Э3.1): файлы лежат в каталоге (ATTACH_DIR, в контейнере — том
-// /data/attachments) под именем — SHA-256 содержимого, в базе — строка с
-// именем, типом, размером и автором. Одинаковые файлы хранятся один раз.
-// Файл пишется до записи в базу (tmp + rename), поэтому упавшая транзакция
-// оставляет только сироту, которую подберёт gc; строки без файла не бывает.
+// Вложения: файлы лежат в каталоге под именем — SHA-256 содержимого, в базе — строка с
+// метаданными. Файл пишется до записи в базу (tmp + rename): упавшая транзакция оставляет
+// только сироту для gc, строки без файла не бывает.
 
 // Files — хранилище содержимого.
 type Files struct {
@@ -35,9 +33,8 @@ type Files struct {
 	Keep time.Duration
 	// Oldest — время самого старого суточного снимка базы (Backups.Oldest).
 	Oldest func() time.Time
-	// pub — публикация файла: от появления под именем содержимого до коммита
-	// строки. Откат загрузки и уборка ждут её, иначе удалили бы файл, на
-	// который параллельная загрузка того же содержимого вот-вот сошлётся.
+	// pub — публикация файла: от появления под именем содержимого до коммита строки. Откат и
+	// уборка ждут её, иначе удалили бы файл, на который ссылается параллельная загрузка.
 	// Порядок: pub, затем Store.mu.
 	pub sync.Mutex
 }
@@ -133,9 +130,8 @@ type staged struct {
 	mime string
 }
 
-// put пишет содержимое во временный файл каталога и считает хэш, размер и
-// тип. Читает не больше Max+1 байт: больше — отказ, файл не остаётся. Под
-// имя содержимого файл ставит publish — под замком pub.
+// put пишет содержимое во временный файл каталога и считает хэш, размер и тип.
+// Читает не больше Max+1 байт: больше — отказ, файл не остаётся.
 func (f *Files) put(r io.Reader) (st *staged, err error) {
 	tmp, err := os.CreateTemp(f.Dir, ".upload-*")
 	if err != nil {
@@ -188,9 +184,8 @@ func (f *Files) put(r io.Reader) (st *staged, err error) {
 	return &staged{tmp: tmp.Name(), sum: hex.EncodeToString(h.Sum(nil)), size: size, mime: mime}, nil
 }
 
-// publish ставит содержимое под его имя (вызывать под pub). Файл с таким
-// именем уже есть — содержимое то же (имя — хэш), его не трогаем, только
-// освежаем время: уборка считает срок от него. created — файла не было.
+// publish ставит содержимое под его имя (вызывать под pub). Файл уже есть — содержимое то же
+// (имя — хэш): только освежаем время, от него считается срок уборки.
 func (f *Files) publish(st *staged) (created bool, err error) {
 	final := filepath.Join(f.Dir, st.sum)
 	if _, err := os.Stat(final); err == nil {
@@ -368,9 +363,8 @@ func projectWritableTask(tx *sql.Tx, taskID int64) error {
 	return projectWritable(tx, p)
 }
 
-// DeleteAttachment — по токену только своё и никогда не владельца
-// (anyAuthor — владелец в интерфейсе). Файл уходит, когда на него больше
-// никто не ссылается.
+// DeleteAttachment — по токену только своё и никогда не владельца (anyAuthor —
+// владелец в интерфейсе). Файл уходит, когда на него больше никто не ссылается.
 func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, anyAuthor bool) error {
 	author = authorOr(author)
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -412,9 +406,8 @@ func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, a
 // такие файлы и свои недописанные .upload-*: чужое в каталоге не её дело.
 var contentName = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// keep — сколько держать файл без строки: не меньше Keep и не меньше, чем
-// живёт самый старый суточный снимок базы (Oldest), — восстановленная из
-// любого снимка база найдёт свои файлы.
+// keep — сколько держать файл без строки: не меньше Keep и не меньше возраста самого старого
+// суточного снимка, чтобы восстановленная база нашла свои файлы.
 func (f *Files) keep() time.Duration {
 	k := f.Keep
 	if f.Oldest != nil {
@@ -427,11 +420,7 @@ func (f *Files) keep() time.Duration {
 	return k
 }
 
-// GCFiles — удалить файлы содержимого, на которые нет строк, когда им больше
-// keep(): возраст — от последнего изменения файла или от удаления вложения
-// (attachment_orphans), что позже. Так и база, восстановленная из старого
-// снимка, не сотрёт файлы, загруженные после него, — они моложе срока.
-// Недописанные загрузки (.upload-*) уходят через grace.
+// GCFiles удаляет файлы без строк старше keep() (от последнего изменения или удаления вложения).
 func (s *Store) GCFiles(grace time.Duration) (int, error) {
 	if s.Files == nil {
 		return 0, nil
@@ -534,9 +523,8 @@ func CheckAttachDir(attach string, others ...string) error {
 	return nil
 }
 
-// linkSnapshot — файлы, на которые ссылается снимок базы snap, жёсткими
-// ссылками в каталог dst (на другом томе — копией). Файлы содержимого не
-// меняются никогда, так что ссылка — полноценная копия без лишнего места.
+// linkSnapshot кладёт файлы снимка snap жёсткими ссылками в dst (на другом томе — копией):
+// файлы содержимого не меняются никогда.
 func (f *Files) linkSnapshot(ctx context.Context, snap, dst string) (int, []string, error) {
 	db, err := sql.Open("sqlite", "file:"+snap+"?mode=ro")
 	if err != nil {

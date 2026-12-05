@@ -9,11 +9,9 @@ import (
 	"time"
 )
 
-// Экран статуса (DOSKA-19): сводка по статусам, проектам и эпикам, матрица
-// эпик × статус и списки «что ждёт»: /status, GET /api/status, MCP get_status.
-// Считается по тем же задачам, что и поиск (проекты в архиве не входят); каждая
-// цифра — ссылка в /search с тем же условием. «Blocked» — не статус, а маркер
-// по открытым блокерам (DOSKA-60): он пересекается с остальными счётчиками.
+// Экран статуса: сводка по статусам, проектам и эпикам, матрица эпик × статус и
+// списки «что ждёт»: /status, GET /api/status, MCP get_status. «Blocked» — не
+// статус, а маркер по открытым блокерам: он пересекается с остальными счётчиками.
 
 const (
 	statusListMax = 30 // строк в каждом списке
@@ -165,8 +163,6 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	scope := statusScope(project, label)
 
 	// Статусы процессов проектов, из которых пришли задачи, — в порядке процесса.
-	// Один ключ в двух процессах сливается в запись первого (подпись и категория
-	// первого, флаг «ждёт владельца» — если он есть хоть у одного).
 	type stInfo struct {
 		StatusCounter
 		queue, waitsOwner bool
@@ -287,8 +283,6 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	}
 
 	// Эпики: прямые дети; всё остальное — «No epic».
-	// Эпики-родители грузим отдельно: фильтр по метке или проекту их из выборки
-	// убирает, а дети без своего эпика ушли бы в «No epic».
 	epicOf := map[int64]*Task{}
 	var need []int64
 	for _, t := range tasks {
@@ -315,8 +309,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	}
 	// epicGroup — в какой строке «по эпикам» и матрицы стоит задача: ключ строки,
 	// эпик (nil — «No epic») и учитывать ли её. «No epic» — задачи без родителя:
-	// ссылка `parent IS EMPTY AND type != epic` находит ровно их. Подзадачи
-	// историй (родитель не эпик) считаются в своей истории и сюда не попадают.
+	// ссылка `parent IS EMPTY AND type != epic` находит ровно их.
 	epicGroup := func(t *Task) (string, *Task, bool) {
 		if t.Type == "epic" {
 			return "", nil, false
@@ -462,10 +455,10 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	return rep, nil
 }
 
-// statusSection — список экрана статуса: ключ, ключ подписи в каталоге, чьи
-// задачи в нём (роль статуса; пустая роль — своя проверка) и условие JQL по
-// ключам статусов процесса. Ссылка строится из тех же ключей, что и отбор:
-// число в заголовке совпадает с выдачей поиска.
+// statusSection — список экрана статуса: ключ, ключ подписи в каталоге, чьи задачи
+// в нём (роль статуса; пустая роль — своя проверка) и условие JQL по ключам
+// статусов процесса. Ссылка строится из тех же ключей, что и отбор: число в
+// заголовке совпадает с выдачей поиска.
 type statusSection struct {
 	key, titleKey string
 	role          string // пусто — не роль статуса, а своя проверка задачи (blocked)
@@ -592,8 +585,7 @@ func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, 
 }
 
 // statusGroups группирует задачи: of возвращает ключ, имя, цвет и ссылку группы
-// (ok=false — задачу не считать). Доля — SP сделано / SP всего без отменённых,
-// а если оценок нет — число сделанных / число неотменённых.
+// (ok=false — задачу не считать).
 func statusGroups(tasks []*Task, of func(*Task) (key, name, color, href string, ok bool), fix func(*StatusGroup)) []StatusGroup {
 	byKey := map[string]*StatusGroup{}
 	counts := map[string]map[string]int{}

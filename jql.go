@@ -13,22 +13,14 @@ import (
 	"modernc.org/sqlite"
 )
 
-// Язык запросов — подмножество JQL.
-//
-//	project = taskboard AND type IN (bug, story) AND status != done ORDER BY priority, updated DESC
-//	assignee = currentUser() AND sprint IN openSprints()
-//	label = ui AND text ~ "вложения" AND created >= -7d
-//
-// Запрос компилируется в условие SQL поверх того же соединения, что и List
-// (t — tasks, st — task_state, fv — версия, sp — спринт): все значения идут
-// параметрами, имена полей и сортировок — только из белого списка ниже.
-// Ошибка называет позицию и что ожидалось.
+// Язык запросов — подмножество JQL. Запрос компилируется в условие SQL поверх того же
+// соединения, что и List: значения идут параметрами, имена полей и сортировок — только
+// из белого списка ниже.
 
 const jqlMaxLen = 2000
 
 // Пределы формы запроса: SQLite откажет на глубине выражения ~1000 уже при
-// выполнении, а сохранённый фильтр так и лежал бы сломанным. Поэтому
-// глубина NOT и скобок и число условий проверяются при разборе — с позицией.
+// выполнении, а сохранённый фильтр так и лежал бы сломанным.
 const (
 	jqlMaxDepth   = 50
 	jqlMaxClauses = 100
@@ -423,8 +415,6 @@ func (p *jqlParser) value() (jqlVal, error) {
 	return jqlVal{}, jqlErr(t.pos, "expected a value, not %s", t.show())
 }
 
-// ---------- поля ----------
-
 type jqlCompiler struct {
 	q        querier
 	d        dialect
@@ -438,10 +428,8 @@ type jqlFieldFn func(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (s
 // jqlFlagNames — признаки после is:.
 const jqlFlagNames = "is: blocked"
 
-// jqlOrderTerm — одно выражение ORDER BY поля. nullFlag — признак «пусто» (X IS NULL): идёт первым без
-// направления, чтобы пустые были в конце при любом направлении; text — текст, сравниваемый побайтово на
-// обоих бэкендах (dialect.byteOrder). Выражение хранится целиком, а не строкой с разделителем: в нём
-// могут быть и запятая, и пробел (COALESCE(t.project, '')).
+// jqlOrderTerm — выражение ORDER BY поля. nullFlag идёт первым без направления, чтобы пустые
+// были в конце при любом направлении; text сравнивается побайтово (dialect.byteOrder).
 type jqlOrderTerm struct {
 	expr           string
 	text, nullFlag bool
@@ -532,9 +520,8 @@ func jqlStatus(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		keys, _ := stringList(c.q, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ? OR ulower(label) = ulower(?)`, v.s, v.s)
-		// Статуса blocked больше нет (DOSKA-60): старые запросы и сохранённые
-		// фильтры читаются как «есть открытые блокеры», а не падают — и в кавычках
-		// тоже. Статус с таким именем, заведённый владельцем позже, имеет приоритет.
+		// Статуса blocked больше нет: старые запросы и сохранённые фильтры читаются
+		// как «есть открытые блокеры», а не падают — и в кавычках тоже.
 		if len(keys) == 0 && !v.fn && strings.EqualFold(v.s, legacyBlockedKey) {
 			return openBlockerSQL, nil, nil
 		}

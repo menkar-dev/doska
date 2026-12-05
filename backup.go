@@ -1,10 +1,7 @@
 package main
 
-// Резервная копия на ходу: VACUUM INTO пишет согласованный снимок базы, не
-// останавливая сервис. Снимок сначала пишется во временный файл, проверяется
-// (открывается, integrity_check, число задач) и только потом получает своё
-// имя — поэтому всё, что лежит под именем taskboard-YYYYMMDD-HHMMSS.db,
-// проверено, и ротация считает только такие файлы.
+// Резервная копия на ходу: VACUUM INTO пишет снимок, не останавливая сервис. Снимок
+// проверяется до получения имени, так что всё под taskboard-*.db проверено.
 
 import (
 	"context"
@@ -31,9 +28,8 @@ const (
 	backupCheck = time.Hour
 )
 
-// BackupStatus — итог последней попытки. File/At — сама попытка; LastOK —
-// время последнего удачного снимка (при ошибке он показывает, насколько всё
-// плохо).
+// BackupStatus — итог последней попытки. File/At — сама попытка; LastOK — время
+// последнего удачного снимка (при ошибке он показывает, насколько всё плохо).
 type BackupStatus struct {
 	File  string `json:"file"`
 	At    string `json:"at"`
@@ -187,9 +183,8 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 // errSnapshotExists — снимок с этой секундой в имени уже есть.
 var errSnapshotExists = errors.New("a snapshot with this timestamp already exists — at most one per second")
 
-// Снимки перед миграциями — карточек (смена процесса) и схемы (новый бинарь) —
-// лежат рядом, но под своим префиксом: суточная ротация их не видит и не
-// вытесняет ими суточные копии. Своя ротация — последние premigrationKeep.
+// Снимки перед миграциями лежат рядом под своим префиксом: суточная ротация их не видит и не
+// вытесняет ими суточные копии.
 const (
 	premigrationPrefix = "premigration-"
 	premigrationStamp  = "20060102-150405.000"
@@ -264,10 +259,8 @@ func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) er
 // filesDir — каталог вложений снимка: taskboard-<штамп>.files.
 func filesDir(snapshot string) string { return strings.TrimSuffix(snapshot, backupSuffix) + ".files" }
 
-// Oldest — время самого старого снимка: суточного или перед миграцией
-// (нулевое — снимков нет). Пока снимок лежит, уборка вложений держит файлы,
-// на которые он может сослаться: снимки перед миграцией своих каталогов
-// файлов не несут, им хватает живого каталога.
+// Oldest — время самого старого снимка: суточного или перед миграцией (нулевое —
+// снимков нет).
 func (b *Backups) Oldest() time.Time {
 	var oldest time.Time
 	if names, err := b.list(); err == nil && len(names) > 0 {
@@ -324,10 +317,8 @@ func removeTemp(tmp string) {
 
 func sqlQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
-// verifySnapshot открывает снимок отдельным соединением, переводит его из WAL
-// в обычный журнал (чтобы снимок был одним самодостаточным файлом, который
-// можно просто скопировать на место базы), гоняет integrity_check и считает
-// задачи.
+// verifySnapshot открывает снимок отдельным соединением, переводит из WAL в обычный журнал
+// (один самодостаточный файл), гоняет integrity_check и считает задачи.
 func verifySnapshot(ctx context.Context, path string) (int, error) {
 	if _, err := os.Stat(path); err != nil {
 		return 0, err // sql.Open создал бы пустую базу и integrity_check сказал бы ok

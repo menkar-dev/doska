@@ -297,9 +297,9 @@ func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, v, err)
 }
 
-// POST /api/sprints/{id}/plan {"add":[ids|ключи], "remove":[…], "dry_run":bool, "if_updated_at":{"12":"…"}, "author"}.
-// Всё или ничего; пробный прогон ничего не пишет. Ответ — спринт до правки,
-// объём после, velocity и затронутые задачи; отказ — 400 с failures по задачам.
+// POST /api/sprints/{id}/plan {"add":[ids|ключи], "remove":[…], "dry_run":bool,
+// "if_updated_at":{"12":"…"}, "author"}. Всё или ничего; пробный прогон ничего не
+// пишет.
 func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, "sprint")
 	if err != nil {

@@ -12,7 +12,7 @@ import (
 // uploadTimeout — сколько ждать тело одной загрузки.
 const uploadTimeout = 10 * time.Minute
 
-// Вложения по REST (Э3.1):
+// Вложения по REST:
 //
 //	GET    /api/tasks/{id}/attachments          — список
 //	POST   /api/tasks/{id}/attachments?author=  — тело — сам файл, имя в X-Filename (URL-кодированное)
@@ -37,10 +37,7 @@ func (a *app) apiAttachList(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, map[string]any{"attachments": as}, err)
 }
 
-// apiAttachPut — тело запроса — файл как есть. Заголовок X-Filename
-// обязателен: нестандартный заголовок заставляет браузер спросить разрешения
-// (preflight) у чужого сайта, так что подсунуть файл формой с другого
-// источника нельзя — вдобавок к проверке Origin для входа по cookie.
+// apiAttachPut — тело запроса — файл как есть; X-Filename обязателен (см. isUpload).
 func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
@@ -87,9 +84,8 @@ func (a *app) apiAttachGet(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, at, err)
 }
 
-// apiAttachRaw — содержимое. Только безопасные растровые картинки отдаются
-// inline (для превью); всё прочее — application/octet-stream и «скачать»,
-// а песочница CSP не даёт исполниться ничему даже при прямом открытии.
+// apiAttachRaw — содержимое. Inline отдаются только безопасные растровые картинки, остальное —
+// octet-stream и «скачать»; песочница CSP не даёт ничему исполниться.
 func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 	id, err := attachID(r)
 	if err != nil {

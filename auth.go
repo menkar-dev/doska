@@ -1,22 +1,10 @@
 package main
 
-// Защита сервиса, которому предстоит жить не только на 127.0.0.1 ноутбука, а
-// на хосте в LAN, доступном по Nebula. Учёток нет, есть один общий токен.
-// Слои снаружи внутрь (newHandler):
-//
-//	securityHeaders  CSP и прочие заголовки на каждый ответ;
-//	hostGuard        Host из списка ALLOWED_HOSTS — от DNS rebinding;
-//	CrossOrigin      чужой Origin / Sec-Fetch-Site на записи — 403 (CSRF);
-//	requireJSON      запись под /api только с Content-Type: application/json;
-//	requireAuth      токен на /api и /mcp, сессия (cookie) для страниц и /api;
-//	                 неудачные попытки ограничены ведром жетонов на адрес;
-//	oneAuthor        автор записи — из одного места: ?author= и author в теле
-//	                 сводятся в адрес, расходятся — 400;
-//	ownerGuard       по токену нельзя подписаться владельцем.
-//
-// /healthz открыт всем слоям: его дёргает HEALTHCHECK контейнера изнутри,
-// с Host 127.0.0.1:8080, а отдаёт он только «ok» или «degraded» — без имён
-// файлов и текстов ошибок (они — в /api/summary, за токеном).
+// Защита сервиса, доступного не только на 127.0.0.1. Учёток нет, есть один общий
+// токен. Слои снаружи внутрь — в newHandler: securityHeaders (CSP), hostGuard (Host
+// из ALLOWED_HOSTS — от DNS rebinding), CrossOrigin (CSRF), requireJSON, requireAuth,
+// oneAuthor, ownerGuard (по токену нельзя подписаться владельцем).
+// /healthz открыт всем слоям и отдаёт только «ok» или «degraded», без текстов ошибок.
 
 import (
 	"bytes"
@@ -52,8 +40,7 @@ type Config struct {
 	// Limiter — неудачные попытки входа и неверные Bearer; nil — без лимита.
 	Limiter *Limiter
 	// TrustForwardedProto — верить X-Forwarded-Proto (TRUST_FORWARDED_PROTO=true),
-	// чтобы ставить cookie флаг Secure за TLS-прокси. Без прокси заголовок
-	// подделывает кто угодно.
+	// чтобы ставить cookie флаг Secure за TLS-прокси.
 	TrustForwardedProto bool
 	// OwnerBearer — разрешить запись от имени владельца по токену
 	// (TASKBOARD_OWNER_BEARER=true). По умолчанию владелец — только интерфейс.
@@ -145,8 +132,6 @@ func crossOrigin(next http.Handler) http.Handler {
 	return p.Handler(next)
 }
 
-// ---------- сессия интерфейса ----------
-
 // Cookie: «v2.<сессия>.<выдана>.<истекает>.<подпись>». Подпись — HMAC от
 // токена, поэтому смена токена гасит все входы; срок — в самой cookie и в
 // строке сессии; выход удаляет строку (SessionStore), и cookie мертва, даже
@@ -217,9 +202,8 @@ func authOf(r *http.Request) authVia {
 	return v
 }
 
-// authorize — как запрос доказал право. bearerBad — заголовок был, но токен
-// не тот (это считается неудачной попыткой). cookie принимается только для
-// страниц и /api: /mcp — для агентов, ему нужен заголовок.
+// authorize — как запрос доказал право. cookie принимается только для страниц и /api: /mcp для
+// агентов, ему нужен заголовок.
 func (c Config) authorize(r *http.Request) (via authVia, bearerBad bool) {
 	if c.Token == "" {
 		return viaOpen, false
@@ -279,10 +263,8 @@ func tooMany(w http.ResponseWriter) {
 	writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many failed login attempts — wait"})
 }
 
-// ownerGuard — от имени владельца пишет только интерфейс (cookie). Запись по
-// токену подписывается своим именем: author обязателен и не «владелец»
-// (если не включено TASKBOARD_OWNER_BEARER=true). Иначе журнал врал бы, кто
-// что решил: пустой author у нас и есть владелец.
+// ownerGuard — от имени владельца пишет только интерфейс (cookie); запись по токену
+// подписывается своим именем, иначе журнал врал бы, кто что решил.
 func (c Config) ownerGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c.OwnerBearer || authOf(r) != viaBearer || r.Method == http.MethodGet || r.Method == http.MethodHead ||
@@ -300,13 +282,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 	})
 }
 
-// oneAuthor — у записи под /api один автор. Обработчики берут его кто из
-// тела, кто из адреса (DELETE), а охрана владельца проверяла бы не то же
-// самое: тело {"author":"bot"} и ?author=владелец записали бы в журнал
-// владельца. Поэтому author из тела переносится в адрес, readJSON кладёт
-// автора из адреса в тело, а разные значения в двух местах — отказ.
-// Тело загрузки вложения — сам файл, а не JSON, какой бы Content-Type ни
-// прислали: автора берём только из ?author=, тело не трогаем.
+// oneAuthor — у записи один автор. Тело загрузки — файл, а не JSON: автор только из ?author=.
 func oneAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || !strings.HasPrefix(r.URL.Path, "/api/") ||
@@ -373,10 +349,8 @@ func loginData(r *http.Request, next, bad string) map[string]any {
 		"T": func(key string, args ...any) string { return tr(lang, key, args...) }}
 }
 
-// safeNext — куда вернуться после входа: только свой путь. Один ведущий «/»,
-// за ним не «/» и не «\» (иначе «//чужой.хост»), без управляющих байтов и
-// обратных слэшей вовсе — браузер выбрасывает \t и \n из URL, и «/\t/evil»
-// превратился бы в «//evil».
+// safeNext — куда вернуться после входа: только свой путь. Отсекаются «//», «/\» и управляющие
+// байты: браузер выбрасывает \t и \n из URL, и «/\t/evil» стал бы «//evil».
 func safeNext(v string) string {
 	if len(v) == 0 || v[0] != '/' || (len(v) > 1 && (v[1] == '/' || v[1] == '\\')) {
 		return "/"
@@ -458,11 +432,8 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 	})
 }
 
-// ---------- ограничение неудачных попыток ----------
-
 // Limiter — ведро жетонов на адрес: каждая неудачная попытка (вход, неверный
-// Bearer) тратит жетон, жетоны возвращаются по одному в refill. Пустое ведро
-// — 429 до пополнения. Удачные попытки ничего не тратят.
+// Bearer) тратит жетон, жетоны возвращаются по одному в refill.
 type Limiter struct {
 	mu     sync.Mutex
 	burst  float64
