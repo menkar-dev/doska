@@ -185,6 +185,22 @@ func checkSprintName(v string) (string, error) {
 	return v, nil
 }
 
+// nextSprintName — первое свободное «Sprint N» начиная с числа спринтов + 1:
+// после удаления запланированного счёт мог совпасть с занятым именем.
+func nextSprintName(q interface {
+	QueryRow(string, ...any) *sql.Row
+}) string {
+	var n, dup int
+	q.QueryRow(`SELECT COUNT(*) FROM sprints`).Scan(&n)
+	for n++; ; n++ {
+		name := fmt.Sprintf("Sprint %d", n)
+		q.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
+		if dup == 0 {
+			return name
+		}
+	}
+}
+
 func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, error) {
 	var id int64
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -193,17 +209,7 @@ func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, erro
 			name = *in.Name
 		}
 		if strings.TrimSpace(name) == "" {
-			// Первое свободное «Sprint N» начиная с числа спринтов + 1: после
-			// удаления запланированного счёт мог совпасть с занятым именем.
-			var n, dup int
-			tx.QueryRow(`SELECT COUNT(*) FROM sprints`).Scan(&n)
-			for n++; ; n++ {
-				name = fmt.Sprintf("Sprint %d", n)
-				tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
-				if dup == 0 {
-					break
-				}
-			}
+			name = nextSprintName(tx)
 		}
 		name, err := checkSprintName(name)
 		if err != nil {
