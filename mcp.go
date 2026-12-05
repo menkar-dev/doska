@@ -20,7 +20,7 @@ import (
 // Сервер stateless и отвечает JSON, а не SSE: сессий нет, рестарт контейнера
 // не рвёт клиентов, а curl проверяет его без разбора потока.
 
-const mcpInstructionsTpl = `Taskboard — a shared task board for the owner and agents (projects Menkar/Barys).
+const mcpInstructionsTpl = `Doska — a shared task board for the owner and agents (projects Menkar/Barys).
 Every project has its own workflow: a set of statuses and allowed transitions. Do not guess status keys — see get_workflow(project) or list_statuses; every status has a category ({categories}), and all board logic goes by it. A rejected transition lists where you can go.
 An issue can be named by number (12) or by project key (TSK-12: the project prefix and the number in it) — all tools accept both. Issue type — {types} (an epic has no parent, a subtask has no children of its own).
 Releases (project versions) — list_versions; set an issue's version with fix_version in create_task/update_task. Sprints — list_sprints/get_sprint; put an issue into a sprint with sprint in update_task (sprint=active — the running one). Releasing a version and starting or completing a sprint — only at the owner's request (update_sprint cannot start or complete one: it edits name, goal and dates only). Editing and deleting a planned sprint — update_sprint/delete_sprint. Log the time spent with log_work (how much, for which day, what was done).
@@ -453,7 +453,7 @@ func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 }
 
 func newMCPServer(st *Store) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "taskboard", Version: version}, &mcp.ServerOptions{Instructions: mcpInstructions(defaultRoles(st))})
+	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: version}, &mcp.ServerOptions{Instructions: mcpInstructions(defaultRoles(st))})
 	s.AddReceivingMiddleware(recoverMCP)
 
 	addTool(s, &mcp.Tool{

@@ -32,12 +32,12 @@ const (
 )
 
 // ErrSchemaBehind — схема базы старее этого бинаря: миграции накатывает владелец схемы
-// (taskboard -migrate), приложение под ролью taskboard_app (только DML) DDL не выполняет.
+// (doska -migrate), приложение под ролью taskboard_app (только DML) DDL не выполняет.
 var ErrSchemaBehind = errors.New("the database schema is older than this binary")
 
 // OpenPG открывает доску на Postgres по DATABASE_URL. DDL не выполняет и ничего не блокирует: только
 // читает schema_version, так что служит и под ролью taskboard_app. Схема отстаёт — ErrSchemaBehind
-// (накатить: taskboard -migrate под владельцем, MIGRATE_DATABASE_URL), опережает — ErrNewerSchema.
+// (накатить: doska -migrate под владельцем, MIGRATE_DATABASE_URL), опережает — ErrNewerSchema.
 func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	db, err := openPGDB(url)
 	if err != nil {
@@ -63,11 +63,11 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	switch {
 	case cur > len(pgMigrations):
 		db.Close()
-		return nil, fmt.Errorf("%w: version %d, but this binary knows schemas up to #%d — update taskboard",
+		return nil, fmt.Errorf("%w: version %d, but this binary knows schemas up to #%d — update doska",
 			ErrNewerSchema, cur, len(pgMigrations))
 	case cur < len(pgMigrations):
 		db.Close()
-		return nil, fmt.Errorf("%w: version %d, #%d is required — apply migrations: taskboard -migrate "+
+		return nil, fmt.Errorf("%w: version %d, #%d is required — apply migrations: doska -migrate "+
 			"(as the schema owner, MIGRATE_DATABASE_URL)", ErrSchemaBehind, cur, len(pgMigrations))
 	}
 	pgTextCheck(ctx, db)
@@ -135,7 +135,7 @@ func migratePG(ctx context.Context, url string) error {
 		}
 	}
 	if cur > len(pgMigrations) {
-		return fmt.Errorf("%w: version %d, but this binary knows schemas up to #%d — update taskboard",
+		return fmt.Errorf("%w: version %d, but this binary knows schemas up to #%d — update doska",
 			ErrNewerSchema, cur, len(pgMigrations))
 	}
 	for i := cur; i < len(pgMigrations); i++ {

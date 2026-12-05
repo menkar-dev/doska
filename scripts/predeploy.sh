@@ -14,11 +14,11 @@ scripts/pg-test.sh
 echo "== ворота: сборка Docker-образа"
 # Урок 04.12: файл, не попавший в Dockerfile (*.sql под go:embed), проходит vet и тесты, но ломает сборку
 # образа — и узнаёшь об этом посреди выката. Образ собирается здесь, до того как что-либо остановлено.
-# Тег отдельный: `taskboard:local` остаётся прежним образом (откат), его перетегирует deploy.sh.
-docker build -q -t taskboard:predeploy .
+# Тег отдельный: `doska:local` остаётся прежним образом (откат), его перетегирует deploy.sh.
+docker build -q -t doska:predeploy .
 echo "== ворота: UI-тесты"
 if ! scripts/ui-test.sh; then
-  echo "UI-регрессия не прошла — выкат запрещён. Разбор: лог выше, снимки упавших — в UI_ARTIFACTS (по умолчанию <tmp>/taskboard-ui-artifacts)." >&2
+  echo "UI-регрессия не прошла — выкат запрещён. Разбор: лог выше, снимки упавших — в UI_ARTIFACTS (по умолчанию <tmp>/doska-ui-artifacts)." >&2
   exit 1
 fi
 echo "== ворота пройдены"

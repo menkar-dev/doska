@@ -1,12 +1,12 @@
 ---
 name: doska
-description: How to work with Doska, a Jira-like task board, through its MCP server (`taskboard`) or REST API. Use it whenever a task touches the board — find, create, estimate or update an issue, move it through its workflow, comment, link, log work, search with JQL, run a bulk change or a command, read sprints, releases and reports. Triggers: "доска", "карточка", "задача на доске", "заведи задачу", "переведи в …", "JQL", "спринт", "бэклог", "board", "issue", "ticket", any issue key like `DOSKA-12`.
+description: How to work with Doska, a Jira-like task board, through its MCP server (`doska`) or REST API. Use it whenever a task touches the board — find, create, estimate or update an issue, move it through its workflow, comment, link, log work, search with JQL, run a bulk change or a command, read sprints, releases and reports. Triggers: "доска", "карточка", "задача на доске", "заведи задачу", "переведи в …", "JQL", "спринт", "бэклог", "board", "issue", "ticket", any issue key like `DOSKA-12`.
 ---
 
 # Doska: using the board
 
 Doska is a task board for one owner and many agents. The owner works in the browser; agents work through
-MCP (the `taskboard` server) or REST. The server enforces the rules (workflow transitions, WIP limits,
+MCP (the `doska` server) or REST. The server enforces the rules (workflow transitions, WIP limits,
 labels, authorship), so a refusal is information: read it, it lists what is allowed.
 
 This skill is about *using* the board. How a particular team splits work between roles is that team's own
@@ -16,7 +16,7 @@ process, not the board's.
 
 - MCP: streamable HTTP at `<board>/mcp`, the token in the `Authorization: Bearer …` header. Install with
   `scripts/claude-setup.ps1` / `scripts/claude-setup.sh` from the board repo, or by hand:
-  `claude mcp add --transport http --scope user taskboard <board>/mcp --header "Authorization: Bearer <token>"`.
+  `claude mcp add --transport http --scope user doska <board>/mcp --header "Authorization: Bearer <token>"`.
 - The token is `TASKBOARD_TOKEN` in the board's `.env`. **Never print it**, never put it in a URL, a commit
   or a comment.
 - REST is the fallback: `GET /api/tasks/{id|KEY}`, `PATCH /api/tasks/{id|KEY}` with JSON

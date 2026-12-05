@@ -23,7 +23,7 @@ for a in "$@"; do
 done
 [ "$has_run" = 1 ] || args=(-run '^TestBrowser' ${args[@]+"${args[@]}"})
 
-log="${TMPDIR:-/tmp}/taskboard-ui-test.log"
+log="${TMPDIR:-/tmp}/doska-ui-test.log"
 start=$(date +%s)
 set +e
 go test -tags ui -count=1 -timeout 15m -v ${args[@]+"${args[@]}"} . 2>&1 | tee "$log" |

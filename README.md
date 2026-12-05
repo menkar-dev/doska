@@ -1,4 +1,4 @@
-# taskboard
+# Doska
 
 Маленькая доска задач для владельца и AI-агентов, работающих над Menkar/Barys.
 Владелец ведёт её из браузера (с телефона тоже), агенты — через MCP. Один Go-бинарь
@@ -38,7 +38,7 @@ docker compose down               # остановить (данные оста�
 | `TRUST_FORWARDED_PROTO` | `false` | `true` — верить `X-Forwarded-Proto: https` от TLS-прокси и ставить cookie `Secure`; без прокси не включать |
 | `LISTEN_ADDR` | `:8080` | где слушать |
 | `DATABASE_URL` | пусто | задан — база в Postgres (`postgres://...`), сервис работает под ролью `taskboard_app` (только DML) и схему не меняет; пуст — файл SQLite из `DB_PATH` |
-| `MIGRATE_DATABASE_URL` | = `DATABASE_URL` | для `taskboard -migrate`: URL владельца схемы; накатывает `schema_pg*.sql` (`schema_version`) и выходит |
+| `MIGRATE_DATABASE_URL` | = `DATABASE_URL` | для `doska -migrate`: URL владельца схемы; накатывает `schema_pg*.sql` (`schema_version`) и выходит |
 | `POSTGRES_PASSWORD`, `TASKBOARD_APP_PASSWORD` | — | пароли владельца схемы и роли `taskboard_app`; нужны, когда задан `DATABASE_URL` (ниже, «Postgres в эксплуатации»), без значений в репозитории |
 | `DB_PATH` | `/data/taskboard.db` | файл SQLite (когда `DATABASE_URL` пуст) |
 | `ARCHIVE_DAYS` | `7` | через сколько дней закрытое уходит в архив |
@@ -497,7 +497,7 @@ JQL, пакетная правка и команды — без процесса
 scripts/claude-setup.sh          # или scripts/claude-setup.ps1 в PowerShell
 ```
 
-Скрипт берёт токен из `.env` (на экран не выводит), регистрирует MCP-сервер `taskboard` на уровне
+Скрипт берёт токен из `.env` (на экран не выводит), регистрирует MCP-сервер `doska` на уровне
 пользователя (`claude mcp add --scope user`) и кладёт скилл в `~/.claude/skills/doska`; адрес доски —
 `TASKBOARD_URL` (по умолчанию `http://127.0.0.1:8095`). `.mcp.json` в корень намеренно не положен: проектный
 сервер перекрыл бы пользовательский у каждого агента, работающего в этом репозитории, а без токена в окружении
@@ -507,7 +507,7 @@ scripts/claude-setup.sh          # или scripts/claude-setup.ps1 в PowerShell
 заголовком. Подключить агента Claude Code вручную (`<token>` — значение `TASKBOARD_TOKEN` из `.env`):
 
 ```bash
-claude mcp add --transport http taskboard http://127.0.0.1:8095/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http doska http://127.0.0.1:8095/mcp --header "Authorization: Bearer <token>"
 ```
 
 Задачу везде можно назвать номером (`12`) или ключом (`TSK-12`): `id`, `parent`, `blocked_by`,
@@ -586,7 +586,7 @@ curl -s -H "Authorization: Bearer $TASKBOARD_TOKEN" \
 `$BACKUP_DIR/taskboard-YYYYMMDD-HHMMSS.db` (по умолчанию `/data/backups` в том же томе). Снимок
 пишется во временный `….db.tmp`, переводится из WAL в обычный журнал (один самодостаточный
 файл), открывается заново и проверяется `PRAGMA integrity_check` и подсчётом задач — только после
-этого получает своё имя. Результат — в лог (`docker compose logs taskboard | grep 'резервная
+этого получает своё имя. Результат — в лог (`docker compose logs doska | grep 'резервная
 копия'`). Хранятся последние `BACKUP_KEEP` (14) снимков, старшие удаляются; чужие файлы в
 каталоге не трогаются.
 
@@ -620,7 +620,7 @@ curl -s -H "Authorization: Bearer $TASKBOARD_TOKEN" \
 их с ноутбука:
 
 ```bash
-docker cp taskboard:/data/backups ./taskboard-backups     # всё содержимое каталога снимков
+docker cp doska:/data/backups ./doska-backups     # всё содержимое каталога снимков
 ```
 
 Или держите снимки сразу на диске хоста — переопределением compose (`compose.override.yaml`
@@ -628,7 +628,7 @@ docker cp taskboard:/data/backups ./taskboard-backups     # всё содерж�
 
 ```yaml
 services:
-  taskboard:
+  doska:
     volumes:
       - ./backups:/data/backups
 ```
@@ -660,8 +660,8 @@ docker run --rm -v taskboard-data:/data alpine sh -c '
 
 Снимок, унесённый с хоста, уносите **вместе с его каталогом** `taskboard-….files` — без него
 восстановленная база не найдёт вложений, которых уже нет в живом каталоге. Сначала оба кладутся в
-том: `docker cp ./taskboard-….db taskboard:/data/backups/` и `docker cp ./taskboard-….files
-taskboard:/data/backups/` (контейнер может быть остановлен — `docker cp` работает и так).
+том: `docker cp ./taskboard-….db doska:/data/backups/` и `docker cp ./taskboard-….files
+doska:/data/backups/` (контейнер может быть остановлен — `docker cp` работает и так).
 
 ## Импорт из status-current.md
 
@@ -686,7 +686,7 @@ go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current
 (DOSKA-125): слой хранилища на Postgres — `dialect.go` (расхождения диалекта), `pgdriver.go`
 (pgx/v5 под `database/sql`: `?` → `$n`, моменты и даты строками прежнего формата), `pgstore.go`
 (открытие без DDL — отстающая схема это отказ `ErrSchemaBehind`; миграции `schema_pg*.sql` с таблицей
-`schema_version` накатывает отдельный шаг `taskboard -migrate` под владельцем схемы, транзакция записи: READ COMMITTED +
+`schema_version` накатывает отдельный шаг `doska -migrate` под владельцем схемы, транзакция записи: READ COMMITTED +
 `pg_advisory_xact_lock`, писатели по одному, как у SQLite), триггеры на plpgsql
 (`schema_pg_002_triggers.sql`). Снимки `VACUUM INTO` — только SQLite; копии Postgres — `pg_dump` (см. «Postgres в эксплуатации»).
 Часть «c» (DOSKA-126): JQL, поиск и отчёты отвечают одинаково на обоих бэкендах — текстовый поиск на
@@ -774,18 +774,18 @@ pg_encoding_to_char(encoding) from pg_database`.
 делает проверку (`ulower('Ж')` и триграммы `show_trgm('Жук')`) и пишет предупреждение в лог. Миграцию №3 можно
 вести под владельцем базы без суперправ: `pg_trgm` — доверенное расширение (`TestPGMigrateAsDatabaseOwner`).
 
-**Роли.** Схему и миграции ведёт `taskboard_owner`; `taskboard -migrate` создаёт роль `taskboard_app` без входа
+**Роли.** Схему и миграции ведёт `taskboard_owner`; `doska -migrate` создаёт роль `taskboard_app` без входа
 (`schema_pg.sql`), а `scripts/pg-app-role.sh` выдаёт ей вход и пароль из `TASKBOARD_APP_PASSWORD` (идемпотентно;
 смена пароля — правка `.env`, `docker compose up -d postgres`, повторный запуск скрипта и перезапуск доски).
 
 **Выкат** (`scripts/deploy.sh`, при заданном `DATABASE_URL`): ворота → сборка образа (прежний остаётся под тегом
-`taskboard:previous`) → `postgres` поднят и здоров → `pgbackup once predeploy` (копия `predeploy-*.dump`) →
-`taskboard -migrate` одноразовым контейнером под владельцем → `pg-app-role.sh` → `docker compose up -d` →
+`doska:previous`) → `postgres` поднят и здоров → `pgbackup once predeploy` (копия `predeploy-*.dump`) →
+`doska -migrate` одноразовым контейнером под владельцем → `pg-app-role.sh` → `docker compose up -d` →
 `/healthz`. Рабочий контейнер заменяется только на последнем шаге, после готовой сборки, копии, миграций и проверки входа
 по `DATABASE_URL` (пароль в нём обязан совпасть с паролем роли); упало раньше — старый экземпляр продолжает
-работать. Прежний образ (`taskboard:previous`) — тот, на котором контейнер работает сейчас. **Выкат с миграцией
+работать. Прежний образ (`doska:previous`) — тот, на котором контейнер работает сейчас. **Выкат с миграцией
 обратно не откатывается одним образом:** `OpenPG` отказывает с `ErrNewerSchema`, если схема новее, чем знает
-бинарь, поэтому после любой миграции `taskboard:previous` не стартует (и старый контейнер, перезапущенный между
+бинарь, поэтому после любой миграции `doska:previous` не стартует (и старый контейнер, перезапущенный между
 `-migrate` и `up -d`, падает в цикле); миграции коммитятся по одной, и упавшая №k оставляет схему новее старого
 образа и старее нового. Откат — восстановление `predeploy-*.dump` плюс прежний образ (ниже); при сбое после начала
 миграций `deploy.sh` печатает эту подсказку с именем копии. Без
@@ -798,27 +798,27 @@ pg_encoding_to_char(encoding) from pg_database`.
 планировщик хоста: на Docker Desktop под Windows он живёт и перезапускается вместе со стеком и не зависит от Task
 Scheduler или cron в WSL. Рядом с каждой копией лежит `.dump.counts` — число строк каждой таблицы, снятое в той же
 транзакции и по тому же снимку, что `pg_dump`. Том лежит на том же диске, что и база: от потери диска он не спасёт —
-уносите копии: `docker run --rm -v taskboard_pgbackups:/b -v "$PWD":/o postgres:17.6 cp -r /b /o/pgbackups`.
+уносите копии: `docker run --rm -v doska_pgbackups:/b -v "$PWD":/o postgres:17.6 cp -r /b /o/pgbackups`.
 Копия сейчас: `docker compose run --rm --no-deps pgbackup once`.
 
 **Проверка восстановления.** `scripts/pg-restore-check.sh` разворачивает последнюю копию (или названную, или файл на
 хосте) в одноразовом контейнере `postgres:17.6` — рабочая база не затрагивается — и сверяет число строк каждой таблицы
 с `.counts`. Расхождение, лишняя или недостающая таблица, ошибка `pg_restore`, отсутствие `.counts` — код не 0.
-Том по умолчанию — `<каталог проекта>_pgbackups` (`taskboard_pgbackups`), другой — `PG_BACKUP_VOLUME`. Гоняйте раз в
+Том по умолчанию — `<проект compose>_pgbackups` (`doska_pgbackups`), другой — `PG_BACKUP_VOLUME`. Гоняйте раз в
 неделю и после каждого изменения схемы.
 
-**Восстановление рабочей базы** (доску остановить: `docker compose stop taskboard`):
+**Восстановление рабочей базы** (доску остановить: `docker compose stop doska`):
 
 ```bash
 export COMPOSE_PROFILES=pg   # если не прописан в .env
-docker compose stop taskboard
+docker compose stop doska
 docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
   -c 'DROP DATABASE taskboard WITH (FORCE)' -c 'CREATE DATABASE taskboard' \
   -c 'REVOKE TEMPORARY ON DATABASE taskboard FROM PUBLIC'
 docker compose run --rm --no-deps --entrypoint pg_restore pgbackup \
   -h postgres -U taskboard_owner -d taskboard --no-owner --exit-on-error --single-transaction \
   /backups/taskboard-ГГГГММДД-ЧЧММСС.dump
-docker compose up -d taskboard
+docker compose up -d doska
 ```
 
 `REVOKE TEMPORARY` повторяет строку из `schema_pg.sql`: права уровня базы в дамп без `--create` не попадают.
@@ -826,8 +826,8 @@ docker compose up -d taskboard
 прогнана целиком в одноразовом проекте compose. Вложения лежат в томе доски, а не в Postgres — копии базы их не
 покрывают.
 
-**Откат выката.** С миграциями: `docker compose stop taskboard`, восстановить базу из `predeploy-*.dump` (блок выше),
-затем `docker tag taskboard:previous taskboard:local && docker compose up -d`. Без миграций в выкате (схема не
+**Откат выката.** С миграциями: `docker compose stop doska`, восстановить базу из `predeploy-*.dump` (блок выше),
+затем `docker tag doska:previous doska:local && docker compose up -d`. Без миграций в выкате (схема не
 менялась) достаточно второй команды. До переключения на Postgres (DOSKA-127) откат к SQLite — убрать `DATABASE_URL` из
 `.env` и `docker compose up -d`: файл `taskboard.db` в томе `taskboard-data` не трогается, пока доска работает на
 Postgres, и хранится до проверки (данные, записанные уже на Postgres, в него не вернутся). После переключения откат —
@@ -897,7 +897,7 @@ go test -tags ui -run '^TestBrowserCommentBOARD35$' -count=1 -v .   # то же 
   загрузки страницы, код приложения не меняется. `UI_REFRESH_MS=0` — настоящие 15 с.
   `UI_TIMEOUT` — сколько ждать условия (10 с).
 - **Упавший тест** оставляет снимок экрана и HTML страницы в `UI_ARTIFACTS`
-  (по умолчанию `<tmp>/taskboard-ui-artifacts/<тест>.{png,html}`).
+  (по умолчанию `<tmp>/doska-ui-artifacts/<тест>.{png,html}`).
 - **Тест на баг** называется по ключу карточки (`…BOARD35`, `…DOSKA41`). Баг ещё не исправлен —
   тест в `knownBugs` (`ui_harness_test.go`) с ключом и причиной: его провал — пропуск
   «ОЖИДАЕМЫЙ ОТКАЗ», а прохождение — провал с просьбой убрать строку. Починили — уберите строку
