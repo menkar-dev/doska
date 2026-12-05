@@ -1,10 +1,7 @@
 package main
 
-// Процесс «Standard» по умолчанию (DOSKA-144): как он работает на живой доске — девять статусов
-// с флагами и WIP и 35 переходов. Одно описание (standard_workflow.json) для обоих бэкендов:
-// миграция SQLite №26 и шаг №4 миграций Postgres зовут одну и ту же applyStandardWorkflow.
-// Начальные посевы (SQLite №3 + №25, schema_pg.sql) дают шесть статусов без переходов;
-// этот шаг достраивает их до целевой формы — но только если процесс №1 всё ещё нетронутый посев.
+// «Standard» по умолчанию (DOSKA-144): форма живой доски из standard_workflow.json, общая для SQLite №26 и
+// шага №4 Postgres; достраивает посев только если процесс №1 не правили.
 
 import (
 	"context"
@@ -89,11 +86,8 @@ func stdFingerprint(s stdStatus) string {
 	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d|%d", s.Key, s.Label, s.Color, s.Category, s.WIP, s.Pos, wo, q)
 }
 
-// standardWorkflowUntouched — процесс №1 всё ещё начальный посев: называется Standard, статусы
-// совпадают с посевом до последнего поля, переходов нет. Переименованный статус, лишний или
-// удалённый статус, подправленный цвет/WIP/флаг, хоть один переход — процесс правили, и шаг
-// его не трогает (на живой доске так и есть: она уже в целевой форме, а её статусы и переходы —
-// чужая работа). Нет процесса №1 — тоже «не нетронутый».
+// standardWorkflowUntouched — процесс №1 это ровно начальный посев: имя, поля статусов, ноль переходов.
+// Любая правка (и отсутствие процесса №1) — «не нетронутый».
 func standardWorkflowUntouched(tx stdTx, w stdWorkflow) (bool, error) {
 	names, err := tx.column(`SELECT name FROM workflows WHERE id = 1`)
 	if err != nil || len(names) != 1 || names[0] != w.Name {
@@ -256,12 +250,7 @@ func (t pgStdTx) column(q string, args ...any) ([]string, error) {
 	return out, rows.Err()
 }
 
-// standardWorkflowPG — шаг №4 миграций Postgres. Счётчик cumulative flow там ведёт код слоя
-// хранилища, а не триггеры, так что сдвигаем его здесь: статусы процесса изменились.
+// standardWorkflowPG — шаг №4 миграций Postgres; flow_rev сдвигают триггеры.
 func standardWorkflowPG(ctx context.Context, tx pgx.Tx) error {
-	t := pgStdTx{ctx, tx}
-	if err := applyStandardWorkflow(t, stdDialect{boolean: true, nowExpr: `now()`}); err != nil {
-		return err
-	}
-	return t.exec(`UPDATE flow_rev SET n = n + 1`)
+	return applyStandardWorkflow(pgStdTx{ctx, tx}, stdDialect{boolean: true, nowExpr: `now()`})
 }

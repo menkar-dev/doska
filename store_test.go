@@ -459,9 +459,7 @@ func TestListFiltersAndArchive(t *testing.T) {
 	}
 }
 
-// freeStandardWorkflow — фикстура: процесс №1 без переходов («свободный»), как был до DOSKA-144.
-// Тесты, которым переходы не нужны, не должны ходить по графу «Standard»; тесты самого графа
-// открывают доску через openMemSeeded. Правила сервера это не ослабляет — меняются только данные теста.
+// freeStandardWorkflow — фикстура: «Standard» без переходов; тесты графа берут openMemSeeded.
 func freeStandardWorkflow(t testing.TB, s *Store) {
 	t.Helper()
 	if _, err := s.db.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = 1`); err != nil {
@@ -469,9 +467,7 @@ func freeStandardWorkflow(t testing.TB, s *Store) {
 	}
 }
 
-// legacyStandardWorkflow — фикстура браузерных тестов: «Standard» как до DOSKA-144, шесть статусов без
-// переходов. Колонки общей доски берут цвет и порядок первого процесса, и тесты, которые заводят свои
-// процессы с ключами ready/review/qa, не должны упираться в одноимённые статусы процесса по умолчанию.
+// legacyStandardWorkflow — «Standard» как до DOSKA-144 (без ready/review/qa и переходов).
 func legacyStandardWorkflow(t testing.TB, s *Store) {
 	t.Helper()
 	freeStandardWorkflow(t, s)
