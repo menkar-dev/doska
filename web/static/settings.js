@@ -323,10 +323,11 @@
   const CL_FIELDS = ["cf_dor", "cf_dod"];
   let clDraft = {};
 
+  // Суффикс случайный: id постоянный ключ отметок, и номер удалённого пункта нельзя отдавать новому.
   const clSlug = (text, taken) => {
     const base = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "item";
-    let id = base, n = 1;
-    while (taken.has(id)) id = base + "-" + (++n);
+    let id;
+    do id = base + "-" + Math.random().toString(36).slice(2, 8); while (taken.has(id));
     return id;
   };
 

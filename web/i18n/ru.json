@@ -1252,5 +1252,6 @@
   "js.settings.cl_remove": "Убрать пункт",
   "js.settings.cl_add_item": "+ Добавить пункт",
   "js.settings.cl_save": "Сохранить чеклисты",
-  "js.settings.cl_saved": "Чеклисты сохранены"
+  "js.settings.cl_saved": "Чеклисты сохранены",
+  "js.app.ack_title_one": "Не отмечен 1 пункт — перевести всё равно?"
 }

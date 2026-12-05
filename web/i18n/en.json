@@ -1252,5 +1252,6 @@
   "js.settings.cl_remove": "Remove item",
   "js.settings.cl_add_item": "+ Add item",
   "js.settings.cl_save": "Save checklists",
-  "js.settings.cl_saved": "Checklists saved"
+  "js.settings.cl_saved": "Checklists saved",
+  "js.app.ack_title_one": "1 item not met — move anyway?"
 }

@@ -744,3 +744,53 @@ func TestTransitionRulesCancelledReopenSkipsDoR(t *testing.T) {
 		}
 	}
 }
+
+// unmet — структура, а не строка: пункт с «; » в тексте остаётся одним; у пакета то же в failures.
+func TestWarnUnmetStructured(t *testing.T) {
+	_, srv := checklistBoard(t)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{
+		"cf_dod": map[string]any{"enabled": true, "mode": "warn", "items": []map[string]any{
+			{"id": "a", "text": "Tests; docs", "required": true}, {"id": "b", "text": "Second", "required": true}}}}, 200)
+	id := newTaskIn(t, srv, "alpha")
+	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"status": "in_progress"}, 200)
+	var e struct {
+		Warnings []string    `json:"warnings"`
+		Unmet    []UnmetList `json:"unmet"`
+	}
+	json.Unmarshal(call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"status": "done"}, 409), &e)
+	if len(e.Unmet) != 1 || e.Unmet[0].Field != "cf_dod" || e.Unmet[0].Label != "DoD" ||
+		strings.Join(e.Unmet[0].Items, "|") != "Tests; docs|Second" || len(e.Warnings) != 1 {
+		t.Fatalf("unmet: %+v", e)
+	}
+	var bulk struct {
+		Failures []BulkFailure `json:"failures"`
+	}
+	json.Unmarshal(call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{id}, "status": "done"}, 409), &bulk)
+	if len(bulk.Failures) != 1 || len(bulk.Failures[0].Unmet) != 1 || len(bulk.Failures[0].Unmet[0].Items) != 2 {
+		t.Fatalf("bulk unmet: %+v", bulk)
+	}
+}
+
+// Отметка с id, которого нет в шаблоне, не считается ни в проверке, ни в n / m.
+func TestStaleTicksIgnored(t *testing.T) {
+	st := ruleStore(t)
+	ctx := context.Background()
+	setList(t, st, "alpha", fieldDoD, "block", true)
+	tk := ruleTask(t, st, "alpha", "in_progress", map[string][]string{fieldDoD: {"tests", "docs"}})
+	items := []ChecklistItem{{ID: "tests-new", Text: "Tests green", Required: true}, {ID: "docs", Text: "Docs updated"}}
+	if _, err := st.SetChecklists(ctx, "alpha", map[string]ChecklistCfg{fieldDoD: {Enabled: true, Mode: "block", Items: items}}, "test"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Get(ctx, tk.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := got.Fields[fieldDoD]
+	if b.Progress.Done != 1 || b.Progress.RequiredLeft != 1 {
+		t.Fatalf("прогресс: %+v", b.Progress)
+	}
+	done := "done"
+	if _, err := st.Update(ctx, tk.ID, Patch{Status: &done, Author: "test"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("block должен отказать: %v", err)
+	}
+}

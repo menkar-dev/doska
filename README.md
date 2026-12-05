@@ -417,7 +417,8 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
 - **REST.** `GET`/`PUT /api/projects/{key}/checklists`; отметки — `PATCH /api/tasks/{id}` с
   `fields.cf_dod.check|uncheck`; блок `fields` приходит в JSON задач включённых списков.
 - **MCP.** `update_task` (`check`, `uncheck`, `ack_warnings`), `get_workflow` отдаёт `checklists`.
-- **JQL.** `dor` и `dod`: выполнен или нет.
+- **Палитра команд.** В режиме `warn` при применении показывает тот же диалог; предпросмотр принимает предупреждения.
+- **JQL.** `dor = met | unmet`, `dod = met | unmet` (met — обязательные пункты отмечены; unmet — список включён и не met).
 
 ## Язык интерфейса (i18n)
 
