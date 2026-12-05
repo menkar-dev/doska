@@ -25,6 +25,7 @@
     <label class="check"><input type="checkbox" name="unestimated" value="1" {{if $.Query.Get "unestimated"}}checked{{end}}> {{tr "bl.unest"}}</label>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
     {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
+    <button type="button" class="yt-btn" data-new="filter"{{with $.Query.Get "project"}} data-jql="project = {{.}}"{{end}}>{{tr "fl.btn"}}</button>
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
 </section>

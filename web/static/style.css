@@ -1357,3 +1357,10 @@ dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
 #ack-dialog .ack-head { margin: var(--s3) 0 2px; font-weight: 600; }
 #ack-dialog .ack-items { margin: 0; padding-left: 20px; }
 #ack-dialog .ack-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: var(--s4); }
+
+/* «Add link»: подсказки задач под полем ключа */
+form[data-form=link] { position: relative; }
+ul.link-combo { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px; list-style: none; max-height: 240px; overflow: auto; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); }
+ul.link-combo:empty { display: none; }
+ul.link-combo li { padding: 5px 8px; border-radius: var(--r-ctl); cursor: pointer; }
+ul.link-combo li:hover { background: var(--hl); }

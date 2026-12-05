@@ -122,6 +122,39 @@
     }).then((t) => { if (t) refresh().then(() => (parent && o.hide ? say(T("js.app.subtask_created")) : announceCreated(t))); return t; });
   }
   creators.issue = newIssue;
+  creators.release = async () => {
+    const d = document.getElementById("dlg-release");
+    const v = await formDialog(d, {
+      focus: "input[name=name]",
+      prepare(f) { const p = new URLSearchParams(location.search).get("project"); if (p && f.elements.project.querySelector('[value="' + CSS.escape(p) + '"]')) f.elements.project.value = p; },
+      submit(f) {
+        const b = { author: OWNER };
+        new FormData(f).forEach((x, k) => { b[k] = String(x).trim(); });
+        const project = b.project;
+        delete b.project;
+        return api("POST", "/api/projects/" + encodeURIComponent(project) + "/versions", b);
+      },
+    });
+    if (!v) return;
+    say(T("js.app.release_created"));
+    refresh();
+  };
+  // Фильтр сохраняется с того места, где его набрали; без перехода на /search.
+  creators.filter = async (btn) => {
+    const q = main.querySelector("input[name=jql]");
+    const jql = btn.dataset.jql !== undefined ? btn.dataset.jql : q ? q.value.trim() : "";
+    const d = document.getElementById("dlg-filter");
+    const x = await formDialog(d, {
+      focus: "input[name=name]",
+      prepare(f) { f.elements.jql.value = jql; },
+      submit(f) {
+        const b = { author: OWNER };
+        new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
+        return api("POST", "/api/filters", b);
+      },
+    });
+    if (x) say(T("js.app.filter_saved"));
+  };
   creators.sprint = async () => {
     const sp = await newSprint();
     if (!sp) return;
@@ -662,14 +695,7 @@
     }), T("js.app.changed", ids.length));
   }, true);
 
-  // Поиск: сохранить запрос фильтром, выбрать или удалить сохранённый.
-  main.addEventListener("submit", (e) => {
-    const f = e.target.closest("form[data-filter-save]");
-    if (!f) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    run(api("POST", "/api/filters", plainForm(f)).then((x) => { location.href = "/search?filter=" + x.id; return x; }), T("js.app.filter_saved"));
-  }, true);
+  // Поиск: выбрать или удалить сохранённый фильтр (сохранение — диалог creators.filter).
   main.addEventListener("change", (e) => {
     const s = e.target.closest("select[data-filter-pick]");
     if (s && s.value) location.href = "/search?filter=" + encodeURIComponent(s.value);
@@ -682,7 +708,7 @@
     run(api("DELETE", "/api/filters/" + b.dataset.filterDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.filter_deleted"));
   }, true);
   main.addEventListener("submit", async (e) => {
-    const f = e.target.closest("form[data-release], form[data-version-edit], form[data-version-create]");
+    const f = e.target.closest("form[data-release], form[data-version-edit]");
     if (!f) return;
     e.preventDefault();
     const d = plainForm(f);
@@ -693,8 +719,6 @@
       run(api("POST", "/api/versions/" + f.dataset.release + "/release", d), T("js.app.released"));
     } else if (f.dataset.versionEdit) {
       run(api("PATCH", "/api/versions/" + f.dataset.versionEdit, d), T("js.app.release_saved"));
-    } else {
-      run(api("POST", "/api/projects/" + encodeURIComponent(f.dataset.versionCreate) + "/versions", d).then((v) => { f.reset(); return v; }), T("js.app.release_created"));
     }
   }, true);
   main.addEventListener("click", async (e) => {
@@ -1071,6 +1095,50 @@
         run(api("POST", "/api/tasks/" + id + "/links", data).then(resyncIssue), T("js.app.link_added"));
         break;
     }
+  });
+
+  // «Add link»: поле «ключ» — комбобокс с поиском задачи; раскрытие ставит фокус в поле.
+  main.addEventListener("toggle", (e) => {
+    const d = e.target;
+    if (d.matches && d.matches("details.yt-add") && d.open) { const i = d.querySelector("input[name=to]"); if (i) i.focus(); }
+  }, true);
+  let linkTimer = 0;
+  main.addEventListener("input", (e) => {
+    const inp = e.target.closest("form[data-form=link] input[name=to]");
+    if (!inp) return;
+    clearTimeout(linkTimer);
+    linkTimer = setTimeout(async () => {
+      let ul = inp.parentNode.querySelector("ul.link-combo");
+      const q = inp.value.trim();
+      if (!ul) {
+        ul = document.createElement("ul");
+        ul.className = "link-combo";
+        ul.setAttribute("role", "listbox");
+        inp.after(ul);
+      }
+      ul.textContent = "";
+      if (!q) return;
+      try {
+        const r = await api("GET", "/api/tasks?limit=8&q=" + encodeURIComponent(q.replace(/^#/, "")));
+        for (const t of r.tasks || []) {
+          const li = document.createElement("li");
+          li.setAttribute("role", "option");
+          li.dataset.value = t.key || String(t.id);
+          li.textContent = (t.key || "#" + t.id) + " " + t.title;
+          ul.append(li);
+        }
+        if (!ul.children.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = T("js.app.link_none"); ul.append(li); }
+      } catch (x) { ul.textContent = ""; }
+    }, 200);
+  });
+  main.addEventListener("mousedown", (e) => {
+    const o = e.target.closest("ul.link-combo [role=option]");
+    if (!o) return;
+    e.preventDefault();
+    const f = o.closest("form"), inp = f.querySelector("input[name=to]");
+    inp.value = o.dataset.value;
+    o.parentNode.textContent = "";
+    inp.focus();
   });
 
   // Фильтры применяются сразу, без кнопки.

@@ -53,6 +53,27 @@
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{.Tr "ic.create"}}</button></div>
   </form>
 </dialog>
+<dialog class="modal" id="dlg-release" aria-labelledby="dlg-release-h">
+  <form class="modal-form" method="dialog" data-release-create>
+    <h2 id="dlg-release-h">{{.Tr "rel.new_title"}}</h2>
+    <label class="f-name"><span class="f-l">{{.Tr "rel.name_l"}}</span><input name="name" required maxlength="60" autocomplete="off"></label>
+    {{$cur := .Query.Get "project"}}<label class="f-wide"><span class="f-l">{{.Tr "f.project"}}</span><select name="project" required>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
+    <label><span class="f-l">{{.Tr "rel.start_l"}}</span><input type="date" name="start_date"></label>
+    <label><span class="f-l">{{.Tr "rel.release_l"}}</span><input type="date" name="release_date"></label>
+    <label class="f-wide"><span class="f-l">{{.Tr "rel.desc_l"}}</span><input name="description" autocomplete="off"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{.Tr "rel.create"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-filter" aria-labelledby="dlg-filter-h">
+  <form class="modal-form" method="dialog" data-filter-create>
+    <h2 id="dlg-filter-h">{{.Tr "fl.title"}}</h2>
+    <label class="f-name"><span class="f-l">{{.Tr "fl.name_l"}}</span><input name="name" required maxlength="80" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{.Tr "fl.jql_l"}}</span><textarea name="jql" rows="3" required spellcheck="false"></textarea></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{.Tr "fl.save"}}</button></div>
+  </form>
+</dialog>
 <dialog class="modal ask" data-ask aria-labelledby="ask-t">
   <form class="modal-form" method="dialog">
     <p id="ask-t" class="ask-text" data-ask-text></p>
