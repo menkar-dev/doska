@@ -1043,6 +1043,7 @@ func TestBrowserSearchJQL(t *testing.T) {
 		if strings.Contains(u.url(), "filter=") {
 			u.Errorf("сохранение увело со страницы: %s", u.url())
 		}
+		u.wait("фильтр виден в списке", `[...document.querySelectorAll("select[data-filter-pick] option")].some((o) => o.textContent.includes("Мои баги"))`)
 
 		u.open("/search")
 		u.fill("#jql", "project = = alpha")
