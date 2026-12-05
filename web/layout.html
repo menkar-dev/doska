@@ -37,6 +37,14 @@
 </main>
 <footer class="foot small muted">{{with .Backup}}{{if .OK}}{{$.Tr "foot.backup_ok" ($.Stamp .At) .File}}{{else}}<span class="bad">{{$.Tr "foot.backup_fail" ($.Stamp .At) .Error}}</span>{{if .LastOK}} · {{$.Tr "foot.backup_last_ok" ($.Stamp .LastOK)}}{{end}}{{end}}{{else}}{{$.Tr "foot.backup_none"}}{{end}}</footer>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog class="modal" id="dlg-sprint" data-next="{{.NextSprint}}" aria-labelledby="dlg-sprint-h">
+  <form class="modal-form sprint-fields" method="dialog" data-sprint-create>
+    <h2 id="dlg-sprint-h" data-dlg-title data-default="{{.Tr "pl.new_title"}}">{{.Tr "pl.new_title"}}</h2>
+    {{template "sprint-create-fields" dict "Name" .NextSprint}}
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary" data-dlg-ok data-default="{{.Tr "pl.create"}}">{{.Tr "pl.create"}}</button></div>
+  </form>
+</dialog>
 <dialog class="modal ask" data-ask aria-labelledby="ask-t">
   <form class="modal-form" method="dialog">
     <p id="ask-t" class="ask-text" data-ask-text></p>
@@ -172,7 +180,7 @@
 {{/* sprint-pick — «→ Sprint N» одним щелчком (идущий, без него — ближайший запланированный) и
      «Add to sprint…» с поиском. Нет открытых спринтов — нет и кнопок. Сделанную из идущего или
      закрытого спринта не вынуть. */}}
-{{define "sprint-create-fields"}}<label class="f-name"><span class="f-l">{{tr "spr.name_l"}}</span><input name="name" maxlength="60" value="{{.Name}}" placeholder="{{tr "spr.new_ph"}}" aria-label="{{tr "spr.new_aria"}}" size="30"></label>
+{{define "sprint-create-fields"}}<label class="f-name"><span class="f-l">{{tr "spr.name_l"}}</span><input name="name" maxlength="60" required value="{{.Name}}" placeholder="{{tr "spr.new_ph"}}" aria-label="{{tr "spr.new_aria"}}" size="30"></label>
   <label class="f-goal"><span class="f-l">{{tr "spr.goal_l"}}</span><textarea name="goal" rows="3" placeholder="{{tr "spr.new_goal_ph"}}" aria-label="{{tr "spr.new_goal_aria"}}" cols="30"></textarea></label>
   <label class="f-start"><span class="f-l">{{tr "spr.start"}}</span><input type="date" name="start_date"></label>
   <label class="f-end"><span class="f-l">{{tr "spr.end"}}</span><input type="date" name="end_date"></label>

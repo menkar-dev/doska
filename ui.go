@@ -541,6 +541,7 @@ type common struct {
 	Quick        *Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
 	Lang         string     // язык интерфейса (i18n.go)
 	URI          string     // адрес страницы — куда вернуться после смены языка
+	NextSprint   string     // имя по умолчанию для диалога «New sprint»
 	SN           snMap      // имена статусов по ролям в процессе страницы (statusnames.go)
 }
 
@@ -581,7 +582,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	return common{Nav: nav, TitleKey: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
-		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
+		Unread: unread, Quick: quick, NextSprint: nextSprintName(a.store.db), Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
 // pageNames — страница, знающая язык и имена статусов своего процесса (common).

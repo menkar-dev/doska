@@ -8,14 +8,7 @@
     {{if .Tabs}}<nav class="yt-seg" aria-label="{{tr "pl.sprint"}}">
       {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{trk "pl.state." .State}}</a>{{end}}
     </nav>{{end}}
-    <button type="button" class="yt-btn" data-plan-new title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
-    <dialog class="modal" data-plan-newform aria-labelledby="plan-new-h">
-      <form class="modal-form sprint-fields" method="dialog" data-plan-newsubmit>
-        <h2 id="plan-new-h">{{tr "pl.new_title"}}</h2>
-        {{template "sprint-create-fields" dict "Name" .NextSprintName}}
-        <div class="modal-acts"><button type="button" data-plan-newcancel>{{tr "iss.cancel"}}</button> <button class="primary">{{tr "pl.create"}}</button></div>
-      </form>
-    </dialog>
+    <button type="button" class="yt-btn" data-plan-new data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
     <a class="yt-btn" href="/sprints" title="{{tr "pl.sprints_hint"}}">{{tr "pl.sprints"}}</a>
   </div>
 </section>

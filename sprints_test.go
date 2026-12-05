@@ -279,7 +279,7 @@ func TestSprintsOverRESTAndMCP(t *testing.T) {
 
 	// Интерфейс: страница спринтов с burndown и доска спринта с колонкой бэклога.
 	page := string(call(t, srv, "GET", "/sprints?project=infra", nil, 200))
-	for _, w := range []string{`<svg class="burndown"`, "Goal: цель", "Complete sprint", "Plan sprint", "committed 3 SP"} {
+	for _, w := range []string{`<svg class="burndown"`, "Goal: цель", "Complete sprint", "New sprint", "committed 3 SP"} {
 		if !strings.Contains(page, w) {
 			t.Fatalf("страница спринтов: нет %q", w)
 		}
