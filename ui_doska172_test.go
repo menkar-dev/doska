@@ -260,3 +260,77 @@ func TestBrowserLinkComboDOSKA172(t *testing.T) {
 		u.waitToast("Link added", false)
 	})
 }
+
+// DOSKA-172 (3, 9, 10, 11): проект, метка, процесс и статус создаются диалогами с видимыми подписями,
+// имя обязательно и идёт первым, ключ выводится из имени; Esc ничего не создаёт.
+func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		u.login()
+		u.open("/settings")
+
+		// Проект.
+		u.click("[data-new=project]")
+		u.wait("диалог проекта", `document.querySelector("#dlg-project").open`)
+		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-project input[name=name]")`)
+		u.key("Escape")
+		u.wait("закрыт", `!document.querySelector("#dlg-project").open`)
+		u.click("[data-new=project]")
+		u.fill("#dlg-project input[name=name]", "Infra Team")
+		if v := u.jsStr(`document.querySelector("#dlg-project input[name=key]").value`); v != "infra-team" {
+			t.Fatalf("ключ из имени: %q", v)
+		}
+		u.key("Enter")
+		u.waitToast("Project created", false)
+		var pr struct {
+			Projects []Project `json:"projects"`
+		}
+		u.api("GET", "/api/projects", nil, &pr)
+		found := false
+		for _, p := range pr.Projects {
+			found = found || (p.Key == "infra-team" && p.Name == "Infra Team")
+		}
+		if !found {
+			t.Fatalf("проект не создан: %+v", pr.Projects)
+		}
+
+		// Метка: имя обязательно.
+		u.open("/settings")
+		u.click("[data-new=label]")
+		u.wait("диалог метки", `document.querySelector("#dlg-label").open`)
+		u.key("Enter")
+		u.never("метка без имени", `document.getElementById("toast").classList.contains("show")`, 500*time.Millisecond)
+		u.fill("#dlg-label input[name=name]", "Bug fix")
+		u.key("Enter")
+		u.waitToast("Label created", false)
+
+		// Процесс.
+		u.open("/settings")
+		u.click("[data-new=workflow]")
+		u.wait("диалог процесса", `document.querySelector("#dlg-workflow").open`)
+		u.key("Escape")
+		u.wait("закрыт", `!document.querySelector("#dlg-workflow").open`)
+		u.click("[data-new=workflow]")
+		u.fill("#dlg-workflow input[name=name]", "Мой процесс")
+		u.nav(func() { u.key("Enter") })
+		u.wait("открыт новый процесс", `location.search.includes("wf=")`)
+
+		// Статус: мини-форма, строка с ключом из названия, пустых строк нет.
+		u.wait("редактор", `document.querySelectorAll("[data-statuses] tr").length > 0`)
+		n := u.jsInt(`document.querySelectorAll("[data-statuses] tr").length`)
+		u.click("[data-new=status]")
+		u.wait("диалог статуса", `document.querySelector("#dlg-status").open`)
+		u.key("Escape")
+		u.wait("закрыт", `!document.querySelector("#dlg-status").open`)
+		if m := u.jsInt(`document.querySelectorAll("[data-statuses] tr").length`); m != n {
+			t.Fatalf("Esc добавил строку: %d -> %d", n, m)
+		}
+		u.click("[data-new=status]")
+		u.fill("#dlg-status input[name=label]", "Big Review")
+		u.key("Enter")
+		u.wait("строка добавлена", `document.querySelectorAll("[data-statuses] tr").length === `+id(int64(n+1)))
+		if !u.jsBool(`[...document.querySelectorAll("[data-statuses] tr")].some((r) => (r.querySelector("[data-f=key]") || {}).value === "big_review" && r.querySelector("[data-f=label]").value === "Big Review")`) {
+			t.Fatal("статус с ключом big_review не добавлен")
+		}
+	})
+}

@@ -292,9 +292,6 @@
         wf.transitions = new Set([...wf.transitions].filter((p) => !p.split(">").includes(s.key)));
         drawStatuses();
         if (counts[s.key]) say(T("js.settings.status_has_cards", s.label, counts[s.key]));
-      } else if (b.dataset.act === "add-status") {
-        wf.statuses.push({ key: "", label: "", color: "#868e96", category: "active", isNew: true });
-        drawStatuses();
       } else if (b.dataset.act === "preview-wf") {
         saveWF(true).catch(fail);
       } else if (b.dataset.act === "save-wf") {
@@ -387,23 +384,55 @@
     if (p && p.catch) p.catch(fail);
   });
 
-  root.addEventListener("submit", (e) => {
-    const f = e.target.closest("form[data-set]");
-    if (!f) return;
-    e.preventDefault();
-    const d = {};
-    new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
-    d.author = OWNER;
-    let p;
-    if (f.dataset.set === "create-project") {
-      d.workflow_id = Number(d.workflow_id);
-      p = api("POST", "/api/projects", d).then(done(T("js.settings.project_created")));
-    } else if (f.dataset.set === "create-workflow") {
-      p = api("POST", "/api/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER })
-        .then((w) => { location.href = "/settings?wf=" + w.id; });
-    } else if (f.dataset.set === "create-label") {
-      p = api("POST", "/api/labels", d).then(done(T("js.settings.label_created")));
-    }
-    if (p) p.catch(fail);
-  });
+  // Создание по месту — общие диалоги из layout/settings.html (TB.formDialog).
+  const slug = (v, sep) => v.toLowerCase().replace(/[^a-z0-9._-]+/g, sep).replace(/^[^a-z0-9]+|[-_]+$/g, "");
+  const dlgOf = (id, o) => {
+    const d = document.getElementById(id);
+    return window.TB.formDialog(d, {
+      focus: "input[name=" + (o.focus || "name") + "]",
+      prepare(f) {
+        const key = f.querySelector("[data-key-from]");
+        if (key) {
+          key.dataset.touched = "";
+          key.oninput = () => { key.dataset.touched = "1"; };
+          f.elements[key.dataset.keyFrom].oninput = (e) => { if (!key.dataset.touched) key.value = slug(e.target.value, "-"); };
+        }
+        if (o.prepare) o.prepare(f);
+      },
+      submit: (f) => {
+        const d = {};
+        new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
+        d.author = OWNER;
+        return o.submit(d);
+      },
+    });
+  };
+  const C = window.TB.creators;
+  C.project = async () => {
+    const p = await dlgOf("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/projects", d); } });
+    if (p) done(T("js.settings.project_created"))();
+  };
+  C.label = async () => {
+    const l = await dlgOf("dlg-label", { submit: (d) => api("POST", "/api/labels", d) });
+    if (l) done(T("js.settings.label_created"))();
+  };
+  C.workflow = async () => {
+    const w = await dlgOf("dlg-workflow", { submit: (d) => api("POST", "/api/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER }) });
+    if (w) location.href = "/settings?wf=" + w.id;
+  };
+  C.status = async () => {
+    if (!wf) return;
+    const d = document.getElementById("dlg-status");
+    const sel = d.querySelector("[data-cats]");
+    if (!sel.options.length) CATS.forEach(([k, l]) => sel.add(new Option(l, k)));
+    const st = await dlgOf("dlg-status", { focus: "label", prepare(f) { f.elements.category.value = "active"; }, submit: async (x) => x });
+    if (!st) return;
+    let key = slug(st.label.toLowerCase().replace(/[\s.-]+/g, "_"), "_").replace(/^[^a-z]+/, "") || "status";
+    key = key.slice(0, 36);
+    const taken = new Set(wf.statuses.map((x) => x.key));
+    for (let n = 2, base = key; taken.has(key); n++) key = base + "_" + n;
+    wf.statuses.push({ key, label: st.label, color: st.color, category: st.category, isNew: true });
+    drawStatuses();
+    say(T("js.settings.status_added", st.label));
+  };
 })();

@@ -74,6 +74,7 @@
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{.Tr "fl.save"}}</button></div>
   </form>
 </dialog>
+{{block "dialogs" .}}{{end}}
 <dialog class="modal ask" data-ask aria-labelledby="ask-t">
   <form class="modal-form" method="dialog">
     <p id="ask-t" class="ask-text" data-ask-text></p>
