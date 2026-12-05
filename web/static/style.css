@@ -328,8 +328,10 @@ form.filters.yt-bform { display: contents; }
 .yt-wrap { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 12px; align-items: start; }
 .yt-wrap.nobacklog { grid-template-columns: minmax(0, 1fr); }
 .yt-wrap.nobacklog > .yt-backlog { display: none; }
-.yt-backlog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 8px; min-width: 0; }
+/* Без padding у прокручиваемого контейнера: иначе липкая шапка стоит ниже его края и над ней видна щель. */
+.yt-backlog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 0 0 8px; min-width: 0; }
 .yt-backlog > .colh { margin-bottom: 8px; }
+.yt-backlog > :not(.colh) { margin-left: 8px; margin-right: 8px; }
 .yt-backlog.collapsed { padding: 0; background: var(--sunk); box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2); }
 .yt-backlog.collapsed > :not(.colh) { display: none; }
 .yt-backlog .yt-query { min-height: 28px; font-size: 12px; margin-bottom: 6px; padding: 2px 8px; }
@@ -339,7 +341,7 @@ form.filters.yt-bform { display: contents; }
 .yt-bl-row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .yt-bl-row.dragging { opacity: .45; }
 .yt-backlog .empty { margin: 6px 4px; padding: var(--s3); }
-.yt-bl-hint { font-size: var(--fs-xs); color: var(--muted); padding: 6px 4px 2px; border-top: 1px solid var(--line-2); margin: 0; }
+.yt-bl-hint { font-size: var(--fs-xs); color: var(--muted); padding: 6px 4px 2px; border-top: 1px solid var(--line-2); margin-top: 0; margin-bottom: 0; }
 .yt-bl-hint kbd { font: 11px/16px ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
 
 .board { display: grid; grid-template-columns: var(--tpl); grid-auto-rows: min-content; gap: 0 8px; align-content: start; container-type: inline-size; overflow: auto; padding-bottom: 8px; position: relative; min-width: 0; }

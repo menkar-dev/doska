@@ -69,7 +69,6 @@
       <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_m"}}">M</button>
       <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_l"}}">L</button>
     </span></span>
-    <button type="button" class="yt-btn on backlog-link" data-backlog-toggle aria-pressed="true" title="{{tr "brd.backlog_toggle"}}">{{tr "brd.backlog"}} <span class="muted">{{.BacklogCount}}</span></button>
     <details class="quick yt-new">
       <summary class="yt-btn primary" title="{{tr "brd.new_hint"}}">{{tr "brd.new"}}</summary>
       <form data-form="create" class="quick-form">
@@ -92,8 +91,8 @@
 {{with .SprintNote}}<p class="hint small">{{.}} <a href="/sprints">{{tr "brd.sprints_link"}}</a></p>{{end}}
 
 {{$mode := .LanesMode}}
-<div class="yt-wrap" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
-<aside class="yt-backlog" aria-label="{{tr "brd.backlog"}}" data-backlog-panel>
+<div class="yt-wrap{{if not .ShowPanel}} nobacklog{{end}}" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
+{{if .ShowPanel}}<aside class="yt-backlog" aria-label="{{tr "brd.backlog"}}" data-backlog-panel>
   <h2 class="colh" data-col="panel:backlog" style="--st:var(--muted)">
     <span class="colh-t">{{tr "brd.backlog"}}</span>
     <span class="n">{{tr "brd.panel_count" .Panel.Total .Panel.Points}}</span>
@@ -115,8 +114,8 @@
     </div>
   {{else}}<p class="empty">{{tr "brd.bl_empty"}}</p>{{end}}
   </div>
-  <p class="yt-bl-hint">{{tr "brd.bl_ranked"}} {{if .Sprint}}{{tr "brd.bl_drag" .Sprint.Name}}{{else}}{{tr "brd.bl_pick"}}{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">{{tr "brd.bl_open"}}</a>. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> {{tr "brd.bl_hides"}}</p>
-</aside>
+  <p class="yt-bl-hint">{{tr "brd.bl_ranked"}} {{if .Sprint}}{{tr "brd.bl_drag" .Sprint.Name}}{{else}}{{tr "brd.bl_pick"}}{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">{{tr "brd.bl_open"}}</a>.</p>
+</aside>{{end}}
 <section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="{{tr "brd.aria"}}{{if ne $mode "none"}}{{tr "brd.aria_lanes" $mode}}{{end}}">
 {{range $i, $c := .Columns}}
   <h2 class="colh{{if $c.Over}} over{{end}}" data-col="{{$c.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}}>

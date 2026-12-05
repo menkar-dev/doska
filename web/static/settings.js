@@ -316,6 +316,16 @@
     });
   }
 
+  // ---------- доска проекта: показывать ли панель Backlog ----------
+  for (const box of root.querySelectorAll("input[data-board-backlog]")) {
+    const url = "/api/projects/" + encodeURIComponent(box.dataset.boardBacklog) + "/board";
+    api("GET", url).then((v) => { box.checked = !!v.show_backlog; }).catch(fail);
+    box.addEventListener("change", () => {
+      api("PUT", url, { show_backlog: box.checked, author: OWNER })
+        .then(() => say(T("js.settings.board_saved"))).catch((e) => { box.checked = !box.checked; fail(e); });
+    });
+  }
+
   // ---------- DoR / DoD проекта ----------
   // Черновик живёт в памяти и уходит одним PUT; после сохранения список перечитывается с сервера.
   const clBox = root.querySelector("[data-cl-editors]");

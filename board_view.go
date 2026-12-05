@@ -234,7 +234,7 @@ type boardPage struct {
 	Size         string
 	Panel        backlogPanel
 	Workflow     *Workflow
-	BacklogCount int
+	ShowPanel    bool // настройка проекта «Show the Backlog on the board»
 	Archived     bool
 	Sprint       *Sprint
 	SprintNote   string
