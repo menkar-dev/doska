@@ -1243,5 +1243,10 @@
   "js.command.no_target": "Выберите задачи, поставьте курсор на одну или откройте её, чтобы применить команду.",
   "js.command.applied": "Команда применена: %s",
   "js.command.retry": "Повторить",
-  "js.command.apply_failed": "Команда не применена: %s"
+  "js.command.apply_failed": "Команда не применена: %s",
+  "dash.count.active": "В работе",
+  "dash.count.queue": "К выполнению",
+  "dash.count.waiting": "Ждёт",
+  "dash.count.backlog": "Бэклог",
+  "dash.count.blocked": "Заблокировано"
 }
