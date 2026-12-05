@@ -102,7 +102,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			}
 			// Причина — словами процесса самой задачи: в спринте их несколько.
 			why := func(key string, args ...any) string {
-				return namesOfWorkflow(wf, lang).Expand(rawTr(lang, key, args...))
+				return trWith(lang, key, namesOfWorkflow(wf, lang), args...)
 			}
 			if isClosed(t.Category) {
 				row.NoLeave, row.Why = true, why("plan.why.done")

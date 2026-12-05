@@ -48,7 +48,7 @@
   <h2>{{tr "set.board_title"}}</h2>
   <p class="hint small">{{tr "set.board_hint"}}</p>
   {{range .AllProjects}}{{if not .Archived}}
-  <label class="board-opt"><input type="checkbox" data-board-backlog="{{.Key}}" checked> {{tr "set.board_backlog" (backlogName .Key)}} — <b>{{.Name}}</b></label><br>
+  <label class="board-opt"><input type="checkbox" data-board-backlog="{{.Key}}" checked> {{tr "set.board_backlog" (backlogName .WorkflowID)}} — <b>{{.Name}}</b></label><br>
   {{end}}{{end}}
 </section>
 

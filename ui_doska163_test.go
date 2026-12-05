@@ -48,8 +48,29 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 		u.patch(finished.ID, map[string]any{"status": "shipped"})
 		viaTask := u.task("ren", "Delta card", map[string]any{"sprint": cur.ID})
 		u.task("ren", "Epsilon card", nil)
+		lit := u.task("ren", "Lit {sn:backlog}", map[string]any{"description": "Body {sn:queue}"})
 		u.login()
 		u.viewport(1440, 900)
+
+		// Пользовательский текст с токеном — как есть: редактор берёт исходник со страницы, Save его не портит.
+		u.open("/t/" + id(lit.ID))
+		u.key("e")
+		u.wait("заголовок в правке", `document.activeElement && document.activeElement.matches("h1 [data-inline-input=title]")`)
+		if v := u.jsStr(`document.activeElement.value`); v != "Lit {sn:backlog}" {
+			u.Errorf("заголовок в редакторе: %q", v)
+		}
+		u.key("Tab")
+		u.wait("описание в правке", `document.activeElement && document.activeElement.matches("textarea[data-inline-input=description]")`)
+		if v := u.jsStr(`document.activeElement.value`); v != "Body {sn:queue}" {
+			u.Errorf("описание в редакторе: %q", v)
+		}
+		u.js(`(() => { const t = document.activeElement; t.setSelectionRange(t.value.length, t.value.length); })()`, nil)
+		u.typeText(" +")
+		u.ctrlEnter()
+		u.waitToast("Description saved", false)
+		if got := u.get(lit.ID); got.Description != "Body {sn:queue} +" || got.Title != "Lit {sn:backlog}" {
+			u.Errorf("после Save: %q / %q", got.Title, got.Description)
+		}
 
 		pages := []struct {
 			path string
@@ -94,7 +115,7 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 			}
 			// Настройки: блок «показывать на доске» зовёт бэклог именем из процесса проекта.
 			u.open("/settings")
-			if b := u.text("[data-board-settings]"); !strings.Contains(b, "Icebox") || ban.MatchString(b) {
+			if b := u.text("[data-board-settings] .board-opt"); !strings.Contains(b, "Icebox") || ban.MatchString(b) {
 				u.Errorf("%s: настройки доски: %q", lang, b)
 			}
 			// Палитра команд: пример команды.

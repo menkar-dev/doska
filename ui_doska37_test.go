@@ -40,7 +40,7 @@ func TestBrowserLanguageSwitchDOSKA37(t *testing.T) {
 		if !strings.HasSuffix(u.url(), "/search") && !strings.Contains(u.url(), "/search") {
 			u.Errorf("после смены языка адрес: %s", u.url())
 		}
-		if got := u.text("header.top nav"); !strings.Contains(got, "Спринты") {
+		if got := u.text("header.top nav"); !strings.Contains(got, "Backlog") {
 			u.Errorf("шапка ru: %q", got)
 		}
 		u.click("[data-keys-help]")

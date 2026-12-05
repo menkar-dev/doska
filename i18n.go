@@ -56,20 +56,18 @@ func langOf(r *http.Request) string {
 // trMissing — крючок тестов: зовётся с ключом, которого нет ни в одном каталоге. В работе — nil.
 var trMissing func(key string)
 
-// tr — сообщение по ключу с запасными именами статусов (statusnames.go): для JSON и текстов
-// вне страниц; страницы и скрипты берут rawTr. Указатели на числа разыменовываются: *int иначе печатался бы адресом.
+// tr — сообщение по ключу с запасными именами статусов: для JSON и текстов вне страниц.
+// Страницы берут trWith с именами своего процесса.
 func tr(lang, key string, args ...any) string {
-	s := rawTr(lang, key, args...)
-	if strings.Contains(s, "{sn:") {
-		return fallbackNames(lang).Expand(s)
+	var names snMap
+	if strings.Contains(rawTr(lang, key), "{sn:") {
+		names = fallbackNames(lang)
 	}
-	return s
+	return trWith(lang, key, names, args...)
 }
 
-// rawTr — сообщение по ключу; args подставляются через fmt.Sprintf (%s, %d).
-// Токены имён статусов остаются в строке. Указатели на числа разыменовываются (nil — 0): шаблон передаёт поле как есть, и *int
-// иначе печатался бы адресом памяти — обычным числом, которое не ловит ни %!, ни глаз.
-func rawTr(lang, key string, args ...any) string {
+// rawTr — строка каталога как есть, токены имён статусов не раскрыты.
+func rawTr(lang, key string) string {
 	s, ok := catalogs[lang][key]
 	if !ok {
 		if s, ok = catalogs[defaultLng][key]; !ok {
@@ -79,9 +77,19 @@ func rawTr(lang, key string, args ...any) string {
 			return key
 		}
 	}
+	return s
+}
+
+// trWith — сообщение по ключу; names раскрываются в строке каталога ДО подстановки args через fmt.Sprintf
+// (%s, %d): пользовательский аргумент с токеном не раскрывается, имя с «%» не ломает формат.
+// Указатели на числа разыменовываются (nil — 0): шаблон передаёт поле как есть, и *int
+// иначе печатался бы адресом памяти — обычным числом, которое не ловит ни %!, ни глаз.
+func trWith(lang, key string, names snMap, args ...any) string {
+	s := rawTr(lang, key)
 	if len(args) == 0 {
-		return s
+		return names.Expand(s)
 	}
+	s = names.expandFmt(s)
 	for i, a := range args {
 		switch p := a.(type) {
 		case *int:
@@ -141,7 +149,7 @@ func jsMessages(lang string, scripts []string, names snMap) string {
 	}
 	if names != nil {
 		for k, v := range m {
-			m[k] = names.Expand(v)
+			m[k] = names.expandFmt(v)
 		}
 	}
 	b, _ := json.Marshal(m)
@@ -149,7 +157,7 @@ func jsMessages(lang string, scripts []string, names snMap) string {
 }
 
 // T — перевод для шаблонов: {{$.Tr "nav.board"}}.
-func (c common) Tr(key string, args ...any) string { return rawTr(c.Lang, key, args...) }
+func (c common) Tr(key string, args ...any) string { return trWith(c.Lang, key, c.names(), args...) }
 
 // OtherLang — язык, на который переключает кнопка в шапке.
 func (c common) OtherLang() string {
@@ -202,7 +210,7 @@ func (c common) PageTitle() string {
 	if c.Title != "" {
 		return c.Title
 	}
-	return rawTr(c.Lang, c.TitleKey)
+	return trWith(c.Lang, c.TitleKey, c.names())
 }
 
 // routesLang — POST /lang: запомнить язык в куке и вернуться на страницу.

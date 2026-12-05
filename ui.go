@@ -189,11 +189,7 @@ func loadPages(st *Store) (map[string]*pages, error) {
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
 
 func loadPagesLang(st *Store, lang string) (*pages, error) {
-	// backlogName — имя статуса бэклога в процессе проекта (настройки, где проектов несколько).
-	own := template.FuncMap{"backlogName": func(project string) string {
-		return st.namesOfProject(context.Background(), project, lang)["backlog"]
-	}}
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang)).Funcs(own).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs(template.FuncMap{"backlogName": func(int64) string { return "" }}).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -414,7 +410,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		Releases   []ReleaseProgress
 	}{common: c, Project: proj, Days: days, DayOptions: []int{14, 30, 90, 180}, Unit: unit}
 	for _, k := range flowCats {
-		data.FlowCats = append([]struct{ Key, Label string }{{k, flowLabelLang(c.Lang, k)}}, data.FlowCats...)
+		data.FlowCats = append([]struct{ Key, Label string }{{k, flowLabelUI(c.Lang, c.names(), k)}}, data.FlowCats...)
 	}
 	if proj != nil {
 		data.Title = c.Tr("title.reports") + " · " + proj.Name
@@ -459,7 +455,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, err)
 			return
 		}
-		data.FlowChart = flowSVGLang(c.Lang, flow)
+		data.FlowChart = flowSVGLang(c.Lang, flow, c.names())
 		for _, d := range flow.Days {
 			data.FlowApprox = data.FlowApprox || d.Approx
 		}
@@ -549,6 +545,8 @@ type common struct {
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
+func (c common) language() string { return c.Lang }
+
 func (c common) names() snMap {
 	if c.SN == nil {
 		return fallbackNames(c.Lang)
@@ -577,23 +575,49 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		versions, _ = a.store.Versions(r.Context(), p, true)
 	}
 	sprints, _ := a.store.Sprints(r.Context(), false)
+	var sn snMap // страница задачи берёт имена процесса задачи сама (forWorkflow)
+	if nav != "task" {
+		sn = a.store.namesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))
+	}
 	return common{Nav: nav, TitleKey: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
-		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(),
-		SN: a.store.namesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))}
+		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
+// pageNames — страница, знающая язык и имена статусов своего процесса (common).
+type pageNames interface {
+	names() snMap
+	language() string
+}
+
+// render исполняет клон набора шаблонов с функциями перевода, замкнутыми на имена статусов страницы:
+// токены раскрываются внутри tr/trk/trh до экранирования, готовый HTML не трогаем.
 func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
+	if p, ok := data.(pageNames); ok {
+		c, err := t.Clone()
+		if err != nil {
+			log.Printf("шаблон: %v", err)
+			http.Error(w, "template error", http.StatusInternalServerError)
+			return
+		}
+		cache := map[int64]string{}
+		t = c.Funcs(langFuncs(p.language(), p.names())).Funcs(template.FuncMap{
+			// backlogName — имя бэклога в процессе (настройки: у каждого проекта свой; процесс грузится раз).
+			"backlogName": func(wf int64) string {
+				if v, ok := cache[wf]; ok {
+					return v
+				}
+				if w, err := a.store.Workflow(context.Background(), wf); err == nil {
+					cache[wf] = namesOfWorkflow(w, p.language())["backlog"]
+				}
+				return cache[wf]
+			}})
+	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout", data); err != nil {
 		log.Printf("шаблон: %v", err)
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
-	}
-	if p, ok := data.(interface{ names() snMap }); ok {
-		out := []byte(p.names().expand(buf.String(), true))
-		buf.Reset()
-		buf.Write(out)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
