@@ -95,6 +95,9 @@ func reaches(tx *sql.Tx, kind string, start, goal int64) (bool, error) {
 // Отказывает: связь с собой, цикл в blocks или parent, второй родитель,
 // взаимные дубликаты.
 func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, author string) error {
+	if err := s.writeIDs(ctx, from, to); err != nil {
+		return err
+	}
 	return s.write(ctx, func(tx *sql.Tx) error { return s.linkTx(tx, from, typ, to, authorOr(author)) })
 }
 
@@ -173,6 +176,9 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 // Unlink снимает связь. Если сняли последний открытый блокер открытой
 // задачи — пишем ей об этом так же, как при закрытии блокера.
 func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, author string) error {
+	if err := s.writeIDs(ctx, from, to); err != nil {
+		return err
+	}
 	kind, src, dst, err := canonLink(from, typ, to)
 	if err != nil {
 		return err

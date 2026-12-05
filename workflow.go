@@ -410,7 +410,9 @@ func (s *Store) Projects(ctx context.Context, includeArchived bool) ([]*Project,
 			return nil, err
 		}
 		p.Archived, p.ArchivedAt = arch.Valid, arch.String
-		out = append(out, &p)
+		if canSee(ctx, p.Key) {
+			out = append(out, &p)
+		}
 	}
 	return out, rows.Err()
 }
@@ -469,6 +471,9 @@ type ProjectInput struct {
 }
 
 func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	key := strings.TrimSpace(in.Key)
 	if !reProjectKey.MatchString(key) {
 		return nil, invalid("project key %q: lowercase Latin letters, digits, . _ -; up to 60 characters", key)
@@ -520,6 +525,9 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 }
 
 func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) (*Project, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var name, color, prefix string
 		var archived sql.NullString
@@ -649,6 +657,9 @@ func (e *ConfirmError) Unwrap() error { return ErrConflict }
 // ArchiveProject прячет проект. Открытые задачи — только с подтверждением:
 // их статусы не меняются, но с доски и из бэклога они уйдут.
 func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, author string) (*Project, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var arch sql.NullString
 		err := tx.QueryRow(`SELECT archived_at FROM projects WHERE key = ?`, key).Scan(&arch)
@@ -689,6 +700,9 @@ func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, au
 }
 
 func (s *Store) UnarchiveProject(ctx context.Context, key, author string) (*Project, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.Exec(`UPDATE projects SET archived_at = NULL WHERE key = ? AND archived_at IS NOT NULL`, key)
 		if err != nil {
@@ -714,6 +728,9 @@ func (s *Store) UnarchiveProject(ctx context.Context, key, author string) (*Proj
 // совпадает с их числом: задачи удаляются вместе с журналом, связи с другими
 // задачами снимаются, и тем пишется событие.
 func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int, author string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
 	if s.Snapshot != nil {
 		var n int
 		s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks WHERE project = ?`, key).Scan(&n)
@@ -1125,6 +1142,9 @@ func (s *Store) snapshotBefore(ctx context.Context, plan *Plan) error {
 // CreateWorkflow — новый процесс: копия существующего (copy_from) или
 // переданный целиком.
 func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*Workflow, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if in.CopyFrom != 0 {
 		src, err := loadWorkflow(s.db, in.CopyFrom)
 		if err != nil {
@@ -1268,6 +1288,9 @@ func diffWorkflow(cur *Workflow, in *WorkflowInput) []string {
 // SaveWorkflow — правка процесса целиком. Применение — после резервной копии, одной
 // транзакцией.
 func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*Plan, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if err := validateWorkflow(&in); err != nil {
 		return nil, err
 	}
@@ -1413,6 +1436,9 @@ func (s *Store) planWorkflow(q querier, cur, next *Workflow, in *WorkflowInput) 
 
 // DeleteWorkflow — только неиспользуемый и не процесс по умолчанию.
 func (s *Store) DeleteWorkflow(ctx context.Context, id int64, author string) error {
+	if err := requireAdmin(ctx); err != nil {
+		return err
+	}
 	return s.write(ctx, func(tx *sql.Tx) error {
 		w, err := loadWorkflow(tx, id)
 		if err != nil {
@@ -1442,6 +1468,9 @@ type ProjectWorkflowInput struct {
 // SetProjectWorkflow переводит проект на другой процесс. Применение — после
 // резервной копии, одной транзакцией.
 func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWorkflowInput) (*Plan, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	in.Author = authorOr(in.Author)
 	plan, ws, err := s.planProject(s.db, key, &in)
 	if err != nil {
@@ -1579,6 +1608,9 @@ type AuditEntry struct {
 }
 
 func (s *Store) Audit(ctx context.Context, limit int) ([]AuditEntry, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if limit <= 0 {
 		limit = 50
 	}
@@ -1697,6 +1729,9 @@ type LabelInput struct {
 }
 
 func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	keys := normTags([]string{in.Key})
 	if len(keys) != 1 {
 		return nil, invalid("label key %q", in.Key)
@@ -1760,6 +1795,9 @@ func (s *Store) label(ctx context.Context, key string) (*Label, error) {
 // UpdateLabel — имя, цвет, описание. Ключ не меняется, поэтому задачи
 // остаются со своей меткой.
 func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*Label, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var name, color, desc string
 		err := tx.QueryRow(`SELECT name, color, description FROM labels WHERE key = ?`, key).Scan(&name, &color, &desc)
@@ -1829,6 +1867,9 @@ type StatusInfo struct {
 // from заменяется на into, событие на каждой. Задачи архивных проектов только
 // для чтения — их не трогаем (Skipped), и from остаётся ради них.
 func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Label, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if from == into {
 		return nil, invalid("a label cannot be merged into itself")
 	}
@@ -1910,6 +1951,9 @@ func labelTasks(tx *sql.Tx, key string, archived bool) ([]int64, error) {
 // удаляет её. Задачи архивных проектов не трогаются: если метка есть на них,
 // она снимается только с живых и остаётся (skipped — сколько таких задач).
 func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author string) (skipped int, err error) {
+	if err := requireAdmin(ctx); err != nil {
+		return 0, err
+	}
 	author = authorOr(author)
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		var name string

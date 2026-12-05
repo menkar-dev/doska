@@ -605,8 +605,12 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 			{Text: "unmet", Insert: "unmet" + sep, Kind: "value", Hint: "The list is on and a required item is open"},
 		}, nil
 	case "project":
+		pvis, pargs := visSQL(ctx, "p.key")
+		if pvis == "" {
+			pvis = "1 = 1"
+		}
 		rows, err := s.db.QueryContext(ctx, `SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
-			FROM projects p LEFT JOIN tasks t ON t.project = p.key GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.d.byteOrder("p.key"))
+			FROM projects p LEFT JOIN tasks t ON t.project = p.key WHERE `+pvis+` GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.d.byteOrder("p.key"), pargs...)
 		if err != nil {
 			return nil, err
 		}
@@ -727,11 +731,16 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 	case "epic", "issue":
 		// Эпики (для parent) или последние тронутые задачи (для key): ключ и название.
 		where := `true`
+		var sargs []any
 		if valuesOf(st.field) == "epic" {
 			where = `t.type = 'epic'`
 		}
+		if vis, va := visSQL(ctx, "t.project"); vis != "" {
+			where += ` AND ` + vis
+			sargs = va
+		}
 		rows, err := s.db.QueryContext(ctx, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
-			LEFT JOIN projects p ON p.key = t.project WHERE `+where+` ORDER BY t.updated_at DESC LIMIT 40`)
+			LEFT JOIN projects p ON p.key = t.project WHERE `+where+` ORDER BY t.updated_at DESC LIMIT 40`, sargs...)
 		if err != nil {
 			return nil, err
 		}

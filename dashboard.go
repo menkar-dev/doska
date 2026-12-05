@@ -77,7 +77,7 @@ const dashLimit = 30
 
 // Dashboard — сводка для who ("" — владелец).
 func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
-	who = normAssignee(who)
+	who = normAssignee(whoFor(ctx, who))
 	switch strings.ToLower(who) {
 	case "", "mine":
 		who = owner
@@ -113,8 +113,12 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 
 	// Вся доска: открытые задачи неархивных проектов по тем же видам.
 	boardN := map[string]int{}
+	vis, vargs := visSQL(ctx, "t.project")
+	if vis != "" {
+		vis = " AND " + vis
+	}
 	crow, err := s.db.QueryContext(ctx, `SELECT `+flowCatSQL+`, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived GROUP BY 1`)
+		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived`+vis+` GROUP BY 1`, vargs...)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +137,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 	}
 	var nBlocked int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived AND `+openBlockerSQL).Scan(&nBlocked); err != nil {
+		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived AND `+openBlockerSQL+vis, vargs...).Scan(&nBlocked); err != nil {
 		return nil, err
 	}
 	boardN["blocked"] = nBlocked
