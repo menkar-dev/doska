@@ -239,6 +239,7 @@ type boardPage struct {
 	Sprint       *Sprint
 	SprintNote   string
 	ProjectName  string
+	PanelTitle   string // имя статуса backlog в процессе; пусто — «Backlog»
 }
 
 // LaneURL — адрес этой же доски с другим режимом дорожек; остальной выбор

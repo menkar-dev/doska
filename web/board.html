@@ -92,12 +92,12 @@
 
 {{$mode := .LanesMode}}
 <div class="yt-wrap{{if not .ShowPanel}} nobacklog{{end}}" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
-{{if .ShowPanel}}<aside class="yt-backlog" aria-label="{{tr "brd.backlog"}}" data-backlog-panel>
+{{if .ShowPanel}}{{$bt := or .PanelTitle (tr "brd.backlog")}}<aside class="yt-backlog" aria-label="{{$bt}}" data-backlog-panel>
   <h2 class="colh" data-col="panel:backlog" style="--st:var(--muted)">
-    <span class="colh-t">{{tr "brd.backlog"}}</span>
+    <span class="colh-t">{{$bt}}</span>
     <span class="n">{{tr "brd.panel_count" .Panel.Total .Panel.Points}}</span>
     <button type="button" class="cc" data-collapse="panel:backlog" aria-controls="bl-body" title="{{tr "brd.collapse"}}" aria-label="{{tr "brd.collapse_aria" (tr "brd.backlog")}}" aria-expanded="true">‹</button>
-    <button type="button" class="vt" data-collapse="panel:backlog" aria-controls="bl-body" title="{{tr "brd.expand"}}" aria-label="{{tr "brd.expand_aria" (tr "brd.backlog")}}" aria-expanded="false">{{tr "brd.backlog"}} · {{.Panel.Total}}</button>
+    <button type="button" class="vt" data-collapse="panel:backlog" aria-controls="bl-body" title="{{tr "brd.expand"}}" aria-label="{{tr "brd.expand_aria" (tr "brd.backlog")}}" aria-expanded="false">{{$bt}} · {{.Panel.Total}}</button>
   </h2>
   <label class="yt-query sm" title="{{tr "brd.bl_jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
