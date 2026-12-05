@@ -12,7 +12,8 @@ name: doska
 services:
   doska:
     build: .
-    image: doska:local
+    # DOSKA_IMAGE=grinevr/doska:latest — запуск из опубликованного образа без исходников (README, «Из образа»).
+    image: ${DOSKA_IMAGE:-doska:local}
     container_name: doska
     restart: unless-stopped
     ports:
