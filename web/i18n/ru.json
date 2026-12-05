@@ -754,7 +754,6 @@
   "brd.lane_toggle": "Свернуть или развернуть дорожку %s",
   "brd.uncategorized": "Без эпика",
   "brd.lane_hint": "Свернуть или развернуть дорожку",
-  "brd.bl_toggle": "Свернуть или развернуть секцию бэклога",
   "brd.unassigned_lane": "Не назначены",
   "brd.uncategorized_cards": "Карточки без эпика",
   "brd.lane_stats": "%d карточек · %d SP",
