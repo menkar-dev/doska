@@ -780,6 +780,17 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	// Пустая колонка Backlog на доске спринта — шум: правило «статус ⇔ спринт» не
 	// оставляет в спринте задач бэклога, а ряд колонок и так тесен.
+	// Панель бэклога зовётся как статус категории backlog в процессе, если имя одно.
+	panelTitle := ""
+	for _, c := range cols {
+		if c.Category == "backlog" && c.Label != panelTitle {
+			if panelTitle != "" {
+				panelTitle = ""
+				break
+			}
+			panelTitle = c.Label
+		}
+	}
 	kept := cols[:0]
 	for _, c := range cols {
 		if c.Category == "backlog" && len(c.Cards) == 0 {
@@ -809,7 +820,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	c.Scripts = []string{"/static/board.js"}
 	a.render(w, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName})
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName, panelTitle})
 }
 
 type kv struct {
