@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -9,14 +10,29 @@ import (
 // чтобы «Save filter…» сохраняло то, что видит человек, а не одно поле.
 func filterJQL(q url.Values) string {
 	var parts []string
-	quote := func(v string) string { return `"` + strings.ReplaceAll(v, `"`, `\"`) + `"` }
+	quote := func(v string) string {
+		return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v) + `"`
+	}
 	add := func(field, v string) {
 		if v = strings.TrimSpace(v); v != "" {
 			parts = append(parts, field+" = "+quote(v))
 		}
 	}
+	// спринт и релиз с доски приходят номером; число в кавычках JQL читает как имя
+	addRef := func(field, v string) {
+		v = strings.TrimSpace(v)
+		if _, err := strconv.Atoi(v); err == nil {
+			parts = append(parts, field+" = "+v)
+			return
+		}
+		add(field, v)
+	}
 	add("project", q.Get("project"))
-	add("fixVersion", q.Get("fix_version"))
+	if v := q.Get("fix_version"); v == "none" {
+		parts = append(parts, "fixVersion is empty")
+	} else {
+		addRef("fixVersion", v)
+	}
 	add("label", q.Get("tag"))
 	var types []string
 	for _, c := range q["type"] {
@@ -37,7 +53,7 @@ func filterJQL(q url.Values) string {
 	case "active":
 		parts = append(parts, "sprint in openSprints()")
 	default:
-		add("sprint", s)
+		addRef("sprint", s)
 	}
 	switch a := q.Get("assignee"); a {
 	case "":
