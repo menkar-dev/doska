@@ -60,13 +60,23 @@
       const onSubmit = async (e) => {
         e.preventDefault();
         const btn = f.querySelector("button.primary");
-        btn.disabled = true;
         err.hidden = true;
+        for (const el of f.elements) { // required без пробелов: браузер пустое из пробелов пропускает
+          if (el.required && /^(text|search)$|^textarea$/.test(el.type) && !el.value.trim()) {
+            err.textContent = T("js.app.required");
+            err.hidden = false;
+            el.focus();
+            return;
+          }
+        }
+        btn.disabled = true;
         try { result = await o.submit(f); dlg.close("ok"); } catch (x) { err.textContent = x.message; err.hidden = false; }
         btn.disabled = false;
       };
       f.addEventListener("submit", onSubmit);
-      dlg.addEventListener("close", () => { f.removeEventListener("submit", onSubmit); resolve(result); }, { once: true });
+      const onCancel = (e) => { if (f.querySelector("button.primary").disabled) e.preventDefault(); }; // запрос идёт — Esc не закрывает
+      dlg.addEventListener("cancel", onCancel);
+      dlg.addEventListener("close", () => { f.removeEventListener("submit", onSubmit); dlg.removeEventListener("cancel", onCancel); resolve(result); }, { once: true });
       f.reset();
       err.hidden = true;
       if (o.prepare) o.prepare(f);
@@ -1112,43 +1122,79 @@
     const d = e.target;
     if (d.matches && d.matches("details.yt-add") && d.open) { const i = d.querySelector("input[name=to]"); if (i) i.focus(); }
   }, true);
-  let linkTimer = 0;
+  let linkTimer = 0, linkSeq = 0;
+  const linkList = (inp) => inp.parentNode.querySelector("ul.link-combo");
+  const linkClose = (inp) => {
+    const ul = linkList(inp);
+    if (ul) ul.textContent = "";
+    inp.setAttribute("aria-expanded", "false");
+    inp.removeAttribute("aria-activedescendant");
+  };
+  const linkMark = (inp, i) => {
+    const opts = [...linkList(inp).querySelectorAll("[role=option]")];
+    if (!opts.length) return;
+    const n = (i + opts.length) % opts.length;
+    opts.forEach((o, j) => o.setAttribute("aria-selected", j === n ? "true" : "false"));
+    inp.setAttribute("aria-activedescendant", opts[n].id);
+  };
+  const linkPick = (inp, o) => { inp.value = o.dataset.value; linkClose(inp); inp.focus(); };
   main.addEventListener("input", (e) => {
     const inp = e.target.closest("form[data-form=link] input[name=to]");
     if (!inp) return;
     clearTimeout(linkTimer);
     linkTimer = setTimeout(async () => {
-      let ul = inp.parentNode.querySelector("ul.link-combo");
-      const q = inp.value.trim();
+      let ul = linkList(inp);
+      const q = inp.value.trim().replace(/^#/, "");
       if (!ul) {
         ul = document.createElement("ul");
         ul.className = "link-combo";
+        ul.id = "link-combo-list";
         ul.setAttribute("role", "listbox");
+        ul.setAttribute("aria-label", T("js.app.link_issues"));
+        inp.setAttribute("role", "combobox");
+        inp.setAttribute("aria-controls", ul.id);
+        inp.setAttribute("aria-autocomplete", "list");
         inp.after(ul);
       }
+      const my = ++linkSeq;
+      if (!q) { linkClose(inp); return; }
+      let r;
+      try { r = await api("GET", "/api/tasks?limit=8&q=" + encodeURIComponent(q)); } catch (x) { return; }
+      if (my !== linkSeq) return; // устаревший ответ
       ul.textContent = "";
-      if (!q) return;
-      try {
-        const r = await api("GET", "/api/tasks?limit=8&q=" + encodeURIComponent(q.replace(/^#/, "")));
-        for (const t of r.tasks || []) {
-          const li = document.createElement("li");
-          li.setAttribute("role", "option");
-          li.dataset.value = t.key || String(t.id);
-          li.textContent = (t.key || "#" + t.id) + " " + t.title;
-          ul.append(li);
-        }
-        if (!ul.children.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = T("js.app.link_none"); ul.append(li); }
-      } catch (x) { ul.textContent = ""; }
+      (r.tasks || []).forEach((t, i) => {
+        const li = document.createElement("li");
+        li.id = "link-opt-" + i;
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", "false");
+        li.dataset.value = t.key || String(t.id);
+        li.textContent = (t.key || "#" + t.id) + " " + t.title;
+        ul.append(li);
+      });
+      if (!ul.children.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = T("js.app.link_none"); ul.append(li); }
+      inp.setAttribute("aria-expanded", "true");
+      linkMark(inp, 0);
     }, 200);
+  });
+  main.addEventListener("keydown", (e) => {
+    const inp = e.target.closest("form[data-form=link] input[name=to]");
+    if (!inp || !linkList(inp) || !linkList(inp).querySelector("[role=option]")) return;
+    const cur = linkList(inp).querySelector("[aria-selected=true]");
+    const idx = cur ? [...linkList(inp).children].indexOf(cur) : 0;
+    if (e.key === "ArrowDown") { e.preventDefault(); linkMark(inp, idx + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); linkMark(inp, idx - 1); }
+    else if (e.key === "Enter" && cur) { e.preventDefault(); linkPick(inp, cur); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); linkClose(inp); }
+  }, true);
+  main.addEventListener("focusout", (e) => {
+    const inp = e.target.closest && e.target.closest("form[data-form=link] input[name=to]");
+    if (inp) setTimeout(() => { if (inp.isConnected && document.activeElement !== inp) linkClose(inp); }, 150);
   });
   main.addEventListener("mousedown", (e) => {
     const o = e.target.closest("ul.link-combo [role=option]");
     if (!o) return;
     e.preventDefault();
-    const f = o.closest("form"), inp = f.querySelector("input[name=to]");
-    inp.value = o.dataset.value;
-    o.parentNode.textContent = "";
-    inp.focus();
+    linkPick(o.closest("form").querySelector("input[name=to]"), o);
   });
 
   // Фильтры применяются сразу, без кнопки.

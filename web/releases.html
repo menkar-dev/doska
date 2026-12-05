@@ -7,7 +7,7 @@
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
-  <button type="button" class="yt-btn primary" data-new="release">{{tr "rel.new_btn"}}</button>
+  {{if not (and .Project .Project.Archived)}}<button type="button" class="yt-btn primary" data-new="release">{{tr "rel.new_btn"}}</button>{{end}}
 </section>
 
 {{if not .Project}}<p class="muted">{{with $.Query.Get "project"}}{{tr "rel.no_project" .}}{{else}}{{tr "rel.no_projects"}}{{end}}</p>

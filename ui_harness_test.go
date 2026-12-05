@@ -81,8 +81,6 @@ func refreshWait() time.Duration {
 
 func waitTimeout() time.Duration { return time.Duration(envInt("UI_TIMEOUT", 10)) * time.Second }
 
-// refreshScript — подмена периода автообновления: app.js ставит setInterval
-// на 15 с; всё, что не короче 10 с, в тесте тикает быстрее.
 // dialogScript — отвечает на общие диалоги доски (data-ask) так же, как раньше CDP на
 // нативные confirm/prompt: подтверждает, в prompt вводит u.answerDialogs, а
 // dismissNextDialog нажимает «Cancel». Журнал — в sessionStorage, переживает навигацию.
@@ -105,6 +103,8 @@ const dialogScript = `(() => {
   });
 })();`
 
+// refreshScript — подмена периода автообновления: app.js ставит setInterval
+// на 15 с; всё, что не короче 10 с, в тесте тикает быстрее.
 func refreshScript() string {
 	ms := refreshMS()
 	if ms == 0 {

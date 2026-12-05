@@ -36,7 +36,7 @@
 
 {{template "bulk-bar" .}}
 
-{{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} {{$pq := $.Query.Get "project"}}<button type="button" class="link" data-new="sprint">{{tr "bl.no_sprint2"}}</button>{{tr "bl.no_sprint3"}}</p>{{end}}
+{{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} <button type="button" class="link" data-new="sprint">{{tr "bl.no_sprint2"}}</button>{{tr "bl.no_sprint3"}}</p>{{end}}
 
 <p class="list-head">{{tr "bl.count" (len .Tasks) .Points}}</p>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">

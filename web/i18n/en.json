@@ -398,7 +398,6 @@
   "spr.new_aria": "New sprint name",
   "spr.new_goal_ph": "goal",
   "spr.new_goal_aria": "New sprint goal",
-  "spr.plan_btn": "Plan sprint",
   "spr.backlog": "{sn:backlog}",
   "spr.backlog_sub": "— open issues outside sprints, in rank order",
   "spr.no_open": "No open sprint to add these issues to. Plan one with the form above, then pick it here.",
@@ -595,7 +594,6 @@
   "fld.g_active": "Active",
   "fld.g_planned": "Planned",
   "fld.no_open_sprints": "No open sprints. Plan one on",
-  "fld.sprints_link": "Sprints",
   "fld.none": "None",
   "fld.no_fix": "No fix version",
   "fld.released": "released",
@@ -686,8 +684,6 @@
   "brd.size_m": "Medium",
   "brd.size_l": "Large: three-line titles",
   "brd.backlog": "{sn:backlog}",
-  "brd.estimate": "Estimate",
-  "brd.sprints_link": "Sprints →",
   "brd.panel_count": "%d issues · %d SP",
   "brd.bl_jql_hint": "{sn:backlog} filter, JQL",
   "brd.bl_jql_ph": "Filter {sn:backlog}: project = doska",
@@ -1269,7 +1265,6 @@
   "ic.hint": "New issue (n)",
   "ic.summary": "Summary",
   "ic.description": "Description",
-  "ic.project": "Project",
   "ic.no_project": "no project",
   "ic.assignee": "Assignee",
   "ic.due": "Due date",
@@ -1302,5 +1297,7 @@
   "set.description": "Description",
   "set.dlg_key": "Key (from the name, editable)",
   "js.settings.status_added": "State «%s» added — Save workflow to apply",
-  "js.app.cont_name": "%s (continued)"
+  "js.app.cont_name": "%s (continued)",
+  "js.app.required": "Fill in this field",
+  "js.app.link_issues": "Issues"
 }
