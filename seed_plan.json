@@ -1,0 +1,424 @@
+{
+  "order": [
+    "NET",
+    "EPIC",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+  ],
+  "items": {
+    "1": {
+      "title": "E2E-тесты пушей: поддельный FCM, eventId, MAIL, «Звук вокруг», токены",
+      "project": "tracker-backend",
+      "priority": "P1",
+      "points": 5,
+      "value": 4,
+      "tags": [
+        "push",
+        "tests"
+      ],
+      "links": [
+        {
+          "type": "blocked_by",
+          "to": "NET"
+        }
+      ]
+    },
+    "10": {
+      "title": "Живой чат: окно MAIL 20 с тормозит второе сообщение",
+      "project": "tracker-backend",
+      "priority": "P2",
+      "points": 3,
+      "value": 3,
+      "tags": [
+        "push",
+        "chat"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "5"
+        }
+      ]
+    },
+    "11": {
+      "title": "Упомянуть tracker.push.fcm.base-url в спеке (ambient_v1.push.transport)",
+      "project": "protocol",
+      "priority": "P3",
+      "points": 1,
+      "value": 2,
+      "tags": [
+        "spec"
+      ],
+      "links": [
+        {
+          "type": "blocked_by",
+          "to": "2"
+        }
+      ]
+    },
+    "2": {
+      "title": "Настройка tracker.push.fcm.base-url (адрес FCM для тестов)",
+      "project": "tracker-backend",
+      "priority": "P2",
+      "points": 2,
+      "value": 3,
+      "tags": [
+        "push"
+      ],
+      "links": [
+        {
+          "type": "blocked_by",
+          "to": "1"
+        }
+      ]
+    },
+    "3": {
+      "title": "Расхождение: токен ребёнка при INVALID_ARGUMENT от FCM",
+      "project": "tracker-backend",
+      "priority": "P2",
+      "points": 2,
+      "value": 3,
+      "tags": [
+        "push",
+        "spec"
+      ],
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "1"
+        }
+      ]
+    },
+    "4": {
+      "title": "Разбор конкурентов: задания и награды (Гусяра 1.0.7, Tigrow 2.022)",
+      "project": "research",
+      "priority": "P2",
+      "points": 3,
+      "value": 3,
+      "tags": [
+        "rewards"
+      ],
+      "links": [
+        {
+          "type": "blocks",
+          "to": "D3"
+        }
+      ]
+    },
+    "5": {
+      "title": "MAIL → синхронизация ящика у ребёнка: проверить на телефоне",
+      "project": "child-android",
+      "priority": "P1",
+      "points": 1,
+      "value": 4,
+      "tags": [
+        "push",
+        "телефон"
+      ],
+      "assignee": "владелец"
+    },
+    "6": {
+      "title": "Дедупликация «пуш + опрос» (eventId): проверить на телефоне",
+      "project": "parent-app",
+      "priority": "P1",
+      "points": 1,
+      "value": 4,
+      "tags": [
+        "push",
+        "телефон"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "5"
+        }
+      ]
+    },
+    "7": {
+      "title": "Пуш при закрытом приложении родителя и в Doze",
+      "project": "parent-app",
+      "priority": "P1",
+      "points": 1,
+      "value": 4,
+      "tags": [
+        "push",
+        "телефон"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "6"
+        }
+      ]
+    },
+    "8": {
+      "title": "Удалить тестовую семью Test1 на проде",
+      "project": "infra",
+      "priority": "P3",
+      "points": 1,
+      "value": 2,
+      "tags": [
+        "prod"
+      ],
+      "links": [
+        {
+          "type": "blocked_by",
+          "to": "5"
+        },
+        {
+          "type": "blocked_by",
+          "to": "6"
+        },
+        {
+          "type": "blocked_by",
+          "to": "7"
+        }
+      ]
+    },
+    "9": {
+      "title": "Подсказка на пустом блоке «Сегодня» у ребёнка",
+      "project": "child-android",
+      "priority": "P3",
+      "points": 1,
+      "value": 2,
+      "tags": [
+        "ux"
+      ],
+      "assignee": "владелец"
+    },
+    "D1": {
+      "title": "D1: на 409 для SOS/OK пересылать нажатие с новым id (B1)",
+      "project": "release",
+      "priority": "P1",
+      "points": 2,
+      "value": 4,
+      "tags": [
+        "решение"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "relates_to",
+          "to": "EPIC"
+        }
+      ]
+    },
+    "D2": {
+      "title": "D2: текст согласия v2 и повторное согласие (C-2)",
+      "project": "release",
+      "priority": "P2",
+      "points": 2,
+      "value": 3,
+      "tags": [
+        "решение"
+      ],
+      "assignee": "владелец"
+    },
+    "D3": {
+      "title": "D3: B.29 — баллы, награды, мечты",
+      "project": "research",
+      "priority": "P2",
+      "points": 2,
+      "value": 3,
+      "tags": [
+        "решение",
+        "rewards"
+      ],
+      "assignee": "владелец"
+    },
+    "D4": {
+      "title": "D4: решения §4 плана релиза (17 пунктов)",
+      "project": "release",
+      "priority": "P0",
+      "points": 3,
+      "value": 5,
+      "tags": [
+        "решение",
+        "store"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        }
+      ]
+    },
+    "EPIC": {
+      "title": "Выпуск в сторы (Google Play и App Store)",
+      "project": "release",
+      "priority": "P1",
+      "value": 5,
+      "tags": [
+        "эпик",
+        "store"
+      ],
+      "status": "in_progress",
+      "description": "Эпик: блокеры выпуска R1–R6 и решения §4 плана. Полный план — `docs/release-stores-v1.md` (tracker)."
+    },
+    "NET": {
+      "title": "Ноутбук вне домашней сети: стенды 101/103 недоступны",
+      "project": "infra",
+      "priority": "P1",
+      "points": 1,
+      "value": 5,
+      "tags": [
+        "стенд"
+      ],
+      "assignee": "владелец",
+      "status": "waiting_owner",
+      "description": "Пока ноутбук не в домашней сети, 101 и 103 недоступны, и прогоны на стенде ждут.\n\nЗакройте, когда сеть вернётся: заблокированные задачи получат событие «блокеров не осталось»."
+    },
+    "R1": {
+      "title": "R1: домен для Barys — политика, App Links, удаление аккаунта, API по имени",
+      "project": "release",
+      "priority": "P0",
+      "points": 5,
+      "value": 5,
+      "tags": [
+        "store",
+        "домен"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "relates_to",
+          "to": "D4"
+        }
+      ]
+    },
+    "R2": {
+      "title": "R2: аккаунты Play и Apple, ключи загрузки",
+      "project": "release",
+      "priority": "P0",
+      "points": 2,
+      "value": 5,
+      "tags": [
+        "store"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "relates_to",
+          "to": "D4"
+        }
+      ]
+    },
+    "R3": {
+      "title": "R3: «Защита от удаления» — главный риск отказа в Play",
+      "project": "release",
+      "priority": "P1",
+      "points": 2,
+      "value": 4,
+      "tags": [
+        "store",
+        "policy"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "relates_to",
+          "to": "D4"
+        }
+      ]
+    },
+    "R4": {
+      "title": "R4: демо-семья и бессрочный код привязки для ревью",
+      "project": "release",
+      "priority": "P1",
+      "points": 3,
+      "value": 4,
+      "tags": [
+        "store"
+      ],
+      "assignee": "claude",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "blocked_by",
+          "to": "D4"
+        }
+      ]
+    },
+    "R5": {
+      "title": "R5: iOS — push entitlement, расширение уведомлений, PUSH_EVENT, подпись, Sign in with Apple",
+      "project": "release",
+      "priority": "P1",
+      "points": 8,
+      "value": 4,
+      "tags": [
+        "store",
+        "ios"
+      ],
+      "assignee": "claude",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "blocked_by",
+          "to": "R2"
+        }
+      ]
+    },
+    "R6": {
+      "title": "R6: закрытый тест Play — 12 тестировщиков × 14 дней на приложение",
+      "project": "release",
+      "priority": "P1",
+      "points": 3,
+      "value": 5,
+      "tags": [
+        "store"
+      ],
+      "assignee": "владелец",
+      "links": [
+        {
+          "type": "subtask_of",
+          "to": "EPIC"
+        },
+        {
+          "type": "blocked_by",
+          "to": "R2"
+        }
+      ]
+    }
+  }
+}

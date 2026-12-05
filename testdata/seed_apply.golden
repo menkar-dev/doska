@@ -1,0 +1,97 @@
+--- stdout
+  NET  создана #101 [waiting_owner] Ноутбук вне домашней сети: стенды 101/103 недоступны
+  EPIC создана #102 [in_progress] Выпуск в сторы (Google Play и App Store)
+  1    создана #103 [in_progress] E2E-тесты пушей: поддельный FCM, eventId, MAIL, «Звук вокруг», токены
+  2    создана #104 [todo] Настройка tracker.push.fcm.base-url (адрес FCM для тестов)
+  3    создана #105 [todo] Расхождение: токен ребёнка при INVALID_ARGUMENT от FCM
+  4    создана #106 [done] Разбор конкурентов: задания и награды (Гусяра 1.0.7, Tigrow 2.022)
+  5    создана #107 [waiting_device] MAIL → синхронизация ящика у ребёнка: проверить на телефоне
+  6    создана #108 [waiting_owner] Дедупликация «пуш + опрос» (eventId): проверить на телефоне
+  7    создана #109 [waiting_device] Пуш при закрытом приложении родителя и в Doze
+  8    создана #110 [todo] Удалить тестовую семью Test1 на проде
+  9    создана #111 [todo] Подсказка на пустом блоке «Сегодня» у ребёнка
+  10   создана #112 [in_progress] Живой чат: окно MAIL 20 с тормозит второе сообщение
+  11   нет в файле — пропускаю
+  R1   создана #113 [in_progress] R1: домен для Barys — политика, App Links, удаление аккаунта, API по имени
+  R2   создана #114 [waiting_owner] R2: аккаунты Play и Apple, ключи загрузки
+  R3   создана #115 [todo] R3: «Защита от удаления» — главный риск отказа в Play
+  R4   создана #116 [todo] R4: демо-семья и бессрочный код привязки для ревью
+  R5   создана #117 [todo] R5: iOS — push entitlement, расширение уведомлений, PUSH_EVENT, подпись, Sign in with Apple
+  R6   создана #118 [todo] R6: закрытый тест Play — 12 тестировщиков × 14 дней на приложение
+  D1   создана #119 [waiting_owner] D1: на 409 для SOS/OK пересылать нажатие с новым id (B1)
+  D2   уже есть: #1 D2: текст согласия v2 и повторное согласие (C-2)
+  D3   создана #120 [waiting_owner] D3: B.29 — баллы, награды, мечты
+  D4   создана #121 [waiting_owner] D4: решения §4 плана релиза (17 пунктов)
+создано задач: 21, всего в плане: 22, связей проверено: 24
+--- requests
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пока ноутбук не в домашней сети, 101 и 103 недоступны, и прогоны на стенде ждут.\n\nЗакройте, когда сеть вернётся: заблокированные задачи получат событие «блокеров не осталось».","project":"infra","refs":"","tags":["стенд"],"title":"Ноутбук вне домашней сети: стенды 101/103 недоступны"}
+PATCH /api/tasks/101 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_owner","value":5}
+POST /api/projects {"author":"seed","key":"release"}
+POST /api/tasks {"assignee":"","author":"seed","create_labels":true,"description":"Эпик: блокеры выпуска R1–R6 и решения §4 плана. Полный план — `docs/release-stores-v1.md` (tracker).","project":"release","refs":"","tags":["эпик","store"],"title":"Выпуск в сторы (Google Play и App Store)"}
+PATCH /api/tasks/102 {"author":"seed","comment":"Оценка агента при импорте: P1, своей оценки нет — сумма по подзадачам, ценность 5. Первичная прикидка — поправьте, если не так.","priority":"P1","reason":"оценка агента","status":"in_progress","value":5}
+POST /api/projects {"author":"seed","key":"tracker-backend"}
+POST /api/tasks {"assignee":"","author":"seed","create_labels":true,"description":"E2E пушей\n\n**Где:** tracker/push\n\n**Следующий шаг:** дописать FCM\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 1 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"tracker/push","tags":["push","tests"],"title":"E2E-тесты пушей: поддельный FCM, eventId, MAIL, «Звук вокруг», токены"}
+PATCH /api/tasks/103 {"author":"seed","comment":"Оценка агента при импорте: P1, 5 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":5,"priority":"P1","reason":"оценка агента","status":"in_progress","value":4}
+POST /api/tasks {"assignee":"","author":"seed","create_labels":true,"description":"base-url FCM\n\n**Где:** tracker/config\n\n**Следующий шаг:** ждёт 1\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 2 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"tracker/config","tags":["push"],"title":"Настройка tracker.push.fcm.base-url (адрес FCM для тестов)"}
+PATCH /api/tasks/104 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","value":3}
+POST /api/tasks {"assignee":"","author":"seed","create_labels":true,"description":"Токен ребёнка\n\n**Где:** tracker/fcm\n\n**Следующий шаг:** решить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 3 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"tracker/fcm","tags":["push","spec"],"title":"Расхождение: токен ребёнка при INVALID_ARGUMENT от FCM"}
+PATCH /api/tasks/105 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","value":3}
+POST /api/projects {"author":"seed","key":"research"}
+POST /api/tasks {"assignee":"","author":"seed","create_labels":true,"description":"Разбор конкурентов\n\n**Где:** docs\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 4 (импорт \u003cдата\u003e).","project":"research","refs":"docs","tags":["rewards"],"title":"Разбор конкурентов: задания и награды (Гусяра 1.0.7, Tigrow 2.022)"}
+PATCH /api/tasks/106 {"author":"seed","comment":"Оценка агента при импорте: P2, 3 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P2","reason":"оценка агента","status":"done","value":3}
+POST /api/projects {"author":"seed","key":"child-android"}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"MAIL у ребёнка\n\n**Где:** телефон\n\n**Следующий шаг:** проверить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 5 (импорт \u003cдата\u003e).","project":"child-android","refs":"телефон","tags":["push","телефон"],"title":"MAIL → синхронизация ящика у ребёнка: проверить на телефоне"}
+PATCH /api/tasks/107 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_device","value":4}
+POST /api/projects {"author":"seed","key":"parent-app"}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Дедупликация\n\n**Где:** телефон\n\n**Следующий шаг:** проверить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 6 (импорт \u003cдата\u003e).","project":"parent-app","refs":"телефон","tags":["push","телефон"],"title":"Дедупликация «пуш + опрос» (eventId): проверить на телефоне"}
+PATCH /api/tasks/108 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_owner","value":4}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пуш в Doze\n\n**Где:** телефон\n\n**Следующий шаг:** проверить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 7 (импорт \u003cдата\u003e).","project":"parent-app","refs":"телефон","tags":["push","телефон"],"title":"Пуш при закрытом приложении родителя и в Doze"}
+PATCH /api/tasks/109 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_device","value":4}
+POST /api/tasks {"assignee":"","author":"seed","create_labels":true,"description":"Удалить Test1\n\n**Где:** prod\n\n**Следующий шаг:** после 5–7\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 8 (импорт \u003cдата\u003e).","project":"infra","refs":"prod","tags":["prod"],"title":"Удалить тестовую семью Test1 на проде"}
+PATCH /api/tasks/110 {"author":"seed","comment":"Оценка агента при импорте: P3, 1 SP, ценность 2. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P3","reason":"оценка агента","value":2}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Подсказка «Сегодня»\n\n**Где:** child\n\n**Следующий шаг:** сделать\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 9 (импорт \u003cдата\u003e).","project":"child-android","refs":"child","tags":["ux"],"title":"Подсказка на пустом блоке «Сегодня» у ребёнка"}
+PATCH /api/tasks/111 {"author":"seed","comment":"Оценка агента при импорте: P3, 1 SP, ценность 2. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P3","reason":"оценка агента","value":2}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Окно MAIL\n\n**Где:** chat\n\n**Следующий шаг:** измерить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 10 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"chat","tags":["push","chat"],"title":"Живой чат: окно MAIL 20 с тормозит второе сообщение"}
+PATCH /api/tasks/112 {"author":"seed","comment":"Оценка агента при импорте: P2, 3 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P2","reason":"оценка агента","status":"in_progress","value":3}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Домен\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R1 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","домен"],"title":"R1: домен для Barys — политика, App Links, удаление аккаунта, API по имени"}
+PATCH /api/tasks/113 {"author":"seed","comment":"Оценка агента при импорте: P0, 5 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":5,"priority":"P0","reason":"оценка агента","status":"in_progress","value":5}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Аккаунты\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R2 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"R2: аккаунты Play и Apple, ключи загрузки"}
+PATCH /api/tasks/114 {"author":"seed","comment":"Оценка агента при импорте: P0, 2 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P0","reason":"оценка агента","status":"waiting_owner","value":5}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Защита от удаления\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R3 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","policy"],"title":"R3: «Защита от удаления» — главный риск отказа в Play"}
+PATCH /api/tasks/115 {"author":"seed","comment":"Оценка агента при импорте: P1, 2 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P1","reason":"оценка агента","value":4}
+POST /api/tasks {"assignee":"claude","author":"seed","create_labels":true,"description":"Демо-семья\n\n**Кто:** claude\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R4 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"R4: демо-семья и бессрочный код привязки для ревью"}
+PATCH /api/tasks/116 {"author":"seed","comment":"Оценка агента при импорте: P1, 3 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P1","reason":"оценка агента","value":4}
+POST /api/tasks {"assignee":"claude","author":"seed","create_labels":true,"description":"iOS\n\n**Кто:** claude\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R5 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","ios"],"title":"R5: iOS — push entitlement, расширение уведомлений, PUSH_EVENT, подпись, Sign in with Apple"}
+PATCH /api/tasks/117 {"author":"seed","comment":"Оценка агента при импорте: P1, 8 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":8,"priority":"P1","reason":"оценка агента","value":4}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Закрытый тест\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R6 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"R6: закрытый тест Play — 12 тестировщиков × 14 дней на приложение"}
+PATCH /api/tasks/118 {"author":"seed","comment":"Оценка агента при импорте: P1, 3 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P1","reason":"оценка агента","value":5}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"409 для SOS\n\n**Рекомендация:** пересылать\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D1 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение"],"title":"D1: на 409 для SOS/OK пересылать нажатие с новым id (B1)"}
+PATCH /api/tasks/119 {"author":"seed","comment":"Оценка агента при импорте: P1, 2 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P1","reason":"оценка агента","status":"waiting_owner","value":4}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"B.29\n\n**Рекомендация:** позже\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D3 (импорт \u003cдата\u003e).","project":"research","refs":"","tags":["решение","rewards"],"title":"D3: B.29 — баллы, награды, мечты"}
+PATCH /api/tasks/120 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","status":"waiting_owner","value":3}
+POST /api/tasks {"assignee":"владелец","author":"seed","create_labels":true,"description":"Решения §4\n\n**Рекомендация:** принять\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D4 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение","store"],"title":"D4: решения §4 плана релиза (17 пунктов)"}
+PATCH /api/tasks/121 {"author":"seed","comment":"Оценка агента при импорте: P0, 3 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P0","reason":"оценка агента","status":"waiting_owner","value":5}
+POST /api/tasks/103/links {"author":"seed","to":101,"type":"blocked_by"}
+POST /api/tasks/104/links {"author":"seed","to":103,"type":"blocked_by"}
+POST /api/tasks/105/links {"author":"seed","to":103,"type":"relates_to"}
+POST /api/tasks/106/links {"author":"seed","to":120,"type":"blocks"}
+POST /api/tasks/108/links {"author":"seed","to":107,"type":"relates_to"}
+POST /api/tasks/109/links {"author":"seed","to":108,"type":"relates_to"}
+POST /api/tasks/110/links {"author":"seed","to":107,"type":"blocked_by"}
+POST /api/tasks/110/links {"author":"seed","to":108,"type":"blocked_by"}
+POST /api/tasks/110/links {"author":"seed","to":109,"type":"blocked_by"}
+POST /api/tasks/112/links {"author":"seed","to":107,"type":"relates_to"}
+POST /api/tasks/113/links {"author":"seed","to":102,"type":"subtask_of"}
+POST /api/tasks/113/links {"author":"seed","to":121,"type":"relates_to"}
+POST /api/tasks/114/links {"author":"seed","to":102,"type":"subtask_of"}
+POST /api/tasks/114/links {"author":"seed","to":121,"type":"relates_to"}
+POST /api/tasks/115/links {"author":"seed","to":102,"type":"subtask_of"}
+POST /api/tasks/115/links {"author":"seed","to":121,"type":"relates_to"}
+POST /api/tasks/116/links {"author":"seed","to":102,"type":"subtask_of"}
+POST /api/tasks/116/links {"author":"seed","to":121,"type":"blocked_by"}
+POST /api/tasks/117/links {"author":"seed","to":102,"type":"subtask_of"}
+POST /api/tasks/117/links {"author":"seed","to":114,"type":"blocked_by"}
+POST /api/tasks/118/links {"author":"seed","to":102,"type":"subtask_of"}
+POST /api/tasks/118/links {"author":"seed","to":114,"type":"blocked_by"}
+POST /api/tasks/119/links {"author":"seed","to":102,"type":"relates_to"}
+POST /api/tasks/121/links {"author":"seed","to":102,"type":"subtask_of"}
