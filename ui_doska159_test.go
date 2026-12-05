@@ -10,7 +10,7 @@ import (
 // DOSKA-159: «New sprint» в планировщике должен спросить название и цель до
 // создания спринта. Сейчас plan.js шлёт POST /api/sprints с одним author —
 // спринт создаётся сразу, с названием по умолчанию и пустой целью.
-// Снимки: DOSKA159_SHOTS=<каталог>. Тест в knownBugs; после починки — убрать строку.
+// Снимки: DOSKA159_SHOTS=<каталог>.
 func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := doskaFlow()
@@ -53,6 +53,25 @@ func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 		if n := count(); n != before {
 			u.Errorf("спринт создан до отправки формы: %d -> %d", before, n)
 		}
+		// Esc — отмена: ничего не создаётся, диалог закрыт.
+		u.key("Escape")
+		u.wait("диалог закрыт", `!document.querySelector("dialog[open]")`)
+		if n := count(); n != before {
+			u.Errorf("Esc создал спринт: %d -> %d", before, n)
+		}
+		u.click("[data-plan-new]")
+		u.waitFor("форма снова", `!!document.querySelector("dialog[open] input[name=name]")`, waitTimeout())
+		if !u.jsBool(`document.querySelector("dialog[open] input[name=name]").value === "Sprint 1"`) {
+			u.Errorf("название по умолчанию не «Sprint 1»")
+		}
+		u.click("dialog[open] [data-plan-newcancel]")
+		u.wait("диалог закрыт кнопкой", `!document.querySelector("dialog[open]")`)
+		if n := count(); n != before {
+			u.Errorf("Cancel создал спринт: %d -> %d", before, n)
+		}
+		u.click("[data-plan-new]")
+		u.waitFor("форма в третий раз", `!!document.querySelector("dialog[open] input[name=name]")`, waitTimeout())
+		shot("2b-form-open")
 		u.fill(`dialog[open] input[name=name], [data-plan-newform] input[name=name], .sp-newform input[name=name]`, "Release 9")
 		u.fill(`dialog[open] input[name=goal], [data-plan-newform] input[name=goal], .sp-newform input[name=goal]`, "Ship the thing")
 		u.key("Enter")

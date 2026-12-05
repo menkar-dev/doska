@@ -9,6 +9,13 @@
       {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{trk "pl.state." .State}}</a>{{end}}
     </nav>{{end}}
     <button type="button" class="yt-btn" data-plan-new title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
+    <dialog class="plan-newform" data-plan-newform>
+      <form class="inline-form" method="dialog" data-plan-newsubmit>
+        <h2>{{tr "pl.new_title"}}</h2>
+        {{template "sprint-create-fields" dict "Name" .NextSprintName}}
+        <button>{{tr "spr.plan_btn"}}</button> <button type="button" class="link" data-plan-newcancel>{{tr "iss.cancel"}}</button>
+      </form>
+    </dialog>
     <a class="yt-btn" href="/sprints" title="{{tr "pl.sprints_hint"}}">{{tr "pl.sprints"}}</a>
   </div>
 </section>

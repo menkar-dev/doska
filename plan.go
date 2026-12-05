@@ -62,17 +62,18 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	data := struct {
 		common
-		Tabs         []*Sprint
-		Sel          *Sprint
-		Rows         []planRow
-		Backlog      []*Task
-		BacklogTotal int
-		BacklogSP    int
-		BacklogNoEst int
-		ShowAll      bool
-		Project      string
-		Cap          planCap
-	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all"))}
+		Tabs           []*Sprint
+		Sel            *Sprint
+		Rows           []planRow
+		Backlog        []*Task
+		BacklogTotal   int
+		BacklogSP      int
+		BacklogNoEst   int
+		ShowAll        bool
+		Project        string
+		Cap            planCap
+		NextSprintName string
+	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all")), NextSprintName: nextSprintName(a.store.db)}
 	// Без параметра — идущий, если его нет — ближайший запланированный (первый в порядке).
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
 	for _, sp := range open {

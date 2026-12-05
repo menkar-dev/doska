@@ -92,11 +92,7 @@
 {{end}}
 
 {{if not $ro}}<form class="inline-form new-item" data-sprint-create>
-  <input name="name" maxlength="60" placeholder="{{tr "spr.new_ph"}}" aria-label="{{tr "spr.new_aria"}}" size="30">
-  <input name="goal" placeholder="{{tr "spr.new_goal_ph"}}" aria-label="{{tr "spr.new_goal_aria"}}" size="30">
-  <label>{{tr "spr.start"}} <input type="date" name="start_date"></label>
-  <label>{{tr "spr.end"}} <input type="date" name="end_date"></label>
-  <label>{{tr "spr.capacity_l"}} <input name="capacity" inputmode="numeric" size="4"></label>
+  {{template "sprint-create-fields" dict "Name" ""}}
   <button>{{tr "spr.plan_btn"}}</button>
 </form>
 

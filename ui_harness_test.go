@@ -108,7 +108,6 @@ func refreshScript() string {
 // с ключом карточки, а прохождение — провал с просьбой убрать строку отсюда
 // (баг починен, тест должен стеречь его дальше как обычный).
 var knownBugs = map[string]string{
-	"TestBrowserPlanNewSprintAsksNameGoalDOSKA159": "DOSKA-159",
 }
 
 // U — один UI-тест: свой сервер, своя база, своя вкладка. Fatalf/Errorf
