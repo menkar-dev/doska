@@ -535,7 +535,7 @@ func jqlStatus(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string,
 		// Статуса blocked больше нет (DOSKA-60): старые запросы и сохранённые
 		// фильтры читаются как «есть открытые блокеры», а не падают — и в кавычках
 		// тоже. Статус с таким именем, заведённый владельцем позже, имеет приоритет.
-		if len(keys) == 0 && !v.fn && strings.EqualFold(v.s, "blocked") {
+		if len(keys) == 0 && !v.fn && strings.EqualFold(v.s, legacyBlockedKey) {
 			return openBlockerSQL, nil, nil
 		}
 		if len(keys) == 0 {

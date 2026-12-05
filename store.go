@@ -722,8 +722,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 		t.BlockedByOpen = []string{}
 		t.PriorityLabel = priorityLabel(t.Priority)
 		if t.Value != nil && t.Points != nil && *t.Points > 0 {
-			sc := float64(*t.Value) / float64(*t.Points)
-			sc = float64(int(sc*100+0.5)) / 100
+			sc := scoreOf(*t.Value, *t.Points)
 			t.Score = &sc
 		}
 		if t.Due != "" && !isClosed(t.Category) && t.Due < s.now().Format(dateLayout) {
@@ -753,9 +752,9 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 	rows.Close()
 
 	rows, err = s.db.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix
-		FROM task_links l JOIN tasks o ON o.id = CASE l.kind WHEN 'blocks' THEN l.src ELSE l.dst END
+		FROM task_links l JOIN tasks o ON o.id = CASE l.kind WHEN '`+linkBlocks+`' THEN l.src ELSE l.dst END
 		JOIN task_state ost ON ost.task_id = o.id
-		WHERE l.kind IN ('blocks', 'parent') ORDER BY l.src`)
+		WHERE l.kind IN ('`+linkBlocks+`', 'parent') ORDER BY l.src`)
 	if err != nil {
 		return err
 	}
@@ -769,7 +768,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 			return err
 		}
 		switch kind {
-		case "blocks": // o — блокер src; интересует блокируемая dst
+		case linkBlocks: // o — блокер src; интересует блокируемая dst
 			if t := byID[dst]; t != nil && !isClosed(cat) {
 				t.OpenBlockers = append(t.OpenBlockers, src)
 				var sq *int64
@@ -859,9 +858,9 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		}
 		rel := &d.Relations
 		switch {
-		case kind == "blocks" && outgoing:
+		case kind == linkBlocks && outgoing:
 			rel.Blocks = append(rel.Blocks, r)
-		case kind == "blocks":
+		case kind == linkBlocks:
 			rel.BlockedBy = append(rel.BlockedBy, r)
 		case kind == "relates_to":
 			rel.RelatesTo = append(rel.RelatesTo, r)
@@ -953,8 +952,33 @@ type Filter struct {
 	CountInto *int
 }
 
+// Маркер «Blocked» — одно определение: связь вида linkBlocks, чей блокер (src)
+// ещё не в закрытой категории. Все запросы про блокеров берут kind и категории
+// отсюда, а не из своих литералов.
+const (
+	// linkBlocks — вид связи «src блокирует dst» в task_links (CHECK в схеме, DOSKA-98).
+	linkBlocks = "blocks"
+	// closedCategoriesSQL — закрытые категории для SQL; то же, что isClosed в Go.
+	closedCategoriesSQL = `'done', 'cancelled'`
+	// legacyBlockedKey — ключ удалённого статуса Blocked (DOSKA-60). Старые запросы
+	// и сохранённые фильтры с `status = blocked` читаются как «есть открытые блокеры»
+	// (JQL) или отклоняются понятным сообщением (list_tasks); статус с таким ключом,
+	// заведённый владельцем позже, имеет приоритет.
+	legacyBlockedKey = "blocked"
+)
+
 const openBlockerSQL = `EXISTS (SELECT 1 FROM task_links l JOIN task_state bs ON bs.task_id = l.src
-	WHERE l.kind = 'blocks' AND l.dst = t.id AND bs.category NOT IN ('done', 'cancelled'))`
+	WHERE l.kind = '` + linkBlocks + `' AND l.dst = t.id AND bs.category NOT IN (` + closedCategoriesSQL + `))`
+
+// scoreOf — score задачи: value / estimate, округлённый до сотых. scoreOrderSQL —
+// тот же порядок в SQL для sort=score (без значения или оценки — в конец). Они
+// обязаны совпадать: правя формулу, правьте обе (стережёт TestScoreOrderMatchesScoreOf).
+func scoreOf(value, points int) float64 {
+	sc := float64(value) / float64(points)
+	return float64(int(sc*100+0.5)) / 100
+}
+
+const scoreOrderSQL = `(t.value IS NULL OR t.points IS NULL), CAST(t.value AS REAL) / t.points DESC`
 
 func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var where []string
@@ -980,7 +1004,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 				return nil, err
 			}
 			if n == 0 {
-				if strings.EqualFold(st, "blocked") {
+				if strings.EqualFold(st, legacyBlockedKey) {
 					return nil, invalid("the blocked status no longer exists (DOSKA-60): blocked issues are found with JQL is: blocked or blocked=true, and the Blocked filter on the board")
 				}
 				return nil, invalid("status %q is not in any workflow (see list_statuses / GET /api/statuses)", st)
@@ -1151,7 +1175,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	case f.Sort == "created":
 		q += " ORDER BY t.id DESC"
 	case f.Sort == "score":
-		q += " ORDER BY (t.value IS NULL OR t.points IS NULL), CAST(t.value AS REAL) / t.points DESC, t.rank"
+		q += " ORDER BY " + scoreOrderSQL + ", t.rank"
 	case f.Sort == "due":
 		q += " ORDER BY t.due IS NULL, t.due, t.priority"
 	default:
@@ -2297,7 +2321,7 @@ func statusForCategory(tx *sql.Tx, id int64, cat string) (*string, error) {
 func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author string) error {
 	// Задачи архивных проектов только для чтения — и событий им не пишем.
 	rows, err := tx.Query(`SELECT l.dst, ds.category FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
-		WHERE l.kind = 'blocks' AND l.src = ? AND NOT ds.project_archived`, id)
+		WHERE l.kind = '`+linkBlocks+`' AND l.src = ? AND NOT ds.project_archived`, id)
 	if err != nil {
 		return err
 	}
@@ -2377,7 +2401,7 @@ func (s *Store) notifyAssignee(tx *sql.Tx, taskID int64, author string) error {
 
 func openBlockersTx(tx *sql.Tx, id int64) ([]int64, error) {
 	rows, err := tx.Query(`SELECT l.src FROM task_links l JOIN task_state bs ON bs.task_id = l.src
-		WHERE l.kind = 'blocks' AND l.dst = ? AND bs.category NOT IN ('done', 'cancelled') ORDER BY l.src`, id)
+		WHERE l.kind = '`+linkBlocks+`' AND l.dst = ? AND bs.category NOT IN (`+closedCategoriesSQL+`) ORDER BY l.src`, id)
 	if err != nil {
 		return nil, err
 	}
