@@ -151,21 +151,18 @@
     return n ? n.dataset.handle : "#" + id;
   }
 
-  // unmetOf — предупреждения режима warn из 409: у одной задачи — в warnings, у пакета — в
-  // failures[].warnings. Строка предупреждения — «DoR: пункт; пункт» (rules.go). Конфликт
-  // версий или жёсткий отказ в пакете — не предупреждение: null, ошибка остаётся прежней.
+  // unmetOf — предупреждения режима warn из 409: у одной задачи — unmet, у пакета — failures[].unmet
+  // ([{field, label, items}]). Конфликт версий или жёсткий отказ в пакете — не предупреждение:
+  // null, ошибка остаётся прежней.
   function unmetOf(e) {
     const d = e.status === 409 && e.data;
     if (!d) return null;
     const rows = [];
-    const add = (who, list) => list.forEach((s) => {
-      const i = s.indexOf(": ");
-      rows.push({ who, label: i < 0 ? "" : s.slice(0, i), items: (i < 0 ? s : s.slice(i + 2)).split("; ") });
-    });
-    if (Array.isArray(d.warnings) && d.warnings.length) add("", d.warnings);
+    const add = (who, list) => list.forEach((u) => rows.push({ who, label: u.label, items: u.items }));
+    if (Array.isArray(d.unmet) && d.unmet.length) add("", d.unmet);
     const fails = d.failures || [];
-    if (fails.some((f) => !(f.warnings && f.warnings.length))) return null;
-    for (const f of fails) add(handleOf(f.id), f.warnings);
+    if (fails.some((f) => !(f.unmet && f.unmet.length))) return null;
+    for (const f of fails) add(handleOf(f.id), f.unmet);
     return rows.length ? rows : null;
   }
 
@@ -175,7 +172,7 @@
       const prev = document.activeElement;
       const n = rows.reduce((a, r) => a + r.items.length, 0);
       const mk = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
-      const wrap = mk("div"), box = mk("div", "box"), title = mk("h3", "", T("js.app.ack_title", n));
+      const wrap = mk("div"), box = mk("div", "box"), title = mk("h3", "", (n === 1 ? T("js.app.ack_title_one") : T("js.app.ack_title", n)));
       wrap.id = "ack-dialog";
       wrap.setAttribute("role", "dialog");
       wrap.setAttribute("aria-modal", "true");
@@ -209,6 +206,7 @@
           e.preventDefault();
           (document.activeElement === no ? yes : no).focus();
         }
+        else if (e.key !== "Enter" && e.key !== " ") e.stopPropagation(); // клавиши страницы под диалогом молчат
       };
       document.addEventListener("keydown", onKey, true);
       no.addEventListener("click", () => close(false));

@@ -479,3 +479,70 @@ func TestBrowserChecklistShotsDOSKA155(t *testing.T) {
 		u.shot(filepath.Join(dir, "settings-light.png"), 1440)
 	})
 }
+
+// Удалённый пункт и новый с тем же текстом: id разные, отметка не наследуется, warn его требует.
+func TestBrowserChecklistRecreatedItemDOSKA155(t *testing.T) {
+	uiTest(t, func(u *U) {
+		clProject(u, "rc", nil, nil)
+		a := u.task("rc", "Card", map[string]any{"status": "doing"})
+		clSet(u, "rc", nil, &ChecklistCfg{Enabled: true, Mode: "warn", Items: []ChecklistItem{{ID: "tests", Text: "Тесты", Required: true}}})
+		u.api("PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"check": []string{"tests"}}}}, nil)
+		u.login()
+		u.open("/settings?cl=rc")
+		u.wait("редактор", `document.querySelectorAll("[data-cl-editors] [data-cl=cf_dod] [data-cl-text]").length === 1`)
+		dod := `[data-cl-editors] [data-cl=cf_dod] `
+		u.clickJS(dod + `li[data-i="0"] [data-cl-del]`)
+		u.clickJS(dod + `[data-cl-add]`)
+		u.js(fmt.Sprintf(`(() => { const i = document.querySelector(%s); i.value = "Тесты"; i.dispatchEvent(new Event("input", {bubbles: true})); })()`, jsq(dod+`li[data-i="0"] [data-cl-text]`)), nil)
+		u.js(`document.querySelector("[data-cl-editors] [data-cl=cf_dod] [data-cl-req]").click()`, nil)
+		u.clickJS(`[data-cl-save]`)
+		u.waitToast("Checklists saved", false)
+		it := u.clGet("rc")["cf_dod"].Items
+		if len(it) != 1 || it[0].ID == "tests" || it[0].ID == "" {
+			u.Fatalf("id нового пункта: %+v", it)
+		}
+		u.openIssue(a.ID)
+		if got := u.text(`.yt-cl[data-checklist=cf_dod] [data-cl-prog]`); got != "0 / 1" {
+			u.Errorf("новый пункт унаследовал отметку: %q", got)
+		}
+		u.js(`void TBIssue.patch({status: "done"}, "ok", "status")`, nil)
+		if dlg := u.ackDialog(); !strings.Contains(dlg, "1 item not met") {
+			u.Errorf("warn не потребовал новый пункт: %q", dlg)
+		}
+	})
+}
+
+// Палитра команд в режиме warn: предпросмотр проходит, Apply спрашивает и переводит; отказ оставляет задачу.
+func TestBrowserChecklistCommandPaletteDOSKA155(t *testing.T) {
+	uiTest(t, func(u *U) {
+		clProject(u, "cp", nil, nil)
+		a := u.task("cp", "Palette one", map[string]any{"status": "ready"})
+		clSet(u, "cp", nil, clOn("warn", "Tests; green", "Docs"))
+		u.login()
+		u.viewport(1440, 900)
+		u.open("/search?jql=project+%3D+cp")
+		u.wait("список", `document.querySelectorAll("table.yt-tbl tbody tr.yt-row").length === 1`)
+		u.cmdPick(a.ID)
+		u.key("Ctrl+Alt+J")
+		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)
+		u.cmdType("state done")
+		u.wait("предпросмотр", `document.getElementById("cmd-root").dataset.state === "ok"`)
+		u.clickJS(cmdBox + ` footer .primary`)
+		dlg := u.ackDialog()
+		if !strings.Contains(dlg, "2 items not met") || !strings.Contains(dlg, "Tests; green") {
+			u.Errorf("диалог палитры: %q", dlg)
+		}
+		u.clickJS(`#ack-dialog [data-ack-no]`)
+		u.wait("диалог закрыт", `!document.querySelector("#ack-dialog")`)
+		if u.get(a.ID).Status != "ready" || u.count(cmdBox) != 1 {
+			u.Errorf("после отказа: статус %q, окон %d", u.get(a.ID).Status, u.count(cmdBox))
+		}
+		u.clickJS(cmdBox + ` footer .primary`)
+		u.ackDialog()
+		u.clickJS(`#ack-dialog [data-ack-yes]`)
+		u.wait("применено", `!document.querySelector(".yt-cmd")`)
+		if u.get(a.ID).Status != "done" {
+			u.Errorf("палитра не перевела: %q", u.get(a.ID).Status)
+		}
+	})
+}

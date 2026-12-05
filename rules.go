@@ -44,14 +44,25 @@ var transitionRules = []transitionRule{
 
 // ruleHit — список с неотмеченными обязательными пунктами.
 type ruleHit struct {
-	label string
-	unmet []string
+	field, label string
+	unmet        []string
+}
+
+// UnmetList — неотмеченные обязательные пункты одного списка, структурой: клиенту не нужно
+// разбирать строку warnings (текст пункта может содержать «; »).
+type UnmetList struct {
+	Field string   `json:"field"`
+	Label string   `json:"label"`
+	Items []string `json:"items"`
 }
 
 func (h ruleHit) String() string { return h.label + ": " + strings.Join(h.unmet, "; ") }
 
 // WarnError — переход требует подтверждения (режим warn без ack_warnings). Отвечает 409.
-type WarnError struct{ Warnings []string }
+type WarnError struct {
+	Warnings []string
+	Unmet    []UnmetList
+}
 
 func (e *WarnError) Error() string {
 	return "unmet checklist items (mode warn): " + strings.Join(e.Warnings, " | ") +
@@ -102,7 +113,7 @@ func evalTransitionRules(q querier, project, custom, from, to string) (block, wa
 		if len(unmet) == 0 {
 			continue
 		}
-		hit := ruleHit{label: r.label, unmet: unmet}
+		hit := ruleHit{field: r.field, label: r.label, unmet: unmet}
 		if c.Mode == "block" {
 			block = append(block, hit)
 		} else {
@@ -130,17 +141,28 @@ func checkTransition(q querier, ack bool, warned *[]string, project, custom, fro
 		return nil, nil
 	}
 	var warnings, events []string
+	var lists []UnmetList
 	for _, h := range warn {
 		warnings = append(warnings, h.String())
+		lists = append(lists, UnmetList{Field: h.field, Label: h.label, Items: h.unmet})
 		events = append(events, "Moved with unmet "+h.label+": "+strings.Join(h.unmet, "; "))
 	}
 	if !ack {
-		return nil, &WarnError{Warnings: warnings}
+		return nil, &WarnError{Warnings: warnings, Unmet: lists}
 	}
 	if warned != nil {
 		*warned = append(*warned, warnings...)
 	}
 	return events, nil
+}
+
+// unmetOfErr — то же структурой.
+func unmetOfErr(err error) []UnmetList {
+	var we *WarnError
+	if errors.As(err, &we) {
+		return we.Unmet
+	}
+	return nil
 }
 
 // warnsOf достаёт предупреждения из ошибки задачи пакета.
