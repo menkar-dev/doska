@@ -240,13 +240,14 @@ func open(path string) bool {
 
 func (c Config) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if c.Limiter != nil && r.Header.Get("Authorization") != "" && !c.Limiter.Allow(clientIP(r)) {
+		spent := c.Limiter != nil && r.Header.Get("Authorization") != ""
+		if spent && !c.Limiter.Acquire(clientIP(r)) {
 			tooMany(w)
 			return
 		}
 		via, u, bad := c.authorize(r)
-		if bad && c.Limiter != nil {
-			c.Limiter.Fail(clientIP(r))
+		if spent && !bad {
+			c.Limiter.Refund(clientIP(r))
 		}
 		if via != viaNone || open(r.URL.Path) {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
@@ -504,18 +505,28 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			loginPage.Execute(w, loginData(r, next, msg))
 		}
 		ip := clientIP(r)
-		if c.Limiter != nil && !c.Limiter.Allow(ip) {
-			w.Header().Set("Retry-After", "30")
-			page(http.StatusTooManyRequests, tr(langOf(r), "login.too_many"))
-			return
+		keys := []string{ip, "login:" + normUsername(r.PostFormValue("username"))}
+		if c.Limiter != nil {
+			for i, k := range keys {
+				if !c.Limiter.Acquire(k) {
+					for _, got := range keys[:i] {
+						c.Limiter.Refund(got)
+					}
+					w.Header().Set("Retry-After", "30")
+					page(http.StatusTooManyRequests, tr(langOf(r), "login.too_many"))
+					return
+				}
+			}
 		}
 		u := c.login(r)
 		if u == nil {
-			if c.Limiter != nil {
-				c.Limiter.Fail(ip)
-			}
 			page(http.StatusUnauthorized, tr(langOf(r), "login.bad"))
 			return
+		}
+		if c.Limiter != nil {
+			for _, k := range keys {
+				c.Limiter.Refund(k)
+			}
 		}
 		now := time.Now()
 		exp := now.Add(sessionTTL)
@@ -587,6 +598,26 @@ func (l *Limiter) Allow(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.get(ip).left >= 1
+}
+
+// Acquire списывает жетон сразу и атомарно: параллельная пачка попыток не проходит мимо burst.
+// Успешная проверка возвращает жетон (Refund).
+func (l *Limiter) Acquire(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b := l.get(key)
+	if b.left < 1 {
+		return false
+	}
+	b.left--
+	return true
+}
+
+func (l *Limiter) Refund(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b := l.get(key)
+	b.left = min(l.burst, b.left+1)
 }
 
 // Fail — неудачная попытка.

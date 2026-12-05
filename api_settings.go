@@ -205,6 +205,10 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := viewWorkflow(wf)
+	if !isAdmin(r.Context()) { // счётчики задач по статусам — по всей доске
+		reply(w, http.StatusOK, v, nil)
+		return
+	}
 	if v.Counts, err = statusCounts(a.store.db, id, false); err != nil {
 		writeErr(w, err)
 		return

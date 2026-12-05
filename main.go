@@ -30,6 +30,7 @@ type app struct {
 	store   *Store
 	pages   map[string]*pages
 	backups *Backups // nil — резервных копий нет (тесты без файла базы)
+	limiter *Limiter
 }
 
 func env(key, def string) string {
@@ -44,7 +45,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, pages: p, backups: bk}
+	a := &app{store: st, pages: p, backups: bk, limiter: cfg.Limiter}
 	if bk != nil && st.Snapshot == nil {
 		// Переезд карточек при смене процесса и удаление проекта с задачами —
 		// только после свежей резервной копии.
@@ -215,6 +216,9 @@ func main() {
 		log.Fatalf("DOSKA_ADMIN_PASSWORD: %v", err)
 	} else if set {
 		log.Print("пароль пользователя owner задан из DOSKA_ADMIN_PASSWORD")
+	}
+	if o, err := st.UserByName(context.Background(), ownerUser); err == nil && !o.HasPassword && cfg.Token != "" {
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля — в браузер пускает токен сервиса при пустом логине; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
 	}
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
 	attachMB, err := strconv.Atoi(env("ATTACH_MAX_MB", "10"))

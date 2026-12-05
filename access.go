@@ -6,9 +6,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"regexp"
-	"fmt"
 	"strings"
 )
 
@@ -133,41 +133,157 @@ func (s *Store) writeIDs(ctx context.Context, ids ...int64) error {
 // canAnyAuthor — правит и стирает чужие записи только администратор в интерфейсе.
 func canAnyAuthor(r *http.Request) bool { return authOf(r) != viaBearer && isAdmin(r.Context()) }
 
-// hiddenKeyRe — ключ задачи с заголовком в тексте события: «блокирует TRC-1 «заголовок»».
-var hiddenKeyRe = regexp.MustCompile(`\b([A-Z][A-Z0-9]*)-\d+ «`)
+// refTokenRe — ссылки на задачи в тексте события: ключ (в том числе прежний) или «#номер».
+var refTokenRe = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9]*-\d+\b|#\d+\b`)
 
-// redactLog убирает события, в тексте которых названа задача из невидимого проекта (связи,
-// переносы): ключ и заголовок чужой задачи не должны пережить скрытие.
+// hiddenView помнит, что невидимо принципалу: проекты и уже разобранные ссылки.
+type hiddenView struct {
+	s      *Store
+	ctx    context.Context
+	hidden []string // ключи невидимых проектов (нижний регистр)
+	seen   map[string]bool
+}
+
+func (s *Store) newHiddenView(ctx context.Context) (*hiddenView, error) {
+	h := &hiddenView{s: s, ctx: ctx, seen: map[string]bool{}}
+	rows, err := s.db.QueryContext(ctx, `SELECT key FROM projects`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		if !canSee(ctx, k) {
+			h.hidden = append(h.hidden, strings.ToLower(k))
+		}
+	}
+	return h, rows.Err()
+}
+
+// hides — в тексте события названа задача, которую не удалось сопоставить с видимой (отказ
+// закрытый: неразобранная ссылка тоже скрывает событие), или невидимый проект.
+func (h *hiddenView) hides(text string) bool {
+	for _, tok := range refTokenRe.FindAllString(text, -1) {
+		bad, ok := h.seen[tok]
+		if !ok {
+			id, err := resolveRef(h.s.db, tok)
+			bad = err != nil || h.s.canSeeTask(h.ctx, id) != nil
+			h.seen[tok] = bad
+		}
+		if bad {
+			return true
+		}
+	}
+	if strings.HasPrefix(text, "Проект:") {
+		low := strings.ToLower(text)
+		for _, k := range h.hidden {
+			if strings.Contains(low, k) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// redactLog убирает события, в тексте которых названа невидимая задача или проект (связи,
+// переносы, смена ключа): ключ и заголовок чужой задачи не должны пережить скрытие.
 func (s *Store) redactLog(ctx context.Context, entries []Entry) []Entry {
 	if principalOf(ctx) == nil || isAdmin(ctx) {
 		return entries
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT key, COALESCE(prefix, '') FROM projects`)
+	h, err := s.newHiddenView(ctx)
 	if err != nil {
-		return entries
-	}
-	defer rows.Close()
-	hidden := map[string]bool{}
-	for rows.Next() {
-		var k, pre string
-		if rows.Scan(&k, &pre) == nil && pre != "" && !canSee(ctx, k) {
-			hidden[pre] = true
-		}
-	}
-	if len(hidden) == 0 {
-		return entries
+		return nil
 	}
 	out := entries[:0:0]
 	for _, e := range entries {
-		drop := false
-		if e.Kind == "event" {
-			for _, m := range hiddenKeyRe.FindAllStringSubmatch(e.Text, -1) {
-				drop = drop || hidden[m[1]]
-			}
-		}
-		if !drop {
+		if e.Kind != "event" || !h.hides(e.Text) {
 			out = append(out, e)
 		}
 	}
 	return out
+}
+
+// checkPatchTargets — правка не должна дотянуться до того, чего принципал не видит или не может
+// писать: проект назначения и новый родитель. Отказ тот же, что у несуществующего.
+func (s *Store) checkPatchTargets(ctx context.Context, p Patch) error {
+	if principalOf(ctx) == nil {
+		return nil
+	}
+	if p.Project != nil {
+		if v := strings.TrimSpace(*p.Project); v != "" {
+			if err := requireWrite(ctx, v); err != nil {
+				return err
+			}
+		}
+	}
+	if p.Parent != nil && strings.TrimSpace(*p.Parent) != "" {
+		id, err := s.Resolve(ctx, *p.Parent)
+		if err != nil {
+			return err
+		}
+		return s.canWriteTask(ctx, id)
+	}
+	return nil
+}
+
+var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+// visLit — то же, что visSQL, но ключи вписаны литералами (они по схеме — слаги): для запросов, где
+// аргументы неудобно протаскивать. Ключ не из слага отбрасывается — виден меньше, а не больше.
+func visLit(ctx context.Context, col string) string {
+	keys := visibleProjects(ctx)
+	if keys == nil {
+		return ""
+	}
+	var q []string
+	for _, k := range keys {
+		if slugRe.MatchString(k) {
+			q = append(q, "'"+k+"'")
+		}
+	}
+	if len(q) == 0 {
+		return "1 = 0"
+	}
+	return col + " IN (" + strings.Join(q, ",") + ")"
+}
+
+// andVis — « AND условие» или пусто.
+func andVis(ctx context.Context, col string) string {
+	if c := visLit(ctx, col); c != "" {
+		return " AND " + c
+	}
+	return ""
+}
+
+func andVisTags(ctx context.Context) string {
+	if c := visLit(ctx, "project"); c != "" {
+		return " AND g.task_id IN (SELECT id FROM tasks WHERE " + c + ")"
+	}
+	return ""
+}
+
+// versionVis — фильтр версий по видимым проектам в запросе, где версии — v с задачами t.
+func versionVis(ctx context.Context) string {
+	if c := visLit(ctx, "v.project"); c != "" {
+		return " WHERE " + c
+	}
+	return ""
+}
+
+func versionVis2(ctx context.Context) string {
+	if c := visLit(ctx, "project"); c != "" {
+		return " WHERE " + c
+	}
+	return ""
+}
+
+func andTaskVis(ctx context.Context) string {
+	if c := visLit(ctx, "project"); c != "" {
+		return " AND m.task_id IN (SELECT id FROM tasks WHERE " + c + ")"
+	}
+	return ""
 }

@@ -159,12 +159,19 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 		q += ` AND n.read_at IS NULL`
 	}
 	q += ` ORDER BY n.id DESC LIMIT ?`
+	var hv *hiddenView
+	if principalOf(ctx) != nil && !isAdmin(ctx) {
+		if hv, err = s.newHiddenView(ctx); err != nil {
+			return nil, 0, err
+		}
+	}
 	rows, err := s.db.QueryContext(ctx, q, append(qargs, lim)...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
 	out := []*Notification{}
+	var raw []string
 	for rows.Next() {
 		var n Notification
 		var seq sql.NullInt64
@@ -177,8 +184,22 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 		}
 		n.Text = excerpt(text, 240)
 		out = append(out, &n)
+		raw = append(raw, text)
 	}
-	return out, unread, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	rows.Close() // одно соединение: проверки видимости идут после чтения
+	if hv != nil {
+		keep := out[:0:0]
+		for i, n := range out {
+			if n.EntryKind != "event" || !hv.hides(raw[i]) {
+				keep = append(keep, n)
+			}
+		}
+		out = keep
+	}
+	return out, unread, nil
 }
 
 func excerpt(s string, n int) string {
@@ -271,7 +292,7 @@ func watchersOf(q querier, taskID int64) ([]Watcher, error) {
 // Watch — подписаться на задачу или отписаться. Подписывают только себя: who — это
 // автор запроса.
 func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([]Watcher, error) {
-	if err := s.canSeeTask(ctx, taskID); err != nil {
+	if err := s.canWriteTask(ctx, taskID); err != nil {
 		return nil, err
 	}
 	who = normAssignee(who)

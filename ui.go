@@ -141,10 +141,15 @@ func taskURL(v any, key ...string) string {
 
 // storeFuncs — функции шаблонов, которым нужна база: markdown со ссылками на
 // задачи и подпись «KEY Название» по номеру.
-func storeFuncs(st *Store) template.FuncMap {
-	ctx := context.Background()
+func storeFuncs(st *Store) template.FuncMap { return storeFuncsCtx(context.Background(), st) }
+
+// storeFuncsCtx — те же функции для запроса: ссылки на невидимые задачи остаются обычным текстом.
+func storeFuncsCtx(ctx context.Context, st *Store) template.FuncMap {
 	refs := &mdRefs{
 		key: func(id int64) (string, string, bool) {
+			if st.canSeeTask(ctx, id) != nil {
+				return "", "", false
+			}
 			k, t, ok := taskInfo(st.db, id)
 			return k, t, ok
 		},
@@ -160,7 +165,7 @@ func storeFuncs(st *Store) template.FuncMap {
 		// taskRef — ссылка «KEY Название» с полным названием в подсказке.
 		"taskRef": func(id int64) template.HTML {
 			key, title, ok := taskInfo(st.db, id)
-			if !ok {
+			if !ok || st.canSeeTask(ctx, id) != nil {
 				return template.HTML("#" + strconv.FormatInt(id, 10))
 			}
 			text := key
@@ -553,12 +558,21 @@ type common struct {
 	NextSprint   string     // имя по умолчанию для диалога «New sprint»
 	Me           string     // вошедший пользователь; пусто — вход без учёток (токен, loopback)
 	IsAdmin      bool       // видны настройки и пользователи
+	OwnerNoPw    bool       // у owner нет пароля: админу — баннер «задайте пароль»
+	ctx          context.Context
 	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
 	SN           snMap      // имена статусов по ролям в процессе страницы (statusnames.go)
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
 func (c common) language() string { return c.Lang }
+
+func (c common) reqCtx() context.Context {
+	if c.ctx == nil {
+		return context.Background()
+	}
+	return c.ctx
+}
 
 func (c common) names() snMap {
 	if c.SN == nil {
@@ -604,14 +618,21 @@ func (a *app) common(r *http.Request, nav, title string) common {
 			ro = ro && role != roleEditor
 		}
 	}
-	return common{Nav: nav, TitleKey: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		Me: me, IsAdmin: isAdmin(r.Context()), ReadOnly: ro,
+	noPw := false
+	if isAdmin(r.Context()) && principalOf(r.Context()) != nil {
+		if o, err := a.store.UserByName(context.Background(), ownerUser); err == nil && !o.HasPassword {
+			noPw = true
+		}
+	}
+	return common{Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
+		Me: me, IsAdmin: isAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
 		Unread: unread, Quick: quick, NextSprint: nextSprintName(a.store.db), Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
 // pageNames — страница, знающая язык и имена статусов своего процесса (common).
 type pageNames interface {
+	reqCtx() context.Context
 	names() snMap
 	language() string
 }
@@ -626,7 +647,7 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames
 		return
 	}
 	cache := map[int64]string{}
-	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(template.FuncMap{
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(template.FuncMap{
 		// у каждого проекта на странице настроек свой процесс; каждый грузится раз
 		"backlogName": func(wf int64) string {
 			if v, ok := cache[wf]; ok {

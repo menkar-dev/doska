@@ -34,6 +34,7 @@
   </form>
 </header>
 <main id="main">
+{{if .OwnerNoPw}}<p class="banner yt-banner" role="alert">{{.Tr "banner.owner_pw"}}</p>{{end}}
 {{template "main" .}}
 </main>
 <footer class="foot small muted">{{with .Backup}}{{if .OK}}{{$.Tr "foot.backup_ok" ($.Stamp .At) .File}}{{else}}<span class="bad">{{$.Tr "foot.backup_fail" ($.Stamp .At) .Error}}</span>{{if .LastOK}} · {{$.Tr "foot.backup_last_ok" ($.Stamp .LastOK)}}{{end}}{{end}}{{else}}{{$.Tr "foot.backup_none"}}{{end}}</footer>

@@ -7,7 +7,10 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 type accessWorld struct {
@@ -259,5 +262,124 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 	live.want(t, "GET", "/api/meta", nil, 401)
 	if s, _ := loginAs(t, w.adm.srv, "erin", "reset-Pass-word-9"); s != nil {
 		t.Error("отключённый вошёл")
+	}
+}
+
+func TestReviewAttacks(t *testing.T) {
+	w, st := accessSetup(t)
+	ctx := context.Background()
+	dKey, tKey := fmt.Sprint(w.dID), fmt.Sprint(w.tID)
+	journal := func(id int64) int {
+		d, err := st.Detail(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(d.Log)
+	}
+	before := journal(w.tID)
+
+	// 1. #id в markdown не раскрывает заголовок невидимой задачи.
+	w.a.want(t, "POST", "/api/tasks/"+dKey+"/comments", map[string]any{"text": "look #" + tKey + " and TRC-1"}, 201)
+	if page := string(w.a.want(t, "GET", "/browse/DSK-"+dKey, nil, 200)); strings.Contains(page, "secret-t") {
+		t.Error("заголовок скрытой задачи в markdown")
+	}
+	// 2. Перенос в невидимый проект и на проект viewer.
+	w.a.want(t, "PATCH", "/api/tasks/"+dKey, map[string]any{"project": "tracker"}, 404)
+	w.a.want(t, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{w.dID}, "project": "tracker"}, 400)
+	if got, _ := st.Get(ctx, w.dID); got.Project != "doska" {
+		t.Errorf("задача уехала в %q", got.Project)
+	}
+	// 3. parent / blocked_by / связь на скрытую задачу.
+	for _, c := range []struct {
+		m, p string
+		b    any
+	}{
+		{"POST", "/api/tasks", map[string]any{"title": "x", "project": "doska", "blocked_by": []int64{w.tID}}},
+		{"POST", "/api/tasks", map[string]any{"title": "x", "project": "doska", "parent": w.tID}},
+		{"PATCH", "/api/tasks/" + dKey, map[string]any{"type": "subtask", "parent": w.tID}},
+		{"PATCH", "/api/tasks/" + dKey, map[string]any{"parent": "TRC-1"}},
+		{"POST", "/api/tasks/" + dKey + "/links", map[string]any{"type": "blocks", "to": w.tID}},
+	} {
+		out := w.a.want(t, c.m, c.p, c.b, 404)
+		if strings.Contains(string(out), "secret-t") {
+			t.Errorf("%s %s: отказ раскрывает заголовок: %s", c.m, c.p, out)
+		}
+	}
+	// Оракул существования: скрытый и несуществующий ключ отвечают одинаково.
+	hid := string(w.a.want(t, "GET", "/api/tasks/TRC-1", nil, 404))
+	non := string(w.a.want(t, "GET", "/api/tasks/TRC-99", nil, 404))
+	if strings.ReplaceAll(hid, "TRC-1", "X") != strings.ReplaceAll(non, "TRC-99", "X") {
+		t.Errorf("оракул: %q vs %q", hid, non)
+	}
+	if after := journal(w.tID); after != before {
+		t.Errorf("журнал скрытой задачи изменился: %d → %d", before, after)
+	}
+}
+
+func TestRedactLogFailsClosed(t *testing.T) {
+	w, st := accessSetup(t)
+	_ = w
+	alice, _ := st.UserByName(context.Background(), "alice")
+	p, _ := st.principalFor(context.Background(), alice)
+	ctx := withPrincipal(context.Background(), p)
+	in := []Entry{
+		{ID: 1, Kind: "event", Text: "Спринт: бэклог → Sprint X"},
+		{ID: 2, Kind: "event", Text: "Блокер TRC-1 «tracker secret-t» закрыт"},
+		{ID: 3, Kind: "event", Text: "Проект: doska → tracker"},
+		{ID: 4, Kind: "event", Text: "Ключ: ZZZ-5 → DSK-1"},
+		{ID: 5, Kind: "event", Text: "#2 «tracker secret-t»"},
+		{ID: 6, Kind: "event", Text: "Связь: DSK-1 «doska secret-d»"},
+		{ID: 7, Kind: "comment", Text: "обычный комментарий TRC-1"},
+	}
+	var got []int64
+	for _, e := range st.redactLog(ctx, in) {
+		got = append(got, e.ID)
+	}
+	if fmt.Sprint(got) != "[1 6 7]" {
+		t.Errorf("осталось %v, ждали [1 6 7]", got)
+	}
+}
+
+func TestReviewMisc(t *testing.T) {
+	w, _ := accessSetup(t)
+	tKey := fmt.Sprint(w.tID)
+	w.b.want(t, "POST", "/api/admin/backup", nil, 403)
+	w.b.want(t, "POST", "/api/tasks/"+tKey+"/watch", map[string]any{}, 403)
+	if out := string(w.a.want(t, "GET", "/api/workflows", nil, 200)); strings.Contains(out, "tracker") {
+		t.Errorf("процессы называют скрытый проект: %s", out)
+	}
+	if out := string(w.a.want(t, "GET", "/api/meta", nil, 200)); strings.Contains(out, "tracker") {
+		t.Errorf("meta называет скрытый проект: %s", out)
+	}
+	for _, p := range []string{"/api/jql/suggest?q=project%20%3D%20&pos=10", "/api/command/suggest?q=epic%20&pos=5"} {
+		if out := string(w.a.want(t, "GET", p, nil, 200)); strings.Contains(out, "tracker") || strings.Contains(out, "TRC") {
+			t.Errorf("%s: подсказка называет скрытое: %s", p, out)
+		}
+	}
+	// Токен агента не управляет пользователями.
+	if code, _ := asAgent(t, w.a.srv, "POST", "/api/users", map[string]any{"username": "evil", "password": "evil-password-1", "role": "admin"}); code != 403 {
+		t.Errorf("токен создал пользователя: %d", code)
+	}
+	if code, _ := asAgent(t, w.a.srv, "POST", "/api/users/1/password", map[string]any{"password": "evil-password-1"}); code != 403 {
+		t.Errorf("токен сбросил пароль: %d", code)
+	}
+}
+
+func TestLimiterAcquireIsAtomic(t *testing.T) {
+	l := NewLimiter(10, time.Hour)
+	var n atomic.Int32
+	var wg sync.WaitGroup
+	for i := 0; i < 100; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if l.Acquire("k") {
+				n.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if n.Load() != 10 {
+		t.Errorf("прошло %d попыток при burst 10", n.Load())
 	}
 }

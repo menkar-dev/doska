@@ -1586,17 +1586,34 @@ func (s *Store) Workflows(ctx context.Context) ([]*Workflow, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, w)
+		out = append(out, onlyVisible(ctx, w))
 	}
 	return out, nil
 }
 
 func (s *Store) WorkflowOf(ctx context.Context, project string) (*Workflow, error) {
-	return workflowOf(s.db, project)
+	w, err := workflowOf(s.db, project)
+	return onlyVisible(ctx, w), err
 }
 
 func (s *Store) Workflow(ctx context.Context, id int64) (*Workflow, error) {
-	return loadWorkflow(s.db, id)
+	w, err := loadWorkflow(s.db, id)
+	return onlyVisible(ctx, w), err
+}
+
+// onlyVisible — в процессе остаются только видимые читающему проекты.
+func onlyVisible(ctx context.Context, w *Workflow) *Workflow {
+	if w == nil || isAdmin(ctx) {
+		return w
+	}
+	keep := []string{}
+	for _, k := range w.Projects {
+		if canSee(ctx, k) {
+			keep = append(keep, k)
+		}
+	}
+	w.Projects = keep
+	return w
 }
 
 // AuditEntry — запись журнала настроек.

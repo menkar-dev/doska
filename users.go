@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -74,8 +75,17 @@ func hashPassword(pw string) (string, error) {
 	return string(h), err
 }
 
-// dummyHash выравнивает время ответа «нет такого пользователя» и «пароль не тот».
-var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("doska-no-such-user"), bcryptCost)
+// dummyHash выравнивает время ответа «нет такого пользователя» и «пароль не тот»; считается
+// при первом входе, а не при каждом запуске процесса.
+var (
+	dummyOnce sync.Once
+	dummyHash []byte
+)
+
+func dummyCompare(pw string) {
+	dummyOnce.Do(func() { dummyHash, _ = bcrypt.GenerateFromPassword([]byte("doska-no-such-user"), bcryptCost) })
+	bcrypt.CompareHashAndPassword(dummyHash, []byte(pw))
+}
 
 const userCols = `id, username, name, role, disabled_at IS NOT NULL, pw_hash <> '', created_at`
 
@@ -154,11 +164,19 @@ func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
 		if n > 0 {
 			return fmt.Errorf("%w: user %q already exists", ErrConflict, name)
 		}
+		// Имя, под которым уже пишет агент, занимать нельзя: оно запёрлось бы для токена и
+		// отдало бы пользователю чужие записи.
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM entries WHERE author = ?`, name).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return fmt.Errorf("%w: the name %q is already used as an author of log entries", ErrConflict, name)
+		}
 		if err := tx.QueryRow(`INSERT INTO users(username, name, pw_hash, role, created_at) VALUES (?,?,?,?,?) RETURNING id`,
 			name, strings.TrimSpace(in.Name), hash, role, s.stamp()).Scan(&id); err != nil {
 			return err
 		}
-		return nil
+		return s.audit(tx, auditWho(ctx), "user:"+name, "Пользователь создан: "+name+", роль "+role)
 	})
 	if err != nil {
 		return nil, err
@@ -194,8 +212,10 @@ func (s *Store) SetPassword(ctx context.Context, username, pw string) error {
 		if n, _ := res.RowsAffected(); n == 0 {
 			return userNotFound(username)
 		}
-		_, err = tx.Exec(`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)`, normUsername(username))
-		return err
+		if _, err = tx.Exec(`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)`, normUsername(username)); err != nil {
+			return err
+		}
+		return s.audit(tx, auditWho(ctx), "user:"+normUsername(username), "Пароль пользователя "+normUsername(username)+" изменён")
 	})
 }
 
@@ -271,7 +291,7 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, e
 				}
 			}
 		}
-		return nil
+		return s.audit(tx, auditWho(ctx), fmt.Sprintf("user:%d", id), fmt.Sprintf("Пользователь #%d изменён: роль %s, отключён %t", id, newRole, newDis))
 	})
 	if err != nil {
 		return nil, err
@@ -290,7 +310,7 @@ func (s *Store) Authenticate(ctx context.Context, username, pw string) (*User, e
 		err = s.db.QueryRowContext(ctx, `SELECT pw_hash FROM users WHERE id = ?`, u.ID).Scan(&hash)
 	}
 	if err != nil || hash == "" {
-		bcrypt.CompareHashAndPassword(dummyHash, []byte(pw))
+		dummyCompare(pw)
 		return nil, errBadLogin
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)) != nil || u.Disabled {
@@ -356,11 +376,15 @@ func (s *Store) SetMember(ctx context.Context, project string, userID int64, rol
 		return err
 	}
 	return s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`DELETE FROM project_members WHERE project = ? AND user_id = ?`, project, userID); err != nil || role == "" {
+		if _, err := tx.Exec(`DELETE FROM project_members WHERE project = ? AND user_id = ?`, project, userID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`INSERT INTO project_members(project, user_id, role) VALUES (?,?,?)`, project, userID, role)
-		return err
+		if role != "" {
+			if _, err := tx.Exec(`INSERT INTO project_members(project, user_id, role) VALUES (?,?,?)`, project, userID, role); err != nil {
+				return err
+			}
+		}
+		return s.audit(tx, auditWho(ctx), "project:"+project, fmt.Sprintf("Доступ пользователя #%d: %q", userID, role))
 	})
 }
 
@@ -441,4 +465,10 @@ func (s *Store) principalFor(ctx context.Context, u *User) (*Principal, error) {
 	return p, err
 }
 
-
+// auditWho — кто меняет настройки: вошедший или пусто (токен, CLI — «владелец»).
+func auditWho(ctx context.Context) string {
+	if p := principalOf(ctx); p != nil {
+		return p.Name
+	}
+	return ""
+}
