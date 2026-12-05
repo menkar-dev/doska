@@ -53,7 +53,7 @@ func (a *app) apiCommentEdit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	e, err := a.store.EditComment(r.Context(), id, req.Author, req.Text, authOf(r) != viaBearer)
+	e, err := a.store.EditComment(r.Context(), id, req.Author, req.Text, canAnyAuthor(r))
 	reply(w, http.StatusOK, e, err)
 }
 
@@ -63,7 +63,7 @@ func (a *app) apiCommentDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	err = a.store.DeleteComment(r.Context(), id, r.URL.Query().Get("author"), authOf(r) != viaBearer)
+	err = a.store.DeleteComment(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
 	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 

@@ -65,6 +65,9 @@ func commentRights(e *Entry, author string, anyAuthor, del bool) error {
 // EditComment — новый текст комментария; прежний уходит в историю. Новые
 // @упоминания будят упомянутых.
 func (s *Store) EditComment(ctx context.Context, id int64, author, text string, anyAuthor bool) (*Entry, error) {
+	if err := s.writeVia(ctx, "entries", id); err != nil {
+		return nil, err
+	}
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, invalid("comment is empty: to remove it, delete the comment")
@@ -112,6 +115,9 @@ func (s *Store) EditComment(ctx context.Context, id int64, author, text string, 
 // DeleteComment — пометка «удалён»; текст уходит в историю, уведомления о
 // нём — тоже (их текст больше нечем показать).
 func (s *Store) DeleteComment(ctx context.Context, id int64, author string, anyAuthor bool) error {
+	if err := s.writeVia(ctx, "entries", id); err != nil {
+		return err
+	}
 	author = authorOr(author)
 	return s.write(ctx, func(tx *sql.Tx) error {
 		e, task, err := loadComment(tx, id)
@@ -144,6 +150,9 @@ func (s *Store) revisionCount(ctx context.Context, id int64) (int, error) {
 
 // CommentHistory — комментарий и его прежние тексты, старые первыми.
 func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revision, error) {
+	if err := s.seeVia(ctx, "entries", id); err != nil {
+		return nil, nil, err
+	}
 	e, _, err := loadComment(s.db, id)
 	if err != nil {
 		return nil, nil, err
@@ -179,6 +188,9 @@ func revisionsOf(q querier, id int64) ([]Revision, error) {
 // попавший в комментарий, иначе жил бы в истории вечно. Только владелец в
 // интерфейсе (проверка — в обработчике: по токену никогда).
 func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return 0, err
+	}
 	var n int64
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		e, task, err := loadComment(tx, id)
@@ -239,6 +251,10 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 		args = append(args, p.Key)
 	} else {
 		cond = append(cond, "NOT st.project_archived")
+		if vis, va := visSQL(ctx, "t.project"); vis != "" {
+			cond = append(cond, vis)
+			args = append(args, va...)
+		}
 	}
 	if a := strings.TrimSpace(f.Author); a != "" {
 		cond = append(cond, "e.author = ?")
@@ -286,6 +302,23 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 	more := len(out) > lim
 	if more {
 		out = out[:lim]
+	}
+	if principalOf(ctx) != nil && !isAdmin(ctx) {
+		es := make([]Entry, len(out))
+		for i, a := range out {
+			es[i] = a.Entry
+		}
+		kept := map[int64]bool{}
+		for _, e := range s.redactLog(ctx, es) {
+			kept[e.ID] = true
+		}
+		vis := out[:0:0]
+		for _, a := range out {
+			if kept[a.ID] {
+				vis = append(vis, a)
+			}
+		}
+		out = vis
 	}
 	return out, more, nil
 }

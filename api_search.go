@@ -60,7 +60,7 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	f, err := a.store.UpdateFilter(r.Context(), id, in, authOf(r) != viaBearer)
+	f, err := a.store.UpdateFilter(r.Context(), id, in, canAnyAuthor(r))
 	reply(w, http.StatusOK, f, err)
 }
 
@@ -71,7 +71,7 @@ func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	err = a.store.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"), authOf(r) != viaBearer)
+	err = a.store.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
 	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 

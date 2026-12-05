@@ -191,6 +191,9 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // Checklists — настройка обоих списков проекта.
 func (s *Store) Checklists(ctx context.Context, project string) (map[string]ChecklistView, error) {
+	if project != "" && !canSee(ctx, project) {
+		return nil, hiddenProject(project)
+	}
 	if err := projectExists(s.db, project); err != nil {
 		return nil, err
 	}
@@ -231,6 +234,9 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 
 // SetChecklists заменяет настройку перечисленных полей проекта; неупомянутые остаются как были.
 func (s *Store) SetChecklists(ctx context.Context, project string, in map[string]ChecklistCfg, author string) (map[string]ChecklistView, error) {
+	if err := requireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	var out map[string]ChecklistView
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		if project == "" {

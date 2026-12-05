@@ -152,6 +152,9 @@ func remainingMin(explicit *int, hours *float64, spent int) *int {
 }
 
 func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklog, error) {
+	if err := s.canWriteTask(ctx, id); err != nil {
+		return nil, err
+	}
 	author := authorOr(in.Author)
 	var mins int
 	var err error
@@ -276,6 +279,9 @@ func (s *Store) scanWorklogs(q querier, where string, args ...any) ([]*Worklog, 
 
 // Worklogs — журнал работ задачи, свежие сверху.
 func (s *Store) Worklogs(ctx context.Context, id int64) ([]*Worklog, error) {
+	if err := s.canSeeTask(ctx, id); err != nil {
+		return nil, err
+	}
 	if _, err := getTx(s.db, id); err != nil {
 		return nil, err
 	}
@@ -286,6 +292,9 @@ func (s *Store) Worklogs(ctx context.Context, id int64) ([]*Worklog, error) {
 // она его уменьшила. anyAuthor — владелец в интерфейсе, удаляет любую запись;
 // иначе (по токену: агент, скрипт) — только записи с тем же автором.
 func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, anyAuthor bool) error {
+	if err := s.writeVia(ctx, "worklogs", wid); err != nil {
+		return err
+	}
 	author = authorOr(author)
 	return s.write(ctx, func(tx *sql.Tx) error {
 		ws, err := s.scanWorklogs(tx, `id = ?`, wid)
