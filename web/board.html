@@ -20,6 +20,7 @@
   <div class="yt-query" title="{{tr "brd.jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
     <input type="text" name="jql" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}" aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
+    <button type="button" class="ico" data-new="filter" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
     {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
     <details class="yt-filters">
       <summary class="ico" title="{{tr "brd.more_filters"}}" aria-label="{{tr "brd.more_filters"}}">⚙</summary>

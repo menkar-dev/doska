@@ -3,6 +3,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -182,5 +183,80 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		if len(r.Tasks) != 1 || r.Tasks[0].Title != "В эпик" {
 			t.Fatalf("дочерние эпика: %+v", r.Tasks)
 		}
+	})
+}
+
+// DOSKA-172 (12): «+ New release» в шапке /releases, диалог с выбором проекта; без проекта страница тоже даёт создать.
+func TestBrowserReleaseDialogDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		u.project("beta", "Бета")
+		u.login()
+		u.open("/releases?project=alpha")
+		u.click("[data-new=release]")
+		u.wait("диалог", `document.querySelector("#dlg-release").open`)
+		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-release input[name=name]")`)
+		u.key("Escape")
+		u.wait("закрыт", `!document.querySelector("#dlg-release").open`)
+		u.click("[data-new=release]")
+		u.fill("#dlg-release input[name=name]", "1.0")
+		u.setValue("#dlg-release select[name=project]", "beta")
+		u.click("#dlg-release button.primary")
+		u.waitToast("Release created", false)
+		var r struct {
+			Versions []Version `json:"versions"`
+		}
+		u.api("GET", "/api/projects/beta/versions", nil, &r)
+		if len(r.Versions) != 1 || r.Versions[0].Name != "1.0" {
+			t.Fatalf("релизы беты: %+v", r.Versions)
+		}
+	})
+}
+
+// DOSKA-172 (13): «Save filter…» с бэклога, диалог, без перехода.
+func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		u.login()
+		u.open("/backlog?project=alpha")
+		u.click("[data-new=filter]")
+		u.wait("диалог", `document.querySelector("#dlg-filter").open`)
+		u.key("Escape")
+		u.wait("закрыт", `!document.querySelector("#dlg-filter").open`)
+		u.click("[data-new=filter]")
+		u.fill("#dlg-filter input[name=name]", "Альфа-бэклог")
+		u.key("Enter")
+		u.waitToast("Filter saved", false)
+		if !strings.Contains(u.url(), "/backlog") {
+			t.Fatalf("ушли со страницы: %s", u.url())
+		}
+		var r struct {
+			Filters []struct{ Name, JQL string } `json:"filters"`
+		}
+		u.api("GET", "/api/filters", nil, &r)
+		if len(r.Filters) != 1 || r.Filters[0].JQL != "project = alpha" {
+			t.Fatalf("фильтры: %+v", r.Filters)
+		}
+	})
+}
+
+// DOSKA-172 (14): «Add link» — фокус в поле, поиск задачи по тексту, выбор из списка.
+func TestBrowserLinkComboDOSKA172(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Альфа")
+		a := u.task("alpha", "Исходная", nil)
+		b := u.task("alpha", "Редкоеслово цель", nil)
+		u.login()
+		u.open("/browse/" + a.Handle())
+		u.click("details.yt-add > summary")
+		u.wait("фокус в поле", `document.activeElement === document.querySelector("form[data-form=link] input[name=to]")`)
+		u.fill("form[data-form=link] input[name=to]", "Редкоеслово")
+		u.wait("подсказка", `!!document.querySelector("ul.link-combo li[data-value]")`)
+		u.click("ul.link-combo li[data-value]")
+		if v := u.jsStr(`document.querySelector("form[data-form=link] input[name=to]").value`); v != b.Handle() {
+			t.Fatalf("ключ в поле %q, ждали %q", v, b.Handle())
+		}
+		u.click("form[data-form=link] button")
+		u.waitToast("Link added", false)
 	})
 }

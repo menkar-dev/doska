@@ -1032,9 +1032,17 @@ func TestBrowserSearchJQL(t *testing.T) {
 			u.Errorf("в результатах лишняя задача")
 		}
 
-		u.fill(`form[data-filter-save] input[name=name]`, "Мои баги")
-		u.nav(func() { u.click(`form[data-filter-save] button`) })
-		u.wait("открыт сохранённый фильтр", `location.search.includes("filter=") && document.querySelector(".yt-ltools").textContent.includes("Мои баги")`)
+		u.click(`[data-new=filter]`)
+		u.wait("диалог фильтра", `document.querySelector("#dlg-filter").open`)
+		if v := u.jsStr(`document.querySelector("#dlg-filter textarea[name=jql]").value`); v != "project = alpha AND type = bug" {
+			u.Errorf("запрос в диалоге %q", v)
+		}
+		u.fill(`#dlg-filter input[name=name]`, "Мои баги")
+		u.click(`#dlg-filter button.primary`)
+		u.waitToast("Filter saved", false)
+		if strings.Contains(u.url(), "filter=") {
+			u.Errorf("сохранение увело со страницы: %s", u.url())
+		}
 
 		u.open("/search")
 		u.fill("#jql", "project = = alpha")
