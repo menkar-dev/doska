@@ -131,21 +131,9 @@ var flowCats = []string{"done", "cancelled", "waiting", "active", "queue", "back
 // queueCat — псевдокатегория очереди в срезах и отчётах.
 const queueCat = "queue"
 
-// flowLabel — подпись полосы cumulative flow и доли релиза.
-// flowLabelLang — подпись категории потока на языке интерфейса.
-func flowLabelLang(lang, c string) string {
-	if c == queueCat {
-		return tr(lang, "flow.queue")
-	}
-	return tr(lang, "cat."+c)
-}
-
-func flowLabel(c string) string {
-	if c == queueCat {
-		return "To Do"
-	}
-	return categoryLabel(c)
-}
+// flowLabelLang — подпись категории потока: имя статуса из процесса страницы (токен,
+// его раскрывает render), а не слово из каталога.
+func flowLabelLang(_, c string) string { return "{sn:" + c + "}" }
 
 // flowCatSQL — категория задачи для срезов: очередь отдельно от работы.
 const flowCatSQL = `CASE WHEN st.category = 'active' AND st.queue THEN 'queue' ELSE st.category END`
@@ -462,6 +450,7 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 		return nil, err
 	}
 	out := []ReleaseProgress{}
+	names := s.namesOfProject(ctx, project, defaultLng)
 	today := s.today()
 	for _, v := range vs {
 		rp := ReleaseProgress{Version: v, Overdue: v.Status == "unreleased" && v.ReleaseDate != "" && v.ReleaseDate < today}
@@ -488,7 +477,7 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 			if x == nil {
 				continue
 			}
-			x.Label = flowLabel(c)
+			x.Label = names.Expand(flowLabelLang(defaultLng, c))
 			switch {
 			case points > 0:
 				x.Pct = x.Points * 100 / points

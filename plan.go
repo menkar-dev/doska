@@ -89,25 +89,28 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		wfs := map[int64]*Workflow{}
+		lang := langOf(r)
 		for _, t := range tasks {
 			row := planRow{T: t}
+			wf := wfs[t.WorkflowID]
+			if wf == nil {
+				if wf, err = a.store.Workflow(ctx, t.WorkflowID); err != nil {
+					uiErr(w, err)
+					return
+				}
+				wfs[t.WorkflowID] = wf
+			}
+			// Причина — словами процесса самой задачи: в спринте их несколько.
+			why := func(key string, args ...any) string {
+				return namesOfWorkflow(wf, lang).Expand(rawTr(lang, key, args...))
+			}
 			if isClosed(t.Category) {
-				row.NoLeave, row.Why = true, tr(langOf(r), "plan.why.done")
+				row.NoLeave, row.Why = true, why("plan.why.done")
 				if t.Category == "cancelled" {
-					row.Why = tr(langOf(r), "plan.why.cancelled")
+					row.Why = why("plan.why.cancelled")
 				}
-			} else {
-				wf := wfs[t.WorkflowID]
-				if wf == nil {
-					if wf, err = a.store.Workflow(ctx, t.WorkflowID); err != nil {
-						uiErr(w, err)
-						return
-					}
-					wfs[t.WorkflowID] = wf
-				}
-				if _, lerr := sprintMoveStatus(wf, t, nil); lerr != nil {
-					row.NoLeave, row.Why = true, tr(langOf(r), "plan.why.via_todo", t.StatusLabel)
-				}
+			} else if _, lerr := sprintMoveStatus(wf, t, nil); lerr != nil {
+				row.NoLeave, row.Why = true, why("plan.why.via_todo", t.StatusLabel)
 			}
 			data.Rows = append(data.Rows, row)
 		}

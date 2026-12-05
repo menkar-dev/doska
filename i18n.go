@@ -56,8 +56,20 @@ func langOf(r *http.Request) string {
 // trMissing — крючок тестов: зовётся с ключом, которого нет ни в одном каталоге. В работе — nil.
 var trMissing func(key string)
 
-// tr — сообщение по ключу; указатели на числа разыменовываются: *int иначе печатался бы адресом.
+// tr — сообщение по ключу с запасными именами статусов (statusnames.go): для JSON и текстов
+// вне страниц; страницы и скрипты берут rawTr. Указатели на числа разыменовываются: *int иначе печатался бы адресом.
 func tr(lang, key string, args ...any) string {
+	s := rawTr(lang, key, args...)
+	if strings.Contains(s, "{sn:") {
+		return fallbackNames(lang).Expand(s)
+	}
+	return s
+}
+
+// rawTr — сообщение по ключу; args подставляются через fmt.Sprintf (%s, %d).
+// Токены имён статусов остаются в строке. Указатели на числа разыменовываются (nil — 0): шаблон передаёт поле как есть, и *int
+// иначе печатался бы адресом памяти — обычным числом, которое не ловит ни %!, ни глаз.
+func rawTr(lang, key string, args ...any) string {
 	s, ok := catalogs[lang][key]
 	if !ok {
 		if s, ok = catalogs[defaultLng][key]; !ok {
@@ -114,7 +126,7 @@ func jsGroups(scripts []string) []string {
 
 // jsMessages — ключи js.* выбранного языка (с откатом на английский) одним
 // JSON-ом для data-атрибута страницы: скрипты читают его, inline-кода нет.
-func jsMessages(lang string, scripts []string) string {
+func jsMessages(lang string, scripts []string, names snMap) string {
 	groups := jsGroups(scripts)
 	m := map[string]string{}
 	for _, l := range []string{defaultLng, lang} {
@@ -127,12 +139,17 @@ func jsMessages(lang string, scripts []string) string {
 			}
 		}
 	}
+	if names != nil {
+		for k, v := range m {
+			m[k] = names.Expand(v)
+		}
+	}
 	b, _ := json.Marshal(m)
 	return string(b)
 }
 
 // T — перевод для шаблонов: {{$.Tr "nav.board"}}.
-func (c common) Tr(key string, args ...any) string { return tr(c.Lang, key, args...) }
+func (c common) Tr(key string, args ...any) string { return rawTr(c.Lang, key, args...) }
 
 // OtherLang — язык, на который переключает кнопка в шапке.
 func (c common) OtherLang() string {
@@ -146,7 +163,7 @@ func (c common) OtherLang() string {
 func (c common) OtherLangUpper() string { return strings.ToUpper(c.OtherLang()) }
 
 // JSON — каталог для скриптов (см. jsMessages).
-func (c common) JSON() string { return jsMessages(c.Lang, c.Scripts) }
+func (c common) JSON() string { return jsMessages(c.Lang, c.Scripts, c.names()) }
 
 // Date — календарная дата (ГГГГ-ММ-ДД) в формате языка: «Jan 2, 2006» / «02.01.2006».
 func (c common) Date(d string) string {
@@ -185,7 +202,7 @@ func (c common) PageTitle() string {
 	if c.Title != "" {
 		return c.Title
 	}
-	return tr(c.Lang, c.TitleKey)
+	return rawTr(c.Lang, c.TitleKey)
 }
 
 // routesLang — POST /lang: запомнить язык в куке и вернуться на страницу.

@@ -9,7 +9,7 @@ import (
 // Функции шаблонов, зависящие от языка. Имена прежних функций сохранены (typeEn,
 // durEn, whenEn…): они переопределяют одноимённые из funcs.
 func langFuncs(lang string) template.FuncMap {
-	tl := func(key string, args ...any) string { return tr(lang, key, args...) }
+	tl := func(key string, args ...any) string { return rawTr(lang, key, args...) }
 	dur := func(mins int) string {
 		h, m := mins/60, mins%60
 		switch {
