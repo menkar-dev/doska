@@ -1,0 +1,57 @@
+package main
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+// Настройка панели Backlog: по умолчанию включена, сохраняется, архив и чужой ключ отказываются,
+// удаление проекта её снимает; правило «All projects» — включена хотя бы у одного видимого.
+func TestBoardSettings(t *testing.T) {
+	st, srv := checklistBoard(t)
+	ctx := context.Background()
+	if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, `"show_backlog":true`) {
+		t.Fatalf("по умолчанию: %s", v)
+	}
+	call(t, srv, "GET", "/api/projects/nope/board", nil, 404)
+	call(t, srv, "PUT", "/api/projects/alpha/board", map[string]any{"author": "t"}, 400)
+	call(t, srv, "PUT", "/api/projects/alpha/board", map[string]any{"show_backlog": false, "x": 1}, 400)
+	call(t, srv, "PUT", "/api/projects/nope/board", map[string]any{"show_backlog": false}, 404)
+	call(t, srv, "PUT", "/api/projects/alpha/board", map[string]any{"show_backlog": false, "author": "t"}, 200)
+	if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, `"show_backlog":false`) {
+		t.Fatalf("после PUT: %s", v)
+	}
+	ps, err := st.Projects(ctx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var alpha, beta []*Project
+	for _, p := range ps {
+		switch p.Key {
+		case "alpha":
+			alpha = append(alpha, p)
+		case "beta":
+			beta = append(beta, p)
+		}
+	}
+	if st.BoardBacklogShown(ctx, "alpha", nil) || !st.BoardBacklogShown(ctx, "beta", nil) {
+		t.Fatal("по проекту")
+	}
+	if st.BoardBacklogShown(ctx, "", alpha) || !st.BoardBacklogShown(ctx, "", append(alpha, beta...)) {
+		t.Fatal("All projects")
+	}
+	if _, err := st.ArchiveProject(ctx, "beta", true, "t"); err != nil {
+		t.Fatal(err)
+	}
+	call(t, srv, "PUT", "/api/projects/beta/board", map[string]any{"show_backlog": false}, 400)
+	if err := st.DeleteProject(ctx, "alpha", 0, "t"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateProject(ctx, ProjectInput{Key: "alpha", Author: "t"}); err != nil {
+		t.Fatal(err)
+	}
+	if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, `"show_backlog":true`) {
+		t.Fatalf("настройка пережила удаление проекта: %s", v)
+	}
+}

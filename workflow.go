@@ -800,6 +800,9 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 		if err := dropChecklistProject(tx, key); err != nil {
 			return err
 		}
+		if err := dropBoardSettings(tx, key); err != nil {
+			return err
+		}
 		return s.audit(tx, author, "project:"+key, fmt.Sprintf("Проект «%s» удалён, задач удалено: %d", name, len(tasks)))
 	})
 }
