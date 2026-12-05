@@ -1268,3 +1268,16 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-cmd .yt-btn:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 760px) { .yt-cmd { top: 12px; max-height: calc(100vh - 24px); } .yt-cmd footer .help { display: none; } }
 #keys-help td.sec { padding-top: var(--s3); color: var(--ink); font-weight: 600; }
+
+/* Модальный диалог (планировщик: новый спринт); поля общие с формой на /sprints. */
+dialog.modal { width: min(540px, calc(100vw - 32px)); padding: 0; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow-pop); }
+dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
+.modal-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); padding: var(--s5); }
+.modal-form h2 { grid-column: 1 / -1; margin: 0; font-size: var(--fs-l, 1.15rem); }
+.modal-form label { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.modal-form .f-l { color: var(--muted); font-size: var(--fs-s); }
+.modal-form .f-name, .modal-form .f-goal, .modal-form .f-cap, .modal-acts { grid-column: 1 / -1; }
+.modal-form input, .modal-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.modal-form textarea { resize: vertical; }
+.modal-form .f-cap input { width: 8em; }
+.modal-acts { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s2); }
