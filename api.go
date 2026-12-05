@@ -81,6 +81,7 @@ func writeErr(w http.ResponseWriter, err error) {
 	var we *WarnError
 	if errors.As(err, &we) {
 		body["warnings"] = we.Warnings
+		body["unmet"] = we.Unmet
 	}
 	var ce *ConfirmError
 	if errors.As(err, &ce) {

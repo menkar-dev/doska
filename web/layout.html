@@ -57,6 +57,9 @@
 {{if .Points}}<span class="sp" title="{{tr "badge.points"}}">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "badge.no_estimate_hint"}}">{{tr "badge.no_estimate"}}</span>{{end}}
 {{end}}
 
+{{/* Значки DoR n/m и DoD n/m: только у списков, включённых в проекте задачи (Fields без выключенных). */}}
+{{define "cl-badges"}}{{with index .Fields "cf_dor"}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dor" title="{{tr "cl.badge_dor"}}">DoR {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{with index .Fields "cf_dod"}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dod" title="{{tr "cl.badge_dod"}}">DoD {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}
+
 {{define "meta"}}
 <div class="meta">
   {{if .Project}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="{{tr "meta.project"}}{{if .ProjectArchived}} {{tr "meta.archived"}}{{end}}">{{.ProjectName}}</a>{{end}}
@@ -64,6 +67,7 @@
   {{if .LeftSprint}}<span class="ver left" title="{{tr "meta.left"}}">{{tr "meta.left_short"}}</span>{{end}}
   {{if .FixVersion}}<a class="ver" href="/releases?project={{.Project}}" title="{{tr "meta.release"}}">⛳ {{.FixVersion}}</a>{{end}}
   {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="{{tr "meta.label" .Key}}">#{{.Name}}</span>{{end}}
+  {{template "cl-badges" .}}
   {{if .Assignee}}<span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}
   {{if .Start}}<span class="due" title="{{tr "meta.start_hint"}}">{{tr "meta.start" (date .Start)}}</span>{{end}}
   {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="{{tr "meta.due_hint"}}">{{tr "meta.due" (date .Due)}}</span>{{end}}

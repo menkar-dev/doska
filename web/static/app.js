@@ -145,6 +145,95 @@
     });
   }
 
+  // handleOf — ключ задачи из разметки страницы; без неё — «#номер».
+  function handleOf(id) {
+    const n = document.querySelector('[data-id="' + id + '"][data-handle]');
+    return n ? n.dataset.handle : "#" + id;
+  }
+
+  // unmetOf — предупреждения режима warn из 409: у одной задачи — unmet, у пакета — failures[].unmet
+  // ([{field, label, items}]). Конфликт версий или жёсткий отказ в пакете — не предупреждение:
+  // null, ошибка остаётся прежней.
+  function unmetOf(e) {
+    const d = e.status === 409 && e.data;
+    if (!d) return null;
+    const rows = [];
+    const add = (who, list) => list.forEach((u) => rows.push({ who, label: u.label, items: u.items }));
+    if (Array.isArray(d.unmet) && d.unmet.length) add("", d.unmet);
+    const fails = d.failures || [];
+    if (fails.some((f) => !(f.unmet && f.unmet.length))) return null;
+    for (const f of fails) add(handleOf(f.id), f.unmet);
+    return rows.length ? rows : null;
+  }
+
+  // confirmUnmet — диалог «N пунктов не отмечено — всё равно перевести?». Esc и «Cancel» — отказ.
+  function confirmUnmet(rows) {
+    return new Promise((resolve) => {
+      const prev = document.activeElement;
+      const n = rows.reduce((a, r) => a + r.items.length, 0);
+      const mk = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+      const wrap = mk("div"), box = mk("div", "box"), title = mk("h3", "", (n === 1 ? T("js.app.ack_title_one") : T("js.app.ack_title", n)));
+      wrap.id = "ack-dialog";
+      wrap.setAttribute("role", "dialog");
+      wrap.setAttribute("aria-modal", "true");
+      wrap.setAttribute("aria-labelledby", "ack-title");
+      title.id = "ack-title";
+      box.append(title);
+      for (const r of rows) {
+        const head = (r.who ? r.who + " · " : "") + r.label;
+        if (head) box.append(mk("p", "ack-head", head));
+        const ul = mk("ul", "ack-items");
+        r.items.forEach((x) => ul.append(mk("li", "", x)));
+        box.append(ul);
+      }
+      const acts = mk("div", "ack-acts");
+      const no = mk("button", "", T("js.app.ack_cancel")), yes = mk("button", "primary", T("js.app.ack_go"));
+      no.type = yes.type = "button";
+      no.dataset.ackNo = "";
+      yes.dataset.ackYes = "";
+      acts.append(no, yes);
+      box.append(acts);
+      wrap.append(box);
+      const close = (v) => {
+        document.removeEventListener("keydown", onKey, true);
+        wrap.remove();
+        if (prev && prev.isConnected) prev.focus();
+        resolve(v);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
+        else if (e.key === "Tab") { // фокус остаётся в диалоге
+          e.preventDefault();
+          (document.activeElement === no ? yes : no).focus();
+        }
+        else if (e.key !== "Enter" && e.key !== " ") e.stopPropagation(); // клавиши страницы под диалогом молчат
+      };
+      document.addEventListener("keydown", onKey, true);
+      no.addEventListener("click", () => close(false));
+      yes.addEventListener("click", () => close(true));
+      wrap.addEventListener("mousedown", (e) => { if (e.target === wrap) close(false); });
+      document.body.append(wrap);
+      no.focus();
+    });
+  }
+
+  // ack — send(extra) шлёт запрос; на 409 с предупреждениями режима warn спрашивает
+  // и повторяет с ack_warnings. Отказ человека — ошибка с cancelled: run её не показывает.
+  async function ack(send) {
+    try {
+      return await send({});
+    } catch (e) {
+      const rows = unmetOf(e);
+      if (!rows) throw e;
+      if (!(await confirmUnmet(rows))) {
+        const c = new Error(T("js.app.ack_cancelled"));
+        c.cancelled = true;
+        throw c;
+      }
+      return send({ ack_warnings: true });
+    }
+  }
+
   // trigger — кнопка или селект, с которых начато действие: пока запрос идёт,
   // они недоступны и показывают индикатор (второй клик не шлёт запрос дважды).
   // Запоминается на время обработки события, run забирает его синхронно.
@@ -209,6 +298,7 @@
   // иначе refresh() принял бы отправленный текст за несохранённый и вернул его
   // в поле (комментарий, связь, массовая правка).
   function run(p, ok) {
+    const from = trigger;
     const done = busy(trigger);
     trigger = null;
     const form = submitted;
@@ -217,8 +307,12 @@
       if (ok) say(ok);
       if (form && form.isConnected) form.reset();
       return refresh().then(() => res);
-    }).catch((e) => { say(e.message, true); if (e.status !== 409) return refresh(); })
-      .finally(done);
+    }).catch((e) => {
+      // Ничего не менялось: перечитываем только ради селекта, иначе он показывал бы выбранное, а не серверное.
+      if (e.cancelled) return from && from.matches && from.matches("select") ? refresh() : undefined;
+      say(e.message, true);
+      if (e.status !== 409) return refresh();
+    }).finally(done);
   }
 
   // submitted — форма, чья отправка обрабатывается сейчас; run() забирает её
@@ -448,7 +542,7 @@
     }
     if (!what.length) { say(T("js.app.fill_one"), true); return; }
     if (!confirm(T("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
-    run(api("POST", "/api/tasks/bulk", body).catch((err) => {
+    run(ack((x) => api("POST", "/api/tasks/bulk", { ...body, ...x })).catch((err) => {
       const fl = err.data && err.data.failures;
       if (fl && fl.length) err.message = T("js.app.nothing_changed") + fl.map((x) => "#" + x.id + ": " + x.error).join("; ");
       throw err;
@@ -579,7 +673,7 @@
     const d = pick.dataset, id = d.pickOf;
     const done = busy(el || trigger);
     trigger = null;
-    return api("PATCH", "/api/tasks/" + id, { sprint: sprint, author: OWNER }).then((t) => {
+    return ack((x) => api("PATCH", "/api/tasks/" + id, { sprint: sprint, author: OWNER, ...x })).then((t) => {
       const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
       const msg = sprint === "" ? T("js.app.left_sprint", d.pickHandle, d.pickSprintName) + st
         : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
@@ -592,7 +686,11 @@
           return api("PATCH", "/api/tasks/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at, author: OWNER });
         }), T("js.app.undone"));
       }));
-    }).catch((e) => { say(e.message, true); if (e.status !== 409) return refresh(); }).finally(done);
+    }).catch((e) => {
+      if (e.cancelled) return refresh();
+      say(e.message, true);
+      if (e.status !== 409) return refresh();
+    }).finally(done);
   }
 
   function bulkFail(e) {
@@ -609,17 +707,20 @@
     const done = busy(el);
     try {
       const body = { ids, sprint, author: OWNER };
-      const dry = await api("POST", "/api/tasks/bulk", { ...body, dry_run: true }).catch(bulkFail);
+      let acked = {};
+      // Пробный прогон тоже проверяет DoR: подтверждение берём здесь и переносим на настоящий.
+      const dry = await ack((x) => { acked = x; return api("POST", "/api/tasks/bulk", { ...body, ...x, dry_run: true }); }).catch(bulkFail);
       const lines = (dry.sprints || []).map((s) => T("js.app.dry_line", s.name, s.points_before, s.points_after) +
         (s.capacity != null ? T("js.app.dry_capacity", s.capacity) : "") + (s.velocity ? T("js.app.dry_velocity", s.velocity) : "") +
         T("js.app.dry_tasks", s.tasks_before, s.tasks_after));
       const what = sprint === "backlog" ? T("js.app.bs_remove_q", ids.length) : T("js.app.bs_add_q", ids.length, sprint);
       if (!confirm(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
-      await api("POST", "/api/tasks/bulk", body).catch(bulkFail);
+      await api("POST", "/api/tasks/bulk", { ...body, ...acked }).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
       say(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", sprint, ids.length));
       await refresh();
     } catch (e) {
+      if (e.cancelled) return;
       say(e.message, true);
       if (e.status !== 409) await refresh();
     } finally { done(); }
@@ -818,7 +919,7 @@
         if (data.parent === "") delete data.parent; else if (typeof data.parent === "string") data.parent = Number(data.parent);
         if (data.assignee === "") delete data.assignee;
         for (const k of ["estimate", "value"]) if (!data[k]) delete data[k];
-        run(withLabels((b) => api("POST", "/api/tasks", b), data).then((t) => { form.reset(); return t; }),
+        run(withLabels((b) => ack((x) => api("POST", "/api/tasks", { ...b, ...x })), data).then((t) => { form.reset(); return t; }),
           form.dataset.parent ? T("js.app.subtask_created") : "").then((t) => { if (t && !form.dataset.parent) announceCreated(t); });
         break;
       case "edit": {
@@ -830,7 +931,7 @@
         changed.if_updated_at = form.dataset.updated;
         if ("tags" in changed) changed.tags = changed.tags ? [changed.tags] : [];
         if (changed.status === "") delete changed.status;
-        run(withLabels((b) => api("PATCH", "/api/tasks/" + id, b), changed), T("js.app.saved"));
+        run(withLabels((b) => ack((x) => api("PATCH", "/api/tasks/" + id, { ...b, ...x })), changed), T("js.app.saved"));
         break;
       }
       case "comment":
@@ -862,7 +963,7 @@
     }
     const sel = e.target.closest("select[data-status-of]");
     if (sel) {
-      run(api("PATCH", "/api/tasks/" + sel.dataset.statusOf, { status: sel.value, author: OWNER }), T("js.app.status_changed"));
+      run(ack((x) => api("PATCH", "/api/tasks/" + sel.dataset.statusOf, { status: sel.value, author: OWNER, ...x })), T("js.app.status_changed"));
       return;
     }
     if (e.target.matches("input.pick")) updateBulk();
@@ -903,7 +1004,7 @@
         if (why === null) return;
         if (why.trim()) body.comment = why.trim();
       }
-      run(api("PATCH", "/api/tasks/" + taskID(), body), T("js.app.status_changed"));
+      run(ack((x) => api("PATCH", "/api/tasks/" + taskID(), { ...body, ...x })), T("js.app.status_changed"));
     } else if (b.dataset.unlink) {
       const q = new URLSearchParams({ type: b.dataset.unlink, to: b.dataset.to, author: OWNER });
       run(api("DELETE", "/api/tasks/" + taskID() + "/links?" + q), T("js.app.link_removed"));
@@ -921,7 +1022,7 @@
       const [kind, key] = v.split(":");
       const body = { ids, author: OWNER };
       body[kind === "category" ? "category" : "status"] = key;
-      run(api("POST", "/api/tasks/bulk", body).catch((e) => {
+      run(ack((x) => api("POST", "/api/tasks/bulk", { ...body, ...x })).catch((e) => {
         const f = e.data && e.data.failures;
         if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
         throw e;
@@ -931,7 +1032,7 @@
 
   // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
   // индикатор и перечитывание, то же правило про несохранённый ввод.
-  window.TB = { api, run, refresh, say, sayUndo, withLabels, owner: OWNER, hooks };
+  window.TB = { api, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }
@@ -1003,7 +1104,7 @@
     const row = e.target.closest("ol.ranked li.row");
     if (col && dragging.matches(".card")) {
       const st = dropTarget(dragging, col);
-      if (st) run(api("PATCH", "/api/tasks/" + id, { status: st, author: OWNER }), T("js.app.status_changed"));
+      if (st) run(ack((x) => api("PATCH", "/api/tasks/" + id, { status: st, author: OWNER, ...x })), T("js.app.status_changed"));
     } else if (row && row !== dragging) {
       const after = row.classList.contains("drop-after");
       const body = { author: OWNER };

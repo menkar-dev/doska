@@ -1926,7 +1926,8 @@ type BulkFailure struct {
 	// повторяет, а не правит запрос (ответ — 409, а не 400).
 	Conflict bool `json:"conflict,omitempty"`
 	// Warnings — режим warn без ack_warnings: задача пошла бы с неотмеченными пунктами (ответ — 409).
-	Warnings []string `json:"warnings,omitempty"`
+	Warnings []string    `json:"warnings,omitempty"`
+	Unmet    []UnmetList `json:"unmet,omitempty"`
 }
 
 // BulkError — пакет не применён целиком; Failures — все задачи, которые не прошли.
@@ -2199,7 +2200,7 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool
 					return err
 				}
 				w := warnsOf(err)
-				fails = append(fails, BulkFailure{ID: id, Error: err.Error(), Conflict: errors.Is(err, ErrConflict) && w == nil, Warnings: w})
+				fails = append(fails, BulkFailure{ID: id, Error: err.Error(), Conflict: errors.Is(err, ErrConflict) && w == nil, Warnings: w, Unmet: unmetOfErr(err)})
 				if _, err := tx.Exec(`ROLLBACK TO bulk_one`); err != nil {
 					return err
 				}

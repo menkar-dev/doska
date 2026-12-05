@@ -167,7 +167,7 @@
     if (sp) {
       const ids = picked().map((c) => Number(c.value));
       if (!ids.length) return;
-      TB.run(TB.api("POST", "/api/tasks/bulk", { ids, sprint: sp.dataset.name, author: TB.owner }).catch(bulkFail), T("js.board.moved", sp.dataset.name, ids.length));
+      TB.run(TB.ack((x) => TB.api("POST", "/api/tasks/bulk", { ids, sprint: sp.dataset.name, author: TB.owner, ...x })).catch(bulkFail), T("js.board.moved", sp.dataset.name, ids.length));
     }
   });
   function clearSel() { picked().forEach((c) => { c.checked = false; }); syncBar(); }
