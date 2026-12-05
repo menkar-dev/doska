@@ -754,6 +754,7 @@
   "brd.lane_toggle": "Toggle lane %s",
   "brd.uncategorized": "Uncategorized",
   "brd.lane_hint": "Collapse or expand the lane",
+  "brd.bl_toggle": "Collapse or expand the Backlog section",
   "brd.unassigned_lane": "Unassigned",
   "brd.uncategorized_cards": "Uncategorized cards",
   "brd.lane_stats": "%d cards · %d SP",
