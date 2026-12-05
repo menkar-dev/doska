@@ -92,7 +92,7 @@
 
 {{$mode := .LanesMode}}
 <div class="yt-wrap{{if not .ShowPanel}} nobacklog{{end}}" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
-{{if .ShowPanel}}{{$bt := or .PanelTitle (tr "brd.backlog")}}<aside class="yt-backlog" aria-label="{{$bt}}" data-backlog-panel>
+{{if .ShowPanel}}{{$bt := tr "brd.backlog"}}<aside class="yt-backlog" aria-label="{{$bt}}" data-backlog-panel>
   <h2 class="colh" data-col="panel:backlog" style="--st:var(--muted)">
     <span class="colh-t">{{$bt}}</span>
     <span class="n">{{tr "brd.panel_count" .Panel.Total .Panel.Points}}</span>

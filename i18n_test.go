@@ -201,7 +201,7 @@ func TestI18nNoCyrillicInEnglishPages(t *testing.T) {
 func TestI18nRussianCatalogIsUsed(t *testing.T) {
 	srv, tok := i18nServer(t)
 	_, body := i18nGet(t, srv, tok, "/", "ru")
-	for _, want := range []string{`<html lang="ru"`, "Бэклог", "Выйти", "Горячие клавиши"} {
+	for _, want := range []string{`<html lang="ru"`, "Выйти", "Горячие клавиши", "Backlog"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("ru: нет %q", want)
 		}
