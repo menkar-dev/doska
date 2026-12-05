@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +109,187 @@ func TestAPIFields(t *testing.T) {
 	for _, k := range []string{"workflows", "categories", "link_types", "types", "points", "priorities", "projects", "labels"} {
 		if _, ok := meta[k]; !ok {
 			t.Errorf("/api/meta потерял ключ %s", k)
+		}
+	}
+}
+
+// DOSKA-143 (D10, D11): параметры пакетной правки, поля её панели и приведение типов REST — из реестра.
+// Сверка с прежними рукописными перечнями: поведение не изменилось.
+func TestBulkAndRestFromRegistryMatchLegacyLists(t *testing.T) {
+	var names, panel []string
+	for _, b := range bulkParams {
+		names = append(names, b.Name)
+	}
+	for _, f := range bulkPanelFields() {
+		panel = append(panel, f.Name)
+	}
+	if got, want := strings.Join(names, " "), "assignee priority sprint fix_version type estimate parent add_labels remove_labels"; got != want {
+		t.Errorf("параметры пакетной правки: %s", got)
+	}
+	if got, want := strings.Join(panel, " "), "assignee priority sprint fix_version add_labels remove_labels"; got != want {
+		t.Errorf("поля панели: %s", got)
+	}
+	if got, want := bulkNothingMsg(), "nothing to change: specify status/category, assignee, priority, sprint, fix_version, type, estimate, parent, add_labels or remove_labels"; got != want {
+		t.Errorf("текст отказа:\n%s", got)
+	}
+	want := map[string]restKind{"priority": restString, "fix_version": restString, "sprint": restString,
+		"estimate": restNumber, "value": restNumber, "estimate_hours": restNumber, "parent": restRef, "remaining_hours": restHours}
+	if len(restFields) != len(want) {
+		t.Errorf("приведение типов: %v", restFields)
+	}
+	for k, v := range want {
+		if restFields[k] != v {
+			t.Errorf("приведение %s: %v, ждали %v", k, restFields[k], v)
+		}
+	}
+	for _, f := range registryJSON() {
+		if f.JQL == "value" || f.JQL == "estimate_hours" || f.JQL == "remaining_hours" {
+			t.Errorf("служебное поле %s попало в /api/fields", f.JQL)
+		}
+	}
+}
+
+// Поле, отмеченное как правимое пакетно и с приведением типа, видят проверка пакетной правки,
+// панель и разбор тела REST.
+func TestBulkAndRestFakeDescriptor(t *testing.T) {
+	saved := fieldRegistry
+	t.Cleanup(func() { fieldRegistry = saved; rebuildFieldTables() })
+	fieldRegistry = append(append([]fieldDesc{}, saved...), fieldDesc{
+		Key: "zork", Type: "number", Internal: true,
+		Bulk: []bulkParam{{Name: "zork_n", Pos: 99, Panel: &bulkPanel{Size: 5, Ph: "bulk.sprint", Aria: "bulk.sprint_aria", What: "bf_sprint"}}},
+		Rest: []restField{{"zork_n", restString}, {"zork_s", restNumber}},
+	})
+	rebuildFieldTables()
+
+	if msg := bulkNothingMsg(); !strings.HasSuffix(msg, "remove_labels or zork_n") {
+		t.Errorf("отказ пакетной правки не знает поля: %s", msg)
+	}
+	s, _ := jqlStore(t)
+	if _, err := s.BulkEdit(t.Context(), BulkInput{IDs: []int64{1}, Author: "claude-a"}); err == nil || !strings.Contains(err.Error(), "or zork_n") {
+		t.Errorf("BulkEdit без изменений: %v", err)
+	}
+	if p := bulkPanelFields(); p[len(p)-1].Name != "zork_n" {
+		t.Errorf("панель: %+v", p)
+	}
+	raw := map[string]json.RawMessage{"zork_n": json.RawMessage("7"), "zork_s": json.RawMessage(`" 5 "`)}
+	coerceREST(raw, restPatch)
+	if string(raw["zork_n"]) != `"7"` || string(raw["zork_s"]) != "5" {
+		t.Errorf("приведение: %s %s", raw["zork_n"], raw["zork_s"])
+	}
+}
+
+// В обработке пакетной правки и приведении типов нет рукописных перечней имён полей: они в реестре.
+func TestNoFieldNameListsOutsideRegistry(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	for file, banned := range map[string][]string{
+		"api.go":   {`"fix_version", "sprint"`, `"estimate", "value"`},
+		"store.go": {`"fix_version", "sprint"`, `"estimate", "value"`, `raw["remaining_hours"]`, "specify status/category, assignee"},
+		"web/layout.html": {`name="add_labels"`, `name="remove_labels"`, `data-bulk-fields class="inline-form" title="{{tr "bulk.fields_hint"}}">
+      <input`},
+		"web/static/app.js": {"d.fix_version", "d.add_labels", "d.assignee"},
+	} {
+		src := read(file)
+		for _, b := range banned {
+			if strings.Contains(src, b) {
+				t.Errorf("%s: рукописный перечень %s", file, b)
+			}
+		}
+	}
+}
+
+// bulkPanelMissingKeys — ключи панели пакетной правки (js.app.<What>, Ph, Aria, Hint), которых нет в каталоге.
+// Ключи собираются в шаблоне и в app.js из реестра, поэтому сторожа i18n по литералам их не видят (DOSKA-143).
+func bulkPanelMissingKeys(cat map[string]string) []string {
+	var miss []string
+	for _, f := range bulkPanelFields() {
+		keys := []string{f.Ph, f.Aria}
+		if f.What != "" {
+			keys = append(keys, "js.app."+f.What)
+		}
+		if f.Hint != "" {
+			keys = append(keys, f.Hint)
+		}
+		for _, k := range keys {
+			if _, ok := cat[k]; !ok {
+				miss = append(miss, k)
+			}
+		}
+	}
+	return miss
+}
+
+func TestBulkPanelI18nKeys(t *testing.T) {
+	for _, f := range bulkPanelFields() {
+		if f.What == "" && f.Sign == "" {
+			t.Errorf("поле панели %s: не задан ни What, ни Sign", f.Name)
+		}
+	}
+	for _, l := range langs {
+		if miss := bulkPanelMissingKeys(catalogs[l]); len(miss) > 0 {
+			t.Errorf("%s: в каталоге нет ключей панели: %v", l, miss)
+		}
+	}
+	// Сторож действительно ловит пропажу ключа.
+	cp := map[string]string{}
+	for k, v := range catalogs[langEN] {
+		cp[k] = v
+	}
+	delete(cp, "bulk.release_aria")
+	if miss := bulkPanelMissingKeys(cp); len(miss) != 1 || miss[0] != "bulk.release_aria" {
+		t.Errorf("сторож не заметил удалённый ключ: %v", miss)
+	}
+}
+
+// coerceREST: приведение значений тела в обоих режимах.
+func TestCoerceRESTTable(t *testing.T) {
+	type tc struct {
+		name, key, in string // in пусто — поля нет в теле
+		mode          restMode
+		want          string // "" — ключ удалён из тела
+		parent        string // ожидаемый parent ("<nil>" — не вынут)
+	}
+	for _, c := range []tc{
+		{"нет поля", "priority", "", restPatch, "", "<nil>"},
+		{"priority числом", "priority", `1`, restCreate, `"1"`, "<nil>"},
+		{"priority null", "priority", `null`, restPatch, `null`, "<nil>"},
+		{"priority строкой", "sprint", `"x"`, restPatch, `"x"`, "<nil>"},
+		{"estimate строкой, create", "estimate", `" #5 "`, restCreate, `5`, "<nil>"},
+		{"estimate пусто, create", "estimate", `""`, restCreate, "", "<nil>"},
+		{"estimate пусто, patch", "estimate", `" "`, restPatch, `0`, "<nil>"},
+		{"estimate строкой, patch", "value", `"3"`, restPatch, `3`, "<nil>"},
+		{"estimate null", "estimate", `null`, restPatch, `null`, "<nil>"},
+		{"estimate неверный тип", "estimate", `"abc"`, restPatch, `abc`, "<nil>"},
+		{"remaining пусто, patch", "remaining_hours", `""`, restPatch, `-1`, "<nil>"},
+		{"remaining запятая, patch", "remaining_hours", `"1,5"`, restPatch, `1.5`, "<nil>"},
+		{"remaining, create не трогает", "remaining_hours", `"1,5"`, restCreate, `"1,5"`, "<nil>"},
+		{"parent ключ, create", "parent", `"TSK-12"`, restCreate, "", "TSK-12"},
+		{"parent номер строкой, create", "parent", `"#12"`, restCreate, `12`, "<nil>"},
+		{"parent пусто, create", "parent", `""`, restCreate, "", "<nil>"},
+		{"parent null, patch", "parent", `null`, restPatch, "", ""},
+		{"parent none, patch", "parent", `"none"`, restPatch, "", ""},
+		{"parent 0, patch", "parent", `0`, restPatch, "", ""},
+		{"parent ключ, patch", "parent", `"#TSK-3"`, restPatch, "", "TSK-3"},
+	} {
+		raw := map[string]json.RawMessage{}
+		if c.in != "" {
+			raw[c.key] = json.RawMessage(c.in)
+		}
+		p := coerceREST(raw, c.mode)
+		got := "<nil>"
+		if p != nil {
+			got = *p
+		}
+		if got != c.parent {
+			t.Errorf("%s: parent %q, ждали %q", c.name, got, c.parent)
+		}
+		if c.in != "" && string(raw[c.key]) != c.want {
+			t.Errorf("%s: значение %q, ждали %q", c.name, raw[c.key], c.want)
 		}
 	}
 }
