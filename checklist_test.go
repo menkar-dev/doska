@@ -30,10 +30,8 @@ func checklistBoard(t *testing.T) (*Store, *httptest.Server) {
 	return st, srv
 }
 
-var dodItems = []map[string]any{
-	{"id": "tests", "text": "Tests green", "required": true},
-	{"id": "docs", "text": "Docs updated", "required": false},
-}
+// dodAdd — два пункта для правки списка задачи: обязательный и нет.
+var dodAdd = map[string]any{"add": []map[string]any{{"text": "Tests green", "required": true}, {"text": "Docs updated"}}}
 
 func newTaskIn(t *testing.T, srv *httptest.Server, project string) int64 {
 	t.Helper()
@@ -52,8 +50,6 @@ func rawTask(t *testing.T, srv *httptest.Server, id int64) map[string]json.RawMe
 	return m
 }
 
-func fmtInt(n int64) string { return itoa(n) }
-
 func blockOf(t *testing.T, srv *httptest.Server, id int64, key string) *ChecklistBlock {
 	t.Helper()
 	var d struct {
@@ -63,7 +59,39 @@ func blockOf(t *testing.T, srv *httptest.Server, id int64, key string) *Checklis
 	return d.Fields[key]
 }
 
-// Проект с выключенными списками: ни блоков в JSON, ни отметок, списки в настройке выключены.
+func patchList(t *testing.T, srv *httptest.Server, id int64, field string, op map[string]any, code int) string {
+	t.Helper()
+	return string(call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"author": "dev", "fields": map[string]any{field: op}}, code))
+}
+
+// itemID — id пункта по тексту.
+func itemID(t *testing.T, b *ChecklistBlock, text string) string {
+	t.Helper()
+	for _, it := range b.Items {
+		if it.Text == text {
+			return it.ID
+		}
+	}
+	t.Fatalf("нет пункта %q в %+v", text, b)
+	return ""
+}
+
+func clTexts(b *ChecklistBlock) string {
+	var out []string
+	for _, it := range b.Items {
+		s := it.Text
+		if it.Required {
+			s += "*"
+		}
+		if it.Done {
+			s += "+"
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, ",")
+}
+
+// Проект с выключенными списками: ни блоков в JSON, ни правок, в настройке только переключатель и режим.
 func TestChecklistOffByDefault(t *testing.T) {
 	_, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
@@ -74,100 +102,133 @@ func TestChecklistOffByDefault(t *testing.T) {
 	if _, ok := m["custom"]; ok {
 		t.Fatal("custom утёк в JSON")
 	}
-	body := string(call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"check": []string{"tests"}}}}, 400))
-	if !strings.Contains(body, "off") {
+	if body := patchList(t, srv, id, "cf_dod", dodAdd, 400); !strings.Contains(body, "off") {
 		t.Fatalf("отказ без причины: %s", body)
 	}
+	raw := string(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200))
+	if strings.Contains(raw, "items") {
+		t.Fatalf("в настройке проекта остались пункты: %s", raw)
+	}
 	var cl map[string]ChecklistView
-	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
+	json.Unmarshal([]byte(raw), &cl)
 	for _, k := range []string{"cf_dor", "cf_dod"} {
-		if v, ok := cl[k]; !ok || v.Enabled || v.Mode != "none" || len(v.Items) != 0 {
+		if v, ok := cl[k]; !ok || v.Enabled || v.Mode != "none" {
 			t.Errorf("%s по умолчанию: %+v", k, v)
 		}
 	}
 	call(t, srv, "GET", "/api/projects/nope/checklists", nil, 404)
 }
 
-// Включён один список — блок только у него; второй и в JSON, и в check отсутствует; режимы независимы.
+// Включён один список — у задачи появляется его пустой блок; второй выключен; режимы независимы.
 func TestChecklistSwitchesAreIndependent(t *testing.T) {
 	_, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
 	other := newTaskIn(t, srv, "beta")
-	for _, c := range []struct{ on, off string }{{"cf_dod", "cf_dor"}, {"cf_dor", "cf_dod"}} {
-		mode := "block"
-		if c.on == "cf_dor" {
-			mode = "warn"
-		}
-		call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{
-			c.on:  map[string]any{"enabled": true, "mode": mode, "items": dodItems},
-			c.off: map[string]any{"enabled": false, "mode": "none", "items": []any{}},
-		}, 200)
-		if b := blockOf(t, srv, id, c.on); b == nil || b.Progress.Total != 2 || b.Progress.RequiredLeft != 1 {
-			t.Fatalf("%s: блок %+v", c.on, b)
-		}
-		if b := blockOf(t, srv, id, c.off); b != nil {
-			t.Fatalf("%s выключен, но блок есть: %+v", c.off, b)
-		}
-		call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"fields": map[string]any{c.off: map[string]any{"check": []string{"tests"}}}}, 400)
-		call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"fields": map[string]any{c.on: map[string]any{"check": []string{"tests"}}}}, 200)
-		call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"fields": map[string]any{c.on: map[string]any{"uncheck": []string{"tests"}}}}, 200)
-		// Другой проект не затронут.
-		if _, ok := rawTask(t, srv, other)["fields"]; ok {
-			t.Fatal("блок появился в проекте без записи")
-		}
-		call(t, srv, "PATCH", "/api/tasks/"+itoa(other), map[string]any{"fields": map[string]any{c.on: map[string]any{"check": []string{"tests"}}}}, 400)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "block"}}, 200)
+	if b := blockOf(t, srv, id, "cf_dod"); b == nil || len(b.Items) != 0 || b.Progress.Total != 0 {
+		t.Fatalf("новая задача: ждали пустой список, %+v", b)
 	}
-	// После обоих проходов включён только DoR (warn), DoD выключен, но его шаблон сохранён.
+	if b := blockOf(t, srv, id, "cf_dor"); b != nil {
+		t.Fatalf("DoR выключен, но блок есть: %+v", b)
+	}
+	patchList(t, srv, id, "cf_dor", dodAdd, 400)
+	patchList(t, srv, id, "cf_dod", dodAdd, 200)
+	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Total != 2 || b.Progress.RequiredLeft != 1 {
+		t.Fatalf("после add: %+v", b)
+	}
+	if _, ok := rawTask(t, srv, other)["fields"]; ok {
+		t.Fatal("блок появился в проекте без записи")
+	}
+	patchList(t, srv, other, "cf_dod", dodAdd, 400)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "warn"}}, 200)
 	var cl map[string]ChecklistView
 	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
-	if cl["cf_dor"].Mode != "warn" || !cl["cf_dor"].Enabled || cl["cf_dod"].Enabled || cl["cf_dod"].Mode != "none" {
-		t.Fatalf("настройка: %+v", cl)
-	}
-	// Режимы хранятся раздельно: включаем и DoD в block, DoR остаётся warn.
-	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "block", "items": dodItems}}, 200)
-	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
-	if cl["cf_dor"].Mode != "warn" || cl["cf_dod"].Mode != "block" {
+	if cl["cf_dor"].Mode != "warn" || cl["cf_dod"].Mode != "block" || !cl["cf_dor"].Enabled || !cl["cf_dod"].Enabled {
 		t.Fatalf("режимы: %+v", cl)
+	}
+	// Выключение прячет блок, но пункты задачи остаются и возвращаются при включении.
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": false, "mode": "block"}}, 200)
+	if b := blockOf(t, srv, id, "cf_dod"); b != nil {
+		t.Fatalf("выключенный список виден: %+v", b)
+	}
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "block"}}, 200)
+	if b := blockOf(t, srv, id, "cf_dod"); b == nil || b.Progress.Total != 2 {
+		t.Fatalf("пункты потерялись при выключении: %+v", b)
 	}
 }
 
-func TestChecklistTemplateEdits(t *testing.T) {
-	_, srv := checklistBoard(t)
-	id := newTaskIn(t, srv, "alpha")
-	put := func(items ...map[string]any) {
-		call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "none", "items": items}}, 200)
-	}
-	put(map[string]any{"id": "a", "text": "A", "required": true}, map[string]any{"id": "b", "text": "B"}, map[string]any{"id": "c", "text": "C"})
-	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"author": "dev", "fields": map[string]any{"cf_dod": map[string]any{"check": []string{"a", "c"}}}}, 200)
-	// Переименован a, удалён b, добавлен d.
-	put(map[string]any{"id": "a", "text": "A renamed", "required": true}, map[string]any{"id": "c", "text": "C"}, map[string]any{"id": "d", "text": "D"})
+// Пункты пишутся в задаче: добавить, переименовать, сделать обязательным, переставить, удалить; история.
+func TestChecklistPerIssueEdits(t *testing.T) {
+	st, srv := checklistBoard(t)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "none"}}, 200)
+	id, id2 := newTaskIn(t, srv, "alpha"), newTaskIn(t, srv, "alpha")
+	patchList(t, srv, id, "cf_dod", map[string]any{"add": []map[string]any{{"text": "A", "required": true}, {"text": "B"}, {"text": "C"}}}, 200)
 	b := blockOf(t, srv, id, "cf_dod")
-	if len(b.Items) != 3 || b.Items[0].Text != "A renamed" || !b.Items[0].Done || b.Items[0].By != "dev" || b.Items[0].At == "" ||
-		b.Items[1].ID != "c" || !b.Items[1].Done || b.Items[2].ID != "d" || b.Items[2].Done {
-		t.Fatalf("после правки шаблона: %+v", b.Items)
+	a, bb, c := itemID(t, b, "A"), itemID(t, b, "B"), itemID(t, b, "C")
+	if a == bb || len(a) == 0 {
+		t.Fatalf("id пунктов: %q %q", a, bb)
 	}
-	if b.Progress.Done != 2 || b.Progress.Total != 3 || b.Progress.RequiredLeft != 0 {
-		t.Fatalf("прогресс: %+v", b.Progress)
+	patchList(t, srv, id, "cf_dod", map[string]any{"edit": []map[string]any{{"id": bb, "text": "B2", "required": true}}}, 200)
+	patchList(t, srv, id, "cf_dod", map[string]any{"move": []map[string]any{{"id": c, "to": 0}}}, 200)
+	patchList(t, srv, id, "cf_dod", map[string]any{"remove": []string{a}, "check": []string{c}}, 200)
+	if got := clTexts(blockOf(t, srv, id, "cf_dod")); got != "C+,B2*" {
+		t.Fatalf("список: %s", got)
 	}
-	// Удалённый пункт отметить нельзя; ошибка называет id.
-	body := string(call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"check": []string{"b"}}}}, 400))
-	if !strings.Contains(body, `\"b\"`) && !strings.Contains(body, `"b"`) {
-		t.Fatalf("ошибка не называет id: %s", body)
+	if b := blockOf(t, srv, id2, "cf_dod"); len(b.Items) != 0 {
+		t.Fatalf("пункты утекли в другую задачу: %+v", b)
 	}
-	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"uncheck": []string{"zzz"}}}}, 400)
+	// Удалённый пункт не трогается, а пустой текст и неизвестный id — отказ без записи.
+	patchList(t, srv, id, "cf_dod", map[string]any{"check": []string{a}}, 400)
+	patchList(t, srv, id, "cf_dod", map[string]any{"add": []map[string]any{{"text": "  "}}}, 400)
+	patchList(t, srv, id, "cf_dod", map[string]any{"edit": []map[string]any{{"id": "nope", "text": "x"}}}, 400)
+	patchList(t, srv, id, "cf_dod", map[string]any{"add": []map[string]any{{"text": strings.Repeat("x", 201)}}}, 400)
+	if got := clTexts(blockOf(t, srv, id, "cf_dod")); got != "C+,B2*" {
+		t.Fatalf("отказ записался: %s", got)
+	}
+	d, err := st.Detail(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var evs []string
+	for _, e := range d.Log {
+		if strings.HasPrefix(e.Text, "Done: ") {
+			evs = append(evs, e.Text)
+		}
+	}
+	for _, w := range []string{"Done: + A", "Done: + B", "Done: B → B2", "Done: B2 — required", "Done: − A", "Done: ☑ C"} {
+		if !strings.Contains(strings.Join(evs, "\n"), w) {
+			t.Errorf("нет события %q в %q", w, evs)
+		}
+	}
+	// Удаление последнего пункта убирает список из custom.
+	patchList(t, srv, id, "cf_dod", map[string]any{"remove": []string{c, bb}}, 200)
+	if got, _ := st.Get(context.Background(), id); strings.Contains(got.Custom, "cf_dod") {
+		t.Fatalf("custom: %s", got.Custom)
+	}
+	// Не больше 30 пунктов.
+	many := make([]map[string]any, 31)
+	for i := range many {
+		many[i] = map[string]any{"text": "t" + itoa(int64(i))}
+	}
+	if body := patchList(t, srv, id, "cf_dod", map[string]any{"add": many}, 400); !strings.Contains(body, "30") {
+		t.Fatalf("31 пункт: %s", body)
+	}
 }
 
 func TestChecklistConcurrentTicksAndHistory(t *testing.T) {
 	st, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
-	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "none", "items": dodItems}}, 200)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "none"}}, 200)
+	patchList(t, srv, id, "cf_dod", dodAdd, 200)
+	b := blockOf(t, srv, id, "cf_dod")
+	ids := map[string]string{"tests": itemID(t, b, "Tests green"), "docs": itemID(t, b, "Docs updated")}
 	ctx := context.Background()
 	var wg sync.WaitGroup
 	for _, item := range []string{"tests", "docs"} {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := st.Update(ctx, id, Patch{Author: "dev-" + item, Fields: map[string]ChecklistOps{"cf_dod": {Check: []string{item}}}}); err != nil {
+			if _, err := st.Update(ctx, id, Patch{Author: "dev-" + item, Fields: map[string]ChecklistOps{"cf_dod": {Check: []string{ids[item]}}}}); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -176,16 +237,16 @@ func TestChecklistConcurrentTicksAndHistory(t *testing.T) {
 	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Done != 2 {
 		t.Fatalf("обе отметки должны пережить: %+v", b)
 	}
-	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"author": "dev", "fields": map[string]any{"cf_dod": map[string]any{"uncheck": []string{"docs"}}}}, 200)
+	patchList(t, srv, id, "cf_dod", map[string]any{"uncheck": []string{ids["docs"]}}, 200)
 	// Повторная отметка без изменения — не событие.
-	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"author": "dev", "fields": map[string]any{"cf_dod": map[string]any{"uncheck": []string{"docs"}}}}, 200)
+	patchList(t, srv, id, "cf_dod", map[string]any{"uncheck": []string{ids["docs"]}}, 200)
 	d, err := st.Detail(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var evs []string
 	for _, e := range d.Log {
-		if strings.HasPrefix(e.Text, "Done: ") {
+		if strings.HasPrefix(e.Text, "Done: ☑") || strings.HasPrefix(e.Text, "Done: ☐") {
 			evs = append(evs, e.Author+"|"+e.Text)
 		}
 	}
@@ -198,9 +259,9 @@ func TestChecklistConcurrentTicksAndHistory(t *testing.T) {
 			t.Errorf("лишнее событие %q", e)
 		}
 	}
-	// Конфликт по if_updated_at работает и для отметок.
+	// Конфликт по if_updated_at работает и для правок списка.
 	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"if_updated_at": "2000-01-01T00:00:00.000Z",
-		"fields": map[string]any{"cf_dod": map[string]any{"check": []string{"docs"}}}}, 409)
+		"fields": map[string]any{"cf_dod": map[string]any{"check": []string{ids["docs"]}}}}, 409)
 	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Done != 1 {
 		t.Fatalf("отметка при конфликте записалась: %+v", b)
 	}
@@ -208,44 +269,28 @@ func TestChecklistConcurrentTicksAndHistory(t *testing.T) {
 
 func TestChecklistInvalidPut(t *testing.T) {
 	_, srv := checklistBoard(t)
-	one := []map[string]any{{"id": "a", "text": "A"}}
-	long := strings.Repeat("x", 201)
-	many := make([]map[string]any, 31)
-	for i := range many {
-		many[i] = map[string]any{"id": "i" + fmtInt(int64(i)), "text": "t"}
+	if body := string(call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "strict"}}, 400)); !strings.Contains(body, "mode") {
+		t.Errorf("плохой режим: %s", body)
 	}
-	for name, c := range map[string]struct {
-		cfg  map[string]any
-		want string
-	}{
-		"дубль id":            {map[string]any{"enabled": true, "items": []map[string]any{{"id": "a", "text": "A"}, {"id": "a", "text": "B"}}}, "duplicate"},
-		"пустой текст":        {map[string]any{"enabled": true, "items": []map[string]any{{"id": "a", "text": " "}}}, "empty text"},
-		"пустой id":           {map[string]any{"enabled": true, "items": []map[string]any{{"id": "", "text": "A"}}}, "empty id"},
-		"длинный текст":       {map[string]any{"enabled": true, "items": []map[string]any{{"id": "a", "text": long}}}, "200"},
-		"31 пункт":            {map[string]any{"enabled": true, "items": many}, "30"},
-		"плохой режим":        {map[string]any{"enabled": true, "mode": "strict", "items": one}, "mode"},
-		"недопустимый id":     {map[string]any{"enabled": true, "items": []map[string]any{{"id": "Bad Id", "text": "A"}}}, "item id"},
-		"включён без пунктов": {map[string]any{"enabled": true, "items": []any{}}, "no items"},
-	} {
-		body := string(call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": c.cfg}, 400))
-		if !strings.Contains(body, c.want) {
-			t.Errorf("%s: ответ %s, ждали %q", name, body, c.want)
-		}
+	// Пункты в настройке проекта больше не принимаются.
+	if body := string(call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "items": []map[string]any{{"id": "a", "text": "A"}}}}, 400)); !strings.Contains(body, "items") {
+		t.Errorf("items в настройке: %s", body)
 	}
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_nope": map[string]any{"enabled": false}}, 400)
 	call(t, srv, "PUT", "/api/projects/nope/checklists", map[string]any{"cf_dod": map[string]any{"enabled": false}}, 404)
-	// Ничего не записалось.
 	var cl map[string]ChecklistView
 	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
-	if cl["cf_dod"].Enabled || len(cl["cf_dod"].Items) != 0 {
+	if cl["cf_dod"].Enabled {
 		t.Fatalf("отказанный PUT записался: %+v", cl["cf_dod"])
 	}
+	// Включить список без пунктов можно: пункты пишутся в задачах.
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn"}}, 200)
 }
 
 func TestChecklistMCP(t *testing.T) {
 	_, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
-	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn", "items": dodItems}}, 200)
+	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn"}}, 200)
 	tool := func(name string, args map[string]any) (string, bool) {
 		return toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": name, "arguments": args}))
 	}
@@ -257,10 +302,14 @@ func TestChecklistMCP(t *testing.T) {
 		Checklists map[string]ChecklistView `json:"checklists"`
 	}
 	json.Unmarshal([]byte(txt), &wf)
-	if !wf.Checklists["cf_dod"].Enabled || wf.Checklists["cf_dod"].Mode != "warn" || wf.Checklists["cf_dor"].Enabled || len(wf.Checklists["cf_dod"].Items) != 2 {
+	if !wf.Checklists["cf_dod"].Enabled || wf.Checklists["cf_dod"].Mode != "warn" || wf.Checklists["cf_dor"].Enabled || strings.Contains(txt, `"items"`) {
 		t.Fatalf("get_workflow: %s", txt)
 	}
-	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "check": map[string][]string{"cf_dod": {"tests"}}}); bad {
+	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "checklist": map[string]any{"cf_dod": dodAdd}}); bad {
+		t.Fatal(txt)
+	}
+	tests := itemID(t, blockOf(t, srv, id, "cf_dod"), "Tests green")
+	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "check": map[string][]string{"cf_dod": {tests}}}); bad {
 		t.Fatal(txt)
 	}
 	txt, _ = tool("get_task", map[string]any{"id": id})
@@ -272,32 +321,18 @@ func TestChecklistMCP(t *testing.T) {
 	if b == nil || b.Progress.Done != 1 || !b.Items[0].Done || b.Items[0].By != "claude-dev" || !strings.Contains(txt, "Done: ☑ Tests green") {
 		t.Fatalf("get_task: %s", txt)
 	}
-	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "uncheck": map[string][]string{"cf_dod": {"tests"}}}); bad {
+	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "checklist": map[string]any{"cf_dod": map[string]any{"uncheck": []string{tests}, "remove": []string{tests}}}}); bad {
 		t.Fatal(txt)
 	}
-	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Done != 0 {
-		t.Fatalf("uncheck: %+v", b)
+	if b := blockOf(t, srv, id, "cf_dod"); clTexts(b) != "Docs updated" {
+		t.Fatalf("после remove: %s", clTexts(b))
 	}
-	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "check": map[string][]string{"cf_dor": {"x"}}}); !bad {
-		t.Fatalf("check выключенного списка принят: %s", txt)
+	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "checklist": map[string]any{"cf_dor": dodAdd}}); !bad {
+		t.Fatalf("правка выключенного списка принята: %s", txt)
 	}
-	if txt, bad = tool("get_workflow", map[string]any{"project": "beta"}); bad || !strings.Contains(txt, `"checklists"`) {
-		t.Fatalf("get_workflow beta: %s", txt)
-	}
-	{
-		tid := newTaskIn(t, srv, "beta")
-		if txt, bad = tool("update_task", map[string]any{"id": tid, "author": "claude-dev", "check": map[string][]string{"cf_dod": {"tests"}}}); !bad {
-			t.Fatalf("check в проекте с выключенными списками принят: %s", txt)
-		}
-		if txt, _ = tool("get_task", map[string]any{"id": tid}); strings.Contains(txt, `"fields"`) {
-			t.Fatalf("блок в проекте без списков: %s", txt)
-		}
-	}
-	// Проект без списков: get_workflow показывает enabled:false.
-	txt, _ = tool("get_workflow", map[string]any{"project": "beta"})
-	json.Unmarshal([]byte(txt), &wf)
-	if wf.Checklists["cf_dod"].Enabled || wf.Checklists["cf_dor"].Enabled {
-		t.Fatalf("beta: %s", txt)
+	tid := newTaskIn(t, srv, "beta")
+	if txt, _ = tool("get_task", map[string]any{"id": tid}); strings.Contains(txt, `"fields"`) {
+		t.Fatalf("блок в проекте без списков: %s", txt)
 	}
 }
 
@@ -335,14 +370,46 @@ func TestChecklistMigration27KeepsData(t *testing.T) {
 	}
 }
 
+// Шаблоны прежней модели (и посев TRACKER) снимаются на старте; переключатель и режим остаются.
+// Отметки прежнего формата в задаче читаются как пустой список.
+func TestChecklistOldTemplatesDropped(t *testing.T) {
+	st, srv := checklistBoard(t)
+	id := newTaskIn(t, srv, "alpha")
+	if _, err := st.db.Exec(`UPDATE fields SET config = ? WHERE key = 'cf_dod'`,
+		`{"projects":{"alpha":{"enabled":true,"mode":"warn","items":[{"id":"tests","text":"T","required":true}],"future":7}},"x":1}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec(`UPDATE tasks SET custom = ? WHERE id = ?`, `{"cf_dod":{"tests":{"done":true,"by":"a","at":"b"}}}`, id); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := st.DropChecklistTemplates(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var cfg string
+	st.db.QueryRow(`SELECT config FROM fields WHERE key = 'cf_dod'`).Scan(&cfg)
+	if strings.Contains(cfg, `"items"`) || !strings.Contains(cfg, `"future"`) || !strings.Contains(cfg, `"x"`) || !strings.Contains(cfg, `"warn"`) {
+		t.Fatalf("config: %s", cfg)
+	}
+	if b := blockOf(t, srv, id, "cf_dod"); b == nil || len(b.Items) != 0 {
+		t.Fatalf("старые отметки: %+v", b)
+	}
+	// Задача прежнего формата проходит DoD и принимает новые пункты.
+	patchList(t, srv, id, "cf_dod", dodAdd, 200)
+	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Total != 2 {
+		t.Fatalf("после add: %+v", b)
+	}
+}
+
 // Удаление проекта чистит его настройку: новый проект с тем же ключом стартует с выключенными списками.
 func TestChecklistDroppedWithProject(t *testing.T) {
 	st, srv := checklistBoard(t)
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{
-		"cf_dor": map[string]any{"enabled": true, "mode": "warn", "items": dodItems},
-		"cf_dod": map[string]any{"enabled": true, "mode": "block", "items": dodItems},
+		"cf_dor": map[string]any{"enabled": true, "mode": "warn"},
+		"cf_dod": map[string]any{"enabled": true, "mode": "block"},
 	}, 200)
-	call(t, srv, "PUT", "/api/projects/beta/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "items": dodItems}}, 200)
+	call(t, srv, "PUT", "/api/projects/beta/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true}}, 200)
 	if err := st.DeleteProject(context.Background(), "alpha", 0, "t"); err != nil {
 		t.Fatal(err)
 	}
@@ -351,27 +418,11 @@ func TestChecklistDroppedWithProject(t *testing.T) {
 	}
 	var cl map[string]ChecklistView
 	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
-	if cl["cf_dor"].Enabled || cl["cf_dod"].Enabled || cl["cf_dod"].Mode != "none" || len(cl["cf_dod"].Items) != 0 {
+	if cl["cf_dor"].Enabled || cl["cf_dod"].Enabled || cl["cf_dod"].Mode != "none" {
 		t.Fatalf("настройка пережила удаление проекта: %+v", cl)
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/projects/beta/checklists", nil, 200), &cl)
 	if !cl["cf_dod"].Enabled {
 		t.Fatal("настройка чужого проекта потеряна")
-	}
-}
-
-// Незнакомые ключи записи проекта в fields.config переживают правку.
-func TestChecklistKeepsUnknownKeys(t *testing.T) {
-	st, srv := checklistBoard(t)
-	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "items": dodItems}}, 200)
-	if _, err := st.db.Exec(`UPDATE fields SET config = ? WHERE key = 'cf_dod'`,
-		`{"projects":{"alpha":{"enabled":true,"mode":"none","items":[{"id":"tests","text":"T","required":true}],"future":7}},"x":1}`); err != nil {
-		t.Fatal(err)
-	}
-	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn", "items": dodItems}}, 200)
-	var cfg string
-	st.db.QueryRow(`SELECT config FROM fields WHERE key = 'cf_dod'`).Scan(&cfg)
-	if !strings.Contains(cfg, `"future"`) || !strings.Contains(cfg, `"x"`) || !strings.Contains(cfg, `"warn"`) {
-		t.Fatalf("config: %s", cfg)
 	}
 }

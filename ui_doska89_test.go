@@ -5,6 +5,7 @@ package main
 // DOSKA-155: UI чеклистов DoR/DoD — блоки на карточке, значки, настройки проекта, диалог warn.
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,36 +13,67 @@ import (
 	"testing"
 )
 
-func clItems(texts ...string) []ChecklistItem {
-	out := make([]ChecklistItem, len(texts))
-	for i, tx := range texts {
-		out[i] = ChecklistItem{ID: fmt.Sprintf("i%d", i+1), Text: tx, Required: i < 2}
-	}
-	return out
+// clList — список для clSet: режим и тексты пунктов, которые получит каждая задача проекта (id i1, i2…,
+// первые два обязательные).
+type clList struct {
+	mode  string
+	texts []string
 }
 
+func clOn(mode string, texts ...string) *clList { return &clList{mode, texts} }
+
 // clProject — проект с процессом доски; списки задаются, незаданный остаётся выключенным.
-func clProject(u *U, key string, dor, dod *ChecklistCfg) {
+func clProject(u *U, key string, dor, dod *clList) {
 	wf := u.workflow("DoRDoD "+key, laneStatuses, nil)
 	u.projectWithWorkflow(key, strings.ToUpper(key), wf)
 	clSet(u, key, dor, dod)
 }
 
-func clSet(u *U, key string, dor, dod *ChecklistCfg) {
+// clSet включает списки и кладёт их пункты в уже созданные задачи проекта — прямо в tasks.custom,
+// чтобы id были предсказуемы.
+func clSet(u *U, key string, dor, dod *clList) {
 	body := map[string]any{}
-	if dor != nil {
-		body["cf_dor"] = dor
+	lists := map[string]*clList{}
+	for f, l := range map[string]*clList{"cf_dor": dor, "cf_dod": dod} {
+		if l != nil {
+			body[f] = map[string]any{"enabled": true, "mode": l.mode}
+			lists[f] = l
+		}
 	}
-	if dod != nil {
-		body["cf_dod"] = dod
+	if len(body) == 0 {
+		return
 	}
-	if len(body) > 0 {
-		u.api("PUT", "/api/projects/"+key+"/checklists", body, nil)
+	u.api("PUT", "/api/projects/"+key+"/checklists", body, nil)
+	rows, err := u.st.db.Query(`SELECT id, custom FROM tasks WHERE project = ?`, key)
+	if err != nil {
+		u.Fatalf("задачи проекта: %v", err)
 	}
-}
-
-func clOn(mode string, texts ...string) *ChecklistCfg {
-	return &ChecklistCfg{Enabled: true, Mode: mode, Items: clItems(texts...)}
+	type row struct {
+		id     int64
+		custom string
+	}
+	var rs []row
+	for rows.Next() {
+		var r row
+		rows.Scan(&r.id, &r.custom)
+		rs = append(rs, r)
+	}
+	rows.Close()
+	for _, r := range rs {
+		custom := map[string]any{}
+		json.Unmarshal([]byte(r.custom), &custom)
+		for f, l := range lists {
+			var items []ChecklistItemState
+			for i, tx := range l.texts {
+				items = append(items, ChecklistItemState{ID: fmt.Sprintf("i%d", i+1), Text: tx, Required: i < 2})
+			}
+			custom[f] = items
+		}
+		b, _ := json.Marshal(custom)
+		if _, err := u.st.db.Exec(`UPDATE tasks SET custom = ? WHERE id = ?`, string(b), r.id); err != nil {
+			u.Fatalf("пункты задачи: %v", err)
+		}
+	}
 }
 
 func (u *U) openIssue(id int64) {
@@ -99,9 +131,10 @@ func TestBrowserChecklistsOffDOSKA155(t *testing.T) {
 // Включён только DoD: блок Done и значок DoD есть, выход из Backlog без диалога.
 func TestBrowserChecklistsOnlyDoDDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
-		clProject(u, "dod", nil, clOn("warn", "Tests green", "Docs", "Extra"))
+		clProject(u, "dod", nil, nil)
 		a := u.task("dod", "Card", map[string]any{"status": "ready"})
 		b := u.task("dod", "Leaves backlog", nil)
+		clSet(u, "dod", nil, clOn("warn", "Tests green", "Docs", "Extra"))
 		u.login()
 		u.openIssue(a.ID)
 		if u.count(`.yt-cl[data-checklist=cf_dod]`) != 1 || u.count(`.yt-cl[data-checklist=cf_dor]`) != 0 {
@@ -150,8 +183,9 @@ func TestBrowserChecklistsOnlyDoRDOSKA155(t *testing.T) {
 // Отметка и снятие на карточке: без перезагрузки, переживает её, n / m и значок обновляются, история пишет.
 func TestBrowserChecklistTickDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
-		clProject(u, "tk", clOn("none", "A", "B"), clOn("none", "Tests green", "Docs", "Extra"))
+		clProject(u, "tk", nil, nil)
 		a := u.task("tk", "Tick me", map[string]any{"status": "doing"})
+		clSet(u, "tk", clOn("none", "A", "B"), clOn("none", "Tests green", "Docs", "Extra"))
 		u.login()
 		u.openIssue(a.ID)
 		if !u.jsBool(`document.querySelector(".yt-cl[data-checklist=cf_dod]").open`) {
@@ -201,7 +235,7 @@ func (u *U) clGet(key string) map[string]ChecklistView {
 	return v
 }
 
-// Настройки: включить, добавить, переименовать, переставить, удалить, режим, сохранить; выключение прячет, но хранит.
+// Настройки: только переключатель и режим; выключение прячет блок, пункты задачи остаются.
 func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "cfg", nil, nil)
@@ -210,33 +244,19 @@ func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 		u.viewport(1440, 1000)
 		u.open("/settings?cl=cfg")
 		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
+		if n := u.count("[data-cl-editors] input:not([type=checkbox]), [data-cl-editors] [data-cl-add]"); n != 0 {
+			u.Errorf("в настройках остался редактор пунктов: %d полей", n)
+		}
 		dor := `[data-cl-editors] [data-cl=cf_dor] `
 		u.clickJS(dor + `[data-cl-on]`)
 		u.setValue(dor+`[data-cl-mode]`, "block")
-		for _, tx := range []string{"First", "Second", "Third"} {
-			u.clickJS(dor + `[data-cl-add]`)
-			u.wait("поле пункта", fmt.Sprintf(`[...document.querySelectorAll(%s)].some((i) => i.value === "")`, jsq(dor+`[data-cl-text]`)))
-			u.js(fmt.Sprintf(`(() => { const l = [...document.querySelectorAll(%s)]; const i = l[l.length - 1]; i.focus(); i.value = %s; i.dispatchEvent(new Event("input", {bubbles: true})); })()`, jsq(dor+`[data-cl-text]`), jsq(tx)), nil)
-		}
-		u.clickJS(dor + `li[data-i="0"] [data-cl-req]`)
-		u.clickJS(dor + `li[data-i="2"] [data-cl-mv="-1"]`) // Third выше Second
-		u.clickJS(dor + `li[data-i="0"] [data-cl-del]`)     // First убран
-		u.js(fmt.Sprintf(`(() => { const i = document.querySelector(%s); i.value = "Third renamed"; i.dispatchEvent(new Event("input", {bubbles: true})); })()`, jsq(dor+`li[data-i="0"] [data-cl-text]`)), nil)
 		u.clickJS(`[data-cl-save]`)
 		u.waitToast("Checklists saved", false)
-		got := u.clGet("cfg")["cf_dor"]
-		if !got.Enabled || got.Mode != "block" || len(got.Items) != 2 || got.Items[0].Text != "Third renamed" || got.Items[1].Text != "Second" {
+		if got := u.clGet("cfg")["cf_dor"]; !got.Enabled || got.Mode != "block" {
 			u.Fatalf("сохранено не то: %+v", got)
 		}
-		if got.Items[0].ID == "" || got.Items[0].ID == got.Items[1].ID {
-			u.Errorf("id пунктов: %+v", got.Items)
-		}
-		// Перезагрузка показывает то же.
 		u.open("/settings?cl=cfg")
-		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] [data-cl-text]").length === 2`)
-		if v := u.jsStr(`[...document.querySelectorAll("[data-cl-editors] [data-cl=cf_dor] [data-cl-text]")].map((i) => i.value).join("|")`); v != "Third renamed|Second" {
-			u.Errorf("после перезагрузки: %q", v)
-		}
+		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
 		if !u.jsBool(`document.querySelector("[data-cl-editors] [data-cl=cf_dor] [data-cl-on]").checked`) || u.jsStr(`document.querySelector("[data-cl-editors] [data-cl=cf_dor] [data-cl-mode]").value`) != "block" {
 			u.Errorf("переключатель или режим не сохранились")
 		}
@@ -245,22 +265,26 @@ func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 			u.js(`document.querySelector("[data-checklists]").scrollIntoView()`, nil)
 			u.shot(filepath.Join(dir, "settings-light.png"), 1440)
 		}
-		// Отметка, потом выключение: блок и значок исчезают, а пункты и отметка остаются.
-		u.api("PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"fields": map[string]any{"cf_dor": map[string]any{"check": []string{got.Items[1].ID}}}}, nil)
+		// Пустой список задачи: блок есть, значка нет.
+		u.openIssue(a.ID)
+		if u.count(`.yt-cl[data-checklist=cf_dor] .cl-empty`) != 1 {
+			u.Errorf("нет подсказки пустого списка")
+		}
+		clSet(u, "cfg", clOn("block", "One", "Two"), nil)
+		u.api("PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"fields": map[string]any{"cf_dor": map[string]any{"check": []string{"i2"}}}}, nil)
+		u.open("/settings?cl=cfg")
+		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
 		u.clickJS(`[data-cl-editors] [data-cl=cf_dor] [data-cl-on]`)
 		u.clickJS(`[data-cl-save]`)
-		u.wait("сохранено", `(() => { const t = document.getElementById("toast"); return t.classList.contains("show") && t.textContent.includes("saved"); })()`)
+		u.waitToast("Checklists saved", false)
 		u.openIssue(a.ID)
 		if u.count(".yt-cl") != 0 {
 			u.Errorf("блок остался при выключенном списке")
 		}
-		if v := u.clGet("cfg")["cf_dor"]; v.Enabled || len(v.Items) != 2 {
-			u.Errorf("выключение потеряло пункты: %+v", v)
-		}
-		u.api("PUT", "/api/projects/cfg/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "block", "items": got.Items}}, nil)
+		u.api("PUT", "/api/projects/cfg/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "block"}}, nil)
 		u.openIssue(a.ID)
-		if !u.jsBool(fmt.Sprintf(`document.querySelector(%s).checked`, jsq(`.yt-cl[data-checklist=cf_dor] input[data-cl-item="`+got.Items[1].ID+`"]`))) {
-			u.Errorf("отметка потерялась при выключении")
+		if !u.jsBool(`document.querySelector(".yt-cl[data-checklist=cf_dor] input[data-cl-item=i2]").checked`) {
+			u.Errorf("пункты или отметка потерялись при выключении")
 		}
 	})
 }
@@ -474,40 +498,82 @@ func TestBrowserChecklistShotsDOSKA155(t *testing.T) {
 		u.js(`document.querySelector(".yt-cl[data-checklist=cf_dor]").open = true`, nil)
 		u.shot(filepath.Join(dir, "issue-light.png"), 1440)
 		u.open("/settings?cl=shot")
-		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] [data-cl-text]").length === 8`)
+		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
 		u.js(`document.querySelector("[data-checklists]").scrollIntoView()`, nil)
 		u.shot(filepath.Join(dir, "settings-light.png"), 1440)
 	})
 }
 
-// Удалённый пункт и новый с тем же текстом: id разные, отметка не наследуется, warn его требует.
-func TestBrowserChecklistRecreatedItemDOSKA155(t *testing.T) {
+// Пункты пишутся на странице задачи: новая задача пуста, добавить (Enter, обязательный), переименовать,
+// сделать обязательным, переставить, удалить; значок появляется только с пунктами; история пишет.
+func TestBrowserChecklistPerIssueEdit(t *testing.T) {
 	uiTest(t, func(u *U) {
-		clProject(u, "rc", nil, nil)
-		a := u.task("rc", "Card", map[string]any{"status": "doing"})
-		clSet(u, "rc", nil, &ChecklistCfg{Enabled: true, Mode: "warn", Items: []ChecklistItem{{ID: "tests", Text: "Тесты", Required: true}}})
-		u.api("PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"check": []string{"tests"}}}}, nil)
+		clProject(u, "pi", nil, nil)
+		u.api("PUT", "/api/projects/pi/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn"}}, nil)
+		a := u.task("pi", "Card", map[string]any{"status": "doing"})
+		b := u.task("pi", "Other", map[string]any{"status": "doing"})
 		u.login()
-		u.open("/settings?cl=rc")
-		u.wait("редактор", `document.querySelectorAll("[data-cl-editors] [data-cl=cf_dod] [data-cl-text]").length === 1`)
-		dod := `[data-cl-editors] [data-cl=cf_dod] `
-		u.clickJS(dod + `li[data-i="0"] [data-cl-del]`)
-		u.clickJS(dod + `[data-cl-add]`)
-		u.js(fmt.Sprintf(`(() => { const i = document.querySelector(%s); i.value = "Тесты"; i.dispatchEvent(new Event("input", {bubbles: true})); })()`, jsq(dod+`li[data-i="0"] [data-cl-text]`)), nil)
-		u.js(`document.querySelector("[data-cl-editors] [data-cl=cf_dod] [data-cl-req]").click()`, nil)
-		u.clickJS(`[data-cl-save]`)
-		u.waitToast("Checklists saved", false)
-		it := u.clGet("rc")["cf_dod"].Items
-		if len(it) != 1 || it[0].ID == "tests" || it[0].ID == "" {
-			u.Fatalf("id нового пункта: %+v", it)
+		u.viewport(1440, 1000)
+		u.open("/?project=pi&sprint=")
+		u.wait("доска", fmt.Sprintf(`!!document.querySelector(%s)`, jsq(cardSel(a.ID))))
+		if n := u.count(".cl-badge"); n != 0 {
+			u.Errorf("значок у пустого списка: %d", n)
 		}
 		u.openIssue(a.ID)
-		if got := u.text(`.yt-cl[data-checklist=cf_dod] [data-cl-prog]`); got != "0 / 1" {
-			u.Errorf("новый пункт унаследовал отметку: %q", got)
+		dod := `.yt-cl[data-checklist=cf_dod] `
+		if u.count(dod+".cl-empty") != 1 || u.count(dod+".cl-item") != 0 {
+			u.Fatalf("новая задача не пуста")
+		}
+		items := func() string {
+			return u.jsStr(`[...document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-item")].map((li) => li.querySelector(".cl-text").textContent + (li.querySelector(".cl-req") ? "*" : "")).join("|")`)
+		}
+		add := func(text string, req bool) {
+			u.js(fmt.Sprintf(`(() => { const f = document.querySelector(%s); f.elements.text.value = %s; f.elements.required.checked = %v; f.requestSubmit(); })()`, jsq(dod+"[data-cl-add]"), jsq(text), req), nil)
+			u.wait("пункт "+text, fmt.Sprintf(`[...document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-text")].some((s) => s.textContent === %s)`, jsq(text)))
+		}
+		add("Tests green", true)
+		if !u.jsBool(`document.activeElement === document.querySelector(".yt-cl[data-checklist=cf_dod] [data-cl-add] input[name=text]")`) {
+			u.Errorf("фокус не вернулся в поле добавления")
+		}
+		add("Docs", false)
+		add("Extra", false)
+		if got := items(); got != "Tests green*|Docs|Extra" {
+			u.Fatalf("после добавления: %q", got)
+		}
+		row := func(i int) string { return fmt.Sprintf(`%s.cl-item[data-cl-pos="%d"] `, dod, i) }
+		u.clickJS(row(1) + `[data-cl-act=edit]`)
+		u.wait("поле правки", `!!document.querySelector(".cl-edit-in")`)
+		u.js(`(() => { const i = document.querySelector(".cl-edit-in"); i.value = "Docs updated"; i.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true})); })()`, nil)
+		u.wait("переименован", `[...document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-text")].some((s) => s.textContent === "Docs updated")`)
+		u.clickJS(row(1) + `[data-cl-act=req]`)
+		u.wait("обязательный", `document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-req").length === 2`)
+		u.clickJS(row(2) + `[data-cl-act=up]`)
+		u.wait("переставлен", `document.querySelector(".yt-cl[data-checklist=cf_dod] .cl-item[data-cl-pos='1'] .cl-text").textContent === "Extra"`)
+		u.clickJS(row(0) + `[data-cl-act=del]`)
+		u.wait("удалён", `document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-item").length === 2`)
+		if got := items(); got != "Extra|Docs updated*" {
+			u.Errorf("итог: %q", got)
+		}
+		if got := u.text(dod + `[data-cl-prog]`); got != "0 / 2" {
+			u.Errorf("прогресс: %q", got)
+		}
+		hist := u.jsStr(`document.querySelector(".yt-activity").textContent`)
+		for _, want := range []string{"+ Tests green", "Docs → Docs updated", "− Tests green", "↕ Extra"} {
+			if !strings.Contains(hist, want) {
+				u.Errorf("в истории нет %q", want)
+			}
+		}
+		// Чужая задача не задета; warn требует обязательный пункт этой задачи.
+		if v := u.get(b.ID).Fields["cf_dod"]; v == nil || len(v.Items) != 0 {
+			u.Errorf("пункты утекли в другую задачу: %+v", v)
 		}
 		u.js(`void TBIssue.patch({status: "done"}, "ok", "status")`, nil)
-		if dlg := u.ackDialog(); !strings.Contains(dlg, "1 item not met") {
-			u.Errorf("warn не потребовал новый пункт: %q", dlg)
+		if dlg := u.ackDialog(); !strings.Contains(dlg, "Docs updated") || strings.Contains(dlg, "Extra") {
+			u.Errorf("диалог warn: %q", dlg)
+		}
+		if dir := os.Getenv("DOSKA155_SHOTS"); dir != "" {
+			os.MkdirAll(dir, 0o755)
+			u.shot(filepath.Join(dir, "issue-edit-light.png"), 1440)
 		}
 	})
 }

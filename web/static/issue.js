@@ -744,16 +744,66 @@
   });
 
   // ---------- чеклисты DoR/DoD ----------
-  // Отметка — тот же PATCH с fields.cf_*.check|uncheck, без if_updated_at: сервер сливает отметки
-  // разных пунктов сам. Свёрнутость блока клиентская: перечитывание #main её не теряет.
+  // Каждая правка — PATCH с fields.cf_*: {add|edit|remove|move|check|uncheck}, без if_updated_at: сервер
+  // сливает правки списка сам. Свёрнутость блока клиентская: перечитывание #main её не теряет.
+  const clSend = (key, ops, refocus) => TB.run(TB.api("PATCH", "/api/tasks/" + taskID(), { fields: { [key]: ops }, author: TB.owner })
+    .then((res) => { resync(); return res; })).then(() => {
+    if (!refocus) return;
+    const f = main.querySelector('[data-checklist="' + key + '"] ' + refocus);
+    if (f) f.focus();
+  });
   main.addEventListener("change", (e) => {
     const box = e.target.closest("input[data-cl-item]");
     if (!box) return;
-    const key = box.closest("[data-checklist]").dataset.checklist;
     const ops = { check: [], uncheck: [] };
     ops[box.checked ? "check" : "uncheck"].push(box.dataset.clItem);
     box.disabled = true;
-    TB.run(TB.api("PATCH", "/api/tasks/" + taskID(), { fields: { [key]: ops }, author: TB.owner }).then((res) => { resync(); return res; }));
+    clSend(box.closest("[data-checklist]").dataset.checklist, ops);
+  });
+  main.addEventListener("submit", (e) => {
+    const f = e.target.closest("form[data-cl-add]");
+    if (!f) return;
+    e.preventDefault();
+    const text = f.elements.text.value.trim();
+    if (!text) return;
+    clSend(f.closest("[data-checklist]").dataset.checklist, { add: [{ text, required: f.elements.required.checked }] }, "[data-cl-add] input[name=text]");
+  });
+  function clEdit(li, key) {
+    const span = li.querySelector(".cl-text");
+    const old = span.textContent;
+    const inp = document.createElement("input");
+    Object.assign(inp, { value: old, maxLength: 200, className: "cl-edit-in" });
+    inp.setAttribute("aria-label", li.querySelector('[data-cl-act="edit"]').getAttribute("aria-label"));
+    li.querySelector("label").replaceWith(inp);
+    inp.focus();
+    inp.select();
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      const text = inp.value.trim();
+      if (save && text && text !== old) clSend(key, { edit: [{ id: li.dataset.clId, text }] });
+      else TB.refresh();
+    };
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
+    });
+    inp.addEventListener("blur", () => finish(true));
+  }
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-cl-act]");
+    if (!b) return;
+    const li = b.closest("li[data-cl-id]");
+    const key = b.closest("[data-checklist]").dataset.checklist;
+    const id = li.dataset.clId, pos = Number(li.dataset.clPos);
+    switch (b.dataset.clAct) {
+      case "edit": return clEdit(li, key);
+      case "del": return clSend(key, { remove: [id] });
+      case "req": return clSend(key, { edit: [{ id, required: b.getAttribute("aria-pressed") !== "true" }] });
+      case "up": return clSend(key, { move: [{ id, to: pos - 1 }] }, '[data-cl-id="' + id + '"] [data-cl-act="up"]');
+      case "down": return clSend(key, { move: [{ id, to: pos + 1 }] }, '[data-cl-id="' + id + '"] [data-cl-act="down"]');
+    }
   });
   TB.hooks.push({
     save() { return [...main.querySelectorAll("details[data-checklist]")].map((d) => [d.dataset.checklist, d.open]); },

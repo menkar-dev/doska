@@ -41,9 +41,10 @@ type dialect interface {
 	// порядок текста иначе берётся из локали базы (en_US игнорирует дефис и регистр), и ответ расходился бы.
 	// Порядок кодовых точек у UTF-8 и побайтового совпадает.
 	byteOrder(expr string) string
-	// tickDone — условие «пункт id списка field отмечен» по tasks.custom. field и id — проверенные
-	// ключи (reChecklistID и ключ поля), их можно вставлять в текст запроса.
-	tickDone(field, id string) string
+	// checklistPending — «в списке field задачи есть неотмеченный обязательный пункт», checklistAny —
+	// «в списке есть пункты». field — ключ поля из fields, его можно вставлять в текст запроса.
+	checklistPending(field string) string
+	checklistAny(field string) string
 }
 
 // Features — маленький явный шов для возможностей, которые у бэкендов разные не фрагментом, а целиком:
@@ -72,8 +73,12 @@ func (sqliteDialect) concatDistinct(expr string) string {
 func (sqliteDialect) pos(sub, str string) string   { return "instr(" + str + ", " + sub + ")" }
 func (sqliteDialect) noProject(p string) any       { return p }
 func (sqliteDialect) byteOrder(expr string) string { return expr }
-func (sqliteDialect) tickDone(field, id string) string {
-	return `json_extract(t.custom, '$.` + field + `."` + id + `".done') = 1`
+func (sqliteDialect) checklistPending(field string) string {
+	return `(json_type(t.custom, '$.` + field + `') = 'array' AND EXISTS (SELECT 1 FROM json_each(t.custom, '$.` + field +
+		`') j WHERE json_extract(j.value, '$.required') = 1 AND COALESCE(json_extract(j.value, '$.done'), 0) != 1))`
+}
+func (sqliteDialect) checklistAny(field string) string {
+	return `(json_type(t.custom, '$.` + field + `') = 'array' AND json_array_length(t.custom, '$.` + field + `') > 0)`
 }
 
 type pgDialect struct{}
@@ -85,8 +90,12 @@ func (pgDialect) concatDistinct(expr string) string {
 }
 func (pgDialect) pos(sub, str string) string   { return "strpos(" + str + ", " + sub + ")" }
 func (pgDialect) byteOrder(expr string) string { return expr + ` COLLATE "C"` }
-func (pgDialect) tickDone(field, id string) string {
-	return `(t.custom -> '` + field + `' -> '` + id + `' ->> 'done') = 'true'`
+func (pgDialect) checklistPending(field string) string {
+	return `(jsonb_typeof(t.custom -> '` + field + `') = 'array' AND EXISTS (SELECT 1 FROM jsonb_array_elements(t.custom -> '` + field +
+		`') j WHERE (j ->> 'required') = 'true' AND COALESCE(j ->> 'done', 'false') <> 'true'))`
+}
+func (pgDialect) checklistAny(field string) string {
+	return `(jsonb_typeof(t.custom -> '` + field + `') = 'array' AND jsonb_array_length(t.custom -> '` + field + `') > 0)`
 }
 func (pgDialect) noProject(p string) any {
 	if p == "" {
