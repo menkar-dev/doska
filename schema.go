@@ -680,6 +680,20 @@ var migrations = []migration{
 	// с флагами и WIP и 35 переходов (standard_workflow.json). Только если процесс №1 всё ещё
 	// нетронутый посев №3; правленый (живая доска) остаётся как есть.
 	{sql: `SELECT 1;`, fn: standardWorkflowSQLite},
+
+	// №27 (DOSKA-153): поля-чеклисты DoR/DoD. tasks.custom — значения полей задачи (JSON), fields —
+	// описания полей; шаблон, переключатель и режим по проектам лежат в fields.config.
+	{sql: `ALTER TABLE tasks ADD COLUMN custom TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(custom));
+	CREATE TABLE fields (
+		key         TEXT PRIMARY KEY,
+		name        TEXT NOT NULL,
+		type        TEXT NOT NULL,
+		config      TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(config)),
+		archived_at TEXT
+	);
+	INSERT INTO fields(key, name, type, config) VALUES
+		('cf_dor', 'Ready', 'checklist', '{"projects":{}}'),
+		('cf_dod', 'Done', 'checklist', '{"projects":{}}');`},
 }
 
 // dropBlockedStatus — данные миграции №25: убрать статус с ключом blocked из

@@ -4,6 +4,7 @@ package main
 // Права те же, что у остального /api: токен.
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,6 +19,8 @@ func (a *app) routesSettings(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects/{key}/unarchive", a.apiProjectUnarchive)
 	mux.HandleFunc("GET /api/projects/{key}/workflow", a.apiProjectWorkflow)
 	mux.HandleFunc("POST /api/projects/{key}/workflow", a.apiProjectSetWorkflow)
+	mux.HandleFunc("GET /api/projects/{key}/checklists", a.apiChecklists)
+	mux.HandleFunc("PUT /api/projects/{key}/checklists", a.apiChecklistsSet)
 
 	mux.HandleFunc("GET /api/workflows", a.apiWorkflows)
 	mux.HandleFunc("POST /api/workflows", a.apiWorkflowCreate)
@@ -309,4 +312,39 @@ func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	es, err := a.store.Audit(r.Context(), n)
 	reply(w, http.StatusOK, map[string]any{"audit": es}, err)
+}
+
+// GET /api/projects/{key}/checklists — настройка DoR/DoD проекта: переключатель, режим, пункты.
+func (a *app) apiChecklists(w http.ResponseWriter, r *http.Request) {
+	v, err := a.store.Checklists(r.Context(), r.PathValue("key"))
+	reply(w, http.StatusOK, v, err)
+}
+
+// PUT /api/projects/{key}/checklists {"cf_dor": {...}, "cf_dod": {...}, "author"} — заменяет
+// перечисленные списки; неупомянутые не трогает.
+func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
+	var raw map[string]json.RawMessage
+	if err := readJSON(r, &raw); err != nil {
+		writeErr(w, err)
+		return
+	}
+	var author string
+	if b, ok := raw["author"]; ok {
+		if err := json.Unmarshal(b, &author); err != nil {
+			writeErr(w, invalid("author: expected a string"))
+			return
+		}
+		delete(raw, "author")
+	}
+	in := map[string]ChecklistCfg{}
+	for k, b := range raw {
+		var c ChecklistCfg
+		if err := strictUnmarshal(b, &c); err != nil {
+			writeErr(w, invalid("%s: %v", k, err))
+			return
+		}
+		in[k] = c
+	}
+	v, err := a.store.SetChecklists(r.Context(), r.PathValue("key"), in, author)
+	reply(w, http.StatusOK, v, err)
 }
