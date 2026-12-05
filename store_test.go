@@ -301,7 +301,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	}
 	setStatus(t, s, y, "cancelled") // отменённый блокер — тоже не блокер
 	log2 := logText(t, s, b)
-	if !strings.Contains(log2, "Unblocked: #2 блокер y is Cancelled") {
+	if !strings.Contains(log2, "Unblocked: #2 блокер y is Won't Do") {
 		t.Fatalf("после последнего блокера журнал:\n%s", log2)
 	}
 	got, _ := s.Get(ctx, b)
@@ -456,5 +456,15 @@ func TestListFiltersAndArchive(t *testing.T) {
 	}
 	if _, err := s.List(ctx, Filter{Sort: "nonsense"}); !errors.Is(err, ErrInvalid) {
 		t.Fatal("неизвестная сортировка должна быть 400")
+	}
+}
+
+// freeStandardWorkflow — фикстура: процесс №1 без переходов («свободный»), как был до DOSKA-144.
+// Тесты, которым переходы не нужны, не должны ходить по графу «Standard»; тесты самого графа
+// открывают доску через openMemSeeded. Правила сервера это не ослабляет — меняются только данные теста.
+func freeStandardWorkflow(t testing.TB, s *Store) {
+	t.Helper()
+	if _, err := s.db.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = 1`); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -285,7 +285,7 @@ func TestSprintsOverRESTAndMCP(t *testing.T) {
 		}
 	}
 	page = string(call(t, srv, "GET", "/?project=infra&sprint=active", nil, 200))
-	if !strings.Contains(page, "sprint-head") || !strings.Contains(page, `data-drop-status="todo"`) || !strings.Contains(page, ">INF-2<") {
+	if !strings.Contains(page, "sprint-head") || !strings.Contains(page, `data-drop-status="ready"`) || !strings.Contains(page, ">INF-2<") {
 		t.Fatal("доска спринта: нет шапки, колонки бэклога или задачи")
 	}
 

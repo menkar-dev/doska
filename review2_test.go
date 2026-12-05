@@ -260,8 +260,8 @@ func TestProjectHopBypassClosed(t *testing.T) {
 	if tk, _ := s.Get(ctx, id); tk.Project != "strict" || tk.Status != "doing" {
 		t.Fatalf("отказ, а задача изменилась: %+v", tk)
 	}
-	// Без статуса — по категории (in_progress), это законно.
-	if tk, err := s.Update(ctx, id, Patch{Project: &infra, Author: "test"}); err != nil || tk.Status != "in_progress" {
+	// Без статуса — по категории; в «Standard» после DOSKA-144 первый активный статус — очередь ready.
+	if tk, err := s.Update(ctx, id, Patch{Project: &infra, Author: "test"}); err != nil || tk.Status != "ready" {
 		t.Fatalf("перенос по категории: %v %+v", err, tk)
 	}
 	// Обратно с явным shipped: из «Делаем» (по категории) в shipped нельзя.
