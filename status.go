@@ -429,7 +429,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		return nil, err
 	}
 	for i, sp := range specs {
-		l := StatusList{Key: sp.key, Title: tr(defaultLng, sp.titleKey), Total: len(picked[i]), Rows: []StatusRow{}}
+		l := StatusList{Key: sp.key, Title: tr(defaultLng, "api."+sp.titleKey), Total: len(picked[i]), Rows: []StatusRow{}}
 		for _, t := range picked[i] {
 			st := at[t.ID]
 			if st == "" {
@@ -626,7 +626,7 @@ func statusGroups(tasks []*Task, of func(*Task) (key, name, color, href string, 
 	for _, key := range order {
 		g := byKey[key]
 		for _, c := range statusCatLabels {
-			g.Cats = append(g.Cats, StatusCat{Key: c.Key, Label: tr(defaultLng, c.I18n), N: counts[key][c.Key]})
+			g.Cats = append(g.Cats, StatusCat{Key: c.Key, Label: tr(defaultLng, "api."+c.I18n), N: counts[key][c.Key]})
 		}
 		switch {
 		case g.SP > 0:

@@ -173,7 +173,7 @@ func TestProjectMoveNeverLeavesBacklogInsideSprintR5S6(t *testing.T) {
 	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "alt", WorkflowID: alt.ID, Author: "test"})))
 	id := d46Task(t, s, "В спринте", "ready", cur)
 	_, err = s.Update(ctx, id, Patch{Project: ptr("alt"), Author: "test"})
-	if err == nil || !strings.Contains(err.Error(), "Backlog inside a sprint") {
+	if err == nil || !strings.Contains(err.Error(), "inside a sprint") {
 		t.Fatalf("перенос в Backlog внутри спринта: %v", err)
 	}
 	if tk, _ := s.Get(ctx, id); tk.Project != "doska" || tk.Status != "ready" || tk.SprintID == nil {

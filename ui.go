@@ -19,19 +19,19 @@ import (
 var webFS embed.FS
 
 var funcs = template.FuncMap{
-	"catLabel":  categoryLabel,
-	"typeLabel": typeLabel,
-	"typeIcon":  typeIcon,
-	"typeColor": typeColor,
-	"bulkPanel": bulkPanelFields,
-	"neg":       func(n int) int { return -n },
-	"sub":       func(a, b int) int { return a - b },
+	"catLabel":   categoryLabel,
+	"typeLabel":  typeLabel,
+	"typeIcon":   typeIcon,
+	"typeColor":  typeColor,
+	"bulkPanel":  bulkPanelFields,
+	"neg":        func(n int) int { return -n },
+	"sub":        func(a, b int) int { return a - b },
 	"shortTitle": shortTitle,
-	"fh":        func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
-	"dur":       fmtHours,
-	"mins":      fmtMinutes,
-	"ago":       ago,
-	"today":     func() string { return time.Now().Format(dateLayout) },
+	"fh":         func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
+	"dur":        fmtHours,
+	"mins":       fmtMinutes,
+	"ago":        ago,
+	"today":      func() string { return time.Now().Format(dateLayout) },
 	"deref64": func(p *float64) float64 {
 		if p == nil {
 			return 0
@@ -44,15 +44,15 @@ var funcs = template.FuncMap{
 		}
 		return *p
 	},
-	"md":      renderMarkdown,
-	"taskURL": taskURL,
+	"md":        renderMarkdown,
+	"taskURL":   taskURL,
 	"shortDate": shortDate,
 	"initials":  initials,
-	"fsize":  humanSize,
-	"f1":     func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) },
-	"relbar": relBarSVG,
-	"hashes": hashList,
-	"join":   strings.Join,
+	"fsize":     humanSize,
+	"f1":        func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) },
+	"relbar":    relBarSVG,
+	"hashes":    hashList,
+	"join":      strings.Join,
 	"pts": func(p *int) string {
 		if p == nil {
 			return ""
@@ -189,7 +189,7 @@ func loadPages(st *Store) (map[string]*pages, error) {
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
 
 func loadPagesLang(st *Store, lang string) (*pages, error) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang)).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs(template.FuncMap{"backlogName": func(int64) string { return "" }}).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +410,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		Releases   []ReleaseProgress
 	}{common: c, Project: proj, Days: days, DayOptions: []int{14, 30, 90, 180}, Unit: unit}
 	for _, k := range flowCats {
-		data.FlowCats = append([]struct{ Key, Label string }{{k, flowLabelLang(c.Lang, k)}}, data.FlowCats...)
+		data.FlowCats = append([]struct{ Key, Label string }{{k, flowLabelUI(c.Lang, c.names(), k)}}, data.FlowCats...)
 	}
 	if proj != nil {
 		data.Title = c.Tr("title.reports") + " · " + proj.Name
@@ -455,7 +455,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, err)
 			return
 		}
-		data.FlowChart = flowSVGLang(c.Lang, flow)
+		data.FlowChart = flowSVGLang(c.Lang, flow, c.names())
 		for _, d := range flow.Days {
 			data.FlowApprox = data.FlowApprox || d.Approx
 		}
@@ -541,7 +541,21 @@ type common struct {
 	Quick        *Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
 	Lang         string     // язык интерфейса (i18n.go)
 	URI          string     // адрес страницы — куда вернуться после смены языка
+	SN           snMap      // имена статусов по ролям в процессе страницы (statusnames.go)
 }
+
+// names — имена статусов страницы; без процесса — запасные из каталога.
+func (c common) language() string { return c.Lang }
+
+func (c common) names() snMap {
+	if c.SN == nil {
+		return fallbackNames(c.Lang)
+	}
+	return c.SN
+}
+
+// forWorkflow переключает имена статусов страницы на процесс w (страница задачи).
+func (c *common) forWorkflow(w *Workflow) { c.SN = namesOfWorkflow(w, c.Lang) }
 
 // sprintPick — данные шаблона "sprint-pick": задача и её спринт «в один щелчок».
 type sprintPick struct {
@@ -561,14 +575,48 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		versions, _ = a.store.Versions(r.Context(), p, true)
 	}
 	sprints, _ := a.store.Sprints(r.Context(), false)
+	var sn snMap // страница задачи берёт имена процесса задачи сама (forWorkflow)
+	if nav != "task" {
+		sn = a.store.namesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))
+	}
 	return common{Nav: nav, TitleKey: title, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: owner, Backup: a.backups.Status(), ShowArchived: show,
-		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
+		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
-func (a *app) render(w http.ResponseWriter, t *template.Template, data any) {
+// pageNames — страница, знающая язык и имена статусов своего процесса (common).
+type pageNames interface {
+	names() snMap
+	language() string
+}
+
+// render исполняет клон набора шаблонов с функциями перевода, замкнутыми на имена статусов страницы:
+// токены раскрываются внутри tr/trk/trh до экранирования, готовый HTML не трогаем.
+func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames) {
+	c, err := t.Clone()
+	if err != nil {
+		log.Printf("шаблон: %v", err)
+		http.Error(w, "template error", http.StatusInternalServerError)
+		return
+	}
+	cache := map[int64]string{}
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(template.FuncMap{
+		// у каждого проекта на странице настроек свой процесс; каждый грузится раз
+		"backlogName": func(wf int64) string {
+			if v, ok := cache[wf]; ok {
+				return v
+			}
+			name := data.names()["backlog"]
+			if flow, err := a.store.Workflow(context.Background(), wf); err == nil {
+				if n := namesOfWorkflow(flow, data.language())["backlog"]; n != "" {
+					name = n
+				}
+			}
+			cache[wf] = name
+			return name
+		}})
 	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "layout", data); err != nil {
+	if err := c.ExecuteTemplate(&buf, "layout", data); err != nil {
 		log.Printf("шаблон: %v", err)
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
@@ -778,17 +826,6 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	// Пустая колонка Backlog на доске спринта — шум: правило «статус ⇔ спринт» не
 	// оставляет в спринте задач бэклога, а ряд колонок и так тесен.
-	// Панель бэклога зовётся как статус категории backlog в процессе, если имя одно.
-	panelTitle := ""
-	for _, c := range cols {
-		if c.Category == "backlog" && c.Label != panelTitle {
-			if panelTitle != "" {
-				panelTitle = ""
-				break
-			}
-			panelTitle = c.Label
-		}
-	}
 	kept := cols[:0]
 	for _, c := range cols {
 		if c.Category == "backlog" && len(c.Cards) == 0 {
@@ -818,7 +855,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	c.Scripts = []string{"/static/board.js"}
 	a.render(w, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName, panelTitle})
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName})
 }
 
 type kv struct {
@@ -942,11 +979,14 @@ func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *TaskDetail) {
-	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil && d.SprintID != nil {
-		_, lerr := sprintMoveStatus(wf, &d.Task, nil)
-		d.Task.NoLeave = lerr != nil && !isClosed(d.Category)
-	}
 	c := a.common(r, "task", "")
+	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil {
+		c.forWorkflow(wf)
+		if d.SprintID != nil {
+			_, lerr := sprintMoveStatus(wf, &d.Task, nil)
+			d.Task.NoLeave = lerr != nil && !isClosed(d.Category)
+		}
+	}
 	c.Title = d.Handle() + " " + d.Title
 	c.Scripts = []string{"/static/issue.js"}
 	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).

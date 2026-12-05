@@ -47,7 +47,7 @@ func dashKey(t *Task) string {
 func dashCounts(n map[string]int) []DashCount {
 	out := make([]DashCount, 0, len(dashCountKeys))
 	for _, k := range dashCountKeys {
-		out = append(out, DashCount{Key: k.Key, Label: tr(defaultLng, k.I18n), N: n[k.Key]})
+		out = append(out, DashCount{Key: k.Key, Label: tr(defaultLng, "api."+k.I18n), N: n[k.Key]})
 	}
 	return out
 }

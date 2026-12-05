@@ -1672,7 +1672,8 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 				return invalid("%s is in the active sprint «%s»: finished work stays in its sprint", cur.Handle(), cur.SprintName)
 			}
 			if next.SprintID != nil && tc == "backlog" && !isClosed(cur.Category) {
-				return invalid("%s would be in Backlog inside a sprint: pick a status outside Backlog or leave the sprint empty", cur.Handle())
+				lb := nextWF.Status(target).Label
+				return invalid("%s would be in %s inside a sprint: pick a status outside %s or leave the sprint empty", cur.Handle(), lb, lb)
 			}
 		}
 		if !nextWF.CanMove(cur.Status, target) {
@@ -1695,7 +1696,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		// Как и в одном процессе: Backlog-задача не живёт в спринте — карточка не
 		// должна оказаться в Backlog внутри спринта после переезда.
 		if next.SprintID != nil && ts.Category == "backlog" && !isClosed(cur.Category) {
-			return invalid("%s would be in Backlog inside a sprint: pick a status outside Backlog for the new process or take it out of the sprint first", cur.Handle())
+			return invalid("%s would be in %s inside a sprint: pick a status outside %s for the new process or take it out of the sprint first", cur.Handle(), ts.Label, ts.Label)
 		}
 		if target != mapped && !nextWF.CanMove(mapped, target) {
 			return invalid("moving to a project with workflow \"%s\": the issue would land in \"%s\", and \"%s\" is not allowed from there; allowed: %s",
