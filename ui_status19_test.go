@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// DOSKA-19: экран статуса — счётчики, матрица со ссылкой в поиск, списки, фильтры.
+// экран статуса — счётчики, матрица со ссылкой в поиск, списки, фильтры.
 func TestBrowserStatusScreenDOSKA19(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Статус", laneStatuses, nil)

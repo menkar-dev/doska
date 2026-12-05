@@ -1,8 +1,8 @@
 package main
 
-// Чеклисты DoR/DoD: два поля типа checklist в таблице fields. Проект только включает список и задаёт
-// режим (fields.config по проектам); пункты пишутся в каждой задаче свои — tasks.custom[поле] = [пункты].
-// Проверки переходов по режиму списка — в rules.go.
+// Чеклисты DoR/DoD: два поля типа checklist в таблице fields. Проект только
+// включает список и задаёт режим (fields.config по проектам); пункты пишутся в
+// каждой задаче свои — tasks.custom[поле] = [пункты].
 
 import (
 	"context"
@@ -515,8 +515,8 @@ func dropChecklistProject(tx *sql.Tx, project string) error {
 	return nil
 }
 
-// DropChecklistTemplates убирает из настроек проектов шаблоны пунктов прежней модели (они лежали
-// там до 05.12, в том числе посев TRACKER). Повторный вызов ничего не меняет.
+// DropChecklistTemplates убирает из настроек проектов шаблоны пунктов прежней
+// модели (они лежали там раньше, в том числе посев TRACKER).
 func (s *Store) DropChecklistTemplates(ctx context.Context) error {
 	return s.write(ctx, func(tx *sql.Tx) error {
 		fs, err := loadChecklistFields(tx)

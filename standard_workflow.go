@@ -1,6 +1,6 @@
 package main
 
-// «Standard» по умолчанию (DOSKA-144): форма живой доски из standard_workflow.json, общая для SQLite №26 и
+// «Standard» по умолчанию: форма живой доски из standard_workflow.json, общая для SQLite №26 и
 // шага №4 Postgres; достраивает посев только если процесс №1 не правили.
 
 import (
@@ -86,8 +86,8 @@ func stdFingerprint(s stdStatus) string {
 	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d|%d", s.Key, s.Label, s.Color, s.Category, s.WIP, s.Pos, wo, q)
 }
 
-// standardWorkflowUntouched — процесс №1 это ровно начальный посев: имя, поля статусов, ноль переходов.
-// Любая правка (и отсутствие процесса №1) — «не нетронутый».
+// standardWorkflowUntouched — процесс №1 это ровно начальный посев: имя, поля
+// статусов, ноль переходов.
 func standardWorkflowUntouched(tx stdTx, w stdWorkflow) (bool, error) {
 	names, err := tx.column(`SELECT name FROM workflows WHERE id = 1`)
 	if err != nil || len(names) != 1 || names[0] != w.Name {
@@ -112,9 +112,9 @@ func standardWorkflowUntouched(tx stdTx, w stdWorkflow) (bool, error) {
 	return strings.Join(got, "\n") == strings.Join(want, "\n"), nil
 }
 
-// applyStandardWorkflow приводит нетронутый «Standard» (workflow №1) к целевой форме. Идемпотентна:
-// после неё отпечаток уже не совпадает с посевом, повторный прогон ничего не делает. Задачи не
-// трогаются — каждый старый ключ статуса есть и в новой форме. В журнал настроек пишется запись.
+// applyStandardWorkflow приводит нетронутый «Standard» (workflow №1) к целевой
+// форме. Идемпотентна: после неё отпечаток уже не совпадает с посевом, повторный
+// прогон ничего не делает.
 func applyStandardWorkflow(tx stdTx, d stdDialect) error {
 	w, err := loadStandardWorkflow()
 	if err != nil {

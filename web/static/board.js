@@ -1,8 +1,6 @@
-// Экран доски (DOSKA-62…65): дорожки, размер карточек, свёрнутые колонки,
-// панель бэклога и панель выбора. Свой код поверх app.js: тот же api(), тот же
-// refresh() и тот же тост. Серверная разметка — источник правды: всё, что
-// держит клиент (размер, свёрнутое, видимость панели), лежит в localStorage и
-// заново накладывается после каждой подмены #main (хук refresh).
+// Экран доски: дорожки, размер карточек, свёрнутые колонки, панель бэклога и панель выбора. Свой код
+// поверх app.js. Разметка сервера — источник правды: выбор клиента (размер, свёрнутое, панель) лежит
+// в localStorage и накладывается заново после каждой подмены #main (хук refresh).
 (function () {
   "use strict";
   const T = window.t; // сообщения каталога (i18n.js)
@@ -18,10 +16,7 @@
   const board = () => main.querySelector(".board");
   const params = () => new URLSearchParams(location.search);
 
-  // ---------- дорожки и размер: параметр адреса, иначе кука ----------
-  // Сервер читает tb_lanes / tb_size и рисует доску сразу как надо (review r6, S3):
-  // клиентского редиректа и мигания None-раскладки больше нет. Выбор, сохранённый
-  // старой версией в localStorage, один раз переезжает в куку.
+  // Выбор, сохранённый старой версией в localStorage, один раз переезжает в куку.
   const setCookie = (name, v) => { document.cookie = "tb_" + name + "=" + encodeURIComponent(v) + "; path=/; max-age=31536000; SameSite=Lax"; };
   const hasCookie = (name) => document.cookie.split("; ").some((c) => c.startsWith("tb_" + name + "="));
   for (const k of ["lanes", "size"]) if (!hasCookie(k)) { const v = LS.get(k, ""); if (v) setCookie(k, v); }
@@ -30,7 +25,6 @@
     if (a) { LS.set("lanes", a.dataset.lanes); setCookie("lanes", a.dataset.lanes); }
   });
 
-  // ---------- наложение выбора клиента на свежую разметку ----------
   function setSize(size, remember) {
     const b = board();
     if (!b) return;
@@ -105,7 +99,6 @@
     },
   });
 
-  // ---------- переключатели ----------
   function toggleIn(key, v) {
     const s = new Set(list(key));
     if (s.has(v)) s.delete(v); else s.add(v);
@@ -118,7 +111,7 @@
     if (col) {
       toggleIn("cols", col.dataset.collapse);
       applyCols();
-      // Нажатая кнопка скрылась (display: none) — фокус на парную, иначе он падает на body (review r6, S4).
+      // Нажатая кнопка скрылась (display: none) — фокус на парную, иначе он падает на body.
       const h = col.closest(".colh");
       const next = h && h.querySelector(col.classList.contains("cc") ? ".vt" : ".cc");
       if (next) next.focus();
@@ -145,7 +138,6 @@
     f.querySelector("input[name=title]").focus();
   }
 
-  // ---------- выбор карточек и панель действий ----------
   const picked = () => [...main.querySelectorAll(".board input.pick:checked")];
   function syncBar() {
     const bar = main.querySelector("[data-board-bar]");
@@ -198,7 +190,6 @@
     }
   });
 
-  // ---------- панель бэклога: строка → колонка ----------
   // Строка на колонку кладёт задачу в спринт доски (Backlog → To Do одним
   // шагом, правило сервера), а если колонка не To Do — переводит дальше
   // обычным переходом. Отказ сервера показывается как есть.

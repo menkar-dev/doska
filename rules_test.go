@@ -19,8 +19,8 @@ var ruleItems = []struct {
 	{"docs", "Docs updated", false},
 }
 
-// seedRuleItems пишет ruleItems в оба списка задачи прямо в tasks.custom (id = короткое имя), отмечая tick.
-// Мимо API: так пункты есть и у задач, созданных до включения списка в проекте.
+// seedRuleItems пишет ruleItems в оба списка задачи прямо в tasks.custom (id =
+// короткое имя), отмечая tick.
 func seedRuleItems(t *testing.T, st *Store, id int64, tick map[string][]string) {
 	t.Helper()
 	custom := map[string][]ChecklistItemState{}

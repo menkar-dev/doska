@@ -8,9 +8,7 @@ import (
 	"testing"
 )
 
-// DOSKA-62: дорожки по эпику и исполнителю. Режим — в адресе и localStorage,
-// «Uncategorized cards» внизу, дорожка сворачивается, «+ Add card» создаёт
-// задачу с родителем-эпиком.
+// дорожки по эпику и исполнителю.
 func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Дорожки", laneStatuses, nil)

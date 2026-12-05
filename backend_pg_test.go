@@ -2,11 +2,8 @@
 
 package main
 
-// Бэкенд тестов — Postgres (go test -tags pg; scripts/pg-test.sh поднимает контейнер и задаёт
-// PG_TEST_URL — суперпользователь, нужен CREATE DATABASE). Каждый тест получает свою базу: копию
-// шаблона с применёнными миграциями (CREATE DATABASE ... TEMPLATE — десятки миллисекунд против
-// секунды на накатку схемы), так что тесты не мешают друг другу. Шаблон создаётся один раз на
-// процесс и удаляется в TestMain.
+// Бэкенд тестов — Postgres (go test -tags pg; scripts/pg-test.sh поднимает
+// контейнер и задаёт PG_TEST_URL — суперпользователь, нужен CREATE DATABASE).
 
 import (
 	"context"
@@ -126,19 +123,19 @@ func skipPG(t testing.TB, reason string) {
 	t.Skip("только SQLite: " + reason)
 }
 
-// openFile на Postgres: файла нет — доска открывается в свежей базе, путь и каталог снимков
-// игнорируются. Тесты, которым нужен сам файл SQLite (перезапуск на том же пути, старая схема,
-// VACUUM INTO), помечены skipPG.
+// openFile на Postgres: файла нет — доска открывается в свежей базе, путь и каталог
+// снимков игнорируются.
 func openFile(t testing.TB, _ string, archiveAfter time.Duration, _ ...string) (*Store, error) {
 	t.Helper()
 	return openMem(t, archiveAfter)
 }
 
-// pgURLs — адрес базы каждой открытой доски: шагу DOSKA-144 нужен путь миграции, а не голый SQL.
+// pgURLs — адрес базы каждой открытой доски: шагу нужен путь миграции, а не голый SQL.
 var pgURLs sync.Map
 
-// applyStandardStep прогоняет шаг №4 миграций Postgres (DOSKA-144) на открытой базе: версия схемы
-// отматывается на шаг назад, и migratePG накатывает его заново — как на живой базе.
+// applyStandardStep прогоняет шаг №4 миграций Postgres на открытой базе: версия
+// схемы отматывается на шаг назад, и migratePG накатывает его заново — как на живой
+// базе.
 func applyStandardStep(t testing.TB, s *Store) {
 	t.Helper()
 	u, ok := pgURLs.Load(s)

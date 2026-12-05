@@ -7,9 +7,7 @@ import (
 	"testing"
 )
 
-// DOSKA-31: спринт общий. Доска без параметра sprint открывается на идущем
-// спринте; sprint= пустой — вся доска; несуществующий спринт и active без
-// идущего снимаются с пояснением.
+// спринт общий.
 func TestBoardSharedSprintFilter(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -56,7 +54,7 @@ func TestBoardSharedSprintFilter(t *testing.T) {
 	}
 }
 
-// BOARD-29: длинное имя при «в новый спринт», объём закрытого, даты идущего.
+// длинное имя при «в новый спринт», объём закрытого, даты идущего.
 func TestSprintReviewFixes(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -94,7 +92,7 @@ func TestSprintReviewFixes(t *testing.T) {
 	}
 }
 
-// BOARD-33: имя спринта правится из заголовка; BOARD-32: приоритет — в шапке задачи.
+// имя спринта правится из заголовка; приоритет — в шапке задачи.
 func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -116,7 +114,7 @@ func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	tk, err := st.Get(ctx, id)
 	must(t, err)
 	_, page = do(t, "GET", srv.URL+tk.URL(), "", withCk(ck))
-	// С DOSKA-54 приоритет — поле панели справа: значение и выбор на месте.
+	// Приоритет — поле панели справа: значение и выбор на месте.
 	head := page[strings.Index(page, `data-field="priority"`):]
 	head = head[:strings.Index(head, `data-field="assignee"`)]
 	if !strings.Contains(head, `<span class="prio p1">P1</span> High`) || !strings.Contains(head, `data-value="P1" data-label="P1" aria-selected="true"`) {

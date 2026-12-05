@@ -1,17 +1,8 @@
 package main
 
-// Процессы (workflow), проекты и метки.
-//
-// Процесс — упорядоченный набор статусов и, по желанию, список разрешённых
-// переходов «из → в» (пустой — переходы свободны). У статуса есть ключ
-// (неизменный: переименование меняет только подпись, карточки не двигаются),
-// подпись, цвет, WIP-лимит и категория — backlog / active / waiting / done /
-// cancelled. Вся логика доски идёт по категории, а не по ключу: бэклог —
-// категория backlog, доска — всё остальное, блокер снят — done или cancelled,
-// архив и done_at — done или cancelled, новая задача — в первый backlog-статус.
-//
-// Проект — ключ, имя, цвет, процесс и отметка архива. Задача без проекта
-// живёт по процессу по умолчанию («Стандартный»).
+// Процессы (workflow), проекты и метки. Статус имеет неизменный ключ и категорию
+// (backlog / active / waiting / done / cancelled); вся логика доски идёт по
+// категории, а не по ключу. Задача без проекта живёт по процессу по умолчанию.
 
 import (
 	"context"
@@ -27,11 +18,8 @@ import (
 // category — категория статусов: ключ, подпись и цвет колонки общей доски.
 type category struct{ Key, Label, Color string }
 
-// Категории статусов. Порядок — порядок колонок общей доски.
-// Подписи — из каталога (cat.<ключ>) на языке по умолчанию; второго списка в коде нет.
-// Цвет — колонки общей доски, где колонки — категории (все проекты): у категории
-// своего цвета в процессе нет, а без него колонка серая. Активная — цветом «В работе»,
-// остальные — как их статусы в «Стандартном».
+// Категории статусов. Порядок — порядок колонок общей доски. Подписи — из каталога
+// (cat.<ключ>) на языке по умолчанию; второго списка в коде нет.
 var categories = func() []category {
 	rows := [][2]string{
 		{"backlog", "#868e96"}, {"active", "#3b5bdb"}, {"waiting", "#b54708"},
@@ -95,10 +83,8 @@ type WStatus struct {
 	// WaitsOwner — задача в этом статусе ждёт владельца (дашборд «ждут меня»).
 	// Только у статусов категории waiting.
 	WaitsOwner bool `json:"waits_owner,omitempty"`
-	// Queue — очередь: задача взята в работу (спринт), но её ещё никто не
-	// начал (To Do). Только у статусов категории active. Категория
-	// у такого статуса — active (он стоит колонкой доски), но «в работе» он не
-	// считается: дашборд и cumulative flow показывают его отдельно.
+	// Queue — очередь: задача взята в работу (спринт), но её ещё никто не начал (To
+	// Do). Только у статусов категории active.
 	Queue bool `json:"queue,omitempty"`
 }
 
@@ -175,7 +161,7 @@ func (w *Workflow) FirstOf(cat string) *WStatus {
 }
 
 // InitialStatus — статус, в который встаёт новая задача: первый статус
-// категории backlog (F4). Шов под initial_status правил процесса (DOSKA-108).
+// категории backlog. Шов под initial_status правил процесса.
 func (w *Workflow) InitialStatus() *WStatus { return w.FirstOf("backlog") }
 
 // InitialStatuses — все статусы, в которых задачу можно создать (категория
@@ -190,11 +176,8 @@ func (w *Workflow) InitialStatuses() []WStatus {
 	return out
 }
 
-// SprintEnterStatus — статус, в который встаёт задача из бэклога, получив
-// спринт (F3): первый active со Queue (To Do), куда процесс пускает из from.
-// Только очередь: работу правило не начинает. "" — такого статуса нет,
-// статус остаётся как есть.
-// Годится ли from (задача в бэклоге) — проверяет вызывающий.
+// SprintEnterStatus — статус, в который встаёт задача из бэклога, получив спринт: первый active
+// с Queue, куда процесс пускает из from. "" — такого нет, статус не меняется.
 func (w *Workflow) SprintEnterStatus(from string) string {
 	for _, st := range w.Statuses {
 		if st.Category == "active" && st.Queue && w.CanMove(from, st.Key) {
@@ -204,11 +187,8 @@ func (w *Workflow) SprintEnterStatus(from string) string {
 	return ""
 }
 
-// SprintLeaveStatus — статус, в который уходит задача при снятии со спринта
-// (F3): первый backlog, куда процесс пускает из from. Если прямого пути нет,
-// hint — статус, из которого путь в бэклог есть («move it to X first»;
-// сначала категории active, затем waiting); и ключ, и hint пусты — пути нет совсем.
-// Годится ли from (задача не в бэклоге) — проверяет вызывающий.
+// SprintLeaveStatus — статус, в который уходит задача при снятии со спринта:
+// первый backlog, куда процесс пускает из from.
 func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {
 	for _, st := range w.Statuses {
 		if st.Category == "backlog" && w.CanMove(from, st.Key) {
@@ -393,8 +373,6 @@ func workflowOf(q querier, project string) (*Workflow, error) {
 func notFound(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrNotFound, fmt.Sprintf(format, a...))
 }
-
-// ---------- проекты ----------
 
 type Project struct {
 	Key        string `json:"key"`
@@ -872,8 +850,6 @@ func projectMissing(q querier, key string) error {
 	return invalid("project %q does not exist; existing: %s (list_projects; create one in \"Projects and workflows\" or via POST /api/projects)", key, strings.Join(keys, ", "))
 }
 
-// ---------- процессы: правка и миграция карточек ----------
-
 // WorkflowInput — процесс целиком, как его присылает редактор.
 type WorkflowInput struct {
 	Name        string            `json:"name"`
@@ -976,9 +952,8 @@ func validateWorkflow(in *WorkflowInput) error {
 	return nil
 }
 
-// statusCounts — сколько карточек в каждом статусе у задач, живущих по процессу wid.
-// statusCounts — карточек в каждом статусе процесса: archived=false — в живых
-// проектах, true — в архивных.
+// statusCounts — карточек в каждом статусе процесса wid: archived=false — в живых проектах,
+// true — в архивных.
 func statusCounts(q querier, wid int64, archived bool) (map[string]int, error) {
 	rows, err := q.Query(`SELECT t.status, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
 		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY t.status`, wid, archived)
@@ -1089,10 +1064,8 @@ func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string,
 	return moved, nil
 }
 
-// archivedReopen — правка процесса не должна переоткрыть задачи проектов в
-// архиве. Они только для чтения и не переезжают (applyMoves их пропускает),
-// а категория их статуса сменилась бы прямо под ними: сделанная задача стала
-// бы открытой внутри закрытого спринта. Отказ называет задачи.
+// archivedReopen — правка процесса не должна переоткрыть задачи архивных проектов: они только для
+// чтения, а сделанная задача стала бы открытой внутри закрытого спринта.
 func archivedReopen(tx *sql.Tx, cur, next *Workflow) error {
 	var args []any
 	var ph, names []string
@@ -1292,10 +1265,8 @@ func diffWorkflow(cur *Workflow, in *WorkflowInput) []string {
 	return ch
 }
 
-// SaveWorkflow — правка процесса целиком. Удаляемые статусы с карточками
-// требуют mapping (куда их): в предпросмотре (dry_run) предлагается
-// соответствие по категории, применение без явного mapping отказывает.
-// Применение — после резервной копии, одной транзакцией.
+// SaveWorkflow — правка процесса целиком. Применение — после резервной копии, одной
+// транзакцией.
 func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*Plan, error) {
 	if err := validateWorkflow(&in); err != nil {
 		return nil, err
@@ -1468,9 +1439,8 @@ type ProjectWorkflowInput struct {
 	Author     string            `json:"author"`
 }
 
-// SetProjectWorkflow переводит проект на другой процесс. Карточки статусов,
-// которых в новом процессе нет, требуют mapping; по умолчанию — тот же ключ
-// или та же категория. Применение — после резервной копии, одной транзакцией.
+// SetProjectWorkflow переводит проект на другой процесс. Применение — после
+// резервной копии, одной транзакцией.
 func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWorkflowInput) (*Plan, error) {
 	in.Author = authorOr(in.Author)
 	plan, ws, err := s.planProject(s.db, key, &in)
@@ -1627,8 +1597,6 @@ func (s *Store) Audit(ctx context.Context, limit int) ([]AuditEntry, error) {
 	}
 	return out, rows.Err()
 }
-
-// ---------- метки ----------
 
 type Label struct {
 	Key         string `json:"key"`
@@ -2028,11 +1996,7 @@ func (s *Store) AllStatuses(ctx context.Context) ([]StatusInfo, error) {
 	return out, nil
 }
 
-// Роли статусов процесса (DOSKA-138). Экран статуса, дашборд и инструкции MCP
-// говорят «в работе», «на ревью», «ждёт владельца», «ждёт устройство», а не
-// ключами статусов: ключ — данные процесса, а роль выводится из категории и
-// флагов. Здесь же единственное место, где движок знает ключ «ревью»:
-// DOSKA-103/104 заменят его флагом статуса в данных процесса.
+// Роли статусов процесса.
 const (
 	roleProgress    = "progress"     // active, не очередь, не ревью
 	roleQueue       = "queue"        // active с флагом очереди
@@ -2042,11 +2006,11 @@ const (
 )
 
 // reviewStatusKey — ключ статуса «на ревью»; подпись («Ревью», «CR») ничего не решает.
-// Читает его только statusRole.
+// Единственное место, где движок знает ключ «ревью»; читает его только statusRole.
 const reviewStatusKey = "review"
 
 // statusRole — роль статуса по ключу, категории и флагам; "" — у статуса нет роли
-// (backlog, done, cancelled). Ревью сильнее очереди: так «на ревью» считалось всегда.
+// (backlog, done, cancelled). Ревью сильнее очереди.
 func statusRole(key, category string, queue, waitsOwner bool) string {
 	switch category {
 	case "active":
@@ -2080,8 +2044,7 @@ func (w *Workflow) Roles() StatusRoles {
 	return r
 }
 
-// Keys — ключи роли. У роли «ревью» без статусов в процессе остаётся ключ движка:
-// ссылка списка «На ревью» на экране статуса вела туда и раньше, на пустую выдачу.
+// Keys — ключи роли. У роли «ревью» без статусов остаётся ключ движка.
 func (r StatusRoles) Keys(role string) []string {
 	if ks := r[role]; len(ks) > 0 || role != roleReview {
 		return ks

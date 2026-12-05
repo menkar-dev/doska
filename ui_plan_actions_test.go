@@ -2,7 +2,7 @@
 
 package main
 
-// UI-тесты действий на экране планирования (DOSKA-50, 51, 52).
+// UI-тесты действий на экране планирования.
 
 import (
 	"strings"
@@ -18,7 +18,7 @@ func (u *U) shiftClick(sel string) {
 	u.js(`document.querySelector(`+jsq(sel)+`).dispatchEvent(new MouseEvent("click", {bubbles: true, shiftKey: true}))`, nil)
 }
 
-// DOSKA-50 plan_add_one_click: «→ Sprint 4» — задача уходит в спринт и становится To Do;
+// plan_add_one_click: «→ Sprint 4» — задача уходит в спринт и становится To Do;
 // фокус возвращается на соседнюю строку.
 func TestBrowserPlanAddOneClickDOSKA50(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -35,7 +35,7 @@ func TestBrowserPlanAddOneClickDOSKA50(t *testing.T) {
 	})
 }
 
-// DOSKA-50 plan_remove_to_backlog: «↩ Backlog» у To Do возвращает задачу в Backlog.
+// plan_remove_to_backlog: «↩ Backlog» у To Do возвращает задачу в Backlog.
 func TestBrowserPlanRemoveToBacklogDOSKA50(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
@@ -49,8 +49,9 @@ func TestBrowserPlanRemoveToBacklogDOSKA50(t *testing.T) {
 	})
 }
 
-// DOSKA-50 plan_remove_started_refused: начатая и сделанная не уходят — кнопка отключена
-// с подсказкой, API отвечает 400; устаревшая страница показывает отказ сервера по задаче.
+// plan_remove_started_refused: начатая и сделанная не уходят — кнопка отключена с
+// подсказкой, API отвечает 400; устаревшая страница показывает отказ сервера по
+// задаче.
 func TestBrowserPlanRemoveStartedRefusedDOSKA50(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
@@ -76,8 +77,9 @@ func TestBrowserPlanRemoveStartedRefusedDOSKA50(t *testing.T) {
 	})
 }
 
-// DOSKA-50 plan_multiselect: галка, Shift-диапазон, x; панель с суммой SP, штриховка «+N» и
-// предупреждение по пробному прогону; выбор на одной стороне; «Add to Sprint 4» одной транзакцией.
+// plan_multiselect: галка, Shift-диапазон, x; панель с суммой SP, штриховка «+N» и
+// предупреждение по пробному прогону; выбор на одной стороне; «Add to Sprint 4»
+// одной транзакцией.
 func TestBrowserPlanMultiselectDOSKA50(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
@@ -118,8 +120,9 @@ func TestBrowserPlanMultiselectDOSKA50(t *testing.T) {
 	})
 }
 
-// DOSKA-50 plan_picker: «▾» открывает выбор спринта по имени (Active и Planned, без закрытых),
-// Enter добавляет в выбранный; Shift+A на строке делает то же с клавиатуры.
+// plan_picker: «▾» открывает выбор спринта по имени (Active и Planned, без
+// закрытых), Enter добавляет в выбранный; Shift+A на строке делает то же с
+// клавиатуры.
 func TestBrowserPlanPickerDOSKA50(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
@@ -149,8 +152,9 @@ func TestBrowserPlanPickerDOSKA50(t *testing.T) {
 	})
 }
 
-// DOSKA-52 plan_undo: после действия в тосте role=status кнопка Undo и Ctrl+Z; возвращает тот же спринт
-// и прежний статус; если задачу за это время тронули — 409 показан, ничего не откатано.
+// plan_undo: после действия в тосте role=status кнопка Undo и Ctrl+Z; возвращает
+// тот же спринт и прежний статус; если задачу за это время тронули — 409 показан,
+// ничего не откатано.
 func TestBrowserPlanUndoDOSKA52(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
@@ -203,7 +207,7 @@ func TestBrowserPlanUndoDOSKA52(t *testing.T) {
 	})
 }
 
-// DOSKA-52, ревью r5 S7: отмена группы — одним вызовом, всё или ничего. Тронули одну из двух
+// отмена группы — одним вызовом, всё или ничего. Тронули одну из двух
 // задач — 409, не откатана ни одна, страница перечитана и показывает правду.
 func TestBrowserPlanUndoGroupAtomicR5S7(t *testing.T) {
 	uiTest(t, func(u *U) {

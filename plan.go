@@ -1,9 +1,7 @@
 package main
 
-// Экран планирования спринта (DOSKA-43, ux-spec §1.2): бэклог слева, выбранный
-// спринт справа. Страница только показывает то, что решил сервер: правила
-// «спринт ⇔ статус» живут в sprintMoveStatus, а действия идут через
-// POST /api/sprints/{id}/plan.
+// Экран планирования спринта. Страница только показывает решённое сервером: правила
+// «спринт ⇔ статус» живут в sprintMoveStatus.
 
 import (
 	"math"
@@ -153,7 +151,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	a.render(w, a.pg(r).plan, data)
 }
 
-// shortDate — «Dec 1» для шапки спринта (интерфейс английский, DOSKA-37).
+// shortDate — «Dec 1» для шапки спринта (интерфейс английский).
 func shortDate(d string) string {
 	t, err := time.Parse(dateLayout, d)
 	if err != nil {

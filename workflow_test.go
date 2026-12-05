@@ -108,7 +108,6 @@ func TestTransitionsOnEveryPath(t *testing.T) {
 	}
 	call(t, srv, "PATCH", path, map[string]any{"status": "doing", "author": "test"}, 200)
 
-	// MCP: doing → review можно, review → new — нет.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task",
 		"arguments": map[string]any{"id": id, "status": "review", "author": "claude-test"}}))
 	if isErr {
@@ -215,7 +214,6 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Applied || plan.Moves[0].Count != 1 {
 		t.Fatalf("dry_run: %v %+v", err, plan)
 	}
-	// Слияние review → doing.
 	in.DryRun = false
 	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || !plan.Applied || plan.Moved != 1 {
 		t.Fatalf("слияние: %v %+v", err, plan)
@@ -593,7 +591,7 @@ func TestUIOffersOnlyAllowed(t *testing.T) {
 	id := mk(t, s, "строгая", inStrict)
 	setStatus(t, s, id, "doing")
 	page := string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
-	// Выбор статуса в панели полей (DOSKA-54): пункты лежат в строке поля State.
+	// Выбор статуса в панели полей: пункты лежат в строке поля State.
 	page = page[strings.Index(page, `data-field="status"`):]
 	page = page[:strings.Index(page, `data-field="priority"`)]
 	if !strings.Contains(page, `data-value="review"`) || strings.Contains(page, `data-value="shipped"`) ||
@@ -605,7 +603,7 @@ func TestUIOffersOnlyAllowed(t *testing.T) {
 		t.Fatal("доска проекта: нет колонок процесса или разрешённых целей")
 	}
 	all := string(call(t, srv, "GET", "/", nil, 200))
-	// DOSKA-31: общая доска — колонки по статусам (процессы делят ключи), цвет у каждой.
+	// общая доска — колонки по статусам (процессы делят ключи), цвет у каждой.
 	if !strings.Contains(all, `data-drop-status="doing"`) || !strings.Contains(all, `data-drop-status="shipped"`) || strings.Contains(all, `data-drop-cat=`) {
 		t.Fatal("общая доска: нет колонок по статусам")
 	}

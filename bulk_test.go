@@ -132,7 +132,6 @@ func TestBulkOverRESTMCPAndUI(t *testing.T) {
 		t.Fatalf("REST отказ: %s", out)
 	}
 	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{"NOPE-1"}, "priority": "P1", "author": "владелец"}, 404)
-	// Старая форма — только статус — работает как раньше.
 	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{id["web"]}, "category": "active", "author": "владелец"}, 200)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "bulk_update", "arguments": map[string]any{

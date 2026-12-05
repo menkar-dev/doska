@@ -51,7 +51,6 @@
   };
   const changed = (inp) => inp.value !== inp.defaultValue;
 
-  // ---------- план переезда карточек ----------
   // renderPlan рисует изменения и переезды; у каждого переезда — выбор, куда.
   function renderPlan(box, plan, onApply, applyText) {
     box.innerHTML = "";
@@ -82,7 +81,6 @@
     box.append(btn);
   }
 
-  // ---------- проекты ----------
   root.addEventListener("change", (e) => {
     const sel = e.target.closest("tr[data-project] select[name=workflow]");
     if (!sel) return;
@@ -139,7 +137,6 @@
     }
   }
 
-  // ---------- метки ----------
   async function labelAction(act, tr) {
     const key = tr.dataset.label;
     const url = "/api/labels/" + encodeURIComponent(key);
@@ -167,7 +164,6 @@
     }
   }
 
-  // ---------- редактор процесса ----------
   const ed = root.querySelector(".wf-editor");
   let wf = null; // { statuses: [...], transitions: Set("from>to") }
   let counts = {};
@@ -316,7 +312,6 @@
     });
   }
 
-  // ---------- доска проекта: показывать ли панель Backlog ----------
   for (const box of root.querySelectorAll("input[data-board-backlog]")) {
     const url = "/api/projects/" + encodeURIComponent(box.dataset.boardBacklog) + "/board";
     api("GET", url).then((v) => { box.checked = !!v.show_backlog; }).catch(fail);
@@ -326,7 +321,6 @@
     });
   }
 
-  // ---------- DoR / DoD проекта ----------
   // Проект только включает список и задаёт режим; пункты пишутся в задачах.
   const clBox = root.querySelector("[data-cl-editors]");
   const clSel = root.querySelector("[data-cl-project]");
@@ -384,7 +378,6 @@
     });
   }
 
-  // ---------- кнопки строк и формы создания ----------
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-act]");
     if (!b || b.closest(".wf-editor")) return;

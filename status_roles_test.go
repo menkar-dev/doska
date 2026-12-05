@@ -12,7 +12,7 @@ import (
 
 func roleWF(sts ...WStatus) *Workflow { return &Workflow{Statuses: sts} }
 
-// DOSKA-138: роли статусов из категории и флагов — на трёх процессах, без базы.
+// роли статусов из категории и флагов — на трёх процессах, без базы.
 func TestWorkflowRoles(t *testing.T) {
 	std := roleWF(
 		WStatus{Key: "todo", Category: "backlog"},
@@ -71,7 +71,7 @@ func TestWorkflowRoles(t *testing.T) {
 	}
 }
 
-// DOSKA-138: ключ «ревью» читает только помощник ролей — остальной код не сравнивает ключи статусов.
+// ключ «ревью» читает только помощник ролей — остальной код не сравнивает ключи статусов.
 func TestReviewKeyOnlyInRoleHelper(t *testing.T) {
 	cmp := regexp.MustCompile(`[!=]=\s*"review"|"review"\s*[!=]=|case\s+"review"|[!=]=\s*roleReview|roleReview\s*[!=]=`)
 	files, _ := filepath.Glob("*.go")
@@ -104,8 +104,8 @@ func TestReviewKeyOnlyInRoleHelper(t *testing.T) {
 	}
 }
 
-// DOSKA-138 (ревью): ключ в двух процессах — active в первом, waiting + waits_owner во втором.
-// Задача второго, как на master, в «device», и число совпадает с выдачей своей ссылки.
+// Ключ в двух процессах — active в первом, waiting + waits_owner во втором. Задача второго — в
+// «device», и число совпадает с выдачей своей ссылки.
 func TestStatusSharedKeyAcrossWorkflows(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -143,7 +143,7 @@ func TestStatusSharedKeyAcrossWorkflows(t *testing.T) {
 	}
 }
 
-// DOSKA-138: инструкция MCP берёт ключи из процесса по умолчанию.
+// инструкция MCP берёт ключи из процесса по умолчанию.
 func TestMCPInstructionsFromRoles(t *testing.T) {
 	std := roleWF(
 		WStatus{Key: "in_progress", Category: "active"},
@@ -186,7 +186,7 @@ func TestMCPInstructionsFromRoles(t *testing.T) {
 	}
 }
 
-// DOSKA-138: настоящий процесс по умолчанию отдаёт ключи «Стандартного».
+// настоящий процесс по умолчанию отдаёт ключи «Стандартного».
 func TestMCPInstructionsDefaultWorkflow(t *testing.T) {
 	s := newTestStore(t)
 	got := mcpInstructions(defaultRoles(s))
@@ -203,7 +203,7 @@ func TestMCPInstructionsDefaultWorkflow(t *testing.T) {
 	}
 }
 
-// DOSKA-138: подписи счётчиков — ключи каталога, не английские литералы.
+// подписи счётчиков — ключи каталога, не английские литералы.
 func TestCounterLabelsAreCatalogKeys(t *testing.T) {
 	var keys []string
 	for _, k := range dashCountKeys {

@@ -2,7 +2,7 @@
 
 package main
 
-// DOSKA-155: UI чеклистов DoR/DoD — блоки на карточке, значки, настройки проекта, диалог warn.
+// UI чеклистов DoR/DoD — блоки на карточке, значки, настройки проекта, диалог warn.
 
 import (
 	"encoding/json"
@@ -289,8 +289,8 @@ func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 	})
 }
 
-// warn: диалог со списком, Cancel оставляет задачу, Confirm переводит — на доске (drag и select),
-// странице задачи, панели списка и планировании. На доске нет колонки Backlog, поэтому там DoD, в остальных DoR.
+// warn: диалог со списком, Cancel оставляет задачу, Confirm переводит — на доске
+// (drag и select), странице задачи, панели списка и планировании.
 func TestBrowserChecklistWarnDialogDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "wn", nil, nil)

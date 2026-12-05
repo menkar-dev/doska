@@ -8,15 +8,9 @@ import (
 	"strings"
 )
 
-// Связи хранятся один раз, в каноническом виде (kind, src, dst):
-//
-//	blocks      src блокирует dst
-//	parent      src — родитель (эпик), dst — подзадача
-//	relates_to  src < dst, направления нет
-//	duplicates  src — дубликат dst
-//
-// Снаружи их задают как «from <type> to», в том числе обратными именами
-// (blocked_by, subtask_of, duplicated_by) — canonLink приводит к хранимому.
+// Связи хранятся один раз, в каноническом виде (kind, src, dst): blocks, parent,
+// relates_to (src < dst), duplicates. Обратные имена (blocked_by, subtask_of,
+// duplicated_by) canonLink приводит к хранимому.
 
 // LinkTypes — что принимают REST и MCP, с подписями для интерфейса.
 var LinkTypes = []struct{ Type, Label string }{

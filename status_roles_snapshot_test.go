@@ -9,9 +9,8 @@ import (
 	"time"
 )
 
-// Снимок экрана статуса и счётчиков дашборда (DOSKA-138). Снят с master до
-// рефакторинга ролей: после него ключи, числа, подписи и JQL строк те же.
-// Обновить: UPDATE_SNAPSHOT=1 go test -run TestStatusRolesSnapshot (осознанно).
+// Снимок экрана статуса и счётчиков дашборда. Снят с master до рефакторинга ролей:
+// после него ключи, числа, подписи и JQL строк те же.
 func TestStatusRolesSnapshot(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
