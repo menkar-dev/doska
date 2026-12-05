@@ -8,6 +8,8 @@ require (
 	modernc.org/sqlite v1.56.0
 )
 
+require golang.org/x/crypto v0.52.0 // indirect
+
 require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/google/jsonschema-go v0.4.3

@@ -1,6 +1,6 @@
 // Doska — маленькая доска задач владельца и агентов: веб-интерфейс, REST под /api и
-// MCP на /mcp. Данные — Postgres (DATABASE_URL) или файл SQLite. Учёток нет: общий
-// токен плюс проверка Host и Origin (auth.go), автор записи — просто поле. Без токена сервис
+// MCP на /mcp. Данные — Postgres (DATABASE_URL) или файл SQLite. Люди входят логином и
+// паролем, агенты — общим токеном (auth.go, users.go); проверяются Host и Origin. Без токена сервис
 // стартует только на loopback.
 package main
 
@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -52,6 +53,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	if cfg.Sessions == nil {
 		cfg.Sessions = st
 	}
+	cfg.accounts = st
 	mux := http.NewServeMux()
 	a.routesAPI(mux)
 	a.routesUI(mux)
@@ -62,7 +64,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	if st.Files != nil {
 		mcpMax = st.Files.Max*4/3 + 1<<20
 	}
-	mcpH := http.MaxBytesHandler(mcpHandler(st), mcpMax)
+	mcpH := http.MaxBytesHandler(cfg.mcpGuard(mcpHandler(st)), mcpMax)
 	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
 		// attach_file несёт файл в теле: срок чтения — как у загрузки по REST,
 		// а не общие 30 с сервера, рассчитанные на JSON.
@@ -92,6 +94,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	var h http.Handler = mux
 	h = cfg.ownerGuard(h)
 	h = oneAuthor(h)
+	h = userAuthor(h)
 	h = cfg.requireAuth(h)
 	h = requireJSON(h)
 	h = crossOrigin(h)
@@ -119,6 +122,7 @@ func main() {
 	seedURL := flag.String("url", "http://127.0.0.1:8095", "адрес сервиса для -seed")
 	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
+	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
 	flag.Parse()
 
 	if *health {
@@ -194,6 +198,22 @@ func main() {
 	defer st.Close()
 	if err := st.DropChecklistTemplates(context.Background()); err != nil {
 		log.Printf("шаблоны DoR/DoD прежней модели не сняты: %v", err)
+	}
+	if *setPassword != "" {
+		pw, err := readPassword(os.Stdin)
+		if err == nil {
+			err = st.SetPassword(context.Background(), *setPassword, pw)
+		}
+		if err != nil {
+			log.Fatalf("-set-password: %v", err)
+		}
+		log.Printf("пароль пользователя %s задан, его входы отозваны", *setPassword)
+		return
+	}
+	if set, err := st.SeedOwnerPassword(context.Background(), os.Getenv("DOSKA_ADMIN_PASSWORD")); err != nil {
+		log.Fatalf("DOSKA_ADMIN_PASSWORD: %v", err)
+	} else if set {
+		log.Print("пароль пользователя owner задан из DOSKA_ADMIN_PASSWORD")
 	}
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
 	attachMB, err := strconv.Atoi(env("ATTACH_MAX_MB", "10"))
@@ -275,4 +295,13 @@ func main() {
 	defer cancel()
 	srv.Shutdown(sctx)
 	log.Print("остановлен")
+}
+
+// readPassword читает пароль со стандартного ввода: одна строка, без перевода строки.
+func readPassword(in io.Reader) (string, error) {
+	b, err := io.ReadAll(io.LimitReader(in, 1<<10))
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimRight(string(b), "\r\n"), nil
 }

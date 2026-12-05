@@ -351,7 +351,7 @@ func TestChecklistMigration27KeepsData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`DROP TABLE fields; ALTER TABLE tasks DROP COLUMN custom; PRAGMA user_version = 26`); err != nil {
+	if _, err := s.db.Exec(`DROP TABLE fields; DROP INDEX sessions_user; ALTER TABLE sessions DROP COLUMN user_id; DROP TABLE project_members; DROP TABLE users; ALTER TABLE tasks DROP COLUMN custom; PRAGMA user_version = 26`); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
