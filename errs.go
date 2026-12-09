@@ -25,11 +25,15 @@ type localized interface {
 // texter — аргумент сообщения, который сам превращается в текст на языке запроса.
 type texter interface{ Text(lang string) string }
 
-// K — ссылка на ключ каталога, передаваемая аргументом другого сообщения.
-type K string
+// K — ссылка на ключ каталога, передаваемая аргументом другого сообщения. Структура, а не
+// строка: голый литерал на её месте не компилируется, только Key("err.…") — его проверяет AST-тест.
+type K struct{ key string }
+
+// Key — K по ключу каталога.
+func Key(s string) K { return K{s} }
 
 // Text — строка каталога.
-func (k K) Text(lang string) string { return tr(lang, string(k)) }
+func (k K) Text(lang string) string { return tr(lang, k.key) }
 
 // M — вложенное сообщение: ключ с аргументами, раскрывается вместе с внешним.
 type M struct {
@@ -84,6 +88,19 @@ func (e *MsgError) Error() string { return e.Text(langEN) }
 
 func (e *MsgError) Is(target error) bool { return e.Class != nil && target == e.Class }
 
+// nested — ошибка как аргумент другого сообщения: без второго префикса класса.
+func nested(err error) any {
+	var me *MsgError
+	if errors.As(err, &me) {
+		return M{me.Key, me.Args}
+	}
+	var l localized
+	if errors.As(err, &l) {
+		return l
+	}
+	return err
+}
+
 // errText — текст ошибки на языке запроса; чужие ошибки остаются как есть.
 func errText(lang string, err error) string {
 	var l localized
@@ -102,10 +119,15 @@ func errKey(err error) string {
 	return "err.internal"
 }
 
-// apiLang — язык ответа API: кука tb_lang (интерфейс), затем Accept-Language (REST), иначе английский.
+// apiLang — язык ответа API: как у страниц (кука tb_lang, иначе en), а запросы с токеном
+// (REST) могут выбрать язык заголовком Accept-Language: браузер шлёт его сам и без куки
+// получил бы русские тосты на английской странице.
 func apiLang(r *http.Request) string {
 	if ck, err := r.Cookie(langCookie); err == nil && validLang(ck.Value) {
 		return ck.Value
+	}
+	if authOf(r) != viaBearer {
+		return defaultLng
 	}
 	for _, part := range strings.Split(r.Header.Get("Accept-Language"), ",") {
 		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))

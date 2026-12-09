@@ -25,6 +25,7 @@ var catalogAllow = map[string]bool{
 	"err.jql.category": true, "err.sprint.nothing_to_do": true, "err.wf.status_category": true,
 	"err.settings.show_backlog": true, "err.sprint.no_way_back": true, "err.rank.not_backlog": true,
 	"err.sprint.not_planned": true, "err.task.create_backlog": true,
+	"hint.cmd_sprint": true, "hint.dod": true,
 }
 
 func TestCatalogHasNoLiteralStatusNames(t *testing.T) {
@@ -46,7 +47,7 @@ func TestStatusNamesResolver(t *testing.T) {
 		{Key: "ice", Label: "Icebox", Category: "backlog"},
 		{Key: "q", Label: "Queued", Category: "active", Queue: true},
 		{Key: "go", Label: "Going", Category: "active"},
-		{Key: "w1", Label: "Parked", Category: "waiting", WaitsOwner: true},{Key: "go2", Label: "Going 2", Category: "active"},
+		{Key: "w1", Label: "Parked", Category: "waiting", WaitsOwner: true}, {Key: "go2", Label: "Going 2", Category: "active"},
 		{Key: "shipped", Label: "Shipped", Category: "done"},
 	}}
 	n := namesOfWorkflow(wf, langEN)

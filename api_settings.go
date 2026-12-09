@@ -346,7 +346,7 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	for k, b := range raw {
 		var c ChecklistCfg
 		if err := strictUnmarshal(b, &c); err != nil {
-			writeErr(w, r, invalid("err.settings.field", k, err))
+			writeErr(w, r, invalid("err.settings.field", k, nested(err)))
 			return
 		}
 		in[k] = c

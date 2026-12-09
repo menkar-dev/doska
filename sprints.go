@@ -154,7 +154,9 @@ func sprintTxFor(ctx context.Context, s *Store, q querier, id int64) (*Sprint, e
 	return ss[0], nil
 }
 
-func (s *Store) Sprint(ctx context.Context, id int64) (*Sprint, error) { return sprintTxFor(ctx, s, s.db, id) }
+func (s *Store) Sprint(ctx context.Context, id int64) (*Sprint, error) {
+	return sprintTxFor(ctx, s, s.db, id)
+}
 
 // ActiveSprint — идущий спринт доски или nil.
 func (s *Store) ActiveSprint(ctx context.Context) (*Sprint, error) {
@@ -486,7 +488,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 		if len(open) > 0 {
 			switch strings.ToLower(choice) {
 			case "":
-				var hint any = K("err.sprint.hint_base")
+				var hint any = Key("err.sprint.hint_base")
 				if nx, _ := s.nextSprint(tx, sp); nx != nil {
 					hint = M{"err.sprint.hint_next", []any{nx.Name, hint}}
 				}
@@ -971,7 +973,7 @@ type PlanInput struct {
 	// Undo — это отмена прошлого действия: начатая задача выходит из спринта без
 	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
 	// из remove — сервер убеждается, что с момента добавления её не трогали.
-	Undo bool `json:"undo"`
+	Undo        bool `json:"undo"`
 	AckWarnings bool `json:"ack_warnings"`
 }
 
@@ -983,13 +985,13 @@ type SprintLoad struct {
 
 // PlanResult — итог: спринт до правки, объём после, velocity, затронутые задачи.
 type PlanResult struct {
-	Sprint   *Sprint       `json:"sprint"`
-	Velocity float64       `json:"velocity"`
-	After    SprintLoad    `json:"after"`
-	DryRun   bool          `json:"dry_run,omitempty"`
-	Count    int           `json:"count"`
-	Tasks    []*Task       `json:"tasks"`
-	Failures []BulkFailure `json:"failures"`
+	Sprint   *Sprint        `json:"sprint"`
+	Velocity float64        `json:"velocity"`
+	After    SprintLoad     `json:"after"`
+	DryRun   bool           `json:"dry_run,omitempty"`
+	Count    int            `json:"count"`
+	Tasks    []*Task        `json:"tasks"`
+	Failures []BulkFailure  `json:"failures"`
 	Warnings []TaskWarnings `json:"warnings,omitempty"`
 }
 
@@ -1043,7 +1045,7 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 	for k, v := range in.IfUpdatedAt {
 		id, err := resolveRef(s.db, k)
 		if err != nil {
-			return nil, invalid("err.sprint.if_updated_at", k, err)
+			return nil, invalid("err.sprint.if_updated_at", k, nested(err))
 		}
 		if !inBatch[id] {
 			return nil, invalid("err.sprint.if_updated_at_orphan", k, id)

@@ -20,8 +20,8 @@ const cmdValueWords = 6
 
 // CommandError — ошибка разбора: где и что ждали.
 type CommandError struct {
-	Offset   int      `json:"offset"` // с нуля, в символах
-	Length   int      `json:"length"` // сколько символов виновато (0 — конец строки)
+	Offset   int      `json:"offset"`  // с нуля, в символах
+	Length   int      `json:"length"`  // сколько символов виновато (0 — конец строки)
 	Message  string   `json:"message"` // по-английски; на языке запроса — MessageIn
 	Expected []string `json:"expected,omitempty"`
 	Key      string   `json:"-"`

@@ -1,8 +1,8 @@
 package main
 
 import (
-	"errors"
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"unicode"
@@ -35,12 +35,53 @@ type SuggestError struct {
 	Message string `json:"message"`
 	Key     string `json:"-"`
 	Args    []any  `json:"-"`
+	err     localized
+}
+
+// hintKeys — английский текст подсказки → ключ hint.* каталога. Подсказки в коде остаются
+// английскими, а ответ переводит их; незнакомый текст (имя процесса, заголовок) идёт как есть.
+var hintKeys = func() map[string]string {
+	m := map[string]string{}
+	for k, v := range catalogs[langEN] {
+		if strings.HasPrefix(k, "hint.") {
+			m[v] = k
+		}
+	}
+	return m
+}()
+
+// localHint — подсказка на языке запроса; «имя (archived)» переводится по частям.
+func localHint(lang, h string) string {
+	if base, ok := strings.CutSuffix(h, " (archived)"); ok {
+		return localHint(lang, base) + " (" + tr(lang, "hint.archived") + ")"
+	}
+	if k, ok := hintKeys[h]; ok {
+		return tr(lang, k)
+	}
+	return h
+}
+
+// localize — подсказки и ошибка разбора на языке запроса; заголовки задач остаются как есть.
+func (s *Suggestion) localize(lang string) {
+	if s == nil {
+		return
+	}
+	for i := range s.Items {
+		if s.Items[i].Category != "issue" {
+			s.Items[i].Hint = localHint(lang, s.Items[i].Hint)
+		}
+	}
+	s.Error.localize(lang)
 }
 
 // localize — текст на языке запроса, если у ошибки есть ключ каталога.
 func (e *SuggestError) localize(lang string) {
-	if e != nil && e.Key != "" {
+	switch {
+	case e == nil:
+	case e.Key != "":
 		e.Message = msgText(lang, e.Key, e.Args)
+	case e.err != nil:
+		e.Message = e.err.Text(lang)
 	}
 }
 
@@ -49,6 +90,10 @@ func suggestErr(pos int, err error) *SuggestError {
 	var me *MsgError
 	if errors.As(err, &me) {
 		return &SuggestError{Pos: pos, Message: msgText(langEN, me.Key, me.Args), Key: me.Key, Args: me.Args}
+	}
+	var l localized
+	if errors.As(err, &l) {
+		return &SuggestError{Pos: pos, Message: err.Error(), err: l}
 	}
 	return &SuggestError{Pos: pos, Message: err.Error()}
 }
@@ -129,22 +174,22 @@ func scanSuggest(rs []rune) []sTok {
 type sState int
 
 const (
-	sField     sState = iota // начало условия
-	sOp                      // после поля
-	sNotKw                   // поле NOT …
-	sIsKw                    // поле IS …
-	sIsNot                   // поле IS NOT …
-	sIsFlag                  // is: …
-	sIn                      // поле IN …
-	sFnOpen                  // имя функции, ждём «(»
-	sFnClose                 // «(» функции, ждём «)»
-	sValue                   // после оператора
-	sList                    // в списке IN: после «(» или «,»
-	sListAfter               // в списке IN: после значения
-	sAfter                   // условие закончено
-	sOrderBy                 // после ORDER
-	sOrderField              // после ORDER BY или «,»
-	sOrderDir                // после поля сортировки
+	sField      sState = iota // начало условия
+	sOp                       // после поля
+	sNotKw                    // поле NOT …
+	sIsKw                     // поле IS …
+	sIsNot                    // поле IS NOT …
+	sIsFlag                   // is: …
+	sIn                       // поле IN …
+	sFnOpen                   // имя функции, ждём «(»
+	sFnClose                  // «(» функции, ждём «)»
+	sValue                    // после оператора
+	sList                     // в списке IN: после «(» или «,»
+	sListAfter                // в списке IN: после значения
+	sAfter                    // условие закончено
+	sOrderBy                  // после ORDER
+	sOrderField               // после ORDER BY или «,»
+	sOrderDir                 // после поля сортировки
 )
 
 // sPos — где курсор: состояние, поле и оператор текущего условия.
@@ -549,9 +594,12 @@ func spaceItem(it *SuggestItem, rs []rune) {
 // компилятор отрезал спереди (его позиции считаются от обрезанной строки).
 func splitJQLError(err error, shift int) *SuggestError {
 	var me *MsgError
-	if errors.As(err, &me) && me.Key == "err.jql.pos" {
-		inner := me.Args[1].(*MsgError)
-		return &SuggestError{Pos: me.Args[0].(int) + shift, Message: msgText(langEN, inner.Key, inner.Args), Key: inner.Key, Args: inner.Args}
+	if errors.As(err, &me) && me.Key == "err.jql.pos" && len(me.Args) == 2 {
+		pos, ok1 := me.Args[0].(int)
+		inner, ok2 := me.Args[1].(*MsgError)
+		if ok1 && ok2 {
+			return &SuggestError{Pos: pos + shift, Message: msgText(langEN, inner.Key, inner.Args), Key: inner.Key, Args: inner.Args}
+		}
 	}
 	return suggestErr(0, err)
 }

@@ -381,7 +381,7 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 		if len(open) > 0 {
 			switch strings.ToLower(choice) {
 			case "":
-				var hint any = K("err.version.hint_base")
+				var hint any = Key("err.version.hint_base")
 				if nv, _ := s.nextVersion(tx, v); nv != nil {
 					hint = M{"err.version.hint_next", []any{nv.Name, hint}}
 				}

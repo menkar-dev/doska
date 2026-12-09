@@ -97,8 +97,8 @@ var funcs = template.FuncMap{
 		}
 		return a * 100 / b
 	},
-	"isAgent": func(a string) bool { return a != "" && a != owner },
-	"eqi":     func(a *int, b int) bool { return a != nil && *a == b },
+	"isAgent":   func(a string) bool { return a != "" && a != owner },
+	"eqi":       func(a *int, b int) bool { return a != nil && *a == b },
 	"filterJQL": filterJQL,
 	"seq": func(n int) []int {
 		s := make([]int, n)
@@ -565,8 +565,8 @@ type common struct {
 	IsAdmin      bool       // видны настройки и пользователи
 	OwnerNoPw    bool       // у owner нет пароля: админу — баннер «задайте пароль»
 	ctx          context.Context
-	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
-	SN           snMap      // имена статусов по ролям в процессе страницы (statusnames.go)
+	ReadOnly     bool  // нигде нет права писать: интерфейс прячет кнопки изменения
+	SN           snMap // имена статусов по ролям в процессе страницы (statusnames.go)
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
@@ -683,7 +683,7 @@ func uiErr(w http.ResponseWriter, r *http.Request, err error) {
 	if code == http.StatusInternalServerError {
 		log.Printf("ошибка: %v", err)
 	}
-	http.Error(w, errText(apiLang(r), err), code)
+	http.Error(w, errText(langOf(r), err), code)
 }
 
 // card — задача на доске вместе с тем, куда её можно перевести.
