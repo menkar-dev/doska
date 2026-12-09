@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"net/http"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -196,5 +197,43 @@ func TestEventColumnsMigrationIdempotent(t *testing.T) {
 		if n != 2 {
 			t.Errorf("%s: колонок key/args %d", tb, n)
 		}
+	}
+}
+
+// Страница задачи и REST отдают одну историю на языке читателя: кука tb_lang в интерфейсе, Accept-Language с токеном.
+func TestEventHistoryOverHTTPInBothLanguages(t *testing.T) {
+	srv, st := browseEnv(t)
+	ctx := context.Background()
+	a := mk(t, st, "Ссылочная", inProject)
+	b := mk(t, st, "Блокер", inProject)
+	must(t, st.Link(ctx, a, "blocked_by", b, "test"))
+	ck := login(t, srv)
+	langCk := func(l string) reqOpt {
+		return func(r *http.Request) { r.AddCookie(&http.Cookie{Name: langCookie, Value: l}) }
+	}
+	_, en := do(t, "GET", srv.URL+"/browse/INF-1", "", withCk(ck), langCk(langEN))
+	_, ru := do(t, "GET", srv.URL+"/browse/INF-1", "", withCk(ck), langCk(langRU))
+	if !strings.Contains(en, "Link added: blocked by INF-2") || strings.Contains(en, "Связь добавлена") {
+		t.Errorf("страница en: нет английской истории")
+	}
+	if !strings.Contains(ru, "Связь добавлена: заблокирована задачей INF-2") || strings.Contains(ru, "Link added") {
+		t.Errorf("страница ru: нет русской истории")
+	}
+	srvT, stT := newSecureServer(t)
+	if _, err := stT.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	id := mk(t, stT, "x", inProject)
+	must(t, stT.Link(ctx, id, "relates_to", mk(t, stT, "y", inProject), "test"))
+	get := func(hdr map[string]string) string {
+		out := callLang(t, srvT.URL, "GET", "/api/tasks/"+itoa(id), nil, map[string]string{"Authorization": "Bearer " + testToken, "Accept-Language": hdr["al"]}, 200)
+		log := out["log"].([]any)
+		return log[len(log)-1].(map[string]any)["text"].(string)
+	}
+	if got := get(map[string]string{}); !strings.HasPrefix(got, "Link added: related to ") {
+		t.Errorf("REST по умолчанию: %q", got)
+	}
+	if got := get(map[string]string{"al": "ru"}); !strings.HasPrefix(got, "Связь добавлена: связана с ") {
+		t.Errorf("REST ru: %q", got)
 	}
 }
