@@ -126,13 +126,13 @@ func TestAttachmentsOverREST(t *testing.T) {
 	if !strings.Contains(page, `class="thumb" src="`+png.URL+`"`) || !strings.Contains(page, "&lt;img src=x onerror=alert(1)&gt;.txt") || strings.Contains(page, "<img src=x") {
 		t.Fatal("страница задачи: превью или экранирование")
 	}
-	if !logHas(t, s, id, "Вложение: «screen.png»") {
+	if !logHas(t, s, id, "Attachment: «screen.png»") {
 		t.Fatal("нет события о вложении")
 	}
 
 	// Удаление владельцем (интерфейс) — любое.
 	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=владелец", html.ID), nil, 200)
-	if !logHas(t, s, id, "Вложение удалено: «x.html»") {
+	if !logHas(t, s, id, "Attachment removed: «x.html»") {
 		t.Fatal("нет события об удалении")
 	}
 

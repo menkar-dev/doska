@@ -298,10 +298,10 @@ func TestSameKeyDifferentCategoryMove(t *testing.T) {
 	if err != nil || tk.Status != "done" || tk.Category != "active" || tk.DoneAt != "" {
 		t.Fatalf("перенос в процесс, где done — active: %v %+v", err, tk)
 	}
-	if !logHas(t, s, blocker, "Статус: Done → Доводим") {
+	if !logHas(t, s, blocker, "State: Done → Доводим") {
 		t.Fatal("нет события о смене категории при том же ключе")
 	}
-	if b, _ := s.Get(ctx, blocked); len(b.OpenBlockers) != 1 || !logHas(t, s, blocked, "снова открыт") {
+	if b, _ := s.Get(ctx, blocked); len(b.OpenBlockers) != 1 || !logHas(t, s, blocked, "reopened") {
 		t.Fatalf("блокер снова открыт, а задача не знает: %+v", b.OpenBlockers)
 	}
 }
@@ -328,7 +328,7 @@ func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 		t.Fatalf("применение: %v %+v, снимков %d", err, plan, snaps)
 	}
 	tk, _ := s.Get(ctx, a)
-	if tk.DoneAt == "" || tk.Category != "done" || !logHas(t, s, a, "категория «"+categoryLabel("waiting")+"» → «"+categoryLabel("done")+"»") {
+	if tk.DoneAt == "" || tk.Category != "done" || !logHas(t, s, a, "category «"+categoryLabel("waiting")+"» → «"+categoryLabel("done")+"»") {
 		t.Fatalf("после смены категории: %+v", tk)
 	}
 }

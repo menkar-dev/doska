@@ -457,8 +457,10 @@ func checkName(what texter, v string, max int) (string, error) {
 	return v, nil
 }
 
-func (s *Store) audit(tx *sql.Tx, author, subject, text string) error {
-	_, err := tx.Exec(`INSERT INTO audit(at, author, subject, text) VALUES (?,?,?,?)`, s.stamp(), authorOr(author), subject, text)
+// audit пишет запись журнала настроек: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
+func (s *Store) audit(tx *sql.Tx, author, subject string, e M) error {
+	_, err := tx.Exec(`INSERT INTO audit(at, author, subject, text, key, args) VALUES (?,?,?,?,?,?)`,
+		s.stamp(), authorOr(author), subject, evPlain(e), e.Key, marshalArgs(e.Args))
 	return err
 }
 
@@ -518,7 +520,7 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 			key, name, color, wid, s.stamp(), prefix); err != nil {
 			return err
 		}
-		return s.audit(tx, in.Author, "project:"+key, fmt.Sprintf("Проект создан: «%s», ключи %s-…, процесс «%s»", name, prefix, w.Name))
+		return s.audit(tx, in.Author, "project:"+key, ev("au.project_created", name, prefix, w.Name))
 	})
 	if err != nil {
 		return nil, err
@@ -540,14 +542,14 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 		if err != nil {
 			return err
 		}
-		var changes []string
+		var changes []M
 		if in.Name != nil {
 			v, err := checkName(Key("err.w.project_name"), *in.Name, 80)
 			if err != nil {
 				return err
 			}
 			if v != name {
-				changes = append(changes, fmt.Sprintf("имя «%s» → «%s»", name, v))
+				changes = append(changes, ev("ev.name_change", name, v))
 				name = v
 			}
 		}
@@ -557,7 +559,7 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 				return err
 			}
 			if v != color {
-				changes = append(changes, fmt.Sprintf("цвет %s → %s", optStr(color), optStr(v)))
+				changes = append(changes, ev("ev.color_change", optStr(color), optStr(v)))
 				color = v
 			}
 		}
@@ -580,7 +582,7 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 					return err
 				}
 			}
-			changes = append(changes, fmt.Sprintf("префикс ключей %s → %s", optStr(prefix), v))
+			changes = append(changes, ev("au.proj_prefix", optStr(prefix), v))
 			prefix = v
 		}
 		if len(changes) == 0 {
@@ -589,7 +591,7 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 		if _, err := tx.Exec(`UPDATE projects SET name = ?, color = ?, prefix = ? WHERE key = ?`, name, color, prefix, key); err != nil {
 			return err
 		}
-		return s.audit(tx, in.Author, "project:"+key, "Проект: "+strings.Join(changes, ", "))
+		return s.audit(tx, in.Author, "project:"+key, ev("au.project_changed", evJoin(changes...)))
 	})
 	if err != nil {
 		return nil, err
@@ -697,15 +699,15 @@ func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, au
 		if _, err := tx.Exec(`UPDATE projects SET archived_at = ? WHERE key = ?`, s.stamp(), key); err != nil {
 			return err
 		}
-		msg := "Проект в архиве"
+		var tail any = ""
 		if len(open) > 0 {
 			ids := make([]int64, len(open))
 			for i, r := range open {
 				ids[i] = r.ID
 			}
-			msg += fmt.Sprintf("; открытые задачи остались как были: %s", labelList(tx, ids))
+			tail = ev("au.proj_open_tail", labelList(tx, ids))
 		}
-		return s.audit(tx, author, "project:"+key, msg)
+		return s.audit(tx, author, "project:"+key, ev("au.project_archived", tail))
 	})
 	if err != nil {
 		return nil, err
@@ -730,7 +732,7 @@ func (s *Store) UnarchiveProject(ctx context.Context, key, author string) (*Proj
 			}
 			return nil
 		}
-		return s.audit(tx, author, "project:"+key, "Проект возвращён из архива")
+		return s.audit(tx, author, "project:"+key, ev("au.project_restored"))
 	})
 	if err != nil {
 		return nil, err
@@ -790,7 +792,7 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 				if op == key {
 					continue
 				}
-				if err := s.touchLog(tx, o, author, fmt.Sprintf("Связь снята: #%d «%s» удалена вместе с проектом %s", t.ID, t.Title, key)); err != nil {
+				if err := s.touchLog(tx, o, author, ev("ev.link_removed", ev("ev.lk.project_deleted", int(t.ID), t.Title, key))); err != nil {
 					return err
 				}
 			}
@@ -811,7 +813,7 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 		if err := dropBoardSettings(tx, key); err != nil {
 			return err
 		}
-		return s.audit(tx, author, "project:"+key, fmt.Sprintf("Проект «%s» удалён, задач удалено: %d", name, len(tasks)))
+		return s.audit(tx, author, "project:"+key, ev("au.project_deleted", name, len(tasks)))
 	})
 }
 
@@ -912,6 +914,7 @@ func (m Move) moves() bool { return m.From != m.To || m.FromCategory != m.ToCate
 // Plan — предпросмотр (и итог) изменения: что поменяется и куда поедут карточки.
 type Plan struct {
 	Changes []string `json:"changes"`
+	Ev      []M      `json:"-"` // те же изменения событиями: в журнал настроек и в Changes на языке запроса
 	Moves   []Move   `json:"moves"`
 	Moved   int      `json:"moved"`
 	Applied bool     `json:"applied"`
@@ -1030,7 +1033,7 @@ func planMoves(from []WStatus, counts map[string]int, to *Workflow, mapping map[
 // Намеренно без проверки DoR/DoD: смена процесса — административная операция (TestTransitionRulesAdminMovesBypass).
 // applyMoves переводит карточки по плану: статус, done_at по категории,
 // updated_at и событие на каждой. where/args выбирают задачи (процесс или проект).
-func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string, args []any, author, why string) (int, error) {
+func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string, args []any, author string, why M) (int, error) {
 	moved := 0
 	for _, m := range moves {
 		if !m.moves() {
@@ -1070,12 +1073,11 @@ func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *Workflow, where string,
 			if _, err := tx.Exec(`UPDATE tasks SET status = ?, done_at = ?, updated_at = ? WHERE id = ?`, m.To, doneAt, s.stamp(), r.id); err != nil {
 				return 0, err
 			}
-			text := fmt.Sprintf("Статус «%s» → «%s»: %s", m.FromLabel, ts.Label, why)
+			text := ev("ev.status_remap", St{Key: m.From, Lab: m.FromLabel}, stOf(to, ts), why)
 			if m.From == m.To {
-				text = fmt.Sprintf("Статус «%s»: категория «%s» → «%s»: %s", ts.Label,
-					categoryLabel(m.FromCategory), categoryLabel(m.ToCategory), why)
+				text = ev("ev.status_cat", stOf(to, ts), Cat(m.FromCategory), Cat(m.ToCategory), why)
 			}
-			if err := s.logTx(tx, r.id, "event", author, text); err != nil {
+			if err := s.logTx(tx, r.id, author, text); err != nil {
 				return 0, err
 			}
 			if isClosed(m.FromCategory) != isClosed(ts.Category) {
@@ -1184,7 +1186,7 @@ func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*Workflow
 			return err
 		}
 		return s.audit(tx, in.Author, "workflow:"+strconv.FormatInt(id, 10),
-			fmt.Sprintf("Процесс «%s» создан: %s", in.Name, describeStatuses(in.Statuses)))
+			ev("au.wf_created", in.Name, describeStatuses(in.Statuses)))
 	})
 	if err != nil {
 		return nil, err
@@ -1233,38 +1235,38 @@ func writeStatuses(tx *sql.Tx, wid int64, ss []WStatus, tr []Transition) error {
 }
 
 // diffWorkflow — человеческое описание правки процесса для журнала и предпросмотра.
-func diffWorkflow(cur *Workflow, in *WorkflowInput) []string {
-	var ch []string
+func diffWorkflow(cur *Workflow, in *WorkflowInput) []M {
+	var ch []M
 	if cur.Name != in.Name {
-		ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", cur.Name, in.Name))
+		ch = append(ch, ev("ev.name_change", cur.Name, in.Name))
 	}
 	newKeys := map[string]bool{}
 	for _, st := range in.Statuses {
 		newKeys[st.Key] = true
 		old := cur.Status(st.Key)
 		if old == nil {
-			ch = append(ch, fmt.Sprintf("добавлен статус %s «%s» [%s]", st.Key, st.Label, categoryLabel(st.Category)))
+			ch = append(ch, ev("au.wf_status_added", st.Key, st.Label, Cat(st.Category)))
 			continue
 		}
 		if old.Label != st.Label {
-			ch = append(ch, fmt.Sprintf("статус %s переименован: «%s» → «%s» (карточки на месте)", st.Key, old.Label, st.Label))
+			ch = append(ch, ev("au.wf_status_renamed", st.Key, old.Label, st.Label))
 		}
 		if old.Category != st.Category {
-			ch = append(ch, fmt.Sprintf("статус %s: категория %s → %s", st.Key, categoryLabel(old.Category), categoryLabel(st.Category)))
+			ch = append(ch, ev("au.wf_status_cat", st.Key, Cat(old.Category), Cat(st.Category)))
 		}
 		if old.Color != st.Color {
-			ch = append(ch, fmt.Sprintf("статус %s: цвет %s → %s", st.Key, optStr(old.Color), optStr(st.Color)))
+			ch = append(ch, ev("au.wf_status_color", st.Key, optStr(old.Color), optStr(st.Color)))
 		}
 		if optInt(old.WIP) != optInt(st.WIP) {
-			ch = append(ch, fmt.Sprintf("статус %s: WIP %s → %s", st.Key, optInt(old.WIP), optInt(st.WIP)))
+			ch = append(ch, ev("au.wf_status_wip", st.Key, optInt(old.WIP), optInt(st.WIP)))
 		}
 		if old.Queue != st.Queue {
-			ch = append(ch, fmt.Sprintf("status %s: queue %s → %s", st.Key, yesNo(old.Queue), yesNo(st.Queue)))
+			ch = append(ch, ev("au.wf_status_queue", st.Key, yesNo(old.Queue), yesNo(st.Queue)))
 		}
 	}
 	for _, st := range cur.Statuses {
 		if !newKeys[st.Key] {
-			ch = append(ch, fmt.Sprintf("удалён статус %s «%s»", st.Key, st.Label))
+			ch = append(ch, ev("au.wf_status_removed", st.Key, st.Label))
 		}
 	}
 	var curOrder, newOrder []string
@@ -1279,7 +1281,7 @@ func diffWorkflow(cur *Workflow, in *WorkflowInput) []string {
 		}
 	}
 	if strings.Join(curOrder, ",") != strings.Join(newOrder, ",") {
-		ch = append(ch, "новый порядок: "+strings.Join(newOrder, ", "))
+		ch = append(ch, ev("au.wf_order", strings.Join(newOrder, ", ")))
 	}
 	trs := func(ts []Transition) string {
 		parts := make([]string, len(ts))
@@ -1288,12 +1290,18 @@ func diffWorkflow(cur *Workflow, in *WorkflowInput) []string {
 		}
 		sort.Strings(parts)
 		if len(parts) == 0 {
-			return "свободные"
+			return ""
 		}
 		return strings.Join(parts, " ")
 	}
+	trsText := func(s string) any {
+		if s == "" {
+			return Key("au.wf_free")
+		}
+		return s
+	}
 	if a, b := trs(cur.Transitions), trs(in.Transitions); a != b {
-		ch = append(ch, fmt.Sprintf("переходы: %s → %s", a, b))
+		ch = append(ch, ev("au.wf_transitions", trsText(a), trsText(b)))
 	}
 	return ch
 }
@@ -1301,6 +1309,23 @@ func diffWorkflow(cur *Workflow, in *WorkflowInput) []string {
 // SaveWorkflow — правка процесса целиком. Применение — после резервной копии, одной
 // транзакцией.
 func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*Plan, error) {
+	p, err := s.saveWorkflow(ctx, id, in)
+	return p.rendered(langOfCtx(ctx)), err
+}
+
+// rendered — Changes текстом на языке читателя; nil остаётся nil.
+func (p *Plan) rendered(lang string) *Plan {
+	if p == nil {
+		return nil
+	}
+	p.Changes = make([]string, len(p.Ev))
+	for i, e := range p.Ev {
+		p.Changes[i] = e.Text(lang)
+	}
+	return p
+}
+
+func (s *Store) saveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*Plan, error) {
 	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
@@ -1358,7 +1383,7 @@ func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*
 			return err
 		}
 		moved, err := s.applyMoves(tx, p.Moves, next, `st.workflow_id = ?`, []any{id}, in.Author,
-			"изменён процесс проекта («"+in.Name+"»)")
+			ev("ev.why_wf_edit", in.Name))
 		if err != nil {
 			return err
 		}
@@ -1375,14 +1400,15 @@ func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*
 		}
 		p.Moved, p.Applied, p.Backup = moved, true, plan.Backup
 		*plan = *p
-		text := "Процесс «" + in.Name + "»: " + strings.Join(p.Changes, "; ")
-		if len(p.Changes) == 0 {
-			text = "Процесс «" + in.Name + "» сохранён без изменений"
+		text := ev("au.wf_changed", in.Name, evJoinWith("; ", p.Ev...))
+		if len(p.Ev) == 0 {
+			text = ev("au.wf_unchanged", in.Name)
 		}
+		var tail any = ""
 		if moved > 0 {
-			text += fmt.Sprintf("; карточек переехало: %d", moved)
+			tail = ev("au.wf_moved_tail", moved)
 		}
-		return s.audit(tx, in.Author, "workflow:"+strconv.FormatInt(id, 10), text)
+		return s.audit(tx, in.Author, "workflow:"+strconv.FormatInt(id, 10), ev("au.wf_saved", text, tail))
 	})
 	if err != nil {
 		return nil, err
@@ -1443,7 +1469,7 @@ func (s *Store) planWorkflow(q querier, cur, next *Workflow, in *WorkflowInput) 
 	if err != nil {
 		return nil, err
 	}
-	return &Plan{Changes: diffWorkflow(cur, in), Moves: append(moves, re...), Skipped: skipped}, nil
+	return &Plan{Ev: diffWorkflow(cur, in), Moves: append(moves, re...), Skipped: skipped}, nil
 }
 
 // DeleteWorkflow — только неиспользуемый и не процесс по умолчанию.
@@ -1465,7 +1491,7 @@ func (s *Store) DeleteWorkflow(ctx context.Context, id int64, author string) err
 		if _, err := tx.Exec(`DELETE FROM workflows WHERE id = ?`, id); err != nil {
 			return err
 		}
-		return s.audit(tx, author, "workflow:"+strconv.FormatInt(id, 10), "Процесс «"+w.Name+"» удалён")
+		return s.audit(tx, author, "workflow:"+strconv.FormatInt(id, 10), ev("au.wf_deleted", w.Name))
 	})
 }
 
@@ -1480,6 +1506,11 @@ type ProjectWorkflowInput struct {
 // SetProjectWorkflow переводит проект на другой процесс. Применение — после
 // резервной копии, одной транзакцией.
 func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWorkflowInput) (*Plan, error) {
+	p, err := s.setProjectWorkflow(ctx, key, in)
+	return p.rendered(langOfCtx(ctx)), err
+}
+
+func (s *Store) setProjectWorkflow(ctx context.Context, key string, in ProjectWorkflowInput) (*Plan, error) {
 	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
@@ -1522,14 +1553,13 @@ func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWo
 			}
 		}
 		moved, err := s.applyMoves(tx, p.Moves, ws[1], `t.project = ?`, []any{key}, in.Author,
-			"изменён процесс проекта («"+ws[0].Name+"» → «"+ws[1].Name+"»)")
+			ev("ev.why_project_wf", ws[0].Name, ws[1].Name))
 		if err != nil {
 			return err
 		}
 		p.Moved, p.Applied, p.Backup = moved, true, plan.Backup
 		*plan = *p
-		return s.audit(tx, in.Author, "project:"+key, fmt.Sprintf("Процесс проекта: «%s» → «%s»; карточек переехало: %d",
-			ws[0].Name, ws[1].Name, moved))
+		return s.audit(tx, in.Author, "project:"+key, ev("au.project_wf", ws[0].Name, ws[1].Name, moved))
 	})
 	if err != nil {
 		return nil, err
@@ -1569,10 +1599,10 @@ func (s *Store) planProject(q querier, key string, in *ProjectWorkflowInput) (*P
 	}
 	plan := &Plan{Moves: moves}
 	if cur.ID == next.ID {
-		plan.Changes = []string{"процесс тот же — ничего не меняется"}
+		plan.Ev = []M{ev("au.plan_same")}
 		plan.Moves = nil
 	} else {
-		plan.Changes = []string{fmt.Sprintf("проект %s: процесс «%s» → «%s»", key, cur.Name, next.Name)}
+		plan.Ev = []M{ev("au.plan_project", key, cur.Name, next.Name)}
 	}
 	return plan, ws, nil
 }
@@ -1643,7 +1673,8 @@ func (s *Store) Audit(ctx context.Context, limit int) ([]AuditEntry, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT at, author, subject, text FROM audit ORDER BY id DESC LIMIT ?`, limit)
+	rd := s.renderer(ctx)
+	rows, err := s.db.QueryContext(ctx, `SELECT at, author, subject, text, key, args FROM audit ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1651,9 +1682,11 @@ func (s *Store) Audit(ctx context.Context, limit int) ([]AuditEntry, error) {
 	out := []AuditEntry{}
 	for rows.Next() {
 		var e AuditEntry
-		if err := rows.Scan(&e.At, &e.Author, &e.Subject, &e.Text); err != nil {
+		var key, args sql.NullString
+		if err := rows.Scan(&e.At, &e.Author, &e.Subject, &e.Text, &key, &args); err != nil {
 			return nil, err
 		}
+		e.Text = rd.text(key.String, args.String, e.Text)
 		out = append(out, e)
 	}
 	return out, rows.Err()
@@ -1745,7 +1778,7 @@ func (s *Store) ensureLabels(tx *sql.Tx, tags []string, create bool, author stri
 		if _, err := tx.Exec(`INSERT INTO labels(key, name, created_at) VALUES (?,?,?)`, t, t, s.stamp()); err != nil {
 			return err
 		}
-		if err := s.audit(tx, author, "label:"+t, "Метка создана при правке задачи"); err != nil {
+		if err := s.audit(tx, author, "label:"+t, ev("au.label_created_edit")); err != nil {
 			return err
 		}
 	}
@@ -1804,7 +1837,7 @@ func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) 
 			key, name, color, desc, s.stamp()); err != nil {
 			return err
 		}
-		return s.audit(tx, in.Author, "label:"+key, fmt.Sprintf("Метка создана: «%s»", name))
+		return s.audit(tx, in.Author, "label:"+key, ev("au.label_created", name))
 	})
 	if err != nil {
 		return nil, err
@@ -1840,7 +1873,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 		if err != nil {
 			return err
 		}
-		var ch []string
+		var ch []M
 		if in.Name != nil {
 			v, err := checkName(Key("err.w.label_name"), *in.Name, 60)
 			if err != nil {
@@ -1852,7 +1885,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 				} else if taken {
 					return conflict("err.conflict.label_name_exists", v)
 				}
-				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", name, v))
+				ch = append(ch, ev("ev.name_change", name, v))
 				name = v
 			}
 		}
@@ -1862,7 +1895,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 				return err
 			}
 			if v != color {
-				ch = append(ch, fmt.Sprintf("цвет %s → %s", optStr(color), optStr(v)))
+				ch = append(ch, ev("ev.color_change", optStr(color), optStr(v)))
 				color = v
 			}
 		}
@@ -1871,7 +1904,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 			if len([]rune(desc)) > 500 {
 				return invalid("err.label.description_long")
 			}
-			ch = append(ch, "описание изменено")
+			ch = append(ch, ev("au.label_desc"))
 		}
 		if len(ch) == 0 {
 			return nil
@@ -1879,7 +1912,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 		if _, err := tx.Exec(`UPDATE labels SET name = ?, color = ?, description = ? WHERE key = ?`, name, color, desc, key); err != nil {
 			return err
 		}
-		return s.audit(tx, in.Author, "label:"+key, "Метка: "+strings.Join(ch, ", "))
+		return s.audit(tx, in.Author, "label:"+key, ev("au.label_changed", evJoin(ch...)))
 	})
 	if err != nil {
 		return nil, err
@@ -1936,17 +1969,17 @@ func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Lab
 			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, id, from); err != nil {
 				return err
 			}
-			if err := s.touchLog(tx, id, author, fmt.Sprintf("Метки: «%s» объединена с «%s»", fn, in)); err != nil {
+			if err := s.touchLog(tx, id, author, ev("ev.label_merged", fn, in)); err != nil {
 				return err
 			}
 		}
-		text := fmt.Sprintf("Метка «%s» (%s) влита в «%s»; задач: %d", fn, from, in, len(ids))
+		text := ev("au.label_merged", fn, from, in, len(ids), "")
 		if skipped == 0 {
 			if _, err := tx.Exec(`DELETE FROM labels WHERE key = ?`, from); err != nil {
 				return err
 			}
 		} else {
-			text += fmt.Sprintf("; на задачах архивных проектов (%d) «%s» осталась — они только для чтения", skipped, fn)
+			text = ev("au.label_merged", fn, from, in, len(ids), ev("au.label_merged_tail", skipped, fn))
 		}
 		return s.audit(tx, author, "label:"+into, text)
 	})
@@ -2014,18 +2047,17 @@ func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author
 			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, id, key); err != nil {
 				return err
 			}
-			if err := s.touchLog(tx, id, author, fmt.Sprintf("Метка «%s» удалена", name)); err != nil {
+			if err := s.touchLog(tx, id, author, ev("ev.label_deleted", name)); err != nil {
 				return err
 			}
 		}
 		if skipped > 0 {
-			return s.audit(tx, author, "label:"+key, fmt.Sprintf("Метка «%s» снята с задач: %d; осталась на задачах архивных проектов: %d",
-				name, len(ids), skipped))
+			return s.audit(tx, author, "label:"+key, ev("au.label_unset", name, len(ids), skipped))
 		}
 		if _, err := tx.Exec(`DELETE FROM labels WHERE key = ?`, key); err != nil {
 			return err
 		}
-		return s.audit(tx, author, "label:"+key, fmt.Sprintf("Метка «%s» удалена, снята с задач: %d", name, len(ids)))
+		return s.audit(tx, author, "label:"+key, ev("au.label_removed", name, len(ids)))
 	})
 	return skipped, err
 }

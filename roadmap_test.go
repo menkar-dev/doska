@@ -28,7 +28,7 @@ func TestStartDateRules(t *testing.T) {
 	}
 	up, err := s.Update(ctx, task.ID, Patch{Start: ptr("2026-05-03"), Author: "test"})
 	must(t, err)
-	if up.Start != "2026-05-03" || !strings.Contains(logText(t, s, task.ID), "Начало") {
+	if up.Start != "2026-05-03" || !strings.Contains(logText(t, s, task.ID), "Start date") {
 		t.Fatalf("правка начала: %+v", up)
 	}
 	up, err = s.Update(ctx, task.ID, Patch{Start: ptr(""), Author: "test"})

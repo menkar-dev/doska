@@ -300,7 +300,7 @@ func TestPatchConflictAndOldText(t *testing.T) {
 	for _, e := range d.Log {
 		log += e.Text + "\n"
 	}
-	if !strings.Contains(log, "Описание — изменено. Прежний текст:\nпервая версия") || !strings.Contains(log, "Прежний текст:\nветка a") {
+	if !strings.Contains(log, "Description — changed. Previous text:\nпервая версия") || !strings.Contains(log, "Previous text:\nветка a") {
 		t.Fatalf("в журнале нет прежнего текста:\n%s", log)
 	}
 }

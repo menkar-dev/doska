@@ -87,10 +87,10 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 	}
 	if sch, ok := t.InputSchema.(*jsonschema.Schema); ok && sch.Properties != nil {
 		sch.Properties["lang"] = &jsonschema.Schema{Type: "string", Enum: []any{langEN, langRU},
-			Description: "language of error messages: en (default) or ru"}
+			Description: "language of error messages and history texts: en (default) or ru"}
 	}
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-		res, out, err := h(ctx, req, in)
+		res, out, err := h(withLang(ctx, mcpLang(req)), req, in)
 		if err != nil {
 			if lang := mcpLang(req); lang != defaultLng {
 				err = errors.New(errText(lang, err))

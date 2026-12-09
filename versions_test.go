@@ -40,7 +40,7 @@ func TestVersionsLifecycle(t *testing.T) {
 	if _, err := s.Update(ctx, wip, Patch{FixVersion: ptr(itoa(v1.ID)), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if !logHas(t, s, wip, "Версия: — → 1.0") {
+	if !logHas(t, s, wip, "Fix version: — → 1.0") {
 		t.Fatal("установка версии не в журнале")
 	}
 	// Версия другого проекта — отказ; и мимо кода — триггер.
@@ -87,7 +87,7 @@ func TestVersionsLifecycle(t *testing.T) {
 	}
 	for _, id := range []int64{open, wip} {
 		tk, _ := s.Get(ctx, id)
-		if tk.FixVersionID == nil || *tk.FixVersionID != v2.ID || !logHas(t, s, id, "Версия: 1.0 → 1.1 (выпуск «1.0»)") {
+		if tk.FixVersionID == nil || *tk.FixVersionID != v2.ID || !logHas(t, s, id, "Fix version: 1.0 → 1.1 (release «1.0»)") {
 			t.Fatalf("#%d не переехала в 1.1: %+v", id, tk)
 		}
 	}
@@ -110,7 +110,7 @@ func TestVersionsLifecycle(t *testing.T) {
 	if _, err := s.ReleaseVersion(ctx, vo.ID, ReleaseInput{MoveTo: "none", ReleaseDate: "2026-12-31", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if tk, _ := s.Get(ctx, t3); tk.FixVersionID != nil || !logHas(t, s, t3, "Версия: x1 → — (выпуск «x1»)") {
+	if tk, _ := s.Get(ctx, t3); tk.FixVersionID != nil || !logHas(t, s, t3, "Fix version: x1 → — (release «x1»)") {
 		t.Fatalf("none не снял версию: %+v", tk)
 	}
 	if v, _ := s.Version(ctx, vo.ID); v.ReleaseDate != "2026-12-31" || v.Status != "released" {
@@ -119,7 +119,7 @@ func TestVersionsLifecycle(t *testing.T) {
 
 	// Перенос задачи в другой проект снимает версию.
 	moved, err := s.Update(ctx, done, Patch{Project: ptr("other"), Author: "test"})
-	if err != nil || moved.FixVersionID != nil || !logHas(t, s, done, "Версия: 1.0 → —") {
+	if err != nil || moved.FixVersionID != nil || !logHas(t, s, done, "Fix version: 1.0 → —") {
 		t.Fatalf("перенос не снял версию: %v %+v", err, moved)
 	}
 	// Удаление версии с задачами — с подтверждением числа.
@@ -127,11 +127,11 @@ func TestVersionsLifecycle(t *testing.T) {
 		t.Fatalf("удаление без подтверждения: %v", err)
 	}
 	must(t, s.DeleteVersion(ctx, v1.ID, ce.Count, "test"))
-	if tk, _ := s.Get(ctx, gone); tk.FixVersionID != nil || !logHas(t, s, gone, "(версия удалена)") {
+	if tk, _ := s.Get(ctx, gone); tk.FixVersionID != nil || !logHas(t, s, gone, "(version deleted)") {
 		t.Fatalf("удаление версии: %+v", tk)
 	}
 	a, _ := s.Audit(ctx, 20)
-	if !strings.Contains(a[0].Text, "удалена") {
+	if !strings.Contains(a[0].Text, "deleted") {
 		t.Fatalf("журнал настроек: %+v", a[0])
 	}
 

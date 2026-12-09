@@ -310,6 +310,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyStandardStep(t, pg) // шаг №4 миграций: та же форма «Standard», что у SQLite №26
 	pgApplyFile(t, pg, "schema_pg_005_fields.sql") // №5: fields, как SQLite №27
 	pgApplyFile(t, pg, "schema_pg_006_users.sql")  // №6: users, как SQLite №28
+	pgApplyFile(t, pg, "schema_pg_007_events.sql") // №7: key/args журнала, как SQLite №29
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)

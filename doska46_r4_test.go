@@ -29,7 +29,7 @@ func TestDeleteSprintAppliesRuleR4S2(t *testing.T) {
 	id := d46Task(t, s, "в планируемом", "ready", next)
 	must(t, s.DeleteSprint(ctx, next.ID, 1, "test"))
 	tk, _ := s.Get(ctx, id)
-	if tk.SprintID != nil || tk.Status != "backlog" || !logHas(t, s, id, "Статус: To Do → Backlog") {
+	if tk.SprintID != nil || tk.Status != "backlog" || !logHas(t, s, id, "State: To Do → Backlog") {
 		t.Fatalf("после удаления спринта: %+v", tk)
 	}
 }

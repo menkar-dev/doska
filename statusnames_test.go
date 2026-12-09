@@ -26,6 +26,9 @@ var catalogAllow = map[string]bool{
 	"err.settings.show_backlog": true, "err.sprint.no_way_back": true, "err.rank.not_backlog": true,
 	"err.sprint.not_planned": true, "err.task.create_backlog": true,
 	"hint.cmd_sprint": true, "hint.dod": true,
+	// События журнала: бэклог — место в очереди, а не имя статуса.
+	"ev.v.backlog": true, "ev.backlog_before": true, "ev.backlog_after": true, "au.sprint_deleted": true,
+	"au.board_settings": true, "au.sp_to_backlog": true,
 }
 
 func TestCatalogHasNoLiteralStatusNames(t *testing.T) {
