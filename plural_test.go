@@ -4,7 +4,7 @@ import "testing"
 
 func TestPluralForm(t *testing.T) {
 	ru := map[int]string{0: "many", 1: "one", 2: "few", 4: "few", 5: "many", 11: "many", 12: "many", 14: "many",
-		21: "one", 22: "few", 25: "many", 101: "one", 111: "many", 112: "many", 121: "one"}
+		13: "many", 21: "one", 22: "few", 24: "few", 25: "many", 101: "one", 111: "many", 112: "many", 121: "one", -1: "one", -2: "few", -11: "many"}
 	for n, want := range ru {
 		if got := pluralForm(langRU, n); got != want {
 			t.Errorf("ru %d: %s, нужно %s", n, got, want)
@@ -48,5 +48,22 @@ func TestFileSizePrecision(t *testing.T) {
 		if got := size(n); got != want {
 			t.Errorf("%d: %q, нужно %q", n, got, want)
 		}
+	}
+}
+
+func TestTrnFallsBackToDefaultLangForm(t *testing.T) {
+	// В ru нет формы other, у en она есть: берётся форма английского по английскому правилу.
+	catalogs[langEN]["zz.t.one"], catalogs[langEN]["zz.t.other"] = "%d x", "%d xs"
+	catalogs[langRU]["zz.t.one"] = "%d икс"
+	defer func() {
+		delete(catalogs[langEN], "zz.t.one")
+		delete(catalogs[langEN], "zz.t.other")
+		delete(catalogs[langRU], "zz.t.one")
+	}()
+	if got := trnWith(langRU, "zz.t", nil, 5); got != "5 xs" {
+		t.Errorf("откат: %q", got)
+	}
+	if got := trnWith(langRU, "zz.t", nil, 1); got != "1 икс" {
+		t.Errorf("своя форма: %q", got)
 	}
 }

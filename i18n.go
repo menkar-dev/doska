@@ -142,7 +142,12 @@ func trnWith(lang, key string, names snMap, n any, args ...any) string {
 	case *int:
 		c = derefInt(v)
 	}
-	return trWith(lang, key+"."+pluralForm(lang, c), names, append([]any{c}, args...)...)
+	k := key + "." + pluralForm(lang, c)
+	if _, ok := catalogs[lang][k]; !ok {
+		lang = defaultLng
+		k = key + "." + pluralForm(lang, c)
+	}
+	return trWith(lang, k, names, append([]any{c}, args...)...)
 }
 
 func derefInt(p *int) int {
