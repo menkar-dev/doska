@@ -30,7 +30,7 @@ func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiFilters(w http.ResponseWriter, r *http.Request) {
 	fs, err := a.store.Filters(r.Context())
 	out := map[string]any{"filters": fs}
-	if err == nil && truthy(r.URL.Query().Get("counts")) { // ?counts=1 — сколько задач у каждого (DOSKA-69)
+	if err == nil && truthy(r.URL.Query().Get("counts")) { // ?counts=1 — сколько задач у каждого
 		out["counts"] = a.store.FilterCounts(r.Context(), fs, truthy(r.URL.Query().Get("archived_projects")))
 	}
 	reply(w, http.StatusOK, out, err)

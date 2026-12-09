@@ -69,13 +69,13 @@ func TestBrowserSavedSearchSidebarDOSKA69(t *testing.T) {
 
 		// Последние запросы: не больше 5, свежий первым, повтор не дублируется, переживают перезагрузку.
 		for i := 1; i <= 6; i++ {
-			u.open("/search?jql=" + url.QueryEscape(fmt.Sprintf("project = ss AND priority >= %d", i%4)))
+			u.open("/search?jql=" + url.QueryEscape(fmt.Sprintf("project = ss AND summary ~ \"q%d\"", i)))
 		}
-		u.open("/search?jql=" + url.QueryEscape("project = ss AND priority >= 2")) // повтор пятого с конца
+		u.open("/search?jql=" + url.QueryEscape("project = ss AND summary ~ \"q2\"")) // повтор пятого с конца
 		u.wait("недавние", `document.querySelectorAll("aside.ss-side [data-ss-recent] a").length > 0`)
 		recent := u.jsStr(`[...document.querySelectorAll("aside.ss-side [data-ss-recent] .nm")].map((e) => e.textContent).join("|")`)
 		parts := strings.Split(recent, "|")
-		if len(parts) != 5 || parts[0] != "project = ss AND priority >= 2" {
+		if len(parts) != 5 || parts[0] != "project = ss AND summary ~ \"q2\"" {
 			u.Errorf("последние запросы: %q", recent)
 		}
 		seen := map[string]bool{}
@@ -85,27 +85,25 @@ func TestBrowserSavedSearchSidebarDOSKA69(t *testing.T) {
 			}
 			seen[p] = true
 		}
-		if n := u.jsInt(`JSON.parse(localStorage.getItem("tb.saved.recent")).length`); n != 5 {
+		if n := u.jsInt(`JSON.parse(localStorage.getItem("tb.saved.recent." + (document.body.dataset.owner || ""))).length`); n != 5 {
 			u.Errorf("в localStorage %d запросов", n)
 		}
 
-		// «Save search» из строки: имя, сохранение, переход на фильтр, счётчик в панели.
+		// «Save search» из строки: диалог фильтра, имя занято -> ошибка, затем сохранение и счётчик в панели.
 		u.open("/search?jql=" + url.QueryEscape("project = ss AND type = task"))
-		u.wait("кнопка", `document.querySelector("[data-ss-open]") !== null`)
-		if !u.jsBool(`document.querySelector("form[data-ss-save]").hidden`) {
-			u.Errorf("форма сохранения открыта сразу")
+		u.wait("кнопка", `document.querySelector("form.yt-qrow [data-new=filter]") !== null`)
+		if u.count(`[data-new=filter]`) != 1 || u.count(`form[data-ss-save]`) != 0 {
+			u.Errorf("способов сохранить поиск должно быть один")
 		}
-		u.click(`[data-ss-open]`)
-		u.wait("форма видна", `!document.querySelector("form[data-ss-save]").hidden && document.activeElement.name === "name"`)
-		u.fill(`form[data-ss-save] input[name=name]`, "bugs") // имя занято (без учёта регистра)
-		u.click(`form[data-ss-save] button[type=submit]`)
-		u.wait("ошибка имени", `document.querySelector("[data-ss-err]").textContent.trim() !== ""`)
-		u.key("Escape")
-		u.wait("форма закрыта", `document.querySelector("form[data-ss-save]").hidden`)
-		u.click(`[data-ss-open]`)
-		u.fill(`form[data-ss-save] input[name=name]`, "Plain tasks")
-		u.nav(func() { u.click(`form[data-ss-save] button[type=submit]`) })
-		u.wait("сохранён", `location.search.includes("filter=") && document.querySelector("aside.ss-side a[aria-current=page] .nm").textContent === "Plain tasks"`)
+		u.click(`form.yt-qrow [data-new=filter]`)
+		u.wait("диалог", `document.querySelector("#dlg-filter").open`)
+		u.fill(`#dlg-filter input[name=name]`, "bugs") // имя занято (без учёта регистра)
+		u.click(`#dlg-filter button.primary`)
+		u.wait("ошибка имени", `document.querySelector("#dlg-filter").open && !document.querySelector("#dlg-filter [data-dialog-err]").hidden`)
+		u.fill(`#dlg-filter input[name=name]`, "Plain tasks")
+		u.click(`#dlg-filter button.primary`)
+		u.waitToast("Filter saved", false)
+		u.wait("в панели", `[...document.querySelectorAll("aside.ss-side .nm")].some((e) => e.textContent === "Plain tasks")`)
 		if got := items(); !strings.Contains(got, "Plain tasks:1") {
 			u.Errorf("новый фильтр в панели: %q", got)
 		}
@@ -113,8 +111,9 @@ func TestBrowserSavedSearchSidebarDOSKA69(t *testing.T) {
 		// Узкий экран: панели нет, а сохранение доступно.
 		u.viewport(800, 900)
 		u.wait("панель скрыта", `getComputedStyle(document.querySelector("aside.ss-side")).display === "none"`)
-		u.click(`[data-ss-open]`)
-		u.wait("форма на узком экране", `!document.querySelector("form[data-ss-save]").hidden`)
+		if !u.jsBool(`getComputedStyle(document.querySelector("form.yt-qrow [data-new=filter]")).display !== "none"`) {
+			u.Errorf("кнопка сохранения пропала на узком экране")
+		}
 
 		// Тёмная тема: цвета панели берутся из переменных, а не зашиты.
 		u.viewport(1440, 900)
