@@ -22,7 +22,7 @@ func (a *app) apiNotifications(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	lim, _ := strconv.Atoi(q.Get("limit"))
 	ns, unread, err := a.store.Notifications(r.Context(), NotifyFilter{Who: q.Get("who"), UnreadOnly: truthy(q.Get("unread")), Limit: lim})
-	reply(w, http.StatusOK, map[string]any{"notifications": ns, "unread": unread}, err)
+	reply(w, r, http.StatusOK, map[string]any{"notifications": ns, "unread": unread}, err)
 }
 
 func (a *app) apiNotifyRead(w http.ResponseWriter, r *http.Request) {
@@ -32,32 +32,32 @@ func (a *app) apiNotifyRead(w http.ResponseWriter, r *http.Request) {
 		All    bool    `json:"all"`
 	}
 	if err := readJSONMax(r, &req, 64<<10); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	n, err := a.store.MarkRead(r.Context(), req.Author, req.IDs, req.All)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	unread, err := a.store.Unread(r.Context(), req.Author)
-	reply(w, http.StatusOK, map[string]any{"marked": n, "unread": unread}, err)
+	reply(w, r, http.StatusOK, map[string]any{"marked": n, "unread": unread}, err)
 }
 
 func (a *app) apiWatchers(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	ws, err := a.store.Watchers(r.Context(), id)
-	reply(w, http.StatusOK, map[string]any{"watchers": ws}, err)
+	reply(w, r, http.StatusOK, map[string]any{"watchers": ws}, err)
 }
 
 func (a *app) apiWatch(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var req struct {
@@ -65,10 +65,10 @@ func (a *app) apiWatch(w http.ResponseWriter, r *http.Request) {
 		Watch  *bool  `json:"watch"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	on := req.Watch == nil || *req.Watch
 	ws, err := a.store.Watch(r.Context(), id, req.Author, on)
-	reply(w, http.StatusOK, map[string]any{"watchers": ws}, err)
+	reply(w, r, http.StatusOK, map[string]any{"watchers": ws}, err)
 }

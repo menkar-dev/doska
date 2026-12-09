@@ -29,7 +29,7 @@ func loadComment(q querier, id int64) (*Entry, int64, error) {
 	err := q.QueryRow(`SELECT id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE id = ?`, id).
 		Scan(&e.ID, &task, &e.Kind, &e.Author, &e.Text, &e.At, &edited, &deleted, &by)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, 0, notFound("log entry #%d", id)
+		return nil, 0, notFound("err.nf.log_entry", id)
 	}
 	if err != nil {
 		return nil, 0, err
@@ -42,22 +42,22 @@ func loadComment(q querier, id int64) (*Entry, int64, error) {
 // владелец в интерфейсе; del — удаление (владельцу можно любое).
 func commentRights(e *Entry, author string, anyAuthor, del bool) error {
 	if e.Kind != "comment" {
-		return invalid("entry #%d is an event, not a comment: log events are neither edited nor deleted", e.ID)
+		return invalid("err.comment.is_event", e.ID)
 	}
 	if e.DeletedAt != "" {
-		return invalid("comment #%d is already deleted", e.ID)
+		return invalid("err.comment.already_deleted", e.ID)
 	}
 	if anyAuthor {
 		if del || e.Author == author {
 			return nil
 		}
-		return forbidden("comment #%d was written by %s: you cannot edit someone else's words, but you can delete them", e.ID, e.Author)
+		return forbidden("err.comment.edit_other", e.ID, e.Author)
 	}
 	if e.Author == owner {
-		return forbidden("comment #%d belongs to the owner: it cannot be edited or deleted by token", e.ID)
+		return forbidden("err.comment.owner_token", e.ID)
 	}
 	if e.Author != author {
-		return forbidden("comment #%d was written by %s: only they or the owner can edit or delete it", e.ID, e.Author)
+		return forbidden("err.comment.edit_delete_other", e.ID, e.Author)
 	}
 	return nil
 }
@@ -70,9 +70,9 @@ func (s *Store) EditComment(ctx context.Context, id int64, author, text string, 
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return nil, invalid("comment is empty: to remove it, delete the comment")
+		return nil, invalid("err.comment.empty_edit")
 	}
-	if err := checkText("comment", text); err != nil {
+	if err := checkText(K("err.w.comment"), text); err != nil {
 		return nil, err
 	}
 	author = authorOr(author)
@@ -198,7 +198,7 @@ func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) 
 			return err
 		}
 		if e.Kind != "comment" {
-			return invalid("entry #%d is an event: events have no history", id)
+			return invalid("err.comment.event_no_history", id)
 		}
 		now := s.stamp()
 		res, err := tx.Exec(`UPDATE entry_revisions SET text = '', purged_at = ?, purged_by = ? WHERE entry_id = ? AND purged_at IS NULL`, now, owner, id)
@@ -206,7 +206,7 @@ func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) 
 			return err
 		}
 		if n, _ = res.RowsAffected(); n == 0 {
-			return invalid("comment #%d has no earlier texts — nothing to erase", id)
+			return invalid("err.comment.no_history", id)
 		}
 		return s.logTx(tx, task, "event", owner, fmt.Sprintf("Владелец стёр историю комментария #%d навсегда: прежних текстов %d", id, n))
 	})
@@ -266,7 +266,7 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 		cond = append(cond, "e.kind = ?")
 		args = append(args, f.Kind)
 	default:
-		return nil, false, invalid("kind: comment or event, not %q", f.Kind)
+		return nil, false, invalid("err.comment.kind", f.Kind)
 	}
 	if f.Before > 0 {
 		cond = append(cond, "e.id < ?")

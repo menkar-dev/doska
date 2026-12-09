@@ -1,12 +1,11 @@
 package main
 
 import (
+	"errors"
 	"context"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 // Подсказка JQL по мере набора: GET /api/jql/suggest?q=&pos=. Сервер разбирает запрос до курсора
@@ -34,6 +33,24 @@ type SuggestItem struct {
 type SuggestError struct {
 	Pos     int    `json:"pos"` // с единицы; 0 — позиции нет
 	Message string `json:"message"`
+	Key     string `json:"-"`
+	Args    []any  `json:"-"`
+}
+
+// localize — текст на языке запроса, если у ошибки есть ключ каталога.
+func (e *SuggestError) localize(lang string) {
+	if e != nil && e.Key != "" {
+		e.Message = msgText(lang, e.Key, e.Args)
+	}
+}
+
+// suggestErr — SuggestError из ошибки: ключ и аргументы без префикса класса.
+func suggestErr(pos int, err error) *SuggestError {
+	var me *MsgError
+	if errors.As(err, &me) {
+		return &SuggestError{Pos: pos, Message: msgText(langEN, me.Key, me.Args), Key: me.Key, Args: me.Args}
+	}
+	return &SuggestError{Pos: pos, Message: err.Error()}
 }
 
 // Suggestion — ответ подсказки.
@@ -325,7 +342,7 @@ func ptrCount(n int) *int { return &n }
 // JQLSuggest — подсказки к запросу q на позиции pos (в символах; <0 — в конце).
 func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > jqlMaxLen {
-		return nil, invalid("query is longer than %d bytes", jqlMaxLen)
+		return nil, invalid("err.jql.too_long", jqlMaxLen)
 	}
 	rs := []rune(q)
 	if pos < 0 || pos > len(rs) {
@@ -528,20 +545,15 @@ func spaceItem(it *SuggestItem, rs []rune) {
 	}
 }
 
-var jqlErrRe = regexp.MustCompile(`query, position (\d+): (.*)$`)
-
 // splitJQLError — позиция и текст ошибки компилятора. shift — сколько пробелов
 // компилятор отрезал спереди (его позиции считаются от обрезанной строки).
 func splitJQLError(err error, shift int) *SuggestError {
-	msg := err.Error()
-	if m := jqlErrRe.FindStringSubmatch(msg); m != nil {
-		n, _ := strconv.Atoi(m[1])
-		return &SuggestError{Pos: n + shift, Message: m[2]}
+	var me *MsgError
+	if errors.As(err, &me) && me.Key == "err.jql.pos" {
+		inner := me.Args[1].(*MsgError)
+		return &SuggestError{Pos: me.Args[0].(int) + shift, Message: msgText(langEN, inner.Key, inner.Args), Key: inner.Key, Args: inner.Args}
 	}
-	if i := strings.Index(msg, ": "); i >= 0 && utf8.RuneCountInString(msg[:i]) < 24 {
-		msg = msg[i+2:]
-	}
-	return &SuggestError{Message: msg}
+	return suggestErr(0, err)
 }
 
 // suggestFuncs — функции, годящиеся как значение поля.

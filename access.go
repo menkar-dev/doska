@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -71,7 +70,7 @@ func (s *Store) canWriteTask(ctx context.Context, id int64) error {
 	return requireWrite(ctx, p)
 }
 
-func hiddenProject(p string) error { return fmt.Errorf("%w: project %q", ErrNotFound, p) }
+func hiddenProject(p string) error { return notFound("err.nf.project", p) }
 
 // whoFor — чьи уведомления и сводку показывать: вошедший пользователь видит только свои
 // (владелец — под прежним именем «владелец»).
@@ -88,7 +87,7 @@ func (s *Store) taskVia(ctx context.Context, table string, id int64) (int64, err
 	var tid int64
 	if err := s.db.QueryRowContext(ctx, `SELECT task_id FROM `+table+` WHERE id = ?`, id).Scan(&tid); err != nil {
 		if err == sql.ErrNoRows {
-			return 0, fmt.Errorf("%w: #%d", ErrNotFound, id)
+			return 0, notFound("err.nf.ref", id)
 		}
 		return 0, err
 	}

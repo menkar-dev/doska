@@ -30,28 +30,28 @@ func (a *app) routesAttach(mux *http.ServeMux) {
 func (a *app) apiAttachList(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	as, err := a.store.Attachments(r.Context(), id)
-	reply(w, http.StatusOK, map[string]any{"attachments": as}, err)
+	reply(w, r, http.StatusOK, map[string]any{"attachments": as}, err)
 }
 
 // apiAttachPut — тело запроса — файл как есть; X-Filename обязателен (см. isUpload).
 func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	raw := r.Header.Get("X-Filename")
 	if raw == "" {
-		writeErr(w, invalid("the X-Filename header with the file name (URL-encoded) is required"))
+		writeErr(w, r, invalid("err.attach.need_filename"))
 		return
 	}
 	name, err := url.PathUnescape(raw)
 	if err != nil {
-		writeErr(w, invalid("X-Filename: %v", err))
+		writeErr(w, r, invalid("err.attach.filename_header", err))
 		return
 	}
 	if a.store.Files != nil {
@@ -63,13 +63,13 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	rc.SetReadDeadline(time.Now().Add(uploadTimeout))
 	rc.SetWriteDeadline(time.Now().Add(uploadTimeout + time.Minute))
 	at, err := a.store.Attach(r.Context(), id, name, r.URL.Query().Get("author"), r.Body)
-	reply(w, http.StatusCreated, at, err)
+	reply(w, r, http.StatusCreated, at, err)
 }
 
 func attachID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("attachment number %q", r.PathValue("id"))
+		return 0, invalid("err.attach.bad_number", r.PathValue("id"))
 	}
 	return id, nil
 }
@@ -77,11 +77,11 @@ func attachID(r *http.Request) (int64, error) {
 func (a *app) apiAttachGet(w http.ResponseWriter, r *http.Request) {
 	id, err := attachID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	at, err := a.store.Attachment(r.Context(), id)
-	reply(w, http.StatusOK, at, err)
+	reply(w, r, http.StatusOK, at, err)
 }
 
 // apiAttachRaw — содержимое. Inline отдаются только безопасные растровые картинки, остальное —
@@ -89,21 +89,21 @@ func (a *app) apiAttachGet(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 	id, err := attachID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	at, err := a.store.Attachment(r.Context(), id)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	if a.store.Files == nil {
-		writeErr(w, errNoFiles)
+		writeErr(w, r, errNoFiles)
 		return
 	}
 	f, err := a.store.Files.Open(at)
 	if err != nil {
-		writeErr(w, fmt.Errorf("attachment file #%d: %w", at.ID, err))
+		writeErr(w, r, fmt.Errorf("attachment file #%d: %w", at.ID, err))
 		return
 	}
 	defer f.Close()
@@ -126,9 +126,9 @@ func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiAttachDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := attachID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	err = a.store.DeleteAttachment(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
-	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }

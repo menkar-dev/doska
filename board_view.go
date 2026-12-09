@@ -204,7 +204,7 @@ func (a *app) boardBacklog(r *http.Request, f Filter, q string) backlogPanel {
 	bf := Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
 	tasks, err := a.store.List(r.Context(), bf)
 	if err != nil {
-		p.Error = err.Error()
+		p.Error = errText(langOf(r), err)
 		bf.JQL = ""
 		tasks, _ = a.store.List(r.Context(), bf)
 	}

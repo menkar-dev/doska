@@ -18,6 +18,13 @@ var catalogAllow = map[string]bool{
 	"bulk.take_hint": true, "bulk.sprint_hint": true, "bulk.state_hint": true, "set.st_wait_hint": true,
 	"js.settings.queue_hint": true, "js.app.ack_cancelled": true, "js.app.undone": true,
 	"meta.subtasks_hint": true, "iss.prog": true, "brd.done_pct": true, "st.done_pct": true,
+	// Ошибки сервера: backlog здесь — значение параметра API или категория, а «бэклог» — понятие,
+	// а не имя статуса процесса.
+	"err.plan.move_to_sprint": true, "err.wf.need_backlog": true, "err.sprint.hint_base": true,
+	"err.sprint.delete_confirm": true, "err.sprint.no_planned": true, "err.project.archive_confirm": true,
+	"err.jql.category": true, "err.sprint.nothing_to_do": true, "err.wf.status_category": true,
+	"err.settings.show_backlog": true, "err.sprint.no_way_back": true, "err.rank.not_backlog": true,
+	"err.sprint.not_planned": true, "err.task.create_backlog": true,
 }
 
 func TestCatalogHasNoLiteralStatusNames(t *testing.T) {

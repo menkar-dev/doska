@@ -372,10 +372,10 @@ func textResult(v any) (*mcp.CallToolResult, any, error) {
 func needAuthor(a string) error {
 	a = strings.TrimSpace(a)
 	if a == "" {
-		return invalid("specify author — the agent name")
+		return invalid("err.mcp.need_author")
 	}
 	if normAssignee(a) == owner {
-		return invalid("author %q is the owner; an agent signs with its own name, e.g. claude-tracker-backend", a)
+		return invalid("err.mcp.author_owner", a)
 	}
 	return nil
 }
@@ -384,7 +384,7 @@ func needAuthor(a string) error {
 func needRef(ctx context.Context, st *Store, v any) (int64, error) {
 	id, err := st.ResolveAny(ctx, v)
 	if err == nil && id == 0 {
-		err = invalid("specify an issue: number (12) or key (TSK-12)")
+		err = invalid("err.mcp.need_issue")
 	}
 	return id, err
 }
@@ -850,17 +850,17 @@ func newMCPServer(st *Store) *mcp.Server {
 		var body io.Reader
 		switch {
 		case in.Text != "" && in.ContentBase64 != "":
-			return nil, nil, invalid("exactly one of text or content_base64 is required")
+			return nil, nil, invalid("err.mcp.text_or_content")
 		case in.Text != "":
 			body = strings.NewReader(in.Text)
 		case in.ContentBase64 != "":
 			raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(in.ContentBase64))
 			if err != nil {
-				return nil, nil, invalid("content_base64: %v", err)
+				return nil, nil, invalid("err.mcp.content_base64", err)
 			}
 			body = bytes.NewReader(raw)
 		default:
-			return nil, nil, invalid("empty file: pass text or content_base64")
+			return nil, nil, invalid("err.mcp.empty_file")
 		}
 		a, err := st.Attach(ctx, id, in.Name, in.Author, body)
 		if err != nil {
@@ -886,7 +886,7 @@ func newMCPServer(st *Store) *mcp.Server {
 				lim = 256 << 10
 			}
 			if a.Size > lim {
-				return nil, nil, invalid("attachment \"%s\" is %s: content is returned up to %s; download it from %s", a.Name, humanSize(a.Size), humanSize(lim), a.URL)
+				return nil, nil, invalid("err.mcp.attachment_big", a.Name, humanSize(a.Size), humanSize(lim), a.URL)
 			}
 			if st.Files == nil {
 				return nil, nil, errNoFiles
@@ -1087,7 +1087,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		pi := PlanInput{DryRun: in.DryRun, Author: in.Author, IfUpdatedAt: in.IfUpdatedAt, AckWarnings: in.AckWarnings}
 		if len(in.Add)+len(in.Remove) > bulkMax {
-			return nil, nil, invalid("%d issues in the batch: at most %d at a time", len(in.Add)+len(in.Remove), bulkMax)
+			return nil, nil, invalid("err.bulk.too_many", len(in.Add)+len(in.Remove), bulkMax)
 		}
 		for _, v := range in.Add {
 			tid, err := needRef(ctx, st, v)
@@ -1164,7 +1164,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		// Удаляют только явно названный спринт: слова-ссылки (active/current/next) могут указать не туда.
 		switch strings.ToLower(strings.TrimSpace(in.Sprint)) {
 		case "active", "current", "next":
-			return nil, nil, invalid("delete_sprint takes a sprint number or its exact name, not %q", in.Sprint)
+			return nil, nil, invalid("err.mcp.delete_sprint", in.Sprint)
 		}
 		id, err := st.sprintRef(ctx, in.Sprint)
 		if err != nil {
@@ -1329,7 +1329,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			}
 			return textResult(rs)
 		}
-		return nil, nil, invalid("report %q: burndown, velocity, flow or releases", in.Kind)
+		return nil, nil, invalid("err.report.kind", in.Kind)
 	})
 
 	addTool(s, &mcp.Tool{
@@ -1346,7 +1346,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			Type: in.Type, Estimate: in.Estimate, Parent: in.Parent, FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
 			Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, AckWarnings: in.AckWarnings}
 		if len(in.IDs) > bulkMax {
-			return nil, nil, invalid("%d issues in the batch: at most %d at a time", len(in.IDs), bulkMax)
+			return nil, nil, invalid("err.bulk.too_many", len(in.IDs), bulkMax)
 		}
 		for _, v := range in.IDs {
 			id, err := needRef(ctx, st, v)
@@ -1389,7 +1389,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		ci := CommandInput{Command: in.Command, Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings}
 		if len(in.IDs) > bulkMax {
-			return nil, nil, invalid("%d issues in the batch: at most %d at a time", len(in.IDs), bulkMax)
+			return nil, nil, invalid("err.bulk.too_many", len(in.IDs), bulkMax)
 		}
 		for _, v := range in.IDs {
 			id, err := needRef(ctx, st, v)

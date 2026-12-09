@@ -216,7 +216,7 @@ func projectExists(q querier, key string) error {
 	var one int
 	err := q.QueryRow(`SELECT 1 FROM projects WHERE key = ?`, key).Scan(&one)
 	if err == sql.ErrNoRows {
-		return notFound("project %q", key)
+		return notFound("err.nf.project", key)
 	}
 	return err
 }
@@ -227,7 +227,7 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 		c.Mode = "none"
 	}
 	if c.Mode != "none" && c.Mode != "warn" && c.Mode != "block" {
-		return invalid("%s: mode %q — expected none, warn or block", key, c.Mode)
+		return invalid("err.checklist.mode", key, c.Mode)
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 	var out map[string]ChecklistView
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		if project == "" {
-			return invalid("project key is required")
+			return invalid("err.checklist.need_project")
 		}
 		if err := projectExists(tx, project); err != nil {
 			return err
@@ -255,7 +255,7 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 		for _, k := range sortedKeys(in) {
 			f := fs[k]
 			if f == nil {
-				return invalid("unknown checklist field %q (have %s)", k, strings.Join(sortedKeys(fs), ", "))
+				return invalid("err.checklist.unknown_field", k, strings.Join(sortedKeys(fs), ", "))
 			}
 			c := in[k]
 			if err := validateChecklist(k, &c); err != nil {
@@ -363,10 +363,10 @@ func newItemID() string {
 func checkItemText(k, text string) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return "", invalid("%s: empty item text", k)
+		return "", invalid("err.checklist.empty_item", k)
 	}
 	if len([]rune(text)) > checklistMaxText {
-		return "", invalid("%s: item text is longer than %d characters", k, checklistMaxText)
+		return "", invalid("err.checklist.item_long", k, checklistMaxText)
 	}
 	return text, nil
 }
@@ -386,10 +386,10 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 	for _, k := range sortedKeys(ops) {
 		f, op := fs[k], ops[k]
 		if f == nil {
-			return "", nil, invalid("unknown checklist field %q (have %s)", k, strings.Join(sortedKeys(fs), ", "))
+			return "", nil, invalid("err.checklist.unknown_field", k, strings.Join(sortedKeys(fs), ", "))
 		}
 		if !f.cfg(project).Enabled {
-			return "", nil, invalid("checklist %s is off in project %q", k, project)
+			return "", nil, invalid("err.checklist.off", k, project)
 		}
 		items, err := itemsOf(custom, k)
 		if err != nil {
@@ -401,7 +401,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 					return i, nil
 				}
 			}
-			return -1, invalid("%s: no item with id %q in this issue", k, id)
+			return -1, invalid("err.checklist.no_item", k, id)
 		}
 		for _, a := range op.Add {
 			text, err := checkItemText(k, a.Text)
@@ -441,7 +441,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 		}
 		for _, id := range op.Uncheck {
 			if both[id] {
-				return "", nil, invalid("%s: item %q is both in check and uncheck", k, id)
+				return "", nil, invalid("err.checklist.both", k, id)
 			}
 		}
 		for _, id := range op.Check {
@@ -486,7 +486,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 			}
 		}
 		if len(items) > checklistMaxItems {
-			return "", nil, invalid("%s: %d items, at most %d allowed", k, len(items), checklistMaxItems)
+			return "", nil, invalid("err.checklist.too_many", k, len(items), checklistMaxItems)
 		}
 		if len(items) == 0 {
 			delete(custom, k)
