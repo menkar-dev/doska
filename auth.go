@@ -131,7 +131,7 @@ func securityHeaders(next http.Handler) http.Handler {
 func crossOrigin(next http.Handler) http.Handler {
 	p := http.NewCrossOriginProtection()
 	p.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-site request rejected (CSRF)"})
+		writeKey(w, r, http.StatusForbidden, "err.auth.csrf")
 	}))
 	return p.Handler(next)
 }
@@ -242,7 +242,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		spent := c.Limiter != nil && r.Header.Get("Authorization") != ""
 		if spent && !c.Limiter.Acquire(clientIP(r)) {
-			tooMany(w)
+			tooMany(w, r)
 			return
 		}
 		via, u, bad := c.authorize(r)
@@ -255,7 +255,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 				p, err := c.accounts.principalFor(ctx, u)
 				if err != nil {
 					log.Printf("доступ пользователя %s: %v", u.Username, err)
-					writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+					writeKey(w, r, http.StatusInternalServerError, "err.auth.internal")
 					return
 				}
 				ctx = withPrincipal(ctx, p)
@@ -265,20 +265,20 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="doska"`)
-			msg := "нужен токен: заголовок Authorization: Bearer <TASKBOARD_TOKEN>"
 			if r.URL.Path == "/mcp" {
-				msg += " (the UI cookie is not valid for /mcp)"
+				writeKey(w, r, http.StatusUnauthorized, "err.auth.need_token_mcp")
+			} else {
+				writeKey(w, r, http.StatusUnauthorized, "err.auth.need_token")
 			}
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": msg})
 			return
 		}
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 	})
 }
 
-func tooMany(w http.ResponseWriter) {
+func tooMany(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Retry-After", "30")
-	writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many failed login attempts — wait"})
+	writeKey(w, r, http.StatusTooManyRequests, "err.auth.too_many_logins")
 }
 
 // isUserName — имя занято учётной записью (owner — тоже она): по токену под ним не подписаться.
@@ -289,8 +289,6 @@ func (c Config) isUserName(ctx context.Context, name string) bool {
 	_, err := c.accounts.UserByName(ctx, name)
 	return err == nil
 }
-
-const signedAsUser = "a token writes under its own name: pass author (the agent or script name); the name of a user (and \"owner\") is for signing in the UI only"
 
 // ownerGuard — от имени владельца и любого пользователя пишет только интерфейс (cookie); запись по
 // токену подписывается своим именем, иначе журнал врал бы, кто что решил. Пустой author и есть
@@ -305,7 +303,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
 		author := r.URL.Query().Get("author")
 		if a := strings.TrimSpace(author); a == "" || normAssignee(a) == owner || c.isUserName(r.Context(), a) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": signedAsUser})
+			writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -322,7 +320,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		}
 		b, err := io.ReadAll(r.Body)
 		if err != nil {
-			writeErr(w, invalid("request body: %v", err))
+			writeErr(w, r, invalid("err.body.read", err))
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(b))
@@ -348,7 +346,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		for _, call := range calls {
 			if a := strings.TrimSpace(call.Params.Arguments.Author); a != "" && normAssignee(a) != owner &&
 				normUsername(a) != ownerUser && c.isUserName(r.Context(), a) {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": signedAsUser})
+				writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 				return
 			}
 		}
@@ -382,11 +380,11 @@ func oneAuthor(next http.Handler) http.Handler {
 		}
 		b, err := io.ReadAll(io.LimitReader(r.Body, maxJSONBody+1))
 		if err != nil {
-			writeErr(w, invalid("request body: %v", err))
+			writeErr(w, r, invalid("err.body.read", err))
 			return
 		}
 		if len(b) > maxJSONBody {
-			writeErr(w, invalid("request body larger than %d KB", maxJSONBody>>10))
+			writeErr(w, r, invalid("err.body.too_large", maxJSONBody>>10))
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(b))
@@ -400,7 +398,7 @@ func oneAuthor(next http.Handler) http.Handler {
 		q := r.URL.Query()
 		body, inURL := strings.TrimSpace(*m.Author), strings.TrimSpace(q.Get("author"))
 		if body != "" && inURL != "" && body != inURL {
-			writeErr(w, invalid("author in the URL (%q) and in the body (%q) differ — give the author once", inURL, body))
+			writeErr(w, r, invalid("err.auth.author_differs", inURL, body))
 			return
 		}
 		if body != "" && inURL == "" {

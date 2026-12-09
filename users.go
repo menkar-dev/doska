@@ -59,10 +59,10 @@ type UserInput struct {
 
 func checkPasswordRules(pw string) error {
 	if len(pw) < minPassword {
-		return invalid("the password is shorter than %d characters", minPassword)
+		return invalid("err.users.password_short", minPassword)
 	}
 	if len(pw) > maxPassword {
-		return invalid("the password is longer than %d bytes", maxPassword)
+		return invalid("err.users.password_long", maxPassword)
 	}
 	return nil
 }
@@ -98,7 +98,7 @@ func scanUser(r rowScanner) (*User, error) {
 
 func normUsername(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 
-func userNotFound(who string) error { return fmt.Errorf("%w: user %q", ErrNotFound, who) }
+func userNotFound(who string) error { return notFound("err.nf.user", who) }
 
 func (s *Store) Users(ctx context.Context) ([]*User, error) {
 	if err := requireAdmin(ctx); err != nil {
@@ -131,7 +131,7 @@ func (s *Store) UserByName(ctx context.Context, name string) (*User, error) {
 func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 	u, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("%w: user #%d", ErrNotFound, id)
+		return nil, notFound("err.nf.user_id", id)
 	}
 	return u, err
 }
@@ -142,14 +142,14 @@ func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
 	}
 	name := normUsername(in.Username)
 	if !usernameRE.MatchString(name) {
-		return nil, invalid("username: 2–32 characters, latin letters, digits, . _ -")
+		return nil, invalid("err.users.username")
 	}
 	role := in.Role
 	if role == "" {
 		role = roleMember
 	}
 	if role != roleAdmin && role != roleMember {
-		return nil, invalid("role must be admin or member")
+		return nil, invalid("err.users.role")
 	}
 	hash, err := hashPassword(in.Password)
 	if err != nil {
@@ -162,7 +162,7 @@ func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
 			return err
 		}
 		if n > 0 {
-			return fmt.Errorf("%w: user %q already exists", ErrConflict, name)
+			return conflict("err.conflict.user_exists", name)
 		}
 		// Имя, под которым уже пишет агент, занимать нельзя: оно запёрлось бы для токена и
 		// отдало бы пользователю чужие записи.
@@ -170,7 +170,7 @@ func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
 			return err
 		}
 		if n > 0 {
-			return fmt.Errorf("%w: the name %q is already used as an author of log entries", ErrConflict, name)
+			return conflict("err.conflict.name_is_author", name)
 		}
 		if err := tx.QueryRow(`INSERT INTO users(username, name, pw_hash, role, created_at) VALUES (?,?,?,?,?) RETURNING id`,
 			name, strings.TrimSpace(in.Name), hash, role, s.stamp()).Scan(&id); err != nil {
@@ -241,13 +241,13 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, e
 		return nil, err
 	}
 	if p.Role != nil && *p.Role != roleAdmin && *p.Role != roleMember {
-		return nil, invalid("role must be admin or member")
+		return nil, invalid("err.users.role")
 	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var role string
 		var dis sql.NullString
 		if err := tx.QueryRow(`SELECT role, disabled_at FROM users WHERE id = ?`, id).Scan(&role, &dis); errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("%w: user #%d", ErrNotFound, id)
+			return notFound("err.nf.user_id", id)
 		} else if err != nil {
 			return err
 		}
@@ -264,7 +264,7 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, e
 				return err
 			}
 			if others == 0 {
-				return fmt.Errorf("%w: the last active administrator cannot be disabled or demoted", ErrConflict)
+				return conflict("err.conflict.last_admin")
 			}
 		}
 		if p.Name != nil {
@@ -367,7 +367,7 @@ func (s *Store) SetMember(ctx context.Context, project string, userID int64, rol
 		return err
 	}
 	if role != "" && role != roleEditor && role != roleViewer {
-		return invalid("project role must be editor or viewer")
+		return invalid("err.users.project_role")
 	}
 	if _, err := s.Project(ctx, project); err != nil {
 		return err
@@ -442,17 +442,17 @@ func visibleProjects(ctx context.Context) []string {
 func requireWrite(ctx context.Context, project string) error {
 	p := principalOf(ctx)
 	if !p.canSee(project) {
-		return fmt.Errorf("%w: project %q", ErrNotFound, project)
+		return notFound("err.nf.project", project)
 	}
 	if !p.canWrite(project) {
-		return fmt.Errorf("%w: read-only access to %s", ErrForbidden, project)
+		return forbidden("err.forbidden.read_only", project)
 	}
 	return nil
 }
 
 func requireAdmin(ctx context.Context) error {
 	if !isAdmin(ctx) {
-		return fmt.Errorf("%w: administrators only", ErrForbidden)
+		return forbidden("err.forbidden.admins_only")
 	}
 	return nil
 }

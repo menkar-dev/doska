@@ -41,9 +41,9 @@ func (a *app) routesSettings(mux *http.ServeMux) {
 }
 
 // reply — общий хвост обработчиков: ошибка или JSON.
-func reply(w http.ResponseWriter, code int, v any, err error) {
+func reply(w http.ResponseWriter, r *http.Request, code int, v any, err error) {
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, code, v)
@@ -51,27 +51,27 @@ func reply(w http.ResponseWriter, code int, v any, err error) {
 
 func (a *app) apiProjects(w http.ResponseWriter, r *http.Request) {
 	ps, err := a.store.Projects(r.Context(), truthy(r.URL.Query().Get("include_archived")))
-	reply(w, http.StatusOK, map[string]any{"projects": ps}, err)
+	reply(w, r, http.StatusOK, map[string]any{"projects": ps}, err)
 }
 
 func (a *app) apiProjectCreate(w http.ResponseWriter, r *http.Request) {
 	var in ProjectInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	p, err := a.store.CreateProject(r.Context(), in)
-	reply(w, http.StatusCreated, p, err)
+	reply(w, r, http.StatusCreated, p, err)
 }
 
 func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
 	var in ProjectInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	p, err := a.store.UpdateProject(r.Context(), r.PathValue("key"), in)
-	reply(w, http.StatusOK, p, err)
+	reply(w, r, http.StatusOK, p, err)
 }
 
 // DELETE /api/projects/{key}?delete_tasks=N&author= — с задачами только при
@@ -80,7 +80,7 @@ func (a *app) apiProjectDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("delete_tasks"))
 	err := a.store.DeleteProject(r.Context(), r.PathValue("key"), n, q.Get("author"))
-	reply(w, http.StatusOK, map[string]any{"deleted": r.PathValue("key")}, err)
+	reply(w, r, http.StatusOK, map[string]any{"deleted": r.PathValue("key")}, err)
 }
 
 func (a *app) apiProjectArchive(w http.ResponseWriter, r *http.Request) {
@@ -89,11 +89,11 @@ func (a *app) apiProjectArchive(w http.ResponseWriter, r *http.Request) {
 		Author  string `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	p, err := a.store.ArchiveProject(r.Context(), r.PathValue("key"), in.Confirm, in.Author)
-	reply(w, http.StatusOK, p, err)
+	reply(w, r, http.StatusOK, p, err)
 }
 
 func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
@@ -101,11 +101,11 @@ func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
 		Author string `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	p, err := a.store.UnarchiveProject(r.Context(), r.PathValue("key"), in.Author)
-	reply(w, http.StatusOK, p, err)
+	reply(w, r, http.StatusOK, p, err)
 }
 
 // workflowView — процесс с картой «откуда куда можно» для клиентов.
@@ -131,7 +131,7 @@ func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	wf, err := a.store.WorkflowOf(r.Context(), key)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, viewWorkflow(wf))
@@ -142,26 +142,26 @@ func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 	var in ProjectWorkflowInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	plan, err := a.store.SetProjectWorkflow(r.Context(), r.PathValue("key"), in)
-	replyPlan(w, plan, err)
+	replyPlan(w, r, plan, err)
 }
 
 // replyPlan — план и при отказе: клиенту нужен и текст ошибки, и что предлагалось.
-func replyPlan(w http.ResponseWriter, plan *Plan, err error) {
+func replyPlan(w http.ResponseWriter, r *http.Request, plan *Plan, err error) {
 	if err != nil && plan != nil {
-		writeJSON(w, errCode(err), map[string]any{"error": err.Error(), "plan": plan})
+		writeJSON(w, errCode(err), map[string]any{"error": errText(apiLang(r), err), "code": errKey(err), "plan": plan})
 		return
 	}
-	reply(w, http.StatusOK, plan, err)
+	reply(w, r, http.StatusOK, plan, err)
 }
 
 func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
 	wfs, err := a.store.Workflows(r.Context())
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	out := make([]workflowView, len(wfs))
@@ -174,12 +174,12 @@ func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
 	var in WorkflowInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	wf, err := a.store.CreateWorkflow(r.Context(), in)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, viewWorkflow(wf))
@@ -188,7 +188,7 @@ func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
 func wfID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("workflow number %q", r.PathValue("id"))
+		return 0, invalid("err.settings.workflow_number", r.PathValue("id"))
 	}
 	return id, nil
 }
@@ -196,25 +196,25 @@ func wfID(r *http.Request) (int64, error) {
 func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 	id, err := wfID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	wf, err := a.store.Workflow(r.Context(), id)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	v := viewWorkflow(wf)
 	if !isAdmin(r.Context()) { // счётчики задач по статусам — по всей доске
-		reply(w, http.StatusOK, v, nil)
+		reply(w, r, http.StatusOK, v, nil)
 		return
 	}
 	if v.Counts, err = statusCounts(a.store.db, id, false); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	if v.ArchivedCounts, err = statusCounts(a.store.db, id, true); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, v)
@@ -225,26 +225,26 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
 	id, err := wfID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in WorkflowInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	plan, err := a.store.SaveWorkflow(r.Context(), id, in)
-	replyPlan(w, plan, err)
+	replyPlan(w, r, plan, err)
 }
 
 func (a *app) apiWorkflowDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := wfID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	err = a.store.DeleteWorkflow(r.Context(), id, r.URL.Query().Get("author"))
-	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
 // GET /api/statuses?project= — статусы процесса проекта; без проекта — все
@@ -253,39 +253,39 @@ func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 	if p, ok := r.URL.Query()["project"]; ok {
 		wf, err := a.store.WorkflowOf(r.Context(), strings.Join(p, ""))
 		if err != nil {
-			writeErr(w, err)
+			writeErr(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"workflow": wf.Name, "statuses": wf.Statuses, "allowed": wf.AllowedMap()})
 		return
 	}
 	all, err := a.store.AllStatuses(r.Context())
-	reply(w, http.StatusOK, map[string]any{"statuses": all}, err)
+	reply(w, r, http.StatusOK, map[string]any{"statuses": all}, err)
 }
 
 func (a *app) apiLabels(w http.ResponseWriter, r *http.Request) {
 	ls, err := a.store.Labels(r.Context())
-	reply(w, http.StatusOK, map[string]any{"labels": ls}, err)
+	reply(w, r, http.StatusOK, map[string]any{"labels": ls}, err)
 }
 
 func (a *app) apiLabelCreate(w http.ResponseWriter, r *http.Request) {
 	var in LabelInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	l, err := a.store.CreateLabel(r.Context(), in)
-	reply(w, http.StatusCreated, l, err)
+	reply(w, r, http.StatusCreated, l, err)
 }
 
 func (a *app) apiLabelUpdate(w http.ResponseWriter, r *http.Request) {
 	var in LabelInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	l, err := a.store.UpdateLabel(r.Context(), r.PathValue("key"), in)
-	reply(w, http.StatusOK, l, err)
+	reply(w, r, http.StatusOK, l, err)
 }
 
 func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
@@ -294,11 +294,11 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 		Author string `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	l, err := a.store.MergeLabel(r.Context(), r.PathValue("key"), in.Into, in.Author)
-	reply(w, http.StatusOK, l, err)
+	reply(w, r, http.StatusOK, l, err)
 }
 
 // DELETE /api/labels/{key}?confirm=N&author= — с задач метка снимается
@@ -311,19 +311,19 @@ func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
 	if skipped > 0 {
 		out["deleted"], out["kept_for_archived"] = "", true
 	}
-	reply(w, http.StatusOK, out, err)
+	reply(w, r, http.StatusOK, out, err)
 }
 
 func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	es, err := a.store.Audit(r.Context(), n)
-	reply(w, http.StatusOK, map[string]any{"audit": es}, err)
+	reply(w, r, http.StatusOK, map[string]any{"audit": es}, err)
 }
 
 // GET /api/projects/{key}/checklists — настройка DoR/DoD проекта: переключатель и режим. Пункты — в задачах.
 func (a *app) apiChecklists(w http.ResponseWriter, r *http.Request) {
 	v, err := a.store.Checklists(r.Context(), r.PathValue("key"))
-	reply(w, http.StatusOK, v, err)
+	reply(w, r, http.StatusOK, v, err)
 }
 
 // PUT /api/projects/{key}/checklists {"cf_dor": {...}, "cf_dod": {...}, "author"} — заменяет
@@ -331,13 +331,13 @@ func (a *app) apiChecklists(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	var raw map[string]json.RawMessage
 	if err := readJSON(r, &raw); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var author string
 	if b, ok := raw["author"]; ok {
 		if err := json.Unmarshal(b, &author); err != nil {
-			writeErr(w, invalid("author: expected a string"))
+			writeErr(w, r, invalid("err.settings.author_string"))
 			return
 		}
 		delete(raw, "author")
@@ -346,19 +346,19 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	for k, b := range raw {
 		var c ChecklistCfg
 		if err := strictUnmarshal(b, &c); err != nil {
-			writeErr(w, invalid("%s: %v", k, err))
+			writeErr(w, r, invalid("err.settings.field", k, nested(err)))
 			return
 		}
 		in[k] = c
 	}
 	v, err := a.store.SetChecklists(r.Context(), r.PathValue("key"), in, author)
-	reply(w, http.StatusOK, v, err)
+	reply(w, r, http.StatusOK, v, err)
 }
 
 // GET /api/projects/{key}/board — настройка доски проекта: {"show_backlog": bool}, по умолчанию true.
 func (a *app) apiBoardSettings(w http.ResponseWriter, r *http.Request) {
 	v, err := a.store.BoardSettings(r.Context(), r.PathValue("key"))
-	reply(w, http.StatusOK, v, err)
+	reply(w, r, http.StatusOK, v, err)
 }
 
 // PUT /api/projects/{key}/board {"show_backlog": bool, "author"}.
@@ -368,13 +368,13 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 		Author      string `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	if in.ShowBacklog == nil {
-		writeErr(w, invalid("show_backlog: expected true or false"))
+		writeErr(w, r, invalid("err.settings.show_backlog"))
 		return
 	}
 	v, err := a.store.SetBoardSettings(r.Context(), r.PathValue("key"), boardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
-	reply(w, http.StatusOK, v, err)
+	reply(w, r, http.StatusOK, v, err)
 }

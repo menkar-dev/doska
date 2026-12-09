@@ -50,7 +50,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 // errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты
 // от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а
 // application/json — нет.
-var errUnsupportedMedia = errors.New("the request body must be JSON: Content-Type: application/json is required")
+var errUnsupportedMedia = &MsgError{Key: "err.body.media"}
 
 func errCode(err error) int {
 	switch {
@@ -68,15 +68,16 @@ func errCode(err error) int {
 	return http.StatusInternalServerError
 }
 
-func writeErr(w http.ResponseWriter, err error) {
+func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	code := errCode(err)
 	if code == http.StatusInternalServerError {
 		log.Printf("ошибка: %v", err)
 	}
-	body := map[string]any{"error": err.Error()}
+	lang := apiLang(r)
+	body := map[string]any{"error": errText(lang, err), "code": errKey(err)}
 	var be *BulkError
 	if errors.As(err, &be) {
-		body["failures"] = be.Failures
+		body["failures"] = be.localFailures(lang)
 	}
 	var we *WarnError
 	if errors.As(err, &we) {
@@ -120,7 +121,7 @@ func requireJSON(next http.Handler) http.Handler {
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch:
 			if strings.HasPrefix(r.URL.Path, "/api/") && !isJSON(r) && !isUpload(r) {
-				writeErr(w, errUnsupportedMedia)
+				writeErr(w, r, errUnsupportedMedia)
 				return
 			}
 		}
@@ -152,10 +153,10 @@ func readJSONMax(r *http.Request, v any, max int64) error {
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, max+1))
 	if err != nil {
-		return invalid("request body: %v", err)
+		return invalid("err.body.read", err)
 	}
 	if int64(len(body)) > max {
-		return invalid("request body larger than %d KB", max>>10)
+		return invalid("err.body.too_large", max>>10)
 	}
 	return decodeBody(body, v, r.URL.Query().Get("author"))
 }
@@ -188,7 +189,7 @@ func strictUnmarshal(b []byte, v any) error {
 	dec.DisallowUnknownFields()
 	err := dec.Decode(v)
 	if err == nil && dec.More() {
-		err = errors.New("extra data after the JSON value")
+		err = invalid("err.body.extra")
 	}
 	if err == nil {
 		return nil
@@ -197,9 +198,9 @@ func strictUnmarshal(b []byte, v any) error {
 		return err
 	}
 	if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
-		return invalid("unknown field %s — this request has no such field (typo? the list of fields is in the README)", f)
+		return invalid("err.body.unknown_field", f)
 	}
-	return invalid("JSON: %v", err)
+	return invalid("err.body.json", err)
 }
 
 // pathID — задача из пути: номер (12, #12) или ключ (TSK-12, в том числе прежний).
@@ -272,7 +273,7 @@ func filterFromQuery(q url.Values) (Filter, error) {
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			return f, invalid("limit %q", v)
+			return f, invalid("err.api.limit", v)
 		}
 		f.Limit = n
 	}
@@ -282,12 +283,12 @@ func filterFromQuery(q url.Values) (Filter, error) {
 func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 	f, err := filterFromQuery(r.URL.Query())
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	tasks, err := a.store.List(r.Context(), f)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tasks": tasks, "count": len(tasks)})
@@ -324,20 +325,20 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 	var req createRequest
 	if err := readJSON(r, &req); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	if req.parentKey != "" {
 		id, err := a.store.Resolve(r.Context(), req.parentKey)
 		if err != nil {
-			writeErr(w, err)
+			writeErr(w, r, err)
 			return
 		}
 		req.Parent = id
 	}
 	t, err := a.store.Create(r.Context(), req.NewTask)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, t)
@@ -346,12 +347,12 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	d, err := a.store.Detail(r.Context(), id)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
@@ -360,17 +361,17 @@ func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var p Patch
 	if err := readJSON(r, &p); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	t, err := a.store.Update(r.Context(), id, p)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, t)
@@ -379,17 +380,17 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var req struct{ Author, Text string }
 	if err := readJSON(r, &req); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	e, err := a.store.Comment(r.Context(), id, req.Author, req.Text)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, e)
@@ -404,29 +405,29 @@ type linkRequest struct {
 func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var req linkRequest
 	if err := readJSON(r, &req); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	to, err := a.store.ResolveAny(r.Context(), req.To)
 	if err == nil && to == 0 {
-		err = invalid("specify to — an issue number or key")
+		err = invalid("err.api.need_to")
 	}
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	if err := a.store.Link(r.Context(), id, req.Type, to, req.Author); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	d, err := a.store.Detail(r.Context(), id)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
@@ -436,22 +437,22 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	q := r.URL.Query()
 	to, err := a.store.Resolve(r.Context(), q.Get("to"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	if err := a.store.Unlink(r.Context(), id, q.Get("type"), to, q.Get("author")); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	d, err := a.store.Detail(r.Context(), id)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
@@ -460,7 +461,7 @@ func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var req struct {
@@ -469,12 +470,12 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 		Author string `json:"author"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	t, err := a.store.Move(r.Context(), id, req.Before, req.After, req.Author)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, t)
@@ -488,25 +489,25 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		IDs []any `json:"ids"`
 	}
 	if err := readJSONMax(r, &req, 64<<10); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	// Потолок — до разбора ключей: 10 000 ключей не должны стоить 10 000 запросов.
 	if len(req.IDs) > bulkMax {
-		writeErr(w, invalid("%d issues in the batch: at most %d at a time", len(req.IDs), bulkMax))
+		writeErr(w, r, invalid("err.bulk.too_many", len(req.IDs), bulkMax))
 		return
 	}
 	for _, v := range req.IDs {
 		id, err := a.store.ResolveAny(r.Context(), v)
 		if err != nil {
-			writeErr(w, err)
+			writeErr(w, r, err)
 			return
 		}
 		req.BulkInput.IDs = append(req.BulkInput.IDs, id)
 	}
 	out, err := a.store.BulkEdit(r.Context(), req.BulkInput)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -515,7 +516,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 	s, err := a.store.Summary(r.Context(), truthy(r.URL.Query().Get("archived_projects")))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
@@ -528,7 +529,7 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 // Отвечает статусом снимка: 200 — записан и проверен, 500 — нет (причина в error).
 func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 	if err := requireAdmin(r.Context()); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	if a.backups == nil {
@@ -549,17 +550,17 @@ func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	projects, err := a.store.Projects(ctx, truthy(r.URL.Query().Get("include_archived")))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	labels, err := a.store.Labels(ctx)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	wfs, err := a.store.Workflows(ctx)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

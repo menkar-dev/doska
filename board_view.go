@@ -4,8 +4,8 @@ package main
 // Считается на сервере, клиент только рисует.
 
 import (
-	"log"
 	"context"
+	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -204,7 +204,7 @@ func (a *app) boardBacklog(r *http.Request, f Filter, q string) backlogPanel {
 	bf := Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
 	tasks, err := a.store.List(r.Context(), bf)
 	if err != nil {
-		p.Error = err.Error()
+		p.Error = errText(langOf(r), err)
 		bf.JQL = ""
 		tasks, _ = a.store.List(r.Context(), bf)
 	}
@@ -224,17 +224,17 @@ func (a *app) boardBacklog(r *http.Request, f Filter, q string) backlogPanel {
 // boardPage — данные шаблона доски.
 type boardPage struct {
 	common
-	Columns      []*column
-	Lanes        []*boardLane
-	LanesMode    string
-	Size         string
-	Panel        backlogPanel
-	Workflow     *Workflow
-	ShowPanel    bool // настройка проекта «Show the Backlog on the board»
-	Archived     bool
-	Sprint       *Sprint
-	SprintNote   string
-	ProjectName  string
+	Columns     []*column
+	Lanes       []*boardLane
+	LanesMode   string
+	Size        string
+	Panel       backlogPanel
+	Workflow    *Workflow
+	ShowPanel   bool // настройка проекта «Show the Backlog on the board»
+	Archived    bool
+	Sprint      *Sprint
+	SprintNote  string
+	ProjectName string
 }
 
 // LaneURL — адрес этой же доски с другим режимом дорожек; остальной выбор

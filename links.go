@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
 )
 
@@ -43,7 +42,7 @@ func canonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 	case "duplicated_by":
 		return "duplicates", to, from, nil
 	}
-	return "", 0, 0, invalid("link type %q: blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by", typ)
+	return "", 0, 0, invalid("err.link.type", typ)
 }
 
 // Подписи события на каждой из сторон.
@@ -107,7 +106,7 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 		return err
 	}
 	if src == dst {
-		return invalid("an issue cannot be linked to itself")
+		return invalid("err.link.self")
 	}
 	for _, id := range []int64{src, dst} {
 		if err := linkable(tx, id); err != nil {
@@ -130,9 +129,9 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 		}
 		if cyc {
 			if kind == linkBlocks {
-				return invalid("blocking cycle: %s already blocks %s (through a chain)", taskLabel(tx, dst), taskLabel(tx, src))
+				return invalid("err.link.cycle_block", taskLabel(tx, dst), taskLabel(tx, src))
 			}
-			return invalid("hierarchy cycle: %s is already an ancestor of %s", taskLabel(tx, dst), taskLabel(tx, src))
+			return invalid("err.link.cycle_hierarchy", taskLabel(tx, dst), taskLabel(tx, src))
 		}
 	case "duplicates":
 		// «A дублирует B» и «B дублирует A» вместе не значат ничего: какая из
@@ -142,14 +141,14 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 			return err
 		}
 		if back > 0 {
-			return invalid("%s already duplicates %s: mutual duplicates are impossible — remove that link if you mixed them up", taskLabel(tx, dst), taskLabel(tx, src))
+			return invalid("err.link.mutual_dup", taskLabel(tx, dst), taskLabel(tx, src))
 		}
 	}
 	if kind == "parent" {
 		var p int64
 		err := tx.QueryRow(`SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, dst).Scan(&p)
 		if err == nil {
-			return invalid("%s already has a parent %s — remove that link first", taskLabel(tx, dst), taskLabel(tx, p))
+			return invalid("err.link.has_parent", taskLabel(tx, dst), taskLabel(tx, p))
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -195,7 +194,7 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 			return err
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: no such link", ErrNotFound)
+			return notFound("err.nf.link")
 		}
 		onSrc, onDst := linkPhrases(tx, kind, src, dst)
 		if err := s.touchLog(tx, src, author, "Связь снята: "+onSrc); err != nil {
@@ -234,7 +233,7 @@ func linkable(tx *sql.Tx, id int64) error {
 		return err
 	}
 	if t.ProjectArchived {
-		return invalid("project %q is archived: issue %s is read-only, its links do not change", t.Project, taskLabel(tx, id))
+		return invalid("err.link.archived", t.Project, taskLabel(tx, id))
 	}
 	return nil
 }

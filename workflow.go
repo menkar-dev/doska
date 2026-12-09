@@ -271,13 +271,13 @@ func (w *Workflow) transitionErr(from, to string) error {
 	if s := w.Status(to); s != nil {
 		tl = s.Label
 	}
-	return invalid("workflow \"%s\" does not allow the transition \"%s\" → \"%s\"; from \"%s\" allowed: %s",
+	return invalid("err.wf.transition",
 		w.Name, fl, tl, fl, statusNames(w.AllowedFrom(from)))
 }
 
 // unknownStatusErr — статуса нет в процессе: перечисляем, какие есть.
 func (w *Workflow) unknownStatusErr(key string) error {
-	return invalid("status %q is not in workflow \"%s\"; existing: %s (see get_workflow)", key, w.Name, statusNames(w.Statuses))
+	return invalid("err.wf.status_unknown", key, w.Name, statusNames(w.Statuses))
 }
 
 // ctxQuerier — *sql.DB или *sql.Tx.
@@ -297,7 +297,7 @@ func loadWorkflow(q querier, id int64) (*Workflow, error) {
 	var def bool
 	err := q.QueryRow(`SELECT name, is_default, updated_at FROM workflows WHERE id = ?`, id).Scan(&w.Name, &def, &w.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, notFound("workflow #%d", id)
+		return nil, notFound("err.nf.workflow", id)
 	}
 	if err != nil {
 		return nil, err
@@ -367,17 +367,13 @@ func workflowOf(q querier, project string) (*Workflow, error) {
 	} else {
 		err = q.QueryRow(`SELECT workflow_id FROM projects WHERE key = ?`, project).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, notFound("project %q", project)
+			return nil, notFound("err.nf.project", project)
 		}
 	}
 	if err != nil {
 		return nil, err
 	}
 	return loadWorkflow(q, id)
-}
-
-func notFound(format string, a ...any) error {
-	return fmt.Errorf("%w: %s", ErrNotFound, fmt.Sprintf(format, a...))
 }
 
 type Project struct {
@@ -433,7 +429,7 @@ func (s *Store) Project(ctx context.Context, key string) (*Project, error) {
 			return p, nil
 		}
 	}
-	return nil, notFound("project %q", key)
+	return nil, notFound("err.nf.project", key)
 }
 
 var (
@@ -445,18 +441,18 @@ var (
 func normColor(c string) (string, error) {
 	c = strings.ToLower(strings.TrimSpace(c))
 	if c != "" && !reColor.MatchString(c) {
-		return "", invalid("color %q: expected #rrggbb", c)
+		return "", invalid("err.project.color", c)
 	}
 	return c, nil
 }
 
-func checkName(what, v string, max int) (string, error) {
+func checkName(what texter, v string, max int) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return "", invalid("empty name: %s", what)
+		return "", invalid("err.wf.empty_name", what)
 	}
 	if n := len([]rune(v)); n > max {
-		return "", invalid("%s: %d characters, at most %d allowed", what, n, max)
+		return "", invalid("err.wf.name_long", what, n, max)
 	}
 	return v, nil
 }
@@ -482,13 +478,13 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 	}
 	key := strings.TrimSpace(in.Key)
 	if !reProjectKey.MatchString(key) {
-		return nil, invalid("project key %q: lowercase Latin letters, digits, . _ -; up to 60 characters", key)
+		return nil, invalid("err.project.key", key)
 	}
 	name := key
 	if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
 		name = *in.Name
 	}
-	name, err := checkName("project name", name, 80)
+	name, err := checkName(Key("err.w.project_name"), name, 80)
 	if err != nil {
 		return nil, err
 	}
@@ -512,7 +508,7 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 		var n int
 		tx.QueryRow(`SELECT COUNT(*) FROM projects WHERE key = ?`, key).Scan(&n)
 		if n > 0 {
-			return fmt.Errorf("%w: project %q already exists", ErrConflict, key)
+			return conflict("err.conflict.project_exists", key)
 		}
 		prefix, err := s.pickPrefix(tx, key, in.Prefix)
 		if err != nil {
@@ -539,14 +535,14 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 		var archived sql.NullString
 		err := tx.QueryRow(`SELECT name, color, COALESCE(prefix, ''), archived_at FROM projects WHERE key = ?`, key).Scan(&name, &color, &prefix, &archived)
 		if errors.Is(err, sql.ErrNoRows) {
-			return notFound("project %q", key)
+			return notFound("err.nf.project", key)
 		}
 		if err != nil {
 			return err
 		}
 		var changes []string
 		if in.Name != nil {
-			v, err := checkName("project name", *in.Name, 80)
+			v, err := checkName(Key("err.w.project_name"), *in.Name, 80)
 			if err != nil {
 				return err
 			}
@@ -566,11 +562,11 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 			}
 		}
 		if in.Prefix != nil && strings.TrimSpace(*in.Prefix) == "" {
-			return invalid("empty key prefix: a project must have one, the current one is %s", optStr(prefix))
+			return invalid("err.project.empty_prefix", optStr(prefix))
 		}
 		if in.Prefix != nil && strings.ToUpper(strings.TrimSpace(*in.Prefix)) != prefix {
 			if archived.Valid {
-				return invalid("project %q is archived: its key prefix cannot be changed — unarchive the project first", key)
+				return invalid("err.project.prefix_archived", key)
 			}
 			v, err := s.pickPrefix(tx, key, in.Prefix)
 			if err != nil {
@@ -642,9 +638,9 @@ func (s *Store) pickPrefix(tx *sql.Tx, key string, want *string) (string, error)
 	if taken[v] {
 		var other string
 		if tx.QueryRow(`SELECT key FROM projects WHERE prefix = ? AND key <> ?`, v, key).Scan(&other) == nil {
-			return "", fmt.Errorf("%w: prefix %s already belongs to project %q", ErrConflict, v, other)
+			return "", conflict("err.conflict.prefix_taken", v, other)
 		}
-		return "", fmt.Errorf("%w: prefix %s was used before — the old keys %s-N point to old issues; choose another", ErrConflict, v, v)
+		return "", conflict("err.conflict.prefix_used", v, v)
 	}
 	return v, nil
 }
@@ -652,12 +648,25 @@ func (s *Store) pickPrefix(tx *sql.Tx, key string, want *string) (string, error)
 // ConfirmError — действие требует подтверждения: в ответе то, что будет
 // затронуто (открытые задачи архивируемого проекта, число карточек).
 type ConfirmError struct {
-	Msg   string
+	Msg   string // по-английски: для логов и тестов
+	Key   string
+	Args  []any
 	Tasks []Ref
 	Count int
 }
 
+func confirmErr(tasks []Ref, count int, key string, a ...any) *ConfirmError {
+	e := &ConfirmError{Key: key, Args: a, Tasks: tasks, Count: count}
+	e.Msg = e.Text(langEN)
+	return e
+}
+
 func (e *ConfirmError) Error() string { return e.Msg }
+
+// Text — что будет затронуто и как подтвердить, на языке запроса.
+func (e *ConfirmError) Text(lang string) string { return msgText(lang, e.Key, e.Args) }
+
+func (e *ConfirmError) Code() string  { return e.Key }
 func (e *ConfirmError) Unwrap() error { return ErrConflict }
 
 // ArchiveProject прячет проект. Открытые задачи — только с подтверждением:
@@ -670,7 +679,7 @@ func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, au
 		var arch sql.NullString
 		err := tx.QueryRow(`SELECT archived_at FROM projects WHERE key = ?`, key).Scan(&arch)
 		if errors.Is(err, sql.ErrNoRows) {
-			return notFound("project %q", key)
+			return notFound("err.nf.project", key)
 		}
 		if err != nil {
 			return err
@@ -683,8 +692,7 @@ func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, au
 			return err
 		}
 		if len(open) > 0 && !confirm {
-			return &ConfirmError{Msg: fmt.Sprintf("project %q has %d open issues — their statuses will not change, "+
-				"but they will leave the board and the backlog; repeat with confirm=true", key, len(open)), Tasks: open, Count: len(open)}
+			return confirmErr(open, len(open), "err.project.archive_confirm", key, len(open))
 		}
 		if _, err := tx.Exec(`UPDATE projects SET archived_at = ? WHERE key = ?`, s.stamp(), key); err != nil {
 			return err
@@ -718,7 +726,7 @@ func (s *Store) UnarchiveProject(ctx context.Context, key, author string) (*Proj
 			var c int
 			tx.QueryRow(`SELECT COUNT(*) FROM projects WHERE key = ?`, key).Scan(&c)
 			if c == 0 {
-				return notFound("project %q", key)
+				return notFound("err.nf.project", key)
 			}
 			return nil
 		}
@@ -750,7 +758,7 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 	return s.write(ctx, func(tx *sql.Tx) error {
 		var name string
 		if err := tx.QueryRow(`SELECT name FROM projects WHERE key = ?`, key).Scan(&name); errors.Is(err, sql.ErrNoRows) {
-			return notFound("project %q", key)
+			return notFound("err.nf.project", key)
 		} else if err != nil {
 			return err
 		}
@@ -759,8 +767,7 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 			return err
 		}
 		if len(tasks) > 0 && confirmTasks != len(tasks) {
-			return &ConfirmError{Msg: fmt.Sprintf("project %q has %d issues — they will be deleted together with their history; "+
-				"repeat with delete_tasks=%d", key, len(tasks), len(tasks)), Tasks: tasks, Count: len(tasks)}
+			return confirmErr(tasks, len(tasks), "err.project.delete_confirm", key, len(tasks), len(tasks))
 		}
 		for _, t := range tasks {
 			rows, err := tx.Query(`SELECT CASE WHEN src = ? THEN dst ELSE src END FROM task_links WHERE src = ? OR dst = ?`, t.ID, t.ID, t.ID)
@@ -851,7 +858,7 @@ func projectWritable(q querier, key string) error {
 		return err
 	}
 	if arch.Valid {
-		return invalid("project %q is archived: its issues are read-only (commenting is allowed), no new ones are created in it or moved into it — unarchive it first", key)
+		return invalid("err.project.archived", key)
 	}
 	return nil
 }
@@ -870,7 +877,7 @@ func projectMissing(q querier, key string) error {
 		}
 		keys = append(keys, k)
 	}
-	return invalid("project %q does not exist; existing: %s (list_projects; create one in \"Projects and workflows\" or via POST /api/projects)", key, strings.Join(keys, ", "))
+	return invalid("err.project.unknown", key, strings.Join(keys, ", "))
 }
 
 // WorkflowInput — процесс целиком, как его присылает редактор.
@@ -916,11 +923,11 @@ type Plan struct {
 
 func validateWorkflow(in *WorkflowInput) error {
 	var err error
-	if in.Name, err = checkName("workflow name", in.Name, 80); err != nil {
+	if in.Name, err = checkName(Key("err.w.workflow_name"), in.Name, 80); err != nil {
 		return err
 	}
 	if len(in.Statuses) == 0 {
-		return invalid("the workflow has no statuses")
+		return invalid("err.wf.no_statuses")
 	}
 	seen := map[string]bool{}
 	backlog := false
@@ -928,20 +935,20 @@ func validateWorkflow(in *WorkflowInput) error {
 		st := &in.Statuses[i]
 		st.Key = strings.TrimSpace(st.Key)
 		if !reStatusKey.MatchString(st.Key) {
-			return invalid("status key %q: lowercase Latin letters, digits and _, starting with a letter, up to 40", st.Key)
+			return invalid("err.wf.status_key", st.Key)
 		}
 		if seen[st.Key] {
-			return invalid("status %q appears twice", st.Key)
+			return invalid("err.wf.status_twice", st.Key)
 		}
 		seen[st.Key] = true
-		if st.Label, err = checkName("label of status "+st.Key, st.Label, 60); err != nil {
+		if st.Label, err = checkName(M{"err.w.status_label", []any{st.Key}}, st.Label, 60); err != nil {
 			return err
 		}
 		if st.Color, err = normColor(st.Color); err != nil {
 			return err
 		}
 		if !validCategory(st.Category) {
-			return invalid("status category of %q: %q — allowed are backlog, active, waiting, done, cancelled", st.Key, st.Category)
+			return invalid("err.wf.status_category", st.Key, st.Category)
 		}
 		if st.Category == "backlog" {
 			backlog = true
@@ -950,20 +957,20 @@ func validateWorkflow(in *WorkflowInput) error {
 			st.WIP = nil
 		}
 		if st.WaitsOwner && st.Category != "waiting" {
-			return invalid("status %q: \"waits for owner\" is only possible for a status of category waiting", st.Key)
+			return invalid("err.wf.waits_owner", st.Key)
 		}
 		if st.Queue && st.Category != "active" {
-			return invalid("status %q: queue (taken, not started) is only for statuses of category active", st.Key)
+			return invalid("err.wf.queue", st.Key)
 		}
 	}
 	if !backlog {
-		return invalid("at least one status of category backlog is required: new issues land there")
+		return invalid("err.wf.need_backlog")
 	}
 	var tr []Transition
 	dup := map[Transition]bool{}
 	for _, t := range in.Transitions {
 		if !seen[t.From] || !seen[t.To] {
-			return invalid("transition %s → %s: no such status", t.From, t.To)
+			return invalid("err.wf.transition_no_status", t.From, t.To)
 		}
 		if t.From == t.To || dup[t] {
 			continue
@@ -1121,7 +1128,7 @@ func archivedReopen(tx *sql.Tx, cur, next *Workflow) error {
 		}
 		hs = append(hs, h)
 	}
-	return invalid("the edit would reopen issues of archived projects: %s — status %s becomes open. An archive is read-only: unarchive the project or keep the status in a closed category",
+	return invalid("err.wf.reopen_archived",
 		strings.Join(hs, ", "), strings.Join(names, ", "))
 }
 
@@ -1166,7 +1173,7 @@ func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*Workflow
 		var n int
 		tx.QueryRow(`SELECT COUNT(*) FROM workflows WHERE name = ?`, in.Name).Scan(&n)
 		if n > 0 {
-			return fmt.Errorf("%w: workflow \"%s\" already exists", ErrConflict, in.Name)
+			return conflict("err.conflict.workflow_exists", in.Name)
 		}
 		res, err := insertID(tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, in.Name, s.stamp(), s.stamp())
 		if err != nil {
@@ -1315,7 +1322,7 @@ func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*
 	}
 	for _, m := range plan.Moves {
 		if m.Required {
-			return plan, invalid("status \"%s\" is being deleted, but it holds %d issues — specify in mapping where they go (suggested: %s)",
+			return plan, invalid("err.wf.delete_mapping_suggest",
 				m.FromLabel, m.Count, m.To)
 		}
 	}
@@ -1335,7 +1342,7 @@ func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*
 		}
 		for _, m := range p.Moves {
 			if m.Required {
-				return invalid("status \"%s\" is being deleted, but it holds %d issues — specify in mapping where they go", m.FromLabel, m.Count)
+				return invalid("err.wf.delete_mapping", m.FromLabel, m.Count)
 			}
 		}
 		if err := archivedReopen(tx, cur, next); err != nil {
@@ -1344,7 +1351,7 @@ func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*
 		var n int
 		tx.QueryRow(`SELECT COUNT(*) FROM workflows WHERE name = ? AND id <> ?`, in.Name, id).Scan(&n)
 		if n > 0 {
-			return fmt.Errorf("%w: workflow \"%s\" already exists", ErrConflict, in.Name)
+			return conflict("err.conflict.workflow_exists", in.Name)
 		}
 		// Сначала новые статусы (куда поедут карточки), потом переезд, потом удаление старых.
 		if err := upsertStatuses(tx, id, in.Statuses); err != nil {
@@ -1413,8 +1420,7 @@ func (s *Store) planWorkflow(q querier, cur, next *Workflow, in *WorkflowInput) 
 		switch {
 		case ns == nil:
 			if n := archived[st.Key]; n > 0 {
-				return nil, invalid("status \"%s\" holds issues of archived projects (%d) — they are read-only; "+
-					"unarchive the projects or keep the status", st.Label, n)
+				return nil, invalid("err.wf.holds_archived", st.Label, n)
 			}
 			removed = append(removed, st)
 		case ns.Category != st.Category:
@@ -1451,10 +1457,10 @@ func (s *Store) DeleteWorkflow(ctx context.Context, id int64, author string) err
 			return err
 		}
 		if w.Default {
-			return invalid("workflow \"%s\" is the default (issues without a project live by it), it cannot be deleted", w.Name)
+			return invalid("err.wf.delete_default", w.Name)
 		}
 		if len(w.Projects) > 0 {
-			return invalid("workflow \"%s\" is used by projects: %s — move them to another one first", w.Name, strings.Join(w.Projects, ", "))
+			return invalid("err.wf.in_use", w.Name, strings.Join(w.Projects, ", "))
 		}
 		if _, err := tx.Exec(`DELETE FROM workflows WHERE id = ?`, id); err != nil {
 			return err
@@ -1487,7 +1493,7 @@ func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWo
 	}
 	for _, m := range plan.Moves {
 		if m.Required {
-			return plan, invalid("status \"%s\" is not in the new workflow, but it holds %d issues — specify in mapping where they go (suggested: %s)",
+			return plan, invalid("err.wf.missing_suggest",
 				m.FromLabel, m.Count, m.To)
 		}
 	}
@@ -1504,7 +1510,7 @@ func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWo
 		}
 		for _, m := range p.Moves {
 			if m.Required {
-				return invalid("status \"%s\" is not in the new workflow — specify in mapping where its issues go", m.FromLabel)
+				return invalid("err.wf.missing", m.FromLabel)
 			}
 		}
 		if _, err := tx.Exec(`UPDATE projects SET workflow_id = ? WHERE key = ?`, in.WorkflowID, key); err != nil {
@@ -1691,14 +1697,18 @@ type LabelsError struct {
 	Existing []string
 }
 
-func (e *LabelsError) Error() string {
+func (e *LabelsError) Error() string { return e.Text(langEN) }
+
+// Text — каких меток нет и что есть, на языке запроса.
+func (e *LabelsError) Text(lang string) string {
 	ex := strings.Join(e.Existing, ", ")
 	if ex == "" {
-		ex = "none yet"
+		ex = tr(lang, "err.labels.none_yet")
 	}
-	return fmt.Sprintf("no such labels: %s. Existing: %s. Pick from the list or create them (create_labels=true)",
-		strings.Join(e.Missing, ", "), ex)
+	return tr(lang, "err.labels.missing", strings.Join(e.Missing, ", "), ex)
 }
+
+func (e *LabelsError) Code() string { return "err.labels.missing" }
 
 func (e *LabelsError) Unwrap() error { return ErrInvalid }
 
@@ -1730,7 +1740,7 @@ func (s *Store) ensureLabels(tx *sql.Tx, tags []string, create bool, author stri
 	}
 	for _, t := range missing {
 		if len([]rune(t)) > 60 {
-			return invalid("label %q is longer than 60 characters", t)
+			return invalid("err.label.name_long", t)
 		}
 		if _, err := tx.Exec(`INSERT INTO labels(key, name, created_at) VALUES (?,?,?)`, t, t, s.stamp()); err != nil {
 			return err
@@ -1757,16 +1767,16 @@ func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) 
 	}
 	keys := normTags([]string{in.Key})
 	if len(keys) != 1 {
-		return nil, invalid("label key %q", in.Key)
+		return nil, invalid("err.label.key", in.Key)
 	}
 	key := keys[0]
 	if len([]rune(key)) > 60 {
-		return nil, invalid("label key is longer than 60 characters")
+		return nil, invalid("err.label.key_long")
 	}
 	name := key
 	var err error
 	if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
-		if name, err = checkName("label name", *in.Name, 60); err != nil {
+		if name, err = checkName(Key("err.w.label_name"), *in.Name, 60); err != nil {
 			return nil, err
 		}
 	}
@@ -1783,12 +1793,12 @@ func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) 
 		var n int
 		tx.QueryRow(`SELECT COUNT(*) FROM labels WHERE key = ?`, key).Scan(&n)
 		if n > 0 {
-			return fmt.Errorf("%w: label %q already exists", ErrConflict, key)
+			return conflict("err.conflict.label_exists", key)
 		}
 		if taken, err := labelNameTaken(tx, name, key); err != nil {
 			return err
 		} else if taken {
-			return fmt.Errorf("%w: a label named \"%s\" already exists (case-insensitive)", ErrConflict, name)
+			return conflict("err.conflict.label_name_exists", name)
 		}
 		if _, err := tx.Exec(`INSERT INTO labels(key, name, color, description, created_at) VALUES (?,?,?,?,?)`,
 			key, name, color, desc, s.stamp()); err != nil {
@@ -1812,7 +1822,7 @@ func (s *Store) label(ctx context.Context, key string) (*Label, error) {
 			return l, nil
 		}
 	}
-	return nil, notFound("label %q", key)
+	return nil, notFound("err.nf.label", key)
 }
 
 // UpdateLabel — имя, цвет, описание. Ключ не меняется, поэтому задачи
@@ -1825,14 +1835,14 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 		var name, color, desc string
 		err := tx.QueryRow(`SELECT name, color, description FROM labels WHERE key = ?`, key).Scan(&name, &color, &desc)
 		if errors.Is(err, sql.ErrNoRows) {
-			return notFound("label %q", key)
+			return notFound("err.nf.label", key)
 		}
 		if err != nil {
 			return err
 		}
 		var ch []string
 		if in.Name != nil {
-			v, err := checkName("label name", *in.Name, 60)
+			v, err := checkName(Key("err.w.label_name"), *in.Name, 60)
 			if err != nil {
 				return err
 			}
@@ -1840,7 +1850,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 				if taken, err := labelNameTaken(tx, v, key); err != nil {
 					return err
 				} else if taken {
-					return fmt.Errorf("%w: a label named \"%s\" already exists (case-insensitive)", ErrConflict, v)
+					return conflict("err.conflict.label_name_exists", v)
 				}
 				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", name, v))
 				name = v
@@ -1859,7 +1869,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 		if in.Description != nil && strings.TrimSpace(*in.Description) != desc {
 			desc = strings.TrimSpace(*in.Description)
 			if len([]rune(desc)) > 500 {
-				return invalid("label description is longer than 500 characters")
+				return invalid("err.label.description_long")
 			}
 			ch = append(ch, "описание изменено")
 		}
@@ -1894,19 +1904,19 @@ func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Lab
 		return nil, err
 	}
 	if from == into {
-		return nil, invalid("a label cannot be merged into itself")
+		return nil, invalid("err.label.merge_self")
 	}
 	author = authorOr(author)
 	skipped := 0
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var fn, in string
 		if err := tx.QueryRow(`SELECT name FROM labels WHERE key = ?`, from).Scan(&fn); errors.Is(err, sql.ErrNoRows) {
-			return notFound("label %q", from)
+			return notFound("err.nf.label", from)
 		} else if err != nil {
 			return err
 		}
 		if err := tx.QueryRow(`SELECT name FROM labels WHERE key = ?`, into).Scan(&in); errors.Is(err, sql.ErrNoRows) {
-			return notFound("label %q", into)
+			return notFound("err.nf.label", into)
 		} else if err != nil {
 			return err
 		}
@@ -1981,7 +1991,7 @@ func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		var name string
 		if err := tx.QueryRow(`SELECT name FROM labels WHERE key = ?`, key).Scan(&name); errors.Is(err, sql.ErrNoRows) {
-			return notFound("label %q", key)
+			return notFound("err.nf.label", key)
 		} else if err != nil {
 			return err
 		}
@@ -1995,12 +2005,10 @@ func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author
 		}
 		skipped = len(arch)
 		if len(ids) == 0 && skipped > 0 {
-			return invalid("label \"%s\" is only on issues of archived projects (%d) — they are read-only; "+
-				"unarchive the project to remove it", name, skipped)
+			return invalid("err.label.archived_only", name, skipped)
 		}
 		if len(ids) > 0 && confirm != len(ids) {
-			return &ConfirmError{Msg: fmt.Sprintf("label \"%s\" is set on %d issues — it will be removed from them; repeat with confirm=%d",
-				name, len(ids), len(ids)), Count: len(ids)}
+			return confirmErr(nil, len(ids), "err.label.delete_confirm", name, len(ids), len(ids))
 		}
 		for _, id := range ids {
 			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, id, key); err != nil {

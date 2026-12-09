@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 	"strconv"
 )
@@ -10,7 +9,7 @@ import (
 // агентов им не пользуется (иначе он сбросил бы пароль человека и вошёл им).
 func cookieAdmin(r *http.Request) error {
 	if authOf(r) == viaBearer {
-		return fmt.Errorf("%w: users are managed by an administrator in the UI, not by token", ErrForbidden)
+		return forbidden("err.users.admin_only_ui")
 	}
 	return requireAdmin(r.Context())
 }
@@ -29,11 +28,11 @@ func (a *app) routesUsers(mux *http.ServeMux) {
 
 func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	us, err := a.store.Users(r.Context())
-	reply(w, http.StatusOK, map[string]any{"users": us}, err)
+	reply(w, r, http.StatusOK, map[string]any{"users": us}, err)
 }
 
 type userReq struct {
@@ -45,26 +44,26 @@ type userReq struct {
 
 func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in userReq
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	u, err := a.store.CreateUser(r.Context(), UserInput{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role})
-	reply(w, http.StatusCreated, u, err)
+	reply(w, r, http.StatusCreated, u, err)
 }
 
 func (a *app) apiUserUpdate(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeErr(w, invalid("user number: %q", r.PathValue("id")))
+		writeErr(w, r, invalid("err.users.bad_number", r.PathValue("id")))
 		return
 	}
 	var in struct {
@@ -73,50 +72,50 @@ func (a *app) apiUserUpdate(w http.ResponseWriter, r *http.Request) {
 		Disabled *bool   `json:"disabled"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	u, err := a.store.UpdateUser(r.Context(), id, UserPatch{Name: in.Name, Role: in.Role, Disabled: in.Disabled})
-	reply(w, http.StatusOK, u, err)
+	reply(w, r, http.StatusOK, u, err)
 }
 
 func (a *app) apiUserPassword(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeErr(w, invalid("user number: %q", r.PathValue("id")))
+		writeErr(w, r, invalid("err.users.bad_number", r.PathValue("id")))
 		return
 	}
 	var in struct {
 		Password string `json:"password"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	u, err := a.store.UserByID(r.Context(), id)
 	if err == nil {
 		err = a.store.SetPassword(r.Context(), u.Username, in.Password)
 	}
-	reply(w, http.StatusOK, map[string]bool{"ok": true}, err)
+	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
 func (a *app) apiMembers(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	ms, err := a.store.Members(r.Context(), r.PathValue("key"))
-	reply(w, http.StatusOK, map[string]any{"members": ms}, err)
+	reply(w, r, http.StatusOK, map[string]any{"members": ms}, err)
 }
 
 // PUT /api/projects/{key}/members {"user_id", "role": "editor"|"viewer"|""} — пустая роль снимает доступ.
 func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in struct {
@@ -124,18 +123,18 @@ func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 		Role   string `json:"role"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	err := a.store.SetMember(r.Context(), r.PathValue("key"), in.UserID, in.Role)
-	reply(w, http.StatusOK, map[string]bool{"ok": true}, err)
+	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
 // POST /api/account/password {"current","password"} — свой пароль; входы пользователя отзываются.
 func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	p := principalOf(r.Context())
 	if p == nil {
-		writeErr(w, invalid("only a signed-in user has a password"))
+		writeErr(w, r, invalid("err.users.password_signed_in"))
 		return
 	}
 	var in struct {
@@ -143,21 +142,21 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	key := "pw:" + p.Name
 	if a.limiter != nil && !a.limiter.Acquire(key) {
-		tooMany(w)
+		tooMany(w, r)
 		return
 	}
 	if _, err := a.store.Authenticate(r.Context(), p.Name, in.Current); err != nil {
-		writeErr(w, invalid("the current password is wrong"))
+		writeErr(w, r, invalid("err.users.password_wrong"))
 		return
 	}
 	if a.limiter != nil {
 		a.limiter.Refund(key)
 	}
 	err := a.store.SetPassword(r.Context(), p.Name, in.Password)
-	reply(w, http.StatusOK, map[string]bool{"ok": true}, err)
+	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }

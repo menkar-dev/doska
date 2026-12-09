@@ -97,8 +97,8 @@ var funcs = template.FuncMap{
 		}
 		return a * 100 / b
 	},
-	"isAgent": func(a string) bool { return a != "" && a != owner },
-	"eqi":     func(a *int, b int) bool { return a != nil && *a == b },
+	"isAgent":   func(a string) bool { return a != "" && a != owner },
+	"eqi":       func(a *int, b int) bool { return a != nil && *a == b },
 	"filterJQL": filterJQL,
 	"seq": func(n int) []int {
 		s := make([]int, n)
@@ -297,7 +297,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 	if want != "" {
 		var err error
 		if rm, err = a.store.Roadmap(r.Context(), want, truthy(r.URL.Query().Get("closed"))); err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		c.Title = c.Tr("title.roadmap") + " · " + want
@@ -315,7 +315,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	items, more, err := a.store.Activity(r.Context(), ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
 		Kind: q.Get("kind"), Before: before, Limit: 100})
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	c := a.common(r, "activity", "title.activity")
@@ -335,7 +335,7 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	all := r.URL.Query().Get("all") != ""
 	ns, _, err := a.store.Notifications(r.Context(), NotifyFilter{Who: owner, UnreadOnly: !all, Limit: notifyMax})
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	c := a.common(r, "inbox", "title.inbox")
@@ -350,7 +350,7 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 	d, err := a.store.Dashboard(r.Context(), r.URL.Query().Get("assignee"))
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	c := a.common(r, "dashboard", "title.dashboard")
@@ -368,7 +368,7 @@ func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	rep, err := a.store.Status(r.Context(), q.Get("project"), q.Get("label"))
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	a.render(w, a.pg(r).status, struct {
@@ -397,7 +397,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	}
 	days, err := intParam(q.Get("days"), "days")
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	if days == 0 {
@@ -431,7 +431,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	}
 	// Спринты общие для всех проектов: burndown и velocity не зависят от проекта.
 	if data.Sprints, err = a.store.Sprints(ctx, true); err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	pick := q.Get("sprint")
@@ -453,20 +453,20 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	if data.Sprint != nil {
 		bd, err := a.store.Burndown(ctx, data.Sprint.ID)
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		data.Burn = burndownSVGLang(c.Lang, bd)
 	}
 	if data.Velocity, err = a.store.Velocity(ctx, 8); err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	data.VelChart = velocitySVGLang(c.Lang, data.Velocity)
 	if proj != nil {
 		flow, err := a.store.Flow(ctx, proj.Key, days, unit)
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		data.FlowChart = flowSVGLang(c.Lang, flow, c.names())
@@ -475,7 +475,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		}
 		all, err := a.store.ReleaseReport(ctx, proj.Key)
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		// Невыпущенные все, выпущенные — три последних.
@@ -513,7 +513,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
 	var err error
 	if data.Filters, err = a.store.Filters(ctx); err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	data.Counts = map[int64]string{} // пусто = фильтр не посчитался: панель покажет его без числа
@@ -530,10 +530,10 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 				data.Title = c.Tr("title.filter", res.Filter.Name)
 			}
 		case errCode(err) == http.StatusInternalServerError:
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		default:
-			data.Err = err.Error()
+			data.Err = errText(langOf(r), err)
 		}
 	}
 	a.render(w, a.pg(r).search, data)
@@ -565,8 +565,8 @@ type common struct {
 	IsAdmin      bool       // видны настройки и пользователи
 	OwnerNoPw    bool       // у owner нет пароля: админу — баннер «задайте пароль»
 	ctx          context.Context
-	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
-	SN           snMap      // имена статусов по ролям в процессе страницы (statusnames.go)
+	ReadOnly     bool  // нигде нет права писать: интерфейс прячет кнопки изменения
+	SN           snMap // имена статусов по ролям в процессе страницы (statusnames.go)
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
@@ -678,12 +678,12 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames
 	w.Write(buf.Bytes())
 }
 
-func uiErr(w http.ResponseWriter, err error) {
+func uiErr(w http.ResponseWriter, r *http.Request, err error) {
 	code := errCode(err)
 	if code == http.StatusInternalServerError {
 		log.Printf("ошибка: %v", err)
 	}
-	http.Error(w, err.Error(), code)
+	http.Error(w, errText(langOf(r), err), code)
 }
 
 // card — задача на доске вместе с тем, куда её можно перевести.
@@ -765,7 +765,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f, err := filterFromQuery(q)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	if f.Sort == "" {
@@ -806,7 +806,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	f.Category, f.Status = cats, nil
 	tasks, err := a.store.List(r.Context(), f)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	var cols []*column
@@ -815,7 +815,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if f.Project != "" {
 		// Один проект — колонки его процесса.
 		if wf, err = a.store.WorkflowOf(r.Context(), f.Project); err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		for _, st := range wf.Statuses {
@@ -832,7 +832,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		// процесса, чужие ключи встают после предыдущего своего соседа.
 		wfs, err := a.store.Workflows(r.Context())
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		for _, w := range wfs {
@@ -942,7 +942,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f, err := filterFromQuery(q)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	f.Backlog = true
@@ -951,12 +951,12 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	}
 	tasks, err := a.store.List(r.Context(), f)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	sum, err := a.store.Summary(r.Context(), f.ArchivedProject)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	var byStatus, byProject []kv
@@ -1006,7 +1006,7 @@ func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string)
 			return
 		}
 	}
-	uiErr(w, err)
+	uiErr(w, r, err)
 }
 
 // pageBrowse — страница задачи по ключу. Ключ без учёта регистра; номер и
@@ -1015,12 +1015,12 @@ func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 	raw := r.PathValue("key")
 	id, err := a.store.Resolve(r.Context(), raw)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	d, err := a.store.Detail(r.Context(), id)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	if d.Key == "" && raw != strconv.FormatInt(id, 10) || d.Key != "" && !strings.EqualFold(raw, d.Key) {
@@ -1095,13 +1095,13 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 		c.Title = c.Tr("title.releases") + " · " + proj.Name
 		vs, err := a.store.Versions(ctx, proj.Key, true)
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		for _, v := range vs {
 			row := relRow{Version: v}
 			if row.Tasks, err = a.store.VersionTasks(ctx, v.ID); err != nil {
-				uiErr(w, err)
+				uiErr(w, r, err)
 				return
 			}
 			if v.Status == "unreleased" {
@@ -1178,7 +1178,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	{
 		all, err := a.store.Sprints(ctx, true)
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		for _, sp := range all {
@@ -1188,7 +1188,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			}
 			b := &sprintBlock{Sprint: sp}
 			if b.Tasks, err = a.store.SprintTasks(ctx, sp.ID); err != nil {
-				uiErr(w, err)
+				uiErr(w, r, err)
 				return
 			}
 			// Открытые и общее число — по всему спринту: завершение и удаление действуют на весь.
@@ -1214,7 +1214,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			if sp.State == "active" {
 				days, err := a.store.Burndown(ctx, sp.ID)
 				if err != nil {
-					uiErr(w, err)
+					uiErr(w, r, err)
 					return
 				}
 				b.Chart = burndownSVGLang(langOf(r), days)
@@ -1230,7 +1230,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		}
 		data.Backlog, err = a.store.List(ctx, bf)
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 	}
@@ -1240,17 +1240,17 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if err := requireAdmin(ctx); err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	projects, err := a.store.Projects(ctx, true)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	wfs, err := a.store.Workflows(ctx)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	audit, _ := a.store.Audit(ctx, 40)
@@ -1287,7 +1287,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	users, err := a.store.Users(ctx)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	c := a.common(r, "settings", "title.users")
@@ -1295,7 +1295,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	members := map[string][]*Member{}
 	for _, p := range c.Projects {
 		if members[p.Key], err = a.store.Members(ctx, p.Key); err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 	}
