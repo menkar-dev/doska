@@ -740,10 +740,17 @@ func getTx(q querier, id int64) (*Task, error) {
 // decorate дописывает вычисляемые поля: теги, открытые блокеры, родителя, сводку
 // подзадач, просрочку и score.
 func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
+	return s.decorateIn(ctx, s.db, tasks)
+}
+
+// decorateIn — decorate поверх заданного соединения: в dry-run это транзакция,
+// иначе при единственном соединении в пуле запрос завис бы, а сделанные шагами
+// правки не были бы видны.
+func (s *Store) decorateIn(ctx context.Context, q ctxQuerier, tasks []*Task) error {
 	if len(tasks) == 0 {
 		return nil
 	}
-	if err := s.decorateChecklists(tasks); err != nil {
+	if err := s.decorateChecklists(q, tasks); err != nil {
 		return err
 	}
 	byID := map[int64]*Task{}
@@ -762,7 +769,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 		}
 	}
 	labels := map[string]*Label{}
-	rows, err := s.db.QueryContext(ctx, `SELECT g.task_id, l.key, l.name, l.color FROM task_tags g JOIN labels l ON l.key = g.tag ORDER BY l.key`)
+	rows, err := q.QueryContext(ctx, `SELECT g.task_id, l.key, l.name, l.color FROM task_tags g JOIN labels l ON l.key = g.tag ORDER BY l.key`)
 	if err != nil {
 		return err
 	}
@@ -783,7 +790,7 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 	}
 	rows.Close()
 
-	rows, err = s.db.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix, o.project
+	rows, err = q.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix, o.project
 		FROM task_links l JOIN tasks o ON o.id = CASE l.kind WHEN '`+linkBlocks+`' THEN l.src ELSE l.dst END
 		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.kind IN ('`+linkBlocks+`', 'parent') ORDER BY l.src`)
@@ -2255,6 +2262,9 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool
 					return err
 				}
 				res.Tasks = append(res.Tasks, t)
+			}
+			if err := s.decorateIn(ctx, tx, res.Tasks); err != nil {
+				return err
 			}
 			return errDryRun
 		}

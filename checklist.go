@@ -303,8 +303,8 @@ func itemsOf(custom map[string]json.RawMessage, key string) ([]ChecklistItemStat
 
 // decorateChecklists добавляет в JSON задач блоки fields.cf_* — только для списков, включённых
 // в проекте задачи. Проект с обоими выключенными JSON не меняет.
-func (s *Store) decorateChecklists(tasks []*Task) error {
-	fs, err := loadChecklistFields(s.db)
+func (s *Store) decorateChecklists(q querier, tasks []*Task) error {
+	fs, err := loadChecklistFields(q)
 	if err != nil {
 		return err
 	}
