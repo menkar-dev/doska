@@ -137,6 +137,12 @@ func evChanges(lang string, m M) []actChange {
 		}
 		return fmt.Sprint(a)
 	}
+	at := func(i int) any { // аргументы из базы: длина не гарантирована
+		if i < len(m.Args) {
+			return m.Args[i]
+		}
+		return ""
+	}
 	switch m.Key {
 	case evJoinKey:
 		var out []actChange
@@ -147,26 +153,26 @@ func evChanges(lang string, m M) []actChange {
 		}
 		return out
 	case "ev.chg":
-		f, ok := m.Args[0].(Fld)
+		f, ok := at(0).(Fld)
 		if !ok {
 			break
 		}
-		c := actChange{Field: string(f), From: argText(m.Args[1]), To: argText(m.Args[2])}
-		if p, ok := m.Args[3].(Paren); ok {
+		c := actChange{Field: string(f), From: argText(at(1)), To: argText(at(2))}
+		if p, ok := at(3).(Paren); ok {
 			c.Note = strings.Join(p.items(lang), ", ")
 		}
 		return []actChange{c}
 	case "ev.text_added", "ev.text_changed":
-		f, ok := m.Args[0].(Fld)
+		f, ok := at(0).(Fld)
 		if !ok {
 			break
 		}
 		c := actChange{Field: string(f), Added: m.Key == "ev.text_added"}
-		if p, ok := m.Args[1].(Paren); ok {
+		if p, ok := at(1).(Paren); ok {
 			c.Note = strings.Join(p.items(lang), ", ")
 		}
 		if !c.Added {
-			c.Old = argText(m.Args[2])
+			c.Old = argText(at(2))
 		}
 		return []actChange{c}
 	}
