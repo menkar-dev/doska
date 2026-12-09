@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// DOSKA-136: dry_run команды отдаёт задачи «после» без decorate — теги, родитель
-// и priority_label пусты, хотя GET отдаёт их.
+// dry_run отдаёт задачи в той же форме, что GET: теги, родитель, priority_label.
 func TestDoska136DryRunTasksAreDecorated(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -42,7 +41,6 @@ func TestDoska136DryRunTasksAreDecorated(t *testing.T) {
 		t.Errorf("dry-run: priority_label=%q, ждали P1", got.PriorityLabel)
 	}
 }
-
 
 // Сообщение об отказе в переходе: сначала процесс, затем «из» и «в».
 func TestTransitionErrMessageOrder(t *testing.T) {

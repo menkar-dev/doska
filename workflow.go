@@ -280,13 +280,13 @@ func (w *Workflow) unknownStatusErr(key string) error {
 	return invalid("status %q is not in workflow \"%s\"; existing: %s (see get_workflow)", key, w.Name, statusNames(w.Statuses))
 }
 
-// querier — общее у *sql.DB и *sql.Tx для чтения.
 // ctxQuerier — *sql.DB или *sql.Tx.
 type ctxQuerier interface {
 	querier
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
+// querier — общее у *sql.DB и *sql.Tx для чтения.
 type querier interface {
 	Query(query string, args ...any) (*sql.Rows, error)
 	QueryRow(query string, args ...any) *sql.Row
