@@ -553,7 +553,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	// Создание сразу в спринт — выход из Backlog: у новой задачи нет отметок, DoR проверяется как на переходе.
 	var checkEvents []M
 	if st.Category != "backlog" {
-		if checkEvents, err = checkTransition(tx, n.AckWarnings, n.warned, n.Project, "{}", "backlog", st.Category, "the new issue"); err != nil {
+		if checkEvents, err = checkTransition(tx, n.AckWarnings, n.warned, n.Project, "{}", "backlog", st.Category, Key("err.rules.new_issue")); err != nil {
 			return 0, err
 		}
 	}
