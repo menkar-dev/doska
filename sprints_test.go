@@ -40,7 +40,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if _, err := s.Update(ctx, c, Patch{Sprint: ptr(itoa(s1.ID)), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if !logHas(t, s, c, "Спринт: бэклог → Спринт 1") {
+	if !logHas(t, s, c, "Sprint: backlog → Спринт 1") {
 		t.Fatal("добавление в спринт не в журнале")
 	}
 	if sp, _ := s.Sprint(ctx, s1.ID); sp.Points != 16 || !sp.Over() {
@@ -110,7 +110,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	}
 	for _, id := range []int64{a, c} {
 		tk, _ := s.Get(ctx, id)
-		if tk.SprintName != "Спринт 1 (continued)" || !logHas(t, s, id, "Спринт: Спринт 1 → Спринт 1 (continued) (завершён «Спринт 1»)") {
+		if tk.SprintName != "Спринт 1 (continued)" || !logHas(t, s, id, "Sprint: Спринт 1 → Спринт 1 (continued) («Спринт 1» completed)") {
 			t.Fatalf("хвост #%d: %+v", id, tk)
 		}
 	}
@@ -142,7 +142,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("удаление без подтверждения: %v", err)
 	}
 	must(t, s.DeleteSprint(ctx, cont, 2, "test"))
-	if tk, _ := s.Get(ctx, c); tk.SprintID != nil || !logHas(t, s, c, "(спринт удалён)") {
+	if tk, _ := s.Get(ctx, c); tk.SprintID != nil || !logHas(t, s, c, "(sprint deleted)") {
 		t.Fatalf("удаление спринта: %+v", tk)
 	}
 

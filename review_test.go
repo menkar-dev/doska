@@ -251,7 +251,7 @@ func TestBlockerEventsOnUnlinkAndReopen(t *testing.T) {
 	shutLog := logText(t, s, shut)
 	setStatus(t, s, x, "in_progress")
 	after, _ := s.Get(ctx, open)
-	if !strings.Contains(logText(t, s, open), "Блокер #1 «блокер» снова открыт") || after.UpdatedAt == before.UpdatedAt {
+	if !strings.Contains(logText(t, s, open), "Blocker #1 «блокер» reopened") || after.UpdatedAt == before.UpdatedAt {
 		t.Fatalf("переоткрытие: событие и updated_at (%s → %s)\n%s", before.UpdatedAt, after.UpdatedAt, logText(t, s, open))
 	}
 	if logText(t, s, shut) != shutLog {
@@ -259,15 +259,15 @@ func TestBlockerEventsOnUnlinkAndReopen(t *testing.T) {
 	}
 	must(t, s.Unlink(ctx, open, "blocked_by", x, "t"))
 	l := logText(t, s, open)
-	if !strings.Contains(l, "Связь снята: заблокирована задачей #1") || !strings.Contains(l, "Блокеров не осталось. Статус не менялся") {
+	if !strings.Contains(l, "Link removed: blocked by #1") || !strings.Contains(l, "No blockers left. The status was not changed") {
 		t.Fatalf("снятие связи:\n%s", l)
 	}
-	if !strings.Contains(logText(t, s, x), "Связь снята: блокирует #2") {
+	if !strings.Contains(logText(t, s, x), "Link removed: blocks #2") {
 		t.Fatal("снятие не записано блокеру")
 	}
 	shutLog = logText(t, s, shut)
 	must(t, s.Unlink(ctx, shut, "blocked_by", x, "t"))
-	if added := strings.TrimPrefix(logText(t, s, shut), shutLog); strings.Contains(added, "Блокеров не осталось") {
+	if added := strings.TrimPrefix(logText(t, s, shut), shutLog); strings.Contains(added, "No blockers left") {
 		t.Fatalf("закрытой задаче при снятии связи — «блокеров не осталось»: %s", added)
 	}
 }
