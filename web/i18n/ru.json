@@ -1819,6 +1819,7 @@
   "hint.clear_release": "Снять релиз",
   "hint.clear_estimate": "Снять оценку",
   "hint.clear_parent": "Снять родителя",
+  "hint.create_label": "+ создать метку «%s»",
   "hint.create_labels": "передайте create_labels=true",
   "hint.f_project": "Проект",
   "hint.f_status": "Состояние процесса",

@@ -283,7 +283,19 @@ func TestSuggestLanguage(t *testing.T) {
 	if h := hints(get("ru")); !strings.Contains(h, "Сортировка результата") || strings.Contains(h, "Sort the result") {
 		t.Errorf("ru: %s", h)
 	}
-	if got := localHint(langRU, "Team (archived)"); got != "Team (в архиве)" {
+	s := &Suggestion{Items: []SuggestItem{
+		{Category: "project", Hint: "Release (archived)", named: true},
+		{Category: "active", Hint: "Sprint", named: true},
+		{Kind: "create", Category: "label", Text: "+ create label «ux»", Insert: "ux ", Hint: "send create_labels=true"},
+	}}
+	s.localize(langRU)
+	if got := s.Items[0].Hint; got != "Release (в архиве)" {
 		t.Errorf("archived: %q", got)
+	}
+	if got := s.Items[1].Hint; got != "Sprint" {
+		t.Errorf("имя процесса переведено: %q", got)
+	}
+	if got := s.Items[2].Text; got != "+ создать метку «ux»" {
+		t.Errorf("create label: %q", got)
 	}
 }

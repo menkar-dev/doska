@@ -112,7 +112,7 @@ func (s *Store) CommandSuggest(ctx context.Context, q string, pos int) (*Suggest
 		}
 		for _, v := range refs.values(word) {
 			items = append(items, SuggestItem{Text: v.text, Insert: v.text + " ", Kind: "value", Category: v.category,
-				Count: v.count, Hint: v.hint, Color: v.color})
+				Count: v.count, Hint: v.hint, Color: v.color, named: v.named})
 		}
 	}
 	res.Prefix = prefix

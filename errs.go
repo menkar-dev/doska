@@ -91,8 +91,8 @@ func (e *MsgError) Is(target error) bool { return e.Class != nil && target == e.
 // nested — ошибка как аргумент другого сообщения: без второго префикса класса.
 func nested(err error) any {
 	var me *MsgError
-	if errors.As(err, &me) {
-		return M{me.Key, me.Args}
+	if errors.As(err, &me) && me.Class == ErrInvalid {
+		return M{me.Key, me.Args} // внешнее сообщение и так invalid: без второго префикса
 	}
 	var l localized
 	if errors.As(err, &l) {
