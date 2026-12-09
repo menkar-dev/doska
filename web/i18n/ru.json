@@ -1989,5 +1989,6 @@
   "rep.h_burndown": "Burndown",
   "rep.h_velocity": "Velocity",
   "rep.h_flow": "Cumulative flow",
-  "bulk.pick_aria": "Выбрать %s"
+  "bulk.pick_aria": "Выбрать %s",
+  "err.rules.new_issue": "новая задача"
 }

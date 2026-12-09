@@ -1972,5 +1972,6 @@
   "rep.h_burndown": "Burndown",
   "rep.h_velocity": "Velocity",
   "rep.h_flow": "Cumulative flow",
-  "bulk.pick_aria": "Select %s"
+  "bulk.pick_aria": "Select %s",
+  "err.rules.new_issue": "the new issue"
 }
