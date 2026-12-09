@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -12,7 +13,6 @@ import (
 	"strings"
 	"testing"
 )
-
 
 // События пишутся ключом каталога: ev(...) принимает литерал ev.*/au.* и никаких фраз в аргументах;
 // каждый ключ есть в en и ru, и каждый ev.*/au.* каталога где-то используется.
@@ -236,4 +236,38 @@ func TestEventHistoryOverHTTPInBothLanguages(t *testing.T) {
 	if got := get(map[string]string{"al": "ru"}); !strings.HasPrefix(got, "Связь добавлена: связана с ") {
 		t.Errorf("REST ru: %q", got)
 	}
+}
+
+// Аргументы не той формы и ключ, которого нет в каталоге, страницу не роняют: показывается сохранённый текст.
+func TestEventBadArgsRenderAsStored(t *testing.T) {
+	s, err := openMem(t, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	tk, err := s.Create(context.Background(), NewTask{Title: "A", Author: "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := [][2]string{
+		{"ev.chg", `[]`},
+		{"ev.text_changed", `[{"$":"f","v":"Title"}]`},
+		{"ev.chg", `[{"$":"d","v":"x"},{"$":"s","wf":true}]`},
+		{"ev.no_such_key", `[]`},
+	}
+	for i, r := range rows {
+		at := fmt.Sprintf("2999-01-01T00:00:0%d.000Z", i)
+		if _, err := s.db.Exec(`INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (?, 'event', 'x', ?, ?, ?, ?)`,
+			tk.ID, "stored "+r[0], at, r[0], r[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, l := range langs {
+		texts := logTexts(t, s, tk.ID, l)
+		got := strings.Join(texts[len(texts)-len(rows):], "|")
+		if want := "stored ev.chg|stored ev.text_changed|stored ev.chg|stored ev.no_such_key"; got != want {
+			t.Errorf("%s: %s", l, got)
+		}
+	}
+	_ = buildActivity(mustDetail(t, s, tk.ID).Log, nil)
 }

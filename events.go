@@ -1,10 +1,10 @@
 package main
 
 import (
-	"fmt"
-	"database/sql"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 )
@@ -169,10 +169,12 @@ func decodeArg(v any) any {
 		case "c":
 			return Cat(str("v"))
 		case "d":
-			n, _ := x["v"].(json.Number).Int64()
+			num, _ := x["v"].(json.Number)
+			n, _ := num.Int64()
 			return Dur(n)
 		case "s":
-			wf, _ := x["wf"].(json.Number).Int64()
+			num, _ := x["wf"].(json.Number)
+			wf, _ := num.Int64()
 			return St{WF: wf, Key: str("k"), Lab: str("l")}
 		case "p":
 			return Paren(list())
@@ -253,28 +255,52 @@ func (r *evRender) text(key, args, stored string) string {
 	return r.textIn(r.lang, key, args, stored)
 }
 
-func (r *evRender) textIn(lang, key, args, stored string) string {
-	if key == "" {
+func (r *evRender) textIn(lang, key, args, stored string) (out string) {
+	if !knownKey(key) {
 		return stored
 	}
+	defer func() {
+		if recover() != nil {
+			out = stored
+		}
+	}()
 	a, err := unmarshalArgs(args)
 	if err != nil {
 		return stored
 	}
-	return msgText(lang, key, r.live(a))
+	if out = msgText(lang, key, r.live(a)); unfit(key, a, out) {
+		return stored // аргументов меньше или не того типа, чем ждёт строка каталога
+	}
+	return out
 }
 
 // fill заполняет запись журнала: Ev и Text на языке читателя; прежняя запись (без ключа) остаётся как есть.
 func (r *evRender) fill(e *Entry, key, args sql.NullString) {
-	if !key.Valid || key.String == "" || e.Kind != "event" {
+	if !key.Valid || !knownKey(key.String) || e.Kind != "event" {
 		return
 	}
+	defer func() { _ = recover() }() // аргументы не той формы: запись остаётся с сохранённым текстом
 	a, err := unmarshalArgs(args.String)
 	if err != nil {
 		return
 	}
 	m := M{Key: key.String, Args: r.live(a)}
-	e.Ev, e.Text, e.Changes = &m, m.Text(r.lang), evChanges(r.lang, m)
+	text := m.Text(r.lang)
+	if unfit(m.Key, a, text) {
+		return
+	}
+	e.Ev, e.Text, e.Changes = &m, text, evChanges(r.lang, m)
+}
+
+// knownKey — ключ есть в каталоге; неизвестный (запись от более нового бинаря) показывается сохранённым текстом.
+func knownKey(key string) bool {
+	_, ok := catalogs[defaultLng][key]
+	return key != "" && ok
+}
+
+// unfit — аргументы не подошли строке каталога: их нет при глаголах в строке или fmt пожаловался.
+func unfit(key string, args []any, out string) bool {
+	return strings.Contains(out, "%!") || len(args) == 0 && strings.Contains(catalogs[defaultLng][key], "%")
 }
 
 // nullKey — значение колонки key/args: пусто — NULL.
