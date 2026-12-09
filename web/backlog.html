@@ -1,6 +1,6 @@
 {{define "main"}}
 <section class="summary">
-  <div class="stat"><b>{{.Summary.Remaining}}</b> {{tr "bl.sp_left"}} <small>({{tr "bl.open" .Summary.Open}}{{if not .Summary.ArchivedProjects}}{{tr "bl.no_archived"}}{{end}})</small></div>
+  <div class="stat"><b>{{.Summary.Remaining}}</b> {{tr "bl.sp_left"}} <small>({{trn "bl.open" .Summary.Open}}{{if not .Summary.ArchivedProjects}}{{tr "bl.no_archived"}}{{end}})</small></div>
   <div class="stat{{if .Summary.Unestimated}} warn{{end}}"><a href="/backlog?unestimated=1"><b>{{.Summary.Unestimated}}</b> {{tr "bl.unest"}}</a></div>
   <div class="stat-list"><span class="lbl">{{tr "bl.sp_by_status"}}</span>{{range .ByStatus}} <span class="chip st" {{with .Color}}style="--st:{{.}}"{{end}}>{{.Label}} {{.Val}}</span>{{end}}</div>
   <div class="stat-list"><span class="lbl">{{tr "bl.sp_by_project"}}</span>{{range .ByProject}} <span class="chip">{{.Label}} {{.Val}}</span>{{end}}</div>
@@ -38,7 +38,7 @@
 
 {{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} <button type="button" class="link" data-new="sprint">{{tr "bl.no_sprint2"}}</button>{{tr "bl.no_sprint3"}}</p>{{end}}
 
-<p class="list-head">{{tr "bl.count" (len .Tasks) .Points}}</p>
+<p class="list-head">{{trn "bl.count" (len .Tasks) .Points}}</p>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">
 {{range $i, $t := .Tasks}}
   <li class="row{{if and (not .Points) (not .Subtasks)}} unest{{end}}{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" {{if and $.Ranked (not .ProjectArchived)}}draggable="true"{{end}}>

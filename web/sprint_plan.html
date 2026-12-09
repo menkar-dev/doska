@@ -16,7 +16,7 @@
 <div class="sp-grid" data-plan data-sprint-id="{{with .Sel}}{{.ID}}{{end}}" data-sprint-name="{{with .Sel}}{{.Name}}{{end}}">
 <section class="sp-panel" aria-label="{{tr "pl.backlog"}}" data-plan-side="backlog">
   <header>
-    <h2>{{tr "pl.backlog"}} <span>{{tr "pl.bl_stats" .BacklogTotal .BacklogSP}}{{if .BacklogNoEst}}{{tr "pl.no_est_n" .BacklogNoEst}}{{end}}{{tr "pl.ranked"}}</span></h2>
+    <h2>{{tr "pl.backlog"}} <span>{{trn "pl.bl_stats" .BacklogTotal .BacklogSP}}{{if .BacklogNoEst}}{{tr "pl.no_est_n" .BacklogNoEst}}{{end}}{{tr "pl.ranked"}}</span></h2>
     <form class="filters" method="get" action="/sprints/plan" data-autosubmit>
       {{with .Sel}}<input type="hidden" name="sprint" value="{{.ID}}">{{end}}
       <select name="project" aria-label="{{tr "pl.proj_filter"}}" title="{{tr "pl.proj_filter_hint"}}">
@@ -46,7 +46,7 @@
 {{with .Sel}}
 <section class="sp-panel sp-cur" aria-label="{{.Name}}" data-plan-side="sprint" data-plan-points="{{.Points}}">
   <header>
-    <h2>{{.Name}} <span>{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{else}}{{tr "pl.no_dates"}}{{end}}{{with .DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{tr "pl.overdue" (neg $d)}}{{else}}{{tr "pl.left" $d}}{{end}}{{end}} · {{trk "pl.state." .State}}</span></h2>
+    <h2>{{.Name}} <span>{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{else}}{{tr "pl.no_dates"}}{{end}}{{with .DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{trn "pl.overdue" (neg $d)}}{{else}}{{trn "pl.left" $d}}{{end}}{{end}} · {{trk "pl.state." .State}}</span></h2>
     <p class="goal">{{if .Goal}}{{tr "pl.goal" .Goal}}{{else}}<span class="muted">{{tr "pl.no_goal"}}</span>{{end}}</p>
     <div class="cap" aria-label="{{tr "pl.cap"}}" data-cap-box data-done="{{$.Cap.Done}}" data-open="{{$.Cap.Open}}" data-cap="{{with $.Cap.Capacity}}{{.}}{{end}}" data-vel="{{if $.Cap.Velocity}}{{$.Cap.Velocity}}{{end}}">
       <div class="cap-bar"><i class="done" style="width:{{$.Cap.DonePct}}%"></i><i class="rest" style="width:{{$.Cap.OpenPct}}%"></i><i class="add" hidden></i>{{if $.Cap.Velocity}}<b class="vel" style="left:{{$.Cap.VelPct}}%" title="{{tr "pl.velocity" (printf "%g" $.Cap.Velocity)}}"></b>{{end}}{{if $.Cap.Capacity}}<b class="lim" style="left:{{$.Cap.LimPct}}%" title="{{tr "pl.capacity_hint" (num $.Cap.Capacity)}}"></b>{{end}}</div>
