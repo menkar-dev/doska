@@ -8,9 +8,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"html/template"
-	"strconv"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -93,21 +91,6 @@ func typeEn(t string) string { return typeLabel(t) }
 
 func catEn(c string) string { return categoryLabel(c) }
 
-// statusHint — пояснение к переходу в выборе статуса: что произойдёт.
-func statusHint(category string) string {
-	switch category {
-	case "backlog":
-		return "back to backlog"
-	case "waiting":
-		return "asks why"
-	case "done":
-		return "closes it"
-	case "cancelled":
-		return "asks why"
-	}
-	return ""
-}
-
 // priorityName — подпись приоритета 0–3 на языке lang (ключи prio.<n> каталога); вне шкалы — пусто.
 func priorityName(lang string, p int) string {
 	if p < 0 || p > 3 {
@@ -118,35 +101,6 @@ func priorityName(lang string, p int) string {
 
 func priorityEn(p int) string { return priorityName(defaultLng, p) }
 
-// durEn — минуты как «2h 10m».
-func durEn(mins int) string {
-	h, m := mins/60, mins%60
-	switch {
-	case h == 0:
-		return strconv.Itoa(m) + "m"
-	case m == 0:
-		return strconv.Itoa(h) + "h"
-	}
-	return fmt.Sprintf("%dh %dm", h, m)
-}
-
-func hoursEn(h *float64) string {
-	if h == nil {
-		return ""
-	}
-	return durEn(hoursToMin(*h))
-}
-
-func sizeEn(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
-	}
-	return fmt.Sprintf("%d B", n)
-}
-
 // fileKind — «png» из имени файла или типа содержимого.
 func fileKind(name, mime string) string {
 	if i := strings.LastIndexByte(name, '.'); i >= 0 && i < len(name)-1 && len(name)-i <= 6 {
@@ -156,56 +110,6 @@ func fileKind(name, mime string) string {
 		return mime[i+1:]
 	}
 	return "file"
-}
-
-// whenEn — «Dec 4, 08:51» (с годом, если не текущий).
-func whenEn(stamp string) string {
-	t, err := time.Parse(timeLayout, stamp)
-	if err != nil {
-		return stamp
-	}
-	t = t.In(time.Local)
-	if t.Year() != time.Now().Year() {
-		return t.Format("Jan 2, 2006 15:04")
-	}
-	return t.Format("Jan 2, 15:04")
-}
-
-// dateEn — «Dec 4, 2026».
-func dateEn(d string) string {
-	t, err := time.Parse(dateLayout, d)
-	if err != nil {
-		return d
-	}
-	return t.Format("Jan 2, 2006")
-}
-
-// agoEn — «4 min ago» по отметке времени журнала.
-func agoEn(stamp string) string {
-	t, err := time.Parse(timeLayout, stamp)
-	if err != nil {
-		return stamp
-	}
-	d := time.Since(t)
-	switch {
-	case d < time.Minute:
-		return "just now"
-	case d < time.Hour:
-		return fmt.Sprintf("%d min ago", int(d.Minutes()))
-	case d < 24*time.Hour:
-		n := int(d.Hours())
-		if n == 1 {
-			return "1 hour ago"
-		}
-		return fmt.Sprintf("%d hours ago", n)
-	case d < 7*24*time.Hour:
-		n := int(d.Hours() / 24)
-		if n == 1 {
-			return "yesterday"
-		}
-		return fmt.Sprintf("%d days ago", n)
-	}
-	return "on " + whenEn(stamp)
 }
 
 // initials — две буквы для аватара: «claude-design» → «CD», «owner» → «OW».
@@ -244,7 +148,7 @@ func avaColor(name string) string {
 
 // avatar — кружок с инициалами; у агента — скруглённый квадрат (форма, а не
 // только цвет, отличает агента от человека).
-func avatar(name string, large bool) template.HTML {
+func avatar(lang, name string, large bool) template.HTML {
 	if name == "" {
 		return ""
 	}
@@ -255,7 +159,7 @@ func avatar(name string, large bool) template.HTML {
 	title := name
 	if name != owner {
 		cls += " agent"
-		title += " (agent)"
+		title += tr(lang, "pl.agent")
 	}
 	return template.HTML(`<span class="` + cls + `" style="--a:` + avaColor(name) + `" title="` +
 		template.HTMLEscapeString(title) + `" aria-hidden="true">` + template.HTMLEscapeString(initials(name)) + `</span>`)
@@ -265,17 +169,9 @@ func init() {
 	for k, v := range (template.FuncMap{
 		"typeEn":     typeEn,
 		"catEn":      catEn,
-		"statusHint": statusHint,
 		"priorityEn": priorityEn,
-		"durEn":      durEn,
-		"hoursEn":    hoursEn,
-		"sizeEn":     sizeEn,
 		"fileKind":   fileKind,
-		"whenEn":     whenEn,
-		"dateEn":     dateEn,
 		"emptyVal":   emptyVal,
-		"agoEn":      agoEn,
-		"ava":        avatar,
 	}) {
 		funcs[k] = v
 	}

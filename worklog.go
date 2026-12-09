@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"math"
 	"regexp"
 	"strconv"
@@ -87,17 +86,6 @@ func parseDuration(s string) (int, error) {
 	return mins, nil
 }
 
-func fmtMinutes(mins int) string {
-	h, m := mins/60, mins%60
-	switch {
-	case h == 0:
-		return fmt.Sprintf("%d мин", m)
-	case m == 0:
-		return fmt.Sprintf("%d ч", h)
-	}
-	return fmt.Sprintf("%d ч %d мин", h, m)
-}
-
 // Dur — минуты, подписанные на языке читателя.
 type Dur int
 
@@ -114,8 +102,6 @@ func (d Dur) Text(lang string) string {
 
 // evWorkLogged — ключ записи о списанном времени: лента задачи прячет её, время видно вкладкой Time.
 const evWorkLogged = "ev.work_logged"
-
-func fmtHours(h float64) string { return fmtMinutes(hoursToMin(h)) }
 
 func round2(h float64) float64 { return math.Round(h*100) / 100 }
 

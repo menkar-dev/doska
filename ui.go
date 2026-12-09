@@ -28,8 +28,6 @@ var funcs = template.FuncMap{
 	"sub":        func(a, b int) int { return a - b },
 	"shortTitle": shortTitle,
 	"fh":         func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
-	"dur":        fmtHours,
-	"mins":       fmtMinutes,
 	"ago":        ago,
 	"today":      func() string { return time.Now().Format(dateLayout) },
 	"deref64": func(p *float64) float64 {
@@ -893,7 +891,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if showPanel {
 		panel = a.boardBacklog(r, f, q.Get("bq"))
 	}
-	projName := "All projects"
+	projName := "" // пусто — «все проекты», подпись по языку ставит шаблон
 	for _, p := range c.Projects {
 		if f.Project != "" && p.Key == f.Project {
 			projName = p.Name
