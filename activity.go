@@ -4,6 +4,7 @@ package main
 // время одной лентой по времени, с вкладками All / Comments / History / Time.
 
 import (
+	"fmt"
 	"regexp"
 	"sort"
 	"strings"
@@ -85,10 +86,13 @@ func buildActivity(log []Entry, work []*Worklog) activity {
 			a.Comments++
 			continue
 		}
-		if strings.HasPrefix(e.Text, "Списано ") {
+		if (e.Ev != nil && e.Ev.Key == evWorkLogged) || (e.Ev == nil && strings.HasPrefix(e.Text, "Списано ")) {
 			continue
 		}
-		ch := parseEvent(e.Text)
+		ch := e.Changes
+		if e.Ev == nil {
+			ch = parseEvent(e.Text)
+		}
 		if n := len(a.Items); n > 0 {
 			last := &a.Items[n-1]
 			if last.Kind == "history" && last.Author == e.Author && near(last.At, e.At) {
@@ -119,6 +123,54 @@ func near(a, b string) bool {
 	}
 	d := tb.Sub(ta)
 	return d >= -actGroupWindow && d <= actGroupWindow
+}
+
+// evChanges — событие с ключом как изменения полей ленты: смена поля, правка длинного текста,
+// составная запись из нескольких; остальное — текстом.
+func evChanges(lang string, m M) []actChange {
+	argText := func(a any) string {
+		switch x := a.(type) {
+		case texter:
+			return x.Text(lang)
+		case string:
+			return x
+		}
+		return fmt.Sprint(a)
+	}
+	switch m.Key {
+	case evJoinKey:
+		var out []actChange
+		for _, a := range m.Args {
+			if sub, ok := a.(M); ok {
+				out = append(out, evChanges(lang, sub)...)
+			}
+		}
+		return out
+	case "ev.chg":
+		f, ok := m.Args[0].(Fld)
+		if !ok {
+			break
+		}
+		c := actChange{Field: string(f), From: argText(m.Args[1]), To: argText(m.Args[2])}
+		if p, ok := m.Args[3].(Paren); ok {
+			c.Note = strings.Join(p.items(lang), ", ")
+		}
+		return []actChange{c}
+	case "ev.text_added", "ev.text_changed":
+		f, ok := m.Args[0].(Fld)
+		if !ok {
+			break
+		}
+		c := actChange{Field: string(f), Added: m.Key == "ev.text_added"}
+		if p, ok := m.Args[1].(Paren); ok {
+			c.Note = strings.Join(p.items(lang), ", ")
+		}
+		if !c.Added {
+			c.Old = argText(m.Args[2])
+		}
+		return []actChange{c}
+	}
+	return []actChange{{Text: m.Text(lang)}}
 }
 
 // parseEvent разбирает событие журнала на изменения полей.

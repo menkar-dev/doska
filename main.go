@@ -97,6 +97,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	h = cfg.ownerGuard(h)
 	h = oneAuthor(h)
 	h = userAuthor(h)
+	h = reqLang(h)
 	h = cfg.requireAuth(h)
 	h = requireJSON(h)
 	h = crossOrigin(h)

@@ -710,6 +710,29 @@ var migrations = []migration{
 	CREATE INDEX project_members_user ON project_members(user_id);
 	ALTER TABLE sessions ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
 	CREATE INDEX sessions_user ON sessions(user_id);`},
+	// №29 (DOSKA-165): событие журнала и аудита — ключ каталога и JSON-аргументы. Прежние строки
+	// остаются как были (key IS NULL): их text и есть содержимое.
+	{sql: `SELECT 1;`, fn: addEventColumns},
+}
+
+// addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает
+// ADD COLUMN IF NOT EXISTS, а откат user_version на ручной правке не должен ронять повторный накат.
+func addEventColumns(tx *sql.Tx) error {
+	for _, table := range []string{"entries", "audit"} {
+		for _, col := range []string{"key", "args"} {
+			var n int
+			if err := tx.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, col).Scan(&n); err != nil {
+				return err
+			}
+			if n > 0 {
+				continue
+			}
+			if _, err := tx.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + col + ` TEXT`); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // dropBlockedStatus — данные миграции №25: убрать статус с ключом blocked из

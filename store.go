@@ -211,6 +211,9 @@ type Entry struct {
 	Author string `json:"author"`
 	Text   string `json:"text"`
 	At     string `json:"at"`
+	Ev     *M     `json:"-"` // событие с ключом: ключ и аргументы; у прежних записей и комментариев nil
+	// Changes — события с ключом, разобранные на изменения полей для ленты задачи.
+	Changes []actChange `json:"-"`
 	// Правка и удаление комментариев.
 	EditedAt  string     `json:"edited_at,omitempty"`
 	DeletedAt string     `json:"deleted_at,omitempty"`
@@ -537,18 +540,18 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		return 0, err
 	}
 	// Заведённая сразу в спринт — как взятая в него из бэклога: To Do.
-	statusWhy := ""
+	var statusWhy Paren
 	if spr != nil {
 		to, err := sprintMoveStatus(w, &Task{Status: st.Key, Category: st.Category}, spr)
 		if err != nil {
 			return 0, err
 		}
 		if to != "" {
-			n.Status, st, statusWhy = to, w.Status(to), " (in a sprint)"
+			n.Status, st, statusWhy = to, w.Status(to), Paren{Key("ev.why_sprint")}
 		}
 	}
 	// Создание сразу в спринт — выход из Backlog: у новой задачи нет отметок, DoR проверяется как на переходе.
-	var checkEvents []string
+	var checkEvents []M
 	if st.Category != "backlog" {
 		if checkEvents, err = checkTransition(tx, n.AckWarnings, n.warned, n.Project, "{}", "backlog", st.Category, "the new issue"); err != nil {
 			return 0, err
@@ -593,11 +596,11 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 			return 0, err
 		}
 	}
-	msg := "Создана (" + typeLabel(typ) + "), статус: " + st.Label + statusWhy
+	msg := ev("ev.created", Typ(typ), stOf(w, st), statusWhy)
 	if n.Points != nil {
-		msg += fmt.Sprintf(", оценка %d SP", *n.Points)
+		msg = ev("ev.created_sp", Typ(typ), stOf(w, st), statusWhy, *n.Points)
 	}
-	eid, err := s.logIDTx(tx, id, "event", author, msg)
+	eid, err := s.logIDTx(tx, id, author, msg)
 	if err != nil {
 		return 0, err
 	}
@@ -605,7 +608,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		return 0, err
 	}
 	for _, e := range checkEvents {
-		if err := s.logTx(tx, id, "event", author, e); err != nil {
+		if err := s.logTx(tx, id, author, e); err != nil {
 			return 0, err
 		}
 	}
@@ -641,25 +644,26 @@ func authorOr(a string) string {
 	return a
 }
 
-func (s *Store) logTx(tx *sql.Tx, id int64, kind, author, text string) error {
-	_, err := s.logIDTx(tx, id, kind, author, text)
+// logTx пишет событие в журнал задачи: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
+func (s *Store) logTx(tx *sql.Tx, id int64, author string, e M) error {
+	_, err := s.logIDTx(tx, id, author, e)
 	return err
 }
 
-// logIDTx — то же, с номером записи; комментарий будит упомянутых в нём.
-func (s *Store) logIDTx(tx *sql.Tx, id int64, kind, author, text string) (int64, error) {
-	res, err := insertID(tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?,?,?,?,?)`,
-		id, kind, author, text, s.stamp())
+// logIDTx — то же, с номером записи.
+func (s *Store) logIDTx(tx *sql.Tx, id int64, author string, e M) (int64, error) {
+	return insertID(tx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (?, 'event', ?, ?, ?, ?, ?)`,
+		id, author, evPlain(e), s.stamp(), e.Key, marshalArgs(e.Args))
+}
+
+// commentTx пишет комментарий; он будит упомянутых в нём.
+func (s *Store) commentTx(tx *sql.Tx, id int64, author, text string) (int64, error) {
+	eid, err := insertID(tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'comment', ?, ?, ?)`,
+		id, author, text, s.stamp())
 	if err != nil {
 		return 0, err
 	}
-	eid := res
-	if kind == "comment" {
-		if err := s.mentionTx(tx, id, eid, author, text, ""); err != nil {
-			return 0, err
-		}
-	}
-	return eid, nil
+	return eid, s.mentionTx(tx, id, eid, author, text, "")
 }
 
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
@@ -933,18 +937,20 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	if d.Watchers, err = watchersOf(s.db, id); err != nil {
 		return nil, err
 	}
-	rows, err = s.db.QueryContext(ctx, `SELECT id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE task_id = ? ORDER BY id`, id)
+	rd := s.renderer(ctx)
+	rows, err = s.db.QueryContext(ctx, `SELECT id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args FROM entries WHERE task_id = ? ORDER BY id`, id)
 	if err != nil {
 		return nil, err
 	}
 	var touched []int
 	for rows.Next() {
 		var e Entry
-		var edited, deleted, by sql.NullString
-		if err := rows.Scan(&e.ID, &e.Kind, &e.Author, &e.Text, &e.At, &edited, &deleted, &by); err != nil {
+		var edited, deleted, by, key, args sql.NullString
+		if err := rows.Scan(&e.ID, &e.Kind, &e.Author, &e.Text, &e.At, &edited, &deleted, &by, &key, &args); err != nil {
 			rows.Close()
 			return nil, err
 		}
+		rd.fill(&e, key, args)
 		e.EditedAt, e.DeletedAt, e.DeletedBy = edited.String, deleted.String, by.String
 		if e.EditedAt != "" || e.DeletedAt != "" {
 			touched = append(touched, len(d.Log))
@@ -1380,21 +1386,24 @@ func optStr(s string) string {
 	return s
 }
 
-func yesNo(b bool) string {
+func yesNo(b bool) K {
 	if b {
-		return "yes"
+		return Key("ev.v.yes")
 	}
-	return "no"
+	return Key("ev.v.no")
 }
 
 // textChange — событие о смене длинного текста. Прежний текст остаётся в
 // журнале целиком: журнал — единственное место, откуда его можно вернуть.
-func textChange(field, old, suffix string) string {
+func textChange(field Fld, old string, reason Paren) M {
 	if old == "" {
-		return field + " — добавлено" + suffix
+		return ev("ev.text_added", field, reason)
 	}
-	return field + " — изменено" + suffix + ". Прежний текст:\n" + old
+	return ev("ev.text_changed", field, reason, old)
 }
+
+// stOf — статус процесса w для записи в журнал.
+func stOf(w *Workflow, st *WStatus) St { return St{WF: w.ID, Key: st.Key, Lab: st.Label} }
 
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 	if err := s.canWriteTask(ctx, id); err != nil {
@@ -1428,14 +1437,14 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		return conflict("err.conflict.stale", id, optStr(who), cur.UpdatedAt)
 	}
 	next := *cur
-	var events []string
+	var events []M
 	descEvent := -1 // номер события о правке описания: к нему — упоминания
-	suffix := ""
+	var reason Paren
 	if r := strings.TrimSpace(p.Reason); r != "" {
-		suffix = " (" + r + ")"
+		reason = Paren{r}
 	}
-	change := func(field, from, to string) {
-		events = append(events, fmt.Sprintf("%s: %s → %s%s", field, from, to, suffix))
+	change := func(field Fld, from, to any) {
+		events = append(events, ev("ev.chg", field, from, to, reason))
 	}
 
 	if p.Title != nil {
@@ -1444,7 +1453,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return err
 		}
 		if v != cur.Title {
-			change("Заголовок", cur.Title, v)
+			change("Summary", cur.Title, v)
 			next.Title = v
 		}
 	}
@@ -1455,7 +1464,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return err
 		}
 		if v != "" && v != cur.Type {
-			change("Тип", typeLabel(cur.Type), typeLabel(v))
+			change("Type", Typ(cur.Type), Typ(v))
 			next.Type = v
 			typeChanged = true
 		}
@@ -1465,7 +1474,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return err
 		}
 		descEvent = len(events)
-		events = append(events, textChange("Описание", cur.Description, suffix))
+		events = append(events, textChange("Description", cur.Description, reason))
 		next.Description = *p.Description
 	}
 	if p.Priority != nil {
@@ -1474,20 +1483,20 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return err
 		}
 		if v != cur.Priority {
-			change("Приоритет", priorityLabel(cur.Priority), priorityLabel(v))
+			change("Priority", priorityLabel(cur.Priority), priorityLabel(v))
 			next.Priority = v
 		}
 	}
 	if p.Assignee != nil && normAssignee(*p.Assignee) != cur.Assignee {
 		v := normAssignee(*p.Assignee)
-		change("Исполнитель", optStr(cur.Assignee), optStr(v))
+		change("Assignee", optStr(cur.Assignee), optStr(v))
 		next.Assignee = v
 	}
 	if p.Refs != nil && *p.Refs != cur.Refs {
 		if err := checkText(Key("err.w.refs"), *p.Refs); err != nil {
 			return err
 		}
-		events = append(events, textChange("Ссылки", cur.Refs, suffix))
+		events = append(events, textChange("References", cur.Refs, reason))
 		next.Refs = *p.Refs
 	}
 	if p.Due != nil && strings.TrimSpace(*p.Due) != cur.Due {
@@ -1495,7 +1504,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		if err := checkDue(v); err != nil {
 			return err
 		}
-		change("Срок", optStr(cur.Due), optStr(v))
+		change("Due date", optStr(cur.Due), optStr(v))
 		next.Due = v
 	}
 	if p.Start != nil && strings.TrimSpace(*p.Start) != cur.Start {
@@ -1503,7 +1512,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		if err := checkDate(Key("err.w.start"), v); err != nil {
 			return err
 		}
-		change("Начало", optStr(cur.Start), optStr(v))
+		change("Start date", optStr(cur.Start), optStr(v))
 		next.Start = v
 	}
 	if (p.Start != nil || p.Due != nil) && checkSpan(next.Start, next.Due) != nil {
@@ -1518,7 +1527,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			v = p.Points
 		}
 		if optInt(v) != optInt(cur.Points) {
-			change("Оценка, SP", optInt(cur.Points), optInt(v))
+			change("Estimation", optInt(cur.Points), optInt(v))
 			next.Points = v
 		}
 	}
@@ -1540,7 +1549,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return strconv.FormatFloat(*h, 'f', -1, 64)
 		}
 		if f(v) != f(cur.Hours) {
-			change("Оценка, ч", f(cur.Hours), f(v))
+			change("Original estimate", f(cur.Hours), f(v))
 			next.Hours = v
 		}
 	}
@@ -1560,7 +1569,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return strconv.FormatFloat(minToHours(*m), 'f', -1, 64)
 		}
 		if optInt(v) != optInt(cur.ExplicitMin) {
-			change("Остаток, ч", f(cur.ExplicitMin), f(v))
+			change("Remaining", f(cur.ExplicitMin), f(v))
 			next.ExplicitMin = v
 		}
 	}
@@ -1573,7 +1582,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			v = p.Value
 		}
 		if optInt(v) != optInt(cur.Value) {
-			change("Ценность", optInt(cur.Value), optInt(v))
+			change("Value", optInt(cur.Value), optInt(v))
 			next.Value = v
 		}
 	}
@@ -1590,7 +1599,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 				return err
 			}
 			tagsChanged = true
-			change("Метки", optStr(strings.Join(old, ", ")), optStr(strings.Join(newTags, ", ")))
+			change("Labels", optStr(strings.Join(old, ", ")), optStr(strings.Join(newTags, ", ")))
 		}
 	}
 
@@ -1610,7 +1619,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		if nextWF, err = workflowOf(tx, v); err != nil {
 			return err
 		}
-		change("Проект", optStr(cur.Project), optStr(v))
+		change("Project", optStr(cur.Project), optStr(v))
 		next.Project = v
 		// Новый проект — новый ключ; прежний остаётся искомым (task_keys).
 		if err := rememberKey(tx, cur.Key, id); err != nil {
@@ -1627,7 +1636,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 		next.Key = taskKey(prefix, next.Seq)
 		if next.Key != cur.Key {
-			change("Ключ", optStr(cur.Key), optStr(next.Key))
+			change("Key", optStr(cur.Key), optStr(next.Key))
 		}
 
 	}
@@ -1648,29 +1657,32 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			if want != nil {
 				tx.QueryRow(`SELECT name FROM versions WHERE id = ?`, *want).Scan(&name)
 			}
-			change("Версия", optStr(cur.FixVersion), name)
+			change("Fix version", optStr(cur.FixVersion), name)
 			next.FixVersionID = want
 		}
 	}
 	// Спринт общий для всех проектов: не закрытый; перенос задачи в
 	// другой проект спринта не меняет.
 	sprintEvent := -1 // событие о смене спринта: статус по правилу «спринт ⇔ статус» пишется в него же
+	var sprintBare M  // оно же без пояснения: у составной записи пояснение стоит в конце
 	if p.Sprint != nil {
 		var want *int64
 		if want, err = resolveSprint(tx, *p.Sprint); err != nil {
 			return err
 		}
 		if optID(want) != optID(cur.SprintID) {
-			name := "бэклог"
+			var name, from any = Key("ev.v.backlog"), Key("ev.v.backlog")
 			if want != nil {
-				tx.QueryRow(`SELECT name FROM sprints WHERE id = ?`, *want).Scan(&name)
+				var n string
+				tx.QueryRow(`SELECT name FROM sprints WHERE id = ?`, *want).Scan(&n)
+				name = n
 			}
-			from := cur.SprintName
-			if from == "" {
-				from = "бэклог"
+			if cur.SprintName != "" {
+				from = cur.SprintName
 			}
-			change("Спринт", from, name)
+			change("Sprint", from, name)
 			sprintEvent = len(events) - 1
+			sprintBare = ev("ev.chg", Fld("Sprint"), from, name, Paren(nil))
 			next.SprintID = want
 		}
 	}
@@ -1683,7 +1695,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if p.Status != nil && *p.Status != "" {
 		target = *p.Status
 	}
-	var why string
+	var why Paren
 	bySprint := false
 	// Спринт сменился явно, статус не задан (или задан тот же, что сейчас) —
 	// правило «спринт ⇔ статус». Перенос в другой проект спринт не меняет и правило не запускает;
@@ -1756,7 +1768,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return invalid("err.task.move_out_wf",
 				curWF.Name, curSt.Label, categoryLabel(ts.Category), statusNames(curWF.AllowedFrom(cur.Status)))
 		}
-		why = " (перенос в проект с процессом «" + nextWF.Name + "»)"
+		why = Paren{ev("ev.why_move_wf", nextWF.Name)}
 	}
 	nextSt := nextWF.Status(target)
 	// Смена статуса — и смена ключа, и смена категории при том же ключе
@@ -1765,27 +1777,28 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if statusChanged {
 		next.Status = target
 		next.Category = nextSt.Category
-		prev := curSt.Label
-		ev := ""
+		notes := append(append(Paren{}, why...), reason...)
+		status := func(from, to St, n Paren) M { return ev("ev.chg", Fld("State"), from, to, n) }
+		// Шаг sprint и шаг state — отдельные изменения «State» одной записи.
+		var parts []M
+		prev := stOf(curWF, curSt)
 		if stepTo != "" {
-			// Шаг sprint и шаг state — отдельные «Статус:», их разбирает parseEvent.
-			stepLabel := nextWF.Status(stepTo).Label
-			ev = fmt.Sprintf("Статус: %s → %s", prev, stepLabel)
-			prev = stepLabel
+			step := stOf(nextWF, nextWF.Status(stepTo))
+			if target == stepTo {
+				parts = append(parts, status(prev, step, notes))
+			} else {
+				parts = append(parts, status(prev, step, nil))
+			}
+			prev = step
 		}
 		if stepTo == "" || target != stepTo {
-			if ev != "" {
-				ev += ", "
-			}
-			ev += fmt.Sprintf("Статус: %s → %s%s%s", prev, nextSt.Label, why, suffix)
-		} else {
-			ev += why + suffix
+			parts = append(parts, status(prev, stOf(nextWF, nextSt), notes))
 		}
 		if (bySprint || stepTo != "") && sprintEvent >= 0 {
-			// Одна запись и одно уведомление: «Спринт: — → Sprint 4, Статус: Backlog → To Do».
-			events[sprintEvent] = strings.TrimSuffix(events[sprintEvent], suffix) + ", " + ev
+			// Одна запись и одно уведомление: «Sprint: — → Sprint 4, State: Backlog → To Do».
+			events[sprintEvent] = evJoin(append([]M{sprintBare}, parts...)...)
 		} else {
-			events = append(events, ev)
+			events = append(events, parts...)
 		}
 		switch {
 		case isClosed(nextSt.Category) && !isClosed(cur.Category):
@@ -1803,7 +1816,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		case reopened:
 			if optID(next.SprintID) == optID(cur.SprintID) {
 				next.SprintID = nil
-				events = append(events, "Спринт: вынута из закрытого спринта «"+cur.SprintName+"» (переоткрыта)")
+				events = append(events, ev("ev.sprint_detached", cur.SprintName))
 			}
 		case next.Project != cur.Project:
 			return invalid("err.task.closed_sprint_move", cur.Handle(), cur.SprintName)
@@ -1894,7 +1907,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			}
 		}
 		for i, e := range events {
-			eid, err := s.logIDTx(tx, id, "event", author, e)
+			eid, err := s.logIDTx(tx, id, author, e)
 			if err != nil {
 				return err
 			}
@@ -1920,10 +1933,10 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 				return err
 			}
 			onSrc, onDst := linkPhrases(tx, "parent", curParent, id)
-			if err := s.touchLog(tx, curParent, author, "Связь снята: "+onSrc); err != nil {
+			if err := s.touchLog(tx, curParent, author, ev("ev.link_removed", onSrc)); err != nil {
 				return err
 			}
-			if err := s.touchLog(tx, id, author, "Связь снята: "+onDst); err != nil {
+			if err := s.touchLog(tx, id, author, ev("ev.link_removed", onDst)); err != nil {
 				return err
 			}
 		}
@@ -1934,7 +1947,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 	}
 	if comment != "" {
-		if err := s.logTx(tx, id, "comment", author, comment); err != nil {
+		if _, err := s.commentTx(tx, id, author, comment); err != nil {
 			return err
 		}
 	}
@@ -2459,20 +2472,21 @@ func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author stri
 		if err != nil {
 			return err
 		}
-		var msg string
+		var msg M
 		unblocked := false
 		switch {
 		case nowClosed && len(open) == 0:
-			var label string
-			if err := tx.QueryRow(`SELECT label FROM task_state WHERE task_id = ?`, id).Scan(&label); err != nil {
+			var wf int64
+			var key, label string
+			if err := tx.QueryRow(`SELECT st.workflow_id, t.status, st.label FROM task_state st JOIN tasks t ON t.id = st.task_id WHERE st.task_id = ?`, id).Scan(&wf, &key, &label); err != nil {
 				return err
 			}
-			msg = fmt.Sprintf("Unblocked: %s is %s", blockerName(tx, id), label)
+			msg = ev("ev.unblocked", blockerName(tx, id), St{WF: wf, Key: key, Lab: label})
 			unblocked = true
 		case nowClosed:
-			msg = fmt.Sprintf("Блокер %s закрыт; ещё открыты: %s", taskLabel(tx, id), labelList(tx, open))
+			msg = ev("ev.blocker_closed", taskLabel(tx, id), labelList(tx, open))
 		default:
-			msg = fmt.Sprintf("Блокер %s снова открыт", taskLabel(tx, id))
+			msg = ev("ev.blocker_reopened", taskLabel(tx, id))
 		}
 		if err := s.touchLog(tx, d, author, msg); err != nil {
 			return err
@@ -2562,7 +2576,7 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 			return notFound("err.nf.ref", id)
 		}
 		e = Entry{Kind: "comment", Author: author, Text: text, At: s.stamp()}
-		e.ID, err = s.logIDTx(tx, id, e.Kind, e.Author, e.Text)
+		e.ID, err = s.commentTx(tx, id, e.Author, e.Text)
 		return err
 	})
 	if err != nil {
@@ -2601,24 +2615,25 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 			tr = t.Rank
 		}
 		var nb sql.NullString
-		var rank, msg string
+		var rank string
+		var msg M
 		if before != 0 {
 			if err := tx.QueryRow(`SELECT MAX(rank) FROM tasks WHERE rank < ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
 				return err
 			}
 			rank = rankBetween(nb.String, tr)
-			msg = fmt.Sprintf("Бэклог: перемещена перед %s", taskLabel(tx, target))
+			msg = ev("ev.backlog_before", taskLabel(tx, target))
 		} else {
 			if err := tx.QueryRow(`SELECT MIN(rank) FROM tasks WHERE rank > ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
 				return err
 			}
 			rank = rankBetween(tr, nb.String)
-			msg = fmt.Sprintf("Бэклог: перемещена после %s", taskLabel(tx, target))
+			msg = ev("ev.backlog_after", taskLabel(tx, target))
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET rank = ?, updated_at = ? WHERE id = ?`, rank, s.stamp(), id); err != nil {
 			return err
 		}
-		if err := s.logTx(tx, id, "event", authorOr(author), msg); err != nil {
+		if err := s.logTx(tx, id, authorOr(author), msg); err != nil {
 			return err
 		}
 		if len(rank) > rankMaxLen {

@@ -128,7 +128,7 @@ func evalTransitionRules(q querier, project, custom, from, to string) (block, wa
 
 // checkTransition применяет итог правил к переходу: block — отказ 400, warn без ack
 // — WarnError, с ack — события журнала и список для ответа.
-func checkTransition(q querier, ack bool, warned *[]string, project, custom, from, to, handle string) ([]string, error) {
+func checkTransition(q querier, ack bool, warned *[]string, project, custom, from, to, handle string) ([]M, error) {
 	block, warn, err := evalTransitionRules(q, project, custom, from, to)
 	if err != nil {
 		return nil, err
@@ -143,12 +143,13 @@ func checkTransition(q querier, ack bool, warned *[]string, project, custom, fro
 	if len(warn) == 0 {
 		return nil, nil
 	}
-	var warnings, events []string
+	var warnings []string
+	var events []M
 	var lists []UnmetList
 	for _, h := range warn {
 		warnings = append(warnings, h.String())
 		lists = append(lists, UnmetList{Field: h.field, Label: h.label, Items: h.unmet})
-		events = append(events, "Moved with unmet "+h.label+": "+strings.Join(h.unmet, "; "))
+		events = append(events, ev("ev.moved_unmet", h.label, strings.Join(h.unmet, "; ")))
 	}
 	if !ack {
 		return nil, &WarnError{Warnings: warnings, Unmet: lists}

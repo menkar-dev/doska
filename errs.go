@@ -69,6 +69,13 @@ func msgText(lang, key string, args []any) string {
 		}
 		out[i] = a
 	}
+	if sep, ok := joinSeps[key]; ok {
+		parts := make([]string, len(out))
+		for i, a := range out {
+			parts[i], _ = a.(string)
+		}
+		return strings.Join(parts, sep)
+	}
 	return tr(lang, key, out...)
 }
 

@@ -90,7 +90,7 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 			Description: "language of error messages: en (default) or ru"}
 	}
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-		res, out, err := h(ctx, req, in)
+		res, out, err := h(withLang(ctx, mcpLang(req)), req, in)
 		if err != nil {
 			if lang := mcpLang(req); lang != defaultLng {
 				err = errors.New(errText(lang, err))

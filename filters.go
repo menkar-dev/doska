@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -136,7 +135,7 @@ func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter,
 			return err
 		}
 		id = res
-		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), fmt.Sprintf("Фильтр «%s» сохранён: %s", name, jql))
+		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), ev("au.filter_saved", name, jql))
 	})
 	if err != nil {
 		return nil, err
@@ -153,7 +152,7 @@ func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyA
 		if err := filterWritable(f, in.Author, anyAuthor); err != nil {
 			return err
 		}
-		var ch []string
+		var ch []M
 		if in.Name != nil {
 			name, err := checkFilterName(*in.Name)
 			if err != nil {
@@ -163,7 +162,7 @@ func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyA
 				if o, _ := filterByRef(tx, name); o != nil && o.ID != id {
 					return conflict("err.filter.exists", o.Name, o.ID)
 				}
-				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", f.Name, name))
+				ch = append(ch, ev("ev.name_change", f.Name, name))
 				f.Name = name
 			}
 		}
@@ -173,7 +172,7 @@ func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyA
 				return err
 			}
 			if jql != f.JQL {
-				ch = append(ch, "запрос: "+jql)
+				ch = append(ch, ev("au.filter_query", jql))
 				f.JQL = jql
 			}
 		}
@@ -183,7 +182,7 @@ func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyA
 		if _, err := tx.Exec(`UPDATE saved_filters SET name = ?, name_key = ?, jql = ?, updated_at = ? WHERE id = ?`, f.Name, strings.ToLower(f.Name), f.JQL, s.stamp(), id); err != nil {
 			return err
 		}
-		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), "Фильтр: "+strings.Join(ch, ", "))
+		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), ev("au.filter_changed", evJoin(ch...)))
 	})
 	if err != nil {
 		return nil, err
@@ -203,7 +202,7 @@ func (s *Store) DeleteFilter(ctx context.Context, id int64, author string, anyAu
 		if _, err := tx.Exec(`DELETE FROM saved_filters WHERE id = ?`, id); err != nil {
 			return err
 		}
-		return s.audit(tx, author, "filter:"+strconv.FormatInt(id, 10), fmt.Sprintf("Фильтр «%s» удалён (был: %s)", f.Name, f.JQL))
+		return s.audit(tx, author, "filter:"+strconv.FormatInt(id, 10), ev("au.filter_deleted", f.Name, f.JQL))
 	})
 }
 

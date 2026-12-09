@@ -98,6 +98,23 @@ func fmtMinutes(mins int) string {
 	return fmt.Sprintf("%d ч %d мин", h, m)
 }
 
+// Dur — минуты, подписанные на языке читателя.
+type Dur int
+
+func (d Dur) Text(lang string) string {
+	h, m := int(d)/60, int(d)%60
+	switch {
+	case h == 0:
+		return tr(lang, "ev.dur_m", m)
+	case m == 0:
+		return tr(lang, "ev.dur_h", h)
+	}
+	return tr(lang, "ev.dur_hm", h, m)
+}
+
+// evWorkLogged — ключ записи о списанном времени: лента задачи прячет её, время видно вкладкой Time.
+const evWorkLogged = "ev.work_logged"
+
 func fmtHours(h float64) string { return fmtMinutes(hoursToMin(h)) }
 
 func round2(h float64) float64 { return math.Round(h*100) / 100 }
@@ -225,17 +242,17 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 		if _, err := tx.Exec(`UPDATE tasks SET remaining_min = ?, updated_at = ? WHERE id = ?`, after, s.stamp(), id); err != nil {
 			return err
 		}
-		msg := "Списано " + fmtMinutes(mins)
+		var forDay, left, note any = "", "", ""
 		if day != s.today() {
-			msg += " за " + day
+			forDay = ev("ev.work_day", day)
 		}
 		if after != nil {
-			msg += "; остаток " + fmtMinutes(*after)
+			left = ev("ev.work_left", Dur(*after))
 		}
 		if comment != "" {
-			msg += ": " + comment
+			note = ev("ev.work_note", comment)
 		}
-		return s.logTx(tx, id, "event", author, msg)
+		return s.logTx(tx, id, author, ev(evWorkLogged, Dur(mins), forDay, left, note))
 	})
 	if err != nil {
 		return nil, err
@@ -329,10 +346,10 @@ func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, any
 		if _, err := tx.Exec(`UPDATE tasks SET remaining_min = ?, updated_at = ? WHERE id = ?`, after, s.stamp(), w.TaskID); err != nil {
 			return err
 		}
-		msg := fmt.Sprintf("Удалена запись журнала работ: %s за %s (%s)", fmtMinutes(w.Minutes), w.Day, w.Author)
+		var left any = ""
 		if after != nil {
-			msg += "; остаток " + fmtMinutes(*after)
+			left = ev("ev.work_left", Dur(*after))
 		}
-		return s.logTx(tx, w.TaskID, "event", author, msg)
+		return s.logTx(tx, w.TaskID, author, ev("ev.work_deleted", Dur(w.Minutes), w.Day, w.Author, left))
 	})
 }
