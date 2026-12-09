@@ -793,7 +793,7 @@ func (s *Store) countBy(ctx context.Context, query string) (map[string]int, erro
 func queryProjects(toks []sTok) []string {
 	var out []string
 	for i := 0; i+2 < len(toks); i++ {
-		if !toks[i].is("project") {
+		if !toks[i].is("project") || (i > 0 && toks[i-1].is("not")) {
 			continue
 		}
 		switch {
@@ -853,6 +853,9 @@ func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string, projec
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if len(out) == 0 && len(projects) > 0 { // проекта нет или он недописан
+		return s.suggestStatuses(ctx, st, sep, nil)
 	}
 	op := "="
 	if st.op == "!=" || st.op == "not in" {

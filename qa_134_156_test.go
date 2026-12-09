@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -17,7 +18,8 @@ func qaWF(t *testing.T, s *Store, project, name, key, label string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateProject(ctx, ProjectInput{Key: project, WorkflowID: wf.ID, Author: "test"}); err != nil {
+	prefix, pname := strings.ToUpper(project)+"X", "Proj "+project
+	if _, err := s.CreateProject(ctx, ProjectInput{Key: project, Prefix: &prefix, Name: &pname, WorkflowID: wf.ID, Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -49,7 +51,42 @@ func TestQA134InsertedLabelFindsOtherWorkflowTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("поиск по подписи процесса pa нашёл %d из 2", res.Total)
+	if res.Total != 2 {
+		t.Fatalf("поиск по подписи процесса pa нашёл %d из 2", res.Total)
+	}
+}
+
+// DOSKA-134: из каких процессов подсказка берёт подпись статуса. pa — «В работе»,
+// pb — «Doing», стандартный процесс — «In Progress».
+func TestSuggestStatusesByQueryProjects(t *testing.T) {
+	s := newTestStore(t)
+	qaWF(t, s, "pa", "QA A", "in_progress", "В работе")
+	qaWF(t, s, "pb", "QA B", "in_progress", "Doing")
+	for _, c := range []struct {
+		q         string
+		has, lack []string
+	}{
+		{"project IN (pa, pb) AND status = |", []string{"В работе"}, []string{"In Progress"}},
+		{"project != pa AND status = |", []string{"In Progress"}, nil},
+		{"NOT project = pa AND status = |", []string{"In Progress"}, nil},
+		{"project = PAX AND status = |", []string{"В работе"}, []string{"In Progress", "Doing"}},
+		{"project = \"proj pa\" AND status = |", []string{"В работе"}, []string{"In Progress", "Doing"}},
+		{"status = | AND project = pb", []string{"Doing"}, []string{"В работе", "In Progress"}},
+		{"project = nope AND status = |", []string{"In Progress"}, []string{"В работе"}},
+		{"status = |", []string{"In Progress"}, nil},
+	} {
+		res := sg(t, s, c.q)
+		for _, w := range c.has {
+			if find(res, w) == nil {
+				t.Errorf("%q: нет %q среди %v", c.q, w, texts(res))
+			}
+		}
+		for _, w := range c.lack {
+			if find(res, w) != nil {
+				t.Errorf("%q: лишнее %q среди %v", c.q, w, texts(res))
+			}
+		}
+	}
 }
 
 // DOSKA-156: у двух процессов одна подпись «Testing» при разных ключах. Число у ключа

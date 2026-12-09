@@ -245,13 +245,30 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	// Ссылка ищет по подписи, а jqlStatus берёт все ключи с той же подписью: число
 	// складывается из тех же ключей, иначе оно расходится с результатом поиска.
 	feeds := map[string][]string{}
-	for _, k := range keys {
-		set, err := stringList(s.db, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ?1 OR ulower(label) = ulower(?1)`, infos[k].Label)
-		if err != nil {
+	var wsKey, wsLabel []string
+	lrows, err := s.db.QueryContext(ctx, `SELECT key, label FROM workflow_statuses`)
+	if err != nil {
+		return nil, err
+	}
+	for lrows.Next() {
+		var k, l string
+		if err := lrows.Scan(&k, &l); err != nil {
+			lrows.Close()
 			return nil, err
 		}
-		if !slices.Contains(set, k) {
-			set = append(set, k)
+		wsKey, wsLabel = append(wsKey, k), append(wsLabel, strings.ToLower(l))
+	}
+	lrows.Close()
+	if err := lrows.Err(); err != nil {
+		return nil, err
+	}
+	for _, k := range keys {
+		low := strings.ToLower(infos[k].Label)
+		set := []string{k}
+		for i := range wsKey {
+			if (wsKey[i] == infos[k].Label || wsLabel[i] == low) && !slices.Contains(set, wsKey[i]) {
+				set = append(set, wsKey[i])
+			}
 		}
 		for _, sk := range set {
 			feeds[sk] = append(feeds[sk], k)
