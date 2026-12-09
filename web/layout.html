@@ -95,7 +95,7 @@
 </html>{{end}}
 
 {{/* Красный маркер «Blocked by KEY Title»: первый открытый блокер ссылкой, остальные — «+N». Признак выводится из связей. */}}
-{{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}">{{tr "blk.by"}} {{$f.Handle}} {{shortTitle $f.Title}}</a>{{if gt (len .) 1}}<span class="blk-more" title="{{tr "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
+{{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}">{{tr "blk.by"}} {{$f.Handle}} {{shortTitle $f.Title}}</a>{{if gt (len .) 1}}<span class="blk-more" title="{{trn "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
 {{define "blocker-mark"}}{{if .BlockerRefs}}<div class="blockers">{{template "blk" .}}</div>{{end}}{{end}}
 
 {{define "badges"}}

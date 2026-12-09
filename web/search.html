@@ -18,7 +18,7 @@
 
   {{if .Result}}
   <div class="yt-ltools">
-    <span><b>{{tr "srch.count" .Result.Count}}</b> · {{.Result.Points}} SP{{with .Filter}} ·{{tr "srch.filter" .Name}}{{end}}{{if .Result.Truncated}} · <span class="chip bad">{{tr "srch.truncated" .Result.Count .Result.Total}}</span>{{end}}</span>
+    <span><b>{{trn "srch.count" .Result.Count}}</b> · {{.Result.Points}} SP{{with .Filter}} ·{{tr "srch.filter" .Name}}{{end}}{{if .Result.Truncated}} · <span class="chip bad">{{tr "srch.truncated" .Result.Count .Result.Total}}</span>{{end}}</span>
     <div class="yt-tools">
       <span class="yt-seg" role="group" aria-label="{{tr "srch.view"}}"><button type="button" data-list-view="table" class="on" aria-pressed="true">{{tr "srch.table"}}</button><button type="button" data-list-view="list" aria-pressed="false">{{tr "srch.list"}}</button></span>
       <span class="yt-seg" role="group" aria-label="{{tr "srch.density"}}"><button type="button" data-list-dens="compact" class="on" aria-pressed="true">{{tr "srch.compact"}}</button><button type="button" data-list-dens="detailed" aria-pressed="false">{{tr "srch.detailed"}}</button></span>

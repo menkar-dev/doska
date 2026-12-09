@@ -337,7 +337,7 @@ func flowSVGLang(lang string, f *Flow, names snMap) template.HTML {
 		}
 		last := f.Days[n-1].Values[c]
 		fmt.Fprintf(&sb, `<polygon class="c-%s" points="%s"><title>%s: %d %s (%s)</title></polygon>`,
-			c, strings.Join(pts, " "), esc(flowLabelUI(lang, names, c)), last, unit, f.Days[n-1].Day)
+			c, strings.Join(pts, " "), esc(flowLabelUI(lang, names, c)), last, esc(unit), f.Days[n-1].Day)
 		lower = upper
 	}
 	for _, v := range []int{0, top / 2, top} {
@@ -523,7 +523,7 @@ func relBarSVGLang(lang string, rp ReleaseProgress, names snMap) template.HTML {
 			continue
 		}
 		fmt.Fprintf(&sb, `<rect class="c-%s" x="%.1f" y="0" width="%.1f" height="8"><title>%s</title></rect>`,
-			c.Category, x, w, esc(tr(lang, "relbar.title", flowLabelUI(lang, names, c.Category), c.Tasks, c.Points)))
+			c.Category, x, w, esc(trnWith(lang, "relbar.title", nil, c.Tasks, flowLabelUI(lang, names, c.Category), c.Points)))
 		x += w
 	}
 	sb.WriteString(`</svg>`)

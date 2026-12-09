@@ -19,13 +19,48 @@ var cyrillic = regexp.MustCompile(`[\x{0400}-\x{04FF}]`)
 // тем же числом подстановок — иначе язык молча теряет строки.
 func TestI18nCatalogParity(t *testing.T) {
 	en, ru := catalogs[langEN], catalogs[langRU]
-	for k := range en {
+	// Формы множественного числа у языков свои (en one/other, ru one/few/many) — сверяются отдельно.
+	plural := regexp.MustCompile(`\.(one|few|many|other)$`)
+	verb := regexp.MustCompile(`%[sd]`)
+	isPlural := func(m map[string]string, k string) bool {
+		if !plural.MatchString(k) {
+			return false
+		}
+		base := plural.ReplaceAllString(k, "")
+		_, one := m[base+".one"]
+		_, other := m[base+".other"]
+		_, few := m[base+".few"]
+		return one && (other || few)
+	}
+	for k, v := range en {
+		if isPlural(en, k) {
+			base := plural.ReplaceAllString(k, "")
+			for _, l := range []string{"one", "other"} {
+				if _, ok := en[base+"."+l]; !ok {
+					t.Errorf("en: у %q нет формы %s", base, l)
+				}
+			}
+			for _, l := range []string{"one", "few", "many"} {
+				rv, ok := ru[base+"."+l]
+				if !ok {
+					t.Errorf("ru: у %q нет формы %s", base, l)
+				} else if len(verb.FindAllString(v, -1)) != len(verb.FindAllString(rv, -1)) {
+					t.Errorf("%q: число подстановок в en и ru разное", base)
+				}
+			}
+			continue
+		}
 		if _, ok := ru[k]; !ok {
 			t.Errorf("ключа %q нет в ru.json", k)
 		}
 	}
-	verb := regexp.MustCompile(`%[sd]`)
 	for k, v := range ru {
+		if isPlural(ru, k) {
+			if _, ok := en[plural.ReplaceAllString(k, "")+".one"]; !ok {
+				t.Errorf("ключа %q нет в en.json", k)
+			}
+			continue
+		}
 		e, ok := en[k]
 		if !ok {
 			t.Errorf("ключа %q нет в en.json", k)
@@ -308,10 +343,10 @@ func TestI18nPagesRenderInBothLanguages(t *testing.T) {
 func TestTrDereferencesPointers(t *testing.T) {
 	n := 7
 	var none *int
-	if got := tr(langEN, "fld.days_left", &n); !strings.Contains(got, "7") || strings.Contains(got, "%!") {
+	if got := trnWith(langEN, "fld.days_left", nil, &n); !strings.Contains(got, "7") || strings.Contains(got, "%!") {
 		t.Errorf("*int: %q", got)
 	}
-	if got := tr(langEN, "fld.days_left", none); !strings.Contains(got, "0") {
+	if got := trnWith(langEN, "fld.days_left", nil, none); !strings.Contains(got, "0") {
 		t.Errorf("nil *int: %q", got)
 	}
 }
