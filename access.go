@@ -183,12 +183,22 @@ func (h *hiddenView) hides(text string) bool {
 			return true
 		}
 	}
-	if strings.HasPrefix(text, "Проект:") {
+	if movesProject(text) {
 		low := strings.ToLower(text)
 		for _, k := range h.hidden {
 			if strings.Contains(low, k) {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// movesProject — событие смены проекта («Проект: A → B» или «Project: …» на любом языке каталога).
+func movesProject(text string) bool {
+	for _, l := range langs {
+		if strings.HasPrefix(text, tr(l, "fld.h.Project")+":") {
+			return true
 		}
 	}
 	return false

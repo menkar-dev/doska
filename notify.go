@@ -147,7 +147,7 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 	if err != nil {
 		return nil, 0, err
 	}
-	q := `SELECT n.id, n.kind, n.task_id, t.seq, st.project_prefix, t.title, n.entry_id, e.kind, e.author, e.text, n.at, n.read_at IS NOT NULL
+	q := `SELECT n.id, n.kind, n.task_id, t.seq, st.project_prefix, t.title, n.entry_id, e.kind, e.author, e.text, e.key, e.args, n.at, n.read_at IS NOT NULL
 		FROM notifications n JOIN tasks t ON t.id = n.task_id JOIN task_state st ON st.task_id = t.id JOIN entries e ON e.id = n.entry_id
 		WHERE n.who = ?`
 	qargs := []any{who}
@@ -165,6 +165,7 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 			return nil, 0, err
 		}
 	}
+	rd := s.renderer(ctx) // до запроса: на одном соединении чтение процессов под открытыми строками зависло бы
 	rows, err := s.db.QueryContext(ctx, q, append(qargs, lim)...)
 	if err != nil {
 		return nil, 0, err
@@ -176,8 +177,12 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 		var n Notification
 		var seq sql.NullInt64
 		var prefix, text string
-		if err := rows.Scan(&n.ID, &n.Kind, &n.TaskID, &seq, &prefix, &n.TaskTitle, &n.EntryID, &n.EntryKind, &n.Author, &text, &n.At, &n.Read); err != nil {
+		var key, args sql.NullString
+		if err := rows.Scan(&n.ID, &n.Kind, &n.TaskID, &seq, &prefix, &n.TaskTitle, &n.EntryID, &n.EntryKind, &n.Author, &text, &key, &args, &n.At, &n.Read); err != nil {
 			return nil, 0, err
+		}
+		if n.EntryKind == "event" {
+			text = rd.text(key.String, args.String, text)
 		}
 		if seq.Valid {
 			n.TaskKey = taskKey(prefix, &seq.Int64)

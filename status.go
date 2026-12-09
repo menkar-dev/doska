@@ -585,8 +585,9 @@ func filterGroups(gs []StatusGroup, keep func(StatusGroup) bool) []StatusGroup {
 	return out
 }
 
-// Формы события смены статуса: «Статус: A → B» (store.go), «Спринт: …, Статус: A → B»
-// (store.go, sprints.go) и «Статус «A» → «B»…» (правка процесса, миграции).
+// Формы события смены статуса: прежние записи — «Статус: A → B», «Спринт: …, Статус: A → B» и
+// «Статус «A» → «B»…» (правка процесса, миграции); новые — ev.chg с полем State (в том числе внутри
+// ev.join) и ev.status_remap / ev.status_cat.
 
 // statusSince — когда задачи в последний раз сменили статус: по журналу событий.
 func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, error) {
@@ -604,7 +605,8 @@ func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, 
 			ph = append(ph, "?")
 		}
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE 'Спринт: %, Статус: %' OR text LIKE 'Статус «%')
+	rows, err := s.db.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE 'Спринт: %, Статус: %' OR text LIKE 'Статус «%'
+		OR key IN ('ev.status_remap', 'ev.status_cat') OR (key IN ('ev.chg', 'ev.join') AND args LIKE '%"v":"State"%'))
 		AND task_id IN (`+strings.Join(ph, ",")+`) GROUP BY task_id`, args...)
 	if err != nil {
 		return nil, err

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 )
@@ -208,7 +207,7 @@ func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) 
 		if n, _ = res.RowsAffected(); n == 0 {
 			return invalid("err.comment.no_history", id)
 		}
-		return s.logTx(tx, task, "event", owner, fmt.Sprintf("Владелец стёр историю комментария #%d навсегда: прежних текстов %d", id, n))
+		return s.logTx(tx, task, owner, ev("ev.history_erased", id, int(n)))
 	})
 	return int(n), err
 }
@@ -272,10 +271,11 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 		cond = append(cond, "e.id < ?")
 		args = append(args, f.Before)
 	}
-	q := `SELECT e.id, e.kind, e.author, e.text, e.at, e.edited_at, e.deleted_at, e.deleted_by,
+	q := `SELECT e.id, e.kind, e.author, e.text, e.at, e.edited_at, e.deleted_at, e.deleted_by, e.key, e.args,
 		t.id, t.seq, st.project_prefix, t.title, COALESCE(t.project, '')
 		FROM entries e JOIN tasks t ON t.id = e.task_id JOIN task_state st ON st.task_id = t.id
 		WHERE ` + strings.Join(cond, " AND ") + ` ORDER BY e.id DESC LIMIT ` + strconv.Itoa(lim+1)
+	rd := s.renderer(ctx)
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, false, err
@@ -284,13 +284,14 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 	out := []*Activity{}
 	for rows.Next() {
 		var a Activity
-		var edited, deleted, by sql.NullString
+		var edited, deleted, by, key, args sql.NullString
 		var seq sql.NullInt64
 		var prefix string
-		if err := rows.Scan(&a.ID, &a.Kind, &a.Author, &a.Text, &a.At, &edited, &deleted, &by, &a.TaskID, &seq, &prefix, &a.TaskTitle, &a.Project); err != nil {
+		if err := rows.Scan(&a.ID, &a.Kind, &a.Author, &a.Text, &a.At, &edited, &deleted, &by, &key, &args, &a.TaskID, &seq, &prefix, &a.TaskTitle, &a.Project); err != nil {
 			return nil, false, err
 		}
 		a.EditedAt, a.DeletedAt, a.DeletedBy = edited.String, deleted.String, by.String
+		rd.fill(&a.Entry, key, args)
 		if seq.Valid {
 			a.TaskKey = taskKey(prefix, &seq.Int64)
 		}
