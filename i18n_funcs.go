@@ -10,6 +10,7 @@ import (
 // durEn, whenEn…): они переопределяют одноимённые из funcs.
 func langFuncs(lang string, names snMap) template.FuncMap {
 	tl := func(key string, args ...any) string { return trWith(lang, key, names, args...) }
+	tn := func(key string, n any, args ...any) string { return trnWith(lang, key, names, n, args...) }
 	dur := func(mins int) string {
 		h, m := mins/60, mins%60
 		switch {
@@ -52,6 +53,9 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 		case n >= 1<<20:
 			return tl("size.mb", fmt.Sprintf("%.1f", float64(n)/(1<<20)))
 		case n >= 1<<10:
+			if n < 10<<10 {
+				return tl("size.kb", fmt.Sprintf("%.1f", float64(n)/(1<<10)))
+			}
 			return tl("size.kb", fmt.Sprintf("%.0f", float64(n)/(1<<10)))
 		}
 		return tl("size.b", n)
@@ -75,12 +79,13 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 		case d < 48*time.Hour:
 			return tl("ago.yesterday")
 		case d < 7*24*time.Hour:
-			return tl("ago.days", int(d.Hours()/24))
+			return tn("ago.days", int(d.Hours()/24))
 		}
 		return tl("ago.on", whenLang(lang, t.In(time.Local)))
 	}
 	return template.FuncMap{
-		"tr": tl,
+		"tr":  tl,
+		"trn": tn,
 		// tickLabel — подпись деления роадмапа: «02.01» по понедельникам, иначе «Dec 2026» / «дек 2026».
 		"tickLabel": func(tk RoadmapTick) string {
 			if tk.Week {

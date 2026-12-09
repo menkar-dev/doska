@@ -337,7 +337,7 @@ func flowSVGLang(lang string, f *Flow, names snMap) template.HTML {
 		}
 		last := f.Days[n-1].Values[c]
 		fmt.Fprintf(&sb, `<polygon class="c-%s" points="%s"><title>%s: %d %s (%s)</title></polygon>`,
-			c, strings.Join(pts, " "), esc(flowLabelUI(lang, names, c)), last, unit, f.Days[n-1].Day)
+			c, strings.Join(pts, " "), esc(flowLabelUI(lang, names, c)), last, esc(unit), f.Days[n-1].Day)
 		lower = upper
 	}
 	for _, v := range []int{0, top / 2, top} {

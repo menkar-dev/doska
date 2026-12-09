@@ -116,14 +116,16 @@ func TestI18nScriptKeysExistAndShip(t *testing.T) {
 }
 
 var (
-	tplKeyUse = regexp.MustCompile(`(?:\{\{|\()\s*(?:tr|trh|\$?\.Tr) "([A-Za-z0-9_.]+)"`)
+	tplKeyUse = regexp.MustCompile(`(?:\{\{|\()\s*(?:trn?|trh|\$?\.Tr) "([A-Za-z0-9_.]+)"`)
 	goKeyUse  = regexp.MustCompile(`\btr\((?:lang|c\.Lang|langOf\(r\)|defaultLng), "([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"|\.Tr\("([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"`)
 )
 
 // Ключи шаблонов и Go-кода есть в каталоге: опечатка в ключе показала бы пользователю «nav.boad».
 func TestI18nTemplateAndGoKeysExist(t *testing.T) {
 	check := func(file, k string) {
-		if _, ok := catalogs[langEN][k]; !ok {
+		_, ok := catalogs[langEN][k]
+		_, plural := catalogs[langEN][k+".one"]
+		if !ok && !plural {
 			t.Errorf("%s: ключа %q нет в каталоге", file, k)
 		}
 	}

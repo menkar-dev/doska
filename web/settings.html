@@ -17,7 +17,7 @@
         <td><select name="workflow" aria-label="{{tr "set.pwf_aria" .Key}}" {{if .Archived}}disabled{{end}}>
           {{$w := .WorkflowID}}{{range $.Workflows}}<option value="{{.ID}}" {{if eq .ID $w}}selected{{end}}>{{.Name}}</option>{{end}}
         </select></td>
-        <td><a href="/?project={{.Key}}{{if .Archived}}&archived_projects=1{{end}}">{{tr "set.open_n" .Open}}</a> / {{.Total}}</td>
+        <td><a href="/?project={{.Key}}{{if .Archived}}&archived_projects=1{{end}}">{{trn "set.open_n" .Open}}</a> / {{.Total}}</td>
         <td class="acts">
           {{if .Archived}}<button data-act="unarchive">{{tr "set.unarchive"}}</button>
           {{else}}<button data-act="save-project">{{tr "set.save"}}</button> <button data-act="archive">{{tr "set.archive"}}</button>{{end}}
