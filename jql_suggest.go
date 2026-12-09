@@ -2,11 +2,10 @@ package main
 
 import (
 	"context"
-	"regexp"
+	"errors"
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 // Подсказка JQL по мере набора: GET /api/jql/suggest?q=&pos=. Сервер разбирает запрос до курсора
@@ -28,12 +27,85 @@ type SuggestItem struct {
 	Color    string `json:"color,omitempty"`
 	From     int    `json:"from"`
 	To       int    `json:"to"`
+
+	named bool // Hint — имя из данных (проект, процесс): не переводится
 }
 
 // SuggestError — ошибка разбора всего запроса.
 type SuggestError struct {
 	Pos     int    `json:"pos"` // с единицы; 0 — позиции нет
 	Message string `json:"message"`
+	Key     string `json:"-"`
+	Args    []any  `json:"-"`
+	err     localized
+}
+
+// hintKeys — английский текст подсказки → ключ hint.* каталога. Подсказки в коде остаются
+// английскими, а ответ переводит их; незнакомый текст (имя процесса, заголовок) идёт как есть.
+var hintKeys = func() map[string]string {
+	m := map[string]string{}
+	for k, v := range catalogs[langEN] {
+		if strings.HasPrefix(k, "hint.") {
+			m[v] = k
+		}
+	}
+	return m
+}()
+
+// localHint — подсказка на языке запроса; «имя (archived)» переводится по частям.
+func localHint(lang, h string) string {
+	if k, ok := hintKeys[h]; ok {
+		return tr(lang, k)
+	}
+	return h
+}
+
+// localize — подсказки и ошибка разбора на языке запроса; заголовки задач остаются как есть.
+func (s *Suggestion) localize(lang string) {
+	if s == nil {
+		return
+	}
+	for i := range s.Items {
+		it := &s.Items[i]
+		switch {
+		case it.Category == "issue" || it.Hint == "":
+			// заголовок задачи и пустая подсказка не переводятся
+		case it.named:
+			if base, ok := strings.CutSuffix(it.Hint, " (archived)"); ok {
+				it.Hint = base + " (" + tr(lang, "hint.archived") + ")"
+			}
+		default:
+			it.Hint = localHint(lang, it.Hint)
+		}
+		if it.Kind == "create" && it.Category == "label" {
+			it.Text = tr(lang, "hint.create_label", strings.TrimSpace(it.Insert))
+		}
+	}
+	s.Error.localize(lang)
+}
+
+// localize — текст на языке запроса, если у ошибки есть ключ каталога.
+func (e *SuggestError) localize(lang string) {
+	switch {
+	case e == nil:
+	case e.Key != "":
+		e.Message = msgText(lang, e.Key, e.Args)
+	case e.err != nil:
+		e.Message = e.err.Text(lang)
+	}
+}
+
+// suggestErr — SuggestError из ошибки: ключ и аргументы без префикса класса.
+func suggestErr(pos int, err error) *SuggestError {
+	var me *MsgError
+	if errors.As(err, &me) {
+		return &SuggestError{Pos: pos, Message: msgText(langEN, me.Key, me.Args), Key: me.Key, Args: me.Args}
+	}
+	var l localized
+	if errors.As(err, &l) {
+		return &SuggestError{Pos: pos, Message: err.Error(), err: l}
+	}
+	return &SuggestError{Pos: pos, Message: err.Error()}
 }
 
 // Suggestion — ответ подсказки.
@@ -112,22 +184,22 @@ func scanSuggest(rs []rune) []sTok {
 type sState int
 
 const (
-	sField     sState = iota // начало условия
-	sOp                      // после поля
-	sNotKw                   // поле NOT …
-	sIsKw                    // поле IS …
-	sIsNot                   // поле IS NOT …
-	sIsFlag                  // is: …
-	sIn                      // поле IN …
-	sFnOpen                  // имя функции, ждём «(»
-	sFnClose                 // «(» функции, ждём «)»
-	sValue                   // после оператора
-	sList                    // в списке IN: после «(» или «,»
-	sListAfter               // в списке IN: после значения
-	sAfter                   // условие закончено
-	sOrderBy                 // после ORDER
-	sOrderField              // после ORDER BY или «,»
-	sOrderDir                // после поля сортировки
+	sField      sState = iota // начало условия
+	sOp                       // после поля
+	sNotKw                    // поле NOT …
+	sIsKw                     // поле IS …
+	sIsNot                    // поле IS NOT …
+	sIsFlag                   // is: …
+	sIn                       // поле IN …
+	sFnOpen                   // имя функции, ждём «(»
+	sFnClose                  // «(» функции, ждём «)»
+	sValue                    // после оператора
+	sList                     // в списке IN: после «(» или «,»
+	sListAfter                // в списке IN: после значения
+	sAfter                    // условие закончено
+	sOrderBy                  // после ORDER
+	sOrderField               // после ORDER BY или «,»
+	sOrderDir                 // после поля сортировки
 )
 
 // sPos — где курсор: состояние, поле и оператор текущего условия.
@@ -325,7 +397,7 @@ func ptrCount(n int) *int { return &n }
 // JQLSuggest — подсказки к запросу q на позиции pos (в символах; <0 — в конце).
 func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > jqlMaxLen {
-		return nil, invalid("query is longer than %d bytes", jqlMaxLen)
+		return nil, invalid("err.jql.too_long", jqlMaxLen)
 	}
 	rs := []rune(q)
 	if pos < 0 || pos > len(rs) {
@@ -528,20 +600,18 @@ func spaceItem(it *SuggestItem, rs []rune) {
 	}
 }
 
-var jqlErrRe = regexp.MustCompile(`query, position (\d+): (.*)$`)
-
 // splitJQLError — позиция и текст ошибки компилятора. shift — сколько пробелов
 // компилятор отрезал спереди (его позиции считаются от обрезанной строки).
 func splitJQLError(err error, shift int) *SuggestError {
-	msg := err.Error()
-	if m := jqlErrRe.FindStringSubmatch(msg); m != nil {
-		n, _ := strconv.Atoi(m[1])
-		return &SuggestError{Pos: n + shift, Message: m[2]}
+	var me *MsgError
+	if errors.As(err, &me) && me.Key == "err.jql.pos" && len(me.Args) == 2 {
+		pos, ok1 := me.Args[0].(int)
+		inner, ok2 := me.Args[1].(*MsgError)
+		if ok1 && ok2 {
+			return &SuggestError{Pos: pos + shift, Message: msgText(langEN, inner.Key, inner.Args), Key: inner.Key, Args: inner.Args}
+		}
 	}
-	if i := strings.Index(msg, ": "); i >= 0 && utf8.RuneCountInString(msg[:i]) < 24 {
-		msg = msg[i+2:]
-	}
-	return &SuggestError{Message: msg}
+	return suggestErr(0, err)
 }
 
 // suggestFuncs — функции, годящиеся как значение поля.
@@ -623,7 +693,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 				return nil, err
 			}
 			it := val(key, "project", n)
-			it.Hint, it.Color = name, color
+			it.Hint, it.Color, it.named = name, color, true
 			if arch {
 				it.Hint += " (archived)"
 			}
@@ -849,7 +919,7 @@ func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string, projec
 			continue
 		}
 		seen[key] = len(out)
-		out = append(out, SuggestItem{Text: label, Insert: quoteJQL(label) + sep, Kind: "value", Category: cat, Count: ptrCount(counts[key]), Color: color, Hint: wf})
+		out = append(out, SuggestItem{Text: label, Insert: quoteJQL(label) + sep, Kind: "value", Category: cat, Count: ptrCount(counts[key]), Color: color, Hint: wf, named: true})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

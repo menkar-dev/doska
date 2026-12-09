@@ -149,12 +149,14 @@ func sprintTxFor(ctx context.Context, s *Store, q querier, id int64) (*Sprint, e
 		return nil, err
 	}
 	if len(ss) == 0 {
-		return nil, notFound("sprint #%d", id)
+		return nil, notFound("err.nf.sprint_id", id)
 	}
 	return ss[0], nil
 }
 
-func (s *Store) Sprint(ctx context.Context, id int64) (*Sprint, error) { return sprintTxFor(ctx, s, s.db, id) }
+func (s *Store) Sprint(ctx context.Context, id int64) (*Sprint, error) {
+	return sprintTxFor(ctx, s, s.db, id)
+}
 
 // ActiveSprint — идущий спринт доски или nil.
 func (s *Store) ActiveSprint(ctx context.Context) (*Sprint, error) {
@@ -181,16 +183,16 @@ const sprintNameMax = 60
 func checkSprintName(v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return "", invalid("empty sprint name")
+		return "", invalid("err.sprint.empty_name")
 	}
 	if n := utf8.RuneCountInString(v); n > sprintNameMax {
-		return "", invalid("sprint name is %d characters: at most %d allowed", n, sprintNameMax)
+		return "", invalid("err.sprint.name_long", n, sprintNameMax)
 	}
 	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-		return "", invalid("sprint name %q is digits only: add a word (Sprint %s)", v, strings.TrimPrefix(v, "#"))
+		return "", invalid("err.sprint.name_digits", v, strings.TrimPrefix(v, "#"))
 	}
 	if reservedName(v) {
-		return "", invalid("sprint name %q is reserved: sprint and move_to use it to mean a choice, not a sprint", v)
+		return "", invalid("err.sprint.name_reserved", v)
 	}
 	return v, nil
 }
@@ -227,7 +229,7 @@ func (s *Store) insertSprintTx(tx *sql.Tx, in SprintInput, author string) (int64
 	var dup int
 	tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
 	if dup > 0 {
-		return 0, fmt.Errorf("%w: sprint %q already exists", ErrConflict, name)
+		return 0, conflict("err.conflict.sprint_exists", name)
 	}
 	sp := Sprint{}
 	if err := applySprintInput(&sp, in); err != nil {
@@ -270,7 +272,7 @@ func sprintChanges(sp *Sprint, in SprintInput) ([]string, error) {
 	if in.Goal != nil {
 		g := strings.TrimSpace(*in.Goal)
 		if len(g) > 2000 {
-			return nil, invalid("sprint goal is longer than 2000 bytes")
+			return nil, invalid("err.sprint.goal_long")
 		}
 		if g != sp.Goal {
 			ch = append(ch, "цель")
@@ -287,7 +289,7 @@ func sprintChanges(sp *Sprint, in SprintInput) ([]string, error) {
 		}
 		v := strings.TrimSpace(*d.in)
 		if err := checkDue(v); err != nil {
-			return nil, invalid("date %q: expected YYYY-MM-DD", v)
+			return nil, invalid("err.sprint.date", v)
 		}
 		if v != *d.cur {
 			ch = append(ch, fmt.Sprintf("%s %s → %s", d.what, optStr(*d.cur), optStr(v)))
@@ -295,12 +297,12 @@ func sprintChanges(sp *Sprint, in SprintInput) ([]string, error) {
 		}
 	}
 	if sp.StartDate != "" && sp.EndDate != "" && sp.StartDate > sp.EndDate {
-		return nil, invalid("start %s is later than end %s", sp.StartDate, sp.EndDate)
+		return nil, invalid("err.sprint.start_after_end", sp.StartDate, sp.EndDate)
 	}
 	if in.Capacity != nil {
 		var v *int
 		if *in.Capacity < 0 || *in.Capacity > 1000 {
-			return nil, invalid("capacity %d SP: from 1 to 1000, 0 clears it", *in.Capacity)
+			return nil, invalid("err.sprint.capacity", *in.Capacity)
 		}
 		if *in.Capacity > 0 {
 			c := *in.Capacity
@@ -321,7 +323,7 @@ func sprintWritable(s *Store, tx *sql.Tx, id int64) (*Sprint, error) {
 		return nil, err
 	}
 	if sp.State == "closed" {
-		return nil, invalid("sprint \"%s\" was closed %s — it cannot be changed", sp.Name, sp.CompletedAt)
+		return nil, invalid("err.sprint.closed_unchangeable", sp.Name, sp.CompletedAt)
 	}
 	return sp, nil
 }
@@ -340,10 +342,10 @@ func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sp
 		// burndown начинался бы в будущем или схлопывался в один день.
 		if sp.State == "active" {
 			if in.StartDate != nil && strings.TrimSpace(*in.StartDate) != sp.StartDate {
-				return invalid("sprint \"%s\" has been running since %s: the start of a running sprint cannot be changed", sp.Name, sp.StartDate)
+				return invalid("err.sprint.start_locked", sp.Name, sp.StartDate)
 			}
 			if in.EndDate != nil && strings.TrimSpace(*in.EndDate) == "" {
-				return invalid("the running sprint \"%s\" must have an end — it can be moved but not cleared", sp.Name)
+				return invalid("err.sprint.need_end", sp.Name)
 			}
 		}
 		ch, err := sprintChanges(sp, in)
@@ -359,7 +361,7 @@ func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sp
 				var dup int
 				tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ? AND id <> ?`, n, id).Scan(&dup)
 				if dup > 0 {
-					return fmt.Errorf("%w: sprint %q already exists", ErrConflict, n)
+					return conflict("err.conflict.sprint_exists", n)
 				}
 				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", sp.Name, n))
 				sp.Name = n
@@ -393,11 +395,11 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 			return err
 		}
 		if sp.State != "planned" {
-			return invalid("sprint \"%s\" is already running", sp.Name)
+			return invalid("err.sprint.already_running", sp.Name)
 		}
 		var other string
 		if err := tx.QueryRow(`SELECT name FROM sprints WHERE state = 'active'`).Scan(&other); err == nil {
-			return fmt.Errorf("%w: sprint \"%s\" is already running — complete it first", ErrConflict, other)
+			return conflict("err.conflict.sprint_running", other)
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
@@ -415,7 +417,7 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 			sp.EndDate = t.AddDate(0, 0, 14).Format(dateLayout)
 		}
 		if sp.EndDate < sp.StartDate {
-			return invalid("sprint end %s is earlier than its start %s", sp.EndDate, sp.StartDate)
+			return invalid("err.sprint.end_before_start", sp.EndDate, sp.StartDate)
 		}
 		if _, err := tx.Exec(`UPDATE sprints SET state = 'active', started_at = ?, start_date = ?, end_date = ?, goal = ?, capacity = ?, committed = ? WHERE id = ?`,
 			s.stamp(), sp.StartDate, sp.EndDate, sp.Goal, sp.Capacity, sp.Points, id); err != nil {
@@ -471,7 +473,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 			return err
 		}
 		if sp.State != "active" {
-			return invalid("sprint \"%s\" is not running — only the active one can be completed", sp.Name)
+			return invalid("err.sprint.not_running", sp.Name)
 		}
 		open, err := refsTx(tx, `t.sprint = ? AND st.category NOT IN ('done', 'cancelled')`, id)
 		if err != nil {
@@ -486,19 +488,18 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 		if len(open) > 0 {
 			switch strings.ToLower(choice) {
 			case "":
-				hint := "new — a new sprint, backlog — the backlog"
+				var hint any = Key("err.sprint.hint_base")
 				if nx, _ := s.nextSprint(tx, sp); nx != nil {
-					hint = fmt.Sprintf("next — to \"%s\", %s", nx.Name, hint)
+					hint = M{"err.sprint.hint_next", []any{nx.Name, hint}}
 				}
-				return &ConfirmError{Msg: fmt.Sprintf("sprint \"%s\" has %d unfinished issues — choose where they go: %s, or the number/name of a planned sprint",
-					sp.Name, len(open), hint), Tasks: open, Count: len(open)}
+				return confirmErr(open, len(open), "err.sprint.unfinished_choose", sp.Name, len(open), hint)
 			case "backlog", "none":
 			case "next":
 				if target, err = s.nextSprint(tx, sp); err != nil {
 					return err
 				}
 				if target == nil {
-					return invalid("no planned sprint: move_to=new creates one, backlog sends the tail to the backlog")
+					return invalid("err.sprint.no_planned")
 				}
 			case "new":
 				if in.NewSprint != nil && in.NewSprint.Name != nil && strings.TrimSpace(*in.NewSprint.Name) != "" {
@@ -549,13 +550,13 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 					return err
 				}
 				if tid == nil || *tid == id {
-					return invalid("unfinished issues cannot stay in the sprint being completed")
+					return invalid("err.sprint.unfinished_stay")
 				}
 				if target, err = sprintTx(s, tx, *tid); err != nil {
 					return err
 				}
 				if target.State != "planned" {
-					return invalid("sprint \"%s\" is not planned — the tail moves to a planned one, a new one, or the backlog", target.Name)
+					return invalid("err.sprint.not_planned", target.Name)
 				}
 			}
 		}
@@ -642,15 +643,14 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 			return err
 		}
 		if sp.State != "planned" {
-			return invalid("sprint \"%s\" is running — it is completed, not deleted", sp.Name)
+			return invalid("err.sprint.delete_running", sp.Name)
 		}
 		tasks, err := refsTx(tx, `t.sprint = ?`, id)
 		if err != nil {
 			return err
 		}
 		if len(tasks) > 0 && confirm != len(tasks) {
-			return &ConfirmError{Msg: fmt.Sprintf("sprint \"%s\" has %d issues — they will go to the backlog; repeat with confirm=%d",
-				sp.Name, len(tasks), len(tasks)), Tasks: tasks, Count: len(tasks)}
+			return confirmErr(tasks, len(tasks), "err.sprint.delete_confirm", sp.Name, len(tasks), len(tasks))
 		}
 		for _, t := range tasks {
 			msg := "Спринт: " + sp.Name + " → бэклог (спринт удалён)"
@@ -701,14 +701,14 @@ func resolveSprint(q querier, ref string) (*int64, error) {
 	if strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current") {
 		err = q.QueryRow(`SELECT id, state FROM sprints WHERE state = 'active'`).Scan(&id, &state)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, invalid("there is no active sprint; open sprints: %s", openNames())
+			return nil, invalid("err.sprint.no_active", openNames())
 		}
 	} else if strings.EqualFold(ref, "next") {
 		// Ближайший запланированный: по дате начала, без даты — в конце, затем по номеру.
 		err = q.QueryRow(`SELECT id, state FROM sprints WHERE state = 'planned'
 			ORDER BY start_date IS NULL, start_date, id LIMIT 1`).Scan(&id, &state)
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, invalid("there is no planned sprint; open sprints: %s", openNames())
+			return nil, invalid("err.sprint.no_planned_list", openNames())
 		}
 	} else if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
 		err = q.QueryRow(`SELECT id, state FROM sprints WHERE id = ?`, n).Scan(&id, &state)
@@ -716,13 +716,13 @@ func resolveSprint(q querier, ref string) (*int64, error) {
 		err = q.QueryRow(`SELECT id, state FROM sprints WHERE name = ?`, ref).Scan(&id, &state)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, invalid("sprint %q not found; open sprints: %s (list_sprints / GET /api/sprints)", ref, openNames())
+		return nil, invalid("err.sprint.not_found_list", ref, openNames())
 	}
 	if err != nil {
 		return nil, err
 	}
 	if state == "closed" {
-		return nil, invalid("sprint #%d is closed — issues cannot be added to it", id)
+		return nil, invalid("err.sprint.closed_add", id)
 	}
 	return &id, nil
 }
@@ -735,7 +735,7 @@ func resolveSprint(q querier, ref string) (*int64, error) {
 func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
 	if isClosed(t.Category) {
 		if t.SprintState == "active" {
-			return "", invalid("%s is %s: finished work stays in its sprint", t.Handle(), t.StatusLabel)
+			return "", invalid("err.sprint.finished_stays", t.Handle(), t.StatusLabel)
 		}
 		return "", nil
 	}
@@ -755,9 +755,9 @@ func sprintMoveStatus(wf *Workflow, t *Task, to *int64) (string, error) {
 		return key, nil
 	}
 	if hint != nil {
-		return "", invalid("%s is %s: move it to %s first", t.Handle(), t.StatusLabel, hint.Label)
+		return "", invalid("err.sprint.move_first", t.Handle(), t.StatusLabel, hint.Label)
 	}
-	return "", invalid("%s is %s: the workflow has no way back to the backlog", t.Handle(), t.StatusLabel)
+	return "", invalid("err.sprint.no_way_back", t.Handle(), t.StatusLabel)
 }
 
 // sprintRef — номер спринта по номеру, имени или слову active (для MCP).
@@ -780,7 +780,7 @@ func (s *Store) sprintRef(ctx context.Context, ref string) (int64, error) {
 	}
 	err := s.db.QueryRowContext(ctx, q, args...).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, notFound("sprint %q", ref)
+		return 0, notFound("err.nf.sprint", ref)
 	}
 	return id, err
 }
@@ -973,7 +973,7 @@ type PlanInput struct {
 	// Undo — это отмена прошлого действия: начатая задача выходит из спринта без
 	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
 	// из remove — сервер убеждается, что с момента добавления её не трогали.
-	Undo bool `json:"undo"`
+	Undo        bool `json:"undo"`
 	AckWarnings bool `json:"ack_warnings"`
 }
 
@@ -985,13 +985,13 @@ type SprintLoad struct {
 
 // PlanResult — итог: спринт до правки, объём после, velocity, затронутые задачи.
 type PlanResult struct {
-	Sprint   *Sprint       `json:"sprint"`
-	Velocity float64       `json:"velocity"`
-	After    SprintLoad    `json:"after"`
-	DryRun   bool          `json:"dry_run,omitempty"`
-	Count    int           `json:"count"`
-	Tasks    []*Task       `json:"tasks"`
-	Failures []BulkFailure `json:"failures"`
+	Sprint   *Sprint        `json:"sprint"`
+	Velocity float64        `json:"velocity"`
+	After    SprintLoad     `json:"after"`
+	DryRun   bool           `json:"dry_run,omitempty"`
+	Count    int            `json:"count"`
+	Tasks    []*Task        `json:"tasks"`
+	Failures []BulkFailure  `json:"failures"`
 	Warnings []TaskWarnings `json:"warnings,omitempty"`
 }
 
@@ -1006,10 +1006,10 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 		return nil, err
 	}
 	if before.State == "closed" {
-		return nil, invalid("sprint %q is closed: its tasks are frozen", before.Name)
+		return nil, invalid("err.sprint.frozen", before.Name)
 	}
 	if len(in.Add)+len(in.Remove) == 0 {
-		return nil, invalid("nothing to do: give add and/or remove")
+		return nil, invalid("err.sprint.nothing_to_do")
 	}
 	isRemove := map[int64]bool{}
 	for _, id := range in.Remove {
@@ -1017,7 +1017,7 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 	}
 	for _, id := range in.Add {
 		if isRemove[id] {
-			return nil, invalid("task #%d is in both add and remove", id)
+			return nil, invalid("err.sprint.both_add_remove", id)
 		}
 	}
 	ids := append(append([]int64{}, in.Add...), in.Remove...)
@@ -1038,17 +1038,17 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 				}
 			}
 			if !covered {
-				return nil, invalid("undo: for task #%d give if_updated_at — the answer of the action being undone", id)
+				return nil, invalid("err.sprint.undo_need", id)
 			}
 		}
 	}
 	for k, v := range in.IfUpdatedAt {
 		id, err := resolveRef(s.db, k)
 		if err != nil {
-			return nil, invalid("if_updated_at[%q]: %v", k, err)
+			return nil, invalid("err.sprint.if_updated_at", k, nested(err))
 		}
 		if !inBatch[id] {
-			return nil, invalid("if_updated_at[%q]: task #%d is not in add or remove", k, id)
+			return nil, invalid("err.sprint.if_updated_at_orphan", k, id)
 		}
 		ifUpdated[strconv.FormatInt(id, 10)] = v
 	}
@@ -1066,7 +1066,7 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 				return err
 			}
 			if !cur.Valid || cur.Int64 != sprintID {
-				fails = append(fails, BulkFailure{ID: id, Error: "is not in " + before.Name})
+				fails = append(fails, failureOf(id, invalid("err.sprint.task_not_in", before.Name)))
 			}
 		}
 		if len(fails) > 0 {

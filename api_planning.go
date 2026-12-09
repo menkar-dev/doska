@@ -33,128 +33,128 @@ func (a *app) routesPlanning(mux *http.ServeMux) {
 func (a *app) apiWorklogs(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	ws, err := a.store.Worklogs(r.Context(), id)
-	reply(w, http.StatusOK, map[string]any{"worklog": ws}, err)
+	reply(w, r, http.StatusOK, map[string]any{"worklog": ws}, err)
 }
 
 // POST /api/tasks/{id}/worklog {"time":"1h 30m" | "hours":1.5, "day", "comment", "remaining_hours", "author"}.
 func (a *app) apiLogWork(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in LogWorkInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	wl, err := a.store.LogWork(r.Context(), id, in)
-	reply(w, http.StatusCreated, wl, err)
+	reply(w, r, http.StatusCreated, wl, err)
 }
 
 // DELETE /api/worklog/{id}?author= — запись удаляется, её время возвращается в остаток.
 func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "entry")
+	id, err := numID(r, Key("err.w.entry"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	// По токену — только свои записи; владелец в интерфейсе (cookie) — любые.
 	err = a.store.DeleteWorklog(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
-	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
 // GET /api/sprints?closed=1 — спринты доски: идущий, запланированные, (закрытые).
 func (a *app) apiSprints(w http.ResponseWriter, r *http.Request) {
 	ss, err := a.store.Sprints(r.Context(), truthy(r.URL.Query().Get("closed")))
-	reply(w, http.StatusOK, map[string]any{"sprints": ss}, err)
+	reply(w, r, http.StatusOK, map[string]any{"sprints": ss}, err)
 }
 
 func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
 	var in SprintInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	sp, err := a.store.CreateSprint(r.Context(), in)
-	reply(w, http.StatusCreated, sp, err)
+	reply(w, r, http.StatusCreated, sp, err)
 }
 
 // GET /api/sprints/{id} — спринт, его задачи и burndown по дням.
 func (a *app) apiSprintGet(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "sprint")
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	sp, err := a.store.Sprint(r.Context(), id)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	tasks, err := a.store.SprintTasks(r.Context(), id)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	burn, err := a.store.Burndown(r.Context(), id)
-	reply(w, http.StatusOK, map[string]any{"sprint": sp, "tasks": tasks, "burndown": burn}, err)
+	reply(w, r, http.StatusOK, map[string]any{"sprint": sp, "tasks": tasks, "burndown": burn}, err)
 }
 
 func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "sprint")
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in SprintInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	sp, err := a.store.UpdateSprint(r.Context(), id, in)
-	reply(w, http.StatusOK, sp, err)
+	reply(w, r, http.StatusOK, sp, err)
 }
 
 // DELETE /api/sprints/{id}?confirm=N&author= — только запланированный; задачи уходят в бэклог.
 func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "sprint")
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
 	err = a.store.DeleteSprint(r.Context(), id, n, q.Get("author"))
-	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
 // POST /api/sprints/{id}/start {"goal","start_date","end_date","capacity","author"}.
 func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "sprint")
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in SprintInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	sp, err := a.store.StartSprint(r.Context(), id, in)
-	reply(w, http.StatusOK, sp, err)
+	reply(w, r, http.StatusOK, sp, err)
 }
 
 // POST /api/sprints/{id}/complete {"move_to": "next"|"new"|"backlog"|id|имя, "author"}.
 // Незакрытые без move_to — 409 со списком tasks.
 func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "sprint")
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in struct {
@@ -163,7 +163,7 @@ func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
 		NewSprint *SprintInput `json:"new_sprint"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	ci := CompleteInput{Author: in.Author, NewSprint: in.NewSprint}
@@ -174,17 +174,17 @@ func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
 	case float64:
 		ci.MoveTo = strconv.FormatInt(int64(v), 10)
 	default:
-		writeErr(w, invalid("move_to: next, new, backlog or a sprint number/name"))
+		writeErr(w, r, invalid("err.plan.move_to_sprint"))
 		return
 	}
 	res, err := a.store.CompleteSprint(r.Context(), id, ci)
-	reply(w, http.StatusOK, res, err)
+	reply(w, r, http.StatusOK, res, err)
 }
 
-func numID(r *http.Request, what string) (int64, error) {
+func numID(r *http.Request, what K) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("%s number %q", what, r.PathValue("id"))
+		return 0, invalid("err.api.bad_id", what, r.PathValue("id"))
 	}
 	return id, nil
 }
@@ -192,69 +192,69 @@ func numID(r *http.Request, what string) (int64, error) {
 // GET /api/projects/{key}/versions?released=1 — версии проекта по порядку выпуска.
 func (a *app) apiVersions(w http.ResponseWriter, r *http.Request) {
 	vs, err := a.store.Versions(r.Context(), r.PathValue("key"), truthy(r.URL.Query().Get("released")))
-	reply(w, http.StatusOK, map[string]any{"versions": vs}, err)
+	reply(w, r, http.StatusOK, map[string]any{"versions": vs}, err)
 }
 
 func (a *app) apiVersionCreate(w http.ResponseWriter, r *http.Request) {
 	var in VersionInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	v, err := a.store.CreateVersion(r.Context(), r.PathValue("key"), in)
-	reply(w, http.StatusCreated, v, err)
+	reply(w, r, http.StatusCreated, v, err)
 }
 
 // GET /api/versions/{id} — версия, прогресс и её задачи (вместе с закрытыми).
 func (a *app) apiVersionGet(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "version")
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	v, err := a.store.Version(r.Context(), id)
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	tasks, err := a.store.VersionTasks(r.Context(), id)
-	reply(w, http.StatusOK, map[string]any{"version": v, "tasks": tasks}, err)
+	reply(w, r, http.StatusOK, map[string]any{"version": v, "tasks": tasks}, err)
 }
 
 func (a *app) apiVersionUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "version")
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in VersionInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	v, err := a.store.UpdateVersion(r.Context(), id, in)
-	reply(w, http.StatusOK, v, err)
+	reply(w, r, http.StatusOK, v, err)
 }
 
 // DELETE /api/versions/{id}?confirm=N&author= — с задачами только при N, равном их числу.
 func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "version")
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
 	err = a.store.DeleteVersion(r.Context(), id, n, q.Get("author"))
-	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
 // POST /api/versions/{id}/release {"move_to": "next"|"none"|id|имя, "release_date", "author"}.
 // Незакрытые задачи без move_to — 409 со списком tasks.
 func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "version")
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in struct {
@@ -263,7 +263,7 @@ func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
 		Author      string `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	ri := ReleaseInput{ReleaseDate: in.ReleaseDate, Author: in.Author}
@@ -274,37 +274,37 @@ func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
 	case float64:
 		ri.MoveTo = strconv.FormatInt(int64(v), 10)
 	default:
-		writeErr(w, invalid("move_to: a version number or name, next or none"))
+		writeErr(w, r, invalid("err.plan.move_to_version"))
 		return
 	}
 	res, err := a.store.ReleaseVersion(r.Context(), id, ri)
-	reply(w, http.StatusOK, res, err)
+	reply(w, r, http.StatusOK, res, err)
 }
 
 func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "version")
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in struct {
 		Author string `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	v, err := a.store.UnreleaseVersion(r.Context(), id, in.Author)
-	reply(w, http.StatusOK, v, err)
+	reply(w, r, http.StatusOK, v, err)
 }
 
 // POST /api/sprints/{id}/plan {"add":[ids|ключи], "remove":[…], "dry_run":bool,
 // "if_updated_at":{"12":"…"}, "author"}. Всё или ничего; пробный прогон ничего не
 // пишет.
 func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "sprint")
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var req struct {
@@ -313,18 +313,18 @@ func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 		Remove []any `json:"remove"`
 	}
 	if err := readJSONMax(r, &req, 64<<10); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	in := req.PlanInput
 	if len(req.Add)+len(req.Remove) > bulkMax {
-		writeErr(w, invalid("%d issues in the batch: at most %d at a time", len(req.Add)+len(req.Remove), bulkMax))
+		writeErr(w, r, invalid("err.bulk.too_many", len(req.Add)+len(req.Remove), bulkMax))
 		return
 	}
 	for _, v := range req.Add {
 		tid, err := a.store.ResolveAny(r.Context(), v)
 		if err != nil {
-			writeErr(w, err)
+			writeErr(w, r, err)
 			return
 		}
 		in.Add = append(in.Add, tid)
@@ -332,11 +332,11 @@ func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 	for _, v := range req.Remove {
 		tid, err := a.store.ResolveAny(r.Context(), v)
 		if err != nil {
-			writeErr(w, err)
+			writeErr(w, r, err)
 			return
 		}
 		in.Remove = append(in.Remove, tid)
 	}
 	res, err := a.store.Plan(r.Context(), id, in)
-	reply(w, http.StatusOK, res, err)
+	reply(w, r, http.StatusOK, res, err)
 }

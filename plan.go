@@ -55,7 +55,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	c.Scripts = []string{"/static/plan.js"}
 	open, err := a.store.Sprints(ctx, false) // идущий, затем запланированные по дате
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	data := struct {
@@ -85,7 +85,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	if data.Sel != nil {
 		tasks, err := a.store.SprintTasks(ctx, data.Sel.ID)
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		wfs := map[int64]*Workflow{}
@@ -95,7 +95,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			wf := wfs[t.WorkflowID]
 			if wf == nil {
 				if wf, err = a.store.Workflow(ctx, t.WorkflowID); err != nil {
-					uiErr(w, err)
+					uiErr(w, r, err)
 					return
 				}
 				wfs[t.WorkflowID] = wf
@@ -116,7 +116,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		}
 		vel, err := a.store.Velocity(ctx, 3)
 		if err != nil {
-			uiErr(w, err)
+			uiErr(w, r, err)
 			return
 		}
 		cp := planCap{Done: data.Sel.DonePoints, Open: data.Sel.Points - data.Sel.DonePoints, Capacity: data.Sel.Capacity, Velocity: vel.Average}
@@ -136,7 +136,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	bf := Filter{Sprint: "none", Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Project: data.Project}
 	all, err := a.store.List(ctx, bf)
 	if err != nil {
-		uiErr(w, err)
+		uiErr(w, r, err)
 		return
 	}
 	for _, t := range all {

@@ -228,13 +228,13 @@ func (s *Store) Unread(ctx context.Context, who string) (int, error) {
 func (s *Store) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
 	who = normAssignee(whoFor(ctx, who))
 	if who == "" {
-		return 0, invalid("whose notifications: author is required")
+		return 0, invalid("err.notify.need_author")
 	}
 	if !all && len(ids) == 0 {
-		return 0, invalid("which notifications: ids or all")
+		return 0, invalid("err.notify.which")
 	}
 	if len(ids) > notifyMax*5 {
-		return 0, invalid("at most %d numbers at a time", notifyMax*5)
+		return 0, invalid("err.notify.max", notifyMax*5)
 	}
 	var n int64
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -297,20 +297,20 @@ func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([
 	}
 	who = normAssignee(who)
 	if who == "" {
-		return nil, invalid("who watches: author is required")
+		return nil, invalid("err.notify.watch_need_author")
 	}
 	if serviceNames[who] {
-		return nil, invalid("\"%s\" is a service name, not a person or agent: it cannot watch", who)
+		return nil, invalid("err.notify.service_name", who)
 	}
 	if utf8.RuneCountInString(who) > 64 {
-		return nil, invalid("name is longer than 64 characters")
+		return nil, invalid("err.notify.name_long")
 	}
 	var out []Watcher
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var x int
 		if err := tx.QueryRow(`SELECT 1 FROM tasks WHERE id = ?`, taskID).Scan(&x); err != nil {
 			if err == sql.ErrNoRows {
-				return notFound("issue #%d", taskID)
+				return notFound("err.nf.issue_id", taskID)
 			}
 			return err
 		}

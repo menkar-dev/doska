@@ -20,19 +20,36 @@ const cmdValueWords = 6
 
 // CommandError — ошибка разбора: где и что ждали.
 type CommandError struct {
-	Offset   int      `json:"offset"` // с нуля, в символах
-	Length   int      `json:"length"` // сколько символов виновато (0 — конец строки)
-	Message  string   `json:"message"`
+	Offset   int      `json:"offset"`  // с нуля, в символах
+	Length   int      `json:"length"`  // сколько символов виновато (0 — конец строки)
+	Message  string   `json:"message"` // по-английски; на языке запроса — MessageIn
 	Expected []string `json:"expected,omitempty"`
+	Key      string   `json:"-"`
+	Args     []any    `json:"-"`
 }
 
-func (e *CommandError) Error() string {
-	s := fmt.Sprintf("command, position %d: %s", e.Offset+1, e.Message)
+// cmdError — ошибка разбора: что и где; Message по-английски собирается сразу.
+func cmdError(offset, length int, expected []string, key string, a ...any) *CommandError {
+	e := &CommandError{Offset: offset, Length: length, Expected: expected, Key: key, Args: a}
+	e.Message = e.MessageIn(langEN)
+	return e
+}
+
+// MessageIn — что не так, на языке запроса.
+func (e *CommandError) MessageIn(lang string) string { return msgText(lang, e.Key, e.Args) }
+
+func (e *CommandError) Error() string { return e.Text(langEN) }
+
+// Text — позиция, причина и ожидаемое на языке запроса.
+func (e *CommandError) Text(lang string) string {
+	s := tr(lang, "err.cmd.pos", e.Offset+1, e.MessageIn(lang))
 	if len(e.Expected) > 0 {
-		s += " (expected: " + strings.Join(e.Expected, ", ") + ")"
+		s += tr(lang, "err.cmd.expected", strings.Join(e.Expected, ", "))
 	}
 	return s
 }
+
+func (e *CommandError) Code() string { return e.Key }
 
 func (e *CommandError) Unwrap() error { return ErrInvalid }
 
@@ -88,6 +105,7 @@ type cmdVal struct {
 	hint     string
 	color    string
 	count    *int
+	named    bool // hint — имя процесса, не переводится
 }
 
 // cmdWord — слово грамматики §4.4.
@@ -160,7 +178,7 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 			continue
 		}
 		seen[key] = len(r.statuses)
-		r.statuses = append(r.statuses, cmdVal{text: label, accept: []string{label, key, strings.ReplaceAll(key, "_", " ")}, value: key, category: cat, color: color, hint: wf, count: ptrCount(counts[key])})
+		r.statuses = append(r.statuses, cmdVal{text: label, accept: []string{label, key, strings.ReplaceAll(key, "_", " ")}, value: key, category: cat, color: color, hint: wf, named: true, count: ptrCount(counts[key])})
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -342,12 +360,12 @@ func (s *Store) ParseCommand(ctx context.Context, text, author string) (*ParsedC
 
 func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, author string) (*ParsedCommand, error) {
 	if len(text) > cmdMax {
-		return nil, invalid("command is longer than %d bytes", cmdMax)
+		return nil, invalid("err.cmd.too_long", cmdMax)
 	}
 	rs := []rune(text)
 	toks := scanCommand(rs)
 	if len(toks) == 0 {
-		return nil, &CommandError{Offset: 0, Message: "empty command: a \"word value\" pair is required", Expected: cmdWordNames()}
+		return nil, cmdError(0, 0, cmdWordNames(), "err.cmd.empty")
 	}
 	me := normAssignee(author)
 	if strings.TrimSpace(author) == "" {
@@ -359,14 +377,14 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 		wt := toks[i]
 		w := cmdWordOf(wt.s)
 		if w == nil || wt.quoted {
-			return nil, &CommandError{Offset: wt.start, Length: wt.end - wt.start, Message: fmt.Sprintf("unknown word \"%s\"", wt.s), Expected: cmdWordNames()}
+			return nil, cmdError(wt.start, wt.end-wt.start, cmdWordNames(), "err.cmd.unknown_word", wt.s)
 		}
 		if i+1 >= len(toks) {
-			return nil, &CommandError{Offset: len(rs), Message: fmt.Sprintf("a value is required after \"%s\"", w.name), Expected: expectedOf(refs.values(w))}
+			return nil, cmdError(len(rs), 0, expectedOf(refs.values(w)), "err.cmd.need_value", w.name)
 		}
 		// Одно поле — одно слово; метки копятся, for и assignee — оба про исполнителя.
 		if w.field != "add_labels" && w.field != "remove_labels" && used[w.field] {
-			return nil, &CommandError{Offset: wt.start, Length: wt.end - wt.start, Message: fmt.Sprintf("\"%s\" is already set above: field %s is given once", w.name, w.field)}
+			return nil, cmdError(wt.start, wt.end-wt.start, nil, "err.cmd.already_set", w.name, w.field)
 		}
 		used[w.field] = true
 		vals := refs.values(w)
@@ -386,11 +404,11 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 			if w.name == "parent" {
 				id, err := s.ResolveAny(ctx, vt.s)
 				if err != nil || id == 0 {
-					return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("parent: no such issue \"%s\"", vt.s), Expected: expectedOf(vals)}
+					return nil, cmdError(vt.start, vt.end-vt.start, expectedOf(vals), "err.cmd.no_parent", vt.s)
 				}
 			}
 		default:
-			return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("%s: unknown value \"%s\"", w.name, vt.s), Expected: expectedOf(vals)}
+			return nil, cmdError(vt.start, vt.end-vt.start, expectedOf(vals), "err.cmd.unknown_value", w.name, vt.s)
 		}
 		end := toks[i+n].end
 		step := CommandStep{Word: w.name, Value: shown, Field: w.field, Offset: wt.start, Length: end - wt.start}
@@ -412,7 +430,7 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 		case "add_labels", "remove_labels":
 			tags := normTags([]string{value})
 			if len(tags) == 0 {
-				return nil, &CommandError{Offset: vt.start, Length: vt.end - vt.start, Message: fmt.Sprintf("%s: empty label", w.name)}
+				return nil, cmdError(vt.start, vt.end-vt.start, nil, "err.cmd.empty_label", w.name)
 			}
 			if w.field == "add_labels" {
 				pc.In.AddLabels = append(pc.In.AddLabels, tags...)
@@ -436,7 +454,7 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 			if a == r {
 				for _, st := range pc.Steps {
 					if st.Field == "remove_labels" && st.Value == r {
-						return nil, &CommandError{Offset: st.Offset, Length: st.Length, Message: fmt.Sprintf("label %q is both added and removed", a)}
+						return nil, cmdError(st.Offset, st.Length, nil, "err.bulk.label_both", a)
 					}
 				}
 			}

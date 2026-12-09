@@ -24,7 +24,7 @@ func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	res, err := a.store.Search(r.Context(), SearchInput{JQL: q.Get("jql"), Filter: q.Get("filter"),
 		ArchivedProjects: truthy(q.Get("archived_projects")), Limit: limit})
-	reply(w, http.StatusOK, res, err)
+	reply(w, r, http.StatusOK, res, err)
 }
 
 func (a *app) apiFilters(w http.ResponseWriter, r *http.Request) {
@@ -33,50 +33,50 @@ func (a *app) apiFilters(w http.ResponseWriter, r *http.Request) {
 	if err == nil && truthy(r.URL.Query().Get("counts")) { // ?counts=1 — сколько задач у каждого
 		out["counts"] = a.store.FilterCounts(r.Context(), fs, truthy(r.URL.Query().Get("archived_projects")))
 	}
-	reply(w, http.StatusOK, out, err)
+	reply(w, r, http.StatusOK, out, err)
 }
 
 func (a *app) apiFilterGet(w http.ResponseWriter, r *http.Request) {
 	f, err := a.store.FilterByRef(r.Context(), r.PathValue("id"))
-	reply(w, http.StatusOK, f, err)
+	reply(w, r, http.StatusOK, f, err)
 }
 
 // POST /api/filters {"name","jql","author"}
 func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
 	var in FilterInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	f, err := a.store.CreateFilter(r.Context(), in)
-	reply(w, http.StatusCreated, f, err)
+	reply(w, r, http.StatusCreated, f, err)
 }
 
 // PATCH /api/filters/{id} {"name","jql","author"} — по токену только свой фильтр.
 func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "filter")
+	id, err := numID(r, Key("err.w.filter"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	var in FilterInput
 	if err := readJSON(r, &in); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	f, err := a.store.UpdateFilter(r.Context(), id, in, canAnyAuthor(r))
-	reply(w, http.StatusOK, f, err)
+	reply(w, r, http.StatusOK, f, err)
 }
 
 // DELETE /api/filters/{id}?author= — по токену только свой фильтр.
 func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, "filter")
+	id, err := numID(r, Key("err.w.filter"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	err = a.store.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
-	reply(w, http.StatusOK, map[string]any{"deleted": id}, err)
+	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
 // GET /api/jql/suggest?q=&pos= — подсказки к запросу на позиции курсора (jql_suggest.go).
@@ -87,13 +87,14 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("pos"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			writeErr(w, invalid("pos: a non-negative number of characters, not %q", v))
+			writeErr(w, r, invalid("err.api.pos", v))
 			return
 		}
 		pos = n
 	}
 	res, err := a.store.JQLSuggest(r.Context(), q.Get("q"), pos)
-	reply(w, http.StatusOK, res, err)
+	res.localize(apiLang(r))
+	reply(w, r, http.StatusOK, res, err)
 }
 
 // POST /api/command {"ids":[1,"TSK-2"], "command":"sprint next state in progress", "comment":"",
@@ -111,24 +112,24 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 		AckWarnings  bool   `json:"ack_warnings"`
 	}
 	if err := readJSONMax(r, &req, 64<<10); err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	if len(req.IDs) > bulkMax {
-		writeErr(w, invalid("%d issues in the batch: at most %d at a time", len(req.IDs), bulkMax))
+		writeErr(w, r, invalid("err.bulk.too_many", len(req.IDs), bulkMax))
 		return
 	}
 	in := CommandInput{Command: req.Command, Comment: req.Comment, Author: req.Author, DryRun: req.DryRun, CreateLabels: req.CreateLabels, AckWarnings: req.AckWarnings}
 	for _, v := range req.IDs {
 		id, err := a.store.ResolveAny(r.Context(), v)
 		if err != nil {
-			writeErr(w, err)
+			writeErr(w, r, err)
 			return
 		}
 		in.IDs = append(in.IDs, id)
 	}
 	out, err := a.store.ApplyCommand(r.Context(), in)
-	reply(w, http.StatusOK, out, err)
+	reply(w, r, http.StatusOK, out, err)
 }
 
 // GET /api/command/suggest?q=&pos= — подсказка команды на позиции курсора (command_suggest.go),
@@ -139,11 +140,12 @@ func (a *app) apiCommandSuggest(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("pos"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			writeErr(w, invalid("pos: a non-negative number of characters, not %q", v))
+			writeErr(w, r, invalid("err.api.pos", v))
 			return
 		}
 		pos = n
 	}
 	res, err := a.store.CommandSuggest(r.Context(), q.Get("q"), pos)
-	reply(w, http.StatusOK, res, err)
+	res.localize(apiLang(r))
+	reply(w, r, http.StatusOK, res, err)
 }
