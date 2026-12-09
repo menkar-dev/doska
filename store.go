@@ -1700,10 +1700,10 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 	}
 	// Явный статус вместе со входом в спринт: шаг sprint применяется первым
-	// (Backlog → To Do), переход state проверяется уже от него.
+	// (Backlog → To Do), переход state проверяется от него, если оттуда он есть.
 	from, stepTo := cur.Status, ""
 	if statusGiven && p.Sprint != nil && next.SprintID != nil && optID(next.SprintID) != optID(cur.SprintID) && nextWF.ID == curWF.ID {
-		if to, err := sprintMoveStatus(nextWF, cur, next.SprintID); err == nil && to != "" && to != cur.Status && nextWF.Status(to) != nil {
+		if to, err := sprintMoveStatus(nextWF, cur, next.SprintID); err == nil && to != "" && to != cur.Status && nextWF.Status(to) != nil && nextWF.CanMove(to, target) {
 			from, stepTo = to, to
 		}
 	}

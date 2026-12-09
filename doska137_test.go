@@ -88,3 +88,31 @@ func TestDoska137AlreadyInSprintUnchanged(t *testing.T) {
 		t.Error("нет записи о статусе")
 	}
 }
+
+// Процесс, где прямой Backlog → In Progress разрешён, а To Do → In Progress нет: команда проходит, как до DOSKA-137.
+func TestDoska137DirectTransitionStillAllowed(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	wf, err := s.CreateWorkflow(ctx, WorkflowInput{
+		Name: "Прямой",
+		Statuses: []WStatus{
+			{Key: "backlog", Label: "Backlog", Category: "backlog"},
+			{Key: "todo", Label: "To Do", Category: "active", Queue: true},
+			{Key: "in_progress", Label: "In Progress", Category: "active"},
+			{Key: "done", Label: "Done", Category: "done"},
+		},
+		Transitions: []Transition{{"backlog", "todo"}, {"backlog", "in_progress"}, {"in_progress", "done"}},
+		Author:      "test",
+	})
+	must(t, err)
+	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "direct", WorkflowID: wf.ID, Author: "test"})))
+	sp := mkSprint(t, s, "direct", "S1", 0)
+	must(t, errOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})))
+	id := mk(t, s, "из бэклога", func(n *NewTask) { n.Project = "direct" })
+	if _, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id}, Command: "sprint current state in progress", Author: "test"}); err != nil {
+		t.Fatalf("прямой переход отклонён: %v", err)
+	}
+	if st := status(t, s, id); st != "in_progress" {
+		t.Errorf("статус %q, ожидали in_progress", st)
+	}
+}
