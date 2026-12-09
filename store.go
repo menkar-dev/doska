@@ -1706,6 +1706,14 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			target, bySprint = to, true
 		}
 	}
+	// Явный статус вместе со входом в спринт: шаг sprint применяется первым
+	// (Backlog → To Do), переход state проверяется от него, если оттуда он есть.
+	from, stepTo := cur.Status, ""
+	if statusGiven && p.Sprint != nil && next.SprintID != nil && optID(next.SprintID) != optID(cur.SprintID) && nextWF.ID == curWF.ID {
+		if to, err := sprintMoveStatus(nextWF, cur, next.SprintID); err == nil && to != "" && to != cur.Status && nextWF.Status(to) != nil && nextWF.CanMove(to, target) {
+			from, stepTo = to, to
+		}
+	}
 	if nextWF.ID == curWF.ID {
 		// Тот же процесс: обычный переход.
 		if nextWF.Status(target) == nil {
@@ -1723,8 +1731,8 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 				return invalid("%s would be in %s inside a sprint: pick a status outside %s or leave the sprint empty", cur.Handle(), lb, lb)
 			}
 		}
-		if !nextWF.CanMove(cur.Status, target) {
-			return nextWF.transitionErr(cur.Status, target)
+		if !nextWF.CanMove(from, target) {
+			return nextWF.transitionErr(from, target)
 		}
 	} else {
 		// Другой процесс. Карточка встаёт туда, куда её отвёл бы переезд
@@ -1762,8 +1770,23 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if statusChanged {
 		next.Status = target
 		next.Category = nextSt.Category
-		ev := fmt.Sprintf("Статус: %s → %s%s%s", curSt.Label, nextSt.Label, why, suffix)
-		if bySprint && sprintEvent >= 0 {
+		prev := curSt.Label
+		ev := ""
+		if stepTo != "" {
+			// Шаг sprint и шаг state — отдельные «Статус:», их разбирает parseEvent.
+			stepLabel := nextWF.Status(stepTo).Label
+			ev = fmt.Sprintf("Статус: %s → %s", prev, stepLabel)
+			prev = stepLabel
+		}
+		if stepTo == "" || target != stepTo {
+			if ev != "" {
+				ev += ", "
+			}
+			ev += fmt.Sprintf("Статус: %s → %s%s%s", prev, nextSt.Label, why, suffix)
+		} else {
+			ev += why + suffix
+		}
+		if (bySprint || stepTo != "") && sprintEvent >= 0 {
 			// Одна запись и одно уведомление: «Спринт: — → Sprint 4, Статус: Backlog → To Do».
 			events[sprintEvent] = strings.TrimSuffix(events[sprintEvent], suffix) + ", " + ev
 		} else {
