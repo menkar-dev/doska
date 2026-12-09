@@ -405,3 +405,29 @@ func TestRedactLogOldKeyOfHiddenPrefix(t *testing.T) {
 		t.Errorf("normKeyRef = %q", got)
 	}
 }
+
+func TestFilterCountsRespectVisibility(t *testing.T) {
+	w, _ := accessSetup(t)
+	var f SavedFilter
+	if err := json.Unmarshal(w.adm.want(t, "POST", "/api/filters", map[string]any{"name": "Hidden", "jql": "project = tracker"}, 201), &f); err != nil {
+		t.Fatal(err)
+	}
+	counts := func(s *sess) int {
+		var r struct {
+			Counts map[string]int `json:"counts"`
+		}
+		if err := json.Unmarshal(s.want(t, "GET", "/api/filters?counts=1", nil, 200), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r.Counts[fmt.Sprint(f.ID)]
+	}
+	if n := counts(w.adm); n != 1 {
+		t.Errorf("администратор: %d, ждали 1", n)
+	}
+	if n := counts(w.b); n != 1 {
+		t.Errorf("участник TRACKER: %d, ждали 1", n)
+	}
+	if n := counts(w.a); n != 0 {
+		t.Errorf("участник DOSKA видит %d задач скрытого проекта", n)
+	}
+}

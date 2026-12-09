@@ -1212,6 +1212,27 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-ltools .yt-tools { margin-left: 0; width: 100%; }
 }
 
+/* ---------- сохранённые поиски слева от списка ---------- */
+.search-page:has(> .ss-side) { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 16px; align-items: start; }
+.search-page:has(> .ss-side) > * { grid-column: 2; min-width: 0; }
+.search-page > .ss-side { grid-column: 1; grid-row: 1 / span 40; max-height: calc(100vh - var(--top-offset) - 24px); overflow-y: auto; }
+.ss-side { position: sticky; top: calc(var(--top-offset) + 12px); font-size: var(--fs-s); }
+.ss-side h3 { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; margin: 14px 8px 4px; }
+.ss-side h3:first-child { margin-top: 0; }
+.ss-list { list-style: none; margin: 0; padding: 0; }
+.ss-side a { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--r-ctl); color: var(--ink-2); }
+.ss-side a:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); text-decoration: none; }
+.ss-side a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ss-side a.on { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-weight: 600; }
+.ss-side a .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-side a .c { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ss-side .star { color: #d69e00; }
+.ss-side .ss-empty { margin: 2px 8px; font-size: var(--fs-xs); }
+@media (max-width: 1100px) {
+  .search-page:has(> .ss-side) { display: block; }
+  .search-page > .ss-side { display: none; }
+}
+
 /* ---------- доска: сенсорные экраны и фокус ---------- */
 .yt-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-ctl); }
 @media (hover: none) {
