@@ -1359,5 +1359,7 @@
   "srch.ss_cancel": "Cancel",
   "js.saved.empty_query": "Type a query first.",
   "js.saved.saved": "Search saved",
-  "js.saved.failed": "Could not save the search"
+  "js.saved.failed": "Could not save the search",
+  "srch.filter_name_ph": "filter name",
+  "srch.filter_name_aria": "Filter name"
 }
