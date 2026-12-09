@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -82,8 +83,8 @@ type StatusRow struct {
 	Title    string   `json:"title"`
 	Status   string   `json:"status"`
 	Assignee string   `json:"assignee,omitempty"`
-	Since    string   `json:"since"`    // когда задача стала в этот статус
-	Age      string   `json:"age"`      // «3 d»
+	Since    string   `json:"since"` // когда задача стала в этот статус
+	Age      string   `json:"age"`   // «3 d»
 	AgeHours int      `json:"age_hours"`
 	Blockers []string `json:"blocked_by,omitempty"`
 	Task     *Task    `json:"-"`
@@ -241,14 +242,48 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		}
 		return 0
 	}
+	// Ссылка ищет по подписи, а jqlStatus берёт все ключи с той же подписью: число
+	// складывается из тех же ключей, иначе оно расходится с результатом поиска.
+	feeds := map[string][]string{}
+	var wsKey, wsLabel []string
+	lrows, err := s.db.QueryContext(ctx, `SELECT key, label FROM workflow_statuses`)
+	if err != nil {
+		return nil, err
+	}
+	for lrows.Next() {
+		var k, l string
+		if err := lrows.Scan(&k, &l); err != nil {
+			lrows.Close()
+			return nil, err
+		}
+		wsKey, wsLabel = append(wsKey, k), append(wsLabel, strings.ToLower(l))
+	}
+	lrows.Close()
+	if err := lrows.Err(); err != nil {
+		return nil, err
+	}
+	for _, k := range keys {
+		low := strings.ToLower(infos[k].Label)
+		set := []string{k}
+		for i := range wsKey {
+			if (wsKey[i] == infos[k].Label || wsLabel[i] == low) && !slices.Contains(set, wsKey[i]) {
+				set = append(set, wsKey[i])
+			}
+		}
+		for _, sk := range set {
+			feeds[sk] = append(feeds[sk], k)
+		}
+	}
 	for _, t := range tasks {
-		in := infos[t.Status]
-		in.N++
-		in.SP += pts(t)
-		if t.Category == "done" && in.N7 != nil {
-			if d, err := time.Parse(timeLayout, t.DoneAt); err == nil && d.After(since) {
-				*in.N7++
-				*in.SP7 += pts(t)
+		for _, k := range feeds[t.Status] {
+			in := infos[k]
+			in.N++
+			in.SP += pts(t)
+			if t.Category == "done" && in.N7 != nil {
+				if d, err := time.Parse(timeLayout, t.DoneAt); err == nil && d.After(since) {
+					*in.N7++
+					*in.SP7 += pts(t)
+				}
 			}
 		}
 		if isBlockedOpen(t) {

@@ -421,7 +421,7 @@ func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion,
 	case sValue, sList:
 		res.Context = "value"
 		var err error
-		items, err = s.suggestValues(ctx, st, sepFor(st.state))
+		items, err = s.suggestValues(ctx, st, sepFor(st.state), queryProjects(toks))
 		if err != nil {
 			return nil, err
 		}
@@ -565,7 +565,7 @@ func (s *Store) suggestFuncs(field string) []SuggestItem {
 }
 
 // suggestValues — значения поля из базы. sep — что дописать после значения.
-func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]SuggestItem, error) {
+func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects []string) ([]SuggestItem, error) {
 	val := func(text string, cat string, n int) SuggestItem {
 		return SuggestItem{Text: text, Insert: quoteJQL(text) + sep, Kind: "value", Category: cat, Count: ptrCount(n)}
 	}
@@ -598,7 +598,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string) ([]Sugge
 	}
 	switch valuesOf(st.field) {
 	case "status":
-		return s.suggestStatuses(ctx, st, sep)
+		return s.suggestStatuses(ctx, st, sep, projects)
 	case "checklist":
 		return []SuggestItem{
 			{Text: "met", Insert: "met" + sep, Kind: "value", Hint: "All required items are checked"},
@@ -789,15 +789,48 @@ func (s *Store) countBy(ctx context.Context, query string) (map[string]int, erro
 	return out, rows.Err()
 }
 
-// suggestStatuses — статусы всех процессов по подписи (jqlStatus читает и подпись,
-// и ключ), с категорией и числом задач.
-func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string) ([]SuggestItem, error) {
+// queryProjects — значения из условий project = x и project IN (x, y) во всём запросе.
+func queryProjects(toks []sTok) []string {
+	var out []string
+	for i := 0; i+2 < len(toks); i++ {
+		if !toks[i].is("project") || (i > 0 && toks[i-1].is("not")) {
+			continue
+		}
+		switch {
+		case toks[i+1].kind == jOp && toks[i+1].s == "=":
+			out = append(out, toks[i+2].s)
+		case toks[i+1].is("in") && toks[i+2].kind == jLP:
+			for j := i + 3; j < len(toks) && toks[j].kind != jRP; j++ {
+				if toks[j].kind == jWord || toks[j].kind == jStr {
+					out = append(out, toks[j].s)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// suggestStatuses — статусы процессов по подписи (jqlStatus читает и подпись, и ключ),
+// с категорией и числом задач. Если в запросе есть project, берутся процессы этих проектов,
+// иначе все: общий ключ в двух процессах иначе показал бы подпись первого по id.
+func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string, projects []string) ([]SuggestItem, error) {
 	counts, err := s.countBy(ctx, `SELECT status, COUNT(*) FROM tasks GROUP BY status`)
 	if err != nil {
 		return nil, err
 	}
+	var args []any
+	where := ""
+	if len(projects) > 0 {
+		ph := strings.TrimSuffix(strings.Repeat("?,", len(projects)), ",")
+		for _, f := range []func(string) string{strings.ToLower, strings.ToUpper, strings.ToLower} {
+			for _, p := range projects {
+				args = append(args, f(p))
+			}
+		}
+		where = ` WHERE w.id IN (SELECT workflow_id FROM projects WHERE key IN (` + ph + `) OR prefix IN (` + ph + `) OR ulower(name) IN (` + ph + `))`
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT ws.key, ws.label, ws.category, ws.color, w.name
-		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id ORDER BY w.id, ws.pos`)
+		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id`+where+` ORDER BY w.id, ws.pos`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -820,6 +853,9 @@ func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string) ([]Sug
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if len(out) == 0 && len(projects) > 0 { // проекта нет или он недописан
+		return s.suggestStatuses(ctx, st, sep, nil)
 	}
 	op := "="
 	if st.op == "!=" || st.op == "not in" {
