@@ -58,7 +58,7 @@ func (a *app) apiLogWork(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/worklog/{id}?author= — запись удаляется, её время возвращается в остаток.
 func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.entry"))
+	id, err := numID(r, Key("err.w.entry"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -86,7 +86,7 @@ func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/sprints/{id} — спринт, его задачи и burndown по дням.
 func (a *app) apiSprintGet(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.sprint"))
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -106,7 +106,7 @@ func (a *app) apiSprintGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.sprint"))
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -122,7 +122,7 @@ func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/sprints/{id}?confirm=N&author= — только запланированный; задачи уходят в бэклог.
 func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.sprint"))
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -135,7 +135,7 @@ func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
 
 // POST /api/sprints/{id}/start {"goal","start_date","end_date","capacity","author"}.
 func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.sprint"))
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -152,7 +152,7 @@ func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
 // POST /api/sprints/{id}/complete {"move_to": "next"|"new"|"backlog"|id|имя, "author"}.
 // Незакрытые без move_to — 409 со списком tasks.
 func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.sprint"))
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -207,7 +207,7 @@ func (a *app) apiVersionCreate(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/versions/{id} — версия, прогресс и её задачи (вместе с закрытыми).
 func (a *app) apiVersionGet(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.version"))
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -222,7 +222,7 @@ func (a *app) apiVersionGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiVersionUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.version"))
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -238,7 +238,7 @@ func (a *app) apiVersionUpdate(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/versions/{id}?confirm=N&author= — с задачами только при N, равном их числу.
 func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.version"))
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -252,7 +252,7 @@ func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
 // POST /api/versions/{id}/release {"move_to": "next"|"none"|id|имя, "release_date", "author"}.
 // Незакрытые задачи без move_to — 409 со списком tasks.
 func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.version"))
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -282,7 +282,7 @@ func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.version"))
+	id, err := numID(r, Key("err.w.version"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -302,7 +302,7 @@ func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
 // "if_updated_at":{"12":"…"}, "author"}. Всё или ничего; пробный прогон ничего не
 // пишет.
 func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.sprint"))
+	id, err := numID(r, Key("err.w.sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return

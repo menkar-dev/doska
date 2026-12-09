@@ -72,14 +72,14 @@ type Task struct {
 	DoneAt      string   `json:"done_at,omitempty"`
 
 	// Статус глазами процесса проекта.
-	StatusLabel     string `json:"status_label"`
-	Category        string `json:"category"` // backlog | active | waiting | done | cancelled
+	StatusLabel string `json:"status_label"`
+	Category    string `json:"category"` // backlog | active | waiting | done | cancelled
 	// Queue — статус с флагом «очередь»: взята, но не начата.
 	// Категория при этом active, но «в работе» такая задача не считается.
-	Queue           bool   `json:"queue,omitempty"`
+	Queue bool `json:"queue,omitempty"`
 	// NoLeave — страница задачи: из спринта в бэклог процесс не пускает. Считает
 	// pageTask.
-	NoLeave bool `json:"-"`
+	NoLeave         bool   `json:"-"`
 	StatusColor     string `json:"status_color,omitempty"`
 	WorkflowID      int64  `json:"workflow_id"`
 	ProjectName     string `json:"project_name,omitempty"`
@@ -113,8 +113,8 @@ type Task struct {
 	BlockedByOpen []string `json:"blocked_by_open"`
 	// BlockerRefs — те же блокеры с названиями, для маркера «Blocked by KEY Title».
 	BlockerRefs []BlockerRef `json:"-"`
-	Parent        int64    `json:"parent,omitempty"`
-	Subtasks      *Rollup  `json:"subtasks_summary,omitempty"`
+	Parent      int64        `json:"parent,omitempty"`
+	Subtasks    *Rollup      `json:"subtasks_summary,omitempty"`
 	// LabelInfo — метки с именами и цветами (для интерфейса).
 	LabelInfo []*Label `json:"-"`
 	// LeftSprint — в списке закрытого спринта: задача была в нём при
@@ -339,7 +339,7 @@ func checkPoints(p int) error {
 	return invalid("err.task.estimate", p)
 }
 
-func checkDue(d string) error { return checkDate(K("err.w.due"), d) }
+func checkDue(d string) error { return checkDate(Key("err.w.due"), d) }
 
 func checkDate(what K, d string) error {
 	if d == "" {
@@ -448,10 +448,10 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err := checkTitle(n.Title); err != nil {
 		return 0, err
 	}
-	if err := checkText(K("err.w.description"), n.Description); err != nil {
+	if err := checkText(Key("err.w.description"), n.Description); err != nil {
 		return 0, err
 	}
-	if err := checkText(K("err.w.refs"), n.Refs); err != nil {
+	if err := checkText(Key("err.w.refs"), n.Refs); err != nil {
 		return 0, err
 	}
 	n.Project = strings.TrimSpace(n.Project)
@@ -480,7 +480,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		return 0, err
 	}
 	n.Start = strings.TrimSpace(n.Start)
-	if err := checkDate(K("err.w.start"), n.Start); err != nil {
+	if err := checkDate(Key("err.w.start"), n.Start); err != nil {
 		return 0, err
 	}
 	if err := checkSpan(n.Start, n.Due); err != nil {
@@ -501,7 +501,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		n.Hours = nil
 	}
 	if n.Hours != nil {
-		if err := checkHours(K("err.w.estimate"), *n.Hours); err != nil {
+		if err := checkHours(Key("err.w.estimate"), *n.Hours); err != nil {
 			return 0, err
 		}
 	}
@@ -1323,10 +1323,10 @@ type Patch struct {
 	// AckWarnings — подтверждение переходов с неотмеченными пунктами списков в режиме warn.
 	AckWarnings bool `json:"ack_warnings"`
 	// warned собирает принятые предупреждения: Update кладёт их в ответ, bulk — в итог пакета.
-	warned *[]string
-	Author      string    `json:"author"`
-	Comment     string    `json:"comment"` // ложится в журнал комментарием (причина блокировки и т. п.)
-	Reason      string    `json:"reason"`  // приписывается к событиям изменения полей, например «оценка агента»
+	warned  *[]string
+	Author  string `json:"author"`
+	Comment string `json:"comment"` // ложится в журнал комментарием (причина блокировки и т. п.)
+	Reason  string `json:"reason"`  // приписывается к событиям изменения полей, например «оценка агента»
 	// IfUpdatedAt — updated_at, который видел клиент: если задачу с тех пор меняли, правка
 	// отклоняется (ErrConflict), а не затирает чужую запись.
 	IfUpdatedAt string `json:"if_updated_at"`
@@ -1461,7 +1461,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 	}
 	if p.Description != nil && *p.Description != cur.Description {
-		if err := checkText(K("err.w.description"), *p.Description); err != nil {
+		if err := checkText(Key("err.w.description"), *p.Description); err != nil {
 			return err
 		}
 		descEvent = len(events)
@@ -1484,7 +1484,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		next.Assignee = v
 	}
 	if p.Refs != nil && *p.Refs != cur.Refs {
-		if err := checkText(K("err.w.refs"), *p.Refs); err != nil {
+		if err := checkText(Key("err.w.refs"), *p.Refs); err != nil {
 			return err
 		}
 		events = append(events, textChange("Ссылки", cur.Refs, suffix))
@@ -1500,7 +1500,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	if p.Start != nil && strings.TrimSpace(*p.Start) != cur.Start {
 		v := strings.TrimSpace(*p.Start)
-		if err := checkDate(K("err.w.start"), v); err != nil {
+		if err := checkDate(Key("err.w.start"), v); err != nil {
 			return err
 		}
 		change("Начало", optStr(cur.Start), optStr(v))
@@ -1528,7 +1528,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return invalid("err.task.hours_nan")
 		}
 		if *p.Hours > 0 {
-			if err := checkHours(K("err.w.estimate"), *p.Hours); err != nil {
+			if err := checkHours(Key("err.w.estimate"), *p.Hours); err != nil {
 				return err
 			}
 			v = p.Hours
@@ -1547,7 +1547,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if p.Remaining != nil {
 		var v *int
 		if *p.Remaining != -1 { // -1 — снять явный остаток
-			if err := checkHours(K("err.w.remaining"), *p.Remaining); err != nil {
+			if err := checkHours(Key("err.w.remaining"), *p.Remaining); err != nil {
 				return err
 			}
 			m := hoursToMin(*p.Remaining)
@@ -1850,7 +1850,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 
 	comment := strings.TrimSpace(p.Comment)
-	if err := checkText(K("err.w.comment"), comment); err != nil {
+	if err := checkText(Key("err.w.comment"), comment); err != nil {
 		return err
 	}
 	if len(events) == 0 && comment == "" && !parentChanged {
@@ -2067,7 +2067,7 @@ type BulkInput struct {
 	Author       string   `json:"author"`
 	// DryRun — те же проверки в транзакции, которая откатывается: без записи,
 	// истории, аудита и уведомлений. Ответ — задачи «после» и итоги спринтов.
-	DryRun bool `json:"dry_run"`
+	DryRun      bool `json:"dry_run"`
 	AckWarnings bool `json:"ack_warnings"`
 }
 
@@ -2548,7 +2548,7 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 	if text == "" {
 		return nil, invalid("err.comment.empty")
 	}
-	if err := checkText(K("err.w.comment"), text); err != nil {
+	if err := checkText(Key("err.w.comment"), text); err != nil {
 		return nil, err
 	}
 	author = authorOr(author)

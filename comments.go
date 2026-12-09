@@ -72,7 +72,7 @@ func (s *Store) EditComment(ctx context.Context, id int64, author, text string, 
 	if text == "" {
 		return nil, invalid("err.comment.empty_edit")
 	}
-	if err := checkText(K("err.w.comment"), text); err != nil {
+	if err := checkText(Key("err.w.comment"), text); err != nil {
 		return nil, err
 	}
 	author = authorOr(author)

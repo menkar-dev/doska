@@ -213,7 +213,7 @@ func jqlChecklist(field string) jqlFieldFn {
 			case "unmet":
 				return "(" + anyOn + " AND " + pending + ")", onArgs, nil
 			}
-			return "", nil, jqlErr(v.pos,"err.jql.checklist_state", name, v.s)
+			return "", nil, jqlErr(v.pos, "err.jql.checklist_state", name, v.s)
 		})
 	}
 }

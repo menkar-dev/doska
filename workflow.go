@@ -446,7 +446,7 @@ func normColor(c string) (string, error) {
 	return c, nil
 }
 
-func checkName(what any, v string, max int) (string, error) {
+func checkName(what texter, v string, max int) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return "", invalid("err.wf.empty_name", what)
@@ -484,7 +484,7 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 	if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
 		name = *in.Name
 	}
-	name, err := checkName(K("err.w.project_name"), name, 80)
+	name, err := checkName(Key("err.w.project_name"), name, 80)
 	if err != nil {
 		return nil, err
 	}
@@ -542,7 +542,7 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 		}
 		var changes []string
 		if in.Name != nil {
-			v, err := checkName(K("err.w.project_name"), *in.Name, 80)
+			v, err := checkName(Key("err.w.project_name"), *in.Name, 80)
 			if err != nil {
 				return err
 			}
@@ -666,7 +666,7 @@ func (e *ConfirmError) Error() string { return e.Msg }
 // Text — что будет затронуто и как подтвердить, на языке запроса.
 func (e *ConfirmError) Text(lang string) string { return msgText(lang, e.Key, e.Args) }
 
-func (e *ConfirmError) Code() string { return e.Key }
+func (e *ConfirmError) Code() string  { return e.Key }
 func (e *ConfirmError) Unwrap() error { return ErrConflict }
 
 // ArchiveProject прячет проект. Открытые задачи — только с подтверждением:
@@ -923,7 +923,7 @@ type Plan struct {
 
 func validateWorkflow(in *WorkflowInput) error {
 	var err error
-	if in.Name, err = checkName(K("err.w.workflow_name"), in.Name, 80); err != nil {
+	if in.Name, err = checkName(Key("err.w.workflow_name"), in.Name, 80); err != nil {
 		return err
 	}
 	if len(in.Statuses) == 0 {
@@ -1776,7 +1776,7 @@ func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) 
 	name := key
 	var err error
 	if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
-		if name, err = checkName(K("err.w.label_name"), *in.Name, 60); err != nil {
+		if name, err = checkName(Key("err.w.label_name"), *in.Name, 60); err != nil {
 			return nil, err
 		}
 	}
@@ -1842,7 +1842,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 		}
 		var ch []string
 		if in.Name != nil {
-			v, err := checkName(K("err.w.label_name"), *in.Name, 60)
+			v, err := checkName(Key("err.w.label_name"), *in.Name, 60)
 			if err != nil {
 				return err
 			}

@@ -190,7 +190,7 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 	}
 	var want *int
 	if in.Remaining != nil {
-		if err := checkHours(K("err.w.remaining"), *in.Remaining); err != nil {
+		if err := checkHours(Key("err.w.remaining"), *in.Remaining); err != nil {
 			return nil, err
 		}
 		m := hoursToMin(*in.Remaining)

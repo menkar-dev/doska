@@ -54,7 +54,7 @@ func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
 
 // PATCH /api/filters/{id} {"name","jql","author"} — по токену только свой фильтр.
 func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.filter"))
+	id, err := numID(r, Key("err.w.filter"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -70,7 +70,7 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/filters/{id}?author= — по токену только свой фильтр.
 func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, K("err.w.filter"))
+	id, err := numID(r, Key("err.w.filter"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -93,9 +93,7 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 		pos = n
 	}
 	res, err := a.store.JQLSuggest(r.Context(), q.Get("q"), pos)
-	if res != nil {
-		res.Error.localize(apiLang(r))
-	}
+	res.localize(apiLang(r))
 	reply(w, r, http.StatusOK, res, err)
 }
 
@@ -148,8 +146,6 @@ func (a *app) apiCommandSuggest(w http.ResponseWriter, r *http.Request) {
 		pos = n
 	}
 	res, err := a.store.CommandSuggest(r.Context(), q.Get("q"), pos)
-	if res != nil {
-		res.Error.localize(apiLang(r))
-	}
+	res.localize(apiLang(r))
 	reply(w, r, http.StatusOK, res, err)
 }

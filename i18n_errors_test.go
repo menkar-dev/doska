@@ -2,13 +2,16 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,7 +20,7 @@ import (
 
 // keyArg — какой по счёту аргумент конструктора ошибки несёт ключ каталога.
 var keyArg = map[string]int{"invalid": 0, "notFound": 0, "forbidden": 0, "conflict": 0, "jqlErr": 1,
-	"cmdError": 3, "confirmErr": 2, "writeKey": 3, "msgText": 1}
+	"cmdError": 3, "confirmErr": 2, "writeKey": 3, "msgText": 1, "Key": 0}
 
 // Ошибка собирается из ключа каталога: литерал-сообщение в конструкторе — провал; каждый
 // err.* из кода есть в en и ru, и каждый err.* каталога где-то используется.
@@ -43,6 +46,9 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 					}
 				}
 			case *ast.CompositeLit:
+				if id, ok := x.Type.(*ast.Ident); ok && id.Name == "K" && f != "errs.go" {
+					t.Errorf("%s: K{…} в обход Key(\"err.…\")", where(x))
+				}
 				if id, ok := x.Type.(*ast.Ident); ok && id.Name == "MsgError" {
 					for _, e := range x.Elts {
 						kv, ok := e.(*ast.KeyValueExpr)
@@ -133,13 +139,25 @@ func callLang(t *testing.T, base, method, path string, body any, hdr map[string]
 	return out
 }
 
-// Один и тот же неверный запрос: en по умолчанию, ru по Accept-Language, кука важнее заголовка; code — ключ.
+// Один и тот же неверный запрос: en по умолчанию, ru по Accept-Language только у запроса с токеном,
+// кука важнее заголовка; без токена (интерфейс) заголовок не слушаем — язык как у страниц; code — ключ.
 func TestRESTErrorLanguage(t *testing.T) {
-	srv := newTestServer(t)
-	bad := map[string]any{"title": " "}
-	en := callLang(t, srv.URL, "POST", "/api/tasks", bad, nil, 400)
-	ru := callLang(t, srv.URL, "POST", "/api/tasks", bad, map[string]string{"Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"}, 400)
-	ck := callLang(t, srv.URL, "POST", "/api/tasks", bad, map[string]string{"Accept-Language": "ru", "Cookie": "tb_lang=en"}, 400)
+	srv, _ := newSecureServer(t)
+	tok := map[string]string{"Authorization": "Bearer " + testToken}
+	with := func(extra map[string]string) map[string]string {
+		h := map[string]string{}
+		for k, v := range tok {
+			h[k] = v
+		}
+		for k, v := range extra {
+			h[k] = v
+		}
+		return h
+	}
+	bad := map[string]any{"title": " ", "author": "claude-t"}
+	en := callLang(t, srv.URL, "POST", "/api/tasks", bad, tok, 400)
+	ru := callLang(t, srv.URL, "POST", "/api/tasks", bad, with(map[string]string{"Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8"}), 400)
+	ck := callLang(t, srv.URL, "POST", "/api/tasks", bad, with(map[string]string{"Accept-Language": "ru", "Cookie": "tb_lang=en"}), 400)
 	if en["error"] != "invalid request: empty title" || en["code"] != "err.task.empty_title" {
 		t.Errorf("en: %v", en)
 	}
@@ -149,9 +167,19 @@ func TestRESTErrorLanguage(t *testing.T) {
 	if ck["error"] != en["error"] {
 		t.Errorf("кука tb_lang=en должна перебить Accept-Language: ru, получили %v", ck["error"])
 	}
-	nf := callLang(t, srv.URL, "GET", "/api/tasks/9999", nil, map[string]string{"Accept-Language": "ru"}, 404)
+	nf := callLang(t, srv.URL, "GET", "/api/tasks/9999", nil, with(map[string]string{"Accept-Language": "ru"}), 404)
 	if nf["code"] != "err.nf.issue_id" || !strings.HasPrefix(nf["error"].(string), "не найдено: ") {
 		t.Errorf("404 ru: %v", nf)
+	}
+	// Интерфейс без токена: Accept-Language браузера не меняет язык, кука — меняет.
+	open := newTestServer(t)
+	ui := callLang(t, open.URL, "POST", "/api/tasks", bad, map[string]string{"Accept-Language": "ru"}, 400)
+	if ui["error"] != en["error"] {
+		t.Errorf("без токена Accept-Language не должен менять язык: %v", ui["error"])
+	}
+	uiRu := callLang(t, open.URL, "POST", "/api/tasks", bad, map[string]string{"Accept-Language": "en", "Cookie": "tb_lang=ru"}, 400)
+	if uiRu["error"] != ru["error"] {
+		t.Errorf("кука tb_lang=ru: %v", uiRu["error"])
 	}
 }
 
@@ -174,10 +202,14 @@ func TestTransitionErrTextAndCode(t *testing.T) {
 
 // Пакетная правка: тексты отказов по задачам и сводка — на языке запроса; конфликт остаётся 409 со structured-полями.
 func TestBulkFailuresLocalized(t *testing.T) {
-	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "author": "claude-t"}, 201)
+	srv, st := newSecureServer(t)
+	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	tok := map[string]string{"Authorization": "Bearer " + testToken}
+	callLang(t, srv.URL, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "author": "claude-t"}, tok, 201)
 	out := callLang(t, srv.URL, "POST", "/api/tasks/bulk", map[string]any{"ids": []int{1, 9999}, "priority": "P1", "author": "claude-t"},
-		map[string]string{"Accept-Language": "ru"}, 400)
+		map[string]string{"Accept-Language": "ru", "Authorization": "Bearer " + testToken}, 400)
 	fails, _ := out["failures"].([]any)
 	if len(fails) != 1 {
 		t.Fatalf("failures: %v", out)
@@ -206,3 +238,52 @@ func TestMCPErrorLang(t *testing.T) {
 	}
 }
 
+// Каждая английская подсказка подсказок JQL и палитры, написанная литералом, есть в каталоге hint.*.
+func TestSuggestHintsHaveCatalogEntries(t *testing.T) {
+	q := `"((?:[^"\\]|\\.)*)"`
+	pats := []string{`[Hh]int:\s*` + q, `\bfn\("[^"]*",\s*` + q + `\)`, `staticVal\("[^"]*",\s*"[^"]*",\s*` + q,
+		`opDef\{"[^"]*",\s*"[^"]*",\s*` + q + `\}`, `it\.Hint = ` + q, `\{"-\d+d",\s*` + q + `\}`}
+	for _, f := range []string{"jql_suggest.go", "command.go", "command_suggest.go", "fields.go"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range pats {
+			for _, m := range regexp.MustCompile(p).FindAllStringSubmatch(string(b), -1) {
+				h := strings.ReplaceAll(m[1], `\"`, `"`)
+				if strings.HasPrefix(h, "bulk.") {
+					continue
+				}
+				if _, ok := hintKeys[h]; !ok {
+					t.Errorf("%s: подсказки %q нет в каталоге hint.*", f, h)
+				}
+			}
+		}
+	}
+}
+
+// Подсказки и ошибка разбора в ответе подсказки идут на языке запроса.
+func TestSuggestLanguage(t *testing.T) {
+	srv, _ := newSecureServer(t)
+	get := func(lang string) map[string]any {
+		return callLang(t, srv.URL, "GET", "/api/jql/suggest?q=project+%3D+x+", nil,
+			map[string]string{"Authorization": "Bearer " + testToken, "Accept-Language": lang}, 200)
+	}
+	hints := func(m map[string]any) string {
+		var out []string
+		for _, it := range m["items"].([]any) {
+			h, _ := it.(map[string]any)["hint"].(string)
+			out = append(out, h)
+		}
+		return strings.Join(out, "|")
+	}
+	if h := hints(get("en")); !strings.Contains(h, "Sort the result") {
+		t.Errorf("en: %s", h)
+	}
+	if h := hints(get("ru")); !strings.Contains(h, "Сортировка результата") || strings.Contains(h, "Sort the result") {
+		t.Errorf("ru: %s", h)
+	}
+	if got := localHint(langRU, "Team (archived)"); got != "Team (в архиве)" {
+		t.Errorf("archived: %q", got)
+	}
+}
