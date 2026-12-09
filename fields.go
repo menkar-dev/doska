@@ -272,12 +272,17 @@ func rebuildFieldTables() {
 
 // bulkNothingMsg — текст отказа пакетной правки, когда не задано ни одного изменения. Перечень параметров — из реестра.
 func bulkNothingMsg() string {
+	e := bulkNothingErr().(*MsgError)
+	return msgText(langEN, e.Key, e.Args)
+}
+
+func bulkNothingErr() error {
 	names := []string{"status/category"}
 	for _, b := range bulkParams {
 		names = append(names, b.Name)
 	}
 	n := len(names)
-	return "nothing to change: specify " + strings.Join(names[:n-1], ", ") + " or " + names[n-1]
+	return invalid("err.bulk.nothing", strings.Join(names[:n-1], ", "), names[n-1])
 }
 
 // bulkPanelField — поле панели пакетной правки для шаблона.

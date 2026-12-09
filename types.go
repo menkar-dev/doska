@@ -102,7 +102,7 @@ func normType(v string) (string, error) {
 	if validType(v) {
 		return v, nil
 	}
-	return "", invalid("type %q: task, bug, story, epic or subtask", v)
+	return "", invalid("err.type.unknown", v)
 }
 
 var (
@@ -176,7 +176,7 @@ func derivePrefix(projectKey string, taken map[string]bool) string {
 func normPrefix(v string) (string, error) {
 	v = strings.ToUpper(strings.TrimSpace(v))
 	if !rePrefix.MatchString(v) {
-		return "", invalid("key prefix %q: 2–10 Latin letters and digits, starting with a letter (e.g. TSK)", v)
+		return "", invalid("err.type.prefix", v)
 	}
 	return v, nil
 }
@@ -234,22 +234,22 @@ func labelList(q querier, ids []int64) string {
 func resolveRef(q querier, ref string) (int64, error) {
 	ref = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
 	if ref == "" {
-		return 0, invalid("empty issue reference: a number (12) or a key (TSK-12) is required")
+		return 0, invalid("err.ref.empty")
 	}
 	if n, err := strconv.ParseInt(ref, 10, 64); err == nil {
 		if n <= 0 {
-			return 0, invalid("issue number %d", n)
+			return 0, invalid("err.ref.number", n)
 		}
 		return n, nil
 	}
 	m := reKey.FindStringSubmatch(ref)
 	if m == nil {
-		return 0, invalid("issue reference %q: a number (12) or a key (TSK-12) is required", ref)
+		return 0, invalid("err.ref.bad", ref)
 	}
 	// Ключ собирается из разобранного числа: TSK-012 — это TSK-12.
 	seq, perr := strconv.ParseInt(m[2], 10, 64)
 	if perr != nil || seq <= 0 {
-		return 0, invalid("key %q: the number after the hyphen must be a positive integer", ref)
+		return 0, invalid("err.ref.key_number", ref)
 	}
 	key := strings.ToUpper(m[1]) + "-" + strconv.FormatInt(seq, 10)
 	var id int64
@@ -263,7 +263,7 @@ func resolveRef(q querier, ref string) (int64, error) {
 	}
 	err = q.QueryRow(`SELECT task_id FROM task_keys WHERE key = ?`, key).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, notFound("issue %s", key)
+		return 0, notFound("err.nf.issue_key", key)
 	}
 	return id, err
 }
@@ -278,7 +278,7 @@ func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
 		if n, perr := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#")), 10, 64); perr == nil && n == id {
 			return id, nil // номер: дальше «issue #N», как у несуществующего
 		}
-		return 0, notFound("issue %s", normKeyRef(ref))
+		return 0, notFound("err.nf.issue_key", normKeyRef(ref))
 	}
 	return id, nil
 }
@@ -302,7 +302,7 @@ func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {
 		return 0, nil
 	case float64:
 		if x != float64(int64(x)) || x < 0 {
-			return 0, invalid("issue number %v", x)
+			return 0, invalid("err.ref.number_any", x)
 		}
 		return int64(x), nil
 	case int64:
@@ -317,7 +317,7 @@ func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {
 		}
 		return s.Resolve(ctx, x)
 	}
-	return 0, invalid("issue reference: a number (12) or a key (TSK-12), not %T", v)
+	return 0, invalid("err.ref.type", v)
 }
 
 // nextSeq выдаёт следующий номер задачи в проекте. Пустой проект — без номера.
@@ -380,17 +380,17 @@ func typeConflict(tx *sql.Tx, id int64) error {
 	switch typ {
 	case "epic":
 		if parent != 0 {
-			return invalid("%s is an epic, and an epic has no parent (currently %s): remove the link or change the type", taskLabel(tx, id), taskLabel(tx, parent))
+			return invalid("err.type.epic_parent", taskLabel(tx, id), taskLabel(tx, parent))
 		}
 		if len(kids["subtask"]) > 0 {
-			return invalid("%s is an epic, but subtasks (%s) can only belong to a task, story or bug: an epic's children are tasks, stories and bugs", taskLabel(tx, id), labelList(tx, kids["subtask"]))
+			return invalid("err.type.epic_subtasks", taskLabel(tx, id), labelList(tx, kids["subtask"]))
 		}
 	case "subtask":
 		if n > 0 {
-			return invalid("%s is a subtask, and a subtask has no subtasks of its own (%d): change the type to task", taskLabel(tx, id), n)
+			return invalid("err.type.subtask_children", taskLabel(tx, id), n)
 		}
 		if ptype == "epic" {
-			return invalid("%s is a subtask, and its parent %s is an epic: an epic's children are tasks, stories and bugs", taskLabel(tx, id), taskLabel(tx, parent))
+			return invalid("err.type.subtask_epic_parent", taskLabel(tx, id), taskLabel(tx, parent))
 		}
 	}
 	return nil

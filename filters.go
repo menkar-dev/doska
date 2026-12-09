@@ -32,13 +32,13 @@ type FilterInput struct {
 func checkFilterName(v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return "", invalid("empty filter name")
+		return "", invalid("err.filter.empty_name")
 	}
 	if n := utf8.RuneCountInString(v); n > 80 {
-		return "", invalid("filter name is %d characters: at most 80 allowed", n)
+		return "", invalid("err.filter.name_long", n)
 	}
 	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-		return "", invalid("filter name %q is digits only: add a word", v)
+		return "", invalid("err.filter.name_digits", v)
 	}
 	return v, nil
 }
@@ -46,7 +46,7 @@ func checkFilterName(v string) (string, error) {
 func (s *Store) checkJQL(q querier, jql string) (string, error) {
 	jql = strings.TrimSpace(jql)
 	if jql == "" {
-		return "", invalid("empty query")
+		return "", invalid("err.filter.empty_query")
 	}
 	if _, err := compileJQL(q, s.d, jql, s.now()); err != nil {
 		return "", err
@@ -94,7 +94,7 @@ func filterByRef(q querier, ref string) (*SavedFilter, error) {
 	}
 	if len(fs) == 0 {
 		names, _ := stringList(q, `SELECT name FROM saved_filters ORDER BY name_key`)
-		return nil, notFound("filter %q; existing: %s", ref, optStr(strings.Join(names, ", ")))
+		return nil, notFound("err.nf.filter_existing", ref, optStr(strings.Join(names, ", ")))
 	}
 	return fs[0], nil
 }
@@ -105,17 +105,17 @@ func filterWritable(f *SavedFilter, author string, anyAuthor bool) error {
 		return nil
 	}
 	if normAssignee(f.Author) == owner {
-		return fmt.Errorf("%w: filter \"%s\" belongs to the owner; it cannot be edited or deleted by token", ErrForbidden, f.Name)
+		return forbidden("err.filter.owner_token", f.Name)
 	}
 	if f.Author != authorOr(author) {
-		return fmt.Errorf("%w: filter \"%s\" was created by %q — only they or the owner in the UI can edit it", ErrForbidden, f.Name, f.Author)
+		return forbidden("err.filter.edit_other", f.Name, f.Author)
 	}
 	return nil
 }
 
 func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter, error) {
 	if in.Name == nil || in.JQL == nil {
-		return nil, invalid("name and jql are required")
+		return nil, invalid("err.filter.need_name_jql")
 	}
 	name, err := checkFilterName(*in.Name)
 	if err != nil {
@@ -128,7 +128,7 @@ func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter,
 			return err
 		}
 		if f, _ := filterByRef(tx, name); f != nil {
-			return fmt.Errorf("%w: filter \"%s\" already exists (#%d)", ErrConflict, f.Name, f.ID)
+			return conflict("err.filter.exists", f.Name, f.ID)
 		}
 		res, err := insertID(tx, `INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
 			name, strings.ToLower(name), jql, authorOr(in.Author), s.stamp(), s.stamp())
@@ -161,7 +161,7 @@ func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyA
 			}
 			if name != f.Name {
 				if o, _ := filterByRef(tx, name); o != nil && o.ID != id {
-					return fmt.Errorf("%w: filter \"%s\" already exists (#%d)", ErrConflict, o.Name, o.ID)
+					return conflict("err.filter.exists", o.Name, o.ID)
 				}
 				ch = append(ch, fmt.Sprintf("имя «%s» → «%s»", f.Name, name))
 				f.Name = name
@@ -238,7 +238,7 @@ func (s *Store) FilterByName(ctx context.Context, name string) (*SavedFilter, er
 		return nil, err
 	}
 	if len(fs) == 0 {
-		return nil, notFound("filter %q", name)
+		return nil, notFound("err.nf.filter", name)
 	}
 	return fs[0], nil
 }
@@ -256,7 +256,7 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 		res.Filter, res.JQL = f, f.JQL
 	}
 	if res.JQL == "" {
-		return nil, invalid("empty query: e.g. project = taskboard AND status != done ORDER BY priority")
+		return nil, invalid("err.filter.empty_query_example")
 	}
 	if in.Limit <= 0 || in.Limit > searchMax {
 		in.Limit = searchMax

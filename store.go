@@ -45,11 +45,7 @@ var (
 	ErrForbidden = errors.New("forbidden")
 )
 
-func invalid(format string, a ...any) error {
-	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
-}
-
-func taskNotFound(id int64) error { return fmt.Errorf("%w: issue #%d", ErrNotFound, id) }
+func taskNotFound(id int64) error { return notFound("err.nf.issue_id", id) }
 
 // Task — задача в том виде, в каком её видят REST, MCP и шаблоны.
 // Поля после Rank вычисляются при чтении и в базе не лежат.
@@ -304,7 +300,7 @@ func ParsePriority(v string) (int, error) {
 	case "p3", "3", "low", "низкий":
 		return 3, nil
 	}
-	return 0, invalid("priority %q: expected P0, P1, P2 or P3", v)
+	return 0, invalid("err.task.priority", v)
 }
 
 func priorityLabel(p int) string { return "P" + strconv.Itoa(p) }
@@ -340,17 +336,17 @@ func checkPoints(p int) error {
 			return nil
 		}
 	}
-	return invalid("estimate %d SP: allowed values are 1, 2, 3, 5, 8, 13", p)
+	return invalid("err.task.estimate", p)
 }
 
-func checkDue(d string) error { return checkDate("due date", d) }
+func checkDue(d string) error { return checkDate(K("err.w.due"), d) }
 
-func checkDate(what, d string) error {
+func checkDate(what K, d string) error {
 	if d == "" {
 		return nil
 	}
 	if _, err := time.Parse(dateLayout, d); err != nil {
-		return invalid("%s %q: expected YYYY-MM-DD", what, d)
+		return invalid("err.task.date", what, d)
 	}
 	return nil
 }
@@ -358,7 +354,7 @@ func checkDate(what, d string) error {
 // checkSpan — начало не позже срока.
 func checkSpan(start, due string) error {
 	if start != "" && due != "" && start > due {
-		return invalid("start %s is later than due date %s", start, due)
+		return invalid("err.task.start_after_due", start, due)
 	}
 	return nil
 }
@@ -399,20 +395,20 @@ type NewTask struct {
 // checkTitle и checkText — пределы длины (те же, что в CHECK таблицы).
 func checkTitle(t string) error {
 	if t == "" {
-		return invalid("empty title")
+		return invalid("err.task.empty_title")
 	}
 	if n := utf8.RuneCountInString(t); n > maxTitle {
-		return invalid("title is %d characters: at most %d allowed", n, maxTitle)
+		return invalid("err.task.title_long", n, maxTitle)
 	}
 	if strings.ContainsRune(t, '') {
-		return invalid("title contains the reserved character U+E000 — remove it")
+		return invalid("err.task.title_reserved")
 	}
 	return nil
 }
 
-func checkText(field, v string) error {
+func checkText(field K, v string) error {
 	if len(v) > maxText {
-		return invalid("%s is %d KB: at most %d KB allowed", field, (len(v)+1023)/1024, maxText>>10)
+		return invalid("err.task.text_big", field, (len(v)+1023)/1024, maxText>>10)
 	}
 	return nil
 }
@@ -452,10 +448,10 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	if err := checkTitle(n.Title); err != nil {
 		return 0, err
 	}
-	if err := checkText("description", n.Description); err != nil {
+	if err := checkText(K("err.w.description"), n.Description); err != nil {
 		return 0, err
 	}
-	if err := checkText("refs", n.Refs); err != nil {
+	if err := checkText(K("err.w.refs"), n.Refs); err != nil {
 		return 0, err
 	}
 	n.Project = strings.TrimSpace(n.Project)
@@ -476,7 +472,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 	// Новая задача — только в бэклог: иначе создание было бы переходом в
 	// обход процесса («сразу готово»). Дальше — обычными переходами.
 	if st.Category != "backlog" {
-		return 0, invalid("a new issue is created in a backlog status (%s), but \"%s\" is in category \"%s\"; move it after creating",
+		return 0, invalid("err.task.create_backlog",
 			statusNames(w.InitialStatuses()), st.Label, categoryLabel(st.Category))
 	}
 	prio, err := ParsePriority(n.Priority)
@@ -484,7 +480,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		return 0, err
 	}
 	n.Start = strings.TrimSpace(n.Start)
-	if err := checkDate("start date", n.Start); err != nil {
+	if err := checkDate(K("err.w.start"), n.Start); err != nil {
 		return 0, err
 	}
 	if err := checkSpan(n.Start, n.Due); err != nil {
@@ -505,7 +501,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		n.Hours = nil
 	}
 	if n.Hours != nil {
-		if err := checkHours("estimate", *n.Hours); err != nil {
+		if err := checkHours(K("err.w.estimate"), *n.Hours); err != nil {
 			return 0, err
 		}
 	}
@@ -513,7 +509,7 @@ func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
 		n.Value = nil
 	}
 	if n.Value != nil && (*n.Value < 1 || *n.Value > 5) {
-		return 0, invalid("value %d: expected 1–5", *n.Value)
+		return 0, invalid("err.task.value", *n.Value)
 	}
 	author := authorOr(n.Author)
 	typ, err := normType(n.Type)
@@ -1056,9 +1052,9 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 			}
 			if n == 0 {
 				if strings.EqualFold(st, legacyBlockedKey) {
-					return nil, invalid("the blocked status no longer exists (DOSKA-60): blocked issues are found with JQL is: blocked or blocked=true, and the Blocked filter on the board")
+					return nil, invalid("err.task.blocked_gone")
 				}
-				return nil, invalid("status %q is not in any workflow (see list_statuses / GET /api/statuses)", st)
+				return nil, invalid("err.task.status_unknown", st)
 			}
 		}
 		in("t.status", f.Status)
@@ -1066,7 +1062,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	if len(f.Category) > 0 {
 		for _, c := range f.Category {
 			if !validCategory(c) {
-				return nil, invalid("category %q: backlog, active, waiting, done, cancelled", c)
+				return nil, invalid("err.jql.category", c)
 			}
 		}
 		in("st.category", f.Category)
@@ -1230,7 +1226,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	case f.Sort == "due":
 		q += " ORDER BY t.due IS NULL, t.due, t.priority"
 	default:
-		return nil, invalid("sort %q: rank, priority, updated, created, score, due", f.Sort)
+		return nil, invalid("err.task.sort", f.Sort)
 	}
 	if f.Limit > 0 {
 		q += " LIMIT " + strconv.Itoa(f.Limit)
@@ -1429,8 +1425,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if p.IfUpdatedAt != "" && p.IfUpdatedAt != cur.UpdatedAt {
 		var who string
 		tx.QueryRow(`SELECT author FROM entries WHERE task_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&who)
-		return fmt.Errorf("%w: #%d was changed after you opened it (%s, %s). Nothing was saved — "+
-			"reload the page and repeat the edit", ErrConflict, id, optStr(who), cur.UpdatedAt)
+		return conflict("err.conflict.stale", id, optStr(who), cur.UpdatedAt)
 	}
 	next := *cur
 	var events []string
@@ -1466,7 +1461,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 	}
 	if p.Description != nil && *p.Description != cur.Description {
-		if err := checkText("description", *p.Description); err != nil {
+		if err := checkText(K("err.w.description"), *p.Description); err != nil {
 			return err
 		}
 		descEvent = len(events)
@@ -1489,7 +1484,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		next.Assignee = v
 	}
 	if p.Refs != nil && *p.Refs != cur.Refs {
-		if err := checkText("refs", *p.Refs); err != nil {
+		if err := checkText(K("err.w.refs"), *p.Refs); err != nil {
 			return err
 		}
 		events = append(events, textChange("Ссылки", cur.Refs, suffix))
@@ -1505,7 +1500,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	if p.Start != nil && strings.TrimSpace(*p.Start) != cur.Start {
 		v := strings.TrimSpace(*p.Start)
-		if err := checkDate("start date", v); err != nil {
+		if err := checkDate(K("err.w.start"), v); err != nil {
 			return err
 		}
 		change("Начало", optStr(cur.Start), optStr(v))
@@ -1530,10 +1525,10 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if p.Hours != nil {
 		var v *float64
 		if math.IsNaN(*p.Hours) {
-			return invalid("estimate in hours: not a number")
+			return invalid("err.task.hours_nan")
 		}
 		if *p.Hours > 0 {
-			if err := checkHours("estimate", *p.Hours); err != nil {
+			if err := checkHours(K("err.w.estimate"), *p.Hours); err != nil {
 				return err
 			}
 			v = p.Hours
@@ -1552,7 +1547,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if p.Remaining != nil {
 		var v *int
 		if *p.Remaining != -1 { // -1 — снять явный остаток
-			if err := checkHours("remaining", *p.Remaining); err != nil {
+			if err := checkHours(K("err.w.remaining"), *p.Remaining); err != nil {
 				return err
 			}
 			m := hoursToMin(*p.Remaining)
@@ -1573,7 +1568,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		var v *int
 		if *p.Value != 0 {
 			if *p.Value < 1 || *p.Value > 5 {
-				return invalid("value %d: expected 1–5", *p.Value)
+				return invalid("err.task.value", *p.Value)
 			}
 			v = p.Value
 		}
@@ -1724,11 +1719,11 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		if statusGiven && p.Sprint != nil && optID(next.SprintID) != optID(cur.SprintID) {
 			tc := nextWF.Status(target).Category
 			if cur.SprintState == "active" && next.SprintID == nil && isClosed(tc) {
-				return invalid("%s is in the active sprint «%s»: finished work stays in its sprint", cur.Handle(), cur.SprintName)
+				return invalid("err.task.in_active_sprint", cur.Handle(), cur.SprintName)
 			}
 			if next.SprintID != nil && tc == "backlog" && !isClosed(cur.Category) {
 				lb := nextWF.Status(target).Label
-				return invalid("%s would be in %s inside a sprint: pick a status outside %s or leave the sprint empty", cur.Handle(), lb, lb)
+				return invalid("err.task.sprint_status", cur.Handle(), lb, lb)
 			}
 		}
 		if !nextWF.CanMove(from, target) {
@@ -1751,14 +1746,14 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		// Как и в одном процессе: Backlog-задача не живёт в спринте — карточка не
 		// должна оказаться в Backlog внутри спринта после переезда.
 		if next.SprintID != nil && ts.Category == "backlog" && !isClosed(cur.Category) {
-			return invalid("%s would be in %s inside a sprint: pick a status outside %s for the new process or take it out of the sprint first", cur.Handle(), ts.Label, ts.Label)
+			return invalid("err.task.sprint_status_new", cur.Handle(), ts.Label, ts.Label)
 		}
 		if target != mapped && !nextWF.CanMove(mapped, target) {
-			return invalid("moving to a project with workflow \"%s\": the issue would land in \"%s\", and \"%s\" is not allowed from there; allowed: %s",
+			return invalid("err.task.move_project_wf",
 				nextWF.Name, nextWF.Status(mapped).Label, ts.Label, statusNames(append([]WStatus{*nextWF.Status(mapped)}, nextWF.AllowedFrom(mapped)...)))
 		}
 		if ts.Category != curSt.Category && !curWF.Free() && !curWF.reachesCategory(cur.Status, ts.Category) {
-			return invalid("moving out of workflow \"%s\": it does not allow \"%s\" → category \"%s\" (allowed: %s) — move the issue there first",
+			return invalid("err.task.move_out_wf",
 				curWF.Name, curSt.Label, categoryLabel(ts.Category), statusNames(curWF.AllowedFrom(cur.Status)))
 		}
 		why = " (перенос в проект с процессом «" + nextWF.Name + "»)"
@@ -1811,11 +1806,11 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 				events = append(events, "Спринт: вынута из закрытого спринта «"+cur.SprintName+"» (переоткрыта)")
 			}
 		case next.Project != cur.Project:
-			return invalid("issue %s is in the closed sprint \"%s\": it cannot be moved to another project", cur.Handle(), cur.SprintName)
+			return invalid("err.task.closed_sprint_move", cur.Handle(), cur.SprintName)
 		case optID(next.SprintID) != optID(cur.SprintID):
-			return invalid("issue %s was completed in the closed sprint \"%s\": its contents are history, the issue cannot be moved out (a reopened one leaves by itself)", cur.Handle(), cur.SprintName)
+			return invalid("err.task.completed_sprint_move", cur.Handle(), cur.SprintName)
 		case optInt(next.Points) != optInt(cur.Points):
-			return invalid("issue %s is in the closed sprint \"%s\": its SP estimate cannot be changed, or the sprint history would drift", cur.Handle(), cur.SprintName)
+			return invalid("err.task.closed_sprint_estimate", cur.Handle(), cur.SprintName)
 		}
 	}
 
@@ -1855,14 +1850,14 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 
 	comment := strings.TrimSpace(p.Comment)
-	if err := checkText("comment", comment); err != nil {
+	if err := checkText(K("err.w.comment"), comment); err != nil {
 		return err
 	}
 	if len(events) == 0 && comment == "" && !parentChanged {
 		return nil // ничего не поменялось — и в журнал писать нечего
 	}
 	if (len(events) > 0 || parentChanged) && cur.ProjectArchived {
-		return invalid("project %q is archived: issue #%d is read-only, commenting is allowed", cur.Project, id)
+		return invalid("err.task.archived_project", cur.Project, id)
 	}
 	if len(events) > 0 {
 		var due, doneAt any
@@ -1972,6 +1967,9 @@ func tagsTx(tx *sql.Tx, id int64) ([]string, error) {
 type BulkFailure struct {
 	ID    int64  `json:"id"`
 	Error string `json:"error"`
+	Code  string `json:"code,omitempty"`
+	// Err — исходная ошибка: ответ собирает по ней текст на языке запроса.
+	Err error `json:"-"`
 	// Conflict — задачу изменили после if_updated_at: клиент перечитывает и
 	// повторяет, а не правит запрос (ответ — 409, а не 400).
 	Conflict bool `json:"conflict,omitempty"`
@@ -1983,12 +1981,35 @@ type BulkFailure struct {
 // BulkError — пакет не применён целиком; Failures — все задачи, которые не прошли.
 type BulkError struct{ Failures []BulkFailure }
 
-func (e *BulkError) Error() string {
-	parts := make([]string, len(e.Failures))
-	for i, f := range e.Failures {
+func (e *BulkError) Error() string { return e.Text(langEN) }
+
+// Text — сводка отказов на языке запроса.
+func (e *BulkError) Text(lang string) string {
+	fs := e.localFailures(lang)
+	parts := make([]string, len(fs))
+	for i, f := range fs {
 		parts[i] = fmt.Sprintf("#%d: %s", f.ID, f.Error)
 	}
-	return "nothing changed, failed: " + strings.Join(parts, "; ")
+	return tr(lang, "err.bulk.failed", strings.Join(parts, "; "))
+}
+
+func (e *BulkError) Code() string { return "err.bulk.failed" }
+
+// failureOf — отказ одной задачи пакета: текст по-английски для логов, ошибка и код — для ответа.
+func failureOf(id int64, err error) BulkFailure {
+	return BulkFailure{ID: id, Error: err.Error(), Code: errKey(err), Err: err}
+}
+
+// localFailures — копия отказов с текстами на языке запроса.
+func (e *BulkError) localFailures(lang string) []BulkFailure {
+	out := make([]BulkFailure, len(e.Failures))
+	copy(out, e.Failures)
+	for i := range out {
+		if out[i].Err != nil {
+			out[i].Error = errText(lang, out[i].Err)
+		}
+	}
+	return out
 }
 
 func (e *BulkError) Unwrap() error { return ErrInvalid }
@@ -2067,7 +2088,7 @@ func (r *FlexRef) UnmarshalJSON(b []byte) error {
 	}
 	var n json.Number
 	if err := json.Unmarshal(b, &n); err != nil {
-		return invalid("parent: an issue number or key")
+		return invalid("err.task.parent")
 	}
 	*r = FlexRef(n.String())
 	return nil
@@ -2110,13 +2131,13 @@ const bulkMax = 500
 // исполнитель, приоритет, спринт, версия, метки. Всё или ничего.
 func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error) {
 	if in.Status != "" && in.Category != "" {
-		return nil, invalid("exactly one of status or category is required")
+		return nil, invalid("err.bulk.status_or_category")
 	}
 	add, remove := normTags(in.AddLabels), normTags(in.RemoveLabels)
 	for _, a := range add {
 		for _, r := range remove {
 			if a == r {
-				return nil, invalid("label %q is both added and removed", a)
+				return nil, invalid("err.bulk.label_both", a)
 			}
 		}
 	}
@@ -2161,7 +2182,7 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 	}
 	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
 		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {
-		return nil, invalid("%s", bulkNothingMsg())
+		return nil, bulkNothingErr()
 	}
 	var labels func(tx *sql.Tx) error
 	if len(add) > 0 {
@@ -2194,16 +2215,16 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 // правка для каждой по её текущему состоянию.
 func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool, before func(*sql.Tx) error, patch func(*Task) Patch, dry bool) (*BulkResult, error) {
 	if len(ids) == 0 {
-		return nil, invalid("empty issue list")
+		return nil, invalid("err.bulk.empty_list")
 	}
 	if err := s.writeIDs(ctx, ids...); err != nil {
 		return nil, err
 	}
 	if len(ids) > bulkMax {
-		return nil, invalid("%d issues in the batch: at most %d at a time", len(ids), bulkMax)
+		return nil, invalid("err.bulk.too_many", len(ids), bulkMax)
 	}
 	if category != "" && !validCategory(category) {
-		return nil, invalid("category %q: backlog, active, waiting, done, cancelled", category)
+		return nil, invalid("err.jql.category", category)
 	}
 	res := &BulkResult{DryRun: dry}
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -2230,7 +2251,7 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool
 			}
 			cur, err := getTx(tx, id)
 			if errors.Is(err, ErrNotFound) {
-				fails = append(fails, BulkFailure{ID: id, Error: err.Error()})
+				fails = append(fails, failureOf(id, err))
 				if _, err := tx.Exec(`RELEASE bulk_one`); err != nil {
 					return err
 				}
@@ -2255,7 +2276,9 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool
 					return err
 				}
 				w := warnsOf(err)
-				fails = append(fails, BulkFailure{ID: id, Error: err.Error(), Conflict: errors.Is(err, ErrConflict) && w == nil, Warnings: w, Unmet: unmetOfErr(err)})
+				f := failureOf(id, err)
+				f.Conflict, f.Warnings, f.Unmet = errors.Is(err, ErrConflict) && w == nil, w, unmetOfErr(err)
+				fails = append(fails, f)
 				if _, err := tx.Exec(`ROLLBACK TO bulk_one`); err != nil {
 					return err
 				}
@@ -2523,9 +2546,9 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return nil, invalid("comment is empty: write some text")
+		return nil, invalid("err.comment.empty")
 	}
-	if err := checkText("comment", text); err != nil {
+	if err := checkText(K("err.w.comment"), text); err != nil {
 		return nil, err
 	}
 	author = authorOr(author)
@@ -2536,7 +2559,7 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 			return err
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
-			return fmt.Errorf("%w: #%d", ErrNotFound, id)
+			return notFound("err.nf.ref", id)
 		}
 		e = Entry{Kind: "comment", Author: author, Text: text, At: s.stamp()}
 		e.ID, err = s.logIDTx(tx, id, e.Kind, e.Author, e.Text)
@@ -2556,11 +2579,11 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 		return nil, err
 	}
 	if (before == 0) == (after == 0) {
-		return nil, invalid("exactly one of before or after is required")
+		return nil, invalid("err.rank.before_after")
 	}
 	target := before + after
 	if target == id {
-		return nil, invalid("an issue cannot be placed relative to itself")
+		return nil, invalid("err.rank.self")
 	}
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var tr string
@@ -2570,10 +2593,10 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 				return err
 			}
 			if t.Category != "backlog" {
-				return invalid("%s is not in the backlog (status \"%s\"): only the backlog has an order", taskLabel(tx, x), t.StatusLabel)
+				return invalid("err.rank.not_backlog", taskLabel(tx, x), t.StatusLabel)
 			}
 			if x == id && t.ProjectArchived {
-				return invalid("project %q is archived: issue %s is read-only", t.Project, taskLabel(tx, x))
+				return invalid("err.rank.archived", t.Project, taskLabel(tx, x))
 			}
 			tr = t.Rank
 		}

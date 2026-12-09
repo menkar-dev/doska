@@ -12,7 +12,7 @@ import (
 // CommandSuggest — подсказки к команде q на позиции pos (в символах; <0 — в конце).
 func (s *Store) CommandSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > cmdMax {
-		return nil, invalid("command is longer than %d bytes", cmdMax)
+		return nil, invalid("err.cmd.too_long", cmdMax)
 	}
 	rs := []rune(q)
 	if pos < 0 || pos > len(rs) {
@@ -30,9 +30,9 @@ func (s *Store) CommandSuggest(ctx context.Context, q string, pos int) (*Suggest
 				if errCode(err) == 500 {
 					return nil, err
 				}
-				res.Error = &SuggestError{Message: err.Error()}
+				res.Error = suggestErr(0, err)
 			} else {
-				res.Error = &SuggestError{Pos: ce.Offset + 1, Message: ce.Message}
+				res.Error = &SuggestError{Pos: ce.Offset + 1, Message: ce.Message, Key: ce.Key, Args: ce.Args}
 			}
 		}
 	}

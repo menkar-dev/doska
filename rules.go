@@ -63,10 +63,14 @@ type WarnError struct {
 	Unmet    []UnmetList
 }
 
-func (e *WarnError) Error() string {
-	return "unmet checklist items (mode warn): " + strings.Join(e.Warnings, " | ") +
-		" — repeat with ack_warnings=true to move anyway"
+func (e *WarnError) Error() string { return e.Text(langEN) }
+
+// Text — предупреждения и что делать на языке запроса.
+func (e *WarnError) Text(lang string) string {
+	return tr(lang, "err.rules.warn", strings.Join(e.Warnings, " | "))
 }
+
+func (e *WarnError) Code() string { return "err.rules.warn" }
 
 func (e *WarnError) Is(target error) bool { return target == ErrConflict }
 
@@ -134,7 +138,7 @@ func checkTransition(q querier, ack bool, warned *[]string, project, custom, fro
 		for i, h := range block {
 			parts[i] = h.String()
 		}
-		return nil, invalid("%s: required checklist items are not checked — %s", handle, strings.Join(parts, " | "))
+		return nil, invalid("err.rules.unmet", handle, strings.Join(parts, " | "))
 	}
 	if len(warn) == 0 {
 		return nil, nil
@@ -209,7 +213,7 @@ func jqlChecklist(field string) jqlFieldFn {
 			case "unmet":
 				return "(" + anyOn + " AND " + pending + ")", onArgs, nil
 			}
-			return "", nil, jqlErr(v.pos, "%s: met or unmet, not %q", name, v.s)
+			return "", nil, jqlErr(v.pos,"err.jql.checklist_state", name, v.s)
 		})
 	}
 }

@@ -25,7 +25,7 @@ func (a *app) routesReports(mux *http.ServeMux) {
 // GET /api/dashboard?assignee= — сводка: пусто — владелец.
 func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
 	d, err := a.store.Dashboard(r.Context(), r.URL.Query().Get("assignee"))
-	reply(w, http.StatusOK, d, err)
+	reply(w, r, http.StatusOK, d, err)
 }
 
 // intParam — необязательное целое из запроса; мусор — отказ, а не тихий ноль.
@@ -35,7 +35,7 @@ func intParam(v, name string) (int, error) {
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 0 {
-		return 0, invalid("%s=%q: a non-negative integer is required", name, v)
+		return 0, invalid("err.api.nonneg_int", name, v)
 	}
 	return n, nil
 }
@@ -58,43 +58,43 @@ func (a *app) apiReportBurndown(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	sp, err := a.store.reportSprint(r.Context(), q.Get("sprint"))
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	days, err := a.store.Burndown(r.Context(), sp.ID)
-	reply(w, http.StatusOK, map[string]any{"sprint": sp, "burndown": days}, err)
+	reply(w, r, http.StatusOK, map[string]any{"sprint": sp, "burndown": days}, err)
 }
 
 func (a *app) apiReportVelocity(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, err := intParam(q.Get("n"), "n")
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	v, err := a.store.Velocity(r.Context(), n)
-	reply(w, http.StatusOK, v, err)
+	reply(w, r, http.StatusOK, v, err)
 }
 
 func (a *app) apiReportFlow(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	days, err := intParam(q.Get("days"), "days")
 	if err != nil {
-		writeErr(w, err)
+		writeErr(w, r, err)
 		return
 	}
 	f, err := a.store.Flow(r.Context(), q.Get("project"), days, q.Get("unit"))
-	reply(w, http.StatusOK, f, err)
+	reply(w, r, http.StatusOK, f, err)
 }
 
 func (a *app) apiReportReleases(w http.ResponseWriter, r *http.Request) {
 	rs, err := a.store.ReleaseReport(r.Context(), r.URL.Query().Get("project"))
-	reply(w, http.StatusOK, rs, err)
+	reply(w, r, http.StatusOK, rs, err)
 }
 
 // GET /api/status?project=&label= — сводка экрана статуса (status.go).
 func (a *app) apiStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	rep, err := a.store.Status(r.Context(), q.Get("project"), q.Get("label"))
-	reply(w, http.StatusOK, rep, err)
+	reply(w, r, http.StatusOK, rep, err)
 }

@@ -82,7 +82,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 	case "", "mine":
 		who = owner
 	case "agents", "none":
-		return nil, invalid("the dashboard is built for one assignee: the owner or an agent name, not %q", who)
+		return nil, invalid("err.dashboard.assignee", who)
 	}
 	d := &Dashboard{Who: who, Mine: []*Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*Sprint{},
 		Releases: []*Version{}, Names: map[string]string{}}

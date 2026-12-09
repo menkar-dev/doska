@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"log"
 	"fmt"
 	"strconv"
@@ -82,7 +85,33 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 		expandSchema(sch, r)
 		t.InputSchema = sch
 	}
-	mcp.AddTool(s, t, h)
+	if sch, ok := t.InputSchema.(*jsonschema.Schema); ok && sch.Properties != nil {
+		sch.Properties["lang"] = &jsonschema.Schema{Type: "string", Enum: []any{langEN, langRU},
+			Description: "language of error messages: en (default) or ru"}
+	}
+	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		res, out, err := h(ctx, req, in)
+		if err != nil {
+			if lang := mcpLang(req); lang != defaultLng {
+				err = errors.New(errText(lang, err))
+			}
+		}
+		return res, out, err
+	})
+}
+
+// mcpLang — язык ответа агенту: аргумент lang вызова, иначе английский.
+func mcpLang(req *mcp.CallToolRequest) string {
+	if req == nil || req.Params == nil {
+		return defaultLng
+	}
+	var a struct {
+		Lang string `json:"lang"`
+	}
+	if json.Unmarshal(req.Params.Arguments, &a) == nil && validLang(a.Lang) {
+		return a.Lang
+	}
+	return defaultLng
 }
 
 // defaultRoles — роли статусов процесса по умолчанию; нет процесса или базы — пусто,
