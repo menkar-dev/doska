@@ -1763,5 +1763,6 @@
   "err.auth.need_token": "нужен токен: заголовок Authorization: Bearer <TASKBOARD_TOKEN>",
   "err.auth.need_token_mcp": "нужен токен: заголовок Authorization: Bearer <TASKBOARD_TOKEN> (cookie интерфейса для /mcp не годится)",
   "err.auth.too_many_logins": "слишком много неудачных попыток входа — подождите",
-  "err.auth.signed_as_user": "токен пишет под своим именем: передайте author (имя агента или скрипта); имя пользователя (и «owner») — только для входа в интерфейсе"
+  "err.auth.signed_as_user": "токен пишет под своим именем: передайте author (имя агента или скрипта); имя пользователя (и «owner») — только для входа в интерфейсе",
+  "err.internal": "внутренняя ошибка"
 }

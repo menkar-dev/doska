@@ -21,7 +21,7 @@ func TestI18nCatalogParity(t *testing.T) {
 	en, ru := catalogs[langEN], catalogs[langRU]
 	// Формы множественного числа у языков свои (en one/other, ru one/few/many) — сверяются отдельно.
 	plural := regexp.MustCompile(`\.(one|few|many|other)$`)
-	verb := regexp.MustCompile(`%[sd]`)
+	verb := regexp.MustCompile(`%[a-zA-Z]`)
 	isPlural := func(m map[string]string, k string) bool {
 		if !plural.MatchString(k) {
 			return false

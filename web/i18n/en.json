@@ -1746,5 +1746,6 @@
   "err.auth.need_token": "a token is required: header Authorization: Bearer <TASKBOARD_TOKEN>",
   "err.auth.need_token_mcp": "a token is required: header Authorization: Bearer <TASKBOARD_TOKEN> (the UI cookie is not valid for /mcp)",
   "err.auth.too_many_logins": "too many failed login attempts — wait",
-  "err.auth.signed_as_user": "a token writes under its own name: pass author (the agent or script name); the name of a user (and \"owner\") is for signing in the UI only"
+  "err.auth.signed_as_user": "a token writes under its own name: pass author (the agent or script name); the name of a user (and \"owner\") is for signing in the UI only",
+  "err.internal": "internal error"
 }

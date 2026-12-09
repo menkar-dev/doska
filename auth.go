@@ -265,11 +265,11 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="doska"`)
-			key := "err.auth.need_token"
 			if r.URL.Path == "/mcp" {
-				key = "err.auth.need_token_mcp"
+				writeKey(w, r, http.StatusUnauthorized, "err.auth.need_token_mcp")
+			} else {
+				writeKey(w, r, http.StatusUnauthorized, "err.auth.need_token")
 			}
-			writeKey(w, r, http.StatusUnauthorized, key)
 			return
 		}
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
