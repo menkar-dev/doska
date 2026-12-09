@@ -15,13 +15,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql
+//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql
 var pgSchemaFS embed.FS
 
 // pgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Применённая миграция не
 // правится: новая схема — новый файл в конец. Имя с префиксом pgGoStep — шаг на Go
 // (pgGoSteps), а не файл.
-var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql"}
+var pgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql"}
 
 const pgGoStep = "go:"
 

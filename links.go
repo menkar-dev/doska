@@ -46,17 +46,17 @@ func canonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 }
 
 // Подписи события на каждой из сторон.
-func linkPhrases(q querier, kind string, src, dst int64) (onSrc, onDst string) {
+func linkPhrases(q querier, kind string, src, dst int64) (onSrc, onDst M) {
 	ls, ld := taskLabel(q, src), taskLabel(q, dst)
 	switch kind {
 	case linkBlocks:
-		return "блокирует " + ld, "заблокирована задачей " + ls
+		return ev("ev.lk.blocks", ld), ev("ev.lk.blocked_by", ls)
 	case "parent":
-		return "подзадача " + ld, "подзадача эпика " + ls
+		return ev("ev.lk.subtask", ld), ev("ev.lk.subtask_of", ls)
 	case "duplicates":
-		return "дублирует " + ld, "дублируется задачей " + ls
+		return ev("ev.lk.duplicates", ld), ev("ev.lk.duplicated_by", ls)
 	default:
-		return "связана с " + ld, "связана с " + ls
+		return ev("ev.lk.relates", ld), ev("ev.lk.relates", ls)
 	}
 }
 
@@ -166,10 +166,10 @@ func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author stri
 		}
 	}
 	onSrc, onDst := linkPhrases(tx, kind, src, dst)
-	if err := s.touchLog(tx, src, author, "Связь добавлена: "+onSrc); err != nil {
+	if err := s.touchLog(tx, src, author, ev("ev.link_added", onSrc)); err != nil {
 		return err
 	}
-	return s.touchLog(tx, dst, author, "Связь добавлена: "+onDst)
+	return s.touchLog(tx, dst, author, ev("ev.link_added", onDst))
 }
 
 // Unlink снимает связь. Если сняли последний открытый блокер открытой
@@ -197,10 +197,10 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 			return notFound("err.nf.link")
 		}
 		onSrc, onDst := linkPhrases(tx, kind, src, dst)
-		if err := s.touchLog(tx, src, author, "Связь снята: "+onSrc); err != nil {
+		if err := s.touchLog(tx, src, author, ev("ev.link_removed", onSrc)); err != nil {
 			return err
 		}
-		if err := s.touchLog(tx, dst, author, "Связь снята: "+onDst); err != nil {
+		if err := s.touchLog(tx, dst, author, ev("ev.link_removed", onDst)); err != nil {
 			return err
 		}
 		if kind == linkBlocks {
@@ -216,7 +216,7 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 				return err
 			}
 			if !isClosed(srcSt) && !isClosed(dstSt) && len(open) == 0 {
-				if err := s.logTx(tx, dst, "event", author, "Блокеров не осталось. Статус не менялся — переведите сами."); err != nil {
+				if err := s.logTx(tx, dst, author, ev("ev.no_blockers")); err != nil {
 					return err
 				}
 			}
@@ -238,9 +238,9 @@ func linkable(tx *sql.Tx, id int64) error {
 	return nil
 }
 
-func (s *Store) touchLog(tx *sql.Tx, id int64, author, text string) error {
+func (s *Store) touchLog(tx *sql.Tx, id int64, author string, e M) error {
 	if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), id); err != nil {
 		return err
 	}
-	return s.logTx(tx, id, "event", author, text)
+	return s.logTx(tx, id, author, e)
 }

@@ -119,7 +119,7 @@ func (s *Store) SetBoardSettings(ctx context.Context, project string, c boardCfg
 		if _, err := tx.Exec(`UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings); err != nil {
 			return err
 		}
-		return s.audit(tx, author, "board settings", fmt.Sprintf("project %s: show_backlog=%v", project, c.ShowBacklog))
+		return s.audit(tx, author, "board settings", ev("au.board_settings", project, c.ShowBacklog))
 	})
 	return c, err
 }

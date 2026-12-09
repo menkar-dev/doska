@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -223,7 +222,7 @@ func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInp
 		}
 		id = res
 		return s.audit(tx, in.Author, "version:"+strconv.FormatInt(id, 10),
-			fmt.Sprintf("Версия «%s» заведена в проекте %s%s", name, project, datesNote(rel)))
+			ev("au.version_created", name, project, datesNote(rel)))
 	})
 	if err != nil {
 		return nil, err
@@ -231,11 +230,11 @@ func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInp
 	return s.Version(ctx, id)
 }
 
-func datesNote(rel any) string {
+func datesNote(rel any) any {
 	if rel == nil {
 		return ""
 	}
-	return ", выпуск " + rel.(string)
+	return ev("au.ver_release_note", rel.(string))
 }
 
 // versionWritable — версию id можно менять: она есть и её проект не в архиве.
@@ -259,7 +258,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 		if err != nil {
 			return err
 		}
-		var changes []string
+		var changes []M
 		name, desc, start, rel := v.Name, v.Description, v.StartDate, v.ReleaseDate
 		if in.Name != nil {
 			n, err := checkVersionName(*in.Name)
@@ -272,7 +271,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 				if dup > 0 {
 					return conflict("err.conflict.version_exists", n, v.Project)
 				}
-				changes = append(changes, fmt.Sprintf("имя «%s» → «%s»", name, n))
+				changes = append(changes, ev("ev.name_change", name, n))
 				name = n
 			}
 		}
@@ -281,7 +280,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 			if len(desc) > 2000 {
 				return invalid("err.version.description_long")
 			}
-			changes = append(changes, "описание")
+			changes = append(changes, ev("au.ver_desc"))
 		}
 		if in.StartDate != nil {
 			_, d, err := optDate(in.StartDate)
@@ -289,7 +288,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 				return err
 			}
 			if d != start {
-				changes = append(changes, fmt.Sprintf("начало %s → %s", optStr(start), optStr(d)))
+				changes = append(changes, ev("ev.sp_start", optStr(start), optStr(d)))
 				start = d
 			}
 		}
@@ -299,7 +298,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 				return err
 			}
 			if d != rel {
-				changes = append(changes, fmt.Sprintf("выпуск %s → %s", optStr(rel), optStr(d)))
+				changes = append(changes, ev("au.ver_release", optStr(rel), optStr(d)))
 				rel = d
 			}
 		}
@@ -313,7 +312,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 			name, desc, nullStr(start), nullStr(rel), id); err != nil {
 			return err
 		}
-		return s.audit(tx, in.Author, "version:"+strconv.FormatInt(id, 10), "Версия «"+v.Name+"»: "+strings.Join(changes, ", "))
+		return s.audit(tx, in.Author, "version:"+strconv.FormatInt(id, 10), ev("au.version_changed", v.Name, evJoin(changes...)))
 	})
 	if err != nil {
 		return nil, err
@@ -413,7 +412,7 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 				}
 			}
 		}
-		why := " (выпуск «" + v.Name + "»)"
+		why := Paren{ev("ev.why_release", v.Name)}
 		for _, t := range open {
 			var to *int64
 			name := "—"
@@ -423,7 +422,7 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 			if _, err := tx.Exec(`UPDATE tasks SET fix_version = ?, updated_at = ? WHERE id = ?`, to, s.stamp(), t.ID); err != nil {
 				return err
 			}
-			if err := s.logTx(tx, t.ID, "event", author, "Версия: "+v.Name+" → "+name+why); err != nil {
+			if err := s.logTx(tx, t.ID, author, ev("ev.chg", Fld("Fix version"), v.Name, name, why)); err != nil {
 				return err
 			}
 		}
@@ -445,15 +444,15 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 			s.stamp(), rel, id); err != nil {
 			return err
 		}
-		msg := fmt.Sprintf("Версия «%s» выпущена %s", v.Name, rel)
+		var tail any = ""
 		if len(open) > 0 {
-			dest := "версия снята"
+			var dest any = Key("au.ver_unset")
 			if target != nil {
-				dest = "перенесены в «" + target.Name + "»"
+				dest = ev("au.ver_moved_to", target.Name)
 			}
-			msg += fmt.Sprintf("; незакрытые задачи (%d): %s", len(open), dest)
+			tail = ev("au.ver_tail", len(open), dest)
 		}
-		return s.audit(tx, author, "version:"+strconv.FormatInt(id, 10), msg)
+		return s.audit(tx, author, "version:"+strconv.FormatInt(id, 10), ev("au.version_released", v.Name, rel, tail))
 	})
 	if err != nil {
 		return nil, err
@@ -480,7 +479,7 @@ func (s *Store) UnreleaseVersion(ctx context.Context, id int64, author string) (
 		if _, err := tx.Exec(`UPDATE versions SET status = 'unreleased', released_at = NULL WHERE id = ?`, id); err != nil {
 			return err
 		}
-		return s.audit(tx, author, "version:"+strconv.FormatInt(id, 10), "Версия «"+v.Name+"» снова не выпущена")
+		return s.audit(tx, author, "version:"+strconv.FormatInt(id, 10), ev("au.version_unreleased", v.Name))
 	})
 	if err != nil {
 		return nil, err
@@ -508,7 +507,7 @@ func (s *Store) DeleteVersion(ctx context.Context, id int64, confirm int, author
 			return confirmErr(tasks, len(tasks), "err.version.delete_confirm", v.Name, len(tasks), len(tasks))
 		}
 		for _, t := range tasks {
-			if err := s.touchLog(tx, t.ID, author, "Версия: "+v.Name+" → — (версия удалена)"); err != nil {
+			if err := s.touchLog(tx, t.ID, author, ev("ev.chg", Fld("Fix version"), v.Name, "—", Paren{Key("ev.why_version_deleted")})); err != nil {
 				return err
 			}
 		}
@@ -519,7 +518,7 @@ func (s *Store) DeleteVersion(ctx context.Context, id int64, confirm int, author
 			return err
 		}
 		return s.audit(tx, author, "version:"+strconv.FormatInt(id, 10),
-			fmt.Sprintf("Версия «%s» проекта %s удалена, снята с задач: %d", v.Name, v.Project, len(tasks)))
+			ev("au.version_deleted", v.Name, v.Project, len(tasks)))
 	})
 }
 

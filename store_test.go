@@ -164,7 +164,7 @@ func TestMoveWritesOneRow(t *testing.T) {
 	if _, err := s.Move(ctx, ids[0], ids[0], 0, "test"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("относительно себя: %v", err)
 	}
-	if !strings.Contains(logText(t, s, ids[4]), "перемещена перед #1") {
+	if !strings.Contains(logText(t, s, ids[4]), "moved before #1") {
 		t.Fatal("перенос не попал в журнал")
 	}
 }
@@ -259,7 +259,7 @@ func TestLinkStoredOnceShownBothSides(t *testing.T) {
 	if !equalIDs(db.OpenBlockers, []int64{a}) {
 		t.Fatalf("b.open_blockers = %v", db.OpenBlockers)
 	}
-	if !strings.Contains(logText(t, s, b), "заблокирована задачей #1") || !strings.Contains(logText(t, s, a), "блокирует #2") {
+	if !strings.Contains(logText(t, s, b), "blocked by #1") || !strings.Contains(logText(t, s, a), "blocks #2") {
 		t.Fatal("событие связи не записано на обеих сторонах")
 	}
 	// Снятие обратным именем снимает ту же связь.
@@ -268,7 +268,7 @@ func TestLinkStoredOnceShownBothSides(t *testing.T) {
 	if len(db.Relations.BlockedBy) != 0 || len(db.OpenBlockers) != 0 {
 		t.Fatal("связь не снялась")
 	}
-	if !strings.Contains(logText(t, s, b), "Блокеров не осталось") {
+	if !strings.Contains(logText(t, s, b), "No blockers left") {
 		t.Fatal("снятие последнего блокера не записано")
 	}
 }
@@ -293,7 +293,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	}
 	setStatus(t, s, x, "done")
 	log1 := logText(t, s, b)
-	if !strings.Contains(log1, "Блокер #1 «блокер x» закрыт; ещё открыты: #2 «блокер y»") {
+	if !strings.Contains(log1, "Blocker #1 «блокер x» closed; still open: #2 «блокер y»") {
 		t.Fatalf("после первого блокера журнал:\n%s", log1)
 	}
 	if strings.Contains(log1, "Unblocked") {
@@ -318,7 +318,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 		t.Fatal("blocked=true: блокеров не осталось, маркера нет")
 	}
 	setStatus(t, s, x, "in_progress")
-	if !strings.Contains(logText(t, s, b), "Блокер #1 «блокер x» снова открыт") {
+	if !strings.Contains(logText(t, s, b), "Blocker #1 «блокер x» reopened") {
 		t.Fatal("переоткрытие блокера не записано")
 	}
 	if l := mustList(t, s, Filter{Blocked: true}); len(l) != 1 || l[0].ID != b {
@@ -381,7 +381,7 @@ func TestUpdateLogsFieldsAndRules(t *testing.T) {
 		t.Fatalf("после правки %+v", tk)
 	}
 	l := logText(t, s, id)
-	for _, want := range []string{"Приоритет: P2 → P1 (оценка агента)", "Оценка, SP: — → 5 (оценка агента)", "Метки: — → push, tests"} {
+	for _, want := range []string{"Priority: P2 → P1 (оценка агента)", "Estimation: — → 5 (оценка агента)", "Labels: — → push, tests"} {
 		if !strings.Contains(l, want) {
 			t.Fatalf("в журнале нет %q:\n%s", want, l)
 		}

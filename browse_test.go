@@ -92,7 +92,7 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 	}
 	// Журнал события связи и ошибка цикла — тоже ключ и название.
 	log := logText(t, st, a)
-	if !strings.Contains(log, "заблокирована задачей INF-2 «Блокер задачи»") {
+	if !strings.Contains(log, "blocked by INF-2 «Блокер задачи»") {
 		t.Errorf("журнал: %s", log)
 	}
 	err := st.Link(ctx, b, "blocked_by", a, "test")

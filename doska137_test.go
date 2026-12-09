@@ -48,7 +48,7 @@ func TestDoska137SprintCurrentStateFromBacklog(t *testing.T) {
 				if st := status(t, s, id); st != "in_progress" {
 					t.Errorf("в базе %q", st)
 				}
-				if !logHas(t, s, id, "Спринт: бэклог → S1, Статус: Backlog → To Do, Статус: To Do → In Progress") {
+				if !logHas(t, s, id, "Sprint: backlog → S1, State: Backlog → To Do, State: To Do → In Progress") {
 					t.Error("запись журнала без обоих шагов")
 				}
 			}
@@ -84,7 +84,7 @@ func TestDoska137AlreadyInSprintUnchanged(t *testing.T) {
 	if st := status(t, s, id); st != "in_progress" {
 		t.Errorf("статус %q", st)
 	}
-	if !logHas(t, s, id, "Статус: To Do → In Progress") {
+	if !logHas(t, s, id, "State: To Do → In Progress") {
 		t.Error("нет записи о статусе")
 	}
 }

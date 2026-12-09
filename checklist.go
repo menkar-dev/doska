@@ -267,7 +267,7 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 			if err := f.save(tx); err != nil {
 				return err
 			}
-			if err := s.audit(tx, author, "checklist "+k, fmt.Sprintf("project %s: enabled=%v, mode=%s", project, c.Enabled, c.Mode)); err != nil {
+			if err := s.audit(tx, author, "checklist "+k, ev("au.checklist_settings", project, c.Enabled, c.Mode)); err != nil {
 				return err
 			}
 		}
@@ -373,7 +373,7 @@ func checkItemText(k, text string) (string, error) {
 
 // applyChecks применяет правки списков к tasks.custom и возвращает новое значение и события журнала.
 // Вызывается внутри updateTx: чтение и запись одной транзакцией под мьютексом записи.
-func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []string, error) {
+func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []M, error) {
 	custom, err := parseCustom(customRaw)
 	if err != nil {
 		return "", nil, err
@@ -382,7 +382,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 	if err != nil {
 		return "", nil, err
 	}
-	var events []string
+	var events []M
 	for _, k := range sortedKeys(ops) {
 		f, op := fs[k], ops[k]
 		if f == nil {
@@ -409,7 +409,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 				return "", nil, err
 			}
 			items = append(items, ChecklistItemState{ID: newItemID(), Text: text, Required: a.Required})
-			events = append(events, fmt.Sprintf("%s: + %s", f.name, text))
+			events = append(events, ev("ev.cl_add", f.name, text))
 		}
 		for _, e := range op.Edit {
 			i, err := find(e.ID)
@@ -422,17 +422,17 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 					return "", nil, err
 				}
 				if text != items[i].Text {
-					events = append(events, fmt.Sprintf("%s: %s → %s", f.name, items[i].Text, text))
+					events = append(events, ev("ev.cl_edit", f.name, items[i].Text, text))
 					items[i].Text = text
 				}
 			}
 			if e.Required != nil && *e.Required != items[i].Required {
 				items[i].Required = *e.Required
-				mark := "optional"
+				mark := Key("ev.v.optional")
 				if *e.Required {
-					mark = "required"
+					mark = Key("ev.v.required")
 				}
-				events = append(events, fmt.Sprintf("%s: %s — %s", f.name, items[i].Text, mark))
+				events = append(events, ev("ev.cl_req", f.name, items[i].Text, mark))
 			}
 		}
 		both := map[string]bool{}
@@ -451,7 +451,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 			}
 			if !items[i].Done {
 				items[i].Done, items[i].By, items[i].At = true, author, at
-				events = append(events, fmt.Sprintf("%s: ☑ %s", f.name, items[i].Text))
+				events = append(events, ev("ev.cl_check", f.name, items[i].Text))
 			}
 		}
 		for _, id := range op.Uncheck {
@@ -461,7 +461,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 			}
 			if items[i].Done {
 				items[i].Done, items[i].By, items[i].At = false, "", ""
-				events = append(events, fmt.Sprintf("%s: ☐ %s", f.name, items[i].Text))
+				events = append(events, ev("ev.cl_uncheck", f.name, items[i].Text))
 			}
 		}
 		for _, id := range op.Remove {
@@ -469,7 +469,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 			if err != nil {
 				return "", nil, err
 			}
-			events = append(events, fmt.Sprintf("%s: − %s", f.name, items[i].Text))
+			events = append(events, ev("ev.cl_remove", f.name, items[i].Text))
 			items = append(items[:i], items[i+1:]...)
 		}
 		for _, m := range op.Move {
@@ -482,7 +482,7 @@ func applyChecks(q querier, project, customRaw string, ops map[string]ChecklistO
 			items = append(items[:i], items[i+1:]...)
 			items = append(items[:to], append([]ChecklistItemState{it}, items[to:]...)...)
 			if to != i {
-				events = append(events, fmt.Sprintf("%s: ↕ %s", f.name, it.Text))
+				events = append(events, ev("ev.cl_move", f.name, it.Text))
 			}
 		}
 		if len(items) > checklistMaxItems {

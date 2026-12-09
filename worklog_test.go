@@ -42,7 +42,7 @@ func TestWorklogAndRemaining(t *testing.T) {
 	if tk.Spent != 1.5 || *tk.RemainingHours != 6.5 || tk.TimePct() != 18 {
 		t.Fatalf("после списания: потрачено %v остаток %v", tk.Spent, *tk.RemainingHours)
 	}
-	if !logHas(t, s, id, "Списано 1 ч 30 мин; остаток 6 ч 30 мин: разбор") {
+	if !logHas(t, s, id, "Logged 1 h 30 min; remaining 6 h 30 min: разбор") {
 		t.Fatal("списание не в журнале")
 	}
 	if _, err := s.LogWork(ctx, id, LogWorkInput{Hours: 2, Day: "2026-12-01", Remaining: ptrF(1), Author: "claude-test"}); err != nil {
@@ -79,14 +79,14 @@ func TestWorklogAndRemaining(t *testing.T) {
 	// Запись в 4 ч упёрлась в ноль и уменьшила остаток только на 1 ч —
 	// удаление возвращает ровно 1 ч, а не 4.
 	must(t, s.DeleteWorklog(ctx, ws[0].ID, "владелец", true))
-	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 || !logHas(t, s, id, "Удалена запись журнала работ: 4 ч за 2026-12-03 (claude-test); остаток 1 ч") {
+	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 || !logHas(t, s, id, "Work log entry deleted: 4 h for 2026-12-03 (claude-test); remaining 1 h") {
 		t.Fatalf("удаление записи: %+v", tk)
 	}
 	// Остаток вручную и снятие: снова от оценки.
 	if _, err := s.Update(ctx, id, Patch{Remaining: ptrF(2.5), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if !logHas(t, s, id, "Остаток, ч: 1 → 2.5") {
+	if !logHas(t, s, id, "Remaining: 1 → 2.5") {
 		t.Fatal("ручной остаток не в журнале")
 	}
 	var p Patch

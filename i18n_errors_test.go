@@ -46,7 +46,7 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 					}
 				}
 			case *ast.CompositeLit:
-				if id, ok := x.Type.(*ast.Ident); ok && id.Name == "K" && f != "errs.go" {
+				if id, ok := x.Type.(*ast.Ident); ok && id.Name == "K" && f != "errs.go" && f != "events.go" {
 					t.Errorf("%s: K{…} в обход Key(\"err.…\")", where(x))
 				}
 				if id, ok := x.Type.(*ast.Ident); ok && id.Name == "MsgError" {
@@ -76,7 +76,7 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 						}
 						return true
 					}
-					if s, _ := strconv.Unquote(lit.Value); !strings.HasPrefix(s, "err.") {
+					if s, _ := strconv.Unquote(lit.Value); !strings.HasPrefix(s, "err.") && !(fn.Name == "Key" && (strings.HasPrefix(s, "ev.") || strings.HasPrefix(s, "au."))) {
 						t.Errorf("%s: %s(%s): сообщение литералом, нужен ключ err.*", where(x), fn.Name, lit.Value)
 					}
 				case *ast.SelectorExpr:

@@ -298,7 +298,7 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), taskID); err != nil {
 			return err
 		}
-		return s.logTx(tx, taskID, "event", author, fmt.Sprintf("Вложение: «%s» (%s)", name, humanSize(size)))
+		return s.logTx(tx, taskID, author, ev("ev.attach_added", name, humanSize(size)))
 	})
 	if err != nil {
 		if created {
@@ -402,7 +402,7 @@ func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, a
 		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.stamp(), a.TaskID); err != nil {
 			return err
 		}
-		return s.logTx(tx, a.TaskID, "event", author, fmt.Sprintf("Вложение удалено: «%s»", a.Name))
+		return s.logTx(tx, a.TaskID, author, ev("ev.attach_removed", a.Name))
 	})
 	if err != nil {
 		return err

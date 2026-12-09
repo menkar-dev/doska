@@ -176,7 +176,7 @@ func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
 			name, strings.TrimSpace(in.Name), hash, role, s.stamp()).Scan(&id); err != nil {
 			return err
 		}
-		return s.audit(tx, auditWho(ctx), "user:"+name, "Пользователь создан: "+name+", роль "+role)
+		return s.audit(tx, auditWho(ctx), "user:"+name, ev("au.user_created", name, role))
 	})
 	if err != nil {
 		return nil, err
@@ -215,7 +215,7 @@ func (s *Store) SetPassword(ctx context.Context, username, pw string) error {
 		if _, err = tx.Exec(`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)`, normUsername(username)); err != nil {
 			return err
 		}
-		return s.audit(tx, auditWho(ctx), "user:"+normUsername(username), "Пароль пользователя "+normUsername(username)+" изменён")
+		return s.audit(tx, auditWho(ctx), "user:"+normUsername(username), ev("au.user_password", normUsername(username)))
 	})
 }
 
@@ -291,7 +291,7 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, e
 				}
 			}
 		}
-		return s.audit(tx, auditWho(ctx), fmt.Sprintf("user:%d", id), fmt.Sprintf("Пользователь #%d изменён: роль %s, отключён %t", id, newRole, newDis))
+		return s.audit(tx, auditWho(ctx), fmt.Sprintf("user:%d", id), ev("au.user_changed", int(id), newRole, newDis))
 	})
 	if err != nil {
 		return nil, err
@@ -384,7 +384,7 @@ func (s *Store) SetMember(ctx context.Context, project string, userID int64, rol
 				return err
 			}
 		}
-		return s.audit(tx, auditWho(ctx), "project:"+project, fmt.Sprintf("Доступ пользователя #%d: %q", userID, role))
+		return s.audit(tx, auditWho(ctx), "project:"+project, ev("au.user_access", int(userID), role))
 	})
 }
 
