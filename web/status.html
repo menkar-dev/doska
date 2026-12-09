@@ -12,7 +12,7 @@
     </select></label>
     <button>{{tr "st.show"}}</button>
   </form>
-  <p class="small muted">{{tr "st.total" $r.Total $r.At}}</p>
+  <p class="small muted">{{trn "st.total" $r.Total $r.At}}</p>
 </section>
 
 <div class="st-counters" data-status-counters>
@@ -67,6 +67,6 @@
 {{if .}}<ul class="st-groups">{{range .}}
   <li><a class="st-gname" href="{{.Href}}">{{if .Handle}}<span class="muted">{{.Handle}}</span> {{end}}{{.Name}}</a>
     <span class="st-bar" role="img" aria-label="{{tr "st.done_pct" .Pct}}"><i style="width:{{.Pct}}%"></i></span>
-    <span class="small muted">{{tr "st.group" .Pct .DoneSP .SP .Total}}{{range .Cats}}{{if .N}} · {{trk "st.cat." .Key .Label}} {{.N}}{{end}}{{end}}</span></li>
+    <span class="small muted">{{trn "st.group" .Total .Pct .DoneSP .SP}}{{range .Cats}}{{if .N}} · {{trk "st.cat." .Key .Label}} {{.N}}{{end}}{{end}}</span></li>
 {{end}}</ul>{{else}}<p class="muted small">{{tr "st.no_issues"}}</p>{{end}}
 {{end}}

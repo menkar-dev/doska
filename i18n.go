@@ -111,6 +111,45 @@ func trWith(lang, key string, names snMap, args ...any) string {
 	return fmt.Sprintf(s, args...)
 }
 
+// pluralForm — категория множественного числа: en one/other, ru one/few/many.
+func pluralForm(lang string, n int) string {
+	if n < 0 {
+		n = -n
+	}
+	if lang == langRU {
+		switch m10, m100 := n%10, n%100; {
+		case m10 == 1 && m100 != 11:
+			return "one"
+		case m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14):
+			return "few"
+		}
+		return "many"
+	}
+	if n == 1 {
+		return "one"
+	}
+	return "other"
+}
+
+// trnWith — сообщение по ключу key.<форма>, форма выбирается по n; n подставляется первым аргументом.
+func trnWith(lang, key string, names snMap, n any, args ...any) string {
+	var c int
+	switch v := n.(type) {
+	case int:
+		c = v
+	case int64:
+		c = int(v)
+	case *int:
+		c = derefInt(v)
+	}
+	k := key + "." + pluralForm(lang, c)
+	if _, ok := catalogs[lang][k]; !ok {
+		lang = defaultLng
+		k = key + "." + pluralForm(lang, c)
+	}
+	return trWith(lang, k, names, append([]any{c}, args...)...)
+}
+
 func derefInt(p *int) int {
 	if p == nil {
 		return 0

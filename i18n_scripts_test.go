@@ -116,15 +116,22 @@ func TestI18nScriptKeysExistAndShip(t *testing.T) {
 }
 
 var (
-	tplKeyUse = regexp.MustCompile(`(?:\{\{|\()\s*(?:tr|trh|\$?\.Tr) "([A-Za-z0-9_.]+)"`)
+	tplKeyUse = regexp.MustCompile(`(?:\{\{|\()\s*(trn?|trh|\$?\.Tr) "([A-Za-z0-9_.]+)"`)
 	goKeyUse  = regexp.MustCompile(`\btr\((?:lang|c\.Lang|langOf\(r\)|defaultLng), "([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"|\.Tr\("([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"`)
 )
 
 // Ключи шаблонов и Go-кода есть в каталоге: опечатка в ключе показала бы пользователю «nav.boad».
 func TestI18nTemplateAndGoKeysExist(t *testing.T) {
-	check := func(file, k string) {
-		if _, ok := catalogs[langEN][k]; !ok {
+	check := func(file, k string, plain bool) {
+		_, ok := catalogs[langEN][k]
+		_, plural := catalogs[langEN][k+".one"]
+		switch {
+		case !ok && !plural:
 			t.Errorf("%s: ключа %q нет в каталоге", file, k)
+		case plain && !ok:
+			t.Errorf("%s: %q — ключ только с формами, нужен trn", file, k)
+		case !plain && !plural:
+			t.Errorf("%s: trn на ключе %q без форм", file, k)
 		}
 	}
 	entries, _ := webFS.ReadDir("web")
@@ -135,7 +142,7 @@ func TestI18nTemplateAndGoKeysExist(t *testing.T) {
 		}
 		raw, _ := webFS.ReadFile("web/" + e.Name())
 		for _, m := range tplKeyUse.FindAllStringSubmatch(string(raw), -1) {
-			check(e.Name(), m[1])
+			check(e.Name(), m[2], m[1] != "trn")
 			n++
 		}
 	}
@@ -149,7 +156,7 @@ func TestI18nTemplateAndGoKeysExist(t *testing.T) {
 		}
 		raw, _ := os.ReadFile(f)
 		for _, m := range goKeyUse.FindAllStringSubmatch(string(raw), -1) {
-			check(f, m[1]+m[2])
+			check(f, m[1]+m[2], true)
 		}
 	}
 }
