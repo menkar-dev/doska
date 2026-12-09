@@ -27,6 +27,8 @@ type SuggestItem struct {
 	Color    string `json:"color,omitempty"`
 	From     int    `json:"from"`
 	To       int    `json:"to"`
+
+	named bool // Hint — имя из данных (проект, процесс): не переводится
 }
 
 // SuggestError — ошибка разбора всего запроса.
@@ -52,9 +54,6 @@ var hintKeys = func() map[string]string {
 
 // localHint — подсказка на языке запроса; «имя (archived)» переводится по частям.
 func localHint(lang, h string) string {
-	if base, ok := strings.CutSuffix(h, " (archived)"); ok {
-		return localHint(lang, base) + " (" + tr(lang, "hint.archived") + ")"
-	}
 	if k, ok := hintKeys[h]; ok {
 		return tr(lang, k)
 	}
@@ -67,8 +66,19 @@ func (s *Suggestion) localize(lang string) {
 		return
 	}
 	for i := range s.Items {
-		if s.Items[i].Category != "issue" {
-			s.Items[i].Hint = localHint(lang, s.Items[i].Hint)
+		it := &s.Items[i]
+		switch {
+		case it.Category == "issue" || it.Hint == "":
+			// заголовок задачи и пустая подсказка не переводятся
+		case it.named:
+			if base, ok := strings.CutSuffix(it.Hint, " (archived)"); ok {
+				it.Hint = base + " (" + tr(lang, "hint.archived") + ")"
+			}
+		default:
+			it.Hint = localHint(lang, it.Hint)
+		}
+		if it.Kind == "create" && it.Category == "label" {
+			it.Text = tr(lang, "hint.create_label", strings.TrimSpace(it.Insert))
 		}
 	}
 	s.Error.localize(lang)
@@ -683,7 +693,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 				return nil, err
 			}
 			it := val(key, "project", n)
-			it.Hint, it.Color = name, color
+			it.Hint, it.Color, it.named = name, color, true
 			if arch {
 				it.Hint += " (archived)"
 			}
@@ -909,7 +919,7 @@ func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string, projec
 			continue
 		}
 		seen[key] = len(out)
-		out = append(out, SuggestItem{Text: label, Insert: quoteJQL(label) + sep, Kind: "value", Category: cat, Count: ptrCount(counts[key]), Color: color, Hint: wf})
+		out = append(out, SuggestItem{Text: label, Insert: quoteJQL(label) + sep, Kind: "value", Category: cat, Count: ptrCount(counts[key]), Color: color, Hint: wf, named: true})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

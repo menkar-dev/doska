@@ -1802,6 +1802,7 @@
   "hint.clear_release": "Clear the release",
   "hint.clear_estimate": "Clear the estimate",
   "hint.clear_parent": "Clear the parent",
+  "hint.create_label": "+ create label «%s»",
   "hint.create_labels": "send create_labels=true",
   "hint.f_project": "Project",
   "hint.f_status": "Workflow state",

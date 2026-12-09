@@ -105,6 +105,7 @@ type cmdVal struct {
 	hint     string
 	color    string
 	count    *int
+	named    bool // hint — имя процесса, не переводится
 }
 
 // cmdWord — слово грамматики §4.4.
@@ -177,7 +178,7 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 			continue
 		}
 		seen[key] = len(r.statuses)
-		r.statuses = append(r.statuses, cmdVal{text: label, accept: []string{label, key, strings.ReplaceAll(key, "_", " ")}, value: key, category: cat, color: color, hint: wf, count: ptrCount(counts[key])})
+		r.statuses = append(r.statuses, cmdVal{text: label, accept: []string{label, key, strings.ReplaceAll(key, "_", " ")}, value: key, category: cat, color: color, hint: wf, named: true, count: ptrCount(counts[key])})
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
