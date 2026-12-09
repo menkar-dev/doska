@@ -1,11 +1,13 @@
 {{define "main"}}
 <section class="search-page">
+  {{template "ss-side" .}}
   <form class="yt-qrow" method="get" action="/search">
     <div class="yt-query">
       <span class="ico" aria-hidden="true">⌕</span>
       <input type="text" id="jql" name="jql" data-jql-suggest value="{{.JQL}}" maxlength="2000" autocomplete="off" spellcheck="false" aria-label="{{tr "srch.query"}}" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
     </div>
     <button class="yt-btn primary">{{tr "srch.search"}}</button>
+    <button type="button" class="yt-btn" data-new="filter" title="{{tr "srch.ss_save_hint"}}">☆ {{tr "srch.ss_save"}}</button>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "srch.archived_projects"}}</label>
     {{if .Filters}}<select aria-label="{{tr "srch.saved_pick"}}" data-filter-pick>
       <option value="">{{tr "srch.saved_ph"}}</option>
@@ -28,7 +30,6 @@
       </details>
     </div>
   </div>
-  {{if not .Filter}}<p><button type="button" class="yt-btn" data-new="filter" data-jql="{{.JQL}}">{{tr "fl.btn"}}</button></p>{{end}}
   <table class="yt-tbl search-results" data-list-table>
     <thead><tr>
       <th class="c-pick"><input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}"></th>
@@ -89,3 +90,14 @@
   </details>
 </section>
 {{end}}
+
+{{/* Сохранённые поиски слева от списка: фильтры со счётчиками и последние запросы. */}}
+{{define "ss-side"}}<aside class="ss-side" aria-label="{{tr "srch.ss_aria"}}" data-ss-side{{if and .Result (not .Err) (not .Filter)}} data-ss-jql="{{.JQL}}"{{end}}>
+  <h3 id="ss-h">{{tr "srch.ss_title"}}</h3>
+  {{if .Filters}}<ul class="ss-list" aria-labelledby="ss-h">
+    {{range .Filters}}{{$on := and $.Filter (eq $.Filter.ID .ID)}}<li><a href="/search?filter={{.ID}}{{if $.ShowArchived}}&amp;archived_projects=1{{end}}" data-ss-item title="{{.JQL}}"{{if $on}} class="on" aria-current="page"{{end}}><span class="star" aria-hidden="true">★</span><span class="nm">{{.Name}}</span>{{with index $.Counts .ID}}<span class="c" aria-label="{{tr "srch.ss_count_aria" .}}">{{.}}</span>{{end}}</a></li>{{end}}
+  </ul>{{else}}<p class="ss-empty muted">{{tr "srch.ss_none"}}</p>{{end}}
+  <h3 id="ss-rh">{{tr "srch.ss_recent"}}</h3>
+  <ul class="ss-list" aria-labelledby="ss-rh" data-ss-recent></ul>
+  <p class="ss-empty muted" data-ss-recent-empty>{{tr "srch.ss_recent_none"}}</p>
+</aside>{{end}}

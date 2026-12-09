@@ -498,13 +498,14 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "search", "title.search")
-	c.Scripts = []string{"/static/list.js"}
+	c.Scripts = []string{"/static/list.js", "/static/saved.js"}
 	q := r.URL.Query()
 	data := struct {
 		common
 		JQL, Err               string
 		Filter                 *SavedFilter
 		Filters                []*SavedFilter
+		Counts                 map[int64]string // счётчики сохранённых фильтров
 		Result                 *SearchResult
 		FieldNames, OrderNames string
 		Bulk                   []bulkOption
@@ -514,6 +515,10 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 	if data.Filters, err = a.store.Filters(ctx); err != nil {
 		uiErr(w, err)
 		return
+	}
+	data.Counts = map[int64]string{} // пусто = фильтр не посчитался: панель покажет его без числа
+	for id, n := range a.store.FilterCounts(ctx, data.Filters, c.ShowArchived) {
+		data.Counts[id] = strconv.Itoa(n)
 	}
 	if data.JQL != "" || q.Get("filter") != "" {
 		res, err := a.store.Search(ctx, SearchInput{JQL: data.JQL, Filter: q.Get("filter"), ArchivedProjects: c.ShowArchived})
