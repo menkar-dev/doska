@@ -1354,12 +1354,5 @@
   "srch.ss_recent_none": "Queries you run will show here.",
   "srch.ss_count_aria": "%s issues",
   "srch.ss_save": "Save search",
-  "srch.ss_save_hint": "Save the query in the box as a named search",
-  "srch.ss_save_do": "Save",
-  "srch.ss_cancel": "Cancel",
-  "js.saved.empty_query": "Type a query first.",
-  "js.saved.saved": "Search saved",
-  "js.saved.failed": "Could not save the search",
-  "srch.filter_name_ph": "filter name",
-  "srch.filter_name_aria": "Filter name"
+  "srch.ss_save_hint": "Save the query in the box as a named search"
 }

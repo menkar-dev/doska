@@ -284,11 +284,8 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	return res, nil
 }
 
-// FilterCounts — сколько задач находит каждый сохранённый фильтр (DOSKA-69):
-// счётчики боковой панели списка. Считает сервер, один вызов на страницу, а не
-// по запросу из браузера на фильтр. Фильтр, который не выполнился (процесс
-// поменяли, поле исчезло), в карте отсутствует — панель покажет его без числа,
-// а не уронит страницу. Закрытые задачи считаются: так же, как в самом поиске.
+// FilterCounts — сколько задач находит каждый фильтр. Не выполнившийся фильтр в карту не
+// попадает: панель покажет его без числа.
 func (s *Store) FilterCounts(ctx context.Context, fs []*SavedFilter, archivedProjects bool) map[int64]int {
 	out := make(map[int64]int, len(fs))
 	for _, f := range fs {

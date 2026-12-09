@@ -1354,12 +1354,5 @@
   "srch.ss_recent_none": "Выполненные запросы появятся здесь.",
   "srch.ss_count_aria": "задач: %s",
   "srch.ss_save": "Сохранить поиск",
-  "srch.ss_save_hint": "Сохранить запрос из строки как именованный поиск",
-  "srch.ss_save_do": "Сохранить",
-  "srch.ss_cancel": "Отмена",
-  "js.saved.empty_query": "Сначала введите запрос.",
-  "js.saved.saved": "Поиск сохранён",
-  "js.saved.failed": "Не удалось сохранить поиск",
-  "srch.filter_name_ph": "имя фильтра",
-  "srch.filter_name_aria": "Имя фильтра"
+  "srch.ss_save_hint": "Сохранить запрос из строки как именованный поиск"
 }

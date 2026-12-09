@@ -505,7 +505,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		JQL, Err               string
 		Filter                 *SavedFilter
 		Filters                []*SavedFilter
-		Counts                 map[int64]string // счётчики сохранённых фильтров (DOSKA-69)
+		Counts                 map[int64]string // счётчики сохранённых фильтров
 		Result                 *SearchResult
 		FieldNames, OrderNames string
 		Bulk                   []bulkOption
