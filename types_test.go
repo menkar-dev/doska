@@ -171,7 +171,7 @@ func TestTypeRules(t *testing.T) {
 	if _, err := s.Update(ctx, sub, Patch{Type: ptr("баг"), Author: "test"}); err != nil {
 		t.Fatalf("русское имя типа: %v", err)
 	}
-	if !logHas(t, s, sub, "Тип: Subtask → Bug") {
+	if !logHas(t, s, sub, "Type: Subtask → Bug") {
 		t.Fatal("смена типа не в журнале")
 	}
 	if got := mustList(t, s, Filter{Type: []string{"bug", "epic"}}); len(got) != 2 {
@@ -200,7 +200,7 @@ func TestKeysSurviveMoveAndPrefixChange(t *testing.T) {
 	if err != nil || moved.Key != "REL-1" {
 		t.Fatalf("перенос: %v %+v", err, moved)
 	}
-	if !logHas(t, s, a, "Ключ: INF-1 → REL-1") {
+	if !logHas(t, s, a, "Key: INF-1 → REL-1") {
 		t.Fatal("смена ключа не в журнале")
 	}
 	// Номер в проекте не переиспользуется.

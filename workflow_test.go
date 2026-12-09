@@ -172,7 +172,7 @@ func TestMoveTaskBetweenProjects(t *testing.T) {
 	if tk.Status != "review" || tk.Category != "waiting" {
 		t.Fatalf("waiting_owner → %q (%s), ждали review по категории", tk.Status, tk.Category)
 	}
-	if !logHas(t, s, id, "перенос в проект с процессом «Строгий»") {
+	if !logHas(t, s, id, "moved to a project with workflow «Строгий»") {
 		t.Fatal("нет события о переносе")
 	}
 	// Обратно с явным статусом.
@@ -221,7 +221,7 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	if st := status(t, s, b); st != "doing" {
 		t.Fatalf("b в %q", st)
 	}
-	if !logHas(t, s, b, "Статус «Ревью» → «Делаем»: изменён процесс проекта") {
+	if !logHas(t, s, b, "Status «Ревью» → «Делаем»: project workflow edited") {
 		t.Fatal("нет события о переезде")
 	}
 	if logHas(t, s, a, "изменён процесс проекта") {
@@ -242,7 +242,7 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 		t.Fatalf("в shipped без done_at: %+v", tk)
 	}
 	audit, _ := s.Audit(ctx, 10)
-	if len(audit) == 0 || !strings.Contains(audit[0].Text, "Процесс «Строгий»") || audit[0].Author != "test" {
+	if len(audit) == 0 || !strings.Contains(audit[0].Text, "Workflow «Строгий»") || audit[0].Author != "test" {
 		t.Fatalf("журнал настроек: %+v", audit)
 	}
 }
@@ -304,7 +304,7 @@ func TestSwitchProjectWorkflow(t *testing.T) {
 	if status(t, s, a) != "new" || status(t, s, b) != "shipped" {
 		t.Fatal("карточки не переехали")
 	}
-	if !logHas(t, s, b, "Статус «Done» → «Выкачено»: изменён процесс проекта") {
+	if !logHas(t, s, b, "Status «Done» → «Выкачено»: project workflow changed") {
 		t.Fatal("нет события")
 	}
 	if p, _ := s.Project(ctx, "infra"); p.WorkflowID != wf.ID {
@@ -453,7 +453,7 @@ func TestLabelsLifecycle(t *testing.T) {
 	if tk, _ := s.Get(ctx, b); strings.Join(tk.Tags, ",") != "ui" {
 		t.Fatalf("после слияния: %v", tk.Tags)
 	}
-	if !logHas(t, s, b, "объединена с «Интерфейс»") {
+	if !logHas(t, s, b, "merged into «Интерфейс»") {
 		t.Fatal("нет события о слиянии")
 	}
 
@@ -464,7 +464,7 @@ func TestLabelsLifecycle(t *testing.T) {
 	}
 	call(t, srv, "DELETE", "/api/labels/ui?confirm=2&author=test", nil, 200)
 	for _, id := range []int64{a, b} {
-		if tk, _ := s.Get(ctx, id); len(tk.Tags) != 0 || !logHas(t, s, id, "Метка «Интерфейс» удалена") {
+		if tk, _ := s.Get(ctx, id); len(tk.Tags) != 0 || !logHas(t, s, id, "Label «Интерфейс» deleted") {
 			t.Fatalf("#%d после удаления: %v", id, tk.Tags)
 		}
 	}
@@ -557,8 +557,8 @@ func TestProjectArchive(t *testing.T) {
 	audit, _ := s.Audit(ctx, 10)
 	var arch, unarch bool
 	for _, e := range audit {
-		arch = arch || strings.HasPrefix(e.Text, "Проект в архиве")
-		unarch = unarch || strings.Contains(e.Text, "из архива")
+		arch = arch || strings.HasPrefix(e.Text, "Project archived")
+		unarch = unarch || strings.Contains(e.Text, "from the archive")
 	}
 	if !arch || !unarch {
 		t.Fatalf("журнал настроек: %+v", audit)

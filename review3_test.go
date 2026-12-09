@@ -337,7 +337,7 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 	// Переоткрыли — вынута с событием, планируется, SP меняются.
 	setStatus(t, s, a, "in_progress")
 	tk, _ := s.Get(ctx, a)
-	if tk.SprintID != nil || !logHas(t, s, a, "Спринт: вынута из закрытого спринта «С1» (переоткрыта)") {
+	if tk.SprintID != nil || !logHas(t, s, a, "Sprint: removed from the closed sprint «С1» (reopened)") {
 		t.Fatalf("переоткрытая: %+v", tk)
 	}
 	if _, err := s.Update(ctx, a, Patch{Sprint: ptr("С2"), Points: ptrInt(5), Author: "test"}); err != nil {
@@ -423,7 +423,7 @@ func TestWorkflowSwitchReopenDetachesFromClosedSprint(t *testing.T) {
 		t.Fatal(err)
 	}
 	tk, _ := s.Get(ctx, a)
-	if tk.Status != "doing" || tk.SprintID != nil || !logHas(t, s, a, "Спринт: вынута из закрытого спринта «С1» (переоткрыта): изменён процесс проекта") {
+	if tk.Status != "doing" || tk.SprintID != nil || !logHas(t, s, a, "Sprint: removed from the closed sprint «С1» (reopened): project workflow changed") {
 		t.Fatalf("после смены процесса: %+v", tk)
 	}
 	if b, _ := s.Sprint(ctx, sp.ID); b.Points != 3 || b.DonePoints != 3 {

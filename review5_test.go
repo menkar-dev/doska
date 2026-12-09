@@ -298,7 +298,7 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 		t.Fatalf("после стирания: %+v", revs)
 	}
 	log := logText(t, st, id)
-	if !strings.Contains(log, "стёр историю комментария") || strings.Contains(log, "sk-секрет") {
+	if !strings.Contains(log, "erased the history of comment") || strings.Contains(log, "sk-секрет") {
 		t.Fatalf("событие о стирании: %s", log)
 	}
 	var left int

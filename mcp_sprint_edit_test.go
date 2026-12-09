@@ -87,11 +87,11 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 		t.Fatalf("delete_sprint: %s", txt)
 	}
 	// Журнал: событие на задаче и запись audit — от author.
-	if txt, _ = tool("get_task", map[string]any{"id": "1"}); !strings.Contains(txt, "спринт удалён") || !strings.Contains(txt, `"author": "claude-test"`) {
+	if txt, _ = tool("get_task", map[string]any{"id": "1"}); !strings.Contains(txt, "sprint deleted") || !strings.Contains(txt, `"author": "claude-test"`) {
 		t.Fatalf("нет события в журнале задачи: %s", txt)
 	}
 	var n int
-	st.db.QueryRow(`SELECT COUNT(*) FROM audit WHERE author = ? AND text LIKE ?`, "claude-test", "%«Бета» удалён%").Scan(&n)
+	st.db.QueryRow(`SELECT COUNT(*) FROM audit WHERE author = ? AND text LIKE ?`, "claude-test", "%«Бета» deleted%").Scan(&n)
 	if n != 1 {
 		t.Fatalf("запись audit от author: %d", n)
 	}

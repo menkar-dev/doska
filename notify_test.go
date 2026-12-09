@@ -51,7 +51,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if w := whoWatches(t, s, id); !reflect.DeepEqual(w, []string{owner, "claude-a"}) {
 		t.Fatalf("наблюдатели после создания: %q", w)
 	}
-	if ns := inbox(t, s, "claude-a"); len(ns) != 1 || !strings.HasPrefix(ns[0].Text, "Создана") {
+	if ns := inbox(t, s, "claude-a"); len(ns) != 1 || !strings.HasPrefix(ns[0].Text, "Created") {
 		t.Fatalf("исполнитель не разбужен созданием: %+v", ns)
 	}
 	if ns := inbox(t, s, owner); len(ns) != 0 {
@@ -70,7 +70,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	// Переназначение: новый исполнитель следит и разбужен событием.
 	_, err = s.Update(ctx, id, Patch{Assignee: ptr("claude-c"), Author: owner})
 	must(t, err)
-	if ns := inbox(t, s, "claude-c"); len(ns) != 1 || !strings.Contains(ns[0].Text, "Исполнитель") {
+	if ns := inbox(t, s, "claude-c"); len(ns) != 1 || !strings.Contains(ns[0].Text, "Assignee") {
 		t.Fatalf("новый исполнитель: %+v", ns)
 	}
 	// Упоминание в описании — только новые: правка соседнего текста не будит заново.
@@ -117,7 +117,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	// Пакетная правка тоже будит (триггер, а не код пути).
 	_, err = s.BulkEdit(ctx, BulkInput{IDs: []int64{id}, Priority: "P0", Author: "claude-e"})
 	must(t, err)
-	if ns := inbox(t, s, owner); !strings.Contains(ns[0].Text, "Приоритет") {
+	if ns := inbox(t, s, owner); !strings.Contains(ns[0].Text, "Priority") {
 		t.Fatalf("пакетная правка не разбудила: %+v", ns[0])
 	}
 	// Архивный проект: комментарий всё равно приходит, подписаться можно.
