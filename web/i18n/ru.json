@@ -1983,5 +1983,11 @@
   "au.wf_status_removed": "удалён статус %s «%s»",
   "au.wf_order": "новый порядок: %s",
   "au.wf_transitions": "переходы: %s → %s",
-  "au.wf_free": "свободные"
+  "au.wf_free": "свободные",
+  "st.no_project": "Без проекта",
+  "st.no_epic": "Без эпика",
+  "rep.h_burndown": "Burndown",
+  "rep.h_velocity": "Velocity",
+  "rep.h_flow": "Cumulative flow",
+  "bulk.pick_aria": "Выбрать %s"
 }

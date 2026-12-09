@@ -1966,5 +1966,11 @@
   "au.wf_status_removed": "status %s «%s» removed",
   "au.wf_order": "new order: %s",
   "au.wf_transitions": "transitions: %s → %s",
-  "au.wf_free": "free"
+  "au.wf_free": "free",
+  "st.no_project": "No project",
+  "st.no_epic": "No epic",
+  "rep.h_burndown": "Burndown",
+  "rep.h_velocity": "Velocity",
+  "rep.h_flow": "Cumulative flow",
+  "bulk.pick_aria": "Select %s"
 }

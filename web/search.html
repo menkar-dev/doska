@@ -38,7 +38,7 @@
     <tbody>
     {{range .Result.Tasks}}
       <tr class="yt-row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" data-handle="{{.Handle}}" data-points="{{num .Points}}">
-        <td class="c-pick"><input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Select {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}></td>
+        <td class="c-pick"><input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="{{tr "bulk.pick_aria" .Handle}}" {{if .ProjectArchived}}disabled{{end}}></td>
         <td class="c-id">{{template "tid" .}}</td>
         <td class="sum c-summary"><a class="stitle" href="{{taskURL .}}">{{.Title}}</a>{{template "meta" .}}</td>
         <td class="c-state">{{template "status-pill" .}}</td>
