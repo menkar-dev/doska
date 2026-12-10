@@ -110,6 +110,9 @@ func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	if !strings.Contains(page, fmt.Sprintf(`data-sprint-rename="%d"`, sp.ID)) {
 		t.Fatal("в заголовке идущего спринта нет переименования")
 	}
+	if !strings.Contains(page, fmt.Sprintf(`data-sprint-edit-open="%d"`, sp.ID)) {
+		t.Fatal("у дат идущего спринта нет кнопки правки")
+	}
 	id := mk(t, st, "задача", func(n *NewTask) { n.Project = "infra"; n.Priority = "P1" })
 	tk, err := st.Get(ctx, id)
 	must(t, err)
