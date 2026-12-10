@@ -752,7 +752,7 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 		s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks WHERE project = ?`, key).Scan(&n)
 		if n > 0 && n == confirmTasks { // без подтверждения откажем ниже — снимок не нужен
 			if err := s.Snapshot(ctx); err != nil {
-				return fmt.Errorf("backup before deletion failed, nothing was deleted: %w", err)
+				return newMsg(nil, "err.backup.before_delete", []any{nested(err)})
 			}
 		}
 	}
@@ -1145,7 +1145,7 @@ func (s *Store) snapshotBefore(ctx context.Context, plan *Plan) error {
 	for _, m := range plan.Moves {
 		if m.moves() && m.Count > 0 {
 			if err := s.Snapshot(ctx); err != nil {
-				return fmt.Errorf("backup before the migration failed, nothing was changed: %w", err)
+				return newMsg(nil, "err.backup.before_migration", []any{nested(err)})
 			}
 			plan.Backup = "ok"
 			return nil

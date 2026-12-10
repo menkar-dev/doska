@@ -41,7 +41,6 @@ type StatusCat struct {
 	N     int    `json:"n"`
 }
 
-// StatusGroup — строка «по проектам» или «по эпикам».
 // Имена групп «без проекта» и «без эпика» в данных отчёта (JSON, MCP) — английские; страница
 // подменяет их по языку через grpName.
 const (
@@ -49,6 +48,7 @@ const (
 	noEpicName    = "No epic"
 )
 
+// StatusGroup — строка «по проектам» или «по эпикам».
 type StatusGroup struct {
 	Key    string      `json:"key"`
 	Name   string      `json:"name"`
