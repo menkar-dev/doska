@@ -96,8 +96,9 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 			}
 			for _, p := range pages {
 				u.open(p.path)
-				// Меню — имена страниц, а не статусов: «Backlog» там — страница общего бэклога.
-				txt := strings.Replace(dorDod.ReplaceAllString(u.visibleText("body"), ""), "\n"+tr(lang, "nav.backlog")+"\n", "\n", 1)
+				// «Backlog»/«Бэклог» — имя места «общий бэклог» (меню, панель, подсказки), а не статуса процесса:
+				// слово то же, что у статуса по умолчанию, поэтому вычеркиваем его целиком.
+				txt := strings.ReplaceAll(dorDod.ReplaceAllString(u.visibleText("body"), ""), tr(lang, "nav.backlog"), "")
 				if m := ban.FindStringSubmatch(txt); m != nil {
 					i := strings.Index(txt, m[0])
 					u.Errorf("%s %s: зашитое имя %q: …%s…", lang, p.path, m[0], strings.ReplaceAll(txt[max(0, i-100):min(len(txt), i+100)], "\n", " | "))
@@ -135,15 +136,15 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 		u.nav(func() { u.click("form.lang button") }) // обратно на en
 		u.open("/sprints/plan?project=ren")
 		u.click(u.planRow(inSprint.ID) + " button[data-plan-remove]")
-		u.waitToast("is back in Icebox", false)
-		if tt := u.toast(); defaultNamesEN.MatchString(tt) {
+		u.waitToast("is back in Backlog", false)
+		if tt := u.toast(); defaultNamesEN.MatchString(strings.ReplaceAll(tt, "Backlog", "")) {
 			u.Errorf("тост плана: %q", tt)
 		}
 		u.open("/t/" + id(viaTask.ID))
 		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
   document.querySelector(".sprint-pick").append(b); b.click(); })()`, nil)
-		u.waitToast("back in Icebox", false)
-		if tt := u.toast(); defaultNamesEN.MatchString(tt) {
+		u.waitToast("back in Backlog", false)
+		if tt := u.toast(); defaultNamesEN.MatchString(strings.ReplaceAll(tt, "Backlog", "")) {
 			u.Errorf("тост задачи: %q", tt)
 		}
 	})

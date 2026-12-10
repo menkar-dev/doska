@@ -307,3 +307,43 @@ func TestSprintsOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("GET спринта: %+v", got)
 	}
 }
+
+// Общий бэклог не содержит задач открытых спринтов; вынутые и вернувшиеся из закрытого — снова в нём.
+func TestBacklogFilterSkipsOpenSprintTasks(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	act := mkSprint(t, s, "infra", "Акт", 0)
+	mkSprint(t, s, "infra", "План", 0)
+	free := mk(t, s, "свободная", func(n *NewTask) { n.Project = "infra" })
+	inAct := mk(t, s, "в активном", func(n *NewTask) { n.Project = "infra"; n.Sprint = "Акт"; n.Points = ptrInt(2) })
+	inPlan := mk(t, s, "в плане", func(n *NewTask) { n.Project = "infra"; n.Sprint = "План" })
+	tail := mk(t, s, "хвост", func(n *NewTask) { n.Project = "infra"; n.Sprint = "Акт" })
+	// В процессе владельца статус «в спринте, не начато» — категории backlog; воспроизводим это напрямую.
+	for _, id := range []int64{inAct, inPlan, tail} {
+		mustExec(t, s.db, `UPDATE tasks SET status = 'todo' WHERE id = ?`, id)
+	}
+	if tk, _ := s.Get(ctx, inAct); tk.Category != "backlog" || tk.SprintName != "Акт" {
+		t.Fatalf("предпосылка: %+v", tk)
+	}
+	ids := func() map[int64]bool {
+		m := map[int64]bool{}
+		for _, tk := range mustList(t, s, Filter{Backlog: true}) {
+			m[tk.ID] = true
+		}
+		return m
+	}
+	if got := ids(); !got[free] || got[inAct] || got[inPlan] || got[tail] {
+		t.Fatalf("бэклог: %v", got)
+	}
+	if _, err := s.Update(ctx, inAct, Patch{Sprint: ptr(""), Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); !got[inAct] {
+		t.Fatalf("вынутая из спринта не вернулась в бэклог: %v", got)
+	}
+	must(t, errOnly(s.StartSprint(ctx, act.ID, SprintInput{Author: "test"})))
+	must(t, errOnly(s.CompleteSprint(ctx, act.ID, CompleteInput{MoveTo: "backlog", Author: "test"})))
+	if got := ids(); !got[tail] || got[inPlan] {
+		t.Fatalf("после закрытия спринта: %v", got)
+	}
+}
