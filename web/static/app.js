@@ -593,6 +593,14 @@
       li.querySelector(".entry-text").hidden = false;
       return;
     }
+    const editOpen = e.target.closest("button[data-sprint-edit-open]");
+    if (editOpen) {
+      e.preventDefault();
+      const det = editOpen.closest("article.sprint").querySelector("details.rel-edit");
+      det.open = true;
+      (det.querySelector('input[type="date"]') || det.querySelector("input")).focus();
+      return;
+    }
     const ren = e.target.closest("button[data-sprint-rename]");
     if (ren) {
       e.preventDefault();
