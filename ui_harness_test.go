@@ -647,6 +647,7 @@ var keyDefs = map[string]struct {
 	"Delete":     {"Delete", "Delete", "", 46, 0},
 	"Shift+A":    {"A", "KeyA", "A", 65, 8},
 	"Ctrl+Z":     {"z", "KeyZ", "", 90, 2},
+	"Ctrl+S":     {"s", "KeyS", "", 83, 2},
 	"Ctrl+Space": {" ", "Space", "", 32, 2},
 }
 

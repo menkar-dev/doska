@@ -1,0 +1,57 @@
+{{define "set-tabs"}}<div class="ps-seg" role="group" aria-label="{{tr "set.tabs"}}"><a href="/settings" {{if eq . "project"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_project"}}</a><a href="/settings/workspace" {{if eq . "workspace"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_workspace"}}</a></div>{{end}}
+
+{{define "set-save"}}<footer><button type="button" class="primary" data-save{{if eq . "general"}} data-act="save-project"{{else if eq . "board"}} data-board-save{{else if eq . "checklists"}} data-cl-save{{end}} disabled>{{tr "set.save_changes"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
+
+{{define "dlg-project"}}
+<dialog class="modal" id="dlg-project" aria-labelledby="dlg-project-h">
+  <form class="modal-form" method="dialog" data-set-create="project">
+    <h2 id="dlg-project-h">{{tr "set.dlg_project"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="80" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.dlg_key"}}</span><input name="key" required pattern="[a-z0-9][a-z0-9._\-]{0,59}" data-key-from="name" autocomplete="off"></label>
+    <label title="{{tr "set.new_prefix_hint"}}"><span class="f-l">{{tr "set.prefix"}}</span><input name="prefix" size="8" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.color"}}</span><input type="color" name="color" value="#5c7cfa"></label>
+    <label><span class="f-l">{{tr "set.workflow"}}</span><select name="workflow_id">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.create_project"}}</button></div>
+  </form>
+</dialog>
+{{end}}
+
+{{define "dlg-label"}}
+<dialog class="modal" id="dlg-label" aria-labelledby="dlg-label-h">
+  <form class="modal-form" method="dialog" data-set-create="label">
+    <h2 id="dlg-label-h">{{tr "set.dlg_label"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="60" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.dlg_key"}}</span><input name="key" required maxlength="60" data-key-from="name" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.color"}}</span><input type="color" name="color" value="#868e96"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.description"}}</span><input name="description" maxlength="500" autocomplete="off"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.create_label"}}</button></div>
+  </form>
+</dialog>
+{{end}}
+
+{{define "dlg-workflow"}}
+<dialog class="modal" id="dlg-workflow" aria-labelledby="dlg-workflow-h">
+  <form class="modal-form" method="dialog" data-set-create="workflow">
+    <h2 id="dlg-workflow-h">{{tr "set.dlg_workflow"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="80" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.copy_from"}}</span><select name="copy_from">{{range .Workflows}}<option value="{{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}selected{{end}}>{{tr "set.copy_of" .Name}}</option>{{end}}</select></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.create_wf"}}</button></div>
+  </form>
+</dialog>
+{{end}}
+
+{{define "dlg-status"}}
+<dialog class="modal" id="dlg-status" aria-labelledby="dlg-status-h">
+  <form class="modal-form" method="dialog" data-set-create="status">
+    <h2 id="dlg-status-h">{{tr "set.dlg_status"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.st_label"}}</span><input name="label" required maxlength="40" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "set.st_cat"}}</span><select name="category" data-cats></select></label>
+    <label><span class="f-l">{{tr "set.st_color"}}</span><input type="color" name="color" value="#868e96"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.dlg_status_ok"}}</button></div>
+  </form>
+</dialog>
+{{end}}

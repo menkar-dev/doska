@@ -21,7 +21,7 @@
     <a href="/reports{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "reports"}}class="on"{{end}}>{{.Tr "nav.reports"}}</a>
     <a href="/roadmap{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "roadmap"}}class="on"{{end}}>{{.Tr "nav.roadmap"}}</a>
     <a href="/activity{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "activity"}}class="on"{{end}}>{{.Tr "nav.activity"}}</a>
-    {{if .IsAdmin}}<a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}} title="{{.Tr "nav.projects.hint"}}">{{.Tr "nav.projects"}}</a>{{end}}
+    {{if .IsAdmin}}<a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}} title="{{.Tr "nav.settings.hint"}}">{{.Tr "nav.settings"}}</a>{{end}}
     <a href="/inbox" {{if eq .Nav "inbox"}}class="on"{{end}} title="{{.Tr "nav.inbox.hint"}}">{{.Tr "nav.inbox"}}{{if .Unread}} <span class="badge" aria-label="{{.Tr "nav.unread" .Unread}}">{{.Unread}}</span>{{end}}</a>
   </nav>
   <button class="yt-btn cmd-open" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}">{{.Tr "cmd.open"}}</button>

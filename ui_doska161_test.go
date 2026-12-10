@@ -104,12 +104,15 @@ func TestBrowserBacklogPanelSettingDOSKA161(t *testing.T) {
 			u.Errorf("All projects: у всех выключено, панель осталась")
 		}
 
-		// Переключатель в /settings.
-		u.open("/settings")
+		// Переключатель на странице проекта: сохраняется кнопкой секции.
+		u.open("/settings/projects/pa")
 		box := `input[data-board-backlog="pa"]`
 		u.wait("настройка загружена", `document.querySelector('`+box+`') && !document.querySelector('`+box+`').checked`)
 		u.clickJS(box)
+		u.wait("секция помечена", `document.querySelector("#board [data-state]").classList.contains("dirty")`)
+		u.click("[data-board-save]")
 		u.waitToast("Board setting saved", false)
+		u.wait("состояние Saved", `/^Saved \d/.test(document.querySelector("#board [data-state]").textContent)`)
 		u.open("/?project=pa&sprint=&lanes=none")
 		u.wait("панель вернулась", `document.querySelector('`+panel+`') !== null`)
 	})
