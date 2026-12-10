@@ -20,11 +20,8 @@ var catalogAllow = map[string]bool{
 	"meta.subtasks_hint": true, "iss.prog": true, "brd.done_pct": true, "st.done_pct": true,
 	// Ошибки сервера: backlog здесь — значение параметра API или категория, а «бэклог» — понятие,
 	// а не имя статуса процесса.
-	// Имя страницы общего бэклога (владелец 10.12), не статуса процесса.
 	// Единственный источник названия места «общий бэклог» (токен {place:backlog}), не имя статуса процесса.
 	"place.backlog": true, "place.backlog.mid": true, "place.backlog.gen": true, "place.backlog.acc": true, "place.backlog.prep": true,
-	// То же слово — имя места «общий бэклог» (панель на доске, страница, планирование), не статуса.
-	"js.go.l": true, "js.help.plan_remove": true, "bulk.remove_sprint_hint": true, "bl.backlog": true, "bl.empty": true, "spr.remove_hint": true, "spr.backlog_of_hint": true, "spr.plan_hint": true, "spr.to_backlog": true, "spr.empty_planned": true, "spr.backlog": true, "brd.backlog": true, "brd.bl_jql_hint": true, "brd.bl_jql_ph": true, "brd.bl_jql_aria": true, "brd.bl_empty": true, "brd.bl_open": true, "pl.backlog": true, "pl.proj_filter_hint": true, "pl.bl_empty": true, "pl.rm_hint": true, "pl.rm": true, "pl.sprint_empty": true, "hint.backlog": true, "js.app.in_backlog": true, "js.app.sprint_in_use": true, "js.app.left_sprint": true, "js.app.bs_back": true, "js.app.in_backlog_suffix": true, "js.plan.left": true, "js.plan.n_back": true, "set.board_hint": true,
 	"err.plan.move_to_sprint": true, "err.wf.need_backlog": true, "err.sprint.hint_base": true,
 	"err.sprint.delete_confirm": true, "err.sprint.no_planned": true, "err.project.archive_confirm": true,
 	"err.jql.category": true, "err.sprint.nothing_to_do": true, "err.wf.status_category": true,

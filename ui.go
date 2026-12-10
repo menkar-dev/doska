@@ -199,7 +199,7 @@ func loadPages(st *Store) (map[string]*pages, error) {
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
 
 func loadPagesLang(st *Store, lang string) (*pages, error) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs(template.FuncMap{"backlogName": func(int64) string { return "" }}).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -658,22 +658,7 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
 	}
-	cache := map[int64]string{}
-	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(template.FuncMap{
-		// у каждого проекта на странице настроек свой процесс; каждый грузится раз
-		"backlogName": func(wf int64) string {
-			if v, ok := cache[wf]; ok {
-				return v
-			}
-			name := data.names()["backlog"]
-			if flow, err := a.store.Workflow(context.Background(), wf); err == nil {
-				if n := namesOfWorkflow(flow, data.language())["backlog"]; n != "" {
-					name = n
-				}
-			}
-			cache[wf] = name
-			return name
-		}})
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(storeFuncsCtx(data.reqCtx(), a.store))
 	var buf bytes.Buffer
 	if err := c.ExecuteTemplate(&buf, "layout", data); err != nil {
 		log.Printf("шаблон: %v", err)
