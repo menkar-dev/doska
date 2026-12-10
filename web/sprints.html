@@ -27,7 +27,7 @@
 {{with .Active}}
 <article class="sprint active" data-sprint="{{.Sprint.ID}}">
   <header>
-    <h2>{{.Sprint.Name}}{{if not $ro}} <button class="link small" data-sprint-rename="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" title="{{tr "spr.rename"}}" aria-label="{{tr "spr.rename_aria" .Sprint.Name}}">✎</button>{{end}} <span class="chip ok">{{tr "spr.running"}}</span> <span class="chip">{{date .Sprint.StartDate}} — {{date .Sprint.EndDate}}{{with .Sprint.DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{tr "spr.overdue" (neg $d)}}{{else}}{{tr "spr.left" $d}}{{end}}{{end}}</span></h2>
+    <h2>{{.Sprint.Name}}{{if not $ro}} <button class="link small" data-sprint-rename="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" title="{{tr "spr.rename"}}" aria-label="{{tr "spr.rename_aria" .Sprint.Name}}">✎</button>{{end}} <span class="chip ok">{{tr "spr.running"}}</span> {{if $ro}}<span class="chip">{{else}}<button type="button" class="chip chip-edit" data-sprint-edit-open="{{.Sprint.ID}}" title="{{tr "spr.edit_dates"}}" aria-label="{{tr "spr.edit_dates_aria" .Sprint.Name}}">{{end}}{{date .Sprint.StartDate}} — {{date .Sprint.EndDate}}{{with .Sprint.DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{tr "spr.overdue" (neg $d)}}{{else}}{{tr "spr.left" $d}}{{end}}{{end}}{{if $ro}}</span>{{else}} <span aria-hidden="true">✎</span></button>{{end}}</h2>
     {{if .Sprint.Goal}}<p class="goal">{{tr "spr.goal" .Sprint.Goal}}</p>{{end}}
     <div class="progress wide">
       <span class="bar"><i style="width:{{.Sprint.Percent}}%"></i></span>
@@ -64,7 +64,7 @@
 {{range .Planned}}{{$sp := .Sprint}}
 <article class="sprint" data-sprint="{{$sp.ID}}">
   <header>
-    <h2>{{$sp.Name}}{{if not $ro}} <button class="link small" data-sprint-rename="{{$sp.ID}}" data-name="{{$sp.Name}}" title="{{tr "spr.rename"}}" aria-label="{{tr "spr.rename_aria" $sp.Name}}">✎</button>{{end}} <span class="chip">{{tr "spr.planned"}}{{if $sp.StartDate}} · {{date $sp.StartDate}}{{end}}{{if $sp.EndDate}} — {{date $sp.EndDate}}{{end}}</span></h2>
+    <h2>{{$sp.Name}}{{if not $ro}} <button class="link small" data-sprint-rename="{{$sp.ID}}" data-name="{{$sp.Name}}" title="{{tr "spr.rename"}}" aria-label="{{tr "spr.rename_aria" $sp.Name}}">✎</button>{{end}} {{if $ro}}<span class="chip">{{else}}<button type="button" class="chip chip-edit" data-sprint-edit-open="{{$sp.ID}}" title="{{tr "spr.edit_dates"}}" aria-label="{{tr "spr.edit_dates_aria" $sp.Name}}">{{end}}{{tr "spr.planned"}}{{if $sp.StartDate}} · {{date $sp.StartDate}}{{end}}{{if $sp.EndDate}} — {{date $sp.EndDate}}{{end}}{{if $ro}}</span>{{else}} <span aria-hidden="true">✎</span></button>{{end}}</h2>
     {{if $sp.Goal}}<p class="goal">{{tr "spr.goal" $sp.Goal}}</p>{{end}}
     <div class="progress wide{{if $sp.Over}} over{{end}}" title="{{tr "spr.plan_vs_cap"}}">
       {{with $sp.Capacity}}<span class="bar"><i style="width:{{pct $sp.Points .}}%"></i></span>{{end}}

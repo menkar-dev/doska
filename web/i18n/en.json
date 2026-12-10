@@ -400,6 +400,8 @@
   "spr.plan": "Sprint planning →",
   "spr.plan_hint": "{sn:backlog} and sprint side by side (g n)",
   "spr.board": "Sprint board →",
+  "spr.edit_dates": "Edit sprint dates",
+  "spr.edit_dates_aria": "Edit dates of sprint %s",
   "spr.rename": "Rename sprint",
   "spr.rename_aria": "Rename sprint %s",
   "spr.running": "running",
