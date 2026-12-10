@@ -10,7 +10,7 @@ import (
 // места назначения): имя берётся из процесса токеном {sn:роль}. Запасные подписи — cat.*, role.*,
 // подписи JSON API — api.*; DoR/DoD — не статусы.
 var literalStatusName = regexp.MustCompile(`(?:^|[^\p{L}])(Done|Won't Do|Code Review|Testing|Waiting for [Oo]wner|Waiting for [Dd]evice|Готово|Отменено|Ревью|Тестирование|К выполнению)(?:[^\p{L}]|$)|(?i:(?:^|[^\p{L}])(backlog|to do|in progress|бэклог[а-я]*|в работе)(?:[^\p{L}]|$))`)
-var snTokenInText = regexp.MustCompile(`\{sn:[a-z]+\}`)
+var snTokenInText = regexp.MustCompile(`\{(?:sn|place):[a-z:]+\}`)
 
 // catalogAllow — ключи, где слово названо не как имя статуса: категория как слово движка,
 // синтаксис команды, отмена действия, подсказка про «ждёт владельца».
@@ -20,8 +20,8 @@ var catalogAllow = map[string]bool{
 	"meta.subtasks_hint": true, "iss.prog": true, "brd.done_pct": true, "st.done_pct": true,
 	// Ошибки сервера: backlog здесь — значение параметра API или категория, а «бэклог» — понятие,
 	// а не имя статуса процесса.
-	// Имя страницы общего бэклога (владелец 10.12), не статуса процесса.
-	"nav.backlog": true, "title.backlog": true,
+	// Единственный источник названия места «общий бэклог» (токен {place:backlog}), не имя статуса процесса.
+	"place.backlog": true, "place.backlog.mid": true, "place.backlog.gen": true, "place.backlog.acc": true, "place.backlog.prep": true,
 	"err.plan.move_to_sprint": true, "err.wf.need_backlog": true, "err.sprint.hint_base": true,
 	"err.sprint.delete_confirm": true, "err.sprint.no_planned": true, "err.project.archive_confirm": true,
 	"err.jql.category": true, "err.sprint.nothing_to_do": true, "err.wf.status_category": true,
@@ -77,10 +77,10 @@ func TestStatusNamesResolver(t *testing.T) {
 	}
 	// «%» в имени не ломает формат: имя раскрывается до Sprintf, пользовательский аргумент не раскрывается.
 	pct := snMap{"backlog": "100% Done"}
-	if got := trWith(langEN, "pl.rm_hint", pct, "{sn:backlog}"); got != "Remove {sn:backlog} from the sprint: back to 100% Done (Delete)" {
+	if got := trWith(langEN, "pl.drop", pct, "{sn:backlog}"); got != "Drop here to add to {sn:backlog} · 100% Done → {sn:queue}" {
 		t.Errorf("trWith = %q", got)
 	}
-	if got := jsMessages(langEN, []string{"/static/plan.js"}, pct); !strings.Contains(got, "100%% Done") {
+	if got := jsMessages(langEN, []string{"/static/command.js"}, snMap{"active": "100% Done"}); !strings.Contains(got, "100%% Done") {
 		t.Errorf("jsMessages не удвоил %%: %s", got)
 	}
 	// Без процесса — запасные имена на языке запроса.
@@ -134,5 +134,35 @@ func TestUserTextKeepsStatusTokens(t *testing.T) {
 		if _, body := i18nGet(t, srv, "", path, "en"); !strings.Contains(body, "Title {sn:backlog}") {
 			t.Errorf("%s: заголовок изменён", path)
 		}
+	}
+}
+
+// {place:…} берёт название места из ключей place.*: форма, затем mid, затем основное имя; правка ключа меняет все строки.
+func TestPlaceTokenExpandsFromCatalog(t *testing.T) {
+	old := map[string]string{}
+	for k, v := range catalogs["ru"] {
+		if strings.HasPrefix(k, "place.") {
+			old[k] = v
+		}
+	}
+	defer func() {
+		for k, v := range old {
+			catalogs["ru"][k] = v
+		}
+	}()
+	n := fallbackNames(langRU)
+	if got := n.Expand("В {place:backlog:prep} пусто; из {place:backlog:gen}; {place:backlog:acc}; {place:backlog:zzz}; {place:backlog}"); got != "В бэклоге пусто; из бэклога; бэклог; бэклог; Бэклог" {
+		t.Errorf("ru: %q", got)
+	}
+	if got := fallbackNames(langEN).Expand("to {place:backlog:acc}, {place:backlog}"); got != "to Backlog, Backlog" {
+		t.Errorf("en: %q", got)
+	}
+	catalogs["ru"]["place.backlog.gen"] = "пула"
+	catalogs["ru"]["place.backlog"] = "Пул"
+	if got := fallbackNames(langRU).Expand("{place:backlog:gen} {place:backlog}"); got != "пула Пул" {
+		t.Errorf("после правки ключа: %q", got)
+	}
+	if got := tr(langRU, "nav.backlog"); got != "Пул" {
+		t.Errorf("меню не повторило ключ: %q", got)
 	}
 }

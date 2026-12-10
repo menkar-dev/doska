@@ -1038,6 +1038,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	if f.Backlog {
 		f.Category = []string{"backlog"}
+		// Общий бэклог — то, что не взято в открытый спринт; вернувшиеся из закрытого видны.
+		where = append(where, "(t.sprint IS NULL OR sp.state = 'closed')")
 		if f.Sort == "" {
 			f.Sort = "rank"
 		}
@@ -2710,6 +2712,11 @@ func (s *Store) Summary(ctx context.Context, archivedProjects bool) (*Summary, e
 	if err != nil {
 		return nil, err
 	}
+	return summarize(tasks, archivedProjects), nil
+}
+
+// summarize — итоги по заданному списку: так шапка бэклога считает ровно то, что показывает список.
+func summarize(tasks []*Task, archivedProjects bool) *Summary {
 	sum := &Summary{PointsByStatus: map[string]int{}, PointsByProject: map[string]int{}, ByStatus: []StatusPoints{},
 		ArchivedProjects: archivedProjects}
 	idx := map[string]int{}
@@ -2747,5 +2754,5 @@ func (s *Store) Summary(ctx context.Context, archivedProjects bool) (*Summary, e
 	sort.SliceStable(sum.ByStatus, func(i, j int) bool {
 		return catPos[sum.ByStatus[i].Category] < catPos[sum.ByStatus[j].Category]
 	})
-	return sum, nil
+	return sum
 }
