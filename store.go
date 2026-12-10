@@ -1038,6 +1038,8 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	if f.Backlog {
 		f.Category = []string{"backlog"}
+		// Общий бэклог — то, что не взято в открытый спринт; вернувшиеся из закрытого видны.
+		where = append(where, "(t.sprint IS NULL OR sp.state = 'closed')")
 		if f.Sort == "" {
 			f.Sort = "rank"
 		}

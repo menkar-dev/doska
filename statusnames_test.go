@@ -22,6 +22,8 @@ var catalogAllow = map[string]bool{
 	// а не имя статуса процесса.
 	// Имя страницы общего бэклога (владелец 10.12), не статуса процесса.
 	"nav.backlog": true, "title.backlog": true,
+	// То же слово — имя места «общий бэклог» (панель на доске, страница, планирование), не статуса.
+	"js.go.l": true, "js.help.plan_remove": true, "bulk.remove_sprint_hint": true, "bl.backlog": true, "bl.empty": true, "spr.remove_hint": true, "spr.backlog_of_hint": true, "spr.plan_hint": true, "spr.to_backlog": true, "spr.empty_planned": true, "spr.backlog": true, "brd.backlog": true, "brd.bl_jql_hint": true, "brd.bl_jql_ph": true, "brd.bl_jql_aria": true, "brd.bl_empty": true, "brd.bl_open": true, "pl.backlog": true, "pl.proj_filter_hint": true, "pl.bl_empty": true, "pl.rm_hint": true, "pl.rm": true, "pl.sprint_empty": true, "hint.backlog": true, "js.app.in_backlog": true, "js.app.sprint_in_use": true, "js.app.left_sprint": true, "js.app.bs_back": true, "js.app.in_backlog_suffix": true, "js.plan.left": true, "js.plan.n_back": true, "set.board_hint": true,
 	"err.plan.move_to_sprint": true, "err.wf.need_backlog": true, "err.sprint.hint_base": true,
 	"err.sprint.delete_confirm": true, "err.sprint.no_planned": true, "err.project.archive_confirm": true,
 	"err.jql.category": true, "err.sprint.nothing_to_do": true, "err.wf.status_category": true,
@@ -77,10 +79,10 @@ func TestStatusNamesResolver(t *testing.T) {
 	}
 	// «%» в имени не ломает формат: имя раскрывается до Sprintf, пользовательский аргумент не раскрывается.
 	pct := snMap{"backlog": "100% Done"}
-	if got := trWith(langEN, "pl.rm_hint", pct, "{sn:backlog}"); got != "Remove {sn:backlog} from the sprint: back to 100% Done (Delete)" {
+	if got := trWith(langEN, "pl.drop", pct, "{sn:backlog}"); got != "Drop here to add to {sn:backlog} · 100% Done → {sn:queue}" {
 		t.Errorf("trWith = %q", got)
 	}
-	if got := jsMessages(langEN, []string{"/static/plan.js"}, pct); !strings.Contains(got, "100%% Done") {
+	if got := jsMessages(langEN, []string{"/static/command.js"}, snMap{"active": "100% Done"}); !strings.Contains(got, "100%% Done") {
 		t.Errorf("jsMessages не удвоил %%: %s", got)
 	}
 	// Без процесса — запасные имена на языке запроса.

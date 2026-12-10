@@ -57,16 +57,18 @@ func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 		if u.count(cardSel(free.ID)) != 0 || u.count(cardSel(single.ID)) != 1 {
 			u.Errorf("фильтр Blocked на доске: свободная %d, заблокированная %d", u.count(cardSel(free.ID)), u.count(cardSel(single.ID)))
 		}
-		// Бэклог: блокеры b1/b2 лежат там же, и у них маркера нет.
+		// Бэклог — без задач открытого спринта: заблокированные из спринта в него не попадают;
+		// вне спринта задача с блокером видна с маркером, а сами блокеры (без маркера) отфильтрованы.
+		u.task("mk", "Loose held", map[string]any{"blocked_by": []int64{b1.ID}})
 		u.open("/backlog?project=mk&blocked=1&sprint=")
 		u.wait("бэклог", `document.querySelector(".backlog") !== null`)
-		if n := u.count(".backlog .row"); n != 2 || u.count(".backlog .row .blockers a.blk") != 2 {
+		if n := u.count(".backlog .row"); n != 1 || u.count(".backlog .row .blockers a.blk") != 1 {
 			u.Errorf("бэклог с фильтром Blocked: строк %d", n)
 		}
 		// Поиск и JQL is: blocked.
 		u.open("/search?jql=" + "is%3A+blocked")
 		u.wait("результаты поиска", `document.querySelector(".search-results") !== null`)
-		if n := u.count(".search-results tr.yt-row .blockers a.blk"); n != 2 {
+		if n := u.count(".search-results tr.yt-row .blockers a.blk"); n != 3 { // held, single и loose
 			u.Errorf("поиск is: blocked: маркеров %d", n)
 		}
 		// Планирование.
