@@ -403,6 +403,8 @@
   "spr.plan": "Планирование спринта →",
   "spr.plan_hint": "«{sn:backlog}» и спринт рядом (g n)",
   "spr.board": "Доска спринта →",
+  "spr.edit_dates": "Изменить даты спринта",
+  "spr.edit_dates_aria": "Изменить даты спринта %s",
   "spr.rename": "Переименовать спринт",
   "spr.rename_aria": "Переименовать спринт %s",
   "spr.running": "идёт",
