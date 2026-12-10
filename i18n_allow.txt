@@ -20,8 +20,8 @@ js | issue.js | Markdown · | название формата разметки
 go | attachments.go | corrupted hash of attachment #%d | внутренняя ошибка целостности, пользователю уходит как 500
 go | backup.go | not a snapshot | сообщения оператору о копиях, не интерфейс
 go | backup.go | , файлов вложений %d | сообщения оператору о копиях, не интерфейс
-go | backup.go | a snapshot with this timestamp already exists — at most one per second | сообщения оператору о копиях, не интерфейс
-go | backup.go | attachments of the snapshot: | сообщения оператору о копиях, не интерфейс
+go | backup.go | a snapshot with this timestamp already exists — at most one per second | видна в подвале как сырой текст ошибки копии (foot.backup_fail) — статус копии не локализуется, отдельная карточка
+go | backup.go | attachments of the snapshot: | видна в подвале как сырой текст ошибки копии (foot.backup_fail) — статус копии не локализуется, отдельная карточка
 go | command.go | The running sprint | английский текст подсказки служит ключом hint.* (hintKeys); перевод — в ответе
 go | command.go | The nearest planned sprint | английский текст подсказки служит ключом hint.* (hintKeys); перевод — в ответе
 go | command.go | Take out of the sprint | английский текст подсказки служит ключом hint.* (hintKeys); перевод — в ответе
