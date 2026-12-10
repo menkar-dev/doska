@@ -1990,5 +1990,13 @@
   "rep.h_velocity": "Velocity",
   "rep.h_flow": "Cumulative flow",
   "bulk.pick_aria": "Выбрать %s",
-  "err.rules.new_issue": "новая задача"
+  "err.rules.new_issue": "новая задача",
+  "grp.label": "Группировка",
+  "grp.none": "Нет",
+  "grp.status": "Статус",
+  "grp.count": "Групп: %d",
+  "grp.expand_all": "Развернуть все",
+  "grp.collapse_all": "Свернуть все",
+  "grp.toggle": "Свернуть или развернуть группу %s",
+  "grp.no_epic": "Без эпика"
 }

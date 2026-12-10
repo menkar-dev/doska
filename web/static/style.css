@@ -1397,3 +1397,26 @@ ul.link-combo li:hover { background: var(--hl); }
 /* Без права писать (viewer): кнопки создания и командное окно не нужны; сервер всё равно ответит 403. */
 body.ro [data-new], body.ro .cmd-open { display: none; }
 a.who { align-self: center; font-size: 12px; color: inherit; opacity: .8; margin-right: 6px; }
+
+/* группировка списков */
+.grp-tools { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; margin: 0 0 var(--s3); }
+.grp-all { margin-left: auto; color: var(--muted); }
+.grp { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); margin-bottom: var(--s3); overflow: hidden; }
+.grp-h { display: flex; align-items: center; gap: var(--s3); padding: 6px 12px; cursor: pointer; user-select: none; border-bottom: 1px solid var(--line); }
+.grp.collapsed > .grp-h, tbody.grp.collapsed .grp-h { border-bottom: 0; }
+.grp-toggle { background: none; border: 0; padding: 0; min-height: 0; width: 18px; color: var(--muted); cursor: pointer; box-shadow: none; }
+.grp-toggle .caret { display: inline-block; transition: transform .12s; }
+.grp.collapsed .grp-toggle .caret { transform: rotate(-90deg); }
+.grp-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.grp-dot { width: 4px; align-self: stretch; border-radius: 2px; background: var(--c, var(--line)); }
+.grp-name { font-weight: 600; }
+.grp-name.grp-none { color: var(--muted); font-weight: 500; font-style: italic; }
+.grp-meta { margin-left: auto; display: flex; align-items: center; gap: var(--s4); color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
+.grp-bar { width: 120px; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; display: inline-block; }
+.grp-bar i { display: block; height: 100%; background: var(--c-done); }
+.grp > ol.backlog { border: 0; border-radius: 0; margin: 0; }
+.grp > ul { list-style: none; margin: 0; padding: 0; }
+.grp.collapsed > .grp-body { display: none; }
+tbody.grp { background: var(--panel); }
+tbody.grp .grp-row > td { padding: 0; border-bottom: 1px solid var(--line); }
+tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
