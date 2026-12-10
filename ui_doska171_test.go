@@ -60,6 +60,51 @@ func TestBrowserSettingsProjectPickerDOSKA171(t *testing.T) {
 	})
 }
 
+// Архивный проект: страница работает (нет кнопок сохранения), Unarchive и выбор проекта живы.
+func TestBrowserSettingsArchivedDOSKA171(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("arc", "Arc")
+		u.project("live", "Live")
+		u.api("POST", "/api/projects/arc/archive", map[string]any{"confirm": true}, nil)
+		u.login()
+		u.open("/settings/projects/arc")
+		u.wait("списки", `document.querySelectorAll("#checklists [data-cl]").length === 2`)
+		if u.count("[data-save]") != 0 {
+			t.Fatal("у архивного проекта есть кнопки сохранения")
+		}
+		u.click("[data-act=unarchive]")
+		u.waitToast("Project restored", false)
+		u.wait("перечитано", `!document.querySelector("[data-act=unarchive]") && !!document.querySelector("[data-act=archive]")`)
+		u.nav(func() { u.setValue("select[data-project-pick]", "live") })
+		u.wait("выбор проекта работает", `location.pathname === "/settings/projects/live"`)
+	})
+}
+
+// Ошибка сохранения секции — «Save failed»; несохранённое при уходе со страницы спрашивает; ?cl= ведёт на проект.
+func TestBrowserSettingsFailAndGuardDOSKA171(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("flr", "Flr")
+		u.login()
+		u.open("/settings?cl=flr")
+		u.wait("страница проекта", `location.pathname === "/settings/projects/flr"`)
+		u.fill("#g-name", "")
+		u.click("#general [data-save]")
+		u.wait("ошибка", `document.querySelector("#general [data-state]").textContent.trim() === "Save failed"`)
+		if u.jsBool(`document.querySelector("#general [data-save]").disabled`) {
+			t.Fatal("после ошибки нельзя повторить")
+		}
+		u.fill("#g-name", "Flr ok")
+		u.click("#general [data-save]")
+		u.wait("сохранено", `/^Saved \d/.test(document.querySelector("#general [data-state]").textContent.trim())`)
+		u.fill("#g-name", "Flr again")
+		u.wait("несохранённое", `document.querySelector("#general [data-state]").classList.contains("dirty")`)
+		u.open("/settings/workspace")
+		if !strings.Contains(strings.Join(u.p.dialogs, "|"), "beforeunload") {
+			t.Fatalf("уход с несохранённой секции без предупреждения: %v", u.p.dialogs)
+		}
+	})
+}
+
 // General: состояние No changes → Unsaved → Saved, без перезагрузки; Ctrl+S сохраняет секцию.
 func TestBrowserSettingsGeneralDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
