@@ -32,6 +32,9 @@ func TestBrowserSprintPencilOpensEditDOSKA178(t *testing.T) {
 			u.wait(sp.Name+": форма раскрыта", `document.querySelector('`+art+` details.rel-edit').open`)
 			u.wait(sp.Name+": фокус в имени", `document.activeElement === document.querySelector('`+art+` details.rel-edit input[name="name"]')`)
 		}
+		if !u.jsBool(`!!document.querySelector('article[data-sprint="` + id(plan.ID) + `"] header > form[data-sprint-start] input[name="goal"]')`) {
+			u.Errorf("цель и «Начать спринт» не в шапке запланированного спринта")
+		}
 		planBtn := `button[data-sprint-edit-open="` + id(plan.ID) + `"]`
 		if u.jsStr(`document.querySelector('`+planBtn+`').getAttribute("aria-expanded")`) != "true" {
 			u.Errorf("aria-expanded у открытой формы не true")
@@ -40,6 +43,9 @@ func TestBrowserSprintPencilOpensEditDOSKA178(t *testing.T) {
 			u.Errorf("форма правки не под заголовком спринта")
 		}
 		art := `article[data-sprint="` + id(plan.ID) + `"]`
+		if u.jsBool(`getComputedStyle(document.querySelector('`+art+` header > form[data-sprint-start]')).display !== "none"`) {
+			u.Errorf("в режиме правки форма старта не скрыта")
+		}
 		if u.jsBool(`getComputedStyle(document.querySelector('`+art+` header > h2')).display !== "none"`) {
 			u.Errorf("в режиме правки заголовок-просмотр не скрыт")
 		}
