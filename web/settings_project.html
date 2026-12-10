@@ -1,0 +1,126 @@
+{{define "main"}}
+<div class="settings ps-page" data-settings="project" data-project="{{.Project.Key}}" data-total="{{.Project.Total}}" data-workflow="{{.Project.WorkflowID}}">
+<div class="ps-bar">
+  {{template "set-tabs" "project"}}
+  <div class="ps-pick">
+    <label for="ps-project">{{tr "set.project"}}</label>
+    <span class="ps-dot" style="--c:{{or .Project.Color "#868e96"}}" aria-hidden="true"></span>
+    <select id="ps-project" data-project-pick>
+      {{range .AllProjects}}<option value="{{.Key}}" {{if eq .Key $.Project.Key}}selected{{end}}>{{.Name}} ({{.Key}}){{if .Archived}} · {{tr "set.archive_pill"}}{{end}}</option>{{end}}
+    </select>
+    <button type="button" data-new="project">{{tr "set.new_project"}}</button>
+  </div>
+  <span class="grow"></span>
+  <a href="/?project={{.Project.Key}}{{if .Project.Archived}}&archived_projects=1{{end}}">{{tr "set.open_board"}}</a>
+</div>
+
+<div class="ps-grid">
+<nav class="ps-side" aria-label="{{tr "set.sections"}}">
+  <h4>{{tr "set.this_project"}}</h4>
+  <a href="#general" class="on">{{tr "set.general"}}</a>
+  <a href="#workflow">{{tr "set.workflow"}}</a>
+  <a href="#board">{{tr "set.board_title"}}</a>
+  <a href="#checklists">{{tr "cl.set_title"}}</a>
+  <a href="#links">{{tr "set.links_title"}}</a>
+  <h4>{{tr "set.tab_workspace"}}</h4>
+  <a href="/settings/workspace">{{tr "set.ws_link"}}</a>
+  <a href="/settings/users">{{tr "set.users_link"}}</a>
+</nav>
+<div class="ps-main">
+
+{{with .Project}}{{if .Archived}}<p class="banner yt-banner" role="status">{{tr "set.archived_note"}}</p>{{end}}{{end}}
+
+<section class="ps-sec" id="general" data-sec="general" aria-labelledby="h-general">
+  <header><h2 id="h-general">{{tr "set.general"}}</h2><p>{{tr "set.general_hint"}}</p></header>
+  <div class="body">
+    <div class="ps-form">
+      <label for="g-name">{{tr "set.name"}}</label>
+      <input id="g-name" name="name" data-track value="{{.Project.Name}}" maxlength="80" {{if .Project.Archived}}disabled{{end}}>
+      <label>{{tr "set.key"}}</label>
+      <div class="row"><code>{{.Project.Key}}</code><span class="muted small">{{tr "set.key_fixed"}}</span></div>
+      <label for="g-prefix">{{tr "set.prefix"}}</label>
+      <div><input id="g-prefix" name="prefix" data-track value="{{.Project.Prefix}}" size="8" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" class="ps-short" {{if .Project.Archived}}disabled{{end}}></div>
+      <p class="help">{{tr "set.prefix_change_hint"}}</p>
+      <label for="g-color">{{tr "set.color"}}</label>
+      <div class="row"><input id="g-color" type="color" name="color" data-track value="{{or .Project.Color "#868e96"}}" {{if .Project.Archived}}disabled{{end}}></div>
+    </div>
+    {{if .Project.Archived}}
+    <div class="ps-zone neutral"><div><b>{{tr "set.restore_title"}}</b><span>{{tr "set.restore_hint"}}</span></div><button type="button" data-act="unarchive">{{tr "set.unarchive"}}</button></div>
+    {{else}}
+    <div class="ps-zone neutral"><div><b>{{tr "set.archive_title"}}</b><span>{{tr "set.archive_hint"}}</span></div><button type="button" data-act="archive">{{tr "set.archive"}}</button></div>
+    {{end}}
+    <div class="ps-zone"><div><b>{{tr "set.delete_title"}}</b><span>{{tr "set.delete_hint" .Project.Total}}</span></div><button type="button" class="danger" data-act="delete-project">{{tr "set.delete_dots"}}</button></div>
+  </div>
+  {{if not .Project.Archived}}{{template "set-save" "general"}}{{end}}
+</section>
+
+<section class="ps-sec" id="workflow" data-sec="workflow" aria-labelledby="h-workflow">
+  <header><h2 id="h-workflow">{{tr "set.workflow"}}</h2><p>{{tr "set.workflow_hint"}}</p></header>
+  <div class="body">
+  {{with .Current}}
+    <div class="ps-wfline">
+      <label for="w-cur"><b>{{tr "set.workflow"}}</b></label>
+      <select id="w-cur" disabled><option>{{.Name}}</option></select>
+      <span class="muted small">{{tr "set.used_by" (len .Projects)}} · {{tr "set.n_statuses" (len .Statuses)}}</span>
+      <a class="small" href="/settings/workspace?wf={{.ID}}#workflows">{{tr "set.edit_workflows"}}</a>
+    </div>
+    <div class="ps-flow" role="list" aria-label="{{tr "set.statuses_in_order"}}">
+      {{range $i, $s := .Statuses}}{{if $i}}<span class="ps-arrow" aria-hidden="true">→</span>{{end}}<span role="listitem" class="ps-st{{if $s.Queue}} q{{end}}" style="--c:{{$s.Color}}">{{$s.Label}}</span>{{end}}
+    </div>
+    <p class="muted small ps-flat">{{tr "set.flow_hint"}}</p>
+  {{end}}
+  {{if not .Project.Archived}}
+    <details class="ps-change" data-wf-change>
+      <summary>{{tr "set.change_wf"}}</summary>
+      <div class="ps-wfline"><label for="w-new">{{tr "set.move_to"}}</label>
+        <select id="w-new" data-wf-new>{{range .Workflows}}<option value="{{.ID}}" {{if eq .ID $.Project.WorkflowID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+      <div data-plan class="plan" aria-live="polite"></div>
+      <p class="muted small ps-flat">{{tr "set.change_note"}}</p>
+    </details>
+  {{end}}
+  </div>
+</section>
+
+<section class="ps-sec" id="board" data-sec="board" data-board-settings aria-labelledby="h-board">
+  <header><h2 id="h-board">{{tr "set.board_title"}}</h2><p>{{tr "set.board_sub"}}</p></header>
+  <div class="body">
+    <div class="ps-opt">
+      <label class="sw board-opt"><input type="checkbox" data-track data-board-backlog="{{.Project.Key}}" {{if .ShowBacklog}}checked{{end}} {{if .Project.Archived}}disabled{{end}}> {{tr "set.board_backlog"}}</label>
+      <div class="t"><span>{{tr "set.board_hint"}}</span></div>
+    </div>
+    {{with .Current}}
+    <div class="ps-opt ps-block">
+      <div class="ps-wfline spread"><b>{{tr "set.wip_title"}}</b><a class="small" href="/settings/workspace?wf={{.ID}}#workflows">{{tr "set.wip_change"}}</a></div>
+      <span class="muted small">{{tr "set.wip_hint" .Name}}</span>
+      <table class="set-table ps-wip"><thead><tr><th>{{tr "set.st_status"}}</th><th class="r">{{tr "set.wip_limit"}}</th></tr></thead><tbody>
+        {{range .Statuses}}<tr data-wip-status="{{.Key}}"><td><span class="ps-st{{if .Queue}} q{{end}}" style="--c:{{.Color}}">{{.Label}}</span></td><td class="r">{{if .WIP}}<b>{{.WIP}}</b>{{else}}<span class="muted">{{tr "set.no_limit"}}</span>{{end}}</td></tr>{{end}}
+      </tbody></table>
+    </div>
+    {{end}}
+  </div>
+  {{if not .Project.Archived}}{{template "set-save" "board"}}{{end}}
+</section>
+
+<section class="ps-sec" id="checklists" data-sec="checklists" data-checklists aria-labelledby="h-cl">
+  <header><h2 id="h-cl">{{tr "cl.set_title"}}</h2><p>{{tr "set.cl_sub"}}</p></header>
+  <div class="body">
+    <div data-cl-editors></div>
+    <p class="muted small ps-flat">{{tr "cl.set_hint"}}</p>
+  </div>
+  {{if not .Project.Archived}}{{template "set-save" "checklists"}}{{end}}
+</section>
+
+<section class="ps-sec" id="links" aria-labelledby="h-links">
+  <header><h2 id="h-links">{{tr "set.links_title"}}</h2><p>{{tr "set.links_hint"}}</p></header>
+  <div class="body"><div class="ps-links">
+    <a class="ps-lk" href="/settings/workspace#labels"><b>{{tr "set.labels"}}</b><span>{{tr "set.labels_desc" .LabelCount}}</span><em>{{tr "set.manage_labels"}}</em></a>
+    <a class="ps-lk" href="/releases?project={{.Project.Key}}"><b>{{tr "nav.releases"}}</b><span>{{tr "set.versions_desc"}}</span><em>{{tr "set.open_releases"}}</em></a>
+  </div></div>
+</section>
+
+</div>
+</div>
+</div>
+{{end}}
+
+{{define "dialogs"}}{{template "dlg-project" .}}{{end}}

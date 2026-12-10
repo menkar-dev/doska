@@ -125,7 +125,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, users, account, releases, sprints, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
+	board, backlog, task, settings, settingsWS, users, account, releases, sprints, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
 // taskURL — адрес задачи для шаблонов: *Task, Ref или номер с необязательным ключом.
@@ -203,12 +203,16 @@ func loadPagesLang(st *Store, lang string) (*pages, error) {
 	if err != nil {
 		return nil, err
 	}
-	one := func(name string) (*template.Template, error) {
+	one := func(name string, extra ...string) (*template.Template, error) {
 		c, err := base.Clone()
 		if err != nil {
 			return nil, err
 		}
-		return c.ParseFS(webFS, "web/"+name)
+		files := []string{}
+		for _, f := range append(extra, name) {
+			files = append(files, "web/"+f)
+		}
+		return c.ParseFS(webFS, files...)
 	}
 	var p pages
 	if p.board, err = one("board.html"); err != nil {
@@ -220,7 +224,10 @@ func loadPagesLang(st *Store, lang string) (*pages, error) {
 	if p.task, err = one("task.html"); err != nil {
 		return nil, err
 	}
-	if p.settings, err = one("settings.html"); err != nil {
+	if p.settings, err = one("settings_project.html", "settings_common.html"); err != nil {
+		return nil, err
+	}
+	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
 	if p.users, err = one("users.html"); err != nil {
@@ -275,6 +282,8 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /browse/{key}", a.pageBrowse)
 	mux.HandleFunc("GET /t/{key}", a.pageLegacyTask)
 	mux.HandleFunc("GET /settings", a.pageSettings)
+	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)
+	mux.HandleFunc("GET /settings/workspace", a.pageSettingsWorkspace)
 	mux.HandleFunc("GET /settings/users", a.pageUsers)
 	mux.HandleFunc("GET /account", a.pageAccount)
 	mux.HandleFunc("GET /releases", a.pageReleases)
@@ -1240,7 +1249,61 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	a.render(w, a.pg(r).sprints, data)
 }
 
+// settingsProjectCookie помнит проект, на котором администратор был в настройках в последний раз.
+const settingsProjectCookie = "tb_settings_project"
+
+// pageSettings — старый адрес: переводит на страницу проекта (последнего, иначе первого неархивного).
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if err := requireAdmin(ctx); err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	if wf := r.URL.Query().Get("wf"); wf != "" {
+		http.Redirect(w, r, "/settings/workspace?wf="+url.QueryEscape(wf), http.StatusFound)
+		return
+	}
+	projects, err := a.store.Projects(ctx, true)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	pick := ""
+	if want := r.URL.Query().Get("cl"); want != "" {
+		for _, p := range projects {
+			if p.Key == want {
+				pick = want
+			}
+		}
+	}
+	if pick != "" {
+		http.Redirect(w, r, "/settings/projects/"+url.PathEscape(pick), http.StatusFound)
+		return
+	}
+	if ck, err := r.Cookie(settingsProjectCookie); err == nil {
+		for _, p := range projects {
+			if p.Key == ck.Value {
+				pick = p.Key
+			}
+		}
+	}
+	for _, p := range projects {
+		if pick == "" && !p.Archived {
+			pick = p.Key
+		}
+	}
+	if pick == "" && len(projects) > 0 {
+		pick = projects[0].Key
+	}
+	if pick == "" {
+		http.Redirect(w, r, "/settings/workspace", http.StatusFound)
+		return
+	}
+	http.Redirect(w, r, "/settings/projects/"+url.PathEscape(pick), http.StatusFound)
+}
+
+// pageSettingsProject — всё про один проект: общее, процесс, доска, DoR/DoD, ссылки.
+func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if err := requireAdmin(ctx); err != nil {
 		uiErr(w, r, err)
@@ -1248,6 +1311,54 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	projects, err := a.store.Projects(ctx, true)
 	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	var proj *Project
+	for _, p := range projects {
+		if p.Key == r.PathValue("key") {
+			proj = p
+		}
+	}
+	if proj == nil {
+		uiErr(w, r, notFound("err.nf.project", r.PathValue("key")))
+		return
+	}
+	wfs, err := a.store.Workflows(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	var cur *Workflow
+	for _, wf := range wfs {
+		if wf.ID == proj.WorkflowID {
+			cur = wf
+		}
+	}
+	board, err := a.store.BoardSettings(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	labels, _ := a.store.Labels(ctx)
+	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
+	c := a.common(r, "settings", "title.settings")
+	c.Scripts = []string{"/static/settings.js"}
+	a.render(w, a.pg(r).settings, struct {
+		common
+		AllProjects []*Project
+		Project     *Project
+		Workflows   []*Workflow
+		Current     *Workflow
+		ShowBacklog bool
+		LabelCount  int
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, len(labels)})
+}
+
+// pageSettingsWorkspace — то, что общее для всех проектов: процессы, метки, журнал настроек.
+func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if err := requireAdmin(ctx); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -1268,21 +1379,14 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	if cur == nil && len(wfs) > 0 {
 		cur = wfs[0]
 	}
-	counts := map[string]int{}
-	if cur != nil {
-		counts, _ = statusCounts(a.store.db, cur.ID, false)
-	}
-	c := a.common(r, "settings", "title.projects")
+	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js"}
-	a.render(w, a.pg(r).settings, struct {
+	a.render(w, a.pg(r).settingsWS, struct {
 		common
-		AllProjects []*Project
-		Workflows   []*Workflow
-		Current     *Workflow
-		Counts      map[string]int
-		Categories  any
-		Audit       []AuditEntry
-	}{c, projects, wfs, cur, counts, categories, audit})
+		Workflows []*Workflow
+		Current   *Workflow
+		Audit     []AuditEntry
+	}{c, wfs, cur, audit})
 }
 
 // pageUsers — пользователи и участники проектов (только администратор).
