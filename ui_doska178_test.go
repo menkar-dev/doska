@@ -6,13 +6,15 @@ import "testing"
 
 // renameSprint — переименование через общий карандаш: форма «Изменить» своего спринта.
 func (u *U) renameSprint(sid int64, name string) {
-	u.click(`button[data-sprint-edit-open="` + id(sid) + `"]`)
+	if !u.jsBool(`document.querySelector('article[data-sprint="` + id(sid) + `"] details.rel-edit').open`) {
+		u.click(`button[data-sprint-edit-open="` + id(sid) + `"]`)
+	}
 	u.fill(`form[data-sprint-edit="`+id(sid)+`"] input[name="name"]`, name)
 	u.click(`form[data-sprint-edit="` + id(sid) + `"] button:not(.danger)`)
 	u.waitToast("Sprint saved", false)
 }
 
-// Один карандаш у имени спринта: раскрывает «Изменить» своего спринта, фокус в имени.
+// Правка спринта на месте: карандаш превращает заголовок в форму (фокус в имени); «Отмена», Esc и сохранение возвращают просмотр.
 func TestBrowserSprintPencilOpensEditDOSKA178(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -30,9 +32,27 @@ func TestBrowserSprintPencilOpensEditDOSKA178(t *testing.T) {
 			u.wait(sp.Name+": форма раскрыта", `document.querySelector('`+art+` details.rel-edit').open`)
 			u.wait(sp.Name+": фокус в имени", `document.activeElement === document.querySelector('`+art+` details.rel-edit input[name="name"]')`)
 		}
+		planBtn := `button[data-sprint-edit-open="` + id(plan.ID) + `"]`
+		if u.jsStr(`document.querySelector('`+planBtn+`').getAttribute("aria-expanded")`) != "true" {
+			u.Errorf("aria-expanded у открытой формы не true")
+		}
+		if !u.jsBool(`(() => { const h = document.querySelector('article[data-sprint="` + id(plan.ID) + `"] header'); return !!h.querySelector("details.rel-edit[open] form[data-sprint-edit]") })()`) {
+			u.Errorf("форма правки не под заголовком спринта")
+		}
+		art := `article[data-sprint="` + id(plan.ID) + `"]`
+		if u.jsBool(`getComputedStyle(document.querySelector('`+art+` header > h2')).display !== "none"`) {
+			u.Errorf("в режиме правки заголовок-просмотр не скрыт")
+		}
+		u.click(art + ` button[data-sprint-edit-cancel]`)
+		u.wait("«Отмена» возвращает просмотр", `!document.querySelector('`+art+` details.rel-edit').open`)
+		u.wait("фокус на карандаше", `document.activeElement === document.querySelector('`+planBtn+`')`)
+		u.click(planBtn)
+		u.key("Escape")
+		u.wait("Esc возвращает просмотр", `!document.querySelector('`+art+` details.rel-edit').open`)
 		u.renameSprint(plan.ID, "План-2")
 		if s := u.getSprint(plan.ID); s.Name != "План-2" {
 			u.Errorf("имя после сохранения: %q", s.Name)
 		}
+		u.wait("после сохранения — просмотр с новым именем", `!document.querySelector('`+art+` details.rel-edit').open && document.querySelector('`+art+` header > h2').textContent.includes("План-2")`)
 	})
 }

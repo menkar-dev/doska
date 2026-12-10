@@ -463,7 +463,7 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 		}
 
 		a := `article.sprint.active[data-sprint="` + id(active.ID) + `"] `
-		u.click(a + "details.rel-edit > summary")
+		u.click(a + "button[data-sprint-edit-open]")
 		u.fill(a+"form[data-sprint-edit] input[name=name]", "Идущий, правка формой")
 		u.click(a + "form[data-sprint-edit] button")
 		u.waitToast("Sprint saved", false)
@@ -649,7 +649,7 @@ func TestBrowserSprintRenameFromHeaderBOARD33(t *testing.T) {
 			u.Errorf("✎ у %d спринтов, ждали у трёх", n)
 		}
 
-		u.click(`article[data-sprint="` + id(p2.ID) + `"] details.rel-edit > summary`)
+		u.click(`button[data-sprint-edit-open="` + id(p2.ID) + `"]`)
 		u.renameSprint(p1.ID, "План-1б")
 		u.wait("новое имя план-1", `document.querySelector('article[data-sprint="`+id(p1.ID)+`"] h2').textContent.includes("План-1б")`)
 		if !u.jsBool(`document.querySelector('article[data-sprint="` + id(p2.ID) + `"] details.rel-edit').open`) {
@@ -795,7 +795,7 @@ func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 		u.login()
 		u.open("/sprints?project=alpha")
 		cf := `form[data-sprint-edit="` + id(sp.ID) + `"] `
-		u.click(`article[data-sprint="` + id(sp.ID) + `"] details.rel-edit > summary`)
+		u.click(`button[data-sprint-edit-open="` + id(sp.ID) + `"]`)
 		u.fill(cf+"input[name=name]", "Имя не пропадёт")
 		u.fill(cf+"input[name=capacity]", "21")
 		u.js("document.activeElement.blur()", nil)
