@@ -1,7 +1,21 @@
+{{define "search-row"}}
+      <tr class="yt-row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" data-handle="{{.Handle}}" data-points="{{num .Points}}">
+        <td class="c-pick"><input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Select {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}></td>
+        <td class="c-id">{{template "tid" .}}</td>
+        <td class="sum c-summary"><a class="stitle" href="{{taskURL .}}">{{.Title}}</a>{{template "meta" .}}</td>
+        <td class="c-state">{{template "status-pill" .}}</td>
+        <td class="c-priority"><span class="prio p{{.Priority}}" title="{{tr "srch.prio_hint" .PriorityLabel}}">{{.PriorityLabel}}</span></td>
+        <td class="c-assignee hide-s">{{if .Assignee}}<span class="yt-ava{{if isAgent .Assignee}} agent{{end}}" title="{{.Assignee}}{{if isAgent .Assignee}}{{tr "srch.agent"}}{{end}}">{{initials .Assignee}}</span> {{.Assignee}}{{else}}<span class="muted">{{tr "srch.unassigned"}}</span>{{end}}</td>
+        <td class="c-sp num hide-s">{{if .Points}}{{pts .Points}}{{else if .Subtasks}}<span title="{{tr "srch.sum_hint"}}">Σ {{.Subtasks.Points}}</span>{{else}}<span class="muted" title="{{tr "srch.no_est"}}">–</span>{{end}}</td>
+        <td class="c-updated upd hide-s" title="{{.UpdatedAt}}">{{ago .UpdatedAt}}</td>
+      </tr>
+{{end}}
+
 {{define "main"}}
 <section class="search-page">
   {{template "ss-side" .}}
   <form class="yt-qrow" method="get" action="/search">
+    {{if ne .Group "none"}}<input type="hidden" name="group" value="{{.Group}}">{{end}}
     <div class="yt-query">
       <span class="ico" aria-hidden="true">⌕</span>
       <input type="text" id="jql" name="jql" data-jql-suggest value="{{.JQL}}" maxlength="2000" autocomplete="off" spellcheck="false" aria-label="{{tr "srch.query"}}" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
@@ -30,25 +44,24 @@
       </details>
     </div>
   </div>
+  <div data-groups="search">{{template "group-switch" (dict "Path" "/search" "Mode" .Group "Q" .Query "Groups" .Groups)}}</div>
   <table class="yt-tbl search-results" data-list-table>
     <thead><tr>
       <th class="c-pick"><input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}"></th>
       {{range .Heads}}<th class="c-{{.Key}}{{if .Num}} num{{end}}{{if .Hide}} hide-s{{end}}{{if .Sorted}} sorted{{end}}"{{if .Sorted}} aria-sort="{{if .Desc}}descending{{else}}ascending{{end}}"{{end}}>{{if .URL}}<a href="{{.URL}}" title="{{tr "srch.sort_by" (trk "col." .Key)}}">{{trk "col." .Key}}{{if .Sorted}}<span class="arrow" aria-hidden="true">{{if .Desc}} ↓{{else}} ↑{{end}}</span>{{end}}</a>{{else}}{{trk "col." .Key}}{{end}}</th>{{end}}
     </tr></thead>
     <tbody>
-    {{range .Result.Tasks}}
-      <tr class="yt-row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" data-handle="{{.Handle}}" data-points="{{num .Points}}">
-        <td class="c-pick"><input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="Select {{.Handle}}" {{if .ProjectArchived}}disabled{{end}}></td>
-        <td class="c-id">{{template "tid" .}}</td>
-        <td class="sum c-summary"><a class="stitle" href="{{taskURL .}}">{{.Title}}</a>{{template "meta" .}}</td>
-        <td class="c-state">{{template "status-pill" .}}</td>
-        <td class="c-priority"><span class="prio p{{.Priority}}" title="{{tr "srch.prio_hint" .PriorityLabel}}">{{.PriorityLabel}}</span></td>
-        <td class="c-assignee hide-s">{{if .Assignee}}<span class="yt-ava{{if isAgent .Assignee}} agent{{end}}" title="{{.Assignee}}{{if isAgent .Assignee}}{{tr "srch.agent"}}{{end}}">{{initials .Assignee}}</span> {{.Assignee}}{{else}}<span class="muted">{{tr "srch.unassigned"}}</span>{{end}}</td>
-        <td class="c-sp num hide-s">{{if .Points}}{{pts .Points}}{{else if .Subtasks}}<span title="{{tr "srch.sum_hint"}}">Σ {{.Subtasks.Points}}</span>{{else}}<span class="muted" title="{{tr "srch.no_est"}}">–</span>{{end}}</td>
-        <td class="c-updated upd hide-s" title="{{.UpdatedAt}}">{{ago .UpdatedAt}}</td>
-      </tr>
+    {{if and (ne .Group "none") .Groups}}</tbody>
+    {{range .Groups}}<tbody class="grp" data-group="{{.Key}}">
+      <tr class="grp-row"><td colspan="{{inc (len $.Heads)}}">{{template "group-head" (dict "G" . "Mode" $.Group)}}</td></tr>
+      {{range .Tasks}}{{template "search-row" .}}{{end}}
+    </tbody>{{end}}
+    <tbody>
+    {{else}}
+    {{range .Result.Tasks}}{{template "search-row" .}}
     {{else}}
       <tr class="empty"><td colspan="8">{{tr "srch.nothing"}}</td></tr>
+    {{end}}
     {{end}}
     </tbody>
   </table>

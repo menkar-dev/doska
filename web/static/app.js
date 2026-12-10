@@ -1353,6 +1353,8 @@
     }
     return null;
   }
+  // В сгруппированном списке порядок меняется только внутри группы: чужой эпик перетаскиванием не назначается.
+  const sameGroup = (a, b) => a.closest("[data-group]") === b.closest("[data-group]");
   main.addEventListener("dragover", (e) => {
     if (!dragging) return;
     const col = e.target.closest("[data-drop-status], [data-drop-cat]");
@@ -1361,7 +1363,7 @@
       e.preventDefault();
       main.querySelectorAll(".drop-col").forEach((x) => x !== col && x.classList.remove("drop-col"));
       col.classList.add("drop-col");
-    } else if (row && dragging.matches("li.row") && row !== dragging) {
+    } else if (row && dragging.matches("li.row") && row !== dragging && sameGroup(row, dragging)) {
       e.preventDefault();
       const after = e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
       main.querySelectorAll(".drop-before, .drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
@@ -1377,7 +1379,7 @@
     if (col && dragging.matches(".card")) {
       const st = dropTarget(dragging, col);
       if (st) run(ack((x) => api("PATCH", "/api/tasks/" + id, { status: st, author: OWNER, ...x })), T("js.app.status_changed"));
-    } else if (row && row !== dragging) {
+    } else if (row && row !== dragging && sameGroup(row, dragging)) {
       const after = row.classList.contains("drop-after");
       const body = { author: OWNER };
       body[after ? "after" : "before"] = Number(row.dataset.id);

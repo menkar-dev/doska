@@ -1,3 +1,26 @@
+{{define "backlog-row"}}
+<li class="row{{if and (not .T.Points) (not .T.Subtasks)}} unest{{end}}{{if .T.ProjectArchived}} readonly{{end}}" data-id="{{.T.ID}}" {{if and .R (not .T.ProjectArchived)}}draggable="true"{{end}}>
+    <input type="checkbox" class="pick" value="{{.T.ID}}" data-project="{{.T.Project}}" aria-label="{{tr "bl.pick" .T.Handle}}" {{if .T.ProjectArchived}}disabled{{end}}>
+    {{if .R}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
+    <div class="row-body">
+      <div class="card-head">
+        {{template "tid" .T}}
+        {{template "badges" .T}}
+        {{template "status-pill" .T}}
+        {{if .T.Value}}<span class="val" title="{{tr "bl.val_hint"}}">{{tr "bl.val" (pts .T.Value)}}</span>{{end}}
+        {{if .T.Score}}<span class="score" title="{{tr "bl.score_hint"}}">{{tr "bl.score" (score .T.Score)}}</span>{{end}}
+      </div>
+      <a class="title" href="{{taskURL .T}}">{{.T.Title}}</a>
+      {{template "meta" .T}}
+      {{template "sprint-pick" (pick .T .Q false)}}
+    </div>
+    {{if and .R (not .T.ProjectArchived)}}<div class="arrows">
+      <button data-move="up" aria-label="{{tr "bl.up"}}">↑</button>
+      <button data-move="down" aria-label="{{tr "bl.down"}}">↓</button>
+    </div>{{end}}
+  </li>
+{{end}}
+
 {{define "main"}}
 <section class="summary">
   <div class="stat"><b>{{.Summary.Remaining}}</b> {{tr "bl.sp_left"}} <small>({{trn "bl.open" .Summary.Open}}{{if not .Summary.ArchivedProjects}}{{tr "bl.no_archived"}}{{end}})</small></div>
@@ -24,6 +47,7 @@
     <label class="check" title="{{tr "bl.blocked_hint"}}"><input type="checkbox" name="blocked" value="1" {{if $.Query.Get "blocked"}}checked{{end}}> {{tr "blk.name"}}</label>
     <label class="check"><input type="checkbox" name="unestimated" value="1" {{if $.Query.Get "unestimated"}}checked{{end}}> {{tr "bl.unest"}}</label>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
+    {{if ne .Group "none"}}<input type="hidden" name="group" value="{{.Group}}">{{end}}
     {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
     <button type="button" class="yt-btn" data-new="filter" data-jql="{{filterJQL $.Query}}">{{tr "fl.btn"}}</button>
     <noscript><button>{{tr "act.show"}}</button></noscript>
@@ -39,30 +63,23 @@
 {{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} <button type="button" class="link" data-new="sprint">{{tr "bl.no_sprint2"}}</button>{{tr "bl.no_sprint3"}}</p>{{end}}
 
 <p class="list-head">{{trn "bl.count" (len .Tasks) .Points}}</p>
+{{if and (ne .Group "none") .Groups}}
+<div data-groups="backlog">
+{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Groups" .Groups)}}
+{{range .Groups}}<section class="grp" data-group="{{.Key}}">
+  {{template "group-head" (dict "G" . "Mode" $.Group)}}
+  <ol class="backlog grp-body{{if $.Ranked}} ranked{{end}}">
+  {{range .Tasks}}{{template "backlog-row" (dict "T" . "R" $.Ranked "Q" $.Quick)}}{{end}}
+  </ol>
+</section>{{end}}
+</div>
+{{else}}
+<div data-groups="backlog">{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query)}}</div>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">
-{{range $i, $t := .Tasks}}
-  <li class="row{{if and (not .Points) (not .Subtasks)}} unest{{end}}{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" {{if and $.Ranked (not .ProjectArchived)}}draggable="true"{{end}}>
-    <input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="{{tr "bl.pick" .Handle}}" {{if .ProjectArchived}}disabled{{end}}>
-    {{if $.Ranked}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
-    <div class="row-body">
-      <div class="card-head">
-        {{template "tid" .}}
-        {{template "badges" .}}
-        {{template "status-pill" .}}
-        {{if .Value}}<span class="val" title="{{tr "bl.val_hint"}}">{{tr "bl.val" (pts .Value)}}</span>{{end}}
-        {{if .Score}}<span class="score" title="{{tr "bl.score_hint"}}">{{tr "bl.score" (score .Score)}}</span>{{end}}
-      </div>
-      <a class="title" href="{{taskURL .}}">{{.Title}}</a>
-      {{template "meta" .}}
-      {{template "sprint-pick" (pick . $.Quick false)}}
-    </div>
-    {{if and $.Ranked (not .ProjectArchived)}}<div class="arrows">
-      <button data-move="up" aria-label="{{tr "bl.up"}}">↑</button>
-      <button data-move="down" aria-label="{{tr "bl.down"}}">↓</button>
-    </div>{{end}}
-  </li>
+{{range .Tasks}}{{template "backlog-row" (dict "T" . "R" $.Ranked "Q" $.Quick)}}
 {{else}}
   <li class="empty">{{tr "bl.empty"}} <kbd>n</kbd>{{tr "bl.empty_key"}}</li>
 {{end}}
 </ol>
+{{end}}
 {{end}}

@@ -7,7 +7,13 @@
 </li>
 {{end}}
 
+{{define "sprint-tasks"}}{{$b := .B}}{{if $b.Groups}}{{range $b.Groups}}<section class="grp" data-group="s{{$b.Sprint.ID}}:{{.Key}}">
+  {{template "group-head" (dict "G" . "Mode" $.Mode)}}
+  <ul class="grp-body{{with $.Cls}} {{.}}{{end}}">{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" $.Edit)}}{{end}}</ul>
+</section>{{end}}{{else}}<ul{{with .Cls}} class="{{.}}"{{end}}>{{range $b.Tasks}}{{template "sprint-row" (dict "T" . "Edit" $.Edit)}}{{else}}<li class="muted">{{if .Cls}}{{tr "spr.empty_planned"}}{{else}}{{tr "spr.empty"}}{{end}}</li>{{end}}</ul>{{end}}{{end}}
+
 {{define "main"}}
+<div data-groups="sprints">
 <section class="bar-row">
   <form class="filters" method="get" action="/sprints" data-autosubmit>
     <select name="project" aria-label="{{tr "spr.backlog_of"}}" title="{{tr "spr.backlog_of_hint"}}">
@@ -15,12 +21,14 @@
       {{range .Projects}}<option value="{{.Key}}" {{if and $.Project (eq .Key $.Project.Key)}}selected{{end}}>{{tr "spr.backlog_p" .Name}}{{if .Archived}} {{tr "f.archive"}}{{end}}</option>{{end}}
     </select>
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
+    {{if ne .Group "none"}}<input type="hidden" name="group" value="{{.Group}}">{{end}}
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
   <button type="button" class="yt-btn primary" data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
   <a class="backlog-link" href="/sprints/plan" title="{{tr "spr.plan_hint"}}">{{tr "spr.plan"}}</a>
   {{with .Active}}<a href="/?sprint=active">{{tr "spr.board"}}</a>{{end}}
 </section>
+{{template "group-switch" (dict "Path" "/sprints" "Mode" .Group "Q" .Query)}}
 
 {{$ro := false}}
 
@@ -48,7 +56,7 @@
   <p class="legend small muted"><span class="lg ideal"></span> {{tr "spr.ideal"}} · <span class="lg remaining"></span> {{tr "spr.remaining"}} · <span class="lg scope"></span> {{tr "spr.scope"}}</p>
   <details class="rel-tasks" open>
     <summary>{{tr "spr.issues" (len .Tasks)}}</summary>
-    <ul>{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" (not $ro))}}{{else}}<li class="muted">{{tr "spr.empty"}}</li>{{end}}</ul>
+    {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Edit" (not $ro) "Cls" "")}}
   </details>
   {{if not $ro}}<form class="inline-form" data-sprint-complete="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" data-goal="{{.Sprint.Goal}}" data-capacity="{{with .Sprint.Capacity}}{{.}}{{end}}">
     {{if .Open}}<label>{{tr "spr.unclosed" .Open}}
@@ -90,7 +98,7 @@
       {{tr "spr.of_cap" $sp.Points}}{{with $sp.Capacity}}{{tr "spr.of_capacity" (num .)}}{{end}}{{if $sp.Over}}{{tr "spr.over"}}{{end}}{{tr "spr.tasks_n" $sp.Tasks}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}
     </div>
   </header>
-  <ul class="splist">{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" (not $ro))}}{{else}}<li class="muted">{{tr "spr.empty_planned"}}</li>{{end}}</ul>
+  {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Edit" (not $ro) "Cls" "splist")}}
 
 </article>
 {{end}}
@@ -116,4 +124,5 @@
     <tbody>{{range .Closed}}<tr><td>{{.Name}}</td><td>{{date .StartDate}} — {{date .EndDate}}</td><td>{{tr "spr.c_of" .DonePoints .Points}}</td><td>{{with .Committed}}{{.}}{{end}}</td><td>{{.Goal}}</td></tr>{{end}}</tbody>
   </table>
 </details>{{end}}
+</div>
 {{end}}
