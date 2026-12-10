@@ -86,7 +86,18 @@
   // Ctrl+S в секции сохраняет её.
   root.addEventListener("keydown", (e) => {
     if (!((e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyS")) return;
-    const b = e.target.closest("[data-sec]") && e.target.closest("[data-sec]").querySelector("[data-save]");
+    const sec = e.target.closest("[data-sec]");
+    // Метки сохраняются построчно: Ctrl+S — строка с фокусом, иначе все изменённые.
+    if (sec && sec.dataset.sec === "labels") {
+      const rows = [...sec.querySelectorAll("tr[data-label]")].filter((r) => [...r.querySelectorAll("[data-track]")].some((i) => valOf(i) !== i.dataset.orig));
+      const cur = e.target.closest("tr[data-label]");
+      const todo = cur ? rows.filter((r) => r === cur) : rows;
+      if (!todo.length) return;
+      e.preventDefault();
+      todo.forEach((r) => r.querySelector("[data-act=save-label]").click());
+      return;
+    }
+    const b = sec && sec.querySelector("[data-save]");
     if (!b || b.disabled) return;
     e.preventDefault();
     b.click();

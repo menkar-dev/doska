@@ -257,6 +257,17 @@ func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 		if !u.jsBool(`window.__keep === 1`) {
 			t.Fatal("страница перезагрузилась при сохранении метки")
 		}
+		// Ctrl+S сохраняет строку метки с фокусом.
+		u.fill(`tr[data-label=bug] input[name=name]`, "Bug fix 2")
+		u.key("Ctrl+S")
+		u.wait("метка сохранена с клавиатуры", `/^Saved \d/.test(document.querySelector("#labels [data-state]").textContent.trim())`)
+		var ls struct {
+			Labels []Label `json:"labels"`
+		}
+		u.api("GET", "/api/labels", nil, &ls)
+		if len(ls.Labels) == 0 || ls.Labels[0].Name != "Bug fix 2" {
+			t.Fatalf("Ctrl+S не сохранил метку: %+v", ls.Labels)
+		}
 		// Процесс: правка статуса → Unsaved → Save → Saved, без перезагрузки.
 		u.wait("редактор", `document.querySelectorAll("[data-statuses] tr").length > 0`)
 		if s := settingsState(u, "#workflows"); s != "No changes" {
@@ -285,7 +296,7 @@ func TestBrowserSettingsMobileDOSKA171(t *testing.T) {
 		for _, path := range []string{"/settings/projects/mob", "/settings/workspace"} {
 			u.open(path)
 			u.wait("секции", `document.querySelector(".ps-sec") !== null`)
-			if !u.jsBool(`document.documentElement.scrollWidth <= window.innerWidth`) {
+			if !u.jsBool(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`) {
 				t.Errorf("%s: страница шире экрана: %d > %d", path, u.jsInt(`document.documentElement.scrollWidth`), u.jsInt(`window.innerWidth`))
 			}
 			if !u.jsBool(`getComputedStyle(document.querySelector(".ps-side")).flexDirection === "row"`) {
