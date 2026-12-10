@@ -58,7 +58,6 @@ func (m *adminMCP) refused(name string, args map[string]any, want string) string
 
 func TestMCPVersionsAndDailyWork(t *testing.T) {
 	m := newAdminMCP(t)
-	a := map[string]any{"author": "claude-a"}
 	with := func(kv map[string]any) map[string]any {
 		out := map[string]any{"author": "claude-a"}
 		for k, v := range kv {
@@ -147,7 +146,6 @@ func TestMCPVersionsAndDailyWork(t *testing.T) {
 	if txt = m.ok("get_task", map[string]any{"id": 1}); !strings.Contains(txt, "оценка агента") {
 		t.Fatalf("reason не попал в журнал: %s", txt)
 	}
-	_ = a
 }
 
 func TestMCPProjectsAndLabels(t *testing.T) {
@@ -275,7 +273,7 @@ func TestMCPWorkflows(t *testing.T) {
 	}
 	noMap := copyMap(drop)
 	noMap["dry_run"] = false
-	txt = m.refused("save_workflow", w(noMap), "")
+	txt = m.refused("save_workflow", w(noMap), "moves 1 issues")
 	if !strings.Contains(txt, `"plan"`) || !strings.Contains(txt, `"required": true`) {
 		t.Fatalf("отказ без плана: %s", txt)
 	}
@@ -291,7 +289,7 @@ func TestMCPWorkflows(t *testing.T) {
 	// применение с переносом карточек агенту не отдано
 	apply := copyMap(withMap)
 	apply["dry_run"] = false
-	txt = m.refused("save_workflow", w(apply), "")
+	txt = m.refused("save_workflow", w(apply), "moves 1 issues")
 	if !strings.Contains(txt, `"plan"`) {
 		t.Fatalf("отказ без плана: %s", txt)
 	}
@@ -319,22 +317,36 @@ func TestMCPWorkflows(t *testing.T) {
 	}
 	apply = copyMap(args)
 	apply["dry_run"] = false
-	m.refused("set_project_workflow", w(apply), "")
-	m.refused("set_project_workflow", w(map[string]any{"project": "strict", "workflow_id": json.Number(other), "dry_run": false}), "")
+	m.refused("set_project_workflow", w(apply), "moves 1 issues")
+	m.refused("set_project_workflow", w(map[string]any{"project": "strict", "workflow_id": json.Number(other), "dry_run": false}), "is not in the new workflow")
 	m.refused("set_project_workflow", w(map[string]any{"project": "нет", "workflow_id": json.Number(other)}), "")
+
+	// смена категории при том же ключе — тоже переезд
+	recat := flow()
+	recat["id"] = json.Number(id)
+	recat["dry_run"] = false
+	recat["statuses"].([]map[string]any)[2]["category"] = "done"
+	m.refused("save_workflow", w(recat), "moves 1 issues")
+	same := flow()
+	same["name"] = "Та же форма"
+	same["statuses"].([]map[string]any)[2]["category"] = "done"
+	txt = m.ok("create_workflow", w(same))
+	sameID := regexp.MustCompile(`"id": (\d+)`).FindStringSubmatch(txt)[1]
+	m.refused("set_project_workflow", w(map[string]any{"project": "strict", "workflow_id": json.Number(sameID), "dry_run": false}), "moves 1 issues")
 	if txt = m.ok("get_task", map[string]any{"id": 1}); !strings.Contains(txt, `"status": "review"`) {
 		t.Fatalf("карточка уехала: %s", txt)
+	}
+	if txt = m.ok("get_workflow", map[string]any{"project": "strict"}); !strings.Contains(txt, "Строгий 2") {
+		t.Fatalf("процесс проекта изменился: %s", txt)
 	}
 }
 
 func TestMCPSetProjectWorkflowApplyWithoutMoves(t *testing.T) {
 	m := newAdminMCP(t)
-	a := map[string]any{"author": "claude-a"}
 	wf := m.ok("create_workflow", map[string]any{"author": "claude-a", "name": "Два", "statuses": []map[string]any{
 		{"key": "todo", "label": "К работе", "category": "backlog"}, {"key": "fin", "label": "Готово", "category": "done"}}})
 	id := regexp.MustCompile(`"id": (\d+)`).FindStringSubmatch(wf)[1]
 	m.ok("create_project", map[string]any{"author": "claude-a", "key": "empty"})
-	_ = a
 	txt := m.ok("set_project_workflow", map[string]any{"author": "claude-a", "project": "empty", "workflow_id": json.Number(id), "dry_run": false})
 	if !strings.Contains(txt, `"applied": true`) {
 		t.Fatalf("применение пустого проекта: %s", txt)

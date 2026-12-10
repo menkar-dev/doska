@@ -531,8 +531,8 @@ func addAdminTools(s *mcp.Server, st *Store) {
 			return nil, nil, err
 		}
 		wi := WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions, Mapping: in.Mapping, Author: in.Author}
-		return runPlan(ctx, wantDry(in.DryRun), func(dry bool) (*Plan, error) {
-			wi.DryRun = dry
+		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*Plan, error) {
+			wi.DryRun, wi.NoMoves = dry, noMoves
 			return st.SaveWorkflow(ctx, in.ID, wi)
 		})
 	})
@@ -547,8 +547,8 @@ func addAdminTools(s *mcp.Server, st *Store) {
 			return nil, nil, err
 		}
 		pi := ProjectWorkflowInput{WorkflowID: in.WorkflowID, Mapping: in.Mapping, Author: in.Author}
-		return runPlan(ctx, wantDry(in.DryRun), func(dry bool) (*Plan, error) {
-			pi.DryRun = dry
+		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*Plan, error) {
+			pi.DryRun, pi.NoMoves = dry, noMoves
 			return st.SetProjectWorkflow(ctx, in.Project, pi)
 		})
 	})
@@ -610,7 +610,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 	addTool(s, &mcp.Tool{
 		Name:        "get_summary",
 		Annotations: readOnly,
-		Description: "Backlog header totals as in GET /api/summary: SP by status and by project, remaining SP, open and unestimated issues. get_status is a different screen (/api/status).",
+		Description: "Backlog header totals as in GET /api/summary: SP by status and by project, remaining SP, open and unestimated issues. Without the backup status; get_status is a different screen (/api/status).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in summaryIn) (*mcp.CallToolResult, any, error) {
 		sum, err := st.Summary(ctx, in.ArchivedProjects)
 		if err != nil {
@@ -621,22 +621,16 @@ func addAdminTools(s *mcp.Server, st *Store) {
 }
 
 // runPlan: сначала всегда пробный прогон; применять агенту можно, только если карточки
-// никуда не переезжают — перенос решает владелец по плану.
-func runPlan(ctx context.Context, dry bool, run func(dry bool) (*Plan, error)) (*mcp.CallToolResult, any, error) {
-	plan, err := run(true)
+// никуда не переезжают — перенос решает владелец по плану. Повторно это проверяет Store
+// внутри транзакции (NoMoves): между планом и записью карточки могли переехать.
+func runPlan(ctx context.Context, dry bool, run func(dry, noMoves bool) (*Plan, error)) (*mcp.CallToolResult, any, error) {
+	plan, err := run(true, false)
 	if err != nil || dry {
 		return planResult(ctx, plan, err)
 	}
-	// В пробном плане Moved ещё 0 — число переезжающих карточек считаем по Moves.
-	moving := 0
-	for _, mv := range plan.Moves {
-		if mv.From != mv.To {
-			moving += mv.Count
-		}
+	if err := noMovesCheck(plan.Moves); err != nil {
+		return planResult(ctx, plan, err)
 	}
-	if moving > 0 {
-		return planResult(ctx, plan, invalid("err.mcp.workflow_apply", moving))
-	}
-	p, err := run(false)
+	p, err := run(false, true)
 	return planResult(ctx, p, err)
 }

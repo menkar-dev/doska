@@ -891,6 +891,9 @@ type WorkflowInput struct {
 	DryRun      bool              `json:"dry_run"`
 	Author      string            `json:"author"`
 	CopyFrom    int64             `json:"copy_from"` // только при создании
+	// NoMoves — применять, только если ни одна карточка не переезжает; проверяется в транзакции
+	// после пересчёта плана. REST не ставит.
+	NoMoves bool `json:"-"`
 }
 
 // Move — сколько карточек переедет из статуса в статус.
@@ -910,6 +913,20 @@ type Move struct {
 
 // moves — переезд что-то меняет: другой статус или другая категория.
 func (m Move) moves() bool { return m.From != m.To || m.FromCategory != m.ToCategory }
+
+// noMovesCheck — отказ, если у плана есть реальный переезд карточек.
+func noMovesCheck(moves []Move) error {
+	n := 0
+	for _, m := range moves {
+		if m.moves() {
+			n += m.Count
+		}
+	}
+	if n > 0 {
+		return invalid("err.mcp.workflow_apply", n)
+	}
+	return nil
+}
 
 // Plan — предпросмотр (и итог) изменения: что поменяется и куда поедут карточки.
 type Plan struct {
@@ -1370,6 +1387,11 @@ func (s *Store) saveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*
 				return invalid("err.wf.delete_mapping", m.FromLabel, m.Count)
 			}
 		}
+		if in.NoMoves {
+			if err := noMovesCheck(p.Moves); err != nil {
+				return err
+			}
+		}
 		if err := archivedReopen(tx, cur, next); err != nil {
 			return err
 		}
@@ -1501,6 +1523,7 @@ type ProjectWorkflowInput struct {
 	Mapping    map[string]string `json:"mapping"` // статус старого процесса → статус нового
 	DryRun     bool              `json:"dry_run"`
 	Author     string            `json:"author"`
+	NoMoves    bool              `json:"-"` // как у WorkflowInput
 }
 
 // SetProjectWorkflow переводит проект на другой процесс. Применение — после
@@ -1542,6 +1565,11 @@ func (s *Store) setProjectWorkflow(ctx context.Context, key string, in ProjectWo
 		for _, m := range p.Moves {
 			if m.Required {
 				return invalid("err.wf.missing", m.FromLabel)
+			}
+		}
+		if in.NoMoves {
+			if err := noMovesCheck(p.Moves); err != nil {
+				return err
 			}
 		}
 		if _, err := tx.Exec(`UPDATE projects SET workflow_id = ? WHERE key = ?`, in.WorkflowID, key); err != nil {
