@@ -133,6 +133,28 @@
 {{/* Ссылка на задачу: иконка типа и ключ (или #номер). Принимает Task или Ref. */}}
 {{define "tid"}}{{template "type-icon" .Type}}<a class="tid" href="{{taskURL .}}" title="{{.Title}}">{{.Handle}}</a>{{end}}
 
+{{define "group-switch"}}<div class="grp-tools" data-group-current="{{.Mode}}">
+  <span class="yt-lbl">{{tr "grp.label"}} <span class="yt-seg" role="group" aria-label="{{tr "grp.label"}}">
+    <a href="{{groupURL .Path .Q "none"}}" data-group-mode="none" {{if eq .Mode "none"}}class="on" aria-current="true"{{end}}>{{tr "grp.none"}}</a>
+    <a href="{{groupURL .Path .Q "epic"}}" data-group-mode="epic" {{if eq .Mode "epic"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_epic"}}</a>
+    <a href="{{groupURL .Path .Q "assignee"}}" data-group-mode="assignee" {{if eq .Mode "assignee"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_assignee"}}</a>
+    <a href="{{groupURL .Path .Q "status"}}" data-group-mode="status" {{if eq .Mode "status"}}class="on" aria-current="true"{{end}}>{{tr "grp.status"}}</a>
+  </span></span>
+  {{if ne .Mode "none"}}
+  {{if .Groups}}<span class="muted">{{tr "grp.count" (len .Groups)}}</span>{{end}}
+  <span class="grp-all"><button type="button" class="link" data-group-all="expand">{{tr "grp.expand_all"}}</button> · <button type="button" class="link" data-group-all="collapse">{{tr "grp.collapse_all"}}</button></span>
+  {{end}}
+</div>{{end}}
+
+{{define "group-head"}}{{$g := .G}}<div class="grp-h grp-{{$g.Kind}}">
+  <button type="button" class="grp-toggle" aria-expanded="true" data-group-toggle aria-label="{{tr "grp.toggle" (or (and $g.Epic $g.Epic.Title) $g.Name (and (eq .Mode "assignee") (tr "brd.unassigned_lane")) (tr "grp.no_epic"))}}"><span class="caret" aria-hidden="true">▾</span></button>
+  {{if $g.Epic}}{{with $g.Color}}<span class="grp-dot" style="--c:{{.}}"></span>{{end}}{{template "tid" $g.Epic}} <span class="grp-name">{{$g.Epic.Title}}</span>
+  {{else if eq $g.Kind "assignee"}}{{ava $g.Name true}} <span class="grp-name">{{$g.Name}}</span>
+  {{else if eq $g.Kind "status"}}<span class="pill" {{with $g.Color}}style="--st:{{.}}"{{end}}>{{$g.Name}}</span>
+  {{else}}<span class="grp-name grp-none">{{if eq .Mode "assignee"}}{{tr "brd.unassigned_lane"}}{{else}}{{tr "grp.no_epic"}}{{end}}</span>{{end}}
+  <span class="grp-meta"><span>{{trn "bl.count" (len $g.Tasks) $g.Points}}</span>{{if $g.Epic}}<span class="grp-bar" title="{{tr "brd.done_pct" $g.Pct}}"><i style="width:{{$g.Pct}}%"></i></span><span>{{$g.Pct}}%</span>{{end}}</span>
+</div>{{end}}
+
 {{define "status-pill"}}<span class="pill" {{with .StatusColor}}style="--st:{{.}}"{{end}} title="{{catLabel .Category}}">{{.StatusLabel}}</span>{{end}}
 
 {{define "filters-common"}}

@@ -1973,5 +1973,13 @@
   "rep.h_velocity": "Velocity",
   "rep.h_flow": "Cumulative flow",
   "bulk.pick_aria": "Select %s",
-  "err.rules.new_issue": "the new issue"
+  "err.rules.new_issue": "the new issue",
+  "grp.label": "Group",
+  "grp.none": "None",
+  "grp.status": "Status",
+  "grp.count": "Groups: %d",
+  "grp.expand_all": "Expand all",
+  "grp.collapse_all": "Collapse all",
+  "grp.toggle": "Toggle group %s",
+  "grp.no_epic": "No epic"
 }

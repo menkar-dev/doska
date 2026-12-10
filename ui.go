@@ -106,6 +106,12 @@ var funcs = template.FuncMap{
 		return s
 	},
 	"list": func(v ...any) []any { return v },
+	"inc":  func(n int) int { return n + 1 },
+	"groupURL": groupURL,
+	"groupSummary": func(gs []*listGroup) []int {
+		n, p := groupSummary(gs)
+		return []int{n, p}
+	},
 	"pick": func(t *Task, quick *Sprint, chip bool) sprintPick {
 		return sprintPick{T: t, Quick: quick, Chip: chip}
 	},
@@ -496,7 +502,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "search", "title.search")
-	c.Scripts = []string{"/static/list.js", "/static/saved.js"}
+	c.Scripts = []string{"/static/list.js", "/static/saved.js", "/static/groups.js"}
 	q := r.URL.Query()
 	data := struct {
 		common
@@ -508,7 +514,9 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		FieldNames, OrderNames string
 		Bulk                   []bulkOption
 		Heads                  []listHead
-	}{common: c, JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
+		Group                  string
+		Groups                 []*listGroup
+	}{common: c, Group: listGroupMode(q.Get("group")), JQL: q.Get("jql"), FieldNames: jqlFieldNames, OrderNames: jqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
 	var err error
 	if data.Filters, err = a.store.Filters(ctx); err != nil {
 		uiErr(w, r, err)
@@ -524,6 +532,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, res.Filter, res.JQL
 			data.Heads = listHeads(res.JQL, c.ShowArchived)
+			data.Groups = a.groupTasks(ctx, res.Tasks, data.Group)
 			if res.Filter != nil {
 				data.Title = c.Tr("title.filter", res.Filter.Name)
 			}
@@ -972,6 +981,9 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	bulk := a.bulkOptions(r.Context(), f.Project, langOf(r))
+	c := a.common(r, "backlog", "title.backlog")
+	c.Scripts = []string{"/static/groups.js"}
+	mode := listGroupMode(q.Get("group"))
 	a.render(w, a.pg(r).backlog, struct {
 		common
 		Tasks     []*Task
@@ -981,7 +993,9 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Ranked    bool // ручной порядок: можно таскать и двигать стрелками
 		Points    int
 		Bulk      []bulkOption
-	}{a.common(r, "backlog", "title.backlog"), tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk})
+		Group     string
+		Groups    []*listGroup
+	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode)})
 }
 
 // pageLegacyTask — старые закладки /t/{id|KEY}: 301 на /browse/KEY.
@@ -1130,6 +1144,7 @@ type sprintBlock struct {
 	All    int // задач в спринте без фильтра проекта — для подтверждения удаления
 	Open   int
 	Chart  template.HTML
+	Groups []*listGroup // задачи по группам; пусто — без группировки
 }
 
 // sprintOfProject — копия спринта со сводкой только по задачам проекта; ёмкость и обязательство остаются общими.
@@ -1159,6 +1174,7 @@ func sprintOfProject(sp *Sprint, tasks []*Task, project string) *Sprint {
 func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "sprints", "title.sprints")
+	c.Scripts = []string{"/static/groups.js"}
 	// Спринты общие; проект в адресе фильтрует их задачи и бэклог.
 	var proj *Project
 	if want := r.URL.Query().Get("project"); want != "" {
@@ -1172,7 +1188,8 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		Closed  []*Sprint
 		Backlog []*Task
 		Targets []*Sprint // куда можно добавить задачу: идущий и запланированные
-	}{common: c, Project: proj}
+		Group   string
+	}{common: c, Project: proj, Group: listGroupMode(r.URL.Query().Get("group"))}
 	{
 		all, err := a.store.Sprints(ctx, true)
 		if err != nil {
@@ -1209,6 +1226,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 				sort.SliceStable(b.Tasks, func(i, j int) bool { return b.Tasks[i].Project < b.Tasks[j].Project })
 			}
 			data.Targets = append(data.Targets, sp)
+			b.Groups = a.groupTasks(ctx, b.Tasks, data.Group)
 			if sp.State == "active" {
 				days, err := a.store.Burndown(ctx, sp.ID)
 				if err != nil {
