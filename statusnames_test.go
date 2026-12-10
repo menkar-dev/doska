@@ -20,6 +20,8 @@ var catalogAllow = map[string]bool{
 	"meta.subtasks_hint": true, "iss.prog": true, "brd.done_pct": true, "st.done_pct": true,
 	// Ошибки сервера: backlog здесь — значение параметра API или категория, а «бэклог» — понятие,
 	// а не имя статуса процесса.
+	// Имя страницы общего бэклога (владелец 10.12), не статуса процесса.
+	"nav.backlog": true, "title.backlog": true,
 	"err.plan.move_to_sprint": true, "err.wf.need_backlog": true, "err.sprint.hint_base": true,
 	"err.sprint.delete_confirm": true, "err.sprint.no_planned": true, "err.project.archive_confirm": true,
 	"err.jql.category": true, "err.sprint.nothing_to_do": true, "err.wf.status_category": true,

@@ -96,7 +96,8 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 			}
 			for _, p := range pages {
 				u.open(p.path)
-				txt := dorDod.ReplaceAllString(u.visibleText("body"), "")
+				// Меню — имена страниц, а не статусов: «Backlog» там — страница общего бэклога.
+				txt := strings.Replace(dorDod.ReplaceAllString(u.visibleText("body"), ""), "\n"+tr(lang, "nav.backlog")+"\n", "\n", 1)
 				if m := ban.FindStringSubmatch(txt); m != nil {
 					i := strings.Index(txt, m[0])
 					u.Errorf("%s %s: зашитое имя %q: …%s…", lang, p.path, m[0], strings.ReplaceAll(txt[max(0, i-100):min(len(txt), i+100)], "\n", " | "))
