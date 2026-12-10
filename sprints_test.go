@@ -307,3 +307,23 @@ func TestSprintsOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("GET спринта: %+v", got)
 	}
 }
+
+func TestBurndownSVGSinglePointDrawsMarker(t *testing.T) {
+	one := 5
+	days := []BurnDay{
+		{Day: "2026-12-01", Ideal: 5, Remaining: &one, Scope: &one},
+		{Day: "2026-12-02", Ideal: 0},
+	}
+	svg := string(burndownSVG(days))
+	if !strings.Contains(svg, `class="remaining-dot"`) || !strings.Contains(svg, `class="ideal"`) {
+		t.Fatalf("одна точка без маркера: %s", svg)
+	}
+	two := 4
+	days[1].Remaining, days[1].Scope = &two, &one
+	if strings.Contains(string(burndownSVG(days)), "remaining-dot") {
+		t.Fatal("маркер нужен только при одной точке")
+	}
+	if !strings.Contains(string(burndownSVG(nil)), "muted") {
+		t.Fatal("ноль точек — по-прежнему заглушка")
+	}
+}
