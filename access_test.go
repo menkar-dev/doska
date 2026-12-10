@@ -210,6 +210,8 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 	w.a.want(t, "POST", "/api/users", map[string]any{"username": "mallory", "password": pw}, 403)
 	w.a.want(t, "PUT", "/api/projects/doska/members", map[string]any{"user_id": 1, "role": "editor"}, 403)
 	w.a.want(t, "GET", "/settings", nil, 403)
+	w.a.want(t, "GET", "/settings/projects/doska", nil, 403)
+	w.a.want(t, "GET", "/settings/workspace", nil, 403)
 	w.a.want(t, "GET", "/settings/users", nil, 403)
 	// Администратор заводит пользователя, даёт доступ; новый пользователь входит.
 	var u User

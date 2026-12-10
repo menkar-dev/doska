@@ -13,7 +13,7 @@ func TestBrowserSettingsCategoriesDOSKA141(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
 		check := func(lang string, want []string) {
-			u.open("/settings")
+			u.open("/settings/workspace")
 			u.wait("редактор процесса", `document.querySelectorAll("[data-statuses] select[data-f=category]").length > 0`)
 			got := u.jsStr(`[...document.querySelector("[data-statuses] select[data-f=category]").options].map(o => o.value + "=" + o.text).join("|")`)
 			if got != strings.Join(want, "|") {

@@ -111,8 +111,8 @@ func TestBrowserChecklistsOffDOSKA155(t *testing.T) {
 		if n := u.count(".cl-badge"); n != 0 {
 			u.Errorf("значков в списке: %d", n)
 		}
-		u.open("/settings?cl=off")
-		u.wait("настройки", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
+		u.open("/settings/projects/off")
+		u.wait("настройки", `document.querySelectorAll("[data-cl-editors] [data-cl]").length === 2`)
 		if n := u.jsInt(`document.querySelectorAll("[data-cl-editors] [data-cl-on]:checked").length`); n != 0 {
 			u.Errorf("включённых переключателей: %d", n)
 		}
@@ -242,8 +242,8 @@ func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 		a := u.task("cfg", "Card", map[string]any{"status": "doing"})
 		u.login()
 		u.viewport(1440, 1000)
-		u.open("/settings?cl=cfg")
-		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
+		u.open("/settings/projects/cfg")
+		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] [data-cl]").length === 2`)
 		if n := u.count("[data-cl-editors] input:not([type=checkbox]), [data-cl-editors] [data-cl-add]"); n != 0 {
 			u.Errorf("в настройках остался редактор пунктов: %d полей", n)
 		}
@@ -255,8 +255,8 @@ func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 		if got := u.clGet("cfg")["cf_dor"]; !got.Enabled || got.Mode != "block" {
 			u.Fatalf("сохранено не то: %+v", got)
 		}
-		u.open("/settings?cl=cfg")
-		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
+		u.open("/settings/projects/cfg")
+		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] [data-cl]").length === 2`)
 		if !u.jsBool(`document.querySelector("[data-cl-editors] [data-cl=cf_dor] [data-cl-on]").checked`) || u.jsStr(`document.querySelector("[data-cl-editors] [data-cl=cf_dor] [data-cl-mode]").value`) != "block" {
 			u.Errorf("переключатель или режим не сохранились")
 		}
@@ -272,8 +272,8 @@ func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 		}
 		clSet(u, "cfg", clOn("block", "One", "Two"), nil)
 		u.api("PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"fields": map[string]any{"cf_dor": map[string]any{"check": []string{"i2"}}}}, nil)
-		u.open("/settings?cl=cfg")
-		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
+		u.open("/settings/projects/cfg")
+		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] [data-cl]").length === 2`)
 		u.clickJS(`[data-cl-editors] [data-cl=cf_dor] [data-cl-on]`)
 		u.clickJS(`[data-cl-save]`)
 		u.waitToast("Checklists saved", false)
@@ -455,8 +455,8 @@ func TestBrowserChecklistEnglishOnlyDOSKA155(t *testing.T) {
 		if m := u.jsStr(cyr(".yt-cl")); m != "" {
 			u.Errorf("кириллица в блоках карточки: %q", m)
 		}
-		u.open("/settings?cl=en")
-		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
+		u.open("/settings/projects/en")
+		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] [data-cl]").length === 2`)
 		if m := u.jsStr(cyr("[data-checklists]")); m != "" {
 			u.Errorf("кириллица в настройках: %q", m)
 		}
@@ -497,8 +497,8 @@ func TestBrowserChecklistShotsDOSKA155(t *testing.T) {
 		u.openIssue(a.ID)
 		u.js(`document.querySelector(".yt-cl[data-checklist=cf_dor]").open = true`, nil)
 		u.shot(filepath.Join(dir, "issue-light.png"), 1440)
-		u.open("/settings?cl=shot")
-		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] fieldset").length === 2`)
+		u.open("/settings/projects/shot")
+		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] [data-cl]").length === 2`)
 		u.js(`document.querySelector("[data-checklists]").scrollIntoView()`, nil)
 		u.shot(filepath.Join(dir, "settings-light.png"), 1440)
 	})

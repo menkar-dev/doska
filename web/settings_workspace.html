@@ -1,0 +1,93 @@
+{{define "main"}}
+<div class="settings ps-page" data-settings="workspace">
+<div class="ps-bar">
+  {{template "set-tabs" "workspace"}}
+  <span class="grow"></span>
+  <span class="muted small">{{tr "set.ws_all"}}</span>
+</div>
+
+<div class="ps-grid">
+<nav class="ps-side" aria-label="{{tr "set.sections"}}">
+  <h4>{{tr "set.tab_workspace"}}</h4>
+  <a href="#workflows" class="on">{{tr "set.workflows"}}</a>
+  <a href="#labels">{{tr "set.labels"}}<span class="n">{{len .Labels}}</span></a>
+  <a href="#log">{{tr "set.audit"}}</a>
+  <a href="/settings/users">{{tr "set.users_link"}}</a>
+  <h4>{{tr "set.tab_project"}}</h4>
+  <a href="/settings">{{tr "set.back_projects"}}</a>
+</nav>
+<div class="ps-main">
+
+<section class="ps-sec" id="workflows" data-sec="workflows" aria-labelledby="h-workflows">
+  <header><h2 id="h-workflows">{{tr "set.workflows"}}</h2><p>{{tr "set.hint"}}</p></header>
+  <div class="body">
+  <nav class="tabs">
+    {{range .Workflows}}<a href="/settings/workspace?wf={{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}class="on"{{end}}>{{.Name}}{{if .Default}}{{tr "set.default"}}{{end}}</a>{{end}}
+    <button type="button" class="link" data-new="workflow">{{tr "set.new_workflow"}}</button>
+  </nav>
+  {{with .Current}}
+  <div class="wf-editor" data-wf="{{.ID}}" data-default="{{.Default}}">
+    <label>{{tr "set.wf_title"}} <input name="wf-name" value="{{.Name}}" maxlength="80"></label>
+    <p class="small muted">{{tr "set.wf_projects"}} {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/settings/projects/{{$p}}">{{$p}}</a>{{else}}{{tr "set.wf_none"}}{{end}}.
+      {{tr "set.wf_key_note"}}</p>
+    <table class="set-table statuses">
+      <thead><tr><th></th><th>{{tr "set.st_key"}}</th><th>{{tr "set.st_label"}}</th><th>{{tr "set.st_color"}}</th><th>{{tr "set.st_cat"}}</th><th title="{{tr "set.st_wait_hint"}}">{{tr "set.st_wait"}}</th><th>{{tr "set.st_wip"}}</th><th>{{tr "set.st_cards"}}</th><th></th></tr></thead>
+      <tbody data-statuses></tbody>
+    </table>
+    <button type="button" data-new="status">{{tr "set.add_status"}}</button>
+    <h3>{{tr "set.transitions"}}</h3>
+    <p class="small muted">{{tr "set.matrix_hint"}}</p>
+    <div data-matrix></div>
+    <div data-plan class="plan" aria-live="polite"></div>
+  </div>
+  {{if not .Default}}
+  <div class="ps-zone"><div><b>{{tr "set.delete_wf"}}</b><span>{{tr "set.delete_wf_hint"}}</span></div><button type="button" class="danger" data-act="delete-wf">{{tr "set.delete_dots"}}</button></div>
+  {{end}}
+  {{end}}
+  </div>
+  {{if .Current}}<footer><button type="button" class="primary" data-save data-act="save-wf" disabled>{{tr "set.save_wf"}}</button><button type="button" data-act="preview-wf">{{tr "set.preview"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
+</section>
+
+<section class="ps-sec" id="labels" data-sec="labels" aria-labelledby="h-labels">
+  <header><h2 id="h-labels">{{tr "set.labels"}}</h2><p>{{tr "set.labels_sub"}}</p></header>
+  <div class="body">
+  <table class="set-table">
+    <thead><tr><th>{{tr "set.key"}}</th><th>{{tr "set.name"}}</th><th>{{tr "set.color"}}</th><th>{{tr "set.l_desc"}}</th><th>{{tr "set.l_issues"}}</th><th></th></tr></thead>
+    <tbody>
+    {{range .Labels}}
+      <tr data-label="{{.Key}}" data-usage="{{.Usage}}">
+        <td><span class="tag" {{with .Color}}style="--c:{{.}}"{{end}}>#{{.Key}}</span></td>
+        <td><input name="name" data-track value="{{.Name}}" maxlength="60" aria-label="{{tr "set.lname_aria" .Key}}"></td>
+        <td><input type="color" name="color" data-track value="{{or .Color "#868e96"}}" aria-label="{{tr "set.lcolor_aria" .Key}}"></td>
+        <td><input name="description" data-track value="{{.Description}}" maxlength="500" aria-label="{{tr "set.ldesc_aria" .Key}}"></td>
+        <td><a href="/backlog?tag={{.Key}}">{{.Usage}}</a></td>
+        <td class="acts">
+          <button type="button" data-act="save-label">{{tr "set.save"}}</button>
+          <select name="into" aria-label="{{tr "set.merge_aria" .Key}}"><option value="">{{tr "set.merge_ph"}}</option>{{$k := .Key}}{{range $.Labels}}{{if ne .Key $k}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}</select>
+          <button type="button" data-act="merge-label">{{tr "set.merge"}}</button>
+          <button type="button" data-act="delete-label" class="danger">{{tr "set.delete"}}</button>
+        </td>
+      </tr>
+    {{else}}<tr><td colspan="6" class="muted">{{tr "set.no_labels"}}</td></tr>{{end}}
+    </tbody>
+  </table>
+  </div>
+  <footer><button type="button" class="primary" data-new="label">{{tr "set.new_label"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>
+</section>
+
+<section class="ps-sec" id="log" aria-labelledby="h-log">
+  <header><h2 id="h-log">{{tr "set.audit"}}</h2><p>{{tr "set.audit_sub"}}</p></header>
+  <div class="body">
+  <ol class="entries ps-log">
+    {{range .Audit}}<li class="entry event"><div class="entry-head"><b>{{.Author}}</b> <time>{{when .At}}</time> · <code>{{.Subject}}</code></div><div class="entry-text">{{.Text}}</div></li>
+    {{else}}<li class="muted">{{tr "set.audit_empty"}}</li>{{end}}
+  </ol>
+  </div>
+</section>
+
+</div>
+</div>
+</div>
+{{end}}
+
+{{define "dialogs"}}{{template "dlg-label" .}}{{template "dlg-workflow" .}}{{template "dlg-status" .}}{{end}}

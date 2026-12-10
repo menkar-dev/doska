@@ -1,12 +1,14 @@
-// «Проекты и процессы»: проекты, редактор процесса с матрицей переходов,
-// предпросмотр и применение переезда карточек, метки. Всё через REST /api;
-// после изменения страница перечитывается целиком.
+// Настройки: страница проекта (/settings/projects/{key}) и страница Workspace
+// (/settings/workspace: процессы, метки, журнал). Всё через REST /api. Секция
+// сохраняется сама и показывает состояние; перечитывается страница только после
+// переезда карточек, архива, удаления и структурных правок меток.
 (function () {
   "use strict";
   const T = window.t; // сообщения каталога (i18n.js)
   const { yes, askText } = window.TB;
   const root = document.querySelector("[data-settings]");
   if (!root) return;
+  const PROJECT = root.dataset.project || "";
   const OWNER = document.body.dataset.owner || "";
   const toast = document.getElementById("toast");
   let CATS = []; // [ключ, подпись] из /api/meta (categories): порядок, подписи и цвета — на сервере
@@ -50,7 +52,42 @@
     kids.forEach((k) => n.append(k));
     return n;
   };
-  const changed = (inp) => inp.value !== inp.defaultValue;
+  const changed = (inp) => inp.value !== inp.dataset.orig;
+
+  // Состояние секции: No changes / Unsaved / Saved HH:MM (aria-live у подписи).
+  const valOf = (i) => (i.type === "checkbox" ? String(i.checked) : i.value);
+  const tracked = (sec) => [...sec.querySelectorAll("[data-track]")];
+  const snapshot = (sec) => { tracked(sec).forEach((i) => { i.dataset.orig = valOf(i); }); delete sec.dataset.touched; };
+  function paint(sec, kind) {
+    const st = sec.querySelector("[data-state]");
+    if (!st) return;
+    st.className = "ps-state" + (kind === "none" ? "" : " " + kind);
+    st.textContent = kind === "dirty" ? T("js.settings.st_dirty")
+      : kind === "saved" ? T("js.settings.st_saved", new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
+      : T("js.settings.st_none");
+    const b = sec.querySelector("[data-save]");
+    if (b) b.disabled = kind !== "dirty";
+  }
+  const isDirty = (sec) => !!sec.dataset.touched || tracked(sec).some((i) => valOf(i) !== i.dataset.orig);
+  function refresh(sec) {
+    if (!sec) return;
+    const st = sec.querySelector("[data-state]");
+    if (isDirty(sec)) paint(sec, "dirty");
+    else if (st && st.classList.contains("dirty")) paint(sec, "none");
+  }
+  const touch = (sec) => { if (sec) { sec.dataset.touched = "1"; refresh(sec); } };
+  const saved = (sec) => { snapshot(sec); paint(sec, "saved"); };
+  root.querySelectorAll("[data-sec]").forEach(snapshot);
+  const onEdit = (e) => { const sec = e.target.closest("[data-sec]"); if (sec && e.target.matches("[data-track]")) refresh(sec); };
+  root.addEventListener("input", onEdit);
+  root.addEventListener("change", onEdit);
+  // Ctrl+S в секции сохраняет её.
+  root.addEventListener("keydown", (e) => {
+    if (!((e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyS")) return;
+    const b = e.target.closest("[data-sec]") && e.target.closest("[data-sec]").querySelector("[data-save]");
+    e.preventDefault();
+    if (b && !b.disabled) b.click();
+  });
 
   // renderPlan рисует изменения и переезды; у каждого переезда — выбор, куда.
   function renderPlan(box, plan, onApply, applyText) {
@@ -82,30 +119,29 @@
     box.append(btn);
   }
 
-  root.addEventListener("change", (e) => {
-    const sel = e.target.closest("tr[data-project] select[name=workflow]");
-    if (!sel) return;
-    const tr = sel.closest("tr");
-    const key = tr.dataset.project;
-    const box = tr.nextElementSibling.querySelector("[data-plan]");
-    const wid = Number(sel.value);
-    if (wid === Number(tr.dataset.workflow)) { tr.nextElementSibling.hidden = true; return; }
-    api("POST", "/api/projects/" + encodeURIComponent(key) + "/workflow", { workflow_id: wid, dry_run: true, author: OWNER })
-      .then((plan) => {
-        tr.nextElementSibling.hidden = false;
-        renderPlan(box, plan, (mapping) => {
-          api("POST", "/api/projects/" + encodeURIComponent(key) + "/workflow", { workflow_id: wid, mapping, author: OWNER })
+  const wfNew = root.querySelector("[data-wf-new]");
+  if (wfNew) {
+    const box = root.querySelector("[data-wf-change] [data-plan]");
+    const url = "/api/projects/" + encodeURIComponent(PROJECT) + "/workflow";
+    wfNew.addEventListener("change", () => {
+      const wid = Number(wfNew.value);
+      box.innerHTML = "";
+      if (wid === Number(root.dataset.workflow)) return;
+      api("POST", url, { workflow_id: wid, dry_run: true, author: OWNER })
+        .then((plan) => renderPlan(box, plan, (mapping) => {
+          api("POST", url, { workflow_id: wid, mapping, author: OWNER })
             .then((p) => done(T("js.settings.wf_changed", p.moved))()).catch(fail);
-        }, T("js.settings.change_wf"));
-      }).catch(fail);
-  });
+        }, T("js.settings.change_wf"))).catch(fail);
+    });
+  }
 
-  async function projectAction(act, tr) {
-    const key = tr.dataset.project;
+  async function projectAction(act) {
+    const key = PROJECT;
     const url = "/api/projects/" + encodeURIComponent(key);
+    const sec = root.querySelector("#general");
     if (act === "save-project") {
       const body = { author: OWNER };
-      const name = tr.querySelector("[name=name]"), color = tr.querySelector("[name=color]"), prefix = tr.querySelector("[name=prefix]");
+      const name = sec.querySelector("[name=name]"), color = sec.querySelector("[name=color]"), prefix = sec.querySelector("[name=prefix]");
       if (changed(name)) body.name = name.value.trim();
       if (changed(color)) body.color = color.value;
       if (changed(prefix)) {
@@ -113,7 +149,14 @@
         if (!await yes(T("js.settings.prefix_confirm", body.prefix))) return;
       }
       if (!("name" in body) && !("color" in body) && !("prefix" in body)) return say(T("js.settings.nothing_to_save"));
-      return api("PATCH", url, body).then(done(T("js.settings.project_saved")));
+      return api("PATCH", url, body).then((p) => {
+        say(T("js.settings.project_saved"));
+        if (p && p.prefix) prefix.value = p.prefix;
+        saved(sec);
+        const opt = root.querySelector("[data-project-pick] option:checked");
+        if (opt) opt.textContent = opt.textContent.replace(/^.*(?= \()/, name.value.trim());
+        root.querySelector(".ps-dot").style.setProperty("--c", color.value);
+      });
     }
     if (act === "archive") {
       try {
@@ -127,14 +170,14 @@
     }
     if (act === "unarchive") return api("POST", url + "/unarchive", { author: OWNER }).then(done(T("js.settings.project_restored")));
     if (act === "delete-project") {
-      const total = Number(tr.dataset.total);
+      const total = Number(root.dataset.total);
       let q = "?author=" + encodeURIComponent(OWNER);
       if (total > 0) {
         const typed = await askText(T("js.settings.delete_prompt", total));
         if (typed === null) return;
         q += "&delete_tasks=" + encodeURIComponent(typed.trim());
       } else if (!await yes(T("js.settings.delete_empty", key))) return;
-      return api("DELETE", url + q).then(done(T("js.settings.project_deleted")));
+      return api("DELETE", url + q).then(() => { say(T("js.settings.project_deleted")); setTimeout(() => { location.href = "/settings"; }, 600); });
     }
   }
 
@@ -148,7 +191,14 @@
         if (changed(inp)) body[f] = inp.value.trim();
       }
       if (Object.keys(body).length === 1) return say(T("js.settings.nothing_to_save"));
-      return api("PATCH", url, body).then(done(T("js.settings.label_saved")));
+      return api("PATCH", url, body).then(() => {
+        say(T("js.settings.label_saved"));
+        tr.querySelectorAll("[data-track]").forEach((i) => { i.dataset.orig = valOf(i); });
+        const tag = tr.querySelector(".tag");
+        if (tag) tag.style.setProperty("--c", tr.querySelector("[name=color]").value);
+        const sec = tr.closest("[data-sec]");
+        paint(sec, isDirty(sec) ? "dirty" : "saved");
+      });
     }
     if (act === "merge-label") {
       const into = tr.querySelector("[name=into]").value;
@@ -166,6 +216,7 @@
   }
 
   const ed = root.querySelector(".wf-editor");
+  const wfSec = root.querySelector("[data-sec=workflows]");
   let wf = null; // { statuses: [...], transitions: Set("from>to") }
   let counts = {};
 
@@ -233,26 +284,37 @@
     return { name: ed.querySelector("[name=wf-name]").value.trim(), statuses, transitions, author: OWNER };
   }
 
+  function loadWF() {
+    return Promise.all([api("GET", "/api/meta"), api("GET", "/api/workflows/" + ed.dataset.wf)]).then(([meta, w]) => {
+      CATS = meta.categories.map((c) => [c.key, c.label]);
+      wf = { statuses: w.statuses.map((s) => Object.assign({}, s)), transitions: new Set(w.transitions.map((t) => t.from + ">" + t.to)) };
+      counts = w.counts || {};
+      ed.querySelector("[name=wf-name]").defaultValue = w.name;
+      ed.querySelector("[name=wf-name]").value = w.name;
+      drawStatuses();
+    });
+  }
+
   function saveWF(dry, mapping) {
     const body = collect();
     body.dry_run = dry;
     if (mapping) body.mapping = mapping;
     const box = ed.querySelector("[data-plan]");
     return api("PUT", "/api/workflows/" + ed.dataset.wf, body).then((plan) => {
-      if (!dry) return done(plan.moved ? T("js.settings.wf_saved_moved", plan.moved) : T("js.settings.wf_saved"))();
+      if (!dry) {
+        say(plan.moved ? T("js.settings.wf_saved_moved", plan.moved) : T("js.settings.wf_saved"));
+        box.innerHTML = "";
+        return loadWF().then(() => saved(wfSec));
+      }
       renderPlan(box, plan, (m) => saveWF(false, m).catch(fail), T("js.settings.save_wf"));
     });
   }
 
   if (ed) {
-    Promise.all([api("GET", "/api/meta"), api("GET", "/api/workflows/" + ed.dataset.wf)]).then(([meta, w]) => {
-      CATS = meta.categories.map((c) => [c.key, c.label]);
-      wf = { statuses: w.statuses.map((s) => Object.assign({}, s)), transitions: new Set(w.transitions.map((t) => t.from + ">" + t.to)) };
-      counts = w.counts || {};
-      drawStatuses();
-    }).catch(fail);
+    loadWF().catch(fail);
 
     ed.addEventListener("input", (e) => {
+      touch(wfSec);
       const tr = e.target.closest("tr[data-i]");
       if (!tr || !e.target.dataset.f || e.target.type === "checkbox") return;
       const s = wf.statuses[Number(tr.dataset.i)];
@@ -265,6 +327,7 @@
       if (f === "label" || f === "key") drawMatrix();
     });
     ed.addEventListener("change", (e) => {
+      touch(wfSec);
       if (e.target.dataset.tr) {
         if (e.target.checked) wf.transitions.add(e.target.dataset.tr);
         else wf.transitions.delete(e.target.dataset.tr);
@@ -279,15 +342,17 @@
         wf.statuses[Number(e.target.closest("tr").dataset.i)][e.target.dataset.f] = e.target.checked;
       }
     });
-    ed.addEventListener("click", async (e) => {
+    wfSec.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
-      if (!b) return;
+      if (!b || !ed.contains(b) && !b.dataset.act) return;
       if (b.dataset.mv) {
+        touch(wfSec);
         const i = Number(b.closest("tr").dataset.i), j = i + Number(b.dataset.mv);
         if (j < 0 || j >= wf.statuses.length) return;
         [wf.statuses[i], wf.statuses[j]] = [wf.statuses[j], wf.statuses[i]];
         drawStatuses();
       } else if (b.dataset.del !== undefined) {
+        touch(wfSec);
         const s = wf.statuses.splice(Number(b.dataset.del), 1)[0];
         wf.transitions = new Set([...wf.transitions].filter((p) => !p.split(">").includes(s.key)));
         drawStatuses();
@@ -305,84 +370,92 @@
       } else if (b.dataset.act === "delete-wf") {
         if (!await yes(T("js.settings.wf_delete_confirm"))) return;
         api("DELETE", "/api/workflows/" + ed.dataset.wf + "?author=" + encodeURIComponent(OWNER))
-          .then(() => { location.href = "/settings"; }).catch(fail);
+          .then(() => { location.href = "/settings/workspace"; }).catch(fail);
       }
     });
   }
 
-  for (const box of root.querySelectorAll("input[data-board-backlog]")) {
-    const url = "/api/projects/" + encodeURIComponent(box.dataset.boardBacklog) + "/board";
-    api("GET", url).then((v) => { box.checked = !!v.show_backlog; }).catch(fail);
-    box.addEventListener("change", () => {
-      api("PUT", url, { show_backlog: box.checked, author: OWNER })
-        .then(() => say(T("js.settings.board_saved"))).catch((e) => { box.checked = !box.checked; fail(e); });
+  const boxBL = root.querySelector("input[data-board-backlog]");
+  const saveBoard = root.querySelector("[data-board-save]");
+  if (saveBoard) {
+    saveBoard.addEventListener("click", () => {
+      api("PUT", "/api/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, author: OWNER })
+        .then(() => { say(T("js.settings.board_saved")); saved(boxBL.closest("[data-sec]")); }).catch(fail);
     });
   }
 
   // Проект только включает список и задаёт режим; пункты пишутся в задачах.
   const clBox = root.querySelector("[data-cl-editors]");
-  const clSel = root.querySelector("[data-cl-project]");
   const CL_FIELDS = ["cf_dor", "cf_dod"];
   let clDraft = {};
 
   function clDraw() {
     clBox.innerHTML = "";
+    const dis = !!document.querySelector("#general input[name=name]:disabled");
     for (const key of CL_FIELDS) {
       const c = clDraft[key];
       if (!c) continue;
-      const on = el("input", { type: "checkbox", "data-cl-on": "", checked: c.enabled });
-      const mode = el("select", { "data-cl-mode": "", "aria-label": T("js.settings.cl_mode") });
+      const on = el("input", { type: "checkbox", "data-cl-on": "", "data-track": "", checked: c.enabled, disabled: dis, "aria-label": c.name });
+      const mode = el("select", { "data-cl-mode": "", "data-track": "", disabled: dis || !c.enabled, "aria-label": T("js.settings.cl_mode") + ": " + c.name });
       for (const m of ["none", "warn", "block"]) mode.add(new Option(T("js.settings.cl_mode_" + m), m, false, m === c.mode));
-      clBox.append(el("fieldset", { class: "cl-set", "data-cl": key }, el("legend", { text: c.name }),
-        el("label", { class: "cl-sw" }, on, " " + T("js.settings.cl_enabled")),
-        el("label", {}, T("js.settings.cl_mode") + " ", mode)));
+      clBox.append(el("div", { class: "ps-opt", "data-cl": key },
+        el("label", { class: "sw cl-sw" }, on, " " + c.name),
+        el("div", { class: "t" }, el("span", { text: T("js.settings.cl_desc_" + key) })),
+        el("label", { class: "small muted" }, T("js.settings.cl_mode") + " ", mode)));
     }
-    clBox.append(el("div", { class: "wf-actions" }, el("button", { type: "button", "data-cl-save": "", class: "primary", text: T("js.settings.cl_save") })));
+    snapshot(clBox.closest("[data-sec]"));
   }
 
   function clLoad() {
-    if (!clSel || !clSel.value) return Promise.resolve();
-    return api("GET", "/api/projects/" + encodeURIComponent(clSel.value) + "/checklists").then((v) => {
+    return api("GET", "/api/projects/" + encodeURIComponent(PROJECT) + "/checklists").then((v) => {
       clDraft = {};
       for (const k of CL_FIELDS) if (v[k]) clDraft[k] = { name: v[k].name, enabled: !!v[k].enabled, mode: v[k].mode || "none" };
       clDraw();
     }).catch(fail);
   }
 
-  if (clSel) {
-    const want = new URLSearchParams(location.search).get("cl");
-    if (want && [...clSel.options].some((o) => o.value === want)) clSel.value = want;
-    clSel.addEventListener("change", () => {
-      const q = new URLSearchParams(location.search);
-      q.set("cl", clSel.value);
-      history.replaceState(null, "", "?" + q.toString());
-      clLoad();
-    });
+  if (clBox) {
     clLoad();
-
     clBox.addEventListener("change", (e) => {
-      const fs = e.target.closest("[data-cl]");
-      if (!fs) return;
-      const c = clDraft[fs.dataset.cl];
-      if (e.target.matches("[data-cl-on]")) c.enabled = e.target.checked;
-      else if (e.target.matches("[data-cl-mode]")) c.mode = e.target.value;
+      const row = e.target.closest("[data-cl]");
+      if (!row) return;
+      const c = clDraft[row.dataset.cl];
+      if (e.target.matches("[data-cl-on]")) {
+        c.enabled = e.target.checked;
+        row.querySelector("[data-cl-mode]").disabled = !c.enabled;
+      } else if (e.target.matches("[data-cl-mode]")) c.mode = e.target.value;
     });
-    clBox.addEventListener("click", (e) => {
-      if (!e.target.closest("button[data-cl-save]")) return;
+    root.querySelector("[data-cl-save]").addEventListener("click", () => {
       const body = { author: OWNER };
       for (const k of CL_FIELDS) if (clDraft[k]) body[k] = { enabled: clDraft[k].enabled, mode: clDraft[k].mode };
-      api("PUT", "/api/projects/" + encodeURIComponent(clSel.value) + "/checklists", body)
-        .then(() => { say(T("js.settings.cl_saved")); return clLoad(); }).catch(fail);
+      api("PUT", "/api/projects/" + encodeURIComponent(PROJECT) + "/checklists", body)
+        .then(() => { say(T("js.settings.cl_saved")); return clLoad(); })
+        .then(() => paint(clBox.closest("[data-sec]"), "saved")).catch(fail);
     });
   }
 
+  const pick = root.querySelector("[data-project-pick]");
+  if (pick) pick.addEventListener("change", () => { location.href = "/settings/projects/" + encodeURIComponent(pick.value); });
+
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-act]");
-    if (!b || b.closest(".wf-editor")) return;
-    const pr = b.closest("tr[data-project]"), lb = b.closest("tr[data-label]");
-    const p = pr ? projectAction(b.dataset.act, pr) : lb ? labelAction(b.dataset.act, lb) : null;
+    if (!b || b.closest("[data-sec=workflows]")) return;
+    const lb = b.closest("tr[data-label]");
+    const p = lb ? labelAction(b.dataset.act, lb) : PROJECT ? projectAction(b.dataset.act) : null;
     if (p && p.catch) p.catch(fail);
   });
+
+  // Боковая навигация: подсвечиваем секцию, которая сейчас на экране.
+  const side = [...root.querySelectorAll(".ps-side a[href^='#']")];
+  const lit = (id) => side.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => {
+      const top = es.filter((x) => x.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (top) lit(top.target.id);
+    }, { rootMargin: "-20% 0px -65% 0px" });
+    root.querySelectorAll(".ps-sec[id]").forEach((x) => io.observe(x));
+  }
+  side.forEach((a) => a.addEventListener("click", () => lit(a.getAttribute("href").slice(1))));
 
   // Создание по месту — общие диалоги из layout/settings.html (TB.formDialog).
   const slug = (v, sep) => v.toLowerCase().replace(/[^a-z0-9._-]+/g, sep).replace(/^[^a-z0-9]+|[-_]+$/g, "");
@@ -410,7 +483,7 @@
   const C = window.TB.creators;
   C.project = async () => {
     const p = await dlgOf("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/projects", d); } });
-    if (p) done(T("js.settings.project_created"))();
+    if (p) { say(T("js.settings.project_created")); setTimeout(() => { location.href = "/settings/projects/" + encodeURIComponent(p.key || ""); }, 600); }
   };
   C.label = async () => {
     const l = await dlgOf("dlg-label", { submit: (d) => api("POST", "/api/labels", d) });
@@ -418,7 +491,7 @@
   };
   C.workflow = async () => {
     const w = await dlgOf("dlg-workflow", { submit: (d) => api("POST", "/api/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER }) });
-    if (w) location.href = "/settings?wf=" + w.id;
+    if (w) location.href = "/settings/workspace?wf=" + w.id + "#workflows";
   };
   C.status = async () => {
     if (!wf) return;
@@ -433,6 +506,7 @@
     for (let n = 2, base = key; taken.has(key); n++) key = base + "_" + n;
     wf.statuses.push({ key, label: st.label, color: st.color, category: st.category, isNew: true });
     drawStatuses();
+    touch(wfSec);
     say(T("js.settings.status_added", st.label));
   };
 })();

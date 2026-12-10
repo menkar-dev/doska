@@ -174,12 +174,12 @@ func i18nGet(t *testing.T, srv *httptest.Server, tok, path, lang string) (int, s
 // i18nTranslated — страницы, целиком переведённые на каталог: при английском языке
 // в них нет кириллицы.
 var i18nTranslated = []string{"/login", "/", "/backlog", "/dashboard", "/status", "/search", "/search?jql=project%3Dinfra",
-	"/sprints", "/sprints/plan", "/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/browse/INF-1", "/browse/INF-2", "/browse/INF-3", "/browse/INF-4", "/browse/INF-5", "/inbox?all=1", "/dashboard?assignee=claude",
+	"/sprints", "/sprints/plan", "/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/settings/projects/infra", "/settings/workspace", "/browse/INF-1", "/browse/INF-2", "/browse/INF-3", "/browse/INF-4", "/browse/INF-5", "/inbox?all=1", "/dashboard?assignee=claude",
 	"/settings/users", "/account", "/roadmap?project=infra&closed=1", "/status?project=infra", "/reports?project=infra", "/releases?project=infra"}
 
 // i18nAllPages — все страницы интерфейса: у каждой шапка и подвал (layout) переведены.
 var i18nAllPages = []string{"/", "/backlog", "/dashboard", "/status", "/search", "/sprints", "/sprints/plan",
-	"/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings"}
+	"/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/settings/projects/infra", "/settings/workspace"}
 
 func TestI18nLayoutChromeInEnglish(t *testing.T) {
 	srv, tok := i18nServer(t)
