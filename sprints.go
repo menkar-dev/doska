@@ -949,6 +949,10 @@ func burndownSVGLang(lang string, days []BurnDay) template.HTML {
 	if len(rem) > 0 {
 		fmt.Fprintf(&sb, `<polyline class="scope" points="%s"/>`, strings.Join(scope, " "))
 		fmt.Fprintf(&sb, `<polyline class="remaining" points="%s"/>`, strings.Join(rem, " "))
+		if len(rem) == 1 { // polyline из одной точки ничего не рисует
+			xy := strings.Split(rem[0], ",")
+			fmt.Fprintf(&sb, `<circle class="remaining-dot" cx="%s" cy="%s" r="4"/>`, xy[0], xy[1])
+		}
 		last := days[0]
 		for _, d := range days {
 			if d.Remaining != nil {
