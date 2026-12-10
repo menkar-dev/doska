@@ -1452,6 +1452,7 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
 .ps-state { font-size: var(--fs-s); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .ps-state.saved { color: var(--ok); }
 .ps-state.dirty { color: var(--warn); }
+.ps-state.failed { color: var(--bad); }
 .ps-state.dirty::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 .ps-state.saved::before { content: "\2713"; font-weight: 700; }
 .ps-form { display: grid; grid-template-columns: 150px minmax(0, 360px); gap: var(--s3) var(--s4); align-items: center; }

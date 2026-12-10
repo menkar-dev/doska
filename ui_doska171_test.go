@@ -93,6 +93,14 @@ func TestBrowserSettingsFailAndGuardDOSKA171(t *testing.T) {
 		if u.jsBool(`document.querySelector("#general [data-save]").disabled`) {
 			t.Fatal("после ошибки нельзя повторить")
 		}
+		n := len(u.p.dialogs)
+		u.open("/settings/projects/flr")
+		if len(u.p.dialogs) <= n || !strings.Contains(strings.Join(u.p.dialogs[n:], "|"), "beforeunload") {
+			t.Fatalf("уход из секции «Save failed» без предупреждения: %v", u.p.dialogs)
+		}
+		u.fill("#g-name", "")
+		u.click("#general [data-save]")
+		u.wait("ошибка снова", `document.querySelector("#general [data-state]").textContent.trim() === "Save failed"`)
 		u.fill("#g-name", "Flr ok")
 		u.click("#general [data-save]")
 		u.wait("сохранено", `/^Saved \d/.test(document.querySelector("#general [data-state]").textContent.trim())`)
