@@ -123,6 +123,20 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 			}
 			return name
 		},
+		// grpName — имя группы отчёта статуса: «без проекта»/«без эпика» по языку, остальное как есть.
+		"grpName": func(handle, name string) string {
+			if handle != "" {
+				return name
+			}
+			switch name {
+			case noProjectName:
+				return tl("st.no_project")
+			case noEpicName:
+				return tl("st.no_epic")
+			}
+			return name
+		},
+		"ava":       func(name string, large bool) template.HTML { return avatar(lang, name, large) },
 		"typeEn":    typeL,
 		"typeLabel": typeL,
 		"catEn":     catL,

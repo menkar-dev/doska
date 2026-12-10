@@ -41,7 +41,7 @@
   {{if $r.Matrix.Rows}}
   <div class="st-scroll"><table class="yt-tbl st-matrix" data-status-matrix>
     <thead><tr><th>{{tr "st.epic"}}</th>{{range $r.Matrix.Cols}}<th style="--st:{{.Color}}">{{.Label}}</th>{{end}}<th>{{tr "st.total_col"}}</th></tr></thead>
-    <tbody>{{range $r.Matrix.Rows}}<tr><th scope="row">{{if .Handle}}<span class="muted">{{.Handle}}</span> {{end}}{{.Name}}</th>
+    <tbody>{{range $r.Matrix.Rows}}<tr><th scope="row">{{if .Handle}}<span class="muted">{{.Handle}}</span> {{end}}{{grpName .Handle .Name}}</th>
       {{range .Cells}}<td>{{if .N}}<a href="{{.Href}}">{{.N}}</a>{{else}}<span class="muted">·</span>{{end}}</td>{{end}}
       <td>{{.Total}}</td></tr>{{end}}</tbody>
   </table></div>
@@ -65,7 +65,7 @@
 
 {{define "st-groups"}}
 {{if .}}<ul class="st-groups">{{range .}}
-  <li><a class="st-gname" href="{{.Href}}">{{if .Handle}}<span class="muted">{{.Handle}}</span> {{end}}{{.Name}}</a>
+  <li><a class="st-gname" href="{{.Href}}">{{if .Handle}}<span class="muted">{{.Handle}}</span> {{end}}{{grpName .Handle .Name}}</a>
     <span class="st-bar" role="img" aria-label="{{tr "st.done_pct" .Pct}}"><i style="width:{{.Pct}}%"></i></span>
     <span class="small muted">{{trn "st.group" .Total .Pct .DoneSP .SP}}{{range .Cats}}{{if .N}} · {{trk "st.cat." .Key .Label}} {{.N}}{{end}}{{end}}</span></li>
 {{end}}</ul>{{else}}<p class="muted small">{{tr "st.no_issues"}}</p>{{end}}
