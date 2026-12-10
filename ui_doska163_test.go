@@ -37,6 +37,8 @@ func (u *U) visibleText(root string) string {
 
 // DOSKA-163: имена статусов — из процесса проекта; ни одного зашитого по умолчанию, в en и ru.
 func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
+	// Название места «общий бэклог» подменяем: любое «Backlog»/«Бэклог» на странице — зашитое.
+	renamePlace(t, map[string]string{"": "Stockpile", "mid": "Stockpile", "gen": "Stockpile", "acc": "Stockpile", "prep": "Stockpile"}, map[string]string{"": "Резерв", "mid": "резерв", "gen": "резерва", "acc": "резерв", "prep": "резерве"})
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Renamed", renamedStatuses, nil)
 		u.projectWithWorkflow("ren", "Ren", wf)
@@ -96,8 +98,7 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 			}
 			for _, p := range pages {
 				u.open(p.path)
-				// Меню — имена страниц, а не статусов: «Backlog» там — страница общего бэклога.
-				txt := strings.Replace(dorDod.ReplaceAllString(u.visibleText("body"), ""), "\n"+tr(lang, "nav.backlog")+"\n", "\n", 1)
+				txt := dorDod.ReplaceAllString(u.visibleText("body"), "")
 				if m := ban.FindStringSubmatch(txt); m != nil {
 					i := strings.Index(txt, m[0])
 					u.Errorf("%s %s: зашитое имя %q: …%s…", lang, p.path, m[0], strings.ReplaceAll(txt[max(0, i-100):min(len(txt), i+100)], "\n", " | "))
@@ -116,7 +117,7 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 			}
 			// Настройки: блок «показывать на доске» зовёт бэклог именем из процесса проекта.
 			u.open("/settings")
-			if b := u.text("[data-board-settings] .board-opt"); !strings.Contains(b, "Icebox") || ban.MatchString(b) {
+			if b := u.text("[data-board-settings] .board-opt"); !strings.Contains(strings.ToLower(b), strings.ToLower(tr(lang, "place.backlog"))) || ban.MatchString(b) {
 				u.Errorf("%s: настройки доски: %q", lang, b)
 			}
 			// Палитра команд: пример команды.
@@ -135,14 +136,14 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 		u.nav(func() { u.click("form.lang button") }) // обратно на en
 		u.open("/sprints/plan?project=ren")
 		u.click(u.planRow(inSprint.ID) + " button[data-plan-remove]")
-		u.waitToast("is back in Icebox", false)
+		u.waitToast("is back in Stockpile", false)
 		if tt := u.toast(); defaultNamesEN.MatchString(tt) {
 			u.Errorf("тост плана: %q", tt)
 		}
 		u.open("/t/" + id(viaTask.ID))
 		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
   document.querySelector(".sprint-pick").append(b); b.click(); })()`, nil)
-		u.waitToast("back in Icebox", false)
+		u.waitToast("back in Stockpile", false)
 		if tt := u.toast(); defaultNamesEN.MatchString(tt) {
 			u.Errorf("тост задачи: %q", tt)
 		}
