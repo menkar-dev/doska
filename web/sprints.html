@@ -79,20 +79,19 @@
         <button type="button" class="danger" data-sprint-delete="{{$sp.ID}}" data-count="{{.All}}">{{tr "spr.delete"}}</button>
       </form>
     </details>{{end}}
-    {{if $sp.Goal}}<p class="goal">{{tr "spr.goal" $sp.Goal}}</p>{{end}}
+    {{if $ro}}{{if $sp.Goal}}<p class="goal">{{tr "spr.goal" $sp.Goal}}</p>{{end}}{{else}}
+    <form class="inline-form sprint-start" data-sprint-start="{{$sp.ID}}">
+      <input name="goal" value="{{$sp.Goal}}" placeholder="{{tr "spr.goal_ph"}}" aria-label="{{tr "spr.goal_of_aria" $sp.Name}}" size="40">
+      {{if not $sp.EndDate}}<label>{{tr "spr.end"}} <input type="date" name="end_date" title="{{tr "spr.end_hint"}}"></label>{{end}}
+      <button {{if $.Active}}disabled title="{{tr "spr.finish_first"}}"{{end}}>{{tr "spr.start_btn"}}</button>
+    </form>{{end}}
     <div class="progress wide{{if $sp.Over}} over{{end}}" title="{{tr "spr.plan_vs_cap"}}">
       {{with $sp.Capacity}}<span class="bar"><i style="width:{{pct $sp.Points .}}%"></i></span>{{end}}
       {{tr "spr.of_cap" $sp.Points}}{{with $sp.Capacity}}{{tr "spr.of_capacity" (num .)}}{{end}}{{if $sp.Over}}{{tr "spr.over"}}{{end}}{{tr "spr.tasks_n" $sp.Tasks}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}
     </div>
   </header>
   <ul class="splist">{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" (not $ro))}}{{else}}<li class="muted">{{tr "spr.empty_planned"}}</li>{{end}}</ul>
-  {{if not $ro}}
-  <form class="inline-form" data-sprint-start="{{$sp.ID}}">
-    <input name="goal" value="{{$sp.Goal}}" placeholder="{{tr "spr.goal_ph"}}" aria-label="{{tr "spr.goal_of_aria" $sp.Name}}" size="40">
-    {{if not $sp.EndDate}}<label>{{tr "spr.end"}} <input type="date" name="end_date" title="{{tr "spr.end_hint"}}"></label>{{end}}
-    <button {{if $.Active}}disabled title="{{tr "spr.finish_first"}}"{{end}}>{{tr "spr.start_btn"}}</button>
-  </form>
-  {{end}}
+
 </article>
 {{end}}
 
