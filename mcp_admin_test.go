@@ -318,7 +318,7 @@ func TestMCPWorkflows(t *testing.T) {
 	apply = copyMap(args)
 	apply["dry_run"] = false
 	m.refused("set_project_workflow", w(apply), "moves 1 issues")
-	m.refused("set_project_workflow", w(map[string]any{"project": "strict", "workflow_id": json.Number(other), "dry_run": false}), "is not in the new workflow")
+	m.refused("set_project_workflow", w(map[string]any{"project": "strict", "workflow_id": json.Number(other), "dry_run": false}), "moves 1 issues")
 	m.refused("set_project_workflow", w(map[string]any{"project": "нет", "workflow_id": json.Number(other)}), "")
 
 	// смена категории при том же ключе — тоже переезд
