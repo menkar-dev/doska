@@ -23,7 +23,8 @@ import (
 const mcpInstructionsTpl = `Doska — a shared task board for the owner and agents (projects Menkar/Barys).
 Every project has its own workflow: a set of statuses and allowed transitions. Do not guess status keys — see get_workflow(project) or list_statuses; every status has a category ({categories}), and all board logic goes by it. A rejected transition lists where you can go.
 An issue can be named by number (12) or by project key (TSK-12: the project prefix and the number in it) — all tools accept both. Issue type — {types} (an epic has no parent, a subtask has no children of its own).
-Releases (project versions) — list_versions; set an issue's version with fix_version in create_task/update_task. Sprints — list_sprints/get_sprint; put an issue into a sprint with sprint in update_task (sprint=active — the running one). Releasing a version and starting or completing a sprint — only at the owner's request (update_sprint cannot start or complete one: it edits name, goal and dates only). Editing and deleting a planned sprint — update_sprint/delete_sprint. Log the time spent with log_work (how much, for which day, what was done).
+Releases (project versions) — list_versions; set an issue's version with fix_version in create_task/update_task. Sprints — list_sprints/get_sprint; put an issue into a sprint with sprint in update_task (sprint=active — the running one). Releasing a version and starting or completing a sprint — only at the owner's request (update_sprint cannot start or complete one: it edits name, goal, dates and capacity only). Editing and deleting a planned sprint — update_sprint/delete_sprint. Log the time spent with log_work (how much, for which day, what was done).
+Settings (administrators only, at the owner's request): projects — create_project/update_project/archive_project/unarchive_project, set_project_checklists, set_board_settings; labels — create_label/update_label; workflows — list_workflows, create_workflow, save_workflow and set_project_workflow (dry_run first: the plan shows how many issues move; an agent applies only a change that moves none). Not given to agents: deleting versions, projects, workflows and labels, merging labels, backups. Reference data — get_meta, get_fields, jql_suggest, command_suggest, get_summary.
 For complex selection — search_tasks with a JQL query (project = x AND status != done AND label = ui ORDER BY priority); named queries — list_filters/save_filter.
 How an agent works:
 1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Projects — list_projects, labels — list_labels.
@@ -115,6 +116,8 @@ type updateIn struct {
 	Check         map[string][]string     `json:"check,omitempty" jsonschema:"tick items of the issue's lists: {\"cf_dod\": [\"item-id\"]} — shorthand for checklist.check"`
 	Uncheck       map[string][]string     `json:"uncheck,omitempty" jsonschema:"untick items, same shape as check"`
 	AckWarnings   bool                    `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn (get_workflow) has unmet required items; without it the error lists them and nothing changes. In mode block the move is refused regardless"`
+	IfUpdatedAt   string                  `json:"if_updated_at,omitempty" jsonschema:"updated_at you saw (get_task): if the issue was changed since, the edit is refused instead of overwriting"`
+	Reason        string                  `json:"reason,omitempty" jsonschema:"a note attached to the field-change events in the log, e.g. where an estimate came from"`
 }
 
 type versionsIn struct {
@@ -186,6 +189,7 @@ type updateSprintIn struct {
 	Goal      *string `json:"goal,omitempty" jsonschema:"new goal; empty clears it"`
 	StartDate *string `json:"start_date,omitempty" jsonschema:"YYYY-MM-DD; empty clears it; cannot be changed on a running sprint"`
 	EndDate   *string `json:"end_date,omitempty" jsonschema:"YYYY-MM-DD; empty clears it, except on a running sprint (it must keep an end)"`
+	Capacity  *int    `json:"capacity,omitempty" jsonschema:"capacity in SP; 0 clears it"`
 }
 
 type deleteSprintIn struct {
@@ -591,7 +595,8 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
-			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining, AckWarnings: in.AckWarnings}
+			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining, AckWarnings: in.AckWarnings,
+			IfUpdatedAt: in.IfUpdatedAt, Reason: in.Reason}
 		for k, op := range in.Checklist {
 			if p.Fields == nil {
 				p.Fields = map[string]ChecklistOps{}
@@ -1135,7 +1140,7 @@ func newMCPServer(st *Store) *mcp.Server {
 	addTool(s, &mcp.Tool{
 		Name:        "update_sprint",
 		Annotations: closedW,
-		Description: "Edit a planned or running sprint: name, goal, start_date, end_date (the same rules as in the UI and REST; closed sprints are refused, " +
+		Description: "Edit a planned or running sprint: name, goal, start_date, end_date, capacity (the same rules as in the UI and REST; closed sprints are refused, " +
 			"a running sprint keeps its start and its end). It cannot start or complete a sprint — that is start_sprint/complete_sprint, only at the owner's request.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateSprintIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
@@ -1145,7 +1150,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		sp, err := st.UpdateSprint(ctx, id, SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Author: in.Author})
+		sp, err := st.UpdateSprint(ctx, id, SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1507,6 +1512,8 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		return textResult(map[string]any{"id": t.ID, "key": t.Key, "rank": t.Rank})
 	})
+
+	addAdminTools(s, st)
 	return s
 }
 

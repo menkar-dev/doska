@@ -1510,6 +1510,7 @@
   "err.mcp.empty_file": "empty file: pass text or content_base64",
   "err.mcp.attachment_big": "attachment \"%s\" is %s: content is returned up to %s; download it from %s",
   "err.mcp.delete_sprint": "delete_sprint takes a sprint number or its exact name, not %q",
+  "err.mcp.workflow_apply": "applying a workflow change that moves %d issues is for the owner: look at the plan, he applies it",
   "err.report.kind": "report %q: burndown, velocity, flow or releases",
   "err.notify.need_author": "whose notifications: author is required",
   "err.notify.which": "which notifications: ids or all",

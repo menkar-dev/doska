@@ -617,6 +617,14 @@ scripts/claude-setup.sh          # или scripts/claude-setup.ps1 в PowerShell
 claude mcp add --transport http doska http://127.0.0.1:8095/mcp --header "Authorization: Bearer <token>"
 ```
 
+Настройки, планирование и справочники (DOSKA-167; права как у REST, настройки — только администратор):
+версии (`get_version`, `update_version`, `unrelease_version`), `delete_worklog` и `delete_filter` (свои),
+`mark_notifications_read`, проекты и метки (`create_project`, `update_project`, `archive_project`,
+`set_project_checklists`, `set_board_settings`, `create_label`, `update_label`, `get_audit`), процессы
+(`list_workflows`, `create_workflow`, `save_workflow`, `set_project_workflow`: по умолчанию только план,
+применить можно лишь без переезда карточек), справочники (`get_meta`, `get_fields`, `jql_suggest`,
+`command_suggest`, `get_summary`). Удаления версий/проектов/процессов/меток, `merge_labels` и бэкапа в MCP нет.
+
 Задачу везде можно назвать номером (`12`) или ключом (`TSK-12`): `id`, `parent`, `blocked_by`,
 `from`/`to`, `before`/`after`. Тип — `type` в `create_task`/`update_task` и фильтр в `list_tasks`.
 
