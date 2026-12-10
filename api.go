@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -547,30 +548,32 @@ func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 // GET /api/meta — словари для клиентов: процессы, категории, типы связей,
 // шкала оценок, проекты и метки.
 func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	projects, err := a.store.Projects(ctx, truthy(r.URL.Query().Get("include_archived")))
+	m, err := a.store.Meta(r.Context(), truthy(r.URL.Query().Get("include_archived")), langOf(r))
+	reply(w, r, http.StatusOK, m, err)
+}
+
+// Meta — словари для клиентов; общий для REST и MCP.
+func (s *Store) Meta(ctx context.Context, archived bool, lang string) (map[string]any, error) {
+	projects, err := s.Projects(ctx, archived)
 	if err != nil {
-		writeErr(w, r, err)
-		return
+		return nil, err
 	}
-	labels, err := a.store.Labels(ctx)
+	labels, err := s.Labels(ctx)
 	if err != nil {
-		writeErr(w, r, err)
-		return
+		return nil, err
 	}
-	wfs, err := a.store.Workflows(ctx)
+	wfs, err := s.Workflows(ctx)
 	if err != nil {
-		writeErr(w, r, err)
-		return
+		return nil, err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	return map[string]any{
 		"workflows":  wfs,
-		"categories": categoryViews(langOf(r)),
+		"categories": categoryViews(lang),
 		"link_types": LinkTypes,
 		"types":      taskTypes,
 		"points":     pointScale,
 		"priorities": []string{"P0", "P1", "P2", "P3"},
 		"projects":   projects,
 		"labels":     labels,
-	})
+	}, nil
 }
