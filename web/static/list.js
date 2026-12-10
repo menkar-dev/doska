@@ -12,7 +12,7 @@
   };
   const table = () => main.querySelector("[data-list-table]");
   const hiddenCols = () => { try { const v = JSON.parse(LS.get("hidden", "[]")); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
-  const boxes = () => [...main.querySelectorAll(".yt-tbl input.pick:not(:disabled)")];
+  const boxes = () => [...main.querySelectorAll(".yt-tbl tbody:not(.collapsed) input.pick:not(:disabled)")];
   const checked = () => [...main.querySelectorAll(".yt-tbl input.pick:checked")];
 
   function apply() {

@@ -71,11 +71,18 @@ func TestBrowserBacklogGroupingDOSKA180(t *testing.T) {
 		u.js(`document.querySelector('`+first+` .grp-toggle').focus()`, nil)
 		u.key("Enter")
 		u.wait("Enter разворачивает", `!document.querySelector('`+first+`').classList.contains("collapsed")`)
-		// режим исполнителя не наследует свёрнутость эпиков
+		// режим исполнителя не наследует свёрнутость эпиков, а свёртка в нём не стирает эпики
+		epicOff := u.count("section.grp.collapsed")
 		u.open("/backlog?group=assignee")
 		if n := u.count("section.grp.collapsed"); n != 0 {
 			u.Errorf("свёрнутые группы эпиков затронули режим исполнителя: %d", n)
 		}
+		u.click(`button[data-group-all="collapse"]`)
+		u.open("/backlog?group=epic")
+		if n := u.count("section.grp.collapsed"); n != epicOff {
+			u.Errorf("свёртка в режиме исполнителя стёрла эпики: свёрнуто %d, было %d", n, epicOff)
+		}
+		u.open("/backlog?group=assignee")
 		u.nav(func() { u.click(`a[data-group-mode="none"]`) })
 		if strings.Contains(u.url(), "group=") || u.count("[data-group]") != 0 {
 			u.Errorf("«None» должен убрать группировку: %s", u.url())
@@ -111,7 +118,16 @@ func TestBrowserGroupingSprintAndSearchDOSKA180(t *testing.T) {
 			u.Fatalf("групп в результатах %d, ждали 3", n)
 		}
 		sg := `tbody.grp[data-group="e` + fmt.Sprint(e1.ID) + `"]`
+		u.click(sg + ` input.pick`)
 		u.click(sg + " .grp-toggle")
+		if u.count(sg+` input.pick:checked`) != 0 {
+			u.Errorf("при сворачивании выбор в группе не снят")
+		}
+		u.click(`input[data-pick-all]`)
+		if u.count(sg+` input.pick:checked`) != 0 || u.count(`tbody.grp:not(.collapsed) input.pick:checked`) == 0 {
+			u.Errorf("«выбрать все» задело свёрнутую группу или не выбрало видимые")
+		}
+		u.click(`input[data-pick-all]`)
 		if u.visibleRows(sg+" tr.yt-row") != 0 {
 			u.Errorf("свёрнутая группа результатов показывает строки")
 		}

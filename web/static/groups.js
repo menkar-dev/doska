@@ -3,7 +3,7 @@
 (() => {
   const page = document.querySelector("[data-groups]");
   if (!page) return;
-  const store = "menkar.groups." + page.dataset.groups;
+  const store = "tb.groups." + page.dataset.groups;
   const mode = (document.querySelector("[data-group-current]") || {}).dataset?.groupCurrent || "none";
   const groups = [...document.querySelectorAll("[data-group]")];
   if (mode === "none" || !groups.length) return;
@@ -13,6 +13,8 @@
 
   const apply = (g, collapsed) => {
     g.classList.toggle("collapsed", collapsed);
+    // Свёрнутое не должно оставаться выбранным: массовое действие задело бы невидимые задачи.
+    if (collapsed) for (const c of g.querySelectorAll("input.pick:checked")) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }
     const b = g.querySelector("[data-group-toggle]");
     if (b) b.setAttribute("aria-expanded", String(!collapsed));
   };
@@ -25,7 +27,12 @@
     if (b) b.setAttribute("aria-controls", body.id);
     apply(g, off.has(id(g)));
   }
-  const persist = () => save(new Set(groups.filter((g) => g.classList.contains("collapsed")).map(id)));
+  // Сливаем с сохранённым: свёрнутое в других режимах, запросах и спринтах не теряется.
+  const persist = () => {
+    const set = load();
+    for (const g of groups) { if (g.classList.contains("collapsed")) set.add(id(g)); else set.delete(id(g)); }
+    save(set);
+  };
 
   document.addEventListener("click", (e) => {
     const all = e.target.closest("[data-group-all]");
