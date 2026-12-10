@@ -1,7 +1,8 @@
 # Доска из опубликованного образа, без исходников. Положите файл в пустой каталог, рядом .env с токеном:
 #   echo "TASKBOARD_TOKEN=$(openssl rand -hex 24)" > .env
 #   docker compose up -d
-# Обновление: docker compose pull && docker compose up -d. Данные — в томе taskboard-data.
+# Слушает 127.0.0.1:8096 — рядом с доской из исходников (8095) не конфликтует.
+# Обновление: docker compose pull && docker compose up -d. Данные — в томе doska-data.
 # База — SQLite; Postgres разворачивается из репозитория (README, «Postgres в эксплуатации»).
 name: doska
 services:
@@ -10,14 +11,14 @@ services:
     container_name: doska
     restart: unless-stopped
     ports:
-      - "${DOSKA_BIND:-127.0.0.1:8095}:8080"
+      - "${DOSKA_BIND:-127.0.0.1:8096}:8080"
     environment:
       TZ: ${TZ:-Asia/Almaty}
       ARCHIVE_DAYS: ${ARCHIVE_DAYS:-7}
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml}
-      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8096,localhost:8096}
     volumes:
-      - taskboard-data:/data
+      - doska-data:/data
     read_only: true
     tmpfs:
       - /tmp
@@ -27,5 +28,5 @@ services:
       - no-new-privileges:true
 
 volumes:
-  taskboard-data:
-    name: taskboard-data
+  doska-data:
+    name: doska-data
