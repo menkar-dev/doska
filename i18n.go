@@ -60,7 +60,7 @@ var trMissing func(key string)
 // Страницы берут trWith с именами своего процесса.
 func tr(lang, key string, args ...any) string {
 	var names snMap
-	if strings.Contains(rawTr(lang, key), "{sn:") {
+	if hasNameToken(rawTr(lang, key)) {
 		names = fallbackNames(lang)
 	}
 	return trWith(lang, key, names, args...)

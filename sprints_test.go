@@ -346,4 +346,13 @@ func TestBacklogFilterSkipsOpenSprintTasks(t *testing.T) {
 	if got := ids(); !got[tail] || got[inPlan] {
 		t.Fatalf("после закрытия спринта: %v", got)
 	}
+	// Задача с неснятой ссылкой на закрытый спринт (вернулась в бэклог, sprint не обнулён) — в бэклоге.
+	stuck := mk(t, s, "осталась в закрытом", func(n *NewTask) { n.Project = "infra" })
+	mustExec(t, s.db, `UPDATE tasks SET sprint = ?, status = 'todo' WHERE id = ?`, act.ID, stuck)
+	if tk, _ := s.Get(ctx, stuck); tk.SprintState != "closed" {
+		t.Fatalf("предпосылка: %+v", tk)
+	}
+	if got := ids(); !got[stuck] {
+		t.Fatalf("задача закрытого спринта не в бэклоге: %v", got)
+	}
 }
