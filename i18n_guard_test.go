@@ -349,7 +349,7 @@ func visibleText(body string) string {
 // (данные, их не переводит каталог), данные тестового стенда, клавиши и поля JQL.
 var ruPageData = strings.Fields(`Doska Backlog Code review Device Owner Progress Review Testing Waiting Won't for Standard
 	Child Hello Seeded Epic Done Blocked old cur next test work infra INF claude epic
-	cumulative Del dod dor estimate fixVersion key migration type schema`)
+	Del dod dor estimate fixVersion key migration type schema`)
 
 // На русской странице нет английского текста интерфейса: любое латинское слово — из каталога
 // ru (термины вроде Burndown) или из данных (ruPageData). Зеркало проверки «нет кириллицы» в английских.
@@ -363,10 +363,10 @@ func TestI18nNoEnglishInRussianPages(t *testing.T) {
 	for k, v := range catalogs[langRU] {
 		inEN := map[string]bool{}
 		for _, w := range reLatinWord.FindAllString(catalogs[langEN][k], -1) {
-			inEN[w] = true
+			inEN[strings.ToLower(w)] = true
 		}
 		for _, w := range reLatinWord.FindAllString(v, -1) {
-			if inEN[w] {
+			if inEN[strings.ToLower(w)] {
 				known[w] = true
 			}
 		}
