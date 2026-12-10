@@ -783,6 +783,7 @@ svg.burndown .grid, svg.chart .grid { stroke: var(--line); stroke-width: 1; }
 svg.burndown .ax, svg.chart .ax { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
 svg.burndown .ideal { stroke: var(--muted); stroke-dasharray: 5 4; fill: none; stroke-width: 1.5; }
 svg.burndown .remaining { stroke: var(--c-active); fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+svg.burndown .remaining-dot { fill: var(--c-active); }
 svg.burndown .scope { stroke: var(--c-scope); fill: none; stroke-width: 1.5; }
 svg.chart { width: 100%; height: auto; display: block; margin: var(--s2) 0 var(--s1); overflow: visible; }
 svg.burndown { overflow: visible; }
