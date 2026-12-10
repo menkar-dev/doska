@@ -27,7 +27,17 @@
 {{with .Active}}
 <article class="sprint active" data-sprint="{{.Sprint.ID}}">
   <header>
-    <h2>{{.Sprint.Name}}{{if not $ro}} <button class="link small" data-sprint-rename="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" title="{{tr "spr.rename"}}" aria-label="{{tr "spr.rename_aria" .Sprint.Name}}">✎</button>{{end}} <span class="chip ok">{{tr "spr.running"}}</span> <span class="chip">{{date .Sprint.StartDate}} — {{date .Sprint.EndDate}}{{with .Sprint.DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{tr "spr.overdue" (neg $d)}}{{else}}{{tr "spr.left" $d}}{{end}}{{end}}</span></h2>
+    <h2>{{.Sprint.Name}}{{if not $ro}} <button class="link small" data-sprint-edit-open="{{.Sprint.ID}}" aria-expanded="false" title="{{tr "spr.edit_sprint"}}" aria-label="{{tr "spr.edit_sprint_aria" .Sprint.Name}}">✎</button>{{end}} <span class="chip ok">{{tr "spr.running"}}</span> <span class="chip">{{date .Sprint.StartDate}} — {{date .Sprint.EndDate}}{{with .Sprint.DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{tr "spr.overdue" (neg $d)}}{{else}}{{tr "spr.left" $d}}{{end}}{{end}}</span></h2>
+    {{if not $ro}}<details class="rel-edit">
+      <summary>{{tr "spr.edit"}}</summary>
+      <form class="inline-form" data-sprint-edit="{{.Sprint.ID}}">
+        <input name="name" value="{{.Sprint.Name}}" maxlength="60" required aria-label="{{tr "spr.name_aria"}}">
+        <input name="goal" value="{{.Sprint.Goal}}" placeholder="{{tr "spr.goal_ph"}}" aria-label="{{tr "spr.goal_aria"}}" size="40">
+        <label>{{tr "spr.end"}} <input type="date" name="end_date" value="{{.Sprint.EndDate}}" required></label>
+        <button>{{tr "spr.save"}}</button>
+        <button type="button" data-sprint-edit-cancel>{{tr "dlg.cancel"}}</button>
+      </form>
+    </details>{{end}}
     {{if .Sprint.Goal}}<p class="goal">{{tr "spr.goal" .Sprint.Goal}}</p>{{end}}
     <div class="progress wide">
       <span class="bar"><i style="width:{{.Sprint.Percent}}%"></i></span>
@@ -49,46 +59,39 @@
       </select></label>{{else}}<input type="hidden" name="move_to" value="backlog">{{end}}
     <button>{{tr "spr.complete"}}</button>
   </form>
-  <details class="rel-edit">
-    <summary>{{tr "spr.edit"}}</summary>
-    <form class="inline-form" data-sprint-edit="{{.Sprint.ID}}">
-      <input name="name" value="{{.Sprint.Name}}" maxlength="60" required aria-label="{{tr "spr.name_aria"}}">
-      <input name="goal" value="{{.Sprint.Goal}}" placeholder="{{tr "spr.goal_ph"}}" aria-label="{{tr "spr.goal_aria"}}" size="40">
-      <label>{{tr "spr.end"}} <input type="date" name="end_date" value="{{.Sprint.EndDate}}" required></label>
-      <button>{{tr "spr.save"}}</button>
-    </form>
-  </details>{{end}}
+  {{end}}
 </article>
 {{end}}
 
 {{range .Planned}}{{$sp := .Sprint}}
 <article class="sprint" data-sprint="{{$sp.ID}}">
   <header>
-    <h2>{{$sp.Name}}{{if not $ro}} <button class="link small" data-sprint-rename="{{$sp.ID}}" data-name="{{$sp.Name}}" title="{{tr "spr.rename"}}" aria-label="{{tr "spr.rename_aria" $sp.Name}}">✎</button>{{end}} <span class="chip">{{tr "spr.planned"}}{{if $sp.StartDate}} · {{date $sp.StartDate}}{{end}}{{if $sp.EndDate}} — {{date $sp.EndDate}}{{end}}</span></h2>
-    {{if $sp.Goal}}<p class="goal">{{tr "spr.goal" $sp.Goal}}</p>{{end}}
+    <h2>{{$sp.Name}}{{if not $ro}} <button class="link small" data-sprint-edit-open="{{$sp.ID}}" aria-expanded="false" title="{{tr "spr.edit_sprint"}}" aria-label="{{tr "spr.edit_sprint_aria" $sp.Name}}">✎</button>{{end}} <span class="chip">{{tr "spr.planned"}}{{if $sp.StartDate}} · {{date $sp.StartDate}}{{end}}{{if $sp.EndDate}} — {{date $sp.EndDate}}{{end}}</span></h2>
+    {{if not $ro}}<details class="rel-edit">
+      <summary>{{tr "spr.edit"}}</summary>
+      <form class="inline-form" data-sprint-edit="{{$sp.ID}}">
+        <input name="name" value="{{$sp.Name}}" maxlength="60" required aria-label="{{tr "spr.name_aria"}}">
+        <label>{{tr "spr.start"}} <input type="date" name="start_date" value="{{$sp.StartDate}}"></label>
+        <label>{{tr "spr.end"}} <input type="date" name="end_date" value="{{$sp.EndDate}}"></label>
+        <label>{{tr "spr.capacity_l"}} <input name="capacity" inputmode="numeric" size="4" value="{{with $sp.Capacity}}{{.}}{{end}}"></label>
+        <button>{{tr "spr.save"}}</button>
+        <button type="button" data-sprint-edit-cancel>{{tr "dlg.cancel"}}</button>
+        <button type="button" class="danger" data-sprint-delete="{{$sp.ID}}" data-count="{{.All}}">{{tr "spr.delete"}}</button>
+      </form>
+    </details>{{end}}
+    {{if $ro}}{{if $sp.Goal}}<p class="goal">{{tr "spr.goal" $sp.Goal}}</p>{{end}}{{else}}
+    <form class="inline-form sprint-start" data-sprint-start="{{$sp.ID}}">
+      <input name="goal" value="{{$sp.Goal}}" placeholder="{{tr "spr.goal_ph"}}" aria-label="{{tr "spr.goal_of_aria" $sp.Name}}" size="40">
+      {{if not $sp.EndDate}}<label>{{tr "spr.end"}} <input type="date" name="end_date" title="{{tr "spr.end_hint"}}"></label>{{end}}
+      <button {{if $.Active}}disabled title="{{tr "spr.finish_first"}}"{{end}}>{{tr "spr.start_btn"}}</button>
+    </form>{{end}}
     <div class="progress wide{{if $sp.Over}} over{{end}}" title="{{tr "spr.plan_vs_cap"}}">
       {{with $sp.Capacity}}<span class="bar"><i style="width:{{pct $sp.Points .}}%"></i></span>{{end}}
       {{tr "spr.of_cap" $sp.Points}}{{with $sp.Capacity}}{{tr "spr.of_capacity" (num .)}}{{end}}{{if $sp.Over}}{{tr "spr.over"}}{{end}}{{tr "spr.tasks_n" $sp.Tasks}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}
     </div>
   </header>
   <ul class="splist">{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" (not $ro))}}{{else}}<li class="muted">{{tr "spr.empty_planned"}}</li>{{end}}</ul>
-  {{if not $ro}}
-  <form class="inline-form" data-sprint-start="{{$sp.ID}}">
-    <input name="goal" value="{{$sp.Goal}}" placeholder="{{tr "spr.goal_ph"}}" aria-label="{{tr "spr.goal_of_aria" $sp.Name}}" size="40">
-    {{if not $sp.EndDate}}<label>{{tr "spr.end"}} <input type="date" name="end_date" title="{{tr "spr.end_hint"}}"></label>{{end}}
-    <button {{if $.Active}}disabled title="{{tr "spr.finish_first"}}"{{end}}>{{tr "spr.start_btn"}}</button>
-  </form>
-  <details class="rel-edit">
-    <summary>{{tr "spr.edit"}}</summary>
-    <form class="inline-form" data-sprint-edit="{{$sp.ID}}">
-      <input name="name" value="{{$sp.Name}}" maxlength="60" required aria-label="{{tr "spr.name_aria"}}">
-      <label>{{tr "spr.start"}} <input type="date" name="start_date" value="{{$sp.StartDate}}"></label>
-      <label>{{tr "spr.end"}} <input type="date" name="end_date" value="{{$sp.EndDate}}"></label>
-      <label>{{tr "spr.capacity_l"}} <input name="capacity" inputmode="numeric" size="4" value="{{with $sp.Capacity}}{{.}}{{end}}"></label>
-      <button>{{tr "spr.save"}}</button>
-      <button type="button" class="danger" data-sprint-delete="{{$sp.ID}}" data-count="{{.All}}">{{tr "spr.delete"}}</button>
-    </form>
-  </details>{{end}}
+
 </article>
 {{end}}
 

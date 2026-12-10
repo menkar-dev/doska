@@ -101,14 +101,14 @@ func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	must(t, err)
 	ck := login(t, srv)
 	_, page := do(t, "GET", srv.URL+"/sprints?project=infra", "", withCk(ck))
-	if !strings.Contains(page, fmt.Sprintf(`data-sprint-rename="%d" data-name="Первый"`, sp.ID)) {
-		t.Fatal("в заголовке запланированного спринта нет переименования")
+	if !strings.Contains(page, fmt.Sprintf(`data-sprint-edit-open="%d"`, sp.ID)) {
+		t.Fatal("в заголовке запланированного спринта нет карандаша правки")
 	}
 	_, err = st.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})
 	must(t, err)
 	_, page = do(t, "GET", srv.URL+"/sprints?project=infra", "", withCk(ck))
-	if !strings.Contains(page, fmt.Sprintf(`data-sprint-rename="%d"`, sp.ID)) {
-		t.Fatal("в заголовке идущего спринта нет переименования")
+	if !strings.Contains(page, fmt.Sprintf(`data-sprint-edit-open="%d"`, sp.ID)) {
+		t.Fatal("в заголовке идущего спринта нет карандаша правки")
 	}
 	id := mk(t, st, "задача", func(n *NewTask) { n.Project = "infra"; n.Priority = "P1" })
 	tk, err := st.Get(ctx, id)
