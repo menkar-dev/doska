@@ -1371,6 +1371,8 @@
   "srch.ss_save_hint": "Save the query in the box as a named search",
   "err.nf.project": "project %q",
   "err.nf.ref": "#%d",
+  "err.backup.before_delete": "backup before deletion failed, nothing was deleted: %v",
+  "err.backup.before_migration": "backup before the migration failed, nothing was changed: %v",
   "err.body.read": "request body: %v",
   "err.body.too_large": "request body larger than %d KB",
   "err.body.unknown_field": "unknown field %s — this request has no such field (typo? the list of fields is in the README)",

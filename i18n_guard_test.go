@@ -21,6 +21,7 @@ import (
 type guardAllow struct {
 	files map[string]bool // «область файл» целиком
 	lits  map[string]bool // «область файл литерал»
+	used  map[string]bool // литералы, которые что-то реально погасили
 }
 
 func loadGuardAllow(t *testing.T) guardAllow {
@@ -30,7 +31,7 @@ func loadGuardAllow(t *testing.T) guardAllow {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	a := guardAllow{files: map[string]bool{}, lits: map[string]bool{}}
+	a := guardAllow{files: map[string]bool{}, lits: map[string]bool{}, used: map[string]bool{}}
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
@@ -52,12 +53,14 @@ func loadGuardAllow(t *testing.T) guardAllow {
 }
 
 var (
-	reProseCap   = regexp.MustCompile(`^[A-Z][a-z]+ [A-Za-z(«]`)
+	reProseCap   = regexp.MustCompile(`^[A-Z][a-z]+ [A-Za-z(«%]`)
+	reProseParen = regexp.MustCompile(`^\s+\([a-z]+\)$`)
 	reProseLower = regexp.MustCompile(`^[a-z]+( [a-z]+){2,}`)
 	reSQLStart   = regexp.MustCompile(`(?i)^\s*(select|insert|update|delete|create|alter|drop|with|pragma|begin|commit)\b`)
 )
 
 // isProse — литерал похож на текст для человека: кириллица, «Заглавное слово …» или три слова подряд.
+// Одиночные слова («Saved», «Unassigned») не ловятся: это известное ограничение эвристики.
 func isProse(s string) bool {
 	if reSQLStart.MatchString(s) {
 		return false
@@ -68,12 +71,12 @@ func isProse(s string) bool {
 	if strings.ContainsAny(s, "\n=") || strings.Contains(s, "2006") || strings.HasPrefix(s, "Jan ") {
 		return false
 	}
-	return reProseCap.MatchString(s) || reProseLower.MatchString(s)
+	return reProseCap.MatchString(s) || reProseParen.MatchString(s) || reProseLower.MatchString(s)
 }
 
 // quietCalls — вызовы, чьи строковые аргументы не видит пользователь или сами являются ключом.
 var quietCalls = map[string]bool{"log.Printf": true, "log.Println": true, "log.Fatalf": true, "log.Fatal": true,
-	"panic": true, "fmt.Errorf": true, "errors.New": true, "Fld": true, "change": true, "flag.Bool": true, "flag.String": true}
+	"panic": true, "Fld": true, "change": true, "flag.Bool": true, "flag.String": true}
 
 func calleeName(c *ast.CallExpr) string {
 	switch fn := c.Fun.(type) {
@@ -212,7 +215,9 @@ func guardReport(t *testing.T, scope, file string, found []string, a guardAllow)
 		return
 	}
 	for _, s := range found {
-		if !a.lits[scope+" "+file+" "+s] {
+		if k := scope + " " + file + " " + strings.TrimSpace(s); a.lits[k] {
+			a.used[k] = true
+		} else {
 			t.Errorf("%s %s: текст литералом, нужен ключ каталога: %q", scope, file, s)
 		}
 	}
@@ -235,7 +240,16 @@ func TestNoHardcodedUserText(t *testing.T) {
 		guardReport(t, "js", filepath.Base(f.name), jsHardcoded(f.src), a)
 	}
 	// Запись allow-листа, у которой нет файла или которая больше ничего не гасит, — мусор.
-	var stale []string
+	var stale, dead []string
+	for k := range a.lits {
+		if !a.used[k] {
+			dead = append(dead, k)
+		}
+	}
+	sort.Strings(dead)
+	if len(dead) > 0 {
+		t.Errorf("i18n_allow.txt: записи ничего не гасят: %q", dead)
+	}
 	for k := range a.files {
 		if _, err := os.Stat(guardPath(k)); err != nil {
 			stale = append(stale, k)
@@ -335,7 +349,7 @@ func visibleText(body string) string {
 // (данные, их не переводит каталог), данные тестового стенда, клавиши и поля JQL.
 var ruPageData = strings.Fields(`Doska Backlog Code review Device Owner Progress Review Testing Waiting Won't for Standard
 	Child Hello Seeded Epic Done Blocked old cur next test work infra INF claude epic
-	Del dod dor estimate fixVersion key migration type schema`)
+	cumulative Del dod dor estimate fixVersion key migration type schema`)
 
 // На русской странице нет английского текста интерфейса: любое латинское слово — из каталога
 // ru (термины вроде Burndown) или из данных (ruPageData). Зеркало проверки «нет кириллицы» в английских.
@@ -344,9 +358,17 @@ func TestI18nNoEnglishInRussianPages(t *testing.T) {
 	for _, w := range ruPageData {
 		known[w] = true
 	}
-	for _, v := range catalogs[langRU] {
+	// Слово законно, если оно стоит и в en-, и в ru-значении того же ключа (Burndown, JQL);
+	// «Delete» в переводе «Delete — удалить» не оправдывает «Delete» литералом.
+	for k, v := range catalogs[langRU] {
+		inEN := map[string]bool{}
+		for _, w := range reLatinWord.FindAllString(catalogs[langEN][k], -1) {
+			inEN[w] = true
+		}
 		for _, w := range reLatinWord.FindAllString(v, -1) {
-			known[w] = true
+			if inEN[w] {
+				known[w] = true
+			}
 		}
 	}
 	srv, tok := i18nServer(t)
