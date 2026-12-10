@@ -93,7 +93,7 @@
   });
   // Несохранённая секция: уход со страницы спрашивает подтверждение.
   window.addEventListener("beforeunload", (e) => {
-    if (root.querySelector(".ps-state.dirty")) { e.preventDefault(); e.returnValue = ""; }
+    if (root.querySelector(".ps-state.dirty, .ps-state.failed")) { e.preventDefault(); e.returnValue = ""; }
   });
 
   // renderPlan рисует изменения и переезды; у каждого переезда — выбор, куда.
