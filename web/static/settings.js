@@ -43,6 +43,7 @@
 
   const done = (msg) => () => { say(msg); setTimeout(() => location.reload(), 600); };
   const fail = (e) => say(e.message, true);
+  const failIn = (sec) => (e) => { if (sec) paint(sec, "failed"); fail(e); };
   const el = (tag, attrs, ...kids) => {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
@@ -64,16 +65,17 @@
     st.className = "ps-state" + (kind === "none" ? "" : " " + kind);
     st.textContent = kind === "dirty" ? T("js.settings.st_dirty")
       : kind === "saved" ? T("js.settings.st_saved", new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
+      : kind === "failed" ? T("js.settings.st_failed")
       : T("js.settings.st_none");
     const b = sec.querySelector("[data-save]");
-    if (b) b.disabled = kind !== "dirty";
+    if (b) b.disabled = kind !== "dirty" && kind !== "failed";
   }
   const isDirty = (sec) => !!sec.dataset.touched || tracked(sec).some((i) => valOf(i) !== i.dataset.orig);
   function refresh(sec) {
     if (!sec) return;
     const st = sec.querySelector("[data-state]");
     if (isDirty(sec)) paint(sec, "dirty");
-    else if (st && st.classList.contains("dirty")) paint(sec, "none");
+    else if (st && (st.classList.contains("dirty") || st.classList.contains("failed"))) paint(sec, "none");
   }
   const touch = (sec) => { if (sec) { sec.dataset.touched = "1"; refresh(sec); } };
   const saved = (sec) => { snapshot(sec); paint(sec, "saved"); };
@@ -85,8 +87,13 @@
   root.addEventListener("keydown", (e) => {
     if (!((e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyS")) return;
     const b = e.target.closest("[data-sec]") && e.target.closest("[data-sec]").querySelector("[data-save]");
+    if (!b || b.disabled) return;
     e.preventDefault();
-    if (b && !b.disabled) b.click();
+    b.click();
+  });
+  // Несохранённая секция: уход со страницы спрашивает подтверждение.
+  window.addEventListener("beforeunload", (e) => {
+    if (root.querySelector(".ps-state.dirty")) { e.preventDefault(); e.returnValue = ""; }
   });
 
   // renderPlan рисует изменения и переезды; у каждого переезда — выбор, куда.
@@ -306,7 +313,7 @@
         box.innerHTML = "";
         return loadWF().then(() => saved(wfSec));
       }
-      renderPlan(box, plan, (m) => saveWF(false, m).catch(fail), T("js.settings.save_wf"));
+      renderPlan(box, plan, (m) => saveWF(false, m).catch(failIn(wfSec)), T("js.settings.save_wf"));
     });
   }
 
@@ -366,7 +373,7 @@
             say(T("js.settings.must_move"));
             renderPlan(ed.querySelector("[data-plan]"), plan, (m) => saveWF(false, m).catch(fail), T("js.settings.save_wf"));
           } else return saveWF(false);
-        }).catch(fail);
+        }).catch(failIn(wfSec));
       } else if (b.dataset.act === "delete-wf") {
         if (!await yes(T("js.settings.wf_delete_confirm"))) return;
         api("DELETE", "/api/workflows/" + ed.dataset.wf + "?author=" + encodeURIComponent(OWNER))
@@ -380,7 +387,7 @@
   if (saveBoard) {
     saveBoard.addEventListener("click", () => {
       api("PUT", "/api/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, author: OWNER })
-        .then(() => { say(T("js.settings.board_saved")); saved(boxBL.closest("[data-sec]")); }).catch(fail);
+        .then(() => { say(T("js.settings.board_saved")); saved(boxBL.closest("[data-sec]")); }).catch(failIn(boxBL.closest("[data-sec]")));
     });
   }
 
@@ -425,12 +432,13 @@
         row.querySelector("[data-cl-mode]").disabled = !c.enabled;
       } else if (e.target.matches("[data-cl-mode]")) c.mode = e.target.value;
     });
-    root.querySelector("[data-cl-save]").addEventListener("click", () => {
+    const clSave = root.querySelector("[data-cl-save]");
+    if (clSave) clSave.addEventListener("click", () => {
       const body = { author: OWNER };
       for (const k of CL_FIELDS) if (clDraft[k]) body[k] = { enabled: clDraft[k].enabled, mode: clDraft[k].mode };
       api("PUT", "/api/projects/" + encodeURIComponent(PROJECT) + "/checklists", body)
         .then(() => { say(T("js.settings.cl_saved")); return clLoad(); })
-        .then(() => paint(clBox.closest("[data-sec]"), "saved")).catch(fail);
+        .then(() => paint(clBox.closest("[data-sec]"), "saved")).catch(failIn(clBox.closest("[data-sec]")));
     });
   }
 
@@ -442,7 +450,7 @@
     if (!b || b.closest("[data-sec=workflows]")) return;
     const lb = b.closest("tr[data-label]");
     const p = lb ? labelAction(b.dataset.act, lb) : PROJECT ? projectAction(b.dataset.act) : null;
-    if (p && p.catch) p.catch(fail);
+    if (p && p.catch) p.catch(b.dataset.act === "save-project" ? failIn(b.closest("[data-sec]")) : fail);
   });
 
   // Боковая навигация: подсвечиваем секцию, которая сейчас на экране.

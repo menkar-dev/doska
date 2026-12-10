@@ -11,7 +11,7 @@
 {{define "main"}}
 {{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}
 <article class="task yt-issue" data-task="{{$t.ID}}" data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
-  {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}} <a href="/settings">{{tr "iss.projects_link"}}</a>.</p>{{else if $t.ReadOnly}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
+  {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}} <a href="/settings/projects/{{$t.Project}}">{{tr "iss.projects_link"}}</a>.</p>{{else if $t.ReadOnly}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
 
   <header class="yt-ihead">
     <nav class="yt-crumbs" aria-label="{{tr "iss.breadcrumb"}}">

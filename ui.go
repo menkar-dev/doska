@@ -1269,6 +1269,17 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pick := ""
+	if want := r.URL.Query().Get("cl"); want != "" {
+		for _, p := range projects {
+			if p.Key == want {
+				pick = want
+			}
+		}
+	}
+	if pick != "" {
+		http.Redirect(w, r, "/settings/projects/"+url.PathEscape(pick), http.StatusFound)
+		return
+	}
 	if ck, err := r.Cookie(settingsProjectCookie); err == nil {
 		for _, p := range projects {
 			if p.Key == ck.Value {
