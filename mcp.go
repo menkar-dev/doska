@@ -23,7 +23,7 @@ import (
 const mcpInstructionsTpl = `Doska — a shared task board for the owner and agents (projects Menkar/Barys).
 Every project has its own workflow: a set of statuses and allowed transitions. Do not guess status keys — see get_workflow(project) or list_statuses; every status has a category ({categories}), and all board logic goes by it. A rejected transition lists where you can go.
 An issue can be named by number (12) or by project key (TSK-12: the project prefix and the number in it) — all tools accept both. Issue type — {types} (an epic has no parent, a subtask has no children of its own).
-Releases (project versions) — list_versions; set an issue's version with fix_version in create_task/update_task. Sprints — list_sprints/get_sprint; put an issue into a sprint with sprint in update_task (sprint=active — the running one). Releasing a version and starting or completing a sprint — only at the owner's request (update_sprint cannot start or complete one: it edits name, goal and dates only). Editing and deleting a planned sprint — update_sprint/delete_sprint. Log the time spent with log_work (how much, for which day, what was done).
+Releases (project versions) — list_versions; set an issue's version with fix_version in create_task/update_task. Sprints — list_sprints/get_sprint; put an issue into a sprint with sprint in update_task (sprint=active — the running one). Releasing a version and starting or completing a sprint — only at the owner's request (update_sprint cannot start or complete one: it edits name, goal, dates and capacity only). Editing and deleting a planned sprint — update_sprint/delete_sprint. Log the time spent with log_work (how much, for which day, what was done).
 Settings (administrators only, at the owner's request): projects — create_project/update_project/archive_project/unarchive_project, set_project_checklists, set_board_settings; labels — create_label/update_label; workflows — list_workflows, create_workflow, save_workflow and set_project_workflow (dry_run first: the plan shows how many issues move; an agent applies only a change that moves none). Not given to agents: deleting versions, projects, workflows and labels, merging labels, backups. Reference data — get_meta, get_fields, jql_suggest, command_suggest, get_summary.
 For complex selection — search_tasks with a JQL query (project = x AND status != done AND label = ui ORDER BY priority); named queries — list_filters/save_filter.
 How an agent works:
@@ -596,7 +596,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
 			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining, AckWarnings: in.AckWarnings,
-				IfUpdatedAt: in.IfUpdatedAt, Reason: in.Reason}
+			IfUpdatedAt: in.IfUpdatedAt, Reason: in.Reason}
 		for k, op := range in.Checklist {
 			if p.Fields == nil {
 				p.Fields = map[string]ChecklistOps{}
