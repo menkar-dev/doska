@@ -18,9 +18,9 @@ func TestBrowserAskDialogDOSKA172(t *testing.T) {
 		u.project("beta", "Бета")
 		u.task("beta", "Одна", nil)
 		u.login()
-		u.open("/settings")
+		u.open("/settings/projects/beta")
 		u.manualDialogs()
-		btn := `tr[data-project="beta"] button[data-act="delete-project"]`
+		btn := `button[data-act="delete-project"]`
 
 		u.click(btn)
 		u.wait("диалог открыт", `document.querySelector("[data-ask]").open`)
@@ -31,7 +31,7 @@ func TestBrowserAskDialogDOSKA172(t *testing.T) {
 		u.key("Escape")
 		u.wait("диалог закрыт", `!document.querySelector("[data-ask]").open`)
 		u.never("запрос после Esc", `document.getElementById("toast").classList.contains("show")`, 600*time.Millisecond)
-		if !u.jsBool(`!!document.querySelector('tr[data-project="beta"]')`) {
+		if !u.jsBool(`location.pathname === "/settings/projects/beta"`) {
 			t.Fatal("Esc удалил проект")
 		}
 
@@ -40,7 +40,10 @@ func TestBrowserAskDialogDOSKA172(t *testing.T) {
 		u.fill("[data-ask] input", "1")
 		u.key("Enter")
 		u.waitToast("Project deleted", false)
-		u.wait("проект удалён", `!document.querySelector('tr[data-project="beta"]')`)
+		u.wait("проект удалён", `location.pathname !== "/settings/projects/beta" && location.pathname.startsWith("/settings")`)
+		if st := u.jsStr(`fetch("/api/projects/beta").then(r => String(r.status))`); st == "200" {
+			t.Fatal("проект beta остался")
+		}
 	})
 }
 
@@ -272,7 +275,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		u.login()
-		u.open("/settings")
+		u.open("/settings/projects/alpha")
 
 		// Проект.
 		u.click("[data-new=project]")
@@ -287,6 +290,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		}
 		u.key("Enter")
 		u.waitToast("Project created", false)
+		u.wait("открыта страница нового проекта", `location.pathname === "/settings/projects/infra-team"`)
 		var pr struct {
 			Projects []Project `json:"projects"`
 		}
@@ -300,7 +304,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		}
 
 		// Метка: имя обязательно.
-		u.open("/settings")
+		u.open("/settings/workspace")
 		u.click("[data-new=label]")
 		u.wait("диалог метки", `document.querySelector("#dlg-label").open`)
 		u.key("Enter")
@@ -310,7 +314,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		u.waitToast("Label created", false)
 
 		// Процесс.
-		u.open("/settings")
+		u.open("/settings/workspace")
 		u.click("[data-new=workflow]")
 		u.wait("диалог процесса", `document.querySelector("#dlg-workflow").open`)
 		u.key("Escape")
@@ -451,10 +455,10 @@ func TestBrowserDialogShotsDOSKA172(t *testing.T) {
 		shoot("new-issue", "/?project=alpha", "#main [data-new=issue]:not([data-parent])", "#dlg-issue", nil)
 		shoot("new-release", "/releases?project=alpha", "[data-new=release]", "#dlg-release", nil)
 		shoot("save-filter", "/backlog?project=alpha", "[data-new=filter]", "#dlg-filter", nil)
-		shoot("new-project", "/settings", "[data-new=project]", "#dlg-project", nil)
-		shoot("new-label", "/settings", "[data-new=label]", "#dlg-label", nil)
-		shoot("new-workflow", "/settings", "[data-new=workflow]", "#dlg-workflow", nil)
+		shoot("new-project", "/settings/projects/alpha", "[data-new=project]", "#dlg-project", nil)
+		shoot("new-label", "/settings/workspace", "[data-new=label]", "#dlg-label", nil)
+		shoot("new-workflow", "/settings/workspace", "[data-new=workflow]", "#dlg-workflow", nil)
 		u.manualDialogs()
-		shoot("ask-delete-project", "/settings", `tr[data-project="alpha"] button[data-act="delete-project"]`, "[data-ask]", nil)
+		shoot("ask-delete-project", "/settings/projects/alpha", `button[data-act="delete-project"]`, "[data-ask]", nil)
 	})
 }

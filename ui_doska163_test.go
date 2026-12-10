@@ -116,7 +116,7 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 				}
 			}
 			// Настройки: блок «показывать на доске» зовёт бэклог именем из процесса проекта.
-			u.open("/settings")
+			u.open("/settings/projects/ren")
 			if b := u.text("[data-board-settings] .board-opt"); !strings.Contains(strings.ToLower(b), strings.ToLower(tr(lang, "place.backlog"))) || ban.MatchString(b) {
 				u.Errorf("%s: настройки доски: %q", lang, b)
 			}
