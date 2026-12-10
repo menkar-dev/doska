@@ -961,11 +961,13 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	sum, err := a.store.Summary(r.Context(), f.ArchivedProject)
+	// Шапка считается по тому же отбору, что и список (без пользовательских фильтров страницы).
+	all, err := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
+	sum := summarize(all, f.ArchivedProject)
 	var byStatus, byProject []kv
 	for _, st := range sum.ByStatus {
 		byStatus = append(byStatus, kv{st.Key, st.Label, st.Color, st.Points})

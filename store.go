@@ -2712,6 +2712,11 @@ func (s *Store) Summary(ctx context.Context, archivedProjects bool) (*Summary, e
 	if err != nil {
 		return nil, err
 	}
+	return summarize(tasks, archivedProjects), nil
+}
+
+// summarize — итоги по заданному списку: так шапка бэклога считает ровно то, что показывает список.
+func summarize(tasks []*Task, archivedProjects bool) *Summary {
 	sum := &Summary{PointsByStatus: map[string]int{}, PointsByProject: map[string]int{}, ByStatus: []StatusPoints{},
 		ArchivedProjects: archivedProjects}
 	idx := map[string]int{}
@@ -2749,5 +2754,5 @@ func (s *Store) Summary(ctx context.Context, archivedProjects bool) (*Summary, e
 	sort.SliceStable(sum.ByStatus, func(i, j int) bool {
 		return catPos[sum.ByStatus[i].Category] < catPos[sum.ByStatus[j].Category]
 	})
-	return sum, nil
+	return sum
 }

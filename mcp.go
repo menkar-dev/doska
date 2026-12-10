@@ -52,7 +52,7 @@ type listIn struct {
 	Parent          any    `json:"parent,omitempty" jsonschema:"only direct children of this issue: number (12) or key (TSK-12)"`
 	DueBefore       string `json:"due_before,omitempty" jsonschema:"due date before the date YYYY-MM-DD"`
 	Unestimated     bool   `json:"unestimated,omitempty" jsonschema:"only without an estimate"`
-	Backlog         bool   `json:"backlog,omitempty" jsonschema:"the owner's backlog: category backlog in rank order"`
+	Backlog         bool   `json:"backlog,omitempty" jsonschema:"the owner's backlog: category backlog, not in an open (active or planned) sprint, in rank order"`
 	IncludeDone     bool   `json:"include_done,omitempty" jsonschema:"include closed (categories done/cancelled; open by default; long-closed also needs include_archived)"`
 	IncludeArchived bool   `json:"include_archived,omitempty" jsonschema:"include long-closed"`
 	ArchivedProject bool   `json:"include_archived_projects,omitempty" jsonschema:"include issues of archived projects (hidden by default)"`
@@ -466,7 +466,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Name:        "list_tasks",
 		Annotations: readOnly,
 		Description: "List issues. Start your work here: without filters — everything open (not done/cancelled) by priority; " +
-			"backlog=true — the owner's queue (category backlog) in his order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, " +
+			"backlog=true — the owner's queue (category backlog, not in an open sprint) in his order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, " +
 			"has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, any, error) {
 		f := Filter{

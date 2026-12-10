@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +52,50 @@ func TestBrowserSharedBacklogExcludesSprintDOSKA183(t *testing.T) {
 			if u.count(`a[href$="/browse/`+free.Key+`"]`) == 0 || u.count(`a[href$="/browse/`+taken.Key+`"]`) != 0 {
 				u.Errorf("%s: страница бэклога: свободная %d, взятая %d", lang, u.count(`a[href$="/browse/`+free.Key+`"]`), u.count(`a[href$="/browse/`+taken.Key+`"]`))
 			}
+		}
+	})
+}
+
+// renamePlace подменяет форму названия места «общий бэклог» (ключи place.backlog[.форма]) до конца теста.
+func renamePlace(t *testing.T, en, ru map[string]string) {
+	t.Helper()
+	for lang, forms := range map[string]map[string]string{"en": en, "ru": ru} {
+		for form, v := range forms {
+			key := "place.backlog"
+			if form != "" {
+				key += "." + form
+			}
+			old, had := catalogs[lang][key]
+			catalogs[lang][key] = v
+			t.Cleanup(func() {
+				if had {
+					catalogs[lang][key] = old
+				} else {
+					delete(catalogs[lang], key)
+				}
+			})
+		}
+	}
+}
+
+// DOSKA-183: правка одного ключа place.backlog меняет название на панели, странице и в подсказках сразу.
+func TestBrowserPlaceNameFromOneKeyDOSKA183(t *testing.T) {
+	renamePlace(t, map[string]string{"": "Stockpile"}, nil)
+	uiTest(t, func(u *U) {
+		u.project("pn", "Pn")
+		u.task("pn", "Some card", nil)
+		u.login()
+		u.open("/?project=pn&sprint=")
+		u.wait("панель", `document.querySelector('[data-backlog-panel]') !== null`)
+		if got := u.text("[data-backlog-panel] .colh-t"); got != "Stockpile" {
+			u.Errorf("панель: %q", got)
+		}
+		if nav := u.text("header.top nav"); !strings.Contains(nav, "Stockpile") || strings.Contains(nav, "Backlog") {
+			u.Errorf("меню: %q", nav)
+		}
+		u.open("/backlog?project=pn")
+		if title := u.jsStr(`document.title`); !strings.Contains(title, "Stockpile") {
+			u.Errorf("заголовок страницы: %q", title)
 		}
 	})
 }
