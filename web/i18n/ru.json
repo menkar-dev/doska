@@ -1527,6 +1527,7 @@
   "err.mcp.empty_file": "пустой файл: передайте text или content_base64",
   "err.mcp.attachment_big": "вложение «%s» — %s: содержимое отдаётся до %s; скачайте по %s",
   "err.mcp.delete_sprint": "delete_sprint принимает номер спринта или его точное имя, а не %q",
+  "err.mcp.workflow_apply": "применение смены процесса, которая переносит карточки (%d), — за владельцем: посмотрите план, применит он",
   "err.report.kind": "отчёт %q: burndown, velocity, flow или releases",
   "err.notify.need_author": "чьи уведомления: нужен author",
   "err.notify.which": "какие уведомления: ids или all",
