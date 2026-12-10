@@ -401,18 +401,14 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		u.waitToast("→ Альфа-1", false)
 		u.wait("задача в спринте", `!!document.querySelector('article.sprint[data-sprint="`+id(sp)+`"] li.srow[data-id="`+id(tk.ID)+`"]')`)
 
-		u.answerDialogs("Альфа-2")
-		u.click(`button[data-sprint-rename="` + id(sp) + `"]`)
-		u.waitToast("Sprint renamed", false)
+		u.renameSprint(sp, "Альфа-2")
 		u.wait("новое имя", `document.querySelector('article.sprint[data-sprint="`+id(sp)+`"] h2').textContent.includes("Альфа-2")`)
 
 		u.click(`form[data-sprint-start="` + id(sp) + `"] button`)
 		u.waitToast("Sprint started", false)
 		u.wait("спринт идёт", `!!document.querySelector('article.sprint.active[data-sprint="`+id(sp)+`"]')`)
 
-		u.answerDialogs("Альфа-3")
-		u.click(`button[data-sprint-rename="` + id(sp) + `"]`)
-		u.waitToast("Sprint renamed", false)
+		u.renameSprint(sp, "Альфа-3")
 		u.wait("имя идущего", `document.querySelector("article.sprint.active h2").textContent.includes("Альфа-3")`)
 
 		u.open("/?project=alpha&sprint=active")
@@ -649,37 +645,21 @@ func TestBrowserSprintRenameFromHeaderBOARD33(t *testing.T) {
 		p2 := u.sprint("alpha", "План-2", nil)
 		u.login()
 		u.open("/sprints?project=alpha")
-		if n := u.count("button[data-sprint-rename]"); n != 3 {
+		if n := u.count("button[data-sprint-edit-open]"); n != 3 {
 			u.Errorf("✎ у %d спринтов, ждали у трёх", n)
 		}
 
 		u.click(`article[data-sprint="` + id(p2.ID) + `"] details.rel-edit > summary`)
-		u.answerDialogs("План-1б")
-		u.click(`button[data-sprint-rename="` + id(p1.ID) + `"]`)
-		u.waitToast("Sprint renamed", false)
+		u.renameSprint(p1.ID, "План-1б")
 		u.wait("новое имя план-1", `document.querySelector('article[data-sprint="`+id(p1.ID)+`"] h2').textContent.includes("План-1б")`)
 		if !u.jsBool(`document.querySelector('article[data-sprint="` + id(p2.ID) + `"] details.rel-edit').open`) {
 			u.Errorf("раскрытая «Изменить» второго спринта закрылась после действия")
 		}
-		if u.jsBool(`document.querySelector('article[data-sprint="` + id(p1.ID) + `"] details.rel-edit').open`) {
-			u.Errorf("после действия раскрылась «Изменить» не того спринта")
-		}
 
-		u.answerDialogs("Идущий-2")
-		u.click(`button[data-sprint-rename="` + id(act.ID) + `"]`)
-		u.waitToast("Sprint renamed", false)
+		u.renameSprint(act.ID, "Идущий-2")
 		u.wait("новое имя идущего", `document.querySelector("article.sprint.active h2").textContent.includes("Идущий-2")`)
-
-		u.js(`(() => { const t = document.getElementById("toast"); t.className = ""; t.textContent = ""; })()`, nil)
-		before := len(u.dialogs())
-		u.dismissNextDialog()
-		u.click(`button[data-sprint-rename="` + id(act.ID) + `"]`)
-		u.never("запрос после «Отмена»", `document.getElementById("toast").classList.contains("show")`, 700*time.Millisecond)
-		if len(u.dialogs()) != before+1 {
-			u.Errorf("✎ не спросил имя: диалоги %q", u.dialogs())
-		}
 		if s := u.getSprint(act.ID); s.Name != "Идущий-2" {
-			u.Errorf("после «Отмена» имя %q", s.Name)
+			u.Errorf("имя после сохранения %q", s.Name)
 		}
 	})
 }
@@ -703,9 +683,7 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 		u.wait("шапка со старым именем", `(document.querySelector(".sprint-head") || {textContent: ""}).textContent.includes("Старое имя")`)
 
 		u.open("/sprints?project=alpha")
-		u.answerDialogs("Новое имя")
-		u.click(`button[data-sprint-rename="` + id(sa.ID) + `"]`)
-		u.waitToast("Sprint renamed", false)
+		u.renameSprint(sa.ID, "Новое имя")
 
 		noOld := func(where string) {
 			u.wait(where+": новое имя на странице", `document.body.textContent.includes("Новое имя")`)
