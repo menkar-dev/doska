@@ -1981,5 +1981,13 @@
   "au.wf_status_removed": "удалён статус %s «%s»",
   "au.wf_order": "новый порядок: %s",
   "au.wf_transitions": "переходы: %s → %s",
-  "au.wf_free": "свободные"
+  "au.wf_free": "свободные",
+  "grp.label": "Группировка",
+  "grp.none": "Нет",
+  "grp.status": "Статус",
+  "grp.count": "Групп: %d",
+  "grp.expand_all": "Развернуть все",
+  "grp.collapse_all": "Свернуть все",
+  "grp.toggle": "Свернуть или развернуть группу %s",
+  "grp.no_epic": "Без эпика"
 }
