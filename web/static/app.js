@@ -207,6 +207,22 @@
   // поверх серверной разметки (issue.js); refresh зовёт их вокруг подмены #main.
   const hooks = [];
 
+  // closeSprintEdit — заголовок спринта из режима правки обратно в просмотр.
+  function closeSprintEdit(det, quiet) {
+    if (!det) return;
+    det.open = false;
+    const pen = det.closest("article.sprint").querySelector("button[data-sprint-edit-open]");
+    if (pen) {
+      pen.setAttribute("aria-expanded", "false");
+      if (!quiet) pen.focus();
+    }
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const det = e.target.closest && e.target.closest(".sprint header details.rel-edit[open]");
+    if (det) { e.preventDefault(); closeSprintEdit(det); }
+  });
+
   // refresh перечитывает текущую страницу и подменяет #main.
   async function refresh() {
     const r = await fetch(location.href, { cache: "no-store" });
@@ -597,10 +613,19 @@
     if (editOpen) {
       e.preventDefault();
       const det = editOpen.closest("article.sprint").querySelector("details.rel-edit");
-      det.open = true;
-      const f = det.querySelector("input");
-      f.focus();
-      f.select();
+      det.open = !det.open;
+      editOpen.setAttribute("aria-expanded", det.open);
+      if (det.open) {
+        const f = det.querySelector("input");
+        f.focus();
+        f.select();
+      }
+      return;
+    }
+    const editCancel = e.target.closest("button[data-sprint-edit-cancel]");
+    if (editCancel) {
+      e.preventDefault();
+      closeSprintEdit(editCancel.closest("details.rel-edit"));
       return;
     }
     const purge = e.target.closest("button[data-history-purge]");
@@ -777,7 +802,8 @@
       } else if (!await yes(T("js.app.sprint_complete") + what)) return;
       run(api("POST", "/api/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed"));
     } else if (f.dataset.sprintEdit) {
-      run(api("PATCH", "/api/sprints/" + f.dataset.sprintEdit, d), T("js.app.sprint_saved"));
+      // Сохранено — заголовок снова в режиме просмотра (закрыть до перерисовки, иначе refresh откроет форму обратно).
+      run(api("PATCH", "/api/sprints/" + f.dataset.sprintEdit, d).then((r) => { closeSprintEdit(f.closest("details.rel-edit"), true); return r; }), T("js.app.sprint_saved"));
     }
   }, true);
   main.addEventListener("click", async (e) => {
