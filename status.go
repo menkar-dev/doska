@@ -41,6 +41,13 @@ type StatusCat struct {
 	N     int    `json:"n"`
 }
 
+// Имена групп «без проекта» и «без эпика» в данных отчёта (JSON, MCP) — английские; страница
+// подменяет их по языку через grpName.
+const (
+	noProjectName = "No project"
+	noEpicName    = "No epic"
+)
+
 // StatusGroup — строка «по проектам» или «по эпикам».
 type StatusGroup struct {
 	Key    string      `json:"key"`
@@ -310,7 +317,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 
 	rep.Projects = statusGroups(tasks, func(t *Task) (string, string, string, string, bool) {
 		if t.Project == "" {
-			return "", "No project", "", "", true
+			return "", noProjectName, "", "", true
 		}
 		return t.Project, t.ProjectName, t.ProjectColor, statusSearch("project = " + quoteJQL(t.Project) + scopeNoProject(label)), true
 	}, nil)
@@ -367,7 +374,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		if e != nil {
 			return key, e.Title, "", statusSearch("parent = " + quoteJQL(e.Handle()) + scope), true
 		}
-		return "none", "No epic", "", statusSearch("parent IS EMPTY AND type != epic" + scope), true
+		return "none", noEpicName, "", statusSearch("parent IS EMPTY AND type != epic" + scope), true
 	}, func(g *StatusGroup) {
 		if strings.HasPrefix(g.Key, "e") && g.Key != "none" {
 			id, _ := strconv.ParseInt(g.Key[1:], 10, 64)
@@ -388,7 +395,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		if !ok {
 			continue
 		}
-		name, handle := "No epic", ""
+		name, handle := noEpicName, ""
 		if e != nil {
 			name, handle = e.Title, e.Handle()
 		}

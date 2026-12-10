@@ -38,6 +38,9 @@ func TestIssueFormats(t *testing.T) {
 			t.Errorf("initials(%q) = %q, ждали %q", in, got, want)
 		}
 	}
+	fn := langFuncs(langEN, nil)
+	durEn, agoEn := fn["durEn"].(func(int) string), fn["agoEn"].(func(string) string)
+	dateEn, sizeEn := fn["dateEn"].(func(string) string), fn["sizeEn"].(func(int64) string)
 	for in, want := range map[int]string{0: "0m", 45: "45m", 60: "1h", 130: "2h 10m"} {
 		if got := durEn(in); got != want {
 			t.Errorf("durEn(%d) = %q", in, got)
@@ -53,7 +56,7 @@ func TestIssueFormats(t *testing.T) {
 	if dateEn("2026-12-04") != "Dec 4, 2026" || sizeEn(212*1024) != "212 KB" || fileKind("a.PNG", "") != "png" || fileKind("x", "image/webp") != "webp" {
 		t.Fatal("даты, размеры, виды файлов")
 	}
-	if !strings.Contains(string(avatar("claude-a", true)), `class="yt-ava lg agent"`) || strings.Contains(string(avatar(owner, false)), "agent") {
+	if !strings.Contains(string(avatar(langEN, "claude-a", true)), `class="yt-ava lg agent"`) || strings.Contains(string(avatar(langEN, owner, false)), "agent") {
 		t.Fatal("аватар: агент — квадратом, владелец — кругом")
 	}
 }

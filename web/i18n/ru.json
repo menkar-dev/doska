@@ -1388,6 +1388,8 @@
   "srch.ss_save_hint": "Сохранить запрос из строки как именованный поиск",
   "err.nf.project": "проект %q",
   "err.nf.ref": "#%d",
+  "err.backup.before_delete": "резервная копия перед удалением не создана, ничего не удалено: %v",
+  "err.backup.before_migration": "резервная копия перед миграцией не создана, ничего не изменено: %v",
   "err.body.read": "тело запроса: %v",
   "err.body.too_large": "тело запроса больше %d КБ",
   "err.body.unknown_field": "неизвестное поле %s — в этом запросе такого поля нет (опечатка? список полей — в README)",
@@ -1981,5 +1983,12 @@
   "au.wf_status_removed": "удалён статус %s «%s»",
   "au.wf_order": "новый порядок: %s",
   "au.wf_transitions": "переходы: %s → %s",
-  "au.wf_free": "свободные"
+  "au.wf_free": "свободные",
+  "st.no_project": "Без проекта",
+  "st.no_epic": "Без эпика",
+  "rep.h_burndown": "Burndown",
+  "rep.h_velocity": "Velocity",
+  "rep.h_flow": "Cumulative flow",
+  "bulk.pick_aria": "Выбрать %s",
+  "err.rules.new_issue": "новая задача"
 }

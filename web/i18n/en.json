@@ -1371,6 +1371,8 @@
   "srch.ss_save_hint": "Save the query in the box as a named search",
   "err.nf.project": "project %q",
   "err.nf.ref": "#%d",
+  "err.backup.before_delete": "backup before deletion failed, nothing was deleted: %v",
+  "err.backup.before_migration": "backup before the migration failed, nothing was changed: %v",
   "err.body.read": "request body: %v",
   "err.body.too_large": "request body larger than %d KB",
   "err.body.unknown_field": "unknown field %s — this request has no such field (typo? the list of fields is in the README)",
@@ -1964,5 +1966,12 @@
   "au.wf_status_removed": "status %s «%s» removed",
   "au.wf_order": "new order: %s",
   "au.wf_transitions": "transitions: %s → %s",
-  "au.wf_free": "free"
+  "au.wf_free": "free",
+  "st.no_project": "No project",
+  "st.no_epic": "No epic",
+  "rep.h_burndown": "Burndown",
+  "rep.h_velocity": "Velocity",
+  "rep.h_flow": "Cumulative flow",
+  "bulk.pick_aria": "Select %s",
+  "err.rules.new_issue": "the new issue"
 }

@@ -128,7 +128,7 @@ func evalTransitionRules(q querier, project, custom, from, to string) (block, wa
 
 // checkTransition применяет итог правил к переходу: block — отказ 400, warn без ack
 // — WarnError, с ack — события журнала и список для ответа.
-func checkTransition(q querier, ack bool, warned *[]string, project, custom, from, to, handle string) ([]M, error) {
+func checkTransition(q querier, ack bool, warned *[]string, project, custom, from, to string, handle any) ([]M, error) {
 	block, warn, err := evalTransitionRules(q, project, custom, from, to)
 	if err != nil {
 		return nil, err
