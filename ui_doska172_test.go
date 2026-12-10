@@ -11,36 +11,36 @@ import (
 )
 
 // DOSKA-172 (8): общий диалог ввода — фокус в поле, Esc ничего не меняет, Enter отправляет.
+// Диалог ввода (askText): фокус в поле, Esc — без запроса, Enter — подтверждение.
+// Вызывается подтверждением удаления проекта с задачами (число задач).
 func TestBrowserAskDialogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
-		u.project("alpha", "Альфа")
-		sp := u.sprint("alpha", "Старый", nil)
+		u.project("beta", "Бета")
+		u.task("beta", "Одна", nil)
 		u.login()
-		u.open("/sprints?project=alpha")
+		u.open("/settings")
 		u.manualDialogs()
-		btn := `button[data-sprint-rename="` + id(sp.ID) + `"]`
+		btn := `tr[data-project="beta"] button[data-act="delete-project"]`
 
 		u.click(btn)
 		u.wait("диалог открыт", `document.querySelector("[data-ask]").open`)
 		u.wait("фокус в поле", `document.activeElement === document.querySelector("[data-ask] input")`)
-		if v := u.jsStr(`document.querySelector("[data-ask] input").value`); v != "Старый" {
+		if v := u.jsStr(`document.querySelector("[data-ask] input").value`); v != "" {
 			t.Fatalf("поле предзаполнено %q", v)
 		}
 		u.key("Escape")
 		u.wait("диалог закрыт", `!document.querySelector("[data-ask]").open`)
 		u.never("запрос после Esc", `document.getElementById("toast").classList.contains("show")`, 600*time.Millisecond)
-		if s := u.getSprint(sp.ID); s.Name != "Старый" {
-			t.Fatalf("Esc переименовал: %q", s.Name)
+		if !u.jsBool(`!!document.querySelector('tr[data-project="beta"]')`) {
+			t.Fatal("Esc удалил проект")
 		}
 
 		u.click(btn)
 		u.wait("диалог открыт", `document.querySelector("[data-ask]").open`)
-		u.fill("[data-ask] input", "Новый")
+		u.fill("[data-ask] input", "1")
 		u.key("Enter")
-		u.waitToast("Sprint renamed", false)
-		if s := u.getSprint(sp.ID); s.Name != "Новый" {
-			t.Fatalf("имя после Enter: %q", s.Name)
-		}
+		u.waitToast("Project deleted", false)
+		u.wait("проект удалён", `!document.querySelector('tr[data-project="beta"]')`)
 	})
 }
 
@@ -426,7 +426,7 @@ func TestBrowserDialogShotsDOSKA172(t *testing.T) {
 	os.MkdirAll(dir, 0o755)
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
-		sp := u.sprint("alpha", "Старый", nil)
+		u.task("alpha", "Одна", nil)
 		u.login()
 		u.viewport(1440, 900)
 		shoot := func(name, path, open, dlg string, before func()) {
@@ -455,6 +455,6 @@ func TestBrowserDialogShotsDOSKA172(t *testing.T) {
 		shoot("new-label", "/settings", "[data-new=label]", "#dlg-label", nil)
 		shoot("new-workflow", "/settings", "[data-new=workflow]", "#dlg-workflow", nil)
 		u.manualDialogs()
-		shoot("ask-rename", "/sprints?project=alpha", `button[data-sprint-rename="`+id(sp.ID)+`"]`, "[data-ask]", nil)
+		shoot("ask-delete-project", "/settings", `tr[data-project="alpha"] button[data-act="delete-project"]`, "[data-ask]", nil)
 	})
 }

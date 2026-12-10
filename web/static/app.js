@@ -598,15 +598,9 @@
       e.preventDefault();
       const det = editOpen.closest("article.sprint").querySelector("details.rel-edit");
       det.open = true;
-      (det.querySelector('input[type="date"]') || det.querySelector("input")).focus();
-      return;
-    }
-    const ren = e.target.closest("button[data-sprint-rename]");
-    if (ren) {
-      e.preventDefault();
-      const name = await askText(T("js.app.sprint_name"), ren.dataset.name);
-      if (name === null || !name.trim() || name.trim() === ren.dataset.name) return;
-      run(api("PATCH", "/api/sprints/" + ren.dataset.sprintRename, { name: name.trim(), author: OWNER }), T("js.app.sprint_renamed"));
+      const f = det.querySelector("input");
+      f.focus();
+      f.select();
       return;
     }
     const purge = e.target.closest("button[data-history-purge]");
