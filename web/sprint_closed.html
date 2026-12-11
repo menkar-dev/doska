@@ -1,33 +1,39 @@
 {{define "hist-row"}}{{$t := .Task}}
 <li class="srow{{if .Cancel}} cancelled{{end}}" data-id="{{.ID}}">
-  {{if $t}}{{template "tid" $t}} {{template "status-pill" $t}} <a class="rel-title" href="{{taskURL $t}}">{{$t.Title}}</a>
-  {{if .Points}}<span class="sp" title="{{if .Tail}}{{tr "sh.sp_now"}}{{else}}{{tr "sh.sp_then"}}{{end}}">{{pts .Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
+  {{if $t}}{{template "tid" $t}}{{if or .Done .Cancel}} <span title="{{tr "sh.status_now"}}">{{template "status-pill" $t}}</span>{{end}} <a class="rel-title" href="{{taskURL $t}}">{{$t.Title}}</a>
+  {{if .Points}}<span class="sp" title="{{tr "sh.sp_then"}}">{{pts .Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
   {{if $t.Assignee}}<span class="who{{if isAgent $t.Assignee}} agent{{end}}">{{$t.Assignee}}</span>{{end}}
-  {{if .Tail}}<span class="where">{{if $t.SprintID}}{{tr "sh.now_in"}} <a href="{{if eq $t.SprintState "closed"}}/sprints/{{deref $t.SprintID}}{{else}}/?sprint={{deref $t.SprintID}}{{end}}">{{$t.SprintName}}</a>{{else}}{{tr "sh.now_backlog"}}{{end}}</span>{{end}}
-  {{else}}<span class="tid muted">#{{.ID}}</span> <span class="rel-title muted">{{tr "sh.deleted"}}</span>
+  {{if .Open}}<span class="where">{{tr "sh.now"}} {{template "status-pill" $t}}{{if $t.SprintID}} · <a href="{{if eq $t.SprintState "closed"}}/sprints/{{deref $t.SprintID}}{{else}}/?sprint={{deref $t.SprintID}}{{end}}">{{$t.SprintName}}</a>{{end}}</span>{{end}}
+  {{else}}<span class="tid muted" title="{{tr "sh.deleted_hint"}}">#{{.ID}}</span> <span class="rel-title muted" title="{{tr "sh.deleted_hint"}}">{{tr "sh.deleted"}}</span>
   {{if .Points}}<span class="sp">{{pts .Points}} SP</span>{{end}}{{end}}
 </li>
 {{end}}
 
 {{define "hist-group"}}
 <details class="rel-tasks" open data-hist="{{.Key}}">
-  <summary>{{if eq .Key "done"}}{{tr "sh.g_done"}}{{else}}{{tr "sh.g_undone"}}{{end}} · {{trn "bl.count" .N .SP}}</summary>
+  <summary>{{if eq .Key "done"}}{{tr "sh.g_done"}}{{else}}{{tr "sh.g_undone"}}{{end}} · {{trn "bl.count" .N .SP}}{{if .Cancelled}} · {{tr "sh.cancelled" .Cancelled}}{{end}}</summary>
   <ul class="grp-body">{{range .Rows}}{{template "hist-row" .}}{{else}}<li class="muted">{{if .Filtered}}{{tr "sh.no_match"}}{{else}}{{tr "spr.empty"}}{{end}}</li>{{end}}</ul>
 </details>
 {{end}}
 
 {{define "main"}}
-{{$h := .H}}{{$sp := $h.Sprint}}{{$f := .F}}
-<section class="bar-row hist-nav">
-  <a class="backlog-link" href="/sprints">← {{tr "sh.back"}}</a>
-  <form class="filters" method="get" action="/sprints/{{$sp.ID}}" data-autosubmit>
+{{$h := .H}}{{$sp := $h.Sprint}}{{$f := .F}}{{$filtered := or $f.Q $f.Project $f.Assignee $f.Type}}
+<form class="hist-bar" method="get" action="/sprints/{{$sp.ID}}" data-autosubmit>
+  <div class="hist-row hist-nav">
+    <a class="backlog-link" href="/sprints?closed=1#closed">← {{tr "sh.back"}}</a>
     <select name="sprint" aria-label="{{tr "sh.pick_aria"}}">
       {{range $h.Closed}}<option value="{{.ID}}" {{if eq .ID $sp.ID}}selected{{end}}>{{.Name}}</option>{{end}}
     </select>
-    <input type="search" name="q" value="{{$f.Q}}" maxlength="200" placeholder="{{tr "sh.q_ph"}}" aria-label="{{tr "sh.q_aria"}}" autocomplete="off">
+    <span class="hist-step">
+      {{if .PrevHref}}<a class="yt-btn" href="{{.PrevHref}}" rel="prev" title="{{$h.Prev.Name}}">← {{tr "sh.prev"}}</a>{{else}}<span class="yt-btn off" aria-disabled="true">← {{tr "sh.prev"}}</span>{{end}}
+      {{if .NextHref}}<a class="yt-btn" href="{{.NextHref}}" rel="next" title="{{$h.Next.Name}}">{{tr "sh.next"}} →</a>{{else}}<span class="yt-btn off" aria-disabled="true">{{tr "sh.next"}} →</span>{{end}}
+    </span>
+  </div>
+  <div class="hist-row filters">
+    <input type="search" name="iq" value="{{$f.Q}}" maxlength="200" placeholder="{{tr "sh.q_ph"}}" aria-label="{{tr "sh.q_aria"}}" autocomplete="off">
     <select name="project" aria-label="{{tr "f.project"}}">
       <option value="">{{tr "f.all_projects"}}</option>
-      {{range .Projects}}<option value="{{.Key}}" {{if eq .Key $f.Project}}selected{{end}}>{{.Name}}{{if .Archived}} {{tr "f.archive"}}{{end}}</option>{{end}}
+      {{range .AllProjects}}<option value="{{.Key}}" {{if eq .Key $f.Project}}selected{{end}}>{{.Name}}{{if .Archived}} {{tr "f.archive"}}{{end}}</option>{{end}}
     </select>
     <select name="assignee" aria-label="{{tr "brd.l_assignee"}}">
       <option value="">{{tr "sh.all_assignees"}}</option>
@@ -39,28 +45,27 @@
       {{range .Types}}<option value="{{.Key}}" {{if eq .Key $f.Type}}selected{{end}}>{{typeLabel .Key}}</option>{{end}}
     </select>
     <button class="yt-btn">{{tr "srch.search"}}</button>
-    {{if or $f.Q $f.Project $f.Assignee $f.Type}}<a class="backlog-link" href="/sprints/{{$sp.ID}}">{{tr "sh.reset"}}</a>{{end}}
-  </form>
-  <span class="hist-step">
-    {{with $h.Prev}}<a href="/sprints/{{.ID}}{{with $.Rest}}?{{.}}{{end}}" rel="prev" title="{{.Name}}">← {{tr "sh.prev"}}</a>{{else}}<span class="muted">← {{tr "sh.prev"}}</span>{{end}}
-    {{with $h.Next}}<a href="/sprints/{{.ID}}{{with $.Rest}}?{{.}}{{end}}" rel="next" title="{{.Name}}">{{tr "sh.next"}} →</a>{{else}}<span class="muted">{{tr "sh.next"}} →</span>{{end}}
-  </span>
-</section>
+    {{if $filtered}}<a class="backlog-link" href="/sprints/{{$sp.ID}}">{{tr "sh.reset"}}</a>{{end}}
+  </div>
+</form>
 
 <article class="sprint closed" data-sprint="{{$sp.ID}}">
   <header>
     <h2>{{$sp.Name}} <span class="chip">{{tr "sh.closed"}}</span> <span class="chip">{{date $sp.StartDate}} — {{date $sp.EndDate}}</span>{{if $sp.CompletedAt}} <span class="chip" title="{{$sp.CompletedAt}}">{{tr "sh.closed_at" (when $sp.CompletedAt)}}</span>{{end}}</h2>
     {{if $sp.Goal}}<p class="goal">{{tr "spr.goal" $sp.Goal}}</p>{{end}}
-    <div class="progress wide">
+    {{if $h.Total}}<div class="progress wide">
       <span class="bar"><i style="width:{{$sp.Percent}}%"></i></span>
       {{tr "spr.stats" $sp.DonePoints $sp.Points $sp.Done $sp.Tasks}}{{with $sp.Committed}}{{tr "spr.committed" (num .)}}{{end}}{{with $sp.Capacity}}{{tr "spr.capacity" (num .)}}{{end}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}
-    </div>
+    </div>{{end}}
   </header>
+  {{if not $h.Total}}<p class="muted">{{tr "sh.no_issues"}}</p>
+  {{else}}
   {{with .Chart}}{{.}}
   <p class="legend small muted"><span class="lg ideal"></span> {{tr "spr.ideal"}} · <span class="lg remaining"></span> {{tr "spr.remaining"}} · <span class="lg scope"></span> {{tr "spr.scope"}}</p>{{end}}
 
-  {{if or $f.Q $f.Project $f.Assignee $f.Type}}<p class="hint small" data-hist-shown>{{tr "sh.shown" $h.Shown $h.Total}}</p>{{end}}
-  {{template "hist-group" (dict "Key" "done" "N" $h.DoneN "SP" $h.DoneSP "Rows" $h.Done "Filtered" (or $f.Q $f.Project $f.Assignee $f.Type))}}
-  {{template "hist-group" (dict "Key" "undone" "N" $h.UndoneN "SP" $h.UndoneSP "Rows" $h.Undone "Filtered" (or $f.Q $f.Project $f.Assignee $f.Type))}}
+  {{if $filtered}}<p class="hint small" data-hist-shown>{{tr "sh.shown" $h.Shown $h.Total}}</p>{{end}}
+  {{template "hist-group" (dict "Key" "done" "N" $h.DoneN "SP" $h.DoneSP "Rows" $h.Done "Filtered" $filtered)}}
+  {{template "hist-group" (dict "Key" "undone" "N" $h.UndoneN "SP" $h.UndoneSP "Cancelled" $h.UndoneCancelled "Rows" $h.Undone "Filtered" $filtered)}}
+  {{end}}
 </article>
 {{end}}

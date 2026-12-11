@@ -14,15 +14,13 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.project("beta", "Бета")
 		sp := u.sprint("alpha", "Спринт 1", map[string]any{"goal": "Выпустить поиск"})
-		var done, tail []*Task
+		var done []*Task
 		for _, tt := range []struct{ project, title, kind string }{
 			{"alpha", "Починить Кириллицу в поиске", "task"}, {"alpha", "Падает экспорт", "bug"},
 			{"beta", "Чужой проект", "task"}, {"alpha", "Хвост спринта", "task"},
 		} {
 			tk := u.task(tt.project, tt.title, map[string]any{"sprint": "Спринт 1", "estimate": 3, "type": tt.kind})
-			if tt.title == "Хвост спринта" {
-				tail = append(tail, tk)
-			} else {
+			if tt.title != "Хвост спринта" {
 				done = append(done, tk)
 			}
 		}
@@ -31,6 +29,9 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 			u.patch(tk.ID, map[string]any{"status": "done"})
 		}
 		u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", sp.ID), map[string]any{"move_to": "new"}, nil)
+		cont := sprintNames(u)["Спринт 1 (continued)"]
+		u.startSprint(cont.ID)
+		u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", cont.ID), map[string]any{"move_to": "backlog"}, nil)
 		u.login()
 		u.js(`document.cookie = "tb_lang=ru; path=/"`, nil)
 
@@ -61,32 +62,41 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		if n := u.count(`details[data-hist=undone] li.srow`); n != 1 {
 			t.Fatalf("не сделано: %d строк", n)
 		}
-		if !u.jsBool(`document.querySelector("details[data-hist=undone] .where").textContent.includes("Спринт 1 (continued)")`) {
+		if !u.jsBool(`document.querySelector("details[data-hist=undone] .where").textContent.includes("сейчас:")`) {
 			t.Error("у хвоста нет «где сейчас»")
 		}
 
 		// Отбор живёт в адресе, «Назад» возвращает прежнее.
-		u.fill(`.hist-nav input[name=q]`, "экспорт")
+		u.fill(`.hist-bar input[name=iq]`, "экспорт")
 		u.nav(func() { u.key("Enter") })
 		u.wait("отбор", `document.querySelectorAll("li.srow").length === 1`)
-		if u.jsStr(`new URL(location.href).searchParams.get("q")`) != "экспорт" {
+		if u.jsStr(`new URL(location.href).searchParams.get("iq")`) != "экспорт" {
 			t.Fatal("запрос не в адресе")
 		}
 		u.nav(func() { u.js(`history.back()`, nil) })
 		u.wait("все строки", `document.querySelectorAll("li.srow").length === 4`)
 
+		// «Раньше / Позже» несут отбор целиком: после шага адрес и список те же.
+		u.open(fmt.Sprintf("/sprints/%d?type=bug&assignee=none", cont.ID))
+		u.nav(func() { u.click("a[rel=prev]") })
+		if u.url() != fmt.Sprintf("/sprints/%d?assignee=none&type=bug", sp.ID) {
+			t.Fatalf("шаг «Раньше» потерял отбор: %s", u.url())
+		}
+		u.wait("отобранное", `document.querySelectorAll("details[data-hist=done] li.srow").length === 1`)
+
 		// Фильтр проекта и сброс.
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.setValue(`select[name=project]`, "beta")
 		u.wait("проект", `document.querySelectorAll("li.srow").length === 1`)
-		u.nav(func() { u.click(".hist-nav .filters a.backlog-link") })
+		u.nav(func() { u.click(".hist-bar .filters a.backlog-link") })
 		u.wait("сброшено", `document.querySelectorAll("li.srow").length === 4`)
 
 		// Клавиатура: поле поиска достижимо Tab-ом и берёт фокус.
-		u.js(`document.querySelector("a.backlog-link").focus()`, nil)
-		u.key("Tab")
-		u.key("Tab")
-		if !u.jsBool(`document.activeElement.matches(".hist-nav input[name=q]")`) {
+		u.js(`document.querySelector(".hist-nav select").focus()`, nil)
+		for i := 0; i < 4 && !u.jsBool(`document.activeElement.matches(".hist-bar input[name=iq]")`); i++ {
+			u.key("Tab")
+		}
+		if !u.jsBool(`document.activeElement.matches(".hist-bar input[name=iq]")`) {
 			t.Errorf("Tab не привёл в поиск: %s", u.jsStr(`document.activeElement.outerHTML.slice(0, 80)`))
 		}
 
@@ -99,7 +109,6 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 				t.Errorf("%s: страница шире экрана: %d > %d", path, u.jsInt(`document.documentElement.scrollWidth`), u.jsInt(`window.innerWidth`))
 			}
 		}
-		_ = tail
 	})
 }
 
@@ -129,13 +138,16 @@ func TestBrowserClosedSprintsShotsDOSKA191(t *testing.T) {
 			u.patch(tk.ID, map[string]any{"status": "done"})
 		}
 		u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", sp.ID), map[string]any{"move_to": "new"}, nil)
+		cont := sprintNames(u)["Спринт 1 (continued)"]
+		u.startSprint(cont.ID)
+		u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", cont.ID), map[string]any{"move_to": "backlog"}, nil)
 		u.login()
 		u.js(`document.cookie = "tb_lang=ru; path=/"`, nil)
 		for _, mode := range []struct {
 			dark bool
 			w    int
 			name string
-		}{{false, 1100, "light"}, {true, 1100, "dark"}, {false, 390, "mobile"}} {
+		}{{false, 1200, "light"}, {true, 1200, "dark"}, {false, 390, "mobile"}, {true, 390, "mobile-dark"}} {
 			u.viewport(mode.w, 900)
 			u.dark(mode.dark)
 			u.open("/sprints?cq=%D0%BF%D0%BE%D0%B8%D1%81%D0%BA")

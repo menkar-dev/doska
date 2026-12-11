@@ -105,8 +105,8 @@ var funcs = template.FuncMap{
 		}
 		return s
 	},
-	"list": func(v ...any) []any { return v },
-	"inc":  func(n int) int { return n + 1 },
+	"list":     func(v ...any) []any { return v },
+	"inc":      func(n int) int { return n + 1 },
 	"groupURL": groupURL,
 	"groupSummary": func(gs []*listGroup) []int {
 		n, p := groupSummary(gs)
@@ -1171,6 +1171,29 @@ func sprintOfProject(sp *Sprint, tasks []*Task, project string) *Sprint {
 	return &c
 }
 
+// neighbour — адрес соседнего спринта с тем же отбором; пустой, если соседа нет.
+func neighbour(sp *Sprint, q url.Values) template.URL {
+	if sp == nil {
+		return ""
+	}
+	to := "/sprints/" + strconv.FormatInt(sp.ID, 10)
+	if len(q) > 0 {
+		to += "?" + q.Encode()
+	}
+	return template.URL(to)
+}
+
+func closedResetURL(q url.Values) string {
+	n := url.Values{}
+	for _, k := range []string{"project", "group", "archived_projects"} {
+		if v := q.Get(k); v != "" {
+			n.Set(k, v)
+		}
+	}
+	n.Set("closed", "1")
+	return "/sprints?" + n.Encode() + "#closed"
+}
+
 func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "sprints", "title.sprints")
@@ -1182,15 +1205,20 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	}
 	data := struct {
 		common
-		Project *Project
-		Active  *sprintBlock
-		Planned []*sprintBlock
-		Closed  []*ClosedSprint
-		ClosedQ string // поиск по закрытым
-		Backlog []*Task
-		Targets []*Sprint // куда можно добавить задачу: идущий и запланированные
-		Group   string
+		Project     *Project
+		Active      *sprintBlock
+		Planned     []*sprintBlock
+		Closed      []*ClosedSprint
+		ClosedQ     string // поиск по закрытым
+		ClosedReset string // адрес без поиска, с прежними project/group/archived_projects
+		ClosedN     int    // всего закрытых — для ссылки в верхней панели
+		ClosedOpen  bool   // блок раскрыт: closed=1 или идёт поиск
+		Backlog     []*Task
+		Targets     []*Sprint // куда можно добавить задачу: идущий и запланированные
+		Group       string
 	}{common: c, Project: proj, Group: listGroupMode(r.URL.Query().Get("group")), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
+	data.ClosedReset = closedResetURL(r.URL.Query())
+	data.ClosedOpen = r.URL.Query().Get("closed") != "" || data.ClosedQ != ""
 	{
 		all, err := a.store.Sprints(ctx, true)
 		if err != nil {
@@ -1199,6 +1227,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, sp := range all {
 			if sp.State == "closed" {
+				data.ClosedN++
 				continue
 			}
 			b := &sprintBlock{Sprint: sp}
@@ -1269,8 +1298,8 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	pick := q.Get("sprint")
 	q.Del("sprint")
-	if pick != "" && pick != strconv.FormatInt(id, 10) { // выбор из списка
-		to := "/sprints/" + url.PathEscape(pick)
+	if to, err := strconv.ParseInt(pick, 10, 64); err == nil && to != id { // выбор из списка
+		to := "/sprints/" + strconv.FormatInt(to, 10)
 		if len(q) > 0 {
 			to += "?" + q.Encode()
 		}
@@ -1286,13 +1315,18 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/sprints", http.StatusSeeOther)
 		return
 	}
-	f := HistFilter{Q: strings.TrimSpace(q.Get("q")), Project: q.Get("project"), Assignee: q.Get("assignee"), Type: q.Get("type")}
+	f := HistFilter{Q: strings.TrimSpace(q.Get("iq")), Project: q.Get("project"), Assignee: q.Get("assignee"), Type: q.Get("type")}
 	h, err := a.store.SprintHistory(ctx, id, f)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	assignees, err := a.store.Assignees(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	projects, err := a.store.Projects(ctx, true)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1307,15 +1341,18 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		chart = burndownSVGLang(langOf(r), days)
 	}
 	c := a.common(r, "sprints", "title.sprints")
+	c.Scripts = []string{"/static/sprint_closed.js"}
 	c.Title = c.Tr("title.sprint_closed", h.Sprint.Name)
 	a.render(w, a.pg(r).sprintHist, struct {
 		common
-		H         *SprintHistory
-		F         HistFilter
-		Assignees []string
-		Chart     template.HTML
-		Rest      string // отбор для ссылок на соседние спринты
-	}{c, h, f, assignees, chart, q.Encode()})
+		H           *SprintHistory
+		F           HistFilter
+		Assignees   []string
+		Chart       template.HTML
+		PrevHref    template.URL // соседние спринты с тем же отбором
+		NextHref    template.URL
+		AllProjects []*Project
+	}{c, h, f, assignees, chart, neighbour(h.Prev, q), neighbour(h.Next, q), projects})
 }
 
 // settingsProjectCookie помнит проект, на котором администратор был в настройках в последний раз.
