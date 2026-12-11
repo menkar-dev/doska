@@ -776,6 +776,25 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .srow select { min-height: 28px; font-size: var(--fs-s); }
 .closed-sprints { margin: var(--s4) 0; }
 .closed-sprints .set-table { margin-top: var(--s2); }
+.closed-search { margin: var(--s2) 0; }
+.closed-search input[type=search], .hist-nav input[type=search] { min-width: 220px; }
+.closed-table tr.hits td { padding: 0 8px 6px 24px; color: var(--ink-2); }
+.closed-table tr.hits ul { margin: 0; }
+.hist-nav { justify-content: space-between; }
+.hist-step { display: inline-flex; gap: var(--s3); font-size: var(--fs-s); white-space: nowrap; }
+.sprint.closed { margin-bottom: var(--s4); }
+.srow .where { color: var(--muted); font-size: var(--fs-s); }
+.srow.cancelled .rel-title { color: var(--muted); text-decoration: line-through; }
+@media (max-width: 640px) {
+  .closed-table, .closed-table tbody, .closed-table tr, .closed-table td { display: block; }
+  .closed-table thead { display: none; }
+  .closed-table tr { padding: 6px 8px; border-bottom: 1px solid var(--line-2); }
+  .closed-table td { border: 0; padding: 1px 0; overflow-wrap: anywhere; }
+  .closed-table td[data-l]:not(:empty)::before { content: attr(data-l) ": "; color: var(--muted); }
+  .closed-table tr.hits td { padding: 0 0 0 12px; }
+  .closed-search input[type=search], .hist-nav input[type=search] { min-width: 0; }
+  .hist-step { width: 100%; justify-content: space-between; }
+}
 
 /* ---------- графики: burndown, velocity, cumulative flow, релизы ---------- */
 svg.burndown { width: 100%; max-width: 760px; height: auto; display: block; margin: var(--s2) 0 var(--s1); }

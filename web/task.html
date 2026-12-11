@@ -225,7 +225,7 @@
 <div class="sep"></div>
 <div class="fr" data-field="sprint" data-kind="list" data-search{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.sprint"}}</span>
-  <span class="v{{if not $t.SprintName}} empty{{end}}">{{if $t.SprintName}}{{$t.SprintName}}{{range .TaskSprints}}{{if and $t.SprintID (eq .ID (deref $t.SprintID))}}{{if eq .State "active"}}{{with .DaysLeft}} <span class="muted">{{trn "fld.days_left" .}}</span>{{end}}{{else}} <span class="muted">{{tr "fld.planned"}}</span>{{end}}{{end}}{{end}}{{if eq $t.SprintState "closed"}} <span class="muted">{{tr "fld.closed"}}</span>{{end}}{{else}}—{{end}}</span>
+  <span class="v{{if not $t.SprintName}} empty{{end}}">{{if $t.SprintName}}{{if eq $t.SprintState "closed"}}<a href="/sprints/{{deref $t.SprintID}}">{{$t.SprintName}}</a>{{else}}{{$t.SprintName}}{{end}}{{range .TaskSprints}}{{if and $t.SprintID (eq .ID (deref $t.SprintID))}}{{if eq .State "active"}}{{with .DaysLeft}} <span class="muted">{{trn "fld.days_left" .}}</span>{{end}}{{else}} <span class="muted">{{tr "fld.planned"}}</span>{{end}}{{end}}{{end}}{{if eq $t.SprintState "closed"}} <span class="muted">{{tr "fld.closed"}}</span>{{end}}{{else}}—{{end}}</span>
   {{if $ed}}<template>
     {{if $t.SprintID}}{{if $t.NoLeave}}<div class="note" data-blocked title="{{tr "pick.todo_first"}}">{{tr "fld.sprint_blocked"}}</div>{{else}}<div class="opt" role="option" data-value="" data-label="{{tr "fld.backlog"}}"><span class="muted">{{tr "fld.sprint_remove"}}</span></div>{{end}}{{end}}
     {{$grp := ""}}{{range .TaskSprints}}{{if ne .State $grp}}{{$grp = .State}}<div class="grp">{{if eq .State "active"}}{{tr "fld.g_active"}}{{else}}{{tr "fld.g_planned"}}{{end}}</div>{{end}}
