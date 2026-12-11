@@ -278,7 +278,7 @@ func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 		if strings.Join(names, ",") != "Sprint 4,Sprint 5,Sprint 6,Sprint 3" {
 			u.Fatalf("порядок спринтов: %v", names)
 		}
-		u.fill(`.fr[data-field=sprint] .yt-pop .q`, "5")
+		u.fill(`.fr[data-field=sprint] .yt-pop .q`, "Sprint 5")
 		u.wait("фильтр", `[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt")].filter((o) => !o.hidden).length === 1`)
 		u.key("Enter")
 		u.waitToast("Moved to Sprint 5", false)
