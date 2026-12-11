@@ -32,7 +32,7 @@ func TestBrowserStatusScreenDOSKA19(t *testing.T) {
 		}
 		// Фильтр по метке сужает выборку; REST отдаёт те же цифры.
 		u.open("/status?project=st&label=ios")
-		if !strings.Contains(u.text(".yt-qrow"), "1 issues") {
+		if !strings.Contains(u.text(".yt-qrow"), "1 issue ") {
 			u.Errorf("метка не сузила: %q", u.text(".yt-qrow"))
 		}
 		var rep StatusReport
