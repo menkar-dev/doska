@@ -489,7 +489,7 @@
   "sh.out_undone": "not done",
   "sh.more": "%d more",
   "sh.deleted_hint": "The issue was deleted after the sprint closed",
-  "sh.g_undone": "Not done",
+  "sh.g_undone": "Not completed",
   "sh.no_match": "Nothing found",
   "sh.deleted": "Issue deleted",
   "sh.sp_then": "SP when the sprint closed",
