@@ -780,7 +780,7 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .closed-search { margin: var(--s2) 0; }
 .closed-search input[type=search], .hist-bar input[type=search] { width: 320px; max-width: 100%; }
 .closed-table tr.hits td { padding: 0 8px 6px 24px; color: var(--ink-2); }
-.closed-table tr.hits ul { margin: 0; }
+.closed-table tr.hits ul { margin: 0; padding: 0; list-style: none; }
 .closed-table td:nth-child(2), .closed-table td:nth-child(3), .closed-table td:nth-child(4) { white-space: nowrap; }
 .hist-bar { margin-bottom: var(--s3); }
 .hist-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s2); }
@@ -788,7 +788,7 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .hist-step { margin-left: auto; display: inline-flex; gap: var(--s2); }
 .hist-step .yt-btn { min-height: 32px; display: inline-flex; align-items: center; text-decoration: none; }
 .hist-step .yt-btn.off { opacity: .45; }
-.hist-row .backlog-link { margin-left: 0; }
+.hist-row .backlog-link, .closed-search .backlog-link { margin-left: 0; }
 .sprint.closed { margin-bottom: var(--s4); }
 .srow .where { color: var(--muted); font-size: var(--fs-s); }
 .srow.cancelled .rel-title { color: var(--muted); text-decoration: line-through; }

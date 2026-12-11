@@ -56,7 +56,7 @@ func TestSprintHistoryPage(t *testing.T) {
 		if lang == "ru" && (!strings.Contains(body, "Не сделано") || !strings.Contains(body, "сейчас:")) {
 			t.Error("ru: нет подписей групп")
 		}
-		if lang == "en" && !strings.Contains(body, "Not done") {
+		if lang == "en" && !strings.Contains(body, "Not completed") {
 			t.Error("en: нет подписей групп")
 		}
 		// Хвост ведёт на спринт, куда уехал; задача — на свою страницу.
