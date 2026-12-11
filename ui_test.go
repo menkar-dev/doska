@@ -983,6 +983,8 @@ func TestBrowserBulkEdit(t *testing.T) {
 
 		u.click(pick(t1.ID))
 		u.click(pick(t3.ID))
+		// Такой же тост от прошлой правки ещё на экране — без очистки ожидание сработает на нём.
+		u.js(`document.getElementById("toast").textContent = ""`, nil)
 		u.setValue("[data-bulk-select]", "status:in_progress")
 		u.click("[data-bulk-apply]")
 		u.waitToast("Changed: 2", false)
