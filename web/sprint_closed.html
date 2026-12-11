@@ -18,7 +18,7 @@
 
 {{define "main"}}
 {{$h := .H}}{{$sp := $h.Sprint}}{{$f := .F}}{{$filtered := or $f.Q $f.Project $f.Assignee $f.Type}}
-<form class="hist-bar" method="get" action="/sprints/{{$sp.ID}}" data-autosubmit>
+<form class="hist-bar" method="get" action="/sprints/{{$sp.ID}}" data-autosubmit autocomplete="off">
   <div class="hist-row hist-nav">
     <a class="backlog-link" href="/sprints?closed=1#closed">← {{tr "sh.back"}}</a>
     <select name="sprint" aria-label="{{tr "sh.pick_aria"}}">

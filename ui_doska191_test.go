@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
@@ -88,6 +89,19 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.setValue(`select[name=project]`, "beta")
 		u.wait("проект", `document.querySelectorAll("li.srow").length === 1`)
+		// После «Назад» фильтр показывает то же, что адрес и список. Выбор с клавиатуры: скриптовый браузер не запоминает.
+		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
+		u.js(`document.querySelector(".hist-bar select[name=project]").focus()`, nil)
+		u.nav(func() { u.key("ArrowDown") })
+		u.wait("отбор с клавиатуры", `new URL(location.href).searchParams.get("project") !== null`)
+		u.nav(func() { u.js(`history.back()`, nil) })
+		u.wait("список без отбора", `document.querySelectorAll("li.srow").length === 4`)
+		time.Sleep(300 * time.Millisecond) // браузер возвращает значения полей после загрузки
+		if v := u.jsStr(`document.querySelector(".hist-bar select[name=project]").value`); v != "" {
+			t.Errorf("после «Назад» в фильтре %q, а список без отбора", v)
+		}
+		u.setValue(`select[name=project]`, "beta")
+		u.wait("снова проект", `document.querySelectorAll("li.srow").length === 1`)
 		u.nav(func() { u.click(".hist-bar .filters a.backlog-link") })
 		u.wait("сброшено", `document.querySelectorAll("li.srow").length === 4`)
 
