@@ -713,6 +713,9 @@ var migrations = []migration{
 	// №29 (DOSKA-165): событие журнала и аудита — ключ каталога и JSON-аргументы. Прежние строки
 	// остаются как были (key IS NULL): их text и есть содержимое.
 	{sql: `SELECT 1;`, fn: addEventColumns},
+	// №30 (DOSKA-191): состав закрытых спринтов дополняется хвостом, уехавшим при завершении
+	// (раньше он не замораживался); только данные.
+	{sql: `SELECT 1;`, fn: restoreClosedTailsSQLite},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

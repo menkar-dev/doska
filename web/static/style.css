@@ -776,6 +776,33 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .srow select { min-height: 28px; font-size: var(--fs-s); }
 .closed-sprints { margin: var(--s4) 0; }
 .closed-sprints .set-table { margin-top: var(--s2); }
+.closed-sprints { scroll-margin-top: 72px; }
+.closed-search { margin: var(--s2) 0; }
+.closed-search input[type=search], .hist-bar input[type=search] { width: 320px; max-width: 100%; }
+.closed-table tr.hits td { padding: 0 8px 6px 24px; color: var(--ink-2); }
+.closed-table tr.hits ul { margin: 0; padding: 0; list-style: none; }
+.closed-table td:nth-child(2), .closed-table td:nth-child(3), .closed-table td:nth-child(4) { white-space: nowrap; }
+.hist-bar { margin-bottom: var(--s3); }
+.hist-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-bottom: var(--s2); }
+.hist-nav select { max-width: 360px; }
+.hist-step { margin-left: auto; display: inline-flex; gap: var(--s2); }
+.hist-step .yt-btn { min-height: 32px; display: inline-flex; align-items: center; text-decoration: none; }
+.hist-step .yt-btn.off { opacity: .45; }
+.hist-row .backlog-link, .closed-search .backlog-link { margin-left: 0; }
+.sprint.closed { margin-bottom: var(--s4); }
+.srow .where { color: var(--muted); font-size: var(--fs-s); }
+.srow.cancelled .rel-title { color: var(--muted); text-decoration: line-through; }
+@media (max-width: 640px) {
+  .closed-table, .closed-table tbody, .closed-table tr, .closed-table td { display: block; }
+  .closed-table thead { display: none; }
+  .closed-table tr { padding: 6px 8px; border-bottom: 1px solid var(--line-2); }
+  .closed-table td { border: 0; padding: 1px 0; overflow-wrap: anywhere; }
+  .closed-table td[data-l]:not(:empty)::before { content: attr(data-l) ": "; color: var(--muted); }
+  .closed-table tr.hits td { padding: 0 0 0 12px; }
+  .hist-step { width: 100%; margin-left: 0; }
+  .hist-step .yt-btn { flex: 1; justify-content: center; min-height: 40px; }
+  .hist-nav select { max-width: 100%; flex: 1 1 100%; }
+}
 
 /* ---------- графики: burndown, velocity, cumulative flow, релизы ---------- */
 svg.burndown { width: 100%; max-width: 760px; height: auto; display: block; margin: var(--s2) 0 var(--s1); }

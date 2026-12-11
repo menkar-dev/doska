@@ -110,7 +110,7 @@
 {{define "meta"}}
 <div class="meta">
   {{if .Project}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="{{tr "meta.project"}}{{if .ProjectArchived}} {{tr "meta.archived"}}{{end}}">{{.ProjectName}}</a>{{end}}
-  {{if .SprintName}}<a class="ver spr" href="/sprints" title="{{tr "meta.sprint"}}{{if eq .SprintState "closed"}} {{tr "meta.closed"}}{{end}}">⏱ {{.SprintName}}</a>{{end}}
+  {{if .SprintName}}<a class="ver spr" href="{{if eq .SprintState "closed"}}/sprints/{{deref .SprintID}}{{else}}/sprints{{end}}" title="{{tr "meta.sprint"}}{{if eq .SprintState "closed"}} {{tr "meta.closed"}}{{end}}">⏱ {{.SprintName}}</a>{{end}}
   {{if .LeftSprint}}<span class="ver left" title="{{tr "meta.left"}}">{{tr "meta.left_short"}}</span>{{end}}
   {{if .FixVersion}}<a class="ver" href="/releases?project={{.Project}}" title="{{tr "meta.release"}}">⛳ {{.FixVersion}}</a>{{end}}
   {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="{{tr "meta.label" .Key}}">#{{.Name}}</span>{{end}}
