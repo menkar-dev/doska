@@ -1225,6 +1225,11 @@
     linkPick(o.closest("form").querySelector("input[name=to]"), o);
   });
 
+  // Страница из bfcache возвращается с последним выбором в фильтрах, а список — по адресу.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) document.querySelectorAll("form[data-autosubmit][autocomplete=off]").forEach((f) => f.reset());
+  });
+
   // Фильтры применяются сразу, без кнопки.
   main.addEventListener("change", (e) => {
     const f = e.target.closest("form[data-autosubmit]") || (e.target.form && e.target.form.matches("form[data-autosubmit]") ? e.target.form : null);

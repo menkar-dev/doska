@@ -560,6 +560,13 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 				}
 			}
 		}
+		// Состав замораживается целиком, до переноса хвоста: все задачи спринта с SP и категорией
+		// на момент завершения.
+		if _, err := tx.Exec(`INSERT INTO sprint_tasks(sprint_id, task_id, points, category)
+			SELECT t.sprint, t.id, t.points, st.category FROM tasks t JOIN task_state st ON st.task_id = t.id
+			WHERE t.sprint = ?`, id); err != nil {
+			return err
+		}
 		for _, t := range open {
 			var to *int64
 			var toName any = Key("ev.v.backlog")
@@ -596,13 +603,6 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 		res.Moved = open
 		if target != nil {
 			res.MovedTo = target.Name
-		}
-		// Состав замораживается: что осталось в спринте (сделанное и
-		// отменённое), с SP и категорией на момент завершения.
-		if _, err := tx.Exec(`INSERT INTO sprint_tasks(sprint_id, task_id, points, category)
-			SELECT t.sprint, t.id, t.points, st.category FROM tasks t JOIN task_state st ON st.task_id = t.id
-			WHERE t.sprint = ?`, id); err != nil {
-			return err
 		}
 		if _, err := tx.Exec(`UPDATE sprints SET state = 'closed', completed_at = ?, scope_points = ? WHERE id = ?`, s.stamp(), sp.Points, id); err != nil {
 			return err

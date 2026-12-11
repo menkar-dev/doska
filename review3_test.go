@@ -323,8 +323,8 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 		return sp.Tasks, sp.Points, sp.DonePoints, ids
 	}
 	n0, p0, d0, ids0 := report()
-	// Объём — на момент завершения, вместе с хвостом: 3+2+8.
-	if n0 != 2 || p0 != 13 || d0 != 5 || len(ids0) != 2 {
+	// Состав и объём — на момент завершения, вместе с хвостом: 3+2+8.
+	if n0 != 3 || p0 != 13 || d0 != 5 || len(ids0) != 3 {
 		t.Fatalf("отчёт при завершении: %d задач, %d/%d SP, %v", n0, d0, p0, ids0)
 	}
 	// Сделанную вручную не вынуть и SP не поменять.
@@ -348,7 +348,7 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 		t.Fatalf("переоткрыть сразу в С2: %v %+v", err, tk)
 	}
 	// Отчёт закрытого спринта не изменился; задачи видны в его составе.
-	if n, p, d, ids := report(); n != n0 || p != p0 || d != d0 || len(ids) != 2 || ids[0] != a || ids[1] != b {
+	if n, p, d, ids := report(); n != n0 || p != p0 || d != d0 || len(ids) != 3 || ids[0] != a || ids[1] != b || ids[2] != tail {
 		t.Fatalf("отчёт поплыл: %d задач, %d/%d SP, %v", n, d, p, ids)
 	}
 	if sp, _ := s.Sprint(ctx, c2.ID); sp.Tasks != 2 || sp.Points != 7 {
