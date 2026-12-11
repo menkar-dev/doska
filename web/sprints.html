@@ -27,6 +27,7 @@
   </form>
   <button type="button" class="yt-btn primary" data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
   <a class="backlog-link" href="/sprints/plan" title="{{tr "spr.plan_hint"}}">{{tr "spr.plan"}}</a>
+  {{if .ClosedN}}<a href="/sprints?closed=1#closed">{{tr "spr.closed" .ClosedN}}</a>{{end}}
   {{with .Active}}<a href="/?sprint=active">{{tr "spr.board"}}</a>{{end}}
 </section>
 {{template "group-switch" (dict "Path" "/sprints" "Mode" .Group "Q" .Query)}}
@@ -118,7 +119,7 @@
   </ul>
 </section>{{end}}
 
-{{if or .Closed .ClosedQ}}<details class="closed-sprints" id="closed" {{if .ClosedQ}}open{{end}}>
+{{if or .Closed .ClosedQ}}<details class="closed-sprints" id="closed" {{if .ClosedOpen}}open{{end}}>
   <summary>{{if .ClosedQ}}{{tr "spr.closed_found" (len .Closed)}}{{else}}{{tr "spr.closed" (len .Closed)}}{{end}}</summary>
   <form class="filters closed-search" method="get" action="/sprints#closed">
     {{with .Project}}<input type="hidden" name="project" value="{{.Key}}">{{end}}
@@ -126,12 +127,12 @@
     {{if ne .Group "none"}}<input type="hidden" name="group" value="{{.Group}}">{{end}}
     <input type="search" name="cq" value="{{.ClosedQ}}" maxlength="200" placeholder="{{tr "spr.c_search_ph"}}" aria-label="{{tr "spr.c_search_aria"}}" autocomplete="off">
     <button class="yt-btn">{{tr "srch.search"}}</button>
-    {{if .ClosedQ}}<a class="backlog-link" href="/sprints{{with .Project}}?project={{.Key}}{{end}}#closed">{{tr "sh.reset"}}</a>{{end}}
+    {{if .ClosedQ}}<a class="backlog-link" href="{{.ClosedReset}}">{{tr "sh.reset"}}</a>{{end}}
   </form>
   {{if .Closed}}<table class="set-table closed-table">
     <thead><tr><th>{{tr "spr.c_sprint"}}</th><th>{{tr "spr.c_dates"}}</th><th>{{tr "spr.c_tasks"}}</th><th>{{tr "spr.c_done"}}</th><th>{{tr "spr.c_commit"}}</th><th>{{tr "spr.c_goal"}}</th></tr></thead>
     <tbody>{{range .Closed}}<tr data-sprint="{{.ID}}"><td class="nm"><a href="/sprints/{{.ID}}">{{.Name}}</a></td><td data-l="{{tr "spr.c_dates"}}">{{date .StartDate}} — {{date .EndDate}}</td><td data-l="{{tr "spr.c_tasks"}}">{{tr "spr.c_of" .Done .Tasks}}</td><td data-l="{{tr "spr.c_done"}}">{{tr "spr.c_of" .DonePoints .Points}}</td><td data-l="{{tr "spr.c_commit"}}">{{with .Committed}}{{.}}{{end}}</td><td class="gl" data-l="{{tr "spr.c_goal"}}">{{.Goal}}</td></tr>
-    {{if .Hits}}<tr class="hits"><td colspan="6"><ul>{{range .Hits}}<li class="srow">{{template "tid" .}} {{template "status-pill" .}} <a class="rel-title" href="{{taskURL .}}">{{.Title}}</a></li>{{end}}</ul></td></tr>{{end}}{{end}}</tbody>
+    {{if .Hits}}<tr class="hits"><td colspan="6"><ul>{{range .Hits}}<li class="srow">{{template "tid" .Task}} <span class="chip{{if .Done}} ok{{end}}">{{if .Done}}{{tr "sh.out_done"}}{{else}}{{tr "sh.out_undone"}}{{end}}</span> <a class="rel-title" href="{{taskURL .Task}}">{{.Task.Title}}</a></li>{{end}}{{if .More}}<li class="muted"><a href="/sprints/{{.ID}}?iq={{$.ClosedQ}}">{{tr "sh.more" .More}}</a></li>{{end}}</ul></td></tr>{{end}}{{end}}</tbody>
   </table>{{else}}<p class="muted">{{tr "spr.c_none"}}</p>{{end}}
 </details>{{end}}
 </div>

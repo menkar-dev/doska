@@ -73,9 +73,9 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	if len(h.Done) != 3 || hasID(h.Done, w.a) == nil || hasID(h.Done, w.b) == nil || hasID(h.Done, w.x) == nil {
 		t.Fatalf("сделано: %v", rowIDs(h.Done))
 	}
-	// Хвост восстановлен из журнала, отменённая — в «не сделано», но не в счёте.
+	// Хвост заморожен вместе с составом, отменённая — в «не сделано», но не в счёте.
 	c := hasID(h.Undone, w.c)
-	if c == nil || !c.Tail || c.Task.SprintName != "Спринт 1 (continued)" {
+	if c == nil || !c.Open || c.Task.SprintName != "Спринт 1 (continued)" {
 		t.Fatalf("хвост: %+v", c)
 	}
 	if d := hasID(h.Undone, w.d); d == nil || !d.Cancel {
@@ -281,33 +281,21 @@ func TestClosedSprintsSearch(t *testing.T) {
 	if got := names("вторая сделанная"); len(got) != 1 {
 		t.Errorf("переоткрытая: %v", got)
 	}
+	// Отменённая задача находится тоже.
+	if got := names("отменённая"); len(got) != 1 {
+		t.Errorf("отменённая: %v", got)
+	}
 	for _, q := range []string{"нету", "чужой проект x"} {
 		if got := names(q); len(got) != 0 {
 			t.Errorf("запрос %q: %v", q, got)
 		}
 	}
 	cs, _ := w.s.ClosedSprints(ctx, "кириллицу")
-	if len(cs[0].Hits) != 1 || cs[0].Hits[0].ID != w.a || cs[0].Hit {
+	if len(cs[0].Hits) != 1 || cs[0].Hits[0].Task.ID != w.a || cs[0].Hit {
 		t.Fatalf("находки: %+v", cs[0].Hits)
 	}
 	cs, _ = w.s.ClosedSprints(ctx, "")
 	if s := cs[0]; s.Tasks != 4 || s.Done != 3 || s.DonePoints != 9 || s.Points != 17 {
 		t.Fatalf("сводка списка: %+v", s.Sprint)
-	}
-}
-
-func TestSprintHistoryTailName(t *testing.T) {
-	chg := `[{"$":"f","v":"Sprint"},"S1","S2",{"$":"p","a":[{"$":"m","k":"ev.why_sprint_done","a":["S1"]}]}]`
-	if got := tailSprintName("ev.chg", chg); got != "S1" {
-		t.Errorf("ev.chg: %q", got)
-	}
-	join := `[{"$":"m","k":"ev.chg","a":` + chg + `},{"$":"m","k":"ev.chg","a":[{"$":"f","v":"State"},"a","b",{"$":"p","a":[]}]}]`
-	if got := tailSprintName("ev.join", join); got != "S1" {
-		t.Errorf("ev.join: %q", got)
-	}
-	for _, bad := range []string{`not json`, `[]`, `[{"$":"f","v":"State"},"S1","S2",{"$":"p","a":[]}]`} {
-		if got := tailSprintName("ev.chg", bad); got != "" {
-			t.Errorf("%q: %q", bad, got)
-		}
 	}
 }
