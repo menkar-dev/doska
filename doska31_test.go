@@ -79,7 +79,7 @@ func TestMigration24MergesPerProjectSprints(t *testing.T) {
 	}
 	var scope, rem, n int
 	s.db.QueryRow(`SELECT scope, remaining FROM sprint_burndown WHERE sprint_id = 1 AND day = '2026-12-04'`).Scan(&scope, &rem)
-	s.db.QueryRow(`SELECT COUNT(*) FROM sprint_burndown`).Scan(&n)
+	s.db.QueryRow(`SELECT COUNT(*) FROM sprint_burndown WHERE day <= '2026-12-05'`).Scan(&n) // открытие базы дописывает точку за сегодня
 	if scope != 10 || rem != 10 || n != 2 {
 		t.Fatalf("burndown слитого: scope %d, remaining %d, строк %d", scope, rem, n)
 	}
