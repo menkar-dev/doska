@@ -13,7 +13,7 @@ import (
 // переписывается на сервере по позициям лексера JQL, а не регулярным
 // выражением — «order by» внутри строки в кавычках за сортировку не сойдёт.
 
-// listCol — столбец таблицы списка: что показывать и по какому ключу JQL его сортировать.
+// ListCol — столбец таблицы списка: что показывать и по какому ключу JQL его сортировать.
 type ListCol struct {
 	Key   string // data-col и имя в localStorage
 	Label string
@@ -47,7 +47,7 @@ func jqlOrderSplit(src string) (head, field string, desc, ok bool) {
 	return src, "", false, false
 }
 
-// listHead — заголовок столбца: ссылка сортировки и текущее состояние.
+// ListHead — заголовок столбца: ссылка сортировки и текущее состояние.
 type ListHead struct {
 	ListCol
 	URL    string // пусто — столбец не сортируется или запрос не разобрался
@@ -55,7 +55,7 @@ type ListHead struct {
 	Desc   bool
 }
 
-// listHeads строит заголовки: щелчок по несортированному — по возрастанию
+// ListHeads строит заголовки: щелчок по несортированному — по возрастанию
 // (даты — по убыванию), по уже сортированному — в обратную сторону.
 func ListHeads(src string, archived bool) []ListHead {
 	head, cur, curDesc, hasOrder := jqlOrderSplit(src)
@@ -85,7 +85,7 @@ func ListHeads(src string, archived bool) []ListHead {
 	return out
 }
 
-// ago — «4 min ago», «yesterday», «Dec 2»: когда задача менялась, для столбца Updated.
+// Ago — «4 min ago», «yesterday», «Dec 2»: когда задача менялась, для столбца Updated.
 func Ago(stamp string) string {
 	t, err := time.Parse(store.TimeLayout, stamp)
 	if err != nil {

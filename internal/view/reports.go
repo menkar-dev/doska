@@ -70,7 +70,7 @@ func shortName(v string, n int) string {
 	return string([]rune(v)[:n-1]) + "…"
 }
 
-// velocitySVG — график на английском (язык по умолчанию); страницы зовут velocitySVGLang.
+// VelocitySVG — график на английском (язык по умолчанию); страницы зовут velocitySVGLang.
 func VelocitySVG(v *Velocity) template.HTML { return VelocitySVGLang(i18n.DefaultLng, v) }
 
 func VelocitySVGLang(lang string, v *Velocity) template.HTML {
@@ -105,14 +105,14 @@ func VelocitySVGLang(lang string, v *Velocity) template.HTML {
 	return template.HTML(sb.String())
 }
 
-// flowCats — снизу вверх, как в CFD: закрытое внизу. queue — не категория, а статусы active с
+// FlowCats — снизу вверх, как в CFD: закрытое внизу. queue — не категория, а статусы active с
 // флагом «очередь»: идут своей полосой между бэклогом и работой.
 var FlowCats = []string{"done", "cancelled", "waiting", "active", "queue", "backlog"}
 
 // queueCat — псевдокатегория очереди в срезах и отчётах.
 const queueCat = "queue"
 
-// flowLabelUI — подпись категории потока на странице: имя статуса процесса, у «ждёт» (в процессе
+// FlowLabelUI — подпись категории потока на странице: имя статуса процесса, у «ждёт» (в процессе
 // их несколько) — подпись категории.
 func FlowLabelUI(lang string, names i18n.Names, c string) string {
 	if v, ok := names[c]; ok {
@@ -384,7 +384,7 @@ func ReleaseReport(ctx context.Context, s *store.Store, project string) ([]Relea
 	return out, nil
 }
 
-// relBarSVG — полоса релиза: доли категорий слева направо.
+// RelBarSVG — полоса релиза: доли категорий слева направо.
 func RelBarSVG(rp ReleaseProgress) template.HTML {
 	return RelBarSVGLang(i18n.DefaultLng, rp, i18n.FallbackNames(i18n.DefaultLng))
 }
@@ -409,7 +409,7 @@ func RelBarSVGLang(lang string, rp ReleaseProgress, names i18n.Names) template.H
 	return template.HTML(sb.String())
 }
 
-// reportSprint — спринт отчёта: номер, имя или active (пусто — тоже идущий
+// ReportSprint — спринт отчёта: номер, имя или active (пусто — тоже идущий
 // спринт доски).
 func ReportSprint(ctx context.Context, s *store.Store, ref string) (*store.Sprint, error) {
 	ref = strings.TrimSpace(ref)

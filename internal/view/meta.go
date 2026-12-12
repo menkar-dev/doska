@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// workflowView — процесс с картой «откуда куда можно» для клиентов.
+// WorkflowView — процесс с картой «откуда куда можно» для клиентов.
 type WorkflowView struct {
 	*workflow.Workflow
 	Allowed    map[string][]string `json:"allowed"`

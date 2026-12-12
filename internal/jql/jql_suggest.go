@@ -17,7 +17,7 @@ import (
 // грамматики, что предложить; клиент ничего не угадывает, а подставляет Insert на место [From, To).
 // Позиции — в рунах, с нуля; исключение — error.pos, он с единицы, как у компилятора.
 
-// suggestMax — потолок выдачи; последний пункт у статуса — «category = active».
+// SuggestMax — потолок выдачи; последний пункт у статуса — «category = active».
 const SuggestMax = 20
 
 // SuggestItem — один вариант.
@@ -44,7 +44,7 @@ type SuggestError struct {
 	err     i18n.Localized
 }
 
-// hintKeys — английский текст подсказки → ключ hint.* каталога. Подсказки в коде остаются
+// HintKeys — английский текст подсказки → ключ hint.* каталога. Подсказки в коде остаются
 // английскими, а ответ переводит их; незнакомый текст (имя процесса, заголовок) идёт как есть.
 var HintKeys = func() map[string]string {
 	m := map[string]string{}
@@ -64,7 +64,7 @@ func localHint(lang, h string) string {
 	return h
 }
 
-// localize — подсказки и ошибка разбора на языке запроса; заголовки задач остаются как есть.
+// Localize — подсказки и ошибка разбора на языке запроса; заголовки задач остаются как есть.
 func (s *Suggestion) Localize(lang string) {
 	if s == nil {
 		return
@@ -381,7 +381,7 @@ func opsFor(c fieldClass) []opDef {
 	return nil
 }
 
-// quoteJQL — значение для вставки: слово как есть, остальное в двойных кавычках.
+// QuoteJQL — значение для вставки: слово как есть, остальное в двойных кавычках.
 func QuoteJQL(s string) string {
 	plain := s != "" && !strings.ContainsAny(s, "()=!~<>,\"' \t\r\n\\")
 	if plain {

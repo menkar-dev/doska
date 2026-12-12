@@ -40,7 +40,7 @@ func readViewNames() []string {
 	return out
 }
 
-// authorHasRole: автор — claude-<роль> или claude-<роль>-<суффикс> (несколько экземпляров роли).
+// AuthorHasRole: автор — claude-<роль> или claude-<роль>-<суффикс> (несколько экземпляров роли).
 func AuthorHasRole(author, role string) bool {
 	a := strings.ToLower(author)
 	return a == "claude-"+role || strings.HasPrefix(a, "claude-"+role+"-")

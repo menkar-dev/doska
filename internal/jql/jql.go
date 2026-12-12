@@ -149,7 +149,7 @@ func (p *jqlParser) next() jqlTok { t := p.toks[p.i]; p.i++; return t }
 
 func init() { store.CompileJQL = CompileJQL }
 
-// compileJQL — запрос в условие и порядок SQL.
+// CompileJQL — запрос в условие и порядок SQL.
 func CompileJQL(q store.Querier, d store.Dialect, src string, now time.Time) (*store.JQLQuery, error) {
 	src = strings.TrimSpace(src)
 	if len(src) > JqlMaxLen {

@@ -30,7 +30,7 @@ type DashCount struct {
 	N     int    `json:"n"`
 }
 
-// dashCountKeys — порядок счётчиков.
+// DashCountKeys — порядок счётчиков.
 var DashCountKeys = []struct{ Key, I18n string }{
 	{"active", "dash.count.active"},
 	{queueCat, "dash.count.queue"},

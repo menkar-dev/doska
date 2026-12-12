@@ -79,7 +79,7 @@ func init() {
 // implicitKeys — поля, которые могут измениться как следствие другой правки (спринт двигает статус).
 var implicitKeys = []string{"status", "sprint", "project", "assignee", "parent", "estimate", "tags"}
 
-// requestedKeys — какие поля запроса заданы: ключи JSON без null и false; при zeroAbsent ещё
+// RequestedKeys — какие поля запроса заданы: ключи JSON без null и false; при zeroAbsent ещё
 // без пустых строк, нулей и пустых списков (формы без omitempty).
 func RequestedKeys(v any, zeroAbsent bool) []string {
 	b, err := json.Marshal(v)
@@ -153,7 +153,7 @@ func shortOf(before, after *store.Task, req []string) shortOut {
 	return o
 }
 
-// shortNew — create: «до» — пустая задача (приоритет -1, чтобы P0 тоже считался заданным).
+// ShortNew — create: «до» — пустая задача (приоритет -1, чтобы P0 тоже считался заданным).
 // after == nil — задача создана, но перечитать её не удалось: отвечаем тем, что знаем.
 func ShortNew(id int64, after *store.Task, req []string) shortOut {
 	if after == nil {
@@ -164,7 +164,7 @@ func ShortNew(id int64, after *store.Task, req []string) shortOut {
 	return o
 }
 
-// shortUpdate — update: after == nil значит, что запись прошла, а перечитать не вышло.
+// ShortUpdate — update: after == nil значит, что запись прошла, а перечитать не вышло.
 func ShortUpdate(before, after *store.Task, req []string) shortOut {
 	if after == nil {
 		return shortOut{Key: before.Handle(), Changed: req, Ignored: []string{}}
@@ -172,7 +172,7 @@ func ShortUpdate(before, after *store.Task, req []string) shortOut {
 	return shortOf(before, after, req)
 }
 
-// patchKeys — заданные поля REST-правки; Parent разбирается отдельно (json:"-").
+// PatchKeys — заданные поля REST-правки; Parent разбирается отдельно (json:"-").
 func PatchKeys(p store.Patch) []string {
 	keys := RequestedKeys(p, false)
 	if p.Parent != nil && !HasKey(keys, "parent") {
@@ -181,7 +181,7 @@ func PatchKeys(p store.Patch) []string {
 	return keys
 }
 
-// shortTouch — запись без полей задачи (комментарий, связь): changed говорит, что записано,
+// ShortTouch — запись без полей задачи (комментарий, связь): changed говорит, что записано,
 // applied=false — ничего нового (связь уже стояла). Запись уже сделана, поэтому ошибка чтения
 // не ошибка запроса: отвечаем без статуса и updated_at.
 func ShortTouch(ctx context.Context, s *store.Store, id int64, what string, applied bool) shortOut {
@@ -197,7 +197,7 @@ func ShortTouch(ctx context.Context, s *store.Store, id int64, what string, appl
 	return o
 }
 
-// shortBulk — ответ пакетной правки: по записи на задачу, сводки спринтов и предупреждения как в полном.
+// ShortBulk — ответ пакетной правки: по записи на задачу, сводки спринтов и предупреждения как в полном.
 func ShortBulk(ctx context.Context, s *store.Store, bi store.BulkInput, run func() (*store.BulkResult, error)) (map[string]any, error) {
 	was, err := s.List(ctx, store.Filter{IDs: bi.IDs})
 	if err != nil {

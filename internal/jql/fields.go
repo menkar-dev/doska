@@ -13,7 +13,7 @@ import (
 // Реестр системных полей. Добавить поле — значит добавить дескриптор сюда и вызвать
 // rebuildFieldTables.
 
-// fieldDesc описывает одно поле.
+// FieldDesc описывает одно поле.
 type FieldDesc struct {
 	Key    string   // имя поля в сообщениях и подсказках (fixVersion); в API — key
 	Names  []string // имена и синонимы в условии JQL, строчными; пусто — по полю не фильтруют
@@ -34,7 +34,7 @@ type FieldDesc struct {
 	Internal bool
 }
 
-// bulkParam — параметр пакетной правки: имя ключа в теле запроса, место в перечне
+// BulkParam — параметр пакетной правки: имя ключа в теле запроса, место в перечне
 // и, если есть, поле панели «Fields» над списком и бэклогом.
 type BulkParam struct {
 	Name  string
@@ -42,7 +42,7 @@ type BulkParam struct {
 	Panel *BulkPanel
 }
 
-// bulkPanel — как параметр рисуется в панели пакетной правки. Тексты — ключи словаря интерфейса.
+// BulkPanel — как параметр рисуется в панели пакетной правки. Тексты — ключи словаря интерфейса.
 type BulkPanel struct {
 	Select []string // непусто — выпадающий список с этими значениями; пусто — строка ввода
 	Size   int      // ширина строки ввода
@@ -55,7 +55,7 @@ type BulkPanel struct {
 	Clear  bool     // «-» или «—» означает снять значение
 }
 
-// restKind — как приводится значение поля в теле REST.
+// RestKind — как приводится значение поля в теле REST.
 type RestKind int
 
 const (
@@ -65,13 +65,13 @@ const (
 	RestHours                      // часы с запятой; пусто — снять (-1): remaining_hours
 )
 
-// restField — имя ключа тела REST и вид приведения.
+// RestField — имя ключа тела REST и вид приведения.
 type RestField struct {
 	Name string
 	Kind RestKind
 }
 
-// fieldPos — место поля в каждом из упорядоченных списков; 0 — в список не входит.
+// FieldPos — место поля в каждом из упорядоченных списков; 0 — в список не входит.
 type FieldPos struct {
 	Names   int // перечень в тексте ошибки и описании search_tasks
 	Suggest int // подсказки полей
@@ -79,7 +79,7 @@ type FieldPos struct {
 	Col     int // столбцы списка
 }
 
-// fieldRegistry — системные поля; заполняется в init, потому что условия ссылаются на функции,
+// FieldRegistry — системные поля; заполняется в init, потому что условия ссылаются на функции,
 // которые читают таблицы реестра (иначе — цикл инициализации).
 var FieldRegistry []FieldDesc
 
@@ -210,7 +210,7 @@ func systemFields() []FieldDesc {
 	return fs
 }
 
-// rebuildFieldTables пересобирает таблицы из fieldRegistry. Вызывается при старте и тестом после того,
+// RebuildFieldTables пересобирает таблицы из fieldRegistry. Вызывается при старте и тестом после того,
 // как он добавил или убрал дескриптор.
 func RebuildFieldTables() {
 	fieldByName = map[string]*FieldDesc{}
@@ -276,7 +276,7 @@ func RebuildFieldTables() {
 	sort.SliceStable(BulkParams, func(a, b int) bool { return BulkParams[a].Pos < BulkParams[b].Pos })
 }
 
-// bulkNothingMsg — текст отказа пакетной правки, когда не задано ни одного изменения. Перечень параметров — из реестра.
+// BulkNothingMsg — текст отказа пакетной правки, когда не задано ни одного изменения. Перечень параметров — из реестра.
 func BulkNothingMsg() string {
 	e := bulkNothingErr().(*i18n.MsgError)
 	return i18n.MsgText(i18n.LangEN, e.Key, e.Args)
@@ -297,7 +297,7 @@ type bulkPanelField struct {
 	BulkPanel
 }
 
-// bulkPanelFields — поля панели «Fields» в порядке параметров; параметры без панели пропускаются.
+// BulkPanelFields — поля панели «Fields» в порядке параметров; параметры без панели пропускаются.
 func BulkPanelFields() []bulkPanelField {
 	var out []bulkPanelField
 	for _, b := range BulkParams {
@@ -308,7 +308,7 @@ func BulkPanelFields() []bulkPanelField {
 	return out
 }
 
-// restMode — чем приведение для создания задачи отличается от приведения для PATCH.
+// RestMode — чем приведение для создания задачи отличается от приведения для PATCH.
 type RestMode int
 
 const (
@@ -316,7 +316,7 @@ const (
 	RestPatch                  // PATCH /api/tasks/{id}: пустое число — 0 (снять), parent разбирается отдельно
 )
 
-// coerceREST приводит значения тела запроса по реестру: число вместо строки и
+// CoerceREST приводит значения тела запроса по реестру: число вместо строки и
 // наоборот, как присылают формы и curl. Возвращает parent, вынутый из тела (nil — не присылали).
 func CoerceREST(raw map[string]json.RawMessage, mode RestMode) *string {
 	var parent *string
@@ -418,7 +418,7 @@ func orderAlias(f string) string {
 	return f
 }
 
-// apiField — поле для /api/fields. Ответ предварительный.
+// ApiField — поле для /api/fields. Ответ предварительный.
 type ApiField struct {
 	JQL     string   `json:"jql"`
 	Names   []string `json:"names"`

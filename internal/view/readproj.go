@@ -112,7 +112,7 @@ func (o ReadOpts) validate() error {
 	return nil
 }
 
-// readOptsFromQuery — fields, comments, log_kinds, max_text из query REST.
+// ReadOptsFromQuery — fields, comments, log_kinds, max_text из query REST.
 func ReadOptsFromQuery(q url.Values) (ReadOpts, error) {
 	var o ReadOpts
 	o.View = strings.TrimSpace(q.Get("view"))
@@ -223,7 +223,7 @@ func keepFields(m map[string]any, fields []string) {
 	}
 }
 
-// readDetail собирает ответ по карточке. lean — экономные умолчания MCP (без журнала).
+// ReadDetail собирает ответ по карточке. lean — экономные умолчания MCP (без журнала).
 // Без lean и без параметров возвращается сама карточка: ответ прежний байт-в-байт.
 func ReadDetail(d *store.TaskDetail, o ReadOpts, lean bool) (any, error) {
 	if err := o.validate(); err != nil {
@@ -341,7 +341,7 @@ func ReadDetail(d *store.TaskDetail, o ReadOpts, lean bool) (any, error) {
 	return m, nil
 }
 
-// readTasks применяет fields (и max_text к description) к списку задач типа T.
+// ReadTasks применяет fields (и max_text к description) к списку задач типа T.
 // Без параметров возвращает список как есть.
 func ReadTasks[T any](ts []T, o ReadOpts) (any, error) {
 	if err := o.validate(); err != nil {
