@@ -87,12 +87,6 @@ func (t issueTx) AddTags(id int64, tags []string) error {
 // Emit пишет побочные эффекты сценария: обработчики — в internal/issue, записи — здесь.
 func (t issueTx) Emit(e issue.Event) error { return t.s.effects(t.tx).Emit(e) }
 
-func (t issueTx) Link(id int64, kind string, other int64, author string) error {
-	return t.s.linkTx(t.tx, id, kind, other, author)
-}
-
-func (t issueTx) TypeConflict(id int64) error { return typeConflict(t.tx, id) }
-
 // CheckUpdate — права на запись в задачу, проект назначения и нового родителя.
 func (r issueRepo) CheckUpdate(ctx context.Context, id int64, p issue.Patch) error {
 	if err := r.s.canWriteTask(ctx, id); err != nil {
@@ -136,19 +130,3 @@ func (t issueTx) ReplaceTags(id int64, tags []string) error {
 
 // RememberKey кладёт прежний ключ в task_keys: он находит задачу и после переноса.
 func (t issueTx) RememberKey(key string, id int64) error { return rememberKey(t.tx, key, id) }
-
-// RemoveParent снимает связь с родителем: событие пишется и ему, его проект в архиве — отказ,
-// как у DELETE …/links.
-func (t issueTx) RemoveParent(parent, id int64, author string) error {
-	if err := linkable(t.tx, parent); err != nil {
-		return err
-	}
-	if _, err := t.tx.Exec(`DELETE FROM task_links WHERE kind = 'parent' AND src = ? AND dst = ?`, parent, id); err != nil {
-		return err
-	}
-	onSrc, onDst := linkPhrases(t.tx, "parent", parent, id)
-	if err := t.s.touchLog(t.tx, parent, author, ev("ev.link_removed", onSrc)); err != nil {
-		return err
-	}
-	return t.s.touchLog(t.tx, id, author, ev("ev.link_removed", onDst))
-}

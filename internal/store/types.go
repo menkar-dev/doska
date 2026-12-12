@@ -300,58 +300,6 @@ func rememberKey(tx *sql.Tx, key string, id int64) error {
 	return err
 }
 
-// typeConflict проверяет правила типа для задачи id и её ближайших соседей по
-// иерархии. Вызывается после записи, внутри той же транзакции: отказ откатывает
-// всё.
-func typeConflict(tx *sql.Tx, id int64) error {
-	var typ string
-	if err := tx.QueryRow(`SELECT type FROM tasks WHERE id = ?`, id).Scan(&typ); err != nil {
-		return err
-	}
-	var parent int64
-	var ptype string
-	err := tx.QueryRow(`SELECT p.id, p.type FROM task_links l JOIN tasks p ON p.id = l.src
-		WHERE l.kind = 'parent' AND l.dst = ?`, id).Scan(&parent, &ptype)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-	kids := map[string][]int64{}
-	rows, err := tx.Query(`SELECT c.id, c.type FROM task_links l JOIN tasks c ON c.id = l.dst
-		WHERE l.kind = 'parent' AND l.src = ? ORDER BY c.id`, id)
-	if err != nil {
-		return err
-	}
-	n := 0
-	for rows.Next() {
-		var cid int64
-		var ct string
-		if err := rows.Scan(&cid, &ct); err != nil {
-			rows.Close()
-			return err
-		}
-		kids[ct] = append(kids[ct], cid)
-		n++
-	}
-	rows.Close()
-	switch typ {
-	case "epic":
-		if parent != 0 {
-			return i18n.Invalid("err.type.epic_parent", taskLabel(tx, id), taskLabel(tx, parent))
-		}
-		if len(kids["subtask"]) > 0 {
-			return i18n.Invalid("err.type.epic_subtasks", taskLabel(tx, id), labelList(tx, kids["subtask"]))
-		}
-	case "subtask":
-		if n > 0 {
-			return i18n.Invalid("err.type.subtask_children", taskLabel(tx, id), n)
-		}
-		if ptype == "epic" {
-			return i18n.Invalid("err.type.subtask_epic_parent", taskLabel(tx, id), taskLabel(tx, parent))
-		}
-	}
-	return nil
-}
-
 // defaultChildType — тип новой задачи, заведённой с родителем: в эпике —
 // задача, под задачей — подзадача.
 func defaultChildType(tx *sql.Tx, parent int64) (string, error) {

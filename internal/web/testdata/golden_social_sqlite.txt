@@ -1,0 +1,1485 @@
+## link blocks [en]
+-- POST /api/tasks/1/links 200
+{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"todo","project":"infra","priority":2,"assignee":"claude-qa","refs":"","tags":[],"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[{"id":2,"key":"INF-2","type":"task","title":"Вторая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"<wall>"}]}
+
+## link blocks dup [en]
+-- POST /api/tasks/1/links?short=1 200
+{"key":"INF-1","status":"todo","updated_at":"2026-12-01T10:00:00.000Z","changed":[],"ignored":["link"]}
+
+## link blocks short [en]
+-- POST /api/tasks/1/links?short=1 200
+{"key":"INF-1","status":"todo","updated_at":"2026-12-01T10:00:00.000Z","changed":["link"],"ignored":[]}
+
+## link cycle direct [en]
+-- POST /api/tasks/2/links 400
+{"code":"err.link.cycle_block","error":"invalid request: blocking cycle: INF-1 «Первая» already blocks INF-2 «Вторая» (through a chain)"}
+
+## link cycle direct [ru]
+-- POST /api/tasks/2/links 400
+{"code":"err.link.cycle_block","error":"неверный запрос: цикл блокировок: INF-1 «Первая» уже блокирует INF-2 «Вторая» (через цепочку)"}
+
+## link cycle by blocked_by [en]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.cycle_block","error":"invalid request: blocking cycle: INF-1 «Первая» already blocks INF-2 «Вторая» (through a chain)"}
+
+## link cycle by blocked_by [ru]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.cycle_block","error":"неверный запрос: цикл блокировок: INF-1 «Первая» уже блокирует INF-2 «Вторая» (через цепочку)"}
+
+## link chain [en]
+-- POST /api/tasks/3/links 200
+{"id":3,"key":"INF-3","type":"task","title":"Третья","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"relations":{"blocks":[{"id":4,"key":"INF-4","type":"task","title":"Четвёртая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":3,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-ba","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link cycle long [en]
+-- POST /api/tasks/4/links 400
+{"code":"err.link.cycle_block","error":"invalid request: blocking cycle: INF-1 «Первая» already blocks INF-4 «Четвёртая» (through a chain)"}
+
+## link cycle long [ru]
+-- POST /api/tasks/4/links 400
+{"code":"err.link.cycle_block","error":"неверный запрос: цикл блокировок: INF-1 «Первая» уже блокирует INF-4 «Четвёртая» (через цепочку)"}
+
+## link blocked_by [en]
+-- POST /api/tasks/5/links 200
+{"id":5,"key":"INF-5","type":"task","title":"Пятая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i004","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[4],"blocked_by_open":["INF-4"],"relations":{"blocks":[],"blocked_by":[{"id":4,"key":"INF-4","type":"task","title":"Четвёртая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":5,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":21,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link self [en]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.self","error":"invalid request: an issue cannot be linked to itself"}
+
+## link self [ru]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.self","error":"неверный запрос: задачу нельзя связать с самой собой"}
+
+## link bad type [en]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.type","error":"invalid request: link type \"friends\": blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by"}
+
+## link bad type [ru]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.type","error":"неверный запрос: тип связи \"friends\": blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by"}
+
+## link empty type [en]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.type","error":"invalid request: link type \"\": blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by"}
+
+## link empty type [ru]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.type","error":"неверный запрос: тип связи \"\": blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by"}
+
+## link need to [en]
+-- POST /api/tasks/1/links 400
+{"code":"err.api.need_to","error":"invalid request: specify to — an issue number or key"}
+
+## link need to [ru]
+-- POST /api/tasks/1/links 400
+{"code":"err.api.need_to","error":"неверный запрос: укажите to — номер или ключ задачи"}
+
+## link unknown to [en]
+-- POST /api/tasks/1/links 404
+{"code":"err.nf.issue_key","error":"not found: issue NOPE-9"}
+
+## link unknown to [ru]
+-- POST /api/tasks/1/links 404
+{"code":"err.nf.issue_key","error":"не найдено: задача NOPE-9"}
+
+## link unknown task [en]
+-- POST /api/tasks/99999/links 404
+{"code":"err.nf.issue_id","error":"not found: issue #99999"}
+
+## link unknown task [ru]
+-- POST /api/tasks/99999/links 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #99999"}
+
+## link unknown id [en]
+-- POST /api/tasks/1/links 404
+{"code":"err.nf.issue_id","error":"not found: issue #99999"}
+
+## link unknown id [ru]
+-- POST /api/tasks/1/links 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #99999"}
+
+## link relates [en]
+-- POST /api/tasks/2/links 200
+{"id":2,"key":"INF-2","type":"task","title":"Вторая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"relations":{"blocks":[],"blocked_by":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":2,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":15,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":23,"kind":"event","author":"claude-dev","text":"Link added: related to INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link relates reversed dup [en]
+-- POST /api/tasks/1/links 200
+{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"todo","project":"infra","priority":2,"assignee":"claude-qa","refs":"","tags":[],"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[{"id":2,"key":"INF-2","type":"task","title":"Вторая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2},{"id":3,"key":"INF-3","type":"task","title":"Третья","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[{"id":2,"key":"INF-2","type":"task","title":"Вторая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"},{"id":16,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-3 «Третья»","at":"2026-12-01T10:00:00.000Z"},{"id":22,"kind":"event","author":"claude-dev","text":"Link added: related to INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"<wall>"}]}
+
+## link duplicates [en]
+-- POST /api/tasks/4/links 200
+{"id":4,"key":"INF-4","type":"task","title":"Четвёртая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[3],"blocked_by_open":["INF-3"],"relations":{"blocks":[{"id":5,"key":"INF-5","type":"task","title":"Пятая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[{"id":3,"key":"INF-3","type":"task","title":"Третья","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[],"subtasks":[],"duplicates":[{"id":5,"key":"INF-5","type":"task","title":"Пятая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"duplicated_by":[]},"log":[{"id":4,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":19,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-3 «Третья»","at":"2026-12-01T10:00:00.000Z"},{"id":20,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-5 «Пятая»","at":"2026-12-01T10:00:00.000Z"},{"id":24,"kind":"event","author":"claude-dev","text":"Link added: duplicates INF-5 «Пятая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link mutual duplicate [en]
+-- POST /api/tasks/5/links 400
+{"code":"err.link.mutual_dup","error":"invalid request: INF-4 «Четвёртая» already duplicates INF-5 «Пятая»: mutual duplicates are impossible — remove that link if you mixed them up"}
+
+## link mutual duplicate [ru]
+-- POST /api/tasks/5/links 400
+{"code":"err.link.mutual_dup","error":"неверный запрос: INF-4 «Четвёртая» уже дублирует INF-5 «Пятая»: взаимные дубликаты невозможны — снимите ту связь, если перепутали"}
+
+## link mutual duplicated_by [en]
+-- POST /api/tasks/4/links 400
+{"code":"err.link.mutual_dup","error":"invalid request: INF-4 «Четвёртая» already duplicates INF-5 «Пятая»: mutual duplicates are impossible — remove that link if you mixed them up"}
+
+## link mutual duplicated_by [ru]
+-- POST /api/tasks/4/links 400
+{"code":"err.link.mutual_dup","error":"неверный запрос: INF-4 «Четвёртая» уже дублирует INF-5 «Пятая»: взаимные дубликаты невозможны — снимите ту связь, если перепутали"}
+
+## link duplicated_by [en]
+-- POST /api/tasks/3/links 200
+{"id":3,"key":"INF-3","type":"task","title":"Третья","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"relations":{"blocks":[{"id":4,"key":"INF-4","type":"task","title":"Четвёртая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[{"id":5,"key":"INF-5","type":"task","title":"Пятая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}]},"log":[{"id":3,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"},{"id":27,"kind":"event","author":"claude-dev","text":"Link added: duplicated by INF-5 «Пятая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-ba","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link parent_of [en]
+-- POST /api/tasks/8/links 200
+{"id":8,"key":"INF-8","type":"epic","title":"Эпик","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i007","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1},"relations":{"blocks":[],"blocked_by":[],"relates_to":[],"subtasks":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"duplicates":[],"duplicated_by":[]},"log":[{"id":8,"kind":"event","author":"claude-dev","text":"Created (Epic), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":28,"kind":"event","author":"claude-dev","text":"Link added: subtask INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link subtask_of [en]
+-- POST /api/tasks/2/links 200
+{"id":2,"key":"INF-2","type":"task","title":"Вторая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"parent":8,"relations":{"blocks":[],"blocked_by":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"parent":{"id":8,"key":"INF-8","type":"epic","title":"Эпик","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2},"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":2,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":15,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":23,"kind":"event","author":"claude-dev","text":"Link added: related to INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":31,"kind":"event","author":"claude-dev","text":"Link added: subtask of epic INF-8 «Эпик»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link second parent [en]
+-- POST /api/tasks/9/links 400
+{"code":"err.link.has_parent","error":"invalid request: INF-1 «Первая» already has a parent INF-8 «Эпик» — remove that link first"}
+
+## link second parent [ru]
+-- POST /api/tasks/9/links 400
+{"code":"err.link.has_parent","error":"неверный запрос: у INF-1 «Первая» уже есть родитель INF-8 «Эпик» — сначала снимите ту связь"}
+
+## link second parent by subtask_of [en]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.has_parent","error":"invalid request: INF-1 «Первая» already has a parent INF-8 «Эпик» — remove that link first"}
+
+## link second parent by subtask_of [ru]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.has_parent","error":"неверный запрос: у INF-1 «Первая» уже есть родитель INF-8 «Эпик» — сначала снимите ту связь"}
+
+## link hierarchy cycle [en]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.cycle_hierarchy","error":"invalid request: hierarchy cycle: INF-8 «Эпик» is already an ancestor of INF-1 «Первая»"}
+
+## link hierarchy cycle [ru]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.cycle_hierarchy","error":"неверный запрос: цикл иерархии: INF-8 «Эпик» уже предок INF-1 «Первая»"}
+
+## link task parent [en]
+-- POST /api/tasks/3/links 200
+{"id":3,"key":"INF-3","type":"task","title":"Третья","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1},"relations":{"blocks":[{"id":4,"key":"INF-4","type":"task","title":"Четвёртая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[],"subtasks":[{"id":10,"key":"INF-10","type":"subtask","title":"Подзадача","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"duplicates":[],"duplicated_by":[{"id":5,"key":"INF-5","type":"task","title":"Пятая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}]},"log":[{"id":3,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"},{"id":27,"kind":"event","author":"claude-dev","text":"Link added: duplicated by INF-5 «Пятая»","at":"2026-12-01T10:00:00.000Z"},{"id":32,"kind":"event","author":"claude-dev","text":"Link added: subtask INF-10 «Подзадача»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-ba","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link subtask under epic [en]
+-- POST /api/tasks/8/links 400
+{"code":"err.type.subtask_epic_parent","error":"invalid request: INF-11 «Ещё подзадача» is a subtask, and its parent INF-8 «Эпик» is an epic: an epic's children are tasks, stories and bugs"}
+
+## link subtask under epic [ru]
+-- POST /api/tasks/8/links 400
+{"code":"err.type.subtask_epic_parent","error":"неверный запрос: INF-11 «Ещё подзадача» — подзадача, а её родитель INF-8 «Эпик» — эпик: дети эпика — задачи, истории и баги"}
+
+## link subtask has children [en]
+-- POST /api/tasks/10/links 400
+{"code":"err.type.subtask_children","error":"invalid request: INF-10 «Подзадача» is a subtask, and a subtask has no subtasks of its own (1): change the type to task"}
+
+## link subtask has children [ru]
+-- POST /api/tasks/10/links 400
+{"code":"err.type.subtask_children","error":"неверный запрос: INF-10 «Подзадача» — подзадача, а у подзадачи нет своих подзадач (1): смените тип на task"}
+
+## link epic under task [en]
+-- POST /api/tasks/4/links 400
+{"code":"err.type.epic_parent","error":"invalid request: INF-9 «Второй эпик» is an epic, and an epic has no parent (currently INF-4 «Четвёртая»): remove the link or change the type"}
+
+## link epic under task [ru]
+-- POST /api/tasks/4/links 400
+{"code":"err.type.epic_parent","error":"неверный запрос: INF-9 «Второй эпик» — эпик, а у эпика нет родителя (сейчас INF-4 «Четвёртая»): снимите связь или смените тип"}
+
+## link epic under epic [en]
+-- POST /api/tasks/8/links 400
+{"code":"err.type.epic_parent","error":"invalid request: INF-9 «Второй эпик» is an epic, and an epic has no parent (currently INF-8 «Эпик»): remove the link or change the type"}
+
+## link epic under epic [ru]
+-- POST /api/tasks/8/links 400
+{"code":"err.type.epic_parent","error":"неверный запрос: INF-9 «Второй эпик» — эпик, а у эпика нет родителя (сейчас INF-8 «Эпик»): снимите связь или смените тип"}
+
+## link epic with subtasks [en]
+-- POST /api/tasks/4/links 200
+{"id":4,"key":"INF-4","type":"task","title":"Четвёртая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[3],"blocked_by_open":["INF-3"],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1},"relations":{"blocks":[{"id":5,"key":"INF-5","type":"task","title":"Пятая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[{"id":3,"key":"INF-3","type":"task","title":"Третья","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[],"subtasks":[{"id":11,"key":"INF-11","type":"subtask","title":"Ещё подзадача","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"duplicates":[{"id":5,"key":"INF-5","type":"task","title":"Пятая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"duplicated_by":[]},"log":[{"id":4,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":19,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-3 «Третья»","at":"2026-12-01T10:00:00.000Z"},{"id":20,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-5 «Пятая»","at":"2026-12-01T10:00:00.000Z"},{"id":24,"kind":"event","author":"claude-dev","text":"Link added: duplicates INF-5 «Пятая»","at":"2026-12-01T10:00:00.000Z"},{"id":34,"kind":"event","author":"claude-dev","text":"Link added: subtask INF-11 «Ещё подзадача»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## link epic becomes child [en]
+-- POST /api/tasks/4/links 400
+{"code":"err.type.epic_parent","error":"invalid request: INF-8 «Эпик» is an epic, and an epic has no parent (currently INF-4 «Четвёртая»): remove the link or change the type"}
+
+## link epic becomes child [ru]
+-- POST /api/tasks/4/links 400
+{"code":"err.type.epic_parent","error":"неверный запрос: INF-8 «Эпик» — эпик, а у эпика нет родителя (сейчас INF-4 «Четвёртая»): снимите связь или смените тип"}
+
+## mcp mcp link ok [en]
+-- mcp link_tasks err=false
+{
+  "key": "INF-6",
+  "status": "todo",
+  "updated_at": "2026-12-01T10:00:00.000Z",
+  "changed": [
+    "link"
+  ],
+  "ignored": []
+}
+## mcp mcp link ok [ru]
+-- mcp link_tasks err=false
+{
+  "key": "INF-6",
+  "status": "todo",
+  "updated_at": "2026-12-01T10:00:00.000Z",
+  "changed": [],
+  "ignored": [
+    "link"
+  ]
+}
+## mcp mcp link verbose [en]
+-- mcp link_tasks err=false
+{
+  "blocks": [],
+  "blocked_by": [
+    {
+      "id": 6,
+      "key": "INF-6",
+      "type": "task",
+      "title": "Шестая",
+      "status": "todo",
+      "status_label": "Backlog",
+      "category": "backlog",
+      "status_color": "#868e96",
+      "priority": 2
+    }
+  ],
+  "relates_to": [
+    {
+      "id": 1,
+      "key": "INF-1",
+      "type": "task",
+      "title": "Первая",
+      "status": "todo",
+      "status_label": "Backlog",
+      "category": "backlog",
+      "status_color": "#868e96",
+      "priority": 2
+    }
+  ],
+  "subtasks": [],
+  "duplicates": [],
+  "duplicated_by": []
+}
+## mcp mcp link verbose [ru]
+-- mcp link_tasks err=false
+{
+  "blocks": [],
+  "blocked_by": [
+    {
+      "id": 6,
+      "key": "INF-6",
+      "type": "task",
+      "title": "Шестая",
+      "status": "todo",
+      "status_label": "Backlog",
+      "category": "backlog",
+      "status_color": "#868e96",
+      "priority": 2
+    }
+  ],
+  "relates_to": [
+    {
+      "id": 1,
+      "key": "INF-1",
+      "type": "task",
+      "title": "Первая",
+      "status": "todo",
+      "status_label": "Backlog",
+      "category": "backlog",
+      "status_color": "#868e96",
+      "priority": 2
+    }
+  ],
+  "subtasks": [],
+  "duplicates": [],
+  "duplicated_by": []
+}
+## mcp mcp link cycle [en]
+-- mcp link_tasks err=true
+invalid request: blocking cycle: INF-6 «Шестая» already blocks INF-7 «Седьмая» (through a chain)
+## mcp mcp link cycle [ru]
+-- mcp link_tasks err=true
+неверный запрос: цикл блокировок: INF-6 «Шестая» уже блокирует INF-7 «Седьмая» (через цепочку)
+## mcp mcp link self [en]
+-- mcp link_tasks err=true
+invalid request: an issue cannot be linked to itself
+## mcp mcp link self [ru]
+-- mcp link_tasks err=true
+неверный запрос: задачу нельзя связать с самой собой
+## mcp mcp link bad type [en]
+-- mcp link_tasks err=true
+invalid request: link type "nope": blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by
+## mcp mcp link bad type [ru]
+-- mcp link_tasks err=true
+неверный запрос: тип связи "nope": blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by
+## mcp mcp link unknown [en]
+-- mcp link_tasks err=true
+not found: issue #99999
+## mcp mcp link unknown [ru]
+-- mcp link_tasks err=true
+не найдено: задача #99999
+## create dangling parent [en]
+-- POST /api/tasks 400
+{"code":"err.type.epic_parent","error":"invalid request: INF-13 «Дубль» is an epic, and an epic has no parent (currently INF-8 «Эпик»): remove the link or change the type"}
+
+## update parent cycle [en]
+-- PATCH /api/tasks/8 400
+{"code":"err.link.cycle_hierarchy","error":"invalid request: hierarchy cycle: INF-8 «Эпик» is already an ancestor of INF-12 «С родителем»"}
+
+## unlink bad type [en]
+-- DELETE /api/tasks/1/links?type=friends&to=2&author=claude-dev 400
+{"code":"err.link.type","error":"invalid request: link type \"friends\": blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by"}
+
+## unlink bad type [ru]
+-- DELETE /api/tasks/1/links?type=friends&to=2&author=claude-dev 400
+{"code":"err.link.type","error":"неверный запрос: тип связи \"friends\": blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by"}
+
+## unlink absent [en]
+-- DELETE /api/tasks/1/links?type=blocks&to=5&author=claude-dev 404
+{"code":"err.nf.link","error":"not found: no such link"}
+
+## unlink absent [ru]
+-- DELETE /api/tasks/1/links?type=blocks&to=5&author=claude-dev 404
+{"code":"err.nf.link","error":"не найдено: такой связи нет"}
+
+## unlink unknown to [en]
+-- DELETE /api/tasks/1/links?type=blocks&to=99999&author=claude-dev 404
+{"code":"err.nf.link","error":"not found: no such link"}
+
+## unlink unknown to [ru]
+-- DELETE /api/tasks/1/links?type=blocks&to=99999&author=claude-dev 404
+{"code":"err.nf.link","error":"не найдено: такой связи нет"}
+
+## unlink blocks keeps other blocker [en]
+-- DELETE /api/tasks/1/links?type=blocks&to=2&author=claude-dev 200
+{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"todo","project":"infra","priority":2,"assignee":"claude-qa","refs":"","tags":[],"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"parent":8,"relations":{"blocks":[{"id":3,"key":"INF-3","type":"task","title":"Третья","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[{"id":2,"key":"INF-2","type":"task","title":"Вторая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2},{"id":7,"key":"INF-7","type":"task","title":"Седьмая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"parent":{"id":8,"key":"INF-8","type":"epic","title":"Эпик","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2},"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"},{"id":16,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-3 «Третья»","at":"2026-12-01T10:00:00.000Z"},{"id":22,"kind":"event","author":"claude-dev","text":"Link added: related to INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"},{"id":29,"kind":"event","author":"claude-dev","text":"Link added: subtask of epic INF-8 «Эпик»","at":"2026-12-01T10:00:00.000Z"},{"id":38,"kind":"event","author":"claude-dev","text":"Link added: related to INF-7 «Седьмая»","at":"2026-12-01T10:00:00.000Z"},{"id":51,"kind":"event","author":"claude-dev","text":"Link removed: blocks INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"<wall>"}]}
+
+## unlink blocked_by last blocker [en]
+-- DELETE /api/tasks/5/links?type=blocked_by&to=4&author=claude-dev 200
+{"id":5,"key":"INF-5","type":"task","title":"Пятая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i004","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[{"id":3,"key":"INF-3","type":"task","title":"Третья","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"duplicated_by":[{"id":4,"key":"INF-4","type":"task","title":"Четвёртая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}]},"log":[{"id":5,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":21,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"},{"id":25,"kind":"event","author":"claude-dev","text":"Link added: duplicated by INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"},{"id":26,"kind":"event","author":"claude-dev","text":"Link added: duplicates INF-3 «Третья»","at":"2026-12-01T10:00:00.000Z"},{"id":55,"kind":"event","author":"claude-dev","text":"Link removed: blocked by INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"},{"id":56,"kind":"event","author":"claude-dev","text":"No blockers left. The status was not changed — move it yourself.","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## unlink relates reversed [en]
+-- DELETE /api/tasks/1/links?type=relates_to&to=2&author=claude-dev 200
+{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"todo","project":"infra","priority":2,"assignee":"claude-qa","refs":"","tags":[],"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"parent":8,"relations":{"blocks":[{"id":3,"key":"INF-3","type":"task","title":"Третья","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[{"id":7,"key":"INF-7","type":"task","title":"Седьмая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"parent":{"id":8,"key":"INF-8","type":"epic","title":"Эпик","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2},"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"},{"id":16,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-3 «Третья»","at":"2026-12-01T10:00:00.000Z"},{"id":22,"kind":"event","author":"claude-dev","text":"Link added: related to INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"},{"id":29,"kind":"event","author":"claude-dev","text":"Link added: subtask of epic INF-8 «Эпик»","at":"2026-12-01T10:00:00.000Z"},{"id":38,"kind":"event","author":"claude-dev","text":"Link added: related to INF-7 «Седьмая»","at":"2026-12-01T10:00:00.000Z"},{"id":51,"kind":"event","author":"claude-dev","text":"Link removed: blocks INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"},{"id":57,"kind":"event","author":"claude-dev","text":"Link removed: related to INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"<wall>"}]}
+
+## unlink parent [en]
+-- DELETE /api/tasks/8/links?type=parent_of&to=1&author=claude-dev 200
+{"id":8,"key":"INF-8","type":"epic","title":"Эпик","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i007","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1},"relations":{"blocks":[],"blocked_by":[],"relates_to":[],"subtasks":[{"id":2,"key":"INF-2","type":"task","title":"Вторая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"duplicates":[],"duplicated_by":[]},"log":[{"id":8,"kind":"event","author":"claude-dev","text":"Created (Epic), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":28,"kind":"event","author":"claude-dev","text":"Link added: subtask INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":30,"kind":"event","author":"claude-dev","text":"Link added: subtask INF-2 «Вторая»","at":"2026-12-01T10:00:00.000Z"},{"id":47,"kind":"event","author":"claude-dev","text":"Link added: subtask INF-12 «С родителем»","at":"2026-12-01T10:00:00.000Z"},{"id":49,"kind":"event","author":"claude-dev","text":"Link removed: subtask INF-12 «С родителем»","at":"2026-12-01T10:00:00.000Z"},{"id":59,"kind":"event","author":"claude-dev","text":"Link removed: subtask INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## unlink closed blocker [en]
+-- DELETE /api/tasks/3/links?type=blocks&to=4&author=claude-dev 200
+{"id":3,"key":"INF-3","type":"task","title":"Третья","description":"","status":"done","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","done_at":"2026-12-01T10:00:00.000Z","status_label":"Done","category":"done","status_color":"#2b8a3e","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1},"relations":{"blocks":[],"blocked_by":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"relates_to":[],"subtasks":[{"id":10,"key":"INF-10","type":"subtask","title":"Подзадача","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"duplicates":[],"duplicated_by":[{"id":5,"key":"INF-5","type":"task","title":"Пятая","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}]},"log":[{"id":3,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"claude-dev","text":"Link added: blocks INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"},{"id":27,"kind":"event","author":"claude-dev","text":"Link added: duplicated by INF-5 «Пятая»","at":"2026-12-01T10:00:00.000Z"},{"id":32,"kind":"event","author":"claude-dev","text":"Link added: subtask INF-10 «Подзадача»","at":"2026-12-01T10:00:00.000Z"},{"id":61,"kind":"event","author":"claude-dev","text":"State: Backlog → In Progress","at":"2026-12-01T10:00:00.000Z"},{"id":62,"kind":"event","author":"claude-dev","text":"State: In Progress → Code Review","at":"2026-12-01T10:00:00.000Z"},{"id":63,"kind":"event","author":"claude-dev","text":"State: Code Review → Testing","at":"2026-12-01T10:00:00.000Z"},{"id":64,"kind":"event","author":"claude-dev","text":"State: Testing → Done","at":"2026-12-01T10:00:00.000Z"},{"id":66,"kind":"event","author":"claude-dev","text":"Link removed: blocks INF-4 «Четвёртая»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-ba","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## mcp mcp unlink absent [en]
+-- mcp unlink_tasks err=true
+not found: no such link
+## mcp mcp unlink absent [ru]
+-- mcp unlink_tasks err=true
+не найдено: такой связи нет
+## mcp mcp unlink ok [en]
+-- mcp unlink_tasks err=false
+{
+  "blocks": [],
+  "blocked_by": [],
+  "relates_to": [],
+  "subtasks": [],
+  "duplicates": [],
+  "duplicated_by": []
+}
+## comment ok [en]
+-- POST /api/tasks/1/comments 201
+{"id":72,"kind":"comment","author":"claude-dev","text":"готово, @claude-qa и @claude-ba, @владелец, @неизвестный","at":"2026-12-01T10:00:00.000Z"}
+
+## comment short [en]
+-- POST /api/tasks/1/comments?short=1 201
+{"key":"INF-1","status":"todo","updated_at":"2026-12-01T10:00:00.000Z","changed":["comment"],"ignored":[],"comment_id":73}
+
+## comment empty [en]
+-- POST /api/tasks/1/comments 400
+{"code":"err.comment.empty","error":"invalid request: comment is empty: write some text"}
+
+## comment empty [ru]
+-- POST /api/tasks/1/comments 400
+{"code":"err.comment.empty","error":"неверный запрос: комментарий пуст: напишите текст"}
+
+## comment too long [en]
+-- POST /api/tasks/1/comments 400
+{"code":"err.task.text_big","error":"invalid request: comment is 79 KB: at most 64 KB allowed"}
+
+## comment too long [ru]
+-- POST /api/tasks/1/comments 400
+{"code":"err.task.text_big","error":"неверный запрос: комментарий — 79 КБ, допустимо не больше 64 КБ"}
+
+## comment unknown task [en]
+-- POST /api/tasks/99999/comments 404
+{"code":"err.nf.ref","error":"not found: #99999"}
+
+## comment unknown task [ru]
+-- POST /api/tasks/99999/comments 404
+{"code":"err.nf.ref","error":"не найдено: #99999"}
+
+## comment edit [en]
+-- PATCH /api/comments/74 200
+{"id":74,"kind":"comment","author":"claude-dev","text":"второй вариант @claude-qa @claude-ba","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1}
+
+## comment edit same text [en]
+-- PATCH /api/comments/74 200
+{"id":74,"kind":"comment","author":"claude-dev","text":"второй вариант @claude-qa @claude-ba","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1}
+
+## comment edit empty [en]
+-- PATCH /api/comments/74 400
+{"code":"err.comment.empty_edit","error":"invalid request: comment is empty: to remove it, delete the comment"}
+
+## comment edit empty [ru]
+-- PATCH /api/comments/74 400
+{"code":"err.comment.empty_edit","error":"неверный запрос: комментарий пуст: чтобы убрать его, удалите комментарий"}
+
+## comment edit too long [en]
+-- PATCH /api/comments/74 400
+{"code":"err.task.text_big","error":"invalid request: comment is 79 KB: at most 64 KB allowed"}
+
+## comment edit too long [ru]
+-- PATCH /api/comments/74 400
+{"code":"err.task.text_big","error":"неверный запрос: комментарий — 79 КБ, допустимо не больше 64 КБ"}
+
+## comment edit other [en]
+-- PATCH /api/comments/75 403
+{"code":"err.comment.edit_delete_other","error":"forbidden: comment #75 was written by claude-qa: only they or the owner can edit or delete it"}
+
+## comment edit other [ru]
+-- PATCH /api/comments/75 403
+{"code":"err.comment.edit_delete_other","error":"запрещено: комментарий #75 написал claude-qa: править или удалять его могут только он сам или владелец"}
+
+## comment edit owners [en]
+-- PATCH /api/comments/76 403
+{"code":"err.comment.owner_token","error":"forbidden: comment #76 belongs to the owner: it cannot be edited or deleted by token"}
+
+## comment edit owners [ru]
+-- PATCH /api/comments/76 403
+{"code":"err.comment.owner_token","error":"запрещено: комментарий #76 принадлежит владельцу: по токену его не править и не удалять"}
+
+## comment edit event [en]
+-- PATCH /api/comments/1 400
+{"code":"err.comment.is_event","error":"invalid request: entry #1 is an event, not a comment: log events are neither edited nor deleted"}
+
+## comment edit event [ru]
+-- PATCH /api/comments/1 400
+{"code":"err.comment.is_event","error":"неверный запрос: запись #1 — событие, а не комментарий: события журнала не правят и не удаляют"}
+
+## comment edit unknown [en]
+-- PATCH /api/comments/99999 404
+{"code":"err.nf.log_entry","error":"not found: log entry #99999"}
+
+## comment edit unknown [ru]
+-- PATCH /api/comments/99999 404
+{"code":"err.nf.log_entry","error":"не найдено: запись журнала #99999"}
+
+## comment history [en]
+-- GET /api/comments/74/history 200
+{"entry":{"id":74,"kind":"comment","author":"claude-dev","text":"второй вариант @claude-qa @claude-ba","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},"revisions":[{"text":"первый вариант @claude-qa","author":"claude-dev","at":"2026-12-01T10:00:00.000Z","action":"edit"}]}
+
+## comment history [ru]
+-- GET /api/comments/74/history 200
+{"entry":{"id":74,"kind":"comment","author":"claude-dev","text":"второй вариант @claude-qa @claude-ba","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},"revisions":[{"text":"первый вариант @claude-qa","author":"claude-dev","at":"2026-12-01T10:00:00.000Z","action":"edit"}]}
+
+## comment history event [en]
+-- GET /api/comments/1/history 200
+{"entry":{"id":1,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},"revisions":[]}
+
+## comment history event [ru]
+-- GET /api/comments/1/history 200
+{"entry":{"id":1,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},"revisions":[]}
+
+## comment purge by token [en]
+-- DELETE /api/comments/74/history 403
+{"code":"err.auth.signed_as_user","error":"a token writes under its own name: pass author (the agent or script name); the name of a user (and \"owner\") is for signing in the UI only"}
+
+## comment purge by token [ru]
+-- DELETE /api/comments/74/history 403
+{"code":"err.auth.signed_as_user","error":"токен пишет под своим именем: передайте author (имя агента или скрипта); имя пользователя (и «owner») — только для входа в интерфейсе"}
+
+## comment delete other [en]
+-- DELETE /api/comments/75?author=claude-dev 403
+{"code":"err.comment.edit_delete_other","error":"forbidden: comment #75 was written by claude-qa: only they or the owner can edit or delete it"}
+
+## comment delete other [ru]
+-- DELETE /api/comments/75?author=claude-dev 403
+{"code":"err.comment.edit_delete_other","error":"запрещено: комментарий #75 написал claude-qa: править или удалять его могут только он сам или владелец"}
+
+## comment delete owners [en]
+-- DELETE /api/comments/76?author=claude-dev 403
+{"code":"err.comment.owner_token","error":"forbidden: comment #76 belongs to the owner: it cannot be edited or deleted by token"}
+
+## comment delete owners [ru]
+-- DELETE /api/comments/76?author=claude-dev 403
+{"code":"err.comment.owner_token","error":"запрещено: комментарий #76 принадлежит владельцу: по токену его не править и не удалять"}
+
+## comment delete event [en]
+-- DELETE /api/comments/1?author=claude-dev 400
+{"code":"err.comment.is_event","error":"invalid request: entry #1 is an event, not a comment: log events are neither edited nor deleted"}
+
+## comment delete event [ru]
+-- DELETE /api/comments/1?author=claude-dev 400
+{"code":"err.comment.is_event","error":"неверный запрос: запись #1 — событие, а не комментарий: события журнала не правят и не удаляют"}
+
+## comment delete unknown [en]
+-- DELETE /api/comments/99999?author=claude-dev 404
+{"code":"err.nf.log_entry","error":"not found: log entry #99999"}
+
+## comment delete unknown [ru]
+-- DELETE /api/comments/99999?author=claude-dev 404
+{"code":"err.nf.log_entry","error":"не найдено: запись журнала #99999"}
+
+## comment delete own [en]
+-- DELETE /api/comments/74?author=claude-dev 200
+{"deleted":74}
+
+## comment delete twice [en]
+-- DELETE /api/comments/74?author=claude-dev 400
+{"code":"err.comment.already_deleted","error":"invalid request: comment #74 is already deleted"}
+
+## comment delete twice [ru]
+-- DELETE /api/comments/74?author=claude-dev 400
+{"code":"err.comment.already_deleted","error":"неверный запрос: комментарий #74 уже удалён"}
+
+## comment edit deleted [en]
+-- PATCH /api/comments/74 400
+{"code":"err.comment.already_deleted","error":"invalid request: comment #74 is already deleted"}
+
+## comment edit deleted [ru]
+-- PATCH /api/comments/74 400
+{"code":"err.comment.already_deleted","error":"неверный запрос: комментарий #74 уже удалён"}
+
+## comment history deleted [en]
+-- GET /api/comments/74/history 200
+{"entry":{"id":74,"kind":"comment","author":"claude-dev","text":"","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","deleted_at":"2026-12-01T10:00:00.000Z","deleted_by":"claude-dev","revisions":2},"revisions":[{"text":"первый вариант @claude-qa","author":"claude-dev","at":"2026-12-01T10:00:00.000Z","action":"edit"},{"text":"второй вариант @claude-qa @claude-ba","author":"claude-dev","at":"2026-12-01T10:00:00.000Z","action":"delete"}]}
+
+## comment history deleted [ru]
+-- GET /api/comments/74/history 200
+{"entry":{"id":74,"kind":"comment","author":"claude-dev","text":"","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","deleted_at":"2026-12-01T10:00:00.000Z","deleted_by":"claude-dev","revisions":2},"revisions":[{"text":"первый вариант @claude-qa","author":"claude-dev","at":"2026-12-01T10:00:00.000Z","action":"edit"},{"text":"второй вариант @claude-qa @claude-ba","author":"claude-dev","at":"2026-12-01T10:00:00.000Z","action":"delete"}]}
+
+## mcp mcp comment [en]
+-- mcp add_comment err=false
+{
+  "id": 77,
+  "kind": "comment",
+  "author": "claude-dev",
+  "text": "из MCP @claude-ba",
+  "at": "2026-12-01T10:00:00.000Z"
+}
+## mcp mcp comment short [en]
+-- mcp add_comment err=false
+{
+  "key": "INF-5",
+  "status": "todo",
+  "updated_at": "2026-12-01T10:00:00.000Z",
+  "changed": [
+    "comment"
+  ],
+  "ignored": [],
+  "comment_id": 78
+}
+## mcp mcp comment empty [en]
+-- mcp add_comment err=true
+invalid request: comment is empty: write some text
+## mcp mcp comment empty [ru]
+-- mcp add_comment err=true
+неверный запрос: комментарий пуст: напишите текст
+## mcp mcp comment unknown [en]
+-- mcp add_comment err=true
+not found: #99999
+## mcp mcp comment unknown [ru]
+-- mcp add_comment err=true
+не найдено: #99999
+## mcp mcp edit [en]
+-- mcp edit_comment err=false
+{
+  "id": 77,
+  "kind": "comment",
+  "author": "claude-dev",
+  "text": "правка из MCP @claude-qa",
+  "at": "2026-12-01T10:00:00.000Z",
+  "edited_at": "2026-12-01T10:00:00.000Z",
+  "revisions": 1
+}
+## mcp mcp edit other [en]
+-- mcp edit_comment err=true
+forbidden: comment #75 was written by claude-qa: only they or the owner can edit or delete it
+## mcp mcp edit other [ru]
+-- mcp edit_comment err=true
+запрещено: комментарий #75 написал claude-qa: править или удалять его могут только он сам или владелец
+## mcp mcp edit event [en]
+-- mcp edit_comment err=true
+invalid request: entry #1 is an event, not a comment: log events are neither edited nor deleted
+## mcp mcp edit event [ru]
+-- mcp edit_comment err=true
+неверный запрос: запись #1 — событие, а не комментарий: события журнала не правят и не удаляют
+## mcp mcp edit empty [en]
+-- mcp edit_comment err=true
+invalid request: comment is empty: to remove it, delete the comment
+## mcp mcp edit empty [ru]
+-- mcp edit_comment err=true
+неверный запрос: комментарий пуст: чтобы убрать его, удалите комментарий
+## mcp mcp history [en]
+-- mcp comment_history err=false
+{
+  "entry": {
+    "id": 77,
+    "kind": "comment",
+    "author": "claude-dev",
+    "text": "правка из MCP @claude-qa",
+    "at": "2026-12-01T10:00:00.000Z",
+    "edited_at": "2026-12-01T10:00:00.000Z",
+    "revisions": 1
+  },
+  "revisions": [
+    {
+      "text": "из MCP @claude-ba",
+      "author": "claude-dev",
+      "at": "2026-12-01T10:00:00.000Z",
+      "action": "edit"
+    }
+  ]
+}
+## mcp mcp delete other [en]
+-- mcp delete_comment err=true
+forbidden: comment #76 belongs to the owner: it cannot be edited or deleted by token
+## mcp mcp delete other [ru]
+-- mcp delete_comment err=true
+запрещено: комментарий #76 принадлежит владельцу: по токену его не править и не удалять
+## mcp mcp delete own [en]
+-- mcp delete_comment err=false
+{
+  "deleted": 77
+}
+## mcp mcp delete twice [en]
+-- mcp delete_comment err=true
+invalid request: comment #77 is already deleted
+## mcp mcp delete twice [ru]
+-- mcp delete_comment err=true
+неверный запрос: комментарий #77 уже удалён
+## worklog time [en]
+-- POST /api/tasks/6/worklog 201
+{"id":1,"task_id":6,"author":"claude-dev","minutes":90,"hours":1.5,"day":"2026-12-01","comment":"разбор","created_at":"2026-12-01T10:00:00.000Z"}
+
+## worklog hours [en]
+-- POST /api/tasks/6/worklog 201
+{"id":2,"task_id":6,"author":"claude-dev","minutes":150,"hours":2.5,"day":"2026-11-30","created_at":"2026-12-01T10:00:00.000Z"}
+
+## worklog remaining [en]
+-- POST /api/tasks/6/worklog 201
+{"id":3,"task_id":6,"author":"claude-dev","minutes":30,"hours":0.5,"day":"2026-12-01","created_at":"2026-12-01T10:00:00.000Z"}
+
+## worklog no estimate [en]
+-- POST /api/tasks/1/worklog 201
+{"id":4,"task_id":1,"author":"claude-dev","minutes":960,"hours":16,"day":"2026-12-01","created_at":"2026-12-01T10:00:00.000Z"}
+
+## worklog over estimate [en]
+-- POST /api/tasks/7/worklog 201
+{"id":5,"task_id":7,"author":"claude-dev","minutes":180,"hours":3,"day":"2026-12-01","created_at":"2026-12-01T10:00:00.000Z"}
+
+## worklog both forms [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.one_of","error":"invalid request: specify exactly one of time or hours"}
+
+## worklog both forms [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.one_of","error":"неверный запрос: укажите ровно одно из time или hours"}
+
+## worklog neither [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range_entry","error":"invalid request: hours 0: more than zero and at most 24 per entry"}
+
+## worklog neither [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range_entry","error":"неверный запрос: часы 0: больше нуля и не больше 24 за запись"}
+
+## worklog bad time [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.time_format","error":"invalid request: time \"около часа\": expected something like 1h 30m, 45m, 1.5h or 1d (8 h)"}
+
+## worklog bad time [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.time_format","error":"неверный запрос: время \"около часа\": ожидается что-то вроде 1h 30m, 45m, 1.5h или 1d (8 ч)"}
+
+## worklog zero time [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.time_min","error":"invalid request: time \"0m\": at least a minute"}
+
+## worklog zero time [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.time_min","error":"неверный запрос: время \"0m\": не меньше минуты"}
+
+## worklog huge time [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.time_max","error":"invalid request: time \"25h\": at most 24 h per entry — split by day"}
+
+## worklog huge time [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.time_max","error":"неверный запрос: время \"25h\": не больше 24 ч за запись — разбейте по дням"}
+
+## worklog hours range [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range_entry","error":"invalid request: hours 25: more than zero and at most 24 per entry"}
+
+## worklog hours range [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range_entry","error":"неверный запрос: часы 25: больше нуля и не больше 24 за запись"}
+
+## worklog hours negative [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range_entry","error":"invalid request: hours -1: more than zero and at most 24 per entry"}
+
+## worklog hours negative [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range_entry","error":"неверный запрос: часы -1: больше нуля и не больше 24 за запись"}
+
+## worklog hours tiny [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_min","error":"invalid request: hours 0.0001: less than a minute — the work log counts in minutes"}
+
+## worklog hours tiny [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_min","error":"неверный запрос: часы 0.0001: меньше минуты — журнал работы считает в минутах"}
+
+## worklog bad day [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.day","error":"invalid request: day \"вчера\": expected YYYY-MM-DD"}
+
+## worklog bad day [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.day","error":"неверный запрос: день \"вчера\": ожидается YYYY-MM-DD"}
+
+## worklog future day [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.day_future","error":"invalid request: day 2026-12-02 has not come yet"}
+
+## worklog future day [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.day_future","error":"неверный запрос: день 2026-12-02 ещё не наступил"}
+
+## worklog long comment [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.comment_long","error":"invalid request: the work log comment is longer than 4000 bytes"}
+
+## worklog long comment [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.comment_long","error":"неверный запрос: комментарий к работе длиннее 4000 байт"}
+
+## worklog remaining range [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range","error":"invalid request: remaining -2 h: from 0 to 10000"}
+
+## worklog remaining range [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range","error":"неверный запрос: остаток -2 ч: от 0 до 10000"}
+
+## worklog remaining huge [en]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range","error":"invalid request: remaining 20000 h: from 0 to 10000"}
+
+## worklog remaining huge [ru]
+-- POST /api/tasks/6/worklog 400
+{"code":"err.worklog.hours_range","error":"неверный запрос: остаток 20000 ч: от 0 до 10000"}
+
+## worklog unknown task [en]
+-- POST /api/tasks/99999/worklog 404
+{"code":"err.nf.issue_id","error":"not found: issue #99999"}
+
+## worklog unknown task [ru]
+-- POST /api/tasks/99999/worklog 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #99999"}
+
+## mcp mcp worklog [en]
+-- mcp log_work err=false
+{
+  "estimate_hours": 2,
+  "remaining_hours": 0,
+  "spent_hours": 3.25,
+  "task": "INF-7",
+  "worklog": {
+    "id": 6,
+    "task_id": 7,
+    "author": "claude-dev",
+    "minutes": 15,
+    "hours": 0.25,
+    "day": "2026-12-01",
+    "comment": "из MCP",
+    "created_at": "2026-12-01T10:00:00.000Z"
+  }
+}
+## mcp mcp worklog bad [en]
+-- mcp log_work err=true
+invalid request: time "ничего": expected something like 1h 30m, 45m, 1.5h or 1d (8 h)
+## mcp mcp worklog bad [ru]
+-- mcp log_work err=true
+неверный запрос: время "ничего": ожидается что-то вроде 1h 30m, 45m, 1.5h или 1d (8 ч)
+## mcp mcp worklog unknown [en]
+-- mcp log_work err=true
+not found: issue #99999
+## mcp mcp worklog unknown [ru]
+-- mcp log_work err=true
+не найдено: задача #99999
+## worklog delete owners [en]
+-- DELETE /api/worklog/7?author=claude-dev 403
+{"code":"err.forbidden.worklog_owner","error":"forbidden: entry #7 was logged by the owner — it cannot be deleted by token, only in the UI"}
+
+## worklog delete owners [ru]
+-- DELETE /api/worklog/7?author=claude-dev 403
+{"code":"err.forbidden.worklog_owner","error":"запрещено: запись #7 внёс владелец — по токену её не удалить, только в интерфейсе"}
+
+## worklog by other [en]
+-- POST /api/tasks/7/worklog 201
+{"id":8,"task_id":7,"author":"claude-qa","minutes":5,"hours":0.08,"day":"2026-12-01","created_at":"2026-12-01T10:00:00.000Z"}
+
+## worklog delete other [en]
+-- DELETE /api/worklog/8?author=claude-dev 403
+{"code":"err.forbidden.worklog_other","error":"forbidden: entry #8 was logged by \"claude-qa\" — only they or the owner in the UI can delete it"}
+
+## worklog delete other [ru]
+-- DELETE /api/worklog/8?author=claude-dev 403
+{"code":"err.forbidden.worklog_other","error":"запрещено: запись #8 внёс \"claude-qa\" — удалить её могут только он сам или владелец в интерфейсе"}
+
+## worklog delete unknown [en]
+-- DELETE /api/worklog/99999?author=claude-dev 404
+{"code":"err.nf.worklog","error":"not found: work log entry #99999"}
+
+## worklog delete unknown [ru]
+-- DELETE /api/worklog/99999?author=claude-dev 404
+{"code":"err.nf.worklog","error":"не найдено: запись журнала работы #99999"}
+
+## worklog delete restores explicit remaining [en]
+-- DELETE /api/worklog/3?author=claude-dev 200
+{"deleted":3}
+
+## worklog delete [en]
+-- DELETE /api/worklog/1?author=claude-dev 200
+{"deleted":1}
+
+## worklog delete twice [en]
+-- DELETE /api/worklog/1?author=claude-dev 404
+{"code":"err.nf.worklog","error":"not found: work log entry #1"}
+
+## worklog delete twice [ru]
+-- DELETE /api/worklog/1?author=claude-dev 404
+{"code":"err.nf.worklog","error":"не найдено: запись журнала работы #1"}
+
+## worklog delete without estimate [en]
+-- DELETE /api/worklog/4?author=claude-dev 200
+{"deleted":4}
+
+## mcp mcp delete worklog other [en]
+-- mcp delete_worklog err=true
+forbidden: entry #8 was logged by "claude-qa" — only they or the owner in the UI can delete it
+## mcp mcp delete worklog other [ru]
+-- mcp delete_worklog err=true
+запрещено: запись #8 внёс "claude-qa" — удалить её могут только он сам или владелец в интерфейсе
+## mcp mcp delete worklog [en]
+-- mcp delete_worklog err=false
+{
+  "deleted": 2
+}
+## mcp mcp delete worklog unknown [en]
+-- mcp delete_worklog err=true
+not found: work log entry #99999
+## mcp mcp delete worklog unknown [ru]
+-- mcp delete_worklog err=true
+не найдено: запись журнала работы #99999
+## attach text [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 201
+{"id":1,"task_id":1,"name":"заметка.txt","mime":"text/plain; charset=utf-8","size":12,"sha256":"e58f1e8c55fa105bdd3f40e5037eb0b039b5998d52c05e6cd98878dd2da5cab2","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/1/raw"}
+
+## attach png [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 201
+{"id":2,"task_id":1,"name":"screen.png","mime":"image/png","size":48,"sha256":"93497ee4808a75d08c0cef2583b1a78511253a7bf06a909fb489a0a32d9e3456","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":true,"url":"/api/v1/attachments/2/raw"}
+
+## attach same content [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 201
+{"id":3,"task_id":1,"name":"again.png","mime":"image/png","size":48,"sha256":"93497ee4808a75d08c0cef2583b1a78511253a7bf06a909fb489a0a32d9e3456","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":true,"url":"/api/v1/attachments/3/raw"}
+
+## attach path name [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 201
+{"id":4,"task_id":1,"name":"passwd.txt","mime":"text/plain; charset=utf-8","size":5,"sha256":"4f8a2cc398d8664277a96a7843ab4958ab1d0a347cbe7c071fde0fcb58230793","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/4/raw"}
+
+## attach by other [en]
+-- POST /api/tasks/1/attachments?author=claude-qa 201
+{"id":6,"task_id":1,"name":"other.txt","mime":"text/plain; charset=utf-8","size":10,"sha256":"553ffe213cfa2da7c6f473e187d00f5ecb7c0b84c86071552b77bf8f4d3bf9ac","author":"claude-qa","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/6/raw"}
+
+## attach too large [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.too_large","error":"invalid request: file is larger than 2.0 KB"}
+
+## attach too large [ru]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.too_large","error":"неверный запрос: файл больше 2.0 KB"}
+
+## attach empty [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.empty","error":"invalid request: empty file"}
+
+## attach empty [ru]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.empty","error":"неверный запрос: пустой файл"}
+
+## attach no name header [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.need_filename","error":"invalid request: the X-Filename header with the file name (URL-encoded) is required"}
+
+## attach no name header [ru]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.need_filename","error":"неверный запрос: нужен заголовок X-Filename с именем файла (в URL-кодировке)"}
+
+## attach dot name [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.no_name","error":"invalid request: the file has no name"}
+
+## attach dot name [ru]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.no_name","error":"неверный запрос: у файла нет имени"}
+
+## attach quote name [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.name_chars","error":"invalid request: file name with control characters or quotes"}
+
+## attach quote name [ru]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.name_chars","error":"неверный запрос: имя файла с управляющими символами или кавычками"}
+
+## attach control name [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.name_chars","error":"invalid request: file name with control characters or quotes"}
+
+## attach control name [ru]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.name_chars","error":"неверный запрос: имя файла с управляющими символами или кавычками"}
+
+## attach long name [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.name_format","error":"invalid request: file name: UTF-8, up to 200 characters"}
+
+## attach long name [ru]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.name_format","error":"неверный запрос: имя файла: UTF-8, до 200 символов"}
+
+## attach unknown task [en]
+-- POST /api/tasks/99999/attachments?author=claude-dev 404
+{"code":"err.nf.issue_id","error":"not found: issue #99999"}
+
+## attach unknown task [ru]
+-- POST /api/tasks/99999/attachments?author=claude-dev 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #99999"}
+
+## attach big one [en]
+-- POST /api/tasks/2/attachments?author=claude-dev 201
+{"id":7,"task_id":2,"name":"one.bin","mime":"text/plain; charset=utf-8","size":1500,"sha256":"c56c8a29b2d6b9407eb87b60b1fc4661101c2c281a5f9554415f62d671d5ae7a","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/7/raw"}
+
+## attach big two [en]
+-- POST /api/tasks/2/attachments?author=claude-dev 201
+{"id":8,"task_id":2,"name":"two.bin","mime":"text/plain; charset=utf-8","size":1500,"sha256":"fc504b7e200ab6bd779752b9dc3f8357d46b132a00f36f5eb5003051537de436","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/8/raw"}
+
+## attach storage full [en]
+-- POST /api/tasks/2/attachments?author=claude-dev 400
+{"code":"err.attach.storage_full","error":"invalid request: attachment storage is full: 3.0 KB of 3.9 KB used (ATTACH_TOTAL_MB) — delete unneeded ones"}
+
+## attach storage full [ru]
+-- POST /api/tasks/2/attachments?author=claude-dev 400
+{"code":"err.attach.storage_full","error":"неверный запрос: хранилище вложений заполнено: занято 3.0 KB из 3.9 KB (ATTACH_TOTAL_MB) — удалите ненужные"}
+
+## attach known content over quota [en]
+-- POST /api/tasks/2/attachments?author=claude-dev 201
+{"id":9,"task_id":2,"name":"copy.bin","mime":"text/plain; charset=utf-8","size":1500,"sha256":"c56c8a29b2d6b9407eb87b60b1fc4661101c2c281a5f9554415f62d671d5ae7a","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/9/raw"}
+
+## attach per task limit [en]
+-- POST /api/tasks/4/attachments?author=claude-dev 400
+{"code":"err.attach.limit","error":"invalid request: the issue already has 100 attachments — that is the limit; delete unneeded ones"}
+
+## attach per task limit [ru]
+-- POST /api/tasks/4/attachments?author=claude-dev 400
+{"code":"err.attach.limit","error":"неверный запрос: у задачи уже 100 вложений — это предел; удалите ненужные"}
+
+## attach delete other [en]
+-- DELETE /api/attachments/6?author=claude-dev 403
+{"code":"err.attach.delete_other","error":"forbidden: attachment \"other.txt\" was added by claude-qa: only they or the owner can delete it"}
+
+## attach delete other [ru]
+-- DELETE /api/attachments/6?author=claude-dev 403
+{"code":"err.attach.delete_other","error":"запрещено: вложение «other.txt» добавил claude-qa: удалить его могут только он сам или владелец"}
+
+## attach delete owners [en]
+-- DELETE /api/attachments/5?author=claude-dev 403
+{"code":"err.attach.delete_owner","error":"forbidden: attachment \"owner.txt\" was added by the owner: it cannot be deleted by token"}
+
+## attach delete owners [ru]
+-- DELETE /api/attachments/5?author=claude-dev 403
+{"code":"err.attach.delete_owner","error":"запрещено: вложение «owner.txt» добавил владелец: по токену его не удалить"}
+
+## attach delete unknown [en]
+-- DELETE /api/attachments/99999?author=claude-dev 404
+{"code":"err.nf.attachment","error":"not found: attachment #99999"}
+
+## attach delete unknown [ru]
+-- DELETE /api/attachments/99999?author=claude-dev 404
+{"code":"err.nf.attachment","error":"не найдено: вложение #99999"}
+
+## attach delete own [en]
+-- DELETE /api/attachments/1?author=claude-dev 200
+{"deleted":1}
+
+## attach delete twice [en]
+-- DELETE /api/attachments/1?author=claude-dev 404
+{"code":"err.nf.attachment","error":"not found: attachment #1"}
+
+## attach delete twice [ru]
+-- DELETE /api/attachments/1?author=claude-dev 404
+{"code":"err.nf.attachment","error":"не найдено: вложение #1"}
+
+## mcp mcp attach text [en]
+-- mcp attach_file err=false
+{
+  "id": 10,
+  "task_id": 3,
+  "name": "log.txt",
+  "mime": "text/plain; charset=utf-8",
+  "size": 12,
+  "sha256": "7e84eea1c96a15e816bbac8acfd27a7b722b266e9b3804b006d20357e0c658e9",
+  "author": "claude-dev",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "image": false,
+  "url": "/api/v1/attachments/10/raw"
+}
+## mcp mcp attach base64 [en]
+-- mcp attach_file err=false
+{
+  "id": 11,
+  "task_id": 3,
+  "name": "pic.png",
+  "mime": "image/png",
+  "size": 8,
+  "sha256": "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6",
+  "author": "claude-dev",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "image": true,
+  "url": "/api/v1/attachments/11/raw"
+}
+## mcp mcp attach both [en]
+-- mcp attach_file err=true
+invalid request: exactly one of text or content_base64 is required
+## mcp mcp attach both [ru]
+-- mcp attach_file err=true
+неверный запрос: нужно ровно одно из text или content_base64
+## mcp mcp attach none [en]
+-- mcp attach_file err=true
+invalid request: empty file: pass text or content_base64
+## mcp mcp attach none [ru]
+-- mcp attach_file err=true
+неверный запрос: пустой файл: передайте text или content_base64
+## mcp mcp attach bad base64 [en]
+-- mcp attach_file err=true
+invalid request: content_base64: illegal base64 data at input byte 0
+## mcp mcp attach bad base64 [ru]
+-- mcp attach_file err=true
+неверный запрос: content_base64: illegal base64 data at input byte 0
+## mcp mcp attach unknown [en]
+-- mcp attach_file err=true
+not found: issue #99999
+## mcp mcp attach unknown [ru]
+-- mcp attach_file err=true
+не найдено: задача #99999
+## mcp mcp delete attachment other [en]
+-- mcp delete_attachment err=true
+forbidden: attachment "other.txt" was added by claude-qa: only they or the owner can delete it
+## mcp mcp delete attachment other [ru]
+-- mcp delete_attachment err=true
+запрещено: вложение «other.txt» добавил claude-qa: удалить его могут только он сам или владелец
+## mcp mcp delete attachment [en]
+-- mcp delete_attachment err=false
+{
+  "deleted": 2
+}
+## mcp mcp delete attachment unknown [en]
+-- mcp delete_attachment err=true
+not found: attachment #99999
+## mcp mcp delete attachment unknown [ru]
+-- mcp delete_attachment err=true
+не найдено: вложение #99999
+## attach without directory [en]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.disabled","error":"invalid request: attachments are disabled: no directory set (ATTACH_DIR)"}
+
+## attach without directory [ru]
+-- POST /api/tasks/1/attachments?author=claude-dev 400
+{"code":"err.attach.disabled","error":"неверный запрос: вложения выключены: каталог не задан (ATTACH_DIR)"}
+
+## archived setup comment [en]
+-- POST /api/tasks/12/comments 201
+{"id":104,"kind":"comment","author":"claude-dev","text":"до архива","at":"2026-12-01T10:00:00.000Z"}
+
+## archived setup attach [en]
+-- POST /api/tasks/12/attachments?author=claude-dev 201
+{"id":12,"task_id":12,"name":"до.txt","mime":"text/plain; charset=utf-8","size":4,"sha256":"102dcd5d8636066da5369bd19de39959138d57f97c6c82bedab9bd8d7b20870b","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/12/raw"}
+
+## archived setup link [en]
+-- POST /api/tasks/12/links 200
+{"id":12,"key":"OLD-1","type":"task","title":"В архиве","description":"","status":"todo","project":"old","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":4,"rank":"i00b","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"old","spent_hours":0,"remaining_hours":4,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[{"id":13,"key":"OLD-2","type":"task","title":"Соседка в архиве","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":12,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":104,"kind":"comment","author":"claude-dev","text":"до архива","at":"2026-12-01T10:00:00.000Z"},{"id":105,"kind":"event","author":"claude-dev","text":"Attachment: «до.txt» (4 B)","at":"2026-12-01T10:00:00.000Z"},{"id":106,"kind":"event","author":"claude-dev","text":"Link added: blocks OLD-2 «Соседка в архиве»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[{"id":12,"task_id":12,"name":"до.txt","mime":"text/plain; charset=utf-8","size":4,"sha256":"102dcd5d8636066da5369bd19de39959138d57f97c6c82bedab9bd8d7b20870b","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/12/raw"}],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+## archived setup worklog [en]
+-- POST /api/tasks/12/worklog 201
+{"id":9,"task_id":12,"author":"claude-dev","minutes":60,"hours":1,"day":"2026-12-01","created_at":"2026-12-01T10:00:00.000Z"}
+
+## archived link [en]
+-- POST /api/tasks/12/links 400
+{"code":"err.link.archived","error":"invalid request: project \"old\" is archived: issue OLD-1 «В архиве» is read-only, its links do not change"}
+
+## archived link [ru]
+-- POST /api/tasks/12/links 400
+{"code":"err.link.archived","error":"неверный запрос: проект \"old\" в архиве: задача OLD-1 «В архиве» только для чтения, её связи не меняются"}
+
+## archived link from live [en]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.archived","error":"invalid request: project \"old\" is archived: issue OLD-1 «В архиве» is read-only, its links do not change"}
+
+## archived link from live [ru]
+-- POST /api/tasks/1/links 400
+{"code":"err.link.archived","error":"неверный запрос: проект \"old\" в архиве: задача OLD-1 «В архиве» только для чтения, её связи не меняются"}
+
+## archived unlink [en]
+-- DELETE /api/tasks/12/links?type=blocks&to=13&author=claude-dev 400
+{"code":"err.link.archived","error":"invalid request: project \"old\" is archived: issue OLD-1 «В архиве» is read-only, its links do not change"}
+
+## archived unlink [ru]
+-- DELETE /api/tasks/12/links?type=blocks&to=13&author=claude-dev 400
+{"code":"err.link.archived","error":"неверный запрос: проект \"old\" в архиве: задача OLD-1 «В архиве» только для чтения, её связи не меняются"}
+
+## archived worklog [en]
+-- POST /api/tasks/12/worklog 400
+{"code":"err.worklog.archived","error":"invalid request: project \"old\" is archived: issue OLD-1 is read-only, no time is logged on it"}
+
+## archived worklog [ru]
+-- POST /api/tasks/12/worklog 400
+{"code":"err.worklog.archived","error":"неверный запрос: проект \"old\" в архиве: задача OLD-1 только для чтения, время на неё не списывается"}
+
+## archived attach [en]
+-- POST /api/tasks/12/attachments?author=claude-dev 400
+{"code":"err.project.archived","error":"invalid request: project \"old\" is archived: its issues are read-only (commenting is allowed), no new ones are created in it or moved into it — unarchive it first"}
+
+## archived attach [ru]
+-- POST /api/tasks/12/attachments?author=claude-dev 400
+{"code":"err.project.archived","error":"неверный запрос: проект \"old\" в архиве: его задачи только для чтения (комментировать можно), новые в нём не создаются и в него не переносятся — сначала верните его из архива"}
+
+## archived comment [en]
+-- POST /api/tasks/12/comments 201
+{"id":109,"kind":"comment","author":"claude-dev","text":"поздно","at":"2026-12-01T10:00:00.000Z"}
+
+## archived comment [ru]
+-- POST /api/tasks/12/comments 201
+{"id":110,"kind":"comment","author":"claude-dev","text":"поздно","at":"2026-12-01T10:00:00.000Z"}
+
+## archived comment edit [en]
+-- PATCH /api/comments/104 200
+{"id":104,"kind":"comment","author":"claude-dev","text":"правка в архиве","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1}
+
+## archived comment delete [en]
+-- DELETE /api/comments/104?author=claude-dev 200
+{"deleted":104}
+
+## archived worklog delete [en]
+-- DELETE /api/worklog/9?author=claude-dev 400
+{"code":"err.worklog.archived_read","error":"invalid request: project \"old\" is archived: the work log of issue OLD-1 is read-only"}
+
+## archived worklog delete [ru]
+-- DELETE /api/worklog/9?author=claude-dev 400
+{"code":"err.worklog.archived_read","error":"неверный запрос: проект \"old\" в архиве: журнал работы задачи OLD-1 только для чтения"}
+
+## archived attach delete [en]
+-- DELETE /api/attachments/12?author=claude-dev 400
+{"code":"err.project.archived","error":"invalid request: project \"old\" is archived: its issues are read-only (commenting is allowed), no new ones are created in it or moved into it — unarchive it first"}
+
+## archived attach delete [ru]
+-- DELETE /api/attachments/12?author=claude-dev 400
+{"code":"err.project.archived","error":"неверный запрос: проект \"old\" в архиве: его задачи только для чтения (комментировать можно), новые в нём не создаются и в него не переносятся — сначала верните его из архива"}
+
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | Первая |  | todo | infra | 2 | claude-qa |  | <nil> | <nil> | <nil> | <nil> | i | первая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+2 | Вторая |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i001 | вторая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+3 | Третья |  | done | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | третья
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+4 | Четвёртая |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | четвёртая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {}
+5 | Пятая |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i004 | пятая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {}
+6 | Шестая |  | todo | infra | 2 | claude-ba |  | <nil> | <nil> | 8 | <nil> | i005 | шестая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | 480 | <nil> | {}
+7 | Седьмая |  | todo | infra | 2 |  |  | <nil> | <nil> | 2 | <nil> | i006 | седьмая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | <nil> | 0 | <nil> | {}
+8 | Эпик |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i007 | эпик
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | epic | 8 | <nil> | <nil> | <nil> | <nil> | {}
+9 | Второй эпик |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i008 | второй эпик
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | epic | 9 | <nil> | <nil> | <nil> | <nil> | {}
+10 | Подзадача |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i009 | подзадача
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | subtask | 10 | <nil> | <nil> | <nil> | <nil> | {}
+11 | Ещё подзадача |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00a | ещё подзадача
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | subtask | 11 | <nil> | <nil> | <nil> | <nil> | {}
+12 | В архиве |  | todo | old | 2 |  |  | <nil> | <nil> | 4 | <nil> | i00b | в архиве
+
+
+old | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | 180 | <nil> | {}
+13 | Соседка в архиве |  | todo | old | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00c | соседка в архиве
+
+
+old | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+14 | С родителем |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00d | с родителем
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 | <nil> | <nil> | <nil> | <nil> | {}
+== task_links (id, kind, src, dst, created_at)
+2 | blocks | 1 | 3 | 2026-12-01T10:00:00.000Z
+15 | blocks | 7 | 14 | 2026-12-01T10:00:00.000Z
+16 | blocks | 12 | 13 | 2026-12-01T10:00:00.000Z
+6 | duplicates | 4 | 5 | 2026-12-01T10:00:00.000Z
+7 | duplicates | 5 | 3 | 2026-12-01T10:00:00.000Z
+10 | parent | 3 | 10 | 2026-12-01T10:00:00.000Z
+11 | parent | 4 | 11 | 2026-12-01T10:00:00.000Z
+9 | parent | 8 | 2 | 2026-12-01T10:00:00.000Z
+13 | relates_to | 1 | 7 | 2026-12-01T10:00:00.000Z
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+2 | 2 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+3 | 3 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+4 | 4 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+5 | 5 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+6 | 6 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+7 | 7 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+8 | 8 | event | claude-dev | Created (Epic), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"epic"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+9 | 9 | event | claude-dev | Created (Epic), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"epic"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+10 | 10 | event | claude-dev | Created (Subtask), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"subtask"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+11 | 11 | event | claude-dev | Created (Subtask), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"subtask"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+12 | 12 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+13 | 13 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+14 | 1 | event | claude-dev | Link added: blocks INF-2 «Вторая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-2 «Вторая»"],"k":"ev.lk.blocks"}]
+15 | 2 | event | claude-dev | Link added: blocked by INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.blocked_by"}]
+16 | 1 | event | claude-dev | Link added: blocks INF-3 «Третья» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Третья»"],"k":"ev.lk.blocks"}]
+17 | 3 | event | claude-dev | Link added: blocked by INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.blocked_by"}]
+18 | 3 | event | claude-dev | Link added: blocks INF-4 «Четвёртая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-4 «Четвёртая»"],"k":"ev.lk.blocks"}]
+19 | 4 | event | claude-dev | Link added: blocked by INF-3 «Третья» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Третья»"],"k":"ev.lk.blocked_by"}]
+20 | 4 | event | claude-dev | Link added: blocks INF-5 «Пятая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-5 «Пятая»"],"k":"ev.lk.blocks"}]
+21 | 5 | event | claude-dev | Link added: blocked by INF-4 «Четвёртая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-4 «Четвёртая»"],"k":"ev.lk.blocked_by"}]
+22 | 1 | event | claude-dev | Link added: related to INF-2 «Вторая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-2 «Вторая»"],"k":"ev.lk.relates"}]
+23 | 2 | event | claude-dev | Link added: related to INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.relates"}]
+24 | 4 | event | claude-dev | Link added: duplicates INF-5 «Пятая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-5 «Пятая»"],"k":"ev.lk.duplicates"}]
+25 | 5 | event | claude-dev | Link added: duplicated by INF-4 «Четвёртая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-4 «Четвёртая»"],"k":"ev.lk.duplicated_by"}]
+26 | 5 | event | claude-dev | Link added: duplicates INF-3 «Третья» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Третья»"],"k":"ev.lk.duplicates"}]
+27 | 3 | event | claude-dev | Link added: duplicated by INF-5 «Пятая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-5 «Пятая»"],"k":"ev.lk.duplicated_by"}]
+28 | 8 | event | claude-dev | Link added: subtask INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.subtask"}]
+29 | 1 | event | claude-dev | Link added: subtask of epic INF-8 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-8 «Эпик»"],"k":"ev.lk.subtask_of"}]
+30 | 8 | event | claude-dev | Link added: subtask INF-2 «Вторая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-2 «Вторая»"],"k":"ev.lk.subtask"}]
+31 | 2 | event | claude-dev | Link added: subtask of epic INF-8 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-8 «Эпик»"],"k":"ev.lk.subtask_of"}]
+32 | 3 | event | claude-dev | Link added: subtask INF-10 «Подзадача» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-10 «Подзадача»"],"k":"ev.lk.subtask"}]
+33 | 10 | event | claude-dev | Link added: subtask of epic INF-3 «Третья» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Третья»"],"k":"ev.lk.subtask_of"}]
+34 | 4 | event | claude-dev | Link added: subtask INF-11 «Ещё подзадача» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-11 «Ещё подзадача»"],"k":"ev.lk.subtask"}]
+35 | 11 | event | claude-dev | Link added: subtask of epic INF-4 «Четвёртая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-4 «Четвёртая»"],"k":"ev.lk.subtask_of"}]
+36 | 6 | event | claude-dev | Link added: blocks INF-7 «Седьмая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-7 «Седьмая»"],"k":"ev.lk.blocks"}]
+37 | 7 | event | claude-dev | Link added: blocked by INF-6 «Шестая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-6 «Шестая»"],"k":"ev.lk.blocked_by"}]
+38 | 1 | event | claude-dev | Link added: related to INF-7 «Седьмая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-7 «Седьмая»"],"k":"ev.lk.relates"}]
+39 | 7 | event | claude-dev | Link added: related to INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.relates"}]
+40 | 14 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+41 | 9 | event | claude-dev | Link added: subtask INF-12 «С родителем» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-12 «С родителем»"],"k":"ev.lk.subtask"}]
+42 | 14 | event | claude-dev | Link added: subtask of epic INF-9 «Второй эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-9 «Второй эпик»"],"k":"ev.lk.subtask_of"}]
+43 | 7 | event | claude-dev | Link added: blocks INF-12 «С родителем» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-12 «С родителем»"],"k":"ev.lk.blocks"}]
+44 | 14 | event | claude-dev | Link added: blocked by INF-7 «Седьмая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-7 «Седьмая»"],"k":"ev.lk.blocked_by"}]
+45 | 9 | event | claude-dev | Link removed: subtask INF-12 «С родителем» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-12 «С родителем»"],"k":"ev.lk.subtask"}]
+46 | 14 | event | claude-dev | Link removed: subtask of epic INF-9 «Второй эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-9 «Второй эпик»"],"k":"ev.lk.subtask_of"}]
+47 | 8 | event | claude-dev | Link added: subtask INF-12 «С родителем» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-12 «С родителем»"],"k":"ev.lk.subtask"}]
+48 | 14 | event | claude-dev | Link added: subtask of epic INF-8 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-8 «Эпик»"],"k":"ev.lk.subtask_of"}]
+49 | 8 | event | claude-dev | Link removed: subtask INF-12 «С родителем» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-12 «С родителем»"],"k":"ev.lk.subtask"}]
+50 | 14 | event | claude-dev | Link removed: subtask of epic INF-8 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-8 «Эпик»"],"k":"ev.lk.subtask_of"}]
+51 | 1 | event | claude-dev | Link removed: blocks INF-2 «Вторая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-2 «Вторая»"],"k":"ev.lk.blocks"}]
+52 | 2 | event | claude-dev | Link removed: blocked by INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.blocked_by"}]
+53 | 2 | event | claude-dev | No blockers left. The status was not changed — move it yourself. | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.no_blockers | []
+54 | 4 | event | claude-dev | Link removed: blocks INF-5 «Пятая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-5 «Пятая»"],"k":"ev.lk.blocks"}]
+55 | 5 | event | claude-dev | Link removed: blocked by INF-4 «Четвёртая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-4 «Четвёртая»"],"k":"ev.lk.blocked_by"}]
+56 | 5 | event | claude-dev | No blockers left. The status was not changed — move it yourself. | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.no_blockers | []
+57 | 1 | event | claude-dev | Link removed: related to INF-2 «Вторая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-2 «Вторая»"],"k":"ev.lk.relates"}]
+58 | 2 | event | claude-dev | Link removed: related to INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.relates"}]
+59 | 8 | event | claude-dev | Link removed: subtask INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.subtask"}]
+60 | 1 | event | claude-dev | Link removed: subtask of epic INF-8 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-8 «Эпик»"],"k":"ev.lk.subtask_of"}]
+61 | 3 | event | claude-dev | State: Backlog → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"p","a":[]}]
+62 | 3 | event | claude-dev | State: In Progress → Code Review | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"s","k":"review","l":"Code Review","wf":1},{"$":"p","a":[]}]
+63 | 3 | event | claude-dev | State: Code Review → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"review","l":"Code Review","wf":1},{"$":"s","k":"qa","l":"Testing","wf":1},{"$":"p","a":[]}]
+64 | 3 | event | claude-dev | State: Testing → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"qa","l":"Testing","wf":1},{"$":"s","k":"done","l":"Done","wf":1},{"$":"p","a":[]}]
+65 | 4 | event | claude-dev | Unblocked: INF-3 Третья is Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.unblocked | ["INF-3 Третья",{"$":"s","k":"done","l":"Done","wf":1}]
+66 | 3 | event | claude-dev | Link removed: blocks INF-4 «Четвёртая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-4 «Четвёртая»"],"k":"ev.lk.blocks"}]
+67 | 4 | event | claude-dev | Link removed: blocked by INF-3 «Третья» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-3 «Третья»"],"k":"ev.lk.blocked_by"}]
+68 | 6 | event | claude-dev | Link removed: blocks INF-7 «Седьмая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-7 «Седьмая»"],"k":"ev.lk.blocks"}]
+69 | 7 | event | claude-dev | Link removed: blocked by INF-6 «Шестая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-6 «Шестая»"],"k":"ev.lk.blocked_by"}]
+70 | 7 | event | claude-dev | No blockers left. The status was not changed — move it yourself. | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.no_blockers | []
+71 | 7 | comment | владелец | слово владельца | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+72 | 1 | comment | claude-dev | готово, @claude-qa и @claude-ba, @владелец, @неизвестный | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+73 | 1 | comment | claude-dev | коротко `@claude-qa` | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+74 | 5 | comment | claude-dev |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | claude-dev | <nil> | <nil>
+75 | 5 | comment | claude-qa | чужой | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+76 | 5 | comment | владелец | владельца | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+77 | 5 | comment | claude-dev |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | claude-dev | <nil> | <nil>
+78 | 5 | comment | claude-dev | коротко | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+79 | 6 | event | claude-dev | Logged 1 h 30 min; remaining 6 h 30 min: разбор | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":90},"",{"$":"m","a":[{"$":"d","v":390}],"k":"ev.work_left"},{"$":"m","a":["разбор"],"k":"ev.work_note"}]
+80 | 6 | event | claude-dev | Logged 2 h 30 min for 2026-11-30; remaining 4 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":150},{"$":"m","a":["2026-11-30"],"k":"ev.work_day"},{"$":"m","a":[{"$":"d","v":240}],"k":"ev.work_left"},""]
+81 | 6 | event | claude-dev | Logged 30 min; remaining 3 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":30},"",{"$":"m","a":[{"$":"d","v":180}],"k":"ev.work_left"},""]
+82 | 1 | event | claude-dev | Logged 16 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":960},"","",""]
+83 | 7 | event | claude-dev | Logged 3 h; remaining 0 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":180},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},""]
+84 | 7 | event | claude-dev | Logged 15 min; remaining 0 min: из MCP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":15},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},{"$":"m","a":["из MCP"],"k":"ev.work_note"}]
+85 | 7 | event | владелец | Logged 10 min; remaining 0 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":10},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},""]
+86 | 7 | event | claude-qa | Logged 5 min; remaining 0 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":5},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},""]
+87 | 6 | event | claude-dev | Work log entry deleted: 30 min for 2026-12-01 (claude-dev); remaining 4 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":30},"2026-12-01","claude-dev",{"$":"m","a":[{"$":"d","v":240}],"k":"ev.work_left"}]
+88 | 6 | event | claude-dev | Work log entry deleted: 1 h 30 min for 2026-12-01 (claude-dev); remaining 5 h 30 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":90},"2026-12-01","claude-dev",{"$":"m","a":[{"$":"d","v":330}],"k":"ev.work_left"}]
+89 | 1 | event | claude-dev | Work log entry deleted: 16 h for 2026-12-01 (claude-dev) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":960},"2026-12-01","claude-dev",""]
+90 | 6 | event | claude-dev | Work log entry deleted: 2 h 30 min for 2026-11-30 (claude-dev); remaining 8 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":150},"2026-11-30","claude-dev",{"$":"m","a":[{"$":"d","v":480}],"k":"ev.work_left"}]
+91 | 1 | event | claude-dev | Attachment: «заметка.txt» (12 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["заметка.txt","12 B"]
+92 | 1 | event | claude-dev | Attachment: «screen.png» (48 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["screen.png","48 B"]
+93 | 1 | event | claude-dev | Attachment: «again.png» (48 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["again.png","48 B"]
+94 | 1 | event | claude-dev | Attachment: «passwd.txt» (5 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["passwd.txt","5 B"]
+95 | 1 | event | владелец | Attachment: «owner.txt» (16 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["owner.txt","16 B"]
+96 | 1 | event | claude-qa | Attachment: «other.txt» (10 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["other.txt","10 B"]
+97 | 2 | event | claude-dev | Attachment: «one.bin» (1.5 KB) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["one.bin","1.5 KB"]
+98 | 2 | event | claude-dev | Attachment: «two.bin» (1.5 KB) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["two.bin","1.5 KB"]
+99 | 2 | event | claude-dev | Attachment: «copy.bin» (1.5 KB) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["copy.bin","1.5 KB"]
+100 | 1 | event | claude-dev | Attachment removed: «заметка.txt» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_removed | ["заметка.txt"]
+101 | 3 | event | claude-dev | Attachment: «log.txt» (12 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["log.txt","12 B"]
+102 | 3 | event | claude-dev | Attachment: «pic.png» (8 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["pic.png","8 B"]
+103 | 1 | event | claude-dev | Attachment removed: «screen.png» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_removed | ["screen.png"]
+104 | 12 | comment | claude-dev |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | claude-dev | <nil> | <nil>
+105 | 12 | event | claude-dev | Attachment: «до.txt» (4 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["до.txt","4 B"]
+106 | 12 | event | claude-dev | Link added: blocks OLD-2 «Соседка в архиве» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["OLD-2 «Соседка в архиве»"],"k":"ev.lk.blocks"}]
+107 | 13 | event | claude-dev | Link added: blocked by OLD-1 «В архиве» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["OLD-1 «В архиве»"],"k":"ev.lk.blocked_by"}]
+108 | 12 | event | claude-dev | Logged 1 h; remaining 3 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":60},"",{"$":"m","a":[{"$":"d","v":180}],"k":"ev.work_left"},""]
+109 | 12 | comment | claude-dev | поздно | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+110 | 12 | comment | claude-dev | поздно | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+== entry_revisions (id, entry_id, text, author, at, action, purged_at, purged_by)
+1 | 74 | первый вариант @claude-qa | claude-dev | 2026-12-01T10:00:00.000Z | edit | <nil> | <nil>
+2 | 74 | второй вариант @claude-qa @claude-ba | claude-dev | 2026-12-01T10:00:00.000Z | delete | <nil> | <nil>
+3 | 77 | из MCP @claude-ba | claude-dev | 2026-12-01T10:00:00.000Z | edit | <nil> | <nil>
+4 | 77 | правка из MCP @claude-qa | claude-dev | 2026-12-01T10:00:00.000Z | delete | <nil> | <nil>
+5 | 104 | до архива | claude-dev | 2026-12-01T10:00:00.000Z | edit | <nil> | <nil>
+6 | 104 | правка в архиве | claude-dev | 2026-12-01T10:00:00.000Z | delete | <nil> | <nil>
+== worklogs (id, task_id, author, minutes, day, comment, created_at, delta_min)
+5 | 7 | claude-dev | 180 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 120
+6 | 7 | claude-dev | 15 | 2026-12-01 | из MCP | 2026-12-01T10:00:00.000Z | 0
+7 | 7 | владелец | 10 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 0
+8 | 7 | claude-qa | 5 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 0
+9 | 12 | claude-dev | 60 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 60
+== attachments (id, task_id, name, mime, size, sha256, author, created_at)
+3 | 1 | again.png | image/png | 48 | 93497ee4808a75d08c0cef2583b1a78511253a7bf06a909fb489a0a32d9e3456 | claude-dev | 2026-12-01T10:00:00.000Z
+4 | 1 | passwd.txt | text/plain; charset=utf-8 | 5 | 4f8a2cc398d8664277a96a7843ab4958ab1d0a347cbe7c071fde0fcb58230793 | claude-dev | 2026-12-01T10:00:00.000Z
+5 | 1 | owner.txt | text/plain; charset=utf-8 | 16 | ff608915fa759e602a33c67c5b1a9f64da156bf0bf5760e3603a8a93e269a11c | владелец | 2026-12-01T10:00:00.000Z
+6 | 1 | other.txt | text/plain; charset=utf-8 | 10 | 553ffe213cfa2da7c6f473e187d00f5ecb7c0b84c86071552b77bf8f4d3bf9ac | claude-qa | 2026-12-01T10:00:00.000Z
+7 | 2 | one.bin | text/plain; charset=utf-8 | 1500 | c56c8a29b2d6b9407eb87b60b1fc4661101c2c281a5f9554415f62d671d5ae7a | claude-dev | 2026-12-01T10:00:00.000Z
+8 | 2 | two.bin | text/plain; charset=utf-8 | 1500 | fc504b7e200ab6bd779752b9dc3f8357d46b132a00f36f5eb5003051537de436 | claude-dev | 2026-12-01T10:00:00.000Z
+9 | 2 | copy.bin | text/plain; charset=utf-8 | 1500 | c56c8a29b2d6b9407eb87b60b1fc4661101c2c281a5f9554415f62d671d5ae7a | claude-dev | 2026-12-01T10:00:00.000Z
+10 | 3 | log.txt | text/plain; charset=utf-8 | 12 | 7e84eea1c96a15e816bbac8acfd27a7b722b266e9b3804b006d20357e0c658e9 | claude-dev | 2026-12-01T10:00:00.000Z
+11 | 3 | pic.png | image/png | 8 | 4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6 | claude-dev | 2026-12-01T10:00:00.000Z
+12 | 12 | до.txt | text/plain; charset=utf-8 | 4 | 102dcd5d8636066da5369bd19de39959138d57f97c6c82bedab9bd8d7b20870b | claude-dev | 2026-12-01T10:00:00.000Z
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+1 | claude-qa | 1 | 1 | watch | 2026-12-01T10:00:00.000Z | <nil>
+2 | claude-ba | 6 | 6 | watch | 2026-12-01T10:00:00.000Z | <nil>
+3 | claude-qa | 1 | 14 | watch | 2026-12-01T10:00:00.000Z | <nil>
+4 | claude-qa | 1 | 16 | watch | 2026-12-01T10:00:00.000Z | <nil>
+5 | claude-ba | 3 | 17 | watch | 2026-12-01T10:00:00.000Z | <nil>
+6 | claude-ba | 3 | 18 | watch | 2026-12-01T10:00:00.000Z | <nil>
+7 | claude-qa | 1 | 22 | watch | 2026-12-01T10:00:00.000Z | <nil>
+8 | claude-ba | 3 | 27 | watch | 2026-12-01T10:00:00.000Z | <nil>
+9 | claude-qa | 1 | 29 | watch | 2026-12-01T10:00:00.000Z | <nil>
+10 | claude-ba | 3 | 32 | watch | 2026-12-01T10:00:00.000Z | <nil>
+11 | claude-ba | 6 | 36 | watch | 2026-12-01T10:00:00.000Z | <nil>
+12 | claude-qa | 1 | 38 | watch | 2026-12-01T10:00:00.000Z | <nil>
+13 | claude-qa | 1 | 51 | watch | 2026-12-01T10:00:00.000Z | <nil>
+14 | claude-qa | 1 | 57 | watch | 2026-12-01T10:00:00.000Z | <nil>
+15 | claude-qa | 1 | 60 | watch | 2026-12-01T10:00:00.000Z | <nil>
+16 | claude-ba | 3 | 61 | watch | 2026-12-01T10:00:00.000Z | <nil>
+17 | claude-ba | 3 | 62 | watch | 2026-12-01T10:00:00.000Z | <nil>
+18 | claude-ba | 3 | 63 | watch | 2026-12-01T10:00:00.000Z | <nil>
+19 | claude-ba | 3 | 64 | watch | 2026-12-01T10:00:00.000Z | <nil>
+20 | claude-ba | 3 | 66 | watch | 2026-12-01T10:00:00.000Z | <nil>
+21 | claude-ba | 6 | 68 | watch | 2026-12-01T10:00:00.000Z | <nil>
+22 | claude-dev | 7 | 71 | watch | 2026-12-01T10:00:00.000Z | <nil>
+23 | claude-qa | 1 | 72 | mention | 2026-12-01T10:00:00.000Z | <nil>
+24 | claude-ba | 1 | 72 | mention | 2026-12-01T10:00:00.000Z | <nil>
+25 | владелец | 1 | 72 | mention | 2026-12-01T10:00:00.000Z | <nil>
+26 | claude-qa | 1 | 73 | watch | 2026-12-01T10:00:00.000Z | <nil>
+28 | claude-dev | 5 | 75 | watch | 2026-12-01T10:00:00.000Z | <nil>
+29 | claude-dev | 5 | 76 | watch | 2026-12-01T10:00:00.000Z | <nil>
+30 | claude-qa | 5 | 76 | watch | 2026-12-01T10:00:00.000Z | <nil>
+34 | claude-qa | 5 | 78 | watch | 2026-12-01T10:00:00.000Z | <nil>
+35 | владелец | 5 | 78 | watch | 2026-12-01T10:00:00.000Z | <nil>
+36 | claude-ba | 6 | 79 | watch | 2026-12-01T10:00:00.000Z | <nil>
+37 | claude-ba | 6 | 80 | watch | 2026-12-01T10:00:00.000Z | <nil>
+38 | claude-ba | 6 | 81 | watch | 2026-12-01T10:00:00.000Z | <nil>
+39 | claude-qa | 1 | 82 | watch | 2026-12-01T10:00:00.000Z | <nil>
+40 | владелец | 7 | 83 | watch | 2026-12-01T10:00:00.000Z | <nil>
+41 | владелец | 7 | 84 | watch | 2026-12-01T10:00:00.000Z | <nil>
+42 | claude-dev | 7 | 85 | watch | 2026-12-01T10:00:00.000Z | <nil>
+43 | claude-dev | 7 | 86 | watch | 2026-12-01T10:00:00.000Z | <nil>
+44 | владелец | 7 | 86 | watch | 2026-12-01T10:00:00.000Z | <nil>
+45 | claude-ba | 6 | 87 | watch | 2026-12-01T10:00:00.000Z | <nil>
+46 | claude-ba | 6 | 88 | watch | 2026-12-01T10:00:00.000Z | <nil>
+47 | claude-qa | 1 | 89 | watch | 2026-12-01T10:00:00.000Z | <nil>
+48 | claude-ba | 6 | 90 | watch | 2026-12-01T10:00:00.000Z | <nil>
+49 | claude-qa | 1 | 91 | watch | 2026-12-01T10:00:00.000Z | <nil>
+50 | claude-qa | 1 | 92 | watch | 2026-12-01T10:00:00.000Z | <nil>
+51 | claude-qa | 1 | 93 | watch | 2026-12-01T10:00:00.000Z | <nil>
+52 | claude-qa | 1 | 94 | watch | 2026-12-01T10:00:00.000Z | <nil>
+53 | claude-dev | 1 | 95 | watch | 2026-12-01T10:00:00.000Z | <nil>
+54 | claude-qa | 1 | 95 | watch | 2026-12-01T10:00:00.000Z | <nil>
+55 | claude-dev | 1 | 96 | watch | 2026-12-01T10:00:00.000Z | <nil>
+56 | claude-qa | 1 | 100 | watch | 2026-12-01T10:00:00.000Z | <nil>
+57 | claude-ba | 3 | 101 | watch | 2026-12-01T10:00:00.000Z | <nil>
+58 | claude-ba | 3 | 102 | watch | 2026-12-01T10:00:00.000Z | <nil>
+59 | claude-qa | 1 | 103 | watch | 2026-12-01T10:00:00.000Z | <nil>
+== watchers (task_id, who, since)
+1 | claude-dev | 2026-12-01T10:00:00.000Z
+1 | claude-qa | <wall>
+2 | claude-dev | 2026-12-01T10:00:00.000Z
+3 | claude-ba | 2026-12-01T10:00:00.000Z
+3 | claude-dev | 2026-12-01T10:00:00.000Z
+4 | claude-dev | 2026-12-01T10:00:00.000Z
+5 | claude-dev | 2026-12-01T10:00:00.000Z
+5 | claude-qa | 2026-12-01T10:00:00.000Z
+5 | владелец | 2026-12-01T10:00:00.000Z
+6 | claude-ba | <wall>
+6 | claude-dev | 2026-12-01T10:00:00.000Z
+7 | claude-dev | 2026-12-01T10:00:00.000Z
+7 | владелец | 2026-12-01T10:00:00.000Z
+8 | claude-dev | 2026-12-01T10:00:00.000Z
+9 | claude-dev | 2026-12-01T10:00:00.000Z
+10 | claude-dev | 2026-12-01T10:00:00.000Z
+11 | claude-dev | 2026-12-01T10:00:00.000Z
+12 | claude-dev | 2026-12-01T10:00:00.000Z
+13 | claude-dev | 2026-12-01T10:00:00.000Z
+14 | claude-dev | 2026-12-01T10:00:00.000Z

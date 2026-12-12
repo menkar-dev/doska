@@ -282,20 +282,21 @@ func searchText(title, desc, refs, project string) string {
 }
 
 func authorOr(a string) string {
-	a = strings.TrimSpace(a)
-	if a == "" {
-		return "api"
-	}
-	if strings.EqualFold(a, "owner") {
-		return Owner
-	}
-	return a
+	return issue.AuthorOr(a)
 }
 
 // logTx пишет событие в журнал задачи: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
 func (s *Store) logTx(tx *sql.Tx, id int64, author string, e i18n.M) error {
 	_, err := s.logIDTx(tx, id, author, e)
 	return err
+}
+
+// touchLog сдвигает updated_at задачи и пишет событие.
+func (s *Store) touchLog(tx *sql.Tx, id int64, author string, e i18n.M) error {
+	if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), id); err != nil {
+		return err
+	}
+	return s.logTx(tx, id, author, e)
 }
 
 // logIDTx — то же, с номером записи.
@@ -360,7 +361,7 @@ func scanTask(r scanner) (*Task, error) {
 		v := int(value.Int64)
 		t.Value = &v
 	}
-	if t.RemainingMin = remainingMin(t.ExplicitMin, t.Hours, t.SpentMin); t.RemainingMin != nil {
+	if t.RemainingMin = issue.RemainingMin(t.ExplicitMin, t.Hours, t.SpentMin); t.RemainingMin != nil {
 		h := minToHours(*t.RemainingMin)
 		t.RemainingHours = &h
 	}
@@ -1031,39 +1032,6 @@ func HashList(ids []int64) string {
 		parts[i] = "#" + strconv.FormatInt(id, 10)
 	}
 	return strings.Join(parts, ", ")
-}
-
-func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*Entry, error) {
-	if err := s.canWriteTask(ctx, id); err != nil {
-		return nil, err
-	}
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil, i18n.Invalid("err.comment.empty")
-	}
-	if err := issue.CheckText(i18n.Key("err.w.comment"), text); err != nil {
-		return nil, err
-	}
-	author = authorOr(author)
-	var e Entry
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), id)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return i18n.NotFound("err.nf.ref", id)
-		}
-		e = Entry{Kind: "comment", Author: author, Text: text, At: s.Stamp()}
-		c := &issue.EntryAppended{Task: id, Author: e.Author, Comment: e.Text}
-		err = s.effects(tx).Emit(c)
-		e.ID = c.ID
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &e, nil
 }
 
 // rebalanceTx раздаёт всем задачам короткие равномерные ранги в прежнем порядке.

@@ -90,8 +90,7 @@ type Tx interface {
 	Insert(r Row) (int64, error)
 	EnsureLabels(tags []string, create bool, author string) error
 	AddTags(id int64, tags []string) error
-	Link(id int64, kind string, other int64, author string) error
-	TypeConflict(id int64) error
+	LinkTx
 	RankOverflow(rank string) bool
 	Rebalance() error
 	// Перенос в бэклоге: ближайший ранг ниже (below) или выше rank среди задач, кроме except, — пусто, если соседа нет;
@@ -119,7 +118,6 @@ type Tx interface {
 	Save(id int64, s State) error
 	Touch(id int64) error
 	ReplaceTags(id int64, tags []string) error
-	RemoveParent(parent, id int64, author string) error
 	// Snapshot — задача «до» для ответа адаптера; тип знает адаптер.
 	Snapshot(id int64) (any, error)
 
@@ -298,16 +296,16 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 		}
 	}
 	if n.Parent != 0 {
-		if err := tx.Link(id, "subtask_of", n.Parent, author); err != nil {
+		if _, err := AddLink(tx, id, "subtask_of", n.Parent, author); err != nil {
 			return 0, err
 		}
 	}
 	for _, b := range n.BlockedBy {
-		if err := tx.Link(id, "blocked_by", b, author); err != nil {
+		if _, err := AddLink(tx, id, "blocked_by", b, author); err != nil {
 			return 0, err
 		}
 	}
-	if err := tx.TypeConflict(id); err != nil {
+	if err := CheckTypes(tx, id); err != nil {
 		return 0, err
 	}
 	if tx.RankOverflow(rank) {
