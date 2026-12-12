@@ -27,7 +27,7 @@ Releases (project versions) — list_versions; set an issue's version with fix_v
 Settings (administrators only, at the owner's request): projects — create_project/update_project/archive_project/unarchive_project, set_project_checklists, set_board_settings; labels — create_label/update_label; workflows — list_workflows, create_workflow, save_workflow and set_project_workflow (dry_run first: the plan shows how many issues move; an agent applies only a change that moves none). Not given to agents: deleting versions, projects, workflows and labels, merging labels, backups. Reference data — get_meta, get_fields, jql_suggest, command_suggest, get_summary.
 For complex selection — search_tasks with a JQL query (project = x AND status != done AND label = ui ORDER BY priority); named queries — list_filters/save_filter.
 How an agent works:
-1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Read economically: get_task does not return the journal by default — comments=N gives the last N comments (log_kinds adds events), fields=[…] only the fields you need, max_text=K cuts long texts; verbose=true is the full former response; list_tasks/search_tasks take fields too. Projects — list_projects, labels — list_labels.
+1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Read economically: get_task does not return the journal by default — comments=N gives the last N comments (log_kinds adds events), fields=[…] only the fields you need, max_text=K cuts long texts; verbose=true is the full former response; list_tasks/search_tasks take fields too. Writes (update_task, bulk_update, create_task, add_comment, link_tasks) answer short: key, status, updated_at, changed (what really changed), ignored (passed but not applied) and warnings — no need to re-read the card; verbose=true is the full former response. Projects — list_projects, labels — list_labels.
 2. Started — update_task: a status of category active{started}, assignee=<your name>.
 3. Along the way — add_comment: commits (hash, branch), test run numbers and results, paths to documents.
 4. Finished — update_task to a status of category done with comment "what was done, where it was verified". Stuck — a status of category waiting{waiting} with a comment giving the reason; if another issue is in the way, do not change the status but link_tasks type=blocked_by: there is no Blocked status, the issue gets a red "Blocked by KEY" marker until the blocker is closed.
@@ -78,6 +78,7 @@ type idIn struct {
 
 type createIn struct {
 	Author        string   `json:"author" jsonschema:"your agent name"`
+	Verbose bool `json:"verbose,omitempty" jsonschema:"the full response: the whole created card (default — short: id, key, status, updated_at, changed, ignored)"`
 	AckWarnings   bool     `json:"ack_warnings,omitempty" jsonschema:"with sprint: create anyway when the DoR checklist in mode warn has unmet required items (mode block refuses regardless)"`
 	Type          string   `json:"type,omitempty" jsonschema:"{types}; default task; with parent the default is task under an epic, otherwise subtask"`
 	FixVersion    string   `json:"fix_version,omitempty" jsonschema:"release: name or number of a project version (list_versions)"`
@@ -102,6 +103,7 @@ type createIn struct {
 
 type updateIn struct {
 	Author        string                  `json:"author" jsonschema:"your agent name"`
+	Verbose bool `json:"verbose,omitempty" jsonschema:"the full response: the whole card (default — short: key, status, updated_at, changed — fields applied, ignored — fields passed but not changed, warnings)"`
 	ID            any                     `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
 	Type          string                  `json:"type,omitempty" jsonschema:"change the type: {types} (an epic has no parent, a subtask has no children)"`
 	FixVersion    *string                 `json:"fix_version,omitempty" jsonschema:"release: name or number of a version of the issue's project; empty string or none clears it"`
@@ -323,6 +325,7 @@ type commandIn struct {
 
 type bulkIn struct {
 	Author       string   `json:"author" jsonschema:"your agent name"`
+	Verbose bool `json:"verbose,omitempty" jsonschema:"the former response with the compact card of each issue (default — short: per issue key, status, updated_at, changed, ignored; sprint totals and warnings stay)"`
 	IDs          []any    `json:"ids" jsonschema:"issues: numbers (12) or keys (TSK-12), up to 500"`
 	Status       string   `json:"status,omitempty" jsonschema:"new status — following each issue's workflow transitions"`
 	Category     string   `json:"category,omitempty" jsonschema:"instead of status: a category ({categories}) — each issue gets its first allowed status"`
@@ -357,6 +360,7 @@ type noIn struct{}
 
 type commentIn struct {
 	Author string `json:"author" jsonschema:"your agent name"`
+	Verbose bool `json:"verbose,omitempty" jsonschema:"the full journal entry (default — short: key, status, updated_at, changed, comment_id)"`
 	ID     any    `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
 	Text   string `json:"text" jsonschema:"text, markdown"`
 }
@@ -366,6 +370,14 @@ type linkIn struct {
 	From   any    `json:"from" jsonschema:"left issue: number (12) or key (TSK-12)"`
 	Type   string `json:"type" jsonschema:"{links} — read as \"from <type> to\""`
 	To     any    `json:"to" jsonschema:"right issue: number or key"`
+}
+
+type linkWriteIn struct {
+	Author  string `json:"author" jsonschema:"your agent name"`
+	From    any    `json:"from" jsonschema:"left issue: number (12) or key (TSK-12)"`
+	Type    string `json:"type" jsonschema:"{links} — read as \"from <type> to\""`
+	To      any    `json:"to" jsonschema:"right issue: number or key"`
+	Verbose bool   `json:"verbose,omitempty" jsonschema:"the issue relations (default — short: key, status, updated_at, changed)"`
 }
 
 type moveIn struct {
@@ -571,7 +583,8 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: closedW,
 		Description: "Create an issue. First check list_tasks q=… to see whether it already exists. A new issue goes to the end of the backlog (the first status of category backlog in the project's workflow) " +
 			"unless another status is given. Always set an estimate: estimate (SP {points}), value (1–5) and priority ({priorities}). " +
-			"parent makes it a child of an epic, blocked_by adds blockers right away.",
+			"parent makes it a child of an epic, blocked_by adds blockers right away. " +
+			"The answer is short: id, key, status, updated_at, changed, ignored; verbose=true — the whole card.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -602,6 +615,9 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
+		if !in.Verbose {
+			return textResult(shortNew(t, requestedKeys(in, true)))
+		}
 		return textResult(t)
 	})
 
@@ -611,7 +627,8 @@ func newMCPServer(st *Store) *mcp.Server {
 		Description: "Change an issue's status and fields; every change is written to the log. Status keys and allowed transitions — see get_workflow(project). " +
 			"Started work — a status of category active and assignee=<your name>. Finished — a status of category done and comment: what was done, the commit, " +
 			"test run numbers. Stuck — a status of category waiting and a comment with the reason. An invalid transition is rejected with a list of allowed ones. " +
-			"The status of blocked issues does not change by itself when the blockers close (the marker just goes out, the assignee gets a notification) — move them explicitly. Refine estimate/value/priority here too.",
+			"The status of blocked issues does not change by itself when the blockers close (the marker just goes out, the assignee gets a notification) — move them explicitly. Refine estimate/value/priority here too. " +
+			"The answer is short: key, status, updated_at, changed (fields that really changed), ignored (passed but unchanged — already so or dropped by the server), warnings; verbose=true — the whole card.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -669,9 +686,16 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
+		var before *Task
+		if !in.Verbose {
+			before, _ = st.Get(ctx, id)
+		}
 		t, err := st.Update(ctx, id, p)
 		if err != nil {
 			return nil, nil, err
+		}
+		if before != nil {
+			return textResult(shortOf(before, t, requestedKeys(in, false)))
 		}
 		return textResult(t)
 	})
@@ -1369,7 +1393,8 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: closedW,
 		Description: "Bulk edit of issues — all or nothing: status (following each issue's transitions) or category, assignee, priority, sprint, release, " +
 			"type, estimate (SP), parent (none clears it), labels (add/remove). Each issue passes the usual rules (transitions, archive, closed sprint, a sprint and release of its own project); " +
-			"if even one fails, none changes, and the error lists each with its reason. Pick the issues with search_tasks.",
+			"if even one fails, none changes, and the error lists each with its reason. Pick the issues with search_tasks. " +
+			"The answer is short: per issue key, status, updated_at, changed, ignored (plus count, sprints, warnings); verbose=true — the former compact card of each issue.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in bulkIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -1386,6 +1411,13 @@ func newMCPServer(st *Store) *mcp.Server {
 				return nil, nil, err
 			}
 			bi.IDs = append(bi.IDs, id)
+		}
+		if !in.Verbose {
+			out, err := st.shortBulk(ctx, bi, func() (*BulkResult, error) { return st.BulkEdit(ctx, bi) })
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(out)
 		}
 		res, err := st.BulkEdit(ctx, bi)
 		if err != nil {
@@ -1450,7 +1482,7 @@ func newMCPServer(st *Store) *mcp.Server {
 	addTool(s, &mcp.Tool{
 		Name:        "add_comment",
 		Annotations: closedW,
-		Description: "A comment in an issue's log: commits (hash, branch), test run numbers and results, conclusions, questions for the owner. The log is append-only.",
+		Description: "A comment in an issue's log: commits (hash, branch), test run numbers and results, conclusions, questions for the owner. The log is append-only. The answer is short: key, status, updated_at, comment_id; verbose=true — the whole entry.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in commentIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -1463,6 +1495,14 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
+		if !in.Verbose {
+			o, err := st.shortTouch(ctx, id, "comment")
+			if err != nil {
+				return nil, nil, err
+			}
+			o.CommentID = &e.ID
+			return textResult(o)
+		}
 		return textResult(e)
 	})
 
@@ -1471,8 +1511,8 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: closedW,
 		Description: "Link issues: \"from <type> to\". blocks/blocked_by — blocking (a cycle is rejected); parent_of/subtask_of — an epic and its child " +
 			"(an issue has one parent); relates_to; duplicates/duplicated_by. A link is stored once and is visible from both sides. " +
-			"Blocking is a marker for open blockers (the blocked_by_open field), not a status. When the last blocker closes, the blocked issue gets an \"Unblocked: …\" event and a notification to the assignee and watchers, but its status does not change.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in linkIn) (*mcp.CallToolResult, any, error) {
+			"Blocking is a marker for open blockers (the blocked_by_open field), not a status. When the last blocker closes, the blocked issue gets an \"Unblocked: …\" event and a notification to the assignee and watchers, but its status does not change. The answer is short: key, status, updated_at, changed; verbose=true — the issue relations.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in linkWriteIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
@@ -1482,6 +1522,13 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		if err := st.Link(ctx, from, in.Type, to, in.Author); err != nil {
 			return nil, nil, err
+		}
+		if !in.Verbose {
+			o, err := st.shortTouch(ctx, from, "link")
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(o)
 		}
 		d, err := st.Detail(ctx, from)
 		if err != nil {

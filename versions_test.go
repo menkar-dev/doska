@@ -188,7 +188,7 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("create_version: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{
-		"id": "INF-1", "fix_version": "2.0", "author": "claude-test"}}))
+		"id": "INF-1", "fix_version": "2.0", "author": "claude-test", "verbose": true}}))
 	if isErr || !strings.Contains(txt, `"fix_version": "2.0"`) {
 		t.Fatalf("update_task fix_version: %s", txt)
 	}

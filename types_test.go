@@ -273,7 +273,7 @@ func TestKeysOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("get_task по ключу: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{
-		"id": "INF-3", "type": "story", "author": "claude-test"}}))
+		"id": "INF-3", "type": "story", "author": "claude-test", "verbose": true}}))
 	if isErr || !strings.Contains(txt, `"type": "story"`) {
 		t.Fatalf("update_task type: %s", txt)
 	}
