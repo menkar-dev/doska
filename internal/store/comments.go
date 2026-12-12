@@ -101,7 +101,7 @@ func (s *Store) EditComment(ctx context.Context, id int64, author, text string, 
 		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, now, task); err != nil {
 			return err
 		}
-		if err := s.mentionTx(tx, task, id, author, text, e.Text); err != nil {
+		if err := s.effects(tx).Emit(&issue.Mentioned{Task: task, Entry: id, Author: author, Text: text, Prev: e.Text}); err != nil {
 			return err
 		}
 		out, _, err = loadComment(tx, id)

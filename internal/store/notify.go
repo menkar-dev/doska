@@ -3,11 +3,11 @@ package store
 import (
 	"context"
 	"database/sql"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Наблюдатели и уведомления. Следят автор, исполнитель, комментаторы и подписавшиеся; каждая
@@ -15,102 +15,8 @@ import (
 // №16), так что путь записи значения не имеет: забыть уведомить нельзя. @упоминание — уведомление
 // mention; в описании считаются только новые упоминания.
 
-// mentionRe — @имя: буквы, цифры, «.», «_», «-»; перед @ не буква и не цифра
-// (почта user@host — не упоминание).
-var mentionRe = regexp.MustCompile(`(?:^|[^\pL\pN_.@/-])@([\pL\pN][\pL\pN._-]{0,63})`)
-
-const mentionMax = 20
-
-// mentions — упомянутые в тексте имена (нормализованные, без повторов).
-// Блоки кода и `код` не считаются.
-func mentions(text string) []string {
-	text = stripCode(text)
-	seen := map[string]bool{}
-	var out []string
-	for _, m := range mentionRe.FindAllStringSubmatch(text, -1) {
-		who := NormAssignee(strings.TrimRight(m[1], "._-"))
-		if who == "" || seen[who] {
-			continue
-		}
-		seen[who] = true
-		out = append(out, who)
-		if len(out) == mentionMax {
-			break
-		}
-	}
-	return out
-}
-
-// stripCode убирает ```блоки``` и `код`: @ внутри них — не упоминание.
-func stripCode(s string) string {
-	var b strings.Builder
-	inFence := false
-	for _, line := range strings.SplitAfter(s, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			inFence = !inFence
-			b.WriteString("\n")
-			continue
-		}
-		if inFence {
-			b.WriteString("\n")
-			continue
-		}
-		parts := strings.Split(line, "`")
-		for i, p := range parts {
-			if i%2 == 0 {
-				b.WriteString(p)
-			} else {
-				b.WriteString(" ")
-			}
-		}
-	}
-	return b.String()
-}
-
-// mentionTx — уведомить упомянутых в text (кроме автора и тех, кто был
-// упомянут уже в prev) записью журнала entryID. Будят только известных:
-// владельца и тех, кто уже есть на доске, — наблюдатель, автор записи,
-// исполнитель. @что-угодно иначе плодило бы уведомления никому.
-func (s *Store) mentionTx(tx *sql.Tx, taskID, entryID int64, author, text, prev string) error {
-	was := map[string]bool{}
-	for _, w := range mentions(prev) {
-		was[w] = true
-	}
-	for _, who := range mentions(text) {
-		if who == author || was[who] {
-			continue
-		}
-		known, err := knownIdentity(tx, who)
-		if err != nil {
-			return err
-		}
-		if !known {
-			continue
-		}
-		if _, err := tx.Exec(`INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'mention', ?)
-			ON CONFLICT(who, entry_id) DO UPDATE SET kind = 'mention'`, who, taskID, entryID, s.Stamp()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// serviceNames — служебные подписи, не адресаты и не наблюдатели.
-var serviceNames = map[string]bool{"api": true, "неизвестно": true}
-
-// knownIdentity — владелец или имя, которое уже встречается на доске.
-func knownIdentity(q Querier, who string) (bool, error) {
-	if who == Owner {
-		return true, nil
-	}
-	if serviceNames[who] {
-		return false, nil
-	}
-	var x bool
-	err := q.QueryRow(`SELECT EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)
-		OR EXISTS (SELECT 1 FROM tasks WHERE assignee = ?)`, who, who, who).Scan(&x)
-	return x, err
-}
+// mentions — упомянутые в тексте имена: разбор живёт в internal/issue, рядом с решением, кого будить.
+func mentions(text string) []string { return issue.Mentions(text) }
 
 // Notification — уведомление вместе с тем, о чём оно.
 type Notification struct {
@@ -350,7 +256,7 @@ func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([
 	if who == "" {
 		return nil, i18n.Invalid("err.notify.watch_need_author")
 	}
-	if serviceNames[who] {
+	if issue.IsServiceName(who) {
 		return nil, i18n.Invalid("err.notify.service_name", who)
 	}
 	if utf8.RuneCountInString(who) > 64 {

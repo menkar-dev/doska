@@ -326,16 +326,6 @@ func (s *Store) logIDTx(tx *sql.Tx, id int64, author string, e i18n.M) (int64, e
 		id, author, evPlain(e), s.Stamp(), e.Key, marshalArgs(e.Args))
 }
 
-// commentTx пишет комментарий; он будит упомянутых в нём.
-func (s *Store) commentTx(tx *sql.Tx, id int64, author, text string) (int64, error) {
-	eid, err := InsertID(tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'comment', ?, ?, ?)`,
-		id, author, text, s.Stamp())
-	if err != nil {
-		return 0, err
-	}
-	return eid, s.mentionTx(tx, id, eid, author, text, "")
-}
-
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
@@ -1470,90 +1460,6 @@ func statusForCategory(tx *sql.Tx, id int64, cat string) (*string, error) {
 	return &k, nil
 }
 
-// blockerChanged пишет событие задачам, которые блокирует id, когда тот закрылся или открылся
-// снова. Статус блокируемой не трогаем: «Blocked by» выводится из связей, а исполнителя будит
-// событие «Unblocked: …» при закрытии последнего блокера.
-func (s *Store) blockerChanged(tx *sql.Tx, id int64, nowClosed bool, author string) error {
-	// Задачи архивных проектов только для чтения — и событий им не пишем.
-	rows, err := tx.Query(`SELECT l.dst, ds.category FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
-		WHERE l.kind = '`+linkBlocks+`' AND l.src = ? AND NOT ds.project_archived`, id)
-	if err != nil {
-		return err
-	}
-	var blocked []int64
-	for rows.Next() {
-		var d int64
-		var st string
-		if err := rows.Scan(&d, &st); err != nil {
-			rows.Close()
-			return err
-		}
-		if !workflow.IsClosed(st) {
-			blocked = append(blocked, d)
-		}
-	}
-	rows.Close()
-	for _, d := range blocked {
-		open, err := openBlockersTx(tx, d)
-		if err != nil {
-			return err
-		}
-		var msg i18n.M
-		unblocked := false
-		switch {
-		case nowClosed && len(open) == 0:
-			var wf int64
-			var key, label string
-			if err := tx.QueryRow(`SELECT st.workflow_id, t.status, st.label FROM task_state st JOIN tasks t ON t.id = st.task_id WHERE st.task_id = ?`, id).Scan(&wf, &key, &label); err != nil {
-				return err
-			}
-			msg = ev("ev.unblocked", blockerName(tx, id), St{WF: wf, Key: key, Lab: label})
-			unblocked = true
-		case nowClosed:
-			msg = ev("ev.blocker_closed", taskLabel(tx, id), labelList(tx, open))
-		default:
-			msg = ev("ev.blocker_reopened", taskLabel(tx, id))
-		}
-		if err := s.touchLog(tx, d, author, msg); err != nil {
-			return err
-		}
-		if unblocked {
-			if err := s.notifyAssignee(tx, d, author); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// blockerName — «KEY Название» (без ключа — «#номер Название») для событий.
-func blockerName(q Querier, id int64) string {
-	key, title, ok := TaskInfo(q, id)
-	if !ok {
-		return "#" + strconv.FormatInt(id, 10)
-	}
-	if key == "" {
-		key = "#" + strconv.FormatInt(id, 10)
-	}
-	return key + " " + ShortTitle(title)
-}
-
-// notifyAssignee — уведомление исполнителю о последней записи журнала задачи, если
-// триггер наблюдателей его не позвал (исполнитель мог не следить за задачей).
-func (s *Store) notifyAssignee(tx *sql.Tx, taskID int64, author string) error {
-	var assignee string
-	var eid int64
-	if err := tx.QueryRow(`SELECT t.assignee, (SELECT MAX(id) FROM entries WHERE task_id = t.id) FROM tasks t WHERE t.id = ?`, taskID).Scan(&assignee, &eid); err != nil {
-		return err
-	}
-	if assignee == "" || assignee == author || serviceNames[assignee] || eid == 0 {
-		return nil
-	}
-	_, err := tx.Exec(`INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?) ON CONFLICT DO NOTHING`,
-		assignee, taskID, eid, s.Stamp())
-	return err
-}
-
 func openBlockersTx(tx *sql.Tx, id int64) ([]int64, error) {
 	rows, err := tx.Query(`SELECT l.src FROM task_links l JOIN task_state bs ON bs.task_id = l.src
 		WHERE l.kind = '`+linkBlocks+`' AND l.dst = ? AND bs.category NOT IN (`+closedCategoriesSQL+`) ORDER BY l.src`, id)
@@ -1602,7 +1508,9 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 			return i18n.NotFound("err.nf.ref", id)
 		}
 		e = Entry{Kind: "comment", Author: author, Text: text, At: s.Stamp()}
-		e.ID, err = s.commentTx(tx, id, e.Author, e.Text)
+		c := &issue.EntryAppended{Task: id, Author: e.Author, Comment: e.Text}
+		err = s.effects(tx).Emit(c)
+		e.ID = c.ID
 		return err
 	})
 	if err != nil {

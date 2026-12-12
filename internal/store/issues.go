@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -85,30 +84,8 @@ func (t issueTx) AddTags(id int64, tags []string) error {
 	return nil
 }
 
-func (t issueTx) LogCreated(id int64, author string, c issue.Created) (int64, error) {
-	var why Paren
-	if c.ViaSprint {
-		why = Paren{i18n.Key("ev.why_sprint")}
-	}
-	msg := ev("ev.created", Typ(c.Type), stOf(c.Workflow, c.Status), why)
-	if c.Points != nil {
-		msg = ev("ev.created_sp", Typ(c.Type), stOf(c.Workflow, c.Status), why, *c.Points)
-	}
-	return t.s.logIDTx(t.tx, id, author, msg)
-}
-
-func (t issueTx) Mention(id, entry int64, author, text string) error {
-	return t.s.mentionTx(t.tx, id, entry, author, text, "")
-}
-
-func (t issueTx) LogEvents(id int64, author string, events []i18n.M) error {
-	for _, e := range events {
-		if err := t.s.logTx(t.tx, id, author, e); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+// Emit пишет побочные эффекты сценария: обработчики — в internal/issue, записи — здесь.
+func (t issueTx) Emit(e issue.Event) error { return t.s.effects(t.tx).Emit(e) }
 
 func (t issueTx) Link(id int64, kind string, other int64, author string) error {
 	return t.s.linkTx(t.tx, id, kind, other, author)
@@ -157,14 +134,6 @@ func (t issueTx) ReplaceTags(id int64, tags []string) error {
 	return t.AddTags(id, tags)
 }
 
-func (t issueTx) LogEntry(id int64, author string, e i18n.M) (int64, error) {
-	return t.s.logIDTx(t.tx, id, author, e)
-}
-
-func (t issueTx) MentionChange(id, entry int64, author, text, prev string) error {
-	return t.s.mentionTx(t.tx, id, entry, author, text, prev)
-}
-
 // RememberKey кладёт прежний ключ в task_keys: он находит задачу и после переноса.
 func (t issueTx) RememberKey(key string, id int64) error { return rememberKey(t.tx, key, id) }
 
@@ -182,14 +151,4 @@ func (t issueTx) RemoveParent(parent, id int64, author string) error {
 		return err
 	}
 	return t.s.touchLog(t.tx, id, author, ev("ev.link_removed", onDst))
-}
-
-func (t issueTx) AddComment(id int64, author, text string) error {
-	_, err := t.s.commentTx(t.tx, id, author, text)
-	return err
-}
-
-// BlockerChanged — закрытие или открытие задачи сдвигает блокеры тех, кого она держит.
-func (t issueTx) BlockerChanged(id int64, closed bool, author string) error {
-	return t.s.blockerChanged(t.tx, id, closed, author)
 }
