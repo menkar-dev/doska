@@ -1,6 +1,7 @@
 package web
 
 import (
+	"strings"
 	"net/http"
 	"strconv"
 
@@ -110,4 +111,63 @@ func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
 		out["next_before"] = items[len(items)-1].ID
 	}
 	reply(w, r, http.StatusOK, out, err)
+}
+
+const (
+	journalDefaultLimit = 50
+	journalMaxLimit     = 500
+)
+
+// apiJournal — GET /api/tasks/{id}/comments и /events ?limit=&before=&after=&author=&max_text=.
+// Страница хронологическая: без after — последние limit (before — перед записью с таким id),
+// с after — первые limit после неё. Удалённые комментарии — как в журнале карточки.
+func (a *app) apiJournal(kind string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		num := func(name string, def int64) (int64, error) {
+			v := q.Get(name)
+			if v == "" {
+				return def, nil
+			}
+			n, err := strconv.ParseInt(v, 10, 64)
+			if err != nil || n < 0 {
+				return 0, i18n.Invalid("err.read.bad_param", name, v)
+			}
+			return n, nil
+		}
+		var f view.EntryFilter
+		var err error
+		var limit, maxText int64
+		if limit, err = num("limit", journalDefaultLimit); err == nil {
+			if limit == 0 || limit > journalMaxLimit {
+				err = i18n.Invalid("err.read.bad_param", "limit", q.Get("limit"))
+			}
+		}
+		if err == nil {
+			f.Before, err = num("before", 0)
+		}
+		if err == nil {
+			f.After, err = num("after", 0)
+		}
+		if err == nil {
+			maxText, err = num("max_text", 0)
+		}
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		f.Limit, f.Author = int(limit), strings.TrimSpace(q.Get("author"))
+		id, err := a.pathID(r)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		d, err := a.store.Detail(r.Context(), id)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		page, err := view.ReadJournal(d.Log, kind, f, int(maxText))
+		reply(w, r, http.StatusOK, page, err)
+	}
 }

@@ -1402,6 +1402,7 @@
   "err.body.json": "JSON: %v",
   "err.read.unknown_field": "unknown field %q; allowed: %s",
   "err.read.unknown_view": "unknown view %q; allowed: %s",
+  "err.read.view_mcp_only": "view=%s: ready-made read sets exist only in the MCP get_task; over REST use fields=, GET /api/tasks/{id}/comments and /events",
   "err.read.bad_param": "%s: bad value %q",
   "err.api.limit": "limit %q",
   "err.api.need_to": "specify to — an issue number or key",

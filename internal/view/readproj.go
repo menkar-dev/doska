@@ -115,7 +115,9 @@ func (o ReadOpts) validate() error {
 // ReadOptsFromQuery — fields, comments, log_kinds, max_text из query REST.
 func ReadOptsFromQuery(q url.Values) (ReadOpts, error) {
 	var o ReadOpts
-	o.View = strings.TrimSpace(q.Get("view"))
+	if q.Get("view") != "" { // наборы по ролям — только MCP
+		return o, i18n.Invalid("err.read.view_mcp_only", q.Get("view"))
+	}
 	for _, f := range q["fields"] {
 		for _, p := range strings.Split(f, ",") {
 			if p = strings.TrimSpace(p); p != "" {
@@ -280,15 +282,7 @@ func ReadDetail(d *store.TaskDetail, o ReadOpts, lean bool) (any, error) {
 	delete(m, "log")
 
 	if wantLog && (n != 0 || len(o.reports) > 0) {
-		var idx []int
-		for i, e := range d.Log {
-			if len(kinds) == 0 || kinds[e.Kind] {
-				idx = append(idx, i)
-			}
-		}
-		if n >= 0 && len(idx) > n {
-			idx = idx[len(idx)-n:]
-		}
+		idx := SelectEntries(d.Log, EntryFilter{Kinds: kinds, Limit: n})
 		if len(o.reports) > 0 {
 			have := map[int]bool{}
 			for _, i := range idx {
@@ -301,24 +295,15 @@ func ReadDetail(d *store.TaskDetail, o ReadOpts, lean bool) (any, error) {
 			}
 			sort.Ints(idx)
 		}
-		picked := make([]store.Entry, 0, len(idx))
-		for _, i := range idx {
-			picked = append(picked, d.Log[i])
-		}
 		cmax := o.MaxText
 		if cmax == 0 {
 			cmax = o.commentMax
 		}
-		log := make([]map[string]any, 0, len(picked))
-		for _, e := range picked {
-			em, err := ToMap(e)
+		log := make([]map[string]any, 0, len(idx))
+		for _, i := range idx {
+			em, err := EntryMap(d.Log[i], cmax)
 			if err != nil {
 				return nil, err
-			}
-			if e.Kind == "comment" {
-				if t, cut := cutText(e.Text, cmax); cut {
-					em["text"], em["truncated"] = t, true
-				}
 			}
 			log = append(log, em)
 		}
