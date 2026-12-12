@@ -1,0 +1,2278 @@
+## wf empty name [en]
+-- POST /api/workflows 400
+{"code":"err.wf.empty_name","error":"invalid request: empty name: workflow name"}
+
+## wf empty name [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.empty_name","error":"неверный запрос: пустое имя: имя процесса"}
+
+## wf long name [en]
+-- POST /api/workflows 400
+{"code":"err.wf.name_long","error":"invalid request: workflow name: 81 characters, at most 80 allowed"}
+
+## wf long name [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.name_long","error":"неверный запрос: имя процесса: 81 символов, допустимо не больше 80"}
+
+## wf no statuses [en]
+-- POST /api/workflows 400
+{"code":"err.wf.no_statuses","error":"invalid request: the workflow has no statuses"}
+
+## wf no statuses [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.no_statuses","error":"неверный запрос: в процессе нет статусов"}
+
+## wf bad key [en]
+-- POST /api/workflows 400
+{"code":"err.wf.status_key","error":"invalid request: status key \"Bad Key\": lowercase Latin letters, digits and _, starting with a letter, up to 40"}
+
+## wf bad key [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.status_key","error":"неверный запрос: ключ статуса \"Bad Key\": строчные латинские буквы, цифры и _, начиная с буквы, до 40"}
+
+## wf twice [en]
+-- POST /api/workflows 400
+{"code":"err.wf.status_twice","error":"invalid request: status \"a\" appears twice"}
+
+## wf twice [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.status_twice","error":"неверный запрос: статус \"a\" встречается дважды"}
+
+## wf empty label [en]
+-- POST /api/workflows 400
+{"code":"err.wf.empty_name","error":"invalid request: empty name: label of status a"}
+
+## wf empty label [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.empty_name","error":"неверный запрос: пустое имя: название статуса a"}
+
+## wf long label [en]
+-- POST /api/workflows 400
+{"code":"err.wf.name_long","error":"invalid request: label of status a: 61 characters, at most 60 allowed"}
+
+## wf long label [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.name_long","error":"неверный запрос: название статуса a: 61 символов, допустимо не больше 60"}
+
+## wf bad color [en]
+-- POST /api/workflows 400
+{"code":"err.project.color","error":"invalid request: color \"red\": expected #rrggbb"}
+
+## wf bad color [ru]
+-- POST /api/workflows 400
+{"code":"err.project.color","error":"неверный запрос: цвет \"red\": ожидается #rrggbb"}
+
+## wf bad category [en]
+-- POST /api/workflows 400
+{"code":"err.wf.status_category","error":"invalid request: status category of \"a\": \"other\" — allowed are backlog, active, waiting, done, cancelled"}
+
+## wf bad category [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.status_category","error":"неверный запрос: категория статуса \"a\": \"other\" — допустимы backlog, active, waiting, done, cancelled"}
+
+## wf waits owner wrong category [en]
+-- POST /api/workflows 400
+{"code":"err.wf.waits_owner","error":"invalid request: status \"a\": \"waits for owner\" is only possible for a status of category waiting"}
+
+## wf waits owner wrong category [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.waits_owner","error":"неверный запрос: статус \"a\": «ждёт владельца» возможно только у статуса категории waiting"}
+
+## wf queue wrong category [en]
+-- POST /api/workflows 400
+{"code":"err.wf.queue","error":"invalid request: status \"a\": queue (taken, not started) is only for statuses of category active"}
+
+## wf queue wrong category [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.queue","error":"неверный запрос: статус \"a\": очередь (взято, не начато) только у статусов категории active"}
+
+## wf no backlog [en]
+-- POST /api/workflows 400
+{"code":"err.wf.need_backlog","error":"invalid request: at least one status of category backlog is required: new issues land there"}
+
+## wf no backlog [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.need_backlog","error":"неверный запрос: нужен хотя бы один статус категории backlog: в него попадают новые задачи"}
+
+## wf transition unknown [en]
+-- POST /api/workflows 400
+{"code":"err.wf.transition_no_status","error":"invalid request: transition todo → nowhere: no such status"}
+
+## wf transition unknown [ru]
+-- POST /api/workflows 400
+{"code":"err.wf.transition_no_status","error":"неверный запрос: переход todo → nowhere: такого статуса нет"}
+
+## wf copy unknown [en]
+-- POST /api/workflows 404
+{"code":"err.nf.workflow","error":"not found: workflow #999"}
+
+## wf copy unknown [ru]
+-- POST /api/workflows 404
+{"code":"err.nf.workflow","error":"не найдено: процесс #999"}
+
+## wf create [en]
+-- POST /api/workflows 201
+{"id":2,"name":"Flow","default":false,"statuses":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"review","label":"Review","color":"#0c8599","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"transitions":[{"from":"todo","to":"doing"},{"from":"todo","to":"dropped"},{"from":"doing","to":"review"},{"from":"doing","to":"blocked"},{"from":"doing","to":"dropped"},{"from":"review","to":"doing"},{"from":"review","to":"done"},{"from":"blocked","to":"doing"},{"from":"done","to":"todo"}],"projects":[],"updated_at":"2026-12-01T10:00:00.000Z","allowed":{"blocked":["doing"],"doing":["review","blocked","dropped"],"done":["todo"],"dropped":[],"review":["doing","done"],"todo":["doing","dropped"]},"free":false,"categories":[{"color":"#868e96","key":"backlog","label":"Backlog"},{"color":"#3b5bdb","key":"active","label":"In progress"},{"color":"#b54708","key":"waiting","label":"Waiting"},{"color":"#2b8a3e","key":"done","label":"Done"},{"color":"#adb5bd","key":"cancelled","label":"Cancelled"}]}
+
+## wf exists [en]
+-- POST /api/workflows 409
+{"code":"err.conflict.workflow_exists","error":"conflict: workflow \"Flow\" already exists"}
+
+## wf exists [ru]
+-- POST /api/workflows 409
+{"code":"err.conflict.workflow_exists","error":"конфликт: процесс «Flow» уже существует"}
+
+## wf copy [en]
+-- POST /api/workflows 201
+{"id":3,"name":"Flow copy","default":false,"statuses":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"review","label":"Review","color":"#0c8599","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"transitions":[{"from":"todo","to":"doing"},{"from":"todo","to":"dropped"},{"from":"doing","to":"review"},{"from":"doing","to":"blocked"},{"from":"doing","to":"dropped"},{"from":"review","to":"doing"},{"from":"review","to":"done"},{"from":"blocked","to":"doing"},{"from":"done","to":"todo"}],"projects":[],"updated_at":"2026-12-01T10:00:00.000Z","allowed":{"blocked":["doing"],"doing":["review","blocked","dropped"],"done":["todo"],"dropped":[],"review":["doing","done"],"todo":["doing","dropped"]},"free":false,"categories":[{"color":"#868e96","key":"backlog","label":"Backlog"},{"color":"#3b5bdb","key":"active","label":"In progress"},{"color":"#b54708","key":"waiting","label":"Waiting"},{"color":"#2b8a3e","key":"done","label":"Done"},{"color":"#adb5bd","key":"cancelled","label":"Cancelled"}]}
+
+## mcp mcp wf create [en]
+-- mcp create_workflow err=false
+{
+  "id": 4,
+  "name": "Mcp flow",
+  "default": false,
+  "statuses": [
+    {
+      "key": "new",
+      "label": "New",
+      "color": "",
+      "category": "backlog"
+    },
+    {
+      "key": "fin",
+      "label": "Fin",
+      "color": "",
+      "category": "done"
+    }
+  ],
+  "transitions": [],
+  "projects": [],
+  "updated_at": "2026-12-01T10:00:00.000Z",
+  "allowed": {
+    "fin": [
+      "new"
+    ],
+    "new": [
+      "fin"
+    ]
+  },
+  "free": true,
+  "categories": [
+    {
+      "color": "#868e96",
+      "key": "backlog",
+      "label": "Backlog"
+    },
+    {
+      "color": "#3b5bdb",
+      "key": "active",
+      "label": "In progress"
+    },
+    {
+      "color": "#b54708",
+      "key": "waiting",
+      "label": "Waiting"
+    },
+    {
+      "color": "#2b8a3e",
+      "key": "done",
+      "label": "Done"
+    },
+    {
+      "color": "#adb5bd",
+      "key": "cancelled",
+      "label": "Cancelled"
+    }
+  ]
+}
+## mcp mcp wf exists [en]
+-- mcp create_workflow err=true
+conflict: workflow "Mcp flow" already exists
+## mcp mcp wf exists [ru]
+-- mcp create_workflow err=true
+конфликт: процесс «Mcp flow» уже существует
+## wf get [en]
+-- GET /api/workflows/2 200
+{"id":2,"name":"Flow","default":false,"statuses":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"review","label":"Review","color":"#0c8599","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"transitions":[{"from":"todo","to":"doing"},{"from":"todo","to":"dropped"},{"from":"doing","to":"review"},{"from":"doing","to":"blocked"},{"from":"doing","to":"dropped"},{"from":"review","to":"doing"},{"from":"review","to":"done"},{"from":"blocked","to":"doing"},{"from":"done","to":"todo"}],"projects":[],"updated_at":"2026-12-01T10:00:00.000Z","allowed":{"blocked":["doing"],"doing":["review","blocked","dropped"],"done":["todo"],"dropped":[],"review":["doing","done"],"todo":["doing","dropped"]},"free":false,"categories":[{"color":"#868e96","key":"backlog","label":"Backlog"},{"color":"#3b5bdb","key":"active","label":"In progress"},{"color":"#b54708","key":"waiting","label":"Waiting"},{"color":"#2b8a3e","key":"done","label":"Done"},{"color":"#adb5bd","key":"cancelled","label":"Cancelled"}]}
+
+## wf get [ru]
+-- GET /api/workflows/2 200
+{"id":2,"name":"Flow","default":false,"statuses":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"review","label":"Review","color":"#0c8599","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"transitions":[{"from":"todo","to":"doing"},{"from":"todo","to":"dropped"},{"from":"doing","to":"review"},{"from":"doing","to":"blocked"},{"from":"doing","to":"dropped"},{"from":"review","to":"doing"},{"from":"review","to":"done"},{"from":"blocked","to":"doing"},{"from":"done","to":"todo"}],"projects":[],"updated_at":"2026-12-01T10:00:00.000Z","allowed":{"blocked":["doing"],"doing":["review","blocked","dropped"],"done":["todo"],"dropped":[],"review":["doing","done"],"todo":["doing","dropped"]},"free":false,"categories":[{"color":"#868e96","key":"backlog","label":"Backlog"},{"color":"#3b5bdb","key":"active","label":"In progress"},{"color":"#b54708","key":"waiting","label":"Waiting"},{"color":"#2b8a3e","key":"done","label":"Done"},{"color":"#adb5bd","key":"cancelled","label":"Cancelled"}]}
+
+## project bad key [en]
+-- POST /api/projects 400
+{"code":"err.project.key","error":"invalid request: project key \"Bad Key\": lowercase Latin letters, digits, . _ -; up to 60 characters"}
+
+## project bad key [ru]
+-- POST /api/projects 400
+{"code":"err.project.key","error":"неверный запрос: ключ проекта \"Bad Key\": строчные латинские буквы, цифры, . _ -; до 60 символов"}
+
+## project empty key [en]
+-- POST /api/projects 400
+{"code":"err.project.key","error":"invalid request: project key \"\": lowercase Latin letters, digits, . _ -; up to 60 characters"}
+
+## project empty key [ru]
+-- POST /api/projects 400
+{"code":"err.project.key","error":"неверный запрос: ключ проекта \"\": строчные латинские буквы, цифры, . _ -; до 60 символов"}
+
+## project long name [en]
+-- POST /api/projects 400
+{"code":"err.wf.name_long","error":"invalid request: project name: 81 characters, at most 80 allowed"}
+
+## project long name [ru]
+-- POST /api/projects 400
+{"code":"err.wf.name_long","error":"неверный запрос: имя проекта: 81 символов, допустимо не больше 80"}
+
+## project bad color [en]
+-- POST /api/projects 400
+{"code":"err.project.color","error":"invalid request: color \"red\": expected #rrggbb"}
+
+## project bad color [ru]
+-- POST /api/projects 400
+{"code":"err.project.color","error":"неверный запрос: цвет \"red\": ожидается #rrggbb"}
+
+## project unknown workflow [en]
+-- POST /api/projects 404
+{"code":"err.nf.workflow","error":"not found: workflow #999"}
+
+## project unknown workflow [ru]
+-- POST /api/projects 404
+{"code":"err.nf.workflow","error":"не найдено: процесс #999"}
+
+## project bad prefix [en]
+-- POST /api/projects 400
+{"code":"err.type.prefix","error":"invalid request: key prefix \"1A\": 2–10 Latin letters and digits, starting with a letter (e.g. TSK)"}
+
+## project bad prefix [ru]
+-- POST /api/projects 400
+{"code":"err.type.prefix","error":"неверный запрос: префикс ключей \"1A\": 2–10 латинских букв и цифр, начиная с буквы (например TSK)"}
+
+## project infra [en]
+-- POST /api/projects 201
+{"key":"infra","prefix":"INF","name":"Инфра","color":"#3b5bdb","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+
+## project dev [en]
+-- POST /api/projects 201
+{"key":"dev","prefix":"DV","name":"dev","color":"","workflow_id":2,"workflow":"Flow","archived":false,"open_tasks":0,"tasks":0}
+
+## project old [en]
+-- POST /api/projects 201
+{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow","archived":false,"open_tasks":0,"tasks":0}
+
+## project exists [en]
+-- POST /api/projects 409
+{"code":"err.conflict.project_exists","error":"conflict: project \"infra\" already exists"}
+
+## project exists [ru]
+-- POST /api/projects 409
+{"code":"err.conflict.project_exists","error":"конфликт: проект \"infra\" уже существует"}
+
+## project prefix taken [en]
+-- POST /api/projects 409
+{"code":"err.conflict.prefix_taken","error":"conflict: prefix DV already belongs to project \"dev\""}
+
+## project prefix taken [ru]
+-- POST /api/projects 409
+{"code":"err.conflict.prefix_taken","error":"конфликт: префикс DV уже принадлежит проекту \"dev\""}
+
+## mcp mcp project create [en]
+-- mcp create_project err=false
+{
+  "key": "mcpp",
+  "prefix": "MP",
+  "name": "Mcp",
+  "color": "#2b8a3e",
+  "workflow_id": 1,
+  "workflow": "Standard",
+  "archived": false,
+  "open_tasks": 0,
+  "tasks": 0
+}
+## mcp mcp project bad key [en]
+-- mcp create_project err=true
+invalid request: project key "Bad Key": lowercase Latin letters, digits, . _ -; up to 60 characters
+## mcp mcp project bad key [ru]
+-- mcp create_project err=true
+неверный запрос: ключ проекта "Bad Key": строчные латинские буквы, цифры, . _ -; до 60 символов
+## project rename [en]
+-- PATCH /api/projects/infra 200
+{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#3b5bdb","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+
+## project recolor [en]
+-- PATCH /api/projects/infra 200
+{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+
+## project nothing [en]
+-- PATCH /api/projects/infra 200
+{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+
+## project nothing [ru]
+-- PATCH /api/projects/infra 200
+{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+
+## project bad name [en]
+-- PATCH /api/projects/infra 400
+{"code":"err.wf.empty_name","error":"invalid request: empty name: project name"}
+
+## project bad name [ru]
+-- PATCH /api/projects/infra 400
+{"code":"err.wf.empty_name","error":"неверный запрос: пустое имя: имя проекта"}
+
+## project bad color upd [en]
+-- PATCH /api/projects/infra 400
+{"code":"err.project.color","error":"invalid request: color \"#12\": expected #rrggbb"}
+
+## project bad color upd [ru]
+-- PATCH /api/projects/infra 400
+{"code":"err.project.color","error":"неверный запрос: цвет \"#12\": ожидается #rrggbb"}
+
+## project empty prefix [en]
+-- PATCH /api/projects/infra 400
+{"code":"err.project.empty_prefix","error":"invalid request: empty key prefix: a project must have one, the current one is INF"}
+
+## project empty prefix [ru]
+-- PATCH /api/projects/infra 400
+{"code":"err.project.empty_prefix","error":"неверный запрос: пустой префикс ключей: он обязателен, сейчас — INF"}
+
+## project bad prefix upd [en]
+-- PATCH /api/projects/infra 400
+{"code":"err.type.prefix","error":"invalid request: key prefix \"9\": 2–10 Latin letters and digits, starting with a letter (e.g. TSK)"}
+
+## project bad prefix upd [ru]
+-- PATCH /api/projects/infra 400
+{"code":"err.type.prefix","error":"неверный запрос: префикс ключей \"9\": 2–10 латинских букв и цифр, начиная с буквы (например TSK)"}
+
+## project prefix taken upd [en]
+-- PATCH /api/projects/infra 409
+{"code":"err.conflict.prefix_taken","error":"conflict: prefix DV already belongs to project \"dev\""}
+
+## project prefix taken upd [ru]
+-- PATCH /api/projects/infra 409
+{"code":"err.conflict.prefix_taken","error":"конфликт: префикс DV уже принадлежит проекту \"dev\""}
+
+## project unknown [en]
+-- PATCH /api/projects/ghost 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## project unknown [ru]
+-- PATCH /api/projects/ghost 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## project prefix change [en]
+-- PATCH /api/projects/infra 200
+{"key":"infra","prefix":"IFR","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":3,"tasks":3}
+
+## mcp mcp project update [en]
+-- mcp update_project err=false
+{
+  "key": "mcpp",
+  "prefix": "MP",
+  "name": "Mcp два",
+  "color": "#8146d8",
+  "workflow_id": 1,
+  "workflow": "Standard",
+  "archived": false,
+  "open_tasks": 0,
+  "tasks": 0
+}
+## mcp mcp project update unknown [en]
+-- mcp update_project err=true
+not found: project "ghost"
+## mcp mcp project update unknown [ru]
+-- mcp update_project err=true
+не найдено: проект "ghost"
+## archive needs confirm [en]
+-- POST /api/projects/old/archive 409
+{"code":"err.project.archive_confirm","confirm_required":true,"count":1,"error":"project \"old\" has 1 open issues — their statuses will not change, but they will leave the board and the backlog; repeat with confirm=true","tasks":[{"id":9,"key":"OLD-1","type":"task","title":"Старая раз","status":"doing","status_label":"In Progress","category":"active","status_color":"#3b5bdb","priority":2}]}
+
+## archive needs confirm [ru]
+-- POST /api/projects/old/archive 409
+{"code":"err.project.archive_confirm","confirm_required":true,"count":1,"error":"в проекте \"old\" открытых задач: 1 — их статусы не изменятся, но они уйдут с доски и из бэклога; повторите с confirm=true","tasks":[{"id":9,"key":"OLD-1","type":"task","title":"Старая раз","status":"doing","status_label":"In Progress","category":"active","status_color":"#3b5bdb","priority":2}]}
+
+## archive confirmed [en]
+-- POST /api/projects/old/archive 200
+{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow","archived":true,"archived_at":"2026-12-01T10:00:00.000Z","open_tasks":1,"tasks":2}
+
+## version no name [en]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.empty_name","error":"invalid request: empty version name"}
+
+## version no name [ru]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.empty_name","error":"неверный запрос: пустое имя версии"}
+
+## version empty name [en]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.empty_name","error":"invalid request: empty version name"}
+
+## version empty name [ru]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.empty_name","error":"неверный запрос: пустое имя версии"}
+
+## version long name [en]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.name_long","error":"invalid request: version name is 61 characters: at most 60 allowed"}
+
+## version long name [ru]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.name_long","error":"неверный запрос: имя версии — 61 символов, допустимо не больше 60"}
+
+## version digits [en]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.name_digits","error":"invalid request: version name \"#12\" is digits only: add a letter or a dot (v3, 3.0)"}
+
+## version digits [ru]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.name_digits","error":"неверный запрос: имя версии \"#12\" состоит из одних цифр: добавьте букву или точку (v3, 3.0)"}
+
+## version reserved [en]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.name_reserved","error":"invalid request: version name \"next\" is reserved: move_to and fix_version use it to mean a choice, not a version"}
+
+## version reserved [ru]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.name_reserved","error":"неверный запрос: имя версии \"next\" зарезервировано: move_to и fix_version понимают его как выбор, а не как версию"}
+
+## version long description [en]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.description_long","error":"invalid request: version description is longer than 2000 bytes"}
+
+## version long description [ru]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.description_long","error":"неверный запрос: описание версии длиннее 2000 байт"}
+
+## version bad date [en]
+-- POST /api/projects/infra/versions 400
+{"code":"err.sprint.date","error":"invalid request: date \"завтра\": expected YYYY-MM-DD"}
+
+## version bad date [ru]
+-- POST /api/projects/infra/versions 400
+{"code":"err.sprint.date","error":"неверный запрос: дата \"завтра\": ожидается YYYY-MM-DD"}
+
+## version start after release [en]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.start_after_release","error":"invalid request: start 2026-12-20 is later than release 2026-12-10"}
+
+## version start after release [ru]
+-- POST /api/projects/infra/versions 400
+{"code":"err.version.start_after_release","error":"неверный запрос: начало 2026-12-20 позже релиза 2026-12-10"}
+
+## version unknown project [en]
+-- POST /api/projects/ghost/versions 400
+{"code":"err.project.unknown","error":"invalid request: project \"ghost\" does not exist; existing: dev, infra, mcpp (list_projects; create one in \"Projects and workflows\" or via POST /api/projects)"}
+
+## version unknown project [ru]
+-- POST /api/projects/ghost/versions 400
+{"code":"err.project.unknown","error":"неверный запрос: проекта \"ghost\" нет; есть: dev, infra, mcpp (list_projects; создайте в «Проекты и процессы» или через POST /api/projects)"}
+
+## version archived project [en]
+-- POST /api/projects/old/versions 400
+{"code":"err.project.archived","error":"invalid request: project \"old\" is archived: its issues are read-only (commenting is allowed), no new ones are created in it or moved into it — unarchive it first"}
+
+## version archived project [ru]
+-- POST /api/projects/old/versions 400
+{"code":"err.project.archived","error":"неверный запрос: проект \"old\" в архиве: его задачи только для чтения (комментировать можно), новые в нём не создаются и в него не переносятся — сначала верните его из архива"}
+
+## version create 1 [en]
+-- POST /api/projects/infra/versions 201
+{"id":1,"project":"infra","name":"1.0","description":"первый","start_date":"2026-12-01","release_date":"2026-12-10","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version create 2 [en]
+-- POST /api/projects/infra/versions 201
+{"id":2,"project":"infra","name":"2.0","description":"","release_date":"2026-12-20","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version create 3 [en]
+-- POST /api/projects/infra/versions 201
+{"id":3,"project":"infra","name":"3.0","description":"","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version exists [en]
+-- POST /api/projects/infra/versions 409
+{"code":"err.conflict.version_exists","error":"conflict: version \"1.0\" already exists in project \"infra\""}
+
+## version exists [ru]
+-- POST /api/projects/infra/versions 409
+{"code":"err.conflict.version_exists","error":"конфликт: версия \"1.0\" уже есть в проекте \"infra\""}
+
+## mcp mcp version create [en]
+-- mcp create_version err=false
+{
+  "id": 4,
+  "project": "infra",
+  "name": "4.0",
+  "description": "",
+  "release_date": "2026-12-31",
+  "status": "unreleased",
+  "tasks": 0,
+  "done": 0,
+  "open": 0,
+  "points": 0,
+  "done_points": 0,
+  "unestimated": 0
+}
+## mcp mcp version exists [en]
+-- mcp create_version err=true
+conflict: version "4.0" already exists in project "infra"
+## mcp mcp version exists [ru]
+-- mcp create_version err=true
+конфликт: версия "4.0" уже есть в проекте "infra"
+## version rename [en]
+-- PATCH /api/versions/3 200
+{"id":3,"project":"infra","name":"3.1","description":"","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version rename dup [en]
+-- PATCH /api/versions/3 409
+{"code":"err.conflict.version_exists","error":"conflict: version \"1.0\" already exists in project \"infra\""}
+
+## version rename dup [ru]
+-- PATCH /api/versions/3 409
+{"code":"err.conflict.version_exists","error":"конфликт: версия \"1.0\" уже есть в проекте \"infra\""}
+
+## version rename digits [en]
+-- PATCH /api/versions/3 400
+{"code":"err.version.name_digits","error":"invalid request: version name \"7\" is digits only: add a letter or a dot (v3, 3.0)"}
+
+## version rename digits [ru]
+-- PATCH /api/versions/3 400
+{"code":"err.version.name_digits","error":"неверный запрос: имя версии \"7\" состоит из одних цифр: добавьте букву или точку (v3, 3.0)"}
+
+## version describe [en]
+-- PATCH /api/versions/3 200
+{"id":3,"project":"infra","name":"3.1","description":"третий","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version describe long [en]
+-- PATCH /api/versions/3 400
+{"code":"err.version.description_long","error":"invalid request: version description is longer than 2000 bytes"}
+
+## version describe long [ru]
+-- PATCH /api/versions/3 400
+{"code":"err.version.description_long","error":"неверный запрос: описание версии длиннее 2000 байт"}
+
+## version dates [en]
+-- PATCH /api/versions/3 200
+{"id":3,"project":"infra","name":"3.1","description":"третий","start_date":"2026-12-02","release_date":"2026-12-25","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version bad date upd [en]
+-- PATCH /api/versions/3 400
+{"code":"err.sprint.date","error":"invalid request: date \"2026-13-45\": expected YYYY-MM-DD"}
+
+## version bad date upd [ru]
+-- PATCH /api/versions/3 400
+{"code":"err.sprint.date","error":"неверный запрос: дата \"2026-13-45\": ожидается YYYY-MM-DD"}
+
+## version start after release upd [en]
+-- PATCH /api/versions/3 400
+{"code":"err.version.start_after_release","error":"invalid request: start 2027-01-01 is later than release 2026-12-25"}
+
+## version start after release upd [ru]
+-- PATCH /api/versions/3 400
+{"code":"err.version.start_after_release","error":"неверный запрос: начало 2027-01-01 позже релиза 2026-12-25"}
+
+## version nothing [en]
+-- PATCH /api/versions/3 200
+{"id":3,"project":"infra","name":"3.1","description":"третий","start_date":"2026-12-02","release_date":"2026-12-25","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version nothing [ru]
+-- PATCH /api/versions/3 200
+{"id":3,"project":"infra","name":"3.1","description":"третий","start_date":"2026-12-02","release_date":"2026-12-25","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version clear dates [en]
+-- PATCH /api/versions/3 200
+{"id":3,"project":"infra","name":"3.1","description":"третий","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version unknown [en]
+-- PATCH /api/versions/999 404
+{"code":"err.nf.version_id","error":"not found: version #999"}
+
+## version unknown [ru]
+-- PATCH /api/versions/999 404
+{"code":"err.nf.version_id","error":"не найдено: версия #999"}
+
+## mcp mcp version update [en]
+-- mcp update_version err=false
+{
+  "id": 3,
+  "project": "infra",
+  "name": "3.1",
+  "description": "третий",
+  "release_date": "2026-12-29",
+  "status": "unreleased",
+  "tasks": 0,
+  "done": 0,
+  "open": 0,
+  "points": 0,
+  "done_points": 0,
+  "unestimated": 0
+}
+## mcp mcp version update dup [en]
+-- mcp update_version err=true
+conflict: version "2.0" already exists in project "infra"
+## mcp mcp version update dup [ru]
+-- mcp update_version err=true
+конфликт: версия "2.0" уже есть в проекте "infra"
+## release no choice [en]
+-- POST /api/versions/1/release 409
+{"code":"err.version.unfinished_choose","confirm_required":true,"count":2,"error":"version \"1.0\" has 2 unfinished issues — choose where they go: move_to=next — to \"2.0\", move_to=none — clear the version, or the name/number of another version of the project","tasks":[{"id":1,"key":"IFR-1","type":"task","title":"Раз","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2,"estimate":2},{"id":2,"key":"IFR-2","type":"task","title":"Два","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2,"estimate":3}]}
+
+## release no choice [ru]
+-- POST /api/versions/1/release 409
+{"code":"err.version.unfinished_choose","confirm_required":true,"count":2,"error":"в версии «1.0» незавершённых задач: 2 — выберите, куда их перенести: move_to=next — в «2.0», move_to=none — снять версию, либо имя/номер другой версии проекта","tasks":[{"id":1,"key":"IFR-1","type":"task","title":"Раз","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2,"estimate":2},{"id":2,"key":"IFR-2","type":"task","title":"Два","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2,"estimate":3}]}
+
+## release bad move_to [en]
+-- POST /api/versions/1/release 400
+{"code":"err.version.not_found_list","error":"invalid request: version \"9.9\" does not exist in project \"infra\"; unreleased: 1.0, 2.0, 3.1, 4.0 (list_versions / GET /api/projects/infra/versions)"}
+
+## release bad move_to [ru]
+-- POST /api/versions/1/release 400
+{"code":"err.version.not_found_list","error":"неверный запрос: версии \"9.9\" нет в проекте \"infra\"; невыпущенные: 1.0, 2.0, 3.1, 4.0 (list_versions / GET /api/projects/infra/versions)"}
+
+## release stay [en]
+-- POST /api/versions/1/release 400
+{"code":"err.version.unfinished_stay","error":"invalid request: unfinished issues cannot stay in the version being released"}
+
+## release stay [ru]
+-- POST /api/versions/1/release 400
+{"code":"err.version.unfinished_stay","error":"неверный запрос: незавершённые задачи нельзя оставить в выпускаемой версии"}
+
+## release unknown [en]
+-- POST /api/versions/999/release 404
+{"code":"err.nf.version_id","error":"not found: version #999"}
+
+## release unknown [ru]
+-- POST /api/versions/999/release 404
+{"code":"err.nf.version_id","error":"не найдено: версия #999"}
+
+## release bad date [en]
+-- POST /api/versions/1/release 400
+{"code":"err.task.date","error":"invalid request: due date \"завтра\": expected YYYY-MM-DD"}
+
+## release bad date [ru]
+-- POST /api/versions/1/release 400
+{"code":"err.task.date","error":"неверный запрос: срок \"завтра\": ожидается YYYY-MM-DD"}
+
+## release next [en]
+-- POST /api/versions/1/release 200
+{"version":{"id":1,"project":"infra","name":"1.0","description":"первый","start_date":"2026-12-01","release_date":"2026-12-05","status":"released","released_at":"2026-12-01T10:00:00.000Z","tasks":1,"done":1,"open":0,"points":0,"done_points":0,"unestimated":1},"moved":[{"id":1,"key":"IFR-1","type":"task","title":"Раз","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2,"estimate":2},{"id":2,"key":"IFR-2","type":"task","title":"Два","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2,"estimate":3}],"moved_to":"2.0"}
+
+## release again [en]
+-- POST /api/versions/1/release 400
+{"code":"err.version.already_released","error":"invalid request: version \"1.0\" was already released 2026-12-01T10:00:00.000Z"}
+
+## release again [ru]
+-- POST /api/versions/1/release 400
+{"code":"err.version.already_released","error":"неверный запрос: версия «1.0» уже выпущена 2026-12-01T10:00:00.000Z"}
+
+## release to released [en]
+-- POST /api/versions/2/release 400
+{"code":"err.version.target_released","error":"invalid request: version \"1.0\" is already released — unfinished issues move to an unreleased one"}
+
+## release to released [ru]
+-- POST /api/versions/2/release 400
+{"code":"err.version.target_released","error":"неверный запрос: версия «1.0» уже выпущена — незавершённые задачи переносятся в невыпущенную"}
+
+## unrelease not released [en]
+-- POST /api/versions/2/unrelease 400
+{"code":"err.version.not_released","error":"invalid request: version \"2.0\" is not released"}
+
+## unrelease not released [ru]
+-- POST /api/versions/2/unrelease 400
+{"code":"err.version.not_released","error":"неверный запрос: версия «2.0» не выпущена"}
+
+## unrelease ok [en]
+-- POST /api/versions/1/unrelease 200
+{"id":1,"project":"infra","name":"1.0","description":"первый","start_date":"2026-12-01","release_date":"2026-12-05","status":"unreleased","tasks":1,"done":1,"open":0,"points":0,"done_points":0,"unestimated":1}
+
+## unrelease unknown [en]
+-- POST /api/versions/999/unrelease 404
+{"code":"err.nf.version_id","error":"not found: version #999"}
+
+## unrelease unknown [ru]
+-- POST /api/versions/999/unrelease 404
+{"code":"err.nf.version_id","error":"не найдено: версия #999"}
+
+## mcp mcp release no choice [en]
+-- mcp release_version err=true
+version "2.0" has 2 unfinished issues — choose where they go: move_to=next — to "3.1", move_to=none — clear the version, or the name/number of another version of the project
+## mcp mcp release no choice [ru]
+-- mcp release_version err=true
+в версии «2.0» незавершённых задач: 2 — выберите, куда их перенести: move_to=next — в «3.1», move_to=none — снять версию, либо имя/номер другой версии проекта
+## mcp mcp release by name [en]
+-- mcp release_version err=false
+{
+  "version": {
+    "id": 2,
+    "project": "infra",
+    "name": "2.0",
+    "description": "",
+    "release_date": "2026-12-06",
+    "status": "released",
+    "released_at": "2026-12-01T10:00:00.000Z",
+    "tasks": 0,
+    "done": 0,
+    "open": 0,
+    "points": 0,
+    "done_points": 0,
+    "unestimated": 0
+  },
+  "moved": [
+    {
+      "id": 1,
+      "key": "IFR-1",
+      "type": "task",
+      "title": "Раз",
+      "status": "todo",
+      "status_label": "Backlog",
+      "category": "backlog",
+      "status_color": "#868e96",
+      "priority": 2,
+      "estimate": 2
+    },
+    {
+      "id": 2,
+      "key": "IFR-2",
+      "type": "task",
+      "title": "Два",
+      "status": "todo",
+      "status_label": "Backlog",
+      "category": "backlog",
+      "status_color": "#868e96",
+      "priority": 2,
+      "estimate": 3
+    }
+  ],
+  "moved_to": "3.1"
+}
+## mcp mcp release again [en]
+-- mcp release_version err=true
+invalid request: version "2.0" was already released 2026-12-01T10:00:00.000Z
+## mcp mcp release again [ru]
+-- mcp release_version err=true
+неверный запрос: версия «2.0» уже выпущена 2026-12-01T10:00:00.000Z
+## mcp mcp unrelease [en]
+-- mcp unrelease_version err=false
+{
+  "id": 2,
+  "project": "infra",
+  "name": "2.0",
+  "description": "",
+  "release_date": "2026-12-06",
+  "status": "unreleased",
+  "tasks": 0,
+  "done": 0,
+  "open": 0,
+  "points": 0,
+  "done_points": 0,
+  "unestimated": 0
+}
+## mcp mcp unrelease again [en]
+-- mcp unrelease_version err=true
+invalid request: version "2.0" is not released
+## mcp mcp unrelease again [ru]
+-- mcp unrelease_version err=true
+неверный запрос: версия «2.0» не выпущена
+## mcp mcp release unknown version [en]
+-- mcp release_version err=true
+invalid request: version "9.9" does not exist in project "infra"; unreleased: 1.0, 2.0, 3.1, 4.0 (list_versions / GET /api/projects/infra/versions)
+## mcp mcp release unknown version [ru]
+-- mcp release_version err=true
+неверный запрос: версии "9.9" нет в проекте "infra"; невыпущенные: 1.0, 2.0, 3.1, 4.0 (list_versions / GET /api/projects/infra/versions)
+## version create 5 [en]
+-- POST /api/projects/dev/versions 201
+{"id":5,"project":"dev","name":"solo","description":"","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## release next none left [en]
+-- POST /api/versions/5/release 400
+{"code":"err.version.no_other","error":"invalid request: project \"dev\" has no other unreleased version: create one or choose move_to=none"}
+
+## release next none left [ru]
+-- POST /api/versions/5/release 400
+{"code":"err.version.no_other","error":"неверный запрос: в проекте \"dev\" нет другой невыпущенной версии: создайте её или выберите move_to=none"}
+
+## version delete need confirm [en]
+-- DELETE /api/versions/1?author=claude-dev 409
+{"code":"err.version.delete_confirm","confirm_required":true,"count":1,"error":"version \"1.0\" is set on 1 issues — it will be cleared from them; repeat with confirm=1","tasks":[{"id":3,"key":"IFR-3","type":"task","title":"Три","status":"done","status_label":"Done","category":"done","status_color":"#2b8a3e","priority":2}]}
+
+## version delete need confirm [ru]
+-- DELETE /api/versions/1?author=claude-dev 409
+{"code":"err.version.delete_confirm","confirm_required":true,"count":1,"error":"версия «1.0» стоит у задач: 1 — она будет снята с них; повторите с confirm=1","tasks":[{"id":3,"key":"IFR-3","type":"task","title":"Три","status":"done","status_label":"Done","category":"done","status_color":"#2b8a3e","priority":2}]}
+
+## version delete wrong confirm [en]
+-- DELETE /api/versions/1?confirm=5&author=claude-dev 409
+{"code":"err.version.delete_confirm","confirm_required":true,"count":1,"error":"version \"1.0\" is set on 1 issues — it will be cleared from them; repeat with confirm=1","tasks":[{"id":3,"key":"IFR-3","type":"task","title":"Три","status":"done","status_label":"Done","category":"done","status_color":"#2b8a3e","priority":2}]}
+
+## version delete wrong confirm [ru]
+-- DELETE /api/versions/1?confirm=5&author=claude-dev 409
+{"code":"err.version.delete_confirm","confirm_required":true,"count":1,"error":"версия «1.0» стоит у задач: 1 — она будет снята с них; повторите с confirm=1","tasks":[{"id":3,"key":"IFR-3","type":"task","title":"Три","status":"done","status_label":"Done","category":"done","status_color":"#2b8a3e","priority":2}]}
+
+## version delete ok [en]
+-- DELETE /api/versions/1?confirm=1&author=claude-dev 200
+{"deleted":1}
+
+## version create 6 [en]
+-- POST /api/projects/infra/versions 201
+{"id":6,"project":"infra","name":"6.0","description":"","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## version delete empty [en]
+-- DELETE /api/versions/6?author=claude-dev 200
+{"deleted":6}
+
+## version delete unknown [en]
+-- DELETE /api/versions/999?author=claude-dev 404
+{"code":"err.nf.version_id","error":"not found: version #999"}
+
+## version delete unknown [ru]
+-- DELETE /api/versions/999?author=claude-dev 404
+{"code":"err.nf.version_id","error":"не найдено: версия #999"}
+
+## filter need name [en]
+-- POST /api/filters 400
+{"code":"err.filter.need_name_jql","error":"invalid request: name and jql are required"}
+
+## filter need name [ru]
+-- POST /api/filters 400
+{"code":"err.filter.need_name_jql","error":"неверный запрос: нужны name и jql"}
+
+## filter empty name [en]
+-- POST /api/filters 400
+{"code":"err.filter.empty_name","error":"invalid request: empty filter name"}
+
+## filter empty name [ru]
+-- POST /api/filters 400
+{"code":"err.filter.empty_name","error":"неверный запрос: пустое имя фильтра"}
+
+## filter long name [en]
+-- POST /api/filters 400
+{"code":"err.filter.name_long","error":"invalid request: filter name is 81 characters: at most 80 allowed"}
+
+## filter long name [ru]
+-- POST /api/filters 400
+{"code":"err.filter.name_long","error":"неверный запрос: имя фильтра — 81 символов, допустимо не больше 80"}
+
+## filter digits name [en]
+-- POST /api/filters 400
+{"code":"err.filter.name_digits","error":"invalid request: filter name \"#5\" is digits only: add a word"}
+
+## filter digits name [ru]
+-- POST /api/filters 400
+{"code":"err.filter.name_digits","error":"неверный запрос: имя фильтра \"#5\" состоит из одних цифр: добавьте слово"}
+
+## filter empty jql [en]
+-- POST /api/filters 400
+{"code":"err.filter.empty_query","error":"invalid request: empty query"}
+
+## filter empty jql [ru]
+-- POST /api/filters 400
+{"code":"err.filter.empty_query","error":"неверный запрос: пустой запрос"}
+
+## filter bad jql [en]
+-- POST /api/filters 400
+{"code":"err.jql.pos","error":"invalid request: query, position 11: expected a value, not «=»"}
+
+## filter bad jql [ru]
+-- POST /api/filters 400
+{"code":"err.jql.pos","error":"неверный запрос: запрос, позиция 11: ожидалось значение, а не «=»"}
+
+## filter create [en]
+-- POST /api/filters 201
+{"id":1,"name":"Мои открытые","jql":"project = infra AND status != done","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## filter create 2 [en]
+-- POST /api/filters 201
+{"id":2,"name":"Dev","jql":"project = dev","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## filter exists [en]
+-- POST /api/filters 409
+{"code":"err.filter.exists","error":"conflict: filter \"Мои открытые\" already exists (#1)"}
+
+## filter exists [ru]
+-- POST /api/filters 409
+{"code":"err.filter.exists","error":"конфликт: фильтр «Мои открытые» уже существует (#1)"}
+
+## filter rename [en]
+-- PATCH /api/filters/2 200
+{"id":2,"name":"Dev work","jql":"project = dev","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## filter rename dup [en]
+-- PATCH /api/filters/2 409
+{"code":"err.filter.exists","error":"conflict: filter \"Мои открытые\" already exists (#1)"}
+
+## filter rename dup [ru]
+-- PATCH /api/filters/2 409
+{"code":"err.filter.exists","error":"конфликт: фильтр «Мои открытые» уже существует (#1)"}
+
+## filter rename empty [en]
+-- PATCH /api/filters/2 400
+{"code":"err.filter.empty_name","error":"invalid request: empty filter name"}
+
+## filter rename empty [ru]
+-- PATCH /api/filters/2 400
+{"code":"err.filter.empty_name","error":"неверный запрос: пустое имя фильтра"}
+
+## filter change jql [en]
+-- PATCH /api/filters/2 200
+{"id":2,"name":"Dev work","jql":"project = dev AND type = task","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## filter bad jql upd [en]
+-- PATCH /api/filters/2 400
+{"code":"err.jql.pos","error":"invalid request: query, position 4: expected a field (project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod), not end of query"}
+
+## filter bad jql upd [ru]
+-- PATCH /api/filters/2 400
+{"code":"err.jql.pos","error":"неверный запрос: запрос, позиция 4: ожидалось поле (project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod), а не конец запроса"}
+
+## filter nothing [en]
+-- PATCH /api/filters/2 200
+{"id":2,"name":"Dev work","jql":"project = dev AND type = task","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## filter nothing [ru]
+-- PATCH /api/filters/2 200
+{"id":2,"name":"Dev work","jql":"project = dev AND type = task","author":"claude-dev","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## filter unknown [en]
+-- PATCH /api/filters/999 404
+{"code":"err.nf.filter_existing","error":"not found: filter \"999\"; existing: Dev work, Мои открытые"}
+
+## filter unknown [ru]
+-- PATCH /api/filters/999 404
+{"code":"err.nf.filter_existing","error":"не найдено: фильтр \"999\"; есть: Dev work, Мои открытые"}
+
+## mcp mcp filter save new [en]
+-- mcp save_filter err=false
+{
+  "id": 3,
+  "name": "Mcp фильтр",
+  "jql": "project = infra",
+  "author": "claude-dev",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "updated_at": "2026-12-01T10:00:00.000Z"
+}
+## mcp mcp filter save replace [en]
+-- mcp save_filter err=false
+{
+  "id": 3,
+  "name": "Mcp фильтр",
+  "jql": "project = dev",
+  "author": "claude-dev",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "updated_at": "2026-12-01T10:00:00.000Z"
+}
+## mcp mcp filter save bad [en]
+-- mcp save_filter err=true
+invalid request: query, position 11: expected a value, not «=»
+## mcp mcp filter save bad [ru]
+-- mcp save_filter err=true
+неверный запрос: запрос, позиция 11: ожидалось значение, а не «=»
+## mcp mcp filter delete [en]
+-- mcp delete_filter err=false
+{
+  "deleted": 3,
+  "name": "Mcp фильтр"
+}
+## mcp mcp filter delete unknown [en]
+-- mcp delete_filter err=true
+not found: filter "Нет такого"; existing: Dev work, Мои открытые
+## mcp mcp filter delete unknown [ru]
+-- mcp delete_filter err=true
+не найдено: фильтр "Нет такого"; есть: Dev work, Мои открытые
+## filter delete [en]
+-- DELETE /api/filters/1?author=claude-dev 200
+{"deleted":1}
+
+## filter delete unknown [en]
+-- DELETE /api/filters/999?author=claude-dev 404
+{"code":"err.nf.filter_existing","error":"not found: filter \"999\"; existing: Dev work"}
+
+## filter delete unknown [ru]
+-- DELETE /api/filters/999?author=claude-dev 404
+{"code":"err.nf.filter_existing","error":"не найдено: фильтр \"999\"; есть: Dev work"}
+
+## label bad key [en]
+-- POST /api/labels 201
+{"key":"!!!","name":"!!!","color":"","usage":0}
+
+## label bad key [ru]
+-- POST /api/labels 409
+{"code":"err.conflict.label_exists","error":"конфликт: метка \"!!!\" уже существует"}
+
+## label long key [en]
+-- POST /api/labels 400
+{"code":"err.label.key_long","error":"invalid request: label key is longer than 60 characters"}
+
+## label long key [ru]
+-- POST /api/labels 400
+{"code":"err.label.key_long","error":"неверный запрос: ключ метки длиннее 60 символов"}
+
+## label long name [en]
+-- POST /api/labels 400
+{"code":"err.wf.name_long","error":"invalid request: label name: 61 characters, at most 60 allowed"}
+
+## label long name [ru]
+-- POST /api/labels 400
+{"code":"err.wf.name_long","error":"неверный запрос: имя метки: 61 символов, допустимо не больше 60"}
+
+## label bad color [en]
+-- POST /api/labels 400
+{"code":"err.project.color","error":"invalid request: color \"red\": expected #rrggbb"}
+
+## label bad color [ru]
+-- POST /api/labels 400
+{"code":"err.project.color","error":"неверный запрос: цвет \"red\": ожидается #rrggbb"}
+
+## label create ui [en]
+-- POST /api/labels 201
+{"key":"ui","name":"Интерфейс","color":"#3b5bdb","description":"всё про экраны","usage":0}
+
+## label exists [en]
+-- POST /api/labels 409
+{"code":"err.conflict.label_exists","error":"conflict: label \"ui\" already exists"}
+
+## label exists [ru]
+-- POST /api/labels 409
+{"code":"err.conflict.label_exists","error":"конфликт: метка \"ui\" уже существует"}
+
+## label name taken [en]
+-- POST /api/labels 409
+{"code":"err.conflict.label_name_exists","error":"conflict: a label named \"интерфейс\" already exists (case-insensitive)"}
+
+## label name taken [ru]
+-- POST /api/labels 409
+{"code":"err.conflict.label_name_exists","error":"конфликт: метка с именем «интерфейс» уже существует (без учёта регистра)"}
+
+## mcp mcp label create [en]
+-- mcp create_label err=false
+{
+  "key": "mcp-l",
+  "name": "Mcp метка",
+  "color": "",
+  "usage": 0
+}
+## mcp mcp label exists [en]
+-- mcp create_label err=true
+conflict: label "ui" already exists
+## mcp mcp label exists [ru]
+-- mcp create_label err=true
+конфликт: метка "ui" уже существует
+## label update [en]
+-- PATCH /api/labels/ui 200
+{"key":"ui","name":"UI","color":"#d9443a","description":"экраны","usage":0}
+
+## label update nothing [en]
+-- PATCH /api/labels/ui 200
+{"key":"ui","name":"UI","color":"#d9443a","description":"экраны","usage":0}
+
+## label update nothing [ru]
+-- PATCH /api/labels/ui 200
+{"key":"ui","name":"UI","color":"#d9443a","description":"экраны","usage":0}
+
+## label update name taken [en]
+-- PATCH /api/labels/ui 409
+{"code":"err.conflict.label_name_exists","error":"conflict: a label named \"ux\" already exists (case-insensitive)"}
+
+## label update name taken [ru]
+-- PATCH /api/labels/ui 409
+{"code":"err.conflict.label_name_exists","error":"конфликт: метка с именем «ux» уже существует (без учёта регистра)"}
+
+## label update bad color [en]
+-- PATCH /api/labels/ui 400
+{"code":"err.project.color","error":"invalid request: color \"x\": expected #rrggbb"}
+
+## label update bad color [ru]
+-- PATCH /api/labels/ui 400
+{"code":"err.project.color","error":"неверный запрос: цвет \"x\": ожидается #rrggbb"}
+
+## label update long description [en]
+-- PATCH /api/labels/ui 400
+{"code":"err.label.description_long","error":"invalid request: label description is longer than 500 characters"}
+
+## label update long description [ru]
+-- PATCH /api/labels/ui 400
+{"code":"err.label.description_long","error":"неверный запрос: описание метки длиннее 500 символов"}
+
+## label update unknown [en]
+-- PATCH /api/labels/none 404
+{"code":"err.nf.label","error":"not found: label \"none\""}
+
+## label update unknown [ru]
+-- PATCH /api/labels/none 404
+{"code":"err.nf.label","error":"не найдено: метка \"none\""}
+
+## mcp mcp label update [en]
+-- mcp update_label err=false
+{
+  "key": "mcp-l",
+  "name": "Mcp метка",
+  "color": "#2b8a3e",
+  "usage": 0
+}
+## mcp mcp label update unknown [en]
+-- mcp update_label err=true
+not found: label "none"
+## mcp mcp label update unknown [ru]
+-- mcp update_label err=true
+не найдено: метка "none"
+## label merge self [en]
+-- POST /api/labels/ux/merge 400
+{"code":"err.label.merge_self","error":"invalid request: a label cannot be merged into itself"}
+
+## label merge self [ru]
+-- POST /api/labels/ux/merge 400
+{"code":"err.label.merge_self","error":"неверный запрос: метку нельзя слить саму в себя"}
+
+## label merge unknown from [en]
+-- POST /api/labels/none/merge 404
+{"code":"err.nf.label","error":"not found: label \"none\""}
+
+## label merge unknown from [ru]
+-- POST /api/labels/none/merge 404
+{"code":"err.nf.label","error":"не найдено: метка \"none\""}
+
+## label merge unknown into [en]
+-- POST /api/labels/ux/merge 404
+{"code":"err.nf.label","error":"not found: label \"none\""}
+
+## label merge unknown into [ru]
+-- POST /api/labels/ux/merge 404
+{"code":"err.nf.label","error":"не найдено: метка \"none\""}
+
+## label merge [en]
+-- POST /api/labels/ux/merge 200
+{"key":"ui","name":"UI","color":"#d9443a","description":"экраны","usage":3,"skipped_archived":1}
+
+## label merge with archived [en]
+-- POST /api/labels/api/merge 200
+{"key":"ui","name":"UI","color":"#d9443a","description":"экраны","usage":3,"skipped_archived":1}
+
+## label delete archived only [en]
+-- DELETE /api/labels/ux?author=claude-dev 400
+{"code":"err.label.archived_only","error":"invalid request: label \"ux\" is only on issues of archived projects (1) — they are read-only; unarchive the project to remove it"}
+
+## label delete archived only [ru]
+-- DELETE /api/labels/ux?author=claude-dev 400
+{"code":"err.label.archived_only","error":"неверный запрос: метка «ux» есть только у задач архивных проектов (1) — они только для чтения; чтобы убрать её, верните проект из архива"}
+
+## label delete need confirm [en]
+-- DELETE /api/labels/ui?author=claude-dev 409
+{"code":"err.label.delete_confirm","confirm_required":true,"count":3,"error":"label \"UI\" is set on 3 issues — it will be removed from them; repeat with confirm=3"}
+
+## label delete need confirm [ru]
+-- DELETE /api/labels/ui?author=claude-dev 409
+{"code":"err.label.delete_confirm","confirm_required":true,"count":3,"error":"метка «UI» стоит у задач: 3 — она будет снята с них; повторите с confirm=3"}
+
+## label delete wrong confirm [en]
+-- DELETE /api/labels/ui?confirm=1&author=claude-dev 409
+{"code":"err.label.delete_confirm","confirm_required":true,"count":3,"error":"label \"UI\" is set on 3 issues — it will be removed from them; repeat with confirm=3"}
+
+## label delete wrong confirm [ru]
+-- DELETE /api/labels/ui?confirm=1&author=claude-dev 409
+{"code":"err.label.delete_confirm","confirm_required":true,"count":3,"error":"метка «UI» стоит у задач: 3 — она будет снята с них; повторите с confirm=3"}
+
+## label delete empty [en]
+-- DELETE /api/labels/mcp-l?author=claude-dev 200
+{"deleted":"mcp-l","skipped_archived":0}
+
+## label delete unknown [en]
+-- DELETE /api/labels/none?author=claude-dev 404
+{"code":"err.nf.label","error":"not found: label \"none\""}
+
+## label delete unknown [ru]
+-- DELETE /api/labels/none?author=claude-dev 404
+{"code":"err.nf.label","error":"не найдено: метка \"none\""}
+
+## label delete confirmed [en]
+-- DELETE /api/labels/ui?confirm=3&author=claude-dev 200
+{"deleted":"ui","skipped_archived":0}
+
+## board hide [en]
+-- PUT /api/projects/infra/board 200
+{"show_backlog":false}
+
+## board show [en]
+-- PUT /api/projects/infra/board 200
+{"show_backlog":true}
+
+## board unknown project [en]
+-- PUT /api/projects/ghost/board 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## board unknown project [ru]
+-- PUT /api/projects/ghost/board 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## board get [en]
+-- GET /api/projects/infra/board 200
+{"show_backlog":true}
+
+## board get [ru]
+-- GET /api/projects/infra/board 200
+{"show_backlog":true}
+
+## mcp mcp board [en]
+-- mcp set_board_settings err=false
+{
+  "show_backlog": false
+}
+## mcp mcp board no flag [en]
+-- mcp set_board_settings err=true
+validating "arguments": validating root: required: missing properties: ["show_backlog"]
+## mcp mcp board no flag [ru]
+-- mcp set_board_settings err=true
+validating "arguments": validating root: required: missing properties: ["show_backlog"]
+## mcp mcp board unknown [en]
+-- mcp get_board_settings err=true
+validating "arguments": validating root: unexpected additional properties ["author"]
+## mcp mcp board unknown [ru]
+-- mcp get_board_settings err=true
+validating "arguments": validating root: unexpected additional properties ["author"]
+## checklists set [en]
+-- PUT /api/projects/infra/checklists 200
+{"cf_dod":{"name":"Done","enabled":true,"mode":"block"},"cf_dor":{"name":"Ready","enabled":true,"mode":"warn"}}
+
+## checklists bad mode [en]
+-- PUT /api/projects/infra/checklists 400
+{"code":"err.checklist.mode","error":"invalid request: cf_dor: mode \"strict\" — expected none, warn or block"}
+
+## checklists bad mode [ru]
+-- PUT /api/projects/infra/checklists 400
+{"code":"err.checklist.mode","error":"неверный запрос: cf_dor: режим \"strict\" — ожидалось none, warn или block"}
+
+## checklists unknown field [en]
+-- PUT /api/projects/infra/checklists 400
+{"code":"err.checklist.unknown_field","error":"invalid request: unknown checklist field \"cf_nope\" (have cf_dod, cf_dor)"}
+
+## checklists unknown field [ru]
+-- PUT /api/projects/infra/checklists 400
+{"code":"err.checklist.unknown_field","error":"неверный запрос: неизвестный список \"cf_nope\" (есть: cf_dod, cf_dor)"}
+
+## checklists unknown project [en]
+-- PUT /api/projects/ghost/checklists 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## checklists unknown project [ru]
+-- PUT /api/projects/ghost/checklists 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## checklists archived [en]
+-- PUT /api/projects/old/checklists 400
+{"code":"err.project.archived","error":"invalid request: project \"old\" is archived: its issues are read-only (commenting is allowed), no new ones are created in it or moved into it — unarchive it first"}
+
+## checklists archived [ru]
+-- PUT /api/projects/old/checklists 400
+{"code":"err.project.archived","error":"неверный запрос: проект \"old\" в архиве: его задачи только для чтения (комментировать можно), новые в нём не создаются и в него не переносятся — сначала верните его из архива"}
+
+## checklists get [en]
+-- GET /api/projects/infra/checklists 200
+{"cf_dod":{"name":"Done","enabled":true,"mode":"block"},"cf_dor":{"name":"Ready","enabled":true,"mode":"warn"}}
+
+## checklists get [ru]
+-- GET /api/projects/infra/checklists 200
+{"cf_dod":{"name":"Done","enabled":true,"mode":"block"},"cf_dor":{"name":"Ready","enabled":true,"mode":"warn"}}
+
+## mcp mcp checklists [en]
+-- mcp set_project_checklists err=false
+{
+  "cf_dod": {
+    "name": "Done",
+    "enabled": false,
+    "mode": "none"
+  },
+  "cf_dor": {
+    "name": "Ready",
+    "enabled": true,
+    "mode": "none"
+  }
+}
+## mcp mcp checklists bad mode [en]
+-- mcp set_project_checklists err=true
+invalid request: cf_dod: mode "x" — expected none, warn or block
+## mcp mcp checklists bad mode [ru]
+-- mcp set_project_checklists err=true
+неверный запрос: cf_dod: режим "x" — ожидалось none, warn или block
+## wf dry rename [en]
+-- PUT /api/workflows/2 200
+{"changes":["name «Flow» → «Flow v2»","status doing renamed: «In Progress» → «Doing» (issues stay)","status doing: WIP — → 3"],"moves":null,"moved":0,"applied":false,"skipped_archived":0}
+
+## wf dry rename [ru]
+-- PUT /api/workflows/2 200
+{"changes":["имя «Flow» → «Flow v2»","статус doing переименован: «In Progress» → «Doing» (карточки на месте)","статус doing: WIP — → 3"],"moves":null,"moved":0,"applied":false,"skipped_archived":0}
+
+## wf dry remove needs mapping [en]
+-- PUT /api/workflows/2 200
+{"changes":["status review «Review» removed","transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped"],"moves":[{"from":"review","from_label":"Review","to":"doing","to_label":"In Progress","count":2,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"}],"moved":0,"applied":false,"skipped_archived":0}
+
+## wf dry remove needs mapping [ru]
+-- PUT /api/workflows/2 200
+{"changes":["удалён статус review «Review»","переходы: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped"],"moves":[{"from":"review","from_label":"Review","to":"doing","to_label":"In Progress","count":2,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"}],"moved":0,"applied":false,"skipped_archived":0}
+
+## wf apply remove needs mapping [en]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.delete_mapping_suggest","error":"invalid request: status \"Review\" is being deleted, but it holds 2 issues — specify in mapping where they go (suggested: doing)","plan":{"changes":["status review «Review» removed","transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped"],"moves":[{"from":"review","from_label":"Review","to":"doing","to_label":"In Progress","count":2,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"}],"moved":0,"applied":false,"skipped_archived":0}}
+
+## wf apply remove needs mapping [ru]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.delete_mapping_suggest","error":"неверный запрос: статус «Review» удаляется, но задач в нём: 2 — укажите в mapping, куда их перенести (предлагается: doing)","plan":{"changes":["удалён статус review «Review»","переходы: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped"],"moves":[{"from":"review","from_label":"Review","to":"doing","to_label":"In Progress","count":2,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"}],"moved":0,"applied":false,"skipped_archived":0}}
+
+## wf dry remove unknown target [en]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.status_unknown","error":"invalid request: status \"zzz\" is not in workflow \"Flow\"; existing: «Backlog» (todo), «In Progress» (doing), «Blocked» (blocked), «Done» (done), «Dropped» (dropped) (see get_workflow)"}
+
+## wf dry remove unknown target [ru]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.status_unknown","error":"неверный запрос: статуса \"zzz\" нет в процессе «Flow»; есть: «Backlog» (todo), «In Progress» (doing), «Blocked» (blocked), «Done» (done), «Dropped» (dropped) (см. get_workflow)"}
+
+## wf dry remove mapped [en]
+-- PUT /api/workflows/2 200
+{"changes":["status review «Review» removed","transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped"],"moves":[{"from":"review","from_label":"Review","to":"done","to_label":"Done","count":2,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}
+
+## wf dry remove mapped [ru]
+-- PUT /api/workflows/2 200
+{"changes":["удалён статус review «Review»","переходы: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped"],"moves":[{"from":"review","from_label":"Review","to":"done","to_label":"Done","count":2,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}
+
+## wf name taken [en]
+-- PUT /api/workflows/2 409
+{"code":"err.conflict.workflow_exists","error":"conflict: workflow \"Flow copy\" already exists"}
+
+## wf name taken [ru]
+-- PUT /api/workflows/2 409
+{"code":"err.conflict.workflow_exists","error":"конфликт: процесс «Flow copy» уже существует"}
+
+## wf save invalid [en]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.no_statuses","error":"invalid request: the workflow has no statuses"}
+
+## wf save invalid [ru]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.no_statuses","error":"неверный запрос: в процессе нет статусов"}
+
+## wf save unknown [en]
+-- PUT /api/workflows/999 404
+{"code":"err.nf.workflow","error":"not found: workflow #999"}
+
+## wf save unknown [ru]
+-- PUT /api/workflows/999 404
+{"code":"err.nf.workflow","error":"не найдено: процесс #999"}
+
+## wf archived holds status [en]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.holds_archived","error":"invalid request: status \"Done\" holds issues of archived projects (1) — they are read-only; unarchive the projects or keep the status"}
+
+## wf archived holds status [ru]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.holds_archived","error":"неверный запрос: в статусе «Done» задачи архивных проектов (1) — они только для чтения; верните проекты из архива или оставьте статус"}
+
+## wf archived reopen [en]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.reopen_archived","error":"invalid request: the edit would reopen issues of archived projects: OLD-2 — status «Done» becomes open. An archive is read-only: unarchive the project or keep the status in a closed category"}
+
+## wf archived reopen [ru]
+-- PUT /api/workflows/2 400
+{"code":"err.wf.reopen_archived","error":"неверный запрос: правка вновь открыла бы задачи архивных проектов: OLD-2 — статус «Done» становится открытым. Архив только для чтения: верните проекты из архива или оставьте статус в закрытой категории"}
+
+## wf snapshot fails [en]
+-- PUT /api/workflows/2 500
+{"code":"err.backup.before_migration","error":"backup before the migration failed, nothing was changed: диск полон"}
+
+## wf snapshot fails [ru]
+-- PUT /api/workflows/2 500
+{"code":"err.backup.before_migration","error":"резервная копия перед миграцией не создана, ничего не изменено: диск полон"}
+
+## wf apply recategorize [en]
+-- PUT /api/workflows/2 200
+{"changes":["status blocked: category Waiting → Done"],"moves":[{"from":"blocked","from_label":"Blocked","to":"blocked","to_label":"Blocked","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"review","label":"Review","color":"#0c8599","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"done"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"from_category":"waiting","to_category":"done"}],"moved":1,"applied":true,"backup":"ok","skipped_archived":0}
+
+## wf apply remove mapped [en]
+-- PUT /api/workflows/2 200
+{"changes":["status review «Review» removed","transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped"],"moves":[{"from":"review","from_label":"Review","to":"done","to_label":"Done","count":2,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"done"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"done"}],"moved":2,"applied":true,"backup":"ok","skipped_archived":0}
+
+## wf apply rename [en]
+-- PUT /api/workflows/2 200
+{"changes":["name «Flow» → «Flow v3»","status doing renamed: «In Progress» → «Doing» (issues stay)","status doing: WIP — → 3"],"moves":null,"moved":0,"applied":true,"skipped_archived":0}
+
+## wf apply unchanged [en]
+-- PUT /api/workflows/2 200
+{"changes":[],"moves":null,"moved":0,"applied":true,"skipped_archived":0}
+
+## mcp mcp wf dry [en]
+-- mcp save_workflow err=false
+{
+  "changes": [
+    "status todo: color #868e96 → —",
+    "status doing: color #3b5bdb → —",
+    "status done: color #2b8a3e → —",
+    "status review «Review» removed",
+    "status blocked «Blocked» removed",
+    "status dropped «Dropped» removed",
+    "transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → free"
+  ],
+  "moves": null,
+  "moved": 0,
+  "applied": false,
+  "skipped_archived": 0
+}
+## mcp mcp wf dry [ru]
+-- mcp save_workflow err=false
+{
+  "changes": [
+    "статус todo: цвет #868e96 → —",
+    "статус doing: цвет #3b5bdb → —",
+    "статус done: цвет #2b8a3e → —",
+    "удалён статус review «Review»",
+    "удалён статус blocked «Blocked»",
+    "удалён статус dropped «Dropped»",
+    "переходы: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → свободные"
+  ],
+  "moves": null,
+  "moved": 0,
+  "applied": false,
+  "skipped_archived": 0
+}
+## mcp mcp wf apply no moves [en]
+-- mcp save_workflow err=false
+{
+  "changes": [
+    "name «Flow copy» → «Flow copy 2»",
+    "status todo: color #868e96 → —",
+    "status doing: color #3b5bdb → —",
+    "status review: color #0c8599 → —",
+    "status blocked: color #b54708 → —",
+    "status done: color #2b8a3e → —",
+    "status dropped: color #adb5bd → —",
+    "transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → free"
+  ],
+  "moves": null,
+  "moved": 0,
+  "applied": true,
+  "skipped_archived": 0
+}
+## mcp mcp wf apply with moves [en]
+-- mcp save_workflow err=true
+{
+  "code": "err.mcp.workflow_apply",
+  "error": "invalid request: applying a workflow change that moves 2 issues is for the owner: look at the plan, he applies it",
+  "plan": {
+    "changes": [
+      "status todo: color #868e96 → —",
+      "status doing: category In progress → Done",
+      "status doing: color #3b5bdb → —",
+      "status doing: WIP 3 → —",
+      "status blocked: category Done → Waiting",
+      "status blocked: color #b54708 → —",
+      "status done: color #2b8a3e → —",
+      "status dropped: color #adb5bd → —",
+      "transitions: blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped → free"
+    ],
+    "moves": [
+      {
+        "from": "doing",
+        "from_label": "Doing",
+        "to": "doing",
+        "to_label": "Doing",
+        "count": 1,
+        "required": false,
+        "options": [
+          {
+            "key": "todo",
+            "label": "Backlog",
+            "color": "",
+            "category": "backlog"
+          },
+          {
+            "key": "doing",
+            "label": "Doing",
+            "color": "",
+            "category": "done"
+          },
+          {
+            "key": "blocked",
+            "label": "Blocked",
+            "color": "",
+            "category": "waiting"
+          },
+          {
+            "key": "done",
+            "label": "Done",
+            "color": "",
+            "category": "done"
+          },
+          {
+            "key": "dropped",
+            "label": "Dropped",
+            "color": "",
+            "category": "cancelled"
+          }
+        ],
+        "from_category": "active",
+        "to_category": "done"
+      },
+      {
+        "from": "blocked",
+        "from_label": "Blocked",
+        "to": "blocked",
+        "to_label": "Blocked",
+        "count": 1,
+        "required": false,
+        "options": [
+          {
+            "key": "todo",
+            "label": "Backlog",
+            "color": "",
+            "category": "backlog"
+          },
+          {
+            "key": "doing",
+            "label": "Doing",
+            "color": "",
+            "category": "done"
+          },
+          {
+            "key": "blocked",
+            "label": "Blocked",
+            "color": "",
+            "category": "waiting"
+          },
+          {
+            "key": "done",
+            "label": "Done",
+            "color": "",
+            "category": "done"
+          },
+          {
+            "key": "dropped",
+            "label": "Dropped",
+            "color": "",
+            "category": "cancelled"
+          }
+        ],
+        "from_category": "done",
+        "to_category": "waiting"
+      }
+    ],
+    "moved": 0,
+    "applied": false,
+    "skipped_archived": 1
+  }
+}
+## mcp mcp wf apply with moves [ru]
+-- mcp save_workflow err=true
+{
+  "code": "err.mcp.workflow_apply",
+  "error": "неверный запрос: применение смены процесса, которая переносит карточки (2), — за владельцем: посмотрите план, применит он",
+  "plan": {
+    "changes": [
+      "статус todo: цвет #868e96 → —",
+      "статус doing: категория В работе → Готово",
+      "статус doing: цвет #3b5bdb → —",
+      "статус doing: WIP 3 → —",
+      "статус blocked: категория Готово → Ждёт",
+      "статус blocked: цвет #b54708 → —",
+      "статус done: цвет #2b8a3e → —",
+      "статус dropped: цвет #adb5bd → —",
+      "переходы: blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped → свободные"
+    ],
+    "moves": [
+      {
+        "from": "doing",
+        "from_label": "Doing",
+        "to": "doing",
+        "to_label": "Doing",
+        "count": 1,
+        "required": false,
+        "options": [
+          {
+            "key": "todo",
+            "label": "Backlog",
+            "color": "",
+            "category": "backlog"
+          },
+          {
+            "key": "doing",
+            "label": "Doing",
+            "color": "",
+            "category": "done"
+          },
+          {
+            "key": "blocked",
+            "label": "Blocked",
+            "color": "",
+            "category": "waiting"
+          },
+          {
+            "key": "done",
+            "label": "Done",
+            "color": "",
+            "category": "done"
+          },
+          {
+            "key": "dropped",
+            "label": "Dropped",
+            "color": "",
+            "category": "cancelled"
+          }
+        ],
+        "from_category": "active",
+        "to_category": "done"
+      },
+      {
+        "from": "blocked",
+        "from_label": "Blocked",
+        "to": "blocked",
+        "to_label": "Blocked",
+        "count": 1,
+        "required": false,
+        "options": [
+          {
+            "key": "todo",
+            "label": "Backlog",
+            "color": "",
+            "category": "backlog"
+          },
+          {
+            "key": "doing",
+            "label": "Doing",
+            "color": "",
+            "category": "done"
+          },
+          {
+            "key": "blocked",
+            "label": "Blocked",
+            "color": "",
+            "category": "waiting"
+          },
+          {
+            "key": "done",
+            "label": "Done",
+            "color": "",
+            "category": "done"
+          },
+          {
+            "key": "dropped",
+            "label": "Dropped",
+            "color": "",
+            "category": "cancelled"
+          }
+        ],
+        "from_category": "done",
+        "to_category": "waiting"
+      }
+    ],
+    "moved": 0,
+    "applied": false,
+    "skipped_archived": 1
+  }
+}
+## mcp mcp wf unknown [en]
+-- mcp save_workflow err=true
+not found: workflow #999
+## mcp mcp wf unknown [ru]
+-- mcp save_workflow err=true
+не найдено: процесс #999
+## pwf dry plan [en]
+-- POST /api/projects/dev/workflow 200
+{"changes":["project dev: workflow «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"ready","to_label":"To Do","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"blocked","from_label":"Blocked","to":"done","to_label":"Done","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":3,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}
+
+## pwf dry plan [ru]
+-- POST /api/projects/dev/workflow 200
+{"changes":["проект dev: процесс «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"ready","to_label":"To Do","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"blocked","from_label":"Blocked","to":"done","to_label":"Done","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":3,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}
+
+## pwf dry mapped [en]
+-- POST /api/projects/dev/workflow 200
+{"changes":["project dev: workflow «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"in_progress","to_label":"In Progress","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"blocked","from_label":"Blocked","to":"waiting_owner","to_label":"Waiting for Owner","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"waiting"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":3,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}
+
+## pwf dry mapped [ru]
+-- POST /api/projects/dev/workflow 200
+{"changes":["проект dev: процесс «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"in_progress","to_label":"In Progress","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"blocked","from_label":"Blocked","to":"waiting_owner","to_label":"Waiting for Owner","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"waiting"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":3,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}
+
+## pwf dry bad mapping [en]
+-- POST /api/projects/dev/workflow 400
+{"code":"err.wf.status_unknown","error":"invalid request: status \"zzz\" is not in workflow \"Standard\"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for Owner» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (see get_workflow)"}
+
+## pwf dry bad mapping [ru]
+-- POST /api/projects/dev/workflow 400
+{"code":"err.wf.status_unknown","error":"неверный запрос: статуса \"zzz\" нет в процессе «Standard»; есть: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for Owner» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (см. get_workflow)"}
+
+## pwf same workflow [en]
+-- POST /api/projects/dev/workflow 200
+{"changes":["same workflow — nothing changes"],"moves":null,"moved":0,"applied":false,"skipped_archived":0}
+
+## pwf same workflow [ru]
+-- POST /api/projects/dev/workflow 200
+{"changes":["процесс тот же — ничего не меняется"],"moves":null,"moved":0,"applied":false,"skipped_archived":0}
+
+## pwf unknown workflow [en]
+-- POST /api/projects/dev/workflow 404
+{"code":"err.nf.workflow","error":"not found: workflow #999"}
+
+## pwf unknown workflow [ru]
+-- POST /api/projects/dev/workflow 404
+{"code":"err.nf.workflow","error":"не найдено: процесс #999"}
+
+## pwf unknown project [en]
+-- POST /api/projects/ghost/workflow 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## pwf unknown project [ru]
+-- POST /api/projects/ghost/workflow 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## pwf archived [en]
+-- POST /api/projects/old/workflow 400
+{"code":"err.wf.missing_suggest","error":"invalid request: status \"Doing\" is not in the new workflow, but it holds 1 issues — specify in mapping where they go (suggested: ready)","plan":{"changes":["project old: workflow «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"ready","to_label":"To Do","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}}
+
+## pwf archived [ru]
+-- POST /api/projects/old/workflow 400
+{"code":"err.wf.missing_suggest","error":"неверный запрос: статуса «Doing» нет в новом процессе, но задач в нём: 1 — укажите в mapping, куда их перенести (предлагается: ready)","plan":{"changes":["проект old: процесс «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"ready","to_label":"To Do","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}}
+
+## pwf apply needs mapping [en]
+-- POST /api/projects/dev/workflow 400
+{"code":"err.wf.missing_suggest","error":"invalid request: status \"Doing\" is not in the new workflow, but it holds 1 issues — specify in mapping where they go (suggested: ready)","plan":{"changes":["project dev: workflow «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"ready","to_label":"To Do","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"blocked","from_label":"Blocked","to":"done","to_label":"Done","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":3,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}}
+
+## pwf apply needs mapping [ru]
+-- POST /api/projects/dev/workflow 400
+{"code":"err.wf.missing_suggest","error":"неверный запрос: статуса «Doing» нет в новом процессе, но задач в нём: 1 — укажите в mapping, куда их перенести (предлагается: ready)","plan":{"changes":["проект dev: процесс «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"ready","to_label":"To Do","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"blocked","from_label":"Blocked","to":"done","to_label":"Done","count":1,"required":true,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":3,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":0,"applied":false,"skipped_archived":0}}
+
+## pwf snapshot fails [en]
+-- POST /api/projects/dev/workflow 500
+{"code":"err.backup.before_migration","error":"backup before the migration failed, nothing was changed: диск полон"}
+
+## pwf snapshot fails [ru]
+-- POST /api/projects/dev/workflow 500
+{"code":"err.backup.before_migration","error":"резервная копия перед миграцией не создана, ничего не изменено: диск полон"}
+
+## pwf apply mapped [en]
+-- POST /api/projects/dev/workflow 200
+{"changes":["project dev: workflow «Flow v3» → «Standard»"],"moves":[{"from":"doing","from_label":"Doing","to":"in_progress","to_label":"In Progress","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"active","to_category":"active"},{"from":"blocked","from_label":"Blocked","to":"waiting_owner","to_label":"Waiting for Owner","count":1,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"waiting"},{"from":"done","from_label":"Done","to":"done","to_label":"Done","count":3,"required":false,"options":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"from_category":"done","to_category":"done"}],"moved":2,"applied":true,"backup":"ok","skipped_archived":0}
+
+## mcp mcp pwf dry [en]
+-- mcp set_project_workflow err=false
+{
+  "changes": [
+    "project mcpp: workflow «Standard» → «Flow copy 2»"
+  ],
+  "moves": null,
+  "moved": 0,
+  "applied": false,
+  "skipped_archived": 0
+}
+## mcp mcp pwf dry [ru]
+-- mcp set_project_workflow err=false
+{
+  "changes": [
+    "проект mcpp: процесс «Standard» → «Flow copy 2»"
+  ],
+  "moves": null,
+  "moved": 0,
+  "applied": false,
+  "skipped_archived": 0
+}
+## mcp mcp pwf apply no moves [en]
+-- mcp set_project_workflow err=false
+{
+  "changes": [
+    "project mcpp: workflow «Standard» → «Flow copy 2»"
+  ],
+  "moves": null,
+  "moved": 0,
+  "applied": true,
+  "skipped_archived": 0
+}
+## mcp mcp pwf apply with moves [en]
+-- mcp set_project_workflow err=false
+{
+  "changes": [
+    "project infra: workflow «Standard» → «Flow copy 2»"
+  ],
+  "moves": [
+    {
+      "from": "todo",
+      "from_label": "Backlog",
+      "to": "todo",
+      "to_label": "Backlog",
+      "count": 2,
+      "required": false,
+      "options": [
+        {
+          "key": "todo",
+          "label": "Backlog",
+          "color": "",
+          "category": "backlog"
+        },
+        {
+          "key": "doing",
+          "label": "In Progress",
+          "color": "",
+          "category": "active"
+        },
+        {
+          "key": "review",
+          "label": "Review",
+          "color": "",
+          "category": "active"
+        },
+        {
+          "key": "blocked",
+          "label": "Blocked",
+          "color": "",
+          "category": "waiting"
+        },
+        {
+          "key": "done",
+          "label": "Done",
+          "color": "",
+          "category": "done"
+        },
+        {
+          "key": "dropped",
+          "label": "Dropped",
+          "color": "",
+          "category": "cancelled"
+        }
+      ],
+      "from_category": "backlog",
+      "to_category": "backlog"
+    },
+    {
+      "from": "done",
+      "from_label": "Done",
+      "to": "done",
+      "to_label": "Done",
+      "count": 1,
+      "required": false,
+      "options": [
+        {
+          "key": "todo",
+          "label": "Backlog",
+          "color": "",
+          "category": "backlog"
+        },
+        {
+          "key": "doing",
+          "label": "In Progress",
+          "color": "",
+          "category": "active"
+        },
+        {
+          "key": "review",
+          "label": "Review",
+          "color": "",
+          "category": "active"
+        },
+        {
+          "key": "blocked",
+          "label": "Blocked",
+          "color": "",
+          "category": "waiting"
+        },
+        {
+          "key": "done",
+          "label": "Done",
+          "color": "",
+          "category": "done"
+        },
+        {
+          "key": "dropped",
+          "label": "Dropped",
+          "color": "",
+          "category": "cancelled"
+        }
+      ],
+      "from_category": "done",
+      "to_category": "done"
+    }
+  ],
+  "moved": 0,
+  "applied": true,
+  "skipped_archived": 0
+}
+## mcp mcp pwf apply with moves [ru]
+-- mcp set_project_workflow err=false
+{
+  "changes": [
+    "процесс тот же — ничего не меняется"
+  ],
+  "moves": null,
+  "moved": 0,
+  "applied": false,
+  "skipped_archived": 0
+}
+## mcp mcp pwf unknown [en]
+-- mcp set_project_workflow err=true
+not found: project "ghost"
+## mcp mcp pwf unknown [ru]
+-- mcp set_project_workflow err=true
+не найдено: проект "ghost"
+## wf delete default [en]
+-- DELETE /api/workflows/1?author=claude-dev 400
+{"code":"err.wf.delete_default","error":"invalid request: workflow \"Standard\" is the default (issues without a project live by it), it cannot be deleted"}
+
+## wf delete default [ru]
+-- DELETE /api/workflows/1?author=claude-dev 400
+{"code":"err.wf.delete_default","error":"неверный запрос: процесс «Standard» — по умолчанию (по нему живут задачи без проекта), удалить его нельзя"}
+
+## wf delete in use [en]
+-- DELETE /api/workflows/2?author=claude-dev 400
+{"code":"err.wf.in_use","error":"invalid request: workflow \"Flow v3\" is used by projects: old — move them to another one first"}
+
+## wf delete in use [ru]
+-- DELETE /api/workflows/2?author=claude-dev 400
+{"code":"err.wf.in_use","error":"неверный запрос: процесс «Flow v3» используют проекты: old — сначала переведите их на другой"}
+
+## wf delete unknown [en]
+-- DELETE /api/workflows/999?author=claude-dev 404
+{"code":"err.nf.workflow","error":"not found: workflow #999"}
+
+## wf delete unknown [ru]
+-- DELETE /api/workflows/999?author=claude-dev 404
+{"code":"err.nf.workflow","error":"не найдено: процесс #999"}
+
+## archive unknown [en]
+-- POST /api/projects/ghost/archive 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## archive unknown [ru]
+-- POST /api/projects/ghost/archive 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## archive again [en]
+-- POST /api/projects/old/archive 200
+{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow v3","archived":true,"archived_at":"2026-12-01T10:00:00.000Z","open_tasks":1,"tasks":2}
+
+## archived prefix change [en]
+-- PATCH /api/projects/old 400
+{"code":"err.project.prefix_archived","error":"invalid request: project \"old\" is archived: its key prefix cannot be changed — unarchive the project first"}
+
+## archived prefix change [ru]
+-- PATCH /api/projects/old 400
+{"code":"err.project.prefix_archived","error":"неверный запрос: проект \"old\" в архиве: префикс его ключей менять нельзя — сначала верните проект из архива"}
+
+## unarchive unknown [en]
+-- POST /api/projects/ghost/unarchive 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## unarchive unknown [ru]
+-- POST /api/projects/ghost/unarchive 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## unarchive not archived [en]
+-- POST /api/projects/dev/unarchive 200
+{"key":"dev","prefix":"DV","name":"dev","color":"","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":2,"tasks":5}
+
+## mcp mcp archive [en]
+-- mcp archive_project err=false
+{
+  "key": "mcpp",
+  "prefix": "MP",
+  "name": "Mcp два",
+  "color": "#8146d8",
+  "workflow_id": 3,
+  "workflow": "Flow copy 2",
+  "archived": true,
+  "archived_at": "2026-12-01T10:00:00.000Z",
+  "open_tasks": 0,
+  "tasks": 0
+}
+## mcp mcp archive unknown [en]
+-- mcp archive_project err=true
+not found: project "ghost"
+## mcp mcp archive unknown [ru]
+-- mcp archive_project err=true
+не найдено: проект "ghost"
+## mcp mcp unarchive [en]
+-- mcp unarchive_project err=false
+{
+  "key": "mcpp",
+  "prefix": "MP",
+  "name": "Mcp два",
+  "color": "#8146d8",
+  "workflow_id": 3,
+  "workflow": "Flow copy 2",
+  "archived": false,
+  "open_tasks": 0,
+  "tasks": 0
+}
+## mcp mcp unarchive unknown [en]
+-- mcp unarchive_project err=true
+not found: project "ghost"
+## mcp mcp unarchive unknown [ru]
+-- mcp unarchive_project err=true
+не найдено: проект "ghost"
+## project delete need confirm [en]
+-- DELETE /api/projects/old?author=claude-dev 409
+{"code":"err.project.delete_confirm","confirm_required":true,"count":2,"error":"project \"old\" has 2 issues — they will be deleted together with their history; repeat with delete_tasks=2","tasks":[{"id":9,"key":"OLD-1","type":"task","title":"Старая раз","status":"doing","status_label":"Doing","category":"active","status_color":"#3b5bdb","priority":2},{"id":10,"key":"OLD-2","type":"task","title":"Старая два","status":"done","status_label":"Done","category":"done","status_color":"#2b8a3e","priority":2}]}
+
+## project delete need confirm [ru]
+-- DELETE /api/projects/old?author=claude-dev 409
+{"code":"err.project.delete_confirm","confirm_required":true,"count":2,"error":"в проекте \"old\" задач: 2 — они будут удалены вместе с историей; повторите с delete_tasks=2","tasks":[{"id":9,"key":"OLD-1","type":"task","title":"Старая раз","status":"doing","status_label":"Doing","category":"active","status_color":"#3b5bdb","priority":2},{"id":10,"key":"OLD-2","type":"task","title":"Старая два","status":"done","status_label":"Done","category":"done","status_color":"#2b8a3e","priority":2}]}
+
+## project delete wrong confirm [en]
+-- DELETE /api/projects/old?delete_tasks=5&author=claude-dev 409
+{"code":"err.project.delete_confirm","confirm_required":true,"count":2,"error":"project \"old\" has 2 issues — they will be deleted together with their history; repeat with delete_tasks=2","tasks":[{"id":9,"key":"OLD-1","type":"task","title":"Старая раз","status":"doing","status_label":"Doing","category":"active","status_color":"#3b5bdb","priority":2},{"id":10,"key":"OLD-2","type":"task","title":"Старая два","status":"done","status_label":"Done","category":"done","status_color":"#2b8a3e","priority":2}]}
+
+## project delete wrong confirm [ru]
+-- DELETE /api/projects/old?delete_tasks=5&author=claude-dev 409
+{"code":"err.project.delete_confirm","confirm_required":true,"count":2,"error":"в проекте \"old\" задач: 2 — они будут удалены вместе с историей; повторите с delete_tasks=2","tasks":[{"id":9,"key":"OLD-1","type":"task","title":"Старая раз","status":"doing","status_label":"Doing","category":"active","status_color":"#3b5bdb","priority":2},{"id":10,"key":"OLD-2","type":"task","title":"Старая два","status":"done","status_label":"Done","category":"done","status_color":"#2b8a3e","priority":2}]}
+
+## project delete unknown [en]
+-- DELETE /api/projects/ghost?author=claude-dev 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## project delete unknown [ru]
+-- DELETE /api/projects/ghost?author=claude-dev 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## project delete snapshot fails [en]
+-- DELETE /api/projects/old?delete_tasks=2&author=claude-dev 500
+{"code":"err.backup.before_delete","error":"backup before deletion failed, nothing was deleted: диск полон"}
+
+## project delete snapshot fails [ru]
+-- DELETE /api/projects/old?delete_tasks=2&author=claude-dev 500
+{"code":"err.backup.before_delete","error":"резервная копия перед удалением не создана, ничего не удалено: диск полон"}
+
+## project delete confirmed [en]
+-- DELETE /api/projects/old?delete_tasks=2&author=claude-dev 200
+{"deleted":"old"}
+
+## project delete empty [en]
+-- DELETE /api/projects/mcpp?author=claude-dev 200
+{"deleted":"mcpp"}
+
+## project recreate old [en]
+-- POST /api/projects 201
+{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+
+## wf create temp [en]
+-- POST /api/workflows 201
+{"id":5,"name":"Temp","default":false,"statuses":[{"key":"todo","label":"Backlog","color":"#868e96","category":"backlog"},{"key":"doing","label":"In Progress","color":"#3b5bdb","category":"active"},{"key":"review","label":"Review","color":"#0c8599","category":"active"},{"key":"blocked","label":"Blocked","color":"#b54708","category":"waiting","waits_owner":true},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"dropped","label":"Dropped","color":"#adb5bd","category":"cancelled"}],"transitions":[],"projects":[],"updated_at":"2026-12-01T10:00:00.000Z","allowed":{"blocked":["todo","doing","review","done","dropped"],"doing":["todo","review","blocked","done","dropped"],"done":["todo","doing","review","blocked","dropped"],"dropped":["todo","doing","review","blocked","done"],"review":["todo","doing","blocked","done","dropped"],"todo":["doing","review","blocked","done","dropped"]},"free":true,"categories":[{"color":"#868e96","key":"backlog","label":"Backlog"},{"color":"#3b5bdb","key":"active","label":"In progress"},{"color":"#b54708","key":"waiting","label":"Waiting"},{"color":"#2b8a3e","key":"done","label":"Done"},{"color":"#adb5bd","key":"cancelled","label":"Cancelled"}]}
+
+## workflow delete unused [en]
+-- DELETE /api/workflows/5?author=claude-dev 200
+{"deleted":5}
+
+## audit [en]
+-- GET /api/audit?limit=200 200
+{"items":[{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:5","text":"Workflow «Temp» deleted"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:5","text":"Workflow «Temp» created: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:old","text":"Project created: «old», keys OLD-…, workflow «Standard»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Project «Mcp два» deleted, issues deleted: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:old","text":"Project «old» deleted, issues deleted: 2"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Project restored from the archive"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Project archived"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Project workflow: «Standard» → «Flow copy 2»; issues moved: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Project workflow: «Standard» → «Flow copy 2»; issues moved: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:dev","text":"Project workflow: «Flow v3» → «Standard»; issues moved: 2"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:3","text":"Workflow «Flow copy 2»: name «Flow copy» → «Flow copy 2»; status todo: color #868e96 → —; status doing: color #3b5bdb → —; status review: color #0c8599 → —; status blocked: color #b54708 → —; status done: color #2b8a3e → —; status dropped: color #adb5bd → —; transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → free"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Workflow «Flow v3» saved without changes"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Workflow «Flow v3»: name «Flow» → «Flow v3»; status doing renamed: «In Progress» → «Doing» (issues stay); status doing: WIP — → 3"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Workflow «Flow»: status review «Review» removed; transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped; issues moved: 2"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Workflow «Flow»: status blocked: category Waiting → Done; issues moved: 1"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"checklist cf_dor","text":"project dev: enabled=true, mode=none"},{"at":"2026-12-01T10:00:00.000Z","author":"api","subject":"checklist cf_dor","text":"project infra: enabled=true, mode=warn"},{"at":"2026-12-01T10:00:00.000Z","author":"api","subject":"checklist cf_dod","text":"project infra: enabled=true, mode=block"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"board settings","text":"project dev: show_backlog=false"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"board settings","text":"project infra: show_backlog=true"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"board settings","text":"project infra: show_backlog=false"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Label «UI» deleted, removed from issues: 3"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:mcp-l","text":"Label «Mcp метка» deleted, removed from issues: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Label «api» (api) merged into «UI»; issues: 3; on issues of archived projects (1) «api» stays — they are read-only"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Label «ux» (ux) merged into «UI»; issues: 3; on issues of archived projects (1) «ux» stays — they are read-only"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:mcp-l","text":"Label: color — → #2b8a3e"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Label: name «Интерфейс» → «UI», color #3b5bdb → #d9443a, description changed"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:mcp-l","text":"Label created: «Mcp метка»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Label created: «Интерфейс»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:!!!","text":"Label created: «!!!»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:1","text":"Filter «Мои открытые» deleted (was: project = infra AND status != done)"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:3","text":"Filter «Mcp фильтр» deleted (was: project = dev)"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:3","text":"Filter: query: project = dev"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:3","text":"Filter «Mcp фильтр» saved: project = infra"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:2","text":"Filter: query: project = dev AND type = task"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:2","text":"Filter: name «Dev» → «Dev work»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:2","text":"Filter «Dev» saved: project = dev"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:1","text":"Filter «Мои открытые» saved: project = infra AND status != done"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:6","text":"Version «6.0» of project infra deleted, cleared from issues: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:6","text":"Version «6.0» created in project infra"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:1","text":"Version «1.0» of project infra deleted, cleared from issues: 1"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:5","text":"Version «solo» created in project dev"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:2","text":"Version «2.0» is unreleased again"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:2","text":"Version «2.0» released 2026-12-06; unfinished issues (2): moved to «3.1»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:1","text":"Version «1.0» is unreleased again"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:1","text":"Version «1.0» released 2026-12-05; unfinished issues (2): moved to «2.0»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Version «3.1»: release — → 2026-12-29"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Version «3.1»: start 2026-12-02 → —, release 2026-12-25 → —"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Version «3.1»: start — → 2026-12-02, release — → 2026-12-25"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Version «3.1»: description"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Version «3.0»: name «3.0» → «3.1»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:4","text":"Version «4.0» created in project infra, release 2026-12-31"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Version «3.0» created in project infra"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:2","text":"Version «2.0» created in project infra, release 2026-12-20"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:1","text":"Version «1.0» created in project infra, release 2026-12-10"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:old","text":"Project archived; open issues were left as they were: OLD-1 «Старая раз»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ux","text":"Label created while editing an issue"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:api","text":"Label created while editing an issue"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Project: name «Mcp» → «Mcp два», color #2b8a3e → #8146d8"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Project: key prefix INF → IFR"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Project: color #3b5bdb → #d9443a"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Project: name «Инфра» → «Инфраструктура»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Project created: «Mcp», keys MP-…, workflow «Standard»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:old","text":"Project created: «old», keys OLD-…, workflow «Flow»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:dev","text":"Project created: «dev», keys DV-…, workflow «Flow»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Project created: «Инфра», keys INF-…, workflow «Standard»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:4","text":"Workflow «Mcp flow» created: new «New» [backlog], fin «Fin» [done]"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:3","text":"Workflow «Flow copy» created: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Workflow «Flow» created: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"},{"at":"<wall>","author":"миграция","subject":"workflow:1","text":"Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144)"}],"next_cursor":null,"has_more":false,"total":70}
+
+## audit [ru]
+-- GET /api/audit?limit=200 200
+{"items":[{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:5","text":"Процесс «Temp» удалён"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:5","text":"Процесс «Temp» создан: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:old","text":"Проект создан: «old», ключи OLD-…, процесс «Standard»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Проект «Mcp два» удалён, задач удалено: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:old","text":"Проект «old» удалён, задач удалено: 2"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Проект возвращён из архива"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Проект в архиве"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Процесс проекта: «Standard» → «Flow copy 2»; карточек переехало: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Процесс проекта: «Standard» → «Flow copy 2»; карточек переехало: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:dev","text":"Процесс проекта: «Flow v3» → «Standard»; карточек переехало: 2"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:3","text":"Процесс «Flow copy 2»: имя «Flow copy» → «Flow copy 2»; статус todo: цвет #868e96 → —; статус doing: цвет #3b5bdb → —; статус review: цвет #0c8599 → —; статус blocked: цвет #b54708 → —; статус done: цвет #2b8a3e → —; статус dropped: цвет #adb5bd → —; переходы: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → свободные"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Процесс «Flow v3» сохранён без изменений"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Процесс «Flow v3»: имя «Flow» → «Flow v3»; статус doing переименован: «In Progress» → «Doing» (карточки на месте); статус doing: WIP — → 3"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Процесс «Flow»: удалён статус review «Review»; переходы: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped; карточек переехало: 2"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Процесс «Flow»: статус blocked: категория Ждёт → Готово; карточек переехало: 1"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"checklist cf_dor","text":"project dev: enabled=true, mode=none"},{"at":"2026-12-01T10:00:00.000Z","author":"api","subject":"checklist cf_dor","text":"project infra: enabled=true, mode=warn"},{"at":"2026-12-01T10:00:00.000Z","author":"api","subject":"checklist cf_dod","text":"project infra: enabled=true, mode=block"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"board settings","text":"project dev: show_backlog=false"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"board settings","text":"project infra: show_backlog=true"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"board settings","text":"project infra: show_backlog=false"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Метка «UI» удалена, снята с задач: 3"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:mcp-l","text":"Метка «Mcp метка» удалена, снята с задач: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Метка «api» (api) влита в «UI»; задач: 3; на задачах архивных проектов (1) «api» осталась — они только для чтения"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Метка «ux» (ux) влита в «UI»; задач: 3; на задачах архивных проектов (1) «ux» осталась — они только для чтения"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:mcp-l","text":"Метка: цвет — → #2b8a3e"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Метка: имя «Интерфейс» → «UI», цвет #3b5bdb → #d9443a, описание изменено"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:mcp-l","text":"Метка создана: «Mcp метка»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ui","text":"Метка создана: «Интерфейс»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:!!!","text":"Метка создана: «!!!»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:1","text":"Фильтр «Мои открытые» удалён (был: project = infra AND status != done)"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:3","text":"Фильтр «Mcp фильтр» удалён (был: project = dev)"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:3","text":"Фильтр: запрос: project = dev"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:3","text":"Фильтр «Mcp фильтр» сохранён: project = infra"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:2","text":"Фильтр: запрос: project = dev AND type = task"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:2","text":"Фильтр: имя «Dev» → «Dev work»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:2","text":"Фильтр «Dev» сохранён: project = dev"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"filter:1","text":"Фильтр «Мои открытые» сохранён: project = infra AND status != done"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:6","text":"Версия «6.0» проекта infra удалена, снята с задач: 0"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:6","text":"Версия «6.0» заведена в проекте infra"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:1","text":"Версия «1.0» проекта infra удалена, снята с задач: 1"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:5","text":"Версия «solo» заведена в проекте dev"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:2","text":"Версия «2.0» снова не выпущена"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:2","text":"Версия «2.0» выпущена 2026-12-06; незакрытые задачи (2): перенесены в «3.1»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:1","text":"Версия «1.0» снова не выпущена"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:1","text":"Версия «1.0» выпущена 2026-12-05; незакрытые задачи (2): перенесены в «2.0»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Версия «3.1»: выпуск — → 2026-12-29"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Версия «3.1»: начало 2026-12-02 → —, выпуск 2026-12-25 → —"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Версия «3.1»: начало — → 2026-12-02, выпуск — → 2026-12-25"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Версия «3.1»: описание"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Версия «3.0»: имя «3.0» → «3.1»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:4","text":"Версия «4.0» заведена в проекте infra, выпуск 2026-12-31"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:3","text":"Версия «3.0» заведена в проекте infra"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:2","text":"Версия «2.0» заведена в проекте infra, выпуск 2026-12-20"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"version:1","text":"Версия «1.0» заведена в проекте infra, выпуск 2026-12-10"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:old","text":"Проект в архиве; открытые задачи остались как были: OLD-1 «Старая раз»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:ux","text":"Метка создана при правке задачи"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"label:api","text":"Метка создана при правке задачи"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Проект: имя «Mcp» → «Mcp два», цвет #2b8a3e → #8146d8"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Проект: префикс ключей INF → IFR"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Проект: цвет #3b5bdb → #d9443a"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Проект: имя «Инфра» → «Инфраструктура»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:mcpp","text":"Проект создан: «Mcp», ключи MP-…, процесс «Standard»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:old","text":"Проект создан: «old», ключи OLD-…, процесс «Flow»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:dev","text":"Проект создан: «dev», ключи DV-…, процесс «Flow»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"project:infra","text":"Проект создан: «Инфра», ключи INF-…, процесс «Standard»"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:4","text":"Процесс «Mcp flow» создан: new «New» [backlog], fin «Fin» [done]"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:3","text":"Процесс «Flow copy» создан: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"},{"at":"2026-12-01T10:00:00.000Z","author":"claude-dev","subject":"workflow:2","text":"Процесс «Flow» создан: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"},{"at":"<wall>","author":"миграция","subject":"workflow:1","text":"Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144)"}],"next_cursor":null,"has_more":false,"total":70}
+
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | Раз |  | todo | infra | 2 |  |  | <nil> | 2 | <nil> | <nil> | i | раз
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | 3 | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0001", "done": false, "text": "Спека", "required": true}]}
+2 | Два |  | todo | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i001 | два
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | 3 | <nil> | <nil> | <nil> | {}
+3 | Три |  | done | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | три
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+4 | Дев раз |  | done | dev | 2 |  |  | <nil> | 2 | <nil> | <nil> | i003 | дев раз
+
+
+dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 1 | 5 | <nil> | <nil> | <nil> | {}
+5 | Дев два |  | done | dev | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i004 | дев два
+
+
+dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+6 | Дев три |  | waiting_owner | dev | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i005 | дев три
+
+
+dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+7 | Дев четыре |  | in_progress | dev | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i006 | дев четыре
+
+
+dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {}
+8 | Дев пять |  | done | dev | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i007 | дев пять
+
+
+dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 5 | <nil> | <nil> | <nil> | <nil> | {}
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},2]
+2 | 2 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},3]
+3 | 3 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+4 | 4 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},2]
+5 | 5 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+6 | 6 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+7 | 7 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+8 | 8 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+9 | 4 | event | claude-dev | State: Backlog → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"p","a":[]}]
+10 | 5 | event | claude-dev | State: Backlog → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"p","a":[]}]
+11 | 6 | event | claude-dev | State: Backlog → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"p","a":[]}]
+12 | 7 | event | claude-dev | State: Backlog → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"p","a":[]}]
+13 | 4 | event | claude-dev | State: In Progress → Review | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"s","k":"review","l":"Review","wf":2},{"$":"p","a":[]}]
+14 | 5 | event | claude-dev | State: In Progress → Review | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"s","k":"review","l":"Review","wf":2},{"$":"p","a":[]}]
+15 | 6 | event | claude-dev | State: In Progress → Blocked | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"s","k":"blocked","l":"Blocked","wf":2},{"$":"p","a":[]}]
+16 | 8 | event | claude-dev | State: Backlog → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"p","a":[]}]
+17 | 8 | event | claude-dev | State: In Progress → Review | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"doing","l":"In Progress","wf":2},{"$":"s","k":"review","l":"Review","wf":2},{"$":"p","a":[]}]
+18 | 8 | event | claude-dev | State: Review → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"review","l":"Review","wf":2},{"$":"s","k":"done","l":"Done","wf":2},{"$":"p","a":[]}]
+19 | 4 | event | claude-dev | Link added: blocks DV-4 «Дев четыре» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["DV-4 «Дев четыре»"],"k":"ev.lk.blocks"}]
+20 | 7 | event | claude-dev | Link added: blocked by DV-1 «Дев раз» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["DV-1 «Дев раз»"],"k":"ev.lk.blocked_by"}]
+27 | 1 | event | claude-dev | Labels: — → api, ux | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Labels"},"—","api, ux",{"$":"p","a":[]}]
+28 | 2 | event | claude-dev | Labels: — → api, ux | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Labels"},"—","api, ux",{"$":"p","a":[]}]
+29 | 4 | event | claude-dev | Labels: — → api, ux | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Labels"},"—","api, ux",{"$":"p","a":[]}]
+32 | 2 | event | claude-dev | Link added: related to OLD-1 «Старая раз» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["OLD-1 «Старая раз»"],"k":"ev.lk.relates"}]
+34 | 1 | event | claude-dev | Fix version: — → 1.0 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"—","1.0",{"$":"p","a":[]}]
+35 | 2 | event | claude-dev | Fix version: — → 1.0 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"—","1.0",{"$":"p","a":[]}]
+36 | 3 | event | claude-dev | Fix version: — → 1.0 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"—","1.0",{"$":"p","a":[]}]
+37 | 3 | event | claude-dev | State: Backlog → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"p","a":[]}]
+38 | 3 | event | claude-dev | State: In Progress → Code Review | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"s","k":"review","l":"Code Review","wf":1},{"$":"p","a":[]}]
+39 | 3 | event | claude-dev | State: Code Review → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"review","l":"Code Review","wf":1},{"$":"s","k":"qa","l":"Testing","wf":1},{"$":"p","a":[]}]
+40 | 3 | event | claude-dev | State: Testing → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"qa","l":"Testing","wf":1},{"$":"s","k":"done","l":"Done","wf":1},{"$":"p","a":[]}]
+45 | 1 | event | claude-dev | Fix version: 1.0 → 2.0 (release «1.0») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"1.0","2.0",{"$":"p","a":[{"$":"m","a":["1.0"],"k":"ev.why_release"}]}]
+46 | 2 | event | claude-dev | Fix version: 1.0 → 2.0 (release «1.0») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"1.0","2.0",{"$":"p","a":[{"$":"m","a":["1.0"],"k":"ev.why_release"}]}]
+47 | 1 | event | claude-dev | Fix version: 2.0 → 3.1 (release «2.0») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"2.0","3.1",{"$":"p","a":[{"$":"m","a":["2.0"],"k":"ev.why_release"}]}]
+48 | 2 | event | claude-dev | Fix version: 2.0 → 3.1 (release «2.0») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"2.0","3.1",{"$":"p","a":[{"$":"m","a":["2.0"],"k":"ev.why_release"}]}]
+49 | 4 | event | claude-dev | Fix version: — → solo | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"—","solo",{"$":"p","a":[]}]
+50 | 3 | event | claude-dev | Fix version: 1.0 → — (version deleted) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Fix version"},"1.0","—",{"$":"p","a":[{"$":"k","k":"ev.why_version_deleted"}]}]
+51 | 1 | event | claude-dev | Labels: «ux» merged into «UI» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_merged | ["ux","UI"]
+52 | 2 | event | claude-dev | Labels: «ux» merged into «UI» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_merged | ["ux","UI"]
+53 | 4 | event | claude-dev | Labels: «ux» merged into «UI» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_merged | ["ux","UI"]
+54 | 1 | event | claude-dev | Labels: «api» merged into «UI» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_merged | ["api","UI"]
+55 | 2 | event | claude-dev | Labels: «api» merged into «UI» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_merged | ["api","UI"]
+56 | 4 | event | claude-dev | Labels: «api» merged into «UI» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_merged | ["api","UI"]
+57 | 1 | event | claude-dev | Label «UI» deleted | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_deleted | ["UI"]
+58 | 2 | event | claude-dev | Label «UI» deleted | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_deleted | ["UI"]
+59 | 4 | event | claude-dev | Label «UI» deleted | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.label_deleted | ["UI"]
+60 | 1 | event | claude-dev | Ready: + Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Спека"]
+61 | 6 | event | claude-dev | Status «Blocked»: category «Waiting» → «Done»: project workflow edited («Flow») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.status_cat | [{"$":"s","k":"blocked","l":"Blocked","wf":2},{"$":"c","v":"waiting"},{"$":"c","v":"done"},{"$":"m","a":["Flow"],"k":"ev.why_wf_edit"}]
+62 | 5 | event | claude-dev | Status «Review» → «Done»: project workflow edited («Flow») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.status_remap | [{"$":"s","k":"review","l":"Review","wf":0},{"$":"s","k":"done","l":"Done","wf":2},{"$":"m","a":["Flow"],"k":"ev.why_wf_edit"}]
+63 | 4 | event | claude-dev | Status «Review» → «Done»: project workflow edited («Flow») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.status_remap | [{"$":"s","k":"review","l":"Review","wf":0},{"$":"s","k":"done","l":"Done","wf":2},{"$":"m","a":["Flow"],"k":"ev.why_wf_edit"}]
+64 | 7 | event | claude-dev | Unblocked: DV-1 Дев раз is Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.unblocked | ["DV-1 Дев раз",{"$":"s","k":"done","l":"Done","wf":2}]
+65 | 7 | event | claude-dev | Status «Doing» → «In Progress»: project workflow changed («Flow v3» → «Standard») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.status_remap | [{"$":"s","k":"doing","l":"Doing","wf":0},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"m","a":["Flow v3","Standard"],"k":"ev.why_project_wf"}]
+66 | 6 | event | claude-dev | Status «Blocked» → «Waiting for Owner»: project workflow changed («Flow v3» → «Standard») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.status_remap | [{"$":"s","k":"blocked","l":"Blocked","wf":0},{"$":"s","k":"waiting_owner","l":"Waiting for Owner","wf":1},{"$":"m","a":["Flow v3","Standard"],"k":"ev.why_project_wf"}]
+67 | 2 | event | claude-dev | Link removed: #9 «Старая раз» deleted with project old | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":[9,"Старая раз","old"],"k":"ev.lk.project_deleted"}]
+== audit (id, at, author, subject, text, key, args)
+1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144) | <nil> | <nil>
+2 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:2 | Workflow «Flow» created: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled] | au.wf_created | ["Flow","todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"]
+3 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:3 | Workflow «Flow copy» created: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled] | au.wf_created | ["Flow copy","todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"]
+4 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:4 | Workflow «Mcp flow» created: new «New» [backlog], fin «Fin» [done] | au.wf_created | ["Mcp flow","new «New» [backlog], fin «Fin» [done]"]
+5 | 2026-12-01T10:00:00.000Z | claude-dev | project:infra | Project created: «Инфра», keys INF-…, workflow «Standard» | au.project_created | ["Инфра","INF","Standard"]
+6 | 2026-12-01T10:00:00.000Z | claude-dev | project:dev | Project created: «dev», keys DV-…, workflow «Flow» | au.project_created | ["dev","DV","Flow"]
+7 | 2026-12-01T10:00:00.000Z | claude-dev | project:old | Project created: «old», keys OLD-…, workflow «Flow» | au.project_created | ["old","OLD","Flow"]
+8 | 2026-12-01T10:00:00.000Z | claude-dev | project:mcpp | Project created: «Mcp», keys MP-…, workflow «Standard» | au.project_created | ["Mcp","MP","Standard"]
+9 | 2026-12-01T10:00:00.000Z | claude-dev | project:infra | Project: name «Инфра» → «Инфраструктура» | au.project_changed | [{"$":"m","a":[{"$":"m","a":["Инфра","Инфраструктура"],"k":"ev.name_change"}],"k":"ev.join"}]
+10 | 2026-12-01T10:00:00.000Z | claude-dev | project:infra | Project: color #3b5bdb → #d9443a | au.project_changed | [{"$":"m","a":[{"$":"m","a":["#3b5bdb","#d9443a"],"k":"ev.color_change"}],"k":"ev.join"}]
+11 | 2026-12-01T10:00:00.000Z | claude-dev | project:infra | Project: key prefix INF → IFR | au.project_changed | [{"$":"m","a":[{"$":"m","a":["INF","IFR"],"k":"au.proj_prefix"}],"k":"ev.join"}]
+12 | 2026-12-01T10:00:00.000Z | claude-dev | project:mcpp | Project: name «Mcp» → «Mcp два», color #2b8a3e → #8146d8 | au.project_changed | [{"$":"m","a":[{"$":"m","a":["Mcp","Mcp два"],"k":"ev.name_change"},{"$":"m","a":["#2b8a3e","#8146d8"],"k":"ev.color_change"}],"k":"ev.join"}]
+13 | 2026-12-01T10:00:00.000Z | claude-dev | label:api | Label created while editing an issue | au.label_created_edit | []
+14 | 2026-12-01T10:00:00.000Z | claude-dev | label:ux | Label created while editing an issue | au.label_created_edit | []
+15 | 2026-12-01T10:00:00.000Z | claude-dev | project:old | Project archived; open issues were left as they were: OLD-1 «Старая раз» | au.project_archived | [{"$":"m","a":["OLD-1 «Старая раз»"],"k":"au.proj_open_tail"}]
+16 | 2026-12-01T10:00:00.000Z | claude-dev | version:1 | Version «1.0» created in project infra, release 2026-12-10 | au.version_created | ["1.0","infra",{"$":"m","a":["2026-12-10"],"k":"au.ver_release_note"}]
+17 | 2026-12-01T10:00:00.000Z | claude-dev | version:2 | Version «2.0» created in project infra, release 2026-12-20 | au.version_created | ["2.0","infra",{"$":"m","a":["2026-12-20"],"k":"au.ver_release_note"}]
+18 | 2026-12-01T10:00:00.000Z | claude-dev | version:3 | Version «3.0» created in project infra | au.version_created | ["3.0","infra",""]
+19 | 2026-12-01T10:00:00.000Z | claude-dev | version:4 | Version «4.0» created in project infra, release 2026-12-31 | au.version_created | ["4.0","infra",{"$":"m","a":["2026-12-31"],"k":"au.ver_release_note"}]
+20 | 2026-12-01T10:00:00.000Z | claude-dev | version:3 | Version «3.0»: name «3.0» → «3.1» | au.version_changed | ["3.0",{"$":"m","a":[{"$":"m","a":["3.0","3.1"],"k":"ev.name_change"}],"k":"ev.join"}]
+21 | 2026-12-01T10:00:00.000Z | claude-dev | version:3 | Version «3.1»: description | au.version_changed | ["3.1",{"$":"m","a":[{"$":"m","a":[],"k":"au.ver_desc"}],"k":"ev.join"}]
+22 | 2026-12-01T10:00:00.000Z | claude-dev | version:3 | Version «3.1»: start — → 2026-12-02, release — → 2026-12-25 | au.version_changed | ["3.1",{"$":"m","a":[{"$":"m","a":["—","2026-12-02"],"k":"ev.sp_start"},{"$":"m","a":["—","2026-12-25"],"k":"au.ver_release"}],"k":"ev.join"}]
+23 | 2026-12-01T10:00:00.000Z | claude-dev | version:3 | Version «3.1»: start 2026-12-02 → —, release 2026-12-25 → — | au.version_changed | ["3.1",{"$":"m","a":[{"$":"m","a":["2026-12-02","—"],"k":"ev.sp_start"},{"$":"m","a":["2026-12-25","—"],"k":"au.ver_release"}],"k":"ev.join"}]
+24 | 2026-12-01T10:00:00.000Z | claude-dev | version:3 | Version «3.1»: release — → 2026-12-29 | au.version_changed | ["3.1",{"$":"m","a":[{"$":"m","a":["—","2026-12-29"],"k":"au.ver_release"}],"k":"ev.join"}]
+25 | 2026-12-01T10:00:00.000Z | claude-dev | version:1 | Version «1.0» released 2026-12-05; unfinished issues (2): moved to «2.0» | au.version_released | ["1.0","2026-12-05",{"$":"m","a":[2,{"$":"m","a":["2.0"],"k":"au.ver_moved_to"}],"k":"au.ver_tail"}]
+26 | 2026-12-01T10:00:00.000Z | claude-dev | version:1 | Version «1.0» is unreleased again | au.version_unreleased | ["1.0"]
+27 | 2026-12-01T10:00:00.000Z | claude-dev | version:2 | Version «2.0» released 2026-12-06; unfinished issues (2): moved to «3.1» | au.version_released | ["2.0","2026-12-06",{"$":"m","a":[2,{"$":"m","a":["3.1"],"k":"au.ver_moved_to"}],"k":"au.ver_tail"}]
+28 | 2026-12-01T10:00:00.000Z | claude-dev | version:2 | Version «2.0» is unreleased again | au.version_unreleased | ["2.0"]
+29 | 2026-12-01T10:00:00.000Z | claude-dev | version:5 | Version «solo» created in project dev | au.version_created | ["solo","dev",""]
+30 | 2026-12-01T10:00:00.000Z | claude-dev | version:1 | Version «1.0» of project infra deleted, cleared from issues: 1 | au.version_deleted | ["1.0","infra",1]
+31 | 2026-12-01T10:00:00.000Z | claude-dev | version:6 | Version «6.0» created in project infra | au.version_created | ["6.0","infra",""]
+32 | 2026-12-01T10:00:00.000Z | claude-dev | version:6 | Version «6.0» of project infra deleted, cleared from issues: 0 | au.version_deleted | ["6.0","infra",0]
+33 | 2026-12-01T10:00:00.000Z | claude-dev | filter:1 | Filter «Мои открытые» saved: project = infra AND status != done | au.filter_saved | ["Мои открытые","project = infra AND status != done"]
+34 | 2026-12-01T10:00:00.000Z | claude-dev | filter:2 | Filter «Dev» saved: project = dev | au.filter_saved | ["Dev","project = dev"]
+35 | 2026-12-01T10:00:00.000Z | claude-dev | filter:2 | Filter: name «Dev» → «Dev work» | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["Dev","Dev work"],"k":"ev.name_change"}],"k":"ev.join"}]
+36 | 2026-12-01T10:00:00.000Z | claude-dev | filter:2 | Filter: query: project = dev AND type = task | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["project = dev AND type = task"],"k":"au.filter_query"}],"k":"ev.join"}]
+37 | 2026-12-01T10:00:00.000Z | claude-dev | filter:3 | Filter «Mcp фильтр» saved: project = infra | au.filter_saved | ["Mcp фильтр","project = infra"]
+38 | 2026-12-01T10:00:00.000Z | claude-dev | filter:3 | Filter: query: project = dev | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["project = dev"],"k":"au.filter_query"}],"k":"ev.join"}]
+39 | 2026-12-01T10:00:00.000Z | claude-dev | filter:3 | Filter «Mcp фильтр» deleted (was: project = dev) | au.filter_deleted | ["Mcp фильтр","project = dev"]
+40 | 2026-12-01T10:00:00.000Z | claude-dev | filter:1 | Filter «Мои открытые» deleted (was: project = infra AND status != done) | au.filter_deleted | ["Мои открытые","project = infra AND status != done"]
+41 | 2026-12-01T10:00:00.000Z | claude-dev | label:!!! | Label created: «!!!» | au.label_created | ["!!!"]
+42 | 2026-12-01T10:00:00.000Z | claude-dev | label:ui | Label created: «Интерфейс» | au.label_created | ["Интерфейс"]
+43 | 2026-12-01T10:00:00.000Z | claude-dev | label:mcp-l | Label created: «Mcp метка» | au.label_created | ["Mcp метка"]
+44 | 2026-12-01T10:00:00.000Z | claude-dev | label:ui | Label: name «Интерфейс» → «UI», color #3b5bdb → #d9443a, description changed | au.label_changed | [{"$":"m","a":[{"$":"m","a":["Интерфейс","UI"],"k":"ev.name_change"},{"$":"m","a":["#3b5bdb","#d9443a"],"k":"ev.color_change"},{"$":"m","a":[],"k":"au.label_desc"}],"k":"ev.join"}]
+45 | 2026-12-01T10:00:00.000Z | claude-dev | label:mcp-l | Label: color — → #2b8a3e | au.label_changed | [{"$":"m","a":[{"$":"m","a":["—","#2b8a3e"],"k":"ev.color_change"}],"k":"ev.join"}]
+46 | 2026-12-01T10:00:00.000Z | claude-dev | label:ui | Label «ux» (ux) merged into «UI»; issues: 3; on issues of archived projects (1) «ux» stays — they are read-only | au.label_merged | ["ux","ux","UI",3,{"$":"m","a":[1,"ux"],"k":"au.label_merged_tail"}]
+47 | 2026-12-01T10:00:00.000Z | claude-dev | label:ui | Label «api» (api) merged into «UI»; issues: 3; on issues of archived projects (1) «api» stays — they are read-only | au.label_merged | ["api","api","UI",3,{"$":"m","a":[1,"api"],"k":"au.label_merged_tail"}]
+48 | 2026-12-01T10:00:00.000Z | claude-dev | label:mcp-l | Label «Mcp метка» deleted, removed from issues: 0 | au.label_removed | ["Mcp метка",0]
+49 | 2026-12-01T10:00:00.000Z | claude-dev | label:ui | Label «UI» deleted, removed from issues: 3 | au.label_removed | ["UI",3]
+50 | 2026-12-01T10:00:00.000Z | claude-dev | board settings | project infra: show_backlog=false | au.board_settings | ["infra",false]
+51 | 2026-12-01T10:00:00.000Z | claude-dev | board settings | project infra: show_backlog=true | au.board_settings | ["infra",true]
+52 | 2026-12-01T10:00:00.000Z | claude-dev | board settings | project dev: show_backlog=false | au.board_settings | ["dev",false]
+53 | 2026-12-01T10:00:00.000Z | api | checklist cf_dod | project infra: enabled=true, mode=block | au.checklist_settings | ["infra",true,"block"]
+54 | 2026-12-01T10:00:00.000Z | api | checklist cf_dor | project infra: enabled=true, mode=warn | au.checklist_settings | ["infra",true,"warn"]
+55 | 2026-12-01T10:00:00.000Z | claude-dev | checklist cf_dor | project dev: enabled=true, mode=none | au.checklist_settings | ["dev",true,"none"]
+56 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:2 | Workflow «Flow»: status blocked: category Waiting → Done; issues moved: 1 | au.wf_saved | [{"$":"m","a":["Flow",{"$":"m","a":[{"$":"m","a":["blocked",{"$":"c","v":"waiting"},{"$":"c","v":"done"}],"k":"au.wf_status_cat"}],"k":"ev.join_semi"}],"k":"au.wf_changed"},{"$":"m","a":[1],"k":"au.wf_moved_tail"}]
+57 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:2 | Workflow «Flow»: status review «Review» removed; transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped; issues moved: 2 | au.wf_saved | [{"$":"m","a":["Flow",{"$":"m","a":[{"$":"m","a":["review","Review"],"k":"au.wf_status_removed"},{"$":"m","a":["blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped","blocked→doing doing→blocked doing→dropped done→todo todo→doing todo→dropped"],"k":"au.wf_transitions"}],"k":"ev.join_semi"}],"k":"au.wf_changed"},{"$":"m","a":[2],"k":"au.wf_moved_tail"}]
+58 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:2 | Workflow «Flow v3»: name «Flow» → «Flow v3»; status doing renamed: «In Progress» → «Doing» (issues stay); status doing: WIP — → 3 | au.wf_saved | [{"$":"m","a":["Flow v3",{"$":"m","a":[{"$":"m","a":["Flow","Flow v3"],"k":"ev.name_change"},{"$":"m","a":["doing","In Progress","Doing"],"k":"au.wf_status_renamed"},{"$":"m","a":["doing","—","3"],"k":"au.wf_status_wip"}],"k":"ev.join_semi"}],"k":"au.wf_changed"},""]
+59 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:2 | Workflow «Flow v3» saved without changes | au.wf_saved | [{"$":"m","a":["Flow v3"],"k":"au.wf_unchanged"},""]
+60 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:3 | Workflow «Flow copy 2»: name «Flow copy» → «Flow copy 2»; status todo: color #868e96 → —; status doing: color #3b5bdb → —; status review: color #0c8599 → —; status blocked: color #b54708 → —; status done: color #2b8a3e → —; status dropped: color #adb5bd → —; transitions: blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped → free | au.wf_saved | [{"$":"m","a":["Flow copy 2",{"$":"m","a":[{"$":"m","a":["Flow copy","Flow copy 2"],"k":"ev.name_change"},{"$":"m","a":["todo","#868e96","—"],"k":"au.wf_status_color"},{"$":"m","a":["doing","#3b5bdb","—"],"k":"au.wf_status_color"},{"$":"m","a":["review","#0c8599","—"],"k":"au.wf_status_color"},{"$":"m","a":["blocked","#b54708","—"],"k":"au.wf_status_color"},{"$":"m","a":["done","#2b8a3e","—"],"k":"au.wf_status_color"},{"$":"m","a":["dropped","#adb5bd","—"],"k":"au.wf_status_color"},{"$":"m","a":["blocked→doing doing→blocked doing→dropped doing→review done→todo review→doing review→done todo→doing todo→dropped",{"$":"k","k":"au.wf_free"}],"k":"au.wf_transitions"}],"k":"ev.join_semi"}],"k":"au.wf_changed"},""]
+61 | 2026-12-01T10:00:00.000Z | claude-dev | project:dev | Project workflow: «Flow v3» → «Standard»; issues moved: 2 | au.project_wf | ["Flow v3","Standard",2]
+62 | 2026-12-01T10:00:00.000Z | claude-dev | project:mcpp | Project workflow: «Standard» → «Flow copy 2»; issues moved: 0 | au.project_wf | ["Standard","Flow copy 2",0]
+63 | 2026-12-01T10:00:00.000Z | claude-dev | project:infra | Project workflow: «Standard» → «Flow copy 2»; issues moved: 0 | au.project_wf | ["Standard","Flow copy 2",0]
+64 | 2026-12-01T10:00:00.000Z | claude-dev | project:mcpp | Project archived | au.project_archived | [""]
+65 | 2026-12-01T10:00:00.000Z | claude-dev | project:mcpp | Project restored from the archive | au.project_restored | []
+66 | 2026-12-01T10:00:00.000Z | claude-dev | project:old | Project «old» deleted, issues deleted: 2 | au.project_deleted | ["old",2]
+67 | 2026-12-01T10:00:00.000Z | claude-dev | project:mcpp | Project «Mcp два» deleted, issues deleted: 0 | au.project_deleted | ["Mcp два",0]
+68 | 2026-12-01T10:00:00.000Z | claude-dev | project:old | Project created: «old», keys OLD-…, workflow «Standard» | au.project_created | ["old","OLD","Standard"]
+69 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:5 | Workflow «Temp» created: todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled] | au.wf_created | ["Temp","todo «Backlog» [backlog], doing «In Progress» [active], review «Review» [active], blocked «Blocked» [waiting], done «Done» [done], dropped «Dropped» [cancelled]"]
+70 | 2026-12-01T10:00:00.000Z | claude-dev | workflow:5 | Workflow «Temp» deleted | au.wf_deleted | ["Temp"]
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+== task_links (id, kind, src, dst, created_at)
+1 | blocks | 4 | 7 | 2026-12-01T10:00:00.000Z
+== task_tags (task_id, tag)
+== task_keys (key, task_id)
+INF-1 | 1
+INF-2 | 2
+INF-3 | 3
+== projects (key, name, color, workflow_id, archived_at, created_at, prefix, next_seq)
+dev | dev |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | DV | 6
+infra | Инфраструктура | #d9443a | 3 | <nil> | 2026-12-01T10:00:00.000Z | IFR | 4
+old | old |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OLD | 1
+== versions (id, project, name, description, start_date, release_date, status, released_at, created_at)
+2 | infra | 2.0 |  | <nil> | 2026-12-06 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
+3 | infra | 3.1 | третий | <nil> | 2026-12-29 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
+4 | infra | 4.0 |  | <nil> | 2026-12-31 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
+5 | dev | solo |  | <nil> | <nil> | unreleased | <nil> | 2026-12-01T10:00:00.000Z
+== saved_filters (id, name, name_key, jql, author, created_at, updated_at)
+2 | Dev work | dev work | project = dev AND type = task | claude-dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+== workflows (id, name, is_default, created_at, updated_at)
+1 | Standard | true | <wall> | <wall>
+2 | Flow v3 | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+3 | Flow copy 2 | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+4 | Mcp flow | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+== workflow_statuses (workflow_id, key, label, color, category, wip, pos, waits_owner, queue)
+1 | todo | Backlog | #868e96 | backlog | <nil> | 0 | false | false
+1 | ready | To Do | #495057 | active | <nil> | 1 | false | true
+1 | in_progress | In Progress | #3b5bdb | active | 3 | 2 | false | false
+1 | review | Code Review | #0c8599 | active | 3 | 3 | false | false
+1 | qa | Testing | #5f3dc4 | active | 2 | 4 | false | false
+1 | waiting_owner | Waiting for Owner | #b54708 | waiting | <nil> | 5 | true | false
+1 | waiting_device | Waiting for Device | #7048e8 | waiting | <nil> | 6 | false | false
+1 | done | Done | #2b8a3e | done | <nil> | 7 | false | false
+1 | cancelled | Won't Do | #adb5bd | cancelled | <nil> | 8 | false | false
+2 | todo | Backlog | #868e96 | backlog | <nil> | 0 | false | false
+2 | doing | Doing | #3b5bdb | active | 3 | 1 | false | false
+2 | blocked | Blocked | #b54708 | done | <nil> | 2 | false | false
+2 | done | Done | #2b8a3e | done | <nil> | 3 | false | false
+2 | dropped | Dropped | #adb5bd | cancelled | <nil> | 4 | false | false
+3 | todo | Backlog |  | backlog | <nil> | 0 | false | false
+3 | doing | In Progress |  | active | <nil> | 1 | false | false
+3 | review | Review |  | active | <nil> | 2 | false | false
+3 | blocked | Blocked |  | waiting | <nil> | 3 | false | false
+3 | done | Done |  | done | <nil> | 4 | false | false
+3 | dropped | Dropped |  | cancelled | <nil> | 5 | false | false
+4 | new | New |  | backlog | <nil> | 0 | false | false
+4 | fin | Fin |  | done | <nil> | 1 | false | false
+== workflow_transitions (workflow_id, from_key, to_key)
+2 | blocked | doing
+2 | doing | blocked
+2 | doing | dropped
+2 | done | todo
+2 | todo | doing
+2 | todo | dropped
+== labels (key, name, color, description, created_at)
+!!! | !!! |  |  | 2026-12-01T10:00:00.000Z
+api | api |  |  | 2026-12-01T10:00:00.000Z
+ux | ux |  |  | 2026-12-01T10:00:00.000Z
+== fields (key, name, type, config, archived_at)
+cf_dod | Done | checklist | {"projects": {"infra": {"mode": "block", "enabled": true}}} | <nil>
+cf_dor | Ready | checklist | {"projects": {"dev": {"mode": "none", "enabled": true}, "infra": {"mode": "warn", "enabled": true}}} | <nil>
+ui_board | Board | settings | {"projects": {"dev": {"show_backlog": false}, "infra": {"show_backlog": true}}} | <nil>
+== sprint_tasks (sprint_id, task_id, points, category)
