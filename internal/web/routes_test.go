@@ -36,7 +36,7 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	a := h.(interface{ appRoutes() []route }).appRoutes()
-	if len(a) < 90 {
+	if len(a) != 94 {
 		t.Fatalf("в таблице %d маршрутов", len(a))
 	}
 
@@ -115,4 +115,46 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	}
 	same("GET", "/issues/"+made.Key+"/comments?limit=1&cursor="+*pg.NextCursor, nil)
 	call(t, srv, "GET", "/api/v1/issues/"+made.Key+"/comments?limit=1&cursor="+*pg.NextCursor, nil, 200)
+}
+
+
+// Охрана по токену и автору одинакова на обоих путях: без токена, bearer с автором-владельцем, admin.
+func TestRoutesV1GuardsMatchLegacy(t *testing.T) {
+	st, err := store.OpenMem(t, 7*24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	h, err := NewHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: "sekret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	do := func(method, path, tok string) (int, string) {
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	for _, c := range []struct{ method, legacy, v1, tok string }{
+		{"GET", "/api/tasks", "/api/v1/issues", ""},
+		{"PATCH", "/api/tasks/1?author=owner", "/api/v1/issues/1?author=owner", "sekret"},
+		{"POST", "/api/tasks/1/comments?author=", "/api/v1/issues/1/comments?author=", "sekret"},
+		{"POST", "/api/admin/backup", "/api/v1/admin/backup", ""},
+	} {
+		oc, ob := do(c.method, c.legacy, c.tok)
+		nc, nb := do(c.method, c.v1, c.tok)
+		if oc != nc || ob != nb || oc < 400 {
+			t.Errorf("%s %s: старый %d %q, v1 %d %q", c.method, c.v1, oc, ob, nc, nb)
+		}
+	}
 }

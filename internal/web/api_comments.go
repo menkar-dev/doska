@@ -115,7 +115,7 @@ func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
 
 var journalPaging = pageSpec{DefaultLimit: 50, MaxLimit: 500, Sorts: []string{"-created", "created"}}
 
-// apiJournal — GET /api/tasks/{id}/comments и /events
+// apiJournal — GET /api/v1/issues/{id}/comments и /events
 // ?limit=&sort=-created|created&cursor=&author=&role=&max_text=.
 // next_cursor из ответа отдаётся обратно как cursor с теми же sort и фильтрами.
 // Удалённые комментарии — как в журнале карточки.

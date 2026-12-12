@@ -43,7 +43,7 @@ func (a *app) apiWorklogs(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"worklog": ws}, err)
 }
 
-// POST /api/tasks/{id}/worklog {"time":"1h 30m" | "hours":1.5, "day", "comment", "remaining_hours", "author"}.
+// POST /api/v1/issues/{id}/worklog {"time":"1h 30m" | "hours":1.5, "day", "comment", "remaining_hours", "author"}.
 func (a *app) apiLogWork(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {

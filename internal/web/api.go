@@ -101,7 +101,7 @@ func isJSON(r *http.Request) bool {
 }
 
 // requireJSON отклоняет запись под /api с телом не-JSON (415) — даже если
-// обработчик тела не читает, как POST /api/admin/backup.
+// обработчик тела не читает, как POST /api/v1/admin/backup.
 func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -449,7 +449,7 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
-// DELETE /api/tasks/{id}/links?type=blocks&to=5&author=...
+// DELETE /api/v1/issues/{id}/links?type=blocks&to=5&author=...
 func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
@@ -497,7 +497,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, t)
 }
 
-// POST /api/tasks/bulk {"ids":[…], "status"|"category":…, поля…}. Всё или ничего: при отказе
+// POST /api/v1/issues/bulk {"ids":[…], "status"|"category":…, поля…}. Всё или ничего: при отказе
 // хоть одной задачи не меняется ни одна, ответ (400) перечисляет failures.
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -550,7 +550,7 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 	}{s, a.backups.Status()})
 }
 
-// POST /api/admin/backup — снимок базы сейчас, не дожидаясь суточного.
+// POST /api/v1/admin/backup — снимок базы сейчас, не дожидаясь суточного.
 // Отвечает статусом снимка: 200 — записан и проверен, 500 — нет (причина в error).
 func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 	if err := store.RequireAdmin(r.Context()); err != nil {
