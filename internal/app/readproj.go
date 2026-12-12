@@ -9,6 +9,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Проекции чтения: fields — какие поля вернуть, comments/log_kinds — сколько записей
@@ -83,7 +86,7 @@ func checkFields(fields []string, t reflect.Type) ([]string, error) {
 				continue
 			}
 			if i := sort.SearchStrings(allowed, p); i == len(allowed) || allowed[i] != p {
-				return nil, invalid("err.read.unknown_field", p, strings.Join(allowed, ", "))
+				return nil, i18n.Invalid("err.read.unknown_field", p, strings.Join(allowed, ", "))
 			}
 			out = append(out, p)
 		}
@@ -93,17 +96,17 @@ func checkFields(fields []string, t reflect.Type) ([]string, error) {
 
 func (o readOpts) validate() error {
 	if o.Comments != nil && *o.Comments < 0 {
-		return invalid("err.read.bad_param", "comments", strconv.Itoa(*o.Comments))
+		return i18n.Invalid("err.read.bad_param", "comments", strconv.Itoa(*o.Comments))
 	}
 	if o.MaxText < 0 {
-		return invalid("err.read.bad_param", "max_text", strconv.Itoa(o.MaxText))
+		return i18n.Invalid("err.read.bad_param", "max_text", strconv.Itoa(o.MaxText))
 	}
 	if _, err := o.viewSpec(); err != nil {
 		return err
 	}
 	for _, k := range o.LogKinds {
 		if k != "comment" && k != "event" && k != "all" {
-			return invalid("err.read.bad_param", "log_kinds", k)
+			return i18n.Invalid("err.read.bad_param", "log_kinds", k)
 		}
 	}
 	return nil
@@ -130,14 +133,14 @@ func readOptsFromQuery(q url.Values) (readOpts, error) {
 	if v := q.Get("comments"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil {
-			return o, invalid("err.read.bad_param", "comments", v)
+			return o, i18n.Invalid("err.read.bad_param", "comments", v)
 		}
 		o.Comments = &n
 	}
 	if v := q.Get("max_text"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil {
-			return o, invalid("err.read.bad_param", "max_text", v)
+			return o, i18n.Invalid("err.read.bad_param", "max_text", v)
 		}
 		o.MaxText = n
 	}
@@ -154,7 +157,7 @@ func (o readOpts) viewSpec() (*readView, error) {
 	}
 	v, ok := readViews[o.View]
 	if !ok {
-		return nil, invalid("err.read.unknown_view", o.View, strings.Join(readViewNames(), ", "))
+		return nil, i18n.Invalid("err.read.unknown_view", o.View, strings.Join(readViewNames(), ", "))
 	}
 	return &v, nil
 }
@@ -222,7 +225,7 @@ func keepFields(m map[string]any, fields []string) {
 
 // readDetail собирает ответ по карточке. lean — экономные умолчания MCP (без журнала).
 // Без lean и без параметров возвращается сама карточка: ответ прежний байт-в-байт.
-func readDetail(d *TaskDetail, o readOpts, lean bool) (any, error) {
+func readDetail(d *store.TaskDetail, o readOpts, lean bool) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
@@ -298,7 +301,7 @@ func readDetail(d *TaskDetail, o readOpts, lean bool) (any, error) {
 			}
 			sort.Ints(idx)
 		}
-		picked := make([]Entry, 0, len(idx))
+		picked := make([]store.Entry, 0, len(idx))
 		for _, i := range idx {
 			picked = append(picked, d.Log[i])
 		}
@@ -345,7 +348,7 @@ func readTasks[T any](ts []T, o readOpts) (any, error) {
 		return nil, err
 	}
 	if o.View != "" { // представления — только у карточки
-		return nil, invalid("err.read.bad_param", "view", o.View)
+		return nil, i18n.Invalid("err.read.bad_param", "view", o.View)
 	}
 	fields, err := checkFields(o.Fields, reflect.TypeOf((*T)(nil)).Elem())
 	if err != nil {

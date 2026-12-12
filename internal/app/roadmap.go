@@ -4,6 +4,9 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Роадмап эпиков: полоса на эпик от начала до срока. Начало: своё start_date → самое раннее
@@ -11,16 +14,16 @@ import (
 // выпуска версии. StartFrom/EndFrom говорят, откуда взята дата.
 
 type RoadmapItem struct {
-	Epic       *Task  `json:"epic"`
-	Start      string `json:"start"`
-	End        string `json:"end,omitempty"`
-	StartFrom  string `json:"start_from"` // start_date | subtasks | created
-	EndFrom    string `json:"end_from"`   // due | subtasks | version | none
-	Children   int    `json:"children"`   // подзадачи без отменённых
-	Done       int    `json:"done"`
-	Points     int    `json:"points"`
-	DonePoints int    `json:"done_points"`
-	Overdue    bool   `json:"overdue"` // срок прошёл, эпик не закрыт
+	Epic       *store.Task `json:"epic"`
+	Start      string      `json:"start"`
+	End        string      `json:"end,omitempty"`
+	StartFrom  string      `json:"start_from"` // start_date | subtasks | created
+	EndFrom    string      `json:"end_from"`   // due | subtasks | version | none
+	Children   int         `json:"children"`   // подзадачи без отменённых
+	Done       int         `json:"done"`
+	Points     int         `json:"points"`
+	DonePoints int         `json:"done_points"`
+	Overdue    bool        `json:"overdue"` // срок прошёл, эпик не закрыт
 	// Геометрия для страницы, проценты ширины шкалы.
 	X     float64 `json:"-"`
 	W     float64 `json:"-"`
@@ -56,17 +59,17 @@ const roadmapRow = 34
 
 // Roadmap — эпики проекта на шкале времени. closed — показывать и закрытые
 // (по умолчанию только открытые и закрытые за последние 30 дней).
-func (s *Store) Roadmap(ctx context.Context, project string, closed bool) (*Roadmap, error) {
+func RoadmapOf(ctx context.Context, s *store.Store, project string, closed bool) (*Roadmap, error) {
 	p, err := s.Project(ctx, project)
 	if err != nil {
 		return nil, err
 	}
-	epics, err := s.List(ctx, Filter{Project: p.Key, Type: []string{"epic"}, IncludeArchived: true, ArchivedProject: true})
+	epics, err := s.List(ctx, store.Filter{Project: p.Key, Type: []string{"epic"}, IncludeArchived: true, ArchivedProject: true})
 	if err != nil {
 		return nil, err
 	}
-	today := s.now().In(time.Local).Format(dateLayout)
-	cutoff := s.now().AddDate(0, 0, -30).UTC().Format(timeLayout)
+	today := s.Now().In(time.Local).Format(store.DateLayout)
+	cutoff := s.Now().AddDate(0, 0, -30).UTC().Format(store.TimeLayout)
 	rm := &Roadmap{Project: p.Key, Today: today, Items: []*RoadmapItem{}}
 	ids := []int64{}
 	byID := map[int64]*RoadmapItem{}
@@ -85,12 +88,12 @@ func (s *Store) Roadmap(ctx context.Context, project string, closed bool) (*Road
 			COALESCE(SUM(CASE WHEN cs.category <> 'cancelled' THEN c.points END), 0),
 			COALESCE(SUM(CASE WHEN cs.category = 'done' THEN c.points END), 0)
 			FROM task_links l JOIN tasks c ON c.id = l.dst JOIN task_state cs ON cs.task_id = c.id
-			WHERE l.kind = 'parent' AND l.src IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)` + andVis(ctx, "c.project") + ` GROUP BY l.src`
+			WHERE l.kind = 'parent' AND l.src IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)` + store.AndVis(ctx, "c.project") + ` GROUP BY l.src`
 		args := make([]any, len(ids))
 		for i, id := range ids {
 			args[i] = id
 		}
-		rows, err := s.db.QueryContext(ctx, q, args...)
+		rows, err := s.DB.QueryContext(ctx, q, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -142,7 +145,7 @@ func (s *Store) Roadmap(ctx context.Context, project string, closed bool) (*Road
 		if it.End != "" && it.End < it.Start { // выведенные даты могут разойтись
 			it.Start = it.End
 		}
-		it.Overdue = it.End != "" && it.End < today && !isClosed(e.Category)
+		it.Overdue = it.End != "" && it.End < today && !workflow.IsClosed(e.Category)
 		if it.Children > 0 {
 			it.Pct = 100 * float64(it.Done) / float64(it.Children)
 		} else if e.Category == "done" {
@@ -155,20 +158,20 @@ func (s *Store) Roadmap(ctx context.Context, project string, closed bool) (*Road
 
 // localDate — дата метки времени в часовом поясе сервиса.
 func localDate(stamp string) string {
-	t, err := time.Parse(timeLayout, stamp)
+	t, err := time.Parse(store.TimeLayout, stamp)
 	if err != nil {
 		if len(stamp) >= 10 {
 			return stamp[:10]
 		}
 		return stamp
 	}
-	return t.In(time.Local).Format(dateLayout)
+	return t.In(time.Local).Format(store.DateLayout)
 }
 
 // layout — шкала: от самого раннего начала до самого позднего конца (и
 // сегодня), с полями по неделе; деления — по месяцам.
 func (rm *Roadmap) layout() {
-	day := func(s string) time.Time { t, _ := time.Parse(dateLayout, s); return t }
+	day := func(s string) time.Time { t, _ := time.Parse(store.DateLayout, s); return t }
 	today := day(rm.Today)
 	from, to := today, today
 	for _, it := range rm.Items {
@@ -182,14 +185,14 @@ func (rm *Roadmap) layout() {
 			if e.Before(today) {
 				e = today
 			}
-			end = e.Format(dateLayout)
+			end = e.Format(store.DateLayout)
 		}
 		if e := day(end); e.After(to) {
 			to = e
 		}
 	}
 	from, to = from.AddDate(0, 0, -7), to.AddDate(0, 0, 7)
-	rm.From, rm.To = from.Format(dateLayout), to.Format(dateLayout)
+	rm.From, rm.To = from.Format(store.DateLayout), to.Format(store.DateLayout)
 	span := to.Sub(from).Hours() / 24
 	pos := func(t time.Time) float64 { return 100 * t.Sub(from).Hours() / 24 / span }
 	for i, it := range rm.Items {

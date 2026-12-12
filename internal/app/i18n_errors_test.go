@@ -10,12 +10,14 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // keyArg — какой по счёту аргумент конструктора ошибки несёт ключ каталога.
@@ -25,7 +27,7 @@ var keyArg = map[string]int{"invalid": 0, "notFound": 0, "forbidden": 0, "confli
 // Ошибка собирается из ключа каталога: литерал-сообщение в конструкторе — провал; каждый
 // err.* из кода есть в en и ru, и каждый err.* каталога где-то используется.
 func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
-	files, _ := filepath.Glob("*.go")
+	files := goSources()
 	used := map[string]bool{}
 	fset := token.NewFileSet()
 	for _, f := range files {
@@ -37,6 +39,7 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 			t.Fatal(err)
 		}
 		where := func(n ast.Node) string { return fset.Position(n.Pos()).String() }
+		normalizeQualified(file)
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.BasicLit:
@@ -46,7 +49,7 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 					}
 				}
 			case *ast.CompositeLit:
-				if id, ok := x.Type.(*ast.Ident); ok && id.Name == "K" && f != "errs.go" && f != "events.go" {
+				if id, ok := x.Type.(*ast.Ident); ok && id.Name == "K" && f != "../i18n/errs.go" && f != "../store/events.go" {
 					t.Errorf("%s: K{…} в обход Key(\"err.…\")", where(x))
 				}
 				if id, ok := x.Type.(*ast.Ident); ok && id.Name == "MsgError" {
@@ -56,7 +59,7 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 							continue
 						}
 						if lit, ok := kv.Value.(*ast.BasicLit); !ok || !strings.HasPrefix(lit.Value, `"err.`) {
-							if f != "errs.go" && f != "jql.go" {
+							if f != "../i18n/errs.go" && f != "jql.go" {
 								t.Errorf("%s: MsgError без ключа err.*", where(kv))
 							}
 						}
@@ -66,7 +69,7 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 				switch fn := x.Fun.(type) {
 				case *ast.Ident:
 					i, ok := keyArg[fn.Name]
-					if !ok || f == "errs.go" || len(x.Args) <= i {
+					if !ok || f == "../i18n/errs.go" || len(x.Args) <= i {
 						return true
 					}
 					lit, isLit := x.Args[i].(*ast.BasicLit)
@@ -96,13 +99,13 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 	}
 	var orphan, missing []string
 	for k := range used {
-		for _, l := range langs {
-			if _, ok := catalogs[l][k]; !ok {
+		for _, l := range i18n.Langs {
+			if _, ok := i18n.Catalogs[l][k]; !ok {
 				missing = append(missing, l+" "+k)
 			}
 		}
 	}
-	for k := range catalogs[langEN] {
+	for k := range i18n.Catalogs[i18n.LangEN] {
 		if strings.HasPrefix(k, "err.") && !used[k] {
 			orphan = append(orphan, k)
 		}
@@ -115,6 +118,45 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 	if len(orphan) > 0 {
 		t.Errorf("ключи err.* каталога без использования: %v", orphan)
 	}
+}
+
+// normalizeQualified сводит i18n.Invalid(…), i18n.K{…}, i18n.ErrInvalid к тем именам, что искал тест до
+// разбиения на пакеты: правило то же, а вызовы живут и в store, и в i18n.
+func normalizeQualified(file *ast.File) {
+	own := func(x ast.Expr) bool {
+		id, ok := x.(*ast.Ident)
+		return ok && (id.Name == "i18n" || id.Name == "store" || id.Name == "workflow")
+	}
+	bare := func(e ast.Expr, lower bool) ast.Expr {
+		sel, ok := e.(*ast.SelectorExpr)
+		if !ok || !own(sel.X) {
+			if id, ok := e.(*ast.Ident); ok && lower && id.Name != "Key" && id.Name != "" && id.Name[0] >= 'A' && id.Name[0] <= 'Z' {
+				return ast.NewIdent(strings.ToLower(id.Name[:1]) + id.Name[1:])
+			}
+			return e
+		}
+		n := sel.Sel.Name
+		if lower && n != "Key" {
+			n = strings.ToLower(n[:1]) + n[1:]
+		}
+		return ast.NewIdent(n)
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.CallExpr:
+			x.Fun = bare(x.Fun, true)
+			for i, a := range x.Args {
+				if sel, ok := a.(*ast.SelectorExpr); ok && own(sel.X) && strings.HasPrefix(sel.Sel.Name, "Err") {
+					x.Args[i] = bare(a, false)
+				}
+			}
+		case *ast.CompositeLit:
+			if x.Type != nil {
+				x.Type = bare(x.Type, false)
+			}
+		}
+		return true
+	})
 }
 
 func callLang(t *testing.T, base, method, path string, body any, hdr map[string]string, wantCode int) map[string]any {
@@ -183,27 +225,10 @@ func TestRESTErrorLanguage(t *testing.T) {
 	}
 }
 
-// Отказ перехода: имя процесса, «из», «в» стоят на своих местах на обоих языках, код — ключ.
-func TestTransitionErrTextAndCode(t *testing.T) {
-	w := &Workflow{Name: "Строгий3", Statuses: []WStatus{
-		{Key: "backlog", Label: "Backlog"}, {Key: "in_progress", Label: "In Progress"},
-	}, Transitions: []Transition{{From: "in_progress", To: "backlog"}}}
-	err := w.transitionErr("backlog", "in_progress")
-	if got, want := errText(langEN, err), `invalid request: workflow "Строгий3" does not allow the transition "Backlog" → "In Progress"; from "Backlog" allowed: `; !strings.HasPrefix(got, want) {
-		t.Errorf("en: %q", got)
-	}
-	if got, want := errText(langRU, err), `неверный запрос: процесс «Строгий3» не разрешает переход «Backlog» → «In Progress»; из «Backlog» разрешено: `; !strings.HasPrefix(got, want) {
-		t.Errorf("ru: %q", got)
-	}
-	if errKey(err) != "err.wf.transition" {
-		t.Errorf("code = %q", errKey(err))
-	}
-}
-
 // Пакетная правка: тексты отказов по задачам и сводка — на языке запроса; конфликт остаётся 409 со structured-полями.
 func TestBulkFailuresLocalized(t *testing.T) {
 	srv, st := newSecureServer(t)
-	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	tok := map[string]string{"Authorization": "Bearer " + testToken}
@@ -288,7 +313,7 @@ func TestSuggestLanguage(t *testing.T) {
 		{Category: "active", Hint: "Sprint", named: true},
 		{Kind: "create", Category: "label", Text: "+ create label «ux»", Insert: "ux ", Hint: "send create_labels=true"},
 	}}
-	s.localize(langRU)
+	s.localize(i18n.LangRU)
 	if got := s.Items[0].Hint; got != "Release (в архиве)" {
 		t.Errorf("archived: %q", got)
 	}

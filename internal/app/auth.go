@@ -26,6 +26,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Config — то, что задаётся окружением и касается доступа.
@@ -37,9 +40,9 @@ type Config struct {
 	// "host:port" — точно, "host" — с любым портом, "*" — без проверки.
 	AllowedHosts []string
 	// Sessions — где помнятся выданные входы (база).
-	Sessions SessionStore
+	Sessions store.SessionStore
 	// accounts — пользователи и их доступ; newHandler ставит хранилище.
-	accounts *Store
+	accounts *store.Store
 	// Limiter — неудачные попытки входа и неверные Bearer; nil — без лимита.
 	Limiter *Limiter
 	// TrustForwardedProto — верить X-Forwarded-Proto (TRUST_FORWARDED_PROTO=true),
@@ -175,7 +178,7 @@ func parseSession(token, v string, now time.Time) (string, bool) {
 	}
 	issued, err1 := strconv.ParseInt(parts[2], 10, 64)
 	exp, err2 := strconv.ParseInt(parts[3], 10, 64)
-	if err1 != nil || err2 != nil || issued > now.Unix()+60 || exp <= now.Unix() || exp-issued > int64(sessionTTL/time.Second) {
+	if err1 != nil || err2 != nil || issued > now.Unix()+60 || exp <= now.Unix() || exp-issued > int64(store.SessionTTL/time.Second) {
 		return "", false
 	}
 	return parts[1], true
@@ -209,7 +212,7 @@ func authOf(r *http.Request) authVia {
 // authorize — как запрос доказал право. bearerBad — заголовок был, но токен не тот (неудачная
 // попытка). cookie принимается только для страниц и /api: /mcp для
 // агентов, ему нужен заголовок. По cookie возвращается и пользователь сессии.
-func (c Config) authorize(r *http.Request) (via authVia, u *User, bearerBad bool) {
+func (c Config) authorize(r *http.Request) (via authVia, u *store.User, bearerBad bool) {
 	if c.Token == "" {
 		return viaOpen, nil, false
 	}
@@ -252,13 +255,13 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 		if via != viaNone || open(r.URL.Path) {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
 			if u != nil {
-				p, err := c.accounts.principalFor(ctx, u)
+				p, err := c.accounts.PrincipalFor(ctx, u)
 				if err != nil {
 					log.Printf("доступ пользователя %s: %v", u.Username, err)
 					writeKey(w, r, http.StatusInternalServerError, "err.auth.internal")
 					return
 				}
-				ctx = withPrincipal(ctx, p)
+				ctx = store.WithPrincipal(ctx, p)
 			}
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
@@ -302,7 +305,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 		}
 		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
 		author := r.URL.Query().Get("author")
-		if a := strings.TrimSpace(author); a == "" || normAssignee(a) == owner || c.isUserName(r.Context(), a) {
+		if a := strings.TrimSpace(author); a == "" || store.NormAssignee(a) == store.Owner || c.isUserName(r.Context(), a) {
 			writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 			return
 		}
@@ -320,7 +323,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		}
 		b, err := io.ReadAll(r.Body)
 		if err != nil {
-			writeErr(w, r, invalid("err.body.read", err))
+			writeErr(w, r, i18n.Invalid("err.body.read", err))
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(b))
@@ -344,8 +347,8 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 			}
 		}
 		for _, call := range calls {
-			if a := strings.TrimSpace(call.Params.Arguments.Author); a != "" && normAssignee(a) != owner &&
-				normUsername(a) != ownerUser && c.isUserName(r.Context(), a) {
+			if a := strings.TrimSpace(call.Params.Arguments.Author); a != "" && store.NormAssignee(a) != store.Owner &&
+				store.NormUsername(a) != store.OwnerUser && c.isUserName(r.Context(), a) {
 				writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 				return
 			}
@@ -358,7 +361,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 // Владелец (owner) остаётся «владельцем» — прежняя история и права не меняются.
 func userAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if p := principalOf(r.Context()); p != nil && p.Name != ownerUser && authOf(r) == viaCookie &&
+		if p := store.PrincipalOf(r.Context()); p != nil && p.Name != store.OwnerUser && authOf(r) == viaCookie &&
 			r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/") {
 			q := r.URL.Query()
 			q.Set("author", p.Name)
@@ -380,11 +383,11 @@ func oneAuthor(next http.Handler) http.Handler {
 		}
 		b, err := io.ReadAll(io.LimitReader(r.Body, maxJSONBody+1))
 		if err != nil {
-			writeErr(w, r, invalid("err.body.read", err))
+			writeErr(w, r, i18n.Invalid("err.body.read", err))
 			return
 		}
 		if len(b) > maxJSONBody {
-			writeErr(w, r, invalid("err.body.too_large", maxJSONBody>>10))
+			writeErr(w, r, i18n.Invalid("err.body.too_large", maxJSONBody>>10))
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(b))
@@ -398,7 +401,7 @@ func oneAuthor(next http.Handler) http.Handler {
 		q := r.URL.Query()
 		body, inURL := strings.TrimSpace(*m.Author), strings.TrimSpace(q.Get("author"))
 		if body != "" && inURL != "" && body != inURL {
-			writeErr(w, r, invalid("err.auth.author_differs", inURL, body))
+			writeErr(w, r, i18n.Invalid("err.auth.author_differs", inURL, body))
 			return
 		}
 		if body != "" && inURL == "" {
@@ -429,13 +432,13 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
 // loginData — данные страницы входа: язык, перевод и переключатель языка.
 func loginData(r *http.Request, next, bad string) map[string]any {
 	lang := langOf(r)
-	other := langRU
-	if lang == langRU {
-		other = langEN
+	other := i18n.LangRU
+	if lang == i18n.LangRU {
+		other = i18n.LangEN
 	}
 	return map[string]any{"Next": next, "Bad": bad, "Lang": lang, "URI": r.URL.RequestURI(),
 		"Other": other, "OtherUpper": strings.ToUpper(other),
-		"T": func(key string, args ...any) string { return tr(lang, key, args...) }}
+		"T": func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
 }
 
 // safeNext — куда вернуться после входа: только свой путь. Отсекаются «//», «/\» и управляющие
@@ -458,14 +461,14 @@ func (c Config) secure(r *http.Request) bool {
 
 // login проверяет форму: логин и пароль. Пока у owner нет пароля (до DOSKA_ADMIN_PASSWORD или
 // -set-password), его пускает и токен сервиса в поле пароля при пустом логине.
-func (c Config) login(r *http.Request) *User {
+func (c Config) login(r *http.Request) *store.User {
 	ctx := r.Context()
-	name, pw := normUsername(r.PostFormValue("username")), r.PostFormValue("password")
+	name, pw := store.NormUsername(r.PostFormValue("username")), r.PostFormValue("password")
 	if pw == "" {
 		pw = r.PostFormValue("token")
 	}
-	if name == "" || name == ownerUser {
-		if o, err := c.accounts.UserByName(ctx, ownerUser); err == nil && !o.HasPassword && !o.Disabled &&
+	if name == "" || name == store.OwnerUser {
+		if o, err := c.accounts.UserByName(ctx, store.OwnerUser); err == nil && !o.HasPassword && !o.Disabled &&
 			name == "" && equalSecret(pw, c.Token) {
 			return o
 		}
@@ -504,7 +507,7 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 		}
 		ip := clientIP(r)
 		// ведро логина — на пару (логин, адрес): посторонний не запирает чужой вход
-		keys := []string{ip, "login:" + normUsername(r.PostFormValue("username")) + "@" + ip}
+		keys := []string{ip, "login:" + store.NormUsername(r.PostFormValue("username")) + "@" + ip}
 		if c.Limiter != nil {
 			for i, k := range keys {
 				if !c.Limiter.Acquire(k) {
@@ -512,14 +515,14 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 						c.Limiter.Refund(got)
 					}
 					w.Header().Set("Retry-After", "30")
-					page(http.StatusTooManyRequests, tr(langOf(r), "login.too_many"))
+					page(http.StatusTooManyRequests, i18n.Tr(langOf(r), "login.too_many"))
 					return
 				}
 			}
 		}
 		u := c.login(r)
 		if u == nil {
-			page(http.StatusUnauthorized, tr(langOf(r), "login.bad"))
+			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
 		if c.Limiter != nil {
@@ -528,15 +531,15 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			}
 		}
 		now := time.Now()
-		exp := now.Add(sessionTTL)
+		exp := now.Add(store.SessionTTL)
 		id, err := c.Sessions.CreateSession(r.Context(), u.ID, now, exp)
 		if err != nil {
-			http.Error(w, tr(langOf(r), "login.session_error", err.Error()), http.StatusInternalServerError)
+			http.Error(w, i18n.Tr(langOf(r), "login.session_error", err.Error()), http.StatusInternalServerError)
 			return
 		}
 		http.SetCookie(w, &http.Cookie{
 			Name: authCookie, Value: sessionCookie(c.Token, id, now, exp), Path: "/",
-			Expires: exp, MaxAge: int(sessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteStrictMode,
+			Expires: exp, MaxAge: int(store.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteStrictMode,
 			Secure: c.secure(r),
 		})
 		http.Redirect(w, r, next, http.StatusSeeOther)

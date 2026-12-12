@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Плюс: Apply применяет показанное, а не заново прочитанное, и окно — настоящий диалог
@@ -34,7 +36,7 @@ func init() {
 const cmdBox = `.yt-cmd`
 
 // cmdSeed — проект на строгом процессе: из Backlog в In Progress нельзя, из To Do можно.
-func (u *U) cmdSeed() (ready, backlog *Task) {
+func (u *U) cmdSeed() (ready, backlog *store.Task) {
 	wf := u.ytWorkflow()
 	u.projectWithWorkflow("cm", "Command", wf)
 	ready = u.task("cm", "Ready one", map[string]any{"status": "ready", "estimate": 2})
@@ -48,7 +50,9 @@ func (u *U) cmdPick(ids ...int64) {
 	}
 }
 
-func (u *U) cmdState() string { return u.jsStr(`document.getElementById("cmd-root") ? document.getElementById("cmd-root").dataset.state : "closed"`) }
+func (u *U) cmdState() string {
+	return u.jsStr(`document.getElementById("cmd-root") ? document.getElementById("cmd-root").dataset.state : "closed"`)
+}
 
 func (u *U) cmdType(s string) {
 	u.js(`(() => { const i = document.querySelector(".yt-cmd input"); i.focus(); i.select(); })()`, nil)
@@ -162,7 +166,7 @@ func TestBrowserCommandApplyBulk(t *testing.T) {
 			if got.Status != "in_progress" || got.SprintName != "Sprint C" || len(got.Tags) != 1 || got.Tags[0] != "fresh" {
 				u.Errorf("%s после команды: %s / %q / %v", got.Handle(), got.Status, got.SprintName, got.Tags)
 			}
-			var withLog struct{ Log []Entry }
+			var withLog struct{ Log []store.Entry }
 			u.api("GET", fmt.Sprintf("/api/tasks/%d", id), nil, &withLog)
 			found := false
 			for _, e := range withLog.Log {

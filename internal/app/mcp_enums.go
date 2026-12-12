@@ -10,6 +10,9 @@ import (
 	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -18,21 +21,21 @@ import (
 
 func mcpEnums() *strings.Replacer {
 	var types, cats, links, points, prios, prioNames []string
-	for _, t := range taskTypes {
+	for _, t := range store.TaskTypes {
 		types = append(types, t.Key)
 	}
-	for _, c := range categories {
+	for _, c := range workflow.Categories {
 		cats = append(cats, c.Key)
 	}
-	for _, l := range LinkTypes {
+	for _, l := range store.LinkTypes {
 		links = append(links, l.Type)
 	}
-	for _, p := range pointScale {
+	for _, p := range store.PointScale {
 		points = append(points, strconv.Itoa(p))
 	}
 	for p := 0; p <= 3; p++ {
-		prios = append(prios, priorityLabel(p))
-		prioNames = append(prioNames, fmt.Sprintf("%s %s", priorityLabel(p), strings.ToLower(priorityName(defaultLng, p))))
+		prios = append(prios, store.PriorityLabel(p))
+		prioNames = append(prioNames, fmt.Sprintf("%s %s", store.PriorityLabel(p), strings.ToLower(priorityName(i18n.DefaultLng, p))))
 	}
 	return strings.NewReplacer(
 		"{types}", strings.Join(types, ", "),
@@ -86,14 +89,14 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 		t.InputSchema = sch
 	}
 	if sch, ok := t.InputSchema.(*jsonschema.Schema); ok && sch.Properties != nil {
-		sch.Properties["lang"] = &jsonschema.Schema{Type: "string", Enum: []any{langEN, langRU},
+		sch.Properties["lang"] = &jsonschema.Schema{Type: "string", Enum: []any{i18n.LangEN, i18n.LangRU},
 			Description: "language of error messages and history texts: en (default) or ru"}
 	}
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-		res, out, err := h(withLang(ctx, mcpLang(req)), req, in)
+		res, out, err := h(i18n.WithLang(ctx, mcpLang(req)), req, in)
 		if err != nil {
-			if lang := mcpLang(req); lang != defaultLng {
-				err = errors.New(errText(lang, err))
+			if lang := mcpLang(req); lang != i18n.DefaultLng {
+				err = errors.New(i18n.ErrText(lang, err))
 			}
 		}
 		return res, out, err
@@ -103,38 +106,38 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 // mcpLang — язык ответа агенту: аргумент lang вызова, иначе английский.
 func mcpLang(req *mcp.CallToolRequest) string {
 	if req == nil || req.Params == nil {
-		return defaultLng
+		return i18n.DefaultLng
 	}
 	var a struct {
 		Lang string `json:"lang"`
 	}
-	if json.Unmarshal(req.Params.Arguments, &a) == nil && validLang(a.Lang) {
+	if json.Unmarshal(req.Params.Arguments, &a) == nil && i18n.ValidLang(a.Lang) {
 		return a.Lang
 	}
-	return defaultLng
+	return i18n.DefaultLng
 }
 
 // defaultRoles — роли статусов процесса по умолчанию; нет процесса или базы — пусто,
 // и оговорки со статусами в инструкции просто опускаются.
-func defaultRoles(st *Store) (string, StatusRoles) {
-	id, err := defaultWorkflowID(st.db)
+func defaultRoles(st *store.Store) (string, workflow.StatusRoles) {
+	id, err := store.DefaultWorkflowID(st.DB)
 	if err != nil {
 		log.Printf("MCP: процесс по умолчанию не найден, инструкция без ключей статусов: %v", err)
-		return "", StatusRoles{}
+		return "", workflow.StatusRoles{}
 	}
-	w, err := loadWorkflow(st.db, id)
+	w, err := store.LoadWorkflow(st.DB, id)
 	if err != nil {
 		log.Printf("MCP: процесс по умолчанию не прочитан, инструкция без ключей статусов: %v", err)
-		return "", StatusRoles{}
+		return "", workflow.StatusRoles{}
 	}
 	return w.Name, w.Roles()
 }
 
 // mcpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов
 // из ролей процесса по умолчанию.
-func mcpInstructions(workflow string, roles StatusRoles) string {
+func mcpInstructions(wfName string, roles workflow.StatusRoles) string {
 	var waiting []string
-	for _, role := range []string{roleWaitsOwner, roleWaitsDevice} {
+	for _, role := range []string{workflow.RoleWaitsOwner, workflow.RoleWaitsDevice} {
 		if k := roles.First(role); k != "" {
 			waiting = append(waiting, k)
 		}
@@ -143,10 +146,10 @@ func mcpInstructions(workflow string, roles StatusRoles) string {
 		if len(keys) == 0 {
 			return ""
 		}
-		return ` (in the "` + workflow + `" workflow — ` + strings.Join(keys, ", ") + `)`
+		return ` (in the "` + wfName + `" workflow — ` + strings.Join(keys, ", ") + `)`
 	}
 	var started []string
-	if k := roles.First(roleProgress); k != "" {
+	if k := roles.First(workflow.RoleProgress); k != "" {
 		started = append(started, k)
 	}
 	return strings.NewReplacer("{started}", clause(started...), "{waiting}", clause(waiting...)).

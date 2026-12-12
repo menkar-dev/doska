@@ -9,15 +9,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 const testToken = "test-token-0123456789abcdef"
 
 // newSecureServer — сервер с токеном и списком Host, где разрешён только его
 // собственный адрес: порт известен до того, как поставлен обработчик.
-func newSecureServer(t *testing.T) (*httptest.Server, *Store) {
+func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 	t.Helper()
-	st, err := openMem(t, 7*24*time.Hour)
+	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,9 +39,11 @@ type reqOpt func(*http.Request)
 func bearer(tok string) reqOpt {
 	return func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+tok) }
 }
+
 func header(k, v string) reqOpt {
 	return func(r *http.Request) { r.Header.Set(k, v) }
 }
+
 func hostHdr(h string) reqOpt { return func(r *http.Request) { r.Host = h } }
 
 func do(t *testing.T, method, url, body string, opts ...reqOpt) (*http.Response, string) {
@@ -104,7 +108,7 @@ func TestSecurityLayers(t *testing.T) {
 			t.Errorf("%s: нет CSP", c.name)
 		}
 	}
-	if n := len(mustList(t, st, Filter{IncludeArchived: true})); n != 0 {
+	if n := len(store.MustList(t, st, store.Filter{IncludeArchived: true})); n != 0 {
 		t.Fatalf("отклонённые запросы создали %d задач", n)
 	}
 	resp, _ := do(t, "GET", u+"/backlog?x=1", "")
@@ -262,7 +266,7 @@ func TestBulkAllOrNothing(t *testing.T) {
 	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int{1, 99, 2, 98}, "status": "done", "author": "владелец"}, 400)
 	var resp struct {
 		Error    string
-		Failures []BulkFailure
+		Failures []store.BulkFailure
 	}
 	json.Unmarshal(out, &resp)
 	if len(resp.Failures) != 2 || resp.Failures[0].ID != 99 || resp.Failures[1].ID != 98 || !strings.Contains(resp.Error, "nothing changed") {
@@ -280,7 +284,7 @@ func TestBulkAllOrNothing(t *testing.T) {
 
 func TestPatchConflictAndOldText(t *testing.T) {
 	srv := newTestServer(t)
-	var tk Task
+	var tk store.Task
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "т", "description": "первая версия", "refs": "ветка a"}, 201), &tk)
 	seen := tk.UpdatedAt
 	time.Sleep(2 * time.Millisecond)
@@ -289,7 +293,7 @@ func TestPatchConflictAndOldText(t *testing.T) {
 	if !strings.Contains(string(out), "claude") || !strings.Contains(string(out), "reload") {
 		t.Fatalf("конфликт без внятного текста: %s", out)
 	}
-	var d TaskDetail
+	var d store.TaskDetail
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/1", nil, 200), &d)
 	if d.Description != "агент переписал" {
 		t.Fatalf("устаревшая форма затёрла правку агента: %q", d.Description)
@@ -309,8 +313,8 @@ func TestLengthCaps(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": strings.Repeat("я", 200)}, 201)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": strings.Repeat("я", 201)}, 400)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "description": strings.Repeat("a", maxText+1)}, 400)
-	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"description": strings.Repeat("a", maxText)}, 200)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "description": strings.Repeat("a", store.MaxText+1)}, 400)
+	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"description": strings.Repeat("a", store.MaxText)}, 200)
 	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"title": strings.Repeat("x", 201)}, 400)
 }
 

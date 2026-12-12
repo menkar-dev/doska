@@ -5,13 +5,15 @@ package app
 import (
 	"os"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // «New sprint» в планировщике должен спросить название и цель до создания спринта.
 // Снимки: DOSKA159_SHOTS=<каталог>.
 func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 	uiTest(t, func(u *U) {
-		f := doskaFlow()
+		f := store.DoskaFlow()
 		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
 		u.projectWithWorkflow("alpha", "Alpha", wf)
 		u.task("alpha", "Backlog one", map[string]any{"estimate": 3})
@@ -23,9 +25,9 @@ func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 				u.shot(shots+"/"+n+".png", 1440)
 			}
 		}
-		list := func() []Sprint {
+		list := func() []store.Sprint {
 			var r struct {
-				Sprints []Sprint `json:"sprints"`
+				Sprints []store.Sprint `json:"sprints"`
 			}
 			u.api("GET", "/api/sprints", nil, &r)
 			return r.Sprints

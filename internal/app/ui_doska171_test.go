@@ -7,17 +7,20 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-var settingsWF2 = []WStatus{
+var settingsWF2 = []workflow.WStatus{
 	{Key: "todo", Label: "Queue", Category: "backlog", Color: "#868e96"},
 	{Key: "going", Label: "Going", Category: "active", Color: "#e8590c"},
 	{Key: "done", Label: "Finished", Category: "done", Color: "#2b8a3e"},
 }
 
-func settingsProject(u *U, key string) Project {
+func settingsProject(u *U, key string) store.Project {
 	var r struct {
-		Projects []Project `json:"projects"`
+		Projects []store.Project `json:"projects"`
 	}
 	u.api("GET", "/api/projects", nil, &r)
 	for _, p := range r.Projects {
@@ -26,7 +29,7 @@ func settingsProject(u *U, key string) Project {
 		}
 	}
 	u.Fatalf("проекта %s нет", key)
-	return Project{}
+	return store.Project{}
 }
 
 // settingsState — подпись состояния секции.
@@ -262,7 +265,7 @@ func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 		u.key("Ctrl+S")
 		u.wait("метка сохранена с клавиатуры", `/^Saved \d/.test(document.querySelector("#labels [data-state]").textContent.trim())`)
 		var ls struct {
-			Labels []Label `json:"labels"`
+			Labels []store.Label `json:"labels"`
 		}
 		u.api("GET", "/api/labels", nil, &ls)
 		if len(ls.Labels) == 0 || ls.Labels[0].Name != "Bug fix 2" {

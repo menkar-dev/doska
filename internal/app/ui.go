@@ -13,23 +13,27 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 //go:embed web
 var webFS embed.FS
 
 var funcs = template.FuncMap{
-	"catLabel":   categoryLabel,
-	"typeLabel":  typeLabel,
-	"typeIcon":   typeIcon,
-	"typeColor":  typeColor,
+	"catLabel":   workflow.CategoryLabel,
+	"typeLabel":  store.TypeLabel,
+	"typeIcon":   store.TypeIcon,
+	"typeColor":  store.TypeColor,
 	"bulkPanel":  bulkPanelFields,
 	"neg":        func(n int) int { return -n },
 	"sub":        func(a, b int) int { return a - b },
-	"shortTitle": shortTitle,
+	"shortTitle": store.ShortTitle,
 	"fh":         func(h float64) string { return strconv.FormatFloat(h, 'f', -1, 64) },
 	"ago":        ago,
-	"today":      func() string { return time.Now().Format(dateLayout) },
+	"today":      func() string { return time.Now().Format(store.DateLayout) },
 	"deref64": func(p *float64) float64 {
 		if p == nil {
 			return 0
@@ -46,10 +50,10 @@ var funcs = template.FuncMap{
 	"taskURL":   taskURL,
 	"shortDate": shortDate,
 	"initials":  initials,
-	"fsize":     humanSize,
+	"fsize":     store.HumanSize,
 	"f1":        func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) },
 	"relbar":    relBarSVG,
-	"hashes":    hashList,
+	"hashes":    store.HashList,
 	"join":      strings.Join,
 	"pts": func(p *int) string {
 		if p == nil {
@@ -76,14 +80,14 @@ var funcs = template.FuncMap{
 		return strconv.FormatFloat(*f, 'f', 2, 64)
 	},
 	"when": func(stamp string) string {
-		t, err := time.Parse(timeLayout, stamp)
+		t, err := time.Parse(store.TimeLayout, stamp)
 		if err != nil {
 			return stamp
 		}
 		return t.In(time.Local).Format("02.01.2006 15:04")
 	},
 	"date": func(d string) string {
-		t, err := time.Parse(dateLayout, d)
+		t, err := time.Parse(store.DateLayout, d)
 		if err != nil {
 			return d
 		}
@@ -95,7 +99,7 @@ var funcs = template.FuncMap{
 		}
 		return a * 100 / b
 	},
-	"isAgent":   func(a string) bool { return a != "" && a != owner },
+	"isAgent":   func(a string) bool { return a != "" && a != store.Owner },
 	"eqi":       func(a *int, b int) bool { return a != nil && *a == b },
 	"filterJQL": filterJQL,
 	"seq": func(n int) []int {
@@ -112,7 +116,7 @@ var funcs = template.FuncMap{
 		n, p := groupSummary(gs)
 		return []int{n, p}
 	},
-	"pick": func(t *Task, quick *Sprint, chip bool) sprintPick {
+	"pick": func(t *store.Task, quick *store.Sprint, chip bool) sprintPick {
 		return sprintPick{T: t, Quick: quick, Chip: chip}
 	},
 	"dict": func(kv ...any) map[string]any {
@@ -138,28 +142,28 @@ func taskURL(v any, key ...string) string {
 		if len(key) > 0 {
 			k = key[0]
 		}
-		return taskHref(x, k)
+		return store.TaskHref(x, k)
 	}
 	return "/browse/"
 }
 
 // storeFuncs — функции шаблонов, которым нужна база: markdown со ссылками на
 // задачи и подпись «KEY Название» по номеру.
-func storeFuncs(st *Store) template.FuncMap { return storeFuncsCtx(context.Background(), st) }
+func storeFuncs(st *store.Store) template.FuncMap { return storeFuncsCtx(context.Background(), st) }
 
 // storeFuncsCtx — те же функции для запроса: ссылки на невидимые задачи остаются обычным текстом.
-func storeFuncsCtx(ctx context.Context, st *Store) template.FuncMap {
+func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
 	refs := &mdRefs{
 		key: func(id int64) (string, string, bool) {
-			if st.canSeeTask(ctx, id) != nil {
+			if st.CanSeeTask(ctx, id) != nil {
 				return "", "", false
 			}
-			k, t, ok := taskInfo(st.db, id)
+			k, t, ok := store.TaskInfo(st.DB, id)
 			return k, t, ok
 		},
 		prefix: func(p string) bool {
 			var n int
-			err := st.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM projects WHERE prefix = ?) +
+			err := st.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM projects WHERE prefix = ?) +
 				(SELECT COUNT(*) FROM task_keys WHERE key LIKE ?)`, p, p+"-%").Scan(&n)
 			return err == nil && n > 0
 		},
@@ -168,24 +172,24 @@ func storeFuncsCtx(ctx context.Context, st *Store) template.FuncMap {
 		"md": func(s string) template.HTML { return renderMarkdownRefs(s, refs) },
 		// taskRef — ссылка «KEY Название» с полным названием в подсказке.
 		"taskRef": func(id int64) template.HTML {
-			key, title, ok := taskInfo(st.db, id)
-			if !ok || st.canSeeTask(ctx, id) != nil {
+			key, title, ok := store.TaskInfo(st.DB, id)
+			if !ok || st.CanSeeTask(ctx, id) != nil {
 				return template.HTML("#" + strconv.FormatInt(id, 10))
 			}
 			text := key
 			if text == "" {
 				text = "#" + strconv.FormatInt(id, 10)
 			}
-			return template.HTML(`<a href="` + template.HTMLEscapeString(taskHref(id, key)) + `" title="` +
-				template.HTMLEscapeString(title) + `">` + template.HTMLEscapeString(text+" "+shortTitle(title)) + `</a>`)
+			return template.HTML(`<a href="` + template.HTMLEscapeString(store.TaskHref(id, key)) + `" title="` +
+				template.HTMLEscapeString(title) + `">` + template.HTMLEscapeString(text+" "+store.ShortTitle(title)) + `</a>`)
 		},
 	}
 }
 
 // loadPages — наборы шаблонов по одному на язык: функции языка замкнуты в наборе.
-func loadPages(st *Store) (map[string]*pages, error) {
+func loadPages(st *store.Store) (map[string]*pages, error) {
 	out := map[string]*pages{}
-	for _, l := range langs {
+	for _, l := range i18n.Langs {
 		p, err := loadPagesLang(st, l)
 		if err != nil {
 			return nil, err
@@ -198,7 +202,7 @@ func loadPages(st *Store) (map[string]*pages, error) {
 // pg — набор шаблонов на языке запроса.
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
 
-func loadPagesLang(st *Store, lang string) (*pages, error) {
+func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
@@ -313,7 +317,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 	var rm *Roadmap
 	if want != "" {
 		var err error
-		if rm, err = a.store.Roadmap(r.Context(), want, truthy(r.URL.Query().Get("closed"))); err != nil {
+		if rm, err = RoadmapOf(r.Context(), a.store, want, truthy(r.URL.Query().Get("closed"))); err != nil {
 			uiErr(w, r, err)
 			return
 		}
@@ -329,7 +333,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
-	items, more, err := a.store.Activity(r.Context(), ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
+	items, more, err := a.store.Activity(r.Context(), store.ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
 		Kind: q.Get("kind"), Before: before, Limit: 100})
 	if err != nil {
 		uiErr(w, r, err)
@@ -342,7 +346,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, a.pg(r).activity, struct {
 		common
-		Items []*Activity
+		Items []*store.Activity
 		Next  int64
 	}{c, items, next})
 }
@@ -350,7 +354,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 // pageInbox — уведомления владельца: непрочитанные выделены.
 func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	all := r.URL.Query().Get("all") != ""
-	ns, _, err := a.store.Notifications(r.Context(), NotifyFilter{Who: owner, UnreadOnly: !all, Limit: notifyMax})
+	ns, _, err := a.store.Notifications(r.Context(), store.NotifyFilter{Who: store.Owner, UnreadOnly: !all, Limit: store.NotifyMax})
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -358,20 +362,20 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	c := a.common(r, "inbox", "title.inbox")
 	a.render(w, a.pg(r).inbox, struct {
 		common
-		Items []*Notification
+		Items []*store.Notification
 		All   bool
 	}{c, ns, all})
 }
 
 // pageDashboard — сводка владельца или агента (?assignee=).
 func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := a.store.Dashboard(r.Context(), r.URL.Query().Get("assignee"))
+	d, err := DashboardOf(r.Context(), a.store, r.URL.Query().Get("assignee"))
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	c := a.common(r, "dashboard", "title.dashboard")
-	if d.Who != owner {
+	if d.Who != store.Owner {
 		c.Title = c.Tr("title.dashboard") + " · " + d.Who
 	}
 	a.render(w, a.pg(r).dashboard, struct {
@@ -383,7 +387,7 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 // pageStatus — экран статуса.
 func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	rep, err := a.store.Status(r.Context(), q.Get("project"), q.Get("label"))
+	rep, err := Status(r.Context(), a.store, q.Get("project"), q.Get("label"))
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -400,7 +404,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
 	c := a.common(r, "reports", "title.reports")
-	var proj *Project
+	var proj *store.Project
 	want := q.Get("project")
 	for _, p := range c.Projects {
 		if p.Key == want || (want == "" && proj == nil) {
@@ -426,9 +430,9 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	}
 	data := struct {
 		common
-		Project    *Project
-		Sprints    []*Sprint
-		Sprint     *Sprint
+		Project    *store.Project
+		Sprints    []*store.Sprint
+		Sprint     *store.Sprint
 		Burn       template.HTML
 		Velocity   *Velocity
 		VelChart   template.HTML
@@ -473,15 +477,15 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		}
-		data.Burn = burndownSVGLang(c.Lang, bd)
+		data.Burn = store.BurndownSVGLang(c.Lang, bd)
 	}
-	if data.Velocity, err = a.store.Velocity(ctx, 8); err != nil {
+	if data.Velocity, err = VelocityOf(ctx, a.store, 8); err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	data.VelChart = velocitySVGLang(c.Lang, data.Velocity)
 	if proj != nil {
-		flow, err := a.store.Flow(ctx, proj.Key, days, unit)
+		flow, err := FlowOf(ctx, a.store, proj.Key, days, unit)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -490,7 +494,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		for _, d := range flow.Days {
 			data.FlowApprox = data.FlowApprox || d.Approx
 		}
-		all, err := a.store.ReleaseReport(ctx, proj.Key)
+		all, err := ReleaseReport(ctx, a.store, proj.Key)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -520,10 +524,10 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		common
 		JQL, Err               string
-		Filter                 *SavedFilter
-		Filters                []*SavedFilter
+		Filter                 *store.SavedFilter
+		Filters                []*store.SavedFilter
 		Counts                 map[int64]string // счётчики сохранённых фильтров
-		Result                 *SearchResult
+		Result                 *store.SearchResult
 		FieldNames, OrderNames string
 		Bulk                   []bulkOption
 		Heads                  []listHead
@@ -540,7 +544,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		data.Counts[id] = strconv.Itoa(n)
 	}
 	if data.JQL != "" || q.Get("filter") != "" {
-		res, err := a.store.Search(ctx, SearchInput{JQL: data.JQL, Filter: q.Get("filter"), ArchivedProjects: c.ShowArchived})
+		res, err := a.store.Search(ctx, store.SearchInput{JQL: data.JQL, Filter: q.Get("filter"), ArchivedProjects: c.ShowArchived})
 		switch {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, res.Filter, res.JQL
@@ -553,7 +557,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		default:
-			data.Err = errText(langOf(r), err)
+			data.Err = i18n.ErrText(langOf(r), err)
 		}
 	}
 	a.render(w, a.pg(r).search, data)
@@ -565,28 +569,28 @@ type common struct {
 	Title        string // готовый заголовок страницы; пусто — берётся TitleKey
 	TitleKey     string // ключ каталога заголовка
 	Query        url.Values
-	Projects     []*Project // для фильтров и выбора: без архивных, если их не показывают
-	Labels       []*Label
+	Projects     []*store.Project // для фильтров и выбора: без архивных, если их не показывают
+	Labels       []*store.Label
 	PointScale   []int
 	LinkTypes    any
-	Types        []TaskType
+	Types        []store.TaskType
 	Owner        string
-	Backup       *BackupStatus
+	Backup       *store.BackupStatus
 	ShowArchived bool // «показать архивные» проекты
 	Scripts      []string
-	Versions     []*Version // версии выбранного проекта — для фильтра
-	Sprints      []*Sprint  // открытые спринты доски — для фильтра
-	Unread       int        // непрочитанные уведомления владельца — значок «Входящие»
-	Quick        *Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
-	Lang         string     // язык интерфейса (i18n.go)
-	URI          string     // адрес страницы — куда вернуться после смены языка
-	NextSprint   string     // имя по умолчанию для диалога «New sprint»
-	Me           string     // вошедший пользователь; пусто — вход без учёток (токен, loopback)
-	IsAdmin      bool       // видны настройки и пользователи
-	OwnerNoPw    bool       // у owner нет пароля: админу — баннер «задайте пароль»
+	Versions     []*store.Version // версии выбранного проекта — для фильтра
+	Sprints      []*store.Sprint  // открытые спринты доски — для фильтра
+	Unread       int              // непрочитанные уведомления владельца — значок «Входящие»
+	Quick        *store.Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
+	Lang         string           // язык интерфейса (i18n.go)
+	URI          string           // адрес страницы — куда вернуться после смены языка
+	NextSprint   string           // имя по умолчанию для диалога «New sprint»
+	Me           string           // вошедший пользователь; пусто — вход без учёток (токен, loopback)
+	IsAdmin      bool             // видны настройки и пользователи
+	OwnerNoPw    bool             // у owner нет пароля: админу — баннер «задайте пароль»
 	ctx          context.Context
-	ReadOnly     bool  // нигде нет права писать: интерфейс прячет кнопки изменения
-	SN           snMap // имена статусов по ролям в процессе страницы (statusnames.go)
+	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
+	SN           i18n.Names // имена статусов по ролям в процессе страницы (statusnames.go)
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
@@ -599,20 +603,20 @@ func (c common) reqCtx() context.Context {
 	return c.ctx
 }
 
-func (c common) names() snMap {
+func (c common) names() i18n.Names {
 	if c.SN == nil {
-		return fallbackNames(c.Lang)
+		return i18n.FallbackNames(c.Lang)
 	}
 	return c.SN
 }
 
 // forWorkflow переключает имена статусов страницы на процесс w (страница задачи).
-func (c *common) forWorkflow(w *Workflow) { c.SN = namesOfWorkflow(w, c.Lang) }
+func (c *common) forWorkflow(w *workflow.Workflow) { c.SN = workflow.NamesOfWorkflow(w, c.Lang) }
 
 // sprintPick — данные шаблона "sprint-pick": задача и её спринт «в один щелчок».
 type sprintPick struct {
-	T     *Task
-	Quick *Sprint
+	T     *store.Task
+	Quick *store.Sprint
 	Chip  bool // показать текущий спринт задачи с «×» (страница задачи)
 }
 
@@ -620,45 +624,45 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	show := truthy(r.URL.Query().Get("archived_projects"))
 	projects, _ := a.store.Projects(r.Context(), show)
 	labels, _ := a.store.Labels(r.Context())
-	unread, _ := a.store.Unread(r.Context(), owner)
+	unread, _ := a.store.Unread(r.Context(), store.Owner)
 	quick, _ := a.store.QuickSprint(r.Context())
-	var versions []*Version
+	var versions []*store.Version
 	if p := r.URL.Query().Get("project"); p != "" {
 		versions, _ = a.store.Versions(r.Context(), p, true)
 	}
 	sprints, _ := a.store.Sprints(r.Context(), false)
-	var sn snMap // страница задачи берёт имена процесса задачи сама (forWorkflow)
+	var sn i18n.Names // страница задачи берёт имена процесса задачи сама (forWorkflow)
 	if nav != "task" {
-		sn = a.store.namesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))
+		sn = a.store.NamesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))
 	}
 	me, ro := "", false
-	ownerName := owner
-	if p := principalOf(r.Context()); p != nil {
+	ownerName := store.Owner
+	if p := store.PrincipalOf(r.Context()); p != nil {
 		me = p.Name
-		if p.Name != ownerUser {
+		if p.Name != store.OwnerUser {
 			ownerName = p.Name // подпись записей из интерфейса: данные самого пользователя (userAuthor)
 		}
 		ro = !p.Admin
 		for _, role := range p.Roles {
-			ro = ro && role != roleEditor
+			ro = ro && role != store.RoleEditor
 		}
 	}
 	noPw := false
-	if isAdmin(r.Context()) && principalOf(r.Context()) != nil {
-		if o, err := a.store.UserByName(context.Background(), ownerUser); err == nil && !o.HasPassword {
+	if store.IsAdmin(r.Context()) && store.PrincipalOf(r.Context()) != nil {
+		if o, err := a.store.UserByName(context.Background(), store.OwnerUser); err == nil && !o.HasPassword {
 			noPw = true
 		}
 	}
 	return common{Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		Me: me, IsAdmin: isAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
-		PointScale: pointScale, LinkTypes: LinkTypes, Types: taskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
-		Unread: unread, Quick: quick, NextSprint: nextSprintName(a.store.db), Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
+		Me: me, IsAdmin: store.IsAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
+		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
+		Unread: unread, Quick: quick, NextSprint: store.NextSprintName(a.store.DB), Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
 // pageNames — страница, знающая язык и имена статусов своего процесса (common).
 type pageNames interface {
 	reqCtx() context.Context
-	names() snMap
+	names() i18n.Names
 	language() string
 }
 
@@ -688,13 +692,13 @@ func uiErr(w http.ResponseWriter, r *http.Request, err error) {
 	if code == http.StatusInternalServerError {
 		log.Printf("ошибка: %v", err)
 	}
-	http.Error(w, errText(langOf(r), err), code)
+	http.Error(w, i18n.ErrText(langOf(r), err), code)
 }
 
 // card — задача на доске вместе с тем, куда её можно перевести.
 type card struct {
-	*Task
-	Targets []WStatus // разрешённые статусы (без текущего)
+	*store.Task
+	Targets []workflow.WStatus // разрешённые статусы (без текущего)
 }
 
 // Allowed — ключи разрешённых статусов через пробел (для перетаскивания).
@@ -746,8 +750,8 @@ func (c *column) Over() bool { return c.WIP != nil && len(c.Cards) > *c.WIP }
 
 // cards оборачивает задачи и находит им разрешённые переходы (процессы — по
 // одному чтению на процесс).
-func (a *app) cards(r *http.Request, tasks []*Task) []card {
-	wfs := map[int64]*Workflow{}
+func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
+	wfs := map[int64]*workflow.Workflow{}
 	out := make([]card, len(tasks))
 	for i, t := range tasks {
 		out[i] = card{Task: t}
@@ -778,7 +782,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	// Спринт общий для всех проектов: доска по умолчанию открывается на идущем
 	// спринте (без параметра sprint), а sprint= пустой — вся доска.
-	var sprint *Sprint
+	var sprint *store.Sprint
 	sprintNote := ""
 	if !q.Has("sprint") {
 		if sp, _ := a.store.ActiveSprint(r.Context()); sp != nil {
@@ -792,9 +796,9 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 			sprint, _ = a.store.Sprint(r.Context(), id)
 		}
 		if sprint == nil {
-			sprintNote = tr(langOf(r), "brd.note.no_sprint")
+			sprintNote = i18n.Tr(langOf(r), "brd.note.no_sprint")
 			if strings.EqualFold(f.Sprint, "active") {
-				sprintNote = tr(langOf(r), "brd.note.no_active")
+				sprintNote = i18n.Tr(langOf(r), "brd.note.no_active")
 			}
 			f.Sprint = ""
 		}
@@ -815,7 +819,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var cols []*column
-	var wf *Workflow
+	var wf *workflow.Workflow
 	byKey := map[string]*column{}
 	if f.Project != "" {
 		// Один проект — колонки его процесса.
@@ -937,8 +941,8 @@ func (a *app) bulkOptions(ctx context.Context, project, lang string) []bulkOptio
 			return bulk
 		}
 	}
-	for _, c := range categories {
-		bulk = append(bulk, bulkOption{"category:" + c.Key, tr(lang, "cat."+c.Key) + " " + tr(lang, "bulk.by_category")})
+	for _, c := range workflow.Categories {
+		bulk = append(bulk, bulkOption{"category:" + c.Key, i18n.Tr(lang, "cat."+c.Key) + " " + i18n.Tr(lang, "bulk.by_category")})
 	}
 	return bulk
 }
@@ -960,12 +964,12 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Шапка считается по тому же отбору, что и список (без пользовательских фильтров страницы).
-	all, err := a.store.List(r.Context(), Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
+	all, err := a.store.List(r.Context(), store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	sum := summarize(all, f.ArchivedProject)
+	sum := store.Summarize(all, f.ArchivedProject)
 	var byStatus, byProject []kv
 	for _, st := range sum.ByStatus {
 		byStatus = append(byStatus, kv{st.Key, st.Label, st.Color, st.Points})
@@ -986,8 +990,8 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	mode := listGroupMode(q.Get("group"))
 	a.render(w, a.pg(r).backlog, struct {
 		common
-		Tasks     []*Task
-		Summary   *Summary
+		Tasks     []*store.Task
+		Summary   *store.Summary
 		ByStatus  []kv
 		ByProject []kv
 		Ranked    bool // ручной порядок: можно таскать и двигать стрелками
@@ -1007,7 +1011,7 @@ func (a *app) pageLegacyTask(w http.ResponseWriter, r *http.Request) {
 func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string) {
 	id, err := a.store.Resolve(r.Context(), ref)
 	if err == nil {
-		var d *Task
+		var d *store.Task
 		if d, err = a.store.Get(r.Context(), id); err == nil {
 			to := d.URL()
 			if r.URL.RawQuery != "" {
@@ -1042,13 +1046,13 @@ func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 	a.renderTask(w, r, d)
 }
 
-func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *TaskDetail) {
+func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDetail) {
 	c := a.common(r, "task", "")
 	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil {
 		c.forWorkflow(wf)
 		if d.SprintID != nil {
-			_, lerr := sprintMoveStatus(wf, &d.Task, nil)
-			d.Task.NoLeave = lerr != nil && !isClosed(d.Category)
+			_, lerr := store.SprintMoveStatus(wf, &d.Task, nil)
+			d.Task.NoLeave = lerr != nil && !workflow.IsClosed(d.Category)
 		}
 	}
 	c.Title = d.Handle() + " " + d.Title
@@ -1082,15 +1086,15 @@ func (a *app) attachMax() int64 {
 
 // relRow — релиз на странице релизов: прогресс, задачи и куда можно унести хвост.
 type relRow struct {
-	Version *Version
-	Tasks   []*Task
-	Targets []*Version // другие невыпущенные; первая — ближайшая
+	Version *store.Version
+	Tasks   []*store.Task
+	Targets []*store.Version // другие невыпущенные; первая — ближайшая
 }
 
 func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "releases", "title.releases")
-	var proj *Project
+	var proj *store.Project
 	want := r.URL.Query().Get("project")
 	for _, p := range c.Projects {
 		if p.Key == want || (want == "" && proj == nil) {
@@ -1117,7 +1121,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if v.Status == "unreleased" {
-				next, _ := a.store.nextVersion(a.store.db, v)
+				next, _ := a.store.NextVersion(a.store.DB, v)
 				if next != nil {
 					row.Targets = append(row.Targets, next)
 				}
@@ -1132,15 +1136,15 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, a.pg(r).releases, struct {
 		common
-		Project *Project
+		Project *store.Project
 		Rows    []relRow
 	}{c, proj, rows})
 }
 
 // sprintBlock — спринт на странице спринтов с задачами (и графиком у идущего).
 type sprintBlock struct {
-	Sprint *Sprint
-	Tasks  []*Task
+	Sprint *store.Sprint
+	Tasks  []*store.Task
 	All    int // задач в спринте без фильтра проекта — для подтверждения удаления
 	Open   int
 	Chart  template.HTML
@@ -1148,7 +1152,7 @@ type sprintBlock struct {
 }
 
 // sprintOfProject — копия спринта со сводкой только по задачам проекта; ёмкость и обязательство остаются общими.
-func sprintOfProject(sp *Sprint, tasks []*Task, project string) *Sprint {
+func sprintOfProject(sp *store.Sprint, tasks []*store.Task, project string) *store.Sprint {
 	c := *sp
 	c.Tasks, c.Done, c.Points, c.DonePoints, c.Unestimated = 0, 0, 0, 0, 0
 	for _, t := range tasks {
@@ -1172,7 +1176,7 @@ func sprintOfProject(sp *Sprint, tasks []*Task, project string) *Sprint {
 }
 
 // neighbour — адрес соседнего спринта с тем же отбором; пустой, если соседа нет.
-func neighbour(sp *Sprint, q url.Values) template.URL {
+func neighbour(sp *store.Sprint, q url.Values) template.URL {
 	if sp == nil {
 		return ""
 	}
@@ -1199,22 +1203,22 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	c := a.common(r, "sprints", "title.sprints")
 	c.Scripts = []string{"/static/groups.js"}
 	// Спринты общие; проект в адресе фильтрует их задачи и бэклог.
-	var proj *Project
+	var proj *store.Project
 	if want := r.URL.Query().Get("project"); want != "" {
 		proj, _ = a.store.Project(ctx, want)
 	}
 	data := struct {
 		common
-		Project     *Project
+		Project     *store.Project
 		Active      *sprintBlock
 		Planned     []*sprintBlock
-		Closed      []*ClosedSprint
+		Closed      []*store.ClosedSprint
 		ClosedQ     string // поиск по закрытым
 		ClosedReset string // адрес без поиска, с прежними project/group/archived_projects
 		ClosedN     int    // всего закрытых — для ссылки в верхней панели
 		ClosedOpen  bool   // блок раскрыт: closed=1 или идёт поиск
-		Backlog     []*Task
-		Targets     []*Sprint // куда можно добавить задачу: идущий и запланированные
+		Backlog     []*store.Task
+		Targets     []*store.Sprint // куда можно добавить задачу: идущий и запланированные
 		Group       string
 	}{common: c, Project: proj, Group: listGroupMode(r.URL.Query().Get("group")), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
 	data.ClosedReset = closedResetURL(r.URL.Query())
@@ -1238,7 +1242,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			// Открытые и общее число — по всему спринту: завершение и удаление действуют на весь.
 			b.All = len(b.Tasks)
 			for _, t := range b.Tasks {
-				if !isClosed(t.Category) {
+				if !workflow.IsClosed(t.Category) {
 					b.Open++
 				}
 			}
@@ -1262,13 +1266,13 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 					uiErr(w, r, err)
 					return
 				}
-				b.Chart = burndownSVGLang(langOf(r), days)
+				b.Chart = store.BurndownSVGLang(langOf(r), days)
 				data.Active = b
 			} else {
 				data.Planned = append(data.Planned, b)
 			}
 		}
-		bf := Filter{Sprint: "none",
+		bf := store.Filter{Sprint: "none",
 			Category: []string{"backlog", "active", "waiting"}, Sort: "rank"}
 		if proj != nil {
 			bf.Project, bf.ArchivedProject = proj.Key, true
@@ -1293,7 +1297,7 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		uiErr(w, r, notFound("err.nf.sprint", r.PathValue("id")))
+		uiErr(w, r, i18n.NotFound("err.nf.sprint", r.PathValue("id")))
 		return
 	}
 	pick := q.Get("sprint")
@@ -1315,7 +1319,7 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/sprints", http.StatusSeeOther)
 		return
 	}
-	f := HistFilter{Q: strings.TrimSpace(q.Get("iq")), Project: q.Get("project"), Assignee: q.Get("assignee"), Type: q.Get("type")}
+	f := store.HistFilter{Q: strings.TrimSpace(q.Get("iq")), Project: q.Get("project"), Assignee: q.Get("assignee"), Type: q.Get("type")}
 	h, err := a.store.SprintHistory(ctx, id, f)
 	if err != nil {
 		uiErr(w, r, err)
@@ -1338,20 +1342,20 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	var chart template.HTML
 	if len(days) > 0 {
-		chart = burndownSVGLang(langOf(r), days)
+		chart = store.BurndownSVGLang(langOf(r), days)
 	}
 	c := a.common(r, "sprints", "title.sprints")
 	c.Scripts = []string{"/static/sprint_closed.js"}
 	c.Title = c.Tr("title.sprint_closed", h.Sprint.Name)
 	a.render(w, a.pg(r).sprintHist, struct {
 		common
-		H           *SprintHistory
-		F           HistFilter
+		H           *store.SprintHistory
+		F           store.HistFilter
 		Assignees   []string
 		Chart       template.HTML
 		PrevHref    template.URL // соседние спринты с тем же отбором
 		NextHref    template.URL
-		AllProjects []*Project
+		AllProjects []*store.Project
 	}{c, h, f, assignees, chart, neighbour(h.Prev, q), neighbour(h.Next, q), projects})
 }
 
@@ -1361,7 +1365,7 @@ const settingsProjectCookie = "tb_settings_project"
 // pageSettings — старый адрес: переводит на страницу проекта (последнего, иначе первого неархивного).
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := requireAdmin(ctx); err != nil {
+	if err := store.RequireAdmin(ctx); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -1411,7 +1415,7 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 // pageSettingsProject — всё про один проект: общее, процесс, доска, DoR/DoD, ссылки.
 func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := requireAdmin(ctx); err != nil {
+	if err := store.RequireAdmin(ctx); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -1420,14 +1424,14 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	var proj *Project
+	var proj *store.Project
 	for _, p := range projects {
 		if p.Key == r.PathValue("key") {
 			proj = p
 		}
 	}
 	if proj == nil {
-		uiErr(w, r, notFound("err.nf.project", r.PathValue("key")))
+		uiErr(w, r, i18n.NotFound("err.nf.project", r.PathValue("key")))
 		return
 	}
 	wfs, err := a.store.Workflows(ctx)
@@ -1435,7 +1439,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	var cur *Workflow
+	var cur *workflow.Workflow
 	for _, wf := range wfs {
 		if wf.ID == proj.WorkflowID {
 			cur = wf
@@ -1452,10 +1456,10 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	c.Scripts = []string{"/static/settings.js"}
 	a.render(w, a.pg(r).settings, struct {
 		common
-		AllProjects []*Project
-		Project     *Project
-		Workflows   []*Workflow
-		Current     *Workflow
+		AllProjects []*store.Project
+		Project     *store.Project
+		Workflows   []*workflow.Workflow
+		Current     *workflow.Workflow
 		ShowBacklog bool
 		LabelCount  int
 	}{c, projects, proj, wfs, cur, board.ShowBacklog, len(labels)})
@@ -1464,7 +1468,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 // pageSettingsWorkspace — то, что общее для всех проектов: процессы, метки, журнал настроек.
 func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := requireAdmin(ctx); err != nil {
+	if err := store.RequireAdmin(ctx); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -1474,7 +1478,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit, _ := a.store.Audit(ctx, 40)
-	var cur *Workflow
+	var cur *workflow.Workflow
 	if v, err := strconv.ParseInt(r.URL.Query().Get("wf"), 10, 64); err == nil {
 		for _, w := range wfs {
 			if w.ID == v {
@@ -1489,9 +1493,9 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 	c.Scripts = []string{"/static/settings.js"}
 	a.render(w, a.pg(r).settingsWS, struct {
 		common
-		Workflows []*Workflow
-		Current   *Workflow
-		Audit     []AuditEntry
+		Workflows []*workflow.Workflow
+		Current   *workflow.Workflow
+		Audit     []store.AuditEntry
 	}{c, wfs, cur, audit})
 }
 
@@ -1505,7 +1509,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	c := a.common(r, "settings", "title.users")
 	c.Scripts = []string{"/static/users.js"}
-	members := map[string][]*Member{}
+	members := map[string][]*store.Member{}
 	for _, p := range c.Projects {
 		if members[p.Key], err = a.store.Members(ctx, p.Key); err != nil {
 			uiErr(w, r, err)
@@ -1514,8 +1518,8 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, a.pg(r).users, struct {
 		common
-		Users   []*User
-		Members map[string][]*Member
+		Users   []*store.User
+		Members map[string][]*store.Member
 	}{c, users, members})
 }
 

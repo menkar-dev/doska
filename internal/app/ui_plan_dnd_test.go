@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"sort"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // dnd — HTML5 DnD событиями с общим DataTransfer (как dragJS доски): тянет src,
@@ -85,7 +87,7 @@ func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 			u.Errorf("ранг: бросок не принят")
 		}
 		u.waitToast("Re-ranked", false)
-		var list struct{ Tasks []Task }
+		var list struct{ Tasks []store.Task }
 		u.api("GET", "/api/tasks?backlog=1", nil, &list)
 		sort.SliceStable(list.Tasks, func(i, j int) bool { return list.Tasks[i].Rank < list.Tasks[j].Rank })
 		var order []int64
@@ -120,7 +122,7 @@ func TestBrowserPlanDragGroupDOSKA51(t *testing.T) {
 			u.Errorf("группа не принята")
 		}
 		u.waitToast("2 tasks added to Sprint 4", false)
-		for _, tk := range []*Task{w.b1, w.b2} {
+		for _, tk := range []*store.Task{w.b1, w.b2} {
 			if got := u.get(tk.ID); got.SprintID == nil || got.Status != "ready" {
 				u.Errorf("%s: %v %s", tk.Title, got.SprintID, got.Status)
 			}

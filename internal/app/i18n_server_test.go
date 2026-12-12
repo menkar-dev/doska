@@ -1,12 +1,14 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // серверные тексты — английские.
@@ -15,7 +17,7 @@ import (
 func cyrillicIn(v any, path string, out *[]string) {
 	switch x := v.(type) {
 	case string:
-		if cyrillic.MatchString(x) {
+		if i18n.Cyrillic.MatchString(x) {
 			*out = append(*out, path+": "+x)
 		}
 	case []any:
@@ -62,72 +64,31 @@ func TestMCPToolsListAndInstructionsAreEnglish(t *testing.T) {
 // TestLabelsEnRu — подписи типов, приоритетов и категорий идут из каталога: en и ru разные,
 // ключи в обоих каталогах есть, второго списка в коде нет.
 func TestLabelsEnRu(t *testing.T) {
-	for _, tt := range taskTypes {
-		en, ru := typeNameLang("en", tt.Key), typeNameLang("ru", tt.Key)
-		if en == "" || ru == "" || en == ru || cyrillic.MatchString(en) || !cyrillic.MatchString(ru) {
+	for _, tt := range store.TaskTypes {
+		en, ru := store.TypeNameLang("en", tt.Key), store.TypeNameLang("ru", tt.Key)
+		if en == "" || ru == "" || en == ru || i18n.Cyrillic.MatchString(en) || !i18n.Cyrillic.MatchString(ru) {
 			t.Errorf("тип %s: en=%q ru=%q", tt.Key, en, ru)
 		}
-		if tt.Label != en || typeLabel(tt.Key) != en {
+		if tt.Label != en || store.TypeLabel(tt.Key) != en {
 			t.Errorf("тип %s: список кода %q, ожидали подпись каталога %q", tt.Key, tt.Label, en)
 		}
 	}
 	for p := 0; p <= 3; p++ {
 		en, ru := priorityName("en", p), priorityName("ru", p)
-		if en == "" || ru == "" || en == ru || cyrillic.MatchString(en) || !cyrillic.MatchString(ru) {
+		if en == "" || ru == "" || en == ru || i18n.Cyrillic.MatchString(en) || !i18n.Cyrillic.MatchString(ru) {
 			t.Errorf("приоритет P%d: en=%q ru=%q", p, en, ru)
 		}
 	}
 	if priorityName("en", 4) != "" || priorityName("en", -1) != "" {
 		t.Error("приоритет вне шкалы должен быть без подписи")
 	}
-	for _, c := range categories {
-		en, ru := tr("en", "cat."+c.Key), tr("ru", "cat."+c.Key)
-		if en == "cat."+c.Key || ru == "cat."+c.Key || en == ru || cyrillic.MatchString(en) || c.Label != en {
+	for _, c := range workflow.Categories {
+		en, ru := i18n.Tr("en", "cat."+c.Key), i18n.Tr("ru", "cat."+c.Key)
+		if en == "cat."+c.Key || ru == "cat."+c.Key || en == ru || i18n.Cyrillic.MatchString(en) || c.Label != en {
 			t.Errorf("категория %s: en=%q ru=%q список=%q", c.Key, en, ru, c.Label)
 		}
 	}
-	if typeNameLang("en", "custom") != "custom" || categoryLabel("custom") != "custom" {
+	if store.TypeNameLang("en", "custom") != "custom" || workflow.CategoryLabel("custom") != "custom" {
 		t.Error("незнакомый ключ должен возвращаться как есть")
-	}
-}
-
-// TestFreshSeedAndErrorsAreEnglish — свежая база: процесс и статусы из сида английские,
-// отказы API и ошибки хранилища — английские.
-func TestFreshSeedAndErrorsAreEnglish(t *testing.T) {
-	st, err := openMem(t, 7*24*time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
-	ctx := context.Background()
-	if _, err := st.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	wfs, err := st.Workflows(ctx)
-	if err != nil || len(wfs) == 0 {
-		t.Fatalf("процессы: %v %v", wfs, err)
-	}
-	for _, w := range wfs {
-		if cyrillic.MatchString(w.Name) {
-			t.Errorf("имя процесса из сида: %q", w.Name)
-		}
-		for _, s := range w.Statuses {
-			if cyrillic.MatchString(s.Label) {
-				t.Errorf("подпись статуса из сида: %q", s.Label)
-			}
-		}
-	}
-	// Отказы хранилища.
-	_, errs := map[string]error{}, []error{}
-	_, e1 := st.Create(ctx, NewTask{Title: "", Project: "infra", Author: "test"})
-	_, e2 := st.Create(ctx, NewTask{Title: "x", Project: "nope", Author: "test"})
-	_, e3 := st.Get(ctx, 999)
-	bad := 4
-	_, e4 := st.Create(ctx, NewTask{Title: "x", Project: "infra", Points: &bad, Author: "test"})
-	errs = append(errs, e1, e2, e3, e4)
-	for i, e := range errs {
-		if e == nil || cyrillic.MatchString(e.Error()) {
-			t.Errorf("ошибка %d: %v", i+1, e)
-		}
 	}
 }

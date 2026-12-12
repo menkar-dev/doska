@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 type accessWorld struct {
@@ -20,30 +22,30 @@ type accessWorld struct {
 }
 
 // accessSetup: DOSKA и TRACKER по задаче в одном спринте; A — editor DOSKA, B — viewer TRACKER.
-func accessSetup(t *testing.T) (*accessWorld, *Store) {
+func accessSetup(t *testing.T) (*accessWorld, *store.Store) {
 	t.Helper()
 	srv, st := usersServer(t)
 	ctx := context.Background()
 	for _, p := range []string{"doska", "tracker"} {
-		if _, err := st.CreateProject(ctx, ProjectInput{Key: p, Author: "test"}); err != nil {
+		if _, err := st.CreateProject(ctx, store.ProjectInput{Key: p, Author: "test"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	three, five := 3, 5
-	d, err := st.Create(ctx, NewTask{Title: "doska secret-d", Project: "doska", Points: &three, Author: "test"})
+	d, err := st.Create(ctx, store.NewTask{Title: "doska secret-d", Project: "doska", Points: &three, Author: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	tt, err := st.Create(ctx, NewTask{Title: "tracker secret-t", Project: "tracker", Points: &five, Author: "test"})
+	tt, err := st.Create(ctx, store.NewTask{Title: "tracker secret-t", Project: "tracker", Points: &five, Author: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sp, err := st.CreateSprint(ctx, SprintInput{Name: ptr("Sprint X"), Author: "test"})
+	sp, err := st.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Sprint X"), Author: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []int64{d.ID, tt.ID} {
-		if _, err := st.Update(ctx, id, Patch{Sprint: ptr(itoa(sp.ID)), Author: "test"}); err != nil {
+		if _, err := st.Update(ctx, id, store.Patch{Sprint: store.Ptr(store.Itoa(sp.ID)), Author: "test"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -53,10 +55,10 @@ func accessSetup(t *testing.T) (*accessWorld, *Store) {
 	if _, err := st.Comment(ctx, tt.ID, "claude", "hello @alice"); err != nil {
 		t.Fatal(err)
 	}
-	ua, _ := st.CreateUser(ctx, UserInput{Username: "alice", Password: "alice-password-1"})
-	ub, _ := st.CreateUser(ctx, UserInput{Username: "bob", Password: "bob-password-123"})
-	st.SetMember(ctx, "doska", ua.ID, roleEditor)
-	st.SetMember(ctx, "tracker", ub.ID, roleViewer)
+	ua, _ := st.CreateUser(ctx, store.UserInput{Username: "alice", Password: "alice-password-1"})
+	ub, _ := st.CreateUser(ctx, store.UserInput{Username: "bob", Password: "bob-password-123"})
+	st.SetMember(ctx, "doska", ua.ID, store.RoleEditor)
+	st.SetMember(ctx, "tracker", ub.ID, store.RoleViewer)
 	w := &accessWorld{dID: d.ID, tID: tt.ID, sprintID: sp.ID,
 		a: mustLogin(t, srv, "alice", "alice-password-1"), b: mustLogin(t, srv, "bob", "bob-password-123"),
 		adm: mustLogin(t, srv, "owner", "owner-password-1")}
@@ -99,7 +101,7 @@ func TestVisibilityEverywhere(t *testing.T) {
 		c.who.want(t, "POST", "/api/tasks/"+c.hiddenTaskID+"/comments", map[string]any{"text": "x"}, 404)
 	}
 	// Список — только своё.
-	var list struct{ Tasks []Task }
+	var list struct{ Tasks []store.Task }
 	json.Unmarshal(w.a.want(t, "GET", "/api/tasks", nil, 200), &list)
 	if len(list.Tasks) != 1 || list.Tasks[0].ID != w.dID {
 		t.Fatalf("alice видит %+v", list.Tasks)
@@ -109,18 +111,18 @@ func TestVisibilityEverywhere(t *testing.T) {
 	if strings.Contains(string(out), "secret-t") {
 		t.Errorf("заголовок скрытой задачи в связях: %s", out)
 	}
-	var det TaskDetail
+	var det store.TaskDetail
 	json.Unmarshal(out, &det)
 	if len(det.Relations.Blocks) != 1 || !det.Relations.Blocks[0].Hidden || det.Relations.Blocks[0].ID != 0 {
 		t.Errorf("связь не скрыта: %+v", det.Relations.Blocks)
 	}
 	// Спринт общий, суммы — по видимым задачам.
-	var sp Sprint
-	spGet := func(who *sess) Sprint {
-		var v struct{ Sprint }
+	var sp store.Sprint
+	spGet := func(who *sess) store.Sprint {
+		var v struct{ store.Sprint }
 		raw := who.want(t, "GET", "/api/sprints/"+fmt.Sprint(w.sprintID), nil, 200)
 		if json.Unmarshal(raw, &v) != nil || v.ID == 0 {
-			var o struct{ Sprint Sprint }
+			var o struct{ Sprint store.Sprint }
 			json.Unmarshal(raw, &o)
 			return o.Sprint
 		}
@@ -139,7 +141,7 @@ func TestVisibilityEverywhere(t *testing.T) {
 		t.Errorf("спринт у администратора: %+v", sp)
 	}
 	// Проекты.
-	var pr struct{ Projects []Project }
+	var pr struct{ Projects []store.Project }
 	json.Unmarshal(w.b.want(t, "GET", "/api/projects", nil, 200), &pr)
 	if len(pr.Projects) != 1 || pr.Projects[0].Key != "tracker" {
 		t.Errorf("проекты bob: %+v", pr.Projects)
@@ -214,7 +216,7 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 	w.a.want(t, "GET", "/settings/workspace", nil, 403)
 	w.a.want(t, "GET", "/settings/users", nil, 403)
 	// Администратор заводит пользователя, даёт доступ; новый пользователь входит.
-	var u User
+	var u store.User
 	json.Unmarshal(w.adm.want(t, "POST", "/api/users", map[string]any{"username": "Erin", "name": "Erin E", "password": pw, "role": "member"}, 201), &u)
 	w.adm.want(t, "PUT", "/api/projects/doska/members", map[string]any{"user_id": u.ID, "role": "viewer"}, 200)
 	w.adm.want(t, "POST", "/api/users", map[string]any{"username": "erin", "password": pw}, 409)
@@ -242,7 +244,7 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 	mustLogin(t, w.adm.srv, "erin", "reset-Pass-word-9")
 	// Пароли и хэши не видны ни в одном ответе и ни в журнале.
 	hash := ""
-	st.db.QueryRow(`SELECT pw_hash FROM users WHERE username = 'erin'`).Scan(&hash)
+	st.DB.QueryRow(`SELECT pw_hash FROM users WHERE username = 'erin'`).Scan(&hash)
 	if !strings.HasPrefix(hash, "$2") || strings.Contains(hash, "reset-Pass") {
 		t.Fatalf("хэш: %q", hash)
 	}
@@ -322,9 +324,9 @@ func TestRedactLogFailsClosed(t *testing.T) {
 	w, st := accessSetup(t)
 	_ = w
 	alice, _ := st.UserByName(context.Background(), "alice")
-	p, _ := st.principalFor(context.Background(), alice)
-	ctx := withPrincipal(context.Background(), p)
-	in := []Entry{
+	p, _ := st.PrincipalFor(context.Background(), alice)
+	ctx := store.WithPrincipal(context.Background(), p)
+	in := []store.Entry{
 		{ID: 1, Kind: "event", Text: "Спринт: бэклог → Sprint X"},
 		{ID: 2, Kind: "event", Text: "Блокер TRC-1 «tracker secret-t» закрыт"},
 		{ID: 3, Kind: "event", Text: "Проект: doska → tracker"},
@@ -334,7 +336,7 @@ func TestRedactLogFailsClosed(t *testing.T) {
 		{ID: 7, Kind: "comment", Text: "обычный комментарий TRC-1"},
 	}
 	var got []int64
-	for _, e := range st.redactLog(ctx, in) {
+	for _, e := range st.RedactLog(ctx, in) {
 		got = append(got, e.ID)
 	}
 	if fmt.Sprint(got) != "[1 6 7]" {
@@ -389,28 +391,28 @@ func TestLimiterAcquireIsAtomic(t *testing.T) {
 func TestRedactLogOldKeyOfHiddenPrefix(t *testing.T) {
 	_, st := accessSetup(t)
 	alice, _ := st.UserByName(context.Background(), "alice")
-	p, _ := st.principalFor(context.Background(), alice)
-	ctx := withPrincipal(context.Background(), p)
-	id, err := resolveRef(st.db, "DSK-1")
+	p, _ := st.PrincipalFor(context.Background(), alice)
+	ctx := store.WithPrincipal(context.Background(), p)
+	id, err := store.ResolveRef(st.DB, "DSK-1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// задача alice когда-то жила в скрытом проекте под ключом TRC-77
-	if _, err := st.db.Exec(`INSERT INTO task_keys (key, task_id) VALUES ('TRC-77', ?)`, id); err != nil {
+	if _, err := st.DB.Exec(`INSERT INTO task_keys (key, task_id) VALUES ('TRC-77', ?)`, id); err != nil {
 		t.Fatal(err)
 	}
-	out := st.redactLog(ctx, []Entry{{ID: 1, Kind: "event", Text: "Ключ: TRC-77 → DSK-1"}})
+	out := st.RedactLog(ctx, []store.Entry{{ID: 1, Kind: "event", Text: "Ключ: TRC-77 → DSK-1"}})
 	if len(out) != 0 {
 		t.Errorf("префикс скрытого проекта виден: %v", out)
 	}
-	if got := normKeyRef("#trc-012"); got != "TRC-12" {
+	if got := store.NormKeyRef("#trc-012"); got != "TRC-12" {
 		t.Errorf("normKeyRef = %q", got)
 	}
 }
 
 func TestFilterCountsRespectVisibility(t *testing.T) {
 	w, _ := accessSetup(t)
-	var f SavedFilter
+	var f store.SavedFilter
 	if err := json.Unmarshal(w.adm.want(t, "POST", "/api/filters", map[string]any{"name": "Hidden", "jql": "project = tracker"}, 201), &f); err != nil {
 		t.Fatal(err)
 	}

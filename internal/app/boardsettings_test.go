@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Настройка панели Backlog: по умолчанию включена, сохраняется, архив и чужой ключ отказываются,
@@ -26,7 +28,7 @@ func TestBoardSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var alpha, beta []*Project
+	var alpha, beta []*store.Project
 	for _, p := range ps {
 		switch p.Key {
 		case "alpha":
@@ -48,7 +50,7 @@ func TestBoardSettings(t *testing.T) {
 	if err := st.DeleteProject(ctx, "alpha", 0, "t"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateProject(ctx, ProjectInput{Key: "alpha", Author: "t"}); err != nil {
+	if _, err := st.CreateProject(ctx, store.ProjectInput{Key: "alpha", Author: "t"}); err != nil {
 		t.Fatal(err)
 	}
 	if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, `"show_backlog":true`) {

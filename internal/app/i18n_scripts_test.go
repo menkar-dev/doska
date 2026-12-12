@@ -2,10 +2,11 @@ package app
 
 import (
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 // тексты скриптов и шаблонов живут в каталоге.
@@ -73,7 +74,7 @@ func staticScripts(t *testing.T) map[string]string {
 func TestI18nScriptsHaveNoCyrillicStrings(t *testing.T) {
 	for f, src := range staticScripts(t) {
 		for i, line := range strings.Split(stripJSComments(src), "\n") {
-			if cyrillic.MatchString(line) {
+			if i18n.Cyrillic.MatchString(line) {
 				t.Errorf("%s:%d: кириллица вне комментария: %s", f, i+1, strings.TrimSpace(line))
 			}
 		}
@@ -99,7 +100,7 @@ func TestI18nScriptKeysExistAndShip(t *testing.T) {
 		name := strings.TrimSuffix(f, ".js")
 		for _, m := range jsKeyUse.FindAllStringSubmatch(stripJSComments(src), -1) {
 			k := m[1]
-			if _, ok := catalogs[langEN][k]; !ok {
+			if _, ok := i18n.Catalogs[i18n.LangEN][k]; !ok {
 				t.Errorf("%s: ключа %q нет в каталоге", f, k)
 			}
 			ok := false
@@ -123,8 +124,8 @@ var (
 // Ключи шаблонов и Go-кода есть в каталоге: опечатка в ключе показала бы пользователю «nav.boad».
 func TestI18nTemplateAndGoKeysExist(t *testing.T) {
 	check := func(file, k string, plain bool) {
-		_, ok := catalogs[langEN][k]
-		_, plural := catalogs[langEN][k+".one"]
+		_, ok := i18n.Catalogs[i18n.LangEN][k]
+		_, plural := i18n.Catalogs[i18n.LangEN][k+".one"]
 		switch {
 		case !ok && !plural:
 			t.Errorf("%s: ключа %q нет в каталоге", file, k)
@@ -149,7 +150,7 @@ func TestI18nTemplateAndGoKeysExist(t *testing.T) {
 	if n < 300 {
 		t.Errorf("в шаблонах найдено ключей: %d — регулярка не видит вызовы tr", n)
 	}
-	files, _ := filepath.Glob("*.go")
+	files := goSources()
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
 			continue

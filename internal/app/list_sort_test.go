@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // заголовок столбца переписывает ORDER BY по позициям лексера.
@@ -92,12 +94,12 @@ func TestListHeads(t *testing.T) {
 		}
 	}
 	// Каждая ссылка — запрос, который компилируется и выполняется.
-	st := newTestStore(t)
+	st := store.NewTestStore(t)
 	for _, h := range listHeads("project = infra AND status != done ORDER BY rank", false) {
 		if h.URL == "" {
 			continue
 		}
-		if _, err := st.Search(context.Background(), SearchInput{JQL: sortQuery(t, h)}); err != nil {
+		if _, err := st.Search(context.Background(), store.SearchInput{JQL: sortQuery(t, h)}); err != nil {
 			t.Errorf("%s: %v", h.Key, err)
 		}
 	}

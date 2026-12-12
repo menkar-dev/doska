@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // DOSKA-172 (8): общий диалог ввода — фокус в поле, Esc ничего не меняет, Enter отправляет.
@@ -47,12 +49,12 @@ func TestBrowserAskDialogDOSKA172(t *testing.T) {
 	})
 }
 
-func sprintNames(u *U) map[string]*Sprint {
+func sprintNames(u *U) map[string]*store.Sprint {
 	var r struct {
-		Sprints []*Sprint `json:"sprints"`
+		Sprints []*store.Sprint `json:"sprints"`
 	}
 	u.api("GET", "/api/sprints", nil, &r)
-	m := map[string]*Sprint{}
+	m := map[string]*store.Sprint{}
 	for _, s := range r.Sprints {
 		m[s.Name] = s
 	}
@@ -146,7 +148,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		u.project("alpha", "Альфа")
 		epic := u.task("alpha", "Эпик", map[string]any{"type": "epic"})
 		count := func() int {
-			var r struct{ Tasks []Task }
+			var r struct{ Tasks []store.Task }
 			u.api("GET", "/api/tasks?project=alpha", nil, &r)
 			return len(r.Tasks)
 		}
@@ -183,7 +185,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		u.fill("#dlg-issue input[name=title]", "В эпик")
 		u.key("Enter")
 		u.waitToast("Subtask created", false)
-		var r struct{ Tasks []Task }
+		var r struct{ Tasks []store.Task }
 		u.api("GET", "/api/tasks?parent="+id(epic.ID), nil, &r)
 		if len(r.Tasks) != 1 || r.Tasks[0].Title != "В эпик" {
 			t.Fatalf("дочерние эпика: %+v", r.Tasks)
@@ -209,7 +211,7 @@ func TestBrowserReleaseDialogDOSKA172(t *testing.T) {
 		u.click("#dlg-release button.primary")
 		u.waitToast("Release created", false)
 		var r struct {
-			Versions []Version `json:"versions"`
+			Versions []store.Version `json:"versions"`
 		}
 		u.api("GET", "/api/projects/beta/versions", nil, &r)
 		if len(r.Versions) != 1 || r.Versions[0].Name != "1.0" {
@@ -292,7 +294,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		u.waitToast("Project created", false)
 		u.wait("открыта страница нового проекта", `location.pathname === "/settings/projects/infra-team"`)
 		var pr struct {
-			Projects []Project `json:"projects"`
+			Projects []store.Project `json:"projects"`
 		}
 		u.api("GET", "/api/projects", nil, &pr)
 		found := false

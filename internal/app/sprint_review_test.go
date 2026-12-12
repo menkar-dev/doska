@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // спринт общий.
@@ -12,10 +14,10 @@ func TestBoardSharedSprintFilter(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
 	for _, k := range []string{"infra", "web"} {
-		must(t, errOnly(st.CreateProject(ctx, ProjectInput{Key: k, Author: "test"})))
+		store.Must(t, store.ErrOnly(st.CreateProject(ctx, store.ProjectInput{Key: k, Author: "test"})))
 	}
-	work := mk(t, st, "работа в web", func(n *NewTask) { n.Project = "web" })
-	setStatus(t, st, work, "in_progress")
+	work := store.Mk(t, st, "работа в web", func(n *store.NewTask) { n.Project = "web" })
+	store.SetStatus(t, st, work, "in_progress")
 	ck := login(t, srv)
 
 	// Идущего спринта нет — вся доска, без пояснения; sprint=active — с пояснением.
@@ -27,14 +29,14 @@ func TestBoardSharedSprintFilter(t *testing.T) {
 	if !strings.Contains(page, "no active sprint") || !strings.Contains(page, "работа в web") {
 		t.Fatal("sprint=active без идущего спринта — пустая доска без пояснения")
 	}
-	sp, err := st.CreateSprint(ctx, SprintInput{Name: ptr("Релизный"), Author: "test"})
-	must(t, err)
-	_, err = st.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})
-	must(t, err)
-	other := mk(t, st, "вне спринта", func(n *NewTask) { n.Project = "infra" })
-	setStatus(t, st, other, "in_progress")
-	_, err = st.Update(ctx, work, Patch{Sprint: ptr(itoa(sp.ID)), Author: "test"})
-	must(t, err)
+	sp, err := st.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Релизный"), Author: "test"})
+	store.Must(t, err)
+	_, err = st.StartSprint(ctx, sp.ID, store.SprintInput{Author: "test"})
+	store.Must(t, err)
+	other := store.Mk(t, st, "вне спринта", func(n *store.NewTask) { n.Project = "infra" })
+	store.SetStatus(t, st, other, "in_progress")
+	_, err = st.Update(ctx, work, store.Patch{Sprint: store.Ptr(store.Itoa(sp.ID)), Author: "test"})
+	store.Must(t, err)
 
 	// Спринт общий: шапка и задачи по любому проекту, по умолчанию — идущий.
 	for _, path := range []string{"/", "/?project=web", "/?sprint=active", fmt.Sprintf("/?sprint=%d", sp.ID)} {
@@ -54,65 +56,27 @@ func TestBoardSharedSprintFilter(t *testing.T) {
 	}
 }
 
-// длинное имя при «в новый спринт», объём закрытого, даты идущего.
-func TestSprintReviewFixes(t *testing.T) {
-	s := newTestStore(t)
-	ctx := context.Background()
-	long := strings.Repeat("д", 60)
-	sp, err := s.CreateSprint(ctx, SprintInput{Name: &long, Author: "test"})
-	must(t, err)
-	done := mk(t, s, "сделана", func(n *NewTask) { n.Project = "infra"; five := 5; n.Points = &five; n.Sprint = fmt.Sprint(sp.ID) })
-	mk(t, s, "хвост", func(n *NewTask) { n.Project = "infra"; three := 3; n.Points = &three; n.Sprint = fmt.Sprint(sp.ID) })
-	_, err = s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})
-	must(t, err)
-
-	// Идущему спринту начало не меняют и конец не снимают; конец сдвигается.
-	if _, err := s.UpdateSprint(ctx, sp.ID, SprintInput{StartDate: ptr("2099-01-01"), Author: "test"}); err == nil {
-		t.Fatal("начало идущего спринта изменилось")
-	}
-	if _, err := s.UpdateSprint(ctx, sp.ID, SprintInput{EndDate: ptr(""), Author: "test"}); err == nil {
-		t.Fatal("конец идущего спринта снят")
-	}
-	if _, err := s.UpdateSprint(ctx, sp.ID, SprintInput{EndDate: ptr("2099-12-31"), Author: "test"}); err != nil {
-		t.Fatalf("сдвиг конца идущего: %v", err)
-	}
-
-	setStatus(t, s, done, "done")
-	res, err := s.CompleteSprint(ctx, sp.ID, CompleteInput{MoveTo: "new", Author: "test"})
-	if err != nil {
-		t.Fatalf("завершение в новый спринт с длинным именем: %v", err)
-	}
-	if n := len([]rune(res.MovedTo)); n > sprintNameMax || !strings.Contains(res.MovedTo, "(continued)") {
-		t.Fatalf("имя хвоста: %q (%d)", res.MovedTo, n)
-	}
-	closed, err := s.Sprint(ctx, sp.ID)
-	must(t, err)
-	if closed.DonePoints != 5 || closed.Points != 8 {
-		t.Fatalf("закрытый: сделано %d из %d, ждали 5 из 8", closed.DonePoints, closed.Points)
-	}
-}
-
 // имя спринта правится из заголовка; приоритет — в шапке задачи.
 func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
-	must(t, errOnly(st.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"})))
-	sp, err := st.CreateSprint(ctx, SprintInput{Name: ptr("Первый"), Author: "test"})
-	must(t, err)
+	store.Must(t, store.ErrOnly(st.CreateProject(ctx, store.ProjectInput{Key: "infra", Author: "test"})))
+	sp, err := st.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Первый"), Author: "test"})
+	store.Must(t, err)
 	ck := login(t, srv)
 	_, page := do(t, "GET", srv.URL+"/sprints?project=infra", "", withCk(ck))
 	if !strings.Contains(page, fmt.Sprintf(`data-sprint-edit-open="%d"`, sp.ID)) {
 		t.Fatal("в заголовке запланированного спринта нет карандаша правки")
 	}
-	_, err = st.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})
-	must(t, err)
+	_, err = st.StartSprint(ctx, sp.ID, store.SprintInput{Author: "test"})
+	store.Must(t, err)
 	_, page = do(t, "GET", srv.URL+"/sprints?project=infra", "", withCk(ck))
 	if !strings.Contains(page, fmt.Sprintf(`data-sprint-edit-open="%d"`, sp.ID)) {
 		t.Fatal("в заголовке идущего спринта нет карандаша правки")
 	}
-	id := mk(t, st, "задача", func(n *NewTask) { n.Project = "infra"; n.Priority = "P1" })
+	id := store.Mk(t, st, "задача", func(n *store.NewTask) { n.Project = "infra"; n.Priority = "P1" })
 	tk, err := st.Get(ctx, id)
-	must(t, err)
+	store.Must(t, err)
 	_, page = do(t, "GET", srv.URL+tk.URL(), "", withCk(ck))
 	// Приоритет — поле панели справа: значение и выбор на месте.
 	head := page[strings.Index(page, `data-field="priority"`):]

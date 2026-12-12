@@ -21,7 +21,7 @@ func TestDockerfileCopiesEmbeddedFiles(t *testing.T) {
 			globs = append(globs, f[1:len(f)-1]...)
 		}
 	}
-	srcs, _ := filepath.Glob("*.go")
+	srcs := goSources()
 	embed := regexp.MustCompile(`(?m)^//go:embed (.+)$`)
 	for _, src := range srcs {
 		if strings.HasSuffix(src, "_test.go") {
@@ -31,7 +31,7 @@ func TestDockerfileCopiesEmbeddedFiles(t *testing.T) {
 		for _, m := range embed.FindAllStringSubmatch(string(b), -1) {
 			for _, p := range strings.Fields(m[1]) {
 				ok := false
-				full := "internal/app/" + p
+				full := "internal/" + pkgDirOf(src) + "/" + p
 				for _, g := range globs {
 					g = strings.TrimSuffix(g, "/")
 					if hit, _ := filepath.Match(g, full); hit || g == full || strings.HasPrefix(full, g+"/") {

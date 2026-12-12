@@ -1,10 +1,11 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 func shortTool(t *testing.T, m func(string, map[string]any) (string, bool), name string, args map[string]any) map[string]any {
@@ -50,7 +51,7 @@ func TestShortChecklistAndWarnings(t *testing.T) {
 	}
 	id2 := newTaskIn(t, srv, "alpha")
 	addItems(t, srv, id2, "cf_dod")
-	call(t, srv, "PATCH", "/api/tasks/"+itoa(id2), map[string]any{"status": "in_progress"}, 200)
+	call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id2), map[string]any{"status": "in_progress"}, 200)
 	o := shortTool(t, tool, "update_task", map[string]any{"id": id2, "author": "claude-dev", "status": "done", "ack_warnings": true})
 	w, _ := o["warnings"].([]any)
 	if len(w) != 1 || !strings.Contains(w[0].(string), "Tests green") || !hasKey(strs(o["changed"]), "status") {
@@ -85,27 +86,5 @@ func TestShortLinkParentComment(t *testing.T) {
 	o := short("PATCH", "/api/tasks/INF-2", map[string]any{"comment": "   ", "refs": "x", "author": "claude-test"}, 200)
 	if hasKey(strs(o["changed"]), "comment") || !hasKey(strs(o["changed"]), "refs") {
 		t.Fatalf("пробельный comment: %v", o)
-	}
-}
-
-// «До» читается в транзакции правки и полностью оформлено (теги, родитель), а bulk читает одним списком.
-func TestUpdateWithBeforeSnapshot(t *testing.T) {
-	st, err := openMem(t, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	if _, err := st.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	id := mk(t, st, "T", func(n *NewTask) { n.Project = "infra"; n.Tags = []string{"a"}; n.CreateLabels = true })
-	tags := []string{"b"}
-	st.CreateProject(ctx, ProjectInput{Key: "web", Author: "test"})
-	before, after, err := st.UpdateWithBefore(ctx, id, Patch{Tags: &tags, CreateLabels: true, Author: "claude-test"})
-	if err != nil || before == nil || after == nil {
-		t.Fatalf("%v %v %v", before, after, err)
-	}
-	if strings.Join(before.Tags, ",") != "a" || strings.Join(after.Tags, ",") != "b" {
-		t.Fatalf("до %v, после %v", before.Tags, after.Tags)
 	}
 }

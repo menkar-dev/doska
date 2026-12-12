@@ -3,15 +3,18 @@ package app
 import (
 	"net/http"
 	"strconv"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // cookieAdmin — управление пользователями только администратору в интерфейсе: общий токен
 // агентов им не пользуется (иначе он сбросил бы пароль человека и вошёл им).
 func cookieAdmin(r *http.Request) error {
 	if authOf(r) == viaBearer {
-		return forbidden("err.users.admin_only_ui")
+		return i18n.Forbidden("err.users.admin_only_ui")
 	}
-	return requireAdmin(r.Context())
+	return store.RequireAdmin(r.Context())
 }
 
 // REST пользователей и участников проектов (DOSKA-174). Всё, кроме смены своего пароля,
@@ -52,7 +55,7 @@ func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	u, err := a.store.CreateUser(r.Context(), UserInput{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role})
+	u, err := a.store.CreateUser(r.Context(), store.UserInput{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role})
 	reply(w, r, http.StatusCreated, u, err)
 }
 
@@ -63,7 +66,7 @@ func (a *app) apiUserUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeErr(w, r, invalid("err.users.bad_number", r.PathValue("id")))
+		writeErr(w, r, i18n.Invalid("err.users.bad_number", r.PathValue("id")))
 		return
 	}
 	var in struct {
@@ -75,7 +78,7 @@ func (a *app) apiUserUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	u, err := a.store.UpdateUser(r.Context(), id, UserPatch{Name: in.Name, Role: in.Role, Disabled: in.Disabled})
+	u, err := a.store.UpdateUser(r.Context(), id, store.UserPatch{Name: in.Name, Role: in.Role, Disabled: in.Disabled})
 	reply(w, r, http.StatusOK, u, err)
 }
 
@@ -86,7 +89,7 @@ func (a *app) apiUserPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		writeErr(w, r, invalid("err.users.bad_number", r.PathValue("id")))
+		writeErr(w, r, i18n.Invalid("err.users.bad_number", r.PathValue("id")))
 		return
 	}
 	var in struct {
@@ -132,9 +135,9 @@ func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 
 // POST /api/account/password {"current","password"} — свой пароль; входы пользователя отзываются.
 func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
-	p := principalOf(r.Context())
+	p := store.PrincipalOf(r.Context())
 	if p == nil {
-		writeErr(w, r, invalid("err.users.password_signed_in"))
+		writeErr(w, r, i18n.Invalid("err.users.password_signed_in"))
 		return
 	}
 	var in struct {
@@ -151,7 +154,7 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.store.Authenticate(r.Context(), p.Name, in.Current); err != nil {
-		writeErr(w, r, invalid("err.users.password_wrong"))
+		writeErr(w, r, i18n.Invalid("err.users.password_wrong"))
 		return
 	}
 	if a.limiter != nil {

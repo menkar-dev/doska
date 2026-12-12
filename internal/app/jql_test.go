@@ -10,51 +10,54 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // jqlStore — два проекта и набор задач с разными полями.
-func jqlStore(t *testing.T) (*Store, map[string]int64) {
+func jqlStore(t *testing.T) (*store.Store, map[string]int64) {
 	t.Helper()
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	day := time.Date(2026, 12, 1, 12, 0, 0, 0, time.Local)
-	s.now = func() time.Time { return day }
-	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "web", Name: ptr("Веб-сайт"), Author: "test"})))
-	must(t, errOnly(s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("1.0"), Author: "test"})))
-	must(t, errOnly(s.CreateLabel(ctx, LabelInput{Key: "ui", Author: "test"})))
-	must(t, errOnly(s.CreateLabel(ctx, LabelInput{Key: "api", Author: "test"})))
-	sp := mkSprint(t, s, "infra", "Спринт 1", 0)
+	s.Now = func() time.Time { return day }
+	store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: "web", Name: store.Ptr("Веб-сайт"), Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("1.0"), Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateLabel(ctx, store.LabelInput{Key: "ui", Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateLabel(ctx, store.LabelInput{Key: "api", Author: "test"})))
+	sp := store.MkSprint(t, s, "infra", "Спринт 1", 0)
 	ids := map[string]int64{}
-	ids["bug"] = mk(t, s, "Падает вход", func(n *NewTask) {
+	ids["bug"] = store.Mk(t, s, "Падает вход", func(n *store.NewTask) {
 		n.Project = "infra"
 		n.Type = "bug"
 		n.Priority = "P0"
 		n.Tags = []string{"ui"}
 		n.Assignee = "владелец"
-		n.Points = ptrInt(3)
+		n.Points = store.PtrInt(3)
 		n.Sprint = "Спринт 1"
 	})
 	day = day.AddDate(0, 0, 2)
-	ids["story"] = mk(t, s, "Вложения в задачах", func(n *NewTask) {
+	ids["story"] = store.Mk(t, s, "Вложения в задачах", func(n *store.NewTask) {
 		n.Project = "infra"
 		n.Type = "story"
 		n.Priority = "P2"
 		n.Tags = []string{"api", "ui"}
 		n.Assignee = "claude-a"
 		n.FixVersion = "1.0"
-		n.Points = ptrInt(8)
+		n.Points = store.PtrInt(8)
 		n.Description = "превью картинок"
 	})
 	day = day.AddDate(0, 0, 3)
-	ids["done"] = mk(t, s, "Старая готовая", func(n *NewTask) { n.Project = "infra"; n.Priority = "P3" }, withStatus("done"))
-	ids["web"] = mk(t, s, "Лендинг", func(n *NewTask) { n.Project = "web"; n.Priority = "P1" })
-	must(t, errOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})))
+	ids["done"] = store.Mk(t, s, "Старая готовая", func(n *store.NewTask) { n.Project = "infra"; n.Priority = "P3" }, store.WithStatus("done"))
+	ids["web"] = store.Mk(t, s, "Лендинг", func(n *store.NewTask) { n.Project = "web"; n.Priority = "P1" })
+	store.Must(t, store.ErrOnly(s.StartSprint(ctx, sp.ID, store.SprintInput{Author: "test"})))
 	return s, ids
 }
 
-func searchIDs(t *testing.T, s *Store, jql string) []int64 {
+func searchIDs(t *testing.T, s *store.Store, jql string) []int64 {
 	t.Helper()
-	res, err := s.Search(context.Background(), SearchInput{JQL: jql})
+	res, err := s.Search(context.Background(), store.SearchInput{JQL: jql})
 	if err != nil {
 		t.Fatalf("%s: %v", jql, err)
 	}
@@ -184,7 +187,7 @@ func TestJQLSemantics(t *testing.T) {
 		t.Errorf("ORDER BY estimate DESC: %v", got)
 	}
 	// Архивный проект: прячется, пока его не назвали.
-	must(t, errOnly(s.ArchiveProject(context.Background(), "web", true, "test")))
+	store.Must(t, store.ErrOnly(s.ArchiveProject(context.Background(), "web", true, "test")))
 	if got := searchIDs(t, s, "priority = P1"); len(got) != 0 {
 		t.Errorf("архивный без project: %v", got)
 	}
@@ -218,8 +221,8 @@ func TestJQLErrors(t *testing.T) {
 		strings.Repeat("a", 2001):    "longer than 2000",
 		"type IN (" + strings.Repeat("bug,", 101) + "bug)": "more than 100",
 	} {
-		_, err := s.Search(context.Background(), SearchInput{JQL: jql})
-		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), want) {
+		_, err := s.Search(context.Background(), store.SearchInput{JQL: jql})
+		if !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, ждали %q", jql[:min(40, len(jql))], err, want)
 		}
 	}
@@ -228,32 +231,32 @@ func TestJQLErrors(t *testing.T) {
 func TestSavedFilters(t *testing.T) {
 	s, id := jqlStore(t)
 	ctx := context.Background()
-	f, err := s.CreateFilter(ctx, FilterInput{Name: ptr("Мои баги"), JQL: ptr("type = bug ORDER BY priority"), Author: "claude-a"})
+	f, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("Мои баги"), JQL: store.Ptr("type = bug ORDER BY priority"), Author: "claude-a"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateFilter(ctx, FilterInput{Name: ptr("мои БАГИ"), JQL: ptr("type = bug"), Author: "claude-a"}); !errors.Is(err, ErrConflict) {
+	if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("мои БАГИ"), JQL: store.Ptr("type = bug"), Author: "claude-a"}); !errors.Is(err, i18n.ErrConflict) {
 		t.Fatalf("дубль имени без учёта регистра: %v", err)
 	}
-	if _, err := s.CreateFilter(ctx, FilterInput{Name: ptr("плохой"), JQL: ptr("colour = red"), Author: "claude-a"}); !errors.Is(err, ErrInvalid) {
+	if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("плохой"), JQL: store.Ptr("colour = red"), Author: "claude-a"}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("плохой запрос сохранён: %v", err)
 	}
-	res, err := s.Search(ctx, SearchInput{Filter: "мои баги"})
+	res, err := s.Search(ctx, store.SearchInput{Filter: "мои баги"})
 	if err != nil || res.Count != 1 || res.Tasks[0].ID != id["bug"] || res.Filter.ID != f.ID {
 		t.Fatalf("поиск по фильтру: %v %+v", err, res)
 	}
 	// Правка: по токену только свой; владельца — никогда; владелец — любой.
-	if _, err := s.UpdateFilter(ctx, f.ID, FilterInput{JQL: ptr("type = story"), Author: "claude-b"}, false); !errors.Is(err, ErrForbidden) {
+	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-b"}, false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("чужой фильтр по токену: %v", err)
 	}
-	if _, err := s.UpdateFilter(ctx, f.ID, FilterInput{JQL: ptr("type = story"), Author: "claude-a"}, false); err != nil {
+	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-a"}, false); err != nil {
 		t.Fatal(err)
 	}
-	own, _ := s.CreateFilter(ctx, FilterInput{Name: ptr("Владельца"), JQL: ptr("project = infra"), Author: "владелец"})
-	if err := s.DeleteFilter(ctx, own.ID, "владелец", false); !errors.Is(err, ErrForbidden) {
+	own, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("Владельца"), JQL: store.Ptr("project = infra"), Author: "владелец"})
+	if err := s.DeleteFilter(ctx, own.ID, "владелец", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("фильтр владельца по токену: %v", err)
 	}
-	must(t, s.DeleteFilter(ctx, f.ID, "владелец", true))
+	store.Must(t, s.DeleteFilter(ctx, f.ID, "владелец", true))
 	if fs, _ := s.Filters(ctx); len(fs) != 1 {
 		t.Fatalf("фильтры: %+v", fs)
 	}
@@ -263,7 +266,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "баг <b>жирный</b>", "project": "infra", "type": "bug", "author": "владелец"}, 201)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "история", "project": "infra", "type": "story", "author": "владелец"}, 201)
-	var res SearchResult
+	var res store.SearchResult
 	json.Unmarshal(call(t, srv, "GET", "/api/search?jql="+url.QueryEscape("type = bug"), nil, 200), &res)
 	if res.Count != 1 || res.Tasks[0].Key != "INF-1" {
 		t.Fatalf("REST search: %+v", res)
@@ -272,10 +275,10 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	if !strings.Contains(string(body), "type") {
 		t.Fatalf("REST ошибка запроса: %s", body)
 	}
-	var f SavedFilter
+	var f store.SavedFilter
 	json.Unmarshal(call(t, srv, "POST", "/api/filters", map[string]any{"name": "истории", "jql": "type = story", "author": "владелец"}, 201), &f)
 	call(t, srv, "GET", "/api/search?filter="+url.QueryEscape("Истории"), nil, 200)
-	call(t, srv, "PATCH", "/api/filters/"+itoa(f.ID), map[string]any{"jql": "type = bug", "author": "владелец"}, 200)
+	call(t, srv, "PATCH", "/api/filters/"+store.Itoa(f.ID), map[string]any{"jql": "type = bug", "author": "владелец"}, 200)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "search_tasks", "arguments": map[string]any{"jql": "project = infra ORDER BY key DESC"}}))
 	if isErr || !strings.Contains(txt, `"count": 2`) || strings.Index(txt, "INF-2") > strings.Index(txt, "INF-1") {
@@ -309,19 +312,19 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	if !strings.Contains(page, "no field &#34;colour&#34;") || strings.Contains(page, "<script>alert") {
 		t.Fatal("страница поиска: ошибка или экранирование запроса")
 	}
-	page = string(call(t, srv, "GET", "/search?filter="+itoa(f.ID), nil, 200))
+	page = string(call(t, srv, "GET", "/search?filter="+store.Itoa(f.ID), nil, 200))
 	if !strings.Contains(page, "Filter «истории»") {
 		t.Fatal("страница фильтра")
 	}
 }
 
 func TestMigration12SavedFiltersWithSnapshot(t *testing.T) {
-	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
+	store.SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v11.db")
-	db := migrateTo(t, path, 11)
+	db := store.MigrateTo(t, path, 11)
 	db.Close()
-	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
+	s, err := store.OpenFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v11 → v12: %v", err)
 	}
@@ -330,7 +333,7 @@ func TestMigration12SavedFiltersWithSnapshot(t *testing.T) {
 	if len(snaps) != 1 {
 		t.Fatalf("снимок перед миграцией: %v", snaps)
 	}
-	if _, err := s.CreateFilter(context.Background(), FilterInput{Name: ptr("Всё"), JQL: ptr("ORDER BY key"), Author: "test"}); err != nil {
+	if _, err := s.CreateFilter(context.Background(), store.FilterInput{Name: store.Ptr("Всё"), JQL: store.Ptr("ORDER BY key"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -12,27 +12,25 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
+	"github.com/menkar-dev/doska/internal/store"
 )
-
-func init() { bcryptCost = bcrypt.MinCost }
 
 const usersToken = "users-test-token-0123456789"
 
 // usersServer — доска с токеном и владельцем с паролем; projects заводятся сразу.
-func usersServer(t *testing.T, projects ...string) (*httptest.Server, *Store) {
+func usersServer(t *testing.T, projects ...string) (*httptest.Server, *store.Store) {
 	t.Helper()
-	st, err := openMem(t, 7*24*time.Hour)
+	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
 	for _, p := range projects {
-		if _, err := st.CreateProject(ctx, ProjectInput{Key: p, Author: "test"}); err != nil {
+		if _, err := st.CreateProject(ctx, store.ProjectInput{Key: p, Author: "test"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := st.SetPassword(ctx, ownerUser, "owner-password-1"); err != nil {
+	if err := st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
 	}
 	h, err := newHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
@@ -123,70 +121,10 @@ func asAgent(t *testing.T, srv *httptest.Server, method, path string, body any) 
 	return resp.StatusCode, out
 }
 
-func TestUserStoreRules(t *testing.T) {
-	st, err := openMem(t, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	ctx := context.Background()
-	if _, err := st.CreateUser(ctx, UserInput{Username: "Alice", Password: "short"}); err == nil {
-		t.Error("короткий пароль принят")
-	}
-	if _, err := st.CreateUser(ctx, UserInput{Username: "bad name", Password: "long-enough-pw"}); err == nil {
-		t.Error("логин с пробелом принят")
-	}
-	if _, err := st.CreateUser(ctx, UserInput{Username: "x", Password: "long-enough-pw"}); err == nil {
-		t.Error("логин из одной буквы принят")
-	}
-	a, err := st.CreateUser(ctx, UserInput{Username: "Alice", Name: "Alice A", Password: "long-enough-pw"})
-	if err != nil || a.Username != "alice" || a.Role != roleMember || !a.HasPassword {
-		t.Fatalf("создан %+v, %v", a, err)
-	}
-	if _, err := st.CreateUser(ctx, UserInput{Username: "ALICE", Password: "long-enough-pw"}); err == nil {
-		t.Error("дубль логина без учёта регистра принят")
-	}
-	if _, err := st.Authenticate(ctx, "alice", "wrong-password"); err == nil {
-		t.Error("неверный пароль принят")
-	}
-	if u, err := st.Authenticate(ctx, " ALICE ", "long-enough-pw"); err != nil || u.ID != a.ID {
-		t.Errorf("вход: %v", err)
-	}
-	// owner без пароля войти паролем не может.
-	if _, err := st.Authenticate(ctx, ownerUser, ""); err == nil {
-		t.Error("вход в owner без пароля")
-	}
-	// Единственного администратора нельзя ни отключить, ни понизить.
-	o, _ := st.UserByName(ctx, ownerUser)
-	yes, member := true, roleMember
-	if _, err := st.UpdateUser(ctx, o.ID, UserPatch{Disabled: &yes}); err == nil {
-		t.Error("последний администратор отключён")
-	}
-	if _, err := st.UpdateUser(ctx, o.ID, UserPatch{Role: &member}); err == nil {
-		t.Error("последний администратор понижен")
-	}
-	if _, err := st.UpdateUser(ctx, a.ID, UserPatch{Disabled: &yes}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.Authenticate(ctx, "alice", "long-enough-pw"); err == nil {
-		t.Error("отключённый вошёл")
-	}
-	// Пароль owner из окружения ставится один раз.
-	if set, err := st.SeedOwnerPassword(ctx, "env-password-1"); err != nil || !set {
-		t.Fatalf("seed: %v %v", set, err)
-	}
-	if set, _ := st.SeedOwnerPassword(ctx, "env-password-2"); set {
-		t.Error("пароль из окружения затёр существующий")
-	}
-	if _, err := st.Authenticate(ctx, ownerUser, "env-password-1"); err != nil {
-		t.Errorf("owner не входит: %v", err)
-	}
-}
-
 func TestLoginFlow(t *testing.T) {
 	srv, st := usersServer(t, "infra")
 	ctx := context.Background()
-	if _, err := st.CreateUser(ctx, UserInput{Username: "bob", Password: "bobs-password-1"}); err != nil {
+	if _, err := st.CreateUser(ctx, store.UserInput{Username: "bob", Password: "bobs-password-1"}); err != nil {
 		t.Fatal(err)
 	}
 	if s, code := loginAs(t, srv, "bob", "wrong"); s != nil || code != http.StatusUnauthorized {
@@ -204,7 +142,7 @@ func TestLoginFlow(t *testing.T) {
 	// Отключение отзывает живую сессию.
 	b, _ := st.UserByName(ctx, "bob")
 	yes := true
-	if _, err := st.UpdateUser(ctx, b.ID, UserPatch{Disabled: &yes}); err != nil {
+	if _, err := st.UpdateUser(ctx, b.ID, store.UserPatch{Disabled: &yes}); err != nil {
 		t.Fatal(err)
 	}
 	bob.want(t, "GET", "/api/meta", nil, 401)
@@ -214,7 +152,7 @@ func TestLoginFlow(t *testing.T) {
 }
 
 func TestBootstrapLoginByTokenUntilPasswordSet(t *testing.T) {
-	st, err := openMem(t, 0)
+	st, err := store.OpenMem(t, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +161,7 @@ func TestBootstrapLoginByTokenUntilPasswordSet(t *testing.T) {
 	defer srv.Close()
 	defer st.Close()
 	mustLogin(t, srv, "", usersToken)
-	if err := st.SetPassword(context.Background(), ownerUser, "owner-password-1"); err != nil {
+	if err := st.SetPassword(context.Background(), store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
 	}
 	if s, _ := loginAs(t, srv, "", usersToken); s != nil {
@@ -233,7 +171,7 @@ func TestBootstrapLoginByTokenUntilPasswordSet(t *testing.T) {
 
 func TestTokenCannotSignAsUser(t *testing.T) {
 	srv, st := usersServer(t, "infra")
-	if _, err := st.CreateUser(context.Background(), UserInput{Username: "carol", Password: "carols-password-1"}); err != nil {
+	if _, err := st.CreateUser(context.Background(), store.UserInput{Username: "carol", Password: "carols-password-1"}); err != nil {
 		t.Fatal(err)
 	}
 	code, _ := asAgent(t, srv, "POST", "/api/tasks?author=carol", map[string]any{"title": "x", "project": "infra"})
@@ -262,12 +200,12 @@ func TestTokenCannotSignAsUser(t *testing.T) {
 func TestUIWriteIsSignedWithUsername(t *testing.T) {
 	srv, st := usersServer(t, "infra")
 	ctx := context.Background()
-	d, _ := st.CreateUser(ctx, UserInput{Username: "dave", Password: "daves-password-1"})
-	if err := st.SetMember(ctx, "infra", d.ID, roleEditor); err != nil {
+	d, _ := st.CreateUser(ctx, store.UserInput{Username: "dave", Password: "daves-password-1"})
+	if err := st.SetMember(ctx, "infra", d.ID, store.RoleEditor); err != nil {
 		t.Fatal(err)
 	}
 	dave := mustLogin(t, srv, "dave", "daves-password-1")
-	var task Task
+	var task store.Task
 	json.Unmarshal(dave.want(t, "POST", "/api/tasks", map[string]any{"title": "from dave", "project": "infra"}, 201), &task)
 	det, err := st.Detail(ctx, task.ID)
 	if err != nil {
@@ -278,7 +216,7 @@ func TestUIWriteIsSignedWithUsername(t *testing.T) {
 		if e.Author == "dave" {
 			found = true
 		}
-		if e.Author == owner {
+		if e.Author == store.Owner {
 			t.Errorf("запись подписана владельцем: %+v", e)
 		}
 	}

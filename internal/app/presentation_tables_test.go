@@ -7,6 +7,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // таблицы представления — категории и иконки типов — живут в одном месте.
@@ -24,10 +27,10 @@ func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
 		t.Fatalf("категорий %d: %v", len(meta.Categories), meta.Categories)
 	}
 	for i, c := range meta.Categories {
-		if c["key"] != want[i] || c["label"] != tr(defaultLng, "cat."+want[i]) || !strings.HasPrefix(c["color"], "#") {
+		if c["key"] != want[i] || c["label"] != i18n.Tr(i18n.DefaultLng, "cat."+want[i]) || !strings.HasPrefix(c["color"], "#") {
 			t.Errorf("категория %d: %v", i, c)
 		}
-		if c["color"] != categoryColor(want[i]) {
+		if c["color"] != workflow.CategoryColor(want[i]) {
 			t.Errorf("цвет %s: %q", want[i], c["color"])
 		}
 	}
@@ -35,7 +38,7 @@ func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
 
 // Прежний вид иконки — снимок вывода старого шаблона (цепочка eq): форма SVG не должна измениться.
 func TestTypeIconSnapshotDOSKA141(t *testing.T) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs(langFuncs("en", fallbackNames("en"))).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs(langFuncs("en", i18n.FallbackNames("en"))).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Карточка с отчётами трёх ролей: dev, review (два), qa и шум от ведущего.
@@ -13,7 +15,7 @@ func newViewFixture(t *testing.T) *readFixture {
 	t.Helper()
 	m := newAdminMCP(t)
 	ctx := context.Background()
-	task, err := m.st.Create(ctx, NewTask{Title: "Ролевая", Project: "infra", Description: strings.Repeat("описание ", 50), Author: "test"})
+	task, err := m.st.Create(ctx, store.NewTask{Title: "Ролевая", Project: "infra", Description: strings.Repeat("описание ", 50), Author: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}

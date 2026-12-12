@@ -4,15 +4,17 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // счётчики, маркер Blocked, матрица и фильтр по проекту.
 func TestStatusReport(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
-	blocker := mk(t, s, "Блокер", func(n *NewTask) { n.Project = "infra" })
-	mk(t, s, "Держат", func(n *NewTask) { n.Project = "infra"; n.BlockedBy = []int64{blocker} })
-	rep, err := s.Status(ctx, "", "")
+	blocker := store.Mk(t, s, "Блокер", func(n *store.NewTask) { n.Project = "infra" })
+	store.Mk(t, s, "Держат", func(n *store.NewTask) { n.Project = "infra"; n.BlockedBy = []int64{blocker} })
+	rep, err := Status(ctx, s, "", "")
 	if err != nil || rep.Total != 2 {
 		t.Fatalf("Status: %+v %v", rep, err)
 	}
@@ -36,7 +38,7 @@ func TestStatusReport(t *testing.T) {
 	if len(rep.Matrix.Rows) != 1 || rep.Matrix.Rows[0].Name != "No epic" || rep.Matrix.Rows[0].Total != 2 {
 		t.Errorf("матрица: %+v", rep.Matrix.Rows)
 	}
-	if only, err := s.Status(ctx, "nope", ""); err != nil || only.Total != 0 {
+	if only, err := Status(ctx, s, "nope", ""); err != nil || only.Total != 0 {
 		t.Errorf("чужой проект: %+v %v", only, err)
 	}
 }

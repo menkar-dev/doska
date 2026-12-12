@@ -7,6 +7,8 @@ package app
 import (
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 func (u *U) planRow(taskID int64) string {
@@ -112,7 +114,7 @@ func TestBrowserPlanMultiselectDOSKA50(t *testing.T) {
 		u.shiftClick(box(w.b3.ID))
 		u.click("[data-plan-bulk-add]")
 		u.waitToast("3 tasks added to Sprint 4", false)
-		for _, tk := range []*Task{w.b1, w.b2, w.b3} {
+		for _, tk := range []*store.Task{w.b1, w.b2, w.b3} {
 			if got := u.get(tk.ID); got.SprintID == nil || *got.SprintID != w.cur.ID || got.Status != "ready" {
 				u.Errorf("%s: %v %s", tk.Title, got.SprintID, got.Status)
 			}
@@ -189,7 +191,7 @@ func TestBrowserPlanUndoDOSKA52(t *testing.T) {
 		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
 		u.click("#toast .toast-undo")
 		u.waitToast("Undone", false)
-		for _, tk := range []*Task{w.b1, w.b2} {
+		for _, tk := range []*store.Task{w.b1, w.b2} {
 			if got := u.get(tk.ID); got.SprintID != nil || got.Status != "backlog" {
 				u.Errorf("%s после Undo группы: %v %s", tk.Title, got.SprintID, got.Status)
 			}
@@ -221,7 +223,7 @@ func TestBrowserPlanUndoGroupAtomicR5S7(t *testing.T) {
 		u.patch(w.b2.ID, map[string]any{"title": "Changed meanwhile"}) // вторую тронули
 		u.click("#toast .toast-undo")
 		u.wait("отказ 409 показан", `document.getElementById("toast").classList.contains("bad")`)
-		for _, tk := range []*Task{w.b1, w.b2} {
+		for _, tk := range []*store.Task{w.b1, w.b2} {
 			if got := u.get(tk.ID); got.SprintID == nil || *got.SprintID != w.cur.ID {
 				u.Errorf("%s: часть группы откатилась (%v), хотя пакет должен быть всё или ничего", tk.Title, got.SprintID)
 			}

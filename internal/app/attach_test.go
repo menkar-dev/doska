@@ -16,15 +16,18 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // pngBytes — заголовок PNG: DetectContentType узнаёт его по сигнатуре.
 var pngBytes = append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 40)...)
 
-func filesStore(t *testing.T, max int64) (*Store, *httptest.Server) {
+func filesStore(t *testing.T, max int64) (*store.Store, *httptest.Server) {
 	t.Helper()
-	s := newTestStore(t)
-	f, err := NewFiles(t.TempDir(), max, 24*time.Hour)
+	s := store.NewTestStore(t)
+	f, err := store.NewFiles(t.TempDir(), max, 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,13 +73,13 @@ func filesIn(t *testing.T, dir string) int {
 
 func TestAttachmentsOverREST(t *testing.T) {
 	s, srv := filesStore(t, 1024)
-	id := mk(t, s, "с файлами", func(n *NewTask) { n.Project = "infra" })
-	var png Attachment
+	id := store.Mk(t, s, "с файлами", func(n *store.NewTask) { n.Project = "infra" })
+	var png store.Attachment
 	json.Unmarshal(upload(t, srv, "INF-1", "screen.png", pngBytes, "владелец", 201), &png)
-	if png.Mime != "image/png" || !png.Image || png.Size != int64(len(pngBytes)) || png.Author != owner {
+	if png.Mime != "image/png" || !png.Image || png.Size != int64(len(pngBytes)) || png.Author != store.Owner {
 		t.Fatalf("png: %+v", png)
 	}
-	var html Attachment
+	var html store.Attachment
 	json.Unmarshal(upload(t, srv, id, "../../etc/x.html", []byte("<html><script>alert(1)</script></html>"), "владелец", 201), &html)
 	if html.Name != "x.html" || html.Image {
 		t.Fatalf("html: %+v", html)
@@ -113,7 +116,7 @@ func TestAttachmentsOverREST(t *testing.T) {
 		!strings.Contains(string(body), "<script>") {
 		t.Fatalf("html отдан: %v", resp.Header)
 	}
-	var list struct{ Attachments []Attachment }
+	var list struct{ Attachments []store.Attachment }
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/INF-1/attachments", nil, 200), &list)
 	if len(list.Attachments) != 3 {
 		t.Fatalf("список: %+v", list)
@@ -126,18 +129,18 @@ func TestAttachmentsOverREST(t *testing.T) {
 	if !strings.Contains(page, `class="thumb" src="`+png.URL+`"`) || !strings.Contains(page, "&lt;img src=x onerror=alert(1)&gt;.txt") || strings.Contains(page, "<img src=x") {
 		t.Fatal("страница задачи: превью или экранирование")
 	}
-	if !logHas(t, s, id, "Attachment: «screen.png»") {
+	if !store.LogHas(t, s, id, "Attachment: «screen.png»") {
 		t.Fatal("нет события о вложении")
 	}
 
 	// Удаление владельцем (интерфейс) — любое.
 	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=владелец", html.ID), nil, 200)
-	if !logHas(t, s, id, "Attachment removed: «x.html»") {
+	if !store.LogHas(t, s, id, "Attachment removed: «x.html»") {
 		t.Fatal("нет события об удалении")
 	}
 
 	// Архив — только чтение.
-	must(t, errOnly(s.ArchiveProject(context.Background(), "infra", true, "test")))
+	store.Must(t, store.ErrOnly(s.ArchiveProject(context.Background(), "infra", true, "test")))
 	upload(t, srv, id, "late.txt", []byte("x"), "владелец", 400)
 	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=владелец", png.ID), nil, 400)
 }
@@ -145,19 +148,19 @@ func TestAttachmentsOverREST(t *testing.T) {
 func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 	s, _ := filesStore(t, 1024)
 	ctx := context.Background()
-	id := mk(t, s, "x", func(n *NewTask) { n.Project = "infra" })
+	id := store.Mk(t, s, "x", func(n *store.NewTask) { n.Project = "infra" })
 	mine, err := s.Attach(ctx, id, "a.txt", "claude-a", strings.NewReader("aaa"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	owners, _ := s.Attach(ctx, id, "o.txt", owner, strings.NewReader("ooo"))
-	if err := s.DeleteAttachment(ctx, mine.ID, "claude-b", false); !errors.Is(err, ErrForbidden) {
+	owners, _ := s.Attach(ctx, id, "o.txt", store.Owner, strings.NewReader("ooo"))
+	if err := s.DeleteAttachment(ctx, mine.ID, "claude-b", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("чужое по токену: %v", err)
 	}
-	if err := s.DeleteAttachment(ctx, owners.ID, "claude-a", false); !errors.Is(err, ErrForbidden) {
+	if err := s.DeleteAttachment(ctx, owners.ID, "claude-a", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("владельца по токену: %v", err)
 	}
-	must(t, s.DeleteAttachment(ctx, mine.ID, "claude-a", false))
+	store.Must(t, s.DeleteAttachment(ctx, mine.ID, "claude-a", false))
 	// Файл удалённого живёт срок копий; потом уходит.
 	if n, _ := s.GCFiles(0); n != 0 || filesIn(t, s.Files.Dir) != 2 {
 		t.Fatalf("файл удалённого убран раньше срока: %d", n)
@@ -176,17 +179,17 @@ func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 	}
 	// Без каталога — понятный отказ.
 	s.Files = nil
-	if _, err := s.Attach(ctx, id, "b.txt", "claude-a", strings.NewReader("b")); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "ATTACH_DIR") {
+	if _, err := s.Attach(ctx, id, "b.txt", "claude-a", strings.NewReader("b")); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "ATTACH_DIR") {
 		t.Fatalf("без каталога: %v", err)
 	}
 }
 
 func TestAttachmentsByBearerOverHTTP(t *testing.T) {
 	srv, st := newSecureServer(t)
-	f, _ := NewFiles(t.TempDir(), 1024, time.Hour)
+	f, _ := store.NewFiles(t.TempDir(), 1024, time.Hour)
 	st.Files = f
-	id := mk(t, st, "x")
-	own, _ := st.Attach(context.Background(), id, "o.txt", owner, strings.NewReader("o"))
+	id := store.Mk(t, st, "x")
+	own, _ := st.Attach(context.Background(), id, "o.txt", store.Owner, strings.NewReader("o"))
 	tok := bearer(testToken)
 	fname := header("X-Filename", "a.txt")
 	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments", srv.URL, id), "data", tok, fname); resp.StatusCode != 403 {
@@ -209,13 +212,13 @@ func TestAttachmentsByBearerOverHTTP(t *testing.T) {
 
 func TestAttachmentsOverMCP(t *testing.T) {
 	s, srv := filesStore(t, 1<<20)
-	mk(t, s, "x", func(n *NewTask) { n.Project = "infra" })
+	store.Mk(t, s, "x", func(n *store.NewTask) { n.Project = "infra" })
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "attach_file", "arguments": map[string]any{
 		"author": "claude-test", "task": "INF-1", "name": "log.txt", "text": "строка лога\n"}}))
 	if isErr || !strings.Contains(txt, `"mime": "text/plain; charset=utf-8"`) {
 		t.Fatalf("attach_file text: %s", txt)
 	}
-	var a Attachment
+	var a store.Attachment
 	json.Unmarshal([]byte(txt), &a)
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "attach_file", "arguments": map[string]any{
 		"author": "claude-test", "task": "INF-1", "name": "s.png", "content_base64": base64.StdEncoding.EncodeToString(pngBytes)}}))
@@ -241,24 +244,5 @@ func TestAttachmentsOverMCP(t *testing.T) {
 	}
 	if _, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "delete_attachment", "arguments": map[string]any{"author": "claude-test", "id": a.ID}})); isErr {
 		t.Fatal("своё через MCP")
-	}
-}
-
-func TestMigration15Attachments(t *testing.T) {
-	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v14.db")
-	db := migrateTo(t, path, 14)
-	db.Close()
-	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v14 → v15: %v", err)
-	}
-	defer s.Close()
-	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v14-*.db")); len(snaps) != 1 {
-		t.Fatalf("снимок: %v", snaps)
-	}
-	if _, err := s.db.Exec(`SELECT id, sha256 FROM attachments LIMIT 0`); err != nil {
-		t.Fatal(err)
 	}
 }
