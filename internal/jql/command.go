@@ -162,8 +162,12 @@ func loadCmdRefs(ctx context.Context, s *store.Store) (*cmdRefs, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT ws.key, ws.label, ws.category, ws.color, w.name
-		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id ORDER BY w.id, ws.pos`)
+	rows, err := s.DB.QueryContext(ctx, `
+		SELECT ws.key, ws.label, ws.category, ws.color, w.name
+		FROM workflow_statuses ws
+		JOIN workflows w ON w.id = ws.workflow_id
+		ORDER BY w.id, ws.pos
+								   `)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +200,7 @@ func loadCmdRefs(ctx context.Context, s *store.Store) (*cmdRefs, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := cmdQuery(ctx, s, `SELECT name, MIN(status) FROM versions`+store.VersionVis2(ctx)+` GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`, nil, func(a, b string) {
+	if err := cmdQuery(ctx, s, `SELECT name, MIN(status) FROM versions` + store.VersionVis2(ctx) + ` GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`, nil, func(a, b string) {
 		r.versions = append(r.versions, cmdVal{text: a, accept: []string{a}, value: a, category: "release", hint: b})
 	}); err != nil {
 		return nil, err
