@@ -67,7 +67,7 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 		u.jqlSeed()
 		u.open("/search")
 		// Счётчик запросов подсказки: набор подряд не должен слать запрос на каждую букву.
-		u.js(`(() => { window.__sg = 0; const f = window.fetch; window.fetch = (...a) => { if (String(a[0]).includes("/api/jql/suggest")) window.__sg++; return f(...a); }; })()`, nil)
+		u.js(`(() => { window.__sg = 0; const f = window.fetch; window.fetch = (...a) => { if (String(a[0]).includes("/api/v1/jql/suggest")) window.__sg++; return f(...a); }; })()`, nil)
 		u.click("#jql")
 		for _, c := range []string{"s", "t", "a", "t"} {
 			u.key(c)
@@ -198,7 +198,7 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 
 // Задержка ответов подсказки: window.__delay мс на каждый запрос, __sg — число запросов.
 const jqlDelayJS = `(() => { window.__sg = 0; window.__delay = 0; const f = window.fetch; window.fetch = (...a) => {
-	if (!String(a[0]).includes("/api/jql/suggest")) return f(...a);
+	if (!String(a[0]).includes("/api/v1/jql/suggest")) return f(...a);
 	window.__sg++;
 	return new Promise((ok) => setTimeout(ok, window.__delay)).then(() => f(...a)); }; })()`
 

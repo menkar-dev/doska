@@ -89,7 +89,7 @@
   function assignToMe() {
     const ids = checked().map((c) => Number(c.value));
     if (!ids.length) return;
-    TB.run(TB.api("POST", "/api/tasks/bulk", { ids, assignee: TB.owner, author: TB.owner }).catch((e) => {
+    TB.run(TB.api("POST", "/api/v1/issues/bulk", { ids, assignee: TB.owner, author: TB.owner }).catch((e) => {
       const f = e.data && e.data.failures;
       if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
       throw e;

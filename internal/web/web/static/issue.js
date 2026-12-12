@@ -22,7 +22,7 @@
     const row = field && fieldRow(field);
     if (row) row.classList.add("saving");
     const sent = body.if_updated_at;
-    const p = TB.ack((x) => TB.api("PATCH", "/api/tasks/" + taskID(), { ...body, ...x })).then((res) => { rebase(sent, res.updated_at); return res; }).catch((e) => {
+    const p = TB.ack((x) => TB.api("PATCH", "/api/v1/issues/" + taskID(), { ...body, ...x })).then((res) => { rebase(sent, res.updated_at); return res; }).catch((e) => {
       // 409 с warnings — не «поменяли», а предупреждение DoR/DoD: его уже показал диалог.
       if (row) row.classList.remove("saving");
       if (e.status === 409 && !(e.data && e.data.warnings)) {
@@ -342,7 +342,7 @@
   // upload прикладывает файл к задаче; имя — в X-Filename (чужой сайт без
   // разрешения такой заголовок не пошлёт). Возвращает описание вложения.
   async function upload(file, name) {
-    const res = await fetch("/api/tasks/" + taskID() + "/attachments?" + new URLSearchParams({ author: TB.owner }), {
+    const res = await fetch("/api/v1/issues/" + taskID() + "/attachments?" + new URLSearchParams({ author: TB.owner }), {
       method: "POST", body: file, credentials: "same-origin",
       headers: { "X-Filename": encodeURIComponent(name), "Content-Type": file.type || "application/octet-stream" },
     });
@@ -357,7 +357,7 @@
   // updated_at: правки и страница берут актуальную версию, чтобы не получить ложный 409.
   async function resync() {
     try {
-      const t = await TB.api("GET", "/api/tasks/" + taskID());
+      const t = await TB.api("GET", "/api/v1/issues/" + taskID());
       for (const ed of editors.values()) if (!ed.conflict) ed.base = t.updated_at;
       const a = issue();
       if (a) a.dataset.updated = t.updated_at;
@@ -549,7 +549,7 @@
     body[field] = v;
     const btn = el.querySelector("[data-inline-save]");
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
-    const p = TB.api("PATCH", "/api/tasks/" + taskID(), body).then((res) => {
+    const p = TB.api("PATCH", "/api/v1/issues/" + taskID(), body).then((res) => {
       editors.delete(field); // перечитывание после успеха поле правки не возвращает
       rebase(ed.base, res.updated_at);
       return res;
@@ -727,7 +727,7 @@
 
   // Каждая правка — PATCH с fields.cf_*: {add|edit|remove|move|check|uncheck}, без if_updated_at: сервер
   // сливает правки списка сам. Свёрнутость блока клиентская: перечитывание #main её не теряет.
-  const clSend = (key, ops, refocus) => TB.run(TB.api("PATCH", "/api/tasks/" + taskID(), { fields: { [key]: ops }, author: TB.owner })
+  const clSend = (key, ops, refocus) => TB.run(TB.api("PATCH", "/api/v1/issues/" + taskID(), { fields: { [key]: ops }, author: TB.owner })
     .then((res) => { resync(); return res; })).then(() => {
     if (!refocus) return;
     const f = main.querySelector('[data-checklist="' + key + '"] ' + refocus);

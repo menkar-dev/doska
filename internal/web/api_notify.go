@@ -13,11 +13,11 @@ import (
 //	POST /api/notifications/read                  — {"author", "ids": [..]} или {"author", "all": true}; только свои
 //	GET  /api/tasks/{id}/watchers                 — кто следит
 //	POST /api/tasks/{id}/watch                    — {"author", "watch": true|false}; подписывают только себя
-func (a *app) routesNotify(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/notifications", a.apiNotifications)
-	mux.HandleFunc("POST /api/notifications/read", a.apiNotifyRead)
-	mux.HandleFunc("GET /api/tasks/{id}/watchers", a.apiWatchers)
-	mux.HandleFunc("POST /api/tasks/{id}/watch", a.apiWatch)
+func (a *app) routesNotify(mux *router) {
+	mux.api("GET /notifications", a.apiNotifications)
+	mux.api("POST /notifications/read", a.apiNotifyRead)
+	mux.api("GET /issues/{id}/watchers", a.apiWatchers)
+	mux.api("POST /issues/{id}/watch", a.apiWatch)
 }
 
 func (a *app) apiNotifications(w http.ResponseWriter, r *http.Request) {

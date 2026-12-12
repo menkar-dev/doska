@@ -17,13 +17,13 @@ import (
 //	DELETE /api/comments/{id}?author=   — удалить (по токену — только свой; владелец — любой)
 //	GET    /api/comments/{id}/history   — запись и её прежние тексты
 //	GET    /api/activity?project=&author=&kind=&before=&limit=  — лента, свежее сверху
-func (a *app) routesComments(mux *http.ServeMux) {
-	mux.HandleFunc("PATCH /api/comments/{id}", a.apiCommentEdit)
-	mux.HandleFunc("DELETE /api/comments/{id}", a.apiCommentDelete)
-	mux.HandleFunc("GET /api/comments/{id}/history", a.apiCommentHistory)
-	mux.HandleFunc("DELETE /api/comments/{id}/history", a.apiCommentPurge)
-	mux.HandleFunc("GET /api/activity", a.apiActivity)
-	mux.HandleFunc("GET /api/roadmap", a.apiRoadmap)
+func (a *app) routesComments(mux *router) {
+	mux.api("PATCH /comments/{id}", a.apiCommentEdit)
+	mux.api("DELETE /comments/{id}", a.apiCommentDelete)
+	mux.api("GET /comments/{id}/history", a.apiCommentHistory)
+	mux.api("DELETE /comments/{id}/history", a.apiCommentPurge)
+	mux.api("GET /activity", a.apiActivity)
+	mux.api("GET /roadmap", a.apiRoadmap)
 }
 
 // apiRoadmap — GET /api/roadmap?project=&closed=1 — эпики проекта на шкале времени.
@@ -123,7 +123,7 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		f := view.EntryFilter{Author: strings.TrimSpace(q.Get("author")), Role: strings.ToLower(strings.TrimSpace(q.Get("role")))}
-		pr, err := parsePage(q, journalPaging, r.URL.Path+"\x00"+f.Author+"\x00"+f.Role)
+		pr, err := parsePage(q, journalPaging, canonAPIPath(r.URL.Path)+"\x00"+f.Author+"\x00"+f.Role)
 		var maxText int
 		if err == nil {
 			maxText, err = nonNegParam(q, "max_text", 0)

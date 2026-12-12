@@ -148,7 +148,7 @@
   function assignToMe(el) {
     const ids = picked().map((c) => Number(c.value));
     if (!ids.length) return;
-    TB.run(TB.api("POST", "/api/tasks/bulk", { ids, assignee: TB.owner, author: TB.owner }).catch(bulkFail), T("js.app.assigned", ids.length));
+    TB.run(TB.api("POST", "/api/v1/issues/bulk", { ids, assignee: TB.owner, author: TB.owner }).catch(bulkFail), T("js.app.assigned", ids.length));
   }
   main.addEventListener("click", (e) => {
     if (e.target.closest("[data-board-assign]")) { assignToMe(); return; }
@@ -157,7 +157,7 @@
     if (sp) {
       const ids = picked().map((c) => Number(c.value));
       if (!ids.length) return;
-      TB.run(TB.ack((x) => TB.api("POST", "/api/tasks/bulk", { ids, sprint: sp.dataset.name, author: TB.owner, ...x })).catch(bulkFail), T("js.board.moved", sp.dataset.name, ids.length));
+      TB.run(TB.ack((x) => TB.api("POST", "/api/v1/issues/bulk", { ids, sprint: sp.dataset.name, author: TB.owner, ...x })).catch(bulkFail), T("js.board.moved", sp.dataset.name, ids.length));
     }
   });
   function clearSel() { picked().forEach((c) => { c.checked = false; }); syncBar(); }
@@ -214,7 +214,7 @@
     if (!sid) { TB.say(T("js.board.pick_sprint"), true); return; }
     const name = wrap().dataset.sprintName;
     try {
-      await TB.api("POST", "/api/sprints/" + sid + "/plan", { add: [Number(id)], author: TB.owner }).catch((e) => {
+      await TB.api("POST", "/api/v1/sprints/" + sid + "/plan", { add: [Number(id)], author: TB.owner }).catch((e) => {
         const f = e.data && e.data.failures;
         if (f && f.length) e.message = handle + ": " + f.map((x) => x.error).join("; ");
         throw e;
@@ -224,10 +224,10 @@
       return;
     }
     if (status) {
-      const t = await TB.api("GET", "/api/tasks/" + id);
+      const t = await TB.api("GET", "/api/v1/issues/" + id);
       if (t.status !== status) {
         try {
-          await TB.api("PATCH", "/api/tasks/" + id, { status, author: TB.owner });
+          await TB.api("PATCH", "/api/v1/issues/" + id, { status, author: TB.owner });
         } catch (e) {
           await TB.refresh();
           TB.say(T("js.board.cannot_col", handle, name, t.status_label, e.message), true);
