@@ -4,7 +4,7 @@
 // и помечается «страница не обновляется».
 //
 // ПИШЕТ В БАЗУ (статус, комментарий) — только против одноразового экземпляра:
-//   DB_PATH=./tmp.db LISTEN_ADDR=127.0.0.1:8190 TASKBOARD_TOKEN=<свой> ALLOWED_HOSTS=127.0.0.1:8190 go run . &
+//   DB_PATH=./tmp.db LISTEN_ADDR=127.0.0.1:8190 TASKBOARD_TOKEN=<свой> ALLOWED_HOSTS=127.0.0.1:8190 go run ./cmd/doska &
 //   TB_BASE=http://127.0.0.1:8190 TB_TOKEN=<свой> node scripts/autorefresh.mjs
 // Нужен Chrome (CHROME — путь, если не стандартный) и Node 22+. Около минуты.
 import { spawn } from "node:child_process";
