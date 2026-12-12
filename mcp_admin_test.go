@@ -97,7 +97,7 @@ func TestMCPVersionsAndDailyWork(t *testing.T) {
 
 	// ворклог: id в get_task, удалить можно только свою запись
 	m.ok("log_work", with(map[string]any{"id": 1, "time": "1h"}))
-	txt = m.ok("get_task", map[string]any{"id": 1})
+	txt = m.ok("get_task", map[string]any{"id": 1, "verbose": true})
 	id := regexp.MustCompile(`"worklog": \[\s*\{\s*"id": (\d+)`).FindStringSubmatch(txt)
 	if id == nil {
 		t.Fatalf("в get_task нет id записи ворклога: %s", txt)
@@ -139,11 +139,11 @@ func TestMCPVersionsAndDailyWork(t *testing.T) {
 	}
 
 	// if_updated_at и reason в update_task
-	txt = m.ok("get_task", map[string]any{"id": 1})
+	txt = m.ok("get_task", map[string]any{"id": 1, "verbose": true})
 	seen := regexp.MustCompile(`"updated_at": "([^"]+)"`).FindStringSubmatch(txt)[1]
 	m.ok("update_task", with(map[string]any{"id": 1, "estimate": 5, "if_updated_at": seen, "reason": "оценка агента"}))
 	m.refused("update_task", with(map[string]any{"id": 1, "estimate": 8, "if_updated_at": seen}), "")
-	if txt = m.ok("get_task", map[string]any{"id": 1}); !strings.Contains(txt, "оценка агента") {
+	if txt = m.ok("get_task", map[string]any{"id": 1, "verbose": true}); !strings.Contains(txt, "оценка агента") {
 		t.Fatalf("reason не попал в журнал: %s", txt)
 	}
 }

@@ -221,7 +221,7 @@ func TestMCP(t *testing.T) {
 	if !strings.Contains(txt, `"count": 1`) || !strings.Contains(txt, "Вторая") {
 		t.Fatalf("list_tasks backlog: %s", txt)
 	}
-	txt, _ = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": 2}}))
+	txt, _ = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": 2, "verbose": true}}))
 	if !strings.Contains(txt, "Unblocked: ") || !strings.Contains(txt, `"blocked_by"`) {
 		t.Fatalf("get_task: %s", txt)
 	}
