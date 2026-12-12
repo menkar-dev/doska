@@ -798,6 +798,7 @@ func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *workflow.Workflow, wher
 		ts := to.Status(m.To)
 		// Задачи архивных проектов только для чтения: их не трогаем (план
 		// считает их в Skipped, а удалить статус с ними не даёт).
+		// #nosec G202 -- where — константа вызывающего (st.workflow_id = ? / t.project = ?)
 		rows, err := tx.Query(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
 			WHERE t.status = ? AND NOT st.project_archived AND `+where,
 			append([]any{m.From}, args...)...)
@@ -971,6 +972,7 @@ func writeStatuses(tx *sql.Tx, wid int64, ss []workflow.WStatus, tr []workflow.T
 		keep = append(keep, st.Key)
 		ph[i] = "?"
 	}
+	// #nosec G202 -- плейсхолдеры по числу статусов
 	if _, err := tx.Exec(`DELETE FROM workflow_statuses WHERE workflow_id = ? AND key NOT IN (`+strings.Join(ph, ",")+`)`, keep...); err != nil {
 		return err
 	}

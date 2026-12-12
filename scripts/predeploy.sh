@@ -7,6 +7,13 @@ cd "$(dirname "$0")/.."
 echo "== ворота: go vet"
 go vet ./...
 go vet -tags ui ./...
+echo "== ворота: gosec G201/G202 (склейка SQL)"
+# Версия закреплена: go run ставит её в кэш модулей при первом прогоне (нужна сеть: без неё на чистой машине ворота падают), дальше офлайн.
+# Второй прогон с -tags pg — файлы Postgres. Слепые зоны gosec закрывает тест internal/sqlguard (go test ./... ниже).
+# Каждое #nosec в коде — с причиной; новая склейка значения в SQL роняет ворота.
+GOSEC_VERSION=v2.30.0
+go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" -include=G201,G202 -quiet ./...
+go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" -include=G201,G202 -quiet -tags pg ./...
 echo "== ворота: unit-тесты"
 go test ./... -count=1
 echo "== ворота: тесты на Postgres (одноразовый контейнер)"

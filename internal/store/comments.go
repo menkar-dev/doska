@@ -302,6 +302,7 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 		cond = append(cond, "e.id < ?")
 		args = append(args, f.Before)
 	}
+	// #nosec G202 -- cond — константы с плейсхолдерами, order/op — выбор из двух литералов, lim — int
 	q := `SELECT e.id, e.kind, e.author, e.text, e.at, e.edited_at, e.deleted_at, e.deleted_by, e.key, e.args,
 		t.id, t.seq, st.project_prefix, t.title, COALESCE(t.project, '')
 		` + from + strings.Join(cond, " AND ") + ` ORDER BY e.id ` + order + ` LIMIT ` + strconv.Itoa(lim+1)

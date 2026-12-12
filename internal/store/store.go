@@ -1250,6 +1250,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		return nil, i18n.Invalid("err.task.sort", f.Sort)
 	}
 	if f.Limit > 0 {
+		// #nosec G202 -- Limit — int
 		q += " LIMIT " + strconv.Itoa(f.Limit)
 	}
 	rows, err := s.DB.QueryContext(ctx, q, args...)

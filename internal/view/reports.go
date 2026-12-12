@@ -200,6 +200,7 @@ func FlowOf(ctx context.Context, s *store.Store, project string, days int, unit 
 		present[day], approx[day] = true, a > 0
 	}
 	rows.Close()
+	// #nosec G202 -- col — одна из констант tasks/points, proj — константа или плейсхолдеры
 	rows, err = s.DB.QueryContext(ctx, `SELECT f.day, f.category, SUM(f.`+col+`) FROM flow_daily f
 		WHERE f.day >= ? AND `+proj+` GROUP BY f.day, f.category`, append([]any{since}, pargs...)...)
 	if err != nil {

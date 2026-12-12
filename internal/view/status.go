@@ -618,6 +618,7 @@ func statusSince(ctx context.Context, s *store.Store, ts []*store.Task) (map[int
 			ph = append(ph, "?")
 		}
 	}
+	// #nosec G202 -- плейсхолдеры по числу id: значения идут аргументами
 	rows, err := s.DB.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE 'Спринт: %, Статус: %' OR text LIKE 'Статус «%'
 		OR key IN ('ev.status_remap', 'ev.status_cat') OR (key IN ('ev.chg', 'ev.join') AND args LIKE '%"v":"State"%'))
 		AND task_id IN (`+strings.Join(ph, ",")+`) GROUP BY task_id`, args...)

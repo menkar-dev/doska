@@ -683,6 +683,7 @@ func suggestValues(ctx context.Context, s *store.Store, st sPos, sep string, pro
 		if pvis == "" {
 			pvis = "1 = 1"
 		}
+		// #nosec G202 -- pvis — VisSQL (плейсхолдеры) или константа, ByteOrder — константа диалекта
 		rows, err := s.DB.QueryContext(ctx, `SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
 			FROM projects p LEFT JOIN tasks t ON t.project = p.key WHERE `+pvis+` GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.Dialect.ByteOrder("p.key"), pargs...)
 		if err != nil {
@@ -705,6 +706,7 @@ func suggestValues(ctx context.Context, s *store.Store, st sPos, sep string, pro
 		}
 		return out, rows.Err()
 	case "label":
+		// #nosec G202 -- AndVisTags вписывает слаги (VisLit), ByteOrder — константа диалекта
 		rows, err := s.DB.QueryContext(ctx, `SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`+store.AndVisTags(ctx)+`
 			GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, `+s.Dialect.ByteOrder("l.key"))
 		if err != nil {
@@ -724,6 +726,7 @@ func suggestValues(ctx context.Context, s *store.Store, st sPos, sep string, pro
 		return out, rows.Err()
 	case "assignee":
 		out = append(out, suggestFuncs(s, st.field)...)
+		// #nosec G202 -- AndVis вписывает слаги (VisLit), ByteOrder — константа диалекта
 		rows, err := s.DB.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`+store.AndVis(ctx, "project")+` GROUP BY assignee ORDER BY COUNT(*) DESC, `+s.Dialect.ByteOrder("assignee"))
 		if err != nil {
 			return nil, err
@@ -746,6 +749,7 @@ func suggestValues(ctx context.Context, s *store.Store, st sPos, sep string, pro
 		return out, rows.Err()
 	case "sprint":
 		out = append(out, suggestFuncs(s, st.field)...)
+		// #nosec G202 -- AndTaskVis/AndVis вписывают слаги (VisLit)
 		rows, err := s.DB.QueryContext(ctx, `SELECT s.name, s.state,
 			CASE WHEN s.state = 'closed' THEN (SELECT COUNT(*) FROM sprint_tasks m WHERE m.sprint_id = s.id`+store.AndTaskVis(ctx)+`)
 			     ELSE (SELECT COUNT(*) FROM tasks t WHERE t.sprint = s.id`+store.AndVis(ctx, "t.project")+`) END
@@ -767,6 +771,7 @@ func suggestValues(ctx context.Context, s *store.Store, st sPos, sep string, pro
 		return out, rows.Err()
 	case "version":
 		out = append(out, suggestFuncs(s, st.field)...)
+		// #nosec G202 -- VersionVis и диалект — слаги и константы
 		rows, err := s.DB.QueryContext(ctx, `SELECT v.name, MIN(v.status), `+s.Dialect.ConcatDistinct("v.project")+`, COUNT(t.id)
 			FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id`+store.VersionVis(ctx)+` GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`)
 		if err != nil {
