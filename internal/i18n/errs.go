@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"errors"
+	"net/http"
 	"strings"
 )
 
@@ -126,4 +127,25 @@ func ErrKey(err error) string {
 		return l.Code()
 	}
 	return "err.internal"
+}
+
+// ErrUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты
+// от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а
+// application/json — нет.
+var ErrUnsupportedMedia = &MsgError{Key: "err.body.media"}
+
+func ErrCode(err error) int {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return http.StatusNotFound
+	case errors.Is(err, ErrConflict):
+		return http.StatusConflict
+	case errors.Is(err, ErrForbidden):
+		return http.StatusForbidden
+	case errors.Is(err, ErrUnsupportedMedia):
+		return http.StatusUnsupportedMediaType
+	case errors.Is(err, ErrInvalid):
+		return http.StatusBadRequest
+	}
+	return http.StatusInternalServerError
 }

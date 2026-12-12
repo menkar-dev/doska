@@ -8,8 +8,8 @@ cd "$(dirname "$0")/.."
 
 REPO="${DOSKA_REPO:-grinevr/doska}"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "рабочая копия грязная — сначала коммит" >&2; exit 1; }
-ver=$(sed -n 's/^const version = "\(.*\)"/\1/p' internal/app/main.go)
-[ -n "$ver" ] || { echo "нет const version в internal/app/main.go" >&2; exit 1; }
+ver=$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/view/meta.go)
+[ -n "$ver" ] || { echo "нет const Version в internal/view/meta.go" >&2; exit 1; }
 tag="$ver-$(git rev-parse --short=7 HEAD)"
 
 go test ./... -count=1 >/dev/null
