@@ -27,7 +27,7 @@ Releases (project versions) — list_versions; set an issue's version with fix_v
 Settings (administrators only, at the owner's request): projects — create_project/update_project/archive_project/unarchive_project, set_project_checklists, set_board_settings; labels — create_label/update_label; workflows — list_workflows, create_workflow, save_workflow and set_project_workflow (dry_run first: the plan shows how many issues move; an agent applies only a change that moves none). Not given to agents: deleting versions, projects, workflows and labels, merging labels, backups. Reference data — get_meta, get_fields, jql_suggest, command_suggest, get_summary.
 For complex selection — search_tasks with a JQL query (project = x AND status != done AND label = ui ORDER BY priority); named queries — list_filters/save_filter.
 How an agent works:
-1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Read economically: get_task does not return the journal by default — comments=N gives the last N comments (log_kinds adds events), fields=[…] only the fields you need, max_text=K cuts long texts; verbose=true is the full former response; list_tasks/search_tasks take fields too. Writes (update_task, bulk_update, create_task, add_comment, link_tasks) answer short: key, status, updated_at, changed (what really changed), ignored (passed but not applied) and warnings — no need to re-read the card; verbose=true is the full former response. Projects — list_projects, labels — list_labels.
+1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Read economically: get_task view=brief|dev|review|qa gives the set for your role (dev/review/qa add the last reports of the neighbouring roles); get_task does not return the journal by default — comments=N gives the last N comments (log_kinds adds events), fields=[…] only the fields you need, max_text=K cuts long texts; verbose=true is the full former response; list_tasks/search_tasks take fields too. Writes (update_task, bulk_update, create_task, add_comment, link_tasks) answer short: key, status, updated_at, changed (what really changed), ignored (passed but not applied) and warnings — no need to re-read the card; verbose=true is the full former response. Projects — list_projects, labels — list_labels.
 2. Started — update_task: a status of category active{started}, assignee=<your name>.
 3. Along the way — add_comment: commits (hash, branch), test run numbers and results, paths to documents.
 4. Finished — update_task to a status of category done with comment "what was done, where it was verified". Stuck — a status of category waiting{waiting} with a comment giving the reason; if another issue is in the way, do not change the status but link_tasks type=blocked_by: there is no Blocked status, the issue gets a red "Blocked by KEY" marker until the blocker is closed.
@@ -65,6 +65,7 @@ type listIn struct {
 // getIn — get_task с проекцией и журналом по запросу.
 type getIn struct {
 	ID       any      `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
+	View     string   `json:"view,omitempty" jsonschema:"a ready-made read set by role: brief (lead: status, priority, SP, assignee, blockers, tags, last comment cut), dev (description, AC, blockers + last review and QA reports), review (description, AC + last dev report), qa (description, AC + last dev and review reports). Explicit fields/comments/max_text replace the view's own; an unknown view is rejected with the list"`
 	Fields   []string `json:"fields,omitempty" jsonschema:"return only these fields (the key is always there), e.g. [\"status\",\"assignee\",\"refs\"]; an unknown name is rejected with the list of allowed ones. \"log\" adds the journal (last 5 comments unless comments is set)"`
 	Comments *int     `json:"comments,omitempty" jsonschema:"how many of the LAST journal entries to return; 0 or omitted — no journal (log_total says how many exist). Counts only comments unless log_kinds is set"`
 	LogKinds []string `json:"log_kinds,omitempty" jsonschema:"which journal entries count for comments: comment (default), event, all"`
@@ -560,6 +561,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: readOnly,
 		Description: "The issue: description (markdown), references (refs), links from both sides (blocks/blocked_by, parent/subtasks with statuses, relates_to, duplicates), a subtask summary. " +
 			"The journal is NOT returned by default (log_total says how many entries exist): ask for the last N with comments=N (log_kinds=[\"comment\",\"event\"] or all for events too). " +
+			"By role: view=brief|dev|review|qa — a ready set of fields plus the last reports of the other roles (comments by claude-dev / claude-review / claude-qa), the cheapest way to read a card for your work; a cut report is marked truncated=true (read it whole with comments=N and a large max_text). fields/comments/max_text given with a view replace the view's own. " +
 			"To save tokens: fields=[\"status\",\"assignee\"] returns only those fields (key always); max_text=2000 cuts description and comment texts (truncated=true marks a cut). " +
 			"verbose=true — the former full response with the whole journal. Example: {id: \"TSK-12\", comments: 3, max_text: 1500}.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getIn) (*mcp.CallToolResult, any, error) {
@@ -571,7 +573,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		out, err := readDetail(d, readOpts{Fields: in.Fields, Comments: in.Comments, LogKinds: in.LogKinds, MaxText: in.MaxText}, !in.Verbose)
+		out, err := readDetail(d, readOpts{Fields: in.Fields, Comments: in.Comments, LogKinds: in.LogKinds, MaxText: in.MaxText, View: in.View}, !in.Verbose)
 		if err != nil {
 			return nil, nil, err
 		}

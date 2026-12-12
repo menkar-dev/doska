@@ -16,10 +16,14 @@ import (
 // Общие для MCP и REST; умолчания у них разные (lean).
 
 type readOpts struct {
+	View     string
 	Fields   []string
 	Comments *int // nil — не задано
 	LogKinds []string
 	MaxText  int
+
+	reports    []string // из view: роли, чей последний комментарий добавить к журналу
+	commentMax int      // из view: обрезка комментариев, когда max_text не задан
 }
 
 // defaultLogTail — сколько комментариев отдаёт "log" в fields без явного comments.
@@ -94,6 +98,9 @@ func (o readOpts) validate() error {
 	if o.MaxText < 0 {
 		return invalid("err.read.bad_param", "max_text", strconv.Itoa(o.MaxText))
 	}
+	if _, err := o.viewSpec(); err != nil {
+		return err
+	}
 	for _, k := range o.LogKinds {
 		if k != "comment" && k != "event" && k != "all" {
 			return invalid("err.read.bad_param", "log_kinds", k)
@@ -105,6 +112,7 @@ func (o readOpts) validate() error {
 // readOptsFromQuery — fields, comments, log_kinds, max_text из query REST.
 func readOptsFromQuery(q url.Values) (readOpts, error) {
 	var o readOpts
+	o.View = strings.TrimSpace(q.Get("view"))
 	for _, f := range q["fields"] {
 		for _, p := range strings.Split(f, ",") {
 			if p = strings.TrimSpace(p); p != "" {
@@ -137,7 +145,39 @@ func readOptsFromQuery(q url.Values) (readOpts, error) {
 }
 
 func (o readOpts) any() bool {
-	return len(o.Fields) > 0 || o.Comments != nil || len(o.LogKinds) > 0 || o.MaxText > 0
+	return o.View != "" || len(o.Fields) > 0 || o.Comments != nil || len(o.LogKinds) > 0 || o.MaxText > 0
+}
+
+func (o readOpts) viewSpec() (*readView, error) {
+	if o.View == "" {
+		return nil, nil
+	}
+	v, ok := readViews[o.View]
+	if !ok {
+		return nil, invalid("err.read.unknown_view", o.View, strings.Join(readViewNames(), ", "))
+	}
+	return &v, nil
+}
+
+// withView подмешивает умолчания представления: явные fields/comments/max_text их заменяют.
+func (o readOpts) withView() (readOpts, error) {
+	v, err := o.viewSpec()
+	if err != nil || v == nil {
+		return o, err
+	}
+	if len(o.Fields) == 0 {
+		o.Fields = v.Fields
+	}
+	if o.Comments == nil {
+		n := v.Comments
+		o.Comments = &n
+		o.reports = v.Reports
+	}
+	if o.MaxText == 0 {
+		o.MaxText = v.MaxText
+		o.commentMax = v.CommentMax
+	}
+	return o, nil
 }
 
 func toMap(v any) (map[string]any, error) {
@@ -186,6 +226,7 @@ func readDetail(d *TaskDetail, o readOpts, lean bool) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
+	o, _ = o.withView()
 	fields, err := checkFields(o.Fields, reflect.TypeOf(d))
 	if err != nil {
 		return nil, err
@@ -232,15 +273,35 @@ func readDetail(d *TaskDetail, o readOpts, lean bool) (any, error) {
 	}
 	delete(m, "log")
 
-	if wantLog && n != 0 {
-		var picked []Entry
-		for _, e := range d.Log {
+	if wantLog && (n != 0 || len(o.reports) > 0) {
+		var idx []int
+		for i, e := range d.Log {
 			if len(kinds) == 0 || kinds[e.Kind] {
-				picked = append(picked, e)
+				idx = append(idx, i)
 			}
 		}
-		if n >= 0 && len(picked) > n {
-			picked = picked[len(picked)-n:]
+		if n >= 0 && len(idx) > n {
+			idx = idx[len(idx)-n:]
+		}
+		if len(o.reports) > 0 {
+			have := map[int]bool{}
+			for _, i := range idx {
+				have[i] = true
+			}
+			for _, i := range lastReportIdx(d.Log, o.reports) {
+				if !have[i] {
+					idx = append(idx, i)
+				}
+			}
+			sort.Ints(idx)
+		}
+		picked := make([]Entry, 0, len(idx))
+		for _, i := range idx {
+			picked = append(picked, d.Log[i])
+		}
+		cmax := o.MaxText
+		if cmax == 0 {
+			cmax = o.commentMax
 		}
 		log := make([]map[string]any, 0, len(picked))
 		for _, e := range picked {
@@ -249,7 +310,7 @@ func readDetail(d *TaskDetail, o readOpts, lean bool) (any, error) {
 				return nil, err
 			}
 			if e.Kind == "comment" {
-				if t, cut := cutText(e.Text, o.MaxText); cut {
+				if t, cut := cutText(e.Text, cmax); cut {
 					em["text"], em["truncated"] = t, true
 				}
 			}
