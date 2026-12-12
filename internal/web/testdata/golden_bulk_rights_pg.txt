@@ -1,0 +1,161 @@
+## editor good [en]
+-- POST /api/tasks/bulk 200
+{"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[]},{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}],"count":2}
+
+## editor good [ru]
+-- POST /api/tasks/bulk 200
+{"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[]},{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}],"count":2}
+
+## editor reaches viewer project [en]
+-- POST /api/tasks/bulk 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## editor reaches viewer project [ru]
+-- POST /api/tasks/bulk 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## editor reaches invisible project [en]
+-- POST /api/tasks/bulk 404
+{"code":"err.nf.issue_id","error":"not found: issue #4"}
+
+## editor reaches invisible project [ru]
+-- POST /api/tasks/bulk 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #4"}
+
+## editor moves out to viewer project [en]
+-- POST /api/tasks/bulk 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## editor moves out to viewer project [ru]
+-- POST /api/tasks/bulk 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## editor parent invisible [en]
+-- POST /api/tasks/bulk 404
+{"code":"err.nf.issue_id","error":"not found: issue #4"}
+
+## editor parent invisible [ru]
+-- POST /api/tasks/bulk 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #4"}
+
+## editor parent own [en]
+-- POST /api/tasks/bulk 200
+{"tasks":[{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"parent":1}],"count":1}
+
+## editor parent own [ru]
+-- POST /api/tasks/bulk 200
+{"tasks":[{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"parent":1}],"count":1}
+
+## editor dry run on foreign [en]
+-- POST /api/tasks/bulk 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## editor dry run on foreign [ru]
+-- POST /api/tasks/bulk 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## viewer-only member [en]
+-- POST /api/tasks/bulk 404
+{"code":"err.nf.issue_id","error":"not found: issue #1"}
+
+## viewer-only member [ru]
+-- POST /api/tasks/bulk 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #1"}
+
+## command editor good [en]
+-- POST /api/command 200
+{"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":3,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P3","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}},{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":3,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P3","blocked_by_open":[],"parent":1}],"count":2,"steps":[{"word":"priority","value":"P3","field":"priority","offset":0,"length":11}]}
+
+## command editor good [ru]
+-- POST /api/command 200
+{"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":3,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P3","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}},{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":3,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P3","blocked_by_open":[],"parent":1}],"count":2,"steps":[{"word":"priority","value":"P3","field":"priority","offset":0,"length":11}]}
+
+## command editor foreign [en]
+-- POST /api/command 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## command editor foreign [ru]
+-- POST /api/command 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## command editor invisible [en]
+-- POST /api/command 404
+{"code":"err.nf.issue_id","error":"not found: issue #4"}
+
+## command editor invisible [ru]
+-- POST /api/command 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #4"}
+
+## command editor parent invisible [en]
+-- POST /api/command 404
+{"code":"err.nf.issue_id","error":"not found: issue #4"}
+
+## command editor parent invisible [ru]
+-- POST /api/command 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #4"}
+
+## owner good [en]
+-- POST /api/tasks/bulk 200
+{"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":0,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P0","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}},{"id":3,"key":"TRC-1","type":"task","title":"Трекер","description":"","status":"todo","project":"tracker","priority":0,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"tracker","spent_hours":0,"priority_label":"P0","blocked_by_open":[]},{"id":4,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":0,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P0","blocked_by_open":[]}],"count":3}
+
+## owner good [ru]
+-- POST /api/tasks/bulk 200
+{"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":0,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P0","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}},{"id":3,"key":"TRC-1","type":"task","title":"Трекер","description":"","status":"todo","project":"tracker","priority":0,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"tracker","spent_hours":0,"priority_label":"P0","blocked_by_open":[]},{"id":4,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":0,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P0","blocked_by_open":[]}],"count":3}
+
+## owner command [en]
+-- POST /api/command 200
+{"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}},{"id":3,"key":"TRC-1","type":"task","title":"Трекер","description":"","status":"todo","project":"tracker","priority":1,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"tracker","spent_hours":0,"priority_label":"P1","blocked_by_open":[]},{"id":4,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":1,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}],"count":3,"steps":[{"word":"priority","value":"P1","field":"priority","offset":0,"length":11}]}
+
+## owner command [ru]
+-- POST /api/command 200
+{"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}},{"id":3,"key":"TRC-1","type":"task","title":"Трекер","description":"","status":"todo","project":"tracker","priority":1,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"tracker","spent_hours":0,"priority_label":"P1","blocked_by_open":[]},{"id":4,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":1,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}],"count":3,"steps":[{"word":"priority","value":"P1","field":"priority","offset":0,"length":11}]}
+
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | Доска раз |  | todo | doska | 1 |  |  | <nil> | <nil> | <nil> | <nil> | i | доска раз
+
+
+doska | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+2 | Доска два |  | todo | doska | 3 |  |  | <nil> | <nil> | <nil> | <nil> | i001 | доска два
+
+
+doska | <wall> | <wall> | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+3 | Трекер |  | todo | tracker | 1 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | трекер
+
+
+tracker | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+4 | Операции |  | todo | ops | 1 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | операции
+
+
+ops | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+2 | 2 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+3 | 3 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+4 | 4 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+5 | 1 | event | alice | Priority: P2 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P1",{"$":"p","a":[]}]
+6 | 2 | event | alice | Priority: P2 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P1",{"$":"p","a":[]}]
+7 | 1 | event | alice | Link added: subtask DSK-2 «Доска два» | <wall> | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["DSK-2 «Доска два»"],"k":"ev.lk.subtask"}]
+8 | 2 | event | alice | Link added: subtask of epic DSK-1 «Доска раз» | <wall> | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["DSK-1 «Доска раз»"],"k":"ev.lk.subtask_of"}]
+9 | 1 | event | alice | Priority: P1 → P3 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P1","P3",{"$":"p","a":[]}]
+10 | 2 | event | alice | Priority: P1 → P3 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P1","P3",{"$":"p","a":[]}]
+11 | 1 | event | владелец | Priority: P3 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P3","P0",{"$":"p","a":[]}]
+12 | 3 | event | владелец | Priority: P2 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P0",{"$":"p","a":[]}]
+13 | 4 | event | владелец | Priority: P2 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P0",{"$":"p","a":[]}]
+14 | 1 | event | владелец | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
+15 | 3 | event | владелец | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
+16 | 4 | event | владелец | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+1 | test | 1 | 5 | watch | <wall> | <nil>
+2 | test | 2 | 6 | watch | <wall> | <nil>
+3 | test | 1 | 7 | watch | <wall> | <nil>
+4 | test | 2 | 8 | watch | <wall> | <nil>
+5 | test | 1 | 9 | watch | <wall> | <nil>
+6 | test | 2 | 10 | watch | <wall> | <nil>
+7 | test | 1 | 11 | watch | <wall> | <nil>
+8 | test | 3 | 12 | watch | <wall> | <nil>
+9 | test | 4 | 13 | watch | <wall> | <nil>
+10 | test | 1 | 14 | watch | <wall> | <nil>
+11 | test | 3 | 15 | watch | <wall> | <nil>
+12 | test | 4 | 16 | watch | <wall> | <nil>
+== task_links (id, kind, src, dst, created_at)
+1 | parent | 1 | 2 | <wall>

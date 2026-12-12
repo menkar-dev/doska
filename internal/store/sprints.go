@@ -730,7 +730,6 @@ func resolveSprint(q Querier, ref string) (*int64, error) {
 	return &id, nil
 }
 
-
 // SprintRef — номер спринта по номеру, имени или слову active (для MCP).
 func (s *Store) SprintRef(ctx context.Context, ref string) (int64, error) {
 	ref = strings.TrimSpace(ref)
@@ -1028,27 +1027,23 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 	}
 	// Вынуть можно только то, что в этом спринте: иначе «убрать из спринта»
 	// молча выбросило бы задачу из соседнего.
-	check := func(tx *sql.Tx) error {
+	check := func(tx issue.Tx) ([]BulkFailure, error) {
 		var fails []BulkFailure
 		for _, id := range in.Remove {
-			var cur sql.NullInt64
-			err := tx.QueryRow(`SELECT sprint FROM tasks WHERE id = ?`, id).Scan(&cur)
-			if errors.Is(err, sql.ErrNoRows) {
+			cur, found, err := tx.SprintOf(id)
+			if err != nil {
+				return nil, err
+			}
+			if !found {
 				continue // «нет задачи» назовёт сам пакет
 			}
-			if err != nil {
-				return err
-			}
-			if !cur.Valid || cur.Int64 != sprintID {
-				fails = append(fails, failureOf(id, i18n.Invalid("err.sprint.task_not_in", before.Name)))
+			if cur == nil || *cur != sprintID {
+				fails = append(fails, issue.FailureOf(id, i18n.Invalid("err.sprint.task_not_in", before.Name)))
 			}
 		}
-		if len(fails) > 0 {
-			return &BulkError{Failures: fails}
-		}
-		return nil
+		return fails, nil
 	}
-	res, err := s.bulk(ctx, ids, "", in.AckWarnings, check, func(cur *Task) Patch {
+	bo, err := issue.RunBatch(ctx, s.Issues(), issue.Batch{IDs: ids, Ack: in.AckWarnings, Dry: in.DryRun, Before: check, Patch: func(cur *issue.State) Patch {
 		p := Patch{Author: in.Author, IfUpdatedAt: ifUpdated[strconv.FormatInt(cur.ID, 10)]}
 		to := ref
 		if isRemove[cur.ID] {
@@ -1057,7 +1052,11 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 		p.Sprint = &to
 		p.LeaveStarted = in.Undo && isRemove[cur.ID]
 		return p
-	}, in.DryRun)
+	}})
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.Batched(ctx, ids, in.DryRun, bo)
 	if err != nil {
 		return nil, err
 	}

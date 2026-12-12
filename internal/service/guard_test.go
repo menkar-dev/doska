@@ -14,7 +14,7 @@ import (
 // writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
 // internal/store их звать нельзя, запись идёт через Service.
 var writeMethods = set(
-	"Write", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
+	"Write", "Issues", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
 	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
 	"MarkRead", "Watch", "LogWork", "DeleteWorklog",
@@ -178,6 +178,111 @@ func TestOnlyServiceWritesToStore(t *testing.T) {
 	}
 }
 
+// scenarioCalls — обращения к сценариям записи internal/issue (issue.Bulk и другие) в исходниках пакета.
+func scenarioCalls(t *testing.T, srcs map[string]any) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	var out []string
+	for name, src := range srcs {
+		f, err := parser.ParseFile(fset, name, src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		local := issueLocalName(t, f)
+		if local == "" {
+			continue
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if ok && isIdent(sel.X, local) && issueScenarios[sel.Sel.Name] {
+				out = append(out, fset.Position(sel.Pos()).String()+" "+local+"."+sel.Sel.Name)
+			}
+			return true
+		})
+	}
+	sort.Strings(out)
+	return out
+}
+
+// issueLocalName — имя, под которым файл импортирует internal/issue; пусто — не импортирует. Точечный
+// импорт прячет обращения от сторожа, поэтому он ошибка.
+func issueLocalName(t *testing.T, f *ast.File) string {
+	t.Helper()
+	for _, im := range f.Imports {
+		if !strings.HasSuffix(strings.Trim(im.Path.Value, `"`), "/internal/issue") {
+			continue
+		}
+		switch {
+		case im.Name == nil:
+			return "issue"
+		case im.Name.Name == ".":
+			t.Fatalf("%s: точечный импорт internal/issue — сторож не увидит обращений", f.Name.Name)
+		case im.Name.Name == "_":
+			return ""
+		}
+		return im.Name.Name
+	}
+	return ""
+}
+
+// Сценарии записи internal/issue гонит единица работы хранилища: звать их можно только из service и store.
+var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch")
+
+func TestOnlyServiceRunsIssueScenarios(t *testing.T) {
+	dirs, err := filepath.Glob("../*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs = append(dirs, "../../cmd/doska")
+	var bad []string
+	for _, d := range dirs {
+		switch filepath.Base(d) {
+		case "service", "store", "issue":
+			continue
+		}
+		files, _ := filepath.Glob(filepath.Join(d, "*.go"))
+		srcs := map[string]any{}
+		for _, p := range files {
+			if strings.HasSuffix(p, "_test.go") {
+				continue
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			srcs[p] = b
+		}
+		bad = append(bad, scenarioCalls(t, srcs)...)
+	}
+	if len(bad) > 0 {
+		t.Fatalf("сценарии записи мимо internal/service:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+func TestGuardCatchesIssueScenarioCall(t *testing.T) {
+	const handler = `package web
+
+import "github.com/menkar-dev/doska/internal/issue"
+
+func h() { issue.Bulk(nil, nil, issue.BulkInput{}); _ = issue.RunBatch }
+`
+	if got := scenarioCalls(t, map[string]any{"h.go": handler}); len(got) != 2 {
+		t.Fatalf("ждали два обращения, нашли %v", got)
+	}
+	const aliased = `package web
+
+import is "github.com/menkar-dev/doska/internal/issue"
+
+func h() { is.Bulk(nil, nil, is.BulkInput{}) }
+`
+	if got := scenarioCalls(t, map[string]any{"a.go": aliased}); len(got) != 1 {
+		t.Fatalf("под псевдонимом ждали одно обращение, нашли %v", got)
+	}
+	if got := scenarioCalls(t, map[string]any{"c.go": "package web\nfunc ok() { other.Bulk() }\n"}); len(got) != 0 {
+		t.Fatalf("ложное срабатывание: %v", got)
+	}
+}
+
 // Сторож видит прямой вызов Store.Update из обработчика.
 func TestGuardCatchesDirectStoreUpdate(t *testing.T) {
 	const handler = `package web
@@ -192,11 +297,13 @@ func (a *app) apiUpdate(p store.Patch) {
 
 func viaParam(st *store.Store) { st.Comment(nil, 1, "a", "b") }
 
+func repo(a *app) { issue.Bulk(nil, a.store.Issues(), in) }
+
 func asValue(a *app) { jql.ApplyCommand(nil, a.store, in, a.store.BulkEdit) }
 `
 	got := violations(t, "web", map[string]any{"h.go": handler})
-	if len(got) != 3 {
-		t.Fatalf("ждали три нарушения, нашли %v", got)
+	if len(got) != 4 {
+		t.Fatalf("ждали четыре нарушения, нашли %v", got)
 	}
 	const clean = `package web
 

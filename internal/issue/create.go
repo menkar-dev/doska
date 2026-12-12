@@ -65,6 +65,9 @@ type Repo interface {
 	CheckWrite(ctx context.Context, project string, parent int64, blockedBy []int64) error
 	// CheckUpdate — права на запись в задачу, проект назначения и нового родителя.
 	CheckUpdate(ctx context.Context, id int64, p Patch) error
+	// CheckTargets — права на проект назначения и нового родителя правки; CheckIDs — на запись в задачи списка.
+	CheckTargets(ctx context.Context, p Patch) error
+	CheckIDs(ctx context.Context, ids ...int64) error
 	Write(ctx context.Context, fn func(Tx) error) error
 }
 
@@ -114,6 +117,17 @@ type Tx interface {
 	RemoveParent(parent, id int64, author string) error
 	// Snapshot — задача «до» для ответа адаптера; тип знает адаптер.
 	Snapshot(id int64) (any, error)
+
+	// Пакет. Savepoint открывает единственную точку сохранения задачи: RollbackToSavepoint откатывает
+	// к ней, ReleaseSavepoint снимает. SprintLoads и SprintHead — чтения для итогов спринтов, Preview —
+	// задачи «после» пробного прогона для ответа адаптера, SprintOf — спринт задачи (found — задача есть).
+	Savepoint() error
+	RollbackToSavepoint() error
+	ReleaseSavepoint() error
+	SprintLoads() (map[int64]Load, error)
+	SprintHead(id int64) (SprintHead, error)
+	SprintOf(id int64) (sprint *int64, found bool, err error)
+	Preview(ids []int64) (any, error)
 }
 
 // Create создаёт задачу одной единицей работы и возвращает номер и предупреждения DoR.

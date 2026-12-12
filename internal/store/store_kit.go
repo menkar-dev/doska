@@ -49,11 +49,24 @@ func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string)
 	if err := s.checkPatchTargets(ctx, p); err != nil {
 		return nil, err
 	}
-	res, err := s.bulk(ctx, ids, category, p.AckWarnings, nil, func(*Task) Patch { return p }, false)
+	out, err := issue.RunBatch(ctx, s.Issues(), issue.Batch{IDs: ids, Category: category, Ack: p.AckWarnings, Patch: func(*issue.State) Patch { return p }})
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.Batched(ctx, ids, false, out)
 	if err != nil {
 		return nil, err
 	}
 	return res.Tasks, nil
+}
+
+// BulkEdit для тестов: массовая правка полей; прод идёт через service.BulkEdit.
+func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error) {
+	out, err := issue.Bulk(ctx, s.Issues(), in)
+	if err != nil {
+		return nil, err
+	}
+	return s.Batched(ctx, in.IDs, in.DryRun, out)
 }
 
 func Mk(t *testing.T, s *Store, title string, opts ...func(*NewTask)) int64 {
