@@ -18,13 +18,35 @@ func (a *app) routesSearch(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/filters/{id}", a.apiFilterDelete)
 }
 
-// GET /api/search?jql=…|filter=имя&limit=&archived_projects=1
+// GET /api/search?jql=…|filter=имя&limit=&archived_projects=1&fields=&max_text=
 func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	res, err := a.store.Search(r.Context(), SearchInput{JQL: q.Get("jql"), Filter: q.Get("filter"),
 		ArchivedProjects: truthy(q.Get("archived_projects")), Limit: limit})
-	reply(w, r, http.StatusOK, res, err)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	o, err := readOptsFromQuery(q)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	if !o.any() {
+		reply(w, r, http.StatusOK, res, nil)
+		return
+	}
+	proj, err := readTasks(res.Tasks, o)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	out, err := toMap(res)
+	if err == nil {
+		out["tasks"] = proj
+	}
+	reply(w, r, http.StatusOK, out, err)
 }
 
 func (a *app) apiFilters(w http.ResponseWriter, r *http.Request) {

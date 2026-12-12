@@ -312,7 +312,7 @@ func TestChecklistMCP(t *testing.T) {
 	if txt, bad = tool("update_task", map[string]any{"id": id, "author": "claude-dev", "check": map[string][]string{"cf_dod": {tests}}}); bad {
 		t.Fatal(txt)
 	}
-	txt, _ = tool("get_task", map[string]any{"id": id})
+	txt, _ = tool("get_task", map[string]any{"id": id, "verbose": true})
 	var d struct {
 		Fields map[string]*ChecklistBlock `json:"fields"`
 	}

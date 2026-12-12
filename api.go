@@ -292,7 +292,17 @@ func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tasks": tasks, "count": len(tasks)})
+	o, err := readOptsFromQuery(r.URL.Query())
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	proj, err := readTasks(tasks, o)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"tasks": proj, "count": len(tasks)})
 }
 
 // createRequest — NewTask (вместе со связями, которые удобно задать сразу)
@@ -356,7 +366,15 @@ func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, d)
+	o, err := readOptsFromQuery(r.URL.Query())
+	if err == nil {
+		var out any
+		if out, err = readDetail(d, o, false); err == nil {
+			writeJSON(w, http.StatusOK, out)
+			return
+		}
+	}
+	writeErr(w, r, err)
 }
 
 func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {

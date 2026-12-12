@@ -1416,6 +1416,8 @@
   "err.body.too_large": "тело запроса больше %d КБ",
   "err.body.unknown_field": "неизвестное поле %s — в этом запросе такого поля нет (опечатка? список полей — в README)",
   "err.body.json": "JSON: %v",
+  "err.read.unknown_field": "неизвестное поле %q; допустимые: %s",
+  "err.read.bad_param": "%s: недопустимое значение %q",
   "err.api.limit": "limit %q",
   "err.api.need_to": "укажите to — номер или ключ задачи",
   "err.bulk.too_many": "задач в пакете: %d, за раз не больше %d",
