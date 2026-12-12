@@ -22,7 +22,7 @@ func TestCheckAuthor(t *testing.T) {
 		isUser      func(string) bool
 		want        AuthorVerdict
 	}{
-		{"нулевой актёр", ViaUI, false, "owner", isUser, ok},
+		{"нулевой актёр (внутренний вызов)", Via(""), false, "owner", isUser, ok},
 		{"ui пустая при OwnerBearer", ViaUI, true, "", isUser, ok},
 		{"ui пользователь при OwnerBearer", ViaUI, true, "alice", isUser, ok},
 		{"rest владелец при OwnerBearer", ViaREST, true, "owner", isUser, ok},
