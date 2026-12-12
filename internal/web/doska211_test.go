@@ -69,3 +69,48 @@ func TestBulkLabelsAreMergedNotReplaced(t *testing.T) {
 		}
 	}
 }
+
+// Dry run показывает тот же итог, что и применение, а пакет с отказом не оставляет ни меток, ни новых ярлыков.
+func TestBulkLabelsDryRunAndRefusal(t *testing.T) {
+	_, s, id := bulkServer(t)
+	ctx := context.Background()
+	task := id["story"] // api, ui
+	dry, err := s.BulkEdit(ctx, store.BulkInput{IDs: []int64{task}, AddLabels: []string{"docs"}, RemoveLabels: []string{"ui"}, CreateLabels: true, DryRun: true, Author: "claude-qa"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(dry.Tasks[0].Tags, ","); got != "api,docs" {
+		t.Fatalf("dry_run: метки %q", got)
+	}
+	if tk, _ := s.Get(ctx, task); strings.Join(tk.Tags, ",") != "api,ui" {
+		t.Fatalf("dry_run записал метки: %v", tk.Tags)
+	}
+	if ls, _ := s.Labels(ctx); hasLabel(ls, "docs") {
+		t.Fatal("dry_run создал ярлык")
+	}
+	if _, err := s.BulkEdit(ctx, store.BulkInput{IDs: []int64{task, 9999}, AddLabels: []string{"docs"}, CreateLabels: true, Author: "claude-qa"}); err == nil {
+		t.Fatal("ждали отказ")
+	}
+	if tk, _ := s.Get(ctx, task); strings.Join(tk.Tags, ",") != "api,ui" {
+		t.Fatalf("отказ оставил метки: %v", tk.Tags)
+	}
+	if ls, _ := s.Labels(ctx); hasLabel(ls, "docs") {
+		t.Fatal("отказ оставил ярлык")
+	}
+	ok, err := s.BulkEdit(ctx, store.BulkInput{IDs: []int64{task}, AddLabels: []string{"docs"}, RemoveLabels: []string{"ui"}, CreateLabels: true, Author: "claude-qa"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(ok.Tasks[0].Tags, ","); got != "api,docs" {
+		t.Fatalf("применение: метки %q", got)
+	}
+}
+
+func hasLabel(ls []*store.Label, key string) bool {
+	for _, l := range ls {
+		if l.Key == key {
+			return true
+		}
+	}
+	return false
+}
