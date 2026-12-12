@@ -76,49 +76,88 @@ func TestCanAnyAuthor(t *testing.T) {
 	}
 }
 
-// Сравнение имени автора с владельцем и пользователями живёт только в internal/service:
-// в mcp — нигде, в web — в сторожах подписи ownerGuard и mcpGuard (в остальных функциях web
-// владелец нужен для показа и входа).
+// allowedOwnerUse — места в web и mcp, где владелец или имя пользователя нужны не для подписи
+// записи: показ, вход и сессии, личные сводки. Ключ — «файл:функция» (для переменных пакета —
+// имя переменной); значение — причина. Правило подписи (CheckAuthor) вне этого списка.
+var allowedOwnerUse = map[string]string{
+	"auth.go:login":           "вход: имя owner без пароля и нормализация логина",
+	"auth.go:routesLogin":     "вход: лимит попыток по нормализованному логину",
+	"auth.go:userAuthor":      "сессия: владелец не подменяет ?author=, пользователь — подменяет",
+	"issue_view.go:avaColor":  "показ: цвет аватара владельца",
+	"issue_view.go:avatar":    "показ: аватар владельца",
+	"issue_view.go:issueData": "показ: владелец в списке исполнителей",
+	"ui.go:common":            "показ: имя владельца в шапке и непрочитанные",
+	"ui.go:funcs":             "показ: isAgent в шаблонах",
+	"ui.go:pageDashboard":     "показ: сводка владельца",
+	"ui.go:pageInbox":         "показ: входящие владельца",
+}
+
+// Сравнение имени автора с владельцем и пользователями живёт только в internal/service: любое
+// обращение к store.Owner/OwnerUser/NormAssignee/NormUsername в web и mcp вне списка падает.
 func TestAuthorRuleOnlyInService(t *testing.T) {
 	banned := map[string]bool{"Owner": true, "OwnerUser": true, "NormAssignee": true, "NormUsername": true}
-	guards := map[string]bool{"ownerGuard": true, "mcpGuard": true}
-	scan := func(dir string, only map[string]bool) (bad []string, files, found int) {
+	used := map[string]bool{}
+	var bad []string
+	var nFiles int
+	guards := map[string]bool{}
+	for _, dir := range []string{"../web", "../mcp"} {
 		paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(paths) == 0 {
+			t.Fatalf("нет файлов в %s", dir)
 		}
 		for _, p := range paths {
 			if strings.HasSuffix(p, "_test.go") {
 				continue
 			}
-			files++
+			nFiles++
 			fset := token.NewFileSet()
 			f, err := parser.ParseFile(fset, p, nil, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, d := range f.Decls {
-				fn, ok := d.(*ast.FuncDecl)
-				if !ok || fn.Body == nil || (only != nil && !only[fn.Name.Name]) {
-					continue
+				name := ""
+				switch x := d.(type) {
+				case *ast.FuncDecl:
+					name = x.Name.Name
+					if x.Body != nil && (name == "ownerGuard" || name == "mcpGuard") {
+						guards[name] = true
+					}
+				case *ast.GenDecl:
+					for _, sp := range x.Specs {
+						if v, ok := sp.(*ast.ValueSpec); ok && len(v.Names) > 0 {
+							name = v.Names[0].Name
+						}
+					}
 				}
-				found++
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					if sel, ok := n.(*ast.SelectorExpr); ok && isIdent(sel.X, "store") && banned[sel.Sel.Name] {
-						bad = append(bad, fset.Position(sel.Pos()).String()+" store."+sel.Sel.Name)
+				key := filepath.Base(p) + ":" + name
+				ast.Inspect(d, func(n ast.Node) bool {
+					sel, ok := n.(*ast.SelectorExpr)
+					if !ok || !isIdent(sel.X, "store") || !banned[sel.Sel.Name] {
+						return true
+					}
+					if _, ok := allowedOwnerUse[key]; ok {
+						used[key] = true
+					} else {
+						bad = append(bad, fset.Position(sel.Pos()).String()+" "+key+" store."+sel.Sel.Name)
 					}
 					return true
 				})
 			}
 		}
-		return
 	}
-	badMCP, nMCP, _ := scan("../mcp", nil)
-	badWeb, nWeb, guardsFound := scan("../web", guards)
-	if nMCP == 0 || nWeb == 0 || guardsFound != len(guards) {
-		t.Fatalf("сторож ослеп: файлов mcp=%d, web=%d, найдено сторожей подписи %d из %d", nMCP, nWeb, guardsFound, len(guards))
+	if nFiles == 0 || len(guards) != 2 {
+		t.Fatalf("сторож ослеп: файлов %d, сторожей подписи %d из 2", nFiles, len(guards))
 	}
-	if bad := append(badMCP, badWeb...); len(bad) > 0 {
-		t.Fatalf("правило подписи вне internal/service:\n%s", strings.Join(bad, "\n"))
+	if len(bad) > 0 {
+		t.Fatalf("владелец/имя пользователя вне internal/service и списка allowedOwnerUse:\n%s", strings.Join(bad, "\n"))
+	}
+	for k := range allowedOwnerUse {
+		if !used[k] {
+			t.Errorf("запись %q в allowedOwnerUse лишняя", k)
+		}
 	}
 }
