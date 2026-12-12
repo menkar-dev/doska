@@ -42,4 +42,5 @@ done
 [ -n "$ready" ] || { echo "Postgres не поднялся за 60 с" >&2; docker logs "$NAME" >&2; exit 1; }
 
 export PG_TEST_URL="postgres://postgres:${PASS}@127.0.0.1:${PORT}/postgres?sslmode=disable"
-go test -tags pg -count=1 "$@" ./...
+# -p 1: пакеты store и app строят шаблон базы в одном сервере (CREATE ROLE), параллельно они спотыкаются друг о друга.
+go test -tags pg -count=1 -p 1 "$@" ./...
