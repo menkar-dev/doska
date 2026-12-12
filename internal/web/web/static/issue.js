@@ -647,7 +647,7 @@
         ta.setRangeText(marker + "\n", ta.selectionStart, ta.selectionEnd, "end");
         try {
           const at = await upload(f, name);
-          ta.value = ta.value.replace(marker, "![" + name + "](/api/attachments/" + at.id + "/raw)");
+          ta.value = ta.value.replace(marker, "![" + name + "](/api/v1/attachments/" + at.id + "/raw)");
           TB.say(T("js.issue.attached_one", name));
         } catch (err) {
           ta.value = ta.value.replace(marker + "\n", "");
