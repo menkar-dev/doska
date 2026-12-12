@@ -16,7 +16,7 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "<b>t</b>", "author": "claude-a"}, 201), &task)
 	call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", task.ID), map[string]any{"author": "claude-a", "text": "@владелец <img src=x onerror=alert(1)>"}, 201)
 	var out struct {
-		Notifications []store.Notification
+		Notifications []store.Notification `json:"items"`
 		Unread        int
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/notifications?unread=1", nil, 200), &out)

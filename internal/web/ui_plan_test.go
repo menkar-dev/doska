@@ -163,7 +163,9 @@ func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 			u.setValue(f+"select[name=project]", "alpha")
 			u.click(f + "button.primary")
 			u.waitToast("in Backlog", false)
-			var list struct{ Tasks []store.Task }
+			var list struct {
+				Tasks []store.Task `json:"items"`
+			}
 			u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
 			var tk *store.Task
 			for i := range list.Tasks {

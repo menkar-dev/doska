@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/menkar-dev/doska/internal/jql"
-	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
@@ -24,44 +23,55 @@ func (a *app) routesSearch(mux *router) {
 	mux.api("DELETE /filters/{id}", a.apiFilterDelete)
 }
 
-// GET /api/search?jql=…|filter=имя&limit=&archived_projects=1&fields=&max_text=
+// GET /api/v1/search?jql=…|filter=имя&archived_projects=1&limit=&sort=&cursor=&fields=&max_text=
+// Помимо конверта — jql (выполненный запрос), filter (если искали по сохранённому) и points
+// (SP всех найденных, не только страницы).
 func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	limit, _ := strconv.Atoi(q.Get("limit"))
-	res, err := a.store.Search(r.Context(), store.SearchInput{JQL: q.Get("jql"), Filter: q.Get("filter"),
-		ArchivedProjects: truthy(q.Get("archived_projects")), Limit: limit})
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	o, err := view.ReadOptsFromQuery(q)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	if !o.Any() {
-		reply(w, r, http.StatusOK, res, nil)
-		return
-	}
-	proj, err := view.ReadTasks(res.Tasks, o)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	out, err := view.ToMap(res)
-	if err == nil {
-		out["tasks"] = proj
-	}
-	reply(w, r, http.StatusOK, out, err)
+	var res *store.SearchResult
+	taskPage(w, r, q, true, func() ([]*store.Task, error) {
+		var err error
+		res, err = a.store.Search(r.Context(), store.SearchInput{JQL: q.Get("jql"), Filter: q.Get("filter"),
+			ArchivedProjects: truthy(q.Get("archived_projects")), All: true})
+		if err != nil {
+			return nil, err
+		}
+		return res.Tasks, nil
+	}, func(env pageOf, _ []*store.Task) any {
+		return struct {
+			pageOf
+			JQL    string             `json:"jql"`
+			Filter *store.SavedFilter `json:"filter,omitempty"`
+			Points int                `json:"points"`
+		}{env, res.JQL, res.Filter, res.Points}
+	})
 }
 
+func filterSorts() *sortSet[*store.SavedFilter] {
+	return newSorts[*store.SavedFilter]("order", nil).
+	add("name", func(f *store.SavedFilter) []string { return []string{ks(f.Name)} }).
+	add("-name", func(f *store.SavedFilter) []string { return []string{ksd(ks(f.Name))} }).
+	add("-updated", func(f *store.SavedFilter) []string { return []string{ksd(f.UpdatedAt)} }).
+	add("id", func(f *store.SavedFilter) []string { return nil })
+}
+
+// GET /api/v1/filters?counts=1&archived_projects=1 — counts (по умолчанию нет): сколько задач
+// находит каждый фильтр страницы, ключ — id фильтра.
 func (a *app) apiFilters(w http.ResponseWriter, r *http.Request) {
-	fs, err := a.store.Filters(r.Context())
-	out := map[string]any{"filters": fs}
-	if err == nil && truthy(r.URL.Query().Get("counts")) { // ?counts=1 — сколько задач у каждого
-		out["counts"] = a.store.FilterCounts(r.Context(), fs, truthy(r.URL.Query().Get("archived_projects")))
-	}
-	reply(w, r, http.StatusOK, out, err)
+	q := r.URL.Query()
+	var page []*store.SavedFilter
+	listPage(w, r, filterSorts(), func(f *store.SavedFilter) string { return itoa(f.ID) },
+		func() ([]*store.SavedFilter, error) { return a.store.Filters(r.Context()) },
+		func(env pageOf) any {
+			page, _ = env.Items.([]*store.SavedFilter)
+			if !truthy(q.Get("counts")) {
+				return env
+			}
+			return struct {
+				pageOf
+				Counts map[int64]int `json:"counts"`
+			}{env, a.store.FilterCounts(r.Context(), page, truthy(q.Get("archived_projects")))}
+		})
 }
 
 func (a *app) apiFilterGet(w http.ResponseWriter, r *http.Request) {

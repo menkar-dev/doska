@@ -20,7 +20,7 @@ var settingsWF2 = []workflow.WStatus{
 
 func settingsProject(u *U, key string) store.Project {
 	var r struct {
-		Projects []store.Project `json:"projects"`
+		Projects []store.Project `json:"items"`
 	}
 	u.api("GET", "/api/projects", nil, &r)
 	for _, p := range r.Projects {
@@ -265,7 +265,7 @@ func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 		u.key("Ctrl+S")
 		u.wait("метка сохранена с клавиатуры", `/^Saved \d/.test(document.querySelector("#labels [data-state]").textContent.trim())`)
 		var ls struct {
-			Labels []store.Label `json:"labels"`
+			Labels []store.Label `json:"items"`
 		}
 		u.api("GET", "/api/labels", nil, &ls)
 		if len(ls.Labels) == 0 || ls.Labels[0].Name != "Bug fix 2" {

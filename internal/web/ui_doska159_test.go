@@ -27,7 +27,7 @@ func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 		}
 		list := func() []store.Sprint {
 			var r struct {
-				Sprints []store.Sprint `json:"sprints"`
+				Sprints []store.Sprint `json:"items"`
 			}
 			u.api("GET", "/api/sprints", nil, &r)
 			return r.Sprints

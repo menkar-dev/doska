@@ -202,7 +202,9 @@ func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	if len(logOf(m)) != 1 || m["title"] != "Читаемая" || m["description"] != nil {
 		t.Fatalf("параметры REST: %v", m)
 	}
-	var list struct{ Tasks []map[string]any }
+	var list struct {
+		Tasks []map[string]any `json:"items"`
+	}
 	json.Unmarshal(call(t, ts, "GET", "/api/tasks?fields=title", nil, 200), &list)
 	if len(list.Tasks) != 1 || len(list.Tasks[0]) != 2 {
 		t.Fatalf("список с fields: %v", list.Tasks)

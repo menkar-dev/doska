@@ -22,7 +22,9 @@ func TestKeysOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("GET по ключу: %+v", d)
 	}
 	call(t, srv, "GET", "/api/tasks/NOPE-1", nil, 404)
-	var list struct{ Tasks []store.Task }
+	var list struct {
+		Tasks []store.Task `json:"items"`
+	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?type=bug", nil, 200), &list)
 	if len(list.Tasks) != 1 || list.Tasks[0].ID != task.ID {
 		t.Fatalf("фильтр type: %+v", list)

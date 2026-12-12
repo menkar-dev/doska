@@ -94,7 +94,7 @@ func TestFieldRegistryFakeDescriptor(t *testing.T) {
 func TestAPIFields(t *testing.T) {
 	srv := newTestServer(t)
 	var out struct {
-		Fields []jql.ApiField `json:"fields"`
+		Fields []jql.ApiField `json:"items"`
 	}
 	if err := json.Unmarshal(call(t, srv, "GET", "/api/fields", nil, 200), &out); err != nil {
 		t.Fatal(err)

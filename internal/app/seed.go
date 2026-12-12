@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"strings"
 	"time"
@@ -203,21 +204,21 @@ func runSeed(file, base string, dry bool) error {
 		return err
 	}
 	cl := &seedClient{base: strings.TrimRight(base, "/"), c: http.Client{Timeout: 15 * time.Second}}
-	var list struct{ Tasks []store.Task }
-	if err := cl.do("GET", "/api/v1/issues?include_archived=1", nil, &list); err != nil {
+	var tasks []store.Task
+	if err := seedAll(cl, "/api/v1/issues?include_archived=1", &tasks); err != nil {
 		return err
 	}
 	byTitle := map[string]int64{}
-	for _, t := range list.Tasks {
+	for _, t := range tasks {
 		byTitle[t.Title] = t.ID
 	}
 	// Проекты теперь сущности: недостающие заводятся (с процессом по умолчанию).
-	var projs struct{ Projects []store.Project }
-	if err := cl.do("GET", "/api/v1/projects?include_archived=1", nil, &projs); err != nil {
+	var projs []store.Project
+	if err := seedAll(cl, "/api/v1/projects?include_archived=1", &projs); err != nil {
 		return err
 	}
 	known := map[string]bool{}
-	for _, p := range projs.Projects {
+	for _, p := range projs {
 		known[p.Key] = true
 	}
 	ids := map[string]int64{}
@@ -300,4 +301,27 @@ func runSeed(file, base string, dry bool) error {
 	}
 	fmt.Printf("создано задач: %d, всего в плане: %d, связей проверено: %d\n", created, len(ids), links)
 	return nil
+}
+
+// seedAll читает коллекцию v1 до конца: страницы по 500, пока есть next_cursor.
+func seedAll[T any](cl *seedClient, path string, out *[]T) error {
+	cursor := ""
+	for {
+		url := path + "&limit=500"
+		if cursor != "" {
+			url += "&cursor=" + neturl.QueryEscape(cursor)
+		}
+		var page struct {
+			Items      []T     `json:"items"`
+			NextCursor *string `json:"next_cursor"`
+		}
+		if err := cl.do("GET", url, nil, &page); err != nil {
+			return err
+		}
+		*out = append(*out, page.Items...)
+		if page.NextCursor == nil {
+			return nil
+		}
+		cursor = *page.NextCursor
+	}
 }
