@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,7 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// fakeTx записывает вызовы и отдаёт процесс из двух статусов; нереализованное метод падает на nil-интерфейсе.
+// fakeTx записывает вызовы и отдаёт процесс из двух статусов; нереализованный метод падает на nil-интерфейсе.
 type fakeTx struct {
 	Tx
 	calls []string
@@ -71,7 +72,7 @@ func TestCreateRefusalOrder(t *testing.T) {
 		if !r.checked {
 			t.Errorf("%s: права проверяются до единицы работы", c.name)
 		}
-		if len(r.tx.calls) != len(c.seen) {
+		if !slices.Equal(r.tx.calls, c.seen) {
 			t.Errorf("%s: обращения %v, ждали %v", c.name, r.tx.calls, c.seen)
 		}
 	}

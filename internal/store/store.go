@@ -22,7 +22,6 @@ import (
 // Статусов здесь нет: их задаёт процесс проекта (workflow.go). Логика доски
 // идёт по категории статуса.
 
-// Допустимые оценки в story points — ряд Фибоначчи, как на покер-планировании.
 var PointScale = issue.PointScale
 
 const (
@@ -30,8 +29,6 @@ const (
 	TimeLayout = "2006-01-02T15:04:05.000Z"
 	DateLayout = issue.DateLayout
 
-	// Пределы длины: заголовок — в символах, тексты — в байтах. Те же числа
-	// стоят в CHECK таблицы tasks, так что обойти их мимо кода нельзя.
 	maxTitle = issue.MaxTitle
 	MaxText  = issue.MaxText
 )
@@ -1288,8 +1285,8 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if p.Value != nil {
 		var v *int
 		if *p.Value != 0 {
-			if *p.Value < 1 || *p.Value > 5 {
-				return issue.CheckValue(*p.Value)
+			if err := issue.CheckValue(*p.Value); err != nil {
+				return err
 			}
 			v = p.Value
 		}

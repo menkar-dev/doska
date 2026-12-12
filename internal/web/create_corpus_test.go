@@ -27,7 +27,7 @@ func TestCreateCorpus(t *testing.T) {
 	day := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	st.Now = func() time.Time { return day }
 	ctx := context.Background()
-	for _, k := range []string{"infra", "old"} {
+	for _, k := range []string{"infra", "old", "dor"} {
 		if _, err := st.CreateProject(ctx, store.ProjectInput{Key: k, Author: "test"}); err != nil {
 			t.Fatal(err)
 		}
@@ -67,6 +67,13 @@ func TestCreateCorpus(t *testing.T) {
 	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Open", "start_date": "2026-12-03", "end_date": "2026-12-09", "author": "claude-dev"}, 201), &open)
 	call(t, srv, "POST", fmt.Sprintf("/api/sprints/%d/start", closed.ID), map[string]any{"author": "claude-dev"}, 200)
 	call(t, srv, "POST", fmt.Sprintf("/api/sprints/%d/complete", closed.ID), map[string]any{"move_to": "backlog", "author": "claude-dev"}, 200)
+	var v1, v0 struct {
+		ID int64 `json:"id"`
+	}
+	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "author": "claude-dev"}, 201), &v1)
+	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "0.9", "author": "claude-dev"}, 201), &v0)
+	call(t, srv, "POST", fmt.Sprintf("/api/versions/%d/release", v0.ID), map[string]any{"author": "claude-dev"}, 200)
+	call(t, srv, "PUT", "/api/projects/dor/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "warn"}}, 200)
 	if _, err := st.ArchiveProject(ctx, "old", true, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -102,6 +109,13 @@ func TestCreateCorpus(t *testing.T) {
 		{"unknown version", map[string]any{"title": "a", "project": "infra", "fix_version": "9.9"}, 404},
 		{"ok in sprint", map[string]any{"title": "В спринт @claude-qa", "project": "infra", "sprint": fmt.Sprint(open.ID), "estimate": 5, "priority": "P1", "assignee": "me", "tags": []string{"a", "A"}, "due": "2026-12-08", "start_date": "2026-12-03", "value": 3, "estimate_hours": 2.5}, 201},
 		{"ok child", map[string]any{"title": "Ребёнок", "project": "infra", "parent": first.ID, "blocked_by": []int64{first.ID}}, 201},
+		{"ok with version", map[string]any{"title": "С версией", "project": "infra", "fix_version": "1.0"}, 201},
+		{"released version", map[string]any{"title": "a", "project": "infra", "fix_version": "0.9"}, 400},
+		{"sprint dor warn", map[string]any{"title": "DoR", "project": "dor", "sprint": fmt.Sprint(open.ID)}, 409},
+		{"sprint dor ack", map[string]any{"title": "DoR", "project": "dor", "sprint": fmt.Sprint(open.ID), "ack_warnings": true}, 201},
+		{"bad title and bad due", map[string]any{"title": "", "project": "infra", "due": "завтра"}, 400},
+		{"bad status and bad priority", map[string]any{"title": "a", "project": "infra", "status": "done", "priority": "urgent"}, 400},
+		{"archived project and bad title", map[string]any{"title": "", "project": "old"}, 400},
 		{"ok zero fields", map[string]any{"title": "Нули", "project": "infra", "estimate": 0, "value": 0, "estimate_hours": 0}, 201},
 	}
 	for _, c := range cases {

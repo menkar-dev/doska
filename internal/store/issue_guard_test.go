@@ -26,12 +26,19 @@ func TestIssueRepositoryHasNoDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	found := false
 	ast.Inspect(f, func(n ast.Node) bool {
+		if fn, ok := n.(*ast.FuncDecl); ok && fn.Name.Name == "Insert" {
+			found = true
+		}
 		if id, ok := n.(*ast.Ident); ok && issueRepoForbidden[id.Name] {
 			t.Errorf("%s: %s — решение вне репозитория задач", fset.Position(id.Pos()), id.Name)
 		}
 		return true
 	})
+	if !found {
+		t.Fatal("в issues.go нет Insert: сторож смотрит не на тот файл")
+	}
 }
 
 func TestNoCreateTxInStore(t *testing.T) {
