@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -117,7 +118,7 @@ func TestPlanIfUpdatedAtByKeyAndConflictR5(t *testing.T) {
 		"if_updated_at": map[string]string{"NOPE-99": "x"}}, 400)
 	// Конфликт одной и отказ правила другой: пакет всё равно отвечает 409.
 	_, err := s.Plan(ctx, cur.ID, store.PlanInput{Add: []int64{b}, Author: "claude-test", IfUpdatedAt: map[string]string{store.Itoa(b): "2020"}})
-	if code := errCode(err); code != 409 {
+	if code := i18n.ErrCode(err); code != 409 {
 		t.Fatalf("Plan: код %d, ошибка %v", code, err)
 	}
 }

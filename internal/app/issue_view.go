@@ -5,7 +5,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"hash/fnv"
 	"html/template"
 	"strings"
@@ -94,16 +93,6 @@ func (a *app) parentCandidates(ctx context.Context, d *store.TaskDetail) []*stor
 func typeEn(t string) string { return store.TypeLabel(t) }
 
 func catEn(c string) string { return workflow.CategoryLabel(c) }
-
-// priorityName — подпись приоритета 0–3 на языке lang (ключи prio.<n> каталога); вне шкалы — пусто.
-func priorityName(lang string, p int) string {
-	if p < 0 || p > 3 {
-		return ""
-	}
-	return i18n.Tr(lang, fmt.Sprintf("prio.%d", p))
-}
-
-func priorityEn(p int) string { return priorityName(i18n.DefaultLng, p) }
 
 // fileKind — «png» из имени файла или типа содержимого.
 func fileKind(name, mime string) string {

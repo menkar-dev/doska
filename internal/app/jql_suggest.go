@@ -411,7 +411,7 @@ func JQLSuggest(ctx context.Context, s *store.Store, q string, pos int) (*Sugges
 
 	if strings.TrimSpace(q) != "" {
 		if _, err := compileJQL(s.DB, s.Dialect, q, s.Now()); err != nil {
-			if errCode(err) == 500 {
+			if i18n.ErrCode(err) == 500 {
 				return nil, err
 			}
 			res.Error = splitJQLError(err, len(rs)-len([]rune(strings.TrimLeftFunc(q, unicode.IsSpace))))

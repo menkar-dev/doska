@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -377,7 +378,7 @@ func TestSuggestError(t *testing.T) {
 		}
 	}
 	// Слишком длинный запрос — отказ, а не подсказка.
-	if _, err := JQLSuggest(context.Background(), s, strings.Repeat("a", jqlMaxLen+1), -1); errCode(err) != 400 {
+	if _, err := JQLSuggest(context.Background(), s, strings.Repeat("a", jqlMaxLen+1), -1); i18n.ErrCode(err) != 400 {
 		t.Errorf("длинный запрос: %v", err)
 	}
 }

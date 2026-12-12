@@ -553,7 +553,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			if res.Filter != nil {
 				data.Title = c.Tr("title.filter", res.Filter.Name)
 			}
-		case errCode(err) == http.StatusInternalServerError:
+		case i18n.ErrCode(err) == http.StatusInternalServerError:
 			uiErr(w, r, err)
 			return
 		default:
@@ -688,7 +688,7 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames
 }
 
 func uiErr(w http.ResponseWriter, r *http.Request, err error) {
-	code := errCode(err)
+	code := i18n.ErrCode(err)
 	if code == http.StatusInternalServerError {
 		log.Printf("ошибка: %v", err)
 	}

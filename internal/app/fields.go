@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -431,12 +430,6 @@ type apiField struct {
 	Hint    string   `json:"hint,omitempty"`
 	Column  string   `json:"column,omitempty"`
 	Command []string `json:"command,omitempty"`
-}
-
-// GET /api/fields — реестр полей (пока только системные), в порядке объявления в реестре.
-// preliminary: форма изменится с кастомными полями.
-func (a *app) apiFields(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"fields": registryJSON(), "preliminary": true})
 }
 
 func registryJSON() []apiField {

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
-	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // REST под /api. Ответы — JSON; ошибки — {"error": "..."} с 400/404/500.
@@ -51,29 +49,8 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	enc.Encode(v)
 }
 
-// errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты
-// от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а
-// application/json — нет.
-var errUnsupportedMedia = &i18n.MsgError{Key: "err.body.media"}
-
-func errCode(err error) int {
-	switch {
-	case errors.Is(err, i18n.ErrNotFound):
-		return http.StatusNotFound
-	case errors.Is(err, i18n.ErrConflict):
-		return http.StatusConflict
-	case errors.Is(err, i18n.ErrForbidden):
-		return http.StatusForbidden
-	case errors.Is(err, errUnsupportedMedia):
-		return http.StatusUnsupportedMediaType
-	case errors.Is(err, i18n.ErrInvalid):
-		return http.StatusBadRequest
-	}
-	return http.StatusInternalServerError
-}
-
 func writeErr(w http.ResponseWriter, r *http.Request, err error) {
-	code := errCode(err)
+	code := i18n.ErrCode(err)
 	if code == http.StatusInternalServerError {
 		log.Printf("ошибка: %v", err)
 	}
@@ -125,7 +102,7 @@ func requireJSON(next http.Handler) http.Handler {
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch:
 			if strings.HasPrefix(r.URL.Path, "/api/") && !isJSON(r) && !isUpload(r) {
-				writeErr(w, r, errUnsupportedMedia)
+				writeErr(w, r, i18n.ErrUnsupportedMedia)
 				return
 			}
 		}
@@ -153,7 +130,7 @@ func readJSON(r *http.Request, v any) error { return readJSONMax(r, v, maxJSONBo
 // а не обрезанный JSON.
 func readJSONMax(r *http.Request, v any, max int64) error {
 	if !isJSON(r) {
-		return errUnsupportedMedia
+		return i18n.ErrUnsupportedMedia
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, max+1))
 	if err != nil {
@@ -591,30 +568,4 @@ func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
 	m, err := Meta(r.Context(), a.store, truthy(r.URL.Query().Get("include_archived")), langOf(r))
 	reply(w, r, http.StatusOK, m, err)
-}
-
-// Meta — словари для клиентов; общий для REST и MCP.
-func Meta(ctx context.Context, s *store.Store, archived bool, lang string) (map[string]any, error) {
-	projects, err := s.Projects(ctx, archived)
-	if err != nil {
-		return nil, err
-	}
-	labels, err := s.Labels(ctx)
-	if err != nil {
-		return nil, err
-	}
-	wfs, err := s.Workflows(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{
-		"workflows":  wfs,
-		"categories": workflow.CategoryViews(lang),
-		"link_types": store.LinkTypes,
-		"types":      store.TaskTypes,
-		"points":     store.PointScale,
-		"priorities": []string{"P0", "P1", "P2", "P3"},
-		"projects":   projects,
-		"labels":     labels,
-	}, nil
 }

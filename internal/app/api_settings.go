@@ -11,7 +11,6 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
-	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 func (a *app) routesSettings(mux *http.ServeMux) {
@@ -112,22 +111,6 @@ func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, p, err)
 }
 
-// workflowView — процесс с картой «откуда куда можно» для клиентов.
-type workflowView struct {
-	*workflow.Workflow
-	Allowed    map[string][]string `json:"allowed"`
-	Free       bool                `json:"free"`
-	Categories []map[string]string `json:"categories"`
-	// Counts — карточек в каждом статусе (по всем проектам процесса); только у одного процесса.
-	Counts map[string]int `json:"counts,omitempty"`
-	// ArchivedCounts — то же в архивных проектах: их карточки миграция не трогает.
-	ArchivedCounts map[string]int `json:"archived_counts,omitempty"`
-}
-
-func viewWorkflow(w *workflow.Workflow) workflowView {
-	return workflowView{Workflow: w, Allowed: w.AllowedMap(), Free: w.Free(), Categories: workflow.CategoryViews(i18n.DefaultLng)}
-}
-
 func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	if key == "-" { // задачи без проекта
@@ -156,7 +139,7 @@ func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 // replyPlan — план и при отказе: клиенту нужен и текст ошибки, и что предлагалось.
 func replyPlan(w http.ResponseWriter, r *http.Request, plan *store.Plan, err error) {
 	if err != nil && plan != nil {
-		writeJSON(w, errCode(err), map[string]any{"error": i18n.ErrText(apiLang(r), err), "code": i18n.ErrKey(err), "plan": plan})
+		writeJSON(w, i18n.ErrCode(err), map[string]any{"error": i18n.ErrText(apiLang(r), err), "code": i18n.ErrKey(err), "plan": plan})
 		return
 	}
 	reply(w, r, http.StatusOK, plan, err)
@@ -381,4 +364,10 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := a.store.SetBoardSettings(r.Context(), r.PathValue("key"), store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
 	reply(w, r, http.StatusOK, v, err)
+}
+
+// GET /api/fields — реестр полей (пока только системные), в порядке объявления в реестре.
+// preliminary: форма изменится с кастомными полями.
+func (a *app) apiFields(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"fields": registryJSON(), "preliminary": true})
 }
