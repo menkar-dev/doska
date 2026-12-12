@@ -204,7 +204,7 @@ func runSeed(file, base string, dry bool) error {
 	}
 	cl := &seedClient{base: strings.TrimRight(base, "/"), c: http.Client{Timeout: 15 * time.Second}}
 	var list struct{ Tasks []store.Task }
-	if err := cl.do("GET", "/api/tasks?include_archived=1", nil, &list); err != nil {
+	if err := cl.do("GET", "/api/v1/issues?include_archived=1", nil, &list); err != nil {
 		return err
 	}
 	byTitle := map[string]int64{}
@@ -213,7 +213,7 @@ func runSeed(file, base string, dry bool) error {
 	}
 	// Проекты теперь сущности: недостающие заводятся (с процессом по умолчанию).
 	var projs struct{ Projects []store.Project }
-	if err := cl.do("GET", "/api/projects?include_archived=1", nil, &projs); err != nil {
+	if err := cl.do("GET", "/api/v1/projects?include_archived=1", nil, &projs); err != nil {
 		return err
 	}
 	known := map[string]bool{}
@@ -247,13 +247,13 @@ func runSeed(file, base string, dry bool) error {
 			continue
 		}
 		if plan.Project != "" && !known[plan.Project] {
-			if err := cl.do("POST", "/api/projects", map[string]any{"key": plan.Project, "author": seedAuthor}, nil); err != nil {
+			if err := cl.do("POST", "/api/v1/projects", map[string]any{"key": plan.Project, "author": seedAuthor}, nil); err != nil {
 				return fmt.Errorf("проект %s: %w", plan.Project, err)
 			}
 			known[plan.Project] = true
 		}
 		var t store.Task
-		if err := cl.do("POST", "/api/tasks", map[string]any{
+		if err := cl.do("POST", "/api/v1/issues", map[string]any{
 			"title": plan.Title, "description": desc, "project": plan.Project,
 			"assignee": plan.Assignee, "refs": row.Refs, "tags": plan.Tags, "author": seedAuthor,
 			"create_labels": true,
@@ -276,7 +276,7 @@ func runSeed(file, base string, dry bool) error {
 		}
 		note += fmt.Sprintf(", ценность %d. Первичная прикидка — поправьте, если не так.", plan.Value)
 		patch["comment"] = note
-		if err := cl.do("PATCH", fmt.Sprintf("/api/tasks/%d", t.ID), patch, nil); err != nil {
+		if err := cl.do("PATCH", fmt.Sprintf("/api/v1/issues/%d", t.ID), patch, nil); err != nil {
 			return fmt.Errorf("%s оценка: %w", key, err)
 		}
 		fmt.Printf("  %-4s создана #%d [%s] %s\n", key, t.ID, status, plan.Title)
@@ -291,7 +291,7 @@ func runSeed(file, base string, dry bool) error {
 			if from == 0 || to == 0 {
 				continue
 			}
-			if err := cl.do("POST", fmt.Sprintf("/api/tasks/%d/links", from),
+			if err := cl.do("POST", fmt.Sprintf("/api/v1/issues/%d/links", from),
 				map[string]any{"type": l.Type, "to": to, "author": seedAuthor}, nil); err != nil {
 				return fmt.Errorf("связь %s %s %s: %w", key, l.Type, l.To, err)
 			}

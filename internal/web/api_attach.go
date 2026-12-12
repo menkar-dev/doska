@@ -17,17 +17,17 @@ const uploadTimeout = 10 * time.Minute
 
 // Вложения по REST:
 //
-//	GET    /api/tasks/{id}/attachments          — список
-//	POST   /api/tasks/{id}/attachments?author=  — тело — сам файл, имя в X-Filename (URL-кодированное)
-//	GET    /api/attachments/{id}                — описание
-//	GET    /api/attachments/{id}/raw            — содержимое (картинки — inline, остальное — скачать)
-//	DELETE /api/attachments/{id}?author=        — по токену только своё
-func (a *app) routesAttach(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/tasks/{id}/attachments", a.apiAttachList)
-	mux.HandleFunc("POST /api/tasks/{id}/attachments", a.apiAttachPut)
-	mux.HandleFunc("GET /api/attachments/{id}", a.apiAttachGet)
-	mux.HandleFunc("GET /api/attachments/{id}/raw", a.apiAttachRaw)
-	mux.HandleFunc("DELETE /api/attachments/{id}", a.apiAttachDelete)
+//	GET    /api/v1/issues/{id}/attachments         — список
+//	POST   /api/v1/issues/{id}/attachments?author=  — тело — сам файл, имя в X-Filename (URL-кодированное)
+//	GET    /api/v1/attachments/{id}                — описание
+//	GET    /api/v1/attachments/{id}/raw            — содержимое (картинки — inline, остальное — скачать)
+//	DELETE /api/v1/attachments/{id}?author=        — по токену только своё
+func (a *app) routesAttach(mux *router) {
+	mux.api("GET /issues/{id}/attachments", a.apiAttachList)
+	mux.api("POST /issues/{id}/attachments", a.apiAttachPut)
+	mux.api("GET /attachments/{id}", a.apiAttachGet)
+	mux.api("GET /attachments/{id}/raw", a.apiAttachRaw)
+	mux.api("DELETE /attachments/{id}", a.apiAttachDelete)
 }
 
 func (a *app) apiAttachList(w http.ResponseWriter, r *http.Request) {

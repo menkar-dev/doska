@@ -233,7 +233,7 @@ func TestBrowserCommandApplyIsWhatPreviewShowed(t *testing.T) {
 		u.cmdPick(ready.ID)
 		// Журнал запросов команды; пробные прогоны замедлены, чтобы поймать окно между вводом и ответом.
 		u.js(`(() => { window.__cmd = []; window.__slow = 0; const f = window.fetch; window.fetch = async (url, o) => {
-  if (String(url) === "/api/command") { const b = JSON.parse(o.body); window.__cmd.push(b); if (b.dry_run && window.__slow) await new Promise((r) => setTimeout(r, window.__slow)); }
+  if (String(url) === "/api/v1/command") { const b = JSON.parse(o.body); window.__cmd.push(b); if (b.dry_run && window.__slow) await new Promise((r) => setTimeout(r, window.__slow)); }
   return f(url, o); }; })()`, nil)
 		u.key("Ctrl+Alt+J")
 		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)

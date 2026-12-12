@@ -1,5 +1,5 @@
 // Экран планирования спринта. Свой код поверх app.js; своего состояния страница не держит —
-// каждое действие идёт через POST /api/sprints/{id}/plan (всё или ничего), затем #main
+// каждое действие идёт через POST /api/v1/sprints/{id}/plan (всё или ничего), затем #main
 // перечитывается с сервера. Пока стоит галка input.pick, автообновление не идёт.
 (function () {
   "use strict";
@@ -79,7 +79,7 @@
     const t = ++dryToken;
     let res;
     try {
-      res = await TB.api("POST", "/api/sprints/" + sprintID() + "/plan", { add: ids, dry_run: true, ack_warnings: true, author: TB.owner });
+      res = await TB.api("POST", "/api/v1/sprints/" + sprintID() + "/plan", { add: ids, dry_run: true, ack_warnings: true, author: TB.owner });
     } catch (e) {
       if (t !== dryToken) return;
       // Сервер отказал бы: покажем причину сразу, до щелчка.
@@ -148,7 +148,7 @@
     const seen = {};
     prev.forEach((it) => { if (it.updated) seen[it.id] = it.updated; });
     const body = planBody(Object.assign(kind === "add" ? { add: ids } : { remove: ids }, Object.keys(seen).length ? { if_updated_at: seen } : {}));
-    const res = await TB.run(TB.ack((x) => TB.api("POST", "/api/sprints/" + sid + "/plan", { ...body, ...x })).catch(planFail));
+    const res = await TB.run(TB.ack((x) => TB.api("POST", "/api/v1/sprints/" + sid + "/plan", { ...body, ...x })).catch(planFail));
     if (!res) return;
     lastBox = null;
     const name = res.sprint.name;
@@ -177,11 +177,11 @@
       for (const it of rec.prev) {
         const t = res.tasks.find((x) => x.id === it.id);
         if (!it.status || !t || t.status === it.status) continue;
-        try { await TB.api("PATCH", "/api/tasks/" + it.id, { status: it.status, if_updated_at: t.updated_at, author: TB.owner }); } catch (e) { /* процесс не пускает обратно — остаётся статус правила */ }
+        try { await TB.api("PATCH", "/api/v1/issues/" + it.id, { status: it.status, if_updated_at: t.updated_at, author: TB.owner }); } catch (e) { /* процесс не пускает обратно — остаётся статус правила */ }
       }
       return res;
     };
-    TB.run(TB.api("POST", "/api/sprints/" + rec.sid + "/plan", body).catch(planFail).then(restore)
+    TB.run(TB.api("POST", "/api/v1/sprints/" + rec.sid + "/plan", body).catch(planFail).then(restore)
       .catch((e) => TB.refresh().then(() => { throw e; })), T("js.app.undone"));
   }
   const addIDs = (ids, target) => perform("add", ids, target);
@@ -296,7 +296,7 @@
     for (const id of ids) {
       const body = { author: TB.owner };
       body[first ? (after ? "after" : "before") : "after"] = prev;
-      chain = chain.then(() => TB.api("POST", "/api/tasks/" + id + "/move", body));
+      chain = chain.then(() => TB.api("POST", "/api/v1/issues/" + id + "/move", body));
       prev = id; first = false;
     }
     TB.run(chain, ids.length === 1 ? T("js.plan.reranked") : T("js.plan.n_reranked", ids.length));

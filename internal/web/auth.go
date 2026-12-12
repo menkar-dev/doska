@@ -299,7 +299,7 @@ func (c Config) isUserName(ctx context.Context, name string) bool {
 func (c Config) ownerGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c.OwnerBearer || authOf(r) != viaBearer || r.Method == http.MethodGet || r.Method == http.MethodHead ||
-			!strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/api/admin/") {
+			!strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(canonAPIPath(r.URL.Path), "/api/admin/") {
 			next.ServeHTTP(w, r)
 			return
 		}

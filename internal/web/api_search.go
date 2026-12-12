@@ -12,16 +12,16 @@ import (
 )
 
 // REST поиска и сохранённых фильтров.
-func (a *app) routesSearch(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/search", a.apiSearch)
-	mux.HandleFunc("GET /api/jql/suggest", a.apiJQLSuggest)
-	mux.HandleFunc("POST /api/command", a.apiCommand)
-	mux.HandleFunc("GET /api/command/suggest", a.apiCommandSuggest)
-	mux.HandleFunc("GET /api/filters", a.apiFilters)
-	mux.HandleFunc("POST /api/filters", a.apiFilterCreate)
-	mux.HandleFunc("GET /api/filters/{id}", a.apiFilterGet)
-	mux.HandleFunc("PATCH /api/filters/{id}", a.apiFilterUpdate)
-	mux.HandleFunc("DELETE /api/filters/{id}", a.apiFilterDelete)
+func (a *app) routesSearch(mux *router) {
+	mux.api("GET /search", a.apiSearch)
+	mux.api("GET /jql/suggest", a.apiJQLSuggest)
+	mux.api("POST /command", a.apiCommand)
+	mux.api("GET /command/suggest", a.apiCommandSuggest)
+	mux.api("GET /filters", a.apiFilters)
+	mux.api("POST /filters", a.apiFilterCreate)
+	mux.api("GET /filters/{id}", a.apiFilterGet)
+	mux.api("PATCH /filters/{id}", a.apiFilterUpdate)
+	mux.api("DELETE /filters/{id}", a.apiFilterDelete)
 }
 
 // GET /api/search?jql=…|filter=имя&limit=&archived_projects=1&fields=&max_text=
@@ -128,7 +128,7 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 // POST /api/command {"ids":[1,"TSK-2"], "command":"sprint next state in progress", "comment":"",
 // "author":"…", "dry_run":true, "create_labels":false} — команда §4.4 через пакетную правку
 // (command.go → BulkEdit): её правила, всё или ничего, пробный прогон без записи. Ответ — как у
-// /api/tasks/bulk плюс steps (разбор). Ошибка разбора — 400 с offset, length и expected.
+// /api/v1/issues/bulk плюс steps (разбор). Ошибка разбора — 400 с offset, length и expected.
 func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs          []any  `json:"ids"`
