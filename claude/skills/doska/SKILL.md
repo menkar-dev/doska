@@ -19,7 +19,7 @@ process, not the board's.
   `claude mcp add --transport http --scope user doska <board>/mcp --header "Authorization: Bearer <token>"`.
 - The token is `TASKBOARD_TOKEN` in the board's `.env`. **Never print it**, never put it in a URL, a commit
   or a comment.
-- REST is the fallback: `GET /api/tasks/{id|KEY}`, `PATCH /api/tasks/{id|KEY}` with JSON
+- REST is the fallback: `GET /api/v1/issues/{id|KEY}`, `PATCH /api/v1/issues/{id|KEY}` with JSON
   `{"status", "author", "comment", …}`, same token. Send JSON as **UTF-8** (`ensure_ascii=False` and
   encode, or `--data-binary @file.json`): a shell that re-encodes Cyrillic stores `????` or mojibake for good.
 
@@ -65,8 +65,8 @@ process, not the board's.
 reports; review the last dev report; qa the last dev and review reports; brief — status, SP, assignee, blockers,
 tags and the last comment cut), `fields=[…]` (only those fields; replaces the view's set), `comments=N` (last N
 comments, replaces the view's role reports; `log_kinds` adds events), `max_text=K` (cut texts; `truncated=true` marks a cut). `list_tasks` and
-`search_tasks` take `fields`. REST has no `view` (400): the journal is its own resources — `GET /api/tasks/<KEY>/comments` and `/events`
-(`limit`, `sort=-created|created`, `cursor` from `next_cursor`, `author`, `role`, `max_text`; answer `items` + `next_cursor` + `has_more` + `total`); the card is `GET /api/tasks/<KEY>?fields=status,assignee`;
+`search_tasks` take `fields`. REST has no `view` (400): the journal is its own resources — `GET /api/v1/issues/<KEY>/comments` and `/events`
+(`limit`, `sort=-created|created`, `cursor` from `next_cursor`, `author`, `role`, `max_text`; answer `items` + `next_cursor` + `has_more` + `total`); the card is `GET /api/v1/issues/<KEY>?fields=status,assignee`;
 without parameters REST returns the full former response (`comments=`/`log_kinds` on the card are deprecated).
 
 Creating an issue: estimate it right away (`estimate`, `value`, `priority`), give it labels and a parent,
@@ -87,7 +87,7 @@ and write acceptance criteria into the description when someone else will implem
 ## 5. Finding things: JQL
 
 `search_tasks(jql=…)` or a saved filter (`list_filters`, `save_filter`). Fields come from the board's field
-registry (`GET /api/fields`); the common ones:
+registry (`GET /api/v1/fields`); the common ones:
 
 ```
 project = DOSKA AND category != done ORDER BY priority, rank
