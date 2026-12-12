@@ -29,9 +29,9 @@ func seedRecord(t *testing.T, dry bool) string {
 		b, _ := io.ReadAll(r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/tasks"):
+		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/v1/issues"):
 			io.WriteString(w, `{"Tasks":[{"ID":1,"Title":"D2: текст согласия v2 и повторное согласие (C-2)"}]}`)
-		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/projects"):
+		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/v1/projects"):
 			io.WriteString(w, `{"Projects":[{"Key":"infra"}]}`)
 		default:
 			var body map[string]any
@@ -41,7 +41,7 @@ func seedRecord(t *testing.T, dry bool) string {
 			}
 			nb, _ := json.Marshal(body) // ключи сортируются — вывод стабилен
 			fmt.Fprintf(&log, "%s %s %s\n", r.Method, r.URL.Path, nb)
-			if r.Method == "POST" && r.URL.Path == "/api/tasks" {
+			if r.Method == "POST" && r.URL.Path == "/api/v1/issues" {
 				next++
 				fmt.Fprintf(w, `{"ID":%d,"Status":"todo"}`, next)
 				return
