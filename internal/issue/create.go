@@ -94,6 +94,11 @@ type Tx interface {
 	TypeConflict(id int64) error
 	RankOverflow(rank string) bool
 	Rebalance() error
+	// Перенос в бэклоге: ближайший ранг ниже (below) или выше rank среди задач, кроме except, — пусто, если соседа нет;
+	// SetRank пишет ранг и сдвигает updated_at; TaskLabel — «KEY» или «#номер» для сообщений.
+	NeighborRank(rank string, except int64, below bool) (string, error)
+	SetRank(id int64, rank string) error
+	TaskLabel(id int64) string
 
 	// Правка. Чтения — для решений. NextSeq и RememberKey занимают номер и ключ при переносе в другой
 	// проект: единица работы откатывается целиком, если решение дальше откажет.

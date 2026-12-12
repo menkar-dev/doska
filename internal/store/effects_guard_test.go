@@ -74,8 +74,6 @@ var eventsStillBuiltHere = map[string]string{
 	"filters.go":       "фильтры",
 	"issues.go":        "снятие родителя",
 	"links.go":         "связи",
-	"sprints.go":       "спринты",
-	"store.go":         "ранг в бэклоге",
 	"users.go":         "пользователи",
 	"versions.go":      "версии",
 	"workflow.go":      "процессы и проекты",

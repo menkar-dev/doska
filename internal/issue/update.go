@@ -28,7 +28,7 @@ type State struct {
 	ExplicitMin                            *int
 	WorkflowID                             int64
 	ProjectArchived                        bool
-	Custom, DoneAt, UpdatedAt              string
+	Custom, DoneAt, UpdatedAt, Rank        string
 	Tags                                   []string // только то, что заполнил RunBatch
 }
 

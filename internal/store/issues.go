@@ -64,10 +64,10 @@ func (t issueTx) NextRank() (string, error) {
 	if err := t.tx.QueryRow(`SELECT MAX(rank) FROM tasks`).Scan(&last); err != nil {
 		return "", err
 	}
-	return rankAfter(last.String), nil
+	return issue.RankAfter(last.String), nil
 }
 
-func (t issueTx) RankOverflow(rank string) bool { return len(rank) > rankMaxLen }
+func (t issueTx) RankOverflow(rank string) bool { return issue.RankOverflow(rank) }
 
 func (t issueTx) Rebalance() error { return rebalanceTx(t.tx) }
 

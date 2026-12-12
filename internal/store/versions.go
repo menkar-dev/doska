@@ -154,13 +154,7 @@ func checkVersionName(v string) (string, error) {
 // reservedName — слова, которыми в fix_version, sprint и move_to выбирают
 // действие («next», «backlog», …): версия или спринт с таким именем были бы
 // неотличимы от выбора.
-func reservedName(v string) bool {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "backlog", "next", "new", "none", "active", "-", "—", "0":
-		return true
-	}
-	return false
-}
+func reservedName(v string) bool { return issue.ReservedName(v) }
 
 func optDate(p *string) (any, string, error) {
 	v := strings.TrimSpace(*p)

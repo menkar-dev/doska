@@ -144,17 +144,6 @@ func (t *Task) Handle() string {
 // URL — адрес страницы задачи: единственное место, где он собирается.
 func (t *Task) URL() string { return TaskHref(t.ID, t.Key) }
 
-// URL — то же для конца связи.
-func (r Ref) URL() string { return TaskHref(r.ID, r.Key) }
-
-// Handle — то же для конца связи.
-func (r Ref) Handle() string {
-	if r.Key != "" {
-		return r.Key
-	}
-	return "#" + strconv.FormatInt(r.ID, 10)
-}
-
 // Rollup — сводка по прямым подзадачам. Отменённые не считаются ни в итог, ни в готовое.
 type Rollup struct {
 	Total       int `json:"total"`
@@ -183,20 +172,8 @@ func (b BlockerRef) Handle() string {
 // URL — адрес страницы блокера (/browse/KEY).
 func (b BlockerRef) URL() string { return TaskHref(b.ID, b.Key) }
 
-type Ref struct {
-	ID          int64  `json:"id"`
-	Key         string `json:"key,omitempty"`
-	Type        string `json:"type"`
-	Title       string `json:"title"`
-	Status      string `json:"status"`
-	StatusLabel string `json:"status_label"`
-	Category    string `json:"category"`
-	StatusColor string `json:"status_color,omitempty"`
-	Priority    int    `json:"priority"`
-	Points      *int   `json:"estimate,omitempty"`
-	// Hidden — задача из проекта, который читающему не виден: ни номера, ни заголовка.
-	Hidden bool `json:"hidden,omitempty"`
-}
+// Ref — короткая ссылка на задачу; тип живёт в internal/issue.
+type Ref = issue.Ref
 
 // Relations — связи задачи, показанные с её стороны.
 type Relations struct {
@@ -1089,68 +1066,6 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 	return &e, nil
 }
 
-// Move ставит задачу бэклога перед before или после after (ровно одно из двух),
-// тоже из бэклога. Если ключ от этого стал длиннее rankMaxLen, ранги всей доски
-// пересчитываются той же транзакцией.
-func (s *Store) Move(ctx context.Context, id, before, after int64, author string) (*Task, error) {
-	if err := s.writeIDs(ctx, id, before, after); err != nil {
-		return nil, err
-	}
-	if (before == 0) == (after == 0) {
-		return nil, i18n.Invalid("err.rank.before_after")
-	}
-	target := before + after
-	if target == id {
-		return nil, i18n.Invalid("err.rank.self")
-	}
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		var tr string
-		for _, x := range []int64{id, target} {
-			t, err := getTx(tx, x)
-			if err != nil {
-				return err
-			}
-			if t.Category != "backlog" {
-				return i18n.Invalid("err.rank.not_backlog", taskLabel(tx, x), t.StatusLabel)
-			}
-			if x == id && t.ProjectArchived {
-				return i18n.Invalid("err.rank.archived", t.Project, taskLabel(tx, x))
-			}
-			tr = t.Rank
-		}
-		var nb sql.NullString
-		var rank string
-		var msg i18n.M
-		if before != 0 {
-			if err := tx.QueryRow(`SELECT MAX(rank) FROM tasks WHERE rank < ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
-				return err
-			}
-			rank = rankBetween(nb.String, tr)
-			msg = ev("ev.backlog_before", taskLabel(tx, target))
-		} else {
-			if err := tx.QueryRow(`SELECT MIN(rank) FROM tasks WHERE rank > ? AND id <> ?`, tr, id).Scan(&nb); err != nil {
-				return err
-			}
-			rank = rankBetween(tr, nb.String)
-			msg = ev("ev.backlog_after", taskLabel(tx, target))
-		}
-		if _, err := tx.Exec(`UPDATE tasks SET rank = ?, updated_at = ? WHERE id = ?`, rank, s.Stamp(), id); err != nil {
-			return err
-		}
-		if err := s.logTx(tx, id, authorOr(author), msg); err != nil {
-			return err
-		}
-		if len(rank) > rankMaxLen {
-			return rebalanceTx(tx)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.Get(ctx, id)
-}
-
 // rebalanceTx раздаёт всем задачам короткие равномерные ранги в прежнем порядке.
 // Сначала всем — временные ключи заведомо выше любых настоящих (иначе UNIQUE(rank)
 // споткнулся бы о ещё не переписанного соседа), потом окончательные. Ранг — служебное поле:
@@ -1174,12 +1089,12 @@ func rebalanceTx(tx *sql.Tx) error {
 		return err
 	}
 	for _, id := range ids {
-		tmp := strings.Repeat("z", rankMaxLen+8) + strconv.FormatInt(id, 36) + "1"
+		tmp := strings.Repeat("z", issue.RankMaxLen+8) + strconv.FormatInt(id, 36) + "1"
 		if _, err := tx.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, tmp, id); err != nil {
 			return err
 		}
 	}
-	for i, k := range spacedRanks(len(ids)) {
+	for i, k := range issue.SpacedRanks(len(ids)) {
 		if _, err := tx.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, k, ids[i]); err != nil {
 			return err
 		}
