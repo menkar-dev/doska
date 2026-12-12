@@ -118,7 +118,7 @@ func TestRoadmapOverHTTPAndMCP(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"end_from": "due"`) {
 		t.Fatalf("get_roadmap: %s", txt)
 	}
-	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{"id": 1, "start_date": "2026-05-02", "author": "claude-t"}}))
+	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{"id": 1, "start_date": "2026-05-02", "author": "claude-t", "verbose": true}}))
 	if isErr || !strings.Contains(txt, "2026-05-02") {
 		t.Fatalf("update_task start_date: %s", txt)
 	}

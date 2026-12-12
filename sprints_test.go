@@ -260,7 +260,7 @@ func TestSprintsOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("start_sprint: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{
-		"id": "INF-2", "sprint": "active", "author": "claude-test"}}))
+		"id": "INF-2", "sprint": "active", "author": "claude-test", "verbose": true}}))
 	if isErr || !strings.Contains(txt, `"sprint": "Sprint 1"`) {
 		t.Fatalf("update_task sprint=active: %s", txt)
 	}

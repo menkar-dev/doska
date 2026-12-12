@@ -94,10 +94,27 @@ func reaches(tx *sql.Tx, kind string, start, goal int64) (bool, error) {
 // Отказывает: связь с собой, цикл в blocks или parent, второй родитель,
 // взаимные дубликаты.
 func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, author string) error {
+	_, err := s.LinkAdded(ctx, from, typ, to, author)
+	return err
+}
+
+// LinkAdded — Link, который говорит, была ли связь вставлена (false — такая уже стояла).
+func (s *Store) LinkAdded(ctx context.Context, from int64, typ string, to int64, author string) (added bool, err error) {
 	if err := s.writeIDs(ctx, from, to); err != nil {
-		return err
+		return false, err
 	}
-	return s.write(ctx, func(tx *sql.Tx) error { return s.linkTx(tx, from, typ, to, authorOr(author)) })
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		added = false
+		if kind, src, dst, err := canonLink(from, typ, to); err == nil {
+			var dup int
+			if err := tx.QueryRow(`SELECT COUNT(*) FROM task_links WHERE kind = ? AND src = ? AND dst = ?`, kind, src, dst).Scan(&dup); err != nil {
+				return err
+			}
+			added = dup == 0
+		}
+		return s.linkTx(tx, from, typ, to, authorOr(author))
+	})
+	return added && err == nil, err
 }
 
 func (s *Store) linkTx(tx *sql.Tx, from int64, typ string, to int64, author string) error {

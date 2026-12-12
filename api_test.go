@@ -196,7 +196,7 @@ func TestMCP(t *testing.T) {
 		}
 	}
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
-		"author": "claude-test", "title": "Из MCP", "estimate": 3, "value": 4, "priority": "P1", "project": "infra",
+		"author": "claude-test", "title": "Из MCP", "estimate": 3, "value": 4, "priority": "P1", "project": "infra", "verbose": true,
 	}}))
 	if isErr || !strings.Contains(txt, `"title": "Из MCP"`) {
 		t.Fatalf("create_task: %s", txt)
