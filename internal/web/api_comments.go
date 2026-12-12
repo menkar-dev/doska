@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/view"
 
@@ -110,4 +111,42 @@ func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
 		out["next_before"] = items[len(items)-1].ID
 	}
 	reply(w, r, http.StatusOK, out, err)
+}
+
+var journalPaging = pageSpec{DefaultLimit: 50, MaxLimit: 500, Sorts: []string{"-created", "created"}}
+
+// apiJournal — GET /api/tasks/{id}/comments и /events
+// ?limit=&sort=-created|created&cursor=&author=&role=&max_text=.
+// next_cursor из ответа отдаётся обратно как cursor с теми же sort и фильтрами.
+// Удалённые комментарии — как в журнале карточки.
+func (a *app) apiJournal(kind string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		f := view.EntryFilter{Author: strings.TrimSpace(q.Get("author")), Role: strings.ToLower(strings.TrimSpace(q.Get("role")))}
+		pr, err := parsePage(q, journalPaging, r.URL.Path+"\x00"+f.Author+"\x00"+f.Role)
+		var maxText int
+		if err == nil {
+			maxText, err = nonNegParam(q, "max_text", 0)
+		}
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		id, err := a.pathID(r)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		d, err := a.store.Detail(r.Context(), id)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		page, err := view.ReadJournal(d.Log, kind, f, view.JournalReq{Desc: pr.Desc(), After: pr.After, HasAfter: pr.HasAfter, Limit: pr.Limit, MaxText: maxText})
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, pr.Envelope(page.Items, page.HasMore, page.Total, page.LastID))
+	}
 }
