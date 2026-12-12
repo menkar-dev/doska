@@ -92,7 +92,11 @@ func (s *Service) Update(ctx context.Context, id int64, p store.Patch, withBefor
 }
 
 func (s *Service) BulkEdit(ctx context.Context, in store.BulkInput) (*store.BulkResult, error) {
-	return s.st.BulkEdit(ctx, in)
+	out, err := issue.Bulk(ctx, s.st.Issues(), in)
+	if err != nil {
+		return nil, err
+	}
+	return s.st.Batched(ctx, in.IDs, in.DryRun, out)
 }
 
 func (s *Service) Comment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {
