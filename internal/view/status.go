@@ -134,7 +134,7 @@ type StatusReport struct {
 // statusCatRank — порядок видов в счётчиках: работа, ждёт, очередь, бэклог, сделано.
 var statusCatRank = map[string]int{"active": 0, "waiting": 1, queueCat: 2, "backlog": 3, "done": 4, "cancelled": 5}
 
-// statusCatLabels — виды счётчиков группы: ключ и ключ подписи в каталоге.
+// StatusCatLabels — виды счётчиков группы: ключ и ключ подписи в каталоге.
 var StatusCatLabels = []struct{ Key, I18n string }{
 	{"active", "st.cat.active"}, {queueCat, "st.cat.queue"}, {"waiting", "st.cat.waiting"},
 	{"backlog", "st.cat.backlog"}, {"done", "st.cat.done"}, {"cancelled", "st.cat.cancelled"},
@@ -515,7 +515,7 @@ type statusSection struct {
 	jql           func(roles workflow.StatusRoles) string
 }
 
-// statusSections — порядок и состав списков экрана статуса.
+// StatusSections — порядок и состав списков экрана статуса.
 var StatusSections = []statusSection{
 	{"owner", "st.list.owner", workflow.RoleWaitsOwner, func(r workflow.StatusRoles) string {
 		return roleJQL(r[workflow.RoleWaitsOwner], " AND category = waiting")
@@ -570,7 +570,7 @@ func jqlKeyList(keys []string) string {
 	return "(" + strings.Join(q, ", ") + ")"
 }
 
-// epicLess — эпики по номеру задачи, а не по строке («DOSKA-18» раньше «DOSKA-100»);
+// EpicLess — эпики по номеру задачи, а не по строке («DOSKA-18» раньше «DOSKA-100»);
 // ключ строки группы — «e<id>», «none» (без эпика) идёт в конце.
 func EpicLess(ka, ha, kb, hb string) bool {
 	ia, ea := strconv.ParseInt(strings.TrimPrefix(ka, "e"), 10, 64)

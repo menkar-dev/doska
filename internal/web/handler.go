@@ -85,7 +85,7 @@ func NewHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, e
 	return h, nil
 }
 
-// healthURL — куда стучится -health: LISTEN_ADDR без хоста или с 0.0.0.0/::
+// HealthURL — куда стучится -health: LISTEN_ADDR без хоста или с 0.0.0.0/::
 // слушает и loopback, с конкретным хостом — только его.
 func HealthURL(listen string) (string, error) {
 	host, port, err := net.SplitHostPort(listen)

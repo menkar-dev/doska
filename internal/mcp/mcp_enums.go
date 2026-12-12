@@ -119,7 +119,7 @@ func mcpLang(req *mcp.CallToolRequest) string {
 	return i18n.DefaultLng
 }
 
-// defaultRoles — роли статусов процесса по умолчанию; нет процесса или базы — пусто,
+// DefaultRoles — роли статусов процесса по умолчанию; нет процесса или базы — пусто,
 // и оговорки со статусами в инструкции просто опускаются.
 func DefaultRoles(st *store.Store) (string, workflow.StatusRoles) {
 	id, err := store.DefaultWorkflowID(st.DB)
@@ -135,7 +135,7 @@ func DefaultRoles(st *store.Store) (string, workflow.StatusRoles) {
 	return w.Name, w.Roles()
 }
 
-// mcpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов
+// McpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов
 // из ролей процесса по умолчанию.
 func McpInstructions(wfName string, roles workflow.StatusRoles) string {
 	var waiting []string

@@ -66,7 +66,7 @@ func ParseHosts(v string) []string {
 	return out
 }
 
-// loopbackOnly — адрес LISTEN_ADDR принимает соединения только с этой машины.
+// LoopbackOnly — адрес LISTEN_ADDR принимает соединения только с этой машины.
 // ":8080" (все интерфейсы) — нет.
 func LoopbackOnly(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)

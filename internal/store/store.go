@@ -36,7 +36,7 @@ const (
 	MaxText  = 64 << 10
 )
 
-// Разбор JQL, правка полей REST и текст отказа пакетной правки подставляет приложение: реестр полей живёт выше хранилища.
+// Разбор JQL, правка полей REST и текст отказа пакетной правки подставляет пакет jql (init): реестр полей живёт выше хранилища.
 var (
 	CompileJQL = func(Querier, Dialect, string, time.Time) (*JQLQuery, error) {
 		panic(hookUnset("CompileJQL", "jql.go"))
@@ -46,7 +46,7 @@ var (
 )
 
 func hookUnset(name, where string) string {
-	return "store." + name + " is not set: package app sets it in init (" + where + ")"
+	return "store." + name + " is not set: package jql sets it in init (" + where + ")"
 }
 
 func taskNotFound(id int64) error { return i18n.NotFound("err.nf.issue_id", id) }
