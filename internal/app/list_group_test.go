@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 var groupKeyRe = regexp.MustCompile(`data-group="([^"]+)"`)
@@ -21,31 +23,31 @@ func groupKeys(page string) []string {
 func TestListGroupsEpicOrderAndProgress(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
-	must(t, errOnly(st.CreateProject(ctx, ProjectInput{Key: "grp", Author: "test"})))
-	mk := func(n NewTask) *Task {
+	store.Must(t, store.ErrOnly(st.CreateProject(ctx, store.ProjectInput{Key: "grp", Author: "test"})))
+	mk := func(n store.NewTask) *store.Task {
 		t.Helper()
 		n.Project, n.Author = "grp", "test"
 		task, err := st.Create(ctx, n)
-		must(t, err)
+		store.Must(t, err)
 		return task
 	}
-	e1 := mk(NewTask{Type: "epic", Title: "Первый эпик"})
-	e2 := mk(NewTask{Type: "epic", Title: "Второй эпик"})
-	mk(NewTask{Title: "вне эпика", Points: ptrInt(2)})
-	mk(NewTask{Title: "во втором", Parent: e2.ID, Points: ptrInt(1)})
-	mk(NewTask{Title: "в первом", Parent: e1.ID, Points: ptrInt(5)})
-	hidden := mk(NewTask{Title: "закрыта, в списке не видна", Parent: e1.ID, Points: ptrInt(3)})
-	_, err := st.Update(ctx, hidden.ID, Patch{Status: ptr("done")})
-	must(t, err)
+	e1 := mk(store.NewTask{Type: "epic", Title: "Первый эпик"})
+	e2 := mk(store.NewTask{Type: "epic", Title: "Второй эпик"})
+	mk(store.NewTask{Title: "вне эпика", Points: store.PtrInt(2)})
+	mk(store.NewTask{Title: "во втором", Parent: e2.ID, Points: store.PtrInt(1)})
+	mk(store.NewTask{Title: "в первом", Parent: e1.ID, Points: store.PtrInt(5)})
+	hidden := mk(store.NewTask{Title: "закрыта, в списке не видна", Parent: e1.ID, Points: store.PtrInt(3)})
+	_, err := st.Update(ctx, hidden.ID, store.Patch{Status: store.Ptr("done")})
+	store.Must(t, err)
 
 	ck := login(t, srv)
 	_, page := do(t, "GET", srv.URL+"/backlog?group=epic", "", withCk(ck))
 	keys := groupKeys(page)
-	want := []string{"e" + itoa(e1.ID), "e" + itoa(e2.ID), "none"}
+	want := []string{"e" + store.Itoa(e1.ID), "e" + store.Itoa(e2.ID), "none"}
 	if strings.Join(keys, ",") != strings.Join(want, ",") {
 		t.Fatalf("порядок групп %v, ждали %v", keys, want)
 	}
-	i := strings.Index(page, `data-group="e`+itoa(e1.ID)+`"`)
+	i := strings.Index(page, `data-group="e`+store.Itoa(e1.ID)+`"`)
 	head := page[i : i+strings.Index(page[i:], "</section>")]
 	// закрытые 3 SP из 8 по эпику целиком: 37%, хотя в списке виден только один открытый
 	if !strings.Contains(head, "37%") {
@@ -59,10 +61,10 @@ func TestListGroupsEpicOrderAndProgress(t *testing.T) {
 func TestListGroupsAssigneeAndStatusOrder(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
-	must(t, errOnly(st.CreateProject(ctx, ProjectInput{Key: "grp", Author: "test"})))
+	store.Must(t, store.ErrOnly(st.CreateProject(ctx, store.ProjectInput{Key: "grp", Author: "test"})))
 	for _, a := range []string{"zed", "", "alpha"} {
-		_, err := st.Create(ctx, NewTask{Title: "t " + a, Project: "grp", Assignee: a, Author: "test"})
-		must(t, err)
+		_, err := st.Create(ctx, store.NewTask{Title: "t " + a, Project: "grp", Assignee: a, Author: "test"})
+		store.Must(t, err)
 	}
 	ck := login(t, srv)
 	_, page := do(t, "GET", srv.URL+"/backlog?group=assignee", "", withCk(ck))

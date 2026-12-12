@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Картинки вложений в описании (вставка из буфера): только путь
@@ -38,7 +41,7 @@ func TestIssueFormats(t *testing.T) {
 			t.Errorf("initials(%q) = %q, ждали %q", in, got, want)
 		}
 	}
-	fn := langFuncs(langEN, nil)
+	fn := langFuncs(i18n.LangEN, nil)
 	durEn, agoEn := fn["durEn"].(func(int) string), fn["agoEn"].(func(string) string)
 	dateEn, sizeEn := fn["dateEn"].(func(string) string), fn["sizeEn"].(func(int64) string)
 	for in, want := range map[int]string{0: "0m", 45: "45m", 60: "1h", 130: "2h 10m"} {
@@ -49,14 +52,14 @@ func TestIssueFormats(t *testing.T) {
 	now := time.Now().UTC()
 	for d, want := range map[time.Duration]string{10 * time.Second: "just now", 4 * time.Minute: "4 min ago",
 		3 * time.Hour: "3 hours ago", 30 * time.Hour: "yesterday", 72 * time.Hour: "3 days ago"} {
-		if got := agoEn(now.Add(-d).Format(timeLayout)); got != want {
+		if got := agoEn(now.Add(-d).Format(store.TimeLayout)); got != want {
 			t.Errorf("agoEn(-%v) = %q, ждали %q", d, got, want)
 		}
 	}
 	if dateEn("2026-12-04") != "Dec 4, 2026" || sizeEn(212*1024) != "212 KB" || fileKind("a.PNG", "") != "png" || fileKind("x", "image/webp") != "webp" {
 		t.Fatal("даты, размеры, виды файлов")
 	}
-	if !strings.Contains(string(avatar(langEN, "claude-a", true)), `class="yt-ava lg agent"`) || strings.Contains(string(avatar(langEN, owner, false)), "agent") {
+	if !strings.Contains(string(avatar(i18n.LangEN, "claude-a", true)), `class="yt-ava lg agent"`) || strings.Contains(string(avatar(i18n.LangEN, store.Owner, false)), "agent") {
 		t.Fatal("аватар: агент — квадратом, владелец — кругом")
 	}
 }
@@ -67,26 +70,26 @@ func TestIssueFormats(t *testing.T) {
 func TestIssuePageFieldsPanel(t *testing.T) {
 	srv, s, _ := flowServer(t)
 	ctx := context.Background()
-	id := mk(t, s, "строгая <script>x</script>", inStrict, func(n *NewTask) {
+	id := store.Mk(t, s, "строгая <script>x</script>", store.InStrict, func(n *store.NewTask) {
 		n.Description = "**жирный** и <img src=x onerror=alert(1)>"
 	})
-	setStatus(t, s, id, "doing")
+	store.SetStatus(t, s, id, "doing")
 	// Спринты: закрытый, идущий, запланированный без даты и с датой.
-	closed, err := s.CreateSprint(ctx, SprintInput{Name: ptr("Старый"), Author: "test"})
-	must(t, err)
-	_, err = s.StartSprint(ctx, closed.ID, SprintInput{Author: "test"})
-	must(t, err)
-	_, err = s.CompleteSprint(ctx, closed.ID, CompleteInput{MoveTo: "backlog", Author: "test"})
-	must(t, err)
-	active, err := s.CreateSprint(ctx, SprintInput{Name: ptr("Идущий"), Author: "test"})
-	must(t, err)
-	_, err = s.StartSprint(ctx, active.ID, SprintInput{Author: "test"})
-	must(t, err)
-	must(t, errOnly(s.CreateSprint(ctx, SprintInput{Name: ptr("Без даты"), Author: "test"})))
-	must(t, errOnly(s.CreateSprint(ctx, SprintInput{Name: ptr("Поздний"), StartDate: ptr("2030-02-01"), Author: "test"})))
-	must(t, errOnly(s.CreateSprint(ctx, SprintInput{Name: ptr("Ранний"), StartDate: ptr("2030-01-01"), Author: "test"})))
+	closed, err := s.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Старый"), Author: "test"})
+	store.Must(t, err)
+	_, err = s.StartSprint(ctx, closed.ID, store.SprintInput{Author: "test"})
+	store.Must(t, err)
+	_, err = s.CompleteSprint(ctx, closed.ID, store.CompleteInput{MoveTo: "backlog", Author: "test"})
+	store.Must(t, err)
+	active, err := s.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Идущий"), Author: "test"})
+	store.Must(t, err)
+	_, err = s.StartSprint(ctx, active.ID, store.SprintInput{Author: "test"})
+	store.Must(t, err)
+	store.Must(t, store.ErrOnly(s.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Без даты"), Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Поздний"), StartDate: store.Ptr("2030-02-01"), Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Ранний"), StartDate: store.Ptr("2030-01-01"), Author: "test"})))
 
-	page := string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
+	page := string(call(t, srv, "GET", "/browse/"+store.Itoa(id), nil, 200))
 	for _, want := range []string{
 		`data-inline="title"`, `data-inline="description"`, `<template data-raw="description">**жирный** и &lt;img src=x onerror=alert(1)&gt;</template>`,
 		`data-field="status" data-kind="list"`, `data-field="sprint" data-kind="list" data-search`, `data-field="tags" data-kind="multi"`,
@@ -115,9 +118,9 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 	}
 
 	// Архивный проект: значения видны, правки на месте нет.
-	must(t, errOnly(s.CompleteSprint(ctx, active.ID, CompleteInput{MoveTo: "backlog", Author: "test"})))
-	must(t, errOnly(s.ArchiveProject(ctx, "strict", true, "test")))
-	page = string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
+	store.Must(t, store.ErrOnly(s.CompleteSprint(ctx, active.ID, store.CompleteInput{MoveTo: "backlog", Author: "test"})))
+	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "strict", true, "test")))
+	page = string(call(t, srv, "GET", "/browse/"+store.Itoa(id), nil, 200))
 	if strings.Contains(page, "data-inline=") || strings.Contains(page, `aria-haspopup`) || strings.Contains(page, "<template data-raw") ||
 		!strings.Contains(page, "data-readonly") || !strings.Contains(page, `data-field="status"`) {
 		t.Fatal("архивная задача: правка на месте не должна предлагаться")
@@ -129,8 +132,8 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 func TestIssueParentCandidates(t *testing.T) {
 	srv := newTestServer(t)
 	mkT := func(body map[string]any) int64 {
-		var task Task
-		must(t, json.Unmarshal(call(t, srv, "POST", "/api/tasks", body, 201), &task))
+		var task store.Task
+		store.Must(t, json.Unmarshal(call(t, srv, "POST", "/api/tasks", body, 201), &task))
 		return task.ID
 	}
 	epic := mkT(map[string]any{"title": "Эпик", "project": "infra", "type": "epic"})
@@ -138,7 +141,7 @@ func TestIssueParentCandidates(t *testing.T) {
 	task := mkT(map[string]any{"title": "Задача", "project": "infra"})
 	sub := mkT(map[string]any{"title": "Подзадача", "project": "infra", "type": "subtask"})
 	cand := func(id int64) string {
-		p := string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
+		p := string(call(t, srv, "GET", "/browse/"+store.Itoa(id), nil, 200))
 		p = p[strings.Index(p, `data-field="parent"`):]
 		return p[:strings.Index(p, `data-field="estimate"`)]
 	}
@@ -158,44 +161,44 @@ func TestIssueParentCandidates(t *testing.T) {
 // вкладке Time записью журнала работ, а не в истории.
 func TestIssueActivity(t *testing.T) {
 	// Разбор событий журнала.
-	got := parseEvent("Спринт: — → Sprint 4, Статус: Backlog → To Do")
+	got := store.ParseEvent("Спринт: — → Sprint 4, Статус: Backlog → To Do")
 	if len(got) != 2 || got[0].Field != "Sprint" || got[0].From != "—" || got[0].To != "Sprint 4" ||
 		got[1].Field != "State" || got[1].From != "Backlog" || got[1].To != "To Do" {
 		t.Fatalf("составное событие: %+v", got)
 	}
-	if got := parseEvent("Статус: To Do → Blocked (ждём ревью)"); got[0].To != "Blocked" || got[0].Note != "ждём ревью" {
+	if got := store.ParseEvent("Статус: To Do → Blocked (ждём ревью)"); got[0].To != "Blocked" || got[0].Note != "ждём ревью" {
 		t.Fatalf("причина: %+v", got)
 	}
-	if got := parseEvent("Заголовок: a, Статус: b → c"); len(got) != 1 || got[0].Field != "Summary" || got[0].From != "a, Статус: b" {
+	if got := store.ParseEvent("Заголовок: a, Статус: b → c"); len(got) != 1 || got[0].Field != "Summary" || got[0].From != "a, Статус: b" {
 		t.Fatalf("заголовок с «, Статус: » внутри режется: %+v", got)
 	}
-	if got := parseEvent("Описание — изменено. Прежний текст:\nстарое\nвторая"); got[0].Field != "Description" || got[0].Old != "старое\nвторая" {
+	if got := store.ParseEvent("Описание — изменено. Прежний текст:\nстарое\nвторая"); got[0].Field != "Description" || got[0].Old != "старое\nвторая" {
 		t.Fatalf("описание: %+v", got)
 	}
-	if got := parseEvent("Ссылки — добавлено"); got[0].Field != "References" || !got[0].Added {
+	if got := store.ParseEvent("Ссылки — добавлено"); got[0].Field != "References" || !got[0].Added {
 		t.Fatalf("ссылки: %+v", got)
 	}
-	if got := parseEvent("Связь: блокирует #3"); got[0].Text == "" {
+	if got := store.ParseEvent("Связь: блокирует #3"); got[0].Text == "" {
 		t.Fatalf("незнакомое событие — как есть: %+v", got)
 	}
 
 	srv, s, _ := flowServer(t)
 	ctx := context.Background()
-	id := mk(t, s, "лента", inStrict)
+	id := store.Mk(t, s, "лента", store.InStrict)
 	// Одна правка, два поля — одна запись «2 changes».
-	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"title": "Лента", "priority": "P0", "author": "claude-a"}, 200)
-	must(t, errOnly(s.Comment(ctx, id, "owner", "Первый **комментарий**")))
-	must(t, errOnly(s.LogWork(ctx, id, LogWorkInput{Time: "1h 30m", Comment: "разбор", Author: "claude-a"})))
-	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"description": "новое", "author": "owner"}, 200)
+	call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"title": "Лента", "priority": "P0", "author": "claude-a"}, 200)
+	store.Must(t, store.ErrOnly(s.Comment(ctx, id, "owner", "Первый **комментарий**")))
+	store.Must(t, store.ErrOnly(s.LogWork(ctx, id, store.LogWorkInput{Time: "1h 30m", Comment: "разбор", Author: "claude-a"})))
+	call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"description": "новое", "author": "owner"}, 200)
 
 	d, err := s.Detail(ctx, id)
-	must(t, err)
-	a := buildActivity(d.Log, d.Worklog)
+	store.Must(t, err)
+	a := store.BuildActivity(d.Log, d.Worklog)
 	if a.Comments != 1 || a.Times != 1 {
 		t.Fatalf("счётчики: %d комментариев, %d времени", a.Comments, a.Times)
 	}
 	var kinds []string
-	var two *actItem
+	var two *store.ActItem
 	for i, it := range a.Items {
 		kinds = append(kinds, it.Kind)
 		for _, c := range it.Changes {
@@ -214,7 +217,7 @@ func TestIssueActivity(t *testing.T) {
 		t.Fatalf("правка двух полей одной записью: %+v", two)
 	}
 
-	page := string(call(t, srv, "GET", "/browse/"+itoa(id), nil, 200))
+	page := string(call(t, srv, "GET", "/browse/"+store.Itoa(id), nil, 200))
 	for _, want := range []string{
 		`data-activity data-show="all" data-order="oldest"`, `Comments <span>1</span>`, `Time <span>1</span>`,
 		`<span>2 changes</span>`, `<span class="f">Summary:</span>`, `<span class="f">Description</span> added`,

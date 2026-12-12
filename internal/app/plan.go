@@ -1,18 +1,19 @@
 package app
 
-// Экран планирования спринта. Страница только показывает решённое сервером: правила
-// «спринт ⇔ статус» живут в sprintMoveStatus.
-
 import (
 	"math"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // planRow — строка спринта: задача и можно ли её вынуть в бэклог.
 type planRow struct {
-	T       *Task
+	T       *store.Task
 	NoLeave bool   // сервер не пустит в бэклог: сделанная или начатая
 	Why     string // почему; подсказка кнопки
 }
@@ -60,10 +61,10 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	data := struct {
 		common
-		Tabs           []*Sprint
-		Sel            *Sprint
+		Tabs           []*store.Sprint
+		Sel            *store.Sprint
 		Rows           []planRow
-		Backlog        []*Task
+		Backlog        []*store.Task
 		BacklogTotal   int
 		BacklogSP      int
 		BacklogNoEst   int
@@ -71,7 +72,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		Project        string
 		Cap            planCap
 		NextSprintName string
-	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all")), NextSprintName: nextSprintName(a.store.db)}
+	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all")), NextSprintName: store.NextSprintName(a.store.DB)}
 	// Без параметра — идущий, если его нет — ближайший запланированный (первый в порядке).
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
 	for _, sp := range open {
@@ -88,7 +89,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		}
-		wfs := map[int64]*Workflow{}
+		wfs := map[int64]*workflow.Workflow{}
 		lang := langOf(r)
 		for _, t := range tasks {
 			row := planRow{T: t}
@@ -102,19 +103,19 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			}
 			// Причина — словами процесса самой задачи: в спринте их несколько.
 			why := func(key string, args ...any) string {
-				return trWith(lang, key, namesOfWorkflow(wf, lang), args...)
+				return i18n.TrWith(lang, key, workflow.NamesOfWorkflow(wf, lang), args...)
 			}
-			if isClosed(t.Category) {
+			if workflow.IsClosed(t.Category) {
 				row.NoLeave, row.Why = true, why("plan.why.done")
 				if t.Category == "cancelled" {
 					row.Why = why("plan.why.cancelled")
 				}
-			} else if _, lerr := sprintMoveStatus(wf, t, nil); lerr != nil {
+			} else if _, lerr := store.SprintMoveStatus(wf, t, nil); lerr != nil {
 				row.NoLeave, row.Why = true, why("plan.why.via_todo", t.StatusLabel)
 			}
 			data.Rows = append(data.Rows, row)
 		}
-		vel, err := a.store.Velocity(ctx, 3)
+		vel, err := VelocityOf(ctx, a.store, 3)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -133,7 +134,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		data.Cap = cp
 	}
 	// Бэклог — открытые задачи вне спринтов в порядке ранга; проект — фильтр.
-	bf := Filter{Sprint: "none", Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Project: data.Project}
+	bf := store.Filter{Sprint: "none", Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Project: data.Project}
 	all, err := a.store.List(ctx, bf)
 	if err != nil {
 		uiErr(w, r, err)
@@ -156,7 +157,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 
 // shortDate — «Dec 1» для шапки спринта (интерфейс английский).
 func shortDate(d string) string {
-	t, err := time.Parse(dateLayout, d)
+	t, err := time.Parse(store.DateLayout, d)
 	if err != nil {
 		return d
 	}

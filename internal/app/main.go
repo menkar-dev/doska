@@ -21,15 +21,17 @@ import (
 	"syscall"
 	"time"
 
-	_ "time/tzdata" // в distroless нет зоны, а время в журнале владелец читает местное
+	_ "time/tzdata"
+
+	"github.com/menkar-dev/doska/internal/store" // в distroless нет зоны, а время в журнале владелец читает местное
 )
 
 const version = "0.1.0"
 
 type app struct {
-	store   *Store
+	store   *store.Store
 	pages   map[string]*pages
-	backups *Backups // nil — резервных копий нет (тесты без файла базы)
+	backups *store.Backups // nil — резервных копий нет (тесты без файла базы)
 	limiter *Limiter
 }
 
@@ -40,7 +42,7 @@ func env(key, def string) string {
 	return def
 }
 
-func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
+func newHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, error) {
 	p, err := loadPages(st)
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
@@ -82,7 +84,7 @@ func newHandler(st *Store, bk *Backups, cfg Config) (http.Handler, error) {
 	// контейнера копию не починит). Подробности — в /api/summary, за токеном.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		if err := st.db.PingContext(r.Context()); err != nil {
+		if err := st.DB.PingContext(r.Context()); err != nil {
 			log.Printf("healthz: база: %v", err)
 			http.Error(w, "unavailable", http.StatusServiceUnavailable)
 			return
@@ -169,10 +171,10 @@ func Main() {
 		if url == "" {
 			log.Fatal("-migrate: задайте MIGRATE_DATABASE_URL (владелец схемы) или DATABASE_URL")
 		}
-		if err := migratePG(context.Background(), url); err != nil {
+		if err := store.MigratePG(context.Background(), url); err != nil {
 			log.Fatalf("миграция: %v", err)
 		}
-		log.Printf("схема Postgres на версии %d", len(pgMigrations))
+		log.Printf("схема Postgres на версии %d", len(store.PgMigrations))
 		return
 	}
 	dbPath := env("DB_PATH", "/data/taskboard.db")
@@ -187,13 +189,13 @@ func Main() {
 	}
 	// Бэкенд — по DATABASE_URL, как у menkar-web: задан — Postgres, пуст — файл SQLite.
 	dbURL := os.Getenv("DATABASE_URL")
-	var st *Store
+	var st *store.Store
 	dbDesc := dbPath
 	if dbURL != "" {
-		st, err = OpenPG(dbURL, time.Duration(days)*24*time.Hour)
+		st, err = store.OpenPG(dbURL, time.Duration(days)*24*time.Hour)
 		dbDesc = "postgres"
 	} else {
-		st, err = OpenStore(dbPath, time.Duration(days)*24*time.Hour, backupDir)
+		st, err = store.OpenStore(dbPath, time.Duration(days)*24*time.Hour, backupDir)
 	}
 	if err != nil {
 		log.Fatalf("база %s: %v", dbDesc, err)
@@ -218,7 +220,7 @@ func Main() {
 	} else if set {
 		log.Print("пароль пользователя owner задан из DOSKA_ADMIN_PASSWORD")
 	}
-	if o, err := st.UserByName(context.Background(), ownerUser); err == nil && !o.HasPassword && cfg.Token != "" {
+	if o, err := st.UserByName(context.Background(), store.OwnerUser); err == nil && !o.HasPassword && cfg.Token != "" {
 		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля — в браузер пускает токен сервиса при пустом логине; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
 	}
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
@@ -230,17 +232,17 @@ func Main() {
 	if err != nil || totalMB < 0 {
 		log.Fatalf("ATTACH_TOTAL_MB=%q: ожидается число мегабайт (0 — без предела)", os.Getenv("ATTACH_TOTAL_MB"))
 	}
-	if err := CheckAttachDir(attachDir, filepath.Dir(dbPath), backupDir); err != nil {
+	if err := store.CheckAttachDir(attachDir, filepath.Dir(dbPath), backupDir); err != nil {
 		log.Fatal(err)
 	}
-	if st.Files, err = NewFiles(attachDir, int64(attachMB)<<20, time.Duration(keep+1)*24*time.Hour); err != nil {
+	if st.Files, err = store.NewFiles(attachDir, int64(attachMB)<<20, time.Duration(keep+1)*24*time.Hour); err != nil {
 		log.Fatalf("каталог вложений %s: %v", attachDir, err)
 	}
 	st.Files.Total = int64(totalMB) << 20
 	// Снимки (VACUUM INTO) — только у SQLite; копии Postgres снимает pg_dump снаружи.
-	var bk *Backups
+	var bk *store.Backups
 	if dbURL == "" {
-		bk = NewBackups(st, backupDir, keep)
+		bk = store.NewBackups(st, backupDir, keep)
 		st.Files.Oldest = bk.Oldest
 	}
 	if n, err := st.GCFiles(time.Hour); err != nil {

@@ -3,6 +3,9 @@ package app
 import (
 	"net/http"
 	"strconv"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // REST поиска и сохранённых фильтров.
@@ -22,7 +25,7 @@ func (a *app) routesSearch(mux *http.ServeMux) {
 func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
-	res, err := a.store.Search(r.Context(), SearchInput{JQL: q.Get("jql"), Filter: q.Get("filter"),
+	res, err := a.store.Search(r.Context(), store.SearchInput{JQL: q.Get("jql"), Filter: q.Get("filter"),
 		ArchivedProjects: truthy(q.Get("archived_projects")), Limit: limit})
 	if err != nil {
 		writeErr(w, r, err)
@@ -65,7 +68,7 @@ func (a *app) apiFilterGet(w http.ResponseWriter, r *http.Request) {
 
 // POST /api/filters {"name","jql","author"}
 func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
-	var in FilterInput
+	var in store.FilterInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -76,12 +79,12 @@ func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
 
 // PATCH /api/filters/{id} {"name","jql","author"} — по токену только свой фильтр.
 func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, Key("err.w.filter"))
+	id, err := numID(r, i18n.Key("err.w.filter"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	var in FilterInput
+	var in store.FilterInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -92,7 +95,7 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/filters/{id}?author= — по токену только свой фильтр.
 func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
-	id, err := numID(r, Key("err.w.filter"))
+	id, err := numID(r, i18n.Key("err.w.filter"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -109,12 +112,12 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("pos"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			writeErr(w, r, invalid("err.api.pos", v))
+			writeErr(w, r, i18n.Invalid("err.api.pos", v))
 			return
 		}
 		pos = n
 	}
-	res, err := a.store.JQLSuggest(r.Context(), q.Get("q"), pos)
+	res, err := JQLSuggest(r.Context(), a.store, q.Get("q"), pos)
 	res.localize(apiLang(r))
 	reply(w, r, http.StatusOK, res, err)
 }
@@ -137,8 +140,8 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	if len(req.IDs) > bulkMax {
-		writeErr(w, r, invalid("err.bulk.too_many", len(req.IDs), bulkMax))
+	if len(req.IDs) > store.BulkMax {
+		writeErr(w, r, i18n.Invalid("err.bulk.too_many", len(req.IDs), store.BulkMax))
 		return
 	}
 	in := CommandInput{Command: req.Command, Comment: req.Comment, Author: req.Author, DryRun: req.DryRun, CreateLabels: req.CreateLabels, AckWarnings: req.AckWarnings}
@@ -150,7 +153,7 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 		}
 		in.IDs = append(in.IDs, id)
 	}
-	out, err := a.store.ApplyCommand(r.Context(), in)
+	out, err := ApplyCommand(r.Context(), a.store, in)
 	reply(w, r, http.StatusOK, out, err)
 }
 
@@ -162,12 +165,12 @@ func (a *app) apiCommandSuggest(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("pos"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			writeErr(w, r, invalid("err.api.pos", v))
+			writeErr(w, r, i18n.Invalid("err.api.pos", v))
 			return
 		}
 		pos = n
 	}
-	res, err := a.store.CommandSuggest(r.Context(), q.Get("q"), pos)
+	res, err := CommandSuggest(r.Context(), a.store, q.Get("q"), pos)
 	res.localize(apiLang(r))
 	reply(w, r, http.StatusOK, res, err)
 }

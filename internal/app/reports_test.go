@@ -9,45 +9,48 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 func TestVelocityAndReleaseReport(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	day := time.Date(2026, 11, 2, 10, 0, 0, 0, time.Local)
-	s.now = func() time.Time { return day }
-	must(t, errOnly(s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("1.0"), Author: "test"})))
+	s.Now = func() time.Time { return day }
+	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("1.0"), Author: "test"})))
 	// Спринт A: обещано 8, сделано 3; спринт B: обещано 5, сделано 5.
-	a := mkSprint(t, s, "infra", "<b>A</b>", 0)
-	x := mk(t, s, "x", func(n *NewTask) {
+	a := store.MkSprint(t, s, "infra", "<b>A</b>", 0)
+	x := store.Mk(t, s, "x", func(n *store.NewTask) {
 		n.Project = "infra"
-		n.Points = ptrInt(3)
-		n.Sprint = itoa(a.ID)
+		n.Points = store.PtrInt(3)
+		n.Sprint = store.Itoa(a.ID)
 		n.FixVersion = "1.0"
 	})
-	mk(t, s, "y", func(n *NewTask) {
+	store.Mk(t, s, "y", func(n *store.NewTask) {
 		n.Project = "infra"
-		n.Points = ptrInt(5)
-		n.Sprint = itoa(a.ID)
+		n.Points = store.PtrInt(5)
+		n.Sprint = store.Itoa(a.ID)
 		n.FixVersion = "1.0"
 	})
-	must(t, errOnly(s.StartSprint(ctx, a.ID, SprintInput{Author: "test"})))
-	setStatus(t, s, x, "done")
+	store.Must(t, store.ErrOnly(s.StartSprint(ctx, a.ID, store.SprintInput{Author: "test"})))
+	store.SetStatus(t, s, x, "done")
 	day = day.AddDate(0, 0, 14)
-	must(t, errOnly(s.CompleteSprint(ctx, a.ID, CompleteInput{MoveTo: "backlog", Author: "test"})))
-	b := mkSprint(t, s, "infra", "B", 0)
-	z := mk(t, s, "z", func(n *NewTask) { n.Project = "infra"; n.Points = ptrInt(5); n.Sprint = itoa(b.ID) })
-	must(t, errOnly(s.StartSprint(ctx, b.ID, SprintInput{Author: "test"})))
-	setStatus(t, s, z, "done")
+	store.Must(t, store.ErrOnly(s.CompleteSprint(ctx, a.ID, store.CompleteInput{MoveTo: "backlog", Author: "test"})))
+	b := store.MkSprint(t, s, "infra", "B", 0)
+	z := store.Mk(t, s, "z", func(n *store.NewTask) { n.Project = "infra"; n.Points = store.PtrInt(5); n.Sprint = store.Itoa(b.ID) })
+	store.Must(t, store.ErrOnly(s.StartSprint(ctx, b.ID, store.SprintInput{Author: "test"})))
+	store.SetStatus(t, s, z, "done")
 	day = day.AddDate(0, 0, 14)
-	must(t, errOnly(s.CompleteSprint(ctx, b.ID, CompleteInput{Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CompleteSprint(ctx, b.ID, store.CompleteInput{Author: "test"})))
 
-	v, err := s.Velocity(ctx, 0)
+	v, err := VelocityOf(ctx, s, 0)
 	if err != nil || len(v.Sprints) != 2 || v.Sprints[0].Name != "<b>A</b>" || v.Sprints[0].Committed != 8 || v.Sprints[0].Done != 3 ||
 		v.Sprints[1].Done != 5 || v.Average != 4 {
 		t.Fatalf("velocity: %v %+v", err, v)
 	}
-	if v, _ := s.Velocity(ctx, 1); len(v.Sprints) != 1 || v.Sprints[0].Name != "B" {
+	if v, _ := VelocityOf(ctx, s, 1); len(v.Sprints) != 1 || v.Sprints[0].Name != "B" {
 		t.Fatalf("velocity n=1: %+v", v)
 	}
 	svg := string(velocitySVG(v))
@@ -55,7 +58,7 @@ func TestVelocityAndReleaseReport(t *testing.T) {
 		t.Fatalf("velocity SVG не экранирует имя: %s", svg)
 	}
 
-	rs, err := s.ReleaseReport(ctx, "infra")
+	rs, err := ReleaseReport(ctx, s, "infra")
 	if err != nil || len(rs) != 1 || len(rs[0].Cats) != 2 || rs[0].Cats[0].Category != "done" || rs[0].Cats[0].Points != 3 ||
 		rs[0].Cats[0].Pct != 37 || rs[0].Cats[1].Category != "backlog" {
 		t.Fatalf("релизы: %v %+v", err, rs)
@@ -63,20 +66,20 @@ func TestVelocityAndReleaseReport(t *testing.T) {
 }
 
 func TestCumulativeFlow(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	day := time.Date(2026, 11, 2, 10, 0, 0, 0, time.Local)
-	s.now = func() time.Time { return day }
-	a := mk(t, s, "a", func(n *NewTask) { n.Project = "infra"; n.Points = ptrInt(2) })
-	b := mk(t, s, "b", func(n *NewTask) { n.Project = "infra"; n.Points = ptrInt(3) })
+	s.Now = func() time.Time { return day }
+	a := store.Mk(t, s, "a", func(n *store.NewTask) { n.Project = "infra"; n.Points = store.PtrInt(2) })
+	b := store.Mk(t, s, "b", func(n *store.NewTask) { n.Project = "infra"; n.Points = store.PtrInt(3) })
 	day = day.AddDate(0, 0, 1)
-	setStatus(t, s, a, "in_progress")
+	store.SetStatus(t, s, a, "in_progress")
 	day = day.AddDate(0, 0, 1)
-	setStatus(t, s, a, "done")
-	setStatus(t, s, b, "cancelled")
+	store.SetStatus(t, s, a, "done")
+	store.SetStatus(t, s, b, "cancelled")
 	day = day.AddDate(0, 0, 2) // день без записей наследует предыдущий
 
-	f, err := s.Flow(ctx, "infra", 6, "")
+	f, err := FlowOf(ctx, s, "infra", 6, "")
 	if err != nil || len(f.Days) != 5 { // шестой день назад — данных ещё нет
 		t.Fatalf("flow: %v %+v", err, f)
 	}
@@ -90,12 +93,12 @@ func TestCumulativeFlow(t *testing.T) {
 			}
 		}
 	}
-	if f, _ := s.Flow(ctx, "infra", 2, "points"); f.Days[1].Values["done"] != 2 || f.Days[1].Values["cancelled"] != 3 {
+	if f, _ := FlowOf(ctx, s, "infra", 2, "points"); f.Days[1].Values["done"] != 2 || f.Days[1].Values["cancelled"] != 3 {
 		t.Fatalf("flow в SP: %+v", f)
 	}
 	// Окно позже всех срезов — заполняется последним срезом до окна.
 	day = day.AddDate(0, 0, 10)
-	if f, _ := s.Flow(ctx, "infra", 3, ""); len(f.Days) != 3 || f.Days[0].Values["done"] != 1 {
+	if f, _ := FlowOf(ctx, s, "infra", 3, ""); len(f.Days) != 3 || f.Days[0].Values["done"] != 1 {
 		t.Fatalf("наследование до окна: %+v", f)
 	}
 	if !strings.Contains(string(flowSVG(f)), `class="c-done"`) {
@@ -105,28 +108,28 @@ func TestCumulativeFlow(t *testing.T) {
 		days int
 		unit string
 	}{{400, ""}, {5, "hours"}} {
-		if _, err := s.Flow(ctx, "infra", bad.days, bad.unit); !errors.Is(err, ErrInvalid) {
+		if _, err := FlowOf(ctx, s, "infra", bad.days, bad.unit); !errors.Is(err, i18n.ErrInvalid) {
 			t.Fatalf("%+v: %v", bad, err)
 		}
 	}
-	if _, err := s.Flow(ctx, "nope", 5, ""); !errors.Is(err, ErrNotFound) {
+	if _, err := FlowOf(ctx, s, "nope", 5, ""); !errors.Is(err, i18n.ErrNotFound) {
 		t.Fatalf("нет проекта: %v", err)
 	}
 }
 
 func TestMigration13BackfillsFlow(t *testing.T) {
-	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
+	store.SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v12.db")
-	db := migrateTo(t, path, 12)
+	db := store.MigrateTo(t, path, 12)
 	now := time.Now().UTC()
-	stamp := func(d int) string { return now.AddDate(0, 0, -d).Format(timeLayout) }
-	mustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 5)`)
-	mustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, points, done_at) VALUES
+	stamp := func(d int) string { return now.AddDate(0, 0, -d).Format(store.TimeLayout) }
+	store.MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 5)`)
+	store.MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, points, done_at) VALUES
 		(1, 'давняя готовая', 'done', 'p', 'ia', ?, 'x', 1, 2, ?),
 		(2, 'открытая', 'todo', 'p', 'ib', ?, 'x', 2, 3, NULL)`, stamp(5), stamp(3), stamp(4))
 	db.Close()
-	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
+	s, err := store.OpenFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatalf("миграция v12 → v13: %v", err)
 	}
@@ -135,7 +138,7 @@ func TestMigration13BackfillsFlow(t *testing.T) {
 	if len(snaps) != 1 {
 		t.Fatalf("снимок: %v", snaps)
 	}
-	f, err := s.Flow(context.Background(), "p", 6, "")
+	f, err := FlowOf(context.Background(), s, "p", 6, "")
 	if err != nil || len(f.Days) != 6 {
 		t.Fatalf("flow: %v %+v", err, f)
 	}
@@ -155,17 +158,17 @@ func TestMigration13BackfillsFlow(t *testing.T) {
 }
 
 func TestReportsOverRESTMCPAndUI(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
-	sp := mkSprint(t, s, "infra", "<script>x</script>", 0)
-	must(t, errOnly(s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("<i>v</i>"), Author: "test"})))
-	mk(t, s, "a", func(n *NewTask) {
+	sp := store.MkSprint(t, s, "infra", "<script>x</script>", 0)
+	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("<i>v</i>"), Author: "test"})))
+	store.Mk(t, s, "a", func(n *store.NewTask) {
 		n.Project = "infra"
-		n.Points = ptrInt(2)
-		n.Sprint = itoa(sp.ID)
+		n.Points = store.PtrInt(2)
+		n.Sprint = store.Itoa(sp.ID)
 		n.FixVersion = "<i>v</i>"
 	})
-	must(t, errOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})))
+	store.Must(t, store.ErrOnly(s.StartSprint(ctx, sp.ID, store.SprintInput{Author: "test"})))
 	h, err := newHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
@@ -173,12 +176,12 @@ func TestReportsOverRESTMCPAndUI(t *testing.T) {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 
-	var bd struct{ Burndown []BurnDay }
+	var bd struct{ Burndown []store.BurnDay }
 	json.Unmarshal(call(t, srv, "GET", "/api/reports/burndown?project=infra", nil, 200), &bd)
 	if len(bd.Burndown) == 0 {
 		t.Fatal("REST burndown пуст")
 	}
-	call(t, srv, "GET", "/api/reports/burndown?sprint="+itoa(sp.ID), nil, 200)
+	call(t, srv, "GET", "/api/reports/burndown?sprint="+store.Itoa(sp.ID), nil, 200)
 	call(t, srv, "GET", "/api/reports/burndown?sprint=abc", nil, 404)
 	call(t, srv, "GET", "/api/reports/velocity?project=infra&n=3", nil, 200)
 	call(t, srv, "GET", "/api/reports/velocity?project=infra&n=-1", nil, 400)

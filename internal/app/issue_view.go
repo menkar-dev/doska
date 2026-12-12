@@ -1,8 +1,5 @@
 package app
 
-// Страница задачи: основная колонка и панель полей. Правка идёт обычным PATCH со всеми его
-// проверками: сервер здесь только готовит списки для выбора.
-
 import (
 	"context"
 	"fmt"
@@ -11,27 +8,31 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // issuePage — данные шаблона task.html.
 type issuePage struct {
 	common
-	T            *TaskDetail
-	Workflow     string     // имя процесса: подпись над разрешёнными переходами
-	Assignees    []string   // кому можно назначить: владелец и известные имена
-	TaskVersions []*Version // невыпущенные версии проекта и текущая задачи
-	TaskSprints  []*Sprint  // открытые спринты проекта: идущий, затем запланированные по дате начала
-	Parents      []*Task    // кандидаты в родители: эпики проекта или задачи для подзадачи
-	Reporter     string     // кто завёл: автор первой записи журнала
+	T            *store.TaskDetail
+	Workflow     string           // имя процесса: подпись над разрешёнными переходами
+	Assignees    []string         // кому можно назначить: владелец и известные имена
+	TaskVersions []*store.Version // невыпущенные версии проекта и текущая задачи
+	TaskSprints  []*store.Sprint  // открытые спринты проекта: идущий, затем запланированные по дате начала
+	Parents      []*store.Task    // кандидаты в родители: эпики проекта или задачи для подзадачи
+	Reporter     string           // кто завёл: автор первой записи журнала
 	ReporterAt   string
-	LastAuthor   string // автор последней записи журнала
-	AttachMax    int64 // 0 — вложения выключены
-	Activity     activity // лента: комментарии, история, время
+	LastAuthor   string             // автор последней записи журнала
+	AttachMax    int64              // 0 — вложения выключены
+	Activity     store.ActivityView // лента: комментарии, история, время
 }
 
 // issueData собирает страницу задачи.
-func (a *app) issueData(ctx context.Context, c common, d *TaskDetail) *issuePage {
-	p := &issuePage{common: c, T: d, AttachMax: a.attachMax(), Activity: buildActivity(d.Log, d.Worklog)}
+func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *issuePage {
+	p := &issuePage{common: c, T: d, AttachMax: a.attachMax(), Activity: store.BuildActivity(d.Log, d.Worklog)}
 	if wf, err := a.store.Workflow(ctx, d.WorkflowID); err == nil {
 		p.Workflow = wf.Name
 	}
@@ -40,9 +41,9 @@ func (a *app) issueData(ctx context.Context, c common, d *TaskDetail) *issuePage
 		p.Reporter, p.ReporterAt, p.LastAuthor = first.Author, first.At, last.Author
 	}
 	names, _ := a.store.Assignees(ctx)
-	p.Assignees = append(p.Assignees, owner)
+	p.Assignees = append(p.Assignees, store.Owner)
 	for _, n := range names {
-		if n != owner {
+		if n != store.Owner {
 			p.Assignees = append(p.Assignees, n)
 		}
 	}
@@ -65,7 +66,7 @@ func (a *app) issueData(ctx context.Context, c common, d *TaskDetail) *issuePage
 
 // parentCandidates — кого предложить в родители. У эпика родителя нет; подзадаче —
 // открытые задачи, истории и баги проекта; остальным — открытые эпики проекта.
-func (a *app) parentCandidates(ctx context.Context, d *TaskDetail) []*Task {
+func (a *app) parentCandidates(ctx context.Context, d *store.TaskDetail) []*store.Task {
 	if d.Type == "epic" {
 		return nil
 	}
@@ -73,7 +74,7 @@ func (a *app) parentCandidates(ctx context.Context, d *TaskDetail) []*Task {
 	if d.Type == "subtask" {
 		types = []string{"task", "story", "bug"}
 	}
-	list, err := a.store.List(ctx, Filter{Project: d.Project, Type: types,
+	list, err := a.store.List(ctx, store.Filter{Project: d.Project, Type: types,
 		Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Limit: 200, ArchivedProject: true})
 	if err != nil {
 		return nil
@@ -87,19 +88,19 @@ func (a *app) parentCandidates(ctx context.Context, d *TaskDetail) []*Task {
 	return out
 }
 
-func typeEn(t string) string { return typeLabel(t) }
+func typeEn(t string) string { return store.TypeLabel(t) }
 
-func catEn(c string) string { return categoryLabel(c) }
+func catEn(c string) string { return workflow.CategoryLabel(c) }
 
 // priorityName — подпись приоритета 0–3 на языке lang (ключи prio.<n> каталога); вне шкалы — пусто.
 func priorityName(lang string, p int) string {
 	if p < 0 || p > 3 {
 		return ""
 	}
-	return tr(lang, fmt.Sprintf("prio.%d", p))
+	return i18n.Tr(lang, fmt.Sprintf("prio.%d", p))
 }
 
-func priorityEn(p int) string { return priorityName(defaultLng, p) }
+func priorityEn(p int) string { return priorityName(i18n.DefaultLng, p) }
 
 // fileKind — «png» из имени файла или типа содержимого.
 func fileKind(name, mime string) string {
@@ -138,7 +139,7 @@ func initials(name string) string {
 var avaColors = []string{"#8146d8", "#b54708", "#0c8599", "#2b8a3e", "#c2255c", "#5f3dc4", "#e8590c", "#1971c2"}
 
 func avaColor(name string) string {
-	if name == owner {
+	if name == store.Owner {
 		return "#3b5bdb"
 	}
 	h := fnv.New32a()
@@ -157,9 +158,9 @@ func avatar(lang, name string, large bool) template.HTML {
 		cls += " lg"
 	}
 	title := name
-	if name != owner {
+	if name != store.Owner {
 		cls += " agent"
-		title += tr(lang, "pl.agent")
+		title += i18n.Tr(lang, "pl.agent")
 	}
 	return template.HTML(`<span class="` + cls + `" style="--a:` + avaColor(name) + `" title="` +
 		template.HTMLEscapeString(title) + `" aria-hidden="true">` + template.HTMLEscapeString(initials(name)) + `</span>`)
@@ -171,7 +172,7 @@ func init() {
 		"catEn":      catEn,
 		"priorityEn": priorityEn,
 		"fileKind":   fileKind,
-		"emptyVal":   emptyVal,
+		"emptyVal":   store.EmptyVal,
 	}) {
 		funcs[k] = v
 	}

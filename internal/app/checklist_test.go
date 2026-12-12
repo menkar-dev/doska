@@ -8,16 +8,18 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
-func checklistBoard(t *testing.T) (*Store, *httptest.Server) {
+func checklistBoard(t *testing.T) (*store.Store, *httptest.Server) {
 	t.Helper()
-	st, err := openMem(t, 7*24*time.Hour)
+	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range []string{"alpha", "beta"} {
-		if _, err := st.CreateProject(context.Background(), ProjectInput{Key: k, Author: "test"}); err != nil {
+		if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: k, Author: "test"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -35,7 +37,7 @@ var dodAdd = map[string]any{"add": []map[string]any{{"text": "Tests green", "req
 
 func newTaskIn(t *testing.T, srv *httptest.Server, project string) int64 {
 	t.Helper()
-	var task Task
+	var task store.Task
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": project}, 201), &task)
 	return task.ID
 }
@@ -43,29 +45,29 @@ func newTaskIn(t *testing.T, srv *httptest.Server, project string) int64 {
 func rawTask(t *testing.T, srv *httptest.Server, id int64) map[string]json.RawMessage {
 	t.Helper()
 	var m map[string]json.RawMessage
-	b := call(t, srv, "GET", "/api/tasks/"+itoa(id), nil, 200)
+	b := call(t, srv, "GET", "/api/tasks/"+store.Itoa(id), nil, 200)
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatal(err)
 	}
 	return m
 }
 
-func blockOf(t *testing.T, srv *httptest.Server, id int64, key string) *ChecklistBlock {
+func blockOf(t *testing.T, srv *httptest.Server, id int64, key string) *store.ChecklistBlock {
 	t.Helper()
 	var d struct {
-		Fields map[string]*ChecklistBlock `json:"fields"`
+		Fields map[string]*store.ChecklistBlock `json:"fields"`
 	}
-	json.Unmarshal(call(t, srv, "GET", "/api/tasks/"+itoa(id), nil, 200), &d)
+	json.Unmarshal(call(t, srv, "GET", "/api/tasks/"+store.Itoa(id), nil, 200), &d)
 	return d.Fields[key]
 }
 
 func patchList(t *testing.T, srv *httptest.Server, id int64, field string, op map[string]any, code int) string {
 	t.Helper()
-	return string(call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"author": "dev", "fields": map[string]any{field: op}}, code))
+	return string(call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"author": "dev", "fields": map[string]any{field: op}}, code))
 }
 
 // itemID — id пункта по тексту.
-func itemID(t *testing.T, b *ChecklistBlock, text string) string {
+func itemID(t *testing.T, b *store.ChecklistBlock, text string) string {
 	t.Helper()
 	for _, it := range b.Items {
 		if it.Text == text {
@@ -76,7 +78,7 @@ func itemID(t *testing.T, b *ChecklistBlock, text string) string {
 	return ""
 }
 
-func clTexts(b *ChecklistBlock) string {
+func clTexts(b *store.ChecklistBlock) string {
 	var out []string
 	for _, it := range b.Items {
 		s := it.Text
@@ -109,7 +111,7 @@ func TestChecklistOffByDefault(t *testing.T) {
 	if strings.Contains(raw, "items") {
 		t.Fatalf("в настройке проекта остались пункты: %s", raw)
 	}
-	var cl map[string]ChecklistView
+	var cl map[string]store.ChecklistView
 	json.Unmarshal([]byte(raw), &cl)
 	for _, k := range []string{"cf_dor", "cf_dod"} {
 		if v, ok := cl[k]; !ok || v.Enabled || v.Mode != "none" {
@@ -141,7 +143,7 @@ func TestChecklistSwitchesAreIndependent(t *testing.T) {
 	}
 	patchList(t, srv, other, "cf_dod", dodAdd, 400)
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "warn"}}, 200)
-	var cl map[string]ChecklistView
+	var cl map[string]store.ChecklistView
 	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
 	if cl["cf_dor"].Mode != "warn" || cl["cf_dod"].Mode != "block" || !cl["cf_dor"].Enabled || !cl["cf_dod"].Enabled {
 		t.Fatalf("режимы: %+v", cl)
@@ -208,7 +210,7 @@ func TestChecklistPerIssueEdits(t *testing.T) {
 	// Не больше 30 пунктов.
 	many := make([]map[string]any, 31)
 	for i := range many {
-		many[i] = map[string]any{"text": "t" + itoa(int64(i))}
+		many[i] = map[string]any{"text": "t" + store.Itoa(int64(i))}
 	}
 	if body := patchList(t, srv, id, "cf_dod", map[string]any{"add": many}, 400); !strings.Contains(body, "30") {
 		t.Fatalf("31 пункт: %s", body)
@@ -228,7 +230,7 @@ func TestChecklistConcurrentTicksAndHistory(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := st.Update(ctx, id, Patch{Author: "dev-" + item, Fields: map[string]ChecklistOps{"cf_dod": {Check: []string{ids[item]}}}}); err != nil {
+			if _, err := st.Update(ctx, id, store.Patch{Author: "dev-" + item, Fields: map[string]store.ChecklistOps{"cf_dod": {Check: []string{ids[item]}}}}); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -260,7 +262,7 @@ func TestChecklistConcurrentTicksAndHistory(t *testing.T) {
 		}
 	}
 	// Конфликт по if_updated_at работает и для правок списка.
-	call(t, srv, "PATCH", "/api/tasks/"+itoa(id), map[string]any{"if_updated_at": "2000-01-01T00:00:00.000Z",
+	call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"if_updated_at": "2000-01-01T00:00:00.000Z",
 		"fields": map[string]any{"cf_dod": map[string]any{"check": []string{ids["docs"]}}}}, 409)
 	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Done != 1 {
 		t.Fatalf("отметка при конфликте записалась: %+v", b)
@@ -278,7 +280,7 @@ func TestChecklistInvalidPut(t *testing.T) {
 	}
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_nope": map[string]any{"enabled": false}}, 400)
 	call(t, srv, "PUT", "/api/projects/nope/checklists", map[string]any{"cf_dod": map[string]any{"enabled": false}}, 404)
-	var cl map[string]ChecklistView
+	var cl map[string]store.ChecklistView
 	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
 	if cl["cf_dod"].Enabled {
 		t.Fatalf("отказанный PUT записался: %+v", cl["cf_dod"])
@@ -299,7 +301,7 @@ func TestChecklistMCP(t *testing.T) {
 		t.Fatal(txt)
 	}
 	var wf struct {
-		Checklists map[string]ChecklistView `json:"checklists"`
+		Checklists map[string]store.ChecklistView `json:"checklists"`
 	}
 	json.Unmarshal([]byte(txt), &wf)
 	if !wf.Checklists["cf_dod"].Enabled || wf.Checklists["cf_dod"].Mode != "warn" || wf.Checklists["cf_dor"].Enabled || strings.Contains(txt, `"items"`) {
@@ -314,7 +316,7 @@ func TestChecklistMCP(t *testing.T) {
 	}
 	txt, _ = tool("get_task", map[string]any{"id": id, "verbose": true})
 	var d struct {
-		Fields map[string]*ChecklistBlock `json:"fields"`
+		Fields map[string]*store.ChecklistBlock `json:"fields"`
 	}
 	json.Unmarshal([]byte(txt), &d)
 	b := d.Fields["cf_dod"]
@@ -336,50 +338,16 @@ func TestChecklistMCP(t *testing.T) {
 	}
 }
 
-// Миграция №27 на базе с данными: задачи на месте, custom — пустой объект, поля посеяны выключенными.
-func TestChecklistMigration27KeepsData(t *testing.T) {
-	skipPG(t, "user_version и файл — только SQLite")
-	path := t.TempDir() + "/m.db"
-	s, err := openFile(t, path, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.CreateProject(context.Background(), ProjectInput{Key: "alpha", Author: "t"}); err != nil {
-		t.Fatal(err)
-	}
-	tk, err := s.Create(context.Background(), NewTask{Title: "Живая", Project: "alpha", Author: "t"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.Exec(`DROP TABLE fields; DROP INDEX sessions_user; ALTER TABLE sessions DROP COLUMN user_id; DROP TABLE project_members; DROP TABLE users; ALTER TABLE tasks DROP COLUMN custom; PRAGMA user_version = 26`); err != nil {
-		t.Fatal(err)
-	}
-	s.Close()
-	if s, err = openFile(t, path, 0); err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	got, err := s.Get(context.Background(), tk.ID)
-	if err != nil || got.Title != "Живая" || got.Custom != "{}" || got.Fields != nil {
-		t.Fatalf("задача после миграции: %+v, %v", got, err)
-	}
-	var n int
-	s.db.QueryRow(`SELECT count(*) FROM fields WHERE type = 'checklist' AND config = '{"projects":{}}'`).Scan(&n)
-	if n != 2 {
-		t.Fatalf("посев fields: %d строк", n)
-	}
-}
-
 // Шаблоны прежней модели (и посев TRACKER) снимаются на старте; переключатель и режим остаются.
 // Отметки прежнего формата в задаче читаются как пустой список.
 func TestChecklistOldTemplatesDropped(t *testing.T) {
 	st, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
-	if _, err := st.db.Exec(`UPDATE fields SET config = ? WHERE key = 'cf_dod'`,
+	if _, err := st.DB.Exec(`UPDATE fields SET config = ? WHERE key = 'cf_dod'`,
 		`{"projects":{"alpha":{"enabled":true,"mode":"warn","items":[{"id":"tests","text":"T","required":true}],"future":7}},"x":1}`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.db.Exec(`UPDATE tasks SET custom = ? WHERE id = ?`, `{"cf_dod":{"tests":{"done":true,"by":"a","at":"b"}}}`, id); err != nil {
+	if _, err := st.DB.Exec(`UPDATE tasks SET custom = ? WHERE id = ?`, `{"cf_dod":{"tests":{"done":true,"by":"a","at":"b"}}}`, id); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -388,7 +356,7 @@ func TestChecklistOldTemplatesDropped(t *testing.T) {
 		}
 	}
 	var cfg string
-	st.db.QueryRow(`SELECT config FROM fields WHERE key = 'cf_dod'`).Scan(&cfg)
+	st.DB.QueryRow(`SELECT config FROM fields WHERE key = 'cf_dod'`).Scan(&cfg)
 	if strings.Contains(cfg, `"items"`) || !strings.Contains(cfg, `"future"`) || !strings.Contains(cfg, `"x"`) || !strings.Contains(cfg, `"warn"`) {
 		t.Fatalf("config: %s", cfg)
 	}
@@ -413,10 +381,10 @@ func TestChecklistDroppedWithProject(t *testing.T) {
 	if err := st.DeleteProject(context.Background(), "alpha", 0, "t"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "alpha", Author: "t"}); err != nil {
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "alpha", Author: "t"}); err != nil {
 		t.Fatal(err)
 	}
-	var cl map[string]ChecklistView
+	var cl map[string]store.ChecklistView
 	json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/checklists", nil, 200), &cl)
 	if cl["cf_dor"].Enabled || cl["cf_dod"].Enabled || cl["cf_dod"].Mode != "none" {
 		t.Fatalf("настройка пережила удаление проекта: %+v", cl)

@@ -2,8 +2,6 @@
 
 package app
 
-// UI чеклистов DoR/DoD — блоки на карточке, значки, настройки проекта, диалог warn.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -11,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // clList — список для clSet: режим и тексты пунктов, которые получит каждая задача проекта (id i1, i2…,
@@ -44,7 +44,7 @@ func clSet(u *U, key string, dor, dod *clList) {
 		return
 	}
 	u.api("PUT", "/api/projects/"+key+"/checklists", body, nil)
-	rows, err := u.st.db.Query(`SELECT id, custom FROM tasks WHERE project = ?`, key)
+	rows, err := u.st.DB.Query(`SELECT id, custom FROM tasks WHERE project = ?`, key)
 	if err != nil {
 		u.Fatalf("задачи проекта: %v", err)
 	}
@@ -63,14 +63,14 @@ func clSet(u *U, key string, dor, dod *clList) {
 		custom := map[string]any{}
 		json.Unmarshal([]byte(r.custom), &custom)
 		for f, l := range lists {
-			var items []ChecklistItemState
+			var items []store.ChecklistItemState
 			for i, tx := range l.texts {
-				items = append(items, ChecklistItemState{ID: fmt.Sprintf("i%d", i+1), Text: tx, Required: i < 2})
+				items = append(items, store.ChecklistItemState{ID: fmt.Sprintf("i%d", i+1), Text: tx, Required: i < 2})
 			}
 			custom[f] = items
 		}
 		b, _ := json.Marshal(custom)
-		if _, err := u.st.db.Exec(`UPDATE tasks SET custom = ? WHERE id = ?`, string(b), r.id); err != nil {
+		if _, err := u.st.DB.Exec(`UPDATE tasks SET custom = ? WHERE id = ?`, string(b), r.id); err != nil {
 			u.Fatalf("пункты задачи: %v", err)
 		}
 	}
@@ -229,8 +229,8 @@ func TestBrowserChecklistTickDOSKA155(t *testing.T) {
 	})
 }
 
-func (u *U) clGet(key string) map[string]ChecklistView {
-	var v map[string]ChecklistView
+func (u *U) clGet(key string) map[string]store.ChecklistView {
+	var v map[string]store.ChecklistView
 	u.api("GET", "/api/projects/"+key+"/checklists", nil, &v)
 	return v
 }

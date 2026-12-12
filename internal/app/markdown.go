@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Маленький markdown: заголовки, списки, блоки кода, цитаты, `код`, **жирный**,
@@ -16,33 +18,25 @@ import (
 // HTML из описания не проходит.
 
 var (
-	reCode   = regexp.MustCompile("`([^`]+)`")
-	reBold   = regexp.MustCompile(`\*\*([^*]+)\*\*`)
-	reLink   = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^\s)]+)\)`)
+	reCode = regexp.MustCompile("`([^`]+)`")
+	reBold = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	reLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^\s)]+)\)`)
 	// ![подпись](/api/attachments/N/raw) — картинка из вложений задачи (вставка в
 	// описание). Только этот путь: чужие адреса картинками не грузим.
-	reImg = regexp.MustCompile(`!\[([^\]]*)\]\((/api/attachments/[0-9]+/raw)\)`)
+	reImg    = regexp.MustCompile(`!\[([^\]]*)\]\((/api/attachments/[0-9]+/raw)\)`)
 	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)]+)`)
 	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
 	// Ключ в тексте: границы (что до и после) проверяет код — в RE2 нет lookaround.
 	rePlainKey = regexp.MustCompile(`[A-Z][A-Z0-9]{1,9}-[0-9]+`)
-	reOL     = regexp.MustCompile(`^\d+[.)]\s+`)
-	reTok    = regexp.MustCompile("\uE000[0-9]+\uE000")
+	reOL       = regexp.MustCompile(`^\d+[.)]\s+`)
+	reTok      = regexp.MustCompile("\uE000[0-9]+\uE000")
 )
 
 // mdRefs — справочник для ссылок на задачи в тексте. nil-поля и сам nil
 // допустимы: тогда #id ссылается по номеру, а голые ключи не размечаются.
 type mdRefs struct {
 	key    func(id int64) (key, title string, exists bool) // ключ и название задачи по номеру
-	prefix func(p string) bool                      // есть ли такой префикс проекта
-}
-
-// taskHref — адрес страницы задачи: по ключу, а без ключа (задача вне проекта) по номеру.
-func taskHref(id int64, key string) string {
-	if key != "" {
-		return "/browse/" + key
-	}
-	return "/browse/" + strconv.FormatInt(id, 10)
+	prefix func(p string) bool                             // есть ли такой префикс проекта
 }
 
 // inline размечает строку. Код, ссылки и URL вырезаются в токены сразу: иначе #12 внутри href
@@ -98,10 +92,10 @@ func inlineRefs(s string, refs *mdRefs) string {
 		attr := ""
 		if title != "" {
 			// Название уже экранировано вместе со всей строкой? Нет — оно из базы, экранируем здесь.
-			text += " " + html.EscapeString(shortTitle(title))
+			text += " " + html.EscapeString(store.ShortTitle(title))
 			attr = ` title="` + html.EscapeString(strings.TrimSpace(title)) + `"`
 		}
-		return sm[1] + hold(`<a href="`+taskHref(id, key)+`"`+attr+`>`+text+`</a>`)
+		return sm[1] + hold(`<a href="`+store.TaskHref(id, key)+`"`+attr+`>`+text+`</a>`)
 	})
 	// Токены могут лежать один в другом (код в подписи ссылки): раскрываем,
 	// пока есть что раскрывать; глубже числа токенов вложенность не бывает.

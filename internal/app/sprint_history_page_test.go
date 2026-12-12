@@ -9,11 +9,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
-func histServer(t *testing.T, w *histWorld) *httptest.Server {
+func histServer(t *testing.T, w *store.HistWorld) *httptest.Server {
 	t.Helper()
-	h, err := newHandler(w.s, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newHandler(w.S, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,9 +44,9 @@ func histGet(t *testing.T, srv *httptest.Server, path, lang string, want int) (s
 }
 
 func TestSprintHistoryPage(t *testing.T) {
-	w := histSetup(t)
+	w := store.HistSetup(t)
 	srv := histServer(t, w)
-	base := "/sprints/" + itoa(w.sp.ID)
+	base := "/sprints/" + store.Itoa(w.Sp.ID)
 
 	for _, lang := range []string{"ru", "en"} {
 		body, _ := histGet(t, srv, base, lang, 200)
@@ -83,18 +85,18 @@ func TestSprintHistoryPage(t *testing.T) {
 	histGet(t, srv, "/sprints/abc", "ru", 404)
 
 	// Незакрытый — на страницу спринтов.
-	open := mkSprint(t, w.s, "infra", "Открытый", 0)
-	_, resp = histGet(t, srv, "/sprints/"+itoa(open.ID), "", 303)
+	open := store.MkSprint(t, w.S, "infra", "Открытый", 0)
+	_, resp = histGet(t, srv, "/sprints/"+store.Itoa(open.ID), "", 303)
 	if resp.Header.Get("Location") != "/sprints" {
 		t.Errorf("незакрытый: %q", resp.Header.Get("Location"))
 	}
 }
 
 func TestClosedSprintsListPage(t *testing.T) {
-	w := histSetup(t)
+	w := store.HistSetup(t)
 	srv := histServer(t, w)
 	body, _ := histGet(t, srv, "/sprints", "ru", 200)
-	if !regexp.MustCompile(`<a href="/sprints/`+itoa(w.sp.ID)+`">Спринт 1</a>`).MatchString(body) || !strings.Contains(body, `name="cq"`) {
+	if !regexp.MustCompile(`<a href="/sprints/`+store.Itoa(w.Sp.ID)+`">Спринт 1</a>`).MatchString(body) || !strings.Contains(body, `name="cq"`) {
 		t.Error("список закрытых без ссылки и поиска")
 	}
 	if strings.Contains(body, `<details class="closed-sprints" id="closed" open`) {
@@ -120,17 +122,17 @@ func TestClosedSprintsListPage(t *testing.T) {
 }
 
 func TestTaskPageLinksClosedSprint(t *testing.T) {
-	w := histSetup(t)
+	w := store.HistSetup(t)
 	srv := histServer(t, w)
-	body, _ := histGet(t, srv, "/browse/"+handleOf(t, w, w.a), "ru", 200)
-	if !strings.Contains(body, `href="/sprints/`+itoa(w.sp.ID)+`"`) {
+	body, _ := histGet(t, srv, "/browse/"+handleOf(t, w, w.A), "ru", 200)
+	if !strings.Contains(body, `href="/sprints/`+store.Itoa(w.Sp.ID)+`"`) {
 		t.Error("закрытый спринт в карточке задачи не ссылка")
 	}
 }
 
-func handleOf(t *testing.T, w *histWorld, id int64) string {
+func handleOf(t *testing.T, w *store.HistWorld, id int64) string {
 	t.Helper()
-	tk, err := w.s.Get(context.Background(), id)
+	tk, err := w.S.Get(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,19 +141,19 @@ func handleOf(t *testing.T, w *histWorld, id int64) string {
 
 // «Раньше / Позже» несут отбор целиком: кириллица и несколько параметров, ссылка закодирована один раз.
 func TestSprintHistoryNeighbourLinksKeepFilter(t *testing.T) {
-	w := histSetup(t)
+	w := store.HistSetup(t)
 	ctx := context.Background()
-	cont := mustSprintID(t, w.s, "Спринт 1 (continued)")
-	if _, err := w.s.StartSprint(ctx, cont, SprintInput{Author: "test"}); err != nil {
+	cont := store.MustSprintID(t, w.S, "Спринт 1 (continued)")
+	if _, err := w.S.StartSprint(ctx, cont, store.SprintInput{Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	w.s.now = func() time.Time { return time.Date(2026, 12, 20, 10, 0, 0, 0, time.Local) }
-	if _, err := w.s.CompleteSprint(ctx, cont, CompleteInput{MoveTo: "backlog", Author: "test"}); err != nil {
+	w.S.Now = func() time.Time { return time.Date(2026, 12, 20, 10, 0, 0, 0, time.Local) }
+	if _, err := w.S.CompleteSprint(ctx, cont, store.CompleteInput{MoveTo: "backlog", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	srv := histServer(t, w)
-	body, _ := histGet(t, srv, "/sprints/"+itoa(cont)+"?iq=%D0%BA%D0%B8%D1%80&project=infra&assignee=alice", "ru", 200)
-	want := `href="/sprints/` + itoa(w.sp.ID) + `?assignee=alice&amp;iq=%d0%ba%d0%b8%d1%80&amp;project=infra"`
+	body, _ := histGet(t, srv, "/sprints/"+store.Itoa(cont)+"?iq=%D0%BA%D0%B8%D1%80&project=infra&assignee=alice", "ru", 200)
+	want := `href="/sprints/` + store.Itoa(w.Sp.ID) + `?assignee=alice&amp;iq=%d0%ba%d0%b8%d1%80&amp;project=infra"`
 	if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 		i := strings.Index(body, `rel="prev"`)
 		t.Fatalf("ссылка «Раньше» не та: %s", body[max(0, i-200):i+20])

@@ -9,22 +9,23 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type adminMCP struct {
 	t    *testing.T
-	st   *Store
+	st   *store.Store
 	tool func(name string, args map[string]any) (string, bool)
 }
 
 func newAdminMCP(t *testing.T) *adminMCP {
 	t.Helper()
-	st, err := openMem(t, 7*24*time.Hour)
+	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	h, err := newHandler(st, nil, Config{AllowedHosts: []string{"*"}})
@@ -448,21 +449,21 @@ func TestMCPAdminToolsNeedAuthor(t *testing.T) {
 
 // Не-администратор: все настройки закрыты так же, как в REST.
 func TestMCPAdminToolsRequireAdmin(t *testing.T) {
-	st, err := openMem(t, 7*24*time.Hour)
+	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateVersion(context.Background(), "infra", VersionInput{Name: ptr("1.0"), Author: "test"}); err != nil {
+	if _, err := st.CreateVersion(context.Background(), "infra", store.VersionInput{Name: store.Ptr("1.0"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	s := newMCPServer(st)
 	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-			return next(context.WithValue(ctx, principalKey{}, &Principal{UserID: 7, Name: "ed", Roles: map[string]string{"infra": roleEditor}}), method, req)
+			return next(context.WithValue(ctx, store.PrincipalKey{}, &store.Principal{UserID: 7, Name: "ed", Roles: map[string]string{"infra": store.RoleEditor}}), method, req)
 		}
 	})
 	ct, stt := mcp.NewInMemoryTransports()

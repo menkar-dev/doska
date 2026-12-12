@@ -3,6 +3,9 @@ package app
 import (
 	"context"
 
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -21,10 +24,10 @@ type wstatusIn struct {
 	Queue      bool   `json:"queue,omitempty" jsonschema:"only category active: taken into a sprint, not started yet"`
 }
 
-func wstatuses(in []wstatusIn) []WStatus {
-	out := make([]WStatus, len(in))
+func wstatuses(in []wstatusIn) []workflow.WStatus {
+	out := make([]workflow.WStatus, len(in))
 	for i, s := range in {
-		out[i] = WStatus{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
+		out[i] = workflow.WStatus{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
 	}
 	return out
 }
@@ -95,10 +98,10 @@ type unarchiveProjectIn struct {
 }
 
 type checklistsIn struct {
-	Author  string        `json:"author" jsonschema:"your agent name"`
-	Project string        `json:"project" jsonschema:"project key"`
-	CfDor   *ChecklistCfg `json:"cf_dor,omitempty" jsonschema:"Definition of Ready: {enabled, mode none|warn|block}"`
-	CfDod   *ChecklistCfg `json:"cf_dod,omitempty" jsonschema:"Definition of Done: {enabled, mode none|warn|block}"`
+	Author  string              `json:"author" jsonschema:"your agent name"`
+	Project string              `json:"project" jsonschema:"project key"`
+	CfDor   *store.ChecklistCfg `json:"cf_dor,omitempty" jsonschema:"Definition of Ready: {enabled, mode none|warn|block}"`
+	CfDod   *store.ChecklistCfg `json:"cf_dod,omitempty" jsonschema:"Definition of Done: {enabled, mode none|warn|block}"`
 }
 
 type projectKeyIn struct {
@@ -136,21 +139,21 @@ type listWorkflowsIn struct {
 }
 
 type createWorkflowIn struct {
-	Author      string       `json:"author" jsonschema:"your agent name"`
-	Name        string       `json:"name"`
-	Statuses    []wstatusIn  `json:"statuses,omitempty" jsonschema:"statuses in order: key, label, color, category (list_statuses shows the shape)"`
-	Transitions []Transition `json:"transitions,omitempty" jsonschema:"allowed transitions {from, to}; empty — free"`
-	CopyFrom    int64        `json:"copy_from,omitempty" jsonschema:"copy statuses and transitions from this workflow"`
+	Author      string                `json:"author" jsonschema:"your agent name"`
+	Name        string                `json:"name"`
+	Statuses    []wstatusIn           `json:"statuses,omitempty" jsonschema:"statuses in order: key, label, color, category (list_statuses shows the shape)"`
+	Transitions []workflow.Transition `json:"transitions,omitempty" jsonschema:"allowed transitions {from, to}; empty — free"`
+	CopyFrom    int64                 `json:"copy_from,omitempty" jsonschema:"copy statuses and transitions from this workflow"`
 }
 
 type saveWorkflowIn struct {
-	Author      string            `json:"author" jsonschema:"your agent name"`
-	ID          int64             `json:"id" jsonschema:"workflow number (list_workflows)"`
-	Name        string            `json:"name"`
-	Statuses    []wstatusIn       `json:"statuses" jsonschema:"the whole list of statuses"`
-	Transitions []Transition      `json:"transitions,omitempty" jsonschema:"the whole list of transitions; empty — free"`
-	Mapping     map[string]string `json:"mapping,omitempty" jsonschema:"removed status -> where its issues go"`
-	DryRun      *bool             `json:"dry_run,omitempty" jsonschema:"true (default) — only the plan: how many issues go where; false — apply, allowed for agents only when no issue moves"`
+	Author      string                `json:"author" jsonschema:"your agent name"`
+	ID          int64                 `json:"id" jsonschema:"workflow number (list_workflows)"`
+	Name        string                `json:"name"`
+	Statuses    []wstatusIn           `json:"statuses" jsonschema:"the whole list of statuses"`
+	Transitions []workflow.Transition `json:"transitions,omitempty" jsonschema:"the whole list of transitions; empty — free"`
+	Mapping     map[string]string     `json:"mapping,omitempty" jsonschema:"removed status -> where its issues go"`
+	DryRun      *bool                 `json:"dry_run,omitempty" jsonschema:"true (default) — only the plan: how many issues go where; false — apply, allowed for agents only when no issue moves"`
 }
 
 type setProjectWorkflowIn struct {
@@ -175,9 +178,9 @@ type summaryIn struct {
 }
 
 // planResult — план процесса; при отказе вместе с текстом ошибки: агенту нужно и что предлагалось.
-func planResult(ctx context.Context, plan *Plan, err error) (*mcp.CallToolResult, any, error) {
+func planResult(ctx context.Context, plan *store.Plan, err error) (*mcp.CallToolResult, any, error) {
 	if err != nil && plan != nil {
-		res, _, _ := textResult(map[string]any{"error": errText(langOfCtx(ctx), err), "code": errKey(err), "plan": plan})
+		res, _, _ := textResult(map[string]any{"error": i18n.ErrText(i18n.LangOfCtx(ctx), err), "code": i18n.ErrKey(err), "plan": plan})
 		res.IsError = true
 		return res, nil, nil
 	}
@@ -195,18 +198,18 @@ func suggestPos(pos *int) (int, error) {
 		return -1, nil
 	}
 	if *pos < 0 {
-		return 0, invalid("err.api.pos", *pos)
+		return 0, i18n.Invalid("err.api.pos", *pos)
 	}
 	return *pos, nil
 }
 
-func addAdminTools(s *mcp.Server, st *Store) {
+func addAdminTools(s *mcp.Server, st *store.Store) {
 	addTool(s, &mcp.Tool{
 		Name:        "get_version",
 		Annotations: readOnly,
 		Description: "A release: dates, status, progress and all its issues (closed ones too, short form).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in versionRefIn) (*mcp.CallToolResult, any, error) {
-		id, err := st.versionRef(ctx, in.Project, in.Version)
+		id, err := st.VersionRef(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -229,11 +232,11 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.versionRef(ctx, in.Project, in.Version)
+		id, err := st.VersionRef(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
-		v, err := st.UpdateVersion(ctx, id, VersionInput{Name: in.Name, Description: in.Description,
+		v, err := st.UpdateVersion(ctx, id, store.VersionInput{Name: in.Name, Description: in.Description,
 			StartDate: in.StartDate, ReleaseDate: in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -249,7 +252,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.versionRef(ctx, in.Project, in.Version)
+		id, err := st.VersionRef(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -319,7 +322,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		pi := ProjectInput{Key: in.Key, Name: &in.Name, WorkflowID: in.WorkflowID, Author: in.Author}
+		pi := store.ProjectInput{Key: in.Key, Name: &in.Name, WorkflowID: in.WorkflowID, Author: in.Author}
 		if in.Prefix != "" {
 			pi.Prefix = &in.Prefix
 		}
@@ -341,7 +344,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p, err := st.UpdateProject(ctx, in.Key, ProjectInput{Prefix: in.Prefix, Name: in.Name, Color: in.Color, Author: in.Author})
+		p, err := st.UpdateProject(ctx, in.Key, store.ProjectInput{Prefix: in.Prefix, Name: in.Name, Color: in.Color, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -387,7 +390,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		cfg := map[string]ChecklistCfg{}
+		cfg := map[string]store.ChecklistCfg{}
 		if in.CfDor != nil {
 			cfg["cf_dor"] = *in.CfDor
 		}
@@ -422,9 +425,9 @@ func addAdminTools(s *mcp.Server, st *Store) {
 			return nil, nil, err
 		}
 		if in.ShowBacklog == nil {
-			return nil, nil, invalid("err.settings.show_backlog")
+			return nil, nil, i18n.Invalid("err.settings.show_backlog")
 		}
-		v, err := st.SetBoardSettings(ctx, in.Project, boardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
+		v, err := st.SetBoardSettings(ctx, in.Project, store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -439,7 +442,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		l, err := st.CreateLabel(ctx, LabelInput{Key: in.Key, Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
+		l, err := st.CreateLabel(ctx, store.LabelInput{Key: in.Key, Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -454,7 +457,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		l, err := st.UpdateLabel(ctx, in.Key, LabelInput{Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
+		l, err := st.UpdateLabel(ctx, in.Key, store.LabelInput{Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -484,11 +487,11 @@ func addAdminTools(s *mcp.Server, st *Store) {
 				return nil, nil, err
 			}
 			v := viewWorkflow(wf)
-			if isAdmin(ctx) {
-				if v.Counts, err = statusCounts(st.db, in.ID, false); err != nil {
+			if store.IsAdmin(ctx) {
+				if v.Counts, err = store.StatusCounts(st.DB, in.ID, false); err != nil {
 					return nil, nil, err
 				}
-				if v.ArchivedCounts, err = statusCounts(st.db, in.ID, true); err != nil {
+				if v.ArchivedCounts, err = store.StatusCounts(st.DB, in.ID, true); err != nil {
 					return nil, nil, err
 				}
 			}
@@ -513,7 +516,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		wf, err := st.CreateWorkflow(ctx, WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions,
+		wf, err := st.CreateWorkflow(ctx, store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions,
 			CopyFrom: in.CopyFrom, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -530,8 +533,8 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		wi := WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions, Mapping: in.Mapping, Author: in.Author}
-		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*Plan, error) {
+		wi := store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions, Mapping: in.Mapping, Author: in.Author}
+		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*store.Plan, error) {
 			wi.DryRun, wi.NoMoves = dry, noMoves
 			return st.SaveWorkflow(ctx, in.ID, wi)
 		})
@@ -546,8 +549,8 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		pi := ProjectWorkflowInput{WorkflowID: in.WorkflowID, Mapping: in.Mapping, Author: in.Author}
-		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*Plan, error) {
+		pi := store.ProjectWorkflowInput{WorkflowID: in.WorkflowID, Mapping: in.Mapping, Author: in.Author}
+		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*store.Plan, error) {
 			pi.DryRun, pi.NoMoves = dry, noMoves
 			return st.SetProjectWorkflow(ctx, in.Project, pi)
 		})
@@ -558,7 +561,7 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		Annotations: readOnly,
 		Description: "Reference data as in the UI: workflows, status categories, link types, issue types, the SP scale, priorities, projects and labels.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in metaIn) (*mcp.CallToolResult, any, error) {
-		m, err := st.Meta(ctx, in.IncludeArchived, langOfCtx(ctx))
+		m, err := Meta(ctx, st, in.IncludeArchived, i18n.LangOfCtx(ctx))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -582,8 +585,8 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := st.JQLSuggest(ctx, in.Q, pos)
-		res.localize(langOfCtx(ctx))
+		res, err := JQLSuggest(ctx, st, in.Q, pos)
+		res.localize(i18n.LangOfCtx(ctx))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -599,8 +602,8 @@ func addAdminTools(s *mcp.Server, st *Store) {
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := st.CommandSuggest(ctx, in.Q, pos)
-		res.localize(langOfCtx(ctx))
+		res, err := CommandSuggest(ctx, st, in.Q, pos)
+		res.localize(i18n.LangOfCtx(ctx))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -623,12 +626,12 @@ func addAdminTools(s *mcp.Server, st *Store) {
 // runPlan: сначала всегда пробный прогон; применять агенту можно, только если карточки
 // никуда не переезжают — перенос решает владелец по плану. Повторно это проверяет Store
 // внутри транзакции (NoMoves): между планом и записью карточки могли переехать.
-func runPlan(ctx context.Context, dry bool, run func(dry, noMoves bool) (*Plan, error)) (*mcp.CallToolResult, any, error) {
+func runPlan(ctx context.Context, dry bool, run func(dry, noMoves bool) (*store.Plan, error)) (*mcp.CallToolResult, any, error) {
 	plan, err := run(true, false)
 	if err != nil || dry {
 		return planResult(ctx, plan, err)
 	}
-	if err := noMovesCheck(plan.Moves); err != nil {
+	if err := store.NoMovesCheck(plan.Moves); err != nil {
 		return planResult(ctx, plan, err)
 	}
 	p, err := run(false, true)

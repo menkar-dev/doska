@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Перечни, собранные из реестра, совпадают с прежними рукописными: они попадают в тексты
@@ -56,14 +59,14 @@ func TestFieldRegistryFakeDescriptor(t *testing.T) {
 	rebuildFieldTables()
 
 	s, _ := jqlStore(t)
-	q, err := compileJQL(s.db, s.d, "zk >= 3 ORDER BY zork DESC", time.Now())
+	q, err := compileJQL(s.DB, s.Dialect, "zk >= 3 ORDER BY zork DESC", time.Now())
 	if err != nil {
 		t.Fatalf("разбор: %v", err)
 	}
 	if !strings.Contains(q.Where, "t.points") || !strings.Contains(q.Order, "t.points") {
 		t.Errorf("SQL: where %q order %q", q.Where, q.Order)
 	}
-	if _, err := compileJQL(s.db, s.d, "nosuch = 1", time.Now()); err == nil || !strings.Contains(err.Error(), "dod, zork") {
+	if _, err := compileJQL(s.DB, s.Dialect, "nosuch = 1", time.Now()); err == nil || !strings.Contains(err.Error(), "dod, zork") {
 		t.Errorf("перечень полей в ошибке: %v", err)
 	}
 	if r := sg(t, s, "zo|"); find(r, "zork") == nil {
@@ -165,7 +168,7 @@ func TestBulkAndRestFakeDescriptor(t *testing.T) {
 		t.Errorf("отказ пакетной правки не знает поля: %s", msg)
 	}
 	s, _ := jqlStore(t)
-	if _, err := s.BulkEdit(t.Context(), BulkInput{IDs: []int64{1}, Author: "claude-a"}); err == nil || !strings.Contains(err.Error(), "or zork_n") {
+	if _, err := s.BulkEdit(t.Context(), store.BulkInput{IDs: []int64{1}, Author: "claude-a"}); err == nil || !strings.Contains(err.Error(), "or zork_n") {
 		t.Errorf("BulkEdit без изменений: %v", err)
 	}
 	if p := bulkPanelFields(); p[len(p)-1].Name != "zork_n" {
@@ -188,8 +191,8 @@ func TestNoFieldNameListsOutsideRegistry(t *testing.T) {
 		return string(b)
 	}
 	for file, banned := range map[string][]string{
-		"api.go":   {`"fix_version", "sprint"`, `"estimate", "value"`},
-		"store.go": {`"fix_version", "sprint"`, `"estimate", "value"`, `raw["remaining_hours"]`, "specify status/category, assignee"},
+		"api.go":            {`"fix_version", "sprint"`, `"estimate", "value"`},
+		"../store/store.go": {`"fix_version", "sprint"`, `"estimate", "value"`, `raw["remaining_hours"]`, "specify status/category, assignee"},
 		"web/layout.html": {`name="add_labels"`, `name="remove_labels"`, `data-bulk-fields class="inline-form" title="{{tr "bulk.fields_hint"}}">
       <input`},
 		"web/static/app.js": {"d.fix_version", "d.add_labels", "d.assignee"},
@@ -230,14 +233,14 @@ func TestBulkPanelI18nKeys(t *testing.T) {
 			t.Errorf("поле панели %s: не задан ни What, ни Sign", f.Name)
 		}
 	}
-	for _, l := range langs {
-		if miss := bulkPanelMissingKeys(catalogs[l]); len(miss) > 0 {
+	for _, l := range i18n.Langs {
+		if miss := bulkPanelMissingKeys(i18n.Catalogs[l]); len(miss) > 0 {
 			t.Errorf("%s: в каталоге нет ключей панели: %v", l, miss)
 		}
 	}
 	// Сторож действительно ловит пропажу ключа.
 	cp := map[string]string{}
-	for k, v := range catalogs[langEN] {
+	for k, v := range i18n.Catalogs[i18n.LangEN] {
 		cp[k] = v
 	}
 	delete(cp, "bulk.release_aria")

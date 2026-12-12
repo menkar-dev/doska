@@ -1,34 +1,34 @@
 package app
 
-// адреса задач вида /browse/KEY и подписи «KEY Название» вместо голых номеров.
-
 import (
 	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // browseEnv — сервер вместе с хранилищем: тесту нужны и страницы, и данные.
-func browseEnv(t *testing.T) (*httptest.Server, *Store) {
+func browseEnv(t *testing.T) (*httptest.Server, *store.Store) {
 	t.Helper()
 	srv, st := newSecureServer(t)
-	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	return srv, st
 }
 
-func inProject(n *NewTask) { n.Project = "infra" }
+func inProject(n *store.NewTask) { n.Project = "infra" }
 
 func TestBrowseRouting(t *testing.T) {
 	srv, st := browseEnv(t)
 	ctx := context.Background()
-	if _, err := st.CreateProject(ctx, ProjectInput{Key: "release", Prefix: ptr("rel"), Author: "test"}); err != nil {
+	if _, err := st.CreateProject(ctx, store.ProjectInput{Key: "release", Prefix: store.Ptr("rel"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	a := mk(t, st, "Первая задача", inProject)
-	if _, err := st.Update(ctx, a, Patch{Project: ptr("release"), Author: "test"}); err != nil { // INF-1 → REL-1
+	a := store.Mk(t, st, "Первая задача", inProject)
+	if _, err := st.Update(ctx, a, store.Patch{Project: store.Ptr("release"), Author: "test"}); err != nil { // INF-1 → REL-1
 		t.Fatal(err)
 	}
 	ck := login(t, srv)
@@ -41,12 +41,12 @@ func TestBrowseRouting(t *testing.T) {
 			t.Errorf("%s: %d", p, code)
 		}
 	}
-	for _, p := range []string{"/browse/INF-1", "/browse/inf-1", "/browse/" + itoa(a), "/t/" + itoa(a), "/t/INF-1", "/t/rel-1"} {
+	for _, p := range []string{"/browse/INF-1", "/browse/inf-1", "/browse/" + store.Itoa(a), "/t/" + store.Itoa(a), "/t/INF-1", "/t/rel-1"} {
 		if code, loc, _ := get(p); code != 301 || loc != "/browse/REL-1" {
 			t.Errorf("%s: %d → %q, ждали 301 /browse/REL-1", p, code, loc)
 		}
 	}
-	if code, loc, _ := get("/t/" + itoa(a) + "?x=1"); code != 301 || loc != "/browse/REL-1?x=1" {
+	if code, loc, _ := get("/t/" + store.Itoa(a) + "?x=1"); code != 301 || loc != "/browse/REL-1?x=1" {
 		t.Errorf("запрос не сохранён: %d %q", code, loc)
 	}
 	for _, p := range []string{"/browse/REL-99", "/browse/NOPE-1", "/browse/9999", "/t/9999", "/t/NOPE-1"} {
@@ -55,11 +55,11 @@ func TestBrowseRouting(t *testing.T) {
 		}
 	}
 	// Задача без проекта ключа не имеет: открывается по номеру.
-	free := mk(t, st, "Без проекта")
-	if code, _, _ := get("/browse/" + itoa(free)); code != 200 {
+	free := store.Mk(t, st, "Без проекта")
+	if code, _, _ := get("/browse/" + store.Itoa(free)); code != 200 {
 		t.Errorf("без проекта: %d", code)
 	}
-	if code, loc, _ := get("/t/" + itoa(free)); code != 301 || loc != "/browse/"+itoa(free) {
+	if code, loc, _ := get("/t/" + store.Itoa(free)); code != 301 || loc != "/browse/"+store.Itoa(free) {
 		t.Errorf("/t/ без проекта: %d %q", code, loc)
 	}
 }
@@ -67,9 +67,9 @@ func TestBrowseRouting(t *testing.T) {
 func TestBrowseLinksOnEveryPage(t *testing.T) {
 	srv, st := browseEnv(t)
 	ctx := context.Background()
-	a := mk(t, st, "Ссылочная", inProject)
-	b := mk(t, st, "Блокер задачи", inProject)
-	must(t, st.Link(ctx, a, "blocked_by", b, "test"))
+	a := store.Mk(t, st, "Ссылочная", inProject)
+	b := store.Mk(t, st, "Блокер задачи", inProject)
+	store.Must(t, st.Link(ctx, a, "blocked_by", b, "test"))
 	ck := login(t, srv)
 	for _, p := range []string{"/", "/backlog", "/search?q=%D0%A1%D1%81%D1%8B%D0%BB", "/dashboard", "/browse/INF-1", "/roadmap?project=infra"} {
 		_, body := do(t, "GET", srv.URL+p, "", withCk(ck))
@@ -91,7 +91,7 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 		t.Errorf("страница: Blocked by без названия")
 	}
 	// Журнал события связи и ошибка цикла — тоже ключ и название.
-	log := logText(t, st, a)
+	log := store.LogText(t, st, a)
 	if !strings.Contains(log, "blocked by INF-2 «Блокер задачи»") {
 		t.Errorf("журнал: %s", log)
 	}
@@ -103,8 +103,8 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 
 func TestBrowseInboxAndActivityLinks(t *testing.T) {
 	srv, st := browseEnv(t)
-	a := mk(t, st, "Обсуждаемая", inProject)
-	if _, err := st.Comment(context.Background(), a, "claude-a", "@"+owner+" посмотрите"); err != nil {
+	a := store.Mk(t, st, "Обсуждаемая", inProject)
+	if _, err := st.Comment(context.Background(), a, "claude-a", "@"+store.Owner+" посмотрите"); err != nil {
 		t.Fatal(err)
 	}
 	ck := login(t, srv)
@@ -120,12 +120,12 @@ func TestBrowseInboxAndActivityLinks(t *testing.T) {
 }
 
 // newTestRefs — справочник ссылок на базе хранилища, как у шаблонов.
-func newTestRefs(st *Store) *mdRefs {
+func newTestRefs(st *store.Store) *mdRefs {
 	return &mdRefs{
-		key: func(id int64) (string, string, bool) { return taskInfo(st.db, id) },
+		key: func(id int64) (string, string, bool) { return store.TaskInfo(st.DB, id) },
 		prefix: func(p string) bool {
 			var n int
-			st.db.QueryRow(`SELECT COUNT(*) FROM projects WHERE prefix = ?`, p).Scan(&n)
+			st.DB.QueryRow(`SELECT COUNT(*) FROM projects WHERE prefix = ?`, p).Scan(&n)
 			return n > 0
 		},
 	}
@@ -134,18 +134,18 @@ func newTestRefs(st *Store) *mdRefs {
 func TestMarkdownTaskRefs(t *testing.T) {
 	_, st := browseEnv(t)
 	long := "Очень длинное название задачи, которое точно не поместится в подпись целиком и будет обрезано"
-	a := mk(t, st, "Короткая", inProject)
-	b := mk(t, st, long, inProject)
-	free := mk(t, st, "Без ключа")
+	a := store.Mk(t, st, "Короткая", inProject)
+	b := store.Mk(t, st, long, inProject)
+	free := store.Mk(t, st, "Без ключа")
 	refs := newTestRefs(st)
-	got := string(renderMarkdownRefs("см. #"+itoa(a)+" и (#"+itoa(b)+")", refs))
+	got := string(renderMarkdownRefs("см. #"+store.Itoa(a)+" и (#"+store.Itoa(b)+")", refs))
 	if !strings.Contains(got, `<a href="/browse/INF-1" title="Короткая">INF-1 Короткая</a>`) {
 		t.Errorf("#id → ключ и название: %s", got)
 	}
 	if !strings.Contains(got, `title="`+long+`"`) || !strings.Contains(got, "INF-2 Очень длинное") || !strings.Contains(got, "…</a>") {
 		t.Errorf("длинное название: обрезка в тексте, полное в подсказке: %s", got)
 	}
-	if got := string(renderMarkdownRefs("#"+itoa(free), refs)); !strings.Contains(got, `href="/browse/`+itoa(free)+`"`) {
+	if got := string(renderMarkdownRefs("#"+store.Itoa(free), refs)); !strings.Contains(got, `href="/browse/`+store.Itoa(free)+`"`) {
 		t.Errorf("без ключа: %s", got)
 	}
 	if got := string(renderMarkdownRefs("#9999 нет такой", refs)); strings.Contains(got, "<a") {
@@ -166,7 +166,7 @@ func TestMarkdownTaskRefs(t *testing.T) {
 			t.Errorf("%q →\n%s\nждали <p>%s</p>", in, out, want)
 		}
 	}
-	block := string(renderMarkdownRefs("```\nINF-1 и #"+itoa(a)+"\n```", refs))
+	block := string(renderMarkdownRefs("```\nINF-1 и #"+store.Itoa(a)+"\n```", refs))
 	if strings.Contains(block, "<a") {
 		t.Errorf("ссылка в блоке кода: %s", block)
 	}
@@ -175,8 +175,11 @@ func TestMarkdownTaskRefs(t *testing.T) {
 // Страница задачи отдаёт markdown описания с живыми ссылками на связанные задачи.
 func TestBrowseDescriptionRefs(t *testing.T) {
 	srv, st := browseEnv(t)
-	a := mk(t, st, "Первая", inProject)
-	mk(t, st, "Вторая", func(n *NewTask) { n.Project = "infra"; n.Description = "зависит от #" + itoa(a) + " и INF-1" })
+	a := store.Mk(t, st, "Первая", inProject)
+	store.Mk(t, st, "Вторая", func(n *store.NewTask) {
+		n.Project = "infra"
+		n.Description = "зависит от #" + store.Itoa(a) + " и INF-1"
+	})
 	ck := login(t, srv)
 	_, page := do(t, "GET", srv.URL+"/browse/INF-2", "", withCk(ck))
 	if !strings.Contains(page, `<a href="/browse/INF-1" title="Первая">INF-1 Первая</a>`) || !strings.Contains(page, `<a href="/browse/INF-1">INF-1</a>`) {

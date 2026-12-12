@@ -5,6 +5,8 @@ package app
 import (
 	"fmt"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Длинный ключ (PRILAVOK-11, префикс до 10 букв) не наезжает на заголовок в списках экрана статуса и дашборда:
@@ -12,7 +14,7 @@ import (
 func TestBrowserDashKeyDoesNotOverlapTitle(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.api("POST", "/api/projects", map[string]any{"key": "longprefix", "name": "Long prefix", "prefix": "PRILAVOKXY"}, nil)
-		var first *Task
+		var first *store.Task
 		for i := 0; i < 11; i++ {
 			tk := u.task("longprefix", fmt.Sprintf("Task %d with a title long enough to wrap onto a second line", i), nil)
 			if first == nil {

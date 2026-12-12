@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 // Охранный тест: новый текст для пользователя не должен появляться литералом в Go, шаблонах
@@ -65,7 +67,7 @@ func isProse(s string) bool {
 	if reSQLStart.MatchString(s) {
 		return false
 	}
-	if cyrillic.MatchString(s) {
+	if i18n.Cyrillic.MatchString(s) {
 		return true
 	}
 	if strings.ContainsAny(s, "\n=") || strings.Contains(s, "2006") || strings.HasPrefix(s, "Jan ") {
@@ -202,7 +204,7 @@ func jsHardcoded(src string) []string {
 			continue
 		}
 		s := reTag.ReplaceAllString(lit[1]+lit[2]+lit[3], " ")
-		if reWordLat.MatchString(s) || cyrillic.MatchString(s) {
+		if reWordLat.MatchString(s) || i18n.Cyrillic.MatchString(s) {
 			out = append(out, strings.TrimSpace(s))
 		}
 	}
@@ -225,13 +227,13 @@ func guardReport(t *testing.T, scope, file string, found []string, a guardAllow)
 
 func TestNoHardcodedUserText(t *testing.T) {
 	a := loadGuardAllow(t)
-	gofiles, _ := filepath.Glob("*.go")
+	gofiles := goSources()
 	for _, f := range gofiles {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
 		}
 		raw, _ := os.ReadFile(f)
-		guardReport(t, "go", f, goHardcoded(string(raw), f), a)
+		guardReport(t, "go", srcKey(f), goHardcoded(string(raw), f), a)
 	}
 	for _, f := range webSources(t, "web/*.html") {
 		guardReport(t, "tpl", filepath.Base(f.name), tplHardcoded(f.src), a)
@@ -288,6 +290,9 @@ func guardPath(key string) string {
 		return filepath.Join("web", file)
 	case "js":
 		return filepath.Join("web", "static", file)
+	}
+	if strings.Contains(file, "/") {
+		return filepath.Join("..", file)
 	}
 	return file
 }
@@ -360,9 +365,9 @@ func TestI18nNoEnglishInRussianPages(t *testing.T) {
 	}
 	// Слово законно, если оно стоит и в en-, и в ru-значении того же ключа (Burndown, JQL);
 	// «Delete» в переводе «Delete — удалить» не оправдывает «Delete» литералом.
-	for k, v := range catalogs[langRU] {
+	for k, v := range i18n.Catalogs[i18n.LangRU] {
 		inEN := map[string]bool{}
-		for _, w := range reLatinWord.FindAllString(catalogs[langEN][k], -1) {
+		for _, w := range reLatinWord.FindAllString(i18n.Catalogs[i18n.LangEN][k], -1) {
 			inEN[strings.ToLower(w)] = true
 		}
 		for _, w := range reLatinWord.FindAllString(v, -1) {

@@ -4,27 +4,30 @@ import (
 	"context"
 	"strings"
 	"unicode"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Подсказка команды: GET /api/command/suggest?q=&pos= той же формы, что подсказка JQL. Новую
 // метку предлагает только явным пунктом «+ create label»: слово молча в метку не превращается.
 
 // CommandSuggest — подсказки к команде q на позиции pos (в символах; <0 — в конце).
-func (s *Store) CommandSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
+func CommandSuggest(ctx context.Context, s *store.Store, q string, pos int) (*Suggestion, error) {
 	if len(q) > cmdMax {
-		return nil, invalid("err.cmd.too_long", cmdMax)
+		return nil, i18n.Invalid("err.cmd.too_long", cmdMax)
 	}
 	rs := []rune(q)
 	if pos < 0 || pos > len(rs) {
 		pos = len(rs)
 	}
 	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
-	refs, err := s.loadCmdRefs(ctx)
+	refs, err := loadCmdRefs(ctx, s)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(q) != "" {
-		if _, err := s.parseCommandWith(ctx, refs, q, ""); err != nil {
+		if _, err := parseCommandWith(ctx, s, refs, q, ""); err != nil {
 			ce, ok := err.(*CommandError)
 			if !ok {
 				if errCode(err) == 500 {
@@ -120,7 +123,7 @@ func (s *Store) CommandSuggest(ctx context.Context, q string, pos int) (*Suggest
 
 	// Новая метка — отдельным пунктом в конце, место ему оставлено.
 	if word != nil && word.name == "tag" {
-		if tags := normTags([]string{strings.TrimSpace(prefix)}); len(tags) == 1 && !strings.ContainsFunc(prefix, unicode.IsSpace) {
+		if tags := store.NormTags([]string{strings.TrimSpace(prefix)}); len(tags) == 1 && !strings.ContainsFunc(prefix, unicode.IsSpace) {
 			exists := false
 			for _, l := range refs.labels {
 				if l.text == tags[0] {

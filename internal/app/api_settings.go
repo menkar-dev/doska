@@ -1,13 +1,14 @@
 package app
 
-// REST настроек: проекты, процессы, метки, статусы и журнал настроек.
-// Права те же, что у остального /api: токен.
-
 import (
 	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 func (a *app) routesSettings(mux *http.ServeMux) {
@@ -55,7 +56,7 @@ func (a *app) apiProjects(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiProjectCreate(w http.ResponseWriter, r *http.Request) {
-	var in ProjectInput
+	var in store.ProjectInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -65,7 +66,7 @@ func (a *app) apiProjectCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
-	var in ProjectInput
+	var in store.ProjectInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -110,7 +111,7 @@ func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
 
 // workflowView — процесс с картой «откуда куда можно» для клиентов.
 type workflowView struct {
-	*Workflow
+	*workflow.Workflow
 	Allowed    map[string][]string `json:"allowed"`
 	Free       bool                `json:"free"`
 	Categories []map[string]string `json:"categories"`
@@ -120,8 +121,8 @@ type workflowView struct {
 	ArchivedCounts map[string]int `json:"archived_counts,omitempty"`
 }
 
-func viewWorkflow(w *Workflow) workflowView {
-	return workflowView{Workflow: w, Allowed: w.AllowedMap(), Free: w.Free(), Categories: categoryViews(defaultLng)}
+func viewWorkflow(w *workflow.Workflow) workflowView {
+	return workflowView{Workflow: w, Allowed: w.AllowedMap(), Free: w.Free(), Categories: workflow.CategoryViews(i18n.DefaultLng)}
 }
 
 func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +141,7 @@ func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 // POST /api/projects/{key}/workflow {"workflow_id", "mapping", "dry_run"} —
 // dry_run: предпросмотр, сколько карточек куда поедет; иначе применить.
 func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
-	var in ProjectWorkflowInput
+	var in store.ProjectWorkflowInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -150,9 +151,9 @@ func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 }
 
 // replyPlan — план и при отказе: клиенту нужен и текст ошибки, и что предлагалось.
-func replyPlan(w http.ResponseWriter, r *http.Request, plan *Plan, err error) {
+func replyPlan(w http.ResponseWriter, r *http.Request, plan *store.Plan, err error) {
 	if err != nil && plan != nil {
-		writeJSON(w, errCode(err), map[string]any{"error": errText(apiLang(r), err), "code": errKey(err), "plan": plan})
+		writeJSON(w, errCode(err), map[string]any{"error": i18n.ErrText(apiLang(r), err), "code": i18n.ErrKey(err), "plan": plan})
 		return
 	}
 	reply(w, r, http.StatusOK, plan, err)
@@ -172,7 +173,7 @@ func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
-	var in WorkflowInput
+	var in store.WorkflowInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -188,7 +189,7 @@ func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
 func wfID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("err.settings.workflow_number", r.PathValue("id"))
+		return 0, i18n.Invalid("err.settings.workflow_number", r.PathValue("id"))
 	}
 	return id, nil
 }
@@ -205,15 +206,15 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := viewWorkflow(wf)
-	if !isAdmin(r.Context()) { // счётчики задач по статусам — по всей доске
+	if !store.IsAdmin(r.Context()) { // счётчики задач по статусам — по всей доске
 		reply(w, r, http.StatusOK, v, nil)
 		return
 	}
-	if v.Counts, err = statusCounts(a.store.db, id, false); err != nil {
+	if v.Counts, err = store.StatusCounts(a.store.DB, id, false); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	if v.ArchivedCounts, err = statusCounts(a.store.db, id, true); err != nil {
+	if v.ArchivedCounts, err = store.StatusCounts(a.store.DB, id, true); err != nil {
 		writeErr(w, r, err)
 		return
 	}
@@ -228,7 +229,7 @@ func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var in WorkflowInput
+	var in store.WorkflowInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -269,7 +270,7 @@ func (a *app) apiLabels(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiLabelCreate(w http.ResponseWriter, r *http.Request) {
-	var in LabelInput
+	var in store.LabelInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -279,7 +280,7 @@ func (a *app) apiLabelCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiLabelUpdate(w http.ResponseWriter, r *http.Request) {
-	var in LabelInput
+	var in store.LabelInput
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -337,16 +338,16 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	var author string
 	if b, ok := raw["author"]; ok {
 		if err := json.Unmarshal(b, &author); err != nil {
-			writeErr(w, r, invalid("err.settings.author_string"))
+			writeErr(w, r, i18n.Invalid("err.settings.author_string"))
 			return
 		}
 		delete(raw, "author")
 	}
-	in := map[string]ChecklistCfg{}
+	in := map[string]store.ChecklistCfg{}
 	for k, b := range raw {
-		var c ChecklistCfg
-		if err := strictUnmarshal(b, &c); err != nil {
-			writeErr(w, r, invalid("err.settings.field", k, nested(err)))
+		var c store.ChecklistCfg
+		if err := store.StrictUnmarshal(b, &c); err != nil {
+			writeErr(w, r, i18n.Invalid("err.settings.field", k, i18n.Nested(err)))
 			return
 		}
 		in[k] = c
@@ -372,9 +373,9 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.ShowBacklog == nil {
-		writeErr(w, r, invalid("err.settings.show_backlog"))
+		writeErr(w, r, i18n.Invalid("err.settings.show_backlog"))
 		return
 	}
-	v, err := a.store.SetBoardSettings(r.Context(), r.PathValue("key"), boardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
+	v, err := a.store.SetBoardSettings(r.Context(), r.PathValue("key"), store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }

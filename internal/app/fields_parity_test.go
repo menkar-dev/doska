@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // TestFieldsParityDump — сверка «до и после» переноса на копии живой базы. Строки:
@@ -17,11 +19,11 @@ func TestFieldsParityDump(t *testing.T) {
 	if db == "" || out == "" {
 		t.Skip("FIELDS_PARITY_DB / FIELDS_PARITY_OUT не заданы")
 	}
-	s, err := OpenStore(db, 7*24*3600*1e9)
+	s, err := store.OpenStore(db, 7*24*3600*1e9)
 	if err != nil {
 		t.Fatal(err)
 	}
-	freeStandardWorkflow(t, s)
+	store.FreeStandardWorkflow(t, s)
 	defer s.Close()
 	ctx := context.Background()
 
@@ -76,7 +78,7 @@ func TestFieldsParityDump(t *testing.T) {
 
 	var b strings.Builder
 	for _, q := range qs {
-		res, err := s.Search(ctx, SearchInput{JQL: q, ArchivedProjects: true})
+		res, err := s.Search(ctx, store.SearchInput{JQL: q, ArchivedProjects: true})
 		if err != nil {
 			fmt.Fprintf(&b, "%s | ERR | %v\n", q, err)
 			continue

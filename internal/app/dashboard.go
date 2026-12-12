@@ -4,6 +4,9 @@ import (
 	"context"
 	"sort"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Дашборд: мои задачи, ждут меня, блокеры, идущие спринты и
@@ -12,8 +15,8 @@ import (
 
 // WaitingTask — задача, которая ждёт меня, и почему.
 type WaitingTask struct {
-	Task   *Task  `json:"task"`
-	Reason string `json:"reason"`
+	Task   *store.Task `json:"task"`
+	Reason string      `json:"reason"`
 	// Blocks — ключи моих задач, которых ждёт эта; интерфейс строит подпись сам, по языку.
 	Blocks []string `json:"-"`
 }
@@ -37,7 +40,7 @@ var dashCountKeys = []struct{ Key, I18n string }{
 }
 
 // dashKey — куда задача идёт в счётчиках: очередь отдельно от работы.
-func dashKey(t *Task) string {
+func dashKey(t *store.Task) string {
 	if t.Category == "active" && t.Queue {
 		return queueCat
 	}
@@ -47,20 +50,20 @@ func dashKey(t *Task) string {
 func dashCounts(n map[string]int) []DashCount {
 	out := make([]DashCount, 0, len(dashCountKeys))
 	for _, k := range dashCountKeys {
-		out = append(out, DashCount{Key: k.Key, Label: tr(defaultLng, "api."+k.I18n), N: n[k.Key]})
+		out = append(out, DashCount{Key: k.Key, Label: i18n.Tr(i18n.DefaultLng, "api."+k.I18n), N: n[k.Key]})
 	}
 	return out
 }
 
 // BlockerTask — открытая задача, которая держит другие открытые.
 type BlockerTask struct {
-	Task    *Task   `json:"task"`
-	Blocked []int64 `json:"blocked"` // кого держит
+	Task    *store.Task `json:"task"`
+	Blocked []int64     `json:"blocked"` // кого держит
 }
 
 type Dashboard struct {
 	Who           string            `json:"who"`
-	Mine          []*Task           `json:"mine"`
+	Mine          []*store.Task     `json:"mine"`
 	MineTotal     int               `json:"mine_total"`
 	WaitingTotal  int               `json:"waiting_total"`
 	BlockersTotal int               `json:"blockers_total"`
@@ -68,30 +71,30 @@ type Dashboard struct {
 	Blockers      []BlockerTask     `json:"blockers"`
 	MineCounts    []DashCount       `json:"mine_counts"`  // мои открытые по видам
 	BoardCounts   []DashCount       `json:"board_counts"` // все открытые неархивных проектов
-	Sprints       []*Sprint         `json:"active_sprints"`
-	Releases      []*Version        `json:"next_releases"`
+	Sprints       []*store.Sprint   `json:"active_sprints"`
+	Releases      []*store.Version  `json:"next_releases"`
 	Names         map[string]string `json:"-"` // проект → имя, для интерфейса
 }
 
 const dashLimit = 30
 
 // Dashboard — сводка для who ("" — владелец).
-func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
-	who = normAssignee(whoFor(ctx, who))
+func DashboardOf(ctx context.Context, s *store.Store, who string) (*Dashboard, error) {
+	who = store.NormAssignee(store.WhoFor(ctx, who))
 	switch strings.ToLower(who) {
 	case "", "mine":
-		who = owner
+		who = store.Owner
 	case "agents", "none":
-		return nil, invalid("err.dashboard.assignee", who)
+		return nil, i18n.Invalid("err.dashboard.assignee", who)
 	}
-	d := &Dashboard{Who: who, Mine: []*Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*Sprint{},
-		Releases: []*Version{}, Names: map[string]string{}}
+	d := &Dashboard{Who: who, Mine: []*store.Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*store.Sprint{},
+		Releases: []*store.Version{}, Names: map[string]string{}}
 	assignee := who
-	if who == owner {
+	if who == store.Owner {
 		assignee = "mine"
 	}
 	open := []string{"backlog", "active", "waiting"}
-	mine, err := s.List(ctx, Filter{Assignee: assignee, Category: open, Sort: "priority"})
+	mine, err := s.List(ctx, store.Filter{Assignee: assignee, Category: open, Sort: "priority"})
 	if err != nil {
 		return nil, err
 	}
@@ -113,11 +116,11 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 
 	// Вся доска: открытые задачи неархивных проектов по тем же видам.
 	boardN := map[string]int{}
-	vis, vargs := visSQL(ctx, "t.project")
+	vis, vargs := store.VisSQL(ctx, "t.project")
 	if vis != "" {
 		vis = " AND " + vis
 	}
-	crow, err := s.db.QueryContext(ctx, `SELECT `+flowCatSQL+`, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
+	crow, err := s.DB.QueryContext(ctx, `SELECT `+store.FlowCatSQL+`, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
 		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived`+vis+` GROUP BY 1`, vargs...)
 	if err != nil {
 		return nil, err
@@ -136,8 +139,8 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 		return nil, err
 	}
 	var nBlocked int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived AND `+openBlockerSQL+vis, vargs...).Scan(&nBlocked); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
+		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived AND `+store.OpenBlockerSQL+vis, vargs...).Scan(&nBlocked); err != nil {
 		return nil, err
 	}
 	boardN["blocked"] = nBlocked
@@ -149,18 +152,18 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 
 	// Ждут меня: владельца — статус с флагом «ждёт владельца» в процессе
 	// проекта; любого — открытые задачи, которые держит моя открытая задача.
-	blocked, err := s.List(ctx, Filter{Category: open, HasOpenBlockers: true, Sort: "priority"})
+	blocked, err := s.List(ctx, store.Filter{Category: open, HasOpenBlockers: true, Sort: "priority"})
 	if err != nil {
 		return nil, err
 	}
 	seen := map[int64]bool{}
-	if who == owner {
-		waiting, err := s.List(ctx, Filter{Category: []string{"waiting"}, Sort: "priority"})
+	if who == store.Owner {
+		waiting, err := s.List(ctx, store.Filter{Category: []string{"waiting"}, Sort: "priority"})
 		if err != nil {
 			return nil, err
 		}
 		flagged := map[int64]bool{}
-		rows, err := s.db.QueryContext(ctx, `SELECT t.id FROM tasks t JOIN task_state st ON st.task_id = t.id
+		rows, err := s.DB.QueryContext(ctx, `SELECT t.id FROM tasks t JOIN task_state st ON st.task_id = t.id
 			JOIN workflow_statuses ws ON ws.workflow_id = st.workflow_id AND ws.key = t.status WHERE ws.waits_owner`)
 		if err != nil {
 			return nil, err
@@ -212,11 +215,11 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 		return ids[i] < ids[j]
 	})
 	if len(ids) > 0 {
-		got, err := s.List(ctx, Filter{IDs: ids})
+		got, err := s.List(ctx, store.Filter{IDs: ids})
 		if err != nil {
 			return nil, err
 		}
-		byID := map[int64]*Task{}
+		byID := map[int64]*store.Task{}
 		for _, t := range got {
 			byID[t.ID] = t
 		}
@@ -247,7 +250,7 @@ func (s *Store) Dashboard(ctx context.Context, who string) (*Dashboard, error) {
 		if err != nil {
 			return nil, err
 		}
-		var next *Version
+		var next *store.Version
 		for _, v := range vs {
 			if v.Status != "unreleased" {
 				continue

@@ -4,13 +4,17 @@ import (
 	"fmt"
 	"html/template"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Функции шаблонов, зависящие от языка. Имена прежних функций сохранены (typeEn,
 // durEn, whenEn…): они переопределяют одноимённые из funcs.
-func langFuncs(lang string, names snMap) template.FuncMap {
-	tl := func(key string, args ...any) string { return trWith(lang, key, names, args...) }
-	tn := func(key string, n any, args ...any) string { return trnWith(lang, key, names, n, args...) }
+func langFuncs(lang string, names i18n.Names) template.FuncMap {
+	tl := func(key string, args ...any) string { return i18n.TrWith(lang, key, names, args...) }
+	tn := func(key string, n any, args ...any) string { return i18n.TrnWith(lang, key, names, n, args...) }
 	dur := func(mins int) string {
 		h, m := mins/60, mins%60
 		switch {
@@ -25,24 +29,24 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 		if h == nil {
 			return ""
 		}
-		return dur(hoursToMin(*h))
+		return dur(store.HoursToMin(*h))
 	}
-	typeL := func(t string) string { return typeNameLang(lang, t) }
+	typeL := func(t string) string { return store.TypeNameLang(lang, t) }
 	catL := func(c string) string {
-		if validCategory(c) {
+		if workflow.ValidCategory(c) {
 			return tl("cat." + c)
 		}
 		return c
 	}
 	date := func(d string) string {
-		t, err := time.Parse(dateLayout, d)
+		t, err := time.Parse(store.DateLayout, d)
 		if err != nil {
 			return d
 		}
 		return formatDate(lang, t)
 	}
 	when := func(stamp string) string {
-		t, err := time.Parse(timeLayout, stamp)
+		t, err := time.Parse(store.TimeLayout, stamp)
 		if err != nil {
 			return stamp
 		}
@@ -61,7 +65,7 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 		return tl("size.b", n)
 	}
 	ago := func(stamp string) string {
-		t, err := time.Parse(timeLayout, stamp)
+		t, err := time.Parse(store.TimeLayout, stamp)
 		if err != nil {
 			return stamp
 		}
@@ -109,13 +113,13 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 			return tl("age.d", h/24)
 		},
 		// trh — то же, что tr, но каталожная строка содержит разметку (<code>): каталог доверенный.
-		"trh": func(key string) template.HTML { return template.HTML(names.expandHTML(rawTr(lang, key))) },
+		"trh": func(key string) template.HTML { return template.HTML(names.ExpandHTML(i18n.RawTr(lang, key))) },
 		// trk — сообщение по ключу prefix+name; нет такого — fallback (если дан), иначе само name.
 		"trk": func(prefix, name string, fallback ...string) string {
-			if v, ok := catalogs[lang][prefix+name]; ok {
+			if v, ok := i18n.Catalogs[lang][prefix+name]; ok {
 				return names.Expand(v)
 			}
-			if v, ok := catalogs[defaultLng][prefix+name]; ok {
+			if v, ok := i18n.Catalogs[i18n.DefaultLng][prefix+name]; ok {
 				return names.Expand(v)
 			}
 			if len(fallback) > 0 && fallback[0] != "" {
@@ -142,7 +146,7 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 		"catEn":     catL,
 		"catLabel":  catL,
 		"statusHint": func(cat string) string {
-			if validCategory(cat) {
+			if workflow.ValidCategory(cat) {
 				return tl("hint." + cat)
 			}
 			return ""
@@ -151,7 +155,7 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 			return priorityName(lang, p)
 		},
 		"durEn":   dur,
-		"dur":     func(h float64) string { return dur(hoursToMin(h)) },
+		"dur":     func(h float64) string { return dur(store.HoursToMin(h)) },
 		"mins":    dur,
 		"hoursEn": hoursOf,
 		"sizeEn":  size,
@@ -162,7 +166,7 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 		"date":    date,
 		"agoEn":   ago,
 		"ago": func(stamp string) string { // столбец Updated: «4 min ago», «yesterday», «Dec 2»
-			t, err := time.Parse(timeLayout, stamp)
+			t, err := time.Parse(store.TimeLayout, stamp)
 			if err != nil {
 				return stamp
 			}
@@ -182,11 +186,11 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 			return formatDate(lang, t.In(time.Local))
 		},
 		"shortDate": func(d string) string {
-			t, err := time.Parse(dateLayout, d)
+			t, err := time.Parse(store.DateLayout, d)
 			if err != nil {
 				return d
 			}
-			if lang == langRU {
+			if lang == i18n.LangRU {
 				return t.Format("02.01")
 			}
 			return t.Format("Jan 2")
@@ -196,7 +200,7 @@ func langFuncs(lang string, names snMap) template.FuncMap {
 
 // whenLang — «Dec 4, 08:51» (с годом, если не текущий) / «04.12.2026 08:51».
 func whenLang(lang string, t time.Time) string {
-	if lang == langRU {
+	if lang == i18n.LangRU {
 		return t.Format("02.01.2006 15:04")
 	}
 	if t.Year() != time.Now().Year() {
@@ -206,7 +210,7 @@ func whenLang(lang string, t time.Time) string {
 }
 
 func shortLang(lang string, t time.Time) string {
-	if lang == langRU {
+	if lang == i18n.LangRU {
 		return t.Format("02.01")
 	}
 	return t.Format("Jan 2")

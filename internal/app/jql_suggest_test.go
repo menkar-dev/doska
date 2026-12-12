@@ -8,10 +8,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // sg — подсказка к запросу, где «|» — курсор.
-func sg(t *testing.T, s *Store, q string) *Suggestion {
+func sg(t *testing.T, s *store.Store, q string) *Suggestion {
 	t.Helper()
 	rs := []rune(q)
 	pos := -1
@@ -22,7 +25,7 @@ func sg(t *testing.T, s *Store, q string) *Suggestion {
 			break
 		}
 	}
-	res, err := s.JQLSuggest(context.Background(), string(rs), pos)
+	res, err := JQLSuggest(context.Background(), s, string(rs), pos)
 	if err != nil {
 		t.Fatalf("%q: %v", q, err)
 	}
@@ -229,11 +232,11 @@ func TestSuggestPositions(t *testing.T) {
 		t.Errorf("юникод: %s %+v", r.Context, it)
 	}
 	// pos вне запроса — в конец; pos 0 — до всего.
-	res, err := s.JQLSuggest(context.Background(), "status = ", 999)
+	res, err := JQLSuggest(context.Background(), s, "status = ", 999)
 	if err != nil || res.Context != "value" || res.Pos != 9 {
 		t.Errorf("pos за краем: %+v %v", res, err)
 	}
-	res, _ = s.JQLSuggest(context.Background(), "status = ", 0)
+	res, _ = JQLSuggest(context.Background(), s, "status = ", 0)
 	if res.Context != "field" {
 		t.Errorf("pos 0: %s", res.Context)
 	}
@@ -281,7 +284,7 @@ func TestSuggestValuesByField(t *testing.T) {
 	if it := find(r, "claude-a"); it == nil || *it.Count != 1 || it.Hint != "agent" {
 		t.Errorf("исполнитель: %+v", it)
 	}
-	if it := find(r, owner); it == nil || it.Hint != "owner" {
+	if it := find(r, store.Owner); it == nil || it.Hint != "owner" {
 		t.Errorf("владелец: %+v", it)
 	}
 	// Спринты: функции и именные; идущий с состоянием и числом.
@@ -297,7 +300,7 @@ func TestSuggestValuesByField(t *testing.T) {
 	}
 	// Тип, приоритет, категория со счётчиками.
 	r = sg(t, s, "type = |")
-	if it := find(r, "bug"); it == nil || *it.Count != 1 || len(r.Items) != len(taskTypes) {
+	if it := find(r, "bug"); it == nil || *it.Count != 1 || len(r.Items) != len(store.TaskTypes) {
 		t.Errorf("типы: %+v %v", it, texts(r))
 	}
 	r = sg(t, s, "priority >= |")
@@ -328,7 +331,7 @@ func TestSuggestInsertCompiles(t *testing.T) {
 			}
 			rs := []rune(q)
 			full := strings.TrimSpace(string(rs[:it.From]) + it.Insert + string(rs[it.To:]))
-			if _, err := compileJQL(s.db, s.d, full, s.now()); err != nil {
+			if _, err := compileJQL(s.DB, s.Dialect, full, s.Now()); err != nil {
 				t.Errorf("%q → %q не разбирается: %v", q, full, err)
 			}
 		}
@@ -337,7 +340,7 @@ func TestSuggestInsertCompiles(t *testing.T) {
 	r := sg(t, s, "status = |")
 	last := r.Items[len(r.Items)-1]
 	rs := []rune("status = ")
-	if _, err := compileJQL(s.db, s.d, string(rs[:last.From])+last.Insert+string(rs[last.To:]), s.now()); err != nil {
+	if _, err := compileJQL(s.DB, s.Dialect, string(rs[:last.From])+last.Insert+string(rs[last.To:]), s.Now()); err != nil {
 		t.Errorf("ярлык: %v", err)
 	}
 }
@@ -374,7 +377,7 @@ func TestSuggestError(t *testing.T) {
 		}
 	}
 	// Слишком длинный запрос — отказ, а не подсказка.
-	if _, err := s.JQLSuggest(context.Background(), strings.Repeat("a", jqlMaxLen+1), -1); errCode(err) != 400 {
+	if _, err := JQLSuggest(context.Background(), s, strings.Repeat("a", jqlMaxLen+1), -1); errCode(err) != 400 {
 		t.Errorf("длинный запрос: %v", err)
 	}
 }
@@ -383,7 +386,7 @@ func TestSuggestLimitAndPrefixOrder(t *testing.T) {
 	s, _ := jqlStore(t)
 	ctx := context.Background()
 	for i := 0; i < 30; i++ {
-		must(t, errOnly(s.CreateLabel(ctx, LabelInput{Key: fmt.Sprintf("lbl%02d", i), Author: "test"})))
+		store.Must(t, store.ErrOnly(s.CreateLabel(ctx, store.LabelInput{Key: fmt.Sprintf("lbl%02d", i), Author: "test"})))
 	}
 	r := sg(t, s, "label = |")
 	if len(r.Items) != suggestMax {
@@ -395,15 +398,15 @@ func TestSuggestLimitAndPrefixOrder(t *testing.T) {
 		t.Errorf("префикс «l»: %d %v", len(r.Items), texts(r))
 	}
 	// Статусов с shortcut тоже не больше 20, а ярлык остаётся последним.
-	wf := []WStatus{}
+	wf := []workflow.WStatus{}
 	for i := 0; i < 25; i++ {
 		cat := "active"
 		if i == 0 {
 			cat = "backlog"
 		}
-		wf = append(wf, WStatus{Key: fmt.Sprintf("s%02d", i), Label: fmt.Sprintf("State %02d", i), Category: cat})
+		wf = append(wf, workflow.WStatus{Key: fmt.Sprintf("s%02d", i), Label: fmt.Sprintf("State %02d", i), Category: cat})
 	}
-	if _, err := s.CreateWorkflow(ctx, WorkflowInput{Name: "Big", Statuses: wf, Author: "test"}); err != nil {
+	if _, err := s.CreateWorkflow(ctx, store.WorkflowInput{Name: "Big", Statuses: wf, Author: "test"}); err != nil {
 		t.Fatalf("процесс: %v", err)
 	}
 	r = sg(t, s, "status = |")
@@ -445,7 +448,7 @@ func TestSuggestREST(t *testing.T) {
 func TestSuggestSpeed(t *testing.T) {
 	s, _ := jqlStore(t)
 	for i := 0; i < 250; i++ {
-		mk(t, s, fmt.Sprintf("задача %d", i), func(n *NewTask) {
+		store.Mk(t, s, fmt.Sprintf("задача %d", i), func(n *store.NewTask) {
 			n.Project = "infra"
 			n.Tags = []string{"ui"}
 			n.Assignee = fmt.Sprintf("agent-%d", i%7)
