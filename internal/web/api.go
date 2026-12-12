@@ -466,10 +466,7 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	to, err := a.svc.Ref(r.Context(), req.To)
-	if err == nil && to == 0 {
-		err = i18n.Invalid("err.api.need_to")
-	}
+	to, err := a.svc.RefRequired(r.Context(), req.To, func() error { return i18n.Invalid("err.api.need_to") })
 	if err != nil {
 		writeErr(w, r, err)
 		return

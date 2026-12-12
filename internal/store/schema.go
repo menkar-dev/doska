@@ -1243,8 +1243,6 @@ func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (er
 	return tx.Commit()
 }
 
-// write выполняет fn в одной транзакции под мьютексом записи. Ошибка fn —
-// откат всего, что fn успела сделать.
 // Tx — транзакция единицы работы: репозитории сервиса и store получают её из Write.
 type Tx = *sql.Tx
 

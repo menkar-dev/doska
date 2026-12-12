@@ -344,7 +344,7 @@ func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, v := range req.Add {
-		tid, err := a.store.ResolveAny(r.Context(), v)
+		tid, err := a.svc.Ref(r.Context(), v)
 		if err != nil {
 			writeErr(w, r, err)
 			return
@@ -352,7 +352,7 @@ func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 		in.Add = append(in.Add, tid)
 	}
 	for _, v := range req.Remove {
-		tid, err := a.store.ResolveAny(r.Context(), v)
+		tid, err := a.svc.Ref(r.Context(), v)
 		if err != nil {
 			writeErr(w, r, err)
 			return

@@ -26,6 +26,7 @@ var writeMethods = set(
 	"CreateLabel", "UpdateLabel", "MergeLabel", "DeleteLabel", "SetChecklists", "SetBoardSettings",
 	"CreateUser", "UpdateUser", "SetPassword", "SetMember", "EnsureOwner",
 	"CreateSession", "RevokeSession",
+	"SeedOwnerPassword", "DropChecklistTemplates", "PruneNotifications", "GCFiles",
 )
 
 // allowed — что пакеты вне сервиса делают с хранилищем напрямую: запуск и уборка до того,
@@ -116,11 +117,8 @@ func violations(t *testing.T, pkg string, srcs map[string]any) []string {
 				return true
 			})
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				sel, ok := call.Fun.(*ast.SelectorExpr)
+				// Любое обращение к методу, не только вызов: значение a.store.BulkEdit тоже запись.
+				sel, ok := n.(*ast.SelectorExpr)
 				if !ok || !writeMethods[sel.Sel.Name] || allowed[pkg][sel.Sel.Name] {
 					return true
 				}
@@ -136,7 +134,7 @@ func violations(t *testing.T, pkg string, srcs map[string]any) []string {
 					}
 				}
 				if recv != "" {
-					out = append(out, fset.Position(call.Pos()).String()+" "+recv+"."+sel.Sel.Name)
+					out = append(out, fset.Position(sel.Pos()).String()+" "+recv+"."+sel.Sel.Name)
 				}
 				return true
 			})
@@ -193,10 +191,12 @@ func (a *app) apiUpdate(p store.Patch) {
 }
 
 func viaParam(st *store.Store) { st.Comment(nil, 1, "a", "b") }
+
+func asValue(a *app) { jql.ApplyCommand(nil, a.store, in, a.store.BulkEdit) }
 `
 	got := violations(t, "web", map[string]any{"h.go": handler})
-	if len(got) != 2 {
-		t.Fatalf("ждали два нарушения, нашли %v", got)
+	if len(got) != 3 {
+		t.Fatalf("ждали три нарушения, нашли %v", got)
 	}
 	const clean = `package web
 

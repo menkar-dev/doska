@@ -159,7 +159,7 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 	}
 	in := jql.CommandInput{Command: req.Command, Comment: req.Comment, Author: req.Author, DryRun: req.DryRun, CreateLabels: req.CreateLabels, AckWarnings: req.AckWarnings}
 	for _, v := range req.IDs {
-		id, err := a.store.ResolveAny(r.Context(), v)
+		id, err := a.svc.Ref(r.Context(), v)
 		if err != nil {
 			writeErr(w, r, err)
 			return
