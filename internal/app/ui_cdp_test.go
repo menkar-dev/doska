@@ -2,10 +2,6 @@
 
 package app
 
-// Минимальный клиент Chrome DevTools Protocol для UI-тестов: WebSocket по RFC 6455 (клиентская
-// сторона), запуск headless Chrome, сессии страниц в плоском режиме. Внешних модулей нет
-// намеренно: go.mod общий с образом.
-
 import (
 	"bufio"
 	"bytes"

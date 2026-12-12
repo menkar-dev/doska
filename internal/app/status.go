@@ -8,6 +8,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Экран статуса: сводка по статусам, проектам и эпикам, матрица эпик × статус и
@@ -85,16 +89,16 @@ type MatrixRow struct {
 
 // StatusRow — строка списка: задача и давность в статусе.
 type StatusRow struct {
-	ID       int64    `json:"id"`
-	Key      string   `json:"key"`
-	Title    string   `json:"title"`
-	Status   string   `json:"status"`
-	Assignee string   `json:"assignee,omitempty"`
-	Since    string   `json:"since"` // когда задача стала в этот статус
-	Age      string   `json:"age"`   // «3 d»
-	AgeHours int      `json:"age_hours"`
-	Blockers []string `json:"blocked_by,omitempty"`
-	Task     *Task    `json:"-"`
+	ID       int64       `json:"id"`
+	Key      string      `json:"key"`
+	Title    string      `json:"title"`
+	Status   string      `json:"status"`
+	Assignee string      `json:"assignee,omitempty"`
+	Since    string      `json:"since"` // когда задача стала в этот статус
+	Age      string      `json:"age"`   // «3 d»
+	AgeHours int         `json:"age_hours"`
+	Blockers []string    `json:"blocked_by,omitempty"`
+	Task     *store.Task `json:"-"`
 }
 
 // StatusList — список «ждёт меня», «на ревью» и т. п.
@@ -159,14 +163,14 @@ func ageText(h int) string {
 }
 
 // Status строит сводку; project и label — необязательные фильтры.
-func (s *Store) Status(ctx context.Context, project, label string) (*StatusReport, error) {
+func Status(ctx context.Context, s *store.Store, project, label string) (*StatusReport, error) {
 	project, label = strings.TrimSpace(project), strings.TrimPrefix(strings.TrimSpace(label), "#")
-	tasks, err := s.List(ctx, Filter{Project: project, Tag: label, IncludeArchived: true})
+	tasks, err := s.List(ctx, store.Filter{Project: project, Tag: label, IncludeArchived: true})
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
-	rep := &StatusReport{Project: project, Label: label, Total: len(tasks), At: s.stamp(),
+	now := s.Now()
+	rep := &StatusReport{Project: project, Label: label, Total: len(tasks), At: s.Stamp(),
 		Counters: []StatusCounter{}, Projects: []StatusGroup{}, Epics: []StatusGroup{}, Lists: []StatusList{}}
 	scope := statusScope(project, label)
 
@@ -179,7 +183,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	}
 	infos := map[string]*stInfo{}
 	var keys []string
-	rows, err := s.db.QueryContext(ctx, `SELECT ws.key, ws.label, ws.color, ws.category, ws.queue, ws.waits_owner
+	rows, err := s.DB.QueryContext(ctx, `SELECT ws.key, ws.label, ws.color, ws.category, ws.queue, ws.waits_owner
 		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id
 		WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE (?1 = '' AND archived_at IS NULL) OR key = ?1)
 		ORDER BY w.id, ws.pos`, project)
@@ -242,8 +246,8 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	sort.SliceStable(keys, func(i, j int) bool { return infos[keys[i]].order < infos[keys[j]].order })
 
 	since := now.AddDate(0, 0, -statusDays)
-	blocked := StatusCounter{Key: "blocked", Label: tr(defaultLng, "st.cat.blocked"), Marker: true, Href: statusSearch(blockedJQL + scope)}
-	pts := func(t *Task) int {
+	blocked := StatusCounter{Key: "blocked", Label: i18n.Tr(i18n.DefaultLng, "st.cat.blocked"), Marker: true, Href: statusSearch(blockedJQL + scope)}
+	pts := func(t *store.Task) int {
 		if t.Points != nil {
 			return *t.Points
 		}
@@ -253,7 +257,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	// складывается из тех же ключей, иначе оно расходится с результатом поиска.
 	feeds := map[string][]string{}
 	var wsKey, wsLabel []string
-	lrows, err := s.db.QueryContext(ctx, `SELECT key, label FROM workflow_statuses`)
+	lrows, err := s.DB.QueryContext(ctx, `SELECT key, label FROM workflow_statuses`)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +291,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 			in.N++
 			in.SP += pts(t)
 			if t.Category == "done" && in.N7 != nil {
-				if d, err := time.Parse(timeLayout, t.DoneAt); err == nil && d.After(since) {
+				if d, err := time.Parse(store.TimeLayout, t.DoneAt); err == nil && d.After(since) {
 					*in.N7++
 					*in.SP7 += pts(t)
 				}
@@ -315,7 +319,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		rep.Counters = append(rep.Counters, blocked)
 	}
 
-	rep.Projects = statusGroups(tasks, func(t *Task) (string, string, string, string, bool) {
+	rep.Projects = statusGroups(tasks, func(t *store.Task) (string, string, string, string, bool) {
 		if t.Project == "" {
 			return "", noProjectName, "", "", true
 		}
@@ -327,7 +331,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 
 	// Эпики: прямые дети; всё остальное — «No epic». Эпики-родители грузим отдельно: фильтр по
 	// метке или проекту их убирает, а дети без своего эпика ушли бы в «No epic».
-	epicOf := map[int64]*Task{}
+	epicOf := map[int64]*store.Task{}
 	var need []int64
 	for _, t := range tasks {
 		if t.Type == "epic" {
@@ -341,7 +345,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		}
 	}
 	if len(need) > 0 {
-		ps, err := s.List(ctx, Filter{IDs: need})
+		ps, err := s.List(ctx, store.Filter{IDs: need})
 		if err != nil {
 			return nil, err
 		}
@@ -354,7 +358,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 	// epicGroup — в какой строке «по эпикам» и матрицы стоит задача: ключ строки,
 	// эпик (nil — «No epic») и учитывать ли её. «No epic» — задачи без родителя:
 	// ссылка `parent IS EMPTY AND type != epic` находит ровно их.
-	epicGroup := func(t *Task) (string, *Task, bool) {
+	epicGroup := func(t *store.Task) (string, *store.Task, bool) {
 		if t.Type == "epic" {
 			return "", nil, false
 		}
@@ -366,7 +370,7 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		}
 		return "none", nil, true
 	}
-	rep.Epics = statusGroups(tasks, func(t *Task) (string, string, string, string, bool) {
+	rep.Epics = statusGroups(tasks, func(t *store.Task) (string, string, string, string, bool) {
 		key, e, ok := epicGroup(t)
 		if !ok {
 			return "", "", "", "", false
@@ -441,22 +445,22 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 
 	// Списки. Условие каждого — по ключам статусов, и ссылка строится из тех же
 	// ключей: число в заголовке совпадает с выдачей поиска.
-	roleKeys := StatusRoles{}
+	roleKeys := workflow.StatusRoles{}
 	for _, k := range keys {
 		in := infos[k]
-		if role := statusRole(k, in.Category, in.queue, in.waitsOwner); role != "" {
+		if role := workflow.StatusRole(k, in.Category, in.queue, in.waitsOwner); role != "" {
 			roleKeys[role] = append(roleKeys[role], k)
 		}
 	}
 	// Роль задачи — по её собственной категории и флагам статуса из infos.
-	taskRole := func(t *Task) string {
+	taskRole := func(t *store.Task) string {
 		in := infos[t.Status]
 		// Как на master: «ждёт владельца» — по категории из infos, а не по задаче.
-		return statusRole(t.Status, t.Category, in.queue, in.waitsOwner && in.Category == "waiting")
+		return workflow.StatusRole(t.Status, t.Category, in.queue, in.waitsOwner && in.Category == "waiting")
 	}
 	specs := statusSections
-	var shown []*Task
-	picked := make([][]*Task, len(specs))
+	var shown []*store.Task
+	picked := make([][]*store.Task, len(specs))
 	for i, sp := range specs {
 		for _, t := range tasks {
 			if sp.picks(t, taskRole) {
@@ -466,19 +470,19 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 		// Дольше всех стоящие — сверху: порядок задаёт давность, её считаем ниже.
 		shown = append(shown, picked[i]...)
 	}
-	at, err := s.statusSince(ctx, shown)
+	at, err := statusSince(ctx, s, shown)
 	if err != nil {
 		return nil, err
 	}
 	for i, sp := range specs {
-		l := StatusList{Key: sp.key, Title: tr(defaultLng, "api."+sp.titleKey), Total: len(picked[i]), Rows: []StatusRow{}}
+		l := StatusList{Key: sp.key, Title: i18n.Tr(i18n.DefaultLng, "api."+sp.titleKey), Total: len(picked[i]), Rows: []StatusRow{}}
 		for _, t := range picked[i] {
 			st := at[t.ID]
 			if st == "" {
 				st = t.CreatedAt
 			}
 			h := 0
-			if d, err := time.Parse(timeLayout, st); err == nil {
+			if d, err := time.Parse(store.TimeLayout, st); err == nil {
 				h = int(now.Sub(d) / time.Hour)
 				if h < 0 {
 					h = 0
@@ -506,34 +510,34 @@ func (s *Store) Status(ctx context.Context, project, label string) (*StatusRepor
 type statusSection struct {
 	key, titleKey string
 	role          string // пусто — не роль статуса, а своя проверка задачи (blocked)
-	jql           func(roles StatusRoles) string
+	jql           func(roles workflow.StatusRoles) string
 }
 
 // statusSections — порядок и состав списков экрана статуса.
 var statusSections = []statusSection{
-	{"owner", "st.list.owner", roleWaitsOwner, func(r StatusRoles) string {
-		return roleJQL(r[roleWaitsOwner], " AND category = waiting")
+	{"owner", "st.list.owner", workflow.RoleWaitsOwner, func(r workflow.StatusRoles) string {
+		return roleJQL(r[workflow.RoleWaitsOwner], " AND category = waiting")
 	}},
-	{"device", "st.list.device", roleWaitsDevice, func(r StatusRoles) string {
+	{"device", "st.list.device", workflow.RoleWaitsDevice, func(r workflow.StatusRoles) string {
 		jql := "category = waiting"
-		if len(r[roleWaitsOwner]) > 0 {
-			jql += " AND status NOT IN " + jqlKeyList(r[roleWaitsOwner])
+		if len(r[workflow.RoleWaitsOwner]) > 0 {
+			jql += " AND status NOT IN " + jqlKeyList(r[workflow.RoleWaitsOwner])
 		}
 		return jql
 	}},
-	{"review", "st.list.review", roleReview, func(r StatusRoles) string {
+	{"review", "st.list.review", workflow.RoleReview, func(r workflow.StatusRoles) string {
 		// Ключи в infos уникальны: у роли ревью ровно один статус (или ключ движка).
-		return "category = active AND status = " + quoteJQL(r.Keys(roleReview)[0])
+		return "category = active AND status = " + quoteJQL(r.Keys(workflow.RoleReview)[0])
 	}},
 	{"blocked", "st.list.blocked", "",
-		func(StatusRoles) string { return blockedJQL }},
-	{"progress", "st.list.progress", roleProgress, func(r StatusRoles) string {
-		return roleJQL(r[roleProgress], " AND category = active")
+		func(workflow.StatusRoles) string { return blockedJQL }},
+	{"progress", "st.list.progress", workflow.RoleProgress, func(r workflow.StatusRoles) string {
+		return roleJQL(r[workflow.RoleProgress], " AND category = active")
 	}},
 }
 
 // picks — входит ли задача в список.
-func (sp statusSection) picks(t *Task, roleOf func(*Task) string) bool {
+func (sp statusSection) picks(t *store.Task, roleOf func(*store.Task) string) bool {
 	if sp.role == "" {
 		return isBlockedOpen(t)
 	}
@@ -552,7 +556,7 @@ func roleJQL(keys []string, extra string) string {
 // (`is: blocked` сам находит и закрытые, у которых блокер ещё открыт).
 const blockedJQL = "is: blocked AND category NOT IN (done, cancelled)"
 
-func isBlockedOpen(t *Task) bool {
+func isBlockedOpen(t *store.Task) bool {
 	return t.Category != "done" && t.Category != "cancelled" && len(t.BlockedByOpen) > 0
 }
 
@@ -597,7 +601,7 @@ func filterGroups(gs []StatusGroup, keep func(StatusGroup) bool) []StatusGroup {
 // ev.join) и ev.status_remap / ev.status_cat.
 
 // statusSince — когда задачи в последний раз сменили статус: по журналу событий.
-func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, error) {
+func statusSince(ctx context.Context, s *store.Store, ts []*store.Task) (map[int64]string, error) {
 	out := map[int64]string{}
 	if len(ts) == 0 {
 		return out, nil
@@ -612,7 +616,7 @@ func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, 
 			ph = append(ph, "?")
 		}
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE 'Спринт: %, Статус: %' OR text LIKE 'Статус «%'
+	rows, err := s.DB.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE 'Спринт: %, Статус: %' OR text LIKE 'Статус «%'
 		OR key IN ('ev.status_remap', 'ev.status_cat') OR (key IN ('ev.chg', 'ev.join') AND args LIKE '%"v":"State"%'))
 		AND task_id IN (`+strings.Join(ph, ",")+`) GROUP BY task_id`, args...)
 	if err != nil {
@@ -632,7 +636,7 @@ func (s *Store) statusSince(ctx context.Context, ts []*Task) (map[int64]string, 
 
 // statusGroups группирует задачи: of возвращает ключ, имя, цвет и ссылку группы
 // (ok=false — задачу не считать).
-func statusGroups(tasks []*Task, of func(*Task) (key, name, color, href string, ok bool), fix func(*StatusGroup)) []StatusGroup {
+func statusGroups(tasks []*store.Task, of func(*store.Task) (key, name, color, href string, ok bool), fix func(*StatusGroup)) []StatusGroup {
 	byKey := map[string]*StatusGroup{}
 	counts := map[string]map[string]int{}
 	live := map[string]int{}
@@ -670,7 +674,7 @@ func statusGroups(tasks []*Task, of func(*Task) (key, name, color, href string, 
 	for _, key := range order {
 		g := byKey[key]
 		for _, c := range statusCatLabels {
-			g.Cats = append(g.Cats, StatusCat{Key: c.Key, Label: tr(defaultLng, "api."+c.I18n), N: counts[key][c.Key]})
+			g.Cats = append(g.Cats, StatusCat{Key: c.Key, Label: i18n.Tr(i18n.DefaultLng, "api."+c.I18n), N: counts[key][c.Key]})
 		}
 		switch {
 		case g.SP > 0:

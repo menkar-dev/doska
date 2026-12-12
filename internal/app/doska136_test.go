@@ -2,18 +2,19 @@ package app
 
 import (
 	"context"
-	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // dry_run отдаёт задачи в той же форме, что GET: теги, родитель, priority_label.
 func TestDoska136DryRunTasksAreDecorated(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
-	must(t, errOnly(s.CreateLabel(ctx, LabelInput{Key: "ui", Author: "test"})))
-	epic := mk(t, s, "эпик", func(n *NewTask) { n.Project = "infra"; n.Type = "epic" })
-	id := mk(t, s, "задача", func(n *NewTask) { n.Project = "infra"; n.Tags = []string{"ui"}; n.Priority = "P2" })
-	must(t, s.Link(ctx, epic, "parent_of", id, "test"))
+	store.Must(t, store.ErrOnly(s.CreateLabel(ctx, store.LabelInput{Key: "ui", Author: "test"})))
+	epic := store.Mk(t, s, "эпик", func(n *store.NewTask) { n.Project = "infra"; n.Type = "epic" })
+	id := store.Mk(t, s, "задача", func(n *store.NewTask) { n.Project = "infra"; n.Tags = []string{"ui"}; n.Priority = "P2" })
+	store.Must(t, s.Link(ctx, epic, "parent_of", id, "test"))
 
 	want, err := s.Get(ctx, id)
 	if err != nil {
@@ -23,7 +24,7 @@ func TestDoska136DryRunTasksAreDecorated(t *testing.T) {
 		t.Fatalf("исходная GET-форма неожиданна: parent=%d tags=%v label=%q", want.Parent, want.Tags, want.PriorityLabel)
 	}
 
-	res, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id}, Command: "priority P1", Author: "claude-qa", DryRun: true})
+	res, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id}, Command: "priority P1", Author: "claude-qa", DryRun: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,17 +40,5 @@ func TestDoska136DryRunTasksAreDecorated(t *testing.T) {
 	}
 	if got.PriorityLabel != "P1" {
 		t.Errorf("dry-run: priority_label=%q, ждали P1", got.PriorityLabel)
-	}
-}
-
-// Сообщение об отказе в переходе: сначала процесс, затем «из» и «в».
-func TestTransitionErrMessageOrder(t *testing.T) {
-	w := &Workflow{Name: "Строгий3", Statuses: []WStatus{
-		{Key: "backlog", Label: "Backlog"}, {Key: "in_progress", Label: "In Progress"},
-	}, Transitions: []Transition{{From: "in_progress", To: "backlog"}}}
-	got := w.transitionErr("backlog", "in_progress").Error()
-	want := `workflow "Строгий3" does not allow the transition "Backlog" → "In Progress"; from "Backlog" allowed: `
-	if !strings.Contains(got, want) {
-		t.Errorf("текст отказа: %q, ждали префикс %q", got, want)
 	}
 }

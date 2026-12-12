@@ -1,8 +1,5 @@
 package app
 
-// Данные экрана доски: дорожки по эпику и исполнителю, размер карточек, панель бэклога.
-// Считается на сервере, клиент только рисует.
-
 import (
 	"context"
 	"log"
@@ -11,17 +8,21 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // boardLane — строка доски: эпик, исполнитель или «всё остальное». Ячейки идут
 // в порядке колонок, а колонки одни на всю доску.
 type boardLane struct {
-	Kind       string // none | epic | assignee | uncat
-	Key        string // для data-lane
-	Epic       *Task  // дорожка эпика
-	Name       string // имя исполнителя
-	Parent     int64  // родитель для «+ Add card» (эпик)
-	Assignee   string // исполнитель для «+ Add card»
+	Kind       string      // none | epic | assignee | uncat
+	Key        string      // для data-lane
+	Epic       *store.Task // дорожка эпика
+	Name       string      // имя исполнителя
+	Parent     int64       // родитель для «+ Add card» (эпик)
+	Assignee   string      // исполнитель для «+ Add card»
 	Cells      [][]card
 	Cards      int
 	Points     int
@@ -62,7 +63,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 	byKey := map[string]*boardLane{}
 	// Родители карточек одним запросом. Дорожку заводит только прямой родитель-эпик; подзадача
 	// под эпиком попадает в «Uncategorized».
-	epics := map[int64]*Task{}
+	epics := map[int64]*store.Task{}
 	if lanes == "epic" {
 		var ids []int64
 		for _, c := range cols {
@@ -76,7 +77,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 			}
 		}
 		if len(ids) > 0 {
-			ts, err := a.store.List(ctx, Filter{IDs: ids})
+			ts, err := a.store.List(ctx, store.Filter{IDs: ids})
 			if err != nil {
 				log.Printf("доска: родители карточек для дорожек: %v", err)
 			}
@@ -91,7 +92,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 	laneOf := func(cd card) *boardLane {
 		var kind, key, name string
 		var parent int64
-		var epic *Task
+		var epic *store.Task
 		switch lanes {
 		case "epic":
 			if cd.Parent != 0 {
@@ -190,7 +191,7 @@ func boardLanesMode(v string) string {
 
 // backlogPanel — левая панель доски: ранжированный бэклог с запросом.
 type backlogPanel struct {
-	Tasks  []*Task
+	Tasks  []*store.Task
 	Total  int
 	Points int
 	Query  string
@@ -199,12 +200,12 @@ type backlogPanel struct {
 
 // boardBacklog читает бэклог для панели. Ошибка разбора запроса показывается в
 // панели, а не роняет доску.
-func (a *app) boardBacklog(r *http.Request, f Filter, q string) backlogPanel {
+func (a *app) boardBacklog(r *http.Request, f store.Filter, q string) backlogPanel {
 	p := backlogPanel{Query: q}
-	bf := Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
+	bf := store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
 	tasks, err := a.store.List(r.Context(), bf)
 	if err != nil {
-		p.Error = errText(langOf(r), err)
+		p.Error = i18n.ErrText(langOf(r), err)
 		bf.JQL = ""
 		tasks, _ = a.store.List(r.Context(), bf)
 	}
@@ -229,10 +230,10 @@ type boardPage struct {
 	LanesMode   string
 	Size        string
 	Panel       backlogPanel
-	Workflow    *Workflow
+	Workflow    *workflow.Workflow
 	ShowPanel   bool // настройка проекта «Show the Backlog on the board»
 	Archived    bool
-	Sprint      *Sprint
+	Sprint      *store.Sprint
 	SprintNote  string
 	ProjectName string
 }
@@ -264,8 +265,8 @@ func (p boardPage) ClearJQL() string {
 }
 
 // NextSprint — ближайший запланированный спринт: цель «Move to Sprint N» панели выбора.
-func (p boardPage) NextSprint() *Sprint {
-	var best *Sprint
+func (p boardPage) NextSprint() *store.Sprint {
+	var best *store.Sprint
 	for _, sp := range p.Sprints {
 		if sp.State != "planned" {
 			continue

@@ -7,6 +7,9 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // uploadTimeout — сколько ждать тело одной загрузки.
@@ -46,12 +49,12 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	}
 	raw := r.Header.Get("X-Filename")
 	if raw == "" {
-		writeErr(w, r, invalid("err.attach.need_filename"))
+		writeErr(w, r, i18n.Invalid("err.attach.need_filename"))
 		return
 	}
 	name, err := url.PathUnescape(raw)
 	if err != nil {
-		writeErr(w, r, invalid("err.attach.filename_header", err))
+		writeErr(w, r, i18n.Invalid("err.attach.filename_header", err))
 		return
 	}
 	if a.store.Files != nil {
@@ -69,7 +72,7 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 func attachID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("err.attach.bad_number", r.PathValue("id"))
+		return 0, i18n.Invalid("err.attach.bad_number", r.PathValue("id"))
 	}
 	return id, nil
 }
@@ -98,7 +101,7 @@ func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.store.Files == nil {
-		writeErr(w, r, errNoFiles)
+		writeErr(w, r, store.ErrNoFiles)
 		return
 	}
 	f, err := a.store.Files.Open(at)

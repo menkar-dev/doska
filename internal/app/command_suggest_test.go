@@ -6,10 +6,12 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // cs — подсказка команды, где «|» — курсор.
-func cs(t *testing.T, s *Store, q string) *Suggestion {
+func cs(t *testing.T, s *store.Store, q string) *Suggestion {
 	t.Helper()
 	rs := []rune(q)
 	pos := -1
@@ -20,7 +22,7 @@ func cs(t *testing.T, s *Store, q string) *Suggestion {
 			break
 		}
 	}
-	res, err := s.CommandSuggest(context.Background(), string(rs), pos)
+	res, err := CommandSuggest(context.Background(), s, string(rs), pos)
 	if err != nil {
 		t.Fatalf("%q: %v", q, err)
 	}
@@ -128,7 +130,7 @@ func TestSuggestCommandNewLabelOnlyExplicit(t *testing.T) {
 	}
 	// Потолок выдачи держится и с пунктом создания.
 	for i := 0; i < 30; i++ {
-		must(t, errOnly(s.CreateLabel(context.Background(), LabelInput{Key: "lbl" + string(rune('a'+i%26)) + string(rune('a'+i/26)), Author: "test"})))
+		store.Must(t, store.ErrOnly(s.CreateLabel(context.Background(), store.LabelInput{Key: "lbl" + string(rune('a'+i%26)) + string(rune('a'+i/26)), Author: "test"})))
 	}
 	r = cs(t, s, "tag l|")
 	if len(r.Items) != suggestMax || r.Items[len(r.Items)-1].Kind != "create" {

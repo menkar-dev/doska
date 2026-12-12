@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-var sprintBacklogStatuses = []WStatus{
+var sprintBacklogStatuses = []workflow.WStatus{
 	{Key: "todo", Label: "Sprint backlog", Category: "backlog", Color: "#868e96"},
 	{Key: "doing", Label: "In Progress", Category: "active", Color: "#3b5bdb"},
 	{Key: "done", Label: "Done", Category: "done", Color: "#2b8a3e"},
@@ -65,13 +68,13 @@ func renamePlace(t *testing.T, en, ru map[string]string) {
 			if form != "" {
 				key += "." + form
 			}
-			old, had := catalogs[lang][key]
-			catalogs[lang][key] = v
+			old, had := i18n.Catalogs[lang][key]
+			i18n.Catalogs[lang][key] = v
 			t.Cleanup(func() {
 				if had {
-					catalogs[lang][key] = old
+					i18n.Catalogs[lang][key] = old
 				} else {
-					delete(catalogs[lang], key)
+					delete(i18n.Catalogs[lang], key)
 				}
 			})
 		}

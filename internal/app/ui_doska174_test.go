@@ -6,6 +6,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // loginUser — вход формой под пользователем (login() входит токеном как владелец).
@@ -27,10 +29,10 @@ func TestBrowserUsersDOSKA174(t *testing.T) {
 		u.project("tracker", "Tracker")
 		d := u.task("doska", "doska visible-d", nil)
 		tt := u.task("tracker", "tracker hidden-t", nil)
-		a, _ := u.st.CreateUser(ctx, UserInput{Username: "alice", Password: "alice-password-1"})
-		b, _ := u.st.CreateUser(ctx, UserInput{Username: "bob", Password: "bob-password-123"})
-		u.st.SetMember(ctx, "doska", a.ID, roleEditor)
-		u.st.SetMember(ctx, "tracker", b.ID, roleViewer)
+		a, _ := u.st.CreateUser(ctx, store.UserInput{Username: "alice", Password: "alice-password-1"})
+		b, _ := u.st.CreateUser(ctx, store.UserInput{Username: "bob", Password: "bob-password-123"})
+		u.st.SetMember(ctx, "doska", a.ID, store.RoleEditor)
+		u.st.SetMember(ctx, "tracker", b.ID, store.RoleViewer)
 
 		// Неверный пароль не пускает.
 		u.open("/login")

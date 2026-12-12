@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Короткий ответ на запись: ключ, статус, updated_at и что реально изменилось.
@@ -44,25 +46,25 @@ func sortedCopy(s []string) []string {
 	return c
 }
 
-func fieldsJSON(t *Task) string {
+func fieldsJSON(t *store.Task) string {
 	b, _ := json.Marshal(t.Fields)
 	return string(b)
 }
 
 // writeCmp — как достать из задачи значение поля запроса; поля без сравнения (comment, blocked_by)
 // считаются применёнными: если бы запись не удалась, пришла бы ошибка.
-var writeCmp = map[string]func(*Task) any{
-	"type": func(t *Task) any { return t.Type }, "title": func(t *Task) any { return t.Title },
-	"description": func(t *Task) any { return t.Description }, "status": func(t *Task) any { return t.Status },
-	"category": func(t *Task) any { return t.Status }, "project": func(t *Task) any { return t.Project },
-	"priority": func(t *Task) any { return t.Priority }, "assignee": func(t *Task) any { return t.Assignee },
-	"refs": func(t *Task) any { return t.Refs }, "due": func(t *Task) any { return t.Due },
-	"start_date": func(t *Task) any { return t.Start }, "estimate": func(t *Task) any { return nz(t.Points) },
-	"estimate_hours": func(t *Task) any { return nz(t.Hours) }, "value": func(t *Task) any { return nz(t.Value) },
-	"remaining_hours": func(t *Task) any { return nz(t.RemainingHours) }, "fix_version": func(t *Task) any { return t.FixVersion },
-	"sprint": func(t *Task) any { return nz(t.SprintID) }, "parent": func(t *Task) any { return t.Parent },
-	"tags":   func(t *Task) any { return strings.Join(sortedCopy(t.Tags), "\x00") },
-	"fields": func(t *Task) any { return fieldsJSON(t) },
+var writeCmp = map[string]func(*store.Task) any{
+	"type": func(t *store.Task) any { return t.Type }, "title": func(t *store.Task) any { return t.Title },
+	"description": func(t *store.Task) any { return t.Description }, "status": func(t *store.Task) any { return t.Status },
+	"category": func(t *store.Task) any { return t.Status }, "project": func(t *store.Task) any { return t.Project },
+	"priority": func(t *store.Task) any { return t.Priority }, "assignee": func(t *store.Task) any { return t.Assignee },
+	"refs": func(t *store.Task) any { return t.Refs }, "due": func(t *store.Task) any { return t.Due },
+	"start_date": func(t *store.Task) any { return t.Start }, "estimate": func(t *store.Task) any { return nz(t.Points) },
+	"estimate_hours": func(t *store.Task) any { return nz(t.Hours) }, "value": func(t *store.Task) any { return nz(t.Value) },
+	"remaining_hours": func(t *store.Task) any { return nz(t.RemainingHours) }, "fix_version": func(t *store.Task) any { return t.FixVersion },
+	"sprint": func(t *store.Task) any { return nz(t.SprintID) }, "parent": func(t *store.Task) any { return t.Parent },
+	"tags":   func(t *store.Task) any { return strings.Join(sortedCopy(t.Tags), "\x00") },
+	"fields": func(t *store.Task) any { return fieldsJSON(t) },
 }
 
 func init() {
@@ -128,7 +130,7 @@ func hasKey(s []string, v string) bool {
 	return false
 }
 
-func shortOf(before, after *Task, req []string) shortOut {
+func shortOf(before, after *store.Task, req []string) shortOut {
 	o := shortOut{Key: after.Handle(), Status: after.Status, UpdatedAt: after.UpdatedAt, Changed: []string{}, Ignored: []string{}, Warnings: after.Warnings}
 	seen := map[string]bool{}
 	for _, k := range req {
@@ -153,17 +155,17 @@ func shortOf(before, after *Task, req []string) shortOut {
 
 // shortNew — create: «до» — пустая задача (приоритет -1, чтобы P0 тоже считался заданным).
 // after == nil — задача создана, но перечитать её не удалось: отвечаем тем, что знаем.
-func shortNew(id int64, after *Task, req []string) shortOut {
+func shortNew(id int64, after *store.Task, req []string) shortOut {
 	if after == nil {
 		return shortOut{ID: &id, Key: "#" + strconv.FormatInt(id, 10), Changed: req, Ignored: []string{}}
 	}
-	o := shortOf(&Task{Priority: -1}, after, req)
+	o := shortOf(&store.Task{Priority: -1}, after, req)
 	o.ID = &after.ID
 	return o
 }
 
 // shortUpdate — update: after == nil значит, что запись прошла, а перечитать не вышло.
-func shortUpdate(before, after *Task, req []string) shortOut {
+func shortUpdate(before, after *store.Task, req []string) shortOut {
 	if after == nil {
 		return shortOut{Key: before.Handle(), Changed: req, Ignored: []string{}}
 	}
@@ -171,7 +173,7 @@ func shortUpdate(before, after *Task, req []string) shortOut {
 }
 
 // patchKeys — заданные поля REST-правки; Parent разбирается отдельно (json:"-").
-func patchKeys(p Patch) []string {
+func patchKeys(p store.Patch) []string {
 	keys := requestedKeys(p, false)
 	if p.Parent != nil && !hasKey(keys, "parent") {
 		keys = append(keys, "parent")
@@ -182,7 +184,7 @@ func patchKeys(p Patch) []string {
 // shortTouch — запись без полей задачи (комментарий, связь): changed говорит, что записано,
 // applied=false — ничего нового (связь уже стояла). Запись уже сделана, поэтому ошибка чтения
 // не ошибка запроса: отвечаем без статуса и updated_at.
-func (s *Store) shortTouch(ctx context.Context, id int64, what string, applied bool) shortOut {
+func shortTouch(ctx context.Context, s *store.Store, id int64, what string, applied bool) shortOut {
 	o := shortOut{Key: "#" + strconv.FormatInt(id, 10), Changed: []string{}, Ignored: []string{}}
 	if t, err := s.Get(ctx, id); err == nil {
 		o.Key, o.Status, o.UpdatedAt = t.Handle(), t.Status, t.UpdatedAt
@@ -196,12 +198,12 @@ func (s *Store) shortTouch(ctx context.Context, id int64, what string, applied b
 }
 
 // shortBulk — ответ пакетной правки: по записи на задачу, сводки спринтов и предупреждения как в полном.
-func (s *Store) shortBulk(ctx context.Context, bi BulkInput, run func() (*BulkResult, error)) (map[string]any, error) {
-	was, err := s.List(ctx, Filter{IDs: bi.IDs})
+func shortBulk(ctx context.Context, s *store.Store, bi store.BulkInput, run func() (*store.BulkResult, error)) (map[string]any, error) {
+	was, err := s.List(ctx, store.Filter{IDs: bi.IDs})
 	if err != nil {
 		return nil, err
 	}
-	before := make(map[int64]*Task, len(was))
+	before := make(map[int64]*store.Task, len(was))
 	for _, t := range was {
 		before[t.ID] = t
 	}
@@ -220,7 +222,7 @@ func (s *Store) shortBulk(ctx context.Context, bi BulkInput, run func() (*BulkRe
 	for _, t := range res.Tasks {
 		b := before[t.ID]
 		if b == nil {
-			b = &Task{Priority: -1}
+			b = &store.Task{Priority: -1}
 		}
 		o := shortOf(b, t, req)
 		o.Warnings = nil

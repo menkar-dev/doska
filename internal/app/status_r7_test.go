@@ -6,13 +6,16 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // statusWF — процесс с очередью, ревью, двумя «ждёт» и двумя активными.
-func statusWF(t *testing.T, s *Store, project string) {
+func statusWF(t *testing.T, s *store.Store, project string) {
 	t.Helper()
 	ctx := context.Background()
-	wf, err := s.CreateWorkflow(ctx, WorkflowInput{Name: "Статус " + project, Author: "test", Statuses: []WStatus{
+	wf, err := s.CreateWorkflow(ctx, store.WorkflowInput{Name: "Статус " + project, Author: "test", Statuses: []workflow.WStatus{
 		{Key: "todo", Label: "Backlog", Category: "backlog"},
 		{Key: "ready", Label: "Ready", Category: "active", Queue: true},
 		{Key: "in_progress", Label: "In Progress", Category: "active"},
@@ -26,18 +29,18 @@ func statusWF(t *testing.T, s *Store, project string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateProject(ctx, ProjectInput{Key: project, WorkflowID: wf.ID, Author: "test"}); err != nil {
+	if _, err := s.CreateProject(ctx, store.ProjectInput{Key: project, WorkflowID: wf.ID, Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func statusTotal(t *testing.T, s *Store, href string) int {
+func statusTotal(t *testing.T, s *store.Store, href string) int {
 	t.Helper()
 	u, err := url.Parse(href)
 	if err != nil || u.Path != "/search" {
 		t.Fatalf("ссылка %q: %v", href, err)
 	}
-	res, err := s.Search(context.Background(), SearchInput{JQL: u.Query().Get("jql")})
+	res, err := s.Search(context.Background(), store.SearchInput{JQL: u.Query().Get("jql")})
 	if err != nil {
 		t.Fatalf("поиск по %q: %v", href, err)
 	}
@@ -46,18 +49,18 @@ func statusTotal(t *testing.T, s *Store, href string) int {
 
 // r7 B1: давность — по реальному событию смены статуса, а не по created_at.
 func TestStatusSinceUsesStatusEvents(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	statusWF(t, s, "w")
 	clock := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	s.now = func() time.Time { return clock }
-	in := func(n *NewTask) { n.Project = "w" }
-	older := mk(t, s, "давно", in, withStatus("in_progress"))
+	s.Now = func() time.Time { return clock }
+	in := func(n *store.NewTask) { n.Project = "w" }
+	older := store.Mk(t, s, "давно", in, store.WithStatus("in_progress"))
 	clock = clock.Add(48 * time.Hour)
-	newer := mk(t, s, "недавно", in, withStatus("in_progress"))
+	newer := store.Mk(t, s, "недавно", in, store.WithStatus("in_progress"))
 	moved := clock
 	clock = clock.Add(24 * time.Hour)
-	rep, err := s.Status(ctx, "w", "")
+	rep, err := Status(ctx, s, "w", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,16 +76,16 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	if l.Rows[0].AgeHours != 72 || l.Rows[1].AgeHours != 24 || l.Rows[1].Age != "24 h" || l.Rows[0].Age != "3 d" {
 		t.Errorf("возраст: %+v", l.Rows)
 	}
-	if l.Rows[1].Since != moved.Format(timeLayout) {
-		t.Errorf("Since %q, ждали момент перевода %q", l.Rows[1].Since, moved.Format(timeLayout))
+	if l.Rows[1].Since != moved.Format(store.TimeLayout) {
+		t.Errorf("Since %q, ждали момент перевода %q", l.Rows[1].Since, moved.Format(store.TimeLayout))
 	}
 	// Переведённая позже задача берёт время последней смены, а не первой.
 	clock = clock.Add(24 * time.Hour)
 	back := "testing"
-	if _, err := s.Update(ctx, older, Patch{Status: &back, Author: "test"}); err != nil {
+	if _, err := s.Update(ctx, older, store.Patch{Status: &back, Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	rep, _ = s.Status(ctx, "w", "")
+	rep, _ = Status(ctx, s, "w", "")
 	for _, x := range rep.Lists {
 		if x.Key == "progress" && (x.Rows[len(x.Rows)-1].ID != older || x.Rows[len(x.Rows)-1].AgeHours != 0) {
 			t.Errorf("после повторной смены: %+v", x.Rows)
@@ -92,20 +95,20 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 
 // метка не растворяет эпики; эпики по номеру.
 func TestStatusLabelKeepsEpics(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	statusWF(t, s, "w")
-	in := func(n *NewTask) { n.Project = "w" }
+	in := func(n *store.NewTask) { n.Project = "w" }
 	var epics []int64
 	for i := 0; i < 3; i++ {
-		epics = append(epics, mk(t, s, "Эпик", in, func(n *NewTask) { n.Type = "epic" }))
+		epics = append(epics, store.Mk(t, s, "Эпик", in, func(n *store.NewTask) { n.Type = "epic" }))
 	}
-	lab := func(n *NewTask) { n.Tags = []string{"ios"}; n.CreateLabels = true }
+	lab := func(n *store.NewTask) { n.Tags = []string{"ios"}; n.CreateLabels = true }
 	for _, e := range epics[1:] {
 		e := e
-		mk(t, s, "ребёнок", in, lab, func(n *NewTask) { n.Parent = e })
+		store.Mk(t, s, "ребёнок", in, lab, func(n *store.NewTask) { n.Parent = e })
 	}
-	rep, err := s.Status(ctx, "", "ios")
+	rep, err := Status(ctx, s, "", "ios")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,10 +133,10 @@ func TestEpicLessNumeric(t *testing.T) {
 
 // задача со статусом вне собранных процессов не пропадает.
 func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
-	loose := mk(t, s, "без проекта", withStatus("in_progress"))
-	inInfra := mk(t, s, "в infra", func(n *NewTask) { n.Project = "infra" }, withStatus("waiting_owner"))
+	loose := store.Mk(t, s, "без проекта", store.WithStatus("in_progress"))
+	inInfra := store.Mk(t, s, "в infra", func(n *store.NewTask) { n.Project = "infra" }, store.WithStatus("waiting_owner"))
 	_ = loose
 	_ = inInfra
 	if _, err := s.ArchiveProject(ctx, "infra", true, "test"); err != nil {
@@ -147,11 +150,11 @@ func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
 		}
 		return
 	}
-	rep, err := s.Status(ctx, "", "")
+	rep, err := Status(ctx, s, "", "")
 	if err != nil || rep.Total != 1 || sum(rep) != 1 {
 		t.Fatalf("без проекта: total %d, сумма %d, %v", rep.Total, sum(rep), err)
 	}
-	rep, err = s.Status(ctx, "infra", "")
+	rep, err = Status(ctx, s, "infra", "")
 	if err != nil || rep.Total != 1 || sum(rep) != 1 {
 		t.Fatalf("архивный проект: total %d, сумма %d, %v", rep.Total, sum(rep), err)
 	}
@@ -164,29 +167,29 @@ func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
 
 // число рядом со ссылкой равно выдаче поиска по этой ссылке.
 func TestStatusNumbersMatchTheirSearch(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	statusWF(t, s, "w")
-	in := func(n *NewTask) { n.Project = "w" }
-	child := func(p int64) func(*NewTask) { return func(n *NewTask) { n.Parent = p } }
-	ep := mk(t, s, "Эпик", in, func(n *NewTask) { n.Type = "epic" })
-	story := mk(t, s, "История", in, func(n *NewTask) { n.Type = "story" }, child(ep), withStatus("in_progress"))
-	mk(t, s, "подзадача истории", in, func(n *NewTask) { n.Type = "subtask" }, child(story), withStatus("testing"))
-	mk(t, s, "ребёнок ревью", in, child(ep), withStatus("review"))
-	mk(t, s, "ребёнок готов", in, child(ep), withStatus("ready"))
-	mk(t, s, "сирота: ждёт владельца", in, withStatus("waiting_owner"))
-	mk(t, s, "сирота: ждёт устройство", in, withStatus("waiting_device"))
-	mk(t, s, "сирота: тест", in, withStatus("testing"))
-	blocker := mk(t, s, "блокер", in, withStatus("in_progress"))
-	mk(t, s, "заблокирована", in, withStatus("in_progress"), func(n *NewTask) { n.BlockedBy = []int64{blocker} })
-	closed := mk(t, s, "закрыта, блокер открыт", in, func(n *NewTask) { n.BlockedBy = []int64{blocker} })
+	in := func(n *store.NewTask) { n.Project = "w" }
+	child := func(p int64) func(*store.NewTask) { return func(n *store.NewTask) { n.Parent = p } }
+	ep := store.Mk(t, s, "Эпик", in, func(n *store.NewTask) { n.Type = "epic" })
+	story := store.Mk(t, s, "История", in, func(n *store.NewTask) { n.Type = "story" }, child(ep), store.WithStatus("in_progress"))
+	store.Mk(t, s, "подзадача истории", in, func(n *store.NewTask) { n.Type = "subtask" }, child(story), store.WithStatus("testing"))
+	store.Mk(t, s, "ребёнок ревью", in, child(ep), store.WithStatus("review"))
+	store.Mk(t, s, "ребёнок готов", in, child(ep), store.WithStatus("ready"))
+	store.Mk(t, s, "сирота: ждёт владельца", in, store.WithStatus("waiting_owner"))
+	store.Mk(t, s, "сирота: ждёт устройство", in, store.WithStatus("waiting_device"))
+	store.Mk(t, s, "сирота: тест", in, store.WithStatus("testing"))
+	blocker := store.Mk(t, s, "блокер", in, store.WithStatus("in_progress"))
+	store.Mk(t, s, "заблокирована", in, store.WithStatus("in_progress"), func(n *store.NewTask) { n.BlockedBy = []int64{blocker} })
+	closed := store.Mk(t, s, "закрыта, блокер открыт", in, func(n *store.NewTask) { n.BlockedBy = []int64{blocker} })
 	done := "done"
-	if _, err := s.Update(ctx, closed, Patch{Status: &done, Author: "test"}); err != nil {
+	if _, err := s.Update(ctx, closed, store.Patch{Status: &done, Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 
 	for _, scope := range [][2]string{{"", ""}, {"w", ""}} {
-		rep, err := s.Status(ctx, scope[0], scope[1])
+		rep, err := Status(ctx, s, scope[0], scope[1])
 		if err != nil {
 			t.Fatal(err)
 		}

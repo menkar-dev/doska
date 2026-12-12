@@ -8,8 +8,11 @@ import (
 	"math"
 	"sort"
 	"strings"
-	"time"
 	"unicode/utf8"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Отчёты: burndown, velocity, cumulative flow, прогресс релизов. Графики — SVG без JS; всё из
@@ -31,11 +34,11 @@ type Velocity struct {
 
 // Velocity — сделанное и обещанное (SP) по последним n закрытым спринтам доски
 // (спринт общий).
-func (s *Store) Velocity(ctx context.Context, n int) (*Velocity, error) {
+func VelocityOf(ctx context.Context, s *store.Store, n int) (*Velocity, error) {
 	if n <= 0 || n > 50 {
 		n = 8
 	}
-	all, err := s.scanSprintsFor(ctx, s.db, "s.state = 'closed'")
+	all, err := s.ScanSprintsFor(ctx, s.DB, "s.state = 'closed'")
 	if err != nil {
 		return nil, err
 	}
@@ -60,26 +63,6 @@ func (s *Store) Velocity(ctx context.Context, n int) (*Velocity, error) {
 	return v, nil
 }
 
-// velocityAvg — среднее «сделано» n последних закрытых спринтов проекта (0 — закрытых нет).
-func (s *Store) velocityAvg(q querier, n int) (float64, error) {
-	all, err := s.scanSprints(q, "s.state = 'closed'")
-	if err != nil {
-		return 0, err
-	}
-	sort.Slice(all, func(i, j int) bool { return all[i].CompletedAt > all[j].CompletedAt })
-	if len(all) > n {
-		all = all[:n]
-	}
-	if len(all) == 0 {
-		return 0, nil
-	}
-	sum := 0
-	for _, sp := range all {
-		sum += sp.DonePoints
-	}
-	return math.Round(float64(sum)/float64(len(all))*10) / 10, nil
-}
-
 func shortName(v string, n int) string {
 	if utf8.RuneCountInString(v) <= n {
 		return v
@@ -87,14 +70,12 @@ func shortName(v string, n int) string {
 	return string([]rune(v)[:n-1]) + "…"
 }
 
-func esc(v string) string { return template.HTMLEscapeString(v) }
-
 // velocitySVG — график на английском (язык по умолчанию); страницы зовут velocitySVGLang.
-func velocitySVG(v *Velocity) template.HTML { return velocitySVGLang(defaultLng, v) }
+func velocitySVG(v *Velocity) template.HTML { return velocitySVGLang(i18n.DefaultLng, v) }
 
 func velocitySVGLang(lang string, v *Velocity) template.HTML {
 	if v == nil || len(v.Sprints) == 0 {
-		return template.HTML(`<p class="muted small">` + esc(tr(lang, "vel.empty")) + `</p>`)
+		return template.HTML(`<p class="muted small">` + store.Esc(i18n.Tr(lang, "vel.empty")) + `</p>`)
 	}
 	const w, h, l, r, t, b = 640.0, 220.0, 36.0, 10.0, 10.0, 34.0
 	top := 1
@@ -105,20 +86,20 @@ func velocitySVGLang(lang string, v *Velocity) template.HTML {
 	slot := (w - l - r) / float64(len(v.Sprints))
 	bw := math.Min(28, slot/3)
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<svg class="chart velocity" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, esc(tr(lang, "vel.aria")))
+	fmt.Fprintf(&sb, `<svg class="chart velocity" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, store.Esc(i18n.Tr(lang, "vel.aria")))
 	for _, val := range []int{0, top / 2, top} {
 		fmt.Fprintf(&sb, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="grid"/><text x="%.1f" y="%.1f" class="ax" text-anchor="end">%d</text>`,
 			l, y(float64(val)), w-r, y(float64(val)), l-4, y(float64(val))+4, val)
 	}
 	for i, sp := range v.Sprints {
 		cx := l + slot*(float64(i)+0.5)
-		fmt.Fprintf(&sb, `<g><title>%s</title>`, esc(tr(lang, "vel.title", sp.Name, sp.Committed, sp.Done)))
+		fmt.Fprintf(&sb, `<g><title>%s</title>`, store.Esc(i18n.Tr(lang, "vel.title", sp.Name, sp.Committed, sp.Done)))
 		fmt.Fprintf(&sb, `<rect class="committed" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx-bw-1, y(float64(sp.Committed)), bw, y(0)-y(float64(sp.Committed)))
 		fmt.Fprintf(&sb, `<rect class="done" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx+1, y(float64(sp.Done)), bw, y(0)-y(float64(sp.Done)))
-		fmt.Fprintf(&sb, `<text x="%.1f" y="%.1f" class="ax" text-anchor="middle">%s</text></g>`, cx, h-14, esc(shortName(sp.Name, 14)))
+		fmt.Fprintf(&sb, `<text x="%.1f" y="%.1f" class="ax" text-anchor="middle">%s</text></g>`, cx, h-14, store.Esc(shortName(sp.Name, 14)))
 	}
 	if v.Average > 0 {
-		fmt.Fprintf(&sb, `<line class="avg" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>%s</title></line>`, l, y(v.Average), w-r, y(v.Average), esc(tr(lang, "vel.avg", fmt.Sprintf("%.1f", v.Average))))
+		fmt.Fprintf(&sb, `<line class="avg" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>%s</title></line>`, l, y(v.Average), w-r, y(v.Average), store.Esc(i18n.Tr(lang, "vel.avg", fmt.Sprintf("%.1f", v.Average))))
 	}
 	sb.WriteString(`</svg>`)
 	return template.HTML(sb.String())
@@ -133,27 +114,20 @@ const queueCat = "queue"
 
 // flowLabelUI — подпись категории потока на странице: имя статуса процесса, у «ждёт» (в процессе
 // их несколько) — подпись категории.
-func flowLabelUI(lang string, names snMap, c string) string {
+func flowLabelUI(lang string, names i18n.Names, c string) string {
 	if v, ok := names[c]; ok {
 		return v
 	}
-	return tr(lang, "cat."+c)
+	return i18n.Tr(lang, "cat."+c)
 }
 
 // flowLabel — подпись категории потока в JSON API (на языке по умолчанию, не зависит от процесса).
 func flowLabel(c string) string {
 	if c == queueCat {
-		return tr(defaultLng, "api.flow.queue")
+		return i18n.Tr(i18n.DefaultLng, "api.flow.queue")
 	}
-	return categoryLabel(c)
+	return workflow.CategoryLabel(c)
 }
-
-// flowCatSQL — категория задачи для срезов: очередь отдельно от работы.
-const flowCatSQL = `CASE WHEN st.category = 'active' AND st.queue THEN 'queue' ELSE st.category END`
-
-// flowSnapSelect — срез по проектам и категориям на день (параметр — день).
-const flowSnapSelect = `SELECT COALESCE(t.project, ''), ?, ` + flowCatSQL + `, COUNT(*), COALESCE(SUM(t.points), 0), false
-	FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), ` + flowCatSQL
 
 type FlowDay struct {
 	Day    string         `json:"day"`
@@ -167,25 +141,15 @@ type Flow struct {
 	Days    []FlowDay `json:"days"`
 }
 
-// snapFlow — сегодняшний срез по проектам и категориям; вызывается в write().
-func (s *Store) snapFlow(tx *sql.Tx) error {
-	day := s.today()
-	if _, err := tx.Exec(`DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
-		return err
-	}
-	_, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx) `+flowSnapSelect, day)
-	return err
-}
-
 // Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню —
 // сколько задач (или SP) в каждой категории. project "" — все проекты, кроме
 // архивных.
-func (s *Store) Flow(ctx context.Context, project string, days int, unit string) (*Flow, error) {
+func FlowOf(ctx context.Context, s *store.Store, project string, days int, unit string) (*Flow, error) {
 	if days <= 0 {
 		days = 30
 	}
 	if days > 365 {
-		return nil, invalid("err.report.days", days)
+		return nil, i18n.Invalid("err.report.days", days)
 	}
 	col := "tasks"
 	switch unit {
@@ -194,26 +158,26 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	case "points", "sp":
 		unit, col = "points", "points"
 	default:
-		return nil, invalid("err.report.unit", unit)
+		return nil, i18n.Invalid("err.report.unit", unit)
 	}
 	if project != "" {
 		if _, err := s.Project(ctx, project); err != nil {
 			return nil, err
 		}
 	}
-	now := s.now()
-	from := now.AddDate(0, 0, -(days - 1)).Format(dateLayout)
+	now := s.Now()
+	from := now.AddDate(0, 0, -(days - 1)).Format(store.DateLayout)
 	proj, pargs := "f.project NOT IN (SELECT key FROM projects WHERE archived_at IS NOT NULL)", []any{}
 	if project != "" {
 		proj, pargs = "f.project = ?", []any{project}
-	} else if vis, va := visSQL(ctx, "f.project"); vis != "" {
+	} else if vis, va := store.VisSQL(ctx, "f.project"); vis != "" {
 		proj, pargs = proj+" AND "+vis, va
 	}
 	// День «есть», если в нём записан срез хоть какого-то проекта: срез пишется по
 	// всем сразу, и проекта, которого в нём нет, в тот день было ноль. Иначе
 	// опустевший проект вечно наследовал бы вчерашние цифры.
 	var seedDay sql.NullString
-	if err := s.db.QueryRowContext(ctx, `SELECT MAX(day) FROM flow_daily WHERE day < ?`, from).Scan(&seedDay); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT MAX(day) FROM flow_daily WHERE day < ?`, from).Scan(&seedDay); err != nil {
 		return nil, err
 	}
 	since := from
@@ -222,7 +186,7 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	}
 	present := map[string]bool{}
 	approx := map[string]bool{}
-	rows, err := s.db.QueryContext(ctx, `SELECT day, MAX(CAST(approx AS integer)) FROM flow_daily WHERE day >= ? GROUP BY day`, since)
+	rows, err := s.DB.QueryContext(ctx, `SELECT day, MAX(CAST(approx AS integer)) FROM flow_daily WHERE day >= ? GROUP BY day`, since)
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +200,7 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 		present[day], approx[day] = true, a > 0
 	}
 	rows.Close()
-	rows, err = s.db.QueryContext(ctx, `SELECT f.day, f.category, SUM(f.`+col+`) FROM flow_daily f
+	rows, err = s.DB.QueryContext(ctx, `SELECT f.day, f.category, SUM(f.`+col+`) FROM flow_daily f
 		WHERE f.day >= ? AND `+proj+` GROUP BY f.day, f.category`, append([]any{since}, pargs...)...)
 	if err != nil {
 		return nil, err
@@ -262,7 +226,7 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 		prev, prevApprox, have = byDay[seedDay.String], approx[seedDay.String], true
 	}
 	for i := 0; i < days; i++ {
-		d := now.AddDate(0, 0, i-(days-1)).Format(dateLayout)
+		d := now.AddDate(0, 0, i-(days-1)).Format(store.DateLayout)
 		if present[d] {
 			prev, prevApprox, have = byDay[d], approx[d], true
 		}
@@ -278,11 +242,13 @@ func (s *Store) Flow(ctx context.Context, project string, days int, unit string)
 	return f, nil
 }
 
-func flowSVG(f *Flow) template.HTML { return flowSVGLang(defaultLng, f, fallbackNames(defaultLng)) }
+func flowSVG(f *Flow) template.HTML {
+	return flowSVGLang(i18n.DefaultLng, f, i18n.FallbackNames(i18n.DefaultLng))
+}
 
-func flowSVGLang(lang string, f *Flow, names snMap) template.HTML {
+func flowSVGLang(lang string, f *Flow, names i18n.Names) template.HTML {
 	if f == nil || len(f.Days) == 0 {
-		return template.HTML(`<p class="muted small">` + esc(tr(lang, "flow.empty")) + `</p>`)
+		return template.HTML(`<p class="muted small">` + store.Esc(i18n.Tr(lang, "flow.empty")) + `</p>`)
 	}
 	const w, h, l, r, t, b = 640.0, 240.0, 40.0, 10.0, 10.0, 28.0
 	top := 1
@@ -301,12 +267,12 @@ func flowSVGLang(lang string, f *Flow, names snMap) template.HTML {
 		return l + float64(i)*(w-l-r)/float64(n-1)
 	}
 	y := func(v int) float64 { return t + (h-t-b)*(1-float64(v)/float64(top)) }
-	unit := tr(lang, "flow.unit_tasks")
+	unit := i18n.Tr(lang, "flow.unit_tasks")
 	if f.Unit == "points" {
 		unit = "SP"
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, `<svg class="chart cfd" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, esc(tr(lang, "flow.aria", unit)))
+	fmt.Fprintf(&sb, `<svg class="chart cfd" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, store.Esc(i18n.Tr(lang, "flow.aria", unit)))
 	// Приблизительные дни (восстановлены по датам создания и закрытия) — фоном.
 	lastApprox := -1
 	for i, d := range f.Days {
@@ -316,7 +282,7 @@ func flowSVGLang(lang string, f *Flow, names snMap) template.HTML {
 	}
 	if lastApprox >= 0 {
 		fmt.Fprintf(&sb, `<rect class="approx" x="%.1f" y="%.1f" width="%.1f" height="%.1f"><title>%s</title></rect>`,
-			l, t, math.Max(2, x(lastApprox)-l), h-t-b, esc(tr(lang, "flow.approx", f.Days[lastApprox].Day)))
+			l, t, math.Max(2, x(lastApprox)-l), h-t-b, store.Esc(i18n.Tr(lang, "flow.approx", f.Days[lastApprox].Day)))
 	}
 	lower := make([]int, n)
 	for _, c := range flowCats {
@@ -337,7 +303,7 @@ func flowSVGLang(lang string, f *Flow, names snMap) template.HTML {
 		}
 		last := f.Days[n-1].Values[c]
 		fmt.Fprintf(&sb, `<polygon class="c-%s" points="%s"><title>%s: %d %s (%s)</title></polygon>`,
-			c, strings.Join(pts, " "), esc(flowLabelUI(lang, names, c)), last, esc(unit), f.Days[n-1].Day)
+			c, strings.Join(pts, " "), store.Esc(flowLabelUI(lang, names, c)), last, store.Esc(unit), f.Days[n-1].Day)
 		lower = upper
 	}
 	for _, v := range []int{0, top / 2, top} {
@@ -354,93 +320,6 @@ func flowSVGLang(lang string, f *Flow, names snMap) template.HTML {
 	return template.HTML(sb.String())
 }
 
-// backfillFlow — срезы за прошлые дни для миграции: по датам создания и закрытия.
-// Помечается approx: точной истории категорий до этого дня нет.
-func backfillFlow(tx *sql.Tx) error {
-	type tk struct {
-		project, cat  string
-		created, done string
-		points        int
-	}
-	rows, err := tx.Query(`SELECT COALESCE(t.project, ''), st.category, t.created_at, t.done_at, COALESCE(t.points, 0)
-		FROM tasks t JOIN task_state st ON st.task_id = t.id`)
-	if err != nil {
-		return err
-	}
-	var ts []tk
-	first := ""
-	localDay := func(stamp string) string {
-		at, err := time.Parse(timeLayout, stamp)
-		if err != nil {
-			if len(stamp) >= 10 {
-				return stamp[:10]
-			}
-			return ""
-		}
-		return at.Local().Format(dateLayout)
-	}
-	for rows.Next() {
-		var x tk
-		var done sql.NullString // NULL — не закрыта (в Postgres done_at бывает только NULL)
-		if err := rows.Scan(&x.project, &x.cat, &x.created, &done, &x.points); err != nil {
-			rows.Close()
-			return err
-		}
-		x.done = done.String
-		x.created = localDay(x.created)
-		if x.done != "" {
-			x.done = localDay(x.done)
-		}
-		if x.created != "" && (first == "" || x.created < first) {
-			first = x.created
-		}
-		ts = append(ts, x)
-	}
-	rows.Close()
-	today := time.Now()
-	// Сегодня — точный срез: нынешнее состояние известно.
-	if _, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx)
-		SELECT COALESCE(t.project, ''), ?, st.category, COUNT(*), COALESCE(SUM(t.points), 0), false
-		FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), st.category`, today.Format(dateLayout)); err != nil {
-		return err
-	}
-	if first == "" {
-		return nil
-	}
-	start, _ := time.ParseInLocation(dateLayout, first, time.Local)
-	if lim := today.AddDate(0, 0, -365); start.Before(lim) {
-		start = lim
-	}
-	for d := start; d.Format(dateLayout) < today.Format(dateLayout); d = d.AddDate(0, 0, 1) {
-		day := d.Format(dateLayout)
-		type key struct{ p, c string }
-		agg := map[key][2]int{}
-		for _, x := range ts {
-			if x.created == "" || x.created > day {
-				continue
-			}
-			c := x.cat
-			switch {
-			case x.done != "" && x.done <= day:
-				if !isClosed(c) {
-					c = "done"
-				}
-			case isClosed(c):
-				c = "active"
-			}
-			v := agg[key{x.project, c}]
-			agg[key{x.project, c}] = [2]int{v[0] + 1, v[1] + x.points}
-		}
-		for k, v := range agg {
-			if _, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx) VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING`,
-				k.p, day, k.c, v[0], v[1]); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
 type CatCount struct {
 	Category string `json:"category"`
 	Label    string `json:"label"`
@@ -450,26 +329,26 @@ type CatCount struct {
 }
 
 type ReleaseProgress struct {
-	Version *Version   `json:"version"`
-	Cats    []CatCount `json:"by_category"`
-	Overdue bool       `json:"overdue,omitempty"`
+	Version *store.Version `json:"version"`
+	Cats    []CatCount     `json:"by_category"`
+	Overdue bool           `json:"overdue,omitempty"`
 }
 
 // ReleaseReport — релизы проекта (с выпущенными) и разбивка их задач по категориям.
-func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleaseProgress, error) {
+func ReleaseReport(ctx context.Context, s *store.Store, project string) ([]ReleaseProgress, error) {
 	if project == "" {
-		return nil, invalid("err.report.need_project")
+		return nil, i18n.Invalid("err.report.need_project")
 	}
 	vs, err := s.Versions(ctx, project, true)
 	if err != nil {
 		return nil, err
 	}
 	out := []ReleaseProgress{}
-	today := s.today()
+	today := s.Today()
 	for _, v := range vs {
 		rp := ReleaseProgress{Version: v, Overdue: v.Status == "unreleased" && v.ReleaseDate != "" && v.ReleaseDate < today}
 		cnt := map[string]*CatCount{}
-		rows, err := s.db.QueryContext(ctx, `SELECT `+flowCatSQL+`, COUNT(*), COALESCE(SUM(t.points), 0) FROM tasks t
+		rows, err := s.DB.QueryContext(ctx, `SELECT `+store.FlowCatSQL+`, COUNT(*), COALESCE(SUM(t.points), 0) FROM tasks t
 			JOIN task_state st ON st.task_id = t.id WHERE t.fix_version = ? GROUP BY 1`, v.ID)
 		if err != nil {
 			return nil, err
@@ -507,15 +386,15 @@ func (s *Store) ReleaseReport(ctx context.Context, project string) ([]ReleasePro
 
 // relBarSVG — полоса релиза: доли категорий слева направо.
 func relBarSVG(rp ReleaseProgress) template.HTML {
-	return relBarSVGLang(defaultLng, rp, fallbackNames(defaultLng))
+	return relBarSVGLang(i18n.DefaultLng, rp, i18n.FallbackNames(i18n.DefaultLng))
 }
 
-func relBarSVGLang(lang string, rp ReleaseProgress, names snMap) template.HTML {
+func relBarSVGLang(lang string, rp ReleaseProgress, names i18n.Names) template.HTML {
 	if len(rp.Cats) == 0 {
-		return template.HTML(`<span class="muted small">` + esc(tr(lang, "relbar.empty")) + `</span>`)
+		return template.HTML(`<span class="muted small">` + store.Esc(i18n.Tr(lang, "relbar.empty")) + `</span>`)
 	}
 	var sb strings.Builder
-	sb.WriteString(`<svg class="relbar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="` + esc(tr(lang, "relbar.aria")) + `">`)
+	sb.WriteString(`<svg class="relbar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="` + store.Esc(i18n.Tr(lang, "relbar.aria")) + `">`)
 	x := 0.0
 	for _, c := range rp.Cats {
 		w := float64(c.Pct)
@@ -523,7 +402,7 @@ func relBarSVGLang(lang string, rp ReleaseProgress, names snMap) template.HTML {
 			continue
 		}
 		fmt.Fprintf(&sb, `<rect class="c-%s" x="%.1f" y="0" width="%.1f" height="8"><title>%s</title></rect>`,
-			c.Category, x, w, esc(trnWith(lang, "relbar.title", nil, c.Tasks, flowLabelUI(lang, names, c.Category), c.Points)))
+			c.Category, x, w, store.Esc(i18n.TrnWith(lang, "relbar.title", nil, c.Tasks, flowLabelUI(lang, names, c.Category), c.Points)))
 		x += w
 	}
 	sb.WriteString(`</svg>`)

@@ -3,6 +3,8 @@ package app
 import (
 	"net/http"
 	"strconv"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Наблюдатели и уведомления по REST:
@@ -21,7 +23,7 @@ func (a *app) routesNotify(mux *http.ServeMux) {
 func (a *app) apiNotifications(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	lim, _ := strconv.Atoi(q.Get("limit"))
-	ns, unread, err := a.store.Notifications(r.Context(), NotifyFilter{Who: q.Get("who"), UnreadOnly: truthy(q.Get("unread")), Limit: lim})
+	ns, unread, err := a.store.Notifications(r.Context(), store.NotifyFilter{Who: q.Get("who"), UnreadOnly: truthy(q.Get("unread")), Limit: lim})
 	reply(w, r, http.StatusOK, map[string]any{"notifications": ns, "unread": unread}, err)
 }
 

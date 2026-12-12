@@ -6,6 +6,10 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Подсказка JQL по мере набора: GET /api/jql/suggest?q=&pos=. Сервер разбирает запрос до курсора
@@ -37,14 +41,14 @@ type SuggestError struct {
 	Message string `json:"message"`
 	Key     string `json:"-"`
 	Args    []any  `json:"-"`
-	err     localized
+	err     i18n.Localized
 }
 
 // hintKeys — английский текст подсказки → ключ hint.* каталога. Подсказки в коде остаются
 // английскими, а ответ переводит их; незнакомый текст (имя процесса, заголовок) идёт как есть.
 var hintKeys = func() map[string]string {
 	m := map[string]string{}
-	for k, v := range catalogs[langEN] {
+	for k, v := range i18n.Catalogs[i18n.LangEN] {
 		if strings.HasPrefix(k, "hint.") {
 			m[v] = k
 		}
@@ -55,7 +59,7 @@ var hintKeys = func() map[string]string {
 // localHint — подсказка на языке запроса; «имя (archived)» переводится по частям.
 func localHint(lang, h string) string {
 	if k, ok := hintKeys[h]; ok {
-		return tr(lang, k)
+		return i18n.Tr(lang, k)
 	}
 	return h
 }
@@ -72,13 +76,13 @@ func (s *Suggestion) localize(lang string) {
 			// заголовок задачи и пустая подсказка не переводятся
 		case it.named:
 			if base, ok := strings.CutSuffix(it.Hint, " (archived)"); ok {
-				it.Hint = base + " (" + tr(lang, "hint.archived") + ")"
+				it.Hint = base + " (" + i18n.Tr(lang, "hint.archived") + ")"
 			}
 		default:
 			it.Hint = localHint(lang, it.Hint)
 		}
 		if it.Kind == "create" && it.Category == "label" {
-			it.Text = tr(lang, "hint.create_label", strings.TrimSpace(it.Insert))
+			it.Text = i18n.Tr(lang, "hint.create_label", strings.TrimSpace(it.Insert))
 		}
 	}
 	s.Error.localize(lang)
@@ -89,7 +93,7 @@ func (e *SuggestError) localize(lang string) {
 	switch {
 	case e == nil:
 	case e.Key != "":
-		e.Message = msgText(lang, e.Key, e.Args)
+		e.Message = i18n.MsgText(lang, e.Key, e.Args)
 	case e.err != nil:
 		e.Message = e.err.Text(lang)
 	}
@@ -97,11 +101,11 @@ func (e *SuggestError) localize(lang string) {
 
 // suggestErr — SuggestError из ошибки: ключ и аргументы без префикса класса.
 func suggestErr(pos int, err error) *SuggestError {
-	var me *MsgError
+	var me *i18n.MsgError
 	if errors.As(err, &me) {
-		return &SuggestError{Pos: pos, Message: msgText(langEN, me.Key, me.Args), Key: me.Key, Args: me.Args}
+		return &SuggestError{Pos: pos, Message: i18n.MsgText(i18n.LangEN, me.Key, me.Args), Key: me.Key, Args: me.Args}
 	}
-	var l localized
+	var l i18n.Localized
 	if errors.As(err, &l) {
 		return &SuggestError{Pos: pos, Message: err.Error(), err: l}
 	}
@@ -395,9 +399,9 @@ func quoteJQL(s string) string {
 func ptrCount(n int) *int { return &n }
 
 // JQLSuggest — подсказки к запросу q на позиции pos (в символах; <0 — в конце).
-func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
+func JQLSuggest(ctx context.Context, s *store.Store, q string, pos int) (*Suggestion, error) {
 	if len(q) > jqlMaxLen {
-		return nil, invalid("err.jql.too_long", jqlMaxLen)
+		return nil, i18n.Invalid("err.jql.too_long", jqlMaxLen)
 	}
 	rs := []rune(q)
 	if pos < 0 || pos > len(rs) {
@@ -406,7 +410,7 @@ func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion,
 	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
 
 	if strings.TrimSpace(q) != "" {
-		if _, err := compileJQL(s.db, s.d, q, s.now()); err != nil {
+		if _, err := compileJQL(s.DB, s.Dialect, q, s.Now()); err != nil {
 			if errCode(err) == 500 {
 				return nil, err
 			}
@@ -489,11 +493,11 @@ func (s *Store) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion,
 		items = []SuggestItem{{Text: "blocked", Insert: "blocked ", Kind: "value", Hint: "Has open blockers"}}
 	case sIn:
 		res.Context = "value"
-		items = append([]SuggestItem{{Text: "(", Insert: "(", Kind: "keyword", Hint: "A list: (a, b)"}}, s.suggestFuncs(st.field)...)
+		items = append([]SuggestItem{{Text: "(", Insert: "(", Kind: "keyword", Hint: "A list: (a, b)"}}, suggestFuncs(s, st.field)...)
 	case sValue, sList:
 		res.Context = "value"
 		var err error
-		items, err = s.suggestValues(ctx, st, sepFor(st.state), queryProjects(toks))
+		items, err = suggestValues(ctx, s, st, sepFor(st.state), queryProjects(toks))
 		if err != nil {
 			return nil, err
 		}
@@ -603,19 +607,19 @@ func spaceItem(it *SuggestItem, rs []rune) {
 // splitJQLError — позиция и текст ошибки компилятора. shift — сколько пробелов
 // компилятор отрезал спереди (его позиции считаются от обрезанной строки).
 func splitJQLError(err error, shift int) *SuggestError {
-	var me *MsgError
+	var me *i18n.MsgError
 	if errors.As(err, &me) && me.Key == "err.jql.pos" && len(me.Args) == 2 {
 		pos, ok1 := me.Args[0].(int)
-		inner, ok2 := me.Args[1].(*MsgError)
+		inner, ok2 := me.Args[1].(*i18n.MsgError)
 		if ok1 && ok2 {
-			return &SuggestError{Pos: pos + shift, Message: msgText(langEN, inner.Key, inner.Args), Key: inner.Key, Args: inner.Args}
+			return &SuggestError{Pos: pos + shift, Message: i18n.MsgText(i18n.LangEN, inner.Key, inner.Args), Key: inner.Key, Args: inner.Args}
 		}
 	}
 	return suggestErr(0, err)
 }
 
 // suggestFuncs — функции, годящиеся как значение поля.
-func (s *Store) suggestFuncs(field string) []SuggestItem {
+func suggestFuncs(s *store.Store, field string) []SuggestItem {
 	fn := func(name, hint string) SuggestItem {
 		return SuggestItem{Text: name + "()", Insert: name + "() ", Kind: "function", Hint: hint}
 	}
@@ -635,14 +639,14 @@ func (s *Store) suggestFuncs(field string) []SuggestItem {
 }
 
 // suggestValues — значения поля из базы. sep — что дописать после значения.
-func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects []string) ([]SuggestItem, error) {
+func suggestValues(ctx context.Context, s *store.Store, st sPos, sep string, projects []string) ([]SuggestItem, error) {
 	val := func(text string, cat string, n int) SuggestItem {
 		return SuggestItem{Text: text, Insert: quoteJQL(text) + sep, Kind: "value", Category: cat, Count: ptrCount(n)}
 	}
 	var out []SuggestItem
 	switch classOf(st.field) {
 	case fcDate, fcDateEmpty:
-		out = append(out, s.suggestFuncs(st.field)...)
+		out = append(out, suggestFuncs(s, st.field)...)
 		for _, r := range [][2]string{{"-1d", "A day ago"}, {"-7d", "A week ago"}, {"-14d", "Two weeks ago"}, {"-30d", "30 days ago"}} {
 			out = append(out, SuggestItem{Text: r[0], Insert: r[0] + sep, Kind: "value", Hint: r[1]})
 		}
@@ -650,12 +654,12 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 	case fcBool:
 		return []SuggestItem{{Text: "true", Insert: "true" + sep, Kind: "value"}, {Text: "false", Insert: "false" + sep, Kind: "value"}}, nil
 	case fcPriority:
-		counts, err := s.countBy(ctx, `SELECT priority, COUNT(*) FROM tasks GROUP BY priority`)
+		counts, err := countBy(ctx, s, `SELECT priority, COUNT(*) FROM tasks GROUP BY priority`)
 		if err != nil {
 			return nil, err
 		}
 		for p := 0; p <= 3; p++ {
-			it := val(priorityLabel(p), "priority", counts[strconv.Itoa(p)])
+			it := val(store.PriorityLabel(p), "priority", counts[strconv.Itoa(p)])
 			switch p {
 			case 0:
 				it.Hint = "Highest"
@@ -668,19 +672,19 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 	}
 	switch valuesOf(st.field) {
 	case "status":
-		return s.suggestStatuses(ctx, st, sep, projects)
+		return suggestStatuses(ctx, s, st, sep, projects)
 	case "checklist":
 		return []SuggestItem{
 			{Text: "met", Insert: "met" + sep, Kind: "value", Hint: "All required items are checked"},
 			{Text: "unmet", Insert: "unmet" + sep, Kind: "value", Hint: "The list is on and a required item is open"},
 		}, nil
 	case "project":
-		pvis, pargs := visSQL(ctx, "p.key")
+		pvis, pargs := store.VisSQL(ctx, "p.key")
 		if pvis == "" {
 			pvis = "1 = 1"
 		}
-		rows, err := s.db.QueryContext(ctx, `SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
-			FROM projects p LEFT JOIN tasks t ON t.project = p.key WHERE `+pvis+` GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.d.byteOrder("p.key"), pargs...)
+		rows, err := s.DB.QueryContext(ctx, `SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
+			FROM projects p LEFT JOIN tasks t ON t.project = p.key WHERE `+pvis+` GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC, `+s.Dialect.ByteOrder("p.key"), pargs...)
 		if err != nil {
 			return nil, err
 		}
@@ -701,8 +705,8 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 		}
 		return out, rows.Err()
 	case "label":
-		rows, err := s.db.QueryContext(ctx, `SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`+andVisTags(ctx)+`
-			GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, `+s.d.byteOrder("l.key"))
+		rows, err := s.DB.QueryContext(ctx, `SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`+store.AndVisTags(ctx)+`
+			GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, `+s.Dialect.ByteOrder("l.key"))
 		if err != nil {
 			return nil, err
 		}
@@ -719,8 +723,8 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 		}
 		return out, rows.Err()
 	case "assignee":
-		out = append(out, s.suggestFuncs(st.field)...)
-		rows, err := s.db.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`+andVis(ctx, "project")+` GROUP BY assignee ORDER BY COUNT(*) DESC, `+s.d.byteOrder("assignee"))
+		out = append(out, suggestFuncs(s, st.field)...)
+		rows, err := s.DB.QueryContext(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`+store.AndVis(ctx, "project")+` GROUP BY assignee ORDER BY COUNT(*) DESC, `+s.Dialect.ByteOrder("assignee"))
 		if err != nil {
 			return nil, err
 		}
@@ -732,7 +736,7 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 				return nil, err
 			}
 			it := val(a, "assignee", n)
-			if a == owner {
+			if a == store.Owner {
 				it.Hint = "owner"
 			} else {
 				it.Hint = "agent"
@@ -741,10 +745,10 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 		}
 		return out, rows.Err()
 	case "sprint":
-		out = append(out, s.suggestFuncs(st.field)...)
-		rows, err := s.db.QueryContext(ctx, `SELECT s.name, s.state,
-			CASE WHEN s.state = 'closed' THEN (SELECT COUNT(*) FROM sprint_tasks m WHERE m.sprint_id = s.id`+andTaskVis(ctx)+`)
-			     ELSE (SELECT COUNT(*) FROM tasks t WHERE t.sprint = s.id`+andVis(ctx, "t.project")+`) END
+		out = append(out, suggestFuncs(s, st.field)...)
+		rows, err := s.DB.QueryContext(ctx, `SELECT s.name, s.state,
+			CASE WHEN s.state = 'closed' THEN (SELECT COUNT(*) FROM sprint_tasks m WHERE m.sprint_id = s.id`+store.AndTaskVis(ctx)+`)
+			     ELSE (SELECT COUNT(*) FROM tasks t WHERE t.sprint = s.id`+store.AndVis(ctx, "t.project")+`) END
 			FROM sprints s ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC LIMIT 60`)
 		if err != nil {
 			return nil, err
@@ -762,9 +766,9 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 		}
 		return out, rows.Err()
 	case "version":
-		out = append(out, s.suggestFuncs(st.field)...)
-		rows, err := s.db.QueryContext(ctx, `SELECT v.name, MIN(v.status), `+s.d.concatDistinct("v.project")+`, COUNT(t.id)
-			FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id`+versionVis(ctx)+` GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`)
+		out = append(out, suggestFuncs(s, st.field)...)
+		rows, err := s.DB.QueryContext(ctx, `SELECT v.name, MIN(v.status), `+s.Dialect.ConcatDistinct("v.project")+`, COUNT(t.id)
+			FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id`+store.VersionVis(ctx)+` GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`)
 		if err != nil {
 			return nil, err
 		}
@@ -781,20 +785,20 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 		}
 		return out, rows.Err()
 	case "type":
-		counts, err := s.countBy(ctx, `SELECT type, COUNT(*) FROM tasks GROUP BY type`)
+		counts, err := countBy(ctx, s, `SELECT type, COUNT(*) FROM tasks GROUP BY type`)
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range taskTypes {
+		for _, t := range store.TaskTypes {
 			out = append(out, val(t.Key, "type", counts[t.Key]))
 		}
 		return out, nil
 	case "category":
-		counts, err := s.countBy(ctx, `SELECT st.category, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY st.category`)
+		counts, err := countBy(ctx, s, `SELECT st.category, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY st.category`)
 		if err != nil {
 			return nil, err
 		}
-		for _, c := range categories {
+		for _, c := range workflow.Categories {
 			out = append(out, val(c.Key, "category", counts[c.Key]))
 		}
 		return out, nil
@@ -805,11 +809,11 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 		if valuesOf(st.field) == "epic" {
 			where = `t.type = 'epic'`
 		}
-		if vis, va := visSQL(ctx, "t.project"); vis != "" {
+		if vis, va := store.VisSQL(ctx, "t.project"); vis != "" {
 			where += ` AND ` + vis
 			sargs = va
 		}
-		rows, err := s.db.QueryContext(ctx, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
+		rows, err := s.DB.QueryContext(ctx, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
 			LEFT JOIN projects p ON p.key = t.project WHERE `+where+` ORDER BY t.updated_at DESC LIMIT 40`, sargs...)
 		if err != nil {
 			return nil, err
@@ -828,16 +832,16 @@ func (s *Store) suggestValues(ctx context.Context, st sPos, sep string, projects
 }
 
 // countBy — «значение → число» из запроса из двух столбцов.
-func (s *Store) countBy(ctx context.Context, query string) (map[string]int, error) {
+func countBy(ctx context.Context, s *store.Store, query string) (map[string]int, error) {
 	// Счётчики — по видимым задачам: условие вставляется перед GROUP BY.
-	if vis := visLit(ctx, "project"); vis != "" {
+	if vis := store.VisLit(ctx, "project"); vis != "" {
 		glue := " WHERE "
 		if strings.Contains(query, " WHERE ") {
 			glue = " AND "
 		}
 		query = strings.Replace(query, " GROUP BY", glue+vis+" GROUP BY", 1)
 	}
-	rows, err := s.db.QueryContext(ctx, query)
+	rows, err := s.DB.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -883,8 +887,8 @@ func queryProjects(toks []sTok) []string {
 // suggestStatuses — статусы процессов по подписи (jqlStatus читает и подпись, и ключ),
 // с категорией и числом задач. Если в запросе есть project, берутся процессы этих проектов,
 // иначе все: общий ключ в двух процессах иначе показал бы подпись первого по id.
-func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string, projects []string) ([]SuggestItem, error) {
-	counts, err := s.countBy(ctx, `SELECT status, COUNT(*) FROM tasks GROUP BY status`)
+func suggestStatuses(ctx context.Context, s *store.Store, st sPos, sep string, projects []string) ([]SuggestItem, error) {
+	counts, err := countBy(ctx, s, `SELECT status, COUNT(*) FROM tasks GROUP BY status`)
 	if err != nil {
 		return nil, err
 	}
@@ -899,7 +903,7 @@ func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string, projec
 		}
 		where = ` WHERE w.id IN (SELECT workflow_id FROM projects WHERE key IN (` + ph + `) OR prefix IN (` + ph + `) OR ulower(name) IN (` + ph + `))`
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT ws.key, ws.label, ws.category, ws.color, w.name
+	rows, err := s.DB.QueryContext(ctx, `SELECT ws.key, ws.label, ws.category, ws.color, w.name
 		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id`+where+` ORDER BY w.id, ws.pos`, args...)
 	if err != nil {
 		return nil, err
@@ -925,7 +929,7 @@ func (s *Store) suggestStatuses(ctx context.Context, st sPos, sep string, projec
 		return nil, err
 	}
 	if len(out) == 0 && len(projects) > 0 { // проекта нет или он недописан
-		return s.suggestStatuses(ctx, st, sep, nil)
+		return suggestStatuses(ctx, s, st, sep, nil)
 	}
 	op := "="
 	if st.op == "!=" || st.op == "not in" {

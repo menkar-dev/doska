@@ -6,35 +6,20 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
-func TestParseDuration(t *testing.T) {
-	for in, want := range map[string]int{
-		"1h 30m": 90, "1h30m": 90, "90m": 90, "1.5h": 90, "1,5": 90, "2": 120, "45 мин": 45,
-		"2ч": 120, "1 час": 60, "3 часа": 180, "1d": 480, "1дн": 480, "1д 1ч": 540, "15min": 15,
-	} {
-		got, err := parseDuration(in)
-		if err != nil || got != want {
-			t.Errorf("%q → %d %v, ждали %d", in, got, err, want)
-		}
-	}
-	for _, bad := range []string{"", "abc", "1x", "0", "25h", "1h abc", "-1h"} {
-		if _, err := parseDuration(bad); err == nil {
-			t.Errorf("%q принято", bad)
-		}
-	}
-}
-
 func TestWorklogAndRemaining(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
-	s.now = func() time.Time { return time.Date(2026, 12, 3, 12, 0, 0, 0, time.Local) }
+	s.Now = func() time.Time { return time.Date(2026, 12, 3, 12, 0, 0, 0, time.Local) }
 	est := 8.0
-	id := mk(t, s, "с оценкой", func(n *NewTask) { n.Project = "infra"; n.Hours = &est })
+	id := store.Mk(t, s, "с оценкой", func(n *store.NewTask) { n.Project = "infra"; n.Hours = &est })
 	if tk, _ := s.Get(ctx, id); tk.RemainingHours == nil || *tk.RemainingHours != 8 || tk.Spent != 0 {
 		t.Fatalf("остаток от оценки: %+v", tk)
 	}
-	w, err := s.LogWork(ctx, id, LogWorkInput{Time: "1h 30m", Comment: "разбор", Author: "claude-test"})
+	w, err := s.LogWork(ctx, id, store.LogWorkInput{Time: "1h 30m", Comment: "разбор", Author: "claude-test"})
 	if err != nil || w.Minutes != 90 || w.Day != "2026-12-03" || w.Hours != 1.5 {
 		t.Fatalf("списание: %v %+v", err, w)
 	}
@@ -42,29 +27,29 @@ func TestWorklogAndRemaining(t *testing.T) {
 	if tk.Spent != 1.5 || *tk.RemainingHours != 6.5 || tk.TimePct() != 18 {
 		t.Fatalf("после списания: потрачено %v остаток %v", tk.Spent, *tk.RemainingHours)
 	}
-	if !logHas(t, s, id, "Logged 1 h 30 min; remaining 6 h 30 min: разбор") {
+	if !store.LogHas(t, s, id, "Logged 1 h 30 min; remaining 6 h 30 min: разбор") {
 		t.Fatal("списание не в журнале")
 	}
-	if _, err := s.LogWork(ctx, id, LogWorkInput{Hours: 2, Day: "2026-12-01", Remaining: ptrF(1), Author: "claude-test"}); err != nil {
+	if _, err := s.LogWork(ctx, id, store.LogWorkInput{Hours: 2, Day: "2026-12-01", Remaining: store.PtrF(1), Author: "claude-test"}); err != nil {
 		t.Fatal(err)
 	}
 	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 {
 		t.Fatalf("явный остаток: %+v", tk)
 	}
-	if _, err := s.LogWork(ctx, id, LogWorkInput{Time: "4h", Author: "claude-test"}); err != nil {
+	if _, err := s.LogWork(ctx, id, store.LogWorkInput{Time: "4h", Author: "claude-test"}); err != nil {
 		t.Fatal(err)
 	}
 	tk, _ = s.Get(ctx, id)
 	if *tk.RemainingHours != 0 || tk.Spent != 7.5 || tk.TimeOver() {
 		t.Fatalf("остаток не уходит в минус: %+v", tk)
 	}
-	for name, in := range map[string]LogWorkInput{
+	for name, in := range map[string]store.LogWorkInput{
 		"будущий день":   {Time: "1h", Day: "2026-12-04"},
 		"больше суток":   {Hours: 25},
 		"и time и hours": {Time: "1h", Hours: 1},
 		"ничего":         {},
 		"плохая дата":    {Time: "1h", Day: "03.12.2026"},
-		"минус остаток":  {Time: "1h", Remaining: ptrF(-2)},
+		"минус остаток":  {Time: "1h", Remaining: store.PtrF(-2)},
 	} {
 		in.Author = "claude-test"
 		if _, err := s.LogWork(ctx, id, in); err == nil {
@@ -78,18 +63,18 @@ func TestWorklogAndRemaining(t *testing.T) {
 	}
 	// Запись в 4 ч упёрлась в ноль и уменьшила остаток только на 1 ч —
 	// удаление возвращает ровно 1 ч, а не 4.
-	must(t, s.DeleteWorklog(ctx, ws[0].ID, "владелец", true))
-	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 || !logHas(t, s, id, "Work log entry deleted: 4 h for 2026-12-03 (claude-test); remaining 1 h") {
+	store.Must(t, s.DeleteWorklog(ctx, ws[0].ID, "владелец", true))
+	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 || !store.LogHas(t, s, id, "Work log entry deleted: 4 h for 2026-12-03 (claude-test); remaining 1 h") {
 		t.Fatalf("удаление записи: %+v", tk)
 	}
 	// Остаток вручную и снятие: снова от оценки.
-	if _, err := s.Update(ctx, id, Patch{Remaining: ptrF(2.5), Author: "test"}); err != nil {
+	if _, err := s.Update(ctx, id, store.Patch{Remaining: store.PtrF(2.5), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if !logHas(t, s, id, "Remaining: 1 → 2.5") {
+	if !store.LogHas(t, s, id, "Remaining: 1 → 2.5") {
 		t.Fatal("ручной остаток не в журнале")
 	}
-	var p Patch
+	var p store.Patch
 	if err := json.Unmarshal([]byte(`{"remaining_hours":"","author":"test"}`), &p); err != nil {
 		t.Fatal(err)
 	}
@@ -97,13 +82,13 @@ func TestWorklogAndRemaining(t *testing.T) {
 		t.Fatalf("снятие остатка: %v %+v", err, tk)
 	}
 	// Без оценки: остатка нет, потраченное копится.
-	free := mk(t, s, "без оценки", func(n *NewTask) { n.Project = "infra" })
-	must(t, errOnly(s.LogWork(ctx, free, LogWorkInput{Time: "30m", Author: "claude-test"})))
+	free := store.Mk(t, s, "без оценки", func(n *store.NewTask) { n.Project = "infra" })
+	store.Must(t, store.ErrOnly(s.LogWork(ctx, free, store.LogWorkInput{Time: "30m", Author: "claude-test"})))
 	if tk, _ := s.Get(ctx, free); tk.RemainingHours != nil || tk.Spent != 0.5 {
 		t.Fatalf("без оценки: %+v", tk)
 	}
 	// Перерасход оценки виден.
-	must(t, errOnly(s.LogWork(ctx, id, LogWorkInput{Time: "6h", Author: "claude-test"})))
+	store.Must(t, store.ErrOnly(s.LogWork(ctx, id, store.LogWorkInput{Time: "6h", Author: "claude-test"})))
 	if tk, _ := s.Get(ctx, id); !tk.TimeOver() {
 		t.Fatalf("перерасход: %+v", tk)
 	}
@@ -112,7 +97,7 @@ func TestWorklogAndRemaining(t *testing.T) {
 	if _, err := s.ArchiveProject(ctx, "infra", true, "test"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.LogWork(ctx, id, LogWorkInput{Time: "1h", Author: "claude-test"}); err == nil {
+	if _, err := s.LogWork(ctx, id, store.LogWorkInput{Time: "1h", Author: "claude-test"}); err == nil {
 		t.Fatal("списание в архивном проекте")
 	}
 	if err := s.DeleteWorklog(ctx, ws[0].ID, "test", true); err == nil {
@@ -120,12 +105,10 @@ func TestWorklogAndRemaining(t *testing.T) {
 	}
 }
 
-func ptrF(v float64) *float64 { return &v }
-
 func TestWorklogOverRESTAndMCP(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "estimate_hours": 4, "author": "владелец"}, 201)
-	var w Worklog
+	var w store.Worklog
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks/INF-1/worklog", map[string]any{"time": "1h", "comment": "старт", "author": "владелец"}, 201), &w)
 	if w.Minutes != 60 || w.Author != "владелец" {
 		t.Fatalf("REST списание: %+v", w)
@@ -146,12 +129,12 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"worklog": [`) || !strings.Contains(txt, `"comment": "тесты"`) {
 		t.Fatalf("get_task с журналом работ: %s", txt)
 	}
-	var got struct{ Worklog []Worklog }
+	var got struct{ Worklog []store.Worklog }
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/INF-1/worklog", nil, 200), &got)
 	if len(got.Worklog) != 2 {
 		t.Fatalf("GET worklog: %+v", got)
 	}
-	call(t, srv, "DELETE", "/api/worklog/"+itoa(got.Worklog[0].ID)+"?author=владелец", nil, 200)
+	call(t, srv, "DELETE", "/api/worklog/"+store.Itoa(got.Worklog[0].ID)+"?author=владелец", nil, 200)
 	call(t, srv, "DELETE", "/api/worklog/99999?author=владелец", nil, 404)
 
 	page := string(call(t, srv, "GET", "/browse/INF-1", nil, 200))

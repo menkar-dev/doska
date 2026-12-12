@@ -7,25 +7,27 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Снимок экрана статуса и счётчиков дашборда. Снят с master до рефакторинга ролей:
 // после него ключи, числа, подписи и JQL строк те же.
 func TestStatusRolesSnapshot(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	statusWF(t, s, "w")
 	clock := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	s.now = func() time.Time { return clock }
-	in := func(n *NewTask) { n.Project = "w"; n.Assignee = "claude-dev" }
+	s.Now = func() time.Time { return clock }
+	in := func(n *store.NewTask) { n.Project = "w"; n.Assignee = "claude-dev" }
 	for _, st := range []string{"ready", "in_progress", "testing", "review", "waiting_owner", "waiting_device", "done"} {
 		clock = clock.Add(time.Hour)
-		mk(t, s, "задача "+st, in, withStatus(st), withPoints(2))
+		store.Mk(t, s, "задача "+st, in, store.WithStatus(st), store.WithPoints(2))
 	}
-	blocker := mk(t, s, "блокер", in, withStatus("in_progress"))
-	mk(t, s, "держат", in, func(n *NewTask) { n.BlockedBy = []int64{blocker} })
-	mk(t, s, "в infra", func(n *NewTask) { n.Project = "infra"; n.Assignee = "claude-dev" })
-	mk(t, s, "в infra в работе", func(n *NewTask) { n.Project = "infra"; n.Assignee = "claude-dev" }, withStatus("in_progress"))
+	blocker := store.Mk(t, s, "блокер", in, store.WithStatus("in_progress"))
+	store.Mk(t, s, "держат", in, func(n *store.NewTask) { n.BlockedBy = []int64{blocker} })
+	store.Mk(t, s, "в infra", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = "claude-dev" })
+	store.Mk(t, s, "в infra в работе", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = "claude-dev" }, store.WithStatus("in_progress"))
 	clock = clock.Add(24 * time.Hour)
 
 	type list struct {
@@ -35,7 +37,7 @@ func TestStatusRolesSnapshot(t *testing.T) {
 	}
 	out := map[string]any{}
 	for _, sc := range [][2]string{{"", ""}, {"w", ""}, {"infra", ""}} {
-		rep, err := s.Status(ctx, sc[0], sc[1])
+		rep, err := Status(ctx, s, sc[0], sc[1])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +51,7 @@ func TestStatusRolesSnapshot(t *testing.T) {
 		}
 		out["status:"+sc[0]] = map[string]any{"total": rep.Total, "counters": rep.Counters, "projects": rep.Projects, "epics": rep.Epics, "lists": lists}
 	}
-	d, err := s.Dashboard(ctx, "claude-dev")
+	d, err := DashboardOf(ctx, s, "claude-dev")
 	if err != nil {
 		t.Fatal(err)
 	}

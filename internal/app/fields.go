@@ -6,6 +6,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Реестр системных полей. Добавить поле — значит добавить дескриптор сюда и вызвать
@@ -97,14 +100,16 @@ var (
 )
 
 func init() {
-	coercePatch = func(raw map[string]json.RawMessage) *string { return coerceREST(raw, restPatch) }
-	bulkNothing = bulkNothingErr
+	store.CoercePatch = func(raw map[string]json.RawMessage) *string { return coerceREST(raw, restPatch) }
+	store.BulkNothing = bulkNothingErr
 	fieldRegistry = systemFields()
 	rebuildFieldTables()
 }
 
-func ordNum(e string) []jqlOrderTerm  { return []jqlOrderTerm{{expr: e}} }
+func ordNum(e string) []jqlOrderTerm { return []jqlOrderTerm{{expr: e}} }
+
 func ordText(e string) []jqlOrderTerm { return []jqlOrderTerm{{expr: e, text: true}} }
+
 func ordNullsLast(e string) []jqlOrderTerm {
 	return []jqlOrderTerm{{expr: e + " IS NULL", nullFlag: true}, {expr: e}}
 }
@@ -189,9 +194,9 @@ func systemFields() []fieldDesc {
 			Cmd: []cmdWord{{name: "estimate", field: "estimate", hint: "Story points: 1, 2, 3, 5, 8, 13", pos: 10}}},
 		{Key: "blocked", Names: []string{"blocked"}, Type: "bool", Class: fcBool, Filter: jqlBlocked, Hint: "Has open blockers",
 			Pos: fieldPos{Names: 20, Suggest: 11}},
-		{Key: "dor", Names: []string{"dor"}, Type: "enum", Class: fcEnum, Filter: jqlChecklist(fieldDoR), Hint: "Ready checklist: met, unmet", Values: "checklist",
+		{Key: "dor", Names: []string{"dor"}, Type: "enum", Class: fcEnum, Filter: jqlChecklist(store.FieldDoR), Hint: "Ready checklist: met, unmet", Values: "checklist",
 			Pos: fieldPos{Names: 21, Suggest: 21}},
-		{Key: "dod", Names: []string{"dod"}, Type: "enum", Class: fcEnum, Filter: jqlChecklist(fieldDoD), Hint: "Done checklist: met, unmet", Values: "checklist",
+		{Key: "dod", Names: []string{"dod"}, Type: "enum", Class: fcEnum, Filter: jqlChecklist(store.FieldDoD), Hint: "Done checklist: met, unmet", Values: "checklist",
 			Pos: fieldPos{Names: 22, Suggest: 22}},
 		// Только приведение типов REST: поля задачи, которых нет ни в JQL, ни в списках.
 		{Key: "value", Type: "number", Internal: true, Rest: []restField{{"value", restNumber}}},
@@ -274,8 +279,8 @@ func rebuildFieldTables() {
 
 // bulkNothingMsg — текст отказа пакетной правки, когда не задано ни одного изменения. Перечень параметров — из реестра.
 func bulkNothingMsg() string {
-	e := bulkNothingErr().(*MsgError)
-	return msgText(langEN, e.Key, e.Args)
+	e := bulkNothingErr().(*i18n.MsgError)
+	return i18n.MsgText(i18n.LangEN, e.Key, e.Args)
 }
 
 func bulkNothingErr() error {
@@ -284,7 +289,7 @@ func bulkNothingErr() error {
 		names = append(names, b.Name)
 	}
 	n := len(names)
-	return invalid("err.bulk.nothing", strings.Join(names[:n-1], ", "), names[n-1])
+	return i18n.Invalid("err.bulk.nothing", strings.Join(names[:n-1], ", "), names[n-1])
 }
 
 // bulkPanelField — поле панели пакетной правки для шаблона.

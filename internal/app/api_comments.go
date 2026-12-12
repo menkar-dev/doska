@@ -3,6 +3,9 @@ package app
 import (
 	"net/http"
 	"strconv"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Комментарии и лента по REST:
@@ -24,17 +27,17 @@ func (a *app) routesComments(mux *http.ServeMux) {
 func (a *app) apiRoadmap(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if q.Get("project") == "" {
-		writeErr(w, r, invalid("err.api.need_project"))
+		writeErr(w, r, i18n.Invalid("err.api.need_project"))
 		return
 	}
-	rm, err := a.store.Roadmap(r.Context(), q.Get("project"), truthy(q.Get("closed")))
+	rm, err := RoadmapOf(r.Context(), a.store, q.Get("project"), truthy(q.Get("closed")))
 	reply(w, r, http.StatusOK, rm, err)
 }
 
 func entryID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, invalid("err.comment.bad_number", r.PathValue("id"))
+		return 0, i18n.Invalid("err.comment.bad_number", r.PathValue("id"))
 	}
 	return id, nil
 }
@@ -87,7 +90,7 @@ func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if authOf(r) == viaBearer {
-		writeErr(w, r, forbidden("err.comment.erase_owner_only"))
+		writeErr(w, r, i18n.Forbidden("err.comment.erase_owner_only"))
 		return
 	}
 	n, err := a.store.PurgeCommentHistory(r.Context(), id)
@@ -98,7 +101,7 @@ func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
 	lim, _ := strconv.Atoi(q.Get("limit"))
-	items, more, err := a.store.Activity(r.Context(), ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
+	items, more, err := a.store.Activity(r.Context(), store.ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
 		Kind: q.Get("kind"), Before: before, Limit: lim})
 	out := map[string]any{"activity": items}
 	if more && len(items) > 0 {

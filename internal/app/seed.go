@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Разовый импорт из docs/status-current.md трекера через REST: таблицы разбираются из файла,
@@ -201,7 +203,7 @@ func runSeed(file, base string, dry bool) error {
 		return err
 	}
 	cl := &seedClient{base: strings.TrimRight(base, "/"), c: http.Client{Timeout: 15 * time.Second}}
-	var list struct{ Tasks []Task }
+	var list struct{ Tasks []store.Task }
 	if err := cl.do("GET", "/api/tasks?include_archived=1", nil, &list); err != nil {
 		return err
 	}
@@ -210,7 +212,7 @@ func runSeed(file, base string, dry bool) error {
 		byTitle[t.Title] = t.ID
 	}
 	// Проекты теперь сущности: недостающие заводятся (с процессом по умолчанию).
-	var projs struct{ Projects []Project }
+	var projs struct{ Projects []store.Project }
 	if err := cl.do("GET", "/api/projects?include_archived=1", nil, &projs); err != nil {
 		return err
 	}
@@ -250,7 +252,7 @@ func runSeed(file, base string, dry bool) error {
 			}
 			known[plan.Project] = true
 		}
-		var t Task
+		var t store.Task
 		if err := cl.do("POST", "/api/tasks", map[string]any{
 			"title": plan.Title, "description": desc, "project": plan.Project,
 			"assignee": plan.Assignee, "refs": row.Refs, "tags": plan.Tags, "author": seedAuthor,

@@ -2,9 +2,6 @@
 
 package app
 
-// UI-тесты страницы задачи: панель полей, правка на месте, лента активности. Снимки для глаз —
-// TestBrowserIssueShots, только с ISSUE_SHOTS=каталог.
-
 import (
 	"bytes"
 	"encoding/base64"
@@ -19,12 +16,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // ytWorkflow — процесс как у доски владельца (docs/status-model.md), с
 // английскими подписями из спецификации.
 func (u *U) ytWorkflow() int64 {
-	st := []WStatus{
+	st := []workflow.WStatus{
 		{Key: "todo", Label: "Backlog", Color: "#868e96", Category: "backlog"},
 		{Key: "ready", Label: "To Do", Color: "#5c7080", Category: "active"},
 		{Key: "in_progress", Label: "In Progress", Color: "#3b5bdb", Category: "active"},
@@ -34,14 +34,14 @@ func (u *U) ytWorkflow() int64 {
 		{Key: "done", Label: "Done", Color: "#2b8a3e", Category: "done"},
 		{Key: "cancelled", Label: "Won't Do", Color: "#adb5bd", Category: "cancelled"},
 	}
-	tr := []Transition{
-		{"todo", "ready"}, {"todo", "cancelled"},
-		{"ready", "todo"}, {"ready", "in_progress"}, {"ready", "qa"}, {"ready", "blocked"}, {"ready", "cancelled"},
-		{"in_progress", "review"}, {"in_progress", "ready"}, {"in_progress", "qa"}, {"in_progress", "blocked"}, {"in_progress", "cancelled"},
-		{"review", "ready"}, {"review", "qa"}, {"review", "blocked"},
-		{"qa", "done"}, {"qa", "ready"}, {"qa", "blocked"},
-		{"blocked", "todo"}, {"blocked", "ready"}, {"blocked", "in_progress"}, {"blocked", "review"}, {"blocked", "qa"}, {"blocked", "cancelled"},
-		{"done", "ready"}, {"done", "todo"}, {"cancelled", "todo"},
+	tr := []workflow.Transition{
+		{From: "todo", To: "ready"}, {From: "todo", To: "cancelled"},
+		{From: "ready", To: "todo"}, {From: "ready", To: "in_progress"}, {From: "ready", To: "qa"}, {From: "ready", To: "blocked"}, {From: "ready", To: "cancelled"},
+		{From: "in_progress", To: "review"}, {From: "in_progress", To: "ready"}, {From: "in_progress", To: "qa"}, {From: "in_progress", To: "blocked"}, {From: "in_progress", To: "cancelled"},
+		{From: "review", To: "ready"}, {From: "review", To: "qa"}, {From: "review", To: "blocked"},
+		{From: "qa", To: "done"}, {From: "qa", To: "ready"}, {From: "qa", To: "blocked"},
+		{From: "blocked", To: "todo"}, {From: "blocked", To: "ready"}, {From: "blocked", To: "in_progress"}, {From: "blocked", To: "review"}, {From: "blocked", To: "qa"}, {From: "blocked", To: "cancelled"},
+		{From: "done", To: "ready"}, {From: "done", To: "todo"}, {From: "cancelled", To: "todo"},
 	}
 	return u.workflow("Doska", st, tr)
 }
@@ -74,7 +74,7 @@ func (u *U) uploadAs(id int64, name string, body []byte, author string) {
 
 // ownerAPI — запрос из страницы, сессией владельца (подпись «владелец»).
 func (u *U) ownerAPI(method, path string, body map[string]any) {
-	body["author"] = owner
+	body["author"] = store.Owner
 	var res string
 	u.js(fmt.Sprintf(`fetch(%s, {method: %s, headers: {"Content-Type": "application/json"}, body: JSON.stringify(%s)})
   .then((r) => r.ok ? "" : r.text())`, jsq(path), jsq(method), mustJSON(body)), &res)
@@ -91,8 +91,8 @@ func mustJSON(v any) string {
 // issueFixture — задача со всем, что показывает страница: эпик, связи,
 // подзадачи, вложение, спринты, релиз, метки, время, комментарии.
 type issueFixture struct {
-	Epic, Task, Dep, Blocks1, Blocks2, Sub1, Sub2 *Task
-	Active, Planned, Later                       *Sprint
+	Epic, Task, Dep, Blocks1, Blocks2, Sub1, Sub2 *store.Task
+	Active, Planned, Later                        *store.Sprint
 }
 
 func (u *U) seedIssue() *issueFixture {
@@ -103,8 +103,8 @@ func (u *U) seedIssue() *issueFixture {
 	f.Dep = u.task("doska", "i18n: English by default, one message catalog", map[string]any{"parent": f.Epic.ID, "estimate": 5})
 	f.Task = u.task("doska", "YouTrack-like UX: research and design spec", map[string]any{
 		"parent": f.Epic.ID, "estimate": 3, "estimate_hours": 4, "value": 4, "priority": "P1", "assignee": "claude-design",
-		"tags": []string{"ux", "i18n"}, "create_labels": true, "start_date": time.Now().Format(dateLayout),
-		"due":         time.Now().AddDate(0, 0, 4).Format(dateLayout),
+		"tags": []string{"ux", "i18n"}, "create_labels": true, "start_date": time.Now().Format(store.DateLayout),
+		"due":         time.Now().AddDate(0, 0, 4).Format(store.DateLayout),
 		"description": "Take JetBrains YouTrack as the reference: board, issue view,\nissue list, command dialog, shortcuts.\n\n**Deliver**\n- docs/youtrack-ux-spec.md: copy / skip / why, mapped onto JQL search, hotkeys and MCP\n- mockups in web/mockups/ (EN, light and dark)\n- implementation slices of ≤3 SP",
 		"refs":        "branch `design/youtrack`, commit 40b65dc",
 	})
@@ -116,10 +116,10 @@ func (u *U) seedIssue() *issueFixture {
 	u.api("POST", fmt.Sprintf("/api/tasks/%d/links", f.Task.ID), map[string]any{"type": "blocks", "to": f.Blocks1.ID}, nil)
 	u.api("POST", fmt.Sprintf("/api/tasks/%d/links", f.Task.ID), map[string]any{"type": "blocks", "to": f.Blocks2.ID}, nil)
 	today := time.Now()
-	f.Active = u.sprint("doska", "Sprint 4", map[string]any{"start_date": today.AddDate(0, 0, -6).Format(dateLayout), "end_date": today.AddDate(0, 0, 8).Format(dateLayout), "capacity": 20})
+	f.Active = u.sprint("doska", "Sprint 4", map[string]any{"start_date": today.AddDate(0, 0, -6).Format(store.DateLayout), "end_date": today.AddDate(0, 0, 8).Format(store.DateLayout), "capacity": 20})
 	u.startSprint(f.Active.ID)
-	f.Later = u.sprint("doska", "Sprint 6", map[string]any{"start_date": today.AddDate(0, 0, 23).Format(dateLayout), "end_date": today.AddDate(0, 0, 36).Format(dateLayout)})
-	f.Planned = u.sprint("doska", "Sprint 5", map[string]any{"start_date": today.AddDate(0, 0, 9).Format(dateLayout), "end_date": today.AddDate(0, 0, 22).Format(dateLayout), "capacity": 18})
+	f.Later = u.sprint("doska", "Sprint 6", map[string]any{"start_date": today.AddDate(0, 0, 23).Format(store.DateLayout), "end_date": today.AddDate(0, 0, 36).Format(store.DateLayout)})
+	f.Planned = u.sprint("doska", "Sprint 5", map[string]any{"start_date": today.AddDate(0, 0, 9).Format(store.DateLayout), "end_date": today.AddDate(0, 0, 22).Format(store.DateLayout), "capacity": 18})
 	u.api("POST", "/api/projects/doska/versions", map[string]any{"name": "0.4"}, nil)
 	u.patch(f.Task.ID, map[string]any{"sprint": f.Active.ID, "fix_version": "0.4", "author": "claude-design"})
 	for _, st := range []string{"ready", "in_progress"} {
@@ -306,7 +306,7 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 		u.wait("метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt[data-value=ux]")`)
 		u.click(`.fr[data-field=tags] .yt-pop .opt[data-value=ux]`)
 		u.fill(`.fr[data-field=tags] .yt-pop .q`, "board")
-		u.key("Enter") // «+ create label «board»»
+		u.key("Enter")         // «+ create label «board»»
 		u.click(`.yt-created`) // щелчок мимо применяет
 		u.waitToast("Labels: ", false)
 		if tags := strings.Join(u.get(f.Blocks1.ID).Tags, ","); tags != "board,ux" && tags != "ux,board" {
@@ -548,7 +548,7 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 // очереди: в процессе без флага To Do всё равно снимается, начатая — нет.
 func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 	uiTest(t, func(u *U) {
-		f := doskaFlow()
+		f := store.DoskaFlow()
 		f.Statuses[1].Queue = false // To Do без флага очереди
 		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
 		u.projectWithWorkflow("alpha", "Alpha", wf)
@@ -560,7 +560,7 @@ func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 		u.patch(wip.ID, map[string]any{"status": "in_progress", "sprint": id(cur.ID)})
 		u.login()
 		row := ".fr[data-field=sprint]"
-		open := func(tk *Task) {
+		open := func(tk *store.Task) {
 			u.open("/t/" + id(tk.ID))
 			u.click(row)
 			u.wait("выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)
@@ -581,7 +581,7 @@ func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 // Backlog → Blocked матрица не знает, но спринт возвращается.
 func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 	uiTest(t, func(u *U) {
-		f := doskaFlow()
+		f := store.DoskaFlow()
 		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
 		u.projectWithWorkflow("alpha", "Alpha", wf)
 		cur := u.sprint("alpha", "Sprint 1", nil)

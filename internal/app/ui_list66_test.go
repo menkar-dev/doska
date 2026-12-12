@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 func init() {
@@ -108,8 +110,8 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 		u.click(box(e.ID))
 		u.click(`[data-bulk-assign]`)
 		u.waitToast("Assigned to you: 2", false)
-		for _, tk := range []*Task{c, e} {
-			if got := u.get(tk.ID).Assignee; got != owner {
+		for _, tk := range []*store.Task{c, e} {
+			if got := u.get(tk.ID).Assignee; got != store.Owner {
 				u.Errorf("%s: исполнитель %q", tk.Title, got)
 			}
 		}

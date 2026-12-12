@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +12,10 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // REST под /api. Ответы — JSON; ошибки — {"error": "..."} с 400/404/500.
@@ -51,19 +54,19 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 // errUnsupportedMedia — тело записи не JSON. Отказ здесь — половина защиты
 // от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а
 // application/json — нет.
-var errUnsupportedMedia = &MsgError{Key: "err.body.media"}
+var errUnsupportedMedia = &i18n.MsgError{Key: "err.body.media"}
 
 func errCode(err error) int {
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, i18n.ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, ErrConflict):
+	case errors.Is(err, i18n.ErrConflict):
 		return http.StatusConflict
-	case errors.Is(err, ErrForbidden):
+	case errors.Is(err, i18n.ErrForbidden):
 		return http.StatusForbidden
 	case errors.Is(err, errUnsupportedMedia):
 		return http.StatusUnsupportedMediaType
-	case errors.Is(err, ErrInvalid):
+	case errors.Is(err, i18n.ErrInvalid):
 		return http.StatusBadRequest
 	}
 	return http.StatusInternalServerError
@@ -75,17 +78,17 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		log.Printf("ошибка: %v", err)
 	}
 	lang := apiLang(r)
-	body := map[string]any{"error": errText(lang, err), "code": errKey(err)}
-	var be *BulkError
+	body := map[string]any{"error": i18n.ErrText(lang, err), "code": i18n.ErrKey(err)}
+	var be *store.BulkError
 	if errors.As(err, &be) {
-		body["failures"] = be.localFailures(lang)
+		body["failures"] = be.LocalFailures(lang)
 	}
-	var we *WarnError
+	var we *store.WarnError
 	if errors.As(err, &we) {
 		body["warnings"] = we.Warnings
 		body["unmet"] = we.Unmet
 	}
-	var ce *ConfirmError
+	var ce *store.ConfirmError
 	if errors.As(err, &ce) {
 		body["confirm_required"] = true
 		body["count"] = ce.Count
@@ -101,7 +104,7 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 			body["expected"] = cme.Expected
 		}
 	}
-	var le *LabelsError
+	var le *store.LabelsError
 	if errors.As(err, &le) {
 		body["unknown_labels"] = le.Missing
 		body["labels"] = le.Existing
@@ -154,10 +157,10 @@ func readJSONMax(r *http.Request, v any, max int64) error {
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, max+1))
 	if err != nil {
-		return invalid("err.body.read", err)
+		return i18n.Invalid("err.body.read", err)
 	}
 	if int64(len(body)) > max {
-		return invalid("err.body.too_large", max>>10)
+		return i18n.Invalid("err.body.too_large", max>>10)
 	}
 	return decodeBody(body, v, r.URL.Query().Get("author"))
 }
@@ -172,7 +175,7 @@ func decodeBody(body []byte, v any, author string) error {
 			body, _ = json.Marshal(obj)
 		}
 	}
-	if err := strictUnmarshal(body, v); err != nil {
+	if err := store.StrictUnmarshal(body, v); err != nil {
 		return err
 	}
 	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Pointer && rv.Elem().Kind() == reflect.Struct {
@@ -181,27 +184,6 @@ func decodeBody(body []byte, v any, author string) error {
 		}
 	}
 	return nil
-}
-
-// strictUnmarshal — json.Unmarshal без неизвестных полей и без хвоста после
-// значения; ошибка — понятная.
-func strictUnmarshal(b []byte, v any) error {
-	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.DisallowUnknownFields()
-	err := dec.Decode(v)
-	if err == nil && dec.More() {
-		err = invalid("err.body.extra")
-	}
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, ErrInvalid) {
-		return err
-	}
-	if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
-		return invalid("err.body.unknown_field", f)
-	}
-	return invalid("err.body.json", err)
 }
 
 // pathID — задача из пути: номер (12, #12) или ключ (TSK-12, в том числе прежний).
@@ -221,8 +203,8 @@ func truthy(v string) bool {
 }
 
 // filterFromQuery — общий разбор фильтров для REST и страниц интерфейса.
-func filterFromQuery(q url.Values) (Filter, error) {
-	f := Filter{
+func filterFromQuery(q url.Values) (store.Filter, error) {
+	f := store.Filter{
 		Project:         q.Get("project"),
 		FixVersion:      q.Get("fix_version"),
 		Sprint:          q.Get("sprint"),
@@ -261,7 +243,7 @@ func filterFromQuery(q url.Values) (Filter, error) {
 		}
 	}
 	if v := q.Get("priority"); v != "" {
-		p, err := ParsePriority(v)
+		p, err := store.ParsePriority(v)
 		if err != nil {
 			return f, err
 		}
@@ -277,7 +259,7 @@ func filterFromQuery(q url.Values) (Filter, error) {
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {
-			return f, invalid("err.api.limit", v)
+			return f, i18n.Invalid("err.api.limit", v)
 		}
 		f.Limit = n
 	}
@@ -311,7 +293,7 @@ func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 // createRequest — NewTask (вместе со связями, которые удобно задать сразу)
 // с терпимым разбором полей из форм.
 type createRequest struct {
-	NewTask
+	store.NewTask
 	parentKey string // parent ключом (TSK-12): разрешается в apiCreate
 }
 
@@ -328,7 +310,7 @@ func (c *createRequest) UnmarshalJSON(b []byte) error {
 	}
 	fixed, _ := json.Marshal(raw)
 	var p plain
-	if err := strictUnmarshal(fixed, &p); err != nil {
+	if err := store.StrictUnmarshal(fixed, &p); err != nil {
 		return err
 	}
 	*c = createRequest(p)
@@ -351,7 +333,7 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 		req.Parent = id
 	}
 	if wantShort(r) {
-		nid, t, _, err := a.store.createRaw(r.Context(), req.NewTask)
+		nid, t, _, err := a.store.CreateRaw(r.Context(), req.NewTask)
 		if err != nil {
 			writeErr(w, r, err)
 			return
@@ -395,7 +377,7 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var p Patch
+	var p store.Patch
 	if err := readJSON(r, &p); err != nil {
 		writeErr(w, r, err)
 		return
@@ -434,7 +416,7 @@ func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if wantShort(r) {
-		o := a.store.shortTouch(r.Context(), id, "comment", true)
+		o := shortTouch(r.Context(), a.store, id, "comment", true)
 		o.CommentID = &e.ID
 		writeJSON(w, http.StatusCreated, o)
 		return
@@ -461,7 +443,7 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 	}
 	to, err := a.store.ResolveAny(r.Context(), req.To)
 	if err == nil && to == 0 {
-		err = invalid("err.api.need_to")
+		err = i18n.Invalid("err.api.need_to")
 	}
 	if err != nil {
 		writeErr(w, r, err)
@@ -473,7 +455,7 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if wantShort(r) {
-		writeJSON(w, http.StatusOK, a.store.shortTouch(r.Context(), id, "link", added))
+		writeJSON(w, http.StatusOK, shortTouch(r.Context(), a.store, id, "link", added))
 		return
 	}
 	d, err := a.store.Detail(r.Context(), id)
@@ -536,7 +518,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 // хоть одной задачи не меняется ни одна, ответ (400) перечисляет failures.
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		BulkInput
+		store.BulkInput
 		IDs []any `json:"ids"`
 	}
 	if err := readJSONMax(r, &req, 64<<10); err != nil {
@@ -544,8 +526,8 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Потолок — до разбора ключей: 10 000 ключей не должны стоить 10 000 запросов.
-	if len(req.IDs) > bulkMax {
-		writeErr(w, r, invalid("err.bulk.too_many", len(req.IDs), bulkMax))
+	if len(req.IDs) > store.BulkMax {
+		writeErr(w, r, i18n.Invalid("err.bulk.too_many", len(req.IDs), store.BulkMax))
 		return
 	}
 	for _, v := range req.IDs {
@@ -557,7 +539,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		req.BulkInput.IDs = append(req.BulkInput.IDs, id)
 	}
 	if wantShort(r) {
-		out, err := a.store.shortBulk(r.Context(), req.BulkInput, func() (*BulkResult, error) { return a.store.BulkEdit(r.Context(), req.BulkInput) })
+		out, err := shortBulk(r.Context(), a.store, req.BulkInput, func() (*store.BulkResult, error) { return a.store.BulkEdit(r.Context(), req.BulkInput) })
 		if err != nil {
 			writeErr(w, r, err)
 			return
@@ -580,15 +562,15 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
-		*Summary
-		Backup *BackupStatus `json:"backup,omitempty"`
+		*store.Summary
+		Backup *store.BackupStatus `json:"backup,omitempty"`
 	}{s, a.backups.Status()})
 }
 
 // POST /api/admin/backup — снимок базы сейчас, не дожидаясь суточного.
 // Отвечает статусом снимка: 200 — записан и проверен, 500 — нет (причина в error).
 func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
-	if err := requireAdmin(r.Context()); err != nil {
+	if err := store.RequireAdmin(r.Context()); err != nil {
 		writeErr(w, r, err)
 		return
 	}
@@ -607,12 +589,12 @@ func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 // GET /api/meta — словари для клиентов: процессы, категории, типы связей,
 // шкала оценок, проекты и метки.
 func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
-	m, err := a.store.Meta(r.Context(), truthy(r.URL.Query().Get("include_archived")), langOf(r))
+	m, err := Meta(r.Context(), a.store, truthy(r.URL.Query().Get("include_archived")), langOf(r))
 	reply(w, r, http.StatusOK, m, err)
 }
 
 // Meta — словари для клиентов; общий для REST и MCP.
-func (s *Store) Meta(ctx context.Context, archived bool, lang string) (map[string]any, error) {
+func Meta(ctx context.Context, s *store.Store, archived bool, lang string) (map[string]any, error) {
 	projects, err := s.Projects(ctx, archived)
 	if err != nil {
 		return nil, err
@@ -627,10 +609,10 @@ func (s *Store) Meta(ctx context.Context, archived bool, lang string) (map[strin
 	}
 	return map[string]any{
 		"workflows":  wfs,
-		"categories": categoryViews(lang),
-		"link_types": LinkTypes,
-		"types":      taskTypes,
-		"points":     pointScale,
+		"categories": workflow.CategoryViews(lang),
+		"link_types": store.LinkTypes,
+		"types":      store.TaskTypes,
+		"points":     store.PointScale,
 		"priorities": []string{"P0", "P1", "P2", "P3"},
 		"projects":   projects,
 		"labels":     labels,

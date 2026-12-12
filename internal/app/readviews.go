@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Представления по ролям: готовые наборы полей и глубина журнала для get_task.
@@ -45,7 +47,7 @@ func authorHasRole(author, role string) bool {
 }
 
 // lastReportIdx — индексы последнего комментария каждой роли в журнале.
-func lastReportIdx(log []Entry, roles []string) []int {
+func lastReportIdx(log []store.Entry, roles []string) []int {
 	var out []int
 	for _, role := range roles {
 		for i := len(log) - 1; i >= 0; i-- {

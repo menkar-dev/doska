@@ -6,13 +6,15 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // имя спринта сохраняется при создании и правке — и у запланированного, и у
 // идущего; у запланированного одно поле «конец».
 func TestSprintNameAndSingleEndField(t *testing.T) {
 	srv, st := newSecureServer(t)
-	must(t, errOnly(st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"})))
+	store.Must(t, store.ErrOnly(st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"})))
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
 	js := header("Content-Type", "application/json")
@@ -24,7 +26,7 @@ func TestSprintNameAndSingleEndField(t *testing.T) {
 		}
 		return out
 	}
-	var sp Sprint
+	var sp store.Sprint
 	json.Unmarshal([]byte(send("POST", "/api/sprints",
 		`{"name":"Альфа","goal":"","start_date":"","end_date":"2099-01-10","capacity":0,"author":"владелец"}`, 201)), &sp)
 	if sp.Name != "Альфа" {

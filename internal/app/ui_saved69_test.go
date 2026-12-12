@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // DOSKA-69 saved_search_sidebar: слева от списка — сохранённые фильтры со
@@ -19,7 +21,7 @@ func TestBrowserSavedSearchSidebarDOSKA69(t *testing.T) {
 		u.task("ss", "Bug one", map[string]any{"type": "bug"})
 		u.task("ss", "Bug two", map[string]any{"type": "bug"})
 		u.task("ss", "Plain", nil)
-		var f1, f2 SavedFilter
+		var f1, f2 store.SavedFilter
 		u.api("POST", "/api/filters", map[string]any{"name": "Bugs", "jql": "project = ss AND type = bug"}, &f1)
 		u.api("POST", "/api/filters", map[string]any{"name": "Everything", "jql": "project = ss"}, &f2)
 

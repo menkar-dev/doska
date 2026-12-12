@@ -1,13 +1,18 @@
 package app
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+)
 
 // Подпись категории принимается на любом языке каталога, а не только на текущем.
 func TestJQLCategoryAcceptsLabelInAnyLanguage(t *testing.T) {
-	s := newTestStore(t)
-	for _, l := range langs {
-		q := `category = "` + tr(l, "cat.active") + `"`
-		if _, err := compileJQL(s.db, s.d, q, s.now()); err != nil {
+	s := store.NewTestStore(t)
+	for _, l := range i18n.Langs {
+		q := `category = "` + i18n.Tr(l, "cat.active") + `"`
+		if _, err := compileJQL(s.DB, s.Dialect, q, s.Now()); err != nil {
 			t.Fatalf("%s: %q не разобран: %v", l, q, err)
 		}
 	}

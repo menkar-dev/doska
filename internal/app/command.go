@@ -6,6 +6,9 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Команда над задачами: «sprint next state in progress tag ui» — пары «слово значение».
@@ -31,27 +34,27 @@ type CommandError struct {
 // cmdError — ошибка разбора: что и где; Message по-английски собирается сразу.
 func cmdError(offset, length int, expected []string, key string, a ...any) *CommandError {
 	e := &CommandError{Offset: offset, Length: length, Expected: expected, Key: key, Args: a}
-	e.Message = e.MessageIn(langEN)
+	e.Message = e.MessageIn(i18n.LangEN)
 	return e
 }
 
 // MessageIn — что не так, на языке запроса.
-func (e *CommandError) MessageIn(lang string) string { return msgText(lang, e.Key, e.Args) }
+func (e *CommandError) MessageIn(lang string) string { return i18n.MsgText(lang, e.Key, e.Args) }
 
-func (e *CommandError) Error() string { return e.Text(langEN) }
+func (e *CommandError) Error() string { return e.Text(i18n.LangEN) }
 
 // Text — позиция, причина и ожидаемое на языке запроса.
 func (e *CommandError) Text(lang string) string {
-	s := tr(lang, "err.cmd.pos", e.Offset+1, e.MessageIn(lang))
+	s := i18n.Tr(lang, "err.cmd.pos", e.Offset+1, e.MessageIn(lang))
 	if len(e.Expected) > 0 {
-		s += tr(lang, "err.cmd.expected", strings.Join(e.Expected, ", "))
+		s += i18n.Tr(lang, "err.cmd.expected", strings.Join(e.Expected, ", "))
 	}
 	return s
 }
 
 func (e *CommandError) Code() string { return e.Key }
 
-func (e *CommandError) Unwrap() error { return ErrInvalid }
+func (e *CommandError) Unwrap() error { return i18n.ErrInvalid }
 
 // cmdTok — слово команды или значение в кавычках; [start, end) — символы.
 type cmdTok struct {
@@ -153,13 +156,13 @@ type cmdRefs struct {
 	epics     []cmdVal
 }
 
-func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
+func loadCmdRefs(ctx context.Context, s *store.Store) (*cmdRefs, error) {
 	r := &cmdRefs{}
-	counts, err := s.countBy(ctx, `SELECT status, COUNT(*) FROM tasks GROUP BY status`)
+	counts, err := countBy(ctx, s, `SELECT status, COUNT(*) FROM tasks GROUP BY status`)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT ws.key, ws.label, ws.category, ws.color, w.name
+	rows, err := s.DB.QueryContext(ctx, `SELECT ws.key, ws.label, ws.category, ws.color, w.name
 		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id ORDER BY w.id, ws.pos`)
 	if err != nil {
 		return nil, err
@@ -187,28 +190,28 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 		return nil, err
 	}
 
-	if err := s.cmdQuery(ctx, `SELECT s.name, s.state FROM sprints s
+	if err := cmdQuery(ctx, s, `SELECT s.name, s.state FROM sprints s
 		ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC`, nil, func(a, b string) {
 		r.sprints = append(r.sprints, cmdVal{text: a, accept: []string{a}, value: a, category: "sprint", hint: b})
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.cmdQuery(ctx, `SELECT name, MIN(status) FROM versions`+versionVis2(ctx)+` GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`, nil, func(a, b string) {
+	if err := cmdQuery(ctx, s, `SELECT name, MIN(status) FROM versions`+store.VersionVis2(ctx)+` GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`, nil, func(a, b string) {
 		r.versions = append(r.versions, cmdVal{text: a, accept: []string{a}, value: a, category: "release", hint: b})
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.cmdQuery(ctx, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`+andVis(ctx, "project")+` GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`, nil, func(a, n string) {
+	if err := cmdQuery(ctx, s, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`+store.AndVis(ctx, "project")+` GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`, nil, func(a, n string) {
 		c, _ := strconv.Atoi(n)
 		v := cmdVal{text: a, accept: []string{a}, value: a, category: "assignee", count: ptrCount(c), hint: "agent"}
-		if a == owner {
+		if a == store.Owner {
 			v.hint = "owner"
 		}
 		r.assignees = append(r.assignees, v)
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.cmdQuery(ctx, `SELECT l.key, l.color || '|' || COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`+andVisTags(ctx)+`
+	if err := cmdQuery(ctx, s, `SELECT l.key, l.color || '|' || COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`+store.AndVisTags(ctx)+`
 		GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key`, nil, func(a, b string) {
 		color, n, _ := strings.Cut(b, "|")
 		c, _ := strconv.Atoi(n)
@@ -216,11 +219,11 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 	}); err != nil {
 		return nil, err
 	}
-	epicVis, epicArgs := visSQL(ctx, "t.project")
+	epicVis, epicArgs := store.VisSQL(ctx, "t.project")
 	if epicVis != "" {
 		epicVis = " AND " + epicVis
 	}
-	if err := s.cmdQuery(ctx, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
+	if err := cmdQuery(ctx, s, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
 		LEFT JOIN projects p ON p.key = t.project WHERE t.type = 'epic'`+epicVis+` ORDER BY t.updated_at DESC LIMIT 40`, epicArgs, func(a, b string) {
 		r.epics = append(r.epics, cmdVal{text: a, accept: []string{a}, value: a, category: "issue", hint: b})
 	}); err != nil {
@@ -230,8 +233,8 @@ func (s *Store) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 }
 
 // cmdQuery читает пары столбцов (второй приводится к строке).
-func (s *Store) cmdQuery(ctx context.Context, q string, args []any, each func(a, b string)) error {
-	rows, err := s.db.QueryContext(ctx, q, args...)
+func cmdQuery(ctx context.Context, s *store.Store, q string, args []any, each func(a, b string)) error {
+	rows, err := s.DB.QueryContext(ctx, q, args...)
 	if err != nil {
 		return err
 	}
@@ -276,13 +279,13 @@ func (r *cmdRefs) values(w *cmdWord) []cmdVal {
 		return r.labels
 	case "type":
 		var out []cmdVal
-		for _, t := range taskTypes {
-			out = append(out, staticVal(t.Key, t.Key, t.Label, t.Label, tr(langRU, "type."+t.Key)))
+		for _, t := range store.TaskTypes {
+			out = append(out, staticVal(t.Key, t.Key, t.Label, t.Label, i18n.Tr(i18n.LangRU, "type."+t.Key)))
 		}
 		return out
 	case "estimate":
 		out := []cmdVal{staticVal("none", "0", "Clear the estimate")}
-		for _, p := range pointScale {
+		for _, p := range store.PointScale {
 			n := strconv.Itoa(p)
 			out = append(out, staticVal(n, n, "SP", n+"sp", n+" sp"))
 		}
@@ -335,7 +338,7 @@ type CommandStep struct {
 // ParsedCommand — разбор: шаги и собранная пакетная правка (без задач, автора и комментария).
 type ParsedCommand struct {
 	Steps []CommandStep
-	In    BulkInput
+	In    store.BulkInput
 }
 
 func expectedOf(vals []cmdVal) []string {
@@ -350,26 +353,26 @@ func expectedOf(vals []cmdVal) []string {
 }
 
 // ParseCommand разбирает команду по справочникам. author — кому «me»: пусто — владельцу.
-func (s *Store) ParseCommand(ctx context.Context, text, author string) (*ParsedCommand, error) {
-	refs, err := s.loadCmdRefs(ctx)
+func ParseCommand(ctx context.Context, s *store.Store, text, author string) (*ParsedCommand, error) {
+	refs, err := loadCmdRefs(ctx, s)
 	if err != nil {
 		return nil, err
 	}
-	return s.parseCommandWith(ctx, refs, text, author)
+	return parseCommandWith(ctx, s, refs, text, author)
 }
 
-func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, author string) (*ParsedCommand, error) {
+func parseCommandWith(ctx context.Context, s *store.Store, refs *cmdRefs, text, author string) (*ParsedCommand, error) {
 	if len(text) > cmdMax {
-		return nil, invalid("err.cmd.too_long", cmdMax)
+		return nil, i18n.Invalid("err.cmd.too_long", cmdMax)
 	}
 	rs := []rune(text)
 	toks := scanCommand(rs)
 	if len(toks) == 0 {
 		return nil, cmdError(0, 0, cmdWordNames(), "err.cmd.empty")
 	}
-	me := normAssignee(author)
+	me := store.NormAssignee(author)
 	if strings.TrimSpace(author) == "" {
-		me = owner
+		me = store.Owner
 	}
 	pc := &ParsedCommand{}
 	used := map[string]bool{}
@@ -428,7 +431,7 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 		case "fix_version":
 			pc.In.FixVersion = value
 		case "add_labels", "remove_labels":
-			tags := normTags([]string{value})
+			tags := store.NormTags([]string{value})
 			if len(tags) == 0 {
 				return nil, cmdError(vt.start, vt.end-vt.start, nil, "err.cmd.empty_label", w.name)
 			}
@@ -444,7 +447,7 @@ func (s *Store) parseCommandWith(ctx context.Context, refs *cmdRefs, text, autho
 			pc.In.Estimate = &n
 			step.Value = value
 		case "parent":
-			pc.In.Parent = FlexRef(value)
+			pc.In.Parent = store.FlexRef(value)
 		}
 		pc.Steps = append(pc.Steps, step)
 		i += 1 + n
@@ -476,13 +479,13 @@ type CommandInput struct {
 
 // CommandResult — итог пакетной правки и разбор команды.
 type CommandResult struct {
-	*BulkResult
+	*store.BulkResult
 	Steps []CommandStep `json:"steps"`
 }
 
 // ApplyCommand разбирает команду и отдаёт пакетной правке BulkEdit — со всеми её правилами.
-func (s *Store) ApplyCommand(ctx context.Context, in CommandInput) (*CommandResult, error) {
-	pc, err := s.ParseCommand(ctx, in.Command, in.Author)
+func ApplyCommand(ctx context.Context, s *store.Store, in CommandInput) (*CommandResult, error) {
+	pc, err := ParseCommand(ctx, s, in.Command, in.Author)
 	if err != nil {
 		return nil, err
 	}

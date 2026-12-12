@@ -6,15 +6,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // update_sprint и delete_sprint в MCP — те же правила, что у REST/UI.
 func TestMCPUpdateAndDeleteSprint(t *testing.T) {
-	st, err := openMem(t, 7*24*time.Hour)
+	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	h, err := newHandler(st, nil, Config{AllowedHosts: []string{"*"}})
@@ -91,7 +93,7 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 		t.Fatalf("нет события в журнале задачи: %s", txt)
 	}
 	var n int
-	st.db.QueryRow(`SELECT COUNT(*) FROM audit WHERE author = ? AND text LIKE ?`, "claude-test", "%«Бета» deleted%").Scan(&n)
+	st.DB.QueryRow(`SELECT COUNT(*) FROM audit WHERE author = ? AND text LIKE ?`, "claude-test", "%«Бета» deleted%").Scan(&n)
 	if n != 1 {
 		t.Fatalf("запись audit от author: %d", n)
 	}

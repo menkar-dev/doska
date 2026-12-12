@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Сортировка списка задач по заголовку столбца: ORDER BY запроса
@@ -85,7 +87,7 @@ func listHeads(src string, archived bool) []listHead {
 
 // ago — «4 min ago», «yesterday», «Dec 2»: когда задача менялась, для столбца Updated.
 func ago(stamp string) string {
-	t, err := time.Parse(timeLayout, stamp)
+	t, err := time.Parse(store.TimeLayout, stamp)
 	if err != nil {
 		return stamp
 	}
