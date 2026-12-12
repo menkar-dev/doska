@@ -417,33 +417,42 @@ func checkText(field K, v string) error {
 }
 
 func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
-	if err := requireWrite(ctx, n.Project); err != nil {
-		return nil, err
+	_, t, readErr, err := s.createRaw(ctx, n)
+	if err == nil {
+		err = readErr
 	}
-	var id int64
+	return t, err
+}
+
+// createRaw — Create, который при ошибке перечитывания после записи отдаёт id: задача уже создана.
+func (s *Store) createRaw(ctx context.Context, n NewTask) (id int64, t *Task, readErr, err error) {
+	if err := requireWrite(ctx, n.Project); err != nil {
+		return 0, nil, nil, err
+	}
 	var warned []string
 	n.warned = &warned
 	if n.Parent != 0 {
 		if err := s.canWriteTask(ctx, n.Parent); err != nil {
-			return nil, err
+			return 0, nil, nil, err
 		}
 	}
 	if err := s.writeIDs(ctx, n.BlockedBy...); err != nil {
-		return nil, err
+		return 0, nil, nil, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err = s.write(ctx, func(tx *sql.Tx) error {
 		var err error
 		id, err = s.createTx(tx, n)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return 0, nil, nil, err
 	}
-	t, err := s.Get(ctx, id)
-	if err == nil {
-		t.Warnings = warned
+	t, readErr = s.Get(ctx, id)
+	if readErr != nil {
+		return id, nil, readErr, nil
 	}
-	return t, err
+	t.Warnings = warned
+	return id, t, nil, nil
 }
 
 func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
@@ -1408,23 +1417,52 @@ func textChange(field Fld, old string, reason Paren) M {
 func stOf(w *Workflow, st *WStatus) St { return St{WF: w.ID, Key: st.Key, Lab: st.Label} }
 
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
+	_, t, readErr, err := s.updateSnap(ctx, id, p, false)
+	if err == nil {
+		err = readErr
+	}
+	return t, err
+}
+
+// UpdateWithBefore — Update, который отдаёт ещё и задачу «до», прочитанную в той же транзакции,
+// что и правка. Ошибка перечитывания после записи не ошибка запроса: after == nil, err == nil.
+func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before, after *Task, err error) {
+	before, after, _, err = s.updateSnap(ctx, id, p, true)
+	return
+}
+
+func (s *Store) updateSnap(ctx context.Context, id int64, p Patch, snap bool) (before, after *Task, readErr, err error) {
 	if err := s.canWriteTask(ctx, id); err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	if err := s.checkPatchTargets(ctx, p); err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	var warned []string
 	p.warned = &warned
-	err := s.write(ctx, func(tx *sql.Tx) error { return s.updateTx(tx, id, p) })
+	err = s.write(ctx, func(tx *sql.Tx) error {
+		if snap {
+			b, err := getTx(tx, id)
+			if err == nil {
+				err = s.decorateIn(ctx, tx, []*Task{b})
+			}
+			if err != nil {
+				return err
+			}
+			before = b
+		}
+		return s.updateTx(tx, id, p)
+	})
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
-	t, err := s.Get(ctx, id)
-	if err == nil {
-		t.Warnings = warned
+	after, readErr = s.Get(ctx, id)
+	if readErr == nil {
+		after.Warnings = warned
+	} else {
+		after = nil
 	}
-	return t, err
+	return before, after, readErr, nil
 }
 
 func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
