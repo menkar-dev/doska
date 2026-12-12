@@ -1,21 +1,21 @@
 {
   "brief": {
-    "fields": ["key", "title", "type", "status", "status_label", "priority", "estimate", "assignee", "blocked_by_open", "tags", "refs"],
+    "fields": ["key", "title", "type", "status", "status_label", "priority", "estimate", "assignee", "blocked_by_open", "tags", "refs", "parent"],
     "comments": 1,
     "comment_max": 400
   },
   "dev": {
-    "fields": ["key", "title", "type", "status", "priority", "estimate", "assignee", "description", "fields", "refs", "tags", "blocked_by_open", "relations"],
+    "fields": ["key", "title", "type", "status", "priority", "estimate", "assignee", "description", "fields", "refs", "tags", "blocked_by_open", "relations", "parent"],
     "reports": ["review", "qa"],
     "comment_max": 4000
   },
   "review": {
-    "fields": ["key", "title", "type", "status", "priority", "estimate", "assignee", "description", "fields", "refs", "tags", "blocked_by_open"],
+    "fields": ["key", "title", "type", "status", "priority", "estimate", "assignee", "description", "fields", "refs", "tags", "blocked_by_open", "parent"],
     "reports": ["dev"],
     "comment_max": 4000
   },
   "qa": {
-    "fields": ["key", "title", "type", "status", "priority", "estimate", "assignee", "description", "fields", "refs", "tags", "blocked_by_open"],
+    "fields": ["key", "title", "type", "status", "priority", "estimate", "assignee", "description", "fields", "refs", "tags", "blocked_by_open", "parent"],
     "reports": ["dev", "review"],
     "comment_max": 4000
   }
