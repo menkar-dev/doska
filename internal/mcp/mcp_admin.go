@@ -275,7 +275,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := svc.DeleteWorklog(ctx, in.ID, in.Author, false); err != nil {
+		if err := svc.DeleteWorklog(ctx, in.ID, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})
@@ -293,7 +293,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := svc.DeleteFilter(ctx, f.ID, in.Author, false); err != nil {
+		if err := svc.DeleteFilter(ctx, f.ID, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": f.ID, "name": f.Name})

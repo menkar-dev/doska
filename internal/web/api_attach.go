@@ -138,6 +138,6 @@ func (a *app) apiAttachDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.svc.DeleteAttachment(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
+	err = a.svc.DeleteAttachment(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }

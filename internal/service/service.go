@@ -88,12 +88,12 @@ func (s *Service) Move(ctx context.Context, id, before, after int64, author stri
 	return s.st.Move(ctx, id, before, after, author)
 }
 
-func (s *Service) EditComment(ctx context.Context, id int64, author, text string, anyAuthor bool) (*store.Entry, error) {
-	return s.st.EditComment(ctx, id, author, text, anyAuthor)
+func (s *Service) EditComment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {
+	return s.st.EditComment(ctx, id, author, text, ActorOf(ctx).CanAnyAuthor())
 }
 
-func (s *Service) DeleteComment(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	return s.st.DeleteComment(ctx, id, author, anyAuthor)
+func (s *Service) DeleteComment(ctx context.Context, id int64, author string) error {
+	return s.st.DeleteComment(ctx, id, author, ActorOf(ctx).CanAnyAuthor())
 }
 
 func (s *Service) PurgeCommentHistory(ctx context.Context, id int64) (int, error) {
@@ -104,8 +104,8 @@ func (s *Service) Attach(ctx context.Context, taskID int64, name, author string,
 	return s.st.Attach(ctx, taskID, name, author, r)
 }
 
-func (s *Service) DeleteAttachment(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	return s.st.DeleteAttachment(ctx, id, author, anyAuthor)
+func (s *Service) DeleteAttachment(ctx context.Context, id int64, author string) error {
+	return s.st.DeleteAttachment(ctx, id, author, ActorOf(ctx).CanAnyAuthor())
 }
 
 func (s *Service) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
@@ -120,18 +120,18 @@ func (s *Service) LogWork(ctx context.Context, id int64, in store.LogWorkInput) 
 	return s.st.LogWork(ctx, id, in)
 }
 
-func (s *Service) DeleteWorklog(ctx context.Context, wid int64, author string, anyAuthor bool) error {
-	return s.st.DeleteWorklog(ctx, wid, author, anyAuthor)
+func (s *Service) DeleteWorklog(ctx context.Context, wid int64, author string) error {
+	return s.st.DeleteWorklog(ctx, wid, author, ActorOf(ctx).CanAnyAuthor())
 }
 
 func (s *Service) CreateFilter(ctx context.Context, in store.FilterInput) (*store.SavedFilter, error) {
 	return s.st.CreateFilter(ctx, in)
 }
 
-func (s *Service) UpdateFilter(ctx context.Context, id int64, in store.FilterInput, anyAuthor bool) (*store.SavedFilter, error) {
-	return s.st.UpdateFilter(ctx, id, in, anyAuthor)
+func (s *Service) UpdateFilter(ctx context.Context, id int64, in store.FilterInput) (*store.SavedFilter, error) {
+	return s.st.UpdateFilter(ctx, id, in, ActorOf(ctx).CanAnyAuthor())
 }
 
-func (s *Service) DeleteFilter(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	return s.st.DeleteFilter(ctx, id, author, anyAuthor)
+func (s *Service) DeleteFilter(ctx context.Context, id int64, author string) error {
+	return s.st.DeleteFilter(ctx, id, author, ActorOf(ctx).CanAnyAuthor())
 }

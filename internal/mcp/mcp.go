@@ -402,15 +402,13 @@ func textResult(v any) (*mcp.CallToolResult, any, error) {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}, nil, nil
 }
 
-// needAuthor: author обязателен и не может быть владельцем — от его имени
-// пишет только интерфейс, иначе журнал врал бы, кто что решил.
+// needAuthor: author обязателен и не может быть владельцем; правило — service.CheckAuthor.
 func needAuthor(a string) error {
-	a = strings.TrimSpace(a)
-	if a == "" {
+	switch service.CheckAuthor(service.Actor{Via: service.ViaMCP}, a, nil) {
+	case service.AuthorEmpty:
 		return i18n.Invalid("err.mcp.need_author")
-	}
-	if store.NormAssignee(a) == store.Owner {
-		return i18n.Invalid("err.mcp.author_owner", a)
+	case service.AuthorOwner:
+		return i18n.Invalid("err.mcp.author_owner", strings.TrimSpace(a))
 	}
 	return nil
 }
@@ -797,7 +795,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		e, err := svc.EditComment(ctx, in.ID, in.Author, in.Text, false)
+		e, err := svc.EditComment(ctx, in.ID, in.Author, in.Text)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -812,7 +810,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := svc.DeleteComment(ctx, in.ID, in.Author, false); err != nil {
+		if err := svc.DeleteComment(ctx, in.ID, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})
@@ -978,7 +976,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := svc.DeleteAttachment(ctx, in.ID, in.Author, false); err != nil {
+		if err := svc.DeleteAttachment(ctx, in.ID, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})
@@ -1035,7 +1033,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		var f *store.SavedFilter
 		cur, err := st.FilterByName(ctx, in.Name)
 		if err == nil {
-			f, err = svc.UpdateFilter(ctx, cur.ID, store.FilterInput{JQL: &in.JQL, Author: in.Author}, false)
+			f, err = svc.UpdateFilter(ctx, cur.ID, store.FilterInput{JQL: &in.JQL, Author: in.Author})
 		} else {
 			f, err = svc.CreateFilter(ctx, store.FilterInput{Name: &in.Name, JQL: &in.JQL, Author: in.Author})
 		}
