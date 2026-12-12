@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Представления по ролям: готовые наборы полей и глубина журнала для get_task.
@@ -44,18 +43,4 @@ func readViewNames() []string {
 func AuthorHasRole(author, role string) bool {
 	a := strings.ToLower(author)
 	return a == "claude-"+role || strings.HasPrefix(a, "claude-"+role+"-")
-}
-
-// lastReportIdx — индексы последнего комментария каждой роли в журнале.
-func lastReportIdx(log []store.Entry, roles []string) []int {
-	var out []int
-	for _, role := range roles {
-		for i := len(log) - 1; i >= 0; i-- {
-			if log[i].Kind == "comment" && log[i].DeletedAt == "" && AuthorHasRole(log[i].Author, role) {
-				out = append(out, i)
-				break
-			}
-		}
-	}
-	return out
 }

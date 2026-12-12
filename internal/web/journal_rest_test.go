@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
 )
 
 type journalPage struct {
@@ -75,7 +74,11 @@ func TestRESTJournalCommentsPaging(t *testing.T) {
 	if heads(p) != "qa-отчёт,ведущий" || p.HasMore {
 		t.Fatalf("after до конца: %s more=%v", heads(p), p.HasMore)
 	}
-	for _, bad := range []string{"limit=0", "limit=x", "limit=501", "before=-1", "after=x", "max_text=x"} {
+	p = getJournal(t, ts, base+"?after=0&limit=2")
+	if heads(p) != "dev-отчёт,review-1" || !p.HasMore {
+		t.Fatalf("after=0: %s", heads(p))
+	}
+	for _, bad := range []string{"before=1&after=1", "limit=0", "limit=x", "limit=501", "before=-1", "after=x", "max_text=x"} {
 		call(t, ts, "GET", base+"?"+bad, nil, 400)
 	}
 	call(t, ts, "GET", "/api/tasks/NOPE-1/comments", nil, 404)
@@ -89,6 +92,15 @@ func TestRESTJournalFilters(t *testing.T) {
 	}
 	if p := getJournal(t, ts, base+"?author=CLAUDE-QA&limit=1"); heads(p) != "qa-отчёт" {
 		t.Fatalf("author без регистра: %s", heads(p))
+	}
+	if _, err := f.m.st.Comment(context.Background(), f.id, "claude-dev-2", "dev2-отчёт"); err != nil {
+		t.Fatal(err)
+	}
+	if p := getJournal(t, ts, base+"?role=dev"); heads(p) != "dev-отчёт,dev-отчёт-2,dev2-отчёт" {
+		t.Fatalf("role: %s", heads(p))
+	}
+	if p := getJournal(t, ts, base+"?author=claude-dev"); heads(p) != "dev-отчёт,dev-отчёт-2" {
+		t.Fatalf("author точный: %s", heads(p))
 	}
 	p := getJournal(t, ts, base+"?author=claude-review&max_text=10")
 	last := p.Items[len(p.Items)-1]
@@ -159,4 +171,3 @@ func TestRESTJournalRespectsAccess(t *testing.T) {
 		t.Fatalf("viewer не видит комментарий: %s", out)
 	}
 }
-

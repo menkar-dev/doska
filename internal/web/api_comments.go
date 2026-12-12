@@ -1,9 +1,9 @@
 package web
 
 import (
-	"strings"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/view"
 
@@ -118,7 +118,7 @@ const (
 	journalMaxLimit     = 500
 )
 
-// apiJournal — GET /api/tasks/{id}/comments и /events ?limit=&before=&after=&author=&max_text=.
+// apiJournal — GET /api/tasks/{id}/comments и /events ?limit=&before=&after=&author=&role=&max_text=.
 // Страница хронологическая: без after — последние limit (before — перед записью с таким id),
 // с after — первые limit после неё. Удалённые комментарии — как в журнале карточки.
 func (a *app) apiJournal(kind string) http.HandlerFunc {
@@ -145,9 +145,14 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 		}
 		if err == nil {
 			f.Before, err = num("before", 0)
+			f.HasBefore = q.Has("before")
 		}
 		if err == nil {
 			f.After, err = num("after", 0)
+			f.HasAfter = q.Has("after")
+		}
+		if err == nil && f.HasBefore && f.HasAfter {
+			err = i18n.Invalid("err.read.bad_param", "after", q.Get("after")+" (with before)")
 		}
 		if err == nil {
 			maxText, err = num("max_text", 0)
@@ -156,7 +161,7 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 			writeErr(w, r, err)
 			return
 		}
-		f.Limit, f.Author = int(limit), strings.TrimSpace(q.Get("author"))
+		f.Limit, f.Author, f.Role = int(limit), strings.TrimSpace(q.Get("author")), strings.ToLower(strings.TrimSpace(q.Get("role")))
 		id, err := a.pathID(r)
 		if err != nil {
 			writeErr(w, r, err)
