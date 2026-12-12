@@ -75,7 +75,7 @@ func NewHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, e
 		}
 		w.Write([]byte("ok\n"))
 	})
-	var h http.Handler = mux
+	var h http.Handler = cfg.withActor(mux)
 	h = cfg.ownerGuard(h)
 	h = oneAuthor(h)
 	h = userAuthor(h)

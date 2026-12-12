@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -293,19 +294,40 @@ func (c Config) isUserName(ctx context.Context, name string) bool {
 	return err == nil
 }
 
+// actor — кто пишет этим запросом: канал и права, по которым сервис решает про подпись и чужие записи.
+func (c Config) actor(r *http.Request) service.Actor {
+	a := service.Actor{Via: service.ViaUI, Admin: store.IsAdmin(r.Context()), Principal: store.PrincipalOf(r.Context()), OwnerBearer: c.OwnerBearer}
+	if a.Principal != nil {
+		a.Name = a.Principal.Name
+	}
+	if r.URL.Path == "/mcp" {
+		a.Via = service.ViaMCP
+	} else if authOf(r) == viaBearer {
+		a.Via = service.ViaREST
+	}
+	return a
+}
+
+// withActor кладёт актёра в контекст: дальше обработчики и сервис берут его оттуда.
+func (c Config) withActor(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(service.WithActor(r.Context(), c.actor(r))))
+	})
+}
+
 // ownerGuard — от имени владельца и любого пользователя пишет только интерфейс (cookie); запись по
 // токену подписывается своим именем, иначе журнал врал бы, кто что решил. Пустой author и есть
 // владелец; исключение — TASKBOARD_OWNER_BEARER=true.
 func (c Config) ownerGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if c.OwnerBearer || authOf(r) != viaBearer || r.Method == http.MethodGet || r.Method == http.MethodHead ||
+		if authOf(r) != viaBearer || r.Method == http.MethodGet || r.Method == http.MethodHead ||
 			!strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(canonAPIPath(r.URL.Path), "/api/admin/") {
 			next.ServeHTTP(w, r)
 			return
 		}
 		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
-		author := r.URL.Query().Get("author")
-		if a := strings.TrimSpace(author); a == "" || store.NormAssignee(a) == store.Owner || c.isUserName(r.Context(), a) {
+		isUser := func(a string) bool { return c.isUserName(r.Context(), a) }
+		if service.CheckAuthor(c.actor(r), r.URL.Query().Get("author"), isUser) != service.AuthorOK {
 			writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 			return
 		}
@@ -346,9 +368,10 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 				calls = append(calls, one)
 			}
 		}
+		isUser := func(a string) bool { return c.isUserName(r.Context(), a) }
+		actor := service.Actor{Via: service.ViaMCP, OwnerBearer: c.OwnerBearer}
 		for _, call := range calls {
-			if a := strings.TrimSpace(call.Params.Arguments.Author); a != "" && store.NormAssignee(a) != store.Owner &&
-				store.NormUsername(a) != store.OwnerUser && c.isUserName(r.Context(), a) {
+			if service.CheckAuthor(actor, call.Params.Arguments.Author, isUser) == service.AuthorUser {
 				writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 				return
 			}

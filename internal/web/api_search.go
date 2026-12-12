@@ -102,7 +102,7 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	f, err := a.svc.UpdateFilter(r.Context(), id, in, canAnyAuthor(r))
+	f, err := a.svc.UpdateFilter(r.Context(), id, in)
 	reply(w, r, http.StatusOK, f, err)
 }
 
@@ -113,7 +113,7 @@ func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.svc.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
+	err = a.svc.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
