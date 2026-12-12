@@ -20,6 +20,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/view"
+	"github.com/menkar-dev/doska/internal/web"
+
 	_ "time/tzdata"
 
 	"github.com/menkar-dev/doska/internal/store" // в distroless нет зоны, а время в журнале владелец читает местное
@@ -42,7 +45,7 @@ func Main() {
 	flag.Parse()
 
 	if *health {
-		u, err := healthURL(env("LISTEN_ADDR", ":8080"))
+		u, err := web.HealthURL(env("LISTEN_ADDR", ":8080"))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -62,14 +65,14 @@ func Main() {
 	}
 
 	addr := env("LISTEN_ADDR", ":8080")
-	cfg := Config{
+	cfg := web.Config{
 		Token:               strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")),
-		AllowedHosts:        parseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
-		Limiter:             NewLimiter(10, 30*time.Second),
+		AllowedHosts:        web.ParseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
+		Limiter:             web.NewLimiter(10, 30*time.Second),
 		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
 	}
-	if cfg.Token == "" && !loopbackOnly(addr) {
+	if cfg.Token == "" && !web.LoopbackOnly(addr) {
 		log.Fatalf("TASKBOARD_TOKEN не задан, а LISTEN_ADDR=%q принимает соединения не только с этой машины. "+
 			"Задайте токен (README, «Доступ») или слушайте 127.0.0.1", addr)
 	}
@@ -161,7 +164,7 @@ func Main() {
 	} else {
 		log.Printf("вложения: %s, до %d МБ на файл, всего до %d МБ; убрано осиротевших: %d", attachDir, attachMB, totalMB, n)
 	}
-	h, err := newHandler(st, bk, cfg)
+	h, err := web.NewHandler(st, bk, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -204,7 +207,7 @@ func Main() {
 			auth = "БЕЗ токена (только loopback)"
 		}
 		log.Printf("doska %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
-			version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))
+			view.Version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
