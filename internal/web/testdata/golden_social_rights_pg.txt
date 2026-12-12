@@ -1,0 +1,556 @@
+## alice comments [en]
+-- POST /api/tasks/1/comments 201
+{"id":6,"kind":"comment","author":"alice","text":"от alice @bob @владелец","at":"2026-12-01T10:00:00.000Z"}
+
+## owner comments [en]
+-- POST /api/tasks/1/comments 201
+{"id":7,"kind":"comment","author":"владелец","text":"от владельца @alice","at":"2026-12-01T10:00:00.000Z"}
+
+## viewer comments [en]
+-- POST /api/tasks/1/comments 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer comments [ru]
+-- POST /api/tasks/1/comments 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## outsider comments [en]
+-- POST /api/tasks/4/comments 404
+{"code":"err.nf.issue_id","error":"not found: issue #4"}
+
+## outsider comments [ru]
+-- POST /api/tasks/4/comments 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #4"}
+
+## invisible comments [en]
+-- POST /api/tasks/5/comments 404
+{"code":"err.nf.issue_id","error":"not found: issue #5"}
+
+## invisible comments [ru]
+-- POST /api/tasks/5/comments 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #5"}
+
+## alice edits own [en]
+-- PATCH /api/comments/6 200
+{"id":6,"kind":"comment","author":"alice","text":"правка alice @carol","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1}
+
+## alice edits own [ru]
+-- PATCH /api/comments/6 200
+{"id":6,"kind":"comment","author":"alice","text":"правка alice @carol","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1}
+
+## alice edits owners [en]
+-- PATCH /api/comments/7 403
+{"code":"err.comment.owner_token","error":"forbidden: comment #7 belongs to the owner: it cannot be edited or deleted by token"}
+
+## alice edits owners [ru]
+-- PATCH /api/comments/7 403
+{"code":"err.comment.owner_token","error":"запрещено: комментарий #7 принадлежит владельцу: по токену его не править и не удалять"}
+
+## viewer edits [en]
+-- PATCH /api/comments/6 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer edits [ru]
+-- PATCH /api/comments/6 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## colleague edits [en]
+-- PATCH /api/comments/6 403
+{"code":"err.comment.edit_delete_other","error":"forbidden: comment #6 was written by alice: only they or the owner can edit or delete it"}
+
+## colleague edits [ru]
+-- PATCH /api/comments/6 403
+{"code":"err.comment.edit_delete_other","error":"запрещено: комментарий #6 написал alice: править или удалять его могут только он сам или владелец"}
+
+## owner edits foreign [en]
+-- PATCH /api/comments/6 403
+{"code":"err.comment.edit_other","error":"forbidden: comment #6 was written by alice: you cannot edit someone else's words, but you can delete them"}
+
+## owner edits foreign [ru]
+-- PATCH /api/comments/6 403
+{"code":"err.comment.edit_other","error":"запрещено: комментарий #6 написал alice: чужие слова править нельзя, но можно удалить"}
+
+## owner edits own [en]
+-- PATCH /api/comments/7 200
+{"id":7,"kind":"comment","author":"владелец","text":"владелец правит своё","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1}
+
+## owner edits own [ru]
+-- PATCH /api/comments/7 200
+{"id":7,"kind":"comment","author":"владелец","text":"владелец правит своё","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1}
+
+## history visible [en]
+-- GET /api/comments/6/history 200
+{"entry":{"id":6,"kind":"comment","author":"alice","text":"правка alice @carol","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},"revisions":[{"text":"от alice @bob @владелец","author":"alice","at":"2026-12-01T10:00:00.000Z","action":"edit"}]}
+
+## history visible [ru]
+-- GET /api/comments/6/history 200
+{"entry":{"id":6,"kind":"comment","author":"alice","text":"правка alice @carol","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},"revisions":[{"text":"от alice @bob @владелец","author":"alice","at":"2026-12-01T10:00:00.000Z","action":"edit"}]}
+
+## tracker comment [en]
+-- POST /api/tasks/4/comments 201
+{"id":8,"kind":"comment","author":"bob","text":"tracker","at":"2026-12-01T10:00:00.000Z"}
+
+## history hidden [en]
+-- GET /api/comments/8/history 404
+{"code":"err.nf.issue_id","error":"not found: issue #4"}
+
+## history hidden [ru]
+-- GET /api/comments/8/history 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #4"}
+
+## purge by editor [en]
+-- DELETE /api/comments/6/history 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## purge by editor [ru]
+-- DELETE /api/comments/6/history 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## purge by owner [en]
+-- DELETE /api/comments/6/history 200
+{"purged":1}
+
+## purge by owner [ru]
+-- DELETE /api/comments/6/history 400
+{"code":"err.comment.no_history","error":"неверный запрос: у комментария #6 нет прежних текстов — стирать нечего"}
+
+## purge twice [en]
+-- DELETE /api/comments/6/history 400
+{"code":"err.comment.no_history","error":"invalid request: comment #6 has no earlier texts — nothing to erase"}
+
+## purge twice [ru]
+-- DELETE /api/comments/6/history 400
+{"code":"err.comment.no_history","error":"неверный запрос: у комментария #6 нет прежних текстов — стирать нечего"}
+
+## fresh comment [en]
+-- POST /api/tasks/2/comments 201
+{"id":10,"kind":"comment","author":"alice","text":"свежий","at":"2026-12-01T10:00:00.000Z"}
+
+## purge no history [en]
+-- DELETE /api/comments/10/history 400
+{"code":"err.comment.no_history","error":"invalid request: comment #10 has no earlier texts — nothing to erase"}
+
+## purge no history [ru]
+-- DELETE /api/comments/10/history 400
+{"code":"err.comment.no_history","error":"неверный запрос: у комментария #10 нет прежних текстов — стирать нечего"}
+
+## purge unknown [en]
+-- DELETE /api/comments/99999/history 404
+{"code":"err.nf.log_entry","error":"not found: log entry #99999"}
+
+## purge unknown [ru]
+-- DELETE /api/comments/99999/history 404
+{"code":"err.nf.log_entry","error":"не найдено: запись журнала #99999"}
+
+## viewer deletes [en]
+-- DELETE /api/comments/6?author=bob 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer deletes [ru]
+-- DELETE /api/comments/6?author=bob 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## alice deletes owners [en]
+-- DELETE /api/comments/7?author=alice 403
+{"code":"err.comment.owner_token","error":"forbidden: comment #7 belongs to the owner: it cannot be edited or deleted by token"}
+
+## alice deletes owners [ru]
+-- DELETE /api/comments/7?author=alice 403
+{"code":"err.comment.owner_token","error":"запрещено: комментарий #7 принадлежит владельцу: по токену его не править и не удалять"}
+
+## owner deletes foreign [en]
+-- DELETE /api/comments/6?author=owner 200
+{"deleted":6}
+
+## owner deletes foreign [ru]
+-- DELETE /api/comments/6?author=owner 400
+{"code":"err.comment.already_deleted","error":"неверный запрос: комментарий #6 уже удалён"}
+
+## owner deletes again [en]
+-- DELETE /api/comments/6?author=owner 400
+{"code":"err.comment.already_deleted","error":"invalid request: comment #6 is already deleted"}
+
+## owner deletes again [ru]
+-- DELETE /api/comments/6?author=owner 400
+{"code":"err.comment.already_deleted","error":"неверный запрос: комментарий #6 уже удалён"}
+
+## alice second [en]
+-- POST /api/tasks/2/comments 201
+{"id":11,"kind":"comment","author":"alice","text":"второй","at":"2026-12-01T10:00:00.000Z"}
+
+## alice deletes own [en]
+-- DELETE /api/comments/11?author=alice 200
+{"deleted":11}
+
+## alice deletes own [ru]
+-- DELETE /api/comments/11?author=alice 400
+{"code":"err.comment.already_deleted","error":"неверный запрос: комментарий #11 уже удалён"}
+
+## alice logs [en]
+-- POST /api/tasks/1/worklog 201
+{"id":1,"task_id":1,"author":"alice","minutes":60,"hours":1,"day":"2026-12-01","created_at":"2026-12-01T10:00:00.000Z"}
+
+## owner logs [en]
+-- POST /api/tasks/1/worklog 201
+{"id":2,"task_id":1,"author":"владелец","minutes":30,"hours":0.5,"day":"2026-12-01","created_at":"2026-12-01T10:00:00.000Z"}
+
+## viewer logs [en]
+-- POST /api/tasks/1/worklog 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer logs [ru]
+-- POST /api/tasks/1/worklog 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## alice logs viewer project [en]
+-- POST /api/tasks/4/worklog 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## alice logs viewer project [ru]
+-- POST /api/tasks/4/worklog 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## alice logs invisible [en]
+-- POST /api/tasks/5/worklog 404
+{"code":"err.nf.issue_id","error":"not found: issue #5"}
+
+## alice logs invisible [ru]
+-- POST /api/tasks/5/worklog 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #5"}
+
+## viewer deletes worklog [en]
+-- DELETE /api/worklog/1?author=bob 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer deletes worklog [ru]
+-- DELETE /api/worklog/1?author=bob 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## colleague deletes worklog [en]
+-- DELETE /api/worklog/1?author=carol 403
+{"code":"err.forbidden.worklog_other","error":"forbidden: entry #1 was logged by \"alice\" — only they or the owner in the UI can delete it"}
+
+## colleague deletes worklog [ru]
+-- DELETE /api/worklog/1?author=carol 403
+{"code":"err.forbidden.worklog_other","error":"запрещено: запись #1 внёс \"alice\" — удалить её могут только он сам или владелец в интерфейсе"}
+
+## alice deletes owners worklog [en]
+-- DELETE /api/worklog/2?author=alice 403
+{"code":"err.forbidden.worklog_owner","error":"forbidden: entry #2 was logged by the owner — it cannot be deleted by token, only in the UI"}
+
+## alice deletes owners worklog [ru]
+-- DELETE /api/worklog/2?author=alice 403
+{"code":"err.forbidden.worklog_owner","error":"запрещено: запись #2 внёс владелец — по токену её не удалить, только в интерфейсе"}
+
+## owner deletes foreign worklog [en]
+-- DELETE /api/worklog/1?author=owner 200
+{"deleted":1}
+
+## owner deletes foreign worklog [ru]
+-- DELETE /api/worklog/1?author=owner 404
+{"code":"err.nf.ref","error":"не найдено: #1"}
+
+## alice logs again [en]
+-- POST /api/tasks/2/worklog 201
+{"id":3,"task_id":2,"author":"alice","minutes":20,"hours":0.33,"day":"2026-12-01","created_at":"2026-12-01T10:00:00.000Z"}
+
+## alice deletes own worklog [en]
+-- DELETE /api/worklog/3?author=alice 200
+{"deleted":3}
+
+## alice deletes own worklog [ru]
+-- DELETE /api/worklog/3?author=alice 404
+{"code":"err.nf.ref","error":"не найдено: #3"}
+
+## owner deletes own worklog [en]
+-- DELETE /api/worklog/2?author=owner 200
+{"deleted":2}
+
+## owner deletes own worklog [ru]
+-- DELETE /api/worklog/2?author=owner 404
+{"code":"err.nf.ref","error":"не найдено: #2"}
+
+## alice attaches [en]
+-- POST /api/tasks/1/attachments?author=alice 201
+{"id":1,"task_id":1,"name":"a.txt","mime":"text/plain; charset=utf-8","size":5,"sha256":"2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90","author":"alice","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/1/raw"}
+
+## owner attaches [en]
+-- POST /api/tasks/1/attachments?author=owner 201
+{"id":2,"task_id":1,"name":"o.txt","mime":"text/plain; charset=utf-8","size":5,"sha256":"4c1029697ee358715d3a14a2add817c4b01651440de808371f78165ac90dc581","author":"владелец","created_at":"2026-12-01T10:00:00.000Z","image":false,"url":"/api/v1/attachments/2/raw"}
+
+## viewer attaches [en]
+-- POST /api/tasks/1/attachments?author=bob 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer attaches [ru]
+-- POST /api/tasks/1/attachments?author=bob 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## alice attaches viewer project [en]
+-- POST /api/tasks/4/attachments?author=alice 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## alice attaches viewer project [ru]
+-- POST /api/tasks/4/attachments?author=alice 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## alice attaches invisible [en]
+-- POST /api/tasks/5/attachments?author=alice 404
+{"code":"err.nf.issue_id","error":"not found: issue #5"}
+
+## alice attaches invisible [ru]
+-- POST /api/tasks/5/attachments?author=alice 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #5"}
+
+## viewer deletes attachment [en]
+-- DELETE /api/attachments/1?author=bob 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer deletes attachment [ru]
+-- DELETE /api/attachments/1?author=bob 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## colleague deletes attachment [en]
+-- DELETE /api/attachments/1?author=carol 403
+{"code":"err.attach.delete_other","error":"forbidden: attachment \"a.txt\" was added by alice: only they or the owner can delete it"}
+
+## colleague deletes attachment [ru]
+-- DELETE /api/attachments/1?author=carol 403
+{"code":"err.attach.delete_other","error":"запрещено: вложение «a.txt» добавил alice: удалить его могут только он сам или владелец"}
+
+## alice deletes owners attachment [en]
+-- DELETE /api/attachments/2?author=alice 403
+{"code":"err.attach.delete_owner","error":"forbidden: attachment \"o.txt\" was added by the owner: it cannot be deleted by token"}
+
+## alice deletes owners attachment [ru]
+-- DELETE /api/attachments/2?author=alice 403
+{"code":"err.attach.delete_owner","error":"запрещено: вложение «o.txt» добавил владелец: по токену его не удалить"}
+
+## owner deletes foreign attachment [en]
+-- DELETE /api/attachments/1?author=owner 200
+{"deleted":1}
+
+## owner deletes foreign attachment [ru]
+-- DELETE /api/attachments/1?author=owner 404
+{"code":"err.nf.ref","error":"не найдено: #1"}
+
+## owner deletes own attachment [en]
+-- DELETE /api/attachments/2?author=owner 200
+{"deleted":2}
+
+## owner deletes own attachment [ru]
+-- DELETE /api/attachments/2?author=owner 404
+{"code":"err.nf.ref","error":"не найдено: #2"}
+
+## alice deletes unknown attachment [en]
+-- DELETE /api/attachments/99999?author=alice 404
+{"code":"err.nf.ref","error":"not found: #99999"}
+
+## alice deletes unknown attachment [ru]
+-- DELETE /api/attachments/99999?author=alice 404
+{"code":"err.nf.ref","error":"не найдено: #99999"}
+
+## editor links [en]
+-- POST /api/tasks/1/links 200
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":8,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"remaining_hours":8,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[{"id":2,"key":"DSK-2","type":"task","title":"Доска два","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"test","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":6,"kind":"comment","author":"alice","text":"","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","deleted_at":"2026-12-01T10:00:00.000Z","deleted_by":"владелец","revisions":2},{"id":7,"kind":"comment","author":"владелец","text":"владелец правит своё","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},{"id":12,"kind":"event","author":"alice","text":"Logged 1 h; remaining 7 h","at":"2026-12-01T10:00:00.000Z"},{"id":13,"kind":"event","author":"владелец","text":"Logged 30 min; remaining 6 h 30 min","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"владелец","text":"Work log entry deleted: 1 h for 2026-12-01 (alice); remaining 7 h 30 min","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"владелец","text":"Work log entry deleted: 30 min for 2026-12-01 (владелец); remaining 8 h","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"alice","text":"Attachment: «a.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":19,"kind":"event","author":"владелец","text":"Attachment: «o.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":20,"kind":"event","author":"владелец","text":"Attachment removed: «a.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":21,"kind":"event","author":"владелец","text":"Attachment removed: «o.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":22,"kind":"event","author":"alice","text":"Link added: blocks DSK-2 «Доска два»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## editor links [ru]
+-- POST /api/tasks/1/links 200
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":8,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"remaining_hours":8,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[{"id":2,"key":"DSK-2","type":"task","title":"Доска два","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"test","text":"Создана (Задача), статус: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":6,"kind":"comment","author":"alice","text":"","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","deleted_at":"2026-12-01T10:00:00.000Z","deleted_by":"владелец","revisions":2},{"id":7,"kind":"comment","author":"владелец","text":"владелец правит своё","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},{"id":12,"kind":"event","author":"alice","text":"Списано 1 ч; остаток 7 ч","at":"2026-12-01T10:00:00.000Z"},{"id":13,"kind":"event","author":"владелец","text":"Списано 30 мин; остаток 6 ч 30 мин","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"владелец","text":"Удалена запись журнала работ: 1 ч за 2026-12-01 (alice); остаток 7 ч 30 мин","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"владелец","text":"Удалена запись журнала работ: 30 мин за 2026-12-01 (владелец); остаток 8 ч","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"alice","text":"Вложение: «a.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":19,"kind":"event","author":"владелец","text":"Вложение: «o.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":20,"kind":"event","author":"владелец","text":"Вложение удалено: «a.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":21,"kind":"event","author":"владелец","text":"Вложение удалено: «o.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":22,"kind":"event","author":"alice","text":"Связь добавлена: блокирует DSK-2 «Доска два»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## editor links again [en]
+-- POST /api/tasks/1/links 200
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":8,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"remaining_hours":8,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[{"id":2,"key":"DSK-2","type":"task","title":"Доска два","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"test","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":6,"kind":"comment","author":"alice","text":"","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","deleted_at":"2026-12-01T10:00:00.000Z","deleted_by":"владелец","revisions":2},{"id":7,"kind":"comment","author":"владелец","text":"владелец правит своё","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},{"id":12,"kind":"event","author":"alice","text":"Logged 1 h; remaining 7 h","at":"2026-12-01T10:00:00.000Z"},{"id":13,"kind":"event","author":"владелец","text":"Logged 30 min; remaining 6 h 30 min","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"владелец","text":"Work log entry deleted: 1 h for 2026-12-01 (alice); remaining 7 h 30 min","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"владелец","text":"Work log entry deleted: 30 min for 2026-12-01 (владелец); remaining 8 h","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"alice","text":"Attachment: «a.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":19,"kind":"event","author":"владелец","text":"Attachment: «o.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":20,"kind":"event","author":"владелец","text":"Attachment removed: «a.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":21,"kind":"event","author":"владелец","text":"Attachment removed: «o.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":22,"kind":"event","author":"alice","text":"Link added: blocks DSK-2 «Доска два»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## editor links again [ru]
+-- POST /api/tasks/1/links 200
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":8,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"remaining_hours":8,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[{"id":2,"key":"DSK-2","type":"task","title":"Доска два","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"test","text":"Создана (Задача), статус: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":6,"kind":"comment","author":"alice","text":"","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","deleted_at":"2026-12-01T10:00:00.000Z","deleted_by":"владелец","revisions":2},{"id":7,"kind":"comment","author":"владелец","text":"владелец правит своё","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},{"id":12,"kind":"event","author":"alice","text":"Списано 1 ч; остаток 7 ч","at":"2026-12-01T10:00:00.000Z"},{"id":13,"kind":"event","author":"владелец","text":"Списано 30 мин; остаток 6 ч 30 мин","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"владелец","text":"Удалена запись журнала работ: 1 ч за 2026-12-01 (alice); остаток 7 ч 30 мин","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"владелец","text":"Удалена запись журнала работ: 30 мин за 2026-12-01 (владелец); остаток 8 ч","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"alice","text":"Вложение: «a.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":19,"kind":"event","author":"владелец","text":"Вложение: «o.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":20,"kind":"event","author":"владелец","text":"Вложение удалено: «a.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":21,"kind":"event","author":"владелец","text":"Вложение удалено: «o.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":22,"kind":"event","author":"alice","text":"Связь добавлена: блокирует DSK-2 «Доска два»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## editor links cycle [en]
+-- POST /api/tasks/2/links 400
+{"code":"err.link.cycle_block","error":"invalid request: blocking cycle: DSK-1 «Доска раз» already blocks DSK-2 «Доска два» (through a chain)"}
+
+## editor links cycle [ru]
+-- POST /api/tasks/2/links 400
+{"code":"err.link.cycle_block","error":"неверный запрос: цикл блокировок: DSK-1 «Доска раз» уже блокирует DSK-2 «Доска два» (через цепочку)"}
+
+## viewer links [en]
+-- POST /api/tasks/1/links 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer links [ru]
+-- POST /api/tasks/1/links 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## editor links viewer project [en]
+-- POST /api/tasks/1/links 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## editor links viewer project [ru]
+-- POST /api/tasks/1/links 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## editor links from viewer project [en]
+-- POST /api/tasks/4/links 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## editor links from viewer project [ru]
+-- POST /api/tasks/4/links 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## editor links invisible [en]
+-- POST /api/tasks/1/links 404
+{"code":"err.nf.issue_id","error":"not found: issue #5"}
+
+## editor links invisible [ru]
+-- POST /api/tasks/1/links 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #5"}
+
+## viewer unlinks [en]
+-- DELETE /api/tasks/1/links?type=blocks&to=2&author=bob 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## viewer unlinks [ru]
+-- DELETE /api/tasks/1/links?type=blocks&to=2&author=bob 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## editor unlinks invisible [en]
+-- DELETE /api/tasks/1/links?type=blocks&to=5&author=alice 404
+{"code":"err.nf.issue_id","error":"not found: issue #5"}
+
+## editor unlinks invisible [ru]
+-- DELETE /api/tasks/1/links?type=blocks&to=5&author=alice 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #5"}
+
+## editor unlinks [en]
+-- DELETE /api/tasks/1/links?type=blocks&to=2&author=alice 200
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":8,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"remaining_hours":8,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":1,"kind":"event","author":"test","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":6,"kind":"comment","author":"alice","text":"","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","deleted_at":"2026-12-01T10:00:00.000Z","deleted_by":"владелец","revisions":2},{"id":7,"kind":"comment","author":"владелец","text":"владелец правит своё","at":"2026-12-01T10:00:00.000Z","edited_at":"2026-12-01T10:00:00.000Z","revisions":1},{"id":12,"kind":"event","author":"alice","text":"Logged 1 h; remaining 7 h","at":"2026-12-01T10:00:00.000Z"},{"id":13,"kind":"event","author":"владелец","text":"Logged 30 min; remaining 6 h 30 min","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"владелец","text":"Work log entry deleted: 1 h for 2026-12-01 (alice); remaining 7 h 30 min","at":"2026-12-01T10:00:00.000Z"},{"id":17,"kind":"event","author":"владелец","text":"Work log entry deleted: 30 min for 2026-12-01 (владелец); remaining 8 h","at":"2026-12-01T10:00:00.000Z"},{"id":18,"kind":"event","author":"alice","text":"Attachment: «a.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":19,"kind":"event","author":"владелец","text":"Attachment: «o.txt» (5 B)","at":"2026-12-01T10:00:00.000Z"},{"id":20,"kind":"event","author":"владелец","text":"Attachment removed: «a.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":21,"kind":"event","author":"владелец","text":"Attachment removed: «o.txt»","at":"2026-12-01T10:00:00.000Z"},{"id":22,"kind":"event","author":"alice","text":"Link added: blocks DSK-2 «Доска два»","at":"2026-12-01T10:00:00.000Z"},{"id":24,"kind":"event","author":"alice","text":"Link removed: blocks DSK-2 «Доска два»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## editor unlinks [ru]
+-- DELETE /api/tasks/1/links?type=blocks&to=2&author=alice 404
+{"code":"err.nf.link","error":"не найдено: такой связи нет"}
+
+## owner links across [en]
+-- POST /api/tasks/4/links 200
+{"id":4,"key":"TRC-1","type":"task","title":"Трекер","description":"","status":"todo","project":"tracker","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":8,"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"tracker","spent_hours":0,"remaining_hours":8,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[],"blocked_by":[],"relates_to":[{"id":5,"key":"OPS-1","type":"task","title":"Операции","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":4,"kind":"event","author":"test","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":8,"kind":"comment","author":"bob","text":"tracker","at":"2026-12-01T10:00:00.000Z"},{"id":27,"kind":"event","author":"владелец","text":"Link added: related to OPS-1 «Операции»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"bob","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## owner links across [ru]
+-- POST /api/tasks/4/links 200
+{"id":4,"key":"TRC-1","type":"task","title":"Трекер","description":"","status":"todo","project":"tracker","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":8,"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"tracker","spent_hours":0,"remaining_hours":8,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[],"blocked_by":[],"relates_to":[{"id":5,"key":"OPS-1","type":"task","title":"Операции","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":4,"kind":"event","author":"test","text":"Создана (Задача), статус: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":8,"kind":"comment","author":"bob","text":"tracker","at":"2026-12-01T10:00:00.000Z"},{"id":27,"kind":"event","author":"владелец","text":"Связь добавлена: связана с OPS-1 «Операции»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"bob","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## owner unlinks across [en]
+-- DELETE /api/tasks/4/links?type=relates_to&to=5&author=owner 200
+{"id":4,"key":"TRC-1","type":"task","title":"Трекер","description":"","status":"todo","project":"tracker","priority":2,"assignee":"","refs":"","tags":[],"estimate_hours":8,"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"tracker","spent_hours":0,"remaining_hours":8,"priority_label":"P2","blocked_by_open":[],"relations":{"blocks":[],"blocked_by":[],"relates_to":[],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":4,"kind":"event","author":"test","text":"Created (Task), status: Backlog","at":"2026-12-01T10:00:00.000Z"},{"id":8,"kind":"comment","author":"bob","text":"tracker","at":"2026-12-01T10:00:00.000Z"},{"id":27,"kind":"event","author":"владелец","text":"Link added: related to OPS-1 «Операции»","at":"2026-12-01T10:00:00.000Z"},{"id":29,"kind":"event","author":"владелец","text":"Link removed: related to OPS-1 «Операции»","at":"2026-12-01T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"bob","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## owner unlinks across [ru]
+-- DELETE /api/tasks/4/links?type=relates_to&to=5&author=owner 404
+{"code":"err.nf.link","error":"не найдено: такой связи нет"}
+
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | Доска раз |  | todo | doska | 2 |  |  | <nil> | <nil> | 8 | <nil> | i | доска раз
+
+
+doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | 480 | <nil> | {}
+2 | Доска два |  | todo | doska | 2 |  |  | <nil> | <nil> | 8 | <nil> | i001 | доска два
+
+
+doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | 480 | <nil> | {}
+3 | Доска три |  | todo | doska | 2 |  |  | <nil> | <nil> | 8 | <nil> | i002 | доска три
+
+
+doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+4 | Трекер |  | todo | tracker | 2 |  |  | <nil> | <nil> | 8 | <nil> | i003 | трекер
+
+
+tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+5 | Операции |  | todo | ops | 2 |  |  | <nil> | <nil> | 8 | <nil> | i004 | операции
+
+
+ops | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+== task_links (id, kind, src, dst, created_at)
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+2 | 2 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+3 | 3 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+4 | 4 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+5 | 5 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+6 | 1 | comment | alice |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | владелец | <nil> | <nil>
+7 | 1 | comment | владелец | владелец правит своё | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil>
+8 | 4 | comment | bob | tracker | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+9 | 1 | event | владелец | Owner permanently erased the history of comment #6: previous texts 1 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.history_erased | [6,1]
+10 | 2 | comment | alice | свежий | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+11 | 2 | comment | alice |  | 2026-12-01T10:00:00.000Z | <nil> | 2026-12-01T10:00:00.000Z | alice | <nil> | <nil>
+12 | 1 | event | alice | Logged 1 h; remaining 7 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":60},"",{"$":"m","a":[{"$":"d","v":420}],"k":"ev.work_left"},""]
+13 | 1 | event | владелец | Logged 30 min; remaining 6 h 30 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":30},"",{"$":"m","a":[{"$":"d","v":390}],"k":"ev.work_left"},""]
+14 | 1 | event | владелец | Work log entry deleted: 1 h for 2026-12-01 (alice); remaining 7 h 30 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":60},"2026-12-01","alice",{"$":"m","a":[{"$":"d","v":450}],"k":"ev.work_left"}]
+15 | 2 | event | alice | Logged 20 min; remaining 7 h 40 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":20},"",{"$":"m","a":[{"$":"d","v":460}],"k":"ev.work_left"},""]
+16 | 2 | event | alice | Work log entry deleted: 20 min for 2026-12-01 (alice); remaining 8 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":20},"2026-12-01","alice",{"$":"m","a":[{"$":"d","v":480}],"k":"ev.work_left"}]
+17 | 1 | event | владелец | Work log entry deleted: 30 min for 2026-12-01 (владелец); remaining 8 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":30},"2026-12-01","владелец",{"$":"m","a":[{"$":"d","v":480}],"k":"ev.work_left"}]
+18 | 1 | event | alice | Attachment: «a.txt» (5 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["a.txt","5 B"]
+19 | 1 | event | владелец | Attachment: «o.txt» (5 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["o.txt","5 B"]
+20 | 1 | event | владелец | Attachment removed: «a.txt» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_removed | ["a.txt"]
+21 | 1 | event | владелец | Attachment removed: «o.txt» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_removed | ["o.txt"]
+22 | 1 | event | alice | Link added: blocks DSK-2 «Доска два» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["DSK-2 «Доска два»"],"k":"ev.lk.blocks"}]
+23 | 2 | event | alice | Link added: blocked by DSK-1 «Доска раз» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["DSK-1 «Доска раз»"],"k":"ev.lk.blocked_by"}]
+24 | 1 | event | alice | Link removed: blocks DSK-2 «Доска два» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["DSK-2 «Доска два»"],"k":"ev.lk.blocks"}]
+25 | 2 | event | alice | Link removed: blocked by DSK-1 «Доска раз» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["DSK-1 «Доска раз»"],"k":"ev.lk.blocked_by"}]
+26 | 2 | event | alice | No blockers left. The status was not changed — move it yourself. | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.no_blockers | []
+27 | 4 | event | владелец | Link added: related to OPS-1 «Операции» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["OPS-1 «Операции»"],"k":"ev.lk.relates"}]
+28 | 5 | event | владелец | Link added: related to TRC-1 «Трекер» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["TRC-1 «Трекер»"],"k":"ev.lk.relates"}]
+29 | 4 | event | владелец | Link removed: related to OPS-1 «Операции» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["OPS-1 «Операции»"],"k":"ev.lk.relates"}]
+30 | 5 | event | владелец | Link removed: related to TRC-1 «Трекер» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["TRC-1 «Трекер»"],"k":"ev.lk.relates"}]
+== entry_revisions (id, entry_id, text, author, at, action, purged_at, purged_by)
+1 | 6 |  | alice | 2026-12-01T10:00:00.000Z | edit | 2026-12-01T10:00:00.000Z | владелец
+2 | 7 | от владельца @alice | владелец | 2026-12-01T10:00:00.000Z | edit | <nil> | <nil>
+3 | 6 | правка alice @carol | владелец | 2026-12-01T10:00:00.000Z | delete | <nil> | <nil>
+4 | 11 | второй | alice | 2026-12-01T10:00:00.000Z | delete | <nil> | <nil>
+== worklogs (id, task_id, author, minutes, day, comment, created_at, delta_min)
+== attachments (id, task_id, name, mime, size, sha256, author, created_at)
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+3 | test | 1 | 7 | watch | 2026-12-01T10:00:00.000Z | <nil>
+4 | alice | 1 | 7 | mention | 2026-12-01T10:00:00.000Z | <nil>
+6 | test | 4 | 8 | watch | 2026-12-01T10:00:00.000Z | <nil>
+7 | test | 1 | 9 | watch | 2026-12-01T10:00:00.000Z | <nil>
+8 | alice | 1 | 9 | watch | 2026-12-01T10:00:00.000Z | <nil>
+9 | test | 2 | 10 | watch | 2026-12-01T10:00:00.000Z | <nil>
+11 | test | 1 | 12 | watch | 2026-12-01T10:00:00.000Z | <nil>
+12 | владелец | 1 | 12 | watch | 2026-12-01T10:00:00.000Z | <nil>
+13 | test | 1 | 13 | watch | 2026-12-01T10:00:00.000Z | <nil>
+14 | alice | 1 | 13 | watch | 2026-12-01T10:00:00.000Z | <nil>
+15 | test | 1 | 14 | watch | 2026-12-01T10:00:00.000Z | <nil>
+16 | alice | 1 | 14 | watch | 2026-12-01T10:00:00.000Z | <nil>
+17 | test | 2 | 15 | watch | 2026-12-01T10:00:00.000Z | <nil>
+18 | test | 2 | 16 | watch | 2026-12-01T10:00:00.000Z | <nil>
+19 | test | 1 | 17 | watch | 2026-12-01T10:00:00.000Z | <nil>
+20 | alice | 1 | 17 | watch | 2026-12-01T10:00:00.000Z | <nil>
+21 | test | 1 | 18 | watch | 2026-12-01T10:00:00.000Z | <nil>
+22 | владелец | 1 | 18 | watch | 2026-12-01T10:00:00.000Z | <nil>
+23 | test | 1 | 19 | watch | 2026-12-01T10:00:00.000Z | <nil>
+24 | alice | 1 | 19 | watch | 2026-12-01T10:00:00.000Z | <nil>
+25 | test | 1 | 20 | watch | 2026-12-01T10:00:00.000Z | <nil>
+26 | alice | 1 | 20 | watch | 2026-12-01T10:00:00.000Z | <nil>
+27 | test | 1 | 21 | watch | 2026-12-01T10:00:00.000Z | <nil>
+28 | alice | 1 | 21 | watch | 2026-12-01T10:00:00.000Z | <nil>
+29 | test | 1 | 22 | watch | 2026-12-01T10:00:00.000Z | <nil>
+30 | владелец | 1 | 22 | watch | 2026-12-01T10:00:00.000Z | <nil>
+31 | test | 2 | 23 | watch | 2026-12-01T10:00:00.000Z | <nil>
+32 | test | 1 | 24 | watch | 2026-12-01T10:00:00.000Z | <nil>
+33 | владелец | 1 | 24 | watch | 2026-12-01T10:00:00.000Z | <nil>
+34 | test | 2 | 25 | watch | 2026-12-01T10:00:00.000Z | <nil>
+35 | test | 2 | 26 | watch | 2026-12-01T10:00:00.000Z | <nil>
+36 | test | 4 | 27 | watch | 2026-12-01T10:00:00.000Z | <nil>
+37 | bob | 4 | 27 | watch | 2026-12-01T10:00:00.000Z | <nil>
+38 | test | 5 | 28 | watch | 2026-12-01T10:00:00.000Z | <nil>
+39 | test | 4 | 29 | watch | 2026-12-01T10:00:00.000Z | <nil>
+40 | bob | 4 | 29 | watch | 2026-12-01T10:00:00.000Z | <nil>
+41 | test | 5 | 30 | watch | 2026-12-01T10:00:00.000Z | <nil>
+== watchers (task_id, who, since)
+1 | alice | 2026-12-01T10:00:00.000Z
+1 | test | 2026-12-01T10:00:00.000Z
+1 | владелец | 2026-12-01T10:00:00.000Z
+2 | alice | 2026-12-01T10:00:00.000Z
+2 | test | 2026-12-01T10:00:00.000Z
+3 | test | 2026-12-01T10:00:00.000Z
+4 | bob | 2026-12-01T10:00:00.000Z
+4 | test | 2026-12-01T10:00:00.000Z
+5 | test | 2026-12-01T10:00:00.000Z
