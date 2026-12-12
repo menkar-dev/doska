@@ -30,7 +30,7 @@ func CommandSuggest(ctx context.Context, s *store.Store, q string, pos int) (*Su
 		if _, err := parseCommandWith(ctx, s, refs, q, ""); err != nil {
 			ce, ok := err.(*CommandError)
 			if !ok {
-				if errCode(err) == 500 {
+				if i18n.ErrCode(err) == 500 {
 					return nil, err
 				}
 				res.Error = suggestErr(0, err)

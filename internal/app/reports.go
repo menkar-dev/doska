@@ -408,3 +408,17 @@ func relBarSVGLang(lang string, rp ReleaseProgress, names i18n.Names) template.H
 	sb.WriteString(`</svg>`)
 	return template.HTML(sb.String())
 }
+
+// reportSprint — спринт отчёта: номер, имя или active (пусто — тоже идущий
+// спринт доски).
+func reportSprint(ctx context.Context, s *store.Store, ref string) (*store.Sprint, error) {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		ref = "active"
+	}
+	id, err := s.SprintRef(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	return s.Sprint(ctx, id)
+}

@@ -1,13 +1,10 @@
 package app
 
 import (
-	"context"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Отчёты, только чтение:
@@ -41,20 +38,6 @@ func intParam(v, name string) (int, error) {
 		return 0, i18n.Invalid("err.api.nonneg_int", name, v)
 	}
 	return n, nil
-}
-
-// reportSprint — спринт отчёта: номер, имя или active (пусто — тоже идущий
-// спринт доски).
-func reportSprint(ctx context.Context, s *store.Store, ref string) (*store.Sprint, error) {
-	ref = strings.TrimSpace(ref)
-	if ref == "" {
-		ref = "active"
-	}
-	id, err := s.SprintRef(ctx, ref)
-	if err != nil {
-		return nil, err
-	}
-	return s.Sprint(ctx, id)
 }
 
 func (a *app) apiReportBurndown(w http.ResponseWriter, r *http.Request) {
