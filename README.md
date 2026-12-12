@@ -566,6 +566,8 @@ SP на момент закрытия; у не сделанных видно, г
 
 ## REST
 
+Все пути — под `/api/v1`. Старые `/api/...` (с `tasks` вместо `issues`) — устаревшие алиасы на те же обработчики, отвечают так же.
+
 | Метод | Путь | Что |
 |---|---|---|
 | GET | `/api/v1/issues?status=&category=&type=&fix_version=&sprint=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |

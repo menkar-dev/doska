@@ -11,8 +11,8 @@ import (
 //
 //	GET  /api/notifications?who=&unread=1&limit=  — уведомления (пусто — владелец) и сколько непрочитанных
 //	POST /api/notifications/read                  — {"author", "ids": [..]} или {"author", "all": true}; только свои
-//	GET  /api/tasks/{id}/watchers                 — кто следит
-//	POST /api/tasks/{id}/watch                    — {"author", "watch": true|false}; подписывают только себя
+//	GET  /api/v1/issues/{id}/watchers                 — кто следит
+//	POST /api/v1/issues/{id}/watch                    — {"author", "watch": true|false}; подписывают только себя
 func (a *app) routesNotify(mux *router) {
 	mux.api("GET /notifications", a.apiNotifications)
 	mux.api("POST /notifications/read", a.apiNotifyRead)

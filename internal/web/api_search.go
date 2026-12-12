@@ -128,7 +128,7 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 // POST /api/command {"ids":[1,"TSK-2"], "command":"sprint next state in progress", "comment":"",
 // "author":"…", "dry_run":true, "create_labels":false} — команда §4.4 через пакетную правку
 // (command.go → BulkEdit): её правила, всё или ничего, пробный прогон без записи. Ответ — как у
-// /api/tasks/bulk плюс steps (разбор). Ошибка разбора — 400 с offset, length и expected.
+// /api/v1/issues/bulk плюс steps (разбор). Ошибка разбора — 400 с offset, length и expected.
 func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs          []any  `json:"ids"`
