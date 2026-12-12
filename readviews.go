@@ -49,7 +49,7 @@ func lastReportIdx(log []Entry, roles []string) []int {
 	var out []int
 	for _, role := range roles {
 		for i := len(log) - 1; i >= 0; i-- {
-			if log[i].Kind == "comment" && authorHasRole(log[i].Author, role) {
+			if log[i].Kind == "comment" && log[i].DeletedAt == "" && authorHasRole(log[i].Author, role) {
 				out = append(out, i)
 				break
 			}

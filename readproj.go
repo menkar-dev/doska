@@ -226,7 +226,10 @@ func readDetail(d *TaskDetail, o readOpts, lean bool) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
-	o, _ = o.withView()
+	o, err := o.withView()
+	if err != nil {
+		return nil, err
+	}
 	fields, err := checkFields(o.Fields, reflect.TypeOf(d))
 	if err != nil {
 		return nil, err
@@ -340,6 +343,9 @@ func readDetail(d *TaskDetail, o readOpts, lean bool) (any, error) {
 func readTasks[T any](ts []T, o readOpts) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
+	}
+	if o.View != "" { // представления — только у карточки
+		return nil, invalid("err.read.bad_param", "view", o.View)
 	}
 	fields, err := checkFields(o.Fields, reflect.TypeOf((*T)(nil)).Elem())
 	if err != nil {

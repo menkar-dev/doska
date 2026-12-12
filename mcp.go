@@ -70,7 +70,7 @@ type getIn struct {
 	Comments *int     `json:"comments,omitempty" jsonschema:"how many of the LAST journal entries to return; 0 or omitted — no journal (log_total says how many exist). Counts only comments unless log_kinds is set"`
 	LogKinds []string `json:"log_kinds,omitempty" jsonschema:"which journal entries count for comments: comment (default), event, all"`
 	MaxText  int      `json:"max_text,omitempty" jsonschema:"cut description and comment texts to this many characters; a cut text is marked truncated=true. Omitted — texts are whole"`
-	Verbose  bool     `json:"verbose,omitempty" jsonschema:"the former full response: the whole journal and whole texts (explicit comments, max_text and fields still apply)"`
+	Verbose  bool     `json:"verbose,omitempty" jsonschema:"the former full response: the whole journal and whole texts (explicit comments, max_text and fields still apply; view, if given, wins)"`
 }
 
 type idIn struct {
