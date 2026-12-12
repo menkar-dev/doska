@@ -39,7 +39,7 @@ func (a *app) apiAttachList(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts("created", func(x *store.Attachment) []string { return []string{x.CreatedAt} }).
 		add("-created", func(x *store.Attachment) []string { return []string{ksd(x.CreatedAt)} }).
 		add("name", func(x *store.Attachment) []string { return []string{ks(x.Name)} }).
-		add("-name", func(x *store.Attachment) []string { return []string{ksd(x.Name)} }).
+		add("-name", func(x *store.Attachment) []string { return []string{ksd(ks(x.Name))} }).
 		add("size", func(x *store.Attachment) []string { return []string{kn(x.Size)} }).
 		add("-size", func(x *store.Attachment) []string { return []string{knd(x.Size)} })
 	listPage(w, r, ss, func(x *store.Attachment) string { return itoa(x.ID) },

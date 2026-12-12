@@ -41,10 +41,14 @@ func (a *app) apiNotifications(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
+	var tp *int
+	if total >= 0 {
+		tp = &total
+	}
 	writeJSON(w, http.StatusOK, struct {
 		pageOf
 		Unread int `json:"unread"`
-	}{pr.EnvelopeTotal(ns, more, &total, last), unread})
+	}{pr.EnvelopeTotal(ns, more, tp, last), unread})
 }
 
 func (a *app) apiNotifyRead(w http.ResponseWriter, r *http.Request) {
