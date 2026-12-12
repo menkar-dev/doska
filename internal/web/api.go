@@ -19,24 +19,24 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// REST под /api. Ответы — JSON; ошибки — {"error": "..."} с 400/404/500.
+// REST под /api/v1 (старые /api/... — алиасы, см. routes.go). Ответы — JSON; ошибки — {"error": "..."} с 400/404/500.
 
-func (a *app) routesAPI(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/tasks", a.apiList)
-	mux.HandleFunc("POST /api/tasks", a.apiCreate)
-	mux.HandleFunc("POST /api/tasks/bulk", a.apiBulk)
-	mux.HandleFunc("GET /api/tasks/{id}", a.apiGet)
-	mux.HandleFunc("PATCH /api/tasks/{id}", a.apiUpdate)
-	mux.HandleFunc("POST /api/tasks/{id}/comments", a.apiComment)
-	mux.HandleFunc("GET /api/tasks/{id}/comments", a.apiJournal("comment"))
-	mux.HandleFunc("GET /api/tasks/{id}/events", a.apiJournal("event"))
-	mux.HandleFunc("POST /api/tasks/{id}/links", a.apiLink)
-	mux.HandleFunc("DELETE /api/tasks/{id}/links", a.apiUnlink)
-	mux.HandleFunc("POST /api/tasks/{id}/move", a.apiMove)
-	mux.HandleFunc("GET /api/summary", a.apiSummary)
-	mux.HandleFunc("POST /api/admin/backup", a.apiBackup)
-	mux.HandleFunc("GET /api/meta", a.apiMeta)
-	mux.HandleFunc("GET /api/fields", a.apiFields)
+func (a *app) routesAPI(mux *router) {
+	mux.api("GET /issues", a.apiList)
+	mux.api("POST /issues", a.apiCreate)
+	mux.api("POST /issues/bulk", a.apiBulk)
+	mux.api("GET /issues/{id}", a.apiGet)
+	mux.api("PATCH /issues/{id}", a.apiUpdate)
+	mux.api("POST /issues/{id}/comments", a.apiComment)
+	mux.api("GET /issues/{id}/comments", a.apiJournal("comment"))
+	mux.api("GET /issues/{id}/events", a.apiJournal("event"))
+	mux.api("POST /issues/{id}/links", a.apiLink)
+	mux.api("DELETE /issues/{id}/links", a.apiUnlink)
+	mux.api("POST /issues/{id}/move", a.apiMove)
+	mux.api("GET /summary", a.apiSummary)
+	mux.api("POST /admin/backup", a.apiBackup)
+	mux.api("GET /meta", a.apiMeta)
+	mux.api("GET /fields", a.apiFields)
 	a.routesSettings(mux)
 	a.routesPlanning(mux)
 	a.routesSearch(mux)
@@ -121,9 +121,10 @@ func isUpload(r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		return false
 	}
-	p := strings.TrimPrefix(r.URL.Path, "/api/tasks/")
+	path := canonAPIPath(r.URL.Path)
+	p := strings.TrimPrefix(path, "/api/tasks/")
 	i := strings.IndexByte(p, '/')
-	return p != r.URL.Path && i > 0 && p[i:] == "/attachments"
+	return p != path && i > 0 && p[i:] == "/attachments"
 }
 
 // maxJSONBody — потолок тела JSON-запроса под /api.

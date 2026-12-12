@@ -11,7 +11,7 @@
   const PROJECT = root.dataset.project || "";
   const OWNER = document.body.dataset.owner || "";
   const toast = document.getElementById("toast");
-  let CATS = []; // [ключ, подпись] из /api/meta (categories): порядок, подписи и цвета — на сервере
+  let CATS = []; // [ключ, подпись] из /api/v1/meta (categories): порядок, подписи и цвета — на сервере
 
   function say(msg, bad) {
     toast.textContent = msg;
@@ -140,7 +140,7 @@
   const wfNew = root.querySelector("[data-wf-new]");
   if (wfNew) {
     const box = root.querySelector("[data-wf-change] [data-plan]");
-    const url = "/api/projects/" + encodeURIComponent(PROJECT) + "/workflow";
+    const url = "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/workflow";
     wfNew.addEventListener("change", () => {
       const wid = Number(wfNew.value);
       box.innerHTML = "";
@@ -155,7 +155,7 @@
 
   async function projectAction(act) {
     const key = PROJECT;
-    const url = "/api/projects/" + encodeURIComponent(key);
+    const url = "/api/v1/projects/" + encodeURIComponent(key);
     const sec = root.querySelector("#general");
     if (act === "save-project") {
       const body = { author: OWNER };
@@ -201,7 +201,7 @@
 
   async function labelAction(act, tr) {
     const key = tr.dataset.label;
-    const url = "/api/labels/" + encodeURIComponent(key);
+    const url = "/api/v1/labels/" + encodeURIComponent(key);
     if (act === "save-label") {
       const body = { author: OWNER };
       for (const f of ["name", "color", "description"]) {
@@ -303,7 +303,7 @@
   }
 
   function loadWF() {
-    return Promise.all([api("GET", "/api/meta"), api("GET", "/api/workflows/" + ed.dataset.wf)]).then(([meta, w]) => {
+    return Promise.all([api("GET", "/api/v1/meta"), api("GET", "/api/v1/workflows/" + ed.dataset.wf)]).then(([meta, w]) => {
       CATS = meta.categories.map((c) => [c.key, c.label]);
       wf = { statuses: w.statuses.map((s) => Object.assign({}, s)), transitions: new Set(w.transitions.map((t) => t.from + ">" + t.to)) };
       counts = w.counts || {};
@@ -318,7 +318,7 @@
     body.dry_run = dry;
     if (mapping) body.mapping = mapping;
     const box = ed.querySelector("[data-plan]");
-    return api("PUT", "/api/workflows/" + ed.dataset.wf, body).then((plan) => {
+    return api("PUT", "/api/v1/workflows/" + ed.dataset.wf, body).then((plan) => {
       if (!dry) {
         say(plan.moved ? T("js.settings.wf_saved_moved", plan.moved) : T("js.settings.wf_saved"));
         box.innerHTML = "";
@@ -379,7 +379,7 @@
         saveWF(true).catch(fail);
       } else if (b.dataset.act === "save-wf") {
         // Сначала предпросмотр: если карточкам нужно переехать — показать куда.
-        api("PUT", "/api/workflows/" + ed.dataset.wf, Object.assign(collect(), { dry_run: true })).then((plan) => {
+        api("PUT", "/api/v1/workflows/" + ed.dataset.wf, Object.assign(collect(), { dry_run: true })).then((plan) => {
           if ((plan.moves || []).some((m) => m.count > 0)) {
             say(T("js.settings.must_move"));
             renderPlan(ed.querySelector("[data-plan]"), plan, (m) => saveWF(false, m).catch(fail), T("js.settings.save_wf"));
@@ -387,7 +387,7 @@
         }).catch(failIn(wfSec));
       } else if (b.dataset.act === "delete-wf") {
         if (!await yes(T("js.settings.wf_delete_confirm"))) return;
-        api("DELETE", "/api/workflows/" + ed.dataset.wf + "?author=" + encodeURIComponent(OWNER))
+        api("DELETE", "/api/v1/workflows/" + ed.dataset.wf + "?author=" + encodeURIComponent(OWNER))
           .then(() => { location.href = "/settings/workspace"; }).catch(fail);
       }
     });
@@ -397,7 +397,7 @@
   const saveBoard = root.querySelector("[data-board-save]");
   if (saveBoard) {
     saveBoard.addEventListener("click", () => {
-      api("PUT", "/api/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, author: OWNER })
+      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, author: OWNER })
         .then(() => { say(T("js.settings.board_saved")); saved(boxBL.closest("[data-sec]")); }).catch(failIn(boxBL.closest("[data-sec]")));
     });
   }
@@ -425,7 +425,7 @@
   }
 
   function clLoad() {
-    return api("GET", "/api/projects/" + encodeURIComponent(PROJECT) + "/checklists").then((v) => {
+    return api("GET", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/checklists").then((v) => {
       clDraft = {};
       for (const k of CL_FIELDS) if (v[k]) clDraft[k] = { name: v[k].name, enabled: !!v[k].enabled, mode: v[k].mode || "none" };
       clDraw();
@@ -447,7 +447,7 @@
     if (clSave) clSave.addEventListener("click", () => {
       const body = { author: OWNER };
       for (const k of CL_FIELDS) if (clDraft[k]) body[k] = { enabled: clDraft[k].enabled, mode: clDraft[k].mode };
-      api("PUT", "/api/projects/" + encodeURIComponent(PROJECT) + "/checklists", body)
+      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/checklists", body)
         .then(() => { say(T("js.settings.cl_saved")); return clLoad(); })
         .then(() => paint(clBox.closest("[data-sec]"), "saved")).catch(failIn(clBox.closest("[data-sec]")));
     });
@@ -501,15 +501,15 @@
   };
   const C = window.TB.creators;
   C.project = async () => {
-    const p = await dlgOf("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/projects", d); } });
+    const p = await dlgOf("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/v1/projects", d); } });
     if (p) { say(T("js.settings.project_created")); setTimeout(() => { location.href = "/settings/projects/" + encodeURIComponent(p.key || ""); }, 600); }
   };
   C.label = async () => {
-    const l = await dlgOf("dlg-label", { submit: (d) => api("POST", "/api/labels", d) });
+    const l = await dlgOf("dlg-label", { submit: (d) => api("POST", "/api/v1/labels", d) });
     if (l) done(T("js.settings.label_created"))();
   };
   C.workflow = async () => {
-    const w = await dlgOf("dlg-workflow", { submit: (d) => api("POST", "/api/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER }) });
+    const w = await dlgOf("dlg-workflow", { submit: (d) => api("POST", "/api/v1/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER }) });
     if (w) location.href = "/settings/workspace?wf=" + w.id + "#workflows";
   };
   C.status = async () => {

@@ -10,27 +10,27 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-func (a *app) routesPlanning(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/projects/{key}/versions", a.apiVersions)
-	mux.HandleFunc("POST /api/projects/{key}/versions", a.apiVersionCreate)
-	mux.HandleFunc("GET /api/versions/{id}", a.apiVersionGet)
-	mux.HandleFunc("PATCH /api/versions/{id}", a.apiVersionUpdate)
-	mux.HandleFunc("DELETE /api/versions/{id}", a.apiVersionDelete)
-	mux.HandleFunc("POST /api/versions/{id}/release", a.apiVersionRelease)
-	mux.HandleFunc("POST /api/versions/{id}/unrelease", a.apiVersionUnrelease)
+func (a *app) routesPlanning(mux *router) {
+	mux.api("GET /projects/{key}/versions", a.apiVersions)
+	mux.api("POST /projects/{key}/versions", a.apiVersionCreate)
+	mux.api("GET /versions/{id}", a.apiVersionGet)
+	mux.api("PATCH /versions/{id}", a.apiVersionUpdate)
+	mux.api("DELETE /versions/{id}", a.apiVersionDelete)
+	mux.api("POST /versions/{id}/release", a.apiVersionRelease)
+	mux.api("POST /versions/{id}/unrelease", a.apiVersionUnrelease)
 
-	mux.HandleFunc("GET /api/sprints", a.apiSprints)
-	mux.HandleFunc("POST /api/sprints", a.apiSprintCreate)
-	mux.HandleFunc("GET /api/sprints/{id}", a.apiSprintGet)
-	mux.HandleFunc("PATCH /api/sprints/{id}", a.apiSprintUpdate)
-	mux.HandleFunc("DELETE /api/sprints/{id}", a.apiSprintDelete)
-	mux.HandleFunc("POST /api/sprints/{id}/start", a.apiSprintStart)
-	mux.HandleFunc("POST /api/sprints/{id}/complete", a.apiSprintComplete)
-	mux.HandleFunc("POST /api/sprints/{id}/plan", a.apiSprintPlan)
+	mux.api("GET /sprints", a.apiSprints)
+	mux.api("POST /sprints", a.apiSprintCreate)
+	mux.api("GET /sprints/{id}", a.apiSprintGet)
+	mux.api("PATCH /sprints/{id}", a.apiSprintUpdate)
+	mux.api("DELETE /sprints/{id}", a.apiSprintDelete)
+	mux.api("POST /sprints/{id}/start", a.apiSprintStart)
+	mux.api("POST /sprints/{id}/complete", a.apiSprintComplete)
+	mux.api("POST /sprints/{id}/plan", a.apiSprintPlan)
 
-	mux.HandleFunc("GET /api/tasks/{id}/worklog", a.apiWorklogs)
-	mux.HandleFunc("POST /api/tasks/{id}/worklog", a.apiLogWork)
-	mux.HandleFunc("DELETE /api/worklog/{id}", a.apiWorklogDelete)
+	mux.api("GET /issues/{id}/worklog", a.apiWorklogs)
+	mux.api("POST /issues/{id}/worklog", a.apiLogWork)
+	mux.api("DELETE /worklog/{id}", a.apiWorklogDelete)
 }
 
 func (a *app) apiWorklogs(w http.ResponseWriter, r *http.Request) {

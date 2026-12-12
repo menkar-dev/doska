@@ -204,11 +204,11 @@
     try {
       const nums = d.targets.filter((t) => typeof t.ref === "number").map((t) => t.ref);
       if (nums.length) {
-        const r = await TB.api("GET", "/api/search?archived_projects=1&limit=" + BEFORE_MAX + "&jql=" + encodeURIComponent("id in (" + nums.join(",") + ")"));
+        const r = await TB.api("GET", "/api/v1/search?archived_projects=1&limit=" + BEFORE_MAX + "&jql=" + encodeURIComponent("id in (" + nums.join(",") + ")"));
         for (const task of r.tasks || []) note(task, d.targets.find((t) => t.ref === task.id));
       }
       await Promise.all(d.targets.filter((t) => typeof t.ref !== "number").map(async (t) => {
-        note(await TB.api("GET", "/api/tasks/" + encodeURIComponent(t.ref)), t);
+        note(await TB.api("GET", "/api/v1/issues/" + encodeURIComponent(t.ref)), t);
       }));
     } catch (_) { /* без «было» */ }
     if (dlg !== d) return;
@@ -265,7 +265,7 @@
 
   async function dry(d, cmd, create) {
     try {
-      const res = await TB.api("POST", "/api/command", payload(d, cmd, true, create));
+      const res = await TB.api("POST", "/api/v1/command", payload(d, cmd, true, create));
       return { res };
     } catch (error) {
       return { error };
@@ -437,7 +437,7 @@
     d.input.readOnly = d.cmt.readOnly = true; // пока идёт запись, строка и комментарий не меняются
     paintApply();
     try {
-      const res = await TB.ack((x) => TB.api("POST", "/api/command", { ...payload(d, p.cmd, false, p.create), ...x }));
+      const res = await TB.ack((x) => TB.api("POST", "/api/v1/command", { ...payload(d, p.cmd, false, p.create), ...x }));
       lsSet(p.cmd);
       for (const c of document.querySelectorAll("#main input.pick:checked")) {
         c.checked = false;
@@ -535,7 +535,7 @@
       d.askSel = sel;
       let res;
       try {
-        const r = await fetch("/api/command/suggest?q=" + encodeURIComponent(q) + "&pos=" + toRunes(q, sel), { signal: d.ctl.signal, headers: { Accept: "application/json" } });
+        const r = await fetch("/api/v1/command/suggest?q=" + encodeURIComponent(q) + "&pos=" + toRunes(q, sel), { signal: d.ctl.signal, headers: { Accept: "application/json" } });
         if (!r.ok) throw new Error(String(r.status));
         res = await r.json();
       } catch (e) {

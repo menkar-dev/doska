@@ -35,8 +35,9 @@ func NewHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, e
 	}
 	cfg.accounts = st
 	mux := http.NewServeMux()
-	a.routesAPI(mux)
-	a.routesUsers(mux)
+	rt := &router{ServeMux: mux}
+	a.routesAPI(rt)
+	a.routesUsers(rt)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
 	routesLang(mux, cfg.secure)
@@ -82,7 +83,7 @@ func NewHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, e
 	h = crossOrigin(h)
 	h = hostGuard(cfg.AllowedHosts, h)
 	h = securityHeaders(h)
-	return h, nil
+	return routed{h, rt.table}, nil
 }
 
 // HealthURL — куда стучится -health: LISTEN_ADDR без хоста или с 0.0.0.0/::
