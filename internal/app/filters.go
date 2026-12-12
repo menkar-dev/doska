@@ -47,7 +47,7 @@ func (s *Store) checkJQL(q querier, jql string) (string, error) {
 	if jql == "" {
 		return "", invalid("err.filter.empty_query")
 	}
-	if _, err := compileJQL(q, s.d, jql, s.now()); err != nil {
+	if _, err := jqlCompile(q, s.d, jql, s.now()); err != nil {
 		return "", err
 	}
 	return jql, nil

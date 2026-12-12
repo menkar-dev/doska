@@ -1,6 +1,7 @@
 package app
 
 import (
+	"embed"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -23,12 +24,15 @@ const (
 // langs — поддерживаемые языки в порядке показа.
 var langs = []string{langEN, langRU}
 
+//go:embed web/i18n
+var catalogFS embed.FS
+
 var catalogs = loadCatalogs()
 
 func loadCatalogs() map[string]map[string]string {
 	out := map[string]map[string]string{}
 	for _, l := range langs {
-		raw, err := webFS.ReadFile("web/i18n/" + l + ".json")
+		raw, err := catalogFS.ReadFile("web/i18n/" + l + ".json")
 		if err != nil {
 			panic("каталог сообщений " + l + ": " + err.Error())
 		}
