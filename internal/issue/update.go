@@ -29,6 +29,7 @@ type State struct {
 	WorkflowID                             int64
 	ProjectArchived                        bool
 	Custom, DoneAt, UpdatedAt              string
+	Tags                                   []string // только то, что заполнил RunBatch
 }
 
 // Handle — ключ задачи, а без проекта — #номер.

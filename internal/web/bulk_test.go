@@ -44,6 +44,15 @@ func TestBulkEditFields(t *testing.T) {
 			t.Fatalf("#%d: нет комментария", x)
 		}
 	}
+	// Метки пакет сливает с текущими, а не заменяет набор.
+	if _, err := s.BulkEdit(ctx, store.BulkInput{IDs: both, AddLabels: []string{"ui"}, Author: "claude-a"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range both {
+		if tk, _ := s.Get(ctx, x); strings.Join(tk.Tags, ",") != "api,ui" {
+			t.Fatalf("#%d: метки %v, ожидалось api,ui", x, tk.Tags)
+		}
+	}
 	// Снять: исполнителя — пустой строкой, спринт — backlog, релиз — none.
 	if _, err := s.BulkEdit(ctx, store.BulkInput{IDs: both, Assignee: store.Ptr(""), Sprint: "backlog", FixVersion: "none", Author: "claude-a"}); err != nil {
 		t.Fatal(err)

@@ -251,13 +251,18 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 			return nil, tx.EnsureLabels(add, in.CreateLabels, in.Author)
 		}
 	}
-	b.Patch = func(*State) Patch {
+	b.Patch = func(cur *State) Patch {
 		one := p
 		if len(add) > 0 || len(remove) > 0 {
-			// Набор меток собирается из add: прежние метки задачи пакет не читает.
-			tags := NormTags(add)
-			if tags == nil {
-				tags = []string{}
+			drop := map[string]bool{}
+			for _, t := range remove {
+				drop[t] = true
+			}
+			tags := []string{}
+			for _, t := range NormTags(append(append([]string{}, cur.Tags...), add...)) {
+				if !drop[t] {
+					tags = append(tags, t)
+				}
 			}
 			one.Tags = &tags
 		}
@@ -315,6 +320,10 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 				continue
 			}
 			if err != nil {
+				return err
+			}
+			// Current отдаёт задачу без меток: пакету нужен их текущий набор из этой же транзакции.
+			if cur.Tags, err = tx.Tags(id); err != nil {
 				return err
 			}
 			one := b.Patch(cur)
