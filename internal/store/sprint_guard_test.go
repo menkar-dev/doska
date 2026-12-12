@@ -44,9 +44,9 @@ var writeTables = []struct {
 	re    *regexp.Regexp
 	files map[string]bool
 }{
-	{regexp.MustCompile(`(?i)(update|insert\s+into|delete\s+from)\s+sprints\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true}},
-	{regexp.MustCompile(`(?i)insert\s+into\s+sprint_tasks\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true, "sprint_tails_migration.go": true}},
-	{regexp.MustCompile(`(?i)\bset\s+rank\s*=`), map[string]bool{"sprint_repo.go": true, "store.go": true, "schema.go": true}},
+	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprints\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true}},
+	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprint_tasks\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true, "sprint_tails_migration.go": true}},
+	{regexp.MustCompile(`(?i)\bset\b[^;]*\brank\s*=`), map[string]bool{"sprint_repo.go": true, "store.go": true, "schema.go": true}},
 }
 
 // issueName — имя, под которым файл импортирует internal/issue; пусто — не импортирует.
@@ -108,13 +108,28 @@ func sprintViolations(t *testing.T, fset *token.FileSet, name string, f *ast.Fil
 	return out
 }
 
+// kitSprintWrites — тестовые помощники, которым разрешено писать спринты напрямую.
+var kitSprintWrites = map[string]string{
+	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
+}
+
+func kitSQLOnly(name string, v []string) []string {
+	var out []string
+	for _, s := range v {
+		if strings.Contains(s, "вне репозитория спринта") && kitSprintWrites[name] == "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func TestStoreHasNoSprintDecisions(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	fset := token.NewFileSet()
 	var bad []string
 	seen := map[string]bool{}
 	for _, p := range files {
-		if strings.HasSuffix(p, "_test.go") || strings.HasSuffix(p, "_kit.go") {
+		if strings.HasSuffix(p, "_test.go") {
 			continue
 		}
 		f, err := parser.ParseFile(fset, p, nil, 0)
@@ -122,7 +137,12 @@ func TestStoreHasNoSprintDecisions(t *testing.T) {
 			t.Fatal(err)
 		}
 		seen[p] = true
-		bad = append(bad, sprintViolations(t, fset, p, f)...)
+		v := sprintViolations(t, fset, p, f)
+		if strings.HasSuffix(p, "_kit.go") {
+			// В тестовых помощниках правила issue допустимы, запись SQL — только из перечня.
+			v = kitSQLOnly(p, v)
+		}
+		bad = append(bad, v...)
 	}
 	for _, p := range []string{"sprint_repo.go", "sprints.go", "store.go", "issues.go"} {
 		if !seen[p] {
@@ -144,16 +164,22 @@ func (s *Store) StartSprint2() { tx.Exec("UPDATE sprints SET state = 'active'") 
 func nextSprint() {}
 func rank() { is.RankBetween("a", "b"); is.CheckSprintName("x"); is.SpacedRanks(3) }
 func hidden() { tx.Exec("update tasks set rank = ? where id = ?") }
+func sneaky() {
+	tx.Exec("INSERT OR IGNORE INTO sprints(name) VALUES (?)")
+	tx.Exec("replace into sprint_tasks(task_id) values (?)")
+	tx.Exec("DELETE FROM sprint_tasks WHERE sprint_id = ?")
+	tx.Exec("UPDATE tasks SET status = ?, rank = ? WHERE id = ?")
+}
 `
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "x.go", src, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := sprintViolations(t, fset, "x.go", f); len(got) != 6 {
-		t.Fatalf("ждали шесть нарушений, нашли %d: %v", len(got), got)
+	if got := sprintViolations(t, fset, "x.go", f); len(got) != 10 {
+		t.Fatalf("ждали десять нарушений, нашли %d: %v", len(got), got)
 	}
-	if got := sprintViolations(t, fset, "store.go", f); len(got) != 4 {
-		t.Fatalf("в store.go SpacedRanks и «SET rank» разрешены, ждали четыре нарушения, нашли %d: %v", len(got), got)
+	if got := sprintViolations(t, fset, "store.go", f); len(got) != 7 {
+		t.Fatalf("в store.go SpacedRanks и «SET rank» разрешены, ждали семь нарушений, нашли %d: %v", len(got), got)
 	}
 }
