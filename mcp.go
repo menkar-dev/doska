@@ -27,7 +27,7 @@ Releases (project versions) — list_versions; set an issue's version with fix_v
 Settings (administrators only, at the owner's request): projects — create_project/update_project/archive_project/unarchive_project, set_project_checklists, set_board_settings; labels — create_label/update_label; workflows — list_workflows, create_workflow, save_workflow and set_project_workflow (dry_run first: the plan shows how many issues move; an agent applies only a change that moves none). Not given to agents: deleting versions, projects, workflows and labels, merging labels, backups. Reference data — get_meta, get_fields, jql_suggest, command_suggest, get_summary.
 For complex selection — search_tasks with a JQL query (project = x AND status != done AND label = ui ORDER BY priority); named queries — list_filters/save_filter.
 How an agent works:
-1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Projects — list_projects, labels — list_labels.
+1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Read economically: get_task does not return the journal by default — comments=N gives the last N comments (log_kinds adds events), fields=[…] only the fields you need, max_text=K cuts long texts; verbose=true is the full former response; list_tasks/search_tasks take fields too. Projects — list_projects, labels — list_labels.
 2. Started — update_task: a status of category active{started}, assignee=<your name>.
 3. Along the way — add_comment: commits (hash, branch), test run numbers and results, paths to documents.
 4. Finished — update_task to a status of category done with comment "what was done, where it was verified". Stuck — a status of category waiting{waiting} with a comment giving the reason; if another issue is in the way, do not change the status but link_tasks type=blocked_by: there is no Blocked status, the issue gets a red "Blocked by KEY" marker until the blocker is closed.
@@ -59,6 +59,17 @@ type listIn struct {
 	ArchivedProject bool   `json:"include_archived_projects,omitempty" jsonschema:"include issues of archived projects (hidden by default)"`
 	Sort            string `json:"sort,omitempty" jsonschema:"rank, priority (default), updated, created, score, due"`
 	Limit           int    `json:"limit,omitempty" jsonschema:"maximum number of issues, 100 by default; a truncated list is marked truncated=true"`
+	Fields          []string `json:"fields,omitempty" jsonschema:"return only these fields of each issue (the key is always there); an unknown name is rejected with the list of allowed ones"`
+}
+
+// getIn — get_task с проекцией и журналом по запросу.
+type getIn struct {
+	ID       any      `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
+	Fields   []string `json:"fields,omitempty" jsonschema:"return only these fields (the key is always there), e.g. [\"status\",\"assignee\",\"refs\"]; an unknown name is rejected with the list of allowed ones. \"log\" adds the journal (last 5 comments unless comments is set)"`
+	Comments *int     `json:"comments,omitempty" jsonschema:"how many of the LAST journal entries to return; 0 or omitted — no journal (log_total says how many exist). Counts only comments unless log_kinds is set"`
+	LogKinds []string `json:"log_kinds,omitempty" jsonschema:"which journal entries count for comments: comment (default), event, all"`
+	MaxText  int      `json:"max_text,omitempty" jsonschema:"cut description and comment texts to this many characters; a cut text is marked truncated=true. Omitted — texts are whole"`
+	Verbose  bool     `json:"verbose,omitempty" jsonschema:"the former full response: the whole journal and whole texts (explicit comments, max_text and fields still apply)"`
 }
 
 type idIn struct {
@@ -242,7 +253,7 @@ type watchIn struct {
 
 type commentEditIn struct {
 	Author string `json:"author" jsonschema:"your agent name — the comment author"`
-	ID     int64  `json:"id" jsonschema:"log entry number (id in log from get_task)"`
+	ID     int64  `json:"id" jsonschema:"log entry number (id in log from get_task with comments=N)"`
 	Text   string `json:"text" jsonschema:"new text (markdown)"`
 }
 
@@ -273,6 +284,7 @@ type searchIn struct {
 	Filter           string `json:"filter,omitempty" jsonschema:"instead of jql — the name or number of a saved filter (list_filters)"`
 	Limit            int    `json:"limit,omitempty" jsonschema:"how many issues to return, 200 by default"`
 	ArchivedProjects bool   `json:"archived_projects,omitempty" jsonschema:"issues of archived projects too (without project in the query)"`
+	Fields           []string `json:"fields,omitempty" jsonschema:"return only these fields of each issue (the key is always there); an unknown name is rejected with the list of allowed ones"`
 }
 
 type saveFilterIn struct {
@@ -471,7 +483,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: readOnly,
 		Description: "List issues. Start your work here: without filters — everything open (not done/cancelled) by priority; " +
 			"backlog=true — the owner's queue (category backlog, not in an open sprint) in his order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, " +
-			"has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task.",
+			"has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task; fields=[…] narrows it further.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, any, error) {
 		f := Filter{
 			Project: in.Project, FixVersion: in.FixVersion, Sprint: in.Sprint, Tag: in.Tag, Q: in.Q, Assignee: in.Assignee, Blocked: in.Blocked,
@@ -519,7 +531,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		for i, t := range tasks {
 			out[i] = compactOf(t)
 		}
-		res := map[string]any{"count": len(out), "tasks": out}
+		proj, err := readTasks(out, readOpts{Fields: in.Fields})
+		if err != nil {
+			return nil, nil, err
+		}
+		res := map[string]any{"count": len(out), "tasks": proj}
 		if truncated {
 			res["truncated"] = true
 			res["hint"] = fmt.Sprintf("the first %d are shown — narrow the filter or raise limit", limit)
@@ -530,8 +546,11 @@ func newMCPServer(st *Store) *mcp.Server {
 	addTool(s, &mcp.Tool{
 		Name:        "get_task",
 		Annotations: readOnly,
-		Description: "The whole issue: description (markdown), references (refs), links from both sides (blocks/blocked_by, parent/subtasks with statuses, relates_to, duplicates), a subtask summary, and the log of comments and events.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in idIn) (*mcp.CallToolResult, any, error) {
+		Description: "The issue: description (markdown), references (refs), links from both sides (blocks/blocked_by, parent/subtasks with statuses, relates_to, duplicates), a subtask summary. " +
+			"The journal is NOT returned by default (log_total says how many entries exist): ask for the last N with comments=N (log_kinds=[\"comment\",\"event\"] or all for events too). " +
+			"To save tokens: fields=[\"status\",\"assignee\"] returns only those fields (key always); max_text=2000 cuts description and comment texts (truncated=true marks a cut). " +
+			"verbose=true — the former full response with the whole journal. Example: {id: \"TSK-12\", comments: 3, max_text: 1500}.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getIn) (*mcp.CallToolResult, any, error) {
 		id, err := needRef(ctx, st, in.ID)
 		if err != nil {
 			return nil, nil, err
@@ -540,7 +559,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(d)
+		out, err := readDetail(d, readOpts{Fields: in.Fields, Comments: in.Comments, LogKinds: in.LogKinds, MaxText: in.MaxText}, !in.Verbose)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(out)
 	})
 
 	addTool(s, &mcp.Tool{
@@ -944,7 +967,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		out := map[string]any{"jql": res.JQL, "count": res.Count, "total": res.Total, "points": res.Points, "tasks": compactAll(res.Tasks)}
+		proj, err := readTasks(compactAll(res.Tasks), readOpts{Fields: in.Fields})
+		if err != nil {
+			return nil, nil, err
+		}
+		out := map[string]any{"jql": res.JQL, "count": res.Count, "total": res.Total, "points": res.Points, "tasks": proj}
 		if res.Truncated {
 			out["truncated"] = true
 			out["note"] = fmt.Sprintf("the first %d of %d are shown — narrow the query or raise limit (up to %d)", res.Count, res.Total, searchMax)
