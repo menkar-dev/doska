@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -179,7 +178,7 @@ func decodeCursor(c string, p *pageReq) error {
 func kn(n int64) string { return fmt.Sprintf("%020d", uint64(n)^(1<<63)) }
 
 // knd — целое по убыванию.
-func knd(n int64) string { return kn(math.MaxInt64 - n) }
+func knd(n int64) string { return fmt.Sprintf("%020d", ^(uint64(n) ^ (1 << 63))) }
 
 // ks — строка по возрастанию без учёта регистра.
 func ks(s string) string { return strings.ToLower(s) }
@@ -254,21 +253,22 @@ func paginate[T any](p pageReq, items []T, id func(T) string, keys func(T) []str
 		}
 	} else if p.HasAfter {
 		off, err := strconv.Atoi(strings.Join(p.K, ""))
-		if err != nil || off < 0 || off > len(rs) {
+		if err != nil || off < 0 {
 			return nil, pageOf{}, i18n.Invalid("err.read.bad_cursor")
 		}
-		start = off
-		if off == 0 || rs[off-1].id != p.AfterID { // состав сдвинулся: ищем опорную запись
-			start = -1
+		start = -1
+		if off > 0 && off <= len(rs) && rs[off-1].id == p.AfterID {
+			start = off
+		} else { // состав сдвинулся: ищем опорную запись, нет её — остаёмся на смещении
 			for i := range rs {
 				if rs[i].id == p.AfterID {
 					start = i + 1
 					break
 				}
 			}
-			if start < 0 {
-				start = off
-			}
+		}
+		if start < 0 {
+			start = min(off, len(rs))
 		}
 	}
 	end := start + p.Limit

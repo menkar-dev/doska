@@ -256,8 +256,13 @@ func taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, 
 		return
 	}
 	ss := taskSorts()
-	if byJQL && q.Get("sort") == "" {
-		ss.names = append([]string{"jql"}, ss.names...)
+	if q.Get("sort") == "" {
+		switch {
+		case byJQL:
+			ss.names = append([]string{"jql"}, ss.names...)
+		case truthy(q.Get("backlog")):
+			ss.names = append([]string{"rank"}, ss.names...) // бэклог — в порядке ранга, как отдаёт хранилище
+		}
 	}
 	pr, err := parsePage(q, ss.spec(), queryKey(r))
 	if err != nil {

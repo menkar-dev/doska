@@ -80,7 +80,7 @@ func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiSprints(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts[*store.Sprint]("order", nil).
 		add("name", func(x *store.Sprint) []string { return []string{ks(x.Name)} }).
-		add("-name", func(x *store.Sprint) []string { return []string{ksd(x.Name)} }).
+		add("-name", func(x *store.Sprint) []string { return []string{ksd(ks(x.Name))} }).
 		add("start", func(x *store.Sprint) []string { return []string{kz(x.StartDate)} }).
 		add("-start", func(x *store.Sprint) []string { return []string{ksd(x.StartDate)} }).
 		add("id", func(x *store.Sprint) []string { return nil })
@@ -207,7 +207,7 @@ func numID(r *http.Request, what i18n.K) (int64, error) {
 func (a *app) apiVersions(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts[*store.Version]("order", nil).
 		add("name", func(x *store.Version) []string { return []string{ks(x.Name)} }).
-		add("-name", func(x *store.Version) []string { return []string{ksd(x.Name)} }).
+		add("-name", func(x *store.Version) []string { return []string{ksd(ks(x.Name))} }).
 		add("release", func(x *store.Version) []string { return []string{kz(x.ReleaseDate)} }).
 		add("-release", func(x *store.Version) []string { return []string{ksd(x.ReleaseDate)} }).
 		add("id", func(x *store.Version) []string { return nil })

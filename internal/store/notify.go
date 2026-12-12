@@ -156,23 +156,25 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 	if err != nil {
 		return nil, 0, err
 	}
-	q := `SELECT n.id, n.kind, n.task_id, t.seq, st.project_prefix, t.title, n.entry_id, e.kind, e.author, e.text, e.key, e.args, n.at, n.read_at IS NOT NULL
-		FROM notifications n JOIN tasks t ON t.id = n.task_id JOIN task_state st ON st.task_id = t.id JOIN entries e ON e.id = n.entry_id
+	from := ` FROM notifications n JOIN tasks t ON t.id = n.task_id JOIN task_state st ON st.task_id = t.id JOIN entries e ON e.id = n.entry_id
 		WHERE n.who = ?`
 	qargs := []any{who}
 	if vis, va := VisSQL(ctx, "t.project"); vis != "" {
-		q += ` AND ` + vis
+		from += ` AND ` + vis
 		qargs = append(qargs, va...)
 	}
 	if f.UnreadOnly {
-		q += ` AND n.read_at IS NULL`
+		from += ` AND n.read_at IS NULL`
 	}
 	if f.Total != nil {
-		cq := strings.Replace(q, `SELECT n.id, n.kind, n.task_id, t.seq, st.project_prefix, t.title, n.entry_id, e.kind, e.author, e.text, e.key, e.args, n.at, n.read_at IS NOT NULL`, `SELECT COUNT(*)`, 1)
-		if err := s.DB.QueryRowContext(ctx, cq, qargs...).Scan(f.Total); err != nil {
-			return nil, 0, err
+		*f.Total = -1 // у не-админа часть событий скрывается после выборки: честного числа нет
+		if PrincipalOf(ctx) == nil || IsAdmin(ctx) {
+			if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*)`+from, qargs...).Scan(f.Total); err != nil {
+				return nil, 0, err
+			}
 		}
 	}
+	q := `SELECT n.id, n.kind, n.task_id, t.seq, st.project_prefix, t.title, n.entry_id, e.kind, e.author, e.text, e.key, e.args, n.at, n.read_at IS NOT NULL` + from
 	order := "DESC"
 	if f.Asc {
 		order = "ASC"

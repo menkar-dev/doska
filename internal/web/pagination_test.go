@@ -253,3 +253,70 @@ func TestCollectionEnumFiltersRejectUnknown(t *testing.T) {
 	}
 	adm.want(t, "GET", "/api/v1/issues?type=bug,task&category=active", nil, 200)
 }
+
+// Бэклог без sort — в порядке ранга; страницы сохраняют его.
+func TestBacklogDefaultsToRankOrder(t *testing.T) {
+	adm, _ := paginationFixture(t)
+	ids := func(path string) []string {
+		var p pageResp
+		json.Unmarshal(adm.want(t, "GET", path, nil, 200), &p)
+		var out []string
+		for _, it := range p.Items {
+			out = append(out, idOf(it))
+		}
+		return out
+	}
+	byRank := ids("/api/v1/issues?backlog=1&sort=rank&limit=500")
+	byPrio := ids("/api/v1/issues?backlog=1&sort=priority&limit=500")
+	if strings.Join(byRank, ",") == strings.Join(byPrio, ",") {
+		t.Fatal("фикстура не различает ранг и приоритет")
+	}
+	if got := ids("/api/v1/issues?backlog=1&limit=500"); strings.Join(got, ",") != strings.Join(byRank, ",") {
+		t.Fatalf("бэклог без sort: %v, по рангу %v", got, byRank)
+	}
+	var got []string
+	cursor := ""
+	for {
+		var p pageResp
+		path := "/api/v1/issues?backlog=1&limit=3"
+		if cursor != "" {
+			path += "&cursor=" + url.QueryEscape(cursor)
+		}
+		json.Unmarshal(adm.want(t, "GET", path, nil, 200), &p)
+		for _, it := range p.Items {
+			got = append(got, idOf(it))
+		}
+		if !p.HasMore {
+			break
+		}
+		cursor = *p.NextCursor
+	}
+	if strings.Join(got, ",") != strings.Join(byRank, ",") {
+		t.Fatalf("страницы бэклога: %v, по рангу %v", got, byRank)
+	}
+}
+
+// Позиционный курсор переживает удаление записей между страницами: опора по id, а при её
+// пропаже — пустая последняя страница, не ошибка.
+func TestPositionalCursorSurvivesDeletes(t *testing.T) {
+	adm, _ := paginationFixture(t)
+	var p pageResp
+	json.Unmarshal(adm.want(t, "GET", "/api/v1/sprints?limit=4", nil, 200), &p)
+	if !p.HasMore || len(p.Items) != 4 {
+		t.Fatalf("первая страница: %+v", p)
+	}
+	cur := url.QueryEscape(*p.NextCursor)
+	for _, it := range p.Items[:3] {
+		adm.want(t, "DELETE", fmt.Sprintf("/api/v1/sprints/%v", it["id"]), nil, 200)
+	}
+	var q pageResp
+	json.Unmarshal(adm.want(t, "GET", "/api/v1/sprints?limit=4&cursor="+cur, nil, 200), &q)
+	if len(q.Items) != 1 || q.HasMore {
+		t.Fatalf("после удаления трёх: %+v", q)
+	}
+	adm.want(t, "DELETE", fmt.Sprintf("/api/v1/sprints/%v", p.Items[3]["id"]), nil, 200)
+	json.Unmarshal(adm.want(t, "GET", "/api/v1/sprints?limit=4&cursor="+cur, nil, 200), &q)
+	if q.HasMore {
+		t.Fatalf("после удаления опоры: %+v", q)
+	}
+}

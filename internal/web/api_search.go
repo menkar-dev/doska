@@ -50,7 +50,7 @@ func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 func filterSorts() *sortSet[*store.SavedFilter] {
 	return newSorts[*store.SavedFilter]("order", nil).
 	add("name", func(f *store.SavedFilter) []string { return []string{ks(f.Name)} }).
-	add("-name", func(f *store.SavedFilter) []string { return []string{ksd(f.Name)} }).
+	add("-name", func(f *store.SavedFilter) []string { return []string{ksd(ks(f.Name))} }).
 	add("-updated", func(f *store.SavedFilter) []string { return []string{ksd(f.UpdatedAt)} }).
 	add("id", func(f *store.SavedFilter) []string { return nil })
 }

@@ -65,7 +65,7 @@ func (a *app) apiProjects(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts("key", func(x *store.Project) []string { return []string{flag(x), x.Key} }).
 		add("-key", func(x *store.Project) []string { return []string{flag(x), ksd(x.Key)} }).
 		add("name", func(x *store.Project) []string { return []string{flag(x), ks(x.Name)} }).
-		add("-name", func(x *store.Project) []string { return []string{flag(x), ksd(x.Name)} })
+		add("-name", func(x *store.Project) []string { return []string{flag(x), ksd(ks(x.Name))} })
 	listPage(w, r, ss, func(x *store.Project) string { return x.Key },
 		func() ([]*store.Project, error) { return a.store.Projects(r.Context(), truthy(r.URL.Query().Get("include_archived"))) }, nil)
 }
@@ -161,7 +161,7 @@ func replyPlan(w http.ResponseWriter, r *http.Request, plan *store.Plan, err err
 func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts[view.WorkflowView]("order", nil).
 		add("name", func(x view.WorkflowView) []string { return []string{ks(x.Name)} }).
-		add("-name", func(x view.WorkflowView) []string { return []string{ksd(x.Name)} }).
+		add("-name", func(x view.WorkflowView) []string { return []string{ksd(ks(x.Name))} }).
 		add("id", func(x view.WorkflowView) []string { return nil })
 	listPage(w, r, ss, func(x view.WorkflowView) string { return itoa(x.ID) }, func() ([]view.WorkflowView, error) {
 		wfs, err := a.store.Workflows(r.Context())
