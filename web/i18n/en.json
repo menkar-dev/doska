@@ -1401,6 +1401,7 @@
   "err.body.unknown_field": "unknown field %s — this request has no such field (typo? the list of fields is in the README)",
   "err.body.json": "JSON: %v",
   "err.read.unknown_field": "unknown field %q; allowed: %s",
+  "err.read.unknown_view": "unknown view %q; allowed: %s",
   "err.read.bad_param": "%s: bad value %q",
   "err.api.limit": "limit %q",
   "err.api.need_to": "specify to — an issue number or key",

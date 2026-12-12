@@ -215,6 +215,7 @@ func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	}
 	call(t, ts, "GET", "/api/tasks/"+f.key+"?fields=nope", nil, 400)
 	call(t, ts, "GET", "/api/tasks?max_text=x", nil, 400)
+	call(t, ts, "GET", "/api/tasks?view=dev", nil, 400)
 }
 
 // Права: проекция не обходит скрытие чужих проектов.
