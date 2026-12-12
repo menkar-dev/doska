@@ -151,6 +151,8 @@ type jqlQuery struct {
 	Projects bool // в запросе есть project — архивные проекты не прячем
 }
 
+func init() { jqlCompile = compileJQL }
+
 // compileJQL — запрос в условие и порядок SQL.
 func compileJQL(q querier, d dialect, src string, now time.Time) (*jqlQuery, error) {
 	src = strings.TrimSpace(src)

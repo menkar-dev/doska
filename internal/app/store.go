@@ -45,6 +45,13 @@ var (
 	ErrForbidden = errors.New("forbidden")
 )
 
+// Разбор JQL, правка полей REST и текст отказа пакетной правки подставляет приложение: реестр полей живёт выше хранилища.
+var (
+	jqlCompile   func(q querier, d dialect, src string, now time.Time) (*jqlQuery, error)
+	coercePatch  func(raw map[string]json.RawMessage) *string
+	bulkNothing  func() error
+)
+
 func taskNotFound(id int64) error { return notFound("err.nf.issue_id", id) }
 
 // Task — задача в том виде, в каком её видят REST, MCP и шаблоны.
@@ -1128,7 +1135,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var jq *jqlQuery
 	if strings.TrimSpace(f.JQL) != "" {
 		var err error
-		if jq, err = compileJQL(s.db, s.d, f.JQL, s.now()); err != nil {
+		if jq, err = jqlCompile(s.db, s.d, f.JQL, s.now()); err != nil {
 			return nil, err
 		}
 		if jq.Where != "" {
@@ -1365,7 +1372,7 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
-	parent := coerceREST(raw, restPatch)
+	parent := coercePatch(raw)
 	fixed, _ := json.Marshal(raw)
 	var pp plain
 	if err := strictUnmarshal(fixed, &pp); err != nil {
@@ -2235,7 +2242,7 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 	}
 	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
 		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {
-		return nil, bulkNothingErr()
+		return nil, bulkNothing()
 	}
 	var labels func(tx *sql.Tx) error
 	if len(add) > 0 {

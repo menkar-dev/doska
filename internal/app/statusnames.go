@@ -45,7 +45,6 @@ type snMap map[string]string
 
 // namesOfWorkflow — имена по ролям процесса w: у каждой роли первый статус в порядке процесса.
 func namesOfWorkflow(w *Workflow, lang string) snMap {
-	n := snMap{}
 	var roles StatusRoles
 	if w != nil {
 		roles = w.Roles()
@@ -69,6 +68,12 @@ func namesOfWorkflow(w *Workflow, lang string) snMap {
 		got["queue"], got["active"], got["review"] = byRole(roleQueue), byRole(roleProgress), byRole(roleReview)
 		got["owner"], got["device"] = byRole(roleWaitsOwner), byRole(roleWaitsDevice)
 	}
+	return namesFromRoles(lang, got)
+}
+
+// namesFromRoles — имена по ролям из got; роль без имени берёт запасную подпись каталога.
+func namesFromRoles(lang string, got map[string]string) snMap {
+	n := snMap{}
 	placeNames(lang, n)
 	for _, r := range snRoles {
 		if got[r.Role] != "" {
@@ -118,7 +123,7 @@ func (n snMap) expandFmt(s string) string {
 func (n snMap) expandHTML(s string) string { return n.sub(s, template.HTMLEscapeString) }
 
 // fallbackNames — имена без процесса: подписи категорий из каталога.
-func fallbackNames(lang string) snMap { return namesOfWorkflow(nil, lang) }
+func fallbackNames(lang string) snMap { return namesFromRoles(lang, nil) }
 
 // namesOfProject — имена процесса проекта ("" или неизвестный — процесс по умолчанию).
 func (s *Store) namesOfProject(ctx context.Context, project, lang string) snMap {

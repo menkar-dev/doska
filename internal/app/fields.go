@@ -97,6 +97,8 @@ var (
 )
 
 func init() {
+	coercePatch = func(raw map[string]json.RawMessage) *string { return coerceREST(raw, restPatch) }
+	bulkNothing = bulkNothingErr
 	fieldRegistry = systemFields()
 	rebuildFieldTables()
 }
