@@ -428,7 +428,7 @@ var migrations = []migration{
 	);`},
 
 	// №13: срезы для cumulative flow (reports.go) — по проекту и категории
-	// на каждый день; пишутся в write() той же транзакцией. Прошлое
+	// на каждый день; пишутся в Write() той же транзакцией. Прошлое
 	// восстанавливается приблизительно по датам создания и закрытия (approx).
 	{sql: `CREATE TABLE flow_daily (
 		project  TEXT NOT NULL,
@@ -444,7 +444,7 @@ var migrations = []migration{
 	// - waits_owner: «ждёт владельца» — флаг статуса, а не ключ waiting_owner;
 	//   в «Стандартном» (и копиях) он ставится статусу waiting_owner.
 	// - flow_rev: счётчик правок, от которых зависит cumulative flow (задачи,
-	//   статусы процессов, процесс проекта); write() пересчитывает срез, только
+	//   статусы процессов, процесс проекта); Write() пересчитывает срез, только
 	//   если он сдвинулся.
 	// - срезы удалённых проектов, оставшиеся до этой правки, — долой.
 	{sql: `ALTER TABLE workflow_statuses ADD COLUMN waits_owner INTEGER NOT NULL DEFAULT 0 CHECK (waits_owner IN (0, 1));
@@ -1243,9 +1243,12 @@ func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (er
 	return tx.Commit()
 }
 
-// write выполняет fn в одной транзакции под мьютексом записи. Ошибка fn —
-// откат всего, что fn успела сделать.
-func (s *Store) write(ctx context.Context, fn func(tx *sql.Tx) error) error {
+// Tx — транзакция единицы работы: репозитории сервиса и store получают её из Write.
+type Tx = *sql.Tx
+
+// Write — единица работы записи: мьютекс записи, открытие транзакции бэкенда (SQLite IMMEDIATE,
+// Postgres advisory-блокировка), fn, снимки burndown и flow до фиксации, commit.
+func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tx, err := s.f.beginWrite(ctx, s.DB)

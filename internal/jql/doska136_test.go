@@ -24,7 +24,7 @@ func TestDoska136DryRunTasksAreDecorated(t *testing.T) {
 		t.Fatalf("исходная GET-форма неожиданна: parent=%d tags=%v label=%q", want.Parent, want.Tags, want.PriorityLabel)
 	}
 
-	res, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id}, Command: "priority P1", Author: "claude-qa", DryRun: true})
+	res, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id}, Command: "priority P1", Author: "claude-qa", DryRun: true}, s.BulkEdit)
 	if err != nil {
 		t.Fatal(err)
 	}

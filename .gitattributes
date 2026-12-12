@@ -1,2 +1,3 @@
 # Скрипты монтируются в Linux-контейнеры и запускаются в них: CRLF их ломает.
 *.sh text eol=lf
+internal/web/testdata/golden_* -text

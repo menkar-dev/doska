@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/jql"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -415,20 +416,16 @@ func needAuthor(a string) error {
 }
 
 // needRef — обязательная ссылка на задачу: номер или ключ.
-func needRef(ctx context.Context, st *store.Store, v any) (int64, error) {
-	id, err := st.ResolveAny(ctx, v)
-	if err == nil && id == 0 {
-		err = i18n.Invalid("err.mcp.need_issue")
-	}
-	return id, err
+func needRef(ctx context.Context, svc *service.Service, v any) (int64, error) {
+	return svc.RefRequired(ctx, v, func() error { return i18n.Invalid("err.mcp.need_issue") })
 }
 
-func needPair(ctx context.Context, st *store.Store, a, b any) (int64, int64, error) {
-	x, err := needRef(ctx, st, a)
+func needPair(ctx context.Context, svc *service.Service, a, b any) (int64, int64, error) {
+	x, err := needRef(ctx, svc, a)
 	if err != nil {
 		return 0, 0, err
 	}
-	y, err := needRef(ctx, st, b)
+	y, err := needRef(ctx, svc, b)
 	return x, y, err
 }
 
@@ -493,6 +490,7 @@ func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 }
 
 func NewMCPServer(st *store.Store) *mcp.Server {
+	svc := service.New(st)
 	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: view.Version}, &mcp.ServerOptions{Instructions: McpInstructions(DefaultRoles(st))})
 	s.AddReceivingMiddleware(recoverMCP)
 
@@ -519,7 +517,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		}
 		f.Status, f.Category, f.Type = split(in.Status), split(in.Category), split(in.Type)
 		var err error
-		if f.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
+		if f.Parent, err = svc.Ref(ctx, in.Parent); err != nil {
 			return nil, nil, err
 		}
 		if len(f.Status) == 0 && len(f.Category) == 0 && !in.Backlog && !in.IncludeDone && !in.IncludeArchived {
@@ -570,7 +568,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			"To save tokens: fields=[\"status\",\"assignee\"] returns only those fields (key always); max_text=2000 cuts description and comment texts (truncated=true marks a cut). " +
 			"verbose=true — the former full response with the whole journal. Example: {id: \"TSK-12\", comments: 3, max_text: 1500}.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in getIn) (*mcp.CallToolResult, any, error) {
-		id, err := needRef(ctx, st, in.ID)
+		id, err := needRef(ctx, svc, in.ID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -599,11 +597,11 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		n := store.NewTask{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
 			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Start: in.StartDate, Author: in.Author, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings}
 		var err error
-		if n.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
+		if n.Parent, err = svc.Ref(ctx, in.Parent); err != nil {
 			return nil, nil, err
 		}
 		for _, b := range in.BlockedBy {
-			id, err := needRef(ctx, st, b)
+			id, err := needRef(ctx, svc, b)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -618,14 +616,14 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if in.Value != 0 {
 			n.Value = &in.Value
 		}
-		if !in.Verbose {
-			nid, t, _, err := st.CreateRaw(ctx, n)
-			if err != nil {
-				return nil, nil, err
-			}
-			return textResult(view.ShortNew(nid, t, view.RequestedKeys(in, true)))
+		res, err := svc.Create(ctx, n) // задача и её связи — одной транзакцией
+		if err != nil {
+			return nil, nil, err
 		}
-		t, err := st.Create(ctx, n) // задача и её связи — одной транзакцией
+		if !in.Verbose {
+			return textResult(view.ShortNew(res.ID, res.Task, view.RequestedKeys(in, true)))
+		}
+		t, err := res.Full()
 		if err != nil {
 			return nil, nil, err
 		}
@@ -693,18 +691,18 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if in.Tags != nil {
 			p.Tags = &in.Tags
 		}
-		id, err := needRef(ctx, st, in.ID)
+		id, err := needRef(ctx, svc, in.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		res, err := svc.Update(ctx, id, p, !in.Verbose)
 		if err != nil {
 			return nil, nil, err
 		}
 		if !in.Verbose {
-			before, after, err := st.UpdateWithBefore(ctx, id, p)
-			if err != nil {
-				return nil, nil, err
-			}
-			return textResult(view.ShortUpdate(before, after, view.RequestedKeys(in, false)))
+			return textResult(view.ShortUpdate(res.Before, res.After, view.RequestedKeys(in, false)))
 		}
-		t, err := st.Update(ctx, id, p)
+		t, err := res.Full()
 		if err != nil {
 			return nil, nil, err
 		}
@@ -799,7 +797,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		e, err := st.EditComment(ctx, in.ID, in.Author, in.Text, false)
+		e, err := svc.EditComment(ctx, in.ID, in.Author, in.Text, false)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -814,7 +812,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := st.DeleteComment(ctx, in.ID, in.Author, false); err != nil {
+		if err := svc.DeleteComment(ctx, in.ID, in.Author, false); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})
@@ -868,7 +866,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			for _, n := range ns {
 				ids = append(ids, n.ID)
 			}
-			n, err := st.MarkRead(ctx, in.Author, ids, false)
+			n, err := svc.MarkRead(ctx, in.Author, ids, false)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -886,11 +884,11 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := needRef(ctx, st, in.Task)
+		id, err := needRef(ctx, svc, in.Task)
 		if err != nil {
 			return nil, nil, err
 		}
-		ws, err := st.Watch(ctx, id, in.Author, in.Watch == nil || *in.Watch)
+		ws, err := svc.Watch(ctx, id, in.Author, in.Watch == nil || *in.Watch)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -906,7 +904,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := needRef(ctx, st, in.Task)
+		id, err := needRef(ctx, svc, in.Task)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -925,7 +923,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		default:
 			return nil, nil, i18n.Invalid("err.mcp.empty_file")
 		}
-		a, err := st.Attach(ctx, id, in.Name, in.Author, body)
+		a, err := svc.Attach(ctx, id, in.Name, in.Author, body)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -980,7 +978,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := st.DeleteAttachment(ctx, in.ID, in.Author, false); err != nil {
+		if err := svc.DeleteAttachment(ctx, in.ID, in.Author, false); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})
@@ -1037,9 +1035,9 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		var f *store.SavedFilter
 		cur, err := st.FilterByName(ctx, in.Name)
 		if err == nil {
-			f, err = st.UpdateFilter(ctx, cur.ID, store.FilterInput{JQL: &in.JQL, Author: in.Author}, false)
+			f, err = svc.UpdateFilter(ctx, cur.ID, store.FilterInput{JQL: &in.JQL, Author: in.Author}, false)
 		} else {
-			f, err = st.CreateFilter(ctx, store.FilterInput{Name: &in.Name, JQL: &in.JQL, Author: in.Author})
+			f, err = svc.CreateFilter(ctx, store.FilterInput{Name: &in.Name, JQL: &in.JQL, Author: in.Author})
 		}
 		if err != nil {
 			return nil, nil, err
@@ -1068,7 +1066,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		v, err := st.CreateVersion(ctx, in.Project, store.VersionInput{Name: &in.Name, Description: &in.Description,
+		v, err := svc.CreateVersion(ctx, in.Project, store.VersionInput{Name: &in.Name, Description: &in.Description,
 			StartDate: &in.StartDate, ReleaseDate: &in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1090,7 +1088,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := st.ReleaseVersion(ctx, id, store.ReleaseInput{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
+		res, err := svc.ReleaseVersion(ctx, id, store.ReleaseInput{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1157,20 +1155,20 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			return nil, nil, i18n.Invalid("err.bulk.too_many", len(in.Add)+len(in.Remove), store.BulkMax)
 		}
 		for _, v := range in.Add {
-			tid, err := needRef(ctx, st, v)
+			tid, err := needRef(ctx, svc, v)
 			if err != nil {
 				return nil, nil, err
 			}
 			pi.Add = append(pi.Add, tid)
 		}
 		for _, v := range in.Remove {
-			tid, err := needRef(ctx, st, v)
+			tid, err := needRef(ctx, svc, v)
 			if err != nil {
 				return nil, nil, err
 			}
 			pi.Remove = append(pi.Remove, tid)
 		}
-		res, err := st.Plan(ctx, id, pi)
+		res, err := svc.Plan(ctx, id, pi)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1191,7 +1189,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			return nil, nil, err
 		}
 		capa := in.Capacity
-		sp, err := st.CreateSprint(ctx, store.SprintInput{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
+		sp, err := svc.CreateSprint(ctx, store.SprintInput{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
 			EndDate: &in.EndDate, Capacity: &capa, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1212,7 +1210,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		sp, err := st.UpdateSprint(ctx, id, store.SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author})
+		sp, err := svc.UpdateSprint(ctx, id, store.SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1245,7 +1243,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := st.DeleteSprint(ctx, id, in.Confirm, in.Author); err != nil {
+		if err := svc.DeleteSprint(ctx, id, in.Confirm, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": id, "name": sp.Name, "tasks_to_backlog": len(tasks)})
@@ -1270,7 +1268,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if in.EndDate != "" {
 			si.EndDate = &in.EndDate
 		}
-		sp, err := st.StartSprint(ctx, id, si)
+		sp, err := svc.StartSprint(ctx, id, si)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1290,7 +1288,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := st.CompleteSprint(ctx, id, store.CompleteInput{MoveTo: in.MoveTo, Author: in.Author})
+		res, err := svc.CompleteSprint(ctx, id, store.CompleteInput{MoveTo: in.MoveTo, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1306,11 +1304,11 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := needRef(ctx, st, in.ID)
+		id, err := needRef(ctx, svc, in.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		wl, err := st.LogWork(ctx, id, store.LogWorkInput{Time: in.Time, Hours: in.Hours, Day: in.Day, Comment: in.Comment,
+		wl, err := svc.LogWork(ctx, id, store.LogWorkInput{Time: in.Time, Hours: in.Hours, Day: in.Day, Comment: in.Comment,
 			Remaining: in.Remaining, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1417,20 +1415,20 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			return nil, nil, i18n.Invalid("err.bulk.too_many", len(in.IDs), store.BulkMax)
 		}
 		for _, v := range in.IDs {
-			id, err := needRef(ctx, st, v)
+			id, err := needRef(ctx, svc, v)
 			if err != nil {
 				return nil, nil, err
 			}
 			bi.IDs = append(bi.IDs, id)
 		}
 		if !in.Verbose {
-			out, err := view.ShortBulk(ctx, st, bi, func() (*store.BulkResult, error) { return st.BulkEdit(ctx, bi) })
+			out, err := view.ShortBulk(ctx, st, bi, func() (*store.BulkResult, error) { return svc.BulkEdit(ctx, bi) })
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(out)
 		}
-		res, err := st.BulkEdit(ctx, bi)
+		res, err := svc.BulkEdit(ctx, bi)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1467,13 +1465,13 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			return nil, nil, i18n.Invalid("err.bulk.too_many", len(in.IDs), store.BulkMax)
 		}
 		for _, v := range in.IDs {
-			id, err := needRef(ctx, st, v)
+			id, err := needRef(ctx, svc, v)
 			if err != nil {
 				return nil, nil, err
 			}
 			ci.IDs = append(ci.IDs, id)
 		}
-		res, err := jql.ApplyCommand(ctx, st, ci)
+		res, err := svc.ApplyCommand(ctx, ci)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1498,11 +1496,11 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := needRef(ctx, st, in.ID)
+		id, err := needRef(ctx, svc, in.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		e, err := st.Comment(ctx, id, in.Author, in.Text)
+		e, err := svc.Comment(ctx, id, in.Author, in.Text)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1524,11 +1522,11 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		from, to, err := needPair(ctx, st, in.From, in.To)
+		from, to, err := needPair(ctx, svc, in.From, in.To)
 		if err != nil {
 			return nil, nil, err
 		}
-		added, err := st.LinkAdded(ctx, from, in.Type, to, in.Author)
+		added, err := svc.Link(ctx, from, in.Type, to, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1550,11 +1548,11 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		from, to, err := needPair(ctx, st, in.From, in.To)
+		from, to, err := needPair(ctx, svc, in.From, in.To)
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := st.Unlink(ctx, from, in.Type, to, in.Author); err != nil {
+		if err := svc.Unlink(ctx, from, in.Type, to, in.Author); err != nil {
 			return nil, nil, err
 		}
 		d, err := st.Detail(ctx, from)
@@ -1573,26 +1571,26 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := needRef(ctx, st, in.ID)
+		id, err := needRef(ctx, svc, in.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		before, err := st.ResolveAny(ctx, in.Before)
+		before, err := svc.Ref(ctx, in.Before)
 		if err != nil {
 			return nil, nil, err
 		}
-		after, err := st.ResolveAny(ctx, in.After)
+		after, err := svc.Ref(ctx, in.After)
 		if err != nil {
 			return nil, nil, err
 		}
-		t, err := st.Move(ctx, id, before, after, in.Author)
+		t, err := svc.Move(ctx, id, before, after, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"id": t.ID, "key": t.Key, "rank": t.Rank})
 	})
 
-	addAdminTools(s, st)
+	addAdminTools(s, st, svc)
 	return s
 }
 

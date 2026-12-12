@@ -76,7 +76,7 @@ func (a *app) apiProjectCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	p, err := a.store.CreateProject(r.Context(), in)
+	p, err := a.svc.CreateProject(r.Context(), in)
 	reply(w, r, http.StatusCreated, p, err)
 }
 
@@ -86,7 +86,7 @@ func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	p, err := a.store.UpdateProject(r.Context(), r.PathValue("key"), in)
+	p, err := a.svc.UpdateProject(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusOK, p, err)
 }
 
@@ -95,7 +95,7 @@ func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiProjectDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("delete_tasks"))
-	err := a.store.DeleteProject(r.Context(), r.PathValue("key"), n, q.Get("author"))
+	err := a.svc.DeleteProject(r.Context(), r.PathValue("key"), n, q.Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": r.PathValue("key")}, err)
 }
 
@@ -108,7 +108,7 @@ func (a *app) apiProjectArchive(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	p, err := a.store.ArchiveProject(r.Context(), r.PathValue("key"), in.Confirm, in.Author)
+	p, err := a.svc.ArchiveProject(r.Context(), r.PathValue("key"), in.Confirm, in.Author)
 	reply(w, r, http.StatusOK, p, err)
 }
 
@@ -120,7 +120,7 @@ func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	p, err := a.store.UnarchiveProject(r.Context(), r.PathValue("key"), in.Author)
+	p, err := a.svc.UnarchiveProject(r.Context(), r.PathValue("key"), in.Author)
 	reply(w, r, http.StatusOK, p, err)
 }
 
@@ -145,7 +145,7 @@ func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	plan, err := a.store.SetProjectWorkflow(r.Context(), r.PathValue("key"), in)
+	plan, err := a.svc.SetProjectWorkflow(r.Context(), r.PathValue("key"), in)
 	replyPlan(w, r, plan, err)
 }
 
@@ -179,7 +179,7 @@ func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	wf, err := a.store.CreateWorkflow(r.Context(), in)
+	wf, err := a.svc.CreateWorkflow(r.Context(), in)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -235,7 +235,7 @@ func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	plan, err := a.store.SaveWorkflow(r.Context(), id, in)
+	plan, err := a.svc.SaveWorkflow(r.Context(), id, in)
 	replyPlan(w, r, plan, err)
 }
 
@@ -245,7 +245,7 @@ func (a *app) apiWorkflowDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.store.DeleteWorkflow(r.Context(), id, r.URL.Query().Get("author"))
+	err = a.svc.DeleteWorkflow(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -283,7 +283,7 @@ func (a *app) apiLabelCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.store.CreateLabel(r.Context(), in)
+	l, err := a.svc.CreateLabel(r.Context(), in)
 	reply(w, r, http.StatusCreated, l, err)
 }
 
@@ -293,7 +293,7 @@ func (a *app) apiLabelUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.store.UpdateLabel(r.Context(), r.PathValue("key"), in)
+	l, err := a.svc.UpdateLabel(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusOK, l, err)
 }
 
@@ -306,7 +306,7 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.store.MergeLabel(r.Context(), r.PathValue("key"), in.Into, in.Author)
+	l, err := a.svc.MergeLabel(r.Context(), r.PathValue("key"), in.Into, in.Author)
 	reply(w, r, http.StatusOK, l, err)
 }
 
@@ -315,7 +315,7 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
-	skipped, err := a.store.DeleteLabel(r.Context(), r.PathValue("key"), n, q.Get("author"))
+	skipped, err := a.svc.DeleteLabel(r.Context(), r.PathValue("key"), n, q.Get("author"))
 	out := map[string]any{"deleted": r.PathValue("key"), "skipped_archived": skipped}
 	if skipped > 0 {
 		out["deleted"], out["kept_for_archived"] = "", true
@@ -377,7 +377,7 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 		}
 		in[k] = c
 	}
-	v, err := a.store.SetChecklists(r.Context(), r.PathValue("key"), in, author)
+	v, err := a.svc.SetChecklists(r.Context(), r.PathValue("key"), in, author)
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -401,7 +401,7 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, i18n.Invalid("err.settings.show_backlog"))
 		return
 	}
-	v, err := a.store.SetBoardSettings(r.Context(), r.PathValue("key"), store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
+	v, err := a.svc.SetBoardSettings(r.Context(), r.PathValue("key"), store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }
 

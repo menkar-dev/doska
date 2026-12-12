@@ -157,7 +157,7 @@ func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
 		return nil, err
 	}
 	var id int64
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM users WHERE username = ?`, name).Scan(&n); err != nil {
 			return err
@@ -188,7 +188,7 @@ func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
 // EnsureOwner заводит администратора owner без пароля: войти им можно, пока пароль не задан,
 // только токеном (см. login), либо сразу с DOSKA_ADMIN_PASSWORD.
 func (s *Store) EnsureOwner(ctx context.Context) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM users WHERE username = ?`, OwnerUser).Scan(&n); err != nil || n > 0 {
 			return err
@@ -205,7 +205,7 @@ func (s *Store) SetPassword(ctx context.Context, username, pw string) error {
 	if err != nil {
 		return err
 	}
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.Exec(`UPDATE users SET pw_hash = ? WHERE username = ?`, hash, NormUsername(username))
 		if err != nil {
 			return err
@@ -244,7 +244,7 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, e
 	if p.Role != nil && *p.Role != roleAdmin && *p.Role != roleMember {
 		return nil, i18n.Invalid("err.users.role")
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var role string
 		var dis sql.NullString
 		if err := tx.QueryRow(`SELECT role, disabled_at FROM users WHERE id = ?`, id).Scan(&role, &dis); errors.Is(err, sql.ErrNoRows) {
@@ -376,7 +376,7 @@ func (s *Store) SetMember(ctx context.Context, project string, userID int64, rol
 	if _, err := s.UserByID(ctx, userID); err != nil {
 		return err
 	}
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`DELETE FROM project_members WHERE project = ? AND user_id = ?`, project, userID); err != nil {
 			return err
 		}

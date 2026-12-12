@@ -234,7 +234,7 @@ func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, e
 			return nil, err
 		}
 	}
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		wid := in.WorkflowID
 		if wid == 0 {
 			if wid, err = DefaultWorkflowID(tx); err != nil {
@@ -270,7 +270,7 @@ func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) 
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var name, color, prefix string
 		var archived sql.NullString
 		err := tx.QueryRow(`SELECT name, color, COALESCE(prefix, ''), archived_at FROM projects WHERE key = ?`, key).Scan(&name, &color, &prefix, &archived)
@@ -416,7 +416,7 @@ func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, au
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var arch sql.NullString
 		err := tx.QueryRow(`SELECT archived_at FROM projects WHERE key = ?`, key).Scan(&arch)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -458,7 +458,7 @@ func (s *Store) UnarchiveProject(ctx context.Context, key, author string) (*Proj
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.Exec(`UPDATE projects SET archived_at = NULL WHERE key = ? AND archived_at IS NOT NULL`, key)
 		if err != nil {
 			return err
@@ -496,7 +496,7 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 		}
 	}
 	author = authorOr(author)
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		var name string
 		if err := tx.QueryRow(`SELECT name FROM projects WHERE key = ?`, key).Scan(&name); errors.Is(err, sql.ErrNoRows) {
 			return i18n.NotFound("err.nf.project", key)
@@ -927,7 +927,7 @@ func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*workflow
 		return nil, err
 	}
 	var id int64
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var n int
 		tx.QueryRow(`SELECT COUNT(*) FROM workflows WHERE name = ?`, in.Name).Scan(&n)
 		if n > 0 {
@@ -1110,7 +1110,7 @@ func (s *Store) saveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*
 	if err := s.snapshotBefore(ctx, plan); err != nil {
 		return nil, err
 	}
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		// Перечитываем внутри транзакции: между предпросмотром и записью
 		// кто-то мог перевести карточки.
 		cur, err := LoadWorkflow(tx, id)
@@ -1238,7 +1238,7 @@ func (s *Store) DeleteWorkflow(ctx context.Context, id int64, author string) err
 	if err := RequireAdmin(ctx); err != nil {
 		return err
 	}
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		w, err := LoadWorkflow(tx, id)
 		if err != nil {
 			return err
@@ -1293,7 +1293,7 @@ func (s *Store) setProjectWorkflow(ctx context.Context, key string, in ProjectWo
 	if err := s.snapshotBefore(ctx, plan); err != nil {
 		return nil, err
 	}
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		if err := projectWritable(tx, key); err != nil {
 			return err
 		}
@@ -1610,7 +1610,7 @@ func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) 
 	if in.Description != nil {
 		desc = strings.TrimSpace(*in.Description)
 	}
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		var n int
 		tx.QueryRow(`SELECT COUNT(*) FROM labels WHERE key = ?`, key).Scan(&n)
 		if n > 0 {
@@ -1652,7 +1652,7 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var name, color, desc string
 		err := tx.QueryRow(`SELECT name, color, description FROM labels WHERE key = ?`, key).Scan(&name, &color, &desc)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -1729,7 +1729,7 @@ func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Lab
 	}
 	author = authorOr(author)
 	skipped := 0
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var fn, in string
 		if err := tx.QueryRow(`SELECT name FROM labels WHERE key = ?`, from).Scan(&fn); errors.Is(err, sql.ErrNoRows) {
 			return i18n.NotFound("err.nf.label", from)
@@ -1809,7 +1809,7 @@ func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author
 		return 0, err
 	}
 	author = authorOr(author)
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		var name string
 		if err := tx.QueryRow(`SELECT name FROM labels WHERE key = ?`, key).Scan(&name); errors.Is(err, sql.ErrNoRows) {
 			return i18n.NotFound("err.nf.label", key)

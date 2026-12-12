@@ -262,7 +262,7 @@ func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r
 		return nil, err
 	}
 	var id int64
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		if err := projectWritableTask(tx, taskID); err != nil {
 			return err
 		}
@@ -378,7 +378,7 @@ func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, a
 		return err
 	}
 	author = authorOr(author)
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		as, err := scanAttachments(tx, "id = ?", id)
 		if err != nil {
 			return err

@@ -1,0 +1,196 @@
+-- POST /api/tasks
+{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"todo","project":"infra","priority":1,"assignee":"","refs":"","tags":["x"],"estimate":3,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
+
+-- POST /api/tasks
+{"id":2,"key":"INF-2","type":"task","title":"Вторая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":2,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"]}
+
+-- POST /api/tasks?short=1
+{"id":3,"key":"INF-3","status":"todo","updated_at":"2026-12-01T10:00:00.000Z","changed":["estimate","project","title","status"],"ignored":[]}
+
+-- POST /api/sprints
+{"id":1,"name":"S1","goal":"g","state":"planned","start_date":"2026-12-01","end_date":"2026-12-10","tasks":0,"done":0,"points":0,"done_points":0,"unestimated":0}
+
+-- POST /api/sprints/1/plan
+{"code":"err.sprint.nothing_to_do","error":"invalid request: nothing to do: give add and/or remove"}
+
+-- PATCH /api/tasks/1
+{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"ready","project":"infra","priority":1,"assignee":"","refs":"","tags":["x"],"estimate":3,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"infra","sprint_id":1,"sprint":"S1","sprint_state":"planned","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
+
+-- PATCH /api/tasks/3
+{"id":3,"key":"INF-3","type":"task","title":"Третья @claude-qa","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":5,"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"infra","sprint_id":1,"sprint":"S1","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+-- POST /api/sprints/1/start
+{"id":1,"name":"S1","goal":"g","state":"active","start_date":"2026-12-01","end_date":"2026-12-10","started_at":"2026-12-01T10:00:00.000Z","committed":8,"tasks":2,"done":0,"points":8,"done_points":0,"unestimated":0,"days_left":9}
+
+-- PATCH /api/tasks/1
+{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"in_progress","project":"infra","priority":1,"assignee":"claude-dev","refs":"","tags":["x"],"estimate":3,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-02T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":1,"project_name":"infra","sprint_id":1,"sprint":"S1","sprint_state":"active","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
+
+-- PATCH /api/tasks/3?short=1
+{"key":"INF-3","status":"in_progress","updated_at":"2026-12-02T10:00:00.000Z","changed":["estimate","status"],"ignored":[]}
+
+-- PATCH /api/tasks/3
+{"code":"err.wf.status_unknown","error":"invalid request: status \"bogus\" is not in workflow \"Standard\"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for Owner» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (see get_workflow)"}
+
+-- POST /api/tasks/1/comments
+{"id":13,"kind":"comment","author":"claude-dev","text":"готово, @claude-review","at":"2026-12-02T10:00:00.000Z"}
+
+-- POST /api/tasks/2/links
+{"id":2,"key":"INF-2","type":"task","title":"Вторая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":2,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-02T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"relations":{"blocks":[],"blocked_by":[{"id":1,"key":"INF-1","type":"task","title":"Первая","status":"in_progress","status_label":"In Progress","category":"active","status_color":"#3b5bdb","priority":1,"estimate":3}],"relates_to":[{"id":3,"key":"INF-3","type":"task","title":"Третья @claude-qa","status":"in_progress","status_label":"In Progress","category":"active","status_color":"#3b5bdb","priority":2,"estimate":3}],"subtasks":[],"duplicates":[],"duplicated_by":[]},"log":[{"id":2,"kind":"event","author":"claude-dev","text":"Created (Task), status: Backlog, estimate 2 SP","at":"2026-12-01T10:00:00.000Z"},{"id":4,"kind":"event","author":"claude-dev","text":"Link added: blocked by INF-1 «Первая»","at":"2026-12-01T10:00:00.000Z"},{"id":14,"kind":"event","author":"claude-dev","text":"Link added: related to INF-3 «Третья @claude-qa»","at":"2026-12-02T10:00:00.000Z"}],"allowed_statuses":[{"key":"ready","label":"To Do","color":"#495057","category":"active","queue":true},{"key":"in_progress","label":"In Progress","color":"#3b5bdb","category":"active","wip":3},{"key":"review","label":"Code Review","color":"#0c8599","category":"active","wip":3},{"key":"qa","label":"Testing","color":"#5f3dc4","category":"active","wip":2},{"key":"waiting_owner","label":"Waiting for Owner","color":"#b54708","category":"waiting","waits_owner":true},{"key":"waiting_device","label":"Waiting for Device","color":"#7048e8","category":"waiting"},{"key":"done","label":"Done","color":"#2b8a3e","category":"done"},{"key":"cancelled","label":"Won't Do","color":"#adb5bd","category":"cancelled"}],"worklog":[],"attachments":[],"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+
+-- POST /api/tasks/1/worklog
+{"id":1,"task_id":1,"author":"claude-dev","minutes":90,"hours":1.5,"day":"2026-12-02","comment":"день","created_at":"2026-12-02T10:00:00.000Z"}
+
+-- POST /api/tasks/3/watch
+{"watchers":[{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"2026-12-02T10:00:00.000Z"}]}
+
+-- POST /api/tasks/2/move
+{"code":"err.rank.not_backlog","error":"invalid request: INF-1 «Первая» is not in the backlog (status \"In Progress\"): only the backlog has an order"}
+
+-- POST /api/tasks/bulk
+{"tasks":[{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"in_progress","project":"infra","priority":2,"assignee":"claude-dev","refs":"","tags":["x"],"estimate":3,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-03T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":1,"project_name":"infra","sprint_id":1,"sprint":"S1","sprint_state":"active","spent_hours":1.5,"priority_label":"P2","blocked_by_open":[]},{"id":2,"key":"INF-2","type":"task","title":"Вторая","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":["x"],"estimate":2,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-03T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"]}],"count":2}
+
+-- POST /api/command
+{"tasks":[{"id":2,"key":"INF-2","type":"task","title":"Вторая","description":"","status":"todo","project":"infra","priority":2,"assignee":"claude-qa","refs":"","tags":["x"],"estimate":2,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-03T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"]},{"id":3,"key":"INF-3","type":"task","title":"Третья @claude-qa","description":"","status":"in_progress","project":"infra","priority":2,"assignee":"claude-qa","refs":"","tags":[],"estimate":3,"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-03T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":1,"project_name":"infra","sprint_id":1,"sprint":"S1","sprint_state":"active","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"count":2,"steps":[{"word":"assignee","value":"claude-qa","field":"assignee","offset":0,"length":18}]}
+
+-- PATCH /api/tasks/1
+{"id":1,"key":"INF-1","type":"task","title":"Первая","description":"","status":"done","project":"infra","priority":2,"assignee":"claude-dev","refs":"","tags":["x"],"estimate":3,"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-03T10:00:00.000Z","done_at":"2026-12-03T10:00:00.000Z","status_label":"Done","category":"done","status_color":"#2b8a3e","workflow_id":1,"project_name":"infra","sprint_id":1,"sprint":"S1","sprint_state":"active","spent_hours":1.5,"priority_label":"P2","blocked_by_open":[]}
+
+-- POST /api/sprints/1/complete
+{"sprint":{"id":1,"name":"S1","goal":"g","state":"closed","start_date":"2026-12-01","end_date":"2026-12-10","started_at":"2026-12-01T10:00:00.000Z","completed_at":"2026-12-04T10:00:00.000Z","committed":8,"tasks":2,"done":1,"points":6,"done_points":3,"unestimated":0},"moved":[{"id":3,"key":"INF-3","type":"task","title":"Третья @claude-qa","status":"in_progress","status_label":"In Progress","category":"active","status_color":"#3b5bdb","priority":2,"estimate":3}]}
+
+-- mcp create_task err=false
+{
+  "id": 4,
+  "key": "INF-4",
+  "status": "todo",
+  "updated_at": "2026-12-04T10:00:00.000Z",
+  "changed": [
+    "estimate",
+    "project",
+    "title",
+    "status"
+  ],
+  "ignored": []
+}
+-- mcp update_task err=false
+{
+  "key": "INF-2",
+  "status": "in_progress",
+  "updated_at": "2026-12-04T10:00:00.000Z",
+  "changed": [
+    "status"
+  ],
+  "ignored": []
+}
+-- mcp add_comment err=false
+{
+  "key": "INF-2",
+  "status": "in_progress",
+  "updated_at": "2026-12-04T10:00:00.000Z",
+  "changed": [
+    "comment"
+  ],
+  "ignored": [],
+  "comment_id": 26
+}
+-- mcp link_tasks err=false
+{
+  "key": "INF-2",
+  "status": "in_progress",
+  "updated_at": "2026-12-04T10:00:00.000Z",
+  "changed": [
+    "link"
+  ],
+  "ignored": []
+}
+-- mcp log_work err=false
+{
+  "estimate_hours": null,
+  "remaining_hours": null,
+  "spent_hours": 0.5,
+  "task": "INF-2",
+  "worklog": {
+    "id": 2,
+    "task_id": 2,
+    "author": "claude-dev",
+    "minutes": 30,
+    "hours": 0.5,
+    "day": "2026-12-04",
+    "created_at": "2026-12-04T10:00:00.000Z"
+  }
+}
+-- mcp update_task err=true
+invalid request: author "owner" is the owner; an agent signs with its own name, e.g. claude-tracker-backend
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | Первая |  | done | infra | 2 | claude-dev |  | <nil> | 3 | <nil> | <nil> | i | первая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-03T10:00:00.000Z | 2026-12-03T10:00:00.000Z | task | 1 | <nil> | 1 | <nil> | <nil> | {}
+2 | Вторая |  | in_progress | infra | 2 | claude-qa |  | <nil> | 2 | <nil> | <nil> | i001 | вторая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+3 | Третья @claude-qa |  | todo | infra | 2 | claude-qa |  | <nil> | 3 | <nil> | <nil> | i002 | третья @claude-qa
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+4 | Через MCP |  | todo | infra | 2 |  |  | <nil> | 1 | <nil> | <nil> | i003 | через mcp
+
+
+infra | 2026-12-04T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {}
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},3]
+2 | 2 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},2]
+3 | 1 | event | claude-dev | Link added: blocks INF-2 «Вторая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-2 «Вторая»"],"k":"ev.lk.blocks"}]
+4 | 2 | event | claude-dev | Link added: blocked by INF-1 «Первая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Первая»"],"k":"ev.lk.blocked_by"}]
+5 | 3 | event | claude-dev | Created (Task), status: Backlog, estimate 5 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},5]
+6 | 1 | event | claude-dev | Sprint: backlog → S1, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"S1",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[]}],"k":"ev.chg"}]
+7 | 3 | event | claude-dev | Sprint: backlog → S1, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"S1",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[]}],"k":"ev.chg"}]
+8 | 1 | event | claude-dev | Assignee: — → claude-dev | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Assignee"},"—","claude-dev",{"$":"p","a":[]}]
+9 | 1 | event | claude-dev | State: To Do → In Progress | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"p","a":[]}]
+10 | 1 | comment | claude-dev | взял | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+11 | 3 | event | claude-dev | Estimation: 5 → 3 | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Estimation"},"5","3",{"$":"p","a":[]}]
+12 | 3 | event | claude-dev | State: To Do → In Progress | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"p","a":[]}]
+13 | 1 | comment | claude-dev | готово, @claude-review | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+14 | 2 | event | claude-dev | Link added: related to INF-3 «Третья @claude-qa» | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Третья @claude-qa»"],"k":"ev.lk.relates"}]
+15 | 3 | event | claude-dev | Link added: related to INF-2 «Вторая» | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-2 «Вторая»"],"k":"ev.lk.relates"}]
+16 | 1 | event | claude-dev | Logged 1 h 30 min: день | 2026-12-02T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":90},"","",{"$":"m","a":["день"],"k":"ev.work_note"}]
+17 | 1 | event | claude-dev | Priority: P1 → P2 | 2026-12-03T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P1","P2",{"$":"p","a":[]}]
+18 | 2 | event | claude-dev | Labels: — → x | 2026-12-03T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Labels"},"—","x",{"$":"p","a":[]}]
+19 | 2 | event | claude-dev | Assignee: — → claude-qa | 2026-12-03T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Assignee"},"—","claude-qa",{"$":"p","a":[]}]
+20 | 3 | event | claude-dev | Assignee: — → claude-qa | 2026-12-03T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Assignee"},"—","claude-qa",{"$":"p","a":[]}]
+21 | 1 | event | claude-dev | State: In Progress → Done | 2026-12-03T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"s","k":"done","l":"Done","wf":1},{"$":"p","a":[]}]
+22 | 2 | event | claude-dev | Unblocked: INF-1 Первая is Done | 2026-12-03T10:00:00.000Z | <nil> | <nil> | <nil> | ev.unblocked | ["INF-1 Первая",{"$":"s","k":"done","l":"Done","wf":1}]
+23 | 3 | event | claude-dev | Sprint: S1 → backlog («S1» completed), State: In Progress → Backlog | 2026-12-04T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"S1",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[{"$":"m","a":["S1"],"k":"ev.why_sprint_done"}]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}],"k":"ev.chg"}]
+24 | 4 | event | claude-dev | Created (Task), status: Backlog, estimate 1 SP | 2026-12-04T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},1]
+25 | 2 | event | claude-dev | State: Backlog → In Progress | 2026-12-04T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"s","k":"in_progress","l":"In Progress","wf":1},{"$":"p","a":[]}]
+26 | 2 | comment | claude-dev | из MCP | 2026-12-04T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+27 | 3 | event | claude-dev | Link added: blocks INF-2 «Вторая» | 2026-12-04T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-2 «Вторая»"],"k":"ev.lk.blocks"}]
+28 | 2 | event | claude-dev | Link added: blocked by INF-3 «Третья @claude-qa» | 2026-12-04T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Третья @claude-qa»"],"k":"ev.lk.blocked_by"}]
+29 | 2 | event | claude-dev | Logged 30 min | 2026-12-04T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":30},"","",""]
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+1 | claude-qa | 2 | 19 | watch | 2026-12-03T10:00:00.000Z | <nil>
+2 | claude-qa | 3 | 20 | watch | 2026-12-03T10:00:00.000Z | <nil>
+3 | claude-qa | 2 | 22 | watch | 2026-12-03T10:00:00.000Z | <nil>
+5 | claude-qa | 3 | 23 | watch | 2026-12-04T10:00:00.000Z | <nil>
+6 | claude-qa | 2 | 25 | watch | 2026-12-04T10:00:00.000Z | <nil>
+7 | claude-qa | 2 | 26 | watch | 2026-12-04T10:00:00.000Z | <nil>
+8 | claude-qa | 3 | 27 | watch | 2026-12-04T10:00:00.000Z | <nil>
+9 | claude-qa | 2 | 28 | watch | 2026-12-04T10:00:00.000Z | <nil>
+10 | claude-qa | 2 | 29 | watch | 2026-12-04T10:00:00.000Z | <nil>
+== sprint_burndown (sprint_id, day, scope, remaining)
+1 | 2026-12-01 | 8 | 8
+1 | 2026-12-02 | 6 | 6
+1 | 2026-12-03 | 6 | 3
+1 | 2026-12-04 | 6 | 3
+== flow_daily (project, day, category, tasks, points, approx)
+infra | 2026-12-01 | backlog | 1 | 2 | false
+infra | 2026-12-01 | queue | 2 | 8 | false
+infra | 2026-12-02 | active | 2 | 6 | false
+infra | 2026-12-02 | backlog | 1 | 2 | false
+infra | 2026-12-03 | active | 1 | 3 | false
+infra | 2026-12-03 | backlog | 1 | 2 | false
+infra | 2026-12-03 | done | 1 | 3 | false
+infra | 2026-12-04 | active | 1 | 2 | false
+infra | 2026-12-04 | backlog | 2 | 4 | false
+infra | 2026-12-04 | done | 1 | 3 | false

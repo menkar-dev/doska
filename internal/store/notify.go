@@ -287,7 +287,7 @@ func (s *Store) MarkRead(ctx context.Context, who string, ids []int64, all bool)
 		return 0, i18n.Invalid("err.notify.max", NotifyMax*5)
 	}
 	var n int64
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		q := `UPDATE notifications SET read_at = ? WHERE who = ? AND read_at IS NULL`
 		args := []any{s.Stamp(), who}
 		if !all {
@@ -356,7 +356,7 @@ func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([
 		return nil, i18n.Invalid("err.notify.name_long")
 	}
 	var out []Watcher
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var x int
 		if err := tx.QueryRow(`SELECT 1 FROM tasks WHERE id = ?`, taskID).Scan(&x); err != nil {
 			if err == sql.ErrNoRows {
@@ -387,7 +387,7 @@ const unreadAgentDays = 30
 // старше unreadAgentDays уходят (раз в сутки).
 func (s *Store) PruneNotifications(days int) (int, error) {
 	var n int64
-	err := s.write(context.Background(), func(tx *sql.Tx) error {
+	err := s.Write(context.Background(), func(tx *sql.Tx) error {
 		res, err := tx.Exec(`DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
 			OR (read_at IS NULL AND who <> ? AND at < ?)`,
 			s.Now().UTC().AddDate(0, 0, -days).Format(TimeLayout), Owner,

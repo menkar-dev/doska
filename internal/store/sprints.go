@@ -251,7 +251,7 @@ func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, erro
 		return nil, err
 	}
 	var id int64
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var err error
 		id, err = s.insertSprintTx(tx, in, in.Author)
 		return err
@@ -335,7 +335,7 @@ func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sp
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		sp, err := sprintWritable(s, tx, id)
 		if err != nil {
 			return err
@@ -392,7 +392,7 @@ func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Spr
 		return nil, err
 	}
 	author := authorOr(in.Author)
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		sp, err := sprintWritable(s, tx, id)
 		if err != nil {
 			return err
@@ -470,7 +470,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 	}
 	author := authorOr(in.Author)
 	res := &CompleteResult{Moved: []Ref{}}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		sp, err := sprintWritable(s, tx, id)
 		if err != nil {
 			return err
@@ -640,7 +640,7 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 		return err
 	}
 	author = authorOr(author)
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		sp, err := sprintWritable(s, tx, id)
 		if err != nil {
 			return err

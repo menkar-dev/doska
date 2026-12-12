@@ -78,7 +78,7 @@ func (s *Store) EditComment(ctx context.Context, id int64, author, text string, 
 	}
 	author = authorOr(author)
 	var out *Entry
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		e, task, err := loadComment(tx, id)
 		if err != nil {
 			return err
@@ -120,7 +120,7 @@ func (s *Store) DeleteComment(ctx context.Context, id int64, author string, anyA
 		return err
 	}
 	author = authorOr(author)
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		e, task, err := loadComment(tx, id)
 		if err != nil {
 			return err
@@ -193,7 +193,7 @@ func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) 
 		return 0, err
 	}
 	var n int64
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		e, task, err := loadComment(tx, id)
 		if err != nil {
 			return err

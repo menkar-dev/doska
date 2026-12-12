@@ -1,0 +1,3459 @@
+{
+ "cacheScope": "public",
+ "tools": [
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "A comment in an issue's log: commits (hash, branch), test run numbers and results, conclusions, questions for the owner. The log is append-only. The answer is short: key, status, updated_at, comment_id; verbose=true — the whole entry.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "id": {
+      "description": "issue: number (12) or key (TSK-12)"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "text": {
+      "description": "text, markdown",
+      "type": "string"
+     },
+     "verbose": {
+      "description": "the full journal entry (default — short: key, status, updated_at, changed, comment_id)",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "author",
+     "id",
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "add_comment"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Command over tasks, the same grammar as the owner's command window: pairs «word value», case-insensitive, values with spaces match the longest reference value. Words: state \u003cstatus\u003e, for me|\u003cname\u003e, assignee me|\u003cname\u003e|none, priority P0, P1, P2 or P3 or a name (P0 critical, P1 high, P2 normal, P3 low), sprint current|next|backlog|\u003cname\u003e, version \u003cname\u003e|none, tag \u003clabel\u003e, untag \u003clabel\u003e, type task, bug, story, epic, subtask, estimate 1, 2, 3, 5, 8, 13 or none, parent \u003ctask key\u003e|none (same rules as update_task). Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. «me» is the author. A new label is refused unless create_labels=true. A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; a refusal lists every failing task with the reason. The answer carries count, tasks, steps (how the command was read) and, for sprints, SP before/after.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "ack_warnings": {
+      "description": "move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes",
+      "type": "boolean"
+     },
+     "author": {
+      "description": "your agent name; \"me\" in a command means you",
+      "type": "string"
+     },
+     "command": {
+      "description": "command: \"word value\" pairs, e.g. \"sprint next state in progress tag ui\"",
+      "type": "string"
+     },
+     "comment": {
+      "description": "a comment on each issue, in the same edit",
+      "type": "string"
+     },
+     "create_labels": {
+      "description": "create labels from tag that do not exist yet; without this a new label is rejected",
+      "type": "boolean"
+     },
+     "dry_run": {
+      "description": "check everything and roll back: nothing is written",
+      "type": "boolean"
+     },
+     "ids": {
+      "description": "issues: numbers (12) or keys (TSK-12), up to 500",
+      "items": true,
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "ids",
+     "command"
+    ],
+    "type": "object"
+   },
+   "name": "apply_command"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Archive a project: its issues become read-only. Requires confirm=true. Only at the owner's request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "confirm": {
+      "description": "must be true: the project becomes read-only",
+      "type": "boolean"
+     },
+     "key": {
+      "description": "project key",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "key"
+    ],
+    "type": "object"
+   },
+   "name": "archive_project"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Attach a file to an issue: text (log, report, diff) or content_base64 (image, archive). The size is limited (ATTACH_MAX_MB, 10 MB by default); the type is detected from the content. An issue of an archived project — rejected. The list of attachments is in get_task (attachments).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "content_base64": {
+      "description": "content in base64 (image, archive) — or text",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "description": "file name, e.g. report.txt or screen.png",
+      "type": "string"
+     },
+     "task": {
+      "description": "issue: number (12) or key (TSK-12)"
+     },
+     "text": {
+      "description": "content as text (log, report) — or content_base64",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "task",
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "attach_file"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Bulk edit of issues — all or nothing: status (following each issue's transitions) or category, assignee, priority, sprint, release, type, estimate (SP), parent (none clears it), labels (add/remove). Each issue passes the usual rules (transitions, archive, closed sprint, a sprint and release of its own project); if even one fails, none changes, and the error lists each with its reason. Pick the issues with search_tasks. The answer is short: per issue key, status, updated_at, changed, ignored (plus count, sprints, warnings); verbose=true — the former compact card of each issue.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "ack_warnings": {
+      "description": "move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes",
+      "type": "boolean"
+     },
+     "add_labels": {
+      "description": "labels to add",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "assignee": {
+      "description": "assignee; an empty string clears it",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "category": {
+      "description": "instead of status: a category (backlog, active, waiting, done, cancelled) — each issue gets its first allowed status",
+      "type": "string"
+     },
+     "comment": {
+      "description": "a comment on each issue (e.g. the reason)",
+      "type": "string"
+     },
+     "create_labels": {
+      "description": "create labels from add_labels that do not exist yet",
+      "type": "boolean"
+     },
+     "dry_run": {
+      "description": "check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity",
+      "type": "boolean"
+     },
+     "estimate": {
+      "description": "estimate in SP (1, 2, 3, 5, 8, 13); 0 clears the estimate",
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "fix_version": {
+      "description": "release: number or name; none clears it",
+      "type": "string"
+     },
+     "ids": {
+      "description": "issues: numbers (12) or keys (TSK-12), up to 500",
+      "items": true,
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "parent": {
+      "description": "parent: number or key (TSK-12); none clears the parent",
+      "type": "string"
+     },
+     "priority": {
+      "description": "P0–P3",
+      "type": "string"
+     },
+     "remove_labels": {
+      "description": "labels to remove",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "sprint": {
+      "description": "sprint: id, name, current (= active), next (nearest planned); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog",
+      "type": "string"
+     },
+     "status": {
+      "description": "new status — following each issue's workflow transitions",
+      "type": "string"
+     },
+     "type": {
+      "description": "type: task, bug, story, epic, subtask — the same change rules as update_task (an epic has no parent, a subtask has no children)",
+      "type": "string"
+     },
+     "verbose": {
+      "description": "the former response with the compact card of each issue (default — short: per issue key, status, updated_at, changed, ignored; sprint totals and warnings stay)",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "author",
+     "ids"
+    ],
+    "type": "object"
+   },
+   "name": "bulk_update"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "What can follow at the cursor in an apply_command command (words, values) and where it does not parse.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "pos": {
+      "description": "cursor position in characters from 0; the end of q by default",
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "q": {
+      "description": "the text typed so far",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "command_suggest"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Comment history: the current text and all earlier ones (who edited or deleted it, and when).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "log entry number",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "comment_history"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint), new (a new sprint), backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Only at the owner's request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "end_date": {
+      "description": "for start_sprint: end date YYYY-MM-DD; 14 days ahead by default",
+      "type": "string"
+     },
+     "goal": {
+      "description": "for start_sprint: the goal (if not set earlier)",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "move_unfinished_to": {
+      "description": "for complete_sprint: next — the nearest planned sprint, new — a new one, backlog — the backlog, or a sprint number/name; without it, unfinished issues cause a rejection with a list",
+      "type": "string"
+     },
+     "project": {
+      "description": "ignored: sprints are shared by all projects",
+      "type": "string"
+     },
+     "sprint": {
+      "description": "sprint number or name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "sprint"
+    ],
+    "type": "object"
+   },
+   "name": "complete_sprint"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Create a label with a color and a description (create_labels=true in create_task makes one without them). Administrators only; create deliberately.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "color": {
+      "description": "#rrggbb",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "description": {
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "key": {
+      "description": "label key (as in tags of issues)",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": [
+       "null",
+       "string"
+      ]
+     }
+    },
+    "required": [
+     "author",
+     "key"
+    ],
+    "type": "object"
+   },
+   "name": "create_label"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Create a project (administrators only). Its workflow is workflow_id or the default one. Projects are the owner's decision: create them at his request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "color": {
+      "description": "#rrggbb",
+      "type": "string"
+     },
+     "key": {
+      "description": "project key (latin, as in list_projects)",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "prefix": {
+      "description": "prefix of issue keys; derived from the key by default",
+      "type": "string"
+     },
+     "workflow_id": {
+      "description": "workflow number (list_workflows); the default one if omitted",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "author",
+     "key"
+    ],
+    "type": "object"
+   },
+   "name": "create_project"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Plan a sprint (state=planned; a sprint is shared by all projects). Issues go into it with update_task sprint=\u003cnumber or name\u003e. Planning is the owner's decision: create sprints at his request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "capacity": {
+      "description": "capacity in SP",
+      "type": "integer"
+     },
+     "end_date": {
+      "description": "YYYY-MM-DD",
+      "type": "string"
+     },
+     "goal": {
+      "description": "sprint goal",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "description": "name; \"Sprint N\" by default",
+      "type": "string"
+     },
+     "project": {
+      "description": "ignored: sprints are shared by all projects",
+      "type": "string"
+     },
+     "start_date": {
+      "description": "YYYY-MM-DD",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author"
+    ],
+    "type": "object"
+   },
+   "name": "create_sprint"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Create an issue. First check list_tasks q=… to see whether it already exists. A new issue goes to the end of the backlog (the first status of category backlog in the project's workflow) unless another status is given. Always set an estimate: estimate (SP 1, 2, 3, 5, 8, 13), value (1–5) and priority (P0, P1, P2 or P3). parent makes it a child of an epic, blocked_by adds blockers right away. The answer is short: id, key, status, updated_at, changed, ignored; verbose=true — the whole card.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "ack_warnings": {
+      "description": "with sprint: create anyway when the DoR checklist in mode warn has unmet required items (mode block refuses regardless)",
+      "type": "boolean"
+     },
+     "assignee": {
+      "description": "assignee: owner or an agent name",
+      "type": "string"
+     },
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "blocked_by": {
+      "description": "issues that block this one: numbers or keys",
+      "items": true,
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "create_labels": {
+      "description": "create labels that do not exist (otherwise rejected with a list of existing ones)",
+      "type": "boolean"
+     },
+     "description": {
+      "description": "description, markdown: what to do and how to verify",
+      "type": "string"
+     },
+     "due": {
+      "description": "due date YYYY-MM-DD",
+      "type": "string"
+     },
+     "estimate": {
+      "description": "estimate in story points: 1, 2, 3, 5, 8, 13 — always set it",
+      "type": "integer"
+     },
+     "estimate_hours": {
+      "description": "optional estimate in hours",
+      "type": "number"
+     },
+     "fix_version": {
+      "description": "release: name or number of a project version (list_versions)",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "parent": {
+      "description": "parent: number (12) or key (TSK-12) — an epic or an issue"
+     },
+     "priority": {
+      "description": "P0 critical, P1 high, P2 normal, P3 low; default P2",
+      "type": "string"
+     },
+     "project": {
+      "description": "project key — see list_projects; not an archived one",
+      "type": "string"
+     },
+     "refs": {
+      "description": "references: branch, commit, paths to docs",
+      "type": "string"
+     },
+     "sprint": {
+      "description": "sprint (shared by all projects): id, name, current (= active) or next (list_sprints); a task created in a sprint starts in To Do",
+      "type": "string"
+     },
+     "start_date": {
+      "description": "start date YYYY-MM-DD (epic roadmap); not later than the due date",
+      "type": "string"
+     },
+     "status": {
+      "description": "only a status of category backlog in the project's workflow (see get_workflow); the first backlog status by default; further changes — update_task",
+      "type": "string"
+     },
+     "tags": {
+      "description": "labels from list_labels",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "title": {
+      "description": "short title",
+      "type": "string"
+     },
+     "type": {
+      "description": "task, bug, story, epic, subtask; default task; with parent the default is task under an epic, otherwise subtask",
+      "type": "string"
+     },
+     "value": {
+      "description": "value 1–5",
+      "type": "integer"
+     },
+     "verbose": {
+      "description": "the full response: the whole created card (default — short: id, key, status, updated_at, changed, ignored)",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "author",
+     "title"
+    ],
+    "type": "object"
+   },
+   "name": "create_task"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Create a release (version) in a project. The name is unique within the project. In an archived project — rejected.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "description": "version name, e.g. 1.4 or v2 (not digits only)",
+      "type": "string"
+     },
+     "project": {
+      "description": "project key",
+      "type": "string"
+     },
+     "release_date": {
+      "description": "planned release date YYYY-MM-DD",
+      "type": "string"
+     },
+     "start_date": {
+      "description": "YYYY-MM-DD",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "project",
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "create_version"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Create a workflow (administrators only): name and statuses/transitions, or copy_from another workflow. It moves no issues. Workflows are the owner's decision: create them at his request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "copy_from": {
+      "description": "copy statuses and transitions from this workflow",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "statuses": {
+      "description": "statuses in order: key, label, color, category (list_statuses shows the shape)",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "category": {
+         "description": "backlog, active, waiting, done, cancelled",
+         "type": "string"
+        },
+        "color": {
+         "description": "#rrggbb",
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "queue": {
+         "description": "only category active: taken into a sprint, not started yet",
+         "type": "boolean"
+        },
+        "waits_owner": {
+         "description": "only category waiting: the issue waits for the owner",
+         "type": "boolean"
+        },
+        "wip": {
+         "description": "work-in-progress limit",
+         "type": [
+          "null",
+          "integer"
+         ]
+        }
+       },
+       "required": [
+        "key",
+        "label",
+        "category"
+       ],
+       "type": "object"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "transitions": {
+      "description": "allowed transitions {from, to}; empty — free",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "from": {
+         "type": "string"
+        },
+        "to": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "from",
+        "to"
+       ],
+       "type": "object"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     }
+    },
+    "required": [
+     "author",
+     "name"
+    ],
+    "type": "object"
+   },
+   "name": "create_workflow"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Delete an attachment. By token — only your own (the same author); the owner's and other people's — rejected. In an archived project — rejected.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "id": {
+      "description": "attachment number",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "delete_attachment"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Delete your own comment: the log keeps a \"deleted\" mark, the text stays in the history. Other people's and the owner's — rejected.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name — the comment author",
+      "type": "string"
+     },
+     "id": {
+      "description": "log entry number",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "delete_comment"
+  },
+  {
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Delete your own saved filter (name or number). Someone else's and the owner's — rejected.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name — the author of the filter",
+      "type": "string"
+     },
+     "filter": {
+      "description": "saved filter: name or number (list_filters)",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "filter"
+    ],
+    "type": "object"
+   },
+   "name": "delete_filter"
+  },
+  {
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Delete a planned sprint (a running one is completed, a closed one stays as history). Its issues go back to the backlog; if it has any, repeat the call with confirm=\u003ctheir number\u003e shown in the rejection.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "confirm": {
+      "description": "the number of issues in the sprint, if it has any: without it the call is rejected and shows how many go to the backlog",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "ignored: sprints are shared by all projects",
+      "type": "string"
+     },
+     "sprint": {
+      "description": "sprint number or name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "sprint"
+    ],
+    "type": "object"
+   },
+   "name": "delete_sprint"
+  },
+  {
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Delete your own work log entry (id from get_task, worklog): its time goes back to the remaining estimate. Other people's and the owner's — rejected.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name — the author of the entry",
+      "type": "string"
+     },
+     "id": {
+      "description": "work log entry number (id in worklog from get_task)",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "delete_worklog"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Edit your own comment: the earlier text stays in the history, new @mentions notify the mentioned. Other people's and the owner's — rejected; log events are not editable.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name — the comment author",
+      "type": "string"
+     },
+     "id": {
+      "description": "log entry number (id in log from get_task with comments=N)",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "text": {
+      "description": "new text (markdown)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "id",
+     "text"
+    ],
+    "type": "object"
+   },
+   "name": "edit_comment"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "An attachment: name, type, size, author; with include_content — the content too (text as is up to 256 KB, anything else base64 up to 1 MB).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "attachment number (from get_task, attachments)",
+      "type": "integer"
+     },
+     "include_content": {
+      "description": "also return the content: text as is (up to 256 KB), anything else as base64 (up to 1 MB)",
+      "type": "boolean"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "get_attachment"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "The settings log (projects, workflows, labels, releases, sprints), newest first. Administrators only.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "description": "how many entries (50 by default)",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_audit"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "A project's board settings: show_backlog (the backlog column on the board; on by default).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "project"
+    ],
+    "type": "object"
+   },
+   "name": "get_board_settings"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "A summary for an assignee (your own name in assignee; empty — the owner): his open issues (in progress, waiting, backlog), who waits for him (for the owner — the status \"waiting for the owner\"; for anyone — issues held by his open issue), blockers (open issues holding others), running sprints and each project's nearest unreleased release.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "assignee": {
+      "description": "for whom: your agent name; empty — the owner",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_dashboard"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "The fields of the query language and commands: JQL name and aliases, type, values, sorting, the command word.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+   },
+   "name": "get_fields"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Reference data as in the UI: workflows, status categories, link types, issue types, the SP scale, priorities, projects and labels.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "include_archived": {
+      "description": "archived projects too",
+      "type": "boolean"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_meta"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "A project report: sprint burndown (scope/remaining SP per day), velocity (committed and done over the latest closed sprints, the average), flow — cumulative flow (issues or SP by category per day; approx — the day was reconstructed approximately), releases — release progress by category.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "days": {
+      "description": "flow: over how many days (30 by default, up to 365)",
+      "type": "integer"
+     },
+     "kind": {
+      "description": "burndown, velocity, flow (cumulative flow) or releases",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "n": {
+      "description": "velocity: how many of the latest closed sprints (8 by default)",
+      "type": "integer"
+     },
+     "project": {
+      "description": "project; for burndown without sprint — its running sprint",
+      "type": "string"
+     },
+     "sprint": {
+      "description": "burndown: sprint number, name or active",
+      "type": "string"
+     },
+     "unit": {
+      "description": "flow: tasks (default) or points",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "type": "object"
+   },
+   "name": "get_report"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "A project's epic roadmap: each has a start and an end (and where they come from: its own start_date/due, subtasks, a version's release date, the creation date), subtask progress (issues and SP), and whether it is overdue. The start is set with the start_date field in create_task/update_task.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "closed": {
+      "description": "long-closed epics too (open and closed within 30 days by default)",
+      "type": "boolean"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key (required: the roadmap is built from the project's epics)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "project"
+    ],
+    "type": "object"
+   },
+   "name": "get_roadmap"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "The whole sprint: goal, dates, capacity, its issues (short) and a daily burndown (scope and remaining SP, ideal).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "ignored: sprints are shared by all projects",
+      "type": "string"
+     },
+     "sprint": {
+      "description": "sprint number, name or active",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sprint"
+    ],
+    "type": "object"
+   },
+   "name": "get_sprint"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "The status screen: counters per status with SP (for \"done\" — also over 7 days), \"Blocked\" — a marker for open blockers, a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for the owner, waiting for a device, in review, blocked, in progress — with the age in status. Filters: project, label.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "label": {
+      "description": "only issues with this label (e.g. a platform)",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "only this project (key); empty — all non-archived",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_status"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Backlog header totals as in GET /api/summary: SP by status and by project, remaining SP, open and unestimated issues. Without the backup status; get_status is a different screen (/api/status).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "archived_projects": {
+      "description": "count issues of archived projects too",
+      "type": "boolean"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_summary"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "The issue: description (markdown), references (refs), links from both sides (blocks/blocked_by, parent/subtasks with statuses, relates_to, duplicates), a subtask summary. The journal is NOT returned by default (log_total says how many entries exist): ask for the last N with comments=N (log_kinds=[\"comment\",\"event\"] or all for events too). By role: view=brief|dev|review|qa — a ready set of fields plus the last reports of the other roles (comments by claude-dev / claude-review / claude-qa), the cheapest way to read a card for your work; a cut report is marked truncated=true (read it whole with comments=N and a large max_text). fields/comments/max_text given with a view replace the view's own. To save tokens: fields=[\"status\",\"assignee\"] returns only those fields (key always); max_text=2000 cuts description and comment texts (truncated=true marks a cut). verbose=true — the former full response with the whole journal. Example: {id: \"TSK-12\", comments: 3, max_text: 1500}.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "comments": {
+      "description": "how many of the LAST journal entries to return; 0 or omitted — no journal (log_total says how many exist). Counts only comments unless log_kinds is set",
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "fields": {
+      "description": "return only these fields (the key is always there), e.g. [\"status\",\"assignee\",\"refs\"]; an unknown name is rejected with the list of allowed ones. \"log\" adds the journal (last 5 comments unless comments is set)",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "id": {
+      "description": "issue: number (12) or key (TSK-12)"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "log_kinds": {
+      "description": "which journal entries count for comments: comment (default), event, all",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "max_text": {
+      "description": "cut description and comment texts to this many characters; a cut text is marked truncated=true. Omitted — texts are whole",
+      "type": "integer"
+     },
+     "verbose": {
+      "description": "the former full response: the whole journal and whole texts (explicit comments, max_text and fields still apply; view, if given, wins)",
+      "type": "boolean"
+     },
+     "view": {
+      "description": "a ready-made read set by role: brief (lead: status, priority, SP, assignee, blockers, tags, last comment cut), dev (description, AC, blockers + last review and QA reports), review (description, AC + last dev report), qa (description, AC + last dev and review reports). Explicit fields/comments/max_text replace the view's own; an unknown view is rejected with the list",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "get_task"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "A release: dates, status, progress and all its issues (closed ones too, short form).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key, if version is a name",
+      "type": "string"
+     },
+     "version": {
+      "description": "version number or name (with project)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "type": "object"
+   },
+   "name": "get_version"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "A project's workflow: statuses in order (key, label, category, wip) and allowed transitions — allowed[from] = [to]. free=true — transitions are unrestricted. Without project — the workflow of issues without a project. checklists — the project's DoR/DoD switches (cf_dor, cf_dod): enabled and mode (none/warn/block). The items are written per issue: update_task checklist.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key; empty — the workflow of issues without a project",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_workflow"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "What can follow at the cursor in a JQL query (fields, operators, values with issue counts) and where the query does not parse.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "pos": {
+      "description": "cursor position in characters from 0; the end of q by default",
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "q": {
+      "description": "the text typed so far",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "jql_suggest"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Link issues: \"from \u003ctype\u003e to\". blocks/blocked_by — blocking (a cycle is rejected); parent_of/subtask_of — an epic and its child (an issue has one parent); relates_to; duplicates/duplicated_by. A link is stored once and is visible from both sides. Blocking is a marker for open blockers (the blocked_by_open field), not a status. When the last blocker closes, the blocked issue gets an \"Unblocked: …\" event and a notification to the assignee and watchers, but its status does not change. The answer is short: key, status, updated_at, changed; verbose=true — the issue relations.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "from": {
+      "description": "left issue: number (12) or key (TSK-12)"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "to": {
+      "description": "right issue: number or key"
+     },
+     "type": {
+      "description": "blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by — read as \"from \u003ctype\u003e to\"",
+      "type": "string"
+     },
+     "verbose": {
+      "description": "the issue relations (default — short: key, status, updated_at, changed)",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "author",
+     "from",
+     "type",
+     "to"
+    ],
+    "type": "object"
+   },
+   "name": "link_tasks"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Saved filters: name, JQL query, author. To run one — search_tasks with filter.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+   },
+   "name": "list_filters"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Labels (shared by all projects): key, name, color, description and how many issues carry it. The tags of issues hold the keys from here.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+   },
+   "name": "list_labels"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Projects: key, name, workflow, number of open issues. Archived projects are hidden (include_archived=true shows them, marked archived): their issues are read-only, no new ones are created in them.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "include_archived": {
+      "description": "show archived projects too",
+      "type": "boolean"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "list_projects"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Board sprints (shared by all projects): the running one, planned ones (and closed ones with closed=true) — goal, dates, capacity, commitment at start, issues and SP done/total, days to the end. An issue goes into a sprint via sprint in create_task/update_task.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "closed": {
+      "description": "show closed ones too",
+      "type": "boolean"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "ignored: sprints are shared by all projects",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "list_sprints"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Statuses: with project — the project workflow's statuses and where each can go; without — all statuses of all workflows with categories.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key; without it — statuses of all workflows",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "list_statuses"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "List issues. Start your work here: without filters — everything open (not done/cancelled) by priority; backlog=true — the owner's queue (category backlog, not in an open sprint) in his order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task; fields=[…] narrows it further.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "assignee": {
+      "description": "assignee: a name, mine (the owner), agents (any agent), none",
+      "type": "string"
+     },
+     "backlog": {
+      "description": "the owner's backlog: category backlog, not in an open (active or planned) sprint, in rank order",
+      "type": "boolean"
+     },
+     "blocked": {
+      "description": "blocked only: has open blockers via blocked_by links (there is no Blocked status)",
+      "type": "boolean"
+     },
+     "category": {
+      "description": "comma-separated status categories: backlog, active, waiting, done, cancelled",
+      "type": "string"
+     },
+     "due_before": {
+      "description": "due date before the date YYYY-MM-DD",
+      "type": "string"
+     },
+     "fields": {
+      "description": "return only these fields of each issue (the key is always there); an unknown name is rejected with the list of allowed ones",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "fix_version": {
+      "description": "release: version number or name (see list_versions); none — no version",
+      "type": "string"
+     },
+     "has_open_blockers": {
+      "description": "only with open blockers via links",
+      "type": "boolean"
+     },
+     "include_archived": {
+      "description": "include long-closed",
+      "type": "boolean"
+     },
+     "include_archived_projects": {
+      "description": "include issues of archived projects (hidden by default)",
+      "type": "boolean"
+     },
+     "include_done": {
+      "description": "include closed (categories done/cancelled; open by default; long-closed also needs include_archived)",
+      "type": "boolean"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "description": "maximum number of issues, 100 by default; a truncated list is marked truncated=true",
+      "type": "integer"
+     },
+     "parent": {
+      "description": "only direct children of this issue: number (12) or key (TSK-12)"
+     },
+     "priority": {
+      "description": "P0, P1, P2 or P3",
+      "type": "string"
+     },
+     "project": {
+      "description": "project key — see list_projects",
+      "type": "string"
+     },
+     "q": {
+      "description": "text search; #12 also searches by number",
+      "type": "string"
+     },
+     "sort": {
+      "description": "rank, priority (default), updated, created, score, due",
+      "type": "string"
+     },
+     "sprint": {
+      "description": "sprint: number or name (list_sprints), active — running ones, none — not in a sprint",
+      "type": "string"
+     },
+     "status": {
+      "description": "comma-separated status keys — see get_workflow / list_statuses",
+      "type": "string"
+     },
+     "tag": {
+      "description": "label — see list_labels",
+      "type": "string"
+     },
+     "type": {
+      "description": "comma-separated types: task, bug, story, epic, subtask",
+      "type": "string"
+     },
+     "unestimated": {
+      "description": "only without an estimate",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "name": "list_tasks"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "A project's releases (fix versions): name, dates, status (unreleased/released) and progress — issues done/total, SP done/total, unestimated. Unreleased only by default, in release order; released=true — released ones too. A version is set on an issue in create_task/update_task (fix_version).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key",
+      "type": "string"
+     },
+     "released": {
+      "description": "show released ones too",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "project"
+    ],
+    "type": "object"
+   },
+   "name": "list_versions"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Workflows: statuses with categories, transitions, projects on each. With id — one workflow, and for administrators the number of issues in each status (counts, archived_counts).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "one workflow with issue counts per status (counts, archived_counts); without it — all workflows",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "list_workflows"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Log time on an issue: how much (time \"1h 30m\" or hours), for which day, what was done. The remaining time is reduced by the logged amount (or becomes remaining_hours, if given). Log time as the work happens, at most 24 h per entry. The work log is in get_task (worklog).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "comment": {
+      "description": "what was done in that time",
+      "type": "string"
+     },
+     "day": {
+      "description": "for which day YYYY-MM-DD; today by default",
+      "type": "string"
+     },
+     "hours": {
+      "description": "how much, in hours as a number (instead of time)",
+      "type": "number"
+     },
+     "id": {
+      "description": "issue: number (12) or key (TSK-12)"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "remaining_hours": {
+      "description": "remaining hours after logging; without it, reduced by the logged time",
+      "type": [
+       "null",
+       "number"
+      ]
+     },
+     "time": {
+      "description": "how much: 1h 30m, 45m, 1.5h, 1d (= 8 h); or hours",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "log_work"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Mark my notifications as read: ids (numbers from my_notifications) or all=true. Only your own.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "all": {
+      "description": "mark all of mine as read; instead of ids",
+      "type": "boolean"
+     },
+     "author": {
+      "description": "your agent name: whose notifications",
+      "type": "string"
+     },
+     "ids": {
+      "description": "notification numbers (my_notifications) to mark as read",
+      "items": {
+       "type": "integer"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author"
+    ],
+    "type": "object"
+   },
+   "name": "mark_notifications_read"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Move an issue in the backlog before (before) or after (after) another. The backlog order is set by the owner: call it only at his direct request, do not reorder on your own.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "description": "place after this issue (number or key)"
+     },
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "before": {
+      "description": "place before this issue (number or key)"
+     },
+     "id": {
+      "description": "what to move: number or key"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "move_in_backlog"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "My notifications (inbox): when I was mentioned (@name in a comment or description) and entries in issues I watch (created by me, assigned to me, commented on, subscribed via watch_task). Unread only by default; mark_read marks the shown ones.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "all": {
+      "description": "read ones too (unread only by default)",
+      "type": "boolean"
+     },
+     "author": {
+      "description": "your agent name: whose notifications",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "description": "how many (50 by default, at most 200)",
+      "type": "integer"
+     },
+     "mark_read": {
+      "description": "mark the shown ones as read",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "author"
+    ],
+    "type": "object"
+   },
+   "name": "my_notifications"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Sprint composition in one all-or-nothing batch: add and/or remove tasks (ids or keys). Same rule as everywhere: a Backlog task entering a sprint becomes To Do; leaving returns it to Backlog, refused for started work (move it to To Do first). dry_run=true checks and rolls back: nothing is written. Answer = POST /api/sprints/{id}/plan: sprint (before), after {points, tasks}, velocity (avg of the last 3 closed sprints), tasks; on refusal the error lists every failing task.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "ack_warnings": {
+      "description": "move anyway when the DoR checklist in mode warn has unmet required items; without it the error lists them and nothing changes",
+      "type": "boolean"
+     },
+     "add": {
+      "description": "tasks to add: ids (12) or keys (DOSKA-12)",
+      "items": true,
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "dry_run": {
+      "description": "check and roll back: nothing is written",
+      "type": "boolean"
+     },
+     "if_updated_at": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "task id -\u003e updated_at you saw; a changed task is refused",
+      "type": "object"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "remove": {
+      "description": "tasks to take out of the sprint (back to Backlog)",
+      "items": true,
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "sprint": {
+      "description": "sprint: id, name, current (= active) or next",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "sprint"
+    ],
+    "type": "object"
+   },
+   "name": "plan_sprint"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Activity feed: entries from the issue logs of a project (or of all non-archived ones), newest first — comments and events. Filters author and kind; next page — before = next_before. An archived project — only if named explicitly.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "only entries by this author",
+      "type": "string"
+     },
+     "before": {
+      "description": "entries older than this id — the next page (next_before)",
+      "type": "integer"
+     },
+     "kind": {
+      "description": "comment or event; empty — everything",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "description": "how many (50 by default, at most 200)",
+      "type": "integer"
+     },
+     "project": {
+      "description": "project key; empty — all non-archived",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "project_activity"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Release a version. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest unreleased version), none (clear the version) or the name/number of another version of the project; without a choice, unfinished issues cause a rejection with a list. Every moved issue gets an event. Release only at the owner's request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "move_unfinished_to": {
+      "description": "where unfinished issues go: next — the nearest unreleased version, none — clear the version, or a version name/number; without it, unfinished issues cause a rejection with a list",
+      "type": "string"
+     },
+     "project": {
+      "description": "project key, if version is a name",
+      "type": "string"
+     },
+     "release_date": {
+      "description": "release date YYYY-MM-DD; planned one or today by default",
+      "type": "string"
+     },
+     "version": {
+      "description": "version number or name (with project)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "version"
+    ],
+    "type": "object"
+   },
+   "name": "release_version"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Save a JQL query under a name. If you already have a filter with this name, its query is replaced; someone else's or the owner's — rejected. The query is validated.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "jql": {
+      "description": "JQL query",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "description": "filter name; if you already have one with this name, its query is replaced",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "name",
+     "jql"
+    ],
+    "type": "object"
+   },
+   "name": "save_filter"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Save a workflow whole: name, statuses, transitions (administrators only). Without dry_run=false it is only a plan (changes, moves: how many issues go from where to where), nothing is written. A status with issues cannot be removed without mapping. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "dry_run": {
+      "description": "true (default) — only the plan: how many issues go where; false — apply, allowed for agents only when no issue moves",
+      "type": [
+       "null",
+       "boolean"
+      ]
+     },
+     "id": {
+      "description": "workflow number (list_workflows)",
+      "type": "integer"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "mapping": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "removed status -\u003e where its issues go",
+      "type": "object"
+     },
+     "name": {
+      "type": "string"
+     },
+     "statuses": {
+      "description": "the whole list of statuses",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "category": {
+         "description": "backlog, active, waiting, done, cancelled",
+         "type": "string"
+        },
+        "color": {
+         "description": "#rrggbb",
+         "type": "string"
+        },
+        "key": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "queue": {
+         "description": "only category active: taken into a sprint, not started yet",
+         "type": "boolean"
+        },
+        "waits_owner": {
+         "description": "only category waiting: the issue waits for the owner",
+         "type": "boolean"
+        },
+        "wip": {
+         "description": "work-in-progress limit",
+         "type": [
+          "null",
+          "integer"
+         ]
+        }
+       },
+       "required": [
+        "key",
+        "label",
+        "category"
+       ],
+       "type": "object"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "transitions": {
+      "description": "the whole list of transitions; empty — free",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "from": {
+         "type": "string"
+        },
+        "to": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "from",
+        "to"
+       ],
+       "type": "object"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     }
+    },
+    "required": [
+     "author",
+     "id",
+     "name",
+     "statuses"
+    ],
+    "type": "object"
+   },
+   "name": "save_workflow"
+  },
+  {
+   "annotations": {
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Search issues with a query language (a subset of JQL). Fields: project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod. Operators: =, !=, IN (…), NOT IN, ~ (contains; for text/title/description), \u003e, \u003e=, \u003c, \u003c= (dates, priority, estimate), IS [NOT] EMPTY; AND, OR, NOT, parentheses; ORDER BY field [ASC|DESC], … (rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved). Values with spaces go in quotes. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: currentUser() (the owner), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not hidden — exclude them yourself (status != done or category NOT IN (done, cancelled)). Instead of jql — filter: a saved filter.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "archived_projects": {
+      "description": "issues of archived projects too (without project in the query)",
+      "type": "boolean"
+     },
+     "fields": {
+      "description": "return only these fields of each issue (the key is always there); an unknown name is rejected with the list of allowed ones",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "filter": {
+      "description": "instead of jql — the name or number of a saved filter (list_filters)",
+      "type": "string"
+     },
+     "jql": {
+      "description": "query: project = taskboard AND status != done AND label IN (ui, api) ORDER BY priority, updated DESC; fields and operators are in the tool description",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "description": "how many issues to return, 200 by default",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "search_tasks"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Show or hide the backlog column on a project's board (administrators only; an archived project is refused).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key",
+      "type": "string"
+     },
+     "show_backlog": {
+      "description": "show the backlog column on the project's board",
+      "type": [
+       "null",
+       "boolean"
+      ]
+     }
+    },
+    "required": [
+     "author",
+     "project",
+     "show_backlog"
+    ],
+    "type": "object"
+   },
+   "name": "set_board_settings"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "A project's DoR/DoD switches: cf_dor and cf_dod, each {enabled, mode none|warn|block}; the one not named stays as is (administrators only; an archived project is refused). The current values are in get_workflow (checklists); the items are written per issue: update_task checklist.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "cf_dod": {
+      "additionalProperties": false,
+      "description": "Definition of Done: {enabled, mode none|warn|block}",
+      "properties": {
+       "enabled": {
+        "type": "boolean"
+       },
+       "mode": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "enabled",
+       "mode"
+      ],
+      "type": [
+       "null",
+       "object"
+      ]
+     },
+     "cf_dor": {
+      "additionalProperties": false,
+      "description": "Definition of Ready: {enabled, mode none|warn|block}",
+      "properties": {
+       "enabled": {
+        "type": "boolean"
+       },
+       "mode": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "enabled",
+       "mode"
+      ],
+      "type": [
+       "null",
+       "object"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "project"
+    ],
+    "type": "object"
+   },
+   "name": "set_project_checklists"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Move a project to another workflow (administrators only). Without dry_run=false it is only a plan (moves: how many issues go from which status to which), nothing is written. mapping — old status -\u003e new one. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "dry_run": {
+      "description": "true (default) — only the plan: how many issues go where; false — apply, allowed for agents only when no issue moves",
+      "type": [
+       "null",
+       "boolean"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "mapping": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "status of the old workflow -\u003e status of the new one",
+      "type": "object"
+     },
+     "project": {
+      "description": "project key",
+      "type": "string"
+     },
+     "workflow_id": {
+      "description": "the new workflow (list_workflows)",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "author",
+     "project",
+     "workflow_id"
+    ],
+    "type": "object"
+   },
+   "name": "set_project_workflow"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Start a planned sprint: only one sprint can be running on the whole board. The commitment is the SP of the sprint's issues at the moment of start. Only at the owner's request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "end_date": {
+      "description": "for start_sprint: end date YYYY-MM-DD; 14 days ahead by default",
+      "type": "string"
+     },
+     "goal": {
+      "description": "for start_sprint: the goal (if not set earlier)",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "move_unfinished_to": {
+      "description": "for complete_sprint: next — the nearest planned sprint, new — a new one, backlog — the backlog, or a sprint number/name; without it, unfinished issues cause a rejection with a list",
+      "type": "string"
+     },
+     "project": {
+      "description": "ignored: sprints are shared by all projects",
+      "type": "string"
+     },
+     "sprint": {
+      "description": "sprint number or name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "sprint"
+    ],
+    "type": "object"
+   },
+   "name": "start_sprint"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Bring an archived project back (administrators only).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "key": {
+      "description": "project key",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "key"
+    ],
+    "type": "object"
+   },
+   "name": "unarchive_project"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Remove a link given the same way as in link_tasks (\"from \u003ctype\u003e to\").",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "from": {
+      "description": "left issue: number (12) or key (TSK-12)"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "to": {
+      "description": "right issue: number or key"
+     },
+     "type": {
+      "description": "blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by — read as \"from \u003ctype\u003e to\"",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "from",
+     "type",
+     "to"
+    ],
+    "type": "object"
+   },
+   "name": "unlink_tasks"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Take the release mark off a version. Only at the owner's request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "project": {
+      "description": "project key, if version is a name",
+      "type": "string"
+     },
+     "version": {
+      "description": "version number or name (with project)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "version"
+    ],
+    "type": "object"
+   },
+   "name": "unrelease_version"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Edit a label: name, color, description (administrators only). The key does not change.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "color": {
+      "description": "#rrggbb",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "description": {
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "key": {
+      "description": "label key",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": [
+       "null",
+       "string"
+      ]
+     }
+    },
+    "required": [
+     "author",
+     "key"
+    ],
+    "type": "object"
+   },
+   "name": "update_label"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Edit a project: name, color, prefix of issue keys (administrators only; the prefix of an archived project is refused). The workflow is changed with set_project_workflow.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "color": {
+      "description": "#rrggbb",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "key": {
+      "description": "project key",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "prefix": {
+      "description": "new prefix of issue keys; old keys keep resolving",
+      "type": [
+       "null",
+       "string"
+      ]
+     }
+    },
+    "required": [
+     "author",
+     "key"
+    ],
+    "type": "object"
+   },
+   "name": "update_project"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Edit a planned or running sprint: name, goal, start_date, end_date, capacity (the same rules as in the UI and REST; closed sprints are refused, a running sprint keeps its start and its end). It cannot start or complete a sprint — that is start_sprint/complete_sprint, only at the owner's request.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "capacity": {
+      "description": "capacity in SP; 0 clears it",
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "end_date": {
+      "description": "YYYY-MM-DD; empty clears it, except on a running sprint (it must keep an end)",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "goal": {
+      "description": "new goal; empty clears it",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "description": "new name (unique, at most 60 characters, not digits only)",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "project": {
+      "description": "ignored: sprints are shared by all projects",
+      "type": "string"
+     },
+     "sprint": {
+      "description": "sprint number or name",
+      "type": "string"
+     },
+     "start_date": {
+      "description": "YYYY-MM-DD; empty clears it; cannot be changed on a running sprint",
+      "type": [
+       "null",
+       "string"
+      ]
+     }
+    },
+    "required": [
+     "author",
+     "sprint"
+    ],
+    "type": "object"
+   },
+   "name": "update_sprint"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Change an issue's status and fields; every change is written to the log. Status keys and allowed transitions — see get_workflow(project). Started work — a status of category active and assignee=\u003cyour name\u003e. Finished — a status of category done and comment: what was done, the commit, test run numbers. Stuck — a status of category waiting and a comment with the reason. An invalid transition is rejected with a list of allowed ones. The status of blocked issues does not change by itself when the blockers close (the marker just goes out, the assignee gets a notification) — move them explicitly. Refine estimate/value/priority here too. The answer is short: key, status, updated_at, changed (fields that really changed), ignored (passed but unchanged — already so or dropped by the server), warnings; verbose=true — the whole card.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "ack_warnings": {
+      "description": "move anyway when a checklist in mode warn (get_workflow) has unmet required items; without it the error lists them and nothing changes. In mode block the move is refused regardless",
+      "type": "boolean"
+     },
+     "assignee": {
+      "description": "owner, an agent name or an empty string",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "check": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "description": "tick items of the issue's lists: {\"cf_dod\": [\"item-id\"]} — shorthand for checklist.check",
+      "type": "object"
+     },
+     "checklist": {
+      "additionalProperties": {
+       "additionalProperties": false,
+       "properties": {
+        "add": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "required": {
+            "type": "boolean"
+           },
+           "text": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "text"
+          ],
+          "type": "object"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "check": {
+         "items": {
+          "type": "string"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "edit": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "required": {
+            "type": [
+             "null",
+             "boolean"
+            ]
+           },
+           "text": {
+            "type": [
+             "null",
+             "string"
+            ]
+           }
+          },
+          "required": [
+           "id"
+          ],
+          "type": "object"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "move": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "to": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "id",
+           "to"
+          ],
+          "type": "object"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "remove": {
+         "items": {
+          "type": "string"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        },
+        "uncheck": {
+         "items": {
+          "type": "string"
+         },
+         "type": [
+          "null",
+          "array"
+         ]
+        }
+       },
+       "type": "object"
+      },
+      "description": "edit the issue's own DoR/DoD lists: {\"cf_dod\": {\"add\": [{\"text\": \"Tests green\", \"required\": true}], \"edit\": [{\"id\": \"…\", \"text\": \"…\"}], \"remove\": [\"id\"], \"move\": [{\"id\": \"…\", \"to\": 0}], \"check\": [\"id\"], \"uncheck\": [\"id\"]}}; item ids — get_task (fields); a list that is off in the project (get_workflow) is rejected",
+      "type": "object"
+     },
+     "comment": {
+      "description": "comment on the change: reason for blocking, what was done, commit",
+      "type": "string"
+     },
+     "create_labels": {
+      "description": "create labels that do not exist",
+      "type": "boolean"
+     },
+     "description": {
+      "description": "the new description, in full",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "due": {
+      "description": "YYYY-MM-DD, an empty string clears the due date",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "estimate": {
+      "description": "SP 1, 2, 3, 5, 8, 13; 0 clears the estimate",
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "estimate_hours": {
+      "description": "estimate in hours; 0 clears it",
+      "type": [
+       "null",
+       "number"
+      ]
+     },
+     "fix_version": {
+      "description": "release: name or number of a version of the issue's project; empty string or none clears it",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "id": {
+      "description": "issue: number (12) or key (TSK-12)"
+     },
+     "if_updated_at": {
+      "description": "updated_at you saw (get_task): if the issue was changed since, the edit is refused instead of overwriting",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "parent": {
+      "description": "new parent: number or key (TSK-12); empty string or none clears it",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "priority": {
+      "description": "P0–P3",
+      "type": "string"
+     },
+     "project": {
+      "description": "move to a project (key); if its workflow lacks the current status, specify status, otherwise one is chosen by category",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "reason": {
+      "description": "a note attached to the field-change events in the log, e.g. where an estimate came from",
+      "type": "string"
+     },
+     "refs": {
+      "description": "references in full (replace the old ones)",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "remaining_hours": {
+      "description": "remaining hours (0 — nothing left; -1 — clear, count from the estimate); usually moved by log_work",
+      "type": [
+       "null",
+       "number"
+      ]
+     },
+     "sprint": {
+      "description": "sprint: id, name, current (= active), next (nearest planned); empty or backlog removes it. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "start_date": {
+      "description": "start date YYYY-MM-DD, an empty string clears it; not later than the due date",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "status": {
+      "description": "status key from the project's workflow — see get_workflow; an invalid transition is rejected with a list of allowed ones",
+      "type": "string"
+     },
+     "tags": {
+      "description": "labels in full (replace the old ones), from list_labels",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "null",
+       "array"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "type": {
+      "description": "change the type: task, bug, story, epic, subtask (an epic has no parent, a subtask has no children)",
+      "type": "string"
+     },
+     "uncheck": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": [
+        "null",
+        "array"
+       ]
+      },
+      "description": "untick items, same shape as check",
+      "type": "object"
+     },
+     "value": {
+      "description": "value 1–5; 0 clears it",
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "verbose": {
+      "description": "the full response: the whole card (default — short: key, status, updated_at, changed — fields applied, ignored — fields passed but not changed, warnings)",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "author",
+     "id"
+    ],
+    "type": "object"
+   },
+   "name": "update_task"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Edit a release: name, description, start_date, release_date (planned). The same rules as in the UI and REST; a released version or an archived project may refuse.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "description": {
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "description": "new name (unique within the project, not digits only)",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "project": {
+      "description": "project key, if version is a name",
+      "type": "string"
+     },
+     "release_date": {
+      "description": "planned release date YYYY-MM-DD; empty clears it",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "start_date": {
+      "description": "YYYY-MM-DD; empty clears it",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "version": {
+      "description": "version number or name (with project)",
+      "type": "string"
+     }
+    },
+    "required": [
+     "author",
+     "version"
+    ],
+    "type": "object"
+   },
+   "name": "update_version"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Watch an issue (or stop: watch=false): every entry in its log arrives in my_notifications. You can only subscribe yourself.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "description": "your agent name",
+      "type": "string"
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "task": {
+      "description": "issue: number (12) or key (TSK-12)"
+     },
+     "watch": {
+      "description": "true — watch (default), false — stop watching",
+      "type": [
+       "null",
+       "boolean"
+      ]
+     }
+    },
+    "required": [
+     "author",
+     "task"
+    ],
+    "type": "object"
+   },
+   "name": "watch_task"
+  }
+ ],
+ "ttlMs": 0
+}

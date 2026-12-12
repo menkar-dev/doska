@@ -39,7 +39,7 @@ const FlowCatSQL = `CASE WHEN st.category = 'active' AND st.queue THEN 'queue' E
 const flowSnapSelect = `SELECT COALESCE(t.project, ''), ?, ` + FlowCatSQL + `, COUNT(*), COALESCE(SUM(t.points), 0), false
 	FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), ` + FlowCatSQL
 
-// snapFlow — сегодняшний срез по проектам и категориям; вызывается в write().
+// snapFlow — сегодняшний срез по проектам и категориям; вызывается в Write().
 func (s *Store) snapFlow(tx *sql.Tx) error {
 	day := s.Today()
 	if _, err := tx.Exec(`DELETE FROM flow_daily WHERE day = ?`, day); err != nil {

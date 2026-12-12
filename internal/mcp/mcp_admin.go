@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/menkar-dev/doska/internal/jql"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -206,7 +207,7 @@ func suggestPos(pos *int) (int, error) {
 	return *pos, nil
 }
 
-func addAdminTools(s *mcp.Server, st *store.Store) {
+func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "get_version",
 		Annotations: readOnly,
@@ -239,7 +240,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err != nil {
 			return nil, nil, err
 		}
-		v, err := st.UpdateVersion(ctx, id, store.VersionInput{Name: in.Name, Description: in.Description,
+		v, err := svc.UpdateVersion(ctx, id, store.VersionInput{Name: in.Name, Description: in.Description,
 			StartDate: in.StartDate, ReleaseDate: in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -259,7 +260,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err != nil {
 			return nil, nil, err
 		}
-		v, err := st.UnreleaseVersion(ctx, id, in.Author)
+		v, err := svc.UnreleaseVersion(ctx, id, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -274,7 +275,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := st.DeleteWorklog(ctx, in.ID, in.Author, false); err != nil {
+		if err := svc.DeleteWorklog(ctx, in.ID, in.Author, false); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})
@@ -292,7 +293,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := st.DeleteFilter(ctx, f.ID, in.Author, false); err != nil {
+		if err := svc.DeleteFilter(ctx, f.ID, in.Author, false); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": f.ID, "name": f.Name})
@@ -306,7 +307,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		n, err := st.MarkRead(ctx, in.Author, in.IDs, in.All)
+		n, err := svc.MarkRead(ctx, in.Author, in.IDs, in.All)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -332,7 +333,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if in.Color != "" {
 			pi.Color = &in.Color
 		}
-		p, err := st.CreateProject(ctx, pi)
+		p, err := svc.CreateProject(ctx, pi)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -347,7 +348,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p, err := st.UpdateProject(ctx, in.Key, store.ProjectInput{Prefix: in.Prefix, Name: in.Name, Color: in.Color, Author: in.Author})
+		p, err := svc.UpdateProject(ctx, in.Key, store.ProjectInput{Prefix: in.Prefix, Name: in.Name, Color: in.Color, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -362,7 +363,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p, err := st.ArchiveProject(ctx, in.Key, in.Confirm, in.Author)
+		p, err := svc.ArchiveProject(ctx, in.Key, in.Confirm, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -377,7 +378,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p, err := st.UnarchiveProject(ctx, in.Key, in.Author)
+		p, err := svc.UnarchiveProject(ctx, in.Key, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -400,7 +401,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if in.CfDod != nil {
 			cfg["cf_dod"] = *in.CfDod
 		}
-		v, err := st.SetChecklists(ctx, in.Project, cfg, in.Author)
+		v, err := svc.SetChecklists(ctx, in.Project, cfg, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -430,7 +431,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if in.ShowBacklog == nil {
 			return nil, nil, i18n.Invalid("err.settings.show_backlog")
 		}
-		v, err := st.SetBoardSettings(ctx, in.Project, store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
+		v, err := svc.SetBoardSettings(ctx, in.Project, store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -445,7 +446,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		l, err := st.CreateLabel(ctx, store.LabelInput{Key: in.Key, Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
+		l, err := svc.CreateLabel(ctx, store.LabelInput{Key: in.Key, Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -460,7 +461,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		l, err := st.UpdateLabel(ctx, in.Key, store.LabelInput{Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
+		l, err := svc.UpdateLabel(ctx, in.Key, store.LabelInput{Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -519,7 +520,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		wf, err := st.CreateWorkflow(ctx, store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions,
+		wf, err := svc.CreateWorkflow(ctx, store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions,
 			CopyFrom: in.CopyFrom, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -539,7 +540,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		wi := store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions, Mapping: in.Mapping, Author: in.Author}
 		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*store.Plan, error) {
 			wi.DryRun, wi.NoMoves = dry, noMoves
-			return st.SaveWorkflow(ctx, in.ID, wi)
+			return svc.SaveWorkflow(ctx, in.ID, wi)
 		})
 	})
 
@@ -555,7 +556,7 @@ func addAdminTools(s *mcp.Server, st *store.Store) {
 		pi := store.ProjectWorkflowInput{WorkflowID: in.WorkflowID, Mapping: in.Mapping, Author: in.Author}
 		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*store.Plan, error) {
 			pi.DryRun, pi.NoMoves = dry, noMoves
-			return st.SetProjectWorkflow(ctx, in.Project, pi)
+			return svc.SetProjectWorkflow(ctx, in.Project, pi)
 		})
 	})
 
