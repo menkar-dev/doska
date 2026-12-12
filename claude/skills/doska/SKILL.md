@@ -69,6 +69,12 @@ comments, replaces the view's role reports; `log_kinds` adds events), `max_text=
 (`limit`, `sort=-created|created`, `cursor` from `next_cursor`, `author`, `role`, `max_text`; answer `items` + `next_cursor` + `has_more` + `total`); the card is `GET /api/v1/issues/<KEY>?fields=status,assignee`;
 without parameters REST returns the full former response (`comments=`/`log_kinds` on the card are deprecated).
 
+**REST lists are one shape** (`/api/v1/issues`, `/search`, `/notifications`, `/activity`, `/audit`, `/projects`, `/sprints`, `/labels`, `/filters`,
+`/users`, `/issues/<KEY>/attachments|worklog|watchers`, …): `{items, next_cursor|null, has_more, total}` — no `tasks`/`notifications`/`activity`
+wrappers. `limit` 1–500 (default 50; 0 or >500 is 400), `sort` from the resource's whitelist (`-` = descending; `issues`: `priority` default,
+`rank`, `-updated`, `-created`, `due`, `-score`; with `jql=` the query's own ORDER BY unless `sort` is given), `cursor` from `next_cursor` with the same
+filters. `before`/`after`/`offset`/`page` are 400, an unknown `type`/`category`/`kind` is 400. Take everything: loop while `has_more`.
+
 Creating an issue: estimate it right away (`estimate`, `value`, `priority`), give it labels and a parent,
 and write acceptance criteria into the description when someone else will implement it.
 
