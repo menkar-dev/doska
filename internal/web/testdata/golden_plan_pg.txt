@@ -1,0 +1,662 @@
+## add good [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":0,"done":0,"points":0,"done_points":0,"unestimated":0},"velocity":0,"after":{"points":5,"tasks":2},"count":2,"tasks":[{"id":2,"key":"INF-2","type":"task","title":"Раз","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":2,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]},{"id":3,"key":"INF-3","type":"task","title":"Два","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":3,"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## add good [ru]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":2,"done":0,"points":5,"done_points":0,"unestimated":0},"velocity":0,"after":{"points":5,"tasks":2},"count":2,"tasks":[{"id":2,"key":"INF-2","type":"task","title":"Раз","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":2,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]},{"id":3,"key":"INF-3","type":"task","title":"Два","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":3,"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## add duplicates [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":2,"done":0,"points":5,"done_points":0,"unestimated":0},"velocity":0,"after":{"points":10,"tasks":3},"count":2,"tasks":[{"id":4,"key":"INF-4","type":"task","title":"Три","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":5,"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]},{"id":4,"key":"INF-4","type":"task","title":"Три","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":5,"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## add by keys [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":3,"done":0,"points":10,"done_points":0,"unestimated":0},"velocity":0,"after":{"points":11,"tasks":4},"count":1,"tasks":[{"id":5,"key":"INF-5","type":"task","title":"Четыре","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":1,"rank":"i004","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## add into active sprint [en]
+-- POST /api/sprints/2/plan 200
+{"sprint":{"id":2,"name":"Sprint A","goal":"","state":"active","start_date":"2026-12-01","end_date":"2026-12-09","capacity":20,"started_at":"2026-12-01T10:00:00.000Z","committed":0,"tasks":0,"done":0,"points":0,"done_points":0,"unestimated":0,"days_left":8},"velocity":0,"after":{"points":5,"tasks":2},"count":2,"tasks":[{"id":6,"key":"INF-6","type":"task","title":"Пять","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":2,"rank":"i005","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":2,"sprint":"Sprint A","sprint_state":"active","spent_hours":0,"priority_label":"P2","blocked_by_open":[]},{"id":7,"key":"INF-7","type":"task","title":"Начатая","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":3,"rank":"i006","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":2,"sprint":"Sprint A","sprint_state":"active","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## remove good [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":4,"done":0,"points":11,"done_points":0,"unestimated":0},"velocity":0,"after":{"points":10,"tasks":3},"count":1,"tasks":[{"id":5,"key":"INF-5","type":"task","title":"Четыре","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":1,"rank":"i004","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## add and remove [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":3,"done":0,"points":10,"done_points":0,"unestimated":0},"velocity":0,"after":{"points":6,"tasks":3},"count":2,"tasks":[{"id":5,"key":"INF-5","type":"task","title":"Четыре","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":1,"rank":"i004","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]},{"id":4,"key":"INF-4","type":"task","title":"Три","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":5,"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## remove not in sprint [en]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"nothing changed, failed: #8: invalid request: is not in Sprint P","failures":[{"id":8,"error":"invalid request: is not in Sprint P","code":"err.sprint.task_not_in"}]}
+
+## remove not in sprint [ru]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #8: неверный запрос: не в спринте Sprint P","failures":[{"id":8,"error":"неверный запрос: не в спринте Sprint P","code":"err.sprint.task_not_in"}]}
+
+## one bad among good [en]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"nothing changed, failed: #8: invalid request: is not in Sprint P","failures":[{"id":8,"error":"invalid request: is not in Sprint P","code":"err.sprint.task_not_in"}]}
+
+## one bad among good [ru]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #8: неверный запрос: не в спринте Sprint P","failures":[{"id":8,"error":"неверный запрос: не в спринте Sprint P","code":"err.sprint.task_not_in"}]}
+
+## all bad [en]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"nothing changed, failed: #8: invalid request: is not in Sprint P","failures":[{"id":8,"error":"invalid request: is not in Sprint P","code":"err.sprint.task_not_in"}]}
+
+## all bad [ru]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #8: неверный запрос: не в спринте Sprint P","failures":[{"id":8,"error":"неверный запрос: не в спринте Sprint P","code":"err.sprint.task_not_in"}]}
+
+## unknown task [en]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"nothing changed, failed: #99999: not found: issue #99999","failures":[{"id":99999,"error":"not found: issue #99999","code":"err.nf.issue_id"}]}
+
+## unknown task [ru]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #99999: не найдено: задача #99999","failures":[{"id":99999,"error":"не найдено: задача #99999","code":"err.nf.issue_id"}]}
+
+## same in add and remove [en]
+-- POST /api/sprints/3/plan 400
+{"code":"err.sprint.both_add_remove","error":"invalid request: task #2 is in both add and remove"}
+
+## same in add and remove [ru]
+-- POST /api/sprints/3/plan 400
+{"code":"err.sprint.both_add_remove","error":"неверный запрос: задача #2 одновременно в add и в remove"}
+
+## nothing to do [en]
+-- POST /api/sprints/3/plan 400
+{"code":"err.sprint.nothing_to_do","error":"invalid request: nothing to do: give add and/or remove"}
+
+## nothing to do [ru]
+-- POST /api/sprints/3/plan 400
+{"code":"err.sprint.nothing_to_do","error":"неверный запрос: делать нечего: укажите add и/или remove"}
+
+## closed sprint [en]
+-- POST /api/sprints/1/plan 400
+{"code":"err.sprint.frozen","error":"invalid request: sprint \"Closed\" is closed: its tasks are frozen"}
+
+## closed sprint [ru]
+-- POST /api/sprints/1/plan 400
+{"code":"err.sprint.frozen","error":"неверный запрос: спринт \"Closed\" закрыт: его задачи заморожены"}
+
+## unknown sprint [en]
+-- POST /api/sprints/9999/plan 404
+{"code":"err.nf.sprint_id","error":"not found: sprint #9999"}
+
+## unknown sprint [ru]
+-- POST /api/sprints/9999/plan 404
+{"code":"err.nf.sprint_id","error":"не найдено: спринт #9999"}
+
+## limit 501 [en]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.too_many","error":"invalid request: 501 issues in the batch: at most 500 at a time"}
+
+## limit 501 [ru]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.too_many","error":"неверный запрос: задач в пакете: 501, за раз не больше 500"}
+
+## dor warn [en]
+-- POST /api/sprints/3/plan 409
+{"code":"err.bulk.failed","error":"nothing changed, failed: #9: unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","failures":[{"id":9,"error":"unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","code":"err.rules.warn","warnings":["DoR: Спека"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"]}]}]}
+
+## dor warn [ru]
+-- POST /api/sprints/3/plan 409
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #9: не отмечены пункты списков (режим warn): DoR: Спека — повторите с ack_warnings=true, чтобы всё равно перенести","failures":[{"id":9,"error":"не отмечены пункты списков (режим warn): DoR: Спека — повторите с ack_warnings=true, чтобы всё равно перенести","code":"err.rules.warn","warnings":["DoR: Спека"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"]}]}]}
+
+## dor ack [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":3,"done":0,"points":6,"done_points":0,"unestimated":0},"velocity":0,"after":{"points":6,"tasks":4},"count":1,"tasks":[{"id":9,"key":"DOR-1","type":"task","title":"DoR раз","description":"","status":"ready","project":"dor","priority":2,"assignee":"","refs":"","tags":[],"rank":"i008","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"dor","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{"cf_dor":{"items":[{"id":"item0001","text":"Спека","required":true,"done":false}],"progress":{"done":0,"total":1,"required_left":1}}}}],"failures":[],"warnings":[{"id":9,"warnings":["DoR: Спека"]}]}
+
+## dry add [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":4,"done":0,"points":6,"done_points":0,"unestimated":1},"velocity":0,"after":{"points":13,"tasks":6},"dry_run":true,"count":2,"tasks":[{"id":4,"key":"INF-4","type":"task","title":"Три","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":5,"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]},{"id":6,"key":"INF-6","type":"task","title":"Пять","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":2,"rank":"i005","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## dry remove [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":4,"done":0,"points":6,"done_points":0,"unestimated":1},"velocity":0,"after":{"points":4,"tasks":3},"dry_run":true,"count":1,"tasks":[{"id":2,"key":"INF-2","type":"task","title":"Раз","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":2,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## dry one bad [en]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"nothing changed, failed: #8: invalid request: is not in Sprint P","failures":[{"id":8,"error":"invalid request: is not in Sprint P","code":"err.sprint.task_not_in"}]}
+
+## dry one bad [ru]
+-- POST /api/sprints/3/plan 400
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #8: неверный запрос: не в спринте Sprint P","failures":[{"id":8,"error":"неверный запрос: не в спринте Sprint P","code":"err.sprint.task_not_in"}]}
+
+## remove started without undo [en]
+-- POST /api/sprints/2/plan 400
+{"code":"err.bulk.failed","error":"nothing changed, failed: #7: invalid request: INF-7 is In Progress: move it to To Do first","failures":[{"id":7,"error":"invalid request: INF-7 is In Progress: move it to To Do first","code":"err.sprint.move_first"}]}
+
+## remove started without undo [ru]
+-- POST /api/sprints/2/plan 400
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #7: неверный запрос: INF-7 — In Progress: сначала переведите её в To Do","failures":[{"id":7,"error":"неверный запрос: INF-7 — In Progress: сначала переведите её в To Do","code":"err.sprint.move_first"}]}
+
+## undo without if_updated_at [en]
+-- POST /api/sprints/2/plan 400
+{"code":"err.sprint.undo_need","error":"invalid request: undo: for task #7 give if_updated_at — the answer of the action being undone"}
+
+## undo without if_updated_at [ru]
+-- POST /api/sprints/2/plan 400
+{"code":"err.sprint.undo_need","error":"неверный запрос: undo: для задачи #7 укажите if_updated_at — ответ отменяемого действия"}
+
+## undo stale [en]
+-- POST /api/sprints/2/plan 409
+{"code":"err.bulk.failed","error":"nothing changed, failed: #7: conflict: #7 was changed after you opened it (claude-dev, 2026-12-01T10:00:00.000Z). Nothing was saved — reload the page and repeat the edit","failures":[{"id":7,"error":"conflict: #7 was changed after you opened it (claude-dev, 2026-12-01T10:00:00.000Z). Nothing was saved — reload the page and repeat the edit","code":"err.conflict.stale","conflict":true}]}
+
+## undo stale [ru]
+-- POST /api/sprints/2/plan 409
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #7: конфликт: #7 изменили после того, как вы её открыли (claude-dev, 2026-12-01T10:00:00.000Z). Ничего не сохранено — перезагрузите страницу и повторите правку","failures":[{"id":7,"error":"конфликт: #7 изменили после того, как вы её открыли (claude-dev, 2026-12-01T10:00:00.000Z). Ничего не сохранено — перезагрузите страницу и повторите правку","code":"err.conflict.stale","conflict":true}]}
+
+## if_updated_at for foreign task [en]
+-- POST /api/sprints/2/plan 400
+{"code":"err.sprint.if_updated_at_orphan","error":"invalid request: if_updated_at[\"2\"]: task #2 is not in add or remove"}
+
+## if_updated_at for foreign task [ru]
+-- POST /api/sprints/2/plan 400
+{"code":"err.sprint.if_updated_at_orphan","error":"неверный запрос: if_updated_at[\"2\"]: задачи #2 нет ни в add, ни в remove"}
+
+## if_updated_at bad key [en]
+-- POST /api/sprints/2/plan 400
+{"code":"err.sprint.if_updated_at","error":"invalid request: if_updated_at[\"NOPE-1\"]: not found: issue NOPE-1"}
+
+## if_updated_at bad key [ru]
+-- POST /api/sprints/2/plan 400
+{"code":"err.sprint.if_updated_at","error":"неверный запрос: if_updated_at[\"NOPE-1\"]: не найдено: задача NOPE-1"}
+
+## undo dry [en]
+-- POST /api/sprints/2/plan 200
+{"sprint":{"id":2,"name":"Sprint A","goal":"","state":"active","start_date":"2026-12-01","end_date":"2026-12-09","capacity":20,"started_at":"2026-12-01T10:00:00.000Z","committed":0,"tasks":3,"done":0,"points":6,"done_points":0,"unestimated":0,"days_left":8},"velocity":0,"after":{"points":3,"tasks":2},"dry_run":true,"count":1,"tasks":[{"id":7,"key":"INF-7","type":"task","title":"Начатая","description":"","status":"in_progress","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":3,"rank":"i006","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## undo ok [en]
+-- POST /api/sprints/2/plan 200
+{"sprint":{"id":2,"name":"Sprint A","goal":"","state":"active","start_date":"2026-12-01","end_date":"2026-12-09","capacity":20,"started_at":"2026-12-01T10:00:00.000Z","committed":0,"tasks":3,"done":0,"points":6,"done_points":0,"unestimated":0,"days_left":8},"velocity":0,"after":{"points":3,"tasks":2},"count":1,"tasks":[{"id":7,"key":"INF-7","type":"task","title":"Начатая","description":"","status":"in_progress","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":3,"rank":"i006","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## add if_updated_at ok [en]
+-- POST /api/sprints/3/plan 200
+{"sprint":{"id":3,"name":"Sprint P","goal":"","state":"planned","start_date":"2026-12-10","end_date":"2026-12-16","capacity":8,"tasks":4,"done":0,"points":6,"done_points":0,"unestimated":1},"velocity":0,"after":{"points":9,"tasks":5},"count":1,"tasks":[{"id":7,"key":"INF-7","type":"task","title":"Начатая","description":"","status":"in_progress","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"estimate":3,"rank":"i006","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}],"failures":[]}
+
+## add if_updated_at stale [en]
+-- POST /api/sprints/3/plan 409
+{"code":"err.bulk.failed","error":"nothing changed, failed: #6: conflict: #6 was changed after you opened it (claude-dev, 2026-12-01T10:00:00.000Z). Nothing was saved — reload the page and repeat the edit","failures":[{"id":6,"error":"conflict: #6 was changed after you opened it (claude-dev, 2026-12-01T10:00:00.000Z). Nothing was saved — reload the page and repeat the edit","code":"err.conflict.stale","conflict":true}]}
+
+## add if_updated_at stale [ru]
+-- POST /api/sprints/3/plan 409
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #6: конфликт: #6 изменили после того, как вы её открыли (claude-dev, 2026-12-01T10:00:00.000Z). Ничего не сохранено — перезагрузите страницу и повторите правку","failures":[{"id":6,"error":"конфликт: #6 изменили после того, как вы её открыли (claude-dev, 2026-12-01T10:00:00.000Z). Ничего не сохранено — перезагрузите страницу и повторите правку","code":"err.conflict.stale","conflict":true}]}
+
+## mcp mcp add [en]
+-- mcp plan_sprint err=false
+{
+  "after": {
+    "points": 14,
+    "tasks": 6
+  },
+  "count": 1,
+  "dry_run": false,
+  "failures": [],
+  "sprint": {
+    "id": 3,
+    "name": "Sprint P",
+    "goal": "",
+    "state": "planned",
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-16",
+    "capacity": 8,
+    "tasks": 5,
+    "done": 0,
+    "points": 9,
+    "done_points": 0,
+    "unestimated": 1
+  },
+  "tasks": [
+    {
+      "id": 4,
+      "key": "INF-4",
+      "type": "task",
+      "title": "Три",
+      "status": "ready",
+      "category": "active",
+      "priority": "P2",
+      "project": "infra",
+      "estimate": 5,
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "velocity": 0
+}
+## mcp mcp add [ru]
+-- mcp plan_sprint err=false
+{
+  "after": {
+    "points": 14,
+    "tasks": 6
+  },
+  "count": 1,
+  "dry_run": false,
+  "failures": [],
+  "sprint": {
+    "id": 3,
+    "name": "Sprint P",
+    "goal": "",
+    "state": "planned",
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-16",
+    "capacity": 8,
+    "tasks": 6,
+    "done": 0,
+    "points": 14,
+    "done_points": 0,
+    "unestimated": 1
+  },
+  "tasks": [
+    {
+      "id": 4,
+      "key": "INF-4",
+      "type": "task",
+      "title": "Три",
+      "status": "ready",
+      "category": "active",
+      "priority": "P2",
+      "project": "infra",
+      "estimate": 5,
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "velocity": 0
+}
+## mcp mcp add keys [en]
+-- mcp plan_sprint err=false
+{
+  "after": {
+    "points": 14,
+    "tasks": 6
+  },
+  "count": 1,
+  "dry_run": false,
+  "failures": [],
+  "sprint": {
+    "id": 3,
+    "name": "Sprint P",
+    "goal": "",
+    "state": "planned",
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-16",
+    "capacity": 8,
+    "tasks": 6,
+    "done": 0,
+    "points": 14,
+    "done_points": 0,
+    "unestimated": 1
+  },
+  "tasks": [
+    {
+      "id": 5,
+      "key": "INF-5",
+      "type": "task",
+      "title": "Четыре",
+      "status": "ready",
+      "category": "active",
+      "priority": "P2",
+      "project": "infra",
+      "estimate": 1,
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "velocity": 0
+}
+## mcp mcp remove [en]
+-- mcp plan_sprint err=false
+{
+  "after": {
+    "points": 9,
+    "tasks": 5
+  },
+  "count": 1,
+  "dry_run": false,
+  "failures": [],
+  "sprint": {
+    "id": 3,
+    "name": "Sprint P",
+    "goal": "",
+    "state": "planned",
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-16",
+    "capacity": 8,
+    "tasks": 6,
+    "done": 0,
+    "points": 14,
+    "done_points": 0,
+    "unestimated": 1
+  },
+  "tasks": [
+    {
+      "id": 4,
+      "key": "INF-4",
+      "type": "task",
+      "title": "Три",
+      "status": "todo",
+      "category": "backlog",
+      "priority": "P2",
+      "project": "infra",
+      "estimate": 5,
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "velocity": 0
+}
+## mcp mcp remove not in sprint [en]
+-- mcp plan_sprint err=true
+nothing changed, failed: #8: invalid request: is not in Sprint P
+## mcp mcp remove not in sprint [ru]
+-- mcp plan_sprint err=true
+ничего не изменено, не прошли: #8: неверный запрос: не в спринте Sprint P
+## mcp mcp one bad [en]
+-- mcp plan_sprint err=true
+nothing changed, failed: #8: invalid request: is not in Sprint P
+## mcp mcp one bad [ru]
+-- mcp plan_sprint err=true
+ничего не изменено, не прошли: #8: неверный запрос: не в спринте Sprint P
+## mcp mcp all bad [en]
+-- mcp plan_sprint err=true
+nothing changed, failed: #8: invalid request: is not in Sprint P
+## mcp mcp all bad [ru]
+-- mcp plan_sprint err=true
+ничего не изменено, не прошли: #8: неверный запрос: не в спринте Sprint P
+## mcp mcp dry [en]
+-- mcp plan_sprint err=false
+{
+  "after": {
+    "points": 16,
+    "tasks": 7
+  },
+  "count": 2,
+  "dry_run": true,
+  "failures": [],
+  "sprint": {
+    "id": 3,
+    "name": "Sprint P",
+    "goal": "",
+    "state": "planned",
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-16",
+    "capacity": 8,
+    "tasks": 5,
+    "done": 0,
+    "points": 9,
+    "done_points": 0,
+    "unestimated": 1
+  },
+  "tasks": [
+    {
+      "id": 4,
+      "key": "INF-4",
+      "type": "task",
+      "title": "Три",
+      "status": "ready",
+      "category": "active",
+      "priority": "P2",
+      "project": "infra",
+      "estimate": 5,
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    },
+    {
+      "id": 6,
+      "key": "INF-6",
+      "type": "task",
+      "title": "Пять",
+      "status": "ready",
+      "category": "active",
+      "priority": "P2",
+      "project": "infra",
+      "estimate": 2,
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "velocity": 0
+}
+## mcp mcp dry bad [en]
+-- mcp plan_sprint err=true
+nothing changed, failed: #8: invalid request: is not in Sprint P
+## mcp mcp dry bad [ru]
+-- mcp plan_sprint err=true
+ничего не изменено, не прошли: #8: неверный запрос: не в спринте Sprint P
+## mcp mcp nothing [en]
+-- mcp plan_sprint err=true
+invalid request: nothing to do: give add and/or remove
+## mcp mcp nothing [ru]
+-- mcp plan_sprint err=true
+неверный запрос: делать нечего: укажите add и/или remove
+## mcp mcp closed sprint [en]
+-- mcp plan_sprint err=true
+invalid request: sprint "Closed" is closed: its tasks are frozen
+## mcp mcp closed sprint [ru]
+-- mcp plan_sprint err=true
+неверный запрос: спринт "Closed" закрыт: его задачи заморожены
+## mcp mcp unknown sprint [en]
+-- mcp plan_sprint err=true
+not found: sprint "Nope"
+## mcp mcp unknown sprint [ru]
+-- mcp plan_sprint err=true
+не найдено: спринт "Nope"
+## mcp mcp stale [en]
+-- mcp plan_sprint err=true
+nothing changed, failed: #6: conflict: #6 was changed after you opened it (claude-dev, 2026-12-01T10:00:00.000Z). Nothing was saved — reload the page and repeat the edit
+## mcp mcp stale [ru]
+-- mcp plan_sprint err=true
+ничего не изменено, не прошли: #6: конфликт: #6 изменили после того, как вы её открыли (claude-dev, 2026-12-01T10:00:00.000Z). Ничего не сохранено — перезагрузите страницу и повторите правку
+## mcp mcp dor warn [en]
+-- mcp plan_sprint err=false
+{
+  "after": {
+    "points": 9,
+    "tasks": 5
+  },
+  "count": 1,
+  "dry_run": false,
+  "failures": [],
+  "sprint": {
+    "id": 3,
+    "name": "Sprint P",
+    "goal": "",
+    "state": "planned",
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-16",
+    "capacity": 8,
+    "tasks": 5,
+    "done": 0,
+    "points": 9,
+    "done_points": 0,
+    "unestimated": 1
+  },
+  "tasks": [
+    {
+      "id": 9,
+      "key": "DOR-1",
+      "type": "task",
+      "title": "DoR раз",
+      "status": "ready",
+      "category": "active",
+      "priority": "P2",
+      "project": "dor",
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "velocity": 0
+}
+## mcp mcp dor warn [ru]
+-- mcp plan_sprint err=false
+{
+  "after": {
+    "points": 9,
+    "tasks": 5
+  },
+  "count": 1,
+  "dry_run": false,
+  "failures": [],
+  "sprint": {
+    "id": 3,
+    "name": "Sprint P",
+    "goal": "",
+    "state": "planned",
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-16",
+    "capacity": 8,
+    "tasks": 5,
+    "done": 0,
+    "points": 9,
+    "done_points": 0,
+    "unestimated": 1
+  },
+  "tasks": [
+    {
+      "id": 9,
+      "key": "DOR-1",
+      "type": "task",
+      "title": "DoR раз",
+      "status": "ready",
+      "category": "active",
+      "priority": "P2",
+      "project": "dor",
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "velocity": 0
+}
+## mcp mcp dor ack [en]
+-- mcp plan_sprint err=false
+{
+  "after": {
+    "points": 9,
+    "tasks": 5
+  },
+  "count": 1,
+  "dry_run": false,
+  "failures": [],
+  "sprint": {
+    "id": 3,
+    "name": "Sprint P",
+    "goal": "",
+    "state": "planned",
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-16",
+    "capacity": 8,
+    "tasks": 5,
+    "done": 0,
+    "points": 9,
+    "done_points": 0,
+    "unestimated": 1
+  },
+  "tasks": [
+    {
+      "id": 9,
+      "key": "DOR-1",
+      "type": "task",
+      "title": "DoR раз",
+      "status": "ready",
+      "category": "active",
+      "priority": "P2",
+      "project": "dor",
+      "updated_at": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "velocity": 0
+}
+## mcp mcp limit 501 [en]
+-- mcp plan_sprint err=true
+invalid request: 501 issues in the batch: at most 500 at a time
+## mcp mcp limit 501 [ru]
+-- mcp plan_sprint err=true
+неверный запрос: задач в пакете: 501, за раз не больше 500
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | В закрытом |  | todo | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i | в закрытом
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+2 | Раз |  | ready | infra | 2 |  |  | <nil> | 2 | <nil> | <nil> | i001 | раз
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 3 | <nil> | <nil> | {}
+3 | Два |  | ready | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i002 | два
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | 3 | <nil> | <nil> | {}
+4 | Три |  | todo | infra | 2 |  |  | <nil> | 5 | <nil> | <nil> | i003 | три
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {}
+5 | Четыре |  | ready | infra | 2 |  |  | <nil> | 1 | <nil> | <nil> | i004 | четыре
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | 3 | <nil> | <nil> | {}
+6 | Пять |  | ready | infra | 2 |  |  | <nil> | 2 | <nil> | <nil> | i005 | пять
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | 2 | <nil> | <nil> | {}
+7 | Начатая |  | in_progress | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i006 | начатая
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {}
+8 | В соседнем |  | ready | infra | 2 |  |  | <nil> | 1 | <nil> | <nil> | i007 | в соседнем
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 8 | <nil> | 2 | <nil> | <nil> | {}
+9 | DoR раз |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i008 | dor раз
+
+
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | 3 | <nil> | <nil> | {"cf_dor": [{"id":"item0002", "done": false, "text": "Спека", "required": true}]}
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},3]
+2 | 1 | event | claude-dev | Sprint: backlog → Closed, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Closed",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+3 | 1 | event | claude-dev | Sprint: Closed → backlog («Closed» completed), State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Closed",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[{"$":"m","a":["Closed"],"k":"ev.why_sprint_done"}]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+4 | 2 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},2]
+5 | 3 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},3]
+6 | 4 | event | claude-dev | Created (Task), status: Backlog, estimate 5 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},5]
+7 | 5 | event | claude-dev | Created (Task), status: Backlog, estimate 1 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},1]
+8 | 6 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},2]
+9 | 7 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},3]
+10 | 8 | event | claude-dev | Created (Task), status: Backlog, estimate 1 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},1]
+11 | 9 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+12 | 9 | event | claude-dev | Ready: + Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Спека"]
+13 | 2 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+14 | 3 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+15 | 4 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+16 | 5 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+17 | 6 | event | claude-dev | Sprint: backlog → Sprint A, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint A",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+18 | 7 | event | claude-dev | Sprint: backlog → Sprint A, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint A",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+19 | 5 | event | claude-dev | Sprint: Sprint P → backlog, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+20 | 5 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+21 | 4 | event | claude-dev | Sprint: Sprint P → backlog, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+22 | 8 | event | claude-dev | Sprint: backlog → Sprint A, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint A",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+25 | 9 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+26 | 9 | event | claude-dev | Moved with unmet DoR: Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Спека"]
+30 | 7 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"s","k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+32 | 7 | event | claude-dev | Sprint: Sprint A → backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Sprint"},"Sprint A",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}]
+33 | 7 | event | claude-dev | Sprint: backlog → Sprint P | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}]
+34 | 4 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+35 | 4 | event | claude-dev | Sprint: Sprint P → backlog, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"ready","l":"To Do","wf":2},{"$":"s","k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+== sprint_burndown (sprint_id, day, scope, remaining)
+1 | 2026-12-01 | 3 | 3
+2 | 2026-12-01 | 3 | 3
+== flow_daily (project, day, category, tasks, points, approx)
+dor | 2026-12-01 | queue | 1 | 0 | false
+infra | 2026-12-01 | active | 1 | 3 | false
+infra | 2026-12-01 | backlog | 2 | 8 | false
+infra | 2026-12-01 | queue | 5 | 9 | false
+== task_links (id, kind, src, dst, created_at)
+== watchers (task_id, who, since)
+1 | claude-dev | 2026-12-01T10:00:00.000Z
+2 | claude-dev | 2026-12-01T10:00:00.000Z
+3 | claude-dev | 2026-12-01T10:00:00.000Z
+4 | claude-dev | 2026-12-01T10:00:00.000Z
+5 | claude-dev | 2026-12-01T10:00:00.000Z
+6 | claude-dev | 2026-12-01T10:00:00.000Z
+7 | claude-dev | 2026-12-01T10:00:00.000Z
+8 | claude-dev | 2026-12-01T10:00:00.000Z
+9 | claude-dev | 2026-12-01T10:00:00.000Z
+== sprints (id, name, goal, state, start_date, end_date, capacity, committed, started_at, completed_at, created_at, scope_points)
+1 | Closed |  | closed | 2026-12-01 | 2026-12-02 | <nil> | 3 | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 3
+2 | Sprint A |  | active | 2026-12-01 | 2026-12-09 | 20 | 0 | 2026-12-01T10:00:00.000Z | <nil> | 2026-12-01T10:00:00.000Z | <nil>
+3 | Sprint P |  | planned | 2026-12-10 | 2026-12-16 | 8 | <nil> | <nil> | <nil> | 2026-12-01T10:00:00.000Z | <nil>
