@@ -2,6 +2,8 @@
 
 package app
 
+// UI чеклистов DoR/DoD — блоки на карточке, значки, настройки проекта, диалог warn.
+
 import (
 	"encoding/json"
 	"fmt"

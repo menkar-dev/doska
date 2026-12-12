@@ -9,10 +9,10 @@ import (
 // HistWorld — закрытый «Спринт 1»: a и b сделаны, c не закончена и уехала в «Спринт 1 (continued)»,
 // d отменена, x из другого проекта сделана. Проекты infra и other.
 type HistWorld struct {
-	S          *Store  `json:"-"`
-	Sp         *Sprint `json:"-"`
-	A, b, C, d int64   `json:"-"`
-	x          int64
+	S          *Store
+	Sp         *Sprint
+	A, B, C, D int64
+	X          int64
 }
 
 func HistSetup(t *testing.T) *HistWorld {
@@ -28,18 +28,18 @@ func HistSetup(t *testing.T) *HistWorld {
 	in := func(n *NewTask) { n.Project = "infra"; n.Sprint = "Спринт 1" }
 	w := &HistWorld{S: s, Sp: sp}
 	w.A = Mk(t, s, "Починить Кириллицу в поиске", in, WithPoints(5), func(n *NewTask) { n.Assignee = "alice" })
-	w.b = Mk(t, s, "Вторая сделанная", in, WithPoints(3), func(n *NewTask) { n.Type = "bug" })
+	w.B = Mk(t, s, "Вторая сделанная", in, WithPoints(3), func(n *NewTask) { n.Type = "bug" })
 	w.C = Mk(t, s, "Хвост спринта", in, WithPoints(8))
-	w.d = Mk(t, s, "Отменённая", in, WithPoints(2))
-	w.x = Mk(t, s, "Чужой проект", func(n *NewTask) { n.Project = "other"; n.Sprint = "Спринт 1" }, WithPoints(1))
+	w.D = Mk(t, s, "Отменённая", in, WithPoints(2))
+	w.X = Mk(t, s, "Чужой проект", func(n *NewTask) { n.Project = "other"; n.Sprint = "Спринт 1" }, WithPoints(1))
 	if _, err := s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	day = day.AddDate(0, 0, 3)
-	for _, id := range []int64{w.A, w.b, w.x} {
+	for _, id := range []int64{w.A, w.B, w.X} {
 		SetStatus(t, s, id, "done")
 	}
-	SetStatus(t, s, w.d, "cancelled")
+	SetStatus(t, s, w.D, "cancelled")
 	if _, err := s.CompleteSprint(ctx, sp.ID, CompleteInput{MoveTo: "new", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}

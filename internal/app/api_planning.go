@@ -1,5 +1,7 @@
 package app
 
+// REST планирования: релизы (версии проекта), спринты и учёт времени.
+
 import (
 	"net/http"
 	"strconv"

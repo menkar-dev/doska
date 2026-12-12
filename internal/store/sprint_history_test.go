@@ -21,7 +21,7 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(h.Done) != 3 || HasID(h.Done, w.A) == nil || HasID(h.Done, w.b) == nil || HasID(h.Done, w.x) == nil {
+	if len(h.Done) != 3 || HasID(h.Done, w.A) == nil || HasID(h.Done, w.B) == nil || HasID(h.Done, w.X) == nil {
 		t.Fatalf("сделано: %v", rowIDs(h.Done))
 	}
 	// Хвост заморожен вместе с составом, отменённая — в «не сделано», но не в счёте.
@@ -29,7 +29,7 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	if c == nil || !c.Open || c.Task.SprintName != "Спринт 1 (continued)" {
 		t.Fatalf("хвост: %+v", c)
 	}
-	if d := HasID(h.Undone, w.d); d == nil || !d.Cancel {
+	if d := HasID(h.Undone, w.D); d == nil || !d.Cancel {
 		t.Fatalf("отменённая: %v", rowIDs(h.Undone))
 	}
 	sp := h.Sprint
@@ -38,7 +38,7 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	}
 
 	// Задачи меняются после закрытия: переоткрытая и пересчитанная не переписывают историю.
-	SetStatus(t, w.S, w.b, "todo")
+	SetStatus(t, w.S, w.B, "todo")
 	if _, err := w.S.Update(ctx, w.A, Patch{Title: Ptr("Новое название"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := HasID(h.Done, w.b)
+	b := HasID(h.Done, w.B)
 	if b == nil || b.Points == nil || *b.Points != 3 || b.Task.Category == "done" {
 		t.Fatalf("переоткрытая b: %+v", b)
 	}
@@ -88,14 +88,14 @@ func TestSprintHistoryDeletedTask(t *testing.T) {
 func TestSprintHistoryVisibility(t *testing.T) {
 	w := HistSetup(t)
 	viewer := WithPrincipal(context.Background(), &Principal{UserID: 99, Name: "v", Roles: map[string]string{"infra": RoleViewer}})
-	if _, err := w.S.DB.Exec(`DELETE FROM tasks WHERE id = ?`, w.b); err != nil {
+	if _, err := w.S.DB.Exec(`DELETE FROM tasks WHERE id = ?`, w.B); err != nil {
 		t.Fatal(err)
 	}
 	h, err := w.S.SprintHistory(viewer, w.Sp.ID, HistFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []int64{w.x, w.b} { // чужой проект и удалённая (проект неизвестен)
+	for _, id := range []int64{w.X, w.B} { // чужой проект и удалённая (проект неизвестен)
 		if HasID(h.Done, id) != nil || HasID(h.Undone, id) != nil {
 			t.Fatalf("задача #%d видна без доступа", id)
 		}
@@ -133,13 +133,13 @@ func TestSprintHistoryFilters(t *testing.T) {
 			t.Fatalf("получили %v, ждали %v", got, want)
 		}
 	}
-	same(ids(HistFilter{Project: "other"}), w.x)
+	same(ids(HistFilter{Project: "other"}), w.X)
 	same(ids(HistFilter{Assignee: "alice"}), w.A)
-	same(ids(HistFilter{Type: "bug"}), w.b)
-	same(ids(HistFilter{Assignee: "none"}), w.b, w.C, w.d, w.x)
+	same(ids(HistFilter{Type: "bug"}), w.B)
+	same(ids(HistFilter{Assignee: "none"}), w.B, w.C, w.D, w.X)
 	same(ids(HistFilter{Q: "КИРИЛЛИЦУ"}), w.A) // без учёта регистра, по кириллице
 	same(ids(HistFilter{Q: "хвост"}), w.C)
-	same(ids(HistFilter{Q: "#" + Itoa(w.b)}), w.b)
+	same(ids(HistFilter{Q: "#" + Itoa(w.B)}), w.B)
 	same(ids(HistFilter{Q: "нет такой"}))
 	h, _ := w.S.SprintHistory(ctx, w.Sp.ID, HistFilter{Project: "infra", Type: "bug"})
 	if h.Shown != 1 || h.Total != 4 || h.DoneN != 1 || h.DoneSP != 3 || h.UndoneN != 0 {
@@ -219,7 +219,7 @@ func TestClosedSprintsSearch(t *testing.T) {
 		}
 	}
 	// Задача, которой в спринте уже нет (переоткрыта), всё равно находит его.
-	SetStatus(t, w.S, w.b, "todo")
+	SetStatus(t, w.S, w.B, "todo")
 	if got := names("вторая сделанная"); len(got) != 1 {
 		t.Errorf("переоткрытая: %v", got)
 	}

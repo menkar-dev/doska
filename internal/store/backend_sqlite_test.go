@@ -1,6 +1,9 @@
-//go:build !pg
+//go:build !pg || ui
 
 package store
+
+// Бэкенд тестов по умолчанию — SQLite (go test ./...). Postgres — go test -tags pg
+// (scripts/pg-test.sh), см. backend_pg_test.go.
 
 import (
 	"testing"

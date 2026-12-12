@@ -26,9 +26,7 @@ type Texter interface{ Text(lang string) string }
 
 // K — ссылка на ключ каталога, передаваемая аргументом другого сообщения. Структура, а не
 // строка: голый литерал на её месте не компилируется, только Key("err.…") — его проверяет AST-тест.
-type K struct {
-	Key string `json:"-"`
-}
+type K struct{ Key string }
 
 // Key — K по ключу каталога.
 func Key(s string) K { return K{s} }

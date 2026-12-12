@@ -2,6 +2,8 @@
 
 package store
 
+// Тесты базовой схемы Postgres. Без PG_TEST_URL тесты пропускаются.
+
 import (
 	"context"
 	"crypto/rand"

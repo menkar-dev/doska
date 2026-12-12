@@ -1,5 +1,8 @@
 package store
 
+// Проверки переходов по чеклистам DoR/DoD — один вызов в updateTx, чтобы UI, REST, MCP, Bulk,
+// Plan и ApplyCommand получали её без отдельных путей.
+
 import (
 	"encoding/json"
 	"errors"

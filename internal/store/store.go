@@ -38,10 +38,16 @@ const (
 
 // Разбор JQL, правка полей REST и текст отказа пакетной правки подставляет приложение: реестр полей живёт выше хранилища.
 var (
-	CompileJQL  func(q Querier, d Dialect, src string, now time.Time) (*JQLQuery, error)
-	CoercePatch func(raw map[string]json.RawMessage) *string
-	BulkNothing func() error
+	CompileJQL = func(Querier, Dialect, string, time.Time) (*JQLQuery, error) {
+		panic(hookUnset("CompileJQL", "jql.go"))
+	}
+	CoercePatch = func(map[string]json.RawMessage) *string { panic(hookUnset("CoercePatch", "fields.go")) }
+	BulkNothing = func() error { panic(hookUnset("BulkNothing", "fields.go")) }
 )
+
+func hookUnset(name, where string) string {
+	return "store." + name + " is not set: package app sets it in init (" + where + ")"
+}
 
 func taskNotFound(id int64) error { return i18n.NotFound("err.nf.issue_id", id) }
 
@@ -235,15 +241,15 @@ type TaskDetail struct {
 }
 
 type Store struct {
-	DB *sql.DB `json:"-"`
+	DB *sql.DB
 	// Dialect — диалект: расхождения SQLite и Postgres (dialect.go).
-	Dialect Dialect `json:"-"`
+	Dialect Dialect
 	// f — Features: возможности, у которых SQL и аргументы разные (dialect.go). Тот же объект, что и d.
 	f Features
 	// mu сериализует запись: проверка цикла и вставка связи должны видеть одно
 	// и то же состояние, а соединение у нас всё равно одно.
 	mu           sync.Mutex
-	Now          func() time.Time `json:"-"`
+	Now          func() time.Time
 	archiveAfter time.Duration
 	// Snapshot — резервная копия перед миграцией карточек и удалением
 	// проекта (backup.go). nil — без копии (тесты).

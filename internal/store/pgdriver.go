@@ -1,5 +1,9 @@
 package store
 
+// Драйвер Postgres для общего кода запросов: pgx/v5 в тонкой обёртке, закрывающей расхождения,
+// которые нельзя решить в самих запросах: timestamptz и date читаются строками прежних форматов
+// (timeLayout / dateLayout), как в SQLite, сеанс — в UTC.
+
 import (
 	"context"
 	"database/sql"

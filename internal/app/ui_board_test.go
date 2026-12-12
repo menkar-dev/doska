@@ -2,6 +2,8 @@
 
 package app
 
+// Общее для UI-тестов доски в духе YouTrack; сами тесты — ui_board62_test.go … ui_board65_test.go.
+
 import (
 	"fmt"
 

@@ -1,5 +1,8 @@
 package store
 
+// Настройка проекта «показывать панель Backlog на доске» лежит в fields.config строкой типа
+// settings: {"projects": {"<KEY>": {"show_backlog": false}}}. Нет записи — включено.
+
 import (
 	"context"
 	"database/sql"

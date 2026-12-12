@@ -2,6 +2,10 @@
 
 package app
 
+// UI-регрессия доски: сценарии владельца в headless Chrome и тесты на каждый найденный баг.
+// Запуск: scripts/ui-test.sh. Тест на баг называется по ключу карточки (…BOARD35), чтобы
+// звать его одного: scripts/ui-test.sh -run BOARD35.
+
 import (
 	"context"
 	"fmt"

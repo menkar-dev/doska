@@ -1,5 +1,8 @@
 package store
 
+// «Standard» по умолчанию: форма живой доски из standard_workflow.json, общая для SQLite №26 и
+// шага №4 Postgres; достраивает посев только если процесс №1 не правили.
+
 import (
 	"context"
 	"database/sql"

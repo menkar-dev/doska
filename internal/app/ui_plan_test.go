@@ -2,6 +2,9 @@
 
 package app
 
+// UI-тесты экрана планирования спринта (/sprints/plan). Названия — из спецификации
+// docs/youtrack-ux-spec.md §1.5.
+
 import (
 	"fmt"
 	"strings"

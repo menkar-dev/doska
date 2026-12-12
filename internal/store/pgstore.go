@@ -1,5 +1,8 @@
 package store
 
+// Хранилище на Postgres: открытие, миграции, режим записи. Запросы — общие с SQLite
+// (см. dialect.go), расхождения диалекта — в pgdriver.go и dialect.
+
 import (
 	"context"
 	"database/sql"

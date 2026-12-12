@@ -1,5 +1,8 @@
 package store
 
+// Резервная копия на ходу: VACUUM INTO пишет снимок, не останавливая сервис. Снимок
+// проверяется до получения имени, так что всё под taskboard-*.db проверено.
+
 import (
 	"context"
 	"database/sql"
@@ -62,7 +65,7 @@ type Backups struct {
 	store *Store
 	dir   string
 	keep  int
-	Now   func() time.Time `json:"-"`
+	Now   func() time.Time
 
 	run sync.Mutex // одна копия за раз: по расписанию и по кнопке не пересекаются
 
