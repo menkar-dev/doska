@@ -980,13 +980,11 @@ func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
 // Patch — частичное изменение задачи; правила его применения — в internal/issue.
 type Patch = issue.Patch
 
-
 func optID(p *int64) string { return issue.OptID(p) }
 
 func optInt(p *int) string { return issue.OptInt(p) }
 
 func OptStr(s string) string { return issue.OptStr(s) }
-
 
 func yesNo(b bool) i18n.K {
 	if b {
@@ -995,10 +993,11 @@ func yesNo(b bool) i18n.K {
 	return i18n.Key("ev.v.no")
 }
 
-func textChange(field Fld, old string, reason Paren) i18n.M { return issue.TextChange(field, old, reason) }
+func textChange(field Fld, old string, reason Paren) i18n.M {
+	return issue.TextChange(field, old, reason)
+}
 
 func stOf(w *workflow.Workflow, st *workflow.WStatus) St { return issue.StOf(w, st) }
-
 
 func tagsTx(tx *sql.Tx, id int64) ([]string, error) {
 	rows, err := tx.Query(`SELECT tag FROM task_tags WHERE task_id = ? ORDER BY tag`, id)

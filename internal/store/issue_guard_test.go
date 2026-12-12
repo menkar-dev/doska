@@ -44,6 +44,9 @@ func TestIssueRepositoryHasNoDecisions(t *testing.T) {
 
 func TestNoCreateTxInStore(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
+	if len(files) == 0 {
+		t.Fatal("сторож не нашёл исходников store")
+	}
 	fset := token.NewFileSet()
 	for _, p := range files {
 		if strings.HasSuffix(p, "_test.go") {
@@ -77,6 +80,9 @@ var migrationOnly = map[string]map[string]bool{
 
 func TestStoreHasNoUpdateDecisions(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
+	if len(files) == 0 {
+		t.Fatal("сторож не нашёл исходников store")
+	}
 	fset := token.NewFileSet()
 	for _, p := range files {
 		if strings.HasSuffix(p, "_test.go") || strings.HasSuffix(p, "_kit.go") {

@@ -81,6 +81,9 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return err
 	}
+	if CoercePatch == nil {
+		panic("issue.CoercePatch не задан: хук ставит store.init")
+	}
 	parent := CoercePatch(raw)
 	fixed, _ := json.Marshal(raw)
 	var pp plain
