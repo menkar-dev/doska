@@ -65,8 +65,9 @@ process, not the board's.
 reports; review the last dev report; qa the last dev and review reports; brief — status, SP, assignee, blockers,
 tags and the last comment cut), `fields=[…]` (only those fields; replaces the view's set), `comments=N` (last N
 comments, replaces the view's role reports; `log_kinds` adds events), `max_text=K` (cut texts; `truncated=true` marks a cut). `list_tasks` and
-`search_tasks` take `fields`. REST: the same as query (`?view=dev`, `?fields=status,assignee&comments=1`); without
-parameters REST returns the full former response.
+`search_tasks` take `fields`. REST has no `view` (400): the journal is its own resources — `GET /api/tasks/<KEY>/comments` and `/events`
+(`limit`, `sort=-created|created`, `cursor` from `next_cursor`, `author`, `role`, `max_text`; answer `items` + `next_cursor` + `has_more` + `total`); the card is `GET /api/tasks/<KEY>?fields=status,assignee`;
+without parameters REST returns the full former response (`comments=`/`log_kinds` on the card are deprecated).
 
 Creating an issue: estimate it right away (`estimate`, `value`, `priority`), give it labels and a parent,
 and write acceptance criteria into the description when someone else will implement it.
