@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
 	_ "modernc.org/sqlite"
 )
@@ -23,17 +23,17 @@ import (
 // идёт по категории статуса.
 
 // Допустимые оценки в story points — ряд Фибоначчи, как на покер-планировании.
-var PointScale = []int{1, 2, 3, 5, 8, 13}
+var PointScale = issue.PointScale
 
 const (
 	Owner      = "владелец"
 	TimeLayout = "2006-01-02T15:04:05.000Z"
-	DateLayout = "2006-01-02"
+	DateLayout = issue.DateLayout
 
 	// Пределы длины: заголовок — в символах, тексты — в байтах. Те же числа
 	// стоят в CHECK таблицы tasks, так что обойти их мимо кода нельзя.
-	maxTitle = 200
-	MaxText  = 64 << 10
+	maxTitle = issue.MaxTitle
+	MaxText  = issue.MaxText
 )
 
 // Разбор JQL, правка полей REST и текст отказа пакетной правки подставляет пакет jql (init): реестр полей живёт выше хранилища.
@@ -295,21 +295,6 @@ func (s *Store) Close() error { return s.DB.Close() }
 
 func (s *Store) Stamp() string { return s.Now().UTC().Format(TimeLayout) }
 
-// ParsePriority принимает P0–P3, 0–3 и старые low/normal/high/critical.
-func ParsePriority(v string) (int, error) {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "p0", "0", "critical", "критично", "критичный":
-		return 0, nil
-	case "p1", "1", "high", "высокий":
-		return 1, nil
-	case "p2", "2", "normal", "", "обычный":
-		return 2, nil
-	case "p3", "3", "low", "низкий":
-		return 3, nil
-	}
-	return 0, i18n.Invalid("err.task.priority", v)
-}
-
 func PriorityLabel(p int) string { return "P" + strconv.Itoa(p) }
 
 func NormAssignee(a string) string {
@@ -321,329 +306,8 @@ func NormAssignee(a string) string {
 	return a
 }
 
-func NormTags(tags []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, t := range tags {
-		for _, p := range strings.Split(t, ",") {
-			p = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(p), "#")))
-			if p != "" && !seen[p] {
-				seen[p] = true
-				out = append(out, p)
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-func checkPoints(p int) error {
-	for _, v := range PointScale {
-		if p == v {
-			return nil
-		}
-	}
-	return i18n.Invalid("err.task.estimate", p)
-}
-
-func checkDue(d string) error { return checkDate(i18n.Key("err.w.due"), d) }
-
-func checkDate(what i18n.K, d string) error {
-	if d == "" {
-		return nil
-	}
-	if _, err := time.Parse(DateLayout, d); err != nil {
-		return i18n.Invalid("err.task.date", what, d)
-	}
-	return nil
-}
-
-// checkSpan — начало не позже срока.
-func checkSpan(start, due string) error {
-	if start != "" && due != "" && start > due {
-		return i18n.Invalid("err.task.start_after_due", start, due)
-	}
-	return nil
-}
-
 func searchText(title, desc, refs, project string) string {
 	return strings.ToLower(title + "\n" + desc + "\n" + refs + "\n" + project)
-}
-
-// NewTask — то, что можно задать при создании. Parent и BlockedBy создаются той же
-// транзакцией: неверный номер — и задачи нет вовсе, а не задача без связи.
-type NewTask struct {
-	Type        string   `json:"type"`        // пусто — task, а с родителем: в эпике task, иначе subtask
-	FixVersion  string   `json:"fix_version"` // номер или имя версии проекта
-	Sprint      string   `json:"sprint"`      // номер, имя или active
-	Title       string   `json:"title"`
-	Description string   `json:"description"`
-	Status      string   `json:"status"`
-	Project     string   `json:"project"`
-	Priority    string   `json:"priority"`
-	Assignee    string   `json:"assignee"`
-	Refs        string   `json:"refs"`
-	Tags        []string `json:"tags"`
-	Due         string   `json:"due"`
-	Start       string   `json:"start_date"`
-	Points      *int     `json:"estimate"`
-	Hours       *float64 `json:"estimate_hours"`
-	Value       *int     `json:"value"`
-	Author      string   `json:"author"`
-	Parent      int64    `json:"parent"`
-	BlockedBy   []int64  `json:"blocked_by"`
-	// CreateLabels — завести метки, которых ещё нет; без него неизвестная
-	// метка — отказ со списком существующих.
-	CreateLabels bool `json:"create_labels"`
-	AckWarnings  bool `json:"ack_warnings"`
-	warned       *[]string
-}
-
-// checkTitle и checkText — пределы длины (те же, что в CHECK таблицы).
-func checkTitle(t string) error {
-	if t == "" {
-		return i18n.Invalid("err.task.empty_title")
-	}
-	if n := utf8.RuneCountInString(t); n > maxTitle {
-		return i18n.Invalid("err.task.title_long", n, maxTitle)
-	}
-	if strings.ContainsRune(t, '') {
-		return i18n.Invalid("err.task.title_reserved")
-	}
-	return nil
-}
-
-func checkText(field i18n.K, v string) error {
-	if len(v) > MaxText {
-		return i18n.Invalid("err.task.text_big", field, (len(v)+1023)/1024, MaxText>>10)
-	}
-	return nil
-}
-
-func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
-	_, t, readErr, err := s.CreateRaw(ctx, n)
-	if err == nil {
-		err = readErr
-	}
-	return t, err
-}
-
-// CreateRaw — Create, который при ошибке перечитывания после записи отдаёт id: задача уже создана.
-func (s *Store) CreateRaw(ctx context.Context, n NewTask) (id int64, t *Task, readErr, err error) {
-	if err := requireWrite(ctx, n.Project); err != nil {
-		return 0, nil, nil, err
-	}
-	var warned []string
-	n.warned = &warned
-	if n.Parent != 0 {
-		if err := s.canWriteTask(ctx, n.Parent); err != nil {
-			return 0, nil, nil, err
-		}
-	}
-	if err := s.writeIDs(ctx, n.BlockedBy...); err != nil {
-		return 0, nil, nil, err
-	}
-	err = s.Write(ctx, func(tx *sql.Tx) error {
-		var err error
-		id, err = s.createTx(tx, n)
-		return err
-	})
-	if err != nil {
-		return 0, nil, nil, err
-	}
-	t, readErr = s.Get(ctx, id)
-	if readErr != nil {
-		return id, nil, readErr, nil
-	}
-	t.Warnings = warned
-	return id, t, nil, nil
-}
-
-func (s *Store) createTx(tx *sql.Tx, n NewTask) (int64, error) {
-	n.Title = strings.TrimSpace(n.Title)
-	if err := checkTitle(n.Title); err != nil {
-		return 0, err
-	}
-	if err := checkText(i18n.Key("err.w.description"), n.Description); err != nil {
-		return 0, err
-	}
-	if err := checkText(i18n.Key("err.w.refs"), n.Refs); err != nil {
-		return 0, err
-	}
-	n.Project = strings.TrimSpace(n.Project)
-	if err := projectWritable(tx, n.Project); err != nil {
-		return 0, err
-	}
-	w, err := workflowOf(tx, n.Project)
-	if err != nil {
-		return 0, err
-	}
-	if n.Status == "" {
-		n.Status = w.InitialStatus().Key
-	}
-	st := w.Status(n.Status)
-	if st == nil {
-		return 0, w.UnknownStatusErr(n.Status)
-	}
-	// Новая задача — только в бэклог: иначе создание было бы переходом в
-	// обход процесса («сразу готово»). Дальше — обычными переходами.
-	if st.Category != "backlog" {
-		return 0, i18n.Invalid("err.task.create_backlog",
-			workflow.StatusNames(w.InitialStatuses()), st.Label, workflow.CategoryLabel(st.Category))
-	}
-	prio, err := ParsePriority(n.Priority)
-	if err != nil {
-		return 0, err
-	}
-	n.Start = strings.TrimSpace(n.Start)
-	if err := checkDate(i18n.Key("err.w.start"), n.Start); err != nil {
-		return 0, err
-	}
-	if err := checkSpan(n.Start, n.Due); err != nil {
-		return 0, err
-	}
-	if err := checkDue(n.Due); err != nil {
-		return 0, err
-	}
-	if n.Points != nil && *n.Points == 0 {
-		n.Points = nil
-	}
-	if n.Points != nil {
-		if err := checkPoints(*n.Points); err != nil {
-			return 0, err
-		}
-	}
-	if n.Hours != nil && *n.Hours <= 0 {
-		n.Hours = nil
-	}
-	if n.Hours != nil {
-		if err := checkHours(i18n.Key("err.w.estimate"), *n.Hours); err != nil {
-			return 0, err
-		}
-	}
-	if n.Value != nil && *n.Value == 0 {
-		n.Value = nil
-	}
-	if n.Value != nil && (*n.Value < 1 || *n.Value > 5) {
-		return 0, i18n.Invalid("err.task.value", *n.Value)
-	}
-	author := authorOr(n.Author)
-	typ, err := NormType(n.Type)
-	if err != nil {
-		return 0, err
-	}
-	if typ == "" {
-		if typ, err = defaultChildType(tx, n.Parent); err != nil {
-			return 0, err
-		}
-	}
-	seq, err := nextSeq(tx, n.Project)
-	if err != nil {
-		return 0, err
-	}
-	fixv, err := resolveVersion(tx, n.Project, n.FixVersion)
-	if err != nil {
-		return 0, err
-	}
-	if err := openVersion(tx, fixv); err != nil {
-		return 0, err
-	}
-	spr, err := resolveSprint(tx, n.Sprint)
-	if err != nil {
-		return 0, err
-	}
-	// Заведённая сразу в спринт — как взятая в него из бэклога: To Do.
-	var statusWhy Paren
-	if spr != nil {
-		to, err := SprintMoveStatus(w, &Task{Status: st.Key, Category: st.Category}, spr)
-		if err != nil {
-			return 0, err
-		}
-		if to != "" {
-			n.Status, st, statusWhy = to, w.Status(to), Paren{i18n.Key("ev.why_sprint")}
-		}
-	}
-	// Создание сразу в спринт — выход из Backlog: у новой задачи нет отметок, DoR проверяется как на переходе.
-	var checkEvents []i18n.M
-	if st.Category != "backlog" {
-		if checkEvents, err = checkTransition(tx, n.AckWarnings, n.warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue")); err != nil {
-			return 0, err
-		}
-	}
-
-	// Новая задача встаёт в конец бэклога.
-	var last sql.NullString
-	if err := tx.QueryRow(`SELECT MAX(rank) FROM tasks`).Scan(&last); err != nil {
-		return 0, err
-	}
-	rank := rankAfter(last.String)
-	now := s.Stamp()
-	var doneAt any
-	if workflow.IsClosed(st.Category) {
-		doneAt = now
-	}
-	var due any
-	if n.Due != "" {
-		due = n.Due
-	}
-	var start any
-	if n.Start != "" {
-		start = n.Start
-	}
-	res, err := InsertID(tx, `INSERT INTO tasks
-		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		n.Title, n.Description, n.Status, s.Dialect.noProject(n.Project), prio, NormAssignee(n.Assignee),
-		n.Refs, due, n.Points, n.Hours, n.Value, rank,
-		searchText(n.Title, n.Description, n.Refs, n.Project), now, now, doneAt, typ, seq, fixv, spr, start)
-	if err != nil {
-		return 0, err
-	}
-	id := res
-	tags := NormTags(n.Tags)
-	if err := s.ensureLabels(tx, tags, n.CreateLabels, author); err != nil {
-		return 0, err
-	}
-	for _, t := range tags {
-		if _, err := tx.Exec(`INSERT INTO task_tags(task_id, tag) VALUES (?,?)`, id, t); err != nil {
-			return 0, err
-		}
-	}
-	msg := ev("ev.created", Typ(typ), stOf(w, st), statusWhy)
-	if n.Points != nil {
-		msg = ev("ev.created_sp", Typ(typ), stOf(w, st), statusWhy, *n.Points)
-	}
-	eid, err := s.logIDTx(tx, id, author, msg)
-	if err != nil {
-		return 0, err
-	}
-	if err := s.mentionTx(tx, id, eid, author, n.Description, ""); err != nil {
-		return 0, err
-	}
-	for _, e := range checkEvents {
-		if err := s.logTx(tx, id, author, e); err != nil {
-			return 0, err
-		}
-	}
-	if n.Parent != 0 {
-		if err := s.linkTx(tx, id, "subtask_of", n.Parent, author); err != nil {
-			return 0, err
-		}
-	}
-	for _, b := range n.BlockedBy {
-		if err := s.linkTx(tx, id, "blocked_by", b, author); err != nil {
-			return 0, err
-		}
-	}
-	if err := typeConflict(tx, id); err != nil {
-		return 0, err
-	}
-	if len(rank) > rankMaxLen {
-		if err := rebalanceTx(tx); err != nil {
-			return 0, err
-		}
-	}
-	return id, nil
 }
 
 func authorOr(a string) string {
@@ -1209,7 +873,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		args = append(args, f.Parent)
 	}
 	if f.DueBefore != "" {
-		if err := checkDue(f.DueBefore); err != nil {
+		if err := issue.CheckDue(f.DueBefore); err != nil {
 			return nil, err
 		}
 		where = append(where, "t.due IS NOT NULL AND t.due < ?")
@@ -1497,7 +1161,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 
 	if p.Title != nil {
 		v := strings.TrimSpace(*p.Title)
-		if err := checkTitle(v); err != nil {
+		if err := issue.CheckTitle(v); err != nil {
 			return err
 		}
 		if v != cur.Title {
@@ -1518,7 +1182,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		}
 	}
 	if p.Description != nil && *p.Description != cur.Description {
-		if err := checkText(i18n.Key("err.w.description"), *p.Description); err != nil {
+		if err := issue.CheckText(i18n.Key("err.w.description"), *p.Description); err != nil {
 			return err
 		}
 		descEvent = len(events)
@@ -1526,7 +1190,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		next.Description = *p.Description
 	}
 	if p.Priority != nil {
-		v, err := ParsePriority(*p.Priority)
+		v, err := issue.ParsePriority(*p.Priority)
 		if err != nil {
 			return err
 		}
@@ -1541,7 +1205,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		next.Assignee = v
 	}
 	if p.Refs != nil && *p.Refs != cur.Refs {
-		if err := checkText(i18n.Key("err.w.refs"), *p.Refs); err != nil {
+		if err := issue.CheckText(i18n.Key("err.w.refs"), *p.Refs); err != nil {
 			return err
 		}
 		events = append(events, textChange("References", cur.Refs, reason))
@@ -1549,7 +1213,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	if p.Due != nil && strings.TrimSpace(*p.Due) != cur.Due {
 		v := strings.TrimSpace(*p.Due)
-		if err := checkDue(v); err != nil {
+		if err := issue.CheckDue(v); err != nil {
 			return err
 		}
 		change("Due date", OptStr(cur.Due), OptStr(v))
@@ -1557,19 +1221,19 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 	if p.Start != nil && strings.TrimSpace(*p.Start) != cur.Start {
 		v := strings.TrimSpace(*p.Start)
-		if err := checkDate(i18n.Key("err.w.start"), v); err != nil {
+		if err := issue.CheckDate(i18n.Key("err.w.start"), v); err != nil {
 			return err
 		}
 		change("Start date", OptStr(cur.Start), OptStr(v))
 		next.Start = v
 	}
-	if (p.Start != nil || p.Due != nil) && checkSpan(next.Start, next.Due) != nil {
-		return checkSpan(next.Start, next.Due)
+	if (p.Start != nil || p.Due != nil) && issue.CheckSpan(next.Start, next.Due) != nil {
+		return issue.CheckSpan(next.Start, next.Due)
 	}
 	if p.Points != nil {
 		var v *int
 		if *p.Points != 0 {
-			if err := checkPoints(*p.Points); err != nil {
+			if err := issue.CheckPoints(*p.Points); err != nil {
 				return err
 			}
 			v = p.Points
@@ -1585,7 +1249,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 			return i18n.Invalid("err.task.hours_nan")
 		}
 		if *p.Hours > 0 {
-			if err := checkHours(i18n.Key("err.w.estimate"), *p.Hours); err != nil {
+			if err := issue.CheckHours(i18n.Key("err.w.estimate"), *p.Hours); err != nil {
 				return err
 			}
 			v = p.Hours
@@ -1604,7 +1268,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	if p.Remaining != nil {
 		var v *int
 		if *p.Remaining != -1 { // -1 — снять явный остаток
-			if err := checkHours(i18n.Key("err.w.remaining"), *p.Remaining); err != nil {
+			if err := issue.CheckHours(i18n.Key("err.w.remaining"), *p.Remaining); err != nil {
 				return err
 			}
 			m := HoursToMin(*p.Remaining)
@@ -1625,7 +1289,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 		var v *int
 		if *p.Value != 0 {
 			if *p.Value < 1 || *p.Value > 5 {
-				return i18n.Invalid("err.task.value", *p.Value)
+				return issue.CheckValue(*p.Value)
 			}
 			v = p.Value
 		}
@@ -1637,7 +1301,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	var newTags []string
 	tagsChanged := false
 	if p.Tags != nil {
-		newTags = NormTags(*p.Tags)
+		newTags = issue.NormTags(*p.Tags)
 		old, err := tagsTx(tx, id)
 		if err != nil {
 			return err
@@ -1911,7 +1575,7 @@ func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
 	}
 
 	comment := strings.TrimSpace(p.Comment)
-	if err := checkText(i18n.Key("err.w.comment"), comment); err != nil {
+	if err := issue.CheckText(i18n.Key("err.w.comment"), comment); err != nil {
 		return err
 	}
 	if len(events) == 0 && comment == "" && !parentChanged {
@@ -2095,19 +1759,6 @@ func (e *BulkError) Is(target error) bool {
 	return soft && !hard
 }
 
-// Bulk применяет одну правку к нескольким задачам одной транзакцией: всё или ничего. category
-// вместо p.Status — у каждой задачи свой процесс: берётся первый статус категории, куда можно.
-func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
-	if err := s.checkPatchTargets(ctx, p); err != nil {
-		return nil, err
-	}
-	res, err := s.bulk(ctx, ids, category, p.AckWarnings, nil, func(*Task) Patch { return p }, false)
-	if err != nil {
-		return nil, err
-	}
-	return res.Tasks, nil
-}
-
 // BulkInput — массовая правка полей. Пустое поле не трогается; sprint и
 // fix_version "" не годятся (это «не менять») — снять: "backlog" / "none".
 type BulkInput struct {
@@ -2194,7 +1845,7 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 	if in.Status != "" && in.Category != "" {
 		return nil, i18n.Invalid("err.bulk.status_or_category")
 	}
-	add, remove := NormTags(in.AddLabels), NormTags(in.RemoveLabels)
+	add, remove := issue.NormTags(in.AddLabels), issue.NormTags(in.RemoveLabels)
 	for _, a := range add {
 		for _, r := range remove {
 			if a == r {
@@ -2262,7 +1913,7 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 					tags = append(tags, t)
 				}
 			}
-			tags = NormTags(append(tags, add...))
+			tags = issue.NormTags(append(tags, add...))
 			if tags == nil {
 				tags = []string{}
 			}
@@ -2610,7 +2261,7 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 	if text == "" {
 		return nil, i18n.Invalid("err.comment.empty")
 	}
-	if err := checkText(i18n.Key("err.w.comment"), text); err != nil {
+	if err := issue.CheckText(i18n.Key("err.w.comment"), text); err != nil {
 		return nil, err
 	}
 	author = authorOr(author)

@@ -12,11 +12,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/menkar-dev/doska/internal/jql"
-	"github.com/menkar-dev/doska/internal/view"
-
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/jql"
 	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/view"
 )
 
 // REST под /api/v1 (старые /api/... — алиасы, см. routes.go). Ответы — JSON; ошибки — {"error": "..."} с 400/404/500.
@@ -226,7 +226,7 @@ func filterFromQuery(q url.Values) (store.Filter, error) {
 		}
 	}
 	if v := q.Get("priority"); v != "" {
-		p, err := store.ParsePriority(v)
+		p, err := issue.ParsePriority(v)
 		if err != nil {
 			return f, err
 		}

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Правка и удаление комментариев; события — история, их не трогают. Прежний текст ложится в
@@ -73,7 +74,7 @@ func (s *Store) EditComment(ctx context.Context, id int64, author, text string, 
 	if text == "" {
 		return nil, i18n.Invalid("err.comment.empty_edit")
 	}
-	if err := checkText(i18n.Key("err.w.comment"), text); err != nil {
+	if err := issue.CheckText(i18n.Key("err.w.comment"), text); err != nil {
 		return nil, err
 	}
 	author = authorOr(author)

@@ -13,12 +13,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/jql"
 	"github.com/menkar-dev/doska/internal/service"
-	"github.com/menkar-dev/doska/internal/view"
-
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/view"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -522,7 +522,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			f.Category = []string{"backlog", "active", "waiting"}
 		}
 		if in.Priority != "" {
-			p, err := store.ParsePriority(in.Priority)
+			p, err := issue.ParsePriority(in.Priority)
 			if err != nil {
 				return nil, nil, err
 			}

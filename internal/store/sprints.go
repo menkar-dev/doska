@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -291,7 +292,7 @@ func sprintChanges(sp *Sprint, in SprintInput) ([]i18n.M, error) {
 			continue
 		}
 		v := strings.TrimSpace(*d.in)
-		if err := checkDue(v); err != nil {
+		if err := issue.CheckDue(v); err != nil {
 			return nil, i18n.Invalid("err.sprint.date", v)
 		}
 		if v != *d.cur {

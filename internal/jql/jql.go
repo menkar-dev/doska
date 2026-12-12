@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 	"modernc.org/sqlite"
@@ -613,7 +614,7 @@ func jqlPriority(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (strin
 		return "", nil, jqlErr(pos, "err.jql.priority_ops")
 	}
 	parse := func(v jqlVal) (int, error) {
-		n, err := store.ParsePriority(v.s)
+		n, err := issue.ParsePriority(v.s)
 		if err != nil {
 			return 0, jqlErr(v.pos, "err.jql.priority", v.s)
 		}

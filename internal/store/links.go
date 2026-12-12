@@ -93,14 +93,6 @@ func reaches(tx *sql.Tx, kind string, start, goal int64) (bool, error) {
 	return false, nil
 }
 
-// Link создаёт связь. Повтор существующей — не ошибка и не событие.
-// Отказывает: связь с собой, цикл в blocks или parent, второй родитель,
-// взаимные дубликаты.
-func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, author string) error {
-	_, err := s.LinkAdded(ctx, from, typ, to, author)
-	return err
-}
-
 // LinkAdded — Link, который говорит, была ли связь вставлена (false — такая уже стояла).
 func (s *Store) LinkAdded(ctx context.Context, from int64, typ string, to int64, author string) (added bool, err error) {
 	if err := s.writeIDs(ctx, from, to); err != nil {

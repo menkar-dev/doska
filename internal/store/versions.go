@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Релизы (версии проекта). У задачи не больше одной версии, и только своего проекта
@@ -163,7 +164,7 @@ func reservedName(v string) bool {
 
 func optDate(p *string) (any, string, error) {
 	v := strings.TrimSpace(*p)
-	if err := checkDue(v); err != nil {
+	if err := issue.CheckDue(v); err != nil {
 		return nil, "", i18n.Invalid("err.sprint.date", v)
 	}
 	if v == "" {
@@ -434,7 +435,7 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 		}
 		rel := v.ReleaseDate
 		if d := strings.TrimSpace(in.ReleaseDate); d != "" {
-			if err := checkDue(d); err != nil {
+			if err := issue.CheckDue(d); err != nil {
 				return err
 			}
 			rel = d

@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -1588,7 +1589,7 @@ func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) 
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	keys := NormTags([]string{in.Key})
+	keys := issue.NormTags([]string{in.Key})
 	if len(keys) != 1 {
 		return nil, i18n.Invalid("err.label.key", in.Key)
 	}
