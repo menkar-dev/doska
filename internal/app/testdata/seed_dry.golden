@@ -1,25 +1,25 @@
 --- stdout
-  NET  создам [waiting_owner] пример
-  EPIC создам [in_progress] пример
-  1    создам [in_progress] пример
-  2    создам [todo] пример
-  3    создам [todo] пример
-  4    создам [done] пример
-  5    создам [waiting_device] пример
-  6    создам [waiting_owner] пример
-  7    создам [waiting_device] пример
-  8    создам [todo] пример
-  9    создам [todo] пример
-  10   создам [in_progress] пример
+  NET  создам [waiting_owner] Пример задачи NET
+  EPIC создам [in_progress] Пример задачи EPIC
+  1    создам [in_progress] Пример задачи 1
+  2    создам [todo] Пример задачи 2
+  3    создам [todo] Пример задачи 3
+  4    создам [done] Пример задачи 4
+  5    создам [waiting_device] Пример задачи 5
+  6    создам [waiting_owner] Пример задачи 6
+  7    создам [waiting_device] Пример задачи 7
+  8    создам [todo] Пример задачи 8
+  9    создам [todo] Пример задачи 9
+  10   создам [in_progress] Пример задачи 10
   11   нет в файле — пропускаю
-  R1   создам [in_progress] пример
-  R2   создам [waiting_owner] пример
-  R3   создам [todo] пример
-  R4   создам [todo] пример
-  R5   создам [todo] пример
-  R6   создам [todo] пример
-  D1   создам [waiting_owner] пример
-  D2   уже есть: #1 пример
-  D3   создам [waiting_owner] пример
-  D4   создам [waiting_owner] пример
+  R1   создам [in_progress] Пример задачи R1
+  R2   создам [waiting_owner] Пример задачи R2
+  R3   создам [todo] Пример задачи R3
+  R4   создам [todo] Пример задачи R4
+  R5   создам [todo] Пример задачи R5
+  R6   создам [todo] Пример задачи R6
+  D1   создам [waiting_owner] Пример задачи D1
+  D2   создам [waiting_owner] Пример задачи D2
+  D3   создам [waiting_owner] Пример задачи D3
+  D4   создам [waiting_owner] Пример задачи D4
 --- requests

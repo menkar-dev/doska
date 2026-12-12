@@ -1,80 +1,82 @@
 --- stdout
-  NET  создана #101 [waiting_owner] пример
-  EPIC создана #102 [in_progress] пример
-  1    создана #103 [in_progress] пример
-  2    создана #104 [todo] пример
-  3    создана #105 [todo] пример
-  4    создана #106 [done] пример
-  5    создана #107 [waiting_device] пример
-  6    создана #108 [waiting_owner] пример
-  7    создана #109 [waiting_device] пример
-  8    создана #110 [todo] пример
-  9    создана #111 [todo] пример
-  10   создана #112 [in_progress] пример
+  NET  создана #101 [waiting_owner] Пример задачи NET
+  EPIC создана #102 [in_progress] Пример задачи EPIC
+  1    создана #103 [in_progress] Пример задачи 1
+  2    создана #104 [todo] Пример задачи 2
+  3    создана #105 [todo] Пример задачи 3
+  4    создана #106 [done] Пример задачи 4
+  5    создана #107 [waiting_device] Пример задачи 5
+  6    создана #108 [waiting_owner] Пример задачи 6
+  7    создана #109 [waiting_device] Пример задачи 7
+  8    создана #110 [todo] Пример задачи 8
+  9    создана #111 [todo] Пример задачи 9
+  10   создана #112 [in_progress] Пример задачи 10
   11   нет в файле — пропускаю
-  R1   создана #113 [in_progress] пример
-  R2   создана #114 [waiting_owner] пример
-  R3   создана #115 [todo] пример
-  R4   создана #116 [todo] пример
-  R5   создана #117 [todo] пример
-  R6   создана #118 [todo] пример
-  D1   создана #119 [waiting_owner] пример
-  D2   уже есть: #1 пример
-  D3   создана #120 [waiting_owner] пример
-  D4   создана #121 [waiting_owner] пример
-создано задач: 21, всего в плане: 22, связей проверено: 24
+  R1   создана #113 [in_progress] Пример задачи R1
+  R2   создана #114 [waiting_owner] Пример задачи R2
+  R3   создана #115 [todo] Пример задачи R3
+  R4   создана #116 [todo] Пример задачи R4
+  R5   создана #117 [todo] Пример задачи R5
+  R6   создана #118 [todo] Пример задачи R6
+  D1   создана #119 [waiting_owner] Пример задачи D1
+  D2   создана #120 [waiting_owner] Пример задачи D2
+  D3   создана #121 [waiting_owner] Пример задачи D3
+  D4   создана #122 [waiting_owner] Пример задачи D4
+создано задач: 22, всего в плане: 22, связей проверено: 24
 --- requests
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример","project":"infra","refs":"","tags":["стенд"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Описание примера NET.","project":"infra","refs":"","tags":["стенд"],"title":"Пример задачи NET"}
 PATCH /api/v1/issues/101 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_owner","value":5}
 POST /api/v1/projects {"author":"seed","key":"release"}
-POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"пример","project":"release","refs":"","tags":["эпик","store"],"title":"пример"}
+POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"Описание примера EPIC.","project":"release","refs":"","tags":["эпик","store"],"title":"Пример задачи EPIC"}
 PATCH /api/v1/issues/102 {"author":"seed","comment":"Оценка агента при импорте: P1, своей оценки нет — сумма по подзадачам, ценность 5. Первичная прикидка — поправьте, если не так.","priority":"P1","reason":"оценка агента","status":"in_progress","value":5}
 POST /api/v1/projects {"author":"seed","key":"tracker-backend"}
-POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"пример\n\n**Где:** пример\n\n**пример:** пример\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 1 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"пример","tags":["push","tests"],"title":"пример"}
+POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"Пример 1\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 1 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"—","tags":["push","tests"],"title":"Пример задачи 1"}
 PATCH /api/v1/issues/103 {"author":"seed","comment":"Оценка агента при импорте: P1, 5 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":5,"priority":"P1","reason":"оценка агента","status":"in_progress","value":4}
-POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"пример\n\n**Где:** пример\n\n**пример:** пример\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 2 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"пример","tags":["push"],"title":"пример"}
+POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"Пример 2\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 2 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"—","tags":["push"],"title":"Пример задачи 2"}
 PATCH /api/v1/issues/104 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","value":3}
-POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"пример\n\n**Где:** пример\n\n**пример:** решить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 3 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"пример","tags":["push","spec"],"title":"пример"}
+POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"Пример 3\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 3 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"—","tags":["push","spec"],"title":"Пример задачи 3"}
 PATCH /api/v1/issues/105 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","value":3}
 POST /api/v1/projects {"author":"seed","key":"research"}
-POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"пример\n\n**Где:** docs\n\n**пример:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 4 (импорт \u003cдата\u003e).","project":"research","refs":"docs","tags":["rewards"],"title":"пример"}
+POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"Пример 4\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 4 (импорт \u003cдата\u003e).","project":"research","refs":"—","tags":["rewards"],"title":"Пример задачи 4"}
 PATCH /api/v1/issues/106 {"author":"seed","comment":"Оценка агента при импорте: P2, 3 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P2","reason":"оценка агента","status":"done","value":3}
 POST /api/v1/projects {"author":"seed","key":"child-android"}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**Где:** телефон\n\n**пример:** проверить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 5 (импорт \u003cдата\u003e).","project":"child-android","refs":"телефон","tags":["push","телефон"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример 5\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 5 (импорт \u003cдата\u003e).","project":"child-android","refs":"—","tags":["push","телефон"],"title":"Пример задачи 5"}
 PATCH /api/v1/issues/107 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_device","value":4}
 POST /api/v1/projects {"author":"seed","key":"parent-app"}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**Где:** телефон\n\n**пример:** проверить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 6 (импорт \u003cдата\u003e).","project":"parent-app","refs":"телефон","tags":["push","телефон"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример 6\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 6 (импорт \u003cдата\u003e).","project":"parent-app","refs":"—","tags":["push","телефон"],"title":"Пример задачи 6"}
 PATCH /api/v1/issues/108 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_owner","value":4}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**Где:** телефон\n\n**пример:** проверить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 7 (импорт \u003cдата\u003e).","project":"parent-app","refs":"телефон","tags":["push","телефон"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример 7\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 7 (импорт \u003cдата\u003e).","project":"parent-app","refs":"—","tags":["push","телефон"],"title":"Пример задачи 7"}
 PATCH /api/v1/issues/109 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_device","value":4}
-POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"пример\n\n**Где:** prod\n\n**пример:** пример\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 8 (импорт \u003cдата\u003e).","project":"infra","refs":"prod","tags":["prod"],"title":"пример"}
+POST /api/v1/issues {"assignee":"","author":"seed","create_labels":true,"description":"Пример 8\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 8 (импорт \u003cдата\u003e).","project":"infra","refs":"—","tags":["prod"],"title":"Пример задачи 8"}
 PATCH /api/v1/issues/110 {"author":"seed","comment":"Оценка агента при импорте: P3, 1 SP, ценность 2. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P3","reason":"оценка агента","value":2}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**Где:** child\n\n**пример:** сделать\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 9 (импорт \u003cдата\u003e).","project":"child-android","refs":"child","tags":["ux"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример 9\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 9 (импорт \u003cдата\u003e).","project":"child-android","refs":"—","tags":["ux"],"title":"Пример задачи 9"}
 PATCH /api/v1/issues/111 {"author":"seed","comment":"Оценка агента при импорте: P3, 1 SP, ценность 2. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P3","reason":"оценка агента","value":2}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**Где:** chat\n\n**пример:** измерить\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 10 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"chat","tags":["push","chat"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример 10\n\n**Где:** —\n\n**Следующий шаг:** —\n\nИсточник: tracker docs/status-current.md, раздел «Задачи», строка 10 (импорт \u003cдата\u003e).","project":"tracker-backend","refs":"—","tags":["push","chat"],"title":"Пример задачи 10"}
 PATCH /api/v1/issues/112 {"author":"seed","comment":"Оценка агента при импорте: P2, 3 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P2","reason":"оценка агента","status":"in_progress","value":3}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Домен\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R1 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","домен"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример R1\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R1 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","домен"],"title":"Пример задачи R1"}
 PATCH /api/v1/issues/113 {"author":"seed","comment":"Оценка агента при импорте: P0, 5 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":5,"priority":"P0","reason":"оценка агента","status":"in_progress","value":5}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R2 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример R2\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R2 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"Пример задачи R2"}
 PATCH /api/v1/issues/114 {"author":"seed","comment":"Оценка агента при импорте: P0, 2 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P0","reason":"оценка агента","status":"waiting_owner","value":5}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R3 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","policy"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример R3\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R3 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","policy"],"title":"Пример задачи R3"}
 PATCH /api/v1/issues/115 {"author":"seed","comment":"Оценка агента при импорте: P1, 2 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P1","reason":"оценка агента","value":4}
-POST /api/v1/issues {"assignee":"claude","author":"seed","create_labels":true,"description":"пример\n\n**Кто:** claude\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R4 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"пример"}
+POST /api/v1/issues {"assignee":"claude","author":"seed","create_labels":true,"description":"Пример R4\n\n**Кто:** claude\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R4 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"Пример задачи R4"}
 PATCH /api/v1/issues/116 {"author":"seed","comment":"Оценка агента при импорте: P1, 3 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P1","reason":"оценка агента","value":4}
-POST /api/v1/issues {"assignee":"claude","author":"seed","create_labels":true,"description":"iOS\n\n**Кто:** claude\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R5 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","ios"],"title":"пример"}
+POST /api/v1/issues {"assignee":"claude","author":"seed","create_labels":true,"description":"Пример R5\n\n**Кто:** claude\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R5 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store","ios"],"title":"Пример задачи R5"}
 PATCH /api/v1/issues/117 {"author":"seed","comment":"Оценка агента при импорте: P1, 8 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":8,"priority":"P1","reason":"оценка агента","value":4}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R6 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример R6\n\n**Кто:** владелец\n\nПолный план — `docs/release-stores-v1.md` (tracker).\n\nИсточник: tracker docs/status-current.md, раздел «Выпуск в сторы», строка R6 (импорт \u003cдата\u003e).","project":"release","refs":"docs/release-stores-v1.md","tags":["store"],"title":"Пример задачи R6"}
 PATCH /api/v1/issues/118 {"author":"seed","comment":"Оценка агента при импорте: P1, 3 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P1","reason":"оценка агента","value":5}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**пример:** пересылать\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D1 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример D1\n\n**Рекомендация:** —\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D1 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение"],"title":"Пример задачи D1"}
 PATCH /api/v1/issues/119 {"author":"seed","comment":"Оценка агента при импорте: P1, 2 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P1","reason":"оценка агента","status":"waiting_owner","value":4}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"B.29\n\n**пример:** позже\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D3 (импорт \u003cдата\u003e).","project":"research","refs":"","tags":["решение","rewards"],"title":"пример"}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример D2\n\n**Рекомендация:** —\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D2 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение"],"title":"Пример задачи D2"}
 PATCH /api/v1/issues/120 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","status":"waiting_owner","value":3}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"пример\n\n**пример:** принять\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D4 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение","store"],"title":"пример"}
-PATCH /api/v1/issues/121 {"author":"seed","comment":"Оценка агента при импорте: P0, 3 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P0","reason":"оценка агента","status":"waiting_owner","value":5}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример D3\n\n**Рекомендация:** —\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D3 (импорт \u003cдата\u003e).","project":"research","refs":"","tags":["решение","rewards"],"title":"Пример задачи D3"}
+PATCH /api/v1/issues/121 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","status":"waiting_owner","value":3}
+POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример D4\n\n**Рекомендация:** —\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D4 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение","store"],"title":"Пример задачи D4"}
+PATCH /api/v1/issues/122 {"author":"seed","comment":"Оценка агента при импорте: P0, 3 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P0","reason":"оценка агента","status":"waiting_owner","value":5}
 POST /api/v1/issues/103/links {"author":"seed","to":101,"type":"blocked_by"}
 POST /api/v1/issues/104/links {"author":"seed","to":103,"type":"blocked_by"}
 POST /api/v1/issues/105/links {"author":"seed","to":103,"type":"relates_to"}
-POST /api/v1/issues/106/links {"author":"seed","to":120,"type":"blocks"}
+POST /api/v1/issues/106/links {"author":"seed","to":121,"type":"blocks"}
 POST /api/v1/issues/108/links {"author":"seed","to":107,"type":"relates_to"}
 POST /api/v1/issues/109/links {"author":"seed","to":108,"type":"relates_to"}
 POST /api/v1/issues/110/links {"author":"seed","to":107,"type":"blocked_by"}
@@ -82,16 +84,16 @@ POST /api/v1/issues/110/links {"author":"seed","to":108,"type":"blocked_by"}
 POST /api/v1/issues/110/links {"author":"seed","to":109,"type":"blocked_by"}
 POST /api/v1/issues/112/links {"author":"seed","to":107,"type":"relates_to"}
 POST /api/v1/issues/113/links {"author":"seed","to":102,"type":"subtask_of"}
-POST /api/v1/issues/113/links {"author":"seed","to":121,"type":"relates_to"}
+POST /api/v1/issues/113/links {"author":"seed","to":122,"type":"relates_to"}
 POST /api/v1/issues/114/links {"author":"seed","to":102,"type":"subtask_of"}
-POST /api/v1/issues/114/links {"author":"seed","to":121,"type":"relates_to"}
+POST /api/v1/issues/114/links {"author":"seed","to":122,"type":"relates_to"}
 POST /api/v1/issues/115/links {"author":"seed","to":102,"type":"subtask_of"}
-POST /api/v1/issues/115/links {"author":"seed","to":121,"type":"relates_to"}
+POST /api/v1/issues/115/links {"author":"seed","to":122,"type":"relates_to"}
 POST /api/v1/issues/116/links {"author":"seed","to":102,"type":"subtask_of"}
-POST /api/v1/issues/116/links {"author":"seed","to":121,"type":"blocked_by"}
+POST /api/v1/issues/116/links {"author":"seed","to":122,"type":"blocked_by"}
 POST /api/v1/issues/117/links {"author":"seed","to":102,"type":"subtask_of"}
 POST /api/v1/issues/117/links {"author":"seed","to":114,"type":"blocked_by"}
 POST /api/v1/issues/118/links {"author":"seed","to":102,"type":"subtask_of"}
 POST /api/v1/issues/118/links {"author":"seed","to":114,"type":"blocked_by"}
 POST /api/v1/issues/119/links {"author":"seed","to":102,"type":"relates_to"}
-POST /api/v1/issues/121/links {"author":"seed","to":102,"type":"subtask_of"}
+POST /api/v1/issues/122/links {"author":"seed","to":102,"type":"subtask_of"}
