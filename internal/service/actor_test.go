@@ -22,6 +22,10 @@ func TestCheckAuthor(t *testing.T) {
 		isUser      func(string) bool
 		want        AuthorVerdict
 	}{
+		{"нулевой актёр", ViaUI, false, "owner", isUser, ok},
+		{"ui пустая при OwnerBearer", ViaUI, true, "", isUser, ok},
+		{"ui пользователь при OwnerBearer", ViaUI, true, "alice", isUser, ok},
+		{"rest владелец при OwnerBearer", ViaREST, true, "owner", isUser, ok},
 		{"ui пустая", ViaUI, false, "", isUser, ok},
 		{"ui владелец", ViaUI, false, "owner", isUser, ok},
 		{"ui пользователь", ViaUI, false, "alice", isUser, ok},
@@ -73,16 +77,21 @@ func TestCanAnyAuthor(t *testing.T) {
 }
 
 // Сравнение имени автора с владельцем и пользователями живёт только в internal/service:
-// в mcp — нигде, в web — в сторожах подписи.
+// в mcp — нигде, в web — в сторожах подписи ownerGuard и mcpGuard (в остальных функциях web
+// владелец нужен для показа и входа).
 func TestAuthorRuleOnlyInService(t *testing.T) {
 	banned := map[string]bool{"Owner": true, "OwnerUser": true, "NormAssignee": true, "NormUsername": true}
-	scan := func(pattern string, only map[string]bool) []string {
-		var bad []string
-		files, _ := filepath.Glob(pattern)
-		for _, p := range files {
+	guards := map[string]bool{"ownerGuard": true, "mcpGuard": true}
+	scan := func(dir string, only map[string]bool) (bad []string, files, found int) {
+		paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range paths {
 			if strings.HasSuffix(p, "_test.go") {
 				continue
 			}
+			files++
 			fset := token.NewFileSet()
 			f, err := parser.ParseFile(fset, p, nil, 0)
 			if err != nil {
@@ -93,6 +102,7 @@ func TestAuthorRuleOnlyInService(t *testing.T) {
 				if !ok || fn.Body == nil || (only != nil && !only[fn.Name.Name]) {
 					continue
 				}
+				found++
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					if sel, ok := n.(*ast.SelectorExpr); ok && isIdent(sel.X, "store") && banned[sel.Sel.Name] {
 						bad = append(bad, fset.Position(sel.Pos()).String()+" store."+sel.Sel.Name)
@@ -101,11 +111,14 @@ func TestAuthorRuleOnlyInService(t *testing.T) {
 				})
 			}
 		}
-		return bad
+		return
 	}
-	bad := scan("../mcp/*.go", nil)
-	bad = append(bad, scan("../web/*.go", map[string]bool{"ownerGuard": true, "mcpGuard": true})...)
-	if len(bad) > 0 {
+	badMCP, nMCP, _ := scan("../mcp", nil)
+	badWeb, nWeb, guardsFound := scan("../web", guards)
+	if nMCP == 0 || nWeb == 0 || guardsFound != len(guards) {
+		t.Fatalf("сторож ослеп: файлов mcp=%d, web=%d, найдено сторожей подписи %d из %d", nMCP, nWeb, guardsFound, len(guards))
+	}
+	if bad := append(badMCP, badWeb...); len(bad) > 0 {
 		t.Fatalf("правило подписи вне internal/service:\n%s", strings.Join(bad, "\n"))
 	}
 }
