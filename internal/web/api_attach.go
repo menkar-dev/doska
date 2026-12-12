@@ -36,8 +36,14 @@ func (a *app) apiAttachList(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	as, err := a.store.Attachments(r.Context(), id)
-	reply(w, r, http.StatusOK, map[string]any{"attachments": as}, err)
+	ss := newSorts("created", func(x *store.Attachment) []string { return []string{x.CreatedAt} }).
+		add("-created", func(x *store.Attachment) []string { return []string{ksd(x.CreatedAt)} }).
+		add("name", func(x *store.Attachment) []string { return []string{ks(x.Name)} }).
+		add("-name", func(x *store.Attachment) []string { return []string{ksd(ks(x.Name))} }).
+		add("size", func(x *store.Attachment) []string { return []string{kn(x.Size)} }).
+		add("-size", func(x *store.Attachment) []string { return []string{knd(x.Size)} })
+	listPage(w, r, ss, func(x *store.Attachment) string { return itoa(x.ID) },
+		func() ([]*store.Attachment, error) { return a.store.Attachments(r.Context(), id) }, nil)
 }
 
 // apiAttachPut — тело запроса — файл как есть; X-Filename обязателен (см. isUpload).

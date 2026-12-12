@@ -229,6 +229,14 @@ type ActivityFilter struct {
 	Kind    string // comment | event; пусто — всё
 	Before  int64  // записи старше этой (страница «дальше»)
 	Limit   int
+	// Постраничный режим REST: Limit уже проверен (без потолка), After/Asc — keyset по id,
+	// LastID — id последней выбранной записи до скрытия (по нему строится курсор), Total — число
+	// записей без курсора (-1, если читающему его знать нельзя).
+	Page   bool
+	After  int64
+	Asc    bool
+	LastID *int64
+	Total  *int
 }
 
 const activityMax = 200
@@ -238,7 +246,7 @@ const activityMax = 200
 // показывается.
 func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bool, error) {
 	lim := f.Limit
-	if lim <= 0 || lim > activityMax {
+	if !f.Page && (lim <= 0 || lim > activityMax) {
 		lim = 50
 	}
 	var cond []string
@@ -269,14 +277,34 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 	default:
 		return nil, false, i18n.Invalid("err.comment.kind", f.Kind)
 	}
+	from := ` FROM entries e JOIN tasks t ON t.id = e.task_id JOIN task_state st ON st.task_id = t.id WHERE `
+	if f.Total != nil {
+		*f.Total = -1
+		if PrincipalOf(ctx) == nil || IsAdmin(ctx) {
+			if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*)`+from+strings.Join(cond, " AND "), args...).Scan(f.Total); err != nil {
+				return nil, false, err
+			}
+		}
+	}
+	order := "DESC"
+	if f.Asc {
+		order = "ASC"
+	}
+	if f.After > 0 {
+		op := "<"
+		if f.Asc {
+			op = ">"
+		}
+		cond = append(cond, "e.id "+op+" ?")
+		args = append(args, f.After)
+	}
 	if f.Before > 0 {
 		cond = append(cond, "e.id < ?")
 		args = append(args, f.Before)
 	}
 	q := `SELECT e.id, e.kind, e.author, e.text, e.at, e.edited_at, e.deleted_at, e.deleted_by, e.key, e.args,
 		t.id, t.seq, st.project_prefix, t.title, COALESCE(t.project, '')
-		FROM entries e JOIN tasks t ON t.id = e.task_id JOIN task_state st ON st.task_id = t.id
-		WHERE ` + strings.Join(cond, " AND ") + ` ORDER BY e.id DESC LIMIT ` + strconv.Itoa(lim+1)
+		` + from + strings.Join(cond, " AND ") + ` ORDER BY e.id ` + order + ` LIMIT ` + strconv.Itoa(lim+1)
 	rd := s.renderer(ctx)
 	rows, err := s.DB.QueryContext(ctx, q, args...)
 	if err != nil {
@@ -305,6 +333,9 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 	more := len(out) > lim
 	if more {
 		out = out[:lim]
+	}
+	if f.LastID != nil && len(out) > 0 {
+		*f.LastID = out[len(out)-1].ID
 	}
 	if PrincipalOf(ctx) != nil && !IsAdmin(ctx) {
 		es := make([]Entry, len(out))

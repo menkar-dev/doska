@@ -94,7 +94,9 @@ func TestBrowserCreateTask(t *testing.T) {
 		u.waitToast("Created", false)
 		u.wait("диалог закрыт", `!document.querySelector("#dlg-issue").open`)
 
-		var list struct{ Tasks []store.Task }
+		var list struct {
+			Tasks []store.Task `json:"items"`
+		}
 		u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
 		if len(list.Tasks) != 1 {
 			u.Fatalf("в бэклоге alpha %d задач, ждали 1", len(list.Tasks))
@@ -205,7 +207,9 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		u.fill("#dlg-issue input[name=title]", "Подзадача из интерфейса")
 		u.click("#dlg-issue button.primary")
 		u.waitToast("Subtask created", false)
-		var list struct{ Tasks []store.Task }
+		var list struct {
+			Tasks []store.Task `json:"items"`
+		}
 		u.api("GET", "/api/tasks?project=alpha", nil, &list)
 		var sub *store.Task
 		for i := range list.Tasks {
@@ -391,7 +395,9 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		u.waitToast("Sprint planned", false)
 		u.wait("спринт на странице", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("Альфа-1"))`)
 		var sps []store.Sprint
-		var resp struct{ Sprints []store.Sprint }
+		var resp struct {
+			Sprints []store.Sprint `json:"items"`
+		}
 		u.api("GET", "/api/sprints", nil, &resp)
 		sps = resp.Sprints
 		if len(sps) != 1 || sps[0].Name != "Альфа-1" || sps[0].Goal != "Цель спринта" {
@@ -452,7 +458,9 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 		u.fill("#dlg-sprint input[name=name]", "Мой спринт")
 		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint planned", false)
-		var resp struct{ Sprints []store.Sprint }
+		var resp struct {
+			Sprints []store.Sprint `json:"items"`
+		}
 		u.api("GET", "/api/sprints", nil, &resp)
 		found := false
 		for _, s := range resp.Sprints {
@@ -621,7 +629,9 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint completed", false)
 		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("continued"))`)
-		var resp struct{ Sprints []store.Sprint }
+		var resp struct {
+			Sprints []store.Sprint `json:"items"`
+		}
 		u.api("GET", "/api/sprints", nil, &resp)
 		for _, s := range resp.Sprints {
 			if s.State == "planned" && (len([]rune(s.Name)) > 60 || !strings.Contains(s.Name, "continued")) {
@@ -942,7 +952,9 @@ func TestBrowserAttachmentUpload(t *testing.T) {
 		u.click(`button[data-attach-delete][data-name="notes.txt"]`)
 		u.waitToast("Attachment deleted", false)
 		u.wait("один файл", `document.querySelectorAll("ul.yt-files li.file").length === 1`)
-		var list struct{ Attachments []map[string]any }
+		var list struct {
+			Attachments []map[string]any `json:"items"`
+		}
 		u.api("GET", "/api/tasks/"+id(tk.ID)+"/attachments", nil, &list)
 		if len(list.Attachments) != 1 || list.Attachments[0]["name"] != "shot.png" {
 			u.Errorf("вложения на сервере: %+v", list.Attachments)

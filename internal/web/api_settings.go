@@ -56,8 +56,18 @@ func reply(w http.ResponseWriter, r *http.Request, code int, v any, err error) {
 }
 
 func (a *app) apiProjects(w http.ResponseWriter, r *http.Request) {
-	ps, err := a.store.Projects(r.Context(), truthy(r.URL.Query().Get("include_archived")))
-	reply(w, r, http.StatusOK, map[string]any{"projects": ps}, err)
+	flag := func(x *store.Project) string {
+		if x.Archived {
+			return "1"
+		}
+		return "0"
+	}
+	ss := newSorts("key", func(x *store.Project) []string { return []string{flag(x), x.Key} }).
+		add("-key", func(x *store.Project) []string { return []string{flag(x), ksd(x.Key)} }).
+		add("name", func(x *store.Project) []string { return []string{flag(x), ks(x.Name)} }).
+		add("-name", func(x *store.Project) []string { return []string{flag(x), ksd(ks(x.Name))} })
+	listPage(w, r, ss, func(x *store.Project) string { return x.Key },
+		func() ([]*store.Project, error) { return a.store.Projects(r.Context(), truthy(r.URL.Query().Get("include_archived"))) }, nil)
 }
 
 func (a *app) apiProjectCreate(w http.ResponseWriter, r *http.Request) {
@@ -149,16 +159,18 @@ func replyPlan(w http.ResponseWriter, r *http.Request, plan *store.Plan, err err
 }
 
 func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
-	wfs, err := a.store.Workflows(r.Context())
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	out := make([]view.WorkflowView, len(wfs))
-	for i, wf := range wfs {
-		out[i] = view.ViewWorkflow(wf)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"workflows": out})
+	ss := newSorts[view.WorkflowView]("order", nil).
+		add("name", func(x view.WorkflowView) []string { return []string{ks(x.Name)} }).
+		add("-name", func(x view.WorkflowView) []string { return []string{ksd(ks(x.Name))} }).
+		add("id", func(x view.WorkflowView) []string { return nil })
+	listPage(w, r, ss, func(x view.WorkflowView) string { return itoa(x.ID) }, func() ([]view.WorkflowView, error) {
+		wfs, err := a.store.Workflows(r.Context())
+		out := make([]view.WorkflowView, len(wfs))
+		for i, wf := range wfs {
+			out[i] = view.ViewWorkflow(wf)
+		}
+		return out, err
+	}, nil)
 }
 
 func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
@@ -249,13 +261,20 @@ func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"workflow": wf.Name, "statuses": wf.Statuses, "allowed": wf.AllowedMap()})
 		return
 	}
-	all, err := a.store.AllStatuses(r.Context())
-	reply(w, r, http.StatusOK, map[string]any{"statuses": all}, err)
+	ss := newSorts[store.StatusInfo]("order", nil).
+		add("key", func(x store.StatusInfo) []string { return []string{ks(x.Key)} }).
+		add("-key", func(x store.StatusInfo) []string { return []string{ksd(x.Key)} })
+	listPage(w, r, ss, func(x store.StatusInfo) string { return x.Key + "\x1f" + x.Category },
+		func() ([]store.StatusInfo, error) { return a.store.AllStatuses(r.Context()) }, nil)
 }
 
 func (a *app) apiLabels(w http.ResponseWriter, r *http.Request) {
-	ls, err := a.store.Labels(r.Context())
-	reply(w, r, http.StatusOK, map[string]any{"labels": ls}, err)
+	ss := newSorts("key", func(x *store.Label) []string { return []string{ks(x.Key)} }).
+		add("-key", func(x *store.Label) []string { return []string{ksd(x.Key)} }).
+		add("name", func(x *store.Label) []string { return []string{ks(x.Name)} }).
+		add("-usage", func(x *store.Label) []string { return []string{knd(int64(x.Usage))} })
+	listPage(w, r, ss, func(x *store.Label) string { return x.Key },
+		func() ([]*store.Label, error) { return a.store.Labels(r.Context()) }, nil)
 }
 
 func (a *app) apiLabelCreate(w http.ResponseWriter, r *http.Request) {
@@ -305,9 +324,26 @@ func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
-	n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	es, err := a.store.Audit(r.Context(), n)
-	reply(w, r, http.StatusOK, map[string]any{"audit": es}, err)
+	pr, err := parsePage(r.URL.Query(), idPaging, queryKey(r))
+	var after int64
+	if err == nil {
+		after, err = pr.numAfter()
+	}
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	total := 0
+	es, more, err := a.store.AuditPage(r.Context(), after, !pr.Desc(), pr.Limit, &total)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	var last int64
+	if len(es) > 0 {
+		last = es[len(es)-1].ID
+	}
+	writeJSON(w, http.StatusOK, pr.EnvelopeTotal(es, more, &total, last))
 }
 
 // GET /api/projects/{key}/checklists — настройка DoR/DoD проекта: переключатель и режим. Пункты — в задачах.
@@ -372,5 +408,15 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 // GET /api/fields — реестр полей (пока только системные), в порядке объявления в реестре.
 // preliminary: форма изменится с кастомными полями.
 func (a *app) apiFields(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"fields": jql.RegistryJSON(), "preliminary": true})
+	ss := newSorts[jql.ApiField]("order", nil).
+		add("key", func(x jql.ApiField) []string { return []string{ks(x.JQL)} }).
+		add("-key", func(x jql.ApiField) []string { return []string{ksd(x.JQL)} })
+	listPage(w, r, ss, func(x jql.ApiField) string { return x.JQL },
+		func() ([]jql.ApiField, error) { return jql.RegistryJSON(), nil },
+		func(env pageOf) any {
+			return struct {
+				pageOf
+				Preliminary bool `json:"preliminary"`
+			}{env, true}
+		})
 }

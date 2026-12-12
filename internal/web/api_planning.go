@@ -39,8 +39,13 @@ func (a *app) apiWorklogs(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ws, err := a.store.Worklogs(r.Context(), id)
-	reply(w, r, http.StatusOK, map[string]any{"worklog": ws}, err)
+	ss := newSorts[*store.Worklog]("order", nil).
+		add("created", func(x *store.Worklog) []string { return []string{x.CreatedAt} }).
+		add("-created", func(x *store.Worklog) []string { return []string{ksd(x.CreatedAt)} }).
+		add("day", func(x *store.Worklog) []string { return []string{x.Day} }).
+		add("-day", func(x *store.Worklog) []string { return []string{ksd(x.Day)} })
+	listPage(w, r, ss, func(x *store.Worklog) string { return itoa(x.ID) },
+		func() ([]*store.Worklog, error) { return a.store.Worklogs(r.Context(), id) }, nil)
 }
 
 // POST /api/v1/issues/{id}/worklog {"time":"1h 30m" | "hours":1.5, "day", "comment", "remaining_hours", "author"}.
@@ -73,8 +78,14 @@ func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/sprints?closed=1 — спринты доски: идущий, запланированные, (закрытые).
 func (a *app) apiSprints(w http.ResponseWriter, r *http.Request) {
-	ss, err := a.store.Sprints(r.Context(), truthy(r.URL.Query().Get("closed")))
-	reply(w, r, http.StatusOK, map[string]any{"sprints": ss}, err)
+	ss := newSorts[*store.Sprint]("order", nil).
+		add("name", func(x *store.Sprint) []string { return []string{ks(x.Name)} }).
+		add("-name", func(x *store.Sprint) []string { return []string{ksd(ks(x.Name))} }).
+		add("start", func(x *store.Sprint) []string { return []string{kz(x.StartDate)} }).
+		add("-start", func(x *store.Sprint) []string { return []string{ksd(x.StartDate)} }).
+		add("id", func(x *store.Sprint) []string { return nil })
+	listPage(w, r, ss, func(x *store.Sprint) string { return itoa(x.ID) },
+		func() ([]*store.Sprint, error) { return a.store.Sprints(r.Context(), truthy(r.URL.Query().Get("closed"))) }, nil)
 }
 
 func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
@@ -194,8 +205,16 @@ func numID(r *http.Request, what i18n.K) (int64, error) {
 
 // GET /api/projects/{key}/versions?released=1 — версии проекта по порядку выпуска.
 func (a *app) apiVersions(w http.ResponseWriter, r *http.Request) {
-	vs, err := a.store.Versions(r.Context(), r.PathValue("key"), truthy(r.URL.Query().Get("released")))
-	reply(w, r, http.StatusOK, map[string]any{"versions": vs}, err)
+	ss := newSorts[*store.Version]("order", nil).
+		add("name", func(x *store.Version) []string { return []string{ks(x.Name)} }).
+		add("-name", func(x *store.Version) []string { return []string{ksd(ks(x.Name))} }).
+		add("release", func(x *store.Version) []string { return []string{kz(x.ReleaseDate)} }).
+		add("-release", func(x *store.Version) []string { return []string{ksd(x.ReleaseDate)} }).
+		add("id", func(x *store.Version) []string { return nil })
+	listPage(w, r, ss, func(x *store.Version) string { return itoa(x.ID) },
+		func() ([]*store.Version, error) {
+			return a.store.Versions(r.Context(), r.PathValue("key"), truthy(r.URL.Query().Get("released")))
+		}, nil)
 }
 
 func (a *app) apiVersionCreate(w http.ResponseWriter, r *http.Request) {

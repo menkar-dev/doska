@@ -205,7 +205,7 @@
       const nums = d.targets.filter((t) => typeof t.ref === "number").map((t) => t.ref);
       if (nums.length) {
         const r = await TB.api("GET", "/api/v1/search?archived_projects=1&limit=" + BEFORE_MAX + "&jql=" + encodeURIComponent("id in (" + nums.join(",") + ")"));
-        for (const task of r.tasks || []) note(task, d.targets.find((t) => t.ref === task.id));
+        for (const task of r.items || []) note(task, d.targets.find((t) => t.ref === task.id));
       }
       await Promise.all(d.targets.filter((t) => typeof t.ref !== "number").map(async (t) => {
         note(await TB.api("GET", "/api/v1/issues/" + encodeURIComponent(t.ref)), t);

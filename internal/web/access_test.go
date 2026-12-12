@@ -101,7 +101,9 @@ func TestVisibilityEverywhere(t *testing.T) {
 		c.who.want(t, "POST", "/api/tasks/"+c.hiddenTaskID+"/comments", map[string]any{"text": "x"}, 404)
 	}
 	// Список — только своё.
-	var list struct{ Tasks []store.Task }
+	var list struct {
+		Tasks []store.Task `json:"items"`
+	}
 	json.Unmarshal(w.a.want(t, "GET", "/api/tasks", nil, 200), &list)
 	if len(list.Tasks) != 1 || list.Tasks[0].ID != w.dID {
 		t.Fatalf("alice видит %+v", list.Tasks)
@@ -141,7 +143,9 @@ func TestVisibilityEverywhere(t *testing.T) {
 		t.Errorf("спринт у администратора: %+v", sp)
 	}
 	// Проекты.
-	var pr struct{ Projects []store.Project }
+	var pr struct {
+		Projects []store.Project `json:"items"`
+	}
 	json.Unmarshal(w.b.want(t, "GET", "/api/projects", nil, 200), &pr)
 	if len(pr.Projects) != 1 || pr.Projects[0].Key != "tracker" {
 		t.Errorf("проекты bob: %+v", pr.Projects)
