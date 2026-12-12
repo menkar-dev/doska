@@ -288,9 +288,12 @@ func ReadDetail(d *store.TaskDetail, o ReadOpts, lean bool) (any, error) {
 			for _, i := range idx {
 				have[i] = true
 			}
-			for _, i := range lastReportIdx(d.Log, o.reports) {
-				if !have[i] {
-					idx = append(idx, i)
+			for _, role := range o.reports {
+				last := SelectEntries(d.Log, EntryFilter{Kinds: map[string]bool{"comment": true}, Role: role, SkipDeleted: true, Limit: 1})
+				for _, i := range last {
+					if !have[i] {
+						idx = append(idx, i)
+					}
 				}
 			}
 			sort.Ints(idx)

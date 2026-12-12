@@ -13,9 +13,12 @@ import (
 type EntryFilter struct {
 	Kinds  map[string]bool // пусто — любые
 	Author string          // пусто — любой; без учёта регистра
-	Before int64           // только id < Before
-	After  int64           // только id > After
-	Limit  int             // <0 — без предела; иначе: при After первые Limit, иначе последние Limit
+	Role   string          // claude-<роль> или claude-<роль>-*; пусто — любой
+	// Before/After заданы флагами: After=0 значит «с начала журнала».
+	Before, After       int64
+	HasBefore, HasAfter bool
+	SkipDeleted         bool // без удалённых комментариев
+	Limit               int  // <0 — без предела; иначе: при After первые Limit, иначе последние Limit
 }
 
 // SelectEntries возвращает индексы подходящих записей по возрастанию.
@@ -28,14 +31,20 @@ func SelectEntries(log []store.Entry, f EntryFilter) []int {
 		if f.Author != "" && !strings.EqualFold(e.Author, f.Author) {
 			continue
 		}
-		if (f.Before > 0 && e.ID >= f.Before) || (f.After > 0 && e.ID <= f.After) {
+		if f.Role != "" && !AuthorHasRole(e.Author, f.Role) {
+			continue
+		}
+		if f.SkipDeleted && e.DeletedAt != "" {
+			continue
+		}
+		if (f.HasBefore && e.ID >= f.Before) || (f.HasAfter && e.ID <= f.After) {
 			continue
 		}
 		idx = append(idx, i)
 	}
 	switch {
 	case f.Limit < 0 || len(idx) <= f.Limit:
-	case f.After > 0:
+	case f.HasAfter:
 		idx = idx[:f.Limit]
 	default:
 		idx = idx[len(idx)-f.Limit:]
@@ -68,7 +77,7 @@ type JournalPage struct {
 // ReadJournal собирает страницу журнала одного вида (comment или event).
 func ReadJournal(log []store.Entry, kind string, f EntryFilter, maxText int) (*JournalPage, error) {
 	f.Kinds = map[string]bool{kind: true}
-	all := SelectEntries(log, EntryFilter{Kinds: f.Kinds, Author: f.Author, Limit: -1})
+	all := SelectEntries(log, EntryFilter{Kinds: f.Kinds, Author: f.Author, Role: f.Role, Limit: -1})
 	idx := SelectEntries(log, f)
 	p := &JournalPage{Items: make([]map[string]any, 0, len(idx)), Total: len(all)}
 	for _, i := range idx {
@@ -79,7 +88,7 @@ func ReadJournal(log []store.Entry, kind string, f EntryFilter, maxText int) (*J
 		p.Items = append(p.Items, em)
 	}
 	if len(idx) > 0 {
-		if f.After > 0 {
+		if f.HasAfter {
 			p.HasMore = log[idx[len(idx)-1]].ID != log[all[len(all)-1]].ID
 		} else {
 			p.HasMore = log[idx[0]].ID != log[all[0]].ID
