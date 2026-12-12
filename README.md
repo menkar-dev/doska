@@ -657,6 +657,8 @@ claude mcp add --transport http doska http://127.0.0.1:8095/mcp --header "Author
 Задачу везде можно назвать номером (`12`) или ключом (`TSK-12`): `id`, `parent`, `blocked_by`,
 `from`/`to`, `before`/`after`. Тип — `type` в `create_task`/`update_task` и фильтр в `list_tasks`.
 
+**Ответ на запись.** `update_task`, `bulk_update`, `create_task`, `add_comment`, `link_tasks` отвечают коротко: `{key, status, updated_at, changed, ignored}` (`warnings`, если были; `id` у create; `comment_id` у add_comment; у bulk — такая запись на каждую задачу плюс `count`, `sprints`, `warnings`). `changed` — поля, которые реально изменились (включая вытекающие: спринт двигает статус), `ignored` — переданные, но не изменившие задачу (уже были такими или сервер их отбросил), так что перечитывать карточку не нужно. `verbose: true` возвращает прежний полный ответ байт-в-байт. Ошибки (переход со списком допустимых, предупреждения чеклистов) прежние. В REST ответ по умолчанию прежний; короткий — `?short=1` у `PATCH /api/tasks/{id}`, `POST /api/tasks`, `/bulk`, `/comments`, `/links` (тот же вид, что у MCP).
+
 Инструменты: `list_tasks`, `get_task`, `create_task`, `update_task`, `add_comment`,
 `link_tasks`, `unlink_tasks`, `move_in_backlog`, `list_versions`, `create_version`,
 `release_version` (`move_unfinished_to`: `next`, `none` или версия — без него при незакрытых

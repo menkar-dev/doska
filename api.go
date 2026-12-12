@@ -209,6 +209,9 @@ func (a *app) pathID(r *http.Request) (int64, error) {
 	return a.store.Resolve(r.Context(), r.PathValue("id"))
 }
 
+// wantShort — ?short=1: короткий ответ на запись вместо полной карточки (по умолчанию ответ прежний).
+func wantShort(r *http.Request) bool { return truthy(r.URL.Query().Get("short")) }
+
 func truthy(v string) bool {
 	switch strings.ToLower(v) {
 	case "1", "true", "yes", "on", "да":
@@ -347,6 +350,15 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		req.Parent = id
 	}
+	if wantShort(r) {
+		nid, t, _, err := a.store.createRaw(r.Context(), req.NewTask)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, shortNew(nid, t, requestedKeys(req.NewTask, true)))
+		return
+	}
 	t, err := a.store.Create(r.Context(), req.NewTask)
 	if err != nil {
 		writeErr(w, r, err)
@@ -388,6 +400,15 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
+	if wantShort(r) {
+		before, after, err := a.store.UpdateWithBefore(r.Context(), id, p)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, shortUpdate(before, after, patchKeys(p)))
+		return
+	}
 	t, err := a.store.Update(r.Context(), id, p)
 	if err != nil {
 		writeErr(w, r, err)
@@ -410,6 +431,12 @@ func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
 	e, err := a.store.Comment(r.Context(), id, req.Author, req.Text)
 	if err != nil {
 		writeErr(w, r, err)
+		return
+	}
+	if wantShort(r) {
+		o := a.store.shortTouch(r.Context(), id, "comment", true)
+		o.CommentID = &e.ID
+		writeJSON(w, http.StatusCreated, o)
 		return
 	}
 	writeJSON(w, http.StatusCreated, e)
@@ -440,8 +467,13 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	if err := a.store.Link(r.Context(), id, req.Type, to, req.Author); err != nil {
+	added, err := a.store.LinkAdded(r.Context(), id, req.Type, to, req.Author)
+	if err != nil {
 		writeErr(w, r, err)
+		return
+	}
+	if wantShort(r) {
+		writeJSON(w, http.StatusOK, a.store.shortTouch(r.Context(), id, "link", added))
 		return
 	}
 	d, err := a.store.Detail(r.Context(), id)
@@ -523,6 +555,15 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		req.BulkInput.IDs = append(req.BulkInput.IDs, id)
+	}
+	if wantShort(r) {
+		out, err := a.store.shortBulk(r.Context(), req.BulkInput, func() (*BulkResult, error) { return a.store.BulkEdit(r.Context(), req.BulkInput) })
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, out)
+		return
 	}
 	out, err := a.store.BulkEdit(r.Context(), req.BulkInput)
 	if err != nil {
