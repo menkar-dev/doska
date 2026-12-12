@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -15,8 +17,8 @@ import (
 type shortOut struct {
 	ID        *int64   `json:"id,omitempty"` // только create
 	Key       string   `json:"key"`
-	Status    string   `json:"status"`
-	UpdatedAt string   `json:"updated_at"`
+	Status    string   `json:"status,omitempty"`
+	UpdatedAt string   `json:"updated_at,omitempty"`
 	Changed   []string `json:"changed"`
 	Ignored   []string `json:"ignored"`
 	CommentID *int64   `json:"comment_id,omitempty"` // только add_comment
@@ -59,7 +61,7 @@ var writeCmp = map[string]func(*Task) any{
 	"estimate_hours": func(t *Task) any { return nz(t.Hours) }, "value": func(t *Task) any { return nz(t.Value) },
 	"remaining_hours": func(t *Task) any { return nz(t.RemainingHours) }, "fix_version": func(t *Task) any { return t.FixVersion },
 	"sprint": func(t *Task) any { return nz(t.SprintID) }, "parent": func(t *Task) any { return t.Parent },
-	"tags": func(t *Task) any { return strings.Join(sortedCopy(t.Tags), "\x00") },
+	"tags":   func(t *Task) any { return strings.Join(sortedCopy(t.Tags), "\x00") },
 	"fields": func(t *Task) any { return fieldsJSON(t) },
 }
 
@@ -88,7 +90,7 @@ func requestedKeys(v any, zeroAbsent bool) []string {
 	}
 	var out []string
 	for k, x := range m {
-		if writeMeta[k] || x == nil || x == false || (k == "comment" && x == "") {
+		if writeMeta[k] || x == nil || x == false || (k == "comment" && strings.TrimSpace(fmt.Sprint(x)) == "") {
 			continue
 		}
 		if zeroAbsent {
@@ -150,28 +152,58 @@ func shortOf(before, after *Task, req []string) shortOut {
 }
 
 // shortNew — create: «до» — пустая задача (приоритет -1, чтобы P0 тоже считался заданным).
-func shortNew(after *Task, req []string) shortOut {
+// after == nil — задача создана, но перечитать её не удалось: отвечаем тем, что знаем.
+func shortNew(id int64, after *Task, req []string) shortOut {
+	if after == nil {
+		return shortOut{ID: &id, Key: "#" + strconv.FormatInt(id, 10), Changed: req, Ignored: []string{}}
+	}
 	o := shortOf(&Task{Priority: -1}, after, req)
 	o.ID = &after.ID
 	return o
 }
 
-// shortTouch — запись без полей задачи (комментарий, связь): changed говорит, что записано.
-func (s *Store) shortTouch(ctx context.Context, id int64, what string) (shortOut, error) {
-	t, err := s.Get(ctx, id)
-	if err != nil {
-		return shortOut{}, err
+// shortUpdate — update: after == nil значит, что запись прошла, а перечитать не вышло.
+func shortUpdate(before, after *Task, req []string) shortOut {
+	if after == nil {
+		return shortOut{Key: before.Handle(), Changed: req, Ignored: []string{}}
 	}
-	return shortOut{Key: t.Handle(), Status: t.Status, UpdatedAt: t.UpdatedAt, Changed: []string{what}, Ignored: []string{}}, nil
+	return shortOf(before, after, req)
+}
+
+// patchKeys — заданные поля REST-правки; Parent разбирается отдельно (json:"-").
+func patchKeys(p Patch) []string {
+	keys := requestedKeys(p, false)
+	if p.Parent != nil && !hasKey(keys, "parent") {
+		keys = append(keys, "parent")
+	}
+	return keys
+}
+
+// shortTouch — запись без полей задачи (комментарий, связь): changed говорит, что записано,
+// applied=false — ничего нового (связь уже стояла). Запись уже сделана, поэтому ошибка чтения
+// не ошибка запроса: отвечаем без статуса и updated_at.
+func (s *Store) shortTouch(ctx context.Context, id int64, what string, applied bool) shortOut {
+	o := shortOut{Key: "#" + strconv.FormatInt(id, 10), Changed: []string{}, Ignored: []string{}}
+	if t, err := s.Get(ctx, id); err == nil {
+		o.Key, o.Status, o.UpdatedAt = t.Handle(), t.Status, t.UpdatedAt
+	}
+	if applied {
+		o.Changed = append(o.Changed, what)
+	} else {
+		o.Ignored = append(o.Ignored, what)
+	}
+	return o
 }
 
 // shortBulk — ответ пакетной правки: по записи на задачу, сводки спринтов и предупреждения как в полном.
 func (s *Store) shortBulk(ctx context.Context, bi BulkInput, run func() (*BulkResult, error)) (map[string]any, error) {
-	before := map[int64]*Task{}
-	for _, id := range bi.IDs {
-		if t, err := s.Get(ctx, id); err == nil {
-			before[id] = t
-		}
+	was, err := s.List(ctx, Filter{IDs: bi.IDs})
+	if err != nil {
+		return nil, err
+	}
+	before := make(map[int64]*Task, len(was))
+	for _, t := range was {
+		before[t.ID] = t
 	}
 	res, err := run()
 	if err != nil {
@@ -188,7 +220,7 @@ func (s *Store) shortBulk(ctx context.Context, bi BulkInput, run func() (*BulkRe
 	for _, t := range res.Tasks {
 		b := before[t.ID]
 		if b == nil {
-			b = t
+			b = &Task{Priority: -1}
 		}
 		o := shortOf(b, t, req)
 		o.Warnings = nil

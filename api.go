@@ -350,13 +350,18 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		req.Parent = id
 	}
+	if wantShort(r) {
+		nid, t, _, err := a.store.createRaw(r.Context(), req.NewTask)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, shortNew(nid, t, requestedKeys(req.NewTask, true)))
+		return
+	}
 	t, err := a.store.Create(r.Context(), req.NewTask)
 	if err != nil {
 		writeErr(w, r, err)
-		return
-	}
-	if wantShort(r) {
-		writeJSON(w, http.StatusCreated, shortNew(t, requestedKeys(req.NewTask, true)))
 		return
 	}
 	writeJSON(w, http.StatusCreated, t)
@@ -395,17 +400,18 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var before *Task
 	if wantShort(r) {
-		before, _ = a.store.Get(r.Context(), id)
+		before, after, err := a.store.UpdateWithBefore(r.Context(), id, p)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, shortUpdate(before, after, patchKeys(p)))
+		return
 	}
 	t, err := a.store.Update(r.Context(), id, p)
 	if err != nil {
 		writeErr(w, r, err)
-		return
-	}
-	if before != nil {
-		writeJSON(w, http.StatusOK, shortOf(before, t, requestedKeys(p, false)))
 		return
 	}
 	writeJSON(w, http.StatusOK, t)
@@ -428,11 +434,10 @@ func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if wantShort(r) {
-		if o, err := a.store.shortTouch(r.Context(), id, "comment"); err == nil {
-			o.CommentID = &e.ID
-			writeJSON(w, http.StatusCreated, o)
-			return
-		}
+		o := a.store.shortTouch(r.Context(), id, "comment", true)
+		o.CommentID = &e.ID
+		writeJSON(w, http.StatusCreated, o)
+		return
 	}
 	writeJSON(w, http.StatusCreated, e)
 }
@@ -462,17 +467,13 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	if err := a.store.Link(r.Context(), id, req.Type, to, req.Author); err != nil {
+	added, err := a.store.LinkAdded(r.Context(), id, req.Type, to, req.Author)
+	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
 	if wantShort(r) {
-		o, err := a.store.shortTouch(r.Context(), id, "link")
-		if err != nil {
-			writeErr(w, r, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, o)
+		writeJSON(w, http.StatusOK, a.store.shortTouch(r.Context(), id, "link", added))
 		return
 	}
 	d, err := a.store.Detail(r.Context(), id)
