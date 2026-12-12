@@ -1,5 +1,7 @@
 package app
 
+// адреса задач вида /browse/KEY и подписи «KEY Название» вместо голых номеров.
+
 import (
 	"context"
 	"net/http/httptest"

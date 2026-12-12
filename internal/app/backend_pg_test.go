@@ -2,6 +2,9 @@
 
 package app
 
+// Бэкенд тестов — Postgres (go test -tags pg; scripts/pg-test.sh поднимает
+// контейнер и задаёт PG_TEST_URL — суперпользователь, нужен CREATE DATABASE).
+
 import (
 	"os"
 	"testing"

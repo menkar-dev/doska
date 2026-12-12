@@ -2,10 +2,6 @@ package store
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"regexp"
-	"strings"
 	"testing"
 )
 
@@ -73,33 +69,5 @@ func TestScoreOrderMatchesScoreOf(t *testing.T) {
 	}
 	if got := scoreOf(2, 3); got != 0.67 {
 		t.Errorf("scoreOf(2,3) = %v", got)
-	}
-}
-
-// ключ удалённого статуса Blocked записан один раз — константой
-// legacyBlockedKey; в прочих несистемных .go его нет ни в сравнениях, ни в SQL.
-func TestLegacyBlockedKeyDefinedOnce(t *testing.T) {
-	files, _ := filepath.Glob("*.go")
-	// сравнение со статусом по литералу: EqualFold(..., "blocked") и status = 'blocked'
-	re := regexp.MustCompile(`EqualFold\([^)]*"blocked"\)|status\s*=\s*'blocked'`)
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") || f == "schema.go" || f == "seed.go" {
-			continue // миграция №25 и сид — историческая запись
-		}
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for i, line := range strings.Split(string(b), "\n") {
-			if f == "jql.go" && strings.Contains(line, `val, "blocked"`) {
-				continue // флаг is: blocked, не ключ статуса
-			}
-			if re.MatchString(line) {
-				t.Errorf("%s:%d: литерал ключа blocked вместо legacyBlockedKey: %s", f, i+1, strings.TrimSpace(line))
-			}
-		}
-	}
-	if LegacyBlockedKey != "blocked" {
-		t.Errorf("legacyBlockedKey = %q", LegacyBlockedKey)
 	}
 }

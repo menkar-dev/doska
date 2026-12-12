@@ -2,6 +2,9 @@
 
 package app
 
+// UI-тесты страницы задачи: панель полей, правка на месте, лента активности. Снимки для глаз —
+// TestBrowserIssueShots, только с ISSUE_SHOTS=каталог.
+
 import (
 	"bytes"
 	"encoding/base64"

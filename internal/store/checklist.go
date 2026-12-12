@@ -1,5 +1,9 @@
 package store
 
+// Чеклисты DoR/DoD: два поля типа checklist в таблице fields. Проект только
+// включает список и задаёт режим (fields.config по проектам); пункты пишутся в
+// каждой задаче свои — tasks.custom[поле] = [пункты].
+
 import (
 	"context"
 	"crypto/rand"
@@ -86,7 +90,7 @@ type ChecklistMove struct {
 type checklistField struct {
 	key, name string
 	rest      map[string]json.RawMessage // всё в config, кроме projects
-	Projects  map[string]ChecklistCfg    `json:"-"`
+	Projects  map[string]ChecklistCfg
 	raw       map[string]json.RawMessage // записи проектов как лежат: незнакомые ключи не теряем
 	stale     bool                       // в config остался шаблон пунктов прежней модели
 }

@@ -12,9 +12,9 @@ import (
 // объём 334. Состав приведён к виду до заморозки целиком: хвоста в sprint_tasks нет, события
 // переноса без ключа (русским текстом), оценка двух хвостовых менялась уже после закрытия.
 type firstBlin struct {
-	S         *Store  `json:"-"`
-	Sp        *Sprint `json:"-"`
-	Tail      []int64 `json:"-"`
+	S         *Store
+	Sp        *Sprint
+	Tail      []int64
 	deleted   int64
 	estChange map[int64]int // хвостовая задача → оценка при закрытии
 }

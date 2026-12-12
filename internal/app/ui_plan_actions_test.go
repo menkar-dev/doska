@@ -2,6 +2,8 @@
 
 package app
 
+// UI-тесты действий на экране планирования.
+
 import (
 	"strings"
 	"testing"

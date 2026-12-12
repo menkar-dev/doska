@@ -1,5 +1,7 @@
 package store
 
+// процесс «Standard» по умолчанию — форма живой доски, посев только в нетронутую базу.
+
 import (
 	"context"
 	"database/sql"

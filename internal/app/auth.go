@@ -1,5 +1,12 @@
 package app
 
+// Защита сервиса, доступного не только на 127.0.0.1. Агенты ходят по общему токену,
+// люди — по логину и паролю (users.go). Слои снаружи внутрь — в newHandler: securityHeaders (CSP), hostGuard (Host
+// из ALLOWED_HOSTS — от DNS rebinding), CrossOrigin (CSRF), requireJSON, requireAuth,
+// userAuthor, oneAuthor, ownerGuard (по токену нельзя подписаться владельцем или пользователем); неудачные попытки входа
+// ограничивает Limiter. /healthz открыт всем слоям: его дёргает HEALTHCHECK контейнера с
+// Host 127.0.0.1; отдаёт только «ok» или «degraded», без текстов ошибок.
+
 import (
 	"bytes"
 	"context"
