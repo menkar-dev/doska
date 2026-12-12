@@ -8,7 +8,7 @@ import (
 // goSources — исходники всех пакетов доски без тестов и их вспомогательных _kit.go: охранные тесты читают код целиком, а не один каталог.
 func goSources() []string {
 	var out []string
-	for _, dir := range []string{".", "../store", "../workflow", "../i18n", "../jql", "../view", "../mcp", "../app"} {
+	for _, dir := range []string{".", "../store", "../workflow", "../i18n", "../jql", "../view", "../mcp", "../app", "../issue"} {
 		files, err := filepath.Glob(dir + "/*.go")
 		if err != nil || len(files) == 0 {
 			panic("goSources: нет исходников в " + dir)

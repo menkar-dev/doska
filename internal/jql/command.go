@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -435,7 +436,7 @@ func parseCommandWith(ctx context.Context, s *store.Store, refs *cmdRefs, text, 
 		case "fix_version":
 			pc.In.FixVersion = value
 		case "add_labels", "remove_labels":
-			tags := store.NormTags([]string{value})
+			tags := issue.NormTags([]string{value})
 			if len(tags) == 0 {
 				return nil, cmdError(vt.start, vt.end-vt.start, nil, "err.cmd.empty_label", w.Name)
 			}

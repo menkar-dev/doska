@@ -1,0 +1,210 @@
+-- POST /api/tasks 201
+{"id":1,"key":"INF-1","type":"epic","title":"Родитель","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":["a"],"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## empty title
+-- POST /api/tasks 400
+{"code":"err.task.empty_title","error":"invalid request: empty title"}
+
+## long title
+-- POST /api/tasks 400
+{"code":"err.task.title_long","error":"invalid request: title is 201 characters: at most 200 allowed"}
+
+## big description
+-- POST /api/tasks 400
+{"code":"err.task.text_big","error":"invalid request: description is 65 KB: at most 64 KB allowed"}
+
+## bad priority
+-- POST /api/tasks 400
+{"code":"err.task.priority","error":"invalid request: priority \"urgent\": expected P0, P1, P2 or P3"}
+
+## bad start
+-- POST /api/tasks 400
+{"code":"err.task.date","error":"invalid request: start date \"2026-13-01\": expected YYYY-MM-DD"}
+
+## start after due
+-- POST /api/tasks 400
+{"code":"err.task.start_after_due","error":"invalid request: start 2026-12-09 is later than due date 2026-12-01"}
+
+## bad due
+-- POST /api/tasks 400
+{"code":"err.task.date","error":"invalid request: due date \"завтра\": expected YYYY-MM-DD"}
+
+## bad estimate
+-- POST /api/tasks 400
+{"code":"err.task.estimate","error":"invalid request: estimate 4 SP: allowed values are 1, 2, 3, 5, 8, 13"}
+
+## bad hours
+-- POST /api/tasks 400
+{"code":"err.worklog.hours_range","error":"invalid request: estimate 10001 h: from 0 to 10000"}
+
+## value 6
+-- POST /api/tasks 400
+{"code":"err.task.value","error":"invalid request: value 6: expected 1–5"}
+
+## status not backlog
+-- POST /api/tasks 400
+{"code":"err.task.create_backlog","error":"invalid request: a new issue is created in a backlog status («Backlog» (todo)), but \"Done\" is in category \"Done\"; move it after creating"}
+
+## unknown status
+-- POST /api/tasks 400
+{"code":"err.wf.status_unknown","error":"invalid request: status \"nope\" is not in workflow \"Standard\"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for Owner» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (see get_workflow)"}
+
+## closed sprint
+-- POST /api/tasks 400
+{"code":"err.sprint.closed_add","error":"invalid request: sprint #1 is closed — issues cannot be added to it"}
+
+## unknown sprint
+-- POST /api/tasks 400
+{"code":"err.sprint.not_found_list","error":"invalid request: sprint \"999\" not found; open sprints: Open (list_sprints / GET /api/sprints)"}
+
+## archived project
+-- POST /api/tasks 400
+{"code":"err.project.archived","error":"invalid request: project \"old\" is archived: its issues are read-only (commenting is allowed), no new ones are created in it or moved into it — unarchive it first"}
+
+## unknown project
+-- POST /api/tasks 400
+{"code":"err.project.unknown","error":"invalid request: project \"nope\" does not exist; existing: dor, infra (list_projects; create one in \"Projects and workflows\" or via POST /api/projects)"}
+
+## unknown label
+-- POST /api/tasks 400
+{"code":"err.labels.missing","error":"no such labels: nolabel. Existing: a. Pick from the list or create them (create_labels=true)","labels":["a"],"unknown_labels":["nolabel"]}
+
+## unknown parent
+-- POST /api/tasks 404
+{"code":"err.nf.issue_id","error":"not found: issue #9999"}
+
+## unknown blocker
+-- POST /api/tasks 404
+{"code":"err.nf.issue_id","error":"not found: issue #9999"}
+
+## unknown type
+-- POST /api/tasks 400
+{"code":"err.type.unknown","error":"invalid request: type \"saga\": task, bug, story, epic or subtask"}
+
+## unknown version
+-- POST /api/tasks 400
+{"code":"err.version.not_found_list","error":"invalid request: version \"9.9\" does not exist in project \"infra\"; unreleased: 1.0 (list_versions / GET /api/projects/infra/versions)"}
+
+## ok in sprint
+-- POST /api/tasks 201
+{"id":4,"key":"INF-2","type":"task","title":"В спринт @claude-qa","description":"","status":"ready","project":"infra","priority":1,"assignee":"владелец","refs":"","tags":["a"],"due":"2026-12-08","start_date":"2026-12-03","estimate":5,"estimate_hours":2.5,"value":3,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"infra","sprint_id":2,"sprint":"Open","sprint_state":"planned","spent_hours":0,"remaining_hours":2.5,"priority_label":"P1","score":0.6,"blocked_by_open":[]}
+
+## ok child
+-- POST /api/tasks 201
+{"id":5,"key":"INF-3","type":"task","title":"Ребёнок","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"parent":1}
+
+## ok with version
+-- POST /api/tasks 201
+{"id":6,"key":"INF-4","type":"task","title":"С версией","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","fix_version_id":1,"fix_version":"1.0","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## released version
+-- POST /api/tasks 400
+{"code":"err.version.released_add","error":"invalid request: version \"0.9\" is already released: its contents are release history, issues are not added to it — choose an unreleased one"}
+
+## sprint dor warn
+-- POST /api/tasks 201
+{"id":7,"key":"DOR-1","type":"task","title":"DoR","description":"","status":"ready","project":"dor","priority":2,"assignee":"","refs":"","tags":[],"rank":"i004","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"dor","sprint_id":2,"sprint":"Open","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{"cf_dor":{"items":[],"progress":{"done":0,"total":0,"required_left":0}}}}
+
+## sprint dor ack
+-- POST /api/tasks 201
+{"id":8,"key":"DOR-2","type":"task","title":"DoR","description":"","status":"ready","project":"dor","priority":2,"assignee":"","refs":"","tags":[],"rank":"i005","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"dor","sprint_id":2,"sprint":"Open","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{"cf_dor":{"items":[],"progress":{"done":0,"total":0,"required_left":0}}}}
+
+## bad title and bad due
+-- POST /api/tasks 400
+{"code":"err.task.empty_title","error":"invalid request: empty title"}
+
+## bad status and bad priority
+-- POST /api/tasks 400
+{"code":"err.task.create_backlog","error":"invalid request: a new issue is created in a backlog status («Backlog» (todo)), but \"Done\" is in category \"Done\"; move it after creating"}
+
+## archived project and bad title
+-- POST /api/tasks 400
+{"code":"err.task.empty_title","error":"invalid request: empty title"}
+
+## ok zero fields
+-- POST /api/tasks 201
+{"id":9,"key":"INF-5","type":"task","title":"Нули","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i006","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+-- mcp create_task err=true
+invalid request: empty title
+-- mcp create_task err=true
+invalid request: value 6: expected 1–5
+-- mcp create_task err=true
+invalid request: a new issue is created in a backlog status («Backlog» (todo)), but "Done" is in category "Done"; move it after creating
+-- mcp create_task err=true
+invalid request: sprint #1 is closed — issues cannot be added to it
+-- mcp create_task err=true
+invalid request: project "old" is archived: its issues are read-only (commenting is allowed), no new ones are created in it or moved into it — unarchive it first
+-- mcp create_task err=true
+no such labels: nolabel. Existing: a. Pick from the list or create them (create_labels=true)
+-- mcp create_task err=true
+invalid request: due date "завтра": expected YYYY-MM-DD
+-- mcp create_task err=false
+{
+  "id": 11,
+  "key": "INF-6",
+  "status": "todo",
+  "updated_at": "2026-12-01T10:00:00.000Z",
+  "changed": [
+    "estimate",
+    "project",
+    "tags",
+    "title",
+    "status"
+  ],
+  "ignored": []
+}
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | Родитель |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i | родитель
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | epic | 1 | <nil> | <nil> | <nil> | <nil> | {}
+4 | В спринт @claude-qa |  | ready | infra | 1 | владелец |  | 2026-12-08 | 5 | 2.5 | 3 | i001 | в спринт @claude-qa
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 2 | <nil> | 2026-12-03 | {}
+5 | Ребёнок |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | ребёнок
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+6 | С версией |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | с версией
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | 1 | <nil> | <nil> | <nil> | {}
+7 | DoR |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i004 | dor
+
+
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | 2 | <nil> | <nil> | {}
+8 | DoR |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i005 | dor
+
+
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 2 | <nil> | <nil> | {}
+9 | Нули |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i006 | нули
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {}
+11 | Через MCP |  | todo | infra | 2 |  |  | <nil> | 2 | <nil> | <nil> | i007 | через mcp
+
+
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {}
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | claude-dev | Created (Epic), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"epic"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+3 | 4 | event | claude-dev | Created (Task), status: To Do (in a sprint), estimate 5 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]},5]
+4 | 5 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+5 | 1 | event | claude-dev | Link added: subtask INF-3 «Ребёнок» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Ребёнок»"],"k":"ev.lk.subtask"}]
+6 | 5 | event | claude-dev | Link added: subtask of epic INF-1 «Родитель» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Родитель»"],"k":"ev.lk.subtask_of"}]
+7 | 1 | event | claude-dev | Link added: blocks INF-3 «Ребёнок» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Ребёнок»"],"k":"ev.lk.blocks"}]
+8 | 5 | event | claude-dev | Link added: blocked by INF-1 «Родитель» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Родитель»"],"k":"ev.lk.blocked_by"}]
+9 | 6 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+10 | 7 | event | claude-dev | Created (Task), status: To Do (in a sprint) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]}]
+11 | 8 | event | claude-dev | Created (Task), status: To Do (in a sprint) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]}]
+12 | 9 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+13 | 11 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},2]
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+1 | владелец | 4 | 3 | watch | 2026-12-01T10:00:00.000Z | <nil>
+== sprint_burndown (sprint_id, day, scope, remaining)
+1 | 2026-12-01 | 0 | 0
+== flow_daily (project, day, category, tasks, points, approx)
+dor | 2026-12-01 | queue | 2 | 0 | false
+infra | 2026-12-01 | backlog | 5 | 2 | false
+infra | 2026-12-01 | queue | 1 | 5 | false

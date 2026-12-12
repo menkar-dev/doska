@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -123,7 +124,7 @@ func CommandSuggest(ctx context.Context, s *store.Store, q string, pos int) (*Su
 
 	// Новая метка — отдельным пунктом в конце, место ему оставлено.
 	if word != nil && word.Name == "tag" {
-		if tags := store.NormTags([]string{strings.TrimSpace(prefix)}); len(tags) == 1 && !strings.ContainsFunc(prefix, unicode.IsSpace) {
+		if tags := issue.NormTags([]string{strings.TrimSpace(prefix)}); len(tags) == 1 && !strings.ContainsFunc(prefix, unicode.IsSpace) {
 			exists := false
 			for _, l := range refs.labels {
 				if l.text == tags[0] {

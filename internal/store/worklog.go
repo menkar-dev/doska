@@ -9,22 +9,14 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Учёт времени. Потрачено — сумма журнала; остаток хранится в минутах, если задан
 // явно, иначе равен оценке минус потрачено (не ниже нуля). Запись помнит delta_min:
 // удаление возвращает ровно её, без дрейфа округлений.
 
-// maxHours — потолок оценки и остатка: больше — опечатка, а бесконечность
-// не пережила бы JSON.
-const maxHours = 10000
-
-func checkHours(what i18n.K, h float64) error {
-	if !(h >= 0 && h <= maxHours) {
-		return i18n.Invalid("err.worklog.hours_range", what, h, maxHours)
-	}
-	return nil
-}
+const maxHours = issue.MaxHours
 
 // HoursToMin — часы в целые минуты.
 func HoursToMin(h float64) int { return int(math.Round(h * 60)) }
@@ -183,7 +175,7 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 	if day == "" {
 		day = s.Today()
 	}
-	if err := checkDue(day); err != nil {
+	if err := issue.CheckDue(day); err != nil {
 		return nil, i18n.Invalid("err.worklog.day", day)
 	}
 	if day > s.Today() {
@@ -195,7 +187,7 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 	}
 	var want *int
 	if in.Remaining != nil {
-		if err := checkHours(i18n.Key("err.w.remaining"), *in.Remaining); err != nil {
+		if err := issue.CheckHours(i18n.Key("err.w.remaining"), *in.Remaining); err != nil {
 			return nil, err
 		}
 		m := HoursToMin(*in.Remaining)

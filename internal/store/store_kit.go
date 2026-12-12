@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 func NewTestStore(t *testing.T) *Store {
@@ -19,6 +21,39 @@ func NewTestStore(t *testing.T) *Store {
 		t.Fatal(err)
 	}
 	return s
+}
+
+// Create — создание для тестов хранилища: прод идёт через service.Create, а тесты пакета
+// не могут его импортировать (service зависит от store).
+func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
+	id, warned, err := issue.Create(ctx, s.Issues(), n)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	t.Warnings = warned
+	return t, nil
+}
+
+// Link для тестов: создаёт связь; прод идёт через service.Link.
+func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, author string) error {
+	_, err := s.LinkAdded(ctx, from, typ, to, author)
+	return err
+}
+
+// Bulk для тестов: одна правка на список задач; прод идёт через service.BulkEdit.
+func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
+	if err := s.checkPatchTargets(ctx, p); err != nil {
+		return nil, err
+	}
+	res, err := s.bulk(ctx, ids, category, p.AckWarnings, nil, func(*Task) Patch { return p }, false)
+	if err != nil {
+		return nil, err
+	}
+	return res.Tasks, nil
 }
 
 func Mk(t *testing.T, s *Store, title string, opts ...func(*NewTask)) int64 {

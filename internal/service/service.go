@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -47,12 +48,17 @@ type Updated struct {
 
 func (u *Updated) Full() (*store.Task, error) { return u.After, u.ReadErr }
 
-func (s *Service) Create(ctx context.Context, n store.NewTask) (*Created, error) {
-	id, t, readErr, err := s.st.CreateRaw(ctx, n)
+func (s *Service) Create(ctx context.Context, n issue.NewTask) (*Created, error) {
+	id, warned, err := issue.Create(ctx, s.st.Issues(), n)
 	if err != nil {
 		return nil, err
 	}
-	return &Created{ID: id, Task: t, ReadErr: readErr}, nil
+	t, readErr := s.st.Get(ctx, id)
+	if readErr != nil {
+		return &Created{ID: id, ReadErr: readErr}, nil
+	}
+	t.Warnings = warned
+	return &Created{ID: id, Task: t}, nil
 }
 
 // Update правит задачу; withBefore читает её «до» в той же транзакции, и тогда ошибка
