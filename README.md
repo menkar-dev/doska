@@ -812,9 +812,9 @@ doska:/data/backups/` (контейнер может быть остановле
 ## Импорт из status-current.md
 
 ```bash
-# токен — из окружения: TASKBOARD_TOKEN=… go run . -seed …
-go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current.md -url http://127.0.0.1:8095 -n  # показать
-go run . -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current.md -url http://127.0.0.1:8095     # импорт
+# токен — из окружения: TASKBOARD_TOKEN=… go run ./cmd/doska -seed …
+go run ./cmd/doska -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current.md -url http://127.0.0.1:8095 -n  # показать
+go run ./cmd/doska -seed ~/IdeaProjects/menkar/tracker/wt/tracker-main/docs/status-current.md -url http://127.0.0.1:8095     # импорт
 ```
 
 Берутся таблицы «Задачи», «Выпуск в сторы», «Решения владельца»; эмодзи статуса → наш статус
@@ -990,8 +990,10 @@ go vet ./... && go test ./... -count=1
 
 ```bash
 go test -race -run 'Parallel|Security|Login|Transitions|Rollback' ./...   # гонки; нужен cgo (gcc)
-go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s .
+go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s ./internal/app
 ```
+
+Код — пакет `internal/app` (исходники, тесты, `web/`, `schema_pg*.sql` и JSON-данные лежат в нём: `//go:embed` видит только каталог своего пакета), точка входа — `cmd/doska` (вызывает `app.Main()`); корень содержит только `go.mod`, Dockerfile, compose, документацию и скрипты. Сборка: `go build ./cmd/doska`. Имена файлов ниже (`jql.go`, `web/…`, `*_test.go`) — относительно `internal/app/`.
 
 Тесты — `store_test.go` (ранг, связи, циклы, событие о снятии блокеров, сводки подзадач, фильтры,
 архив), `api_test.go` (REST, страницы, MCP поверх HTTP), `backup_test.go` (снимок с тем же числом
@@ -1009,7 +1011,7 @@ go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s .
 и при неудавшемся снимке, логика по категориям на своём процессе, метки — переименование,
 слияние, удаление с событиями, архив проекта — запреты, комментарии, итоги, возврат, — и что
 интерфейс предлагает только разрешённые переходы). Локально без Docker:
-`DB_PATH=./taskboard.db LISTEN_ADDR=127.0.0.1:8095 go run .` — без токена можно только так, на loopback.
+`DB_PATH=./taskboard.db LISTEN_ADDR=127.0.0.1:8095 go run ./cmd/doska` — без токена можно только так, на loopback.
 
 ### UI-тесты (headless Chrome)
 

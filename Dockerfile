@@ -4,9 +4,9 @@ WORKDIR /src
 # Зависимости отдельным слоем: go.mod/go.sum меняются редко, исходники — часто.
 COPY go.mod go.sum ./
 RUN go mod download
-COPY *.go *.sql *.json ./
-COPY web/ web/
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /doska . \
+COPY cmd/ cmd/
+COPY internal/ internal/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /doska ./cmd/doska \
  && mkdir -p /data
 
 FROM gcr.io/distroless/static-debian12:nonroot
