@@ -262,7 +262,7 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
   агент, назвавшийся чужим именем, удалит чужую запись (но не запись владельца). Время пишется как
   `1h 30m`, `45m`, `1.5h`, `2ч`, `1d` (= 8 ч) или числом часов. Каждое списание — событие в журнале
   задачи. На задачах архивного проекта не списывают.
-- **Язык запросов** — подмножество JQL (`jql.go`): условия `поле оператор значение`, `AND`, `OR`,
+- **Язык запросов** — подмножество JQL (`internal/jql/jql.go`): условия `поле оператор значение`, `AND`, `OR`,
   `NOT`, скобки и `ORDER BY поле [ASC|DESC], …`. Поля: `project` (ключ, префикс или имя), `status`
   (ключ или название), `category`, `type`, `label`, `assignee`, `priority`, `sprint`, `fixVersion`,
   `text`/`title`/`description` (через `~`), `created`/`updated`/`resolved`/`due`/`start`, `key`, `parent`,
@@ -998,9 +998,17 @@ go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s ./internal/store
 - `i18n` — каталог сообщений (`en.json`, `ru.json`), `Tr`/`TrWith`, ошибки с ключом каталога (`MsgError`, `Invalid`, `NotFound`…), язык в контексте;
 - `workflow` — процесс как значение: `Workflow`, `WStatus`, роли статусов, категории; без базы;
 - `store` — `Store` и всё, что пишет и читает базу: схема и миграции SQLite и Postgres, диалект, снимки, спринты, версии, связи, комментарии, учёт времени, вложения, пользователи и права, фильтры; `schema_pg*.sql` и `standard_workflow.json` лежат здесь;
-- `app` — HTTP, REST, MCP, страницы и `web/`, JQL и его подсказки, командная строка, отчёты и сводки; точка входа — `cmd/doska` (вызывает `app.Main()`).
+- `jql` — язык запросов: разбор и компиляция в SQL, реестр полей (`fields.go`), подсказки автодополнения, грамматика командной строки (`command*.go`), сортировка столбцов списка;
+  не знает про HTTP и страницы, зависит от `store`, `workflow`, `i18n`;
+- `view` — проекции данных, общие для REST и MCP: чтение и запись карточек, отчёты, дорожная карта, сводка, экран статуса, `Meta`, `Version`;
+  зависит от `jql`, `store`, `workflow`, `i18n`;
+- `mcp` — MCP-сервер (`/mcp`): инструменты, перечисления и инструкция для агентов;
+  зависит от `jql`, `view`, `store`, `workflow`, `i18n`, не знает про `web`;
+- `web` — HTTP: REST под `/api`, страницы и шаблоны (`web/web/`, `//go:embed`), вход и защита, язык страниц, UI-тесты в headless Chrome;
+  монтирует `mcp` на `/mcp`, зависит от `jql`, `view`, `mcp`, `store`, `workflow`, `i18n`;
+- `app` — только связка: переменные окружения, открытие базы, запуск сервера, `-migrate`, `-health`, `-seed`; точка входа — `cmd/doska` (вызывает `app.Main()`).
 
-Хранилище не знает про JQL и поля REST: `store.CompileJQL`, `store.CoercePatch` и `store.BulkNothing` — крючки, которые `app` ставит при загрузке (`init` в `jql.go` и `fields.go`); тесты, которым нужен разбор JQL, живут в `app`. Методы `Store`, зависящие от слоя выше (подсказки JQL, команда, сводки, отчёты, статус), в `app` — функциями `Имя(ctx, store, …)`. Вспомогательные функции тестов, нужные и тестам `store`, и тестам `app`, лежат в `internal/store/*_kit.go` (не `_test.go`, чтобы их видел соседний пакет). Корень содержит только `go.mod`, Dockerfile, compose, документацию и скрипты. Сборка: `go build ./cmd/doska`. Имена файлов ниже (`jql.go`, `store.go`, `web/…`, `*_test.go`) ищите по имени: сервер, JQL и страницы — в `internal/app/`, остальное — в `internal/store/`, `internal/workflow/`, `internal/i18n/`.
+Хранилище не знает про JQL и поля REST: `store.CompileJQL`, `store.CoercePatch` и `store.BulkNothing` — крючки, которые `jql` ставит при загрузке (`init` в `jql.go` и `fields.go`); тесты, которым нужен разбор JQL, живут в `jql` и `web`. Методы `Store`, зависящие от слоя выше (подсказки JQL, команда, сводки, отчёты, статус), — функциями `Имя(ctx, store, …)` в `jql`, `view` и `web`. Тесты лежат рядом с кодом; те, что идут через HTTP (REST, страницы, MCP поверх HTTP, UI в Chrome), — в `web`, охранные тесты по исходникам читают все пакеты через `goSources()`. Вспомогательные функции тестов, нужные и тестам `store`, и тестам верхних пакетов, лежат в `internal/store/*_kit.go` (не `_test.go`, чтобы их видел соседний пакет). Корень содержит только `go.mod`, Dockerfile, compose, документацию и скрипты. Сборка: `go build ./cmd/doska`. Имена файлов ниже (`jql.go`, `store.go`, `web/…`, `*_test.go`) ищите по имени: JQL и реестр полей — в `internal/jql/`, проекции, отчёты и статус — в `internal/view/`, MCP — в `internal/mcp/`, HTTP, REST и страницы — в `internal/web/`, хранилище — в `internal/store/`, `internal/workflow/`, `internal/i18n/`; `internal/app/` — запуск.
 
 Тесты — `store_test.go` (ранг, связи, циклы, событие о снятии блокеров, сводки подзадач, фильтры,
 архив), `api_test.go` (REST, страницы, MCP поверх HTTP), `backup_test.go` (снимок с тем же числом

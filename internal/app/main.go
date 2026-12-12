@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,104 +20,19 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/view"
+	"github.com/menkar-dev/doska/internal/web"
+
 	_ "time/tzdata"
 
 	"github.com/menkar-dev/doska/internal/store" // в distroless нет зоны, а время в журнале владелец читает местное
 )
-
-const version = "0.1.0"
-
-type app struct {
-	store   *store.Store
-	pages   map[string]*pages
-	backups *store.Backups // nil — резервных копий нет (тесты без файла базы)
-	limiter *Limiter
-}
 
 func env(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
 	}
 	return def
-}
-
-func newHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, error) {
-	p, err := loadPages(st)
-	if err != nil {
-		return nil, fmt.Errorf("шаблоны: %w", err)
-	}
-	a := &app{store: st, pages: p, backups: bk, limiter: cfg.Limiter}
-	if bk != nil && st.Snapshot == nil {
-		// Переезд карточек при смене процесса и удаление проекта с задачами —
-		// только после свежей резервной копии.
-		st.Snapshot = bk.Snapshot
-	}
-	if cfg.Sessions == nil {
-		cfg.Sessions = st
-	}
-	cfg.accounts = st
-	mux := http.NewServeMux()
-	a.routesAPI(mux)
-	a.routesUsers(mux)
-	a.routesUI(mux)
-	cfg.routesLogin(mux)
-	routesLang(mux, cfg.secure)
-	// Тело /mcp — с потолком: attach_file несёт файл в base64 (×4/3) плюс конверт.
-	mcpMax := int64(10<<20)*4/3 + 1<<20
-	if st.Files != nil {
-		mcpMax = st.Files.Max*4/3 + 1<<20
-	}
-	mcpH := http.MaxBytesHandler(cfg.mcpGuard(mcpHandler(st)), mcpMax)
-	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
-		// attach_file несёт файл в теле: срок чтения — как у загрузки по REST,
-		// а не общие 30 с сервера, рассчитанные на JSON.
-		if r.Method == http.MethodPost {
-			rc := http.NewResponseController(w)
-			rc.SetReadDeadline(time.Now().Add(uploadTimeout))
-			rc.SetWriteDeadline(time.Now().Add(uploadTimeout + time.Minute))
-		}
-		mcpH.ServeHTTP(w, r)
-	})
-	// /healthz открыт всем, поэтому говорит только «ok» или «degraded» (последняя
-	// резервная копия не удалась; код ответа от этого не зависит — перезапуск
-	// контейнера копию не починит). Подробности — в /api/summary, за токеном.
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		if err := st.DB.PingContext(r.Context()); err != nil {
-			log.Printf("healthz: база: %v", err)
-			http.Error(w, "unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		if s := bk.Status(); s != nil && !s.OK {
-			w.Write([]byte("degraded\n"))
-			return
-		}
-		w.Write([]byte("ok\n"))
-	})
-	var h http.Handler = mux
-	h = cfg.ownerGuard(h)
-	h = oneAuthor(h)
-	h = userAuthor(h)
-	h = reqLang(h)
-	h = cfg.requireAuth(h)
-	h = requireJSON(h)
-	h = crossOrigin(h)
-	h = hostGuard(cfg.AllowedHosts, h)
-	h = securityHeaders(h)
-	return h, nil
-}
-
-// healthURL — куда стучится -health: LISTEN_ADDR без хоста или с 0.0.0.0/::
-// слушает и loopback, с конкретным хостом — только его.
-func healthURL(listen string) (string, error) {
-	host, port, err := net.SplitHostPort(listen)
-	if err != nil {
-		return "", fmt.Errorf("LISTEN_ADDR=%q: %w", listen, err)
-	}
-	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
-		host = "127.0.0.1"
-	}
-	return "http://" + net.JoinHostPort(host, port) + "/healthz", nil
 }
 
 func Main() {
@@ -131,7 +45,7 @@ func Main() {
 	flag.Parse()
 
 	if *health {
-		u, err := healthURL(env("LISTEN_ADDR", ":8080"))
+		u, err := web.HealthURL(env("LISTEN_ADDR", ":8080"))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -151,14 +65,14 @@ func Main() {
 	}
 
 	addr := env("LISTEN_ADDR", ":8080")
-	cfg := Config{
+	cfg := web.Config{
 		Token:               strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")),
-		AllowedHosts:        parseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
-		Limiter:             NewLimiter(10, 30*time.Second),
+		AllowedHosts:        web.ParseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
+		Limiter:             web.NewLimiter(10, 30*time.Second),
 		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
 	}
-	if cfg.Token == "" && !loopbackOnly(addr) {
+	if cfg.Token == "" && !web.LoopbackOnly(addr) {
 		log.Fatalf("TASKBOARD_TOKEN не задан, а LISTEN_ADDR=%q принимает соединения не только с этой машины. "+
 			"Задайте токен (README, «Доступ») или слушайте 127.0.0.1", addr)
 	}
@@ -250,7 +164,7 @@ func Main() {
 	} else {
 		log.Printf("вложения: %s, до %d МБ на файл, всего до %d МБ; убрано осиротевших: %d", attachDir, attachMB, totalMB, n)
 	}
-	h, err := newHandler(st, bk, cfg)
+	h, err := web.NewHandler(st, bk, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -293,7 +207,7 @@ func Main() {
 			auth = "БЕЗ токена (только loopback)"
 		}
 		log.Printf("doska %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
-			version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))
+			view.Version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
