@@ -152,7 +152,7 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 			f.HasAfter = q.Has("after")
 		}
 		if err == nil && f.HasBefore && f.HasAfter {
-			err = i18n.Invalid("err.read.bad_param", "after", q.Get("after")+" (with before)")
+			err = i18n.Invalid("err.read.before_after")
 		}
 		if err == nil {
 			maxText, err = num("max_text", 0)
