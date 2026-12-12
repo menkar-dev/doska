@@ -19,9 +19,9 @@ import (
 const maxHours = issue.MaxHours
 
 // HoursToMin — часы в целые минуты.
-func HoursToMin(h float64) int { return int(math.Round(h * 60)) }
+func HoursToMin(h float64) int { return issue.HoursToMin(h) }
 
-func minToHours(m int) float64 { return round2(float64(m) / 60) }
+func minToHours(m int) float64 { return issue.MinToHours(m) }
 
 // Worklog — запись журнала работ.
 type Worklog struct {

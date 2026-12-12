@@ -15,36 +15,31 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 const (
-	FieldDoR = "cf_dor"
-	FieldDoD = "cf_dod"
+	FieldDoR = issue.FieldDoR
+	FieldDoD = issue.FieldDoD
 
 	checklistMaxItems = 30
 	checklistMaxText  = 200
 )
 
-// ChecklistCfg — настройка списка в проекте. Проект без записи — выключен, режим none.
-type ChecklistCfg struct {
-	Enabled bool   `json:"enabled"`
-	Mode    string `json:"mode"` // none | warn | block
-}
+// Типы настройки, пунктов и правок списков — в internal/issue: на них держатся правила правки и переходов.
+type (
+	ChecklistCfg       = issue.ChecklistCfg
+	ChecklistItemState = issue.ChecklistItemState
+	ChecklistOps       = issue.ChecklistOps
+	ChecklistNew       = issue.ChecklistNew
+	ChecklistEdit      = issue.ChecklistEdit
+	ChecklistMove      = issue.ChecklistMove
+)
 
 // ChecklistView — настройка вместе с именем поля, как её отдают GET и MCP.
 type ChecklistView struct {
 	Name string `json:"name"`
 	ChecklistCfg
-}
-
-// ChecklistItemState — пункт списка задачи, так же он и хранится в tasks.custom.
-type ChecklistItemState struct {
-	ID       string `json:"id"`
-	Text     string `json:"text"`
-	Required bool   `json:"required"`
-	Done     bool   `json:"done"`
-	By       string `json:"by,omitempty"`
-	At       string `json:"at,omitempty"`
 }
 
 type ChecklistProgress struct {
@@ -57,34 +52,6 @@ type ChecklistProgress struct {
 type ChecklistBlock struct {
 	Items    []ChecklistItemState `json:"items"`
 	Progress ChecklistProgress    `json:"progress"`
-}
-
-// ChecklistOps — правка списка задачи: PATCH /api/tasks/{id} {"fields": {"cf_dod": {...}}}.
-// Порядок применения: add, edit, check, uncheck, move, remove.
-type ChecklistOps struct {
-	Add     []ChecklistNew  `json:"add,omitempty"`
-	Edit    []ChecklistEdit `json:"edit,omitempty"`
-	Remove  []string        `json:"remove,omitempty"`
-	Move    []ChecklistMove `json:"move,omitempty"`
-	Check   []string        `json:"check,omitempty"`
-	Uncheck []string        `json:"uncheck,omitempty"`
-}
-
-type ChecklistNew struct {
-	Text     string `json:"text"`
-	Required bool   `json:"required,omitempty"`
-}
-
-type ChecklistEdit struct {
-	ID       string  `json:"id"`
-	Text     *string `json:"text,omitempty"`
-	Required *bool   `json:"required,omitempty"`
-}
-
-// ChecklistMove — новая позиция пункта, с нуля.
-type ChecklistMove struct {
-	ID string `json:"id"`
-	To int    `json:"to"`
 }
 
 type checklistField struct {
@@ -374,7 +341,7 @@ func checkItemText(k, text string) (string, error) {
 }
 
 // applyChecks применяет правки списков к tasks.custom и возвращает новое значение и события журнала.
-// Вызывается внутри updateTx: чтение и запись одной транзакцией под мьютексом записи.
+// Вызывается внутри правки задачи (issue.Update): чтение и запись одной транзакцией под мьютексом записи.
 func applyChecks(q Querier, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []i18n.M, error) {
 	custom, err := parseCustom(customRaw)
 	if err != nil {

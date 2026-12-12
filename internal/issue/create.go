@@ -63,6 +63,8 @@ type Created struct {
 // Repo — хранилище глазами создания: проверка прав до единицы работы и сама единица.
 type Repo interface {
 	CheckWrite(ctx context.Context, project string, parent int64, blockedBy []int64) error
+	// CheckUpdate — права на запись в задачу, проект назначения и нового родителя.
+	CheckUpdate(ctx context.Context, id int64, p Patch) error
 	Write(ctx context.Context, fn func(Tx) error) error
 }
 
@@ -70,14 +72,12 @@ type Repo interface {
 type Tx interface {
 	ProjectWritable(project string) error
 	Workflow(project string) (*workflow.Workflow, error)
-	NormType(v string) (string, error)
 	DefaultChildType(parent int64) (string, error)
 	NextSeq(project string) (*int64, error)
 	ResolveVersion(project, ref string) (*int64, error)
 	OpenVersion(id *int64) error
 	ResolveSprint(ref string) (*int64, error)
-	SprintEnterStatus(w *workflow.Workflow, status, category string, sprint *int64) (string, error)
-	CheckTransition(ack bool, warned *[]string, project, from, to string, handle any) ([]i18n.M, error)
+	Lists
 	Author(a string) string
 
 	// NextRank — ранг в конец бэклога; Insert пишет строку и теги, RankOverflow говорит, пора ли пересчитать ранги.
@@ -92,6 +92,33 @@ type Tx interface {
 	TypeConflict(id int64) error
 	RankOverflow(rank string) bool
 	Rebalance() error
+
+	// Правка. Чтения — для решений. NextSeq и RememberKey занимают номер и ключ при переносе в другой
+	// проект: единица работы откатывается целиком, если решение дальше откажет.
+	Current(id int64) (*State, error)
+	LastAuthor(id int64) string
+	Tags(id int64) ([]string, error)
+	WorkflowByID(id int64) (*workflow.Workflow, error)
+	KeyOf(project string, seq *int64) (string, error)
+	RememberKey(key string, id int64) error
+	VersionName(id int64) string
+	SprintName(id int64) string
+	ResolveRef(ref string) (int64, error)
+	ParentOf(id int64) (int64, error)
+	Stamp() string
+	ApplyChecks(project, custom string, ops map[string]ChecklistOps, author string) (string, []i18n.M, error)
+
+	// Правка. Записи: решений в них нет.
+	Save(id int64, s State) error
+	Touch(id int64) error
+	ReplaceTags(id int64, tags []string) error
+	LogEntry(id int64, author string, e i18n.M) (entry int64, err error)
+	MentionChange(id, entry int64, author, text, prev string) error
+	RemoveParent(parent, id int64, author string) error
+	AddComment(id int64, author, text string) error
+	BlockerChanged(id int64, closed bool, author string) error
+	// Snapshot — задача «до» для ответа адаптера; тип знает адаптер.
+	Snapshot(id int64) (any, error)
 }
 
 // Create создаёт задачу одной единицей работы и возвращает номер и предупреждения DoR.
@@ -182,7 +209,7 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 		}
 	}
 	author := tx.Author(n.Author)
-	typ, err := tx.NormType(n.Type)
+	typ, err := NormType(n.Type)
 	if err != nil {
 		return 0, err
 	}
@@ -209,7 +236,7 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 	// Заведённая сразу в спринт — как взятая в него из бэклога: To Do.
 	viaSprint := false
 	if spr != nil {
-		to, err := tx.SprintEnterStatus(w, st.Key, st.Category, spr)
+		to, err := SprintMoveStatus(w, Placed{Status: st.Key, Category: st.Category}, spr)
 		if err != nil {
 			return 0, err
 		}
@@ -220,7 +247,7 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 	// Создание сразу в спринт — выход из Backlog: у новой задачи нет отметок, DoR проверяется как на переходе.
 	var checkEvents []i18n.M
 	if st.Category != "backlog" {
-		if checkEvents, err = tx.CheckTransition(n.AckWarnings, warned, n.Project, "backlog", st.Category, i18n.Key("err.rules.new_issue")); err != nil {
+		if checkEvents, err = CheckTransition(tx, n.AckWarnings, warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue")); err != nil {
 			return 0, err
 		}
 	}

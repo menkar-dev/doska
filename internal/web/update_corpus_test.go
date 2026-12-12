@@ -44,7 +44,7 @@ func TestUpdateCorpus(t *testing.T) {
 			{Key: "done", Label: "Done", Color: "#2b8a3e", Category: "done"},
 			{Key: "cancelled", Label: "Won't Do", Color: "#adb5bd", Category: "cancelled"},
 		},
-		Transitions: strictTransitions()})
+		Transitions: strictGraph()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +374,7 @@ func TestUpdateCorpus(t *testing.T) {
 	}
 }
 
-func strictTransitions() []workflow.Transition {
+func strictGraph() []workflow.Transition {
 	graph := map[string][]string{
 		"todo":           {"ready", "waiting_owner", "cancelled"},
 		"ready":          {"todo", "in_progress", "waiting_owner", "cancelled"},

@@ -78,7 +78,7 @@ func isProse(s string) bool {
 
 // quietCalls — вызовы, чьи строковые аргументы не видит пользователь или сами являются ключом.
 var quietCalls = map[string]bool{"log.Printf": true, "log.Println": true, "log.Fatalf": true, "log.Fatal": true,
-	"panic": true, "Fld": true, "change": true, "flag.Bool": true, "flag.String": true}
+	"panic": true, "Fld": true, "change": true, "u.change": true, "flag.Bool": true, "flag.String": true}
 
 func calleeName(c *ast.CallExpr) string {
 	switch fn := c.Fun.(type) {

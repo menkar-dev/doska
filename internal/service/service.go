@@ -64,9 +64,26 @@ func (s *Service) Create(ctx context.Context, n issue.NewTask) (*Created, error)
 // Update правит задачу; withBefore читает её «до» в той же транзакции, и тогда ошибка
 // перечитывания после записи не ошибка запроса (After == nil).
 func (s *Service) Update(ctx context.Context, id int64, p store.Patch, withBefore bool) (*Updated, error) {
-	before, after, readErr, err := s.st.UpdateSnap(ctx, id, p, withBefore)
+	var before *store.Task
+	var snap func(issue.Tx) error
+	if withBefore {
+		snap = func(tx issue.Tx) error {
+			b, err := tx.Snapshot(id)
+			if err == nil {
+				before = b.(*store.Task)
+			}
+			return err
+		}
+	}
+	warned, err := issue.Update(ctx, s.st.Issues(), id, p, snap)
 	if err != nil {
 		return nil, err
+	}
+	after, readErr := s.st.Get(ctx, id)
+	if readErr == nil {
+		after.Warnings = warned
+	} else {
+		after = nil
 	}
 	if withBefore {
 		readErr = nil

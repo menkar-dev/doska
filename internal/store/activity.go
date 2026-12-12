@@ -17,7 +17,7 @@ import (
 // пишет их одной транзакцией, но метки времени могут разойтись на миллисекунды.
 const actGroupWindow = 2 * time.Second
 
-// actFieldNames — поля журнала (store.go, updateTx) по-английски, как в панели.
+// actFieldNames — поля журнала (internal/issue, update.go) по-английски, как в панели.
 var actFieldNames = map[string]string{
 	"Заголовок":   "Summary",
 	"Тип":         "Type",
@@ -161,7 +161,7 @@ func evChanges(lang string, m i18n.M) []actChange {
 		}
 		c := actChange{Field: string(f), From: argText(at(1)), To: argText(at(2))}
 		if p, ok := at(3).(Paren); ok {
-			c.Note = strings.Join(p.items(lang), ", ")
+			c.Note = strings.Join(p.Items(lang), ", ")
 		}
 		return []actChange{c}
 	case "ev.text_added", "ev.text_changed":
@@ -171,7 +171,7 @@ func evChanges(lang string, m i18n.M) []actChange {
 		}
 		c := actChange{Field: string(f), Added: m.Key == "ev.text_added"}
 		if p, ok := at(1).(Paren); ok {
-			c.Note = strings.Join(p.items(lang), ", ")
+			c.Note = strings.Join(p.Items(lang), ", ")
 		}
 		if !c.Added {
 			c.Old = argText(at(2))

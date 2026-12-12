@@ -1,0 +1,293 @@
+package issue
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/workflow"
+)
+
+// updTx — репозиторий правки в памяти: решения идут без базы. Что не задано, падает на nil-интерфейсе.
+type updTx struct {
+	Tx
+	calls    []string
+	wfs      map[int64]*workflow.Workflow
+	projects map[string]*workflow.Workflow // проект → процесс; нет в карте — «нет такого»
+	archived map[string]bool
+	sprints  map[string]int64 // ссылка → номер; закрытые — в closedSprints
+	closed   map[string]bool
+	lastBy   string
+	cfg      map[string]ChecklistCfg
+	items    map[string][]ChecklistItemState
+	parentOf int64
+}
+
+func (f *updTx) call(n string) { f.calls = append(f.calls, n) }
+
+func (f *updTx) Author(a string) string { return a }
+func (f *updTx) Stamp() string          { return "2026-12-01T10:00:00.000Z" }
+func (f *updTx) LastAuthor(int64) string {
+	f.call("last_author")
+	return f.lastBy
+}
+func (f *updTx) WorkflowByID(id int64) (*workflow.Workflow, error) { return f.wfs[id], nil }
+func (f *updTx) Workflow(p string) (*workflow.Workflow, error) {
+	f.call("workflow")
+	if w := f.projects[p]; w != nil {
+		return w, nil
+	}
+	return nil, i18n.NotFound("err.nf.project", p)
+}
+func (f *updTx) ProjectWritable(p string) error {
+	f.call("project")
+	if f.projects[p] == nil {
+		return i18n.Invalid("err.project.unknown", p)
+	}
+	if f.archived[p] {
+		return i18n.Invalid("err.project.archived", p)
+	}
+	return nil
+}
+func (f *updTx) NextSeq(string) (*int64, error)                { n := int64(7); return &n, nil }
+func (f *updTx) KeyOf(p string, _ *int64) (string, error)      { return "X-7", nil }
+func (f *updTx) RememberKey(string, int64) error               { return nil }
+func (f *updTx) ResolveVersion(string, string) (*int64, error) { return nil, nil }
+func (f *updTx) OpenVersion(*int64) error                      { return nil }
+func (f *updTx) VersionName(int64) string                      { return "1.0" }
+func (f *updTx) SprintName(id int64) string                    { return "Sprint" }
+func (f *updTx) ResolveSprint(ref string) (*int64, error) {
+	f.call("sprint")
+	switch ref {
+	case "", "backlog":
+		return nil, nil
+	}
+	id, ok := f.sprints[ref]
+	if !ok {
+		return nil, i18n.Invalid("err.sprint.not_found_list", ref, "")
+	}
+	if f.closed[ref] {
+		return nil, i18n.Invalid("err.sprint.closed_add", id)
+	}
+	return &id, nil
+}
+func (f *updTx) Tags(int64) ([]string, error)              { return nil, nil }
+func (f *updTx) EnsureLabels([]string, bool, string) error { return nil }
+func (f *updTx) ResolveRef(string) (int64, error)          { return 99, nil }
+func (f *updTx) ParentOf(int64) (int64, error)             { return f.parentOf, nil }
+func (f *updTx) ApplyChecks(_, custom string, _ map[string]ChecklistOps, _ string) (string, []i18n.M, error) {
+	return custom, nil, nil
+}
+func (f *updTx) ChecklistCfg(field, _ string) (ChecklistCfg, bool, error) {
+	c, ok := f.cfg[field]
+	return c, ok, nil
+}
+func (f *updTx) ChecklistItems(_, field string) ([]ChecklistItemState, error) {
+	return f.items[field], nil
+}
+
+func strictWF() *workflow.Workflow {
+	return &workflow.Workflow{ID: 1, Name: "Strict", Statuses: []workflow.WStatus{
+		{Key: "todo", Label: "Backlog", Category: "backlog"},
+		{Key: "ready", Label: "To Do", Category: "active", Queue: true},
+		{Key: "doing", Label: "Doing", Category: "active"},
+		{Key: "done", Label: "Done", Category: "done"},
+	}, Transitions: []workflow.Transition{
+		{From: "todo", To: "ready"}, {From: "ready", To: "todo"}, {From: "ready", To: "doing"},
+		{From: "doing", To: "ready"}, {From: "doing", To: "done"}, {From: "done", To: "ready"},
+	}}
+}
+
+func kanbanWF() *workflow.Workflow {
+	return &workflow.Workflow{ID: 2, Name: "Kanban", Statuses: []workflow.WStatus{
+		{Key: "new", Label: "New", Category: "backlog"},
+		{Key: "work", Label: "Work", Category: "active"},
+		{Key: "fin", Label: "Finished", Category: "done"},
+	}, Transitions: []workflow.Transition{{From: "new", To: "work"}, {From: "work", To: "fin"}}}
+}
+
+func freeWF() *workflow.Workflow {
+	return &workflow.Workflow{ID: 3, Name: "Free", Statuses: []workflow.WStatus{
+		{Key: "open", Label: "Open", Category: "backlog"},
+		{Key: "wip", Label: "Wip", Category: "active"},
+		{Key: "closed", Label: "Closed", Category: "done"},
+	}}
+}
+
+func newUpdTx() *updTx {
+	s, k, f := strictWF(), kanbanWF(), freeWF()
+	return &updTx{
+		wfs:      map[int64]*workflow.Workflow{1: s, 2: k, 3: f},
+		projects: map[string]*workflow.Workflow{"infra": s, "kan": k, "fre": f, "old": s},
+		archived: map[string]bool{"old": true},
+		sprints:  map[string]int64{"A": 10, "B": 11, "Closed": 12},
+		closed:   map[string]bool{"Closed": true},
+		lastBy:   "someone",
+	}
+}
+
+func taskIn(status, category string) State {
+	label := map[string]string{"todo": "Backlog", "ready": "To Do", "doing": "Doing", "done": "Done", "new": "New", "work": "Work", "fin": "Finished"}[status]
+	return State{ID: 5, Key: "INF-5", Type: "task", Title: "t", Status: status, StatusLabel: label, Category: category,
+		Project: "infra", Priority: 2, WorkflowID: 1, UpdatedAt: "2026-11-01T00:00:00.000Z"}
+}
+
+func str(s string) *string { return &s }
+func i64(n int64) *int64   { return &n }
+func i(n int) *int         { return &n }
+
+// Каждый отказ update_task решается без базы; ключ — код ответа.
+func TestDecideRefusals(t *testing.T) {
+	inSprint := func(st State, state string) State {
+		st.SprintID, st.SprintName, st.SprintState = i64(10), "A", state
+		return st
+	}
+	archived := taskIn("todo", "backlog")
+	archived.Project, archived.ProjectArchived = "old", true
+	closedSprintDone := inSprint(taskIn("done", "done"), "closed")
+	kanTask := func(status, category string) State {
+		s := taskIn(status, category)
+		s.Project, s.WorkflowID = "kan", 2
+		return s
+	}
+
+	cases := []struct {
+		name string
+		cur  State
+		p    Patch
+		key  string
+	}{
+		{"stale", taskIn("todo", "backlog"), Patch{IfUpdatedAt: "2020-01-01"}, "err.conflict.stale"},
+		{"empty title", taskIn("todo", "backlog"), Patch{Title: str(" ")}, "err.task.empty_title"},
+		{"bad priority", taskIn("todo", "backlog"), Patch{Priority: str("urgent")}, "err.task.priority"},
+		{"bad estimate", taskIn("todo", "backlog"), Patch{Points: i(4)}, "err.task.estimate"},
+		{"start after due", taskIn("todo", "backlog"), Patch{Start: str("2026-12-09"), Due: str("2026-12-01")}, "err.task.start_after_due"},
+		{"unknown type", taskIn("todo", "backlog"), Patch{Type: str("saga")}, "err.type.unknown"},
+		{"transition refused", taskIn("todo", "backlog"), Patch{Status: str("done")}, "err.wf.transition"},
+		{"unknown status", taskIn("todo", "backlog"), Patch{Status: str("nope")}, "err.wf.status_unknown"},
+		{"unknown sprint", taskIn("todo", "backlog"), Patch{Sprint: str("zzz")}, "err.sprint.not_found_list"},
+		{"closed sprint", taskIn("todo", "backlog"), Patch{Sprint: str("Closed")}, "err.sprint.closed_add"},
+		{"leave from doing", inSprint(taskIn("doing", "active"), "active"), Patch{Sprint: str("backlog")}, "err.sprint.move_first"},
+		{"finished stays in active sprint", inSprint(taskIn("done", "done"), "active"), Patch{Sprint: str("backlog")}, "err.sprint.finished_stays"},
+		{"close and leave active sprint", inSprint(taskIn("doing", "active"), "active"), Patch{Status: str("done"), Sprint: str("backlog")}, "err.task.in_active_sprint"},
+		{"backlog status into sprint", taskIn("ready", "active"), Patch{Status: str("todo"), Sprint: str("A")}, "err.task.sprint_status"},
+		{"closed sprint move", closedSprintDone, Patch{Sprint: str("B")}, "err.task.completed_sprint_move"},
+		{"closed sprint project", closedSprintDone, Patch{Project: str("fre")}, "err.task.closed_sprint_move"},
+		{"closed sprint estimate", closedSprintDone, Patch{Points: i(8)}, "err.task.closed_sprint_estimate"},
+		{"project unknown", taskIn("todo", "backlog"), Patch{Project: str("nope")}, "err.project.unknown"},
+		{"project archived", taskIn("todo", "backlog"), Patch{Project: str("old")}, "err.project.archived"},
+		{"foreign workflow step", taskIn("doing", "active"), Patch{Project: str("kan"), Status: str("new")}, "err.task.move_project_wf"},
+		{"foreign workflow unknown status", taskIn("doing", "active"), Patch{Project: str("kan"), Status: str("review")}, "err.wf.status_unknown"},
+		{"move out of strict workflow", kanTask("fin", "done"), Patch{Project: str("fre"), Status: str("wip")}, "err.task.move_out_wf"},
+		{"move in sprint to backlog status", inSprint(taskIn("ready", "active"), "active"), Patch{Project: str("kan"), Status: str("new")}, "err.task.sprint_status_new"},
+		{"kanban transition", kanTask("new", "backlog"), Patch{Status: str("fin")}, "err.wf.transition"},
+		{"archived project", archived, Patch{Title: str("новое")}, "err.task.archived_project"},
+		// Два отказа сразу: порядок решений определяет, какой увидит клиент.
+		{"title before transition", taskIn("todo", "backlog"), Patch{Title: str(""), Status: str("done")}, "err.task.empty_title"},
+		{"priority before transition", taskIn("todo", "backlog"), Patch{Priority: str("x"), Status: str("done")}, "err.task.priority"},
+		{"stale before title", taskIn("todo", "backlog"), Patch{IfUpdatedAt: "x", Title: str("")}, "err.conflict.stale"},
+		{"sprint before transition", taskIn("todo", "backlog"), Patch{Sprint: str("zzz"), Status: str("nope")}, "err.sprint.not_found_list"},
+		{"transition before archived", func() State { s := archived; return s }(), Patch{Status: str("done")}, "err.wf.transition"},
+	}
+	for _, c := range cases {
+		tx := newUpdTx()
+		cur := c.cur
+		if _, err := decide(tx, &cur, c.p, nil); err == nil || i18n.ErrKey(err) != c.key {
+			t.Errorf("%s: ключ %q (%v), ждали %q", c.name, i18n.ErrKey(err), err, c.key)
+		}
+	}
+}
+
+// DoR и DoD: предупреждение режима warn, блок, подтверждение.
+func TestDecideChecklistRules(t *testing.T) {
+	unmet := []ChecklistItemState{{ID: "a", Text: "Spec", Required: true}}
+	for _, c := range []struct {
+		name   string
+		cur    State
+		p      Patch
+		cfg    map[string]ChecklistCfg
+		warn   bool
+		block  bool
+		warned []string
+	}{
+		{"dor warn", taskIn("todo", "backlog"), Patch{Status: str("ready")}, map[string]ChecklistCfg{FieldDoR: {Enabled: true, Mode: "warn"}}, true, false, nil},
+		{"dor ack", taskIn("todo", "backlog"), Patch{Status: str("ready"), AckWarnings: true}, map[string]ChecklistCfg{FieldDoR: {Enabled: true, Mode: "warn"}}, false, false, []string{"DoR: Spec"}},
+		{"dod block", taskIn("doing", "active"), Patch{Status: str("done"), AckWarnings: true}, map[string]ChecklistCfg{FieldDoD: {Enabled: true, Mode: "block"}}, false, true, nil},
+		{"off", taskIn("todo", "backlog"), Patch{Status: str("ready")}, map[string]ChecklistCfg{FieldDoR: {Enabled: false, Mode: "warn"}}, false, false, nil},
+	} {
+		tx := newUpdTx()
+		tx.cfg = c.cfg
+		tx.items = map[string][]ChecklistItemState{FieldDoR: unmet, FieldDoD: unmet}
+		var warned []string
+		cur := c.cur
+		_, err := decide(tx, &cur, c.p, &warned)
+		var we *WarnError
+		switch {
+		case c.warn && !errors.As(err, &we):
+			t.Errorf("%s: ждали предупреждение, получили %v", c.name, err)
+		case c.block && i18n.ErrKey(err) != "err.rules.unmet":
+			t.Errorf("%s: ждали блок, получили %v", c.name, err)
+		case !c.warn && !c.block && err != nil:
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if !slices.Equal(warned, c.warned) {
+			t.Errorf("%s: предупреждения %v, ждали %v", c.name, warned, c.warned)
+		}
+	}
+}
+
+// Удачи: что решение собирает для записи.
+func TestDecideOutcome(t *testing.T) {
+	tx := newUpdTx()
+	cur := taskIn("todo", "backlog")
+	d, err := decide(tx, &cur, Patch{Sprint: str("A")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.next.Status != "ready" || d.next.SprintID == nil || len(d.events) != 1 {
+		t.Fatalf("вход в спринт ставит To Do одной записью: %+v, событий %d", d.next, len(d.events))
+	}
+
+	tx = newUpdTx()
+	cur = taskIn("doing", "active")
+	d, err = decide(tx, &cur, Patch{Status: str("done")}, nil)
+	if err != nil || d.next.DoneAt == "" || len(d.effects) != 1 || d.effects[0].blockers == nil || !*d.effects[0].blockers {
+		t.Fatalf("закрытие ставит done_at и сдвигает блокеры: %+v %v", d, err)
+	}
+
+	tx = newUpdTx()
+	cur = taskIn("doing", "active")
+	if d, err = decide(tx, &cur, Patch{Title: str("t")}, nil); err != nil || !d.noop {
+		t.Fatalf("то же значение — ничего не поменялось: %+v %v", d, err)
+	}
+
+	tx = newUpdTx()
+	cur = taskIn("doing", "active")
+	d, err = decide(tx, &cur, Patch{Project: str("kan")}, nil)
+	if err != nil || d.next.Status != "work" || d.next.Key != "X-7" || d.next.Project != "kan" {
+		t.Fatalf("переезд ставит статус нового процесса и новый ключ: %+v %v", d, err)
+	}
+
+	tx = newUpdTx()
+	cur = inClosed(taskIn("done", "done"))
+	d, err = decide(tx, &cur, Patch{Status: str("ready")}, nil)
+	if err != nil || d.next.SprintID != nil || len(d.events) != 2 {
+		t.Fatalf("переоткрытая задача выходит из закрытого спринта: %+v %v", d, err)
+	}
+}
+
+func inClosed(s State) State {
+	s.SprintID, s.SprintName, s.SprintState = i64(12), "Closed", "closed"
+	return s
+}
+
+// Права и снимок «до» — до единицы работы и внутри неё; отказ прав не открывает транзакцию.
+func TestUpdateStopsOnAccessDenied(t *testing.T) {
+	denied := errors.New("denied")
+	r := &denyRepo{err: denied}
+	if _, err := Update(context.Background(), r, 1, Patch{}, nil); !errors.Is(err, denied) {
+		t.Fatalf("%v", err)
+	}
+}

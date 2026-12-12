@@ -29,6 +29,7 @@ func (f *fakeTx) Workflow(string) (*workflow.Workflow, error) {
 func (f *fakeTx) Author(a string) string { return a }
 
 type fakeRepo struct {
+	Repo
 	tx      *fakeTx
 	checked bool
 }
@@ -92,6 +93,7 @@ type denyRepo struct {
 }
 
 func (d *denyRepo) CheckWrite(context.Context, string, int64, []int64) error { return d.err }
+func (d *denyRepo) CheckUpdate(context.Context, int64, Patch) error          { return d.err }
 
 func ptr(v int) *int { return &v }
 

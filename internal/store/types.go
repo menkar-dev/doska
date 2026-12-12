@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Типы задач и ключи проекта (TSK-12). Иерархия: у эпика нет родителя, у subtask нет
@@ -20,22 +21,15 @@ import (
 // переиспользуется; прежний ключ после переноса остаётся в task_keys, чтобы ссылки
 // находили задачу.
 
-// TaskType — тип задачи с подписью для интерфейса.
-type TaskType struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
-}
+// Типы и их подписи живут в internal/issue: их читают и правила правки.
+type TaskType = issue.TaskType
 
-// Подписи типов — из каталога (ключи type.<ключ>), на языке по умолчанию: второго списка
-// подписей в коде нет. Для языка запроса — typeNameLang.
-var TaskTypes = func() []TaskType {
-	keys := []string{"task", "bug", "story", "epic", "subtask"}
-	out := make([]TaskType, len(keys))
-	for i, k := range keys {
-		out[i] = TaskType{k, i18n.Tr(i18n.DefaultLng, "type."+k)}
-	}
-	return out
-}()
+var TaskTypes = issue.TaskTypes
+
+// TypeNameLang — подпись типа на языке lang; незнакомый ключ возвращается как есть.
+func TypeNameLang(lang, t string) string { return issue.TypeName(lang, t) }
+
+func NormType(v string) (string, error) { return issue.NormType(v) }
 
 // typeStyle — как рисуется иконка типа: цвет плашки и содержимое SVG поверх неё (белым).
 // Одна таблица вместо цепочки eq в шаблоне и CSS-классов на каждый тип.
@@ -65,47 +59,7 @@ func TypeIcon(t string) template.HTML {
 	return template.HTML(`<svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3"/>` + typeStyleOf(t).Body + `</svg>`)
 }
 
-// TypeNameLang — подпись типа на языке lang; незнакомый ключ возвращается как есть.
-func TypeNameLang(lang, t string) string {
-	if !validType(t) {
-		return t
-	}
-	return i18n.Tr(lang, "type."+t)
-}
-
-func validType(t string) bool {
-	for _, x := range TaskTypes {
-		if x.Key == t {
-			return true
-		}
-	}
-	return false
-}
-
 func TypeLabel(t string) string { return TypeNameLang(i18n.DefaultLng, t) }
-
-// NormType принимает ключ типа и русские подписи. Пусто — пусто: решает вызывающий.
-func NormType(v string) (string, error) {
-	v = strings.ToLower(strings.TrimSpace(v))
-	switch v {
-	case "":
-		return "", nil
-	case "задача", "issue":
-		return "task", nil
-	case "баг", "ошибка", "defect":
-		return "bug", nil
-	case "история", "user story", "userstory":
-		return "story", nil
-	case "эпик":
-		return "epic", nil
-	case "подзадача", "sub-task", "sub_task":
-		return "subtask", nil
-	}
-	if validType(v) {
-		return v, nil
-	}
-	return "", i18n.Invalid("err.type.unknown", v)
-}
 
 var (
 	rePrefix = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}$`)
