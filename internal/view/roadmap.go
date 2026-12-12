@@ -83,6 +83,7 @@ func RoadmapOf(ctx context.Context, s *store.Store, project string, closed bool)
 		byID[e.ID] = it
 	}
 	if len(ids) > 0 {
+		// #nosec G202 -- число плейсхолдеров и VisLit (только слаги); значения — аргументами
 		q := `SELECT l.src, MIN(c.start_date), MAX(c.due),
 			COUNT(CASE WHEN cs.category <> 'cancelled' THEN 1 END), COUNT(CASE WHEN cs.category = 'done' THEN 1 END),
 			COALESCE(SUM(CASE WHEN cs.category <> 'cancelled' THEN c.points END), 0),

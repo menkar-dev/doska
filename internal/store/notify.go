@@ -291,6 +291,7 @@ func (s *Store) MarkRead(ctx context.Context, who string, ids []int64, all bool)
 		q := `UPDATE notifications SET read_at = ? WHERE who = ? AND read_at IS NULL`
 		args := []any{s.Stamp(), who}
 		if !all {
+			// #nosec G202 -- плейсхолдеры по числу id
 			q += ` AND id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)`
 			for _, id := range ids {
 				args = append(args, id)

@@ -292,6 +292,7 @@ func vacuumSnapshot(ctx context.Context, db *sql.DB, dir, name string) (tasks in
 	}
 	tmp := final + backupTemp
 	removeTemp(tmp) // остаток прерванной попытки: VACUUM INTO в существующий файл не пишет
+	// #nosec G202 -- tmp — путь из конфигурации, sqlQuote удваивает кавычки; VACUUM INTO не принимает параметр
 	if _, err := db.ExecContext(ctx, `VACUUM INTO `+sqlQuote(tmp)); err != nil {
 		removeTemp(tmp)
 		return 0, 0, fmt.Errorf("VACUUM INTO: %w", err)

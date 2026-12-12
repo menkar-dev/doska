@@ -31,6 +31,7 @@ func (s *Store) histMembers(ctx context.Context, sprintID int64) (map[int64][]hi
 	if sprintID != 0 {
 		where, args = ` AND m.sprint_id = ?`, []any{sprintID}
 	}
+	// #nosec G202 -- where — константа с плейсхолдером, AndTaskVis вписывает слаги
 	rows, err := s.DB.QueryContext(ctx, `SELECT m.sprint_id, m.task_id, m.points, m.category FROM sprint_tasks m WHERE 1 = 1`+where+AndTaskVis(ctx), args...)
 	if err != nil {
 		return nil, err

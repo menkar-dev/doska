@@ -120,6 +120,7 @@ func DashboardOf(ctx context.Context, s *store.Store, who string) (*Dashboard, e
 	if vis != "" {
 		vis = " AND " + vis
 	}
+	// #nosec G202 -- константа FlowCatSQL и VisSQL (плейсхолдеры)
 	crow, err := s.DB.QueryContext(ctx, `SELECT `+store.FlowCatSQL+`, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
 		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived`+vis+` GROUP BY 1`, vargs...)
 	if err != nil {
