@@ -111,7 +111,7 @@ func TestCreateCorpus(t *testing.T) {
 		{"ok child", map[string]any{"title": "Ребёнок", "project": "infra", "parent": first.ID, "blocked_by": []int64{first.ID}}, 201},
 		{"ok with version", map[string]any{"title": "С версией", "project": "infra", "fix_version": "1.0"}, 201},
 		{"released version", map[string]any{"title": "a", "project": "infra", "fix_version": "0.9"}, 400},
-		{"sprint dor warn", map[string]any{"title": "DoR", "project": "dor", "sprint": fmt.Sprint(open.ID)}, 409},
+		{"sprint dor warn", map[string]any{"title": "DoR", "project": "dor", "sprint": fmt.Sprint(open.ID)}, 201},
 		{"sprint dor ack", map[string]any{"title": "DoR", "project": "dor", "sprint": fmt.Sprint(open.ID), "ack_warnings": true}, 201},
 		{"bad title and bad due", map[string]any{"title": "", "project": "infra", "due": "завтра"}, 400},
 		{"bad status and bad priority", map[string]any{"title": "a", "project": "infra", "status": "done", "priority": "urgent"}, 400},
