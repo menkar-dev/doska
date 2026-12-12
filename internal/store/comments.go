@@ -11,8 +11,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Правка и удаление комментариев; события — история, их не трогают. Прежний текст ложится в
-// entry_revisions. По токену — только свои и не владельца; удалить любой может владелец.
+// Чтения комментариев и их истории; создание, правка, удаление и стирание истории — в internal/issue,
+// записи строк — в social_repo.go.
 
 // Revision — прежний текст комментария.
 type Revision struct {
@@ -25,123 +25,44 @@ type Revision struct {
 }
 
 func loadComment(q Querier, id int64) (*Entry, int64, error) {
-	var e Entry
-	var task int64
-	var edited, deleted, by sql.NullString
-	err := q.QueryRow(`SELECT id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE id = ?`, id).
-		Scan(&e.ID, &task, &e.Kind, &e.Author, &e.Text, &e.At, &edited, &deleted, &by)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, 0, i18n.NotFound("err.nf.log_entry", id)
-	}
+	e, task, found, err := commentRow(q, id)
 	if err != nil {
 		return nil, 0, err
 	}
+	if !found {
+		return nil, 0, i18n.NotFound("err.nf.log_entry", id)
+	}
+	return e, task, nil
+}
+
+func commentRow(q Querier, id int64) (e *Entry, task int64, found bool, err error) {
+	e = &Entry{}
+	var edited, deleted, by sql.NullString
+	err = q.QueryRow(`SELECT id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE id = ?`, id).
+		Scan(&e.ID, &task, &e.Kind, &e.Author, &e.Text, &e.At, &edited, &deleted, &by)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, 0, false, nil
+	}
+	if err != nil {
+		return nil, 0, false, err
+	}
 	e.EditedAt, e.DeletedAt, e.DeletedBy = edited.String, deleted.String, by.String
-	return &e, task, nil
+	return e, task, true, nil
 }
 
-// commentRights — можно ли автору author трогать комментарий e. anyAuthor —
-// владелец в интерфейсе; del — удаление (владельцу можно любое).
-func commentRights(e *Entry, author string, anyAuthor, del bool) error {
-	if e.Kind != "comment" {
-		return i18n.Invalid("err.comment.is_event", e.ID)
-	}
-	if e.DeletedAt != "" {
-		return i18n.Invalid("err.comment.already_deleted", e.ID)
-	}
-	if anyAuthor {
-		if del || e.Author == author {
-			return nil
-		}
-		return i18n.Forbidden("err.comment.edit_other", e.ID, e.Author)
-	}
-	if e.Author == Owner {
-		return i18n.Forbidden("err.comment.owner_token", e.ID)
-	}
-	if e.Author != author {
-		return i18n.Forbidden("err.comment.edit_delete_other", e.ID, e.Author)
-	}
-	return nil
-}
-
-// EditComment — новый текст комментария; прежний уходит в историю. Новые
-// @упоминания будят упомянутых.
-func (s *Store) EditComment(ctx context.Context, id int64, author, text string, anyAuthor bool) (*Entry, error) {
-	if err := s.writeVia(ctx, "entries", id); err != nil {
-		return nil, err
-	}
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil, i18n.Invalid("err.comment.empty_edit")
-	}
-	if err := issue.CheckText(i18n.Key("err.w.comment"), text); err != nil {
-		return nil, err
-	}
-	author = authorOr(author)
-	var out *Entry
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		e, task, err := loadComment(tx, id)
-		if err != nil {
-			return err
-		}
-		if err := commentRights(e, author, anyAuthor, false); err != nil {
-			return err
-		}
-		if e.Text == text {
-			out = e
-			return nil
-		}
-		now := s.Stamp()
-		if _, err := tx.Exec(`INSERT INTO entry_revisions(entry_id, text, author, at, action) VALUES (?,?,?,?, 'edit')`, id, e.Text, author, now); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE entries SET text = ?, edited_at = ? WHERE id = ?`, text, now, id); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, now, task); err != nil {
-			return err
-		}
-		if err := s.effects(tx).Emit(&issue.Mentioned{Task: task, Entry: id, Author: author, Text: text, Prev: e.Text}); err != nil {
-			return err
-		}
-		out, _, err = loadComment(tx, id)
-		return err
-	})
+// CommentEntry — запись журнала с числом ревизий.
+func (s *Store) CommentEntry(ctx context.Context, id int64) (*Entry, error) {
+	e, _, err := loadComment(s.DB, id)
 	if err != nil {
 		return nil, err
 	}
-	out.Revisions, err = s.revisionCount(ctx, id)
-	return out, err
+	e.Revisions, err = s.revisionCount(ctx, id)
+	return e, err
 }
 
-// DeleteComment — пометка «удалён»; текст уходит в историю, уведомления о
-// нём — тоже (их текст больше нечем показать).
-func (s *Store) DeleteComment(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	if err := s.writeVia(ctx, "entries", id); err != nil {
-		return err
-	}
-	author = authorOr(author)
-	return s.Write(ctx, func(tx *sql.Tx) error {
-		e, task, err := loadComment(tx, id)
-		if err != nil {
-			return err
-		}
-		if err := commentRights(e, author, anyAuthor, true); err != nil {
-			return err
-		}
-		now := s.Stamp()
-		if _, err := tx.Exec(`INSERT INTO entry_revisions(entry_id, text, author, at, action) VALUES (?,?,?,?, 'delete')`, id, e.Text, author, now); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE entries SET text = '', deleted_at = ?, deleted_by = ? WHERE id = ?`, now, author, id); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DELETE FROM notifications WHERE entry_id = ?`, id); err != nil {
-			return err
-		}
-		_, err = tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, now, task)
-		return err
-	})
+// NewEntry — запись журнала о только что созданном комментарии.
+func NewEntry(c *issue.CommentAdded) *Entry {
+	return &Entry{ID: c.ID, Kind: "comment", Author: c.Author, Text: c.Text, At: c.At}
 }
 
 func (s *Store) revisionCount(ctx context.Context, id int64) (int, error) {
@@ -184,35 +105,6 @@ func revisionsOf(q Querier, id int64) ([]Revision, error) {
 		out = append(out, r)
 	}
 	return out, rows.Err()
-}
-
-// PurgeCommentHistory — стереть прежние тексты комментария навсегда: секрет,
-// попавший в комментарий, иначе жил бы в истории вечно. Только владелец в
-// интерфейсе (проверка — в обработчике: по токену никогда).
-func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return 0, err
-	}
-	var n int64
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		e, task, err := loadComment(tx, id)
-		if err != nil {
-			return err
-		}
-		if e.Kind != "comment" {
-			return i18n.Invalid("err.comment.event_no_history", id)
-		}
-		now := s.Stamp()
-		res, err := tx.Exec(`UPDATE entry_revisions SET text = '', purged_at = ?, purged_by = ? WHERE entry_id = ? AND purged_at IS NULL`, now, Owner, id)
-		if err != nil {
-			return err
-		}
-		if n, _ = res.RowsAffected(); n == 0 {
-			return i18n.Invalid("err.comment.no_history", id)
-		}
-		return s.logTx(tx, task, Owner, ev("ev.history_erased", id, int(n)))
-	})
-	return int(n), err
 }
 
 // Activity — запись журнала вместе с задачей.

@@ -609,7 +609,7 @@ func (d *decision) write(tx Tx, id int64) error {
 			return err
 		}
 		if d.typeChanged {
-			if err := tx.TypeConflict(id); err != nil {
+			if err := CheckTypes(tx, id); err != nil {
 				return err
 			}
 		}
@@ -634,12 +634,12 @@ func (d *decision) write(tx Tx, id int64) error {
 	}
 	if pc := d.parent; pc.changed {
 		if pc.curParent != 0 {
-			if err := tx.RemoveParent(pc.curParent, id, d.author); err != nil {
+			if err := RemoveParent(tx, pc.curParent, id, d.author); err != nil {
 				return err
 			}
 		}
 		if pc.new != 0 {
-			if err := tx.Link(id, "subtask_of", pc.new, d.author); err != nil {
+			if _, err := AddLink(tx, id, "subtask_of", pc.new, d.author); err != nil {
 				return err
 			}
 		}

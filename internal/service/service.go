@@ -100,15 +100,19 @@ func (s *Service) BulkEdit(ctx context.Context, in store.BulkInput) (*store.Bulk
 }
 
 func (s *Service) Comment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {
-	return s.st.Comment(ctx, id, author, text)
+	c, err := issue.AddComment(ctx, s.st.CommentRepo(), id, author, text)
+	if err != nil {
+		return nil, err
+	}
+	return store.NewEntry(c), nil
 }
 
 func (s *Service) Link(ctx context.Context, from int64, typ string, to int64, author string) (added bool, err error) {
-	return s.st.LinkAdded(ctx, from, typ, to, author)
+	return issue.Link(ctx, s.st.LinkRepo(), from, typ, to, author)
 }
 
 func (s *Service) Unlink(ctx context.Context, from int64, typ string, to int64, author string) error {
-	return s.st.Unlink(ctx, from, typ, to, author)
+	return issue.Unlink(ctx, s.st.LinkRepo(), from, typ, to, author)
 }
 
 func (s *Service) Move(ctx context.Context, id, before, after int64, author string) (*store.Task, error) {
@@ -119,23 +123,30 @@ func (s *Service) Move(ctx context.Context, id, before, after int64, author stri
 }
 
 func (s *Service) EditComment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {
-	return s.st.EditComment(ctx, id, author, text, ActorOf(ctx).CanAnyAuthor())
+	if err := issue.EditComment(ctx, s.st.CommentRepo(), id, author, text, ActorOf(ctx).CanAnyAuthor()); err != nil {
+		return nil, err
+	}
+	return s.st.CommentEntry(ctx, id)
 }
 
 func (s *Service) DeleteComment(ctx context.Context, id int64, author string) error {
-	return s.st.DeleteComment(ctx, id, author, ActorOf(ctx).CanAnyAuthor())
+	return issue.DeleteComment(ctx, s.st.CommentRepo(), id, author, ActorOf(ctx).CanAnyAuthor())
 }
 
 func (s *Service) PurgeCommentHistory(ctx context.Context, id int64) (int, error) {
-	return s.st.PurgeCommentHistory(ctx, id)
+	return issue.PurgeCommentHistory(ctx, s.st.CommentRepo(), id)
 }
 
 func (s *Service) Attach(ctx context.Context, taskID int64, name, author string, r io.Reader) (*store.Attachment, error) {
-	return s.st.Attach(ctx, taskID, name, author, r)
+	id, err := issue.Attach(ctx, s.st.AttachRepo(), taskID, name, author, r)
+	if err != nil {
+		return nil, err
+	}
+	return s.st.Attachment(ctx, id)
 }
 
 func (s *Service) DeleteAttachment(ctx context.Context, id int64, author string) error {
-	return s.st.DeleteAttachment(ctx, id, author, ActorOf(ctx).CanAnyAuthor())
+	return issue.DeleteAttachment(ctx, s.st.AttachRepo(), id, author, ActorOf(ctx).CanAnyAuthor())
 }
 
 func (s *Service) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
@@ -147,11 +158,15 @@ func (s *Service) Watch(ctx context.Context, taskID int64, who string, on bool) 
 }
 
 func (s *Service) LogWork(ctx context.Context, id int64, in store.LogWorkInput) (*store.Worklog, error) {
-	return s.st.LogWork(ctx, id, in)
+	wid, err := issue.LogWork(ctx, s.st.WorkRepo(), id, in)
+	if err != nil {
+		return nil, err
+	}
+	return s.st.Worklog(ctx, wid)
 }
 
 func (s *Service) DeleteWorklog(ctx context.Context, wid int64, author string) error {
-	return s.st.DeleteWorklog(ctx, wid, author, ActorOf(ctx).CanAnyAuthor())
+	return issue.DeleteWorklog(ctx, s.st.WorkRepo(), wid, author, ActorOf(ctx).CanAnyAuthor())
 }
 
 func (s *Service) CreateFilter(ctx context.Context, in store.FilterInput) (*store.SavedFilter, error) {

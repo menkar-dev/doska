@@ -5,19 +5,17 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Вложения: файлы лежат в каталоге под именем — SHA-256 содержимого, в базе — строка с
@@ -112,34 +110,16 @@ func (s *Store) Attachment(ctx context.Context, id int64) (*Attachment, error) {
 	return as[0], nil
 }
 
-// checkFileName — имя для показа и для Content-Disposition: без путей,
-// управляющих символов и кавычек.
-func checkFileName(v string) (string, error) {
-	v = strings.TrimSpace(filepath.Base(strings.ReplaceAll(v, `\`, "/")))
-	if v == "" || v == "." || v == "/" {
-		return "", i18n.Invalid("err.attach.no_name")
-	}
-	if !utf8.ValidString(v) || utf8.RuneCountInString(v) > 200 {
-		return "", i18n.Invalid("err.attach.name_format")
-	}
-	for _, r := range v {
-		if r < 0x20 || r == 0x7f || r == '"' {
-			return "", i18n.Invalid("err.attach.name_chars")
-		}
-	}
-	return v, nil
-}
-
 // staged — загруженное содержимое во временном файле, ещё не под своим именем.
 type staged struct {
 	tmp  string
 	sum  string
 	size int64
-	mime string
+	head []byte
 }
 
-// put пишет содержимое во временный файл каталога и считает хэш, размер и тип.
-// Читает не больше Max+1 байт: больше — отказ, файл не остаётся.
+// put пишет содержимое во временный файл каталога и считает хэш и размер; начало остаётся для определения
+// типа. Читает не больше Max+1 байт: годится ли размер — решает internal/issue.
 func (f *Files) put(r io.Reader) (st *staged, err error) {
 	tmp, err := os.CreateTemp(f.Dir, ".upload-*")
 	if err != nil {
@@ -179,17 +159,7 @@ func (f *Files) put(r io.Reader) (st *staged, err error) {
 	if err := tmp.Close(); err != nil {
 		return nil, err
 	}
-	if size > f.Max {
-		return nil, i18n.Invalid("err.attach.too_large", HumanSize(f.Max))
-	}
-	if size == 0 {
-		return nil, i18n.Invalid("err.attach.empty")
-	}
-	mime := http.DetectContentType(head)
-	if i := strings.IndexByte(mime, ';'); i > 0 && !strings.HasPrefix(mime, "text/") {
-		mime = mime[:i]
-	}
-	return &staged{tmp: tmp.Name(), sum: hex.EncodeToString(h.Sum(nil)), size: size, mime: mime}, nil
+	return &staged{tmp: tmp.Name(), sum: hex.EncodeToString(h.Sum(nil)), size: size, head: head}, nil
 }
 
 // publish ставит содержимое под его имя (вызывать под pub). Файл уже есть — содержимое то же
@@ -208,15 +178,8 @@ func (f *Files) publish(st *staged) (created bool, err error) {
 	return true, nil
 }
 
-func HumanSize(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
-	}
-	return fmt.Sprintf("%d B", n)
-}
+// HumanSize — размер для сообщений.
+func HumanSize(n int64) string { return issue.HumanSize(n) }
 
 // Open — содержимое вложения.
 func (f *Files) Open(a *Attachment) (*os.File, error) {
@@ -226,90 +189,7 @@ func (f *Files) Open(a *Attachment) (*os.File, error) {
 	return os.Open(filepath.Join(f.Dir, a.SHA256))
 }
 
-var ErrNoFiles = i18n.Invalid("err.attach.disabled")
-
-// Attach — новое вложение задачи. Задача архивного проекта — только чтение.
-func (s *Store) Attach(ctx context.Context, taskID int64, name, author string, r io.Reader) (*Attachment, error) {
-	if err := s.canWriteTask(ctx, taskID); err != nil {
-		return nil, err
-	}
-	if s.Files == nil {
-		return nil, ErrNoFiles
-	}
-	name, err := checkFileName(name)
-	if err != nil {
-		return nil, err
-	}
-	author = authorOr(author)
-	t, err := s.Get(ctx, taskID)
-	if err != nil {
-		return nil, err
-	}
-	if err := projectWritable(s.DB, t.Project); err != nil {
-		return nil, err
-	}
-	st, err := s.Files.put(r)
-	if err != nil {
-		return nil, err
-	}
-	sum, size, mime := st.sum, st.size, st.mime
-	// От появления файла под его именем до коммита строки — под pub: откат
-	// чужой загрузки того же содержимого не удалит его между делом.
-	s.Files.pub.Lock()
-	defer s.Files.pub.Unlock()
-	created, err := s.Files.publish(st)
-	if err != nil {
-		return nil, err
-	}
-	var id int64
-	err = s.Write(ctx, func(tx *sql.Tx) error {
-		if err := projectWritableTask(tx, taskID); err != nil {
-			return err
-		}
-		// Новое ли содержимое — по строкам, а не по файлу на диске: файл без
-		// строк (его держат старые снимки) квоту не обходит.
-		if s.Files.Total > 0 {
-			var known bool
-			if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM attachments WHERE sha256 = ?)`, sum).Scan(&known); err != nil {
-				return err
-			}
-			if !known {
-				used, err := usedBytes(tx)
-				if err != nil {
-					return err
-				}
-				if used+size > s.Files.Total {
-					return i18n.Invalid("err.attach.storage_full",
-						HumanSize(used), HumanSize(s.Files.Total), s.Files.keptNote(tx))
-				}
-			}
-		}
-		var n int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM attachments WHERE task_id = ?`, taskID).Scan(&n); err != nil {
-			return err
-		}
-		if n >= AttachPerTask {
-			return i18n.Invalid("err.attach.limit", n)
-		}
-		res, err := InsertID(tx, `INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at) VALUES (?,?,?,?,?,?,?)`,
-			taskID, name, mime, size, sum, author, s.Stamp())
-		if err != nil {
-			return err
-		}
-		id = res
-		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), taskID); err != nil {
-			return err
-		}
-		return s.logTx(tx, taskID, author, ev("ev.attach_added", name, HumanSize(size)))
-	})
-	if err != nil {
-		if created {
-			s.dropUnusedLocked(sum) // наш новый файл без строки — не ждать уборки
-		}
-		return nil, err
-	}
-	return s.Attachment(ctx, id)
-}
+var ErrNoFiles = issue.ErrNoFiles
 
 // usedBytes — сколько занимают вложения: разные файлы по строкам.
 func usedBytes(q Querier) (int64, error) {
@@ -344,74 +224,8 @@ func (f *Files) keptNote(q Querier) string {
 	return fmt.Sprintf("; another %s in %d files of deleted attachments await snapshot rotation", HumanSize(total), n)
 }
 
-const AttachPerTask = 100
-
-// dropUnusedLocked — удалить файл, если на него нет строки (отказ после
-// записи файла). Вызывать под Files.pub.
-func (s *Store) dropUnusedLocked(sum string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var n int
-	if s.DB.QueryRow(`SELECT COUNT(*) FROM attachments WHERE sha256 = ?`, sum).Scan(&n) == nil && n == 0 {
-		os.Remove(filepath.Join(s.Files.Dir, sum))
-	}
-}
-
-// projectWritableTask — проект задачи не в архиве (внутри транзакции).
-func projectWritableTask(tx *sql.Tx, taskID int64) error {
-	var p string
-	err := tx.QueryRow(`SELECT COALESCE(project, '') FROM tasks WHERE id = ?`, taskID).Scan(&p)
-	if errors.Is(err, sql.ErrNoRows) {
-		return i18n.NotFound("err.nf.issue_id", taskID)
-	}
-	if err != nil {
-		return err
-	}
-	return projectWritable(tx, p)
-}
-
-// DeleteAttachment — по токену только своё и никогда не владельца
-// (anyAuthor — владелец в интерфейсе). Файл уходит, когда на него больше
-// никто не ссылается.
-func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	if err := s.writeVia(ctx, "attachments", id); err != nil {
-		return err
-	}
-	author = authorOr(author)
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		as, err := scanAttachments(tx, "id = ?", id)
-		if err != nil {
-			return err
-		}
-		if len(as) == 0 {
-			return i18n.NotFound("err.nf.attachment", id)
-		}
-		a := as[0]
-		if err := projectWritableTask(tx, a.TaskID); err != nil {
-			return err
-		}
-		if !anyAuthor {
-			if a.Author == Owner {
-				return i18n.Forbidden("err.attach.delete_owner", a.Name)
-			}
-			if a.Author != author {
-				return i18n.Forbidden("err.attach.delete_other", a.Name, a.Author)
-			}
-		}
-		if _, err := tx.Exec(`DELETE FROM attachments WHERE id = ?`, id); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), a.TaskID); err != nil {
-			return err
-		}
-		return s.logTx(tx, a.TaskID, author, ev("ev.attach_removed", a.Name))
-	})
-	if err != nil {
-		return err
-	}
-	s.GCFiles(time.Hour)
-	return nil
-}
+// AttachPerTask — сколько вложений может быть у задачи.
+const AttachPerTask = issue.AttachPerTask
 
 // contentName — имя файла содержимого: SHA-256 в hex. Уборка трогает только
 // такие файлы и свои недописанные .upload-*: чужое в каталоге не её дело.

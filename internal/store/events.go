@@ -23,6 +23,7 @@ type (
 	St    = issue.St
 	Cat   = issue.Cat
 	Paren = issue.Paren
+	Dur   = issue.Dur
 )
 
 func ev(key string, a ...any) i18n.M { return issue.Ev(key, a...) }
