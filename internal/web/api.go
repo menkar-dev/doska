@@ -28,6 +28,8 @@ func (a *app) routesAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tasks/{id}", a.apiGet)
 	mux.HandleFunc("PATCH /api/tasks/{id}", a.apiUpdate)
 	mux.HandleFunc("POST /api/tasks/{id}/comments", a.apiComment)
+	mux.HandleFunc("GET /api/tasks/{id}/comments", a.apiJournal("comment"))
+	mux.HandleFunc("GET /api/tasks/{id}/events", a.apiJournal("event"))
 	mux.HandleFunc("POST /api/tasks/{id}/links", a.apiLink)
 	mux.HandleFunc("DELETE /api/tasks/{id}/links", a.apiUnlink)
 	mux.HandleFunc("POST /api/tasks/{id}/move", a.apiMove)

@@ -117,10 +117,8 @@ func TestRESTViewAndDefault(t *testing.T) {
 	if got := call(t, ts, "GET", "/api/tasks/"+f.key, nil, 200); strings.TrimSpace(string(got)) != string(want) {
 		t.Fatal("REST без view изменился")
 	}
-	var m map[string]any
-	json.Unmarshal(call(t, ts, "GET", "/api/tasks/"+f.key+"?view=qa", nil, 200), &m)
-	if got := strings.Join(viewHeads(m), ","); got != "dev-отчёт-2,review-2" {
-		t.Fatalf("REST view=qa: %s", got)
+	if got := call(t, ts, "GET", "/api/tasks/"+f.key+"?view=qa", nil, 400); !strings.Contains(string(got), "MCP") {
+		t.Fatalf("view по REST: нет подсказки про MCP: %s", got)
 	}
 	call(t, ts, "GET", "/api/tasks/"+f.key+"?view=nope", nil, 400)
 }
