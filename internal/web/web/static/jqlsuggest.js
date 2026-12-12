@@ -192,7 +192,7 @@
       const pos = toRunes(q, sel);
       let res;
       try {
-        const r = await fetch("/api/jql/suggest?q=" + encodeURIComponent(q) + "&pos=" + pos, { signal: ctl.signal, headers: { Accept: "application/json" } });
+        const r = await fetch("/api/v1/jql/suggest?q=" + encodeURIComponent(q) + "&pos=" + pos, { signal: ctl.signal, headers: { Accept: "application/json" } });
         if (!r.ok) throw new Error(String(r.status));
         res = await r.json();
       } catch (e) {

@@ -19,14 +19,14 @@ func cookieAdmin(r *http.Request) error {
 
 // REST пользователей и участников проектов (DOSKA-174). Всё, кроме смены своего пароля,
 // — администратору; ни пароль, ни хэш в ответы не попадают (User хэша не содержит).
-func (a *app) routesUsers(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/users", a.apiUsers)
-	mux.HandleFunc("POST /api/users", a.apiUserCreate)
-	mux.HandleFunc("PATCH /api/users/{id}", a.apiUserUpdate)
-	mux.HandleFunc("POST /api/users/{id}/password", a.apiUserPassword)
-	mux.HandleFunc("GET /api/projects/{key}/members", a.apiMembers)
-	mux.HandleFunc("PUT /api/projects/{key}/members", a.apiMemberSet)
-	mux.HandleFunc("POST /api/account/password", a.apiOwnPassword)
+func (a *app) routesUsers(mux *router) {
+	mux.api("GET /users", a.apiUsers)
+	mux.api("POST /users", a.apiUserCreate)
+	mux.api("PATCH /users/{id}", a.apiUserUpdate)
+	mux.api("POST /users/{id}/password", a.apiUserPassword)
+	mux.api("GET /projects/{key}/members", a.apiMembers)
+	mux.api("PUT /projects/{key}/members", a.apiMemberSet)
+	mux.api("POST /account/password", a.apiOwnPassword)
 }
 
 func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {

@@ -15,13 +15,13 @@ import (
 //	GET /api/reports/velocity?project=&n=
 //	GET /api/reports/flow?project=&days=&unit=tasks|points
 //	GET /api/reports/releases?project=
-func (a *app) routesReports(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/reports/burndown", a.apiReportBurndown)
-	mux.HandleFunc("GET /api/reports/velocity", a.apiReportVelocity)
-	mux.HandleFunc("GET /api/reports/flow", a.apiReportFlow)
-	mux.HandleFunc("GET /api/reports/releases", a.apiReportReleases)
-	mux.HandleFunc("GET /api/dashboard", a.apiDashboard)
-	mux.HandleFunc("GET /api/status", a.apiStatus)
+func (a *app) routesReports(mux *router) {
+	mux.api("GET /reports/burndown", a.apiReportBurndown)
+	mux.api("GET /reports/velocity", a.apiReportVelocity)
+	mux.api("GET /reports/flow", a.apiReportFlow)
+	mux.api("GET /reports/releases", a.apiReportReleases)
+	mux.api("GET /dashboard", a.apiDashboard)
+	mux.api("GET /status", a.apiStatus)
 }
 
 // GET /api/dashboard?assignee= — сводка: пусто — владелец.

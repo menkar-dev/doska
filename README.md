@@ -96,7 +96,7 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
 - **Перебор**: неудачный вход и неверный `Bearer` тратят жетон из ведра на адрес (10, по одному
   возвращается раз в 30 с); пустое ведро — 429.
 - **`/healthz`** открыт всем и отвечает только `ok` или `degraded` (последняя копия не удалась);
-  имя снимка и текст ошибки — в `/api/summary`, за токеном.
+  имя снимка и текст ошибки — в `/api/v1/summary`, за токеном.
 - Ответы несут CSP (`script-src 'self'`, без фреймов и чужих форм), `nosniff`, `DENY`.
 
 Токен сравнивается за постоянное время. Сменить: новый `.env`, `docker compose up -d`, заново
@@ -133,9 +133,9 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
 - **Интерфейс администратора.** `/settings/users`: создать пользователя (общий диалог), роль, сбросить
   пароль, отключить/включить, участники проектов. Отключение отзывает живые сессии. `/account` —
   смена своего пароля (все входы пользователя завершаются).
-- **REST** (только администратор, вошедший в браузере; по токену — 403): `GET|POST /api/users`, `PATCH /api/users/{id}`
-  (`name`, `role`, `disabled`), `POST /api/users/{id}/password`, `GET|PUT /api/projects/{key}/members`
-  (`{"user_id","role"}`, пустая роль снимает доступ), своё: `POST /api/account/password`.
+- **REST** (только администратор, вошедший в браузере; по токену — 403): `GET|POST /api/v1/users`, `PATCH /api/v1/users/{id}`
+  (`name`, `role`, `disabled`), `POST /api/v1/users/{id}/password`, `GET|PUT /api/v1/projects/{key}/members`
+  (`{"user_id","role"}`, пустая роль снимает доступ), своё: `POST /api/v1/account/password`.
 - **Секреты.** Пароль и хэш не попадают в ответы, журнал и выдачу (`User` хэша не содержит; тест
   стережёт ответы и лог). Последнего действующего администратора нельзя отключить или понизить.
 
@@ -196,7 +196,7 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
   карточками без соответствия нельзя. Карточки архивных проектов миграции не трогают (план
   считает их в `skipped_archived`); удалить статус, в котором они есть, нельзя. Переименование статуса — смена подписи, ключ и карточки
   не трогаются. Каждая правка процессов, проектов и меток пишется в журнал настроек (кто, что,
-  когда): `GET /api/audit` и низ страницы настроек.
+  когда): `GET /api/v1/audit` и низ страницы настроек.
 - **Метки** — общие для всех проектов: ключ, имя (уникально без учёта регистра), цвет, описание.
   Задачи архивных проектов слияние и удаление не трогают: метка остаётся ради них, ответ
   называет их число. Переименование ключ не меняет;
@@ -271,7 +271,7 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
   функции — `currentUser()` (владелец), `openSprints()`, `futureSprints()`, `closedSprints()`,
   `releasedVersions()`, `unreleasedVersions()`. Запрос компилируется в SQL с параметрами, имена
   полей — только из списка; ошибка называет позицию и что ожидалось. Закрытые задачи запрос не
-  прячет — ни в `/api/search`, ни в `/api/tasks?jql=` (там без запроса давно закрытые скрыты); проекты в
+  прячет — ни в `/api/v1/search`, ни в `/api/v1/issues?jql=` (там без запроса давно закрытые скрыты); проекты в
   архиве — только если запрос называет их положительно (`project = x`, `IN`; не `!=`, не под `NOT`) или с
   `archived_projects`. Пределы: 2000 байт, 100 условий, вложенность NOT и скобок — 50; выдача — до 1000,
   больше — `truncated` и честный `total`. Сравнение текста
@@ -312,7 +312,7 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
   уведомления о нём убираются. По токену — только свои и никогда не владельца; владелец правит
   свои, а удалить может любой (модерация). Новые @упоминания при правке будят упомянутых.
   Удалённый текст остаётся в истории; секрет, попавший в комментарий, владелец стирает кнопкой
-  «стереть навсегда» под историей (`DELETE /api/comments/{id}/history`, только из интерфейса — по
+  «стереть навсегда» под историей (`DELETE /api/v1/comments/{id}/history`, только из интерфейса — по
   токену никогда): тексты исчезают, строки «кто и когда правил» и событие в журнале задачи — нет.
   База затирает стёртое (`secure_delete`), но **в резервных копиях** текст живёт, пока они не
   уйдут по ротации (`BACKUP_KEEP` дней); секрет нужно ещё и отозвать там, где он действует.
@@ -365,10 +365,10 @@ SP на момент закрытия; у не сделанных видно, г
   проект (когда проект не выбран), срок, SP, аватар; левая кромка P0/P1 цветом; курсор `j`/`k` (обводка), выбор —
   флажок или `x`, внизу панель действий («Assign to me» `Ctrl+M`, «Move to Sprint N», «Clear» `Esc`); пока что-то
   выбрано, автообновление не идёт. **Панель бэклога** слева (показ — настройка проекта «Show the Backlog on the board» в `/settings`,
-  `GET`/`PUT /api/projects/{key}/board`, по умолчанию включена; «All projects» — если включена хотя бы у одного видимого проекта;
+  `GET`/`PUT /api/v1/projects/{key}/board`, по умолчанию включена; «All projects» — если включена хотя бы у одного видимого проекта;
   треугольник в заголовке сворачивает её в узкую полосу, состояние помнит браузер): ранжированный список со своим запросом JQL (`bq=`); строку можно бросить в
   колонку — задача уходит в спринт доски (Backlog → To Do) и, если колонка не To Do, переводится дальше обычным
-  переходом (`POST /api/sprints/{id}/plan`, затем `PATCH`); отказ сервера показан тостом, задача остаётся в
+  переходом (`POST /api/v1/sprints/{id}/plan`, затем `PATCH`); отказ сервера показан тостом, задача остаётся в
   спринте в To Do; без мыши — кнопка «→» на строке. Перетаскивать карточки можно только в разрешённые колонки, в
   списке на карточке (по наведению и фокусу) — только разрешённые статусы. Заголовки колонок липнут, страница вбок
   не едет; на телефоне колонки листаются свайпом со снапом.
@@ -414,7 +414,7 @@ SP на момент закрытия; у не сделанных видно, г
   выбранный спринт справа (цель, даты, полоса ёмкости: сделано, открыто, штриховка выбранного, красная риска `capacity`,
   пунктирная — velocity). «→ Sprint N», «Add to sprint…», «↩ Backlog» (отключена у начатых и сделанных), выбор галкой /
   `x` / Shift-диапазоном, липкая панель выбора, перетаскивание между панелями и ранг внутри бэклога, Undo (кнопка в тосте
-  и Ctrl+Z, 10 с, 409 показывается как обычно). Всё идёт через `/api/sprints/{id}/plan`. UI-тесты — `ui_plan_*_test.go`.
+  и Ctrl+Z, 10 с, 409 показывается как обычно). Всё идёт через `/api/v1/sprints/{id}/plan`. UI-тесты — `ui_plan_*_test.go`.
 - **Спринты** (`/sprints`; `?project=` — только фильтр бэклога внизу) — идущий спринт с целью, сроками, прогрессом, burndown и
   завершением (выбор, куда незакрытые); запланированные с задачами, ёмкостью (красным — больше
   ёмкости), стартом, правкой и удалением; ниже — бэклог (открытые задачи вне спринтов в
@@ -489,8 +489,8 @@ SP на момент закрытия; у не сделанных видно, г
   Done»: переключатель и режим. 409 с `warnings` открывает диалог «N items not met — move anyway?» при drag на
   доске, выборе статуса, на странице задачи, в пакетной панели и при планировании спринта; отказ `block`
   показывается текстом сервера, как прочие.
-- **REST.** `GET`/`PUT /api/projects/{key}/checklists` (`enabled`, `mode`); правка списка задачи —
-  `PATCH /api/tasks/{id}` с `fields.cf_dod: {add: [{text, required}], edit: [{id, text?, required?}], remove: [id],
+- **REST.** `GET`/`PUT /api/v1/projects/{key}/checklists` (`enabled`, `mode`); правка списка задачи —
+  `PATCH /api/v1/issues/{id}` с `fields.cf_dod: {add: [{text, required}], edit: [{id, text?, required?}], remove: [id],
   move: [{id, to}], check: [id], uncheck: [id]}`, применяется в этом порядке; блок `fields` приходит в JSON задач
   включённых списков.
 - **MCP.** `update_task` (`checklist` — те же операции; `check`, `uncheck` — краткая форма; `ack_warnings`),
@@ -566,64 +566,66 @@ SP на момент закрытия; у не сделанных видно, г
 
 ## REST
 
+Все пути — под `/api/v1`. Старые `/api/...` (с `tasks` вместо `issues`) — устаревшие алиасы на те же обработчики, отвечают так же.
+
 | Метод | Путь | Что |
 |---|---|---|
-| GET | `/api/tasks?status=&category=&type=&fix_version=&sprint=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
-| POST | `/api/tasks` | создать (`title` ≤ 200 символов, `description` ≤ 64 КБ, …, `estimate`, `value`, `parent`, `blocked_by`, `create_labels`, `author`); задача и связи — одной транзакцией, неверный `parent`/`blocked_by` не оставляет задачи |
-| GET | `/api/tasks/{id}` | задача со связями, подзадачами и журналом; `{id}` здесь и ниже — номер или ключ (`TSK-12`); по запросу — проекция чтения: `fields=a,b` (ключ всегда; неизвестное поле — 400 со списком допустимых), `comments=N`/`log_kinds=comment,event,all` (**устарели**, работают, будут удалены отдельной карточкой — журнал читайте ресурсами ниже), `max_text=K` (резать description и тексты комментариев, пометка `truncated`); `view=` по REST — 400 с подсказкой: наборы по ролям (`brief|dev|review|qa` из `readviews.json`) есть только в MCP `get_task`; то же у `GET /api/tasks` и `GET /api/search` (`fields`, `max_text`); без параметров ответ прежний. У MCP `get_task` умолчания экономные: журнал не отдаётся (`log_total` — сколько записей), `verbose: true` возвращает прежний полный ответ; `list_tasks`/`search_tasks` принимают `fields` |
-| GET | `/api/tasks/{id}/comments` | журнал: комментарии карточки, курсорная пагинация (см. «Журнал карточки» ниже). `limit` (1–500, по умолчанию 50), `sort=-created` (по умолчанию, новые сначала) или `created`, `cursor` (из `next_cursor`), `author` (точное имя, без регистра), `role=dev|review|qa` (`claude-<роль>` и `claude-<роль>-*`), `max_text=K` (резать текст, `truncated`). Права и архив — как у карточки; удалённые комментарии приходят как в журнале карточки (`deleted_at`, пустой `text`) |
-| GET | `/api/tasks/{id}/events` | то же для событий (смена статуса, полей, связей); `max_text` не режет |
-| PATCH | `/api/tasks/{id}` | изменить поля/статус (и `type`, `fix_version`, `sprint`, `remaining_hours` — пустая строка снимает явный остаток); `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени; `parent` — номер или ключ нового родителя (`null`, `""`, `0`, `none` — снять; цикл и второй родитель — 400); недопустимый переход — 400 с перечнем разрешённых. `sprint` — номер, имя, `current` (= `active`), `next` (ближайший запланированный по дате начала; нет — 400 со списком открытых), `backlog`/`none`/`""` — снять. Правило «спринт ⇔ статус» (статус не задан явно): из бэклога в спринт — первый статус категории active (To Do), одной записью истории и одним уведомлением; снять спринт — в Backlog, если процесс пускает (To Do, Waiting for Owner), иначе 400 «move it to To Do first»; сделанную или отменённую из идущего спринта не вынуть — 400 |
-| POST | `/api/tasks/{id}/comments` | `{"author","text"}` |
-| POST | `/api/tasks/{id}/links` | `{"type","to","author"}` — «эта задача `<type>` to» |
-| DELETE | `/api/tasks/{id}/links?type=&to=&author=` | снять связь |
-| POST | `/api/tasks/{id}/move` | `{"before": id}` или `{"after": id}` — место в бэклоге; обе задачи должны быть в бэклоге |
-| POST | `/api/tasks/bulk` | массовая правка, до 500 задач (`ids` — номера или ключи): `status` или `category`, `assignee` (`""` — снять), `priority`, `sprint` (`backlog` — убрать), `fix_version` (`none` — снять), `type`, `estimate` (SP, `0` — снять), `parent` (номер или ключ, `none` — снять; правила те же, что у `PATCH /api/tasks/{id}`), `add_labels`/`remove_labels` (`create_labels`), `comment`, `dry_run` — всё проверить и откатить: ответ — задачи «после» и `sprints` (SP и число задач до/после, `capacity`, `velocity` — среднее трёх последних закрытых). Одной транзакцией, каждая задача — через обычную правку со всеми её правилами: при отказе любой не меняется ни одна (и метки, заведённые `create_labels`, тоже), 400 и `failures` с причиной по каждой; тело — до 64 КБ, больше 500 задач — отказ до разбора ключей |
-| GET | `/api/fields` | реестр системных полей: `jql` (имя в JQL, не в REST), синонимы, фильтр, сортировка, источник подсказок, колонка списка, слова команды; `preliminary: true` — форма изменится с кастомными полями (DOSKA-95) |
-| GET | `/api/summary?archived_projects=`, `/api/meta`, `/healthz` | итоги бэклога без архивных проектов (и `backup` — последняя копия), словари (процессы, категории, проекты, метки), живость (`ok` / `degraded`) |
-| GET/POST | `/api/projects?include_archived=` | проекты / создать `{"key","prefix","name","color","workflow_id"}` |
-| PATCH/DELETE | `/api/projects/{key}` | имя, цвет, префикс ключей / удалить (с задачами — `?delete_tasks=N`, N = их числу; перед этим снимок) |
-| POST | `/api/projects/{key}/archive`, `/unarchive` | `{"confirm":true}` — если есть открытые задачи; без него 409 со списком `tasks` |
-| GET/POST | `/api/projects/{key}/workflow` | процесс проекта (`allowed` — куда из каждого статуса; `-` — задачи без проекта) / сменить `{"workflow_id","mapping","dry_run"}` |
-| GET/POST | `/api/workflows` | процессы / создать `{"name","copy_from"}` или целиком |
-| GET/PUT/DELETE | `/api/workflows/{id}` | процесс с `counts` / сохранить целиком `{"name","statuses","transitions","mapping","dry_run"}` / удалить неиспользуемый |
-| GET | `/api/statuses?project=` | статусы процесса проекта; без `project` — все статусы всех процессов |
-| GET/POST | `/api/labels` | метки с `usage` / создать `{"key","name","color","description"}` |
-| PATCH/DELETE | `/api/labels/{key}` | имя, цвет, описание / удалить (`?confirm=N` — число задач с меткой, иначе 409 с `count`) |
-| POST | `/api/labels/{key}/merge` | `{"into"}` — слить в другую |
-| GET/POST | `/api/projects/{key}/versions?released=` | релизы проекта (по умолчанию невыпущенные) / завести `{"name","description","start_date","release_date"}` |
-| GET/PATCH/DELETE | `/api/versions/{id}` | релиз с задачами / изменить / удалить (`?confirm=N` — число задач с ним, иначе 409) |
-| POST | `/api/versions/{id}/release`, `/unrelease` | `{"move_to": "next" \| "none" \| id \| имя, "release_date"}`; незакрытые без `move_to` — 409 со списком `tasks` |
-| GET/POST | `/api/sprints?closed=` | спринты доски / запланировать `{"name","goal","start_date","end_date","capacity"}` |
-| GET/PATCH/DELETE | `/api/sprints/{id}` | спринт с задачами и `burndown` по дням / изменить / удалить запланированный (`?confirm=N`) |
-| POST | `/api/sprints/{id}/plan` | состав спринта одним пакетом, всё или ничего: `{"add":[id\|ключ], "remove":[…], "dry_run":bool, "if_updated_at":{"<id|ключ>":"…"}, "undo":bool, "author"}`; `if_updated_at` — только по задачам пакета (чужой ключ — 400), устаревшая версия — **409** (в `failures` у такой задачи `conflict:true`); `undo` — отмена добавления: начатая задача выходит из спринта без смены статуса, нужен `if_updated_at` на каждую из `remove`; правило «спринт ⇔ статус» то же, что у PATCH; `dry_run` ничего не пишет. Ответ: `sprint` (до правки), `after` `{points,tasks}`, `velocity` (среднее «сделано» трёх последних закрытых), `tasks`; отказ — 400 (409 при конфликте версии) с `failures` по задачам. Undo на экране планирования — один такой вызов на всю группу. MCP: `plan_sprint` |
-| POST | `/api/sprints/{id}/start`, `/complete` | старт `{"goal","end_date","capacity"}`; завершение `{"move_to": "next" \| "new" \| "backlog" \| id \| имя}`, без него при незакрытых — 409 |
-| GET/POST | `/api/tasks/{id}/worklog` | журнал работ / списать `{"time":"1h 30m" \| "hours":1.5, "day", "comment", "remaining_hours"}` |
-| DELETE | `/api/worklog/{id}?author=` | удалить запись (по токену — только свою, иначе 403); остаток получает обратно то, что запись вычла |
-| GET/POST | `/api/tasks/{id}/attachments` | вложения / приложить: тело — сам файл (любой Content-Type, тело не разбирается), имя — в заголовке `X-Filename` (URL-кодированное), автор — только `?author=`; на тело 10 минут |
-| GET | `/api/attachments/{id}`, `/raw` | описание / содержимое: PNG, JPEG, GIF, WebP — `inline`, остальное — скачать как `application/octet-stream`, всё в песочнице CSP |
-| DELETE | `/api/attachments/{id}?author=` | удалить вложение (по токену — только своё; вложения владельца — никогда) |
-| GET | `/api/notifications?who=&unread=1&limit=` | уведомления (пусто — владелец) и `unread` — сколько непрочитанных |
-| POST | `/api/notifications/read` | `{"author", "ids": [..]}` или `{"author", "all": true}` — только свои |
-| GET/POST | `/api/tasks/{id}/watchers`, `/watch` | кто следит / `{"author", "watch": true\|false}` — подписать себя |
-| PATCH/DELETE | `/api/comments/{id}` | правка `{"author","text"}` / удаление `?author=` (по токену — только свой) |
-| GET | `/api/comments/{id}/history` | запись и её прежние тексты |
-| GET | `/api/roadmap?project=&closed=1` | роадмап эпиков: начало, конец, откуда взяты, прогресс, просрочка |
-| GET | `/api/activity?project=&author=&kind=&before=&limit=` | лента активности; следующая страница — `before=next_before` |
-| GET | `/api/search?jql=&filter=&limit=&archived_projects=` | поиск запросом или сохранённым фильтром; `jql=` годится и в `/api/tasks` |
-| GET | `/api/jql/suggest?q=&pos=` | подсказка JQL на позиции курсора `pos` (в символах, с нуля; без него — в конце): `context` (field, operator, value, keyword, order, none), `items` ≤ 20 — `text`, `insert`, `kind`, `category`, `count`, `hint`, `from`/`to` (что заменить), у статуса последний пункт `category = active`; `error{pos,message}` — разбор всего запроса (`pos` с единицы). Значения — статусы процессов, проекты, метки, исполнители, спринты, релизы, типы, приоритеты. Разбор и фильтр — на сервере (`jql_suggest.go`), клиент только подставляет `insert` на `[from, to)` |
-| POST | `/api/command` | команда над задачами (`docs/youtrack-ux-spec.md` §4.4): `{ids, command, comment, author, dry_run, create_labels}`. Грамматика — пары «слово значение» без учёта регистра, значения с пробелами берутся по самому длинному совпадению со справочником: `state` (статус), `for me`/имя, `assignee me`/имя/`none`, `priority` (P0–P3, Critical, High, Normal, Low), `sprint` (`current`, `next`, `backlog`, имя или номер), `version` (имя или `none`), `tag`/`untag`, `type` (task, bug, story, epic, subtask), `estimate` (1–13 или `none`), `parent` (ключ любой задачи, проверяется напрямую, а не по списку эпиков из подсказки; `none` — снять); `for none` снимает исполнителя. `me` — `author` запроса. Исполняется через `/api/tasks/bulk` без собственной логики записи: его правила, всё или ничего, `dry_run` — разбор и проверка с откатом, ничего не пишется. Спринт применяется раньше статуса (`sprint current state in progress` для задачи из Backlog законно). Новая метка — отказ, пока не передан `create_labels`. Ответ как у bulk плюс `steps` (`word`, `value`, `field`, `offset`, `length`). Ошибка разбора — 400 с `offset` (с нуля, в символах), `length` и `expected` (что ждали); отказ задач — `failures`, как у bulk |
-| GET | `/api/command/suggest?q=&pos=` | подсказка команды на позиции курсора `pos` — по образцу `/api/jql/suggest` (та же форма ответа, `items` ≤ 20, `from`/`to`, `error{pos,message}` с единицы): `context` — `word` (следующее слово команды) или `value` (значение слова `field`: статусы с категорией и числом задач, спринты, релизы, исполнители, метки, эпики для `parent`, приоритеты и т. д.; значения с пробелами подсказываются целиком по набранному началу). Новая метка предлагается только явным последним пунктом `kind: create` «+ create label «u»» — выбрав его, клиент шлёт команду с `create_labels: true`. Разбор — на сервере (`command.go`, `command_suggest.go`) |
-| GET/POST | `/api/filters` | сохранённые фильтры / сохранить `{"name","jql"}` |
-| GET/PATCH/DELETE | `/api/filters/{id}` | фильтр (номер или имя) / изменить / удалить (`?author=`; по токену — только свой) |
-| GET | `/api/reports/burndown?sprint=` | burndown: спринт номером, именем или `active` (пусто — идущий) |
-| GET | `/api/reports/velocity?n=` | обещано и сделано по `n` последним закрытым спринтам доски (8), среднее |
-| GET | `/api/reports/flow?project=&days=&unit=` | cumulative flow: по дням — задачи (`unit=points` — SP) по категориям |
-| GET | `/api/reports/releases?project=` | релизы проекта и их задачи по категориям |
-| GET | `/api/dashboard?assignee=` | дашборд: пусто — владелец, иначе имя агента |
-| GET | `/api/status?project=&label=` | экран статуса (DOSKA-19, страница `/status`, MCP `get_status`, клавиши `g t`): счётчики с SP, проекты и эпики, матрица эпик × статус, списки с давностью в статусе; Blocked — маркер по блокерам |
-| GET | `/api/audit?limit=` | журнал настроек |
-| POST | `/api/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
+| GET | `/api/v1/issues?status=&category=&type=&fix_version=&sprint=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
+| POST | `/api/v1/issues` | создать (`title` ≤ 200 символов, `description` ≤ 64 КБ, …, `estimate`, `value`, `parent`, `blocked_by`, `create_labels`, `author`); задача и связи — одной транзакцией, неверный `parent`/`blocked_by` не оставляет задачи |
+| GET | `/api/v1/issues/{id}` | задача со связями, подзадачами и журналом; `{id}` здесь и ниже — номер или ключ (`TSK-12`); по запросу — проекция чтения: `fields=a,b` (ключ всегда; неизвестное поле — 400 со списком допустимых), `comments=N`/`log_kinds=comment,event,all` (**устарели**, работают, будут удалены отдельной карточкой — журнал читайте ресурсами ниже), `max_text=K` (резать description и тексты комментариев, пометка `truncated`); `view=` по REST — 400 с подсказкой: наборы по ролям (`brief|dev|review|qa` из `readviews.json`) есть только в MCP `get_task`; то же у `GET /api/v1/issues` и `GET /api/v1/search` (`fields`, `max_text`); без параметров ответ прежний. У MCP `get_task` умолчания экономные: журнал не отдаётся (`log_total` — сколько записей), `verbose: true` возвращает прежний полный ответ; `list_tasks`/`search_tasks` принимают `fields` |
+| GET | `/api/v1/issues/{id}/comments` | журнал: комментарии карточки, курсорная пагинация (см. «Журнал карточки» ниже). `limit` (1–500, по умолчанию 50), `sort=-created` (по умолчанию, новые сначала) или `created`, `cursor` (из `next_cursor`), `author` (точное имя, без регистра), `role=dev|review|qa` (`claude-<роль>` и `claude-<роль>-*`), `max_text=K` (резать текст, `truncated`). Права и архив — как у карточки; удалённые комментарии приходят как в журнале карточки (`deleted_at`, пустой `text`) |
+| GET | `/api/v1/issues/{id}/events` | то же для событий (смена статуса, полей, связей); `max_text` не режет |
+| PATCH | `/api/v1/issues/{id}` | изменить поля/статус (и `type`, `fix_version`, `sprint`, `remaining_hours` — пустая строка снимает явный остаток); `comment` — комментарий к изменению; `if_updated_at` — 409, если задачу меняли после этого времени; `parent` — номер или ключ нового родителя (`null`, `""`, `0`, `none` — снять; цикл и второй родитель — 400); недопустимый переход — 400 с перечнем разрешённых. `sprint` — номер, имя, `current` (= `active`), `next` (ближайший запланированный по дате начала; нет — 400 со списком открытых), `backlog`/`none`/`""` — снять. Правило «спринт ⇔ статус» (статус не задан явно): из бэклога в спринт — первый статус категории active (To Do), одной записью истории и одним уведомлением; снять спринт — в Backlog, если процесс пускает (To Do, Waiting for Owner), иначе 400 «move it to To Do first»; сделанную или отменённую из идущего спринта не вынуть — 400 |
+| POST | `/api/v1/issues/{id}/comments` | `{"author","text"}` |
+| POST | `/api/v1/issues/{id}/links` | `{"type","to","author"}` — «эта задача `<type>` to» |
+| DELETE | `/api/v1/issues/{id}/links?type=&to=&author=` | снять связь |
+| POST | `/api/v1/issues/{id}/move` | `{"before": id}` или `{"after": id}` — место в бэклоге; обе задачи должны быть в бэклоге |
+| POST | `/api/v1/issues/bulk` | массовая правка, до 500 задач (`ids` — номера или ключи): `status` или `category`, `assignee` (`""` — снять), `priority`, `sprint` (`backlog` — убрать), `fix_version` (`none` — снять), `type`, `estimate` (SP, `0` — снять), `parent` (номер или ключ, `none` — снять; правила те же, что у `PATCH /api/v1/issues/{id}`), `add_labels`/`remove_labels` (`create_labels`), `comment`, `dry_run` — всё проверить и откатить: ответ — задачи «после» и `sprints` (SP и число задач до/после, `capacity`, `velocity` — среднее трёх последних закрытых). Одной транзакцией, каждая задача — через обычную правку со всеми её правилами: при отказе любой не меняется ни одна (и метки, заведённые `create_labels`, тоже), 400 и `failures` с причиной по каждой; тело — до 64 КБ, больше 500 задач — отказ до разбора ключей |
+| GET | `/api/v1/fields` | реестр системных полей: `jql` (имя в JQL, не в REST), синонимы, фильтр, сортировка, источник подсказок, колонка списка, слова команды; `preliminary: true` — форма изменится с кастомными полями (DOSKA-95) |
+| GET | `/api/v1/summary?archived_projects=`, `/api/v1/meta`, `/healthz` | итоги бэклога без архивных проектов (и `backup` — последняя копия), словари (процессы, категории, проекты, метки), живость (`ok` / `degraded`) |
+| GET/POST | `/api/v1/projects?include_archived=` | проекты / создать `{"key","prefix","name","color","workflow_id"}` |
+| PATCH/DELETE | `/api/v1/projects/{key}` | имя, цвет, префикс ключей / удалить (с задачами — `?delete_tasks=N`, N = их числу; перед этим снимок) |
+| POST | `/api/v1/projects/{key}/archive`, `/unarchive` | `{"confirm":true}` — если есть открытые задачи; без него 409 со списком `tasks` |
+| GET/POST | `/api/v1/projects/{key}/workflow` | процесс проекта (`allowed` — куда из каждого статуса; `-` — задачи без проекта) / сменить `{"workflow_id","mapping","dry_run"}` |
+| GET/POST | `/api/v1/workflows` | процессы / создать `{"name","copy_from"}` или целиком |
+| GET/PUT/DELETE | `/api/v1/workflows/{id}` | процесс с `counts` / сохранить целиком `{"name","statuses","transitions","mapping","dry_run"}` / удалить неиспользуемый |
+| GET | `/api/v1/statuses?project=` | статусы процесса проекта; без `project` — все статусы всех процессов |
+| GET/POST | `/api/v1/labels` | метки с `usage` / создать `{"key","name","color","description"}` |
+| PATCH/DELETE | `/api/v1/labels/{key}` | имя, цвет, описание / удалить (`?confirm=N` — число задач с меткой, иначе 409 с `count`) |
+| POST | `/api/v1/labels/{key}/merge` | `{"into"}` — слить в другую |
+| GET/POST | `/api/v1/projects/{key}/versions?released=` | релизы проекта (по умолчанию невыпущенные) / завести `{"name","description","start_date","release_date"}` |
+| GET/PATCH/DELETE | `/api/v1/versions/{id}` | релиз с задачами / изменить / удалить (`?confirm=N` — число задач с ним, иначе 409) |
+| POST | `/api/v1/versions/{id}/release`, `/unrelease` | `{"move_to": "next" \| "none" \| id \| имя, "release_date"}`; незакрытые без `move_to` — 409 со списком `tasks` |
+| GET/POST | `/api/v1/sprints?closed=` | спринты доски / запланировать `{"name","goal","start_date","end_date","capacity"}` |
+| GET/PATCH/DELETE | `/api/v1/sprints/{id}` | спринт с задачами и `burndown` по дням / изменить / удалить запланированный (`?confirm=N`) |
+| POST | `/api/v1/sprints/{id}/plan` | состав спринта одним пакетом, всё или ничего: `{"add":[id\|ключ], "remove":[…], "dry_run":bool, "if_updated_at":{"<id|ключ>":"…"}, "undo":bool, "author"}`; `if_updated_at` — только по задачам пакета (чужой ключ — 400), устаревшая версия — **409** (в `failures` у такой задачи `conflict:true`); `undo` — отмена добавления: начатая задача выходит из спринта без смены статуса, нужен `if_updated_at` на каждую из `remove`; правило «спринт ⇔ статус» то же, что у PATCH; `dry_run` ничего не пишет. Ответ: `sprint` (до правки), `after` `{points,tasks}`, `velocity` (среднее «сделано» трёх последних закрытых), `tasks`; отказ — 400 (409 при конфликте версии) с `failures` по задачам. Undo на экране планирования — один такой вызов на всю группу. MCP: `plan_sprint` |
+| POST | `/api/v1/sprints/{id}/start`, `/complete` | старт `{"goal","end_date","capacity"}`; завершение `{"move_to": "next" \| "new" \| "backlog" \| id \| имя}`, без него при незакрытых — 409 |
+| GET/POST | `/api/v1/issues/{id}/worklog` | журнал работ / списать `{"time":"1h 30m" \| "hours":1.5, "day", "comment", "remaining_hours"}` |
+| DELETE | `/api/v1/worklog/{id}?author=` | удалить запись (по токену — только свою, иначе 403); остаток получает обратно то, что запись вычла |
+| GET/POST | `/api/v1/issues/{id}/attachments` | вложения / приложить: тело — сам файл (любой Content-Type, тело не разбирается), имя — в заголовке `X-Filename` (URL-кодированное), автор — только `?author=`; на тело 10 минут |
+| GET | `/api/v1/attachments/{id}`, `/raw` | описание / содержимое: PNG, JPEG, GIF, WebP — `inline`, остальное — скачать как `application/octet-stream`, всё в песочнице CSP |
+| DELETE | `/api/v1/attachments/{id}?author=` | удалить вложение (по токену — только своё; вложения владельца — никогда) |
+| GET | `/api/v1/notifications?who=&unread=1&limit=` | уведомления (пусто — владелец) и `unread` — сколько непрочитанных |
+| POST | `/api/v1/notifications/read` | `{"author", "ids": [..]}` или `{"author", "all": true}` — только свои |
+| GET/POST | `/api/v1/issues/{id}/watchers`, `/watch` | кто следит / `{"author", "watch": true\|false}` — подписать себя |
+| PATCH/DELETE | `/api/v1/comments/{id}` | правка `{"author","text"}` / удаление `?author=` (по токену — только свой) |
+| GET | `/api/v1/comments/{id}/history` | запись и её прежние тексты |
+| GET | `/api/v1/roadmap?project=&closed=1` | роадмап эпиков: начало, конец, откуда взяты, прогресс, просрочка |
+| GET | `/api/v1/activity?project=&author=&kind=&before=&limit=` | лента активности; следующая страница — `before=next_before` |
+| GET | `/api/v1/search?jql=&filter=&limit=&archived_projects=` | поиск запросом или сохранённым фильтром; `jql=` годится и в `/api/v1/issues` |
+| GET | `/api/v1/jql/suggest?q=&pos=` | подсказка JQL на позиции курсора `pos` (в символах, с нуля; без него — в конце): `context` (field, operator, value, keyword, order, none), `items` ≤ 20 — `text`, `insert`, `kind`, `category`, `count`, `hint`, `from`/`to` (что заменить), у статуса последний пункт `category = active`; `error{pos,message}` — разбор всего запроса (`pos` с единицы). Значения — статусы процессов, проекты, метки, исполнители, спринты, релизы, типы, приоритеты. Разбор и фильтр — на сервере (`jql_suggest.go`), клиент только подставляет `insert` на `[from, to)` |
+| POST | `/api/v1/command` | команда над задачами (`docs/youtrack-ux-spec.md` §4.4): `{ids, command, comment, author, dry_run, create_labels}`. Грамматика — пары «слово значение» без учёта регистра, значения с пробелами берутся по самому длинному совпадению со справочником: `state` (статус), `for me`/имя, `assignee me`/имя/`none`, `priority` (P0–P3, Critical, High, Normal, Low), `sprint` (`current`, `next`, `backlog`, имя или номер), `version` (имя или `none`), `tag`/`untag`, `type` (task, bug, story, epic, subtask), `estimate` (1–13 или `none`), `parent` (ключ любой задачи, проверяется напрямую, а не по списку эпиков из подсказки; `none` — снять); `for none` снимает исполнителя. `me` — `author` запроса. Исполняется через `/api/v1/issues/bulk` без собственной логики записи: его правила, всё или ничего, `dry_run` — разбор и проверка с откатом, ничего не пишется. Спринт применяется раньше статуса (`sprint current state in progress` для задачи из Backlog законно). Новая метка — отказ, пока не передан `create_labels`. Ответ как у bulk плюс `steps` (`word`, `value`, `field`, `offset`, `length`). Ошибка разбора — 400 с `offset` (с нуля, в символах), `length` и `expected` (что ждали); отказ задач — `failures`, как у bulk |
+| GET | `/api/v1/command/suggest?q=&pos=` | подсказка команды на позиции курсора `pos` — по образцу `/api/v1/jql/suggest` (та же форма ответа, `items` ≤ 20, `from`/`to`, `error{pos,message}` с единицы): `context` — `word` (следующее слово команды) или `value` (значение слова `field`: статусы с категорией и числом задач, спринты, релизы, исполнители, метки, эпики для `parent`, приоритеты и т. д.; значения с пробелами подсказываются целиком по набранному началу). Новая метка предлагается только явным последним пунктом `kind: create` «+ create label «u»» — выбрав его, клиент шлёт команду с `create_labels: true`. Разбор — на сервере (`command.go`, `command_suggest.go`) |
+| GET/POST | `/api/v1/filters` | сохранённые фильтры / сохранить `{"name","jql"}` |
+| GET/PATCH/DELETE | `/api/v1/filters/{id}` | фильтр (номер или имя) / изменить / удалить (`?author=`; по токену — только свой) |
+| GET | `/api/v1/reports/burndown?sprint=` | burndown: спринт номером, именем или `active` (пусто — идущий) |
+| GET | `/api/v1/reports/velocity?n=` | обещано и сделано по `n` последним закрытым спринтам доски (8), среднее |
+| GET | `/api/v1/reports/flow?project=&days=&unit=` | cumulative flow: по дням — задачи (`unit=points` — SP) по категориям |
+| GET | `/api/v1/reports/releases?project=` | релизы проекта и их задачи по категориям |
+| GET | `/api/v1/dashboard?assignee=` | дашборд: пусто — владелец, иначе имя агента |
+| GET | `/api/v1/status?project=&label=` | экран статуса (DOSKA-19, страница `/status`, MCP `get_status`, клавиши `g t`): счётчики с SP, проекты и эпики, матрица эпик × статус, списки с давностью в статусе; Blocked — маркер по блокерам |
+| GET | `/api/v1/audit?limit=` | журнал настроек |
+| POST | `/api/v1/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
 
 ## MCP для агентов
 
@@ -667,13 +669,13 @@ claude mcp add --transport http doska http://127.0.0.1:8095/mcp --header "Author
 Общий разбор `limit`/`sort`/`cursor` и конверт — `internal/web/page.go`.
 
 ```
-GET /api/tasks/TSK-12/comments?role=dev&limit=2
+GET /api/v1/issues/TSK-12/comments?role=dev&limit=2
   -> {"items":[{"id":41,...},{"id":37,...}],"next_cursor":"NDF8LWNyZWF0ZWR8...","has_more":true,"total":5}
-GET /api/tasks/TSK-12/comments?role=dev&limit=2&cursor=NDF8LWNyZWF0ZWR8...
+GET /api/v1/issues/TSK-12/comments?role=dev&limit=2&cursor=NDF8LWNyZWF0ZWR8...
   -> {"items":[{"id":29,...},{"id":20,...}],"next_cursor":"...","has_more":true,"total":5}
 ```
 
-**Ответ на запись.** `update_task`, `bulk_update`, `create_task`, `add_comment`, `link_tasks` отвечают коротко: `{key, status, updated_at, changed, ignored}` (`warnings`, если были; `id` у create; `comment_id` у add_comment; у bulk — такая запись на каждую задачу плюс `count`, `sprints`, `warnings`). `changed` — поля, которые реально изменились (включая вытекающие: спринт двигает статус), `ignored` — переданные, но не изменившие задачу (уже были такими или сервер их отбросил), так что перечитывать карточку не нужно. `verbose: true` возвращает прежний полный ответ байт-в-байт. Ошибки (переход со списком допустимых, предупреждения чеклистов) прежние. В REST ответ по умолчанию прежний; короткий — `?short=1` у `PATCH /api/tasks/{id}`, `POST /api/tasks`, `/bulk`, `/comments`, `/links` (тот же вид, что у MCP).
+**Ответ на запись.** `update_task`, `bulk_update`, `create_task`, `add_comment`, `link_tasks` отвечают коротко: `{key, status, updated_at, changed, ignored}` (`warnings`, если были; `id` у create; `comment_id` у add_comment; у bulk — такая запись на каждую задачу плюс `count`, `sprints`, `warnings`). `changed` — поля, которые реально изменились (включая вытекающие: спринт двигает статус), `ignored` — переданные, но не изменившие задачу (уже были такими или сервер их отбросил), так что перечитывать карточку не нужно. `verbose: true` возвращает прежний полный ответ байт-в-байт. Ошибки (переход со списком допустимых, предупреждения чеклистов) прежние. В REST ответ по умолчанию прежний; короткий — `?short=1` у `PATCH /api/v1/issues/{id}`, `POST /api/v1/issues`, `/bulk`, `/comments`, `/links` (тот же вид, что у MCP).
 
 Инструменты: `list_tasks`, `get_task`, `create_task`, `update_task`, `add_comment`,
 `link_tasks`, `unlink_tasks`, `move_in_backlog`, `list_versions`, `create_version`,
@@ -766,9 +768,9 @@ curl -s -H "Authorization: Bearer $TASKBOARD_TOKEN" \
 - **Когда:** при старте, если последнему удачному снимку больше суток (или снимков нет), и дальше
   та же проверка раз в час — то есть раз в сутки, даже если ноутбук ночью выключен.
 - **По кнопке:** `curl -s -X POST -H "Authorization: Bearer $TASKBOARD_TOKEN" -H 'Content-Type:
-  application/json' http://127.0.0.1:8095/api/admin/backup` — ответ со статусом снимка (`file`,
+  application/json' http://127.0.0.1:8095/api/v1/admin/backup` — ответ со статусом снимка (`file`,
   `ok`, `tasks`, `size`, `kept`, `error`).
-- **Где видно:** поле `backup` в `/api/summary` и подвал каждой страницы; `/healthz` говорит
+- **Где видно:** поле `backup` в `/api/v1/summary` и подвал каждой страницы; `/healthz` говорит
   только `degraded`, если копия не удалась (код ответа от этого не зависит).
 - **Перед миграциями** — отдельные снимки `premigration-*.db` в том же каталоге: `cards-…` перед
   переездом карточек (смена процесса, удаление проекта), `schema-vN-…` перед миграцией схемы новым
@@ -952,7 +954,7 @@ pg_encoding_to_char(encoding) from pg_database`.
 `-migrate` и `up -d`, падает в цикле); миграции коммитятся по одной, и упавшая №k оставляет схему новее старого
 образа и старее нового. Откат — восстановление `predeploy-*.dump` плюс прежний образ (ниже); при сбое после начала
 миграций `deploy.sh` печатает эту подсказку с именем копии. Без
-`DATABASE_URL` путь прежний: снимок рабочей базы через `POST /api/admin/backup` (при неудаче — предупреждение, сервис
+`DATABASE_URL` путь прежний: снимок рабочей базы через `POST /api/v1/admin/backup` (при неудаче — предупреждение, сервис
 и так берёт снимок при старте), сборка, подъём.
 
 **Бэкапы.** Сайдкар `pgbackup` (тот же образ postgres, `scripts/pg-backup.sh`) делает `pg_dump -Fc` раз в сутки
@@ -1028,7 +1030,7 @@ go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s ./internal/store
 
 Тесты — `store_test.go` (ранг, связи, циклы, событие о снятии блокеров, сводки подзадач, фильтры,
 архив), `api_test.go` (REST, страницы, MCP поверх HTTP), `backup_test.go` (снимок с тем же числом
-задач, ротация, `POST /api/admin/backup`, статус в `/healthz`, сводке и подвале),
+задач, ротация, `POST /api/v1/admin/backup`, статус в `/healthz`, сводке и подвале),
 `review2_test.go` (сессии: срок, отзыв, cookie на `/mcp`; `next`, Host с портом и IPv6, CSRF по
 одному Origin и DELETE, лимит, подпись владельцем по токену, `/healthz` без подробностей; создание
 только в бэклог, прыжок через другой процесс, тот же ключ с другой категорией, смена категории как

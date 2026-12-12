@@ -15,7 +15,7 @@
         submit(f) {
           const b = {};
           new FormData(f).forEach((v, k) => { b[k] = k === "password" ? String(v) : String(v).trim(); });
-          return api("POST", "/api/users", b);
+          return api("POST", "/api/v1/users", b);
         },
       });
       if (u) { say(T("js.users.created", u.username)); location.reload(); }
@@ -23,14 +23,14 @@
     root.addEventListener("change", async (e) => {
       const row = e.target.closest("tr[data-user]");
       if (row && e.target.matches("[data-role]")) {
-        try { await api("PATCH", "/api/users/" + row.dataset.user, { role: e.target.value }); say(T("js.users.saved")); }
+        try { await api("PATCH", "/api/v1/users/" + row.dataset.user, { role: e.target.value }); say(T("js.users.saved")); }
         catch (x) { fail(x); location.reload(); }
         return;
       }
       const m = e.target.closest("[data-member]");
       if (m && e.target.matches("[data-mrole]")) {
         const project = m.closest("[data-project]").dataset.project;
-        try { await api("PUT", "/api/projects/" + encodeURIComponent(project) + "/members", { user_id: Number(m.dataset.member), role: e.target.value }); location.reload(); }
+        try { await api("PUT", "/api/v1/projects/" + encodeURIComponent(project) + "/members", { user_id: Number(m.dataset.member), role: e.target.value }); location.reload(); }
         catch (x) { fail(x); }
       }
     });
@@ -39,7 +39,7 @@
       if (!f) return;
       e.preventDefault();
       const project = f.closest("[data-project]").dataset.project;
-      try { await api("PUT", "/api/projects/" + encodeURIComponent(project) + "/members", { user_id: Number(f.elements.user_id.value), role: f.elements.role.value }); location.reload(); }
+      try { await api("PUT", "/api/v1/projects/" + encodeURIComponent(project) + "/members", { user_id: Number(f.elements.user_id.value), role: f.elements.role.value }); location.reload(); }
       catch (x) { fail(x); }
     });
     root.addEventListener("click", async (e) => {
@@ -52,13 +52,13 @@
         const ok = await formDialog(d, {
           focus: "input[name=password]",
           prepare() { d.querySelector("[data-pw-title]").textContent = T("js.users.reset_title", name); },
-          submit(f) { return api("POST", "/api/users/" + row.dataset.user + "/password", { password: f.elements.password.value }); },
+          submit(f) { return api("POST", "/api/v1/users/" + row.dataset.user + "/password", { password: f.elements.password.value }); },
         });
         if (ok) say(T("js.users.password_reset", name));
       } else if (b.dataset.act === "toggle") {
         const disable = b.dataset.disabled !== "true";
         if (disable && !(await yes(T("js.users.confirm_disable", name), { danger: true }))) return;
-        try { await api("PATCH", "/api/users/" + row.dataset.user, { disabled: disable }); location.reload(); }
+        try { await api("PATCH", "/api/v1/users/" + row.dataset.user, { disabled: disable }); location.reload(); }
         catch (x) { fail(x); }
       }
     });
@@ -76,7 +76,7 @@
         return;
       }
       try {
-        await api("POST", "/api/account/password", { current: acc.elements.current.value, password: acc.elements.password.value });
+        await api("POST", "/api/v1/account/password", { current: acc.elements.current.value, password: acc.elements.password.value });
         location.href = "/login";
       } catch (x) { err.textContent = x.message; err.hidden = false; }
     });

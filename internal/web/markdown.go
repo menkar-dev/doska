@@ -21,9 +21,9 @@ var (
 	reCode = regexp.MustCompile("`([^`]+)`")
 	reBold = regexp.MustCompile(`\*\*([^*]+)\*\*`)
 	reLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^\s)]+)\)`)
-	// ![подпись](/api/attachments/N/raw) — картинка из вложений задачи (вставка в
-	// описание). Только этот путь: чужие адреса картинками не грузим.
-	reImg    = regexp.MustCompile(`!\[([^\]]*)\]\((/api/attachments/[0-9]+/raw)\)`)
+	// ![подпись](/api/v1/attachments/N/raw) — картинка из вложений задачи; старый путь без v1 — в уже
+	// сохранённых описаниях. Только эти пути: чужие адреса картинками не грузим.
+	reImg    = regexp.MustCompile(`!\[([^\]]*)\]\((/api/(?:v1/)?attachments/[0-9]+/raw)\)`)
 	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)]+)`)
 	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
 	// Ключ в тексте: границы (что до и после) проверяет код — в RE2 нет lookaround.

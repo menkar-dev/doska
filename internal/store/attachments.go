@@ -82,7 +82,7 @@ func scanAttachments(q Querier, where string, args ...any) ([]*Attachment, error
 			return nil, err
 		}
 		a.Image = inlineImages[a.Mime]
-		a.URL = fmt.Sprintf("/api/attachments/%d/raw", a.ID)
+		a.URL = fmt.Sprintf("/api/v1/attachments/%d/raw", a.ID)
 		out = append(out, &a)
 	}
 	return out, rows.Err()
