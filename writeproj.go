@@ -1,0 +1,208 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"sort"
+	"strings"
+)
+
+// Короткий ответ на запись: ключ, статус, updated_at и что реально изменилось.
+// changed — применённые поля, ignored — переданные, но не изменившие задачу (уже были такими
+// или сервер их отбросил): перечитывать карточку, чтобы это узнать, не нужно.
+
+type shortOut struct {
+	ID        *int64   `json:"id,omitempty"` // только create
+	Key       string   `json:"key"`
+	Status    string   `json:"status"`
+	UpdatedAt string   `json:"updated_at"`
+	Changed   []string `json:"changed"`
+	Ignored   []string `json:"ignored"`
+	CommentID *int64   `json:"comment_id,omitempty"` // только add_comment
+	Warnings  []string `json:"warnings,omitempty"`
+}
+
+// writeMeta — поля запроса, не описывающие правку задачи.
+var writeMeta = map[string]bool{
+	"id": true, "ids": true, "author": true, "verbose": true, "dry_run": true, "ack_warnings": true,
+	"create_labels": true, "if_updated_at": true, "reason": true,
+}
+
+func nz[T comparable](p *T) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+func sortedCopy(s []string) []string {
+	c := append([]string(nil), s...)
+	sort.Strings(c)
+	return c
+}
+
+func fieldsJSON(t *Task) string {
+	b, _ := json.Marshal(t.Fields)
+	return string(b)
+}
+
+// writeCmp — как достать из задачи значение поля запроса; поля без сравнения (comment, blocked_by)
+// считаются применёнными: если бы запись не удалась, пришла бы ошибка.
+var writeCmp = map[string]func(*Task) any{
+	"type": func(t *Task) any { return t.Type }, "title": func(t *Task) any { return t.Title },
+	"description": func(t *Task) any { return t.Description }, "status": func(t *Task) any { return t.Status },
+	"category": func(t *Task) any { return t.Status }, "project": func(t *Task) any { return t.Project },
+	"priority": func(t *Task) any { return t.Priority }, "assignee": func(t *Task) any { return t.Assignee },
+	"refs": func(t *Task) any { return t.Refs }, "due": func(t *Task) any { return t.Due },
+	"start_date": func(t *Task) any { return t.Start }, "estimate": func(t *Task) any { return nz(t.Points) },
+	"estimate_hours": func(t *Task) any { return nz(t.Hours) }, "value": func(t *Task) any { return nz(t.Value) },
+	"remaining_hours": func(t *Task) any { return nz(t.RemainingHours) }, "fix_version": func(t *Task) any { return t.FixVersion },
+	"sprint": func(t *Task) any { return nz(t.SprintID) }, "parent": func(t *Task) any { return t.Parent },
+	"tags": func(t *Task) any { return strings.Join(sortedCopy(t.Tags), "\x00") },
+	"fields": func(t *Task) any { return fieldsJSON(t) },
+}
+
+func init() {
+	for _, k := range []string{"checklist", "check", "uncheck"} {
+		writeCmp[k] = writeCmp["fields"]
+	}
+	for _, k := range []string{"add_labels", "remove_labels"} {
+		writeCmp[k] = writeCmp["tags"]
+	}
+}
+
+// implicitKeys — поля, которые могут измениться как следствие другой правки (спринт двигает статус).
+var implicitKeys = []string{"status", "sprint", "project", "assignee", "parent", "estimate", "tags"}
+
+// requestedKeys — какие поля запроса заданы: ключи JSON без null и false; при zeroAbsent ещё
+// без пустых строк, нулей и пустых списков (формы без omitempty).
+func requestedKeys(v any, zeroAbsent bool) []string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	var out []string
+	for k, x := range m {
+		if writeMeta[k] || x == nil || x == false || (k == "comment" && x == "") {
+			continue
+		}
+		if zeroAbsent {
+			switch y := x.(type) {
+			case string:
+				if y == "" {
+					continue
+				}
+			case float64:
+				if y == 0 {
+					continue
+				}
+			case []any:
+				if len(y) == 0 {
+					continue
+				}
+			case map[string]any:
+				if len(y) == 0 {
+					continue
+				}
+			}
+		}
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func hasKey(s []string, v string) bool {
+	for _, x := range s {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func shortOf(before, after *Task, req []string) shortOut {
+	o := shortOut{Key: after.Handle(), Status: after.Status, UpdatedAt: after.UpdatedAt, Changed: []string{}, Ignored: []string{}, Warnings: after.Warnings}
+	seen := map[string]bool{}
+	for _, k := range req {
+		f, ok := writeCmp[k]
+		switch {
+		case !ok:
+			o.Changed = append(o.Changed, k)
+		case !reflect.DeepEqual(f(before), f(after)):
+			o.Changed = append(o.Changed, k)
+		default:
+			o.Ignored = append(o.Ignored, k)
+		}
+		seen[k] = true
+	}
+	for _, k := range implicitKeys {
+		if f := writeCmp[k]; !seen[k] && !reflect.DeepEqual(f(before), f(after)) {
+			o.Changed = append(o.Changed, k)
+		}
+	}
+	return o
+}
+
+// shortNew — create: «до» — пустая задача (приоритет -1, чтобы P0 тоже считался заданным).
+func shortNew(after *Task, req []string) shortOut {
+	o := shortOf(&Task{Priority: -1}, after, req)
+	o.ID = &after.ID
+	return o
+}
+
+// shortTouch — запись без полей задачи (комментарий, связь): changed говорит, что записано.
+func (s *Store) shortTouch(ctx context.Context, id int64, what string) (shortOut, error) {
+	t, err := s.Get(ctx, id)
+	if err != nil {
+		return shortOut{}, err
+	}
+	return shortOut{Key: t.Handle(), Status: t.Status, UpdatedAt: t.UpdatedAt, Changed: []string{what}, Ignored: []string{}}, nil
+}
+
+// shortBulk — ответ пакетной правки: по записи на задачу, сводки спринтов и предупреждения как в полном.
+func (s *Store) shortBulk(ctx context.Context, bi BulkInput, run func() (*BulkResult, error)) (map[string]any, error) {
+	before := map[int64]*Task{}
+	for _, id := range bi.IDs {
+		if t, err := s.Get(ctx, id); err == nil {
+			before[id] = t
+		}
+	}
+	res, err := run()
+	if err != nil {
+		return nil, err
+	}
+	req := requestedKeys(bi, true)
+	if bi.Assignee != nil && !hasKey(req, "assignee") { // "" и 0 у указателей — осмысленные значения
+		req = append(req, "assignee")
+	}
+	if bi.Estimate != nil && !hasKey(req, "estimate") {
+		req = append(req, "estimate")
+	}
+	tasks := make([]shortOut, 0, len(res.Tasks))
+	for _, t := range res.Tasks {
+		b := before[t.ID]
+		if b == nil {
+			b = t
+		}
+		o := shortOf(b, t, req)
+		o.Warnings = nil
+		tasks = append(tasks, o)
+	}
+	out := map[string]any{"count": res.Count, "tasks": tasks}
+	if res.DryRun {
+		out["dry_run"] = true
+	}
+	if len(res.Sprints) > 0 {
+		out["sprints"] = res.Sprints
+	}
+	if len(res.Warnings) > 0 {
+		out["warnings"] = res.Warnings
+	}
+	return out, nil
+}
