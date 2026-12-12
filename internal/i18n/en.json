@@ -1404,7 +1404,7 @@
   "err.read.unknown_view": "unknown view %q; allowed: %s",
   "err.read.view_mcp_only": "view=%s: ready-made read sets exist only in the MCP get_task; over REST use fields=, GET /api/tasks/{id}/comments and /events",
   "err.read.bad_param": "%s: bad value %q",
-  "err.read.before_after": "before and after cannot be used together",
+  "err.read.bad_cursor": "cursor is invalid or does not match the current sort/author/role; start again without cursor",
   "err.api.limit": "limit %q",
   "err.api.need_to": "specify to — an issue number or key",
   "err.bulk.too_many": "%d issues in the batch: at most %d at a time",

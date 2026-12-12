@@ -113,55 +113,25 @@ func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, out, err)
 }
 
-const (
-	journalDefaultLimit = 50
-	journalMaxLimit     = 500
-)
+var journalPaging = pageSpec{DefaultLimit: 50, MaxLimit: 500, Sorts: []string{"-created", "created"}}
 
-// apiJournal — GET /api/tasks/{id}/comments и /events ?limit=&before=&after=&author=&role=&max_text=.
-// Страница хронологическая: без after — последние limit (before — перед записью с таким id),
-// с after — первые limit после неё. Удалённые комментарии — как в журнале карточки.
+// apiJournal — GET /api/tasks/{id}/comments и /events
+// ?limit=&sort=-created|created&cursor=&author=&role=&max_text=.
+// next_cursor из ответа отдаётся обратно как cursor с теми же sort и фильтрами.
+// Удалённые комментарии — как в журнале карточки.
 func (a *app) apiJournal(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		num := func(name string, def int64) (int64, error) {
-			v := q.Get(name)
-			if v == "" {
-				return def, nil
-			}
-			n, err := strconv.ParseInt(v, 10, 64)
-			if err != nil || n < 0 {
-				return 0, i18n.Invalid("err.read.bad_param", name, v)
-			}
-			return n, nil
-		}
-		var f view.EntryFilter
-		var err error
-		var limit, maxText int64
-		if limit, err = num("limit", journalDefaultLimit); err == nil {
-			if limit == 0 || limit > journalMaxLimit {
-				err = i18n.Invalid("err.read.bad_param", "limit", q.Get("limit"))
-			}
-		}
+		f := view.EntryFilter{Author: strings.TrimSpace(q.Get("author")), Role: strings.ToLower(strings.TrimSpace(q.Get("role")))}
+		pr, err := parsePage(q, journalPaging, f.Author+"\x00"+f.Role)
+		var maxText int
 		if err == nil {
-			f.Before, err = num("before", 0)
-			f.HasBefore = q.Has("before")
-		}
-		if err == nil {
-			f.After, err = num("after", 0)
-			f.HasAfter = q.Has("after")
-		}
-		if err == nil && f.HasBefore && f.HasAfter {
-			err = i18n.Invalid("err.read.before_after")
-		}
-		if err == nil {
-			maxText, err = num("max_text", 0)
+			maxText, err = nonNegParam(q, "max_text", 0)
 		}
 		if err != nil {
 			writeErr(w, r, err)
 			return
 		}
-		f.Limit, f.Author, f.Role = int(limit), strings.TrimSpace(q.Get("author")), strings.ToLower(strings.TrimSpace(q.Get("role")))
 		id, err := a.pathID(r)
 		if err != nil {
 			writeErr(w, r, err)
@@ -172,7 +142,11 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 			writeErr(w, r, err)
 			return
 		}
-		page, err := view.ReadJournal(d.Log, kind, f, int(maxText))
-		reply(w, r, http.StatusOK, page, err)
+		page, err := view.ReadJournal(d.Log, kind, f, view.JournalReq{Desc: pr.Desc(), After: pr.After, HasAfter: pr.HasAfter, Limit: pr.Limit, MaxText: maxText})
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, pr.Envelope(page.Items, page.HasMore, page.Total, page.LastID))
 	}
 }
