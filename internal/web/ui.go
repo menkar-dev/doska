@@ -18,6 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -1054,7 +1055,7 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDe
 	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil {
 		c.forWorkflow(wf)
 		if d.SprintID != nil {
-			_, lerr := store.SprintMoveStatus(wf, &d.Task, nil)
+			_, lerr := issue.SprintMoveStatus(wf, d.Task.Placed(), nil)
 			d.Task.NoLeave = lerr != nil && !workflow.IsClosed(d.Category)
 		}
 	}

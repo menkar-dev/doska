@@ -8,78 +8,26 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // События журнала задач и журнала настроек хранятся как ключ каталога (ev.*, au.*) и JSON-аргументы,
 // текст собирается при чтении на языке читателя. Прежние записи без ключа показываются как были.
 
-// Fld — имя поля журнала (английское, как в панели): текст — fld.h.<имя>.
-type Fld string
+// Аргументы событий (Fld, Typ, St, Cat, Paren) и сборка события живут в internal/issue: правила правки
+// складывают события сами, хранилище только кодирует их в JSON и читает обратно.
+type (
+	Fld   = issue.Fld
+	Typ   = issue.Typ
+	St    = issue.St
+	Cat   = issue.Cat
+	Paren = issue.Paren
+)
 
-const fldPrefix = "fld.h."
+func ev(key string, a ...any) i18n.M { return issue.Ev(key, a...) }
 
-func (f Fld) Text(lang string) string { return i18n.Tr(lang, fldPrefix+string(f)) }
-
-// Typ — ключ типа задачи; текст по языку читателя.
-type Typ string
-
-func (t Typ) Text(lang string) string { return TypeNameLang(lang, string(t)) }
-
-// St — статус процесса: подпись при чтении берётся из процесса, а записанная — запасная
-// (процесс или статус могли исчезнуть).
-type St struct {
-	WF       int64
-	Key, Lab string
-}
-
-func (s St) Text(string) string { return s.Lab }
-
-// Cat — ключ категории статуса; текст по языку читателя.
-type Cat string
-
-func (c Cat) Text(lang string) string { return i18n.Tr(lang, "cat."+string(c)) }
-
-// Paren — пояснения в скобках после значения; пустые пропускаются.
-type Paren []any
-
-// items — непустые пояснения текстом.
-func (p Paren) items(lang string) []string {
-	var out []string
-	for _, a := range p {
-		var s string
-		switch x := a.(type) {
-		case i18n.Texter:
-			s = x.Text(lang)
-		case string:
-			s = x
-		}
-		if s != "" {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-func (p Paren) Text(lang string) string {
-	var b strings.Builder
-	for _, s := range p.items(lang) {
-		b.WriteString(" (" + s + ")")
-	}
-	return b.String()
-}
-
-// ev — событие: ключ каталога и позиционные аргументы.
-func ev(key string, a ...any) i18n.M { return i18n.M{Key: key, Args: a} }
-
-// evJoin — несколько событий одной записью: «часть, часть».
-func evJoin(parts ...i18n.M) i18n.M {
-	a := make([]any, len(parts))
-	for i, p := range parts {
-		a[i] = p
-	}
-	return i18n.M{Key: i18n.EvJoinKey, Args: a}
-}
+func evJoin(parts ...i18n.M) i18n.M { return issue.Join(parts...) }
 
 // evJoinWith — то же, но через «; ».
 func evJoinWith(sep string, parts ...i18n.M) i18n.M {

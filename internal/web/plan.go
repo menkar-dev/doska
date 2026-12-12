@@ -12,6 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -115,7 +116,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 				if t.Category == "cancelled" {
 					row.Why = why("plan.why.cancelled")
 				}
-			} else if _, lerr := store.SprintMoveStatus(wf, t, nil); lerr != nil {
+			} else if _, lerr := issue.SprintMoveStatus(wf, t.Placed(), nil); lerr != nil {
 				row.NoLeave, row.Why = true, why("plan.why.via_todo", t.StatusLabel)
 			}
 			data.Rows = append(data.Rows, row)

@@ -125,3 +125,37 @@ func FreeStandardWorkflow(t testing.TB, s *Store) {
 		t.Fatal(err)
 	}
 }
+
+// Update для тестов: прод идёт через service.Update. Ошибка перечитывания после записи — ошибка вызова.
+func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
+	warned, err := issue.Update(ctx, s.Issues(), id, p, nil)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	t.Warnings = warned
+	return t, nil
+}
+
+// UpdateWithBefore для тестов: правка и задача «до», прочитанная в той же транзакции.
+func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before, after *Task, err error) {
+	warned, err := issue.Update(ctx, s.Issues(), id, p, func(tx issue.Tx) error {
+		b, err := tx.Snapshot(id)
+		if err == nil {
+			before = b.(*Task)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if after, err = s.Get(ctx, id); err == nil {
+		after.Warnings = warned
+	} else {
+		after, err = nil, nil
+	}
+	return before, after, nil
+}

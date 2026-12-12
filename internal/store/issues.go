@@ -30,12 +30,13 @@ func (r issueRepo) CheckWrite(ctx context.Context, project string, parent int64,
 }
 
 func (r issueRepo) Write(ctx context.Context, fn func(issue.Tx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(issueTx{r.s, tx}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(issueTx{r.s, tx, ctx}) })
 }
 
 type issueTx struct {
-	s  *Store
-	tx *sql.Tx
+	s   *Store
+	tx  *sql.Tx
+	ctx context.Context
 }
 
 // Insert пишет строку задачи; поиск и «нет проекта» выводятся из полей.
@@ -114,3 +115,81 @@ func (t issueTx) Link(id int64, kind string, other int64, author string) error {
 }
 
 func (t issueTx) TypeConflict(id int64) error { return typeConflict(t.tx, id) }
+
+// CheckUpdate — права на запись в задачу, проект назначения и нового родителя.
+func (r issueRepo) CheckUpdate(ctx context.Context, id int64, p issue.Patch) error {
+	if err := r.s.canWriteTask(ctx, id); err != nil {
+		return err
+	}
+	return r.s.checkPatchTargets(ctx, p)
+}
+
+// Save пишет строку задачи целиком; поиск и «нет проекта» выводятся из полей.
+func (t issueTx) Save(id int64, n issue.State) error {
+	var due, doneAt, start any
+	if n.Due != "" {
+		due = n.Due
+	}
+	if n.Start != "" {
+		start = n.Start
+	}
+	if n.DoneAt != "" {
+		doneAt = n.DoneAt
+	}
+	_, err := t.tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
+		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=? WHERE id=?`,
+		n.Title, n.Description, n.Status, t.s.Dialect.noProject(n.Project), n.Priority, n.Assignee, n.Refs,
+		due, n.Points, n.Hours, n.Value, searchText(n.Title, n.Description, n.Refs, n.Project),
+		t.s.Stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, n.SprintID, n.ExplicitMin, start, n.Custom, id)
+	return err
+}
+
+// Touch сдвигает updated_at: правка была, но полей не изменила (комментарий, связь).
+func (t issueTx) Touch(id int64) error {
+	_, err := t.tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, t.s.Stamp(), id)
+	return err
+}
+
+func (t issueTx) ReplaceTags(id int64, tags []string) error {
+	if _, err := t.tx.Exec(`DELETE FROM task_tags WHERE task_id = ?`, id); err != nil {
+		return err
+	}
+	return t.AddTags(id, tags)
+}
+
+func (t issueTx) LogEntry(id int64, author string, e i18n.M) (int64, error) {
+	return t.s.logIDTx(t.tx, id, author, e)
+}
+
+func (t issueTx) MentionChange(id, entry int64, author, text, prev string) error {
+	return t.s.mentionTx(t.tx, id, entry, author, text, prev)
+}
+
+// RememberKey кладёт прежний ключ в task_keys: он находит задачу и после переноса.
+func (t issueTx) RememberKey(key string, id int64) error { return rememberKey(t.tx, key, id) }
+
+// RemoveParent снимает связь с родителем: событие пишется и ему, его проект в архиве — отказ,
+// как у DELETE …/links.
+func (t issueTx) RemoveParent(parent, id int64, author string) error {
+	if err := linkable(t.tx, parent); err != nil {
+		return err
+	}
+	if _, err := t.tx.Exec(`DELETE FROM task_links WHERE kind = 'parent' AND src = ? AND dst = ?`, parent, id); err != nil {
+		return err
+	}
+	onSrc, onDst := linkPhrases(t.tx, "parent", parent, id)
+	if err := t.s.touchLog(t.tx, parent, author, ev("ev.link_removed", onSrc)); err != nil {
+		return err
+	}
+	return t.s.touchLog(t.tx, id, author, ev("ev.link_removed", onDst))
+}
+
+func (t issueTx) AddComment(id int64, author, text string) error {
+	_, err := t.s.commentTx(t.tx, id, author, text)
+	return err
+}
+
+// BlockerChanged — закрытие или открытие задачи сдвигает блокеры тех, кого она держит.
+func (t issueTx) BlockerChanged(id int64, closed bool, author string) error {
+	return t.s.blockerChanged(t.tx, id, closed, author)
+}

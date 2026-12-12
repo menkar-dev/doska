@@ -13,7 +13,6 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
-	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Спринты. Один на все проекты: planned → active → closed, идущий на всю доску один
@@ -593,7 +592,7 @@ func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) 
 				if err != nil {
 					return err
 				}
-				if st, err := SprintMoveStatus(wf, &Task{ID: t.ID, Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category}, nil); err == nil && st != "" {
+				if st, err := issue.SprintMoveStatus(wf, issue.Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, Handle: t.Handle()}, nil); err == nil && st != "" {
 					if _, err := tx.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, st, t.ID); err != nil {
 						return err
 					}
@@ -667,7 +666,7 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 			if err != nil {
 				return err
 			}
-			if st, err := SprintMoveStatus(wf, &Task{ID: t.ID, Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category}, nil); err == nil && st != "" {
+			if st, err := issue.SprintMoveStatus(wf, issue.Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, Handle: t.Handle()}, nil); err == nil && st != "" {
 				if _, err := tx.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, st, t.ID); err != nil {
 					return err
 				}
@@ -731,38 +730,6 @@ func resolveSprint(q Querier, ref string) (*int64, error) {
 	return &id, nil
 }
 
-// SprintMoveStatus — правило «спринт ⇔ статус», одно на все пути (интерфейс, REST, MCP,
-// пакет, создание); вызывается, когда спринт сменился, а статус явно не задан. Задача
-// из бэклога с новым спринтом встаёт в первый active-статус, куда пускает процесс;
-// со снятым спринтом уходит в бэклог по правилам процесса; из идущего спринта
-// сделанную не вынуть. "" — статус не меняется.
-func SprintMoveStatus(wf *workflow.Workflow, t *Task, to *int64) (string, error) {
-	if workflow.IsClosed(t.Category) {
-		if t.SprintState == "active" {
-			return "", i18n.Invalid("err.sprint.finished_stays", t.Handle(), t.StatusLabel)
-		}
-		return "", nil
-	}
-	if to != nil {
-		if t.Category != "backlog" {
-			return "", nil
-		}
-		// Только очередь (To Do — взята, но не начата): работу правило
-		// не начинает. Процесс без статуса-очереди оставляет статус как есть.
-		return wf.SprintEnterStatus(t.Status), nil
-	}
-	if t.Category == "backlog" {
-		return "", nil
-	}
-	key, hint := wf.SprintLeaveStatus(t.Status)
-	if key != "" {
-		return key, nil
-	}
-	if hint != nil {
-		return "", i18n.Invalid("err.sprint.move_first", t.Handle(), t.StatusLabel, hint.Label)
-	}
-	return "", i18n.Invalid("err.sprint.no_way_back", t.Handle(), t.StatusLabel)
-}
 
 // SprintRef — номер спринта по номеру, имени или слову active (для MCP).
 func (s *Store) SprintRef(ctx context.Context, ref string) (int64, error) {

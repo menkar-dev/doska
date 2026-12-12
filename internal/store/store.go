@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,7 +24,7 @@ import (
 var PointScale = issue.PointScale
 
 const (
-	Owner      = "владелец"
+	Owner      = issue.Owner
 	TimeLayout = "2006-01-02T15:04:05.000Z"
 	DateLayout = issue.DateLayout
 
@@ -44,6 +43,10 @@ var (
 
 func hookUnset(name, where string) string {
 	return "store." + name + " is not set: package jql sets it in init (" + where + ")"
+}
+
+func init() {
+	issue.CoercePatch = func(raw map[string]json.RawMessage) *string { return CoercePatch(raw) }
 }
 
 func taskNotFound(id int64) error { return i18n.NotFound("err.nf.issue_id", id) }
@@ -292,16 +295,9 @@ func (s *Store) Close() error { return s.DB.Close() }
 
 func (s *Store) Stamp() string { return s.Now().UTC().Format(TimeLayout) }
 
-func PriorityLabel(p int) string { return "P" + strconv.Itoa(p) }
+func PriorityLabel(p int) string { return issue.PriorityLabel(p) }
 
-func NormAssignee(a string) string {
-	a = strings.TrimSpace(a)
-	switch strings.ToLower(a) {
-	case "owner", "владелец", "me":
-		return Owner
-	}
-	return a
-}
+func NormAssignee(a string) string { return issue.NormAssignee(a) }
 
 func searchText(title, desc, refs, project string) string {
 	return strings.ToLower(title + "\n" + desc + "\n" + refs + "\n" + project)
@@ -981,87 +977,14 @@ func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
 	return out, rows.Err()
 }
 
-// Patch — частичное изменение. nil — поле не трогаем. Обнулить оценку,
-// ценность или часы — 0; срок — пустая строка.
-type Patch struct {
-	Type        *string   `json:"type"`
-	FixVersion  *string   `json:"fix_version"`     // номер или имя версии проекта; "" или "none" — снять
-	Sprint      *string   `json:"sprint"`          // номер, имя или active; "" или "backlog" — убрать из спринта
-	Remaining   *float64  `json:"remaining_hours"` // остаток, ч; 0 — ничего не осталось; пустая строка — снять (считать от оценки)
-	Title       *string   `json:"title"`
-	Description *string   `json:"description"`
-	Status      *string   `json:"status"`
-	Project     *string   `json:"project"`
-	Priority    *string   `json:"priority"`
-	Assignee    *string   `json:"assignee"`
-	Refs        *string   `json:"refs"`
-	Tags        *[]string `json:"tags"`
-	Due         *string   `json:"due"`
-	Start       *string   `json:"start_date"` // YYYY-MM-DD, пустая строка — снять
-	Points      *int      `json:"estimate"`
-	Hours       *float64  `json:"estimate_hours"`
-	Value       *int      `json:"value"`
-	// Fields — отметки чеклистов: {"cf_dod": {"check": [id], "uncheck": [id]}}.
-	Fields map[string]ChecklistOps `json:"fields"`
-	// AckWarnings — подтверждение переходов с неотмеченными пунктами списков в режиме warn.
-	AckWarnings bool `json:"ack_warnings"`
-	// warned собирает принятые предупреждения: Update кладёт их в ответ, bulk — в итог пакета.
-	warned  *[]string
-	Author  string `json:"author"`
-	Comment string `json:"comment"` // ложится в журнал комментарием (причина блокировки и т. п.)
-	Reason  string `json:"reason"`  // приписывается к событиям изменения полей, например «оценка агента»
-	// IfUpdatedAt — updated_at, который видел клиент: если задачу с тех пор меняли, правка
-	// отклоняется (ErrConflict), а не затирает чужую запись.
-	IfUpdatedAt string `json:"if_updated_at"`
-	// LeaveStarted — отмена добавления в спринт: начатая задача выходит без смены статуса. Только
-	// из PlanInput.Undo; в JSON не читается.
-	LeaveStarted bool `json:"-"`
-	// CreateLabels — завести метки, которых ещё нет (см. NewTask).
-	CreateLabels bool `json:"create_labels"`
-	// Parent — новый родитель (номер или ключ), "" — снять. Разбирается в
-	// UnmarshalJSON: число, строка и null приходят как удобно.
-	Parent *string `json:"-"`
-}
+// Patch — частичное изменение задачи; правила его применения — в internal/issue.
+type Patch = issue.Patch
 
-// UnmarshalJSON позволяет присылать priority числом и estimate/value строкой
-// из форм — интерфейс и curl пишут как удобнее.
-func (p *Patch) UnmarshalJSON(b []byte) error {
-	type plain Patch
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(b, &raw); err != nil {
-		return err
-	}
-	parent := CoercePatch(raw)
-	fixed, _ := json.Marshal(raw)
-	var pp plain
-	if err := StrictUnmarshal(fixed, &pp); err != nil {
-		return err
-	}
-	*p = Patch(pp)
-	p.Parent = parent
-	return nil
-}
+func optID(p *int64) string { return issue.OptID(p) }
 
-func optID(p *int64) string {
-	if p == nil {
-		return "—"
-	}
-	return strconv.FormatInt(*p, 10)
-}
+func optInt(p *int) string { return issue.OptInt(p) }
 
-func optInt(p *int) string {
-	if p == nil {
-		return "—"
-	}
-	return strconv.Itoa(*p)
-}
-
-func OptStr(s string) string {
-	if s == "" {
-		return "—"
-	}
-	return s
-}
+func OptStr(s string) string { return issue.OptStr(s) }
 
 func yesNo(b bool) i18n.K {
 	if b {
@@ -1070,603 +993,11 @@ func yesNo(b bool) i18n.K {
 	return i18n.Key("ev.v.no")
 }
 
-// textChange — событие о смене длинного текста. Прежний текст остаётся в
-// журнале целиком: журнал — единственное место, откуда его можно вернуть.
 func textChange(field Fld, old string, reason Paren) i18n.M {
-	if old == "" {
-		return ev("ev.text_added", field, reason)
-	}
-	return ev("ev.text_changed", field, reason, old)
+	return issue.TextChange(field, old, reason)
 }
 
-// stOf — статус процесса w для записи в журнал.
-func stOf(w *workflow.Workflow, st *workflow.WStatus) St {
-	return St{WF: w.ID, Key: st.Key, Lab: st.Label}
-}
-
-func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
-	_, t, readErr, err := s.UpdateSnap(ctx, id, p, false)
-	if err == nil {
-		err = readErr
-	}
-	return t, err
-}
-
-// UpdateWithBefore — Update, который отдаёт ещё и задачу «до», прочитанную в той же транзакции,
-// что и правка. Ошибка перечитывания после записи не ошибка запроса: after == nil, err == nil.
-func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before, after *Task, err error) {
-	before, after, _, err = s.UpdateSnap(ctx, id, p, true)
-	return
-}
-
-// UpdateSnap — общий путь Update и UpdateWithBefore; snap читает задачу «до» в той же транзакции.
-func (s *Store) UpdateSnap(ctx context.Context, id int64, p Patch, snap bool) (before, after *Task, readErr, err error) {
-	if err := s.canWriteTask(ctx, id); err != nil {
-		return nil, nil, nil, err
-	}
-	if err := s.checkPatchTargets(ctx, p); err != nil {
-		return nil, nil, nil, err
-	}
-	var warned []string
-	p.warned = &warned
-	err = s.Write(ctx, func(tx *sql.Tx) error {
-		if snap {
-			b, err := getTx(tx, id)
-			if err == nil {
-				err = s.decorateIn(ctx, tx, []*Task{b})
-			}
-			if err != nil {
-				return err
-			}
-			before = b
-		}
-		return s.updateTx(tx, id, p)
-	})
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	after, readErr = s.Get(ctx, id)
-	if readErr == nil {
-		after.Warnings = warned
-	} else {
-		after = nil
-	}
-	return before, after, readErr, nil
-}
-
-func (s *Store) updateTx(tx *sql.Tx, id int64, p Patch) error {
-	author := authorOr(p.Author)
-	cur, err := getTx(tx, id)
-	if err != nil {
-		return err
-	}
-	if p.IfUpdatedAt != "" && p.IfUpdatedAt != cur.UpdatedAt {
-		var who string
-		tx.QueryRow(`SELECT author FROM entries WHERE task_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&who)
-		return i18n.Conflict("err.conflict.stale", id, OptStr(who), cur.UpdatedAt)
-	}
-	next := *cur
-	var events []i18n.M
-	descEvent := -1 // номер события о правке описания: к нему — упоминания
-	var reason Paren
-	if r := strings.TrimSpace(p.Reason); r != "" {
-		reason = Paren{r}
-	}
-	change := func(field Fld, from, to any) {
-		events = append(events, ev("ev.chg", field, from, to, reason))
-	}
-
-	if p.Title != nil {
-		v := strings.TrimSpace(*p.Title)
-		if err := issue.CheckTitle(v); err != nil {
-			return err
-		}
-		if v != cur.Title {
-			change("Summary", cur.Title, v)
-			next.Title = v
-		}
-	}
-	typeChanged := false
-	if p.Type != nil {
-		v, err := NormType(*p.Type)
-		if err != nil {
-			return err
-		}
-		if v != "" && v != cur.Type {
-			change("Type", Typ(cur.Type), Typ(v))
-			next.Type = v
-			typeChanged = true
-		}
-	}
-	if p.Description != nil && *p.Description != cur.Description {
-		if err := issue.CheckText(i18n.Key("err.w.description"), *p.Description); err != nil {
-			return err
-		}
-		descEvent = len(events)
-		events = append(events, textChange("Description", cur.Description, reason))
-		next.Description = *p.Description
-	}
-	if p.Priority != nil {
-		v, err := issue.ParsePriority(*p.Priority)
-		if err != nil {
-			return err
-		}
-		if v != cur.Priority {
-			change("Priority", PriorityLabel(cur.Priority), PriorityLabel(v))
-			next.Priority = v
-		}
-	}
-	if p.Assignee != nil && NormAssignee(*p.Assignee) != cur.Assignee {
-		v := NormAssignee(*p.Assignee)
-		change("Assignee", OptStr(cur.Assignee), OptStr(v))
-		next.Assignee = v
-	}
-	if p.Refs != nil && *p.Refs != cur.Refs {
-		if err := issue.CheckText(i18n.Key("err.w.refs"), *p.Refs); err != nil {
-			return err
-		}
-		events = append(events, textChange("References", cur.Refs, reason))
-		next.Refs = *p.Refs
-	}
-	if p.Due != nil && strings.TrimSpace(*p.Due) != cur.Due {
-		v := strings.TrimSpace(*p.Due)
-		if err := issue.CheckDue(v); err != nil {
-			return err
-		}
-		change("Due date", OptStr(cur.Due), OptStr(v))
-		next.Due = v
-	}
-	if p.Start != nil && strings.TrimSpace(*p.Start) != cur.Start {
-		v := strings.TrimSpace(*p.Start)
-		if err := issue.CheckDate(i18n.Key("err.w.start"), v); err != nil {
-			return err
-		}
-		change("Start date", OptStr(cur.Start), OptStr(v))
-		next.Start = v
-	}
-	if (p.Start != nil || p.Due != nil) && issue.CheckSpan(next.Start, next.Due) != nil {
-		return issue.CheckSpan(next.Start, next.Due)
-	}
-	if p.Points != nil {
-		var v *int
-		if *p.Points != 0 {
-			if err := issue.CheckPoints(*p.Points); err != nil {
-				return err
-			}
-			v = p.Points
-		}
-		if optInt(v) != optInt(cur.Points) {
-			change("Estimation", optInt(cur.Points), optInt(v))
-			next.Points = v
-		}
-	}
-	if p.Hours != nil {
-		var v *float64
-		if math.IsNaN(*p.Hours) {
-			return i18n.Invalid("err.task.hours_nan")
-		}
-		if *p.Hours > 0 {
-			if err := issue.CheckHours(i18n.Key("err.w.estimate"), *p.Hours); err != nil {
-				return err
-			}
-			v = p.Hours
-		}
-		f := func(h *float64) string {
-			if h == nil {
-				return "—"
-			}
-			return strconv.FormatFloat(*h, 'f', -1, 64)
-		}
-		if f(v) != f(cur.Hours) {
-			change("Original estimate", f(cur.Hours), f(v))
-			next.Hours = v
-		}
-	}
-	if p.Remaining != nil {
-		var v *int
-		if *p.Remaining != -1 { // -1 — снять явный остаток
-			if err := issue.CheckHours(i18n.Key("err.w.remaining"), *p.Remaining); err != nil {
-				return err
-			}
-			m := HoursToMin(*p.Remaining)
-			v = &m
-		}
-		f := func(m *int) string {
-			if m == nil {
-				return "—"
-			}
-			return strconv.FormatFloat(minToHours(*m), 'f', -1, 64)
-		}
-		if optInt(v) != optInt(cur.ExplicitMin) {
-			change("Remaining", f(cur.ExplicitMin), f(v))
-			next.ExplicitMin = v
-		}
-	}
-	if p.Value != nil {
-		var v *int
-		if *p.Value != 0 {
-			if err := issue.CheckValue(*p.Value); err != nil {
-				return err
-			}
-			v = p.Value
-		}
-		if optInt(v) != optInt(cur.Value) {
-			change("Value", optInt(cur.Value), optInt(v))
-			next.Value = v
-		}
-	}
-	var newTags []string
-	tagsChanged := false
-	if p.Tags != nil {
-		newTags = issue.NormTags(*p.Tags)
-		old, err := tagsTx(tx, id)
-		if err != nil {
-			return err
-		}
-		if strings.Join(old, ",") != strings.Join(newTags, ",") {
-			if err := s.ensureLabels(tx, newTags, p.CreateLabels, author); err != nil {
-				return err
-			}
-			tagsChanged = true
-			change("Labels", OptStr(strings.Join(old, ", ")), OptStr(strings.Join(newTags, ", ")))
-		}
-	}
-
-	// Проект и статус — вместе: перенос в проект с другим процессом — это и
-	// смена статуса, если такого статуса там нет.
-	curWF, err := LoadWorkflow(tx, cur.WorkflowID)
-	if err != nil {
-		return err
-	}
-	nextWF := curWF
-
-	if p.Project != nil && strings.TrimSpace(*p.Project) != cur.Project {
-		v := strings.TrimSpace(*p.Project)
-		if err := projectWritable(tx, v); err != nil {
-			return err
-		}
-		if nextWF, err = workflowOf(tx, v); err != nil {
-			return err
-		}
-		change("Project", OptStr(cur.Project), OptStr(v))
-		next.Project = v
-		// Новый проект — новый ключ; прежний остаётся искомым (task_keys).
-		if err := rememberKey(tx, cur.Key, id); err != nil {
-			return err
-		}
-		if next.Seq, err = nextSeq(tx, v); err != nil {
-			return err
-		}
-		var prefix string
-		if v != "" {
-			if err := tx.QueryRow(`SELECT COALESCE(prefix, '') FROM projects WHERE key = ?`, v).Scan(&prefix); err != nil {
-				return err
-			}
-		}
-		next.Key = taskKey(prefix, next.Seq)
-		if next.Key != cur.Key {
-			change("Key", OptStr(cur.Key), OptStr(next.Key))
-		}
-
-	}
-	// Версия — из проекта задачи. Перенос в другой проект снимает прежнюю,
-	// если вместе с ним не указана версия нового.
-	if p.FixVersion != nil || next.Project != cur.Project {
-		var want *int64
-		if p.FixVersion != nil {
-			if want, err = resolveVersion(tx, next.Project, *p.FixVersion); err != nil {
-				return err
-			}
-		}
-		if optID(want) != optID(cur.FixVersionID) {
-			if err := openVersion(tx, want); err != nil {
-				return err
-			}
-			name := "—"
-			if want != nil {
-				tx.QueryRow(`SELECT name FROM versions WHERE id = ?`, *want).Scan(&name)
-			}
-			change("Fix version", OptStr(cur.FixVersion), name)
-			next.FixVersionID = want
-		}
-	}
-	// Спринт общий для всех проектов: не закрытый; перенос задачи в
-	// другой проект спринта не меняет.
-	sprintEvent := -1     // событие о смене спринта: статус по правилу «спринт ⇔ статус» пишется в него же
-	var sprintBare i18n.M // оно же без пояснения: у составной записи пояснение стоит в конце
-	if p.Sprint != nil {
-		var want *int64
-		if want, err = resolveSprint(tx, *p.Sprint); err != nil {
-			return err
-		}
-		if optID(want) != optID(cur.SprintID) {
-			var name, from any = i18n.Key("ev.v.backlog"), i18n.Key("ev.v.backlog")
-			if want != nil {
-				var n string
-				tx.QueryRow(`SELECT name FROM sprints WHERE id = ?`, *want).Scan(&n)
-				name = n
-			}
-			if cur.SprintName != "" {
-				from = cur.SprintName
-			}
-			change("Sprint", from, name)
-			sprintEvent = len(events) - 1
-			sprintBare = ev("ev.chg", Fld("Sprint"), from, name, Paren(nil))
-			next.SprintID = want
-		}
-	}
-
-	curSt := curWF.Status(cur.Status)
-	if curSt == nil { // статус не из своего процесса — так быть не должно, но не падаем
-		curSt = &workflow.WStatus{Key: cur.Status, Label: cur.Status, Category: cur.Category}
-	}
-	target := cur.Status
-	if p.Status != nil && *p.Status != "" {
-		target = *p.Status
-	}
-	var why Paren
-	bySprint := false
-	// Спринт сменился явно, статус не задан (или задан тот же, что сейчас) —
-	// правило «спринт ⇔ статус». Перенос в другой проект спринт не меняет и правило не запускает;
-	// тот же статус не отключает замки.
-	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
-	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && optID(next.SprintID) != optID(cur.SprintID) {
-		to, err := SprintMoveStatus(nextWF, cur, next.SprintID)
-		if err != nil && p.LeaveStarted && next.SprintID == nil && !workflow.IsClosed(cur.Category) {
-			to, err = "", nil
-		}
-		if err != nil {
-			return err
-		}
-		if to != "" {
-			target, bySprint = to, true
-		}
-	}
-	// Явный статус вместе со входом в спринт: шаг sprint применяется первым
-	// (Backlog → To Do), переход state проверяется от него, если оттуда он есть.
-	from, stepTo := cur.Status, ""
-	if statusGiven && p.Sprint != nil && next.SprintID != nil && optID(next.SprintID) != optID(cur.SprintID) && nextWF.ID == curWF.ID {
-		if to, err := SprintMoveStatus(nextWF, cur, next.SprintID); err == nil && to != "" && to != cur.Status && nextWF.Status(to) != nil && nextWF.CanMove(to, target) {
-			from, stepTo = to, to
-		}
-	}
-	if nextWF.ID == curWF.ID {
-		// Тот же процесс: обычный переход.
-		if nextWF.Status(target) == nil {
-			return nextWF.UnknownStatusErr(target)
-		}
-		// S3: явный статус не обходит замки спринта. Незавершённую задачу нельзя
-		// «закрыть и выйти» из идущего спринта, а Backlog-задача не живёт в спринте.
-		if statusGiven && p.Sprint != nil && optID(next.SprintID) != optID(cur.SprintID) {
-			tc := nextWF.Status(target).Category
-			if cur.SprintState == "active" && next.SprintID == nil && workflow.IsClosed(tc) {
-				return i18n.Invalid("err.task.in_active_sprint", cur.Handle(), cur.SprintName)
-			}
-			if next.SprintID != nil && tc == "backlog" && !workflow.IsClosed(cur.Category) {
-				lb := nextWF.Status(target).Label
-				return i18n.Invalid("err.task.sprint_status", cur.Handle(), lb, lb)
-			}
-		}
-		if !nextWF.CanMove(from, target) {
-			return nextWF.TransitionErr(from, target)
-		}
-	} else {
-		// Другой процесс. Карточка встаёт туда, куда её отвёл бы переезд
-		// (тот же ключ, иначе та же категория); явный статус — только этот же
-		// или один разрешённый шаг от него в новом процессе. И если шаг меняет
-		// категорию, такой шаг должен разрешать и старый процесс — иначе
-		// «уйти в свободный процесс и вернуться» обходило бы строгий.
-		mapped := nextWF.MapTo(*curSt)
-		if p.Status == nil || *p.Status == "" {
-			target = mapped
-		}
-		ts := nextWF.Status(target)
-		if ts == nil {
-			return nextWF.UnknownStatusErr(target)
-		}
-		// Как и в одном процессе: Backlog-задача не живёт в спринте — карточка не
-		// должна оказаться в Backlog внутри спринта после переезда.
-		if next.SprintID != nil && ts.Category == "backlog" && !workflow.IsClosed(cur.Category) {
-			return i18n.Invalid("err.task.sprint_status_new", cur.Handle(), ts.Label, ts.Label)
-		}
-		if target != mapped && !nextWF.CanMove(mapped, target) {
-			return i18n.Invalid("err.task.move_project_wf",
-				nextWF.Name, nextWF.Status(mapped).Label, ts.Label, workflow.StatusNames(append([]workflow.WStatus{*nextWF.Status(mapped)}, nextWF.AllowedFrom(mapped)...)))
-		}
-		if ts.Category != curSt.Category && !curWF.Free() && !curWF.ReachesCategory(cur.Status, ts.Category) {
-			return i18n.Invalid("err.task.move_out_wf",
-				curWF.Name, curSt.Label, workflow.CategoryLabel(ts.Category), workflow.StatusNames(curWF.AllowedFrom(cur.Status)))
-		}
-		why = Paren{ev("ev.why_move_wf", nextWF.Name)}
-	}
-	nextSt := nextWF.Status(target)
-	// Смена статуса — и смена ключа, и смена категории при том же ключе
-	// (перенос в процесс, где у того же ключа другой смысл).
-	statusChanged := target != cur.Status || nextSt.Category != cur.Category
-	if statusChanged {
-		next.Status = target
-		next.Category = nextSt.Category
-		notes := append(append(Paren{}, why...), reason...)
-		status := func(from, to St, n Paren) i18n.M { return ev("ev.chg", Fld("State"), from, to, n) }
-		// Шаг sprint и шаг state — отдельные изменения «State» одной записи.
-		var parts []i18n.M
-		prev := stOf(curWF, curSt)
-		if stepTo != "" {
-			step := stOf(nextWF, nextWF.Status(stepTo))
-			if target == stepTo {
-				parts = append(parts, status(prev, step, notes))
-			} else {
-				parts = append(parts, status(prev, step, nil))
-			}
-			prev = step
-		}
-		if stepTo == "" || target != stepTo {
-			parts = append(parts, status(prev, stOf(nextWF, nextSt), notes))
-		}
-		if (bySprint || stepTo != "") && sprintEvent >= 0 {
-			// Одна запись и одно уведомление: «Sprint: — → Sprint 4, State: Backlog → To Do».
-			events[sprintEvent] = evJoin(append([]i18n.M{sprintBare}, parts...)...)
-		} else {
-			events = append(events, parts...)
-		}
-		switch {
-		case workflow.IsClosed(nextSt.Category) && !workflow.IsClosed(cur.Category):
-			next.DoneAt = s.Stamp()
-		case !workflow.IsClosed(nextSt.Category):
-			next.DoneAt = ""
-		}
-	}
-	// Закрытый спринт — история: пока задача в нём сделана (или отменена), её из
-	// него не переносят и SP не меняют. Переоткрытая вынимается из него и планируется заново;
-	// отчёт закрытого читает замороженный sprint_tasks.
-	if cur.SprintState == "closed" && workflow.IsClosed(cur.Category) {
-		reopened := !workflow.IsClosed(next.Category)
-		switch {
-		case reopened:
-			if optID(next.SprintID) == optID(cur.SprintID) {
-				next.SprintID = nil
-				events = append(events, ev("ev.sprint_detached", cur.SprintName))
-			}
-		case next.Project != cur.Project:
-			return i18n.Invalid("err.task.closed_sprint_move", cur.Handle(), cur.SprintName)
-		case optID(next.SprintID) != optID(cur.SprintID):
-			return i18n.Invalid("err.task.completed_sprint_move", cur.Handle(), cur.SprintName)
-		case optInt(next.Points) != optInt(cur.Points):
-			return i18n.Invalid("err.task.closed_sprint_estimate", cur.Handle(), cur.SprintName)
-		}
-	}
-
-	// Родитель — связь subtask_of: снять прежнюю, поставить новую теми же
-	// проверками, что и POST /links (цикл, эпик без родителя, архив).
-	var curParent, newParent int64
-	if p.Parent != nil {
-		if *p.Parent != "" {
-			if newParent, err = ResolveRef(tx, *p.Parent); err != nil {
-				return err
-			}
-		}
-		err := tx.QueryRow(`SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, id).Scan(&curParent)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-	}
-	parentChanged := newParent != curParent
-
-	if len(p.Fields) > 0 {
-		custom, evs, err := applyChecks(tx, next.Project, cur.Custom, p.Fields, author, s.Stamp())
-		if err != nil {
-			return err
-		}
-		if len(evs) > 0 {
-			next.Custom = custom
-			events = append(events, evs...)
-		}
-	}
-	// Единственное место проверки DoR/DoD. После отметок запроса: «отметить и закрыть» — один вызов.
-	if next.Category != cur.Category {
-		evs, err := checkTransition(tx, p.AckWarnings, p.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle())
-		if err != nil {
-			return err
-		}
-		events = append(events, evs...)
-	}
-
-	comment := strings.TrimSpace(p.Comment)
-	if err := issue.CheckText(i18n.Key("err.w.comment"), comment); err != nil {
-		return err
-	}
-	if len(events) == 0 && comment == "" && !parentChanged {
-		return nil // ничего не поменялось — и в журнал писать нечего
-	}
-	if (len(events) > 0 || parentChanged) && cur.ProjectArchived {
-		return i18n.Invalid("err.task.archived_project", cur.Project, id)
-	}
-	if len(events) > 0 {
-		var due, doneAt any
-		if next.Due != "" {
-			due = next.Due
-		}
-		var start any
-		if next.Start != "" {
-			start = next.Start
-		}
-		if next.DoneAt != "" {
-			doneAt = next.DoneAt
-		}
-		if _, err := tx.Exec(`UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
-			due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=? WHERE id=?`,
-			next.Title, next.Description, next.Status, s.Dialect.noProject(next.Project), next.Priority, next.Assignee, next.Refs,
-			due, next.Points, next.Hours, next.Value, searchText(next.Title, next.Description, next.Refs, next.Project),
-			s.Stamp(), doneAt, next.Type, next.Seq, next.FixVersionID, next.SprintID, next.ExplicitMin, start, next.Custom, id); err != nil {
-			return err
-		}
-		if typeChanged {
-			if err := typeConflict(tx, id); err != nil {
-				return err
-			}
-		}
-		if tagsChanged {
-			if _, err := tx.Exec(`DELETE FROM task_tags WHERE task_id = ?`, id); err != nil {
-				return err
-			}
-			for _, t := range newTags {
-				if _, err := tx.Exec(`INSERT INTO task_tags(task_id, tag) VALUES (?,?)`, id, t); err != nil {
-					return err
-				}
-			}
-		}
-		for i, e := range events {
-			eid, err := s.logIDTx(tx, id, author, e)
-			if err != nil {
-				return err
-			}
-			if i == descEvent {
-				if err := s.mentionTx(tx, id, eid, author, next.Description, cur.Description); err != nil {
-					return err
-				}
-			}
-		}
-	} else {
-		if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), id); err != nil {
-			return err
-		}
-	}
-	if parentChanged {
-		if curParent != 0 {
-			// Снятие связи пишет событие и прежнему родителю: его проект в
-			// архиве — отказ, как у DELETE …/links (Unlink).
-			if err := linkable(tx, curParent); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(`DELETE FROM task_links WHERE kind = 'parent' AND src = ? AND dst = ?`, curParent, id); err != nil {
-				return err
-			}
-			onSrc, onDst := linkPhrases(tx, "parent", curParent, id)
-			if err := s.touchLog(tx, curParent, author, ev("ev.link_removed", onSrc)); err != nil {
-				return err
-			}
-			if err := s.touchLog(tx, id, author, ev("ev.link_removed", onDst)); err != nil {
-				return err
-			}
-		}
-		if newParent != 0 {
-			if err := s.linkTx(tx, id, "subtask_of", newParent, author); err != nil {
-				return err
-			}
-		}
-	}
-	if comment != "" {
-		if _, err := s.commentTx(tx, id, author, comment); err != nil {
-			return err
-		}
-	}
-	if statusChanged && workflow.IsClosed(nextSt.Category) != workflow.IsClosed(cur.Category) {
-		if err := s.blockerChanged(tx, id, workflow.IsClosed(nextSt.Category), author); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+func stOf(w *workflow.Workflow, st *workflow.WStatus) St { return issue.StOf(w, st) }
 
 func tagsTx(tx *sql.Tx, id int64) ([]string, error) {
 	rows, err := tx.Query(`SELECT tag FROM task_tags WHERE task_id = ? ORDER BY tag`, id)
@@ -1877,7 +1208,7 @@ func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error)
 	}
 	if in.Estimate != nil {
 		n := *in.Estimate
-		p.Points = &n // 0 — снять; шкалу проверяет updateTx
+		p.Points = &n // 0 — снять; шкалу проверяет правка (internal/issue)
 	}
 	if v := strings.TrimSpace(string(in.Parent)); v != "" {
 		v = strings.TrimSpace(strings.TrimPrefix(v, "#"))
@@ -1978,15 +1309,14 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool
 				one.Status = st
 			}
 			var warned []string
-			one.warned = &warned
 			one.AckWarnings = one.AckWarnings || ack
-			if err := s.updateTx(tx, id, one); err != nil {
+			if err := issue.Apply(issueTx{s, tx, ctx}, id, one, &warned); err != nil {
 				if !errors.Is(err, i18n.ErrInvalid) && !errors.Is(err, i18n.ErrNotFound) && !errors.Is(err, i18n.ErrConflict) {
 					return err
 				}
-				w := warnsOf(err)
+				w := issue.WarnsOf(err)
 				f := failureOf(id, err)
-				f.Conflict, f.Warnings, f.Unmet = errors.Is(err, i18n.ErrConflict) && w == nil, w, unmetOfErr(err)
+				f.Conflict, f.Warnings, f.Unmet = errors.Is(err, i18n.ErrConflict) && w == nil, w, issue.UnmetOf(err)
 				fails = append(fails, f)
 				if _, err := tx.Exec(`ROLLBACK TO bulk_one`); err != nil {
 					return err
@@ -2110,7 +1440,7 @@ func (s *Store) sprintDeltas(tx *sql.Tx, before map[int64]sprintLoad) ([]SprintD
 
 // statusForCategory — первый статус категории, куда задачу id можно перевести
 // из текущего (или текущий, если он уже этой категории). nil — задачи нет:
-// пусть updateTx скажет «не найдена».
+// пусть правка скажет «не найдена».
 func statusForCategory(tx *sql.Tx, id int64, cat string) (*string, error) {
 	t, err := getTx(tx, id)
 	if errors.Is(err, i18n.ErrNotFound) {
@@ -2134,7 +1464,7 @@ func statusForCategory(tx *sql.Tx, id int64, cat string) (*string, error) {
 	}
 	if first := w.FirstOf(cat); first != nil {
 		k := first.Key
-		return &k, nil // updateTx откажет с перечнем разрешённого
+		return &k, nil // правка откажет с перечнем разрешённого
 	}
 	k := "—"
 	return &k, nil
