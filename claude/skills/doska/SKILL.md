@@ -41,6 +41,11 @@ process, not the board's.
 - **Links**: `blocks`/`blocked_by`, `relates_to`, `duplicates`, … via `link_tasks(from, type, to)`
   («from <type> to»). An issue with an open blocker carries `blocked_by_open` and a Blocked marker; a
   dependency is a link, not a status.
+- **DoR/DoD checklists** (`cf_dor`, `cf_dod`): the project only switches a list on and sets its mode
+  (`get_workflow` → `checklists`); the items belong to each issue and start empty. Edit them with
+  `update_task checklist={"cf_dod": {"add": [{"text": "…", "required": true}], "check": ["<id>"]}}`
+  (also `edit`, `remove`, `move`, `uncheck`); ids are in `get_task` → `fields` (`fields=["fields"]`). In mode `warn` a move with
+  unchecked required items is refused until you repeat it with `ack_warnings=true`; `block` refuses it outright.
 
 ## 3. Working an issue
 
@@ -51,7 +56,17 @@ process, not the board's.
    `log_work` for time spent.
 4. **Finish**: a status of category `done` with a comment «what was done, where it was verified». Stuck:
    a `waiting` status with the reason; blocked by another issue: `link_tasks … blocked_by`, not a status.
-5. **Re-read after writing** (`get_task`) when it matters: trust the returned state, not the HTTP code.
+5. **Writes answer short** (`key`, `status`, `updated_at`, `changed`, `ignored`, `warnings`): `changed` is what really
+   changed, `ignored` is what you passed but the server did not apply (BOARD-16: a 200 may ignore a field). Read
+   those two instead of re-reading the card; `verbose=true` returns the whole card when you really need it.
+
+**Read economically.** `get_task` has no journal by default. Pick the narrowest form:
+`view=brief|dev|review|qa` (a ready set for the role: dev gets the description, AC, blockers and the last review/QA
+reports; review the last dev report; qa the last dev and review reports; brief — status, SP, assignee, blockers,
+tags and the last comment cut), `fields=[…]` (only those fields; replaces the view's set), `comments=N` (last N
+comments, replaces the view's role reports; `log_kinds` adds events), `max_text=K` (cut texts; `truncated=true` marks a cut). `list_tasks` and
+`search_tasks` take `fields`. REST: the same as query (`?view=dev`, `?fields=status,assignee&comments=1`); without
+parameters REST returns the full former response.
 
 Creating an issue: estimate it right away (`estimate`, `value`, `priority`), give it labels and a parent,
 and write acceptance criteria into the description when someone else will implement it.
