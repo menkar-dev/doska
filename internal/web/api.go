@@ -349,23 +349,23 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.parentKey != "" {
-		id, err := a.store.Resolve(r.Context(), req.parentKey)
+		id, err := a.svc.Resolve(r.Context(), req.parentKey)
 		if err != nil {
 			writeErr(w, r, err)
 			return
 		}
 		req.Parent = id
 	}
-	if wantShort(r) {
-		nid, t, _, err := a.store.CreateRaw(r.Context(), req.NewTask)
-		if err != nil {
-			writeErr(w, r, err)
-			return
-		}
-		writeJSON(w, http.StatusCreated, view.ShortNew(nid, t, view.RequestedKeys(req.NewTask, true)))
+	res, err := a.svc.Create(r.Context(), req.NewTask)
+	if err != nil {
+		writeErr(w, r, err)
 		return
 	}
-	t, err := a.store.Create(r.Context(), req.NewTask)
+	if wantShort(r) {
+		writeJSON(w, http.StatusCreated, view.ShortNew(res.ID, res.Task, view.RequestedKeys(req.NewTask, true)))
+		return
+	}
+	t, err := res.Full()
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -406,16 +406,17 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	if wantShort(r) {
-		before, after, err := a.store.UpdateWithBefore(r.Context(), id, p)
-		if err != nil {
-			writeErr(w, r, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, view.ShortUpdate(before, after, view.PatchKeys(p)))
+	short := wantShort(r)
+	res, err := a.svc.Update(r.Context(), id, p, short)
+	if err != nil {
+		writeErr(w, r, err)
 		return
 	}
-	t, err := a.store.Update(r.Context(), id, p)
+	if short {
+		writeJSON(w, http.StatusOK, view.ShortUpdate(res.Before, res.After, view.PatchKeys(p)))
+		return
+	}
+	t, err := res.Full()
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -434,7 +435,7 @@ func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	e, err := a.store.Comment(r.Context(), id, req.Author, req.Text)
+	e, err := a.svc.Comment(r.Context(), id, req.Author, req.Text)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -465,7 +466,7 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	to, err := a.store.ResolveAny(r.Context(), req.To)
+	to, err := a.svc.Ref(r.Context(), req.To)
 	if err == nil && to == 0 {
 		err = i18n.Invalid("err.api.need_to")
 	}
@@ -473,7 +474,7 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	added, err := a.store.LinkAdded(r.Context(), id, req.Type, to, req.Author)
+	added, err := a.svc.Link(r.Context(), id, req.Type, to, req.Author)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -498,12 +499,12 @@ func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	to, err := a.store.Resolve(r.Context(), q.Get("to"))
+	to, err := a.svc.Resolve(r.Context(), q.Get("to"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	if err := a.store.Unlink(r.Context(), id, q.Get("type"), to, q.Get("author")); err != nil {
+	if err := a.svc.Unlink(r.Context(), id, q.Get("type"), to, q.Get("author")); err != nil {
 		writeErr(w, r, err)
 		return
 	}
@@ -530,7 +531,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	t, err := a.store.Move(r.Context(), id, req.Before, req.After, req.Author)
+	t, err := a.svc.Move(r.Context(), id, req.Before, req.After, req.Author)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -555,7 +556,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, v := range req.IDs {
-		id, err := a.store.ResolveAny(r.Context(), v)
+		id, err := a.svc.Ref(r.Context(), v)
 		if err != nil {
 			writeErr(w, r, err)
 			return
@@ -563,7 +564,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		req.BulkInput.IDs = append(req.BulkInput.IDs, id)
 	}
 	if wantShort(r) {
-		out, err := view.ShortBulk(r.Context(), a.store, req.BulkInput, func() (*store.BulkResult, error) { return a.store.BulkEdit(r.Context(), req.BulkInput) })
+		out, err := view.ShortBulk(r.Context(), a.store, req.BulkInput, func() (*store.BulkResult, error) { return a.svc.BulkEdit(r.Context(), req.BulkInput) })
 		if err != nil {
 			writeErr(w, r, err)
 			return
@@ -571,7 +572,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
-	out, err := a.store.BulkEdit(r.Context(), req.BulkInput)
+	out, err := a.svc.BulkEdit(r.Context(), req.BulkInput)
 	if err != nil {
 		writeErr(w, r, err)
 		return

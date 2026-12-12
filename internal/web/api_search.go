@@ -86,7 +86,7 @@ func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	f, err := a.store.CreateFilter(r.Context(), in)
+	f, err := a.svc.CreateFilter(r.Context(), in)
 	reply(w, r, http.StatusCreated, f, err)
 }
 
@@ -102,7 +102,7 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	f, err := a.store.UpdateFilter(r.Context(), id, in, canAnyAuthor(r))
+	f, err := a.svc.UpdateFilter(r.Context(), id, in, canAnyAuthor(r))
 	reply(w, r, http.StatusOK, f, err)
 }
 
@@ -113,7 +113,7 @@ func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.store.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
+	err = a.svc.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -166,7 +166,7 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 		}
 		in.IDs = append(in.IDs, id)
 	}
-	out, err := jql.ApplyCommand(r.Context(), a.store, in)
+	out, err := a.svc.ApplyCommand(r.Context(), in)
 	reply(w, r, http.StatusOK, out, err)
 }
 

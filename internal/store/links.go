@@ -106,7 +106,7 @@ func (s *Store) LinkAdded(ctx context.Context, from int64, typ string, to int64,
 	if err := s.writeIDs(ctx, from, to); err != nil {
 		return false, err
 	}
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		added = false
 		if kind, src, dst, err := canonLink(from, typ, to); err == nil {
 			var dup int
@@ -203,7 +203,7 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 		return err
 	}
 	author = authorOr(author)
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		for _, id := range []int64{src, dst} {
 			if err := linkable(tx, id); err != nil && !errors.Is(err, i18n.ErrNotFound) {
 				return err

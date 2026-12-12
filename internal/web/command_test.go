@@ -139,7 +139,7 @@ func TestCommandDryRunWritesNothing(t *testing.T) {
 	ctx := context.Background()
 	before, _ := s.Get(ctx, id["web"])
 	logBefore := store.LogText(t, s, id["web"])
-	res, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["web"]}, Command: "priority P3 for claude-z tag ui", Comment: "проба", Author: "claude-a", DryRun: true})
+	res, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["web"]}, Command: "priority P3 for claude-z tag ui", Comment: "проба", Author: "claude-a", DryRun: true}, s.BulkEdit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestCommandDryRunWritesNothing(t *testing.T) {
 		t.Fatal("прогон оставил запись в журнале")
 	}
 	// Тот же прогон без dry_run пишет.
-	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["web"]}, Command: "priority P3 for claude-z tag ui", Comment: "проба", Author: "claude-a"}); err != nil {
+	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["web"]}, Command: "priority P3 for claude-z tag ui", Comment: "проба", Author: "claude-a"}, s.BulkEdit); err != nil {
 		t.Fatal(err)
 	}
 	after, _ = s.Get(ctx, id["web"])
@@ -168,7 +168,7 @@ func TestCommandAllOrNothing(t *testing.T) {
 	_, s, id := bulkServer(t)
 	ctx := context.Background()
 	// Релиз 1.0 есть только у infra: у задачи web отказ — не меняется и первая.
-	_, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"], id["web"]}, Command: "priority P3 version 1.0", Author: "claude-a"})
+	_, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"], id["web"]}, Command: "priority P3 version 1.0", Author: "claude-a"}, s.BulkEdit)
 	var be *store.BulkError
 	if !errors.As(err, &be) || len(be.Failures) != 1 || be.Failures[0].ID != id["web"] {
 		t.Fatalf("ждали отказ web: %v", err)
@@ -177,14 +177,14 @@ func TestCommandAllOrNothing(t *testing.T) {
 		t.Fatalf("первая задача изменена: %+v", tk)
 	}
 	// Новая метка без create_labels — отказ, с create_labels — заводится.
-	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a"}); !errors.Is(err, i18n.ErrInvalid) {
+	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a"}, s.BulkEdit); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("новая метка без create_labels: %v", err)
 	}
-	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a", CreateLabels: true}); err != nil {
+	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a", CreateLabels: true}, s.BulkEdit); err != nil {
 		t.Fatal(err)
 	}
 	// Отказ задачи по оценке вне шкалы не оставляет половины правки.
-	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "priority P3 estimate 5 type nonsense", Author: "claude-a"}); err == nil {
+	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "priority P3 estimate 5 type nonsense", Author: "claude-a"}, s.BulkEdit); err == nil {
 		t.Fatal("неизвестный тип должен быть отказом разбора")
 	}
 	if tk, _ := s.Get(ctx, id["bug"]); tk.Priority != 0 {
@@ -198,7 +198,7 @@ func TestCommandSprintBeforeState(t *testing.T) {
 	if tk, _ := s.Get(ctx, id["web"]); tk.Category != "backlog" || tk.SprintID != nil {
 		t.Fatalf("исходно web: %+v", tk)
 	}
-	res, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["web"]}, Command: "sprint current state in progress", Author: "claude-a"})
+	res, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["web"]}, Command: "sprint current state in progress", Author: "claude-a"}, s.BulkEdit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestCommandSprintBeforeState(t *testing.T) {
 		t.Fatalf("после «sprint current state in progress»: %+v", tk)
 	}
 	// Порядок слов не важен: статус и спринт идут одной правкой.
-	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["web"]}, Command: "state todo sprint backlog", Author: "claude-a"}); err != nil {
+	if _, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["web"]}, Command: "state todo sprint backlog", Author: "claude-a"}, s.BulkEdit); err != nil {
 		t.Fatalf("обратный порядок: %v", err)
 	}
 }
@@ -289,7 +289,7 @@ func TestCommandTypeEstimateParent(t *testing.T) {
 	epic := store.Mk(t, s, "Эпик", func(n *store.NewTask) { n.Project = "infra"; n.Type = "epic" })
 	ek, _ := s.Get(ctx, epic)
 	// Пробный прогон — ничего не пишет.
-	res, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "estimate 5 parent " + ek.Handle(), Author: "claude-a", DryRun: true})
+	res, err := jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "estimate 5 parent " + ek.Handle(), Author: "claude-a", DryRun: true}, s.BulkEdit)
 	if err != nil || !res.DryRun {
 		t.Fatal(err)
 	}
@@ -297,14 +297,14 @@ func TestCommandTypeEstimateParent(t *testing.T) {
 		t.Fatalf("прогон записал: %+v", tk)
 	}
 	// Родитель — по ключу напрямую, не из списка эпиков: годится и обычная история.
-	if _, err = jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "type story estimate 13 parent " + ek.Handle(), Author: "claude-a"}); err != nil {
+	if _, err = jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "type story estimate 13 parent " + ek.Handle(), Author: "claude-a"}, s.BulkEdit); err != nil {
 		t.Fatal(err)
 	}
 	tk, _ := s.Get(ctx, id["bug"])
 	if tk.Type != "story" || *tk.Points != 13 || tk.Parent == 0 || tk.Parent != epic {
 		t.Fatalf("не применилось: %+v", tk)
 	}
-	if _, err = jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "estimate none parent none for none", Author: "claude-a"}); err != nil {
+	if _, err = jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "estimate none parent none for none", Author: "claude-a"}, s.BulkEdit); err != nil {
 		t.Fatal(err)
 	}
 	tk, _ = s.Get(ctx, id["bug"])
@@ -312,11 +312,11 @@ func TestCommandTypeEstimateParent(t *testing.T) {
 		t.Fatalf("none не снял: %+v", tk)
 	}
 	// Родитель — любая задача по ключу, даже не эпик (не из LIMIT-списка подсказки).
-	if _, err = jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "parent INF-2", Author: "claude-a"}); err != nil {
+	if _, err = jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "parent INF-2", Author: "claude-a"}, s.BulkEdit); err != nil {
 		t.Fatalf("parent по ключу задачи: %v", err)
 	}
 	// Эпик без родителя: пакет отказывает и по команде.
-	_, err = jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{epic}, Command: "parent INF-1", Author: "claude-a"})
+	_, err = jql.ApplyCommand(ctx, s, jql.CommandInput{IDs: []int64{epic}, Command: "parent INF-1", Author: "claude-a"}, s.BulkEdit)
 	var be *store.BulkError
 	if !errors.As(err, &be) {
 		t.Fatalf("эпик с родителем: %v", err)

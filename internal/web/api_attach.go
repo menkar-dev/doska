@@ -71,7 +71,7 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	rc := http.NewResponseController(w)
 	rc.SetReadDeadline(time.Now().Add(uploadTimeout))
 	rc.SetWriteDeadline(time.Now().Add(uploadTimeout + time.Minute))
-	at, err := a.store.Attach(r.Context(), id, name, r.URL.Query().Get("author"), r.Body)
+	at, err := a.svc.Attach(r.Context(), id, name, r.URL.Query().Get("author"), r.Body)
 	reply(w, r, http.StatusCreated, at, err)
 }
 
@@ -138,6 +138,6 @@ func (a *app) apiAttachDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.store.DeleteAttachment(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
+	err = a.svc.DeleteAttachment(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }

@@ -202,7 +202,7 @@ func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklo
 		want = &m
 	}
 	var wid int64
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		t, err := getTx(tx, id)
 		if err != nil {
 			return err
@@ -301,7 +301,7 @@ func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, any
 		return err
 	}
 	author = authorOr(author)
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		ws, err := s.scanWorklogs(tx, `id = ?`, wid)
 		if err != nil {
 			return err

@@ -60,14 +60,14 @@ func ruleOps(to string) []ruleOp {
 			return warnedIDs(res.Warnings), nil
 		}},
 		{"command", func(t *testing.T, st *store.Store, ids []int64, ack bool) ([]int64, error) {
-			res, err := ApplyCommand(ctx, st, CommandInput{IDs: ids, Command: "state " + to, AckWarnings: ack, Author: "test"})
+			res, err := ApplyCommand(ctx, st, CommandInput{IDs: ids, Command: "state " + to, AckWarnings: ack, Author: "test"}, st.BulkEdit)
 			if err != nil {
 				return nil, err
 			}
 			return warnedIDs(res.Warnings), nil
 		}},
 		{"command-dryrun", func(t *testing.T, st *store.Store, ids []int64, ack bool) ([]int64, error) {
-			res, err := ApplyCommand(ctx, st, CommandInput{IDs: ids, Command: "state " + to, AckWarnings: ack, DryRun: true, Author: "test"})
+			res, err := ApplyCommand(ctx, st, CommandInput{IDs: ids, Command: "state " + to, AckWarnings: ack, DryRun: true, Author: "test"}, st.BulkEdit)
 			if err != nil {
 				return nil, err
 			}

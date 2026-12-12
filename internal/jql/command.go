@@ -483,15 +483,15 @@ type CommandResult struct {
 	Steps []CommandStep `json:"steps"`
 }
 
-// ApplyCommand разбирает команду и отдаёт пакетной правке BulkEdit — со всеми её правилами.
-func ApplyCommand(ctx context.Context, s *store.Store, in CommandInput) (*CommandResult, error) {
+// ApplyCommand разбирает команду и отдаёт пакетной правке bulk — со всеми её правилами.
+func ApplyCommand(ctx context.Context, s *store.Store, in CommandInput, bulk func(context.Context, store.BulkInput) (*store.BulkResult, error)) (*CommandResult, error) {
 	pc, err := ParseCommand(ctx, s, in.Command, in.Author)
 	if err != nil {
 		return nil, err
 	}
 	bi := pc.In
 	bi.IDs, bi.Comment, bi.Author, bi.DryRun, bi.CreateLabels, bi.AckWarnings = in.IDs, in.Comment, in.Author, in.DryRun, in.CreateLabels, in.AckWarnings
-	res, err := s.BulkEdit(ctx, bi)
+	res, err := bulk(ctx, bi)
 	if err != nil {
 		return nil, err
 	}

@@ -1078,12 +1078,14 @@ go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s ./internal/store
 - `store` — `Store` и всё, что пишет и читает базу: схема и миграции SQLite и Postgres, диалект, снимки, спринты, версии, связи, комментарии, учёт времени, вложения, пользователи и права, фильтры; `schema_pg*.sql` и `standard_workflow.json` лежат здесь;
 - `jql` — язык запросов: разбор и компиляция в SQL, реестр полей (`fields.go`), подсказки автодополнения, грамматика командной строки (`command*.go`), сортировка столбцов списка;
   не знает про HTTP и страницы, зависит от `store`, `workflow`, `i18n`;
+- `service` — сценарии записи: у каждого метода `Store` на запись есть метод `Service`, REST, UI и MCP пишут только через него, единица работы — `store.Write`; пока сервис лишь передаёт вызов в `store`;
+  зависит от `jql`, `store`, `workflow`; охранный тест `service/guard_test.go` не пускает вызовы записи `Store` мимо него;
 - `view` — проекции данных, общие для REST и MCP: чтение и запись карточек, отчёты, дорожная карта, сводка, экран статуса, `Meta`, `Version`;
   зависит от `jql`, `store`, `workflow`, `i18n`;
 - `mcp` — MCP-сервер (`/mcp`): инструменты, перечисления и инструкция для агентов;
-  зависит от `jql`, `view`, `store`, `workflow`, `i18n`, не знает про `web`;
+  зависит от `jql`, `service`, `view`, `store`, `workflow`, `i18n`, не знает про `web`;
 - `web` — HTTP: REST под `/api`, страницы и шаблоны (`web/web/`, `//go:embed`), вход и защита, язык страниц, UI-тесты в headless Chrome;
-  монтирует `mcp` на `/mcp`, зависит от `jql`, `view`, `mcp`, `store`, `workflow`, `i18n`;
+  монтирует `mcp` на `/mcp`, зависит от `jql`, `service`, `view`, `mcp`, `store`, `workflow`, `i18n`;
 - `app` — только связка: переменные окружения, открытие базы, запуск сервера, `-migrate`, `-health`, `-seed`; точка входа — `cmd/doska` (вызывает `app.Main()`).
 
 Хранилище не знает про JQL и поля REST: `store.CompileJQL`, `store.CoercePatch` и `store.BulkNothing` — крючки, которые `jql` ставит при загрузке (`init` в `jql.go` и `fields.go`); тесты, которым нужен разбор JQL, живут в `jql` и `web`. Методы `Store`, зависящие от слоя выше (подсказки JQL, команда, сводки, отчёты, статус), — функциями `Имя(ctx, store, …)` в `jql`, `view` и `web`. Тесты лежат рядом с кодом; те, что идут через HTTP (REST, страницы, MCP поверх HTTP, UI в Chrome), — в `web`, охранные тесты по исходникам читают все пакеты через `goSources()`. Вспомогательные функции тестов, нужные и тестам `store`, и тестам верхних пакетов, лежат в `internal/store/*_kit.go` (не `_test.go`, чтобы их видел соседний пакет). Корень содержит только `go.mod`, Dockerfile, compose, документацию и скрипты. Сборка: `go build ./cmd/doska`. Имена файлов ниже (`jql.go`, `store.go`, `web/…`, `*_test.go`) ищите по имени: JQL и реестр полей — в `internal/jql/`, проекции, отчёты и статус — в `internal/view/`, MCP — в `internal/mcp/`, HTTP, REST и страницы — в `internal/web/`, хранилище — в `internal/store/`, `internal/workflow/`, `internal/i18n/`; `internal/app/` — запуск.

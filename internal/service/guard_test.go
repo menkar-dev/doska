@@ -1,0 +1,212 @@
+package service
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
+// internal/store их звать нельзя, запись идёт через Service.
+var writeMethods = set(
+	"Write", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
+	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
+	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
+	"MarkRead", "Watch", "LogWork", "DeleteWorklog",
+	"CreateFilter", "UpdateFilter", "DeleteFilter",
+	"CreateSprint", "UpdateSprint", "StartSprint", "CompleteSprint", "DeleteSprint",
+	"CreateVersion", "UpdateVersion", "ReleaseVersion", "UnreleaseVersion", "DeleteVersion",
+	"CreateProject", "UpdateProject", "ArchiveProject", "UnarchiveProject", "DeleteProject",
+	"CreateWorkflow", "SaveWorkflow", "DeleteWorkflow", "SetProjectWorkflow",
+	"CreateLabel", "UpdateLabel", "MergeLabel", "DeleteLabel", "SetChecklists", "SetBoardSettings",
+	"CreateUser", "UpdateUser", "SetPassword", "SetMember", "EnsureOwner",
+	"CreateSession", "RevokeSession",
+)
+
+// allowed — что пакеты вне сервиса делают с хранилищем напрямую: запуск и уборка до того,
+// как поднят обработчик, и вход (сессии), которому сервис не нужен.
+var allowed = map[string]map[string]bool{
+	"app": set("SetPassword", "SeedOwnerPassword", "DropChecklistTemplates", "PruneNotifications", "GCFiles"),
+	"web": set("CreateSession", "RevokeSession"),
+}
+
+func set(names ...string) map[string]bool {
+	m := map[string]bool{}
+	for _, n := range names {
+		m[n] = true
+	}
+	return m
+}
+
+// isStorePtr — тип *store.Store; addFields собирает имена таких полей, параметров и результатов.
+func isStorePtr(e ast.Expr) bool {
+	st, ok := e.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := st.X.(*ast.SelectorExpr)
+	return ok && sel.Sel.Name == "Store" && isIdent(sel.X, "store")
+}
+
+func isIdent(e ast.Expr, name string) bool {
+	id, ok := e.(*ast.Ident)
+	return ok && id.Name == name
+}
+
+func addFields(m map[string]bool, fl *ast.FieldList) {
+	if fl == nil {
+		return
+	}
+	for _, f := range fl.List {
+		if isStorePtr(f.Type) {
+			for _, n := range f.Names {
+				m[n.Name] = true
+			}
+		}
+	}
+}
+
+// violations — вызовы запрещённых методов хранилища в исходниках пакета pkg (имя файла -> текст).
+// Поля типа *store.Store собираются по всему пакету: структура и метод лежат в разных файлах.
+func violations(t *testing.T, pkg string, srcs map[string]any) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	var files []*ast.File
+	fields := map[string]bool{}
+	for name, src := range srcs {
+		f, err := parser.ParseFile(fset, name, src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, f)
+		ast.Inspect(f, func(n ast.Node) bool {
+			if st, ok := n.(*ast.StructType); ok {
+				addFields(fields, st.Fields)
+			}
+			return true
+		})
+	}
+	var out []string
+	for _, f := range files {
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			vars := map[string]bool{}
+			addFields(vars, fn.Recv)
+			addFields(vars, fn.Type.Params)
+			addFields(vars, fn.Type.Results)
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.FuncLit:
+					addFields(vars, x.Type.Params)
+				case *ast.ValueSpec:
+					if x.Type != nil && isStorePtr(x.Type) {
+						for _, id := range x.Names {
+							vars[id.Name] = true
+						}
+					}
+				}
+				return true
+			})
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				sel, ok := call.Fun.(*ast.SelectorExpr)
+				if !ok || !writeMethods[sel.Sel.Name] || allowed[pkg][sel.Sel.Name] {
+					return true
+				}
+				recv := ""
+				switch r := sel.X.(type) {
+				case *ast.Ident:
+					if vars[r.Name] {
+						recv = r.Name
+					}
+				case *ast.SelectorExpr:
+					if fields[r.Sel.Name] {
+						recv = r.Sel.Name
+					}
+				}
+				if recv != "" {
+					out = append(out, fset.Position(call.Pos()).String()+" "+recv+"."+sel.Sel.Name)
+				}
+				return true
+			})
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Ни один пакет, кроме service и store, не пишет в хранилище мимо сервиса.
+func TestOnlyServiceWritesToStore(t *testing.T) {
+	dirs, err := filepath.Glob("../*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs = append(dirs, "../../cmd/doska")
+	var bad []string
+	for _, d := range dirs {
+		pkg := filepath.Base(d)
+		if pkg == "service" || pkg == "store" {
+			continue
+		}
+		files, _ := filepath.Glob(filepath.Join(d, "*.go"))
+		srcs := map[string]any{}
+		for _, p := range files {
+			if strings.HasSuffix(p, "_test.go") {
+				continue
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			srcs[p] = b
+		}
+		if len(srcs) > 0 {
+			bad = append(bad, violations(t, pkg, srcs)...)
+		}
+	}
+	if len(bad) > 0 {
+		t.Fatalf("запись мимо internal/service:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+// Сторож видит прямой вызов Store.Update из обработчика.
+func TestGuardCatchesDirectStoreUpdate(t *testing.T) {
+	const handler = `package web
+
+import "github.com/menkar-dev/doska/internal/store"
+
+type app struct{ store *store.Store }
+
+func (a *app) apiUpdate(p store.Patch) {
+	a.store.Update(nil, 1, p)
+}
+
+func viaParam(st *store.Store) { st.Comment(nil, 1, "a", "b") }
+`
+	got := violations(t, "web", map[string]any{"h.go": handler})
+	if len(got) != 2 {
+		t.Fatalf("ждали два нарушения, нашли %v", got)
+	}
+	const clean = `package web
+
+type svc struct{}
+
+func (s svc) Update() {}
+
+func ok(x svc) { x.Update() }
+`
+	if got := violations(t, "web", map[string]any{"c.go": clean}); len(got) != 0 {
+		t.Fatalf("ложное срабатывание: %v", got)
+	}
+}

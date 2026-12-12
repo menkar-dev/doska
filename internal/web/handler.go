@@ -8,12 +8,14 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/mcp"
+	"github.com/menkar-dev/doska/internal/service"
 
 	"github.com/menkar-dev/doska/internal/store"
 )
 
 type app struct {
 	store   *store.Store
+	svc     *service.Service
 	pages   map[string]*pages
 	backups *store.Backups // nil — резервных копий нет (тесты без файла базы)
 	limiter *Limiter
@@ -24,7 +26,7 @@ func NewHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, e
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, pages: p, backups: bk, limiter: cfg.Limiter}
+	a := &app{store: st, svc: service.New(st), pages: p, backups: bk, limiter: cfg.Limiter}
 	if bk != nil && st.Snapshot == nil {
 		// Переезд карточек при смене процесса и удаление проекта с задачами —
 		// только после свежей резервной копии.

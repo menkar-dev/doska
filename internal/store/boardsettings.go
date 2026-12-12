@@ -85,7 +85,7 @@ func (s *Store) SetBoardSettings(ctx context.Context, project string, c BoardCfg
 	if err := RequireAdmin(ctx); err != nil {
 		return BoardCfg{}, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		if err := projectExists(tx, project); err != nil {
 			return err
 		}

@@ -123,7 +123,7 @@ func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter,
 		return nil, err
 	}
 	var id int64
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		jql, err := s.checkJQL(tx, *in.JQL)
 		if err != nil {
 			return err
@@ -146,7 +146,7 @@ func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter,
 }
 
 func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyAuthor bool) (*SavedFilter, error) {
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		f, err := filterByRef(tx, strconv.FormatInt(id, 10))
 		if err != nil {
 			return err
@@ -193,7 +193,7 @@ func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyA
 }
 
 func (s *Store) DeleteFilter(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		f, err := filterByRef(tx, strconv.FormatInt(id, 10))
 		if err != nil {
 			return err

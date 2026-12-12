@@ -30,7 +30,7 @@ var pgGoSteps = map[string]func(context.Context, pgx.Tx) error{
 	pgGoStep + "closed-sprint-tails": restoreClosedTailsPG,
 }
 
-// pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись write() (транзакция) —
+// pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись Write() (транзакция) —
 // разные ключи, но одно пространство int8 на базу.
 const (
 	pgLockMigrate = 727501

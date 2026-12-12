@@ -205,7 +205,7 @@ func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInp
 		return nil, i18n.Invalid("err.version.start_after_release", start, rel)
 	}
 	var id int64
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		if err := projectWritable(tx, project); err != nil {
 			return err
 		}
@@ -255,7 +255,7 @@ func (s *Store) UpdateVersion(ctx context.Context, id int64, in VersionInput) (*
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		v, err := versionWritable(s, tx, id)
 		if err != nil {
 			return err
@@ -365,7 +365,7 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 	}
 	author := authorOr(in.Author)
 	res := &ReleaseResult{Moved: []Ref{}}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		v, err := versionWritable(s, tx, id)
 		if err != nil {
 			return err
@@ -470,7 +470,7 @@ func (s *Store) UnreleaseVersion(ctx context.Context, id int64, author string) (
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		v, err := versionWritable(s, tx, id)
 		if err != nil {
 			return err
@@ -496,7 +496,7 @@ func (s *Store) DeleteVersion(ctx context.Context, id int64, confirm int, author
 		return err
 	}
 	author = authorOr(author)
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		v, err := versionWritable(s, tx, id)
 		if err != nil {
 			return err

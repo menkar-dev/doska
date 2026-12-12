@@ -61,7 +61,7 @@ func (a *app) apiNotifyRead(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	n, err := a.store.MarkRead(r.Context(), req.Author, req.IDs, req.All)
+	n, err := a.svc.MarkRead(r.Context(), req.Author, req.IDs, req.All)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -102,6 +102,6 @@ func (a *app) apiWatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	on := req.Watch == nil || *req.Watch
-	ws, err := a.store.Watch(r.Context(), id, req.Author, on)
+	ws, err := a.svc.Watch(r.Context(), id, req.Author, on)
 	reply(w, r, http.StatusOK, map[string]any{"watchers": ws}, err)
 }

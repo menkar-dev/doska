@@ -240,7 +240,7 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 		return nil, err
 	}
 	var out map[string]ChecklistView
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		if project == "" {
 			return i18n.Invalid("err.checklist.need_project")
 		}
@@ -526,7 +526,7 @@ func dropChecklistProject(tx *sql.Tx, project string) error {
 // DropChecklistTemplates убирает из настроек проектов шаблоны пунктов прежней
 // модели (они лежали там раньше, в том числе посев TRACKER).
 func (s *Store) DropChecklistTemplates(ctx context.Context) error {
-	return s.write(ctx, func(tx *sql.Tx) error {
+	return s.Write(ctx, func(tx *sql.Tx) error {
 		fs, err := LoadChecklistFields(tx)
 		if err != nil {
 			return err

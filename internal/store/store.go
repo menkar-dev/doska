@@ -443,7 +443,7 @@ func (s *Store) CreateRaw(ctx context.Context, n NewTask) (id int64, t *Task, re
 	if err := s.writeIDs(ctx, n.BlockedBy...); err != nil {
 		return 0, nil, nil, err
 	}
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		var err error
 		id, err = s.createTx(tx, n)
 		return err
@@ -1423,7 +1423,7 @@ func stOf(w *workflow.Workflow, st *workflow.WStatus) St {
 }
 
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
-	_, t, readErr, err := s.updateSnap(ctx, id, p, false)
+	_, t, readErr, err := s.UpdateSnap(ctx, id, p, false)
 	if err == nil {
 		err = readErr
 	}
@@ -1433,11 +1433,12 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 // UpdateWithBefore — Update, который отдаёт ещё и задачу «до», прочитанную в той же транзакции,
 // что и правка. Ошибка перечитывания после записи не ошибка запроса: after == nil, err == nil.
 func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before, after *Task, err error) {
-	before, after, _, err = s.updateSnap(ctx, id, p, true)
+	before, after, _, err = s.UpdateSnap(ctx, id, p, true)
 	return
 }
 
-func (s *Store) updateSnap(ctx context.Context, id int64, p Patch, snap bool) (before, after *Task, readErr, err error) {
+// UpdateSnap — общий путь Update и UpdateWithBefore; snap читает задачу «до» в той же транзакции.
+func (s *Store) UpdateSnap(ctx context.Context, id int64, p Patch, snap bool) (before, after *Task, readErr, err error) {
 	if err := s.canWriteTask(ctx, id); err != nil {
 		return nil, nil, nil, err
 	}
@@ -1446,7 +1447,7 @@ func (s *Store) updateSnap(ctx context.Context, id int64, p Patch, snap bool) (b
 	}
 	var warned []string
 	p.warned = &warned
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err = s.Write(ctx, func(tx *sql.Tx) error {
 		if snap {
 			b, err := getTx(tx, id)
 			if err == nil {
@@ -2181,7 +2182,7 @@ type SprintDelta struct {
 	Velocity    float64 `json:"velocity,omitempty"` // среднее «сделано» трёх последних закрытых спринтов проекта
 }
 
-// errDryRun — откат пробного прогона пакета: write() откатывает всё, что fn сделала.
+// errDryRun — откат пробного прогона пакета: Write() откатывает всё, что fn сделала.
 var errDryRun = errors.New("dry run")
 
 const BulkMax = 500
@@ -2286,7 +2287,7 @@ func (s *Store) bulk(ctx context.Context, ids []int64, category string, ack bool
 		return nil, i18n.Invalid("err.jql.category", category)
 	}
 	res := &BulkResult{DryRun: dry}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		if before != nil {
 			if err := before(tx); err != nil {
 				return err
@@ -2613,7 +2614,7 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 	}
 	author = authorOr(author)
 	var e Entry
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), id)
 		if err != nil {
 			return err
@@ -2645,7 +2646,7 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 	if target == id {
 		return nil, i18n.Invalid("err.rank.self")
 	}
-	err := s.write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		var tr string
 		for _, x := range []int64{id, target} {
 			t, err := getTx(tx, x)

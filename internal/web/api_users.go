@@ -59,7 +59,7 @@ func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	u, err := a.store.CreateUser(r.Context(), store.UserInput{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role})
+	u, err := a.svc.CreateUser(r.Context(), store.UserInput{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role})
 	reply(w, r, http.StatusCreated, u, err)
 }
 
@@ -82,7 +82,7 @@ func (a *app) apiUserUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	u, err := a.store.UpdateUser(r.Context(), id, store.UserPatch{Name: in.Name, Role: in.Role, Disabled: in.Disabled})
+	u, err := a.svc.UpdateUser(r.Context(), id, store.UserPatch{Name: in.Name, Role: in.Role, Disabled: in.Disabled})
 	reply(w, r, http.StatusOK, u, err)
 }
 
@@ -105,7 +105,7 @@ func (a *app) apiUserPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := a.store.UserByID(r.Context(), id)
 	if err == nil {
-		err = a.store.SetPassword(r.Context(), u.Username, in.Password)
+		err = a.svc.SetPassword(r.Context(), u.Username, in.Password)
 	}
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
@@ -136,7 +136,7 @@ func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err := a.store.SetMember(r.Context(), r.PathValue("key"), in.UserID, in.Role)
+	err := a.svc.SetMember(r.Context(), r.PathValue("key"), in.UserID, in.Role)
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
@@ -167,6 +167,6 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	if a.limiter != nil {
 		a.limiter.Refund(key)
 	}
-	err := a.store.SetPassword(r.Context(), p.Name, in.Password)
+	err := a.svc.SetPassword(r.Context(), p.Name, in.Password)
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }

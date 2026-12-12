@@ -60,7 +60,7 @@ func (a *app) apiLogWork(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	wl, err := a.store.LogWork(r.Context(), id, in)
+	wl, err := a.svc.LogWork(r.Context(), id, in)
 	reply(w, r, http.StatusCreated, wl, err)
 }
 
@@ -72,7 +72,7 @@ func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// По токену — только свои записи; владелец в интерфейсе (cookie) — любые.
-	err = a.store.DeleteWorklog(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
+	err = a.svc.DeleteWorklog(r.Context(), id, r.URL.Query().Get("author"), canAnyAuthor(r))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -94,7 +94,7 @@ func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	sp, err := a.store.CreateSprint(r.Context(), in)
+	sp, err := a.svc.CreateSprint(r.Context(), in)
 	reply(w, r, http.StatusCreated, sp, err)
 }
 
@@ -130,7 +130,7 @@ func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	sp, err := a.store.UpdateSprint(r.Context(), id, in)
+	sp, err := a.svc.UpdateSprint(r.Context(), id, in)
 	reply(w, r, http.StatusOK, sp, err)
 }
 
@@ -143,7 +143,7 @@ func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
-	err = a.store.DeleteSprint(r.Context(), id, n, q.Get("author"))
+	err = a.svc.DeleteSprint(r.Context(), id, n, q.Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -159,7 +159,7 @@ func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	sp, err := a.store.StartSprint(r.Context(), id, in)
+	sp, err := a.svc.StartSprint(r.Context(), id, in)
 	reply(w, r, http.StatusOK, sp, err)
 }
 
@@ -191,7 +191,7 @@ func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, i18n.Invalid("err.plan.move_to_sprint"))
 		return
 	}
-	res, err := a.store.CompleteSprint(r.Context(), id, ci)
+	res, err := a.svc.CompleteSprint(r.Context(), id, ci)
 	reply(w, r, http.StatusOK, res, err)
 }
 
@@ -223,7 +223,7 @@ func (a *app) apiVersionCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.store.CreateVersion(r.Context(), r.PathValue("key"), in)
+	v, err := a.svc.CreateVersion(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusCreated, v, err)
 }
 
@@ -254,7 +254,7 @@ func (a *app) apiVersionUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.store.UpdateVersion(r.Context(), id, in)
+	v, err := a.svc.UpdateVersion(r.Context(), id, in)
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -267,7 +267,7 @@ func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
-	err = a.store.DeleteVersion(r.Context(), id, n, q.Get("author"))
+	err = a.svc.DeleteVersion(r.Context(), id, n, q.Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -299,7 +299,7 @@ func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, i18n.Invalid("err.plan.move_to_version"))
 		return
 	}
-	res, err := a.store.ReleaseVersion(r.Context(), id, ri)
+	res, err := a.svc.ReleaseVersion(r.Context(), id, ri)
 	reply(w, r, http.StatusOK, res, err)
 }
 
@@ -316,7 +316,7 @@ func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.store.UnreleaseVersion(r.Context(), id, in.Author)
+	v, err := a.svc.UnreleaseVersion(r.Context(), id, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -359,6 +359,6 @@ func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 		}
 		in.Remove = append(in.Remove, tid)
 	}
-	res, err := a.store.Plan(r.Context(), id, in)
+	res, err := a.svc.Plan(r.Context(), id, in)
 	reply(w, r, http.StatusOK, res, err)
 }
