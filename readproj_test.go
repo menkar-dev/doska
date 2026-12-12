@@ -209,6 +209,10 @@ func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	if len(list.Tasks) != 1 || len(list.Tasks[0]) != 2 {
 		t.Fatalf("поиск с fields: %v", list.Tasks)
 	}
+	json.Unmarshal(call(t, ts, "GET", "/api/tasks?fields=title&max_text=1", nil, 200), &list)
+	if len(list.Tasks) != 1 || list.Tasks[0]["truncated"] != nil {
+		t.Fatalf("truncated без description: %v", list.Tasks)
+	}
 	call(t, ts, "GET", "/api/tasks/"+f.key+"?fields=nope", nil, 400)
 	call(t, ts, "GET", "/api/tasks?max_text=x", nil, 400)
 }

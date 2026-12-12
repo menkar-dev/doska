@@ -20,7 +20,6 @@ type readOpts struct {
 	Comments *int // nil — не задано
 	LogKinds []string
 	MaxText  int
-	Verbose  bool
 }
 
 // defaultLogTail — сколько комментариев отдаёт "log" в fields без явного comments.
@@ -105,7 +104,14 @@ func (o readOpts) validate() error {
 
 // readOptsFromQuery — fields, comments, log_kinds, max_text из query REST.
 func readOptsFromQuery(q url.Values) (readOpts, error) {
-	o := readOpts{Fields: q["fields"]}
+	var o readOpts
+	for _, f := range q["fields"] {
+		for _, p := range strings.Split(f, ",") {
+			if p = strings.TrimSpace(p); p != "" {
+				o.Fields = append(o.Fields, p)
+			}
+		}
+	}
 	for _, k := range q["log_kinds"] {
 		for _, p := range strings.Split(k, ",") {
 			if p = strings.TrimSpace(p); p != "" {
@@ -195,6 +201,8 @@ func readDetail(d *TaskDetail, o readOpts, lean bool) (any, error) {
 	switch {
 	case o.Comments != nil:
 		n, wantLog = *o.Comments, true
+	case lean && len(o.LogKinds) > 0:
+		n, wantLog = defaultLogTail, true
 	case lean && wantLog && len(fields) > 0:
 		n = defaultLogTail
 	case lean:
@@ -292,6 +300,9 @@ func readTasks[T any](ts []T, o readOpts) (any, error) {
 		}
 		if len(fields) > 0 {
 			keepFields(m, fields)
+			if _, ok := m["description"]; !ok {
+				delete(m, "truncated")
+			}
 		}
 		out = append(out, m)
 	}
