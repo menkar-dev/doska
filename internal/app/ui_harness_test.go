@@ -29,6 +29,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 var (
@@ -116,8 +119,7 @@ func refreshScript() string {
 
 // knownBugs — тесты на ещё не исправленные баги: провал — пропуск с ключом карточки, а
 // прохождение — провал с просьбой убрать строку отсюда.
-var knownBugs = map[string]string{
-}
+var knownBugs = map[string]string{}
 
 // U — один UI-тест: свой сервер, своя база, своя вкладка. Fatalf/Errorf
 // копят сообщения: uiTest решает, провал это или ожидаемый отказ.
@@ -127,7 +129,7 @@ type U struct {
 	srv   *httptest.Server
 	base  string
 	token string
-	st    *Store
+	st    *store.Store
 	p     *page
 
 	mu     sync.Mutex
@@ -173,12 +175,12 @@ func newU(t *testing.T, b *browser) *U {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	dir := t.TempDir()
-	st, err := OpenStore(filepath.Join(dir, "taskboard.db"), 7*24*time.Hour, filepath.Join(dir, "backups"))
+	st, err := store.OpenStore(filepath.Join(dir, "taskboard.db"), 7*24*time.Hour, filepath.Join(dir, "backups"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	freeStandardWorkflow(t, st)
-	if st.Files, err = NewFiles(filepath.Join(dir, "attachments"), 10<<20, 24*time.Hour); err != nil {
+	store.FreeStandardWorkflow(t, st)
+	if st.Files, err = store.NewFiles(filepath.Join(dir, "attachments"), 10<<20, 24*time.Hour); err != nil {
 		st.Close()
 		t.Fatal(err)
 	}
@@ -340,7 +342,7 @@ func (u *U) project(key, name string) {
 }
 
 // workflow заводит процесс и возвращает его номер.
-func (u *U) workflow(name string, statuses []WStatus, tr []Transition) int64 {
+func (u *U) workflow(name string, statuses []workflow.WStatus, tr []workflow.Transition) int64 {
 	var wf struct {
 		ID int64 `json:"id"`
 	}
@@ -353,7 +355,7 @@ func (u *U) projectWithWorkflow(key, name string, wf int64) {
 }
 
 // task создаёт задачу (в бэклог, как и UI); status в extra — следом PATCH.
-func (u *U) task(project, title string, extra map[string]any) *Task {
+func (u *U) task(project, title string, extra map[string]any) *store.Task {
 	body := map[string]any{"title": title, "project": project}
 	status := ""
 	for k, v := range extra {
@@ -363,7 +365,7 @@ func (u *U) task(project, title string, extra map[string]any) *Task {
 		}
 		body[k] = v
 	}
-	var t Task
+	var t store.Task
 	u.api("POST", "/api/tasks", body, &t)
 	if status != "" {
 		u.patch(t.ID, map[string]any{"status": status})
@@ -376,18 +378,18 @@ func (u *U) patch(id int64, fields map[string]any) {
 	u.api("PATCH", fmt.Sprintf("/api/tasks/%d", id), fields, nil)
 }
 
-func (u *U) get(id int64) *Task {
-	var t Task
+func (u *U) get(id int64) *store.Task {
+	var t store.Task
 	u.api("GET", fmt.Sprintf("/api/tasks/%d", id), nil, &t)
 	return &t
 }
 
-func (u *U) sprint(project, name string, extra map[string]any) *Sprint {
+func (u *U) sprint(project, name string, extra map[string]any) *store.Sprint {
 	body := map[string]any{"name": name}
 	for k, v := range extra {
 		body[k] = v
 	}
-	var sp Sprint
+	var sp store.Sprint
 	u.api("POST", "/api/sprints", body, &sp)
 	return &sp
 }
@@ -396,9 +398,9 @@ func (u *U) startSprint(id int64) {
 	u.api("POST", fmt.Sprintf("/api/sprints/%d/start", id), map[string]any{}, nil)
 }
 
-func (u *U) getSprint(id int64) *Sprint {
+func (u *U) getSprint(id int64) *store.Sprint {
 	var out struct {
-		Sprint Sprint `json:"sprint"`
+		Sprint store.Sprint `json:"sprint"`
 	}
 	u.api("GET", fmt.Sprintf("/api/sprints/%d", id), nil, &out)
 	return &out.Sprint

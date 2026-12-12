@@ -4,11 +4,15 @@ package app
 
 // Общее для UI-тестов доски в духе YouTrack; сами тесты — ui_board62_test.go … ui_board65_test.go.
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/menkar-dev/doska/internal/workflow"
+)
 
 var wipOne = 1
 
-var laneStatuses = []WStatus{
+var laneStatuses = []workflow.WStatus{
 	{Key: "todo", Label: "Backlog", Category: "backlog", Color: "#868e96"},
 	{Key: "ready", Label: "To Do", Category: "active", Color: "#5c7080", Queue: true},
 	{Key: "doing", Label: "In Progress", Category: "active", Color: "#3b5bdb", WIP: &wipOne},

@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Отчёты, только чтение:
@@ -24,7 +27,7 @@ func (a *app) routesReports(mux *http.ServeMux) {
 
 // GET /api/dashboard?assignee= — сводка: пусто — владелец.
 func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := a.store.Dashboard(r.Context(), r.URL.Query().Get("assignee"))
+	d, err := DashboardOf(r.Context(), a.store, r.URL.Query().Get("assignee"))
 	reply(w, r, http.StatusOK, d, err)
 }
 
@@ -35,19 +38,19 @@ func intParam(v, name string) (int, error) {
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 0 {
-		return 0, invalid("err.api.nonneg_int", name, v)
+		return 0, i18n.Invalid("err.api.nonneg_int", name, v)
 	}
 	return n, nil
 }
 
 // reportSprint — спринт отчёта: номер, имя или active (пусто — тоже идущий
 // спринт доски).
-func (s *Store) reportSprint(ctx context.Context, ref string) (*Sprint, error) {
+func reportSprint(ctx context.Context, s *store.Store, ref string) (*store.Sprint, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		ref = "active"
 	}
-	id, err := s.sprintRef(ctx, ref)
+	id, err := s.SprintRef(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +59,7 @@ func (s *Store) reportSprint(ctx context.Context, ref string) (*Sprint, error) {
 
 func (a *app) apiReportBurndown(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	sp, err := a.store.reportSprint(r.Context(), q.Get("sprint"))
+	sp, err := reportSprint(r.Context(), a.store, q.Get("sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -72,7 +75,7 @@ func (a *app) apiReportVelocity(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.store.Velocity(r.Context(), n)
+	v, err := VelocityOf(r.Context(), a.store, n)
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -83,18 +86,18 @@ func (a *app) apiReportFlow(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	f, err := a.store.Flow(r.Context(), q.Get("project"), days, q.Get("unit"))
+	f, err := FlowOf(r.Context(), a.store, q.Get("project"), days, q.Get("unit"))
 	reply(w, r, http.StatusOK, f, err)
 }
 
 func (a *app) apiReportReleases(w http.ResponseWriter, r *http.Request) {
-	rs, err := a.store.ReleaseReport(r.Context(), r.URL.Query().Get("project"))
+	rs, err := ReleaseReport(r.Context(), a.store, r.URL.Query().Get("project"))
 	reply(w, r, http.StatusOK, rs, err)
 }
 
 // GET /api/status?project=&label= — сводка экрана статуса (status.go).
 func (a *app) apiStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	rep, err := a.store.Status(r.Context(), q.Get("project"), q.Get("label"))
+	rep, err := Status(r.Context(), a.store, q.Get("project"), q.Get("label"))
 	reply(w, r, http.StatusOK, rep, err)
 }

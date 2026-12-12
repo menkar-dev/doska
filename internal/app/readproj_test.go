@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 type readFixture struct {
@@ -20,7 +22,7 @@ func newReadFixture(t *testing.T) *readFixture {
 	t.Helper()
 	m := newAdminMCP(t)
 	ctx := context.Background()
-	task, err := m.st.Create(ctx, NewTask{Title: "Читаемая", Project: "infra", Description: strings.Repeat("описание ", 50), Author: "test"})
+	task, err := m.st.Create(ctx, store.NewTask{Title: "Читаемая", Project: "infra", Description: strings.Repeat("описание ", 50), Author: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}

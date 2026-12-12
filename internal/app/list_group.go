@@ -10,16 +10,18 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // listGroup — одна группа списка.
 type listGroup struct {
 	Kind   string // epic | assignee | status | none (последняя группа «без эпика» / «не назначены»)
 	Key    string // стабильный ключ для свёрнутого состояния
-	Epic   *Task
+	Epic   *store.Task
 	Name   string // исполнитель или имя статуса
 	Color  string
-	Tasks  []*Task
+	Tasks  []*store.Task
 	Points int
 	// Прогресс эпика целиком: все его подзадачи, а не только попавшие в список.
 	EpicDone, EpicTotal int
@@ -73,13 +75,13 @@ func groupSummary(gs []*listGroup) (tasks, points int) {
 
 // groupTasks раскладывает задачи по группам; mode none отдаёт nil. Порядок задач
 // внутри группы — как в списке. Группа «без эпика» / «не назначены» всегда последняя.
-func (a *app) groupTasks(ctx context.Context, tasks []*Task, mode string) []*listGroup {
+func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, mode string) []*listGroup {
 	if mode == "none" || len(tasks) == 0 {
 		return nil
 	}
 	by := map[string]*listGroup{}
 	var order []*listGroup
-	var epics map[int64]*Task
+	var epics map[int64]*store.Task
 	if mode == "epic" {
 		epics = a.epicsOf(ctx, tasks)
 	}
@@ -99,7 +101,7 @@ func (a *app) groupTasks(ctx context.Context, tasks []*Task, mode string) []*lis
 	}
 	for _, t := range tasks {
 		var kind, key, name string
-		var epic *Task
+		var epic *store.Task
 		switch mode {
 		case "epic":
 			if e := epics[t.Parent]; e != nil {
@@ -164,7 +166,7 @@ func (a *app) groupTasks(ctx context.Context, tasks []*Task, mode string) []*lis
 
 // epicsOf — эпики-родители задач одним запросом; родитель не эпик (история под
 // историей) группу не заводит.
-func (a *app) epicsOf(ctx context.Context, tasks []*Task) map[int64]*Task {
+func (a *app) epicsOf(ctx context.Context, tasks []*store.Task) map[int64]*store.Task {
 	seen := map[int64]bool{}
 	var ids []int64
 	for _, t := range tasks {
@@ -173,11 +175,11 @@ func (a *app) epicsOf(ctx context.Context, tasks []*Task) map[int64]*Task {
 			ids = append(ids, t.Parent)
 		}
 	}
-	out := map[int64]*Task{}
+	out := map[int64]*store.Task{}
 	if len(ids) == 0 {
 		return out
 	}
-	ts, err := a.store.List(ctx, Filter{IDs: ids})
+	ts, err := a.store.List(ctx, store.Filter{IDs: ids})
 	if err != nil {
 		log.Printf("группировка списка: эпики: %v", err)
 		return out

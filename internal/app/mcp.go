@@ -13,6 +13,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -103,35 +105,35 @@ type createIn struct {
 }
 
 type updateIn struct {
-	Author        string                  `json:"author" jsonschema:"your agent name"`
-	Verbose       bool                    `json:"verbose,omitempty" jsonschema:"the full response: the whole card (default — short: key, status, updated_at, changed — fields applied, ignored — fields passed but not changed, warnings)"`
-	ID            any                     `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
-	Type          string                  `json:"type,omitempty" jsonschema:"change the type: {types} (an epic has no parent, a subtask has no children)"`
-	FixVersion    *string                 `json:"fix_version,omitempty" jsonschema:"release: name or number of a version of the issue's project; empty string or none clears it"`
-	Sprint        *string                 `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (nearest planned); empty or backlog removes it. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused"`
-	Status        string                  `json:"status,omitempty" jsonschema:"status key from the project's workflow — see get_workflow; an invalid transition is rejected with a list of allowed ones"`
-	Comment       string                  `json:"comment,omitempty" jsonschema:"comment on the change: reason for blocking, what was done, commit"`
-	Title         string                  `json:"title,omitempty"`
-	Description   *string                 `json:"description,omitempty" jsonschema:"the new description, in full"`
-	Project       *string                 `json:"project,omitempty" jsonschema:"move to a project (key); if its workflow lacks the current status, specify status, otherwise one is chosen by category"`
-	Priority      string                  `json:"priority,omitempty" jsonschema:"P0–P3"`
-	Assignee      *string                 `json:"assignee,omitempty" jsonschema:"owner, an agent name or an empty string"`
-	Refs          *string                 `json:"refs,omitempty" jsonschema:"references in full (replace the old ones)"`
-	Tags          []string                `json:"tags,omitempty" jsonschema:"labels in full (replace the old ones), from list_labels"`
-	CreateLabels  bool                    `json:"create_labels,omitempty" jsonschema:"create labels that do not exist"`
-	Due           *string                 `json:"due,omitempty" jsonschema:"YYYY-MM-DD, an empty string clears the due date"`
-	StartDate     *string                 `json:"start_date,omitempty" jsonschema:"start date YYYY-MM-DD, an empty string clears it; not later than the due date"`
-	Estimate      *int                    `json:"estimate,omitempty" jsonschema:"SP {points}; 0 clears the estimate"`
-	EstimateHours *float64                `json:"estimate_hours,omitempty" jsonschema:"estimate in hours; 0 clears it"`
-	Remaining     *float64                `json:"remaining_hours,omitempty" jsonschema:"remaining hours (0 — nothing left; -1 — clear, count from the estimate); usually moved by log_work"`
-	Value         *int                    `json:"value,omitempty" jsonschema:"value 1–5; 0 clears it"`
-	Parent        *string                 `json:"parent,omitempty" jsonschema:"new parent: number or key (TSK-12); empty string or none clears it"`
-	Checklist     map[string]ChecklistOps `json:"checklist,omitempty" jsonschema:"edit the issue's own DoR/DoD lists: {\"cf_dod\": {\"add\": [{\"text\": \"Tests green\", \"required\": true}], \"edit\": [{\"id\": \"…\", \"text\": \"…\"}], \"remove\": [\"id\"], \"move\": [{\"id\": \"…\", \"to\": 0}], \"check\": [\"id\"], \"uncheck\": [\"id\"]}}; item ids — get_task (fields); a list that is off in the project (get_workflow) is rejected"`
-	Check         map[string][]string     `json:"check,omitempty" jsonschema:"tick items of the issue's lists: {\"cf_dod\": [\"item-id\"]} — shorthand for checklist.check"`
-	Uncheck       map[string][]string     `json:"uncheck,omitempty" jsonschema:"untick items, same shape as check"`
-	AckWarnings   bool                    `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn (get_workflow) has unmet required items; without it the error lists them and nothing changes. In mode block the move is refused regardless"`
-	IfUpdatedAt   string                  `json:"if_updated_at,omitempty" jsonschema:"updated_at you saw (get_task): if the issue was changed since, the edit is refused instead of overwriting"`
-	Reason        string                  `json:"reason,omitempty" jsonschema:"a note attached to the field-change events in the log, e.g. where an estimate came from"`
+	Author        string                        `json:"author" jsonschema:"your agent name"`
+	Verbose       bool                          `json:"verbose,omitempty" jsonschema:"the full response: the whole card (default — short: key, status, updated_at, changed — fields applied, ignored — fields passed but not changed, warnings)"`
+	ID            any                           `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
+	Type          string                        `json:"type,omitempty" jsonschema:"change the type: {types} (an epic has no parent, a subtask has no children)"`
+	FixVersion    *string                       `json:"fix_version,omitempty" jsonschema:"release: name or number of a version of the issue's project; empty string or none clears it"`
+	Sprint        *string                       `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (nearest planned); empty or backlog removes it. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused"`
+	Status        string                        `json:"status,omitempty" jsonschema:"status key from the project's workflow — see get_workflow; an invalid transition is rejected with a list of allowed ones"`
+	Comment       string                        `json:"comment,omitempty" jsonschema:"comment on the change: reason for blocking, what was done, commit"`
+	Title         string                        `json:"title,omitempty"`
+	Description   *string                       `json:"description,omitempty" jsonschema:"the new description, in full"`
+	Project       *string                       `json:"project,omitempty" jsonschema:"move to a project (key); if its workflow lacks the current status, specify status, otherwise one is chosen by category"`
+	Priority      string                        `json:"priority,omitempty" jsonschema:"P0–P3"`
+	Assignee      *string                       `json:"assignee,omitempty" jsonschema:"owner, an agent name or an empty string"`
+	Refs          *string                       `json:"refs,omitempty" jsonschema:"references in full (replace the old ones)"`
+	Tags          []string                      `json:"tags,omitempty" jsonschema:"labels in full (replace the old ones), from list_labels"`
+	CreateLabels  bool                          `json:"create_labels,omitempty" jsonschema:"create labels that do not exist"`
+	Due           *string                       `json:"due,omitempty" jsonschema:"YYYY-MM-DD, an empty string clears the due date"`
+	StartDate     *string                       `json:"start_date,omitempty" jsonschema:"start date YYYY-MM-DD, an empty string clears it; not later than the due date"`
+	Estimate      *int                          `json:"estimate,omitempty" jsonschema:"SP {points}; 0 clears the estimate"`
+	EstimateHours *float64                      `json:"estimate_hours,omitempty" jsonschema:"estimate in hours; 0 clears it"`
+	Remaining     *float64                      `json:"remaining_hours,omitempty" jsonschema:"remaining hours (0 — nothing left; -1 — clear, count from the estimate); usually moved by log_work"`
+	Value         *int                          `json:"value,omitempty" jsonschema:"value 1–5; 0 clears it"`
+	Parent        *string                       `json:"parent,omitempty" jsonschema:"new parent: number or key (TSK-12); empty string or none clears it"`
+	Checklist     map[string]store.ChecklistOps `json:"checklist,omitempty" jsonschema:"edit the issue's own DoR/DoD lists: {\"cf_dod\": {\"add\": [{\"text\": \"Tests green\", \"required\": true}], \"edit\": [{\"id\": \"…\", \"text\": \"…\"}], \"remove\": [\"id\"], \"move\": [{\"id\": \"…\", \"to\": 0}], \"check\": [\"id\"], \"uncheck\": [\"id\"]}}; item ids — get_task (fields); a list that is off in the project (get_workflow) is rejected"`
+	Check         map[string][]string           `json:"check,omitempty" jsonschema:"tick items of the issue's lists: {\"cf_dod\": [\"item-id\"]} — shorthand for checklist.check"`
+	Uncheck       map[string][]string           `json:"uncheck,omitempty" jsonschema:"untick items, same shape as check"`
+	AckWarnings   bool                          `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn (get_workflow) has unmet required items; without it the error lists them and nothing changes. In mode block the move is refused regardless"`
+	IfUpdatedAt   string                        `json:"if_updated_at,omitempty" jsonschema:"updated_at you saw (get_task): if the issue was changed since, the edit is refused instead of overwriting"`
+	Reason        string                        `json:"reason,omitempty" jsonschema:"a note attached to the field-change events in the log, e.g. where an estimate came from"`
 }
 
 type versionsIn struct {
@@ -325,24 +327,24 @@ type commandIn struct {
 }
 
 type bulkIn struct {
-	Author       string   `json:"author" jsonschema:"your agent name"`
-	Verbose      bool     `json:"verbose,omitempty" jsonschema:"the former response with the compact card of each issue (default — short: per issue key, status, updated_at, changed, ignored; sprint totals and warnings stay)"`
-	IDs          []any    `json:"ids" jsonschema:"issues: numbers (12) or keys (TSK-12), up to 500"`
-	Status       string   `json:"status,omitempty" jsonschema:"new status — following each issue's workflow transitions"`
-	Category     string   `json:"category,omitempty" jsonschema:"instead of status: a category ({categories}) — each issue gets its first allowed status"`
-	Assignee     *string  `json:"assignee,omitempty" jsonschema:"assignee; an empty string clears it"`
-	Priority     string   `json:"priority,omitempty" jsonschema:"P0–P3"`
-	Sprint       string   `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (nearest planned); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog"`
-	FixVersion   string   `json:"fix_version,omitempty" jsonschema:"release: number or name; none clears it"`
-	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"labels to add"`
-	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"labels to remove"`
-	CreateLabels bool     `json:"create_labels,omitempty" jsonschema:"create labels from add_labels that do not exist yet"`
-	Type         string   `json:"type,omitempty" jsonschema:"type: {types} — the same change rules as update_task (an epic has no parent, a subtask has no children)"`
-	Estimate     *int     `json:"estimate,omitempty" jsonschema:"estimate in SP ({points}); 0 clears the estimate"`
-	Parent       FlexRef  `json:"parent,omitempty" jsonschema:"parent: number or key (TSK-12); none clears the parent"`
-	Comment      string   `json:"comment,omitempty" jsonschema:"a comment on each issue (e.g. the reason)"`
-	DryRun       bool     `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity"`
-	AckWarnings  bool     `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
+	Author       string        `json:"author" jsonschema:"your agent name"`
+	Verbose      bool          `json:"verbose,omitempty" jsonschema:"the former response with the compact card of each issue (default — short: per issue key, status, updated_at, changed, ignored; sprint totals and warnings stay)"`
+	IDs          []any         `json:"ids" jsonschema:"issues: numbers (12) or keys (TSK-12), up to 500"`
+	Status       string        `json:"status,omitempty" jsonschema:"new status — following each issue's workflow transitions"`
+	Category     string        `json:"category,omitempty" jsonschema:"instead of status: a category ({categories}) — each issue gets its first allowed status"`
+	Assignee     *string       `json:"assignee,omitempty" jsonschema:"assignee; an empty string clears it"`
+	Priority     string        `json:"priority,omitempty" jsonschema:"P0–P3"`
+	Sprint       string        `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (nearest planned); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog"`
+	FixVersion   string        `json:"fix_version,omitempty" jsonschema:"release: number or name; none clears it"`
+	AddLabels    []string      `json:"add_labels,omitempty" jsonschema:"labels to add"`
+	RemoveLabels []string      `json:"remove_labels,omitempty" jsonschema:"labels to remove"`
+	CreateLabels bool          `json:"create_labels,omitempty" jsonschema:"create labels from add_labels that do not exist yet"`
+	Type         string        `json:"type,omitempty" jsonschema:"type: {types} — the same change rules as update_task (an epic has no parent, a subtask has no children)"`
+	Estimate     *int          `json:"estimate,omitempty" jsonschema:"estimate in SP ({points}); 0 clears the estimate"`
+	Parent       store.FlexRef `json:"parent,omitempty" jsonschema:"parent: number or key (TSK-12); none clears the parent"`
+	Comment      string        `json:"comment,omitempty" jsonschema:"a comment on each issue (e.g. the reason)"`
+	DryRun       bool          `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity"`
+	AckWarnings  bool          `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
 }
 
 type projectsIn struct {
@@ -401,24 +403,24 @@ func textResult(v any) (*mcp.CallToolResult, any, error) {
 func needAuthor(a string) error {
 	a = strings.TrimSpace(a)
 	if a == "" {
-		return invalid("err.mcp.need_author")
+		return i18n.Invalid("err.mcp.need_author")
 	}
-	if normAssignee(a) == owner {
-		return invalid("err.mcp.author_owner", a)
+	if store.NormAssignee(a) == store.Owner {
+		return i18n.Invalid("err.mcp.author_owner", a)
 	}
 	return nil
 }
 
 // needRef — обязательная ссылка на задачу: номер или ключ.
-func needRef(ctx context.Context, st *Store, v any) (int64, error) {
+func needRef(ctx context.Context, st *store.Store, v any) (int64, error) {
 	id, err := st.ResolveAny(ctx, v)
 	if err == nil && id == 0 {
-		err = invalid("err.mcp.need_issue")
+		err = i18n.Invalid("err.mcp.need_issue")
 	}
 	return id, err
 }
 
-func needPair(ctx context.Context, st *Store, a, b any) (int64, int64, error) {
+func needPair(ctx context.Context, st *store.Store, a, b any) (int64, int64, error) {
 	x, err := needRef(ctx, st, a)
 	if err != nil {
 		return 0, 0, err
@@ -455,18 +457,18 @@ type compact struct {
 	Overdue      bool     `json:"overdue,omitempty"`
 	OpenBlockers []int64  `json:"open_blockers,omitempty"`
 	// BlockedByOpen — ключи открытых блокеров; признак «заблокирована» выводится из связей.
-	BlockedByOpen []string `json:"blocked_by_open,omitempty"`
-	Parent        int64    `json:"parent,omitempty"`
-	Subtasks      *Rollup  `json:"subtasks_summary,omitempty"`
-	Updated       string   `json:"updated_at"`
+	BlockedByOpen []string      `json:"blocked_by_open,omitempty"`
+	Parent        int64         `json:"parent,omitempty"`
+	Subtasks      *store.Rollup `json:"subtasks_summary,omitempty"`
+	Updated       string        `json:"updated_at"`
 }
 
-func compactOf(t *Task) compact {
+func compactOf(t *store.Task) compact {
 	return compact{t.ID, t.Key, t.Type, t.Title, t.Status, t.Category, t.PriorityLabel, t.Project, t.Assignee, t.Tags, t.Points, t.Value,
 		t.Due, t.Overdue, t.OpenBlockers, t.BlockedByOpen, t.Parent, t.Subtasks, t.UpdatedAt}
 }
 
-func compactAll(ts []*Task) []compact {
+func compactAll(ts []*store.Task) []compact {
 	out := make([]compact, len(ts))
 	for i, t := range ts {
 		out[i] = compactOf(t)
@@ -487,7 +489,7 @@ func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 	}
 }
 
-func newMCPServer(st *Store) *mcp.Server {
+func newMCPServer(st *store.Store) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: version}, &mcp.ServerOptions{Instructions: mcpInstructions(defaultRoles(st))})
 	s.AddReceivingMiddleware(recoverMCP)
 
@@ -498,7 +500,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			"backlog=true — the owner's queue (category backlog, not in an open sprint) in his order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, " +
 			"has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task; fields=[…] narrows it further.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, any, error) {
-		f := Filter{
+		f := store.Filter{
 			Project: in.Project, FixVersion: in.FixVersion, Sprint: in.Sprint, Tag: in.Tag, Q: in.Q, Assignee: in.Assignee, Blocked: in.Blocked,
 			HasOpenBlockers: in.HasOpenBlockers, DueBefore: in.DueBefore,
 			Unestimated: in.Unestimated, Backlog: in.Backlog, IncludeArchived: in.IncludeArchived,
@@ -521,7 +523,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			f.Category = []string{"backlog", "active", "waiting"}
 		}
 		if in.Priority != "" {
-			p, err := ParsePriority(in.Priority)
+			p, err := store.ParsePriority(in.Priority)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -591,7 +593,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		n := NewTask{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
+		n := store.NewTask{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
 			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Start: in.StartDate, Author: in.Author, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings}
 		var err error
 		if n.Parent, err = st.ResolveAny(ctx, in.Parent); err != nil {
@@ -614,7 +616,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			n.Value = &in.Value
 		}
 		if !in.Verbose {
-			nid, t, _, err := st.createRaw(ctx, n)
+			nid, t, _, err := st.CreateRaw(ctx, n)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -639,13 +641,13 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p := Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
+		p := store.Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
 			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining, AckWarnings: in.AckWarnings,
 			IfUpdatedAt: in.IfUpdatedAt, Reason: in.Reason}
 		for k, op := range in.Checklist {
 			if p.Fields == nil {
-				p.Fields = map[string]ChecklistOps{}
+				p.Fields = map[string]store.ChecklistOps{}
 			}
 			p.Fields[k] = op
 		}
@@ -655,7 +657,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}{{in.Check, true}, {in.Uncheck, false}} {
 			for k, ids := range m.src {
 				if p.Fields == nil {
-					p.Fields = map[string]ChecklistOps{}
+					p.Fields = map[string]store.ChecklistOps{}
 				}
 				op := p.Fields[k]
 				if m.check {
@@ -732,7 +734,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		}
 		out := struct {
 			workflowView
-			Checklists map[string]ChecklistView `json:"checklists,omitempty"`
+			Checklists map[string]store.ChecklistView `json:"checklists,omitempty"`
 		}{workflowView: viewWorkflow(w)}
 		if in.Project != "" {
 			if out.Checklists, err = st.Checklists(ctx, in.Project); err != nil {
@@ -779,7 +781,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Description: "A project's epic roadmap: each has a start and an end (and where they come from: its own start_date/due, subtasks, a version's release date, the creation date), " +
 			"subtask progress (issues and SP), and whether it is overdue. The start is set with the start_date field in create_task/update_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in roadmapIn) (*mcp.CallToolResult, any, error) {
-		rm, err := st.Roadmap(ctx, in.Project, in.Closed)
+		rm, err := RoadmapOf(ctx, st, in.Project, in.Closed)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -833,7 +835,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Description: "Activity feed: entries from the issue logs of a project (or of all non-archived ones), newest first — comments and events. Filters author and kind; " +
 			"next page — before = next_before. An archived project — only if named explicitly.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in activityIn) (*mcp.CallToolResult, any, error) {
-		items, more, err := st.Activity(ctx, ActivityFilter{Project: in.Project, Author: in.Author, Kind: in.Kind, Before: in.Before, Limit: in.Limit})
+		items, more, err := st.Activity(ctx, store.ActivityFilter{Project: in.Project, Author: in.Author, Kind: in.Kind, Before: in.Before, Limit: in.Limit})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -853,7 +855,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		ns, unread, err := st.Notifications(ctx, NotifyFilter{Who: in.Author, UnreadOnly: !in.All, Limit: in.Limit})
+		ns, unread, err := st.Notifications(ctx, store.NotifyFilter{Who: in.Author, UnreadOnly: !in.All, Limit: in.Limit})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -908,17 +910,17 @@ func newMCPServer(st *Store) *mcp.Server {
 		var body io.Reader
 		switch {
 		case in.Text != "" && in.ContentBase64 != "":
-			return nil, nil, invalid("err.mcp.text_or_content")
+			return nil, nil, i18n.Invalid("err.mcp.text_or_content")
 		case in.Text != "":
 			body = strings.NewReader(in.Text)
 		case in.ContentBase64 != "":
 			raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(in.ContentBase64))
 			if err != nil {
-				return nil, nil, invalid("err.mcp.content_base64", err)
+				return nil, nil, i18n.Invalid("err.mcp.content_base64", err)
 			}
 			body = bytes.NewReader(raw)
 		default:
-			return nil, nil, invalid("err.mcp.empty_file")
+			return nil, nil, i18n.Invalid("err.mcp.empty_file")
 		}
 		a, err := st.Attach(ctx, id, in.Name, in.Author, body)
 		if err != nil {
@@ -944,10 +946,10 @@ func newMCPServer(st *Store) *mcp.Server {
 				lim = 256 << 10
 			}
 			if a.Size > lim {
-				return nil, nil, invalid("err.mcp.attachment_big", a.Name, humanSize(a.Size), humanSize(lim), a.URL)
+				return nil, nil, i18n.Invalid("err.mcp.attachment_big", a.Name, store.HumanSize(a.Size), store.HumanSize(lim), a.URL)
 			}
 			if st.Files == nil {
-				return nil, nil, errNoFiles
+				return nil, nil, store.ErrNoFiles
 			}
 			f, err := st.Files.Open(a)
 			if err != nil {
@@ -993,7 +995,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if in.Limit <= 0 {
 			in.Limit = 200
 		}
-		res, err := st.Search(ctx, SearchInput{JQL: in.JQL, Filter: in.Filter, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
+		res, err := st.Search(ctx, store.SearchInput{JQL: in.JQL, Filter: in.Filter, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1004,7 +1006,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		out := map[string]any{"jql": res.JQL, "count": res.Count, "total": res.Total, "points": res.Points, "tasks": proj}
 		if res.Truncated {
 			out["truncated"] = true
-			out["note"] = fmt.Sprintf("the first %d of %d are shown — narrow the query or raise limit (up to %d)", res.Count, res.Total, searchMax)
+			out["note"] = fmt.Sprintf("the first %d of %d are shown — narrow the query or raise limit (up to %d)", res.Count, res.Total, store.SearchMax)
 		}
 		return textResult(out)
 	})
@@ -1029,12 +1031,12 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		var f *SavedFilter
+		var f *store.SavedFilter
 		cur, err := st.FilterByName(ctx, in.Name)
 		if err == nil {
-			f, err = st.UpdateFilter(ctx, cur.ID, FilterInput{JQL: &in.JQL, Author: in.Author}, false)
+			f, err = st.UpdateFilter(ctx, cur.ID, store.FilterInput{JQL: &in.JQL, Author: in.Author}, false)
 		} else {
-			f, err = st.CreateFilter(ctx, FilterInput{Name: &in.Name, JQL: &in.JQL, Author: in.Author})
+			f, err = st.CreateFilter(ctx, store.FilterInput{Name: &in.Name, JQL: &in.JQL, Author: in.Author})
 		}
 		if err != nil {
 			return nil, nil, err
@@ -1063,7 +1065,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		v, err := st.CreateVersion(ctx, in.Project, VersionInput{Name: &in.Name, Description: &in.Description,
+		v, err := st.CreateVersion(ctx, in.Project, store.VersionInput{Name: &in.Name, Description: &in.Description,
 			StartDate: &in.StartDate, ReleaseDate: &in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1081,11 +1083,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.versionRef(ctx, in.Project, in.Version)
+		id, err := st.VersionRef(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := st.ReleaseVersion(ctx, id, ReleaseInput{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
+		res, err := st.ReleaseVersion(ctx, id, store.ReleaseInput{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1110,7 +1112,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		Annotations: readOnly,
 		Description: "The whole sprint: goal, dates, capacity, its issues (short) and a daily burndown (scope and remaining SP, ideal).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintIn) (*mcp.CallToolResult, any, error) {
-		id, err := st.sprintRef(ctx, in.Sprint)
+		id, err := st.SprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1126,7 +1128,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		vel, err := st.velocityAvg(st.db, 3)
+		vel, err := st.VelocityAvg(st.DB, 3)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1143,13 +1145,13 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.sprintRef(ctx, in.Sprint)
+		id, err := st.SprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		pi := PlanInput{DryRun: in.DryRun, Author: in.Author, IfUpdatedAt: in.IfUpdatedAt, AckWarnings: in.AckWarnings}
-		if len(in.Add)+len(in.Remove) > bulkMax {
-			return nil, nil, invalid("err.bulk.too_many", len(in.Add)+len(in.Remove), bulkMax)
+		pi := store.PlanInput{DryRun: in.DryRun, Author: in.Author, IfUpdatedAt: in.IfUpdatedAt, AckWarnings: in.AckWarnings}
+		if len(in.Add)+len(in.Remove) > store.BulkMax {
+			return nil, nil, i18n.Invalid("err.bulk.too_many", len(in.Add)+len(in.Remove), store.BulkMax)
 		}
 		for _, v := range in.Add {
 			tid, err := needRef(ctx, st, v)
@@ -1186,7 +1188,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		capa := in.Capacity
-		sp, err := st.CreateSprint(ctx, SprintInput{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
+		sp, err := st.CreateSprint(ctx, store.SprintInput{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
 			EndDate: &in.EndDate, Capacity: &capa, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1203,11 +1205,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.sprintRef(ctx, in.Sprint)
+		id, err := st.SprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		sp, err := st.UpdateSprint(ctx, id, SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author})
+		sp, err := st.UpdateSprint(ctx, id, store.SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1226,9 +1228,9 @@ func newMCPServer(st *Store) *mcp.Server {
 		// Удаляют только явно названный спринт: слова-ссылки (active/current/next) могут указать не туда.
 		switch strings.ToLower(strings.TrimSpace(in.Sprint)) {
 		case "active", "current", "next":
-			return nil, nil, invalid("err.mcp.delete_sprint", in.Sprint)
+			return nil, nil, i18n.Invalid("err.mcp.delete_sprint", in.Sprint)
 		}
-		id, err := st.sprintRef(ctx, in.Sprint)
+		id, err := st.SprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1254,11 +1256,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.sprintRef(ctx, in.Sprint)
+		id, err := st.SprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		si := SprintInput{Author: in.Author}
+		si := store.SprintInput{Author: in.Author}
 		if in.Goal != "" {
 			si.Goal = &in.Goal
 		}
@@ -1281,11 +1283,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.sprintRef(ctx, in.Sprint)
+		id, err := st.SprintRef(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := st.CompleteSprint(ctx, id, CompleteInput{MoveTo: in.MoveTo, Author: in.Author})
+		res, err := st.CompleteSprint(ctx, id, store.CompleteInput{MoveTo: in.MoveTo, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1305,7 +1307,7 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		wl, err := st.LogWork(ctx, id, LogWorkInput{Time: in.Time, Hours: in.Hours, Day: in.Day, Comment: in.Comment,
+		wl, err := st.LogWork(ctx, id, store.LogWorkInput{Time: in.Time, Hours: in.Hours, Day: in.Day, Comment: in.Comment,
 			Remaining: in.Remaining, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1325,7 +1327,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			"a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for the owner, waiting for a device, in review, " +
 			"blocked, in progress — with the age in status. Filters: project, label.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in statusIn) (*mcp.CallToolResult, any, error) {
-		rep, err := st.Status(ctx, in.Project, in.Label)
+		rep, err := Status(ctx, st, in.Project, in.Label)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1339,7 +1341,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			"who waits for him (for the owner — the status \"waiting for the owner\"; for anyone — issues held by his open issue), blockers (open issues " +
 			"holding others), running sprints and each project's nearest unreleased release.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in dashboardIn) (*mcp.CallToolResult, any, error) {
-		d, err := st.Dashboard(ctx, in.Assignee)
+		d, err := DashboardOf(ctx, st, in.Assignee)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1363,7 +1365,7 @@ func newMCPServer(st *Store) *mcp.Server {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in reportIn) (*mcp.CallToolResult, any, error) {
 		switch in.Kind {
 		case "burndown":
-			sp, err := st.reportSprint(ctx, in.Sprint)
+			sp, err := reportSprint(ctx, st, in.Sprint)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -1373,25 +1375,25 @@ func newMCPServer(st *Store) *mcp.Server {
 			}
 			return textResult(map[string]any{"sprint": sp, "burndown": days})
 		case "velocity":
-			v, err := st.Velocity(ctx, in.N)
+			v, err := VelocityOf(ctx, st, in.N)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(v)
 		case "flow", "cfd":
-			f, err := st.Flow(ctx, in.Project, in.Days, in.Unit)
+			f, err := FlowOf(ctx, st, in.Project, in.Days, in.Unit)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(f)
 		case "releases":
-			rs, err := st.ReleaseReport(ctx, in.Project)
+			rs, err := ReleaseReport(ctx, st, in.Project)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(rs)
 		}
-		return nil, nil, invalid("err.report.kind", in.Kind)
+		return nil, nil, i18n.Invalid("err.report.kind", in.Kind)
 	})
 
 	addTool(s, &mcp.Tool{
@@ -1405,11 +1407,11 @@ func newMCPServer(st *Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		bi := BulkInput{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
+		bi := store.BulkInput{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
 			Type: in.Type, Estimate: in.Estimate, Parent: in.Parent, FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
 			Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, AckWarnings: in.AckWarnings}
-		if len(in.IDs) > bulkMax {
-			return nil, nil, invalid("err.bulk.too_many", len(in.IDs), bulkMax)
+		if len(in.IDs) > store.BulkMax {
+			return nil, nil, i18n.Invalid("err.bulk.too_many", len(in.IDs), store.BulkMax)
 		}
 		for _, v := range in.IDs {
 			id, err := needRef(ctx, st, v)
@@ -1419,7 +1421,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			bi.IDs = append(bi.IDs, id)
 		}
 		if !in.Verbose {
-			out, err := st.shortBulk(ctx, bi, func() (*BulkResult, error) { return st.BulkEdit(ctx, bi) })
+			out, err := shortBulk(ctx, st, bi, func() (*store.BulkResult, error) { return st.BulkEdit(ctx, bi) })
 			if err != nil {
 				return nil, nil, err
 			}
@@ -1458,8 +1460,8 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		ci := CommandInput{Command: in.Command, Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings}
-		if len(in.IDs) > bulkMax {
-			return nil, nil, invalid("err.bulk.too_many", len(in.IDs), bulkMax)
+		if len(in.IDs) > store.BulkMax {
+			return nil, nil, i18n.Invalid("err.bulk.too_many", len(in.IDs), store.BulkMax)
 		}
 		for _, v := range in.IDs {
 			id, err := needRef(ctx, st, v)
@@ -1468,7 +1470,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			}
 			ci.IDs = append(ci.IDs, id)
 		}
-		res, err := st.ApplyCommand(ctx, ci)
+		res, err := ApplyCommand(ctx, st, ci)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1502,7 +1504,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		if !in.Verbose {
-			o := st.shortTouch(ctx, id, "comment", true)
+			o := shortTouch(ctx, st, id, "comment", true)
 			o.CommentID = &e.ID
 			return textResult(o)
 		}
@@ -1528,7 +1530,7 @@ func newMCPServer(st *Store) *mcp.Server {
 			return nil, nil, err
 		}
 		if !in.Verbose {
-			return textResult(st.shortTouch(ctx, from, "link", added))
+			return textResult(shortTouch(ctx, st, from, "link", added))
 		}
 		d, err := st.Detail(ctx, from)
 		if err != nil {
@@ -1591,7 +1593,7 @@ func newMCPServer(st *Store) *mcp.Server {
 	return s
 }
 
-func mcpHandler(st *Store) http.Handler {
+func mcpHandler(st *store.Store) http.Handler {
 	srv := newMCPServer(st)
 	// Защита SDK от DNS rebinding срабатывает, только когда соединение пришло
 	// на localhost, — за пробросом порта Docker оно приходит с моста, и защита

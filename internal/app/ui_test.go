@@ -16,11 +16,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // strictStatuses — процесс с ограниченными переходами:
 // new → doing → review → shipped, review → doing, new/doing → dropped.
-var strictStatuses = []WStatus{
+var strictStatuses = []workflow.WStatus{
 	{Key: "new", Label: "Новая", Category: "backlog", Color: "#868e96"},
 	{Key: "doing", Label: "Делаем", Category: "active", Color: "#3b5bdb"},
 	{Key: "review", Label: "Ревью", Category: "waiting", Color: "#b54708"},
@@ -28,13 +31,13 @@ var strictStatuses = []WStatus{
 	{Key: "dropped", Label: "Брошено", Category: "cancelled", Color: "#adb5bd"},
 }
 
-var strictTransitions = []Transition{
-	{"new", "doing"}, {"doing", "review"}, {"review", "doing"}, {"review", "shipped"},
-	{"new", "dropped"}, {"doing", "dropped"},
+var strictTransitions = []workflow.Transition{
+	{From: "new", To: "doing"}, {From: "doing", To: "review"}, {From: "review", To: "doing"}, {From: "review", To: "shipped"},
+	{From: "new", To: "dropped"}, {From: "doing", To: "dropped"},
 }
 
 // wideStatuses — восемь колонок на доске проекта: на 1440 они не влезают.
-var wideStatuses = []WStatus{
+var wideStatuses = []workflow.WStatus{
 	{Key: "todo", Label: "Бэклог", Category: "backlog", Color: "#868e96"},
 	{Key: "ready", Label: "Готова", Category: "active", Color: "#1971c2"},
 	{Key: "doing", Label: "В работе", Category: "active", Color: "#3b5bdb"},
@@ -91,7 +94,7 @@ func TestBrowserCreateTask(t *testing.T) {
 		u.waitToast("Created", false)
 		u.wait("диалог закрыт", `!document.querySelector("#dlg-issue").open`)
 
-		var list struct{ Tasks []Task }
+		var list struct{ Tasks []store.Task }
 		u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
 		if len(list.Tasks) != 1 {
 			u.Fatalf("в бэклоге alpha %d задач, ждали 1", len(list.Tasks))
@@ -202,9 +205,9 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		u.fill("#dlg-issue input[name=title]", "Подзадача из интерфейса")
 		u.click("#dlg-issue button.primary")
 		u.waitToast("Subtask created", false)
-		var list struct{ Tasks []Task }
+		var list struct{ Tasks []store.Task }
 		u.api("GET", "/api/tasks?project=alpha", nil, &list)
-		var sub *Task
+		var sub *store.Task
 		for i := range list.Tasks {
 			if list.Tasks[i].Title == "Подзадача из интерфейса" {
 				sub = &list.Tasks[i]
@@ -387,8 +390,8 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		u.click(cf + "button.primary")
 		u.waitToast("Sprint planned", false)
 		u.wait("спринт на странице", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("Альфа-1"))`)
-		var sps []Sprint
-		var resp struct{ Sprints []Sprint }
+		var sps []store.Sprint
+		var resp struct{ Sprints []store.Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
 		sps = resp.Sprints
 		if len(sps) != 1 || sps[0].Name != "Альфа-1" || sps[0].Goal != "Цель спринта" {
@@ -449,7 +452,7 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 		u.fill("#dlg-sprint input[name=name]", "Мой спринт")
 		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint planned", false)
-		var resp struct{ Sprints []Sprint }
+		var resp struct{ Sprints []store.Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
 		found := false
 		for _, s := range resp.Sprints {
@@ -522,7 +525,7 @@ func TestBrowserSharedSprintBoardDOSKA31(t *testing.T) {
 func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
 	uiTest(t, func(u *U) {
 		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
-		colorize := func(f *WorkflowInput) {
+		colorize := func(f *store.WorkflowInput) {
 			for i := range f.Statuses {
 				switch f.Statuses[i].Key {
 				case "ready":
@@ -534,14 +537,14 @@ func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
 				}
 			}
 		}
-		fa := doskaFlow()
+		fa := store.DoskaFlow()
 		colorize(&fa)
-		fb := doskaFlow()
+		fb := store.DoskaFlow()
 		fb.Name = "Doska 2"
 		colorize(&fb)
-		qa := WStatus{Key: "qa", Label: "Testing", Color: "#7048e8", Category: "active"}
-		fb.Statuses = append(fb.Statuses[:4], append([]WStatus{qa}, fb.Statuses[4:]...)...)
-		fb.Transitions = append(fb.Transitions, Transition{"review", "qa"}, Transition{"qa", "done"})
+		qa := workflow.WStatus{Key: "qa", Label: "Testing", Color: "#7048e8", Category: "active"}
+		fb.Statuses = append(fb.Statuses[:4], append([]workflow.WStatus{qa}, fb.Statuses[4:]...)...)
+		fb.Transitions = append(fb.Transitions, workflow.Transition{From: "review", To: "qa"}, workflow.Transition{From: "qa", To: "done"})
 		u.projectWithWorkflow("alpha", "Alpha", u.workflow(fa.Name, fa.Statuses, fa.Transitions))
 		u.projectWithWorkflow("beta", "Beta", u.workflow(fb.Name, fb.Statuses, fb.Transitions))
 		a := u.task("alpha", "Alpha card", map[string]any{"status": "ready"})
@@ -618,7 +621,7 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint completed", false)
 		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("continued"))`)
-		var resp struct{ Sprints []Sprint }
+		var resp struct{ Sprints []store.Sprint }
 		u.api("GET", "/api/sprints", nil, &resp)
 		for _, s := range resp.Sprints {
 			if s.State == "planned" && (len([]rune(s.Name)) > 60 || !strings.Contains(s.Name, "continued")) {
@@ -743,26 +746,26 @@ func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
 	type pageCase struct {
 		name, path string
 		// change меняет данные через API; возвращает условие JS «изменение видно».
-		change func(u *U, base *Task) string
+		change func(u *U, base *store.Task) string
 	}
 	cases := []pageCase{
-		{"board", "/?project=alpha", func(u *U, _ *Task) string {
+		{"board", "/?project=alpha", func(u *U, _ *store.Task) string {
 			tk := u.task("alpha", "Появилась на доске", map[string]any{"status": "in_progress"})
 			return `!!document.querySelector('` + cardSel(tk.ID) + `')`
 		}},
-		{"backlog", "/backlog?project=alpha", func(u *U, _ *Task) string {
+		{"backlog", "/backlog?project=alpha", func(u *U, _ *store.Task) string {
 			tk := u.task("alpha", "Появилась в бэклоге", nil)
 			return `!!document.querySelector('li.row[data-id="` + id(tk.ID) + `"]')`
 		}},
-		{"task", "/browse/{id}", func(u *U, base *Task) string {
+		{"task", "/browse/{id}", func(u *U, base *store.Task) string {
 			u.api("POST", "/api/tasks/"+id(base.ID)+"/comments", map[string]any{"text": "Комментарий агента"}, nil)
 			return `document.querySelector("ol.entries").textContent.includes("Комментарий агента")`
 		}},
-		{"search", "/search?jql=" + url.QueryEscape("project = alpha"), func(u *U, _ *Task) string {
+		{"search", "/search?jql=" + url.QueryEscape("project = alpha"), func(u *U, _ *store.Task) string {
 			tk := u.task("alpha", "Появилась в поиске", nil)
 			return `!!document.querySelector('tr.yt-row[data-id="` + id(tk.ID) + `"]')`
 		}},
-		{"sprints", "/sprints?project=alpha", func(u *U, _ *Task) string {
+		{"sprints", "/sprints?project=alpha", func(u *U, _ *store.Task) string {
 			u.sprint("alpha", "Спринт из API", nil)
 			return `document.querySelector("#main").textContent.includes("Спринт из API")`
 		}},
@@ -967,7 +970,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 		u.fill("form[data-bulk-fields] input[name=add_labels]", "bulk-qa")
 		u.click("form[data-bulk-fields] button")
 		u.waitToast("Changed: 2", false)
-		for _, x := range []*Task{t1, t2} {
+		for _, x := range []*store.Task{t1, t2} {
 			g := u.get(x.ID)
 			if g.Priority != 1 || len(g.Tags) != 1 || g.Tags[0] != "bulk-qa" {
 				u.Errorf("#%d после массовой правки: P%d %v", x.ID, g.Priority, g.Tags)
@@ -988,7 +991,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 		u.setValue("[data-bulk-select]", "status:in_progress")
 		u.click("[data-bulk-apply]")
 		u.waitToast("Changed: 2", false)
-		for _, x := range []*Task{t1, t3} {
+		for _, x := range []*store.Task{t1, t3} {
 			if st := u.get(x.ID).Status; st != "in_progress" {
 				u.Errorf("#%d после пакетной смены статуса: %q", x.ID, st)
 			}
@@ -1131,8 +1134,8 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 		u.open("/?project=wide")
 		var m struct {
 			Cols, InnerW, InnerH, DocW, DocH, BoardScrollW, BoardClientW, BoardScrollH, BoardClientH int
-			BoardBottom, BoardRight, LastRight, PageScrollX                                       float64
-			HeadOffset                                                                             float64
+			BoardBottom, BoardRight, LastRight, PageScrollX                                          float64
+			HeadOffset                                                                               float64
 		}
 		u.js(`(() => { const b = document.querySelector(".board"); const cols = b.querySelectorAll(".col");
   const r = {Cols: cols.length, InnerW: innerWidth, InnerH: innerHeight, DocW: document.documentElement.scrollWidth, DocH: document.documentElement.scrollHeight,
@@ -1262,7 +1265,7 @@ func TestBrowserBoardMobile390(t *testing.T) {
 // у проекта без открытых спринтов кнопок нет.
 func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 	uiTest(t, func(u *U) {
-		f := doskaFlow()
+		f := store.DoskaFlow()
 		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
 		u.projectWithWorkflow("alpha", "Alpha", wf)
 		u.project("beta", "Beta")
@@ -1343,10 +1346,10 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 // Testing) отключён с подсказкой «Move it to To Do first», у To Do работает.
 func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 	uiTest(t, func(u *U) {
-		f := doskaFlow()
+		f := store.DoskaFlow()
 		f.Statuses[1].Queue = true
-		f.Statuses = append(f.Statuses, WStatus{Key: "qa", Label: "Testing", Category: "active"})
-		f.Transitions = append(f.Transitions, Transition{"review", "qa"}, Transition{"qa", "done"})
+		f.Statuses = append(f.Statuses, workflow.WStatus{Key: "qa", Label: "Testing", Category: "active"})
+		f.Transitions = append(f.Transitions, workflow.Transition{From: "review", To: "qa"}, workflow.Transition{From: "qa", To: "done"})
 		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
 		u.projectWithWorkflow("alpha", "Alpha", wf)
 		cur := u.sprint("alpha", "Sprint 1", nil)

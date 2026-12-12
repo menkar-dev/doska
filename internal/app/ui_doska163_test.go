@@ -7,9 +7,12 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-var renamedStatuses = []WStatus{
+var renamedStatuses = []workflow.WStatus{
 	{Key: "ice", Label: "Icebox", Category: "backlog", Color: "#868e96"},
 	{Key: "queued", Label: "Queued", Category: "active", Color: "#5c7080", Queue: true},
 	{Key: "going", Label: "Going", Category: "active", Color: "#3b5bdb"},
@@ -117,7 +120,7 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 			}
 			// Настройки: блок «показывать на доске» зовёт бэклог именем из процесса проекта.
 			u.open("/settings/projects/ren")
-			if b := u.text("[data-board-settings] .board-opt"); !strings.Contains(strings.ToLower(b), strings.ToLower(tr(lang, "place.backlog"))) || ban.MatchString(b) {
+			if b := u.text("[data-board-settings] .board-opt"); !strings.Contains(strings.ToLower(b), strings.ToLower(i18n.Tr(lang, "place.backlog"))) || ban.MatchString(b) {
 				u.Errorf("%s: настройки доски: %q", lang, b)
 			}
 			// Палитра команд: пример команды.

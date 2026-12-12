@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 // DOSKA-172: нативных окон браузера в скриптах нет — всё через общие диалоги.
@@ -27,9 +29,12 @@ func TestNoNativeDialogsInScriptsDOSKA172(t *testing.T) {
 func TestIssueCreateKeysUnifiedDOSKA172(t *testing.T) {
 	old := []string{"brd.new", "brd.new_hint", "brd.title_ph", "brd.create", "brd.labels_ph", "bl.new", "bl.title", "bl.to_end", "bl.labels", "iss.create", "iss.summary", "iss.labels_ph", "iss.estimation"}
 	for _, lang := range []string{"en", "ru"} {
-		b, _ := webFS.ReadFile("web/i18n/" + lang + ".json")
+		cat := i18n.Catalogs[lang]
+		if len(cat) == 0 {
+			t.Fatalf("каталог %s пуст", lang)
+		}
 		for _, k := range old {
-			if strings.Contains(string(b), `"`+k+`":`) {
+			if _, ok := cat[k]; ok {
 				t.Errorf("%s.json: старый ключ создания %s", lang, k)
 			}
 		}

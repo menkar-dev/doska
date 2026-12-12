@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // raw — запрос без проверки кода: код и тело ответа.
@@ -106,12 +107,12 @@ func TestPatchParent(t *testing.T) {
 func TestUIPayloadsKnown(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
-	must(t, errOnly(st.CreateProject(ctx, ProjectInput{Key: "web", Author: "test"})))
+	store.Must(t, store.ErrOnly(st.CreateProject(ctx, store.ProjectInput{Key: "web", Author: "test"})))
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
 	send := func(method, path string, body map[string]any) {
 		t.Helper()
-		body["author"] = owner
+		body["author"] = store.Owner
 		b, _ := json.Marshal(body)
 		_, out := do(t, method, srv.URL+path, string(b), withCk(ck), org, header("Content-Type", "application/json"))
 		if strings.Contains(out, "unknown field") || strings.Contains(out, "JSON:") {
@@ -171,7 +172,7 @@ func TestOneAuthor(t *testing.T) {
 	var wf struct{ ID int64 }
 	json.Unmarshal([]byte(out), &wf)
 	// Охрана видела бы «bot», журнал записал бы владельца.
-	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, owner), `{"author":"bot"}`, bearer(testToken), json1)
+	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, store.Owner), `{"author":"bot"}`, bearer(testToken), json1)
 	if resp.StatusCode != 400 || !strings.Contains(out, "differ") {
 		t.Fatalf("автор в адресе и теле разный: %d %s", resp.StatusCode, out)
 	}
@@ -181,12 +182,12 @@ func TestOneAuthor(t *testing.T) {
 		t.Fatalf("удаление с автором в теле: %d %s", resp.StatusCode, out)
 	}
 	audit, err := st.Audit(ctx, 5)
-	must(t, err)
+	store.Must(t, err)
 	if len(audit) == 0 || audit[0].Author != "claude-del" {
 		t.Fatalf("журнал настроек: %+v", audit)
 	}
 	// Автор только в адресе — его получает и тело (комментарий).
-	id := mk(t, st, "x")
+	id := store.Mk(t, st, "x")
 	resp, out = do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/comments?author=claude-q", srv.URL, id), `{"text":"привет"}`, bearer(testToken), json1)
 	if resp.StatusCode != 201 || !strings.Contains(out, `"author":"claude-q"`) {
 		t.Fatalf("автор из адреса в тело: %d %s", resp.StatusCode, out)
@@ -199,10 +200,10 @@ func TestQuotaByRowsNotDisk(t *testing.T) {
 	s, _ := filesStore(t, 4096)
 	s.Files.Total = 1000
 	ctx := context.Background()
-	id := mk(t, s, "x")
+	id := store.Mk(t, s, "x")
 	big := bytes.Repeat([]byte("q"), 2000)
 	sum := sha256.Sum256(big)
-	must(t, os.WriteFile(filepath.Join(s.Files.Dir, hex.EncodeToString(sum[:])), big, 0o640))
+	store.Must(t, os.WriteFile(filepath.Join(s.Files.Dir, hex.EncodeToString(sum[:])), big, 0o640))
 	if _, err := s.Attach(ctx, id, "big.bin", "claude-a", bytes.NewReader(big)); err == nil || !strings.Contains(err.Error(), "ATTACH_TOTAL_MB") {
 		t.Fatalf("файл на диске без строк обошёл квоту: %v", err)
 	}
@@ -216,10 +217,10 @@ func TestQuotaByRowsNotDisk(t *testing.T) {
 func TestConcurrentSameContentRollback(t *testing.T) {
 	s, _ := filesStore(t, 4096)
 	ctx := context.Background()
-	good := mk(t, s, "куда можно")
-	full := mk(t, s, "куда нельзя")
-	for i := 0; i < attachPerTask; i++ {
-		mustExec(t, s.db, fmt.Sprintf(`INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at)
+	good := store.Mk(t, s, "куда можно")
+	full := store.Mk(t, s, "куда нельзя")
+	for i := 0; i < store.AttachPerTask; i++ {
+		store.MustExec(t, s.DB, fmt.Sprintf(`INSERT INTO attachments(task_id, name, mime, size, sha256, author, created_at)
 			VALUES (%d, 'f%d', 'text/plain', 1, '%s', 'test', '2026-01-01T00:00:00.000Z')`, full, i, strings.Repeat("0", 64)))
 	}
 	for round := 0; round < 40; round++ {
@@ -230,7 +231,7 @@ func TestConcurrentSameContentRollback(t *testing.T) {
 		go func() { defer wg.Done(); _, okErr = s.Attach(ctx, good, "a.txt", "claude-a", bytes.NewReader(body)) }()
 		go func() { defer wg.Done(); s.Attach(ctx, full, "a.txt", "claude-a", bytes.NewReader(body)) }()
 		wg.Wait()
-		must(t, okErr)
+		store.Must(t, okErr)
 		sum := sha256.Sum256(body)
 		if _, err := os.Stat(filepath.Join(s.Files.Dir, hex.EncodeToString(sum[:]))); err != nil {
 			t.Fatalf("раунд %d: файл принятого вложения удалён откатом соседа", round)
@@ -241,36 +242,26 @@ func TestConcurrentSameContentRollback(t *testing.T) {
 // Ревью: снимок базы цел, а вложения к нему не легли — ротация идёт,
 // last_ok ставится, ошибка видна в статусе.
 func TestBackupAttachFailureStillRotates(t *testing.T) {
-	skipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
+	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	s, _ := filesStore(t, 1024)
 	ctx := context.Background()
-	id := mk(t, s, "x")
+	id := store.Mk(t, s, "x")
 	_, err := s.Attach(ctx, id, "a.txt", "claude-a", strings.NewReader("abc"))
-	must(t, err)
+	store.Must(t, err)
 	dir := t.TempDir()
-	b := NewBackups(s, dir, 2)
+	b := store.NewBackups(s, dir, 2)
 	for i := 0; i < 3; i++ {
-		b.now = func() time.Time { return time.Date(2026, 1, 1+i, 3, 0, 0, 0, time.UTC) }
+		b.Now = func() time.Time { return time.Date(2026, 1, 1+i, 3, 0, 0, 0, time.UTC) }
 		// Каталог файлов снимка занят обычным файлом — ссылки лечь не могут.
-		name := backupPrefix + b.now().Format(backupStamp) + backupSuffix
-		must(t, os.WriteFile(filepath.Join(dir, filesDir(name)), []byte("x"), 0o640))
+		name := store.BackupPrefix + b.Now().Format(store.BackupStamp) + store.BackupSuffix
+		store.Must(t, os.WriteFile(filepath.Join(dir, store.FilesDir(name)), []byte("x"), 0o640))
 		st, err := b.Run(ctx)
 		if err == nil || st.OK || st.AttachError == "" || st.LastOK == "" || st.Tasks == nil {
 			t.Fatalf("снимок %d: err=%v status=%+v", i, err, st)
 		}
 	}
-	names, _ := b.list()
+	names, _ := b.List()
 	if len(names) != 2 {
 		t.Fatalf("ротация при ошибке вложений не прошла: %v", names)
-	}
-}
-
-func TestWatchRefusesServiceNames(t *testing.T) {
-	s := newTestStore(t)
-	id := mk(t, s, "x")
-	for _, who := range []string{"api", "неизвестно"} {
-		if _, err := s.Watch(context.Background(), id, who, true); !errors.Is(err, ErrInvalid) {
-			t.Fatalf("%s следит: %v", who, err)
-		}
 	}
 }

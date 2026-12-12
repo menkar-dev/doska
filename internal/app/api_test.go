@@ -10,15 +10,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	st, err := openMem(t, 7*24*time.Hour)
+	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	h, err := newHandler(st, nil, Config{AllowedHosts: []string{"*"}})
@@ -53,7 +55,7 @@ func call(t *testing.T, srv *httptest.Server, method, path string, body any, wan
 
 func TestRESTRoundTrip(t *testing.T) {
 	srv := newTestServer(t)
-	var a, b Task
+	var a, b store.Task
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{
 		"title": "Первая", "project": "infra", "priority": 1, "estimate": "3", "tags": []string{"x, y"}, "create_labels": true, "author": "владелец",
 	}, 201), &a)
@@ -70,7 +72,7 @@ func TestRESTRoundTrip(t *testing.T) {
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "estimate": 4}, 400)
 
 	var list struct {
-		Tasks []Task
+		Tasks []store.Task
 		Count int
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?backlog=1", nil, 200), &list)
@@ -98,7 +100,7 @@ func TestRESTRoundTrip(t *testing.T) {
 	}
 	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{a.ID}, "status": "done"}, 200)
 
-	var d TaskDetail
+	var d store.TaskDetail
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/2", nil, 200), &d)
 	if len(d.Relations.BlockedBy) != 1 || len(d.OpenBlockers) != 0 {
 		t.Fatalf("связи #2 %+v, открытые блокеры %v", d.Relations, d.OpenBlockers)

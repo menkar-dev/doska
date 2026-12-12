@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/url"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // каждый фильтр из «More filters» действительно сужает доску —
@@ -19,13 +21,13 @@ func TestBrowserBoardMoreFiltersNarrowDOSKA62(t *testing.T) {
 		bug := u.task("fl", "Buggy", map[string]any{"status": "in_progress", "type": "bug"})
 		rel := u.task("fl", "Released", map[string]any{"status": "in_progress", "fix_version": "1.0"})
 		tag := u.task("fl", "Tagged", map[string]any{"status": "in_progress", "tags": []string{"ux"}, "create_labels": true})
-		mine := u.task("fl", "Mine", map[string]any{"status": "in_progress", "assignee": owner})
+		mine := u.task("fl", "Mine", map[string]any{"status": "in_progress", "assignee": store.Owner})
 		u.login()
 		u.viewport(1440, 900)
-		all := []*Task{plain, bug, rel, tag, mine}
+		all := []*store.Task{plain, bug, rel, tag, mine}
 		cases := []struct {
 			sel, val, param, want string
-			only                  *Task
+			only                  *store.Task
 		}{
 			{`select[aria-label="Type"]`, "bug", "type", "bug", bug},
 			{`select[aria-label="Release"]`, fmt.Sprint(v.ID), "fix_version", fmt.Sprint(v.ID), rel},

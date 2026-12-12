@@ -13,19 +13,21 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // parityStores — SQLite в памяти и свежая база Postgres на одних и тех же данных.
-func parityStores(t *testing.T, seed func(*testing.T, *Store)) (lite, pg *Store) {
+func parityStores(t *testing.T, seed func(*testing.T, *store.Store)) (lite, pg *store.Store) {
 	t.Helper()
 	var err error
-	if lite, err = OpenStore(":memory:", 7*24*time.Hour); err != nil {
+	if lite, err = store.OpenStore(":memory:", 7*24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	freeStandardWorkflow(t, lite)
+	store.FreeStandardWorkflow(t, lite)
 	t.Cleanup(func() { lite.Close() })
-	must(t, errOnly(lite.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"})))
-	pg = newTestStore(t)
+	store.Must(t, store.ErrOnly(lite.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"})))
+	pg = store.NewTestStore(t)
 	seed(t, lite)
 	seed(t, pg)
 	return lite, pg
@@ -33,98 +35,98 @@ func parityStores(t *testing.T, seed func(*testing.T, *Store)) (lite, pg *Store)
 
 // seedParity — три проекта, спринты, версии, метки, связи и заголовки, на которых порядок текста в
 // локали и побайтовый расходятся (регистр, дефис, пробел, кириллица, ё).
-func seedParity(t *testing.T, s *Store) {
+func seedParity(t *testing.T, s *store.Store) {
 	t.Helper()
 	ctx := context.Background()
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	s.now = func() time.Time { return now }
+	s.Now = func() time.Time { return now }
 	step := func(d time.Duration) { now = now.Add(d) }
-	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "web", Name: ptr("Веб-сайт"), Author: "test"})))
-	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "ops", Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: "web", Name: store.Ptr("Веб-сайт"), Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: "ops", Author: "test"})))
 	for _, l := range []string{"ui", "api", "db"} {
-		must(t, errOnly(s.CreateLabel(ctx, LabelInput{Key: l, Author: "test"})))
+		store.Must(t, store.ErrOnly(s.CreateLabel(ctx, store.LabelInput{Key: l, Author: "test"})))
 	}
-	v10, err := s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("1.0"), ReleaseDate: ptr("2026-12-20"), Author: "test"})
-	must(t, err)
-	v09, err := s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("0.9"), Author: "test"})
-	must(t, err)
-	sp1 := mkSprint(t, s, "infra", "Спринт 1", 20)
-	_, err = s.UpdateSprint(ctx, sp1.ID, SprintInput{StartDate: ptr("2026-12-01"), EndDate: ptr("2026-12-14"), Author: "test"})
-	must(t, err)
-	mkSprint(t, s, "infra", "Спринт 2", 0)
+	v10, err := s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("1.0"), ReleaseDate: store.Ptr("2026-12-20"), Author: "test"})
+	store.Must(t, err)
+	v09, err := s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("0.9"), Author: "test"})
+	store.Must(t, err)
+	sp1 := store.MkSprint(t, s, "infra", "Спринт 1", 20)
+	_, err = s.UpdateSprint(ctx, sp1.ID, store.SprintInput{StartDate: store.Ptr("2026-12-01"), EndDate: store.Ptr("2026-12-14"), Author: "test"})
+	store.Must(t, err)
+	store.MkSprint(t, s, "infra", "Спринт 2", 0)
 	ids := map[string]int64{}
-	add := func(key, title string, o ...func(*NewTask)) {
+	add := func(key, title string, o ...func(*store.NewTask)) {
 		step(5 * time.Hour)
-		ids[key] = mk(t, s, title, o...)
+		ids[key] = store.Mk(t, s, title, o...)
 	}
-	pr := func(p, typ, prio string) func(*NewTask) {
-		return func(n *NewTask) { n.Project, n.Type, n.Priority = p, typ, prio }
+	pr := func(p, typ, prio string) func(*store.NewTask) {
+		return func(n *store.NewTask) { n.Project, n.Type, n.Priority = p, typ, prio }
 	}
-	add("a", "Падает вход", pr("infra", "bug", "P0"), func(n *NewTask) {
-		n.Tags, n.Assignee, n.Points, n.Sprint, n.Due = []string{"ui"}, "владелец", ptrInt(3), "Спринт 1", "2026-12-05"
+	add("a", "Падает вход", pr("infra", "bug", "P0"), func(n *store.NewTask) {
+		n.Tags, n.Assignee, n.Points, n.Sprint, n.Due = []string{"ui"}, "владелец", store.PtrInt(3), "Спринт 1", "2026-12-05"
 		n.Description = "После ВХОДА через Ёжика ничего не открывается"
 	})
-	add("b", "Вложения в задачах", pr("infra", "story", "P2"), func(n *NewTask) {
-		n.Tags, n.Assignee, n.Points, n.FixVersion, n.Description = []string{"api", "ui"}, "claude-a", ptrInt(8), "1.0", "превью картинок"
+	add("b", "Вложения в задачах", pr("infra", "story", "P2"), func(n *store.NewTask) {
+		n.Tags, n.Assignee, n.Points, n.FixVersion, n.Description = []string{"api", "ui"}, "claude-a", store.PtrInt(8), "1.0", "превью картинок"
 		n.Due, n.Start = "2026-12-12", "2026-12-03"
 	})
-	add("c", "ёлка", pr("infra", "task", "P1"), func(n *NewTask) { n.Assignee, n.Points = "claudeb", ptrInt(2); n.Start = "2026-12-07" })
-	add("d", "Ёжик", pr("infra", "task", "P3"), func(n *NewTask) { n.Assignee = "claude-b"; n.Tags = []string{"db"} })
-	add("e", "арбуз", pr("web", "task", "P2"), func(n *NewTask) { n.Assignee, n.Due = "claude-a", "2026-12-05" })
-	add("f", "Арбуз", pr("web", "bug", "P0"), func(n *NewTask) { n.Points, n.FixVersion = ptrInt(5), "" })
-	add("g", "apple pie", pr("ops", "task", "P2"), func(n *NewTask) { n.Description = "50% скидка_и \\ слэш" })
-	add("h", "Apple", pr("ops", "story", "P1"), func(n *NewTask) { n.Assignee, n.Tags = "Claude-c", []string{"api"} })
-	add("i", "b-side", pr("ops", "task", "P2"), func(n *NewTask) { n.Due = "2026-11-30" })
-	add("j", "b side", pr("ops", "task", "P2"), func(n *NewTask) { n.Description = "ЗАГЛАВНЫЕ БУКВЫ и Ю-ЮЮ" })
-	add("k", "Без проекта", func(n *NewTask) { n.Priority = "P3" })
-	add("l", "Старая готовая", pr("infra", "task", "P3"), withStatus("done"))
-	add("m", "Подзадача падения", func(n *NewTask) {
-		n.Project, n.Type, n.Parent, n.Points = "infra", "subtask", ids["a"], ptrInt(1)
+	add("c", "ёлка", pr("infra", "task", "P1"), func(n *store.NewTask) { n.Assignee, n.Points = "claudeb", store.PtrInt(2); n.Start = "2026-12-07" })
+	add("d", "Ёжик", pr("infra", "task", "P3"), func(n *store.NewTask) { n.Assignee = "claude-b"; n.Tags = []string{"db"} })
+	add("e", "арбуз", pr("web", "task", "P2"), func(n *store.NewTask) { n.Assignee, n.Due = "claude-a", "2026-12-05" })
+	add("f", "Арбуз", pr("web", "bug", "P0"), func(n *store.NewTask) { n.Points, n.FixVersion = store.PtrInt(5), "" })
+	add("g", "apple pie", pr("ops", "task", "P2"), func(n *store.NewTask) { n.Description = "50% скидка_и \\ слэш" })
+	add("h", "Apple", pr("ops", "story", "P1"), func(n *store.NewTask) { n.Assignee, n.Tags = "Claude-c", []string{"api"} })
+	add("i", "b-side", pr("ops", "task", "P2"), func(n *store.NewTask) { n.Due = "2026-11-30" })
+	add("j", "b side", pr("ops", "task", "P2"), func(n *store.NewTask) { n.Description = "ЗАГЛАВНЫЕ БУКВЫ и Ю-ЮЮ" })
+	add("k", "Без проекта", func(n *store.NewTask) { n.Priority = "P3" })
+	add("l", "Старая готовая", pr("infra", "task", "P3"), store.WithStatus("done"))
+	add("m", "Подзадача падения", func(n *store.NewTask) {
+		n.Project, n.Type, n.Parent, n.Points = "infra", "subtask", ids["a"], store.PtrInt(1)
 	})
-	add("n", "Blocked", func(n *NewTask) {
+	add("n", "Blocked", func(n *store.NewTask) {
 		n.Project, n.BlockedBy, n.Priority, n.Assignee = "infra", []int64{ids["d"]}, "P1", "claude-a"
 	})
-	add("o", "Zebra", pr("web", "task", "P2"), func(n *NewTask) { n.Tags = []string{"ui", "api"} })
-	add("p", "Эпик вложений", pr("infra", "epic", "P1"), func(n *NewTask) { n.Start, n.Due = "2026-12-02", "2026-12-25" })
-	add("q", "Часть эпика", func(n *NewTask) {
-		n.Project, n.Parent, n.Points, n.Start, n.Due = "infra", ids["p"], ptrInt(2), "2026-12-04", "2026-12-18"
+	add("o", "Zebra", pr("web", "task", "P2"), func(n *store.NewTask) { n.Tags = []string{"ui", "api"} })
+	add("p", "Эпик вложений", pr("infra", "epic", "P1"), func(n *store.NewTask) { n.Start, n.Due = "2026-12-02", "2026-12-25" })
+	add("q", "Часть эпика", func(n *store.NewTask) {
+		n.Project, n.Parent, n.Points, n.Start, n.Due = "infra", ids["p"], store.PtrInt(2), "2026-12-04", "2026-12-18"
 	})
-	add("r", "Другая часть", func(n *NewTask) { n.Project, n.Parent, n.Points = "infra", ids["p"], ptrInt(3) })
-	add("s", "Выпущено в 0.9", pr("infra", "task", "P2"), func(n *NewTask) { n.FixVersion = "0.9" }, withStatus("done"))
-	add("t", "Запланировано", pr("infra", "task", "P2"), func(n *NewTask) { n.Sprint = "Спринт 2" })
+	add("r", "Другая часть", func(n *store.NewTask) { n.Project, n.Parent, n.Points = "infra", ids["p"], store.PtrInt(3) })
+	add("s", "Выпущено в 0.9", pr("infra", "task", "P2"), func(n *store.NewTask) { n.FixVersion = "0.9" }, store.WithStatus("done"))
+	add("t", "Запланировано", pr("infra", "task", "P2"), func(n *store.NewTask) { n.Sprint = "Спринт 2" })
 	// Закрытый спринт с одной задачей.
-	mkSprint(t, s, "infra", "Спринт 0", 0)
-	add("z", "Из старого спринта", pr("infra", "task", "P2"), func(n *NewTask) { n.Sprint = "Спринт 0" })
-	sp0 := mustVal(s.List(ctx, Filter{JQL: `sprint = "Спринт 0"`}))[0].SprintID
-	must(t, errOnly(s.StartSprint(ctx, *sp0, SprintInput{Author: "test"})))
-	setStatus(t, s, ids["z"], "done")
-	_, err = s.CompleteSprint(ctx, *sp0, CompleteInput{Author: "test"})
-	must(t, err)
+	store.MkSprint(t, s, "infra", "Спринт 0", 0)
+	add("z", "Из старого спринта", pr("infra", "task", "P2"), func(n *store.NewTask) { n.Sprint = "Спринт 0" })
+	sp0 := store.MustVal(s.List(ctx, store.Filter{JQL: `sprint = "Спринт 0"`}))[0].SprintID
+	store.Must(t, store.ErrOnly(s.StartSprint(ctx, *sp0, store.SprintInput{Author: "test"})))
+	store.SetStatus(t, s, ids["z"], "done")
+	_, err = s.CompleteSprint(ctx, *sp0, store.CompleteInput{Author: "test"})
+	store.Must(t, err)
 	// Движение по времени: закрытая, перенесённая, снятая оценка.
 	step(26 * time.Hour)
-	setStatus(t, s, ids["c"], "in_progress")
+	store.SetStatus(t, s, ids["c"], "in_progress")
 	step(30 * time.Hour)
-	setStatus(t, s, ids["e"], "done")
-	setStatus(t, s, ids["q"], "done")
+	store.SetStatus(t, s, ids["e"], "done")
+	store.SetStatus(t, s, ids["q"], "done")
 	step(2 * time.Hour)
-	_, err = s.Update(ctx, ids["b"], Patch{Sprint: ptr("Спринт 1"), Author: "test"})
-	must(t, err)
-	must(t, errOnly(s.StartSprint(ctx, sp1.ID, SprintInput{Author: "test"})))
+	_, err = s.Update(ctx, ids["b"], store.Patch{Sprint: store.Ptr("Спринт 1"), Author: "test"})
+	store.Must(t, err)
+	store.Must(t, store.ErrOnly(s.StartSprint(ctx, sp1.ID, store.SprintInput{Author: "test"})))
 	step(24 * time.Hour)
-	setStatus(t, s, ids["a"], "done")
+	store.SetStatus(t, s, ids["a"], "done")
 	step(22 * time.Hour)
-	_, err = s.Update(ctx, ids["b"], Patch{Points: ptrInt(5), Author: "test"})
-	must(t, err)
-	_, err = s.ReleaseVersion(ctx, v09.ID, ReleaseInput{Author: "test"})
-	must(t, err)
+	_, err = s.Update(ctx, ids["b"], store.Patch{Points: store.PtrInt(5), Author: "test"})
+	store.Must(t, err)
+	_, err = s.ReleaseVersion(ctx, v09.ID, store.ReleaseInput{Author: "test"})
+	store.Must(t, err)
 	_ = v10
 	step(3 * time.Hour)
-	ids["fresh"] = mk(t, s, "Свежая задача", pr("web", "task", "P2")) // создана «сейчас»: относительные даты (-90m, -30h, startOfWeek) не пусты
+	ids["fresh"] = store.Mk(t, s, "Свежая задача", pr("web", "task", "P2")) // создана «сейчас»: относительные даты (-90m, -30h, startOfWeek) не пусты
 }
 
-func keysOf(t *testing.T, s *Store, jql string) string {
+func keysOf(t *testing.T, s *store.Store, jql string) string {
 	t.Helper()
-	res, err := s.Search(context.Background(), SearchInput{JQL: jql})
+	res, err := s.Search(context.Background(), store.SearchInput{JQL: jql})
 	if err != nil {
 		return "ОШИБКА: " + err.Error()
 	}
@@ -303,18 +305,18 @@ func TestJQLParityTable(t *testing.T) {
 func TestPGParityReports(t *testing.T) {
 	lite, pg := parityStores(t, seedParity)
 	ctx := context.Background()
-	reports := map[string]func(*Store) (any, error){
-		"burndown-1": func(s *Store) (any, error) { return s.Burndown(ctx, 1) },
-		"flow-30":    func(s *Store) (any, error) { return s.Flow(ctx, "", 30, "tasks") },
-		"flow-pts":   func(s *Store) (any, error) { return s.Flow(ctx, "", 14, "points") },
-		"flow-infra": func(s *Store) (any, error) { return s.Flow(ctx, "infra", 10, "tasks") },
-		"flow-web":   func(s *Store) (any, error) { return s.Flow(ctx, "web", 10, "points") },
-		"velocity":   func(s *Store) (any, error) { return s.Velocity(ctx, 8) },
-		"releases":   func(s *Store) (any, error) { return s.ReleaseReport(ctx, "infra") },
-		"roadmap":    func(s *Store) (any, error) { return s.Roadmap(ctx, "infra", true) },
-		"status":     func(s *Store) (any, error) { return s.Status(ctx, "", "") },
-		"dashboard":  func(s *Store) (any, error) { return s.Dashboard(ctx, owner) },
-		"assignees":  func(s *Store) (any, error) { return s.Assignees(ctx) },
+	reports := map[string]func(*store.Store) (any, error){
+		"burndown-1": func(s *store.Store) (any, error) { return s.Burndown(ctx, 1) },
+		"flow-30":    func(s *store.Store) (any, error) { return FlowOf(ctx, s, "", 30, "tasks") },
+		"flow-pts":   func(s *store.Store) (any, error) { return FlowOf(ctx, s, "", 14, "points") },
+		"flow-infra": func(s *store.Store) (any, error) { return FlowOf(ctx, s, "infra", 10, "tasks") },
+		"flow-web":   func(s *store.Store) (any, error) { return FlowOf(ctx, s, "web", 10, "points") },
+		"velocity":   func(s *store.Store) (any, error) { return VelocityOf(ctx, s, 8) },
+		"releases":   func(s *store.Store) (any, error) { return ReleaseReport(ctx, s, "infra") },
+		"roadmap":    func(s *store.Store) (any, error) { return RoadmapOf(ctx, s, "infra", true) },
+		"status":     func(s *store.Store) (any, error) { return Status(ctx, s, "", "") },
+		"dashboard":  func(s *store.Store) (any, error) { return DashboardOf(ctx, s, store.Owner) },
+		"assignees":  func(s *store.Store) (any, error) { return s.Assignees(ctx) },
 	}
 	for name, f := range reports {
 		a, errA := f(lite)
@@ -337,21 +339,21 @@ func TestPGParityReports(t *testing.T) {
 // TestPGSearchTrigram — на Postgres подстрока ищется по GIN pg_trgm, а не последовательным чтением, и
 // кириллица понижается в базе с любой локалью.
 func TestPGSearchTrigram(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	for i := 0; i < 300; i++ { // планировщик выберет индекс только на таблице не из нескольких строк
-		mk(t, s, fmt.Sprintf("Задача %d про вложения и превью", i), func(n *NewTask) { n.Project = "infra" })
+		store.Mk(t, s, fmt.Sprintf("Задача %d про вложения и превью", i), func(n *store.NewTask) { n.Project = "infra" })
 	}
-	mk(t, s, "Редкое слово ЩЕГОЛ в заголовке", func(n *NewTask) { n.Project = "infra"; n.Description = "ЁЖИКОВЫЙ хвост" })
+	store.Mk(t, s, "Редкое слово ЩЕГОЛ в заголовке", func(n *store.NewTask) { n.Project = "infra"; n.Description = "ЁЖИКОВЫЙ хвост" })
 	for _, c := range []struct{ col, v string }{{"t.search", "щегол"}, {"ulower(t.title)", "щегол"}, {"ulower(t.description)", "ёжиков"}} {
-		cond, args := textMatch(c.col, c.v)
+		cond, args := store.TextMatch(c.col, c.v)
 		plan := explainPG(t, s, `SELECT t.id FROM tasks t WHERE `+cond, args...)
 		if !strings.Contains(plan, "Bitmap Index Scan") || !strings.Contains(plan, "_trgm") {
 			t.Errorf("%s: поиск идёт мимо GIN:\n%s", c.col, plan)
 		}
 	}
-	res, err := s.Search(ctx, SearchInput{JQL: `title ~ "ЩЕГОЛ" AND description ~ "Ёжиков"`})
-	must(t, err)
+	res, err := s.Search(ctx, store.SearchInput{JQL: `title ~ "ЩЕГОЛ" AND description ~ "Ёжиков"`})
+	store.Must(t, err)
 	if res.Count != 1 {
 		t.Errorf("поиск по кириллице: %d задач, нужна одна", res.Count)
 	}
@@ -359,20 +361,20 @@ func TestPGSearchTrigram(t *testing.T) {
 
 // explainPG — план запроса с отключённым последовательным чтением: на маленькой таблице оценка
 // стоимости всё равно предпочла бы его, а проверяем, что индекс подходит оператору.
-func explainPG(t *testing.T, s *Store, q string, args ...any) string {
+func explainPG(t *testing.T, s *store.Store, q string, args ...any) string {
 	t.Helper()
-	conn, err := s.db.Conn(context.Background())
-	must(t, err)
+	conn, err := s.DB.Conn(context.Background())
+	store.Must(t, err)
 	defer conn.Close()
 	_, err = conn.ExecContext(context.Background(), `SET enable_seqscan = off`)
-	must(t, err)
+	store.Must(t, err)
 	rows, err := conn.QueryContext(context.Background(), `EXPLAIN `+q, args...)
-	must(t, err)
+	store.Must(t, err)
 	defer rows.Close()
 	var b strings.Builder
 	for rows.Next() {
 		var l string
-		must(t, rows.Scan(&l))
+		store.Must(t, rows.Scan(&l))
 		b.WriteString(l + "\n")
 	}
 	return b.String()
@@ -388,28 +390,28 @@ type ctypeProbe struct {
 
 func probeDatabase(t *testing.T, with string) ctypeProbe {
 	t.Helper()
-	raw := pgAdminURL(t)
-	_, admin, err := pgTemplate(raw)
-	must(t, err)
-	name := pgRandName("tb_c_")
+	raw := store.PgAdminURL(t)
+	_, admin, err := store.PgTemplate(raw)
+	store.Must(t, err)
+	name := store.PgRandName("tb_c_")
 	if _, err := admin.Exec(`CREATE DATABASE ` + name + ` TEMPLATE template0 ENCODING 'UTF8' ` + with); err != nil {
 		t.Skipf("база (%s) не создаётся: %v", with, err)
 	}
 	t.Cleanup(func() { admin.Exec(`DROP DATABASE ` + name + ` WITH (FORCE)`) })
-	url := pgDBURL(raw, name)
-	must(t, migratePG(context.Background(), url))
-	st, err := OpenPG(url, time.Hour)
-	must(t, err)
+	url := store.PgDBURL(raw, name)
+	store.Must(t, store.MigratePG(context.Background(), url))
+	st, err := store.OpenPG(url, time.Hour)
+	store.Must(t, err)
 	defer st.Close()
 	var p ctypeProbe
-	must(t, st.db.QueryRow(`SELECT lower('ЖУК')`).Scan(&p.plainLower))
-	must(t, st.db.QueryRow(`SELECT ulower('ЖУК Ёё Zz')`).Scan(&p.ulower))
-	must(t, st.db.QueryRow(`SELECT cardinality(show_trgm('Жук'))`).Scan(&p.trigrams))
-	must(t, errOnly(st.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"})))
+	store.Must(t, st.DB.QueryRow(`SELECT lower('ЖУК')`).Scan(&p.plainLower))
+	store.Must(t, st.DB.QueryRow(`SELECT ulower('ЖУК Ёё Zz')`).Scan(&p.ulower))
+	store.Must(t, st.DB.QueryRow(`SELECT cardinality(show_trgm('Жук'))`).Scan(&p.trigrams))
+	store.Must(t, store.ErrOnly(st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"})))
 	for i := 0; i < 300; i++ {
-		mk(t, st, fmt.Sprintf("Задача %d про вложения", i), func(n *NewTask) { n.Project = "infra" })
+		store.Mk(t, st, fmt.Sprintf("Задача %d про вложения", i), func(n *store.NewTask) { n.Project = "infra" })
 	}
-	cond, args := textMatch("t.search", "вложен")
+	cond, args := store.TextMatch("t.search", "вложен")
 	p.usesGIN = strings.Contains(explainPG(t, st, `SELECT t.id FROM tasks t WHERE `+cond, args...), "_trgm")
 	return p
 }
@@ -445,10 +447,10 @@ func TestPGCyrillicByDatabaseLocale(t *testing.T) {
 // TestPGMigrateAsDatabaseOwner — миграции (в том числе CREATE EXTENSION pg_trgm) проходят под
 // ролью-владельцем базы без суперпользователя; нужны только LOGIN и CREATEROLE.
 func TestPGMigrateAsDatabaseOwner(t *testing.T) {
-	raw := pgAdminURL(t)
-	_, admin, err := pgTemplate(raw)
-	must(t, err)
-	role, db := pgRandName("tb_own_"), pgRandName("tb_o_")
+	raw := store.PgAdminURL(t)
+	_, admin, err := store.PgTemplate(raw)
+	store.Must(t, err)
+	role, db := store.PgRandName("tb_own_"), store.PgRandName("tb_o_")
 	if _, err := admin.Exec(`CREATE ROLE ` + role + ` LOGIN CREATEROLE PASSWORD 'own-` + role + `'`); err != nil {
 		t.Fatal(err)
 	}
@@ -461,14 +463,14 @@ func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 		admin.Exec(`DROP OWNED BY ` + role)
 		admin.Exec(`DROP ROLE ` + role)
 	})
-	u, err := url.Parse(pgDBURL(raw, db))
-	must(t, err)
+	u, err := url.Parse(store.PgDBURL(raw, db))
+	store.Must(t, err)
 	u.User = url.UserPassword(role, "own-"+role)
-	if err := migratePG(context.Background(), u.String()); err != nil {
+	if err := store.MigratePG(context.Background(), u.String()); err != nil {
 		t.Fatalf("миграции под владельцем базы без суперправ: %v", err)
 	}
 	var super bool
-	must(t, admin.QueryRow(`SELECT rolsuper FROM pg_roles WHERE rolname = $1`, role).Scan(&super))
+	store.Must(t, admin.QueryRow(`SELECT rolsuper FROM pg_roles WHERE rolname = $1`, role).Scan(&super))
 	if super {
 		t.Fatal("роль оказалась суперпользователем: тест ничего не доказывает")
 	}
@@ -476,7 +478,7 @@ func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 
 // условия dor/dod на двух бэкендах — ключи в порядке выдачи совпадают.
 func TestJQLChecklistParity(t *testing.T) {
-	lite, pg := parityStores(t, func(t *testing.T, s *Store) { seedChecklistJQL(t, s) })
+	lite, pg := parityStores(t, func(t *testing.T, s *store.Store) { seedChecklistJQL(t, s) })
 	for _, c := range checklistJQLCases {
 		q := c.jql + " ORDER BY key"
 		if a, b := keysOf(t, lite, q), keysOf(t, pg, q); a != b || strings.HasPrefix(a, "ОШИБКА") {

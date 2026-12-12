@@ -8,43 +8,46 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 func TestDashboard(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	day := time.Date(2026, 12, 1, 10, 0, 0, 0, time.Local)
-	s.now = func() time.Time { return day }
+	s.Now = func() time.Time { return day }
 	for _, k := range []string{"web", "ops"} {
-		must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: k, Author: "test"})))
+		store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: k, Author: "test"})))
 	}
-	in := func(p string) func(*NewTask) { return func(n *NewTask) { n.Project = p } }
-	who := func(a string) func(*NewTask) { return func(n *NewTask) { n.Assignee = a } }
-	a := mk(t, s, "<em>моя в работе</em>", in("infra"), who(owner), withStatus("in_progress"))
-	b := mk(t, s, "моя в бэклоге", in("infra"), who(owner), func(n *NewTask) { n.Priority = "P0" })
-	c := mk(t, s, "ждёт мою", in("infra"), who("claude-a"), func(n *NewTask) { n.BlockedBy = []int64{a} })
-	w := mk(t, s, "ждёт владельца", in("infra"), who("claude-a"), withStatus("waiting_owner"))
-	mk(t, s, "моя готовая", in("infra"), who(owner), withStatus("done"))
-	arch := mk(t, s, "в архиве", in("web"), who(owner))
-	must(t, errOnly(s.ArchiveProject(ctx, "web", true, "test")))
-	sp := mkSprint(t, s, "infra", "Идущий", 0)
-	must(t, errOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})))
-	mkSprint(t, s, "ops", "Будущий", 0)
-	must(t, errOnly(s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("2.0"), ReleaseDate: ptr("2026-12-20"), Author: "test"})))
-	must(t, errOnly(s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("1.5"), ReleaseDate: ptr("2026-12-10"), Author: "test"})))
-	must(t, errOnly(s.CreateVersion(ctx, "ops", VersionInput{Name: ptr("x"), Author: "test"})))
+	in := func(p string) func(*store.NewTask) { return func(n *store.NewTask) { n.Project = p } }
+	who := func(a string) func(*store.NewTask) { return func(n *store.NewTask) { n.Assignee = a } }
+	a := store.Mk(t, s, "<em>моя в работе</em>", in("infra"), who(store.Owner), store.WithStatus("in_progress"))
+	b := store.Mk(t, s, "моя в бэклоге", in("infra"), who(store.Owner), func(n *store.NewTask) { n.Priority = "P0" })
+	c := store.Mk(t, s, "ждёт мою", in("infra"), who("claude-a"), func(n *store.NewTask) { n.BlockedBy = []int64{a} })
+	w := store.Mk(t, s, "ждёт владельца", in("infra"), who("claude-a"), store.WithStatus("waiting_owner"))
+	store.Mk(t, s, "моя готовая", in("infra"), who(store.Owner), store.WithStatus("done"))
+	arch := store.Mk(t, s, "в архиве", in("web"), who(store.Owner))
+	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "web", true, "test")))
+	sp := store.MkSprint(t, s, "infra", "Идущий", 0)
+	store.Must(t, store.ErrOnly(s.StartSprint(ctx, sp.ID, store.SprintInput{Author: "test"})))
+	store.MkSprint(t, s, "ops", "Будущий", 0)
+	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("2.0"), ReleaseDate: store.Ptr("2026-12-20"), Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("1.5"), ReleaseDate: store.Ptr("2026-12-10"), Author: "test"})))
+	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "ops", store.VersionInput{Name: store.Ptr("x"), Author: "test"})))
 
-	d, err := s.Dashboard(ctx, "")
+	d, err := DashboardOf(ctx, s, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := func(ts []*Task) (out []int64) {
+	ids := func(ts []*store.Task) (out []int64) {
 		for _, t := range ts {
 			out = append(out, t.ID)
 		}
 		return
 	}
-	if d.Who != owner || d.MineTotal != 2 || len(d.Mine) != 2 || d.Mine[0].ID != a || d.Mine[1].ID != b {
+	if d.Who != store.Owner || d.MineTotal != 2 || len(d.Mine) != 2 || d.Mine[0].ID != a || d.Mine[1].ID != b {
 		t.Fatalf("мои: %+v %v", d, ids(d.Mine))
 	}
 	for _, x := range d.Mine {
@@ -66,28 +69,28 @@ func TestDashboard(t *testing.T) {
 	}
 
 	// Агент: свои задачи, владельца в «ждут» нет.
-	d, err = s.Dashboard(ctx, "claude-a")
+	d, err = DashboardOf(ctx, s, "claude-a")
 	if err != nil || d.MineTotal != 2 || len(d.WaitingOnMe) != 0 {
 		t.Fatalf("агент: %v %+v", err, d)
 	}
 	// Закрыл блокер — никто не ждёт и блокеров нет.
-	setStatus(t, s, a, "done")
-	if d, _ := s.Dashboard(ctx, "me"); len(d.Blockers) != 0 || len(d.WaitingOnMe) != 1 {
+	store.SetStatus(t, s, a, "done")
+	if d, _ := DashboardOf(ctx, s, "me"); len(d.Blockers) != 0 || len(d.WaitingOnMe) != 1 {
 		t.Fatalf("после закрытия блокера: %+v", d)
 	}
 	for _, bad := range []string{"agents", "none"} {
-		if _, err := s.Dashboard(ctx, bad); !errors.Is(err, ErrInvalid) {
+		if _, err := DashboardOf(ctx, s, bad); !errors.Is(err, i18n.ErrInvalid) {
 			t.Fatalf("%s: %v", bad, err)
 		}
 	}
 }
 
 func TestDashboardOverRESTMCPAndUI(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
-	a := mk(t, s, "<em>моя</em>", func(n *NewTask) { n.Project = "infra"; n.Assignee = owner })
-	mk(t, s, "чужая <b>ждёт</b>", func(n *NewTask) { n.Project = "infra"; n.Assignee = "claude-a"; n.BlockedBy = []int64{a} })
-	must(t, errOnly(s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("<i>r</i>"), Author: "test"})))
+	a := store.Mk(t, s, "<em>моя</em>", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = store.Owner })
+	store.Mk(t, s, "чужая <b>ждёт</b>", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = "claude-a"; n.BlockedBy = []int64{a} })
+	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("<i>r</i>"), Author: "test"})))
 	h, err := newHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)

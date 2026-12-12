@@ -6,10 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Правки по проверке Э2 (Fable, 659b095..f4eb0a3).
@@ -18,7 +21,7 @@ func TestJQLDepthAndClauseCaps(t *testing.T) {
 	s, _ := jqlStore(t)
 	ctx := context.Background()
 	ok := strings.Repeat("NOT ", 50) + "type = bug"
-	if _, err := s.Search(ctx, SearchInput{JQL: ok}); err != nil {
+	if _, err := s.Search(ctx, store.SearchInput{JQL: ok}); err != nil {
 		t.Fatalf("50 NOT: %v", err)
 	}
 	for name, jql := range map[string]string{
@@ -27,42 +30,42 @@ func TestJQLDepthAndClauseCaps(t *testing.T) {
 		"51 скобка": strings.Repeat("(", 51) + "type = bug" + strings.Repeat(")", 51),
 		"смесь":     strings.Repeat("NOT (", 30) + "type = bug" + strings.Repeat(")", 30),
 	} {
-		_, err := s.Search(ctx, SearchInput{JQL: jql})
-		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "position") || !strings.Contains(err.Error(), "nesting") {
+		_, err := s.Search(ctx, store.SearchInput{JQL: jql})
+		if !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "position") || !strings.Contains(err.Error(), "nesting") {
 			t.Errorf("%s: %v", name, err)
 		}
 		// Сохранить такой — тоже нельзя.
-		if _, err := s.CreateFilter(ctx, FilterInput{Name: ptr(name), JQL: ptr(jql), Author: "claude-a"}); !errors.Is(err, ErrInvalid) {
+		if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr(name), JQL: store.Ptr(jql), Author: "claude-a"}); !errors.Is(err, i18n.ErrInvalid) {
 			t.Errorf("%s сохранён: %v", name, err)
 		}
 	}
 	many := "type = bug" + strings.Repeat(" OR type = bug", 100)
-	if _, err := s.Search(ctx, SearchInput{JQL: many}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "more than 100 conditions") {
+	if _, err := s.Search(ctx, store.SearchInput{JQL: many}); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "more than 100 conditions") {
 		t.Errorf("101 условие: %v", err)
 	}
-	if _, err := s.Search(ctx, SearchInput{JQL: "type = bug" + strings.Repeat(" OR type = bug", 99)}); err != nil {
+	if _, err := s.Search(ctx, store.SearchInput{JQL: "type = bug" + strings.Repeat(" OR type = bug", 99)}); err != nil {
 		t.Errorf("100 условий: %v", err)
 	}
 }
 
 func TestJQLLikeEscapesAndArchivedReveal(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
-	pct := mk(t, s, "скидка 50% на всё", func(n *NewTask) { n.Project = "infra" })
-	mk(t, s, "скидка 500 на всё", func(n *NewTask) { n.Project = "infra" })
-	und := mk(t, s, "поле a_b", func(n *NewTask) { n.Project = "infra" })
-	mk(t, s, "поле axb", func(n *NewTask) { n.Project = "infra" })
-	bs := mk(t, s, `путь c:\tmp`, func(n *NewTask) { n.Project = "infra" })
-	mk(t, s, "путь c:tmp", func(n *NewTask) { n.Project = "infra" })
+	pct := store.Mk(t, s, "скидка 50% на всё", func(n *store.NewTask) { n.Project = "infra" })
+	store.Mk(t, s, "скидка 500 на всё", func(n *store.NewTask) { n.Project = "infra" })
+	und := store.Mk(t, s, "поле a_b", func(n *store.NewTask) { n.Project = "infra" })
+	store.Mk(t, s, "поле axb", func(n *store.NewTask) { n.Project = "infra" })
+	bs := store.Mk(t, s, `путь c:\tmp`, func(n *store.NewTask) { n.Project = "infra" })
+	store.Mk(t, s, "путь c:tmp", func(n *store.NewTask) { n.Project = "infra" })
 	for jql, want := range map[string]int64{`text ~ "50%"`: pct, `text ~ "a_b"`: und, `text ~ "c:\\tmp"`: bs} {
 		if got := searchIDs(t, s, jql); len(got) != 1 || got[0] != want {
 			t.Errorf("%s: %v, ждали [%d]", jql, got, want)
 		}
 	}
 	// Архив открывает только положительное упоминание проекта.
-	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "old", Author: "test"})))
-	arch := mk(t, s, "в архиве", func(n *NewTask) { n.Project = "old" })
-	must(t, errOnly(s.ArchiveProject(ctx, "old", true, "test")))
+	store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: "old", Author: "test"})))
+	arch := store.Mk(t, s, "в архиве", func(n *store.NewTask) { n.Project = "old" })
+	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "old", true, "test")))
 	for jql, see := range map[string]bool{
 		"project = old": true, "project IN (old, infra)": true,
 		"project != infra": false, "project NOT IN (infra)": false, "NOT project = infra": false,
@@ -82,11 +85,11 @@ func TestJQLLikeEscapesAndArchivedReveal(t *testing.T) {
 func TestSearchTruncationAndJQLOnTasks(t *testing.T) {
 	srv, s, _ := bulkServer(t) // 4 задачи, одна из них закрыта
 	ctx := context.Background()
-	res, err := s.Search(ctx, SearchInput{JQL: "ORDER BY key", Limit: 2})
+	res, err := s.Search(ctx, store.SearchInput{JQL: "ORDER BY key", Limit: 2})
 	if err != nil || !res.Truncated || res.Count != 2 || res.Total != 4 {
 		t.Fatalf("обрезка: %v %+v", err, res)
 	}
-	if res, _ := s.Search(ctx, SearchInput{JQL: "ORDER BY key", Limit: 4}); res.Truncated || res.Total != 4 {
+	if res, _ := s.Search(ctx, store.SearchInput{JQL: "ORDER BY key", Limit: 4}); res.Truncated || res.Total != 4 {
 		t.Fatalf("ровно лимит: %+v", res)
 	}
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "search_tasks", "arguments": map[string]any{"jql": "ORDER BY key", "limit": 3}}))
@@ -94,11 +97,11 @@ func TestSearchTruncationAndJQLOnTasks(t *testing.T) {
 		t.Fatalf("MCP обрезка: %s", txt)
 	}
 	// Давно закрытая: /api/tasks прячет, с jql= — как /api/search, нет.
-	s.now = func() time.Time { return time.Date(2027, 3, 1, 0, 0, 0, 0, time.Local) }
-	var plain, withJQL struct{ Tasks []*Task }
+	s.Now = func() time.Time { return time.Date(2027, 3, 1, 0, 0, 0, 0, time.Local) }
+	var plain, withJQL struct{ Tasks []*store.Task }
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?project=infra", nil, 200), &plain)
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?jql="+url.QueryEscape("project = infra"), nil, 200), &withJQL)
-	var srch SearchResult
+	var srch store.SearchResult
 	json.Unmarshal(call(t, srv, "GET", "/api/search?jql="+url.QueryEscape("project = infra"), nil, 200), &srch)
 	if len(plain.Tasks) != 2 || len(withJQL.Tasks) != 3 || srch.Count != 3 {
 		t.Fatalf("давно закрытые: без jql %d, с jql %d, search %d", len(plain.Tasks), len(withJQL.Tasks), srch.Count)
@@ -109,12 +112,12 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 	srv, _ := newSecureServer(t)
 	js := header("Content-Type", "application/json")
 	tok := bearer(testToken)
-	mkF := func(body string, opts ...reqOpt) SavedFilter {
+	mkF := func(body string, opts ...reqOpt) store.SavedFilter {
 		resp, out := do(t, "POST", srv.URL+"/api/filters", body, append(opts, js)...)
 		if resp.StatusCode != 201 {
 			t.Fatalf("создать %s: %d %s", body, resp.StatusCode, out)
 		}
-		var f SavedFilter
+		var f store.SavedFilter
 		json.Unmarshal([]byte(out), &f)
 		return f
 	}
@@ -122,7 +125,7 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
 	own := mkF(`{"name":"владельца","jql":"type = bug","author":"владелец"}`, withCk(ck), org)
-	path := func(f SavedFilter) string { return fmt.Sprintf("%s/api/filters/%d", srv.URL, f.ID) }
+	path := func(f store.SavedFilter) string { return fmt.Sprintf("%s/api/filters/%d", srv.URL, f.ID) }
 	for _, c := range []struct {
 		name, method, url, body string
 		opts                    []reqOpt
@@ -147,7 +150,7 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 func TestSaveFilterByNameNotID(t *testing.T) {
 	srv, s, _ := bulkServer(t)
 	ctx := context.Background()
-	first, _ := s.CreateFilter(ctx, FilterInput{Name: ptr("первый"), JQL: ptr("type = bug"), Author: "claude-a"})
+	first, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("первый"), JQL: store.Ptr("type = bug"), Author: "claude-a"})
 	// Имя «1» ищется как имя, а не как фильтр №1: такого имени нет, а
 	// создать имя из одних цифр нельзя — отказ, «первый» не тронут.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "save_filter", "arguments": map[string]any{
@@ -160,9 +163,9 @@ func TestSaveFilterByNameNotID(t *testing.T) {
 	}
 }
 
-func flowAt(t *testing.T, s *Store, project string, days int) []FlowDay {
+func flowAt(t *testing.T, s *store.Store, project string, days int) []FlowDay {
 	t.Helper()
-	f, err := s.Flow(context.Background(), project, days, "")
+	f, err := FlowOf(context.Background(), s, project, days, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,18 +173,18 @@ func flowAt(t *testing.T, s *Store, project string, days int) []FlowDay {
 }
 
 func TestFlowEdges(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	day := time.Date(2026, 11, 2, 10, 0, 0, 0, time.Local)
-	s.now = func() time.Time { return day }
+	s.Now = func() time.Time { return day }
 	for _, k := range []string{"a", "b", "gone"} {
-		must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: k, Author: "test"})))
+		store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: k, Author: "test"})))
 	}
-	x := mk(t, s, "x", func(n *NewTask) { n.Project = "a" })
-	mk(t, s, "y", func(n *NewTask) { n.Project = "gone" })
+	x := store.Mk(t, s, "x", func(n *store.NewTask) { n.Project = "a" })
+	store.Mk(t, s, "y", func(n *store.NewTask) { n.Project = "gone" })
 	// День 2: x переезжает из a в b — a пустеет, у неё ноль, а не вчерашнее.
 	day = day.AddDate(0, 0, 1)
-	if _, err := s.Update(ctx, x, Patch{Project: ptr("b"), Author: "test"}); err != nil {
+	if _, err := s.Update(ctx, x, store.Patch{Project: store.Ptr("b"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	if d := flowAt(t, s, "a", 2); len(d) != 2 || d[0].Values["backlog"] != 1 || d[1].Values["backlog"] != 0 {
@@ -197,24 +200,24 @@ func TestFlowEdges(t *testing.T) {
 	}
 	// Запись без задач (комментарий) среза не пересчитывает.
 	var n0 int
-	s.db.QueryRow(`SELECT COUNT(*) FROM flow_daily`).Scan(&n0)
+	s.DB.QueryRow(`SELECT COUNT(*) FROM flow_daily`).Scan(&n0)
 	if _, err := s.Comment(ctx, x, "test", "просто слово"); err != nil {
 		t.Fatal(err)
 	}
 	var n1 int
-	s.db.QueryRow(`SELECT COUNT(*) FROM flow_daily`).Scan(&n1)
+	s.DB.QueryRow(`SELECT COUNT(*) FROM flow_daily`).Scan(&n1)
 	if n0 != n1 {
 		t.Fatalf("комментарий пересчитал срез: %d → %d", n0, n1)
 	}
 	// Смена категории статуса в процессе — срез пересчитан: todo теперь «в работе».
 	wf, _ := s.WorkflowOf(ctx, "b")
-	in := WorkflowInput{Name: wf.Name, Statuses: append([]WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
+	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
 		if in.Statuses[i].Key == "todo" {
 			in.Statuses[i].Category = "active"
 		}
 	}
-	in.Statuses = append(in.Statuses, WStatus{Key: "inbox", Label: "Входящие", Color: "#868e96", Category: "backlog"})
+	in.Statuses = append(in.Statuses, workflow.WStatus{Key: "inbox", Label: "Входящие", Color: "#868e96", Category: "backlog"})
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err != nil {
 		t.Fatal(err)
 	}
@@ -226,47 +229,17 @@ func TestFlowEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	var left int
-	s.db.QueryRow(`SELECT COUNT(*) FROM flow_daily WHERE project = 'gone'`).Scan(&left)
+	s.DB.QueryRow(`SELECT COUNT(*) FROM flow_daily WHERE project = 'gone'`).Scan(&left)
 	if left != 0 {
 		t.Fatalf("срезов удалённого проекта: %d", left)
 	}
 }
 
-func TestMigration14CleansFlowAndFlagsWaitingOwner(t *testing.T) {
-	skipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v13.db")
-	db := migrateTo(t, path, 13)
-	mustExec(t, db, `INSERT INTO flow_daily(project, day, category, tasks, points) VALUES ('nope', '2026-11-01', 'backlog', 3, 0), ('infra', '2026-11-01', 'backlog', 1, 0)`)
-	mustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('infra', 'infra', 1, 'x', 'INF', 1)`)
-	db.Close()
-	s, err := openFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v13 → v14: %v", err)
-	}
-	defer s.Close()
-	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v13-*.db")); len(snaps) != 1 {
-		t.Fatalf("снимок: %v", snaps)
-	}
-	var orphans, kept int
-	s.db.QueryRow(`SELECT COUNT(*) FROM flow_daily WHERE project = 'nope'`).Scan(&orphans)
-	s.db.QueryRow(`SELECT COUNT(*) FROM flow_daily WHERE project = 'infra'`).Scan(&kept)
-	if orphans != 0 || kept != 1 {
-		t.Fatalf("сироты %d, свои %d", orphans, kept)
-	}
-	wf, _ := s.WorkflowOf(context.Background(), "infra")
-	for _, st := range wf.Statuses {
-		if st.WaitsOwner != (st.Key == "waiting_owner") {
-			t.Fatalf("флаг «ждёт владельца»: %+v", st)
-		}
-	}
-}
-
 func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
-	s := newTestStore(t)
+	s := store.NewTestStore(t)
 	ctx := context.Background()
 	wf, _ := s.WorkflowOf(ctx, "infra")
-	in := WorkflowInput{Name: wf.Name, Statuses: append([]WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
+	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
 		switch in.Statuses[i].Key {
 		case "waiting_owner":
@@ -277,7 +250,7 @@ func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 			in.Statuses[i].WaitsOwner = true // не waiting — отказ
 		}
 	}
-	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "only possible for a status of category waiting") {
+	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "only possible for a status of category waiting") {
 		t.Fatalf("флаг у todo: %v", err)
 	}
 	for i := range in.Statuses {
@@ -288,9 +261,9 @@ func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err != nil {
 		t.Fatal(err)
 	}
-	a := mk(t, s, "ждёт устройства", withStatus("waiting_device"))
-	mk(t, s, "ждёт владельца по ключу", withStatus("waiting_owner"))
-	d, err := s.Dashboard(ctx, "")
+	a := store.Mk(t, s, "ждёт устройства", store.WithStatus("waiting_device"))
+	store.Mk(t, s, "ждёт владельца по ключу", store.WithStatus("waiting_owner"))
+	d, err := DashboardOf(ctx, s, "")
 	if err != nil || d.WaitingTotal != 1 || d.WaitingOnMe[0].Task.ID != a {
 		t.Fatalf("ждут меня по флагу: %v %+v", err, d.WaitingOnMe)
 	}
@@ -300,8 +273,8 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 	srv, s, id := bulkServer(t)
 	ctx := context.Background()
 	var ids []int64
-	for i := 0; i < bulkMax; i++ {
-		n, err := insertID(s.db, `INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES (?, 'todo', 'infra', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+	for i := 0; i < store.BulkMax; i++ {
+		n, err := store.InsertID(s.DB, `INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES (?, 'todo', 'infra', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
 			fmt.Sprintf("пакет %d", i), fmt.Sprintf("z%04da", i))
 		if err != nil {
 			t.Fatal(err)
@@ -309,8 +282,8 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 		ids = append(ids, n)
 	}
 	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": ids, "priority": "P3", "author": "владелец"}, 200)
-	if !strings.Contains(string(out), fmt.Sprintf(`"count":%d`, bulkMax)) && !strings.Contains(string(out), fmt.Sprintf(`"count": %d`, bulkMax)) {
-		t.Fatalf("ровно %d: %.200s", bulkMax, out)
+	if !strings.Contains(string(out), fmt.Sprintf(`"count":%d`, store.BulkMax)) && !strings.Contains(string(out), fmt.Sprintf(`"count": %d`, store.BulkMax)) {
+		t.Fatalf("ровно %d: %.200s", store.BulkMax, out)
 	}
 	over := append(append([]any{}, toAny(ids)...), "NOPE-1")
 	out = call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": over, "priority": "P2", "author": "владелец"}, 400)
@@ -322,9 +295,9 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 		t.Fatalf("огромное тело: %d %.200s", resp.StatusCode, body)
 	}
 	// Метка заводится в той же транзакции и откатывается, если отказала хоть одна задача.
-	must(t, errOnly(s.ArchiveProject(ctx, "web", true, "test")))
-	_, err := s.BulkEdit(ctx, BulkInput{IDs: []int64{id["bug"], id["web"]}, AddLabels: []string{"новенькая"}, CreateLabels: true, Author: "claude-a"})
-	var be *BulkError
+	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "web", true, "test")))
+	_, err := s.BulkEdit(ctx, store.BulkInput{IDs: []int64{id["bug"], id["web"]}, AddLabels: []string{"новенькая"}, CreateLabels: true, Author: "claude-a"})
+	var be *store.BulkError
 	if !errors.As(err, &be) {
 		t.Fatalf("архивная в пакете: %v", err)
 	}
@@ -347,43 +320,21 @@ func toAny(ids []int64) []any {
 func TestReleasedVersionRefusedEverywhere(t *testing.T) {
 	srv, s, id := bulkServer(t)
 	ctx := context.Background()
-	v, _ := s.CreateVersion(ctx, "infra", VersionInput{Name: ptr("0.9"), Author: "test"})
-	if _, err := s.ReleaseVersion(ctx, v.ID, ReleaseInput{Author: "test"}); err != nil {
+	v, _ := s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("0.9"), Author: "test"})
+	if _, err := s.ReleaseVersion(ctx, v.ID, store.ReleaseInput{Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Create(ctx, NewTask{Title: "в выпущенную", Project: "infra", FixVersion: "0.9", Author: "test"}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "already released") {
+	if _, err := s.Create(ctx, store.NewTask{Title: "в выпущенную", Project: "infra", FixVersion: "0.9", Author: "test"}); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "already released") {
 		t.Fatalf("создание: %v", err)
 	}
-	if _, err := s.Update(ctx, id["bug"], Patch{FixVersion: ptr("0.9"), Author: "test"}); !errors.Is(err, ErrInvalid) {
+	if _, err := s.Update(ctx, id["bug"], store.Patch{FixVersion: store.Ptr("0.9"), Author: "test"}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("правка: %v", err)
 	}
-	if _, err := s.BulkEdit(ctx, BulkInput{IDs: []int64{id["bug"]}, FixVersion: "0.9", Author: "test"}); err == nil {
+	if _, err := s.BulkEdit(ctx, store.BulkInput{IDs: []int64{id["bug"]}, FixVersion: "0.9", Author: "test"}); err == nil {
 		t.Fatal("пакет в выпущенную")
 	}
 	if txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{
 		"id": id["bug"], "fix_version": "0.9", "author": "claude-test"}})); !isErr || !strings.Contains(txt, "already released") {
 		t.Fatalf("MCP: %s", txt)
-	}
-}
-
-func TestWorkflowEditCannotReopenArchived(t *testing.T) {
-	s := newTestStore(t)
-	ctx := context.Background()
-	must(t, errOnly(s.CreateProject(ctx, ProjectInput{Key: "old", Author: "test"})))
-	done := mk(t, s, "сделана в архиве", func(n *NewTask) { n.Project = "old" }, withStatus("done"))
-	must(t, errOnly(s.ArchiveProject(ctx, "old", true, "test")))
-	wf, _ := s.WorkflowOf(ctx, "old")
-	in := WorkflowInput{Name: wf.Name, Statuses: append([]WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
-	for i := range in.Statuses {
-		if in.Statuses[i].Key == "done" {
-			in.Statuses[i].Category = "active"
-		}
-	}
-	_, err := s.SaveWorkflow(ctx, wf.ID, in)
-	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "OLD-1") || !strings.Contains(err.Error(), "archived") {
-		t.Fatalf("переоткрытие архива: %v", err)
-	}
-	if tk, _ := s.Get(ctx, done); tk.Category != "done" {
-		t.Fatalf("задача архива: %+v", tk)
 	}
 }

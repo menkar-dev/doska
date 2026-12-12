@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
@@ -15,7 +17,7 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.project("beta", "Бета")
 		sp := u.sprint("alpha", "Спринт 1", map[string]any{"goal": "Выпустить поиск"})
-		var done []*Task
+		var done []*store.Task
 		for _, tt := range []struct{ project, title, kind string }{
 			{"alpha", "Починить Кириллицу в поиске", "task"}, {"alpha", "Падает экспорт", "bug"},
 			{"beta", "Чужой проект", "task"}, {"alpha", "Хвост спринта", "task"},
@@ -137,7 +139,7 @@ func TestBrowserClosedSprintsShotsDOSKA191(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.project("beta", "Бета")
 		sp := u.sprint("alpha", "Спринт 1", map[string]any{"goal": "Выпустить поиск"})
-		var done []*Task
+		var done []*store.Task
 		for i, tt := range []struct{ project, title, kind, who string }{
 			{"alpha", "Починить Кириллицу в поиске", "task", "claude-dev"}, {"alpha", "Падает экспорт отчёта", "bug", "claude-qa"},
 			{"beta", "Страница настроек проекта", "story", ""}, {"alpha", "Хвост спринта", "task", "claude-dev"}, {"alpha", "Тема оформления", "task", ""},

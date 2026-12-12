@@ -2,7 +2,11 @@
 
 package app
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
+)
 
 // renameSprint — переименование через общий карандаш: форма «Изменить» своего спринта.
 func (u *U) renameSprint(sid int64, name string) {
@@ -26,7 +30,7 @@ func TestBrowserSprintPencilOpensEditDOSKA178(t *testing.T) {
 		if n := u.count("article.sprint button[data-sprint-edit-open]"); n != 2 {
 			u.Errorf("карандашей %d, ждали по одному у двух спринтов", n)
 		}
-		for _, sp := range []*Sprint{act, plan} {
+		for _, sp := range []*store.Sprint{act, plan} {
 			art := `article[data-sprint="` + id(sp.ID) + `"]`
 			u.click(art + ` button[data-sprint-edit-open="` + id(sp.ID) + `"]`)
 			u.wait(sp.Name+": форма раскрыта", `document.querySelector('`+art+` details.rel-edit').open`)
@@ -43,10 +47,10 @@ func TestBrowserSprintPencilOpensEditDOSKA178(t *testing.T) {
 			u.Errorf("форма правки не под заголовком спринта")
 		}
 		art := `article[data-sprint="` + id(plan.ID) + `"]`
-		if u.jsBool(`getComputedStyle(document.querySelector('`+art+` header > form[data-sprint-start]')).display !== "none"`) {
+		if u.jsBool(`getComputedStyle(document.querySelector('` + art + ` header > form[data-sprint-start]')).display !== "none"`) {
 			u.Errorf("в режиме правки форма старта не скрыта")
 		}
-		if u.jsBool(`getComputedStyle(document.querySelector('`+art+` header > h2')).display !== "none"`) {
+		if u.jsBool(`getComputedStyle(document.querySelector('` + art + ` header > h2')).display !== "none"`) {
 			u.Errorf("в режиме правки заголовок-просмотр не скрыт")
 		}
 		u.click(art + ` button[data-sprint-edit-cancel]`)

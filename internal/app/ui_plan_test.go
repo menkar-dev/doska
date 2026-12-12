@@ -9,19 +9,21 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // planWorld — процесс «Doska», закрытый спринт с velocity, идущий «Sprint 4» с
 // ёмкостью, запланированный «Sprint 5»; в бэклоге три задачи двух проектов.
 type planWorld struct {
-	cur, next       *Sprint
-	todo, wip, done *Task // в Sprint 4
-	b1, b2, b3      *Task // в бэклоге: 3 SP, 5 SP, без оценки
+	cur, next       *store.Sprint
+	todo, wip, done *store.Task // в Sprint 4
+	b1, b2, b3      *store.Task // в бэклоге: 3 SP, 5 SP, без оценки
 	workflowID      int64
 }
 
 func planSetup(u *U, withHistory bool, capacity any) *planWorld {
-	f := doskaFlow()
+	f := store.DoskaFlow()
 	wf := u.workflow(f.Name, f.Statuses, f.Transitions)
 	u.projectWithWorkflow("alpha", "Alpha", wf)
 	u.projectWithWorkflow("beta", "Beta", wf)
@@ -48,6 +50,7 @@ func planSetup(u *U, withHistory bool, capacity any) *planWorld {
 }
 
 const planRowSel = `.sp-panel[data-plan-side=backlog] .sp-row`
+
 const sprintRowSel = `.sp-panel[data-plan-side=sprint] .sp-row[data-id]`
 
 // plan_renders_both_panels: оба списка и счётчики SP совпадают с API.
@@ -160,9 +163,9 @@ func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 			u.setValue(f+"select[name=project]", "alpha")
 			u.click(f + "button.primary")
 			u.waitToast("in Backlog", false)
-			var list struct{ Tasks []Task }
+			var list struct{ Tasks []store.Task }
 			u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
-			var tk *Task
+			var tk *store.Task
 			for i := range list.Tasks {
 				if list.Tasks[i].Title == "Created from "+page {
 					tk = &list.Tasks[i]

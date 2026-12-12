@@ -6,16 +6,19 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
-func cmdErr(t *testing.T, s *Store, text string) *CommandError {
+func cmdErr(t *testing.T, s *store.Store, text string) *CommandError {
 	t.Helper()
-	_, err := s.ParseCommand(context.Background(), text, "claude-a")
+	_, err := ParseCommand(context.Background(), s, text, "claude-a")
 	var ce *CommandError
 	if !errors.As(err, &ce) {
 		t.Fatalf("%q: ждали CommandError, получили %v", text, err)
 	}
-	if !errors.Is(err, ErrInvalid) {
+	if !errors.Is(err, i18n.ErrInvalid) {
 		t.Errorf("%q: ошибка разбора не ErrInvalid", text)
 	}
 	return ce
@@ -26,36 +29,36 @@ func TestCommandGrammar(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {
 		text string
-		chk  func(*BulkInput) bool
+		chk  func(*store.BulkInput) bool
 	}{
-		{"state in progress", func(b *BulkInput) bool { return b.Status == "in_progress" }},
-		{"STATE In Progress", func(b *BulkInput) bool { return b.Status == "in_progress" }},
-		{"state done", func(b *BulkInput) bool { return b.Status == "done" }},
-		{`state "In Progress"`, func(b *BulkInput) bool { return b.Status == "in_progress" }},
-		{"for me", func(b *BulkInput) bool { return b.Assignee != nil && *b.Assignee == "claude-a" }},
-		{"for claude-b", func(b *BulkInput) bool { return b.Assignee != nil && *b.Assignee == "claude-b" }},
-		{"assignee none", func(b *BulkInput) bool { return b.Assignee != nil && *b.Assignee == "" }},
-		{"assignee claude-a", func(b *BulkInput) bool { return b.Assignee != nil && *b.Assignee == "claude-a" }},
-		{"priority P0", func(b *BulkInput) bool { return b.Priority == "P0" }},
-		{"priority critical", func(b *BulkInput) bool { return b.Priority == "P0" }},
-		{"priority Low", func(b *BulkInput) bool { return b.Priority == "P3" }},
-		{"sprint current", func(b *BulkInput) bool { return b.Sprint == "active" }},
-		{"sprint next", func(b *BulkInput) bool { return b.Sprint == "next" }},
-		{"sprint backlog", func(b *BulkInput) bool { return b.Sprint == "backlog" }},
-		{"sprint Спринт 1", func(b *BulkInput) bool { return b.Sprint == "Спринт 1" }},
-		{"sprint 4", func(b *BulkInput) bool { return b.Sprint == "4" }},
-		{"version 1.0", func(b *BulkInput) bool { return b.FixVersion == "1.0" }},
-		{"version none", func(b *BulkInput) bool { return b.FixVersion == "none" }},
-		{"tag UI tag #api untag old", func(b *BulkInput) bool {
+		{"state in progress", func(b *store.BulkInput) bool { return b.Status == "in_progress" }},
+		{"STATE In Progress", func(b *store.BulkInput) bool { return b.Status == "in_progress" }},
+		{"state done", func(b *store.BulkInput) bool { return b.Status == "done" }},
+		{`state "In Progress"`, func(b *store.BulkInput) bool { return b.Status == "in_progress" }},
+		{"for me", func(b *store.BulkInput) bool { return b.Assignee != nil && *b.Assignee == "claude-a" }},
+		{"for claude-b", func(b *store.BulkInput) bool { return b.Assignee != nil && *b.Assignee == "claude-b" }},
+		{"assignee none", func(b *store.BulkInput) bool { return b.Assignee != nil && *b.Assignee == "" }},
+		{"assignee claude-a", func(b *store.BulkInput) bool { return b.Assignee != nil && *b.Assignee == "claude-a" }},
+		{"priority P0", func(b *store.BulkInput) bool { return b.Priority == "P0" }},
+		{"priority critical", func(b *store.BulkInput) bool { return b.Priority == "P0" }},
+		{"priority Low", func(b *store.BulkInput) bool { return b.Priority == "P3" }},
+		{"sprint current", func(b *store.BulkInput) bool { return b.Sprint == "active" }},
+		{"sprint next", func(b *store.BulkInput) bool { return b.Sprint == "next" }},
+		{"sprint backlog", func(b *store.BulkInput) bool { return b.Sprint == "backlog" }},
+		{"sprint Спринт 1", func(b *store.BulkInput) bool { return b.Sprint == "Спринт 1" }},
+		{"sprint 4", func(b *store.BulkInput) bool { return b.Sprint == "4" }},
+		{"version 1.0", func(b *store.BulkInput) bool { return b.FixVersion == "1.0" }},
+		{"version none", func(b *store.BulkInput) bool { return b.FixVersion == "none" }},
+		{"tag UI tag #api untag old", func(b *store.BulkInput) bool {
 			return strings.Join(b.AddLabels, ",") == "ui,api" && strings.Join(b.RemoveLabels, ",") == "old"
 		}},
-		{"sprint next state in progress priority P1 tag ui", func(b *BulkInput) bool {
+		{"sprint next state in progress priority P1 tag ui", func(b *store.BulkInput) bool {
 			return b.Sprint == "next" && b.Status == "in_progress" && b.Priority == "P1" && len(b.AddLabels) == 1
 		}},
-		{"  state\tdone  ", func(b *BulkInput) bool { return b.Status == "done" }},
+		{"  state\tdone  ", func(b *store.BulkInput) bool { return b.Status == "done" }},
 	}
 	for _, c := range cases {
-		pc, err := s.ParseCommand(ctx, c.text, "claude-a")
+		pc, err := ParseCommand(ctx, s, c.text, "claude-a")
 		if err != nil {
 			t.Errorf("%q: %v", c.text, err)
 			continue
@@ -64,21 +67,21 @@ func TestCommandGrammar(t *testing.T) {
 			t.Errorf("%q: разобрано как %+v", c.text, pc.In)
 		}
 	}
-	pc, err := s.ParseCommand(ctx, "type bug estimate 3sp parent INF-1", "claude-a")
+	pc, err := ParseCommand(ctx, s, "type bug estimate 3sp parent INF-1", "claude-a")
 	if err != nil || len(pc.Steps) != 3 || pc.Steps[1].Value != "3" ||
 		pc.In.Type != "bug" || pc.In.Estimate == nil || *pc.In.Estimate != 3 || pc.In.Parent != "INF-1" {
 		t.Fatalf("type/estimate/parent: %+v %v", pc, err)
 	}
-	pc, err = s.ParseCommand(ctx, "estimate none parent none for none", "claude-a")
+	pc, err = ParseCommand(ctx, s, "estimate none parent none for none", "claude-a")
 	if err != nil || *pc.In.Estimate != 0 || pc.In.Parent != "none" || pc.In.Assignee == nil || *pc.In.Assignee != "" {
 		t.Fatalf("none: %+v %v", pc, err)
 	}
-	if pc, _ = s.ParseCommand(ctx, `for ""`, "claude-a"); pc == nil || *pc.In.Assignee != "" {
+	if pc, _ = ParseCommand(ctx, s, `for ""`, "claude-a"); pc == nil || *pc.In.Assignee != "" {
 		t.Fatalf(`for "": %+v`, pc)
 	}
 	// «me» без автора — владелец.
-	pc, _ = s.ParseCommand(ctx, "for me", "")
-	if *pc.In.Assignee != owner {
+	pc, _ = ParseCommand(ctx, s, "for me", "")
+	if *pc.In.Assignee != store.Owner {
 		t.Errorf("me без автора: %q", *pc.In.Assignee)
 	}
 }
@@ -124,7 +127,7 @@ func TestCommandParseErrors(t *testing.T) {
 			t.Errorf("%q: текст ошибки без позиции: %s", c.text, ce)
 		}
 	}
-	if _, err := s.ParseCommand(context.Background(), strings.Repeat("a", cmdMax+1), ""); !errors.Is(err, ErrInvalid) {
+	if _, err := ParseCommand(context.Background(), s, strings.Repeat("a", cmdMax+1), ""); !errors.Is(err, i18n.ErrInvalid) {
 		t.Errorf("длинная команда: %v", err)
 	}
 }
@@ -133,8 +136,8 @@ func TestCommandDryRunWritesNothing(t *testing.T) {
 	_, s, id := bulkServer(t)
 	ctx := context.Background()
 	before, _ := s.Get(ctx, id["web"])
-	logBefore := logText(t, s, id["web"])
-	res, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["web"]}, Command: "priority P3 for claude-z tag ui", Comment: "проба", Author: "claude-a", DryRun: true})
+	logBefore := store.LogText(t, s, id["web"])
+	res, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["web"]}, Command: "priority P3 for claude-z tag ui", Comment: "проба", Author: "claude-a", DryRun: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,15 +149,15 @@ func TestCommandDryRunWritesNothing(t *testing.T) {
 		after.UpdatedAt != before.UpdatedAt {
 		t.Fatalf("прогон записал: %+v → %+v", before, after)
 	}
-	if logText(t, s, id["web"]) != logBefore {
+	if store.LogText(t, s, id["web"]) != logBefore {
 		t.Fatal("прогон оставил запись в журнале")
 	}
 	// Тот же прогон без dry_run пишет.
-	if _, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["web"]}, Command: "priority P3 for claude-z tag ui", Comment: "проба", Author: "claude-a"}); err != nil {
+	if _, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["web"]}, Command: "priority P3 for claude-z tag ui", Comment: "проба", Author: "claude-a"}); err != nil {
 		t.Fatal(err)
 	}
 	after, _ = s.Get(ctx, id["web"])
-	if after.Priority != 3 || after.Assignee != "claude-z" || !logHas(t, s, id["web"], "проба") {
+	if after.Priority != 3 || after.Assignee != "claude-z" || !store.LogHas(t, s, id["web"], "проба") {
 		t.Fatalf("команда не записала: %+v", after)
 	}
 }
@@ -163,8 +166,8 @@ func TestCommandAllOrNothing(t *testing.T) {
 	_, s, id := bulkServer(t)
 	ctx := context.Background()
 	// Релиз 1.0 есть только у infra: у задачи web отказ — не меняется и первая.
-	_, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"], id["web"]}, Command: "priority P3 version 1.0", Author: "claude-a"})
-	var be *BulkError
+	_, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["bug"], id["web"]}, Command: "priority P3 version 1.0", Author: "claude-a"})
+	var be *store.BulkError
 	if !errors.As(err, &be) || len(be.Failures) != 1 || be.Failures[0].ID != id["web"] {
 		t.Fatalf("ждали отказ web: %v", err)
 	}
@@ -172,14 +175,14 @@ func TestCommandAllOrNothing(t *testing.T) {
 		t.Fatalf("первая задача изменена: %+v", tk)
 	}
 	// Новая метка без create_labels — отказ, с create_labels — заводится.
-	if _, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a"}); !errors.Is(err, ErrInvalid) {
+	if _, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a"}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("новая метка без create_labels: %v", err)
 	}
-	if _, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a", CreateLabels: true}); err != nil {
+	if _, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a", CreateLabels: true}); err != nil {
 		t.Fatal(err)
 	}
 	// Отказ задачи по оценке вне шкалы не оставляет половины правки.
-	if _, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "priority P3 estimate 5 type nonsense", Author: "claude-a"}); err == nil {
+	if _, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["bug"]}, Command: "priority P3 estimate 5 type nonsense", Author: "claude-a"}); err == nil {
 		t.Fatal("неизвестный тип должен быть отказом разбора")
 	}
 	if tk, _ := s.Get(ctx, id["bug"]); tk.Priority != 0 {
@@ -193,7 +196,7 @@ func TestCommandSprintBeforeState(t *testing.T) {
 	if tk, _ := s.Get(ctx, id["web"]); tk.Category != "backlog" || tk.SprintID != nil {
 		t.Fatalf("исходно web: %+v", tk)
 	}
-	res, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["web"]}, Command: "sprint current state in progress", Author: "claude-a"})
+	res, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["web"]}, Command: "sprint current state in progress", Author: "claude-a"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +205,7 @@ func TestCommandSprintBeforeState(t *testing.T) {
 		t.Fatalf("после «sprint current state in progress»: %+v", tk)
 	}
 	// Порядок слов не важен: статус и спринт идут одной правкой.
-	if _, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["web"]}, Command: "state todo sprint backlog", Author: "claude-a"}); err != nil {
+	if _, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["web"]}, Command: "state todo sprint backlog", Author: "claude-a"}); err != nil {
 		t.Fatalf("обратный порядок: %v", err)
 	}
 }
@@ -241,13 +244,13 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 	}
 	// Отказ задачи — failures, как у bulk.
 	out = call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1", "WEB-1"}, "command": "version 1.0", "author": "владелец"}, 400)
-	var fe struct{ Failures []BulkFailure }
+	var fe struct{ Failures []store.BulkFailure }
 	json.Unmarshal(out, &fe)
 	if len(fe.Failures) != 1 {
 		t.Fatalf("REST отказ: %s", out)
 	}
 	call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"NOPE-1"}, "command": "priority P1", "author": "владелец"}, 404)
-	call(t, srv, "POST", "/api/command", map[string]any{"ids": make([]int, bulkMax+1), "command": "priority P1", "author": "владелец"}, 400)
+	call(t, srv, "POST", "/api/command", map[string]any{"ids": make([]int, store.BulkMax+1), "command": "priority P1", "author": "владелец"}, 400)
 
 	// MCP.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "apply_command", "arguments": map[string]any{
@@ -281,10 +284,10 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 func TestCommandTypeEstimateParent(t *testing.T) {
 	_, s, id := bulkServer(t)
 	ctx := context.Background()
-	epic := mk(t, s, "Эпик", func(n *NewTask) { n.Project = "infra"; n.Type = "epic" })
+	epic := store.Mk(t, s, "Эпик", func(n *store.NewTask) { n.Project = "infra"; n.Type = "epic" })
 	ek, _ := s.Get(ctx, epic)
 	// Пробный прогон — ничего не пишет.
-	res, err := s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "estimate 5 parent " + ek.Handle(), Author: "claude-a", DryRun: true})
+	res, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["bug"]}, Command: "estimate 5 parent " + ek.Handle(), Author: "claude-a", DryRun: true})
 	if err != nil || !res.DryRun {
 		t.Fatal(err)
 	}
@@ -292,14 +295,14 @@ func TestCommandTypeEstimateParent(t *testing.T) {
 		t.Fatalf("прогон записал: %+v", tk)
 	}
 	// Родитель — по ключу напрямую, не из списка эпиков: годится и обычная история.
-	if _, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "type story estimate 13 parent " + ek.Handle(), Author: "claude-a"}); err != nil {
+	if _, err = ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["bug"]}, Command: "type story estimate 13 parent " + ek.Handle(), Author: "claude-a"}); err != nil {
 		t.Fatal(err)
 	}
 	tk, _ := s.Get(ctx, id["bug"])
 	if tk.Type != "story" || *tk.Points != 13 || tk.Parent == 0 || tk.Parent != epic {
 		t.Fatalf("не применилось: %+v", tk)
 	}
-	if _, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "estimate none parent none for none", Author: "claude-a"}); err != nil {
+	if _, err = ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["bug"]}, Command: "estimate none parent none for none", Author: "claude-a"}); err != nil {
 		t.Fatal(err)
 	}
 	tk, _ = s.Get(ctx, id["bug"])
@@ -307,12 +310,12 @@ func TestCommandTypeEstimateParent(t *testing.T) {
 		t.Fatalf("none не снял: %+v", tk)
 	}
 	// Родитель — любая задача по ключу, даже не эпик (не из LIMIT-списка подсказки).
-	if _, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{id["bug"]}, Command: "parent INF-2", Author: "claude-a"}); err != nil {
+	if _, err = ApplyCommand(ctx, s, CommandInput{IDs: []int64{id["bug"]}, Command: "parent INF-2", Author: "claude-a"}); err != nil {
 		t.Fatalf("parent по ключу задачи: %v", err)
 	}
 	// Эпик без родителя: пакет отказывает и по команде.
-	_, err = s.ApplyCommand(ctx, CommandInput{IDs: []int64{epic}, Command: "parent INF-1", Author: "claude-a"})
-	var be *BulkError
+	_, err = ApplyCommand(ctx, s, CommandInput{IDs: []int64{epic}, Command: "parent INF-1", Author: "claude-a"})
+	var be *store.BulkError
 	if !errors.As(err, &be) {
 		t.Fatalf("эпик с родителем: %v", err)
 	}

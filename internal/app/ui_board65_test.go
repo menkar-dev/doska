@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // панель бэклога слева.
 func TestBrowserBoardBacklogDragInDOSKA65(t *testing.T) {
 	uiTest(t, func(u *U) {
-		tr := []Transition{{"todo", "ready"}, {"ready", "doing"}, {"doing", "review"}, {"review", "done"}, {"doing", "ready"}}
+		tr := []workflow.Transition{{From: "todo", To: "ready"}, {From: "ready", To: "doing"}, {From: "doing", To: "review"}, {From: "review", To: "done"}, {From: "doing", To: "ready"}}
 		wf := u.workflow("Панель", laneStatuses, tr)
 		u.projectWithWorkflow("bl", "Backlog panel", wf)
 		sp := u.sprint("", "Sprint P", nil)
@@ -75,7 +78,7 @@ func TestBrowserBoardBacklogDragInDOSKA65(t *testing.T) {
 		u.clickJS(fmt.Sprintf(`.card[data-id="%d"] input.csel`, onBoard.ID))
 		u.clickJS(`[data-board-assign]`)
 		u.waitToast("Assigned", false)
-		if got := u.get(onBoard.ID); got.Assignee != owner {
+		if got := u.get(onBoard.ID); got.Assignee != store.Owner {
 			u.Errorf("«Assign to me»: исполнитель %q", got.Assignee)
 		}
 	})
