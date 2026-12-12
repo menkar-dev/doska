@@ -188,16 +188,41 @@ func scenarioCalls(t *testing.T, srcs map[string]any) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
+		local := issueLocalName(t, f)
+		if local == "" {
+			continue
+		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			sel, ok := n.(*ast.SelectorExpr)
-			if ok && isIdent(sel.X, "issue") && issueScenarios[sel.Sel.Name] {
-				out = append(out, fset.Position(sel.Pos()).String()+" issue."+sel.Sel.Name)
+			if ok && isIdent(sel.X, local) && issueScenarios[sel.Sel.Name] {
+				out = append(out, fset.Position(sel.Pos()).String()+" "+local+"."+sel.Sel.Name)
 			}
 			return true
 		})
 	}
 	sort.Strings(out)
 	return out
+}
+
+// issueLocalName — имя, под которым файл импортирует internal/issue; пусто — не импортирует. Точечный
+// импорт прячет обращения от сторожа, поэтому он ошибка.
+func issueLocalName(t *testing.T, f *ast.File) string {
+	t.Helper()
+	for _, im := range f.Imports {
+		if !strings.HasSuffix(strings.Trim(im.Path.Value, `"`), "/internal/issue") {
+			continue
+		}
+		switch {
+		case im.Name == nil:
+			return "issue"
+		case im.Name.Name == ".":
+			t.Fatalf("%s: точечный импорт internal/issue — сторож не увидит обращений", f.Name.Name)
+		case im.Name.Name == "_":
+			return ""
+		}
+		return im.Name.Name
+	}
+	return ""
 }
 
 // Сценарии записи internal/issue гонит единица работы хранилища: звать их можно только из service и store.
@@ -243,6 +268,15 @@ func h() { issue.Bulk(nil, nil, issue.BulkInput{}); _ = issue.RunBatch }
 `
 	if got := scenarioCalls(t, map[string]any{"h.go": handler}); len(got) != 2 {
 		t.Fatalf("ждали два обращения, нашли %v", got)
+	}
+	const aliased = `package web
+
+import is "github.com/menkar-dev/doska/internal/issue"
+
+func h() { is.Bulk(nil, nil, is.BulkInput{}) }
+`
+	if got := scenarioCalls(t, map[string]any{"a.go": aliased}); len(got) != 1 {
+		t.Fatalf("под псевдонимом ждали одно обращение, нашли %v", got)
 	}
 	if got := scenarioCalls(t, map[string]any{"c.go": "package web\nfunc ok() { other.Bulk() }\n"}); len(got) != 0 {
 		t.Fatalf("ложное срабатывание: %v", got)

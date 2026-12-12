@@ -730,7 +730,6 @@ func resolveSprint(q Querier, ref string) (*int64, error) {
 	return &id, nil
 }
 
-
 // SprintRef — номер спринта по номеру, имени или слову active (для MCP).
 func (s *Store) SprintRef(ctx context.Context, ref string) (int64, error) {
 	ref = strings.TrimSpace(ref)

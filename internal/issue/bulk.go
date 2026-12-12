@@ -16,7 +16,9 @@ import (
 const BulkMax = 500
 
 // BulkNothing — текст отказа «не задано ни одного изменения»: перечень параметров живёт в реестре полей (jql), хук ставит store.
-var BulkNothing = func() error { panic("issue.BulkNothing не задан: хук ставит store.init") }
+var BulkNothing = func() error {
+	panic("issue.BulkNothing не задан: его ставит store.init (текст — из реестра полей jql)")
+}
 
 // BulkFailure — почему не прошла одна задача пакета.
 type BulkFailure struct {
