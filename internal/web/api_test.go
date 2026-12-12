@@ -72,8 +72,8 @@ func TestRESTRoundTrip(t *testing.T) {
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "estimate": 4}, 400)
 
 	var list struct {
-		Tasks []store.Task
-		Count int
+		Tasks []store.Task `json:"items"`
+		Count int          `json:"total"`
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?backlog=1", nil, 200), &list)
 	if list.Count != 2 || list.Tasks[0].ID != a.ID {

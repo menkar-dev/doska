@@ -203,6 +203,18 @@
     return data;
   }
 
+  // apiAll — все страницы коллекции v1 одним списком: идёт по next_cursor, пока есть has_more.
+  async function apiAll(url) {
+    const items = [];
+    let cursor = "";
+    for (;;) {
+      const page = await api("GET", url + (url.includes("?") ? "&" : "?") + "limit=500" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+      items.push(...(page.items || []));
+      if (!page.has_more || !page.next_cursor) return items;
+      cursor = page.next_cursor;
+    }
+  }
+
   // hooks — { save(): state, restore(state) } страниц со своим состоянием
   // поверх серверной разметки (issue.js); refresh зовёт их вокруг подмены #main.
   const hooks = [];
@@ -941,10 +953,10 @@
     // Спринты общие для всех проектов: один список на всех.
     let list0;
     try {
-      list0 = await api("GET", "/api/v1/sprints");
+      list0 = await apiAll("/api/v1/sprints");
     } catch (e) { say(e.message, true); return; }
     const seen = new Map();
-    for (const s of list0.sprints || []) {
+    for (const s of list0) {
       if (s.state === "closed" || (!bulk && !plan && String(s.id) === pick.dataset.pickSprint)) continue;
       seen.set(bulk ? s.name : String(s.id), { ...s });
     }
@@ -1190,7 +1202,7 @@
       try { r = await api("GET", "/api/v1/issues?limit=8&q=" + encodeURIComponent(q)); } catch (x) { return; }
       if (my !== linkSeq) return; // устаревший ответ
       ul.textContent = "";
-      (r.tasks || []).forEach((t, i) => {
+      (r.items || []).forEach((t, i) => {
         const li = document.createElement("li");
         li.id = "link-opt-" + i;
         li.setAttribute("role", "option");
@@ -1310,7 +1322,7 @@
 
   // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
   // индикатор и перечитывание, то же правило про несохранённый ввод.
-  window.TB = { yes, askText, openDialog, formDialog, creators, api, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, creators, api, apiAll, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

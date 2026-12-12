@@ -16,7 +16,7 @@ import (
 //	PATCH  /api/comments/{id}           — {"author", "text"}: правка своего; прежний текст — в историю
 //	DELETE /api/comments/{id}?author=   — удалить (по токену — только свой; владелец — любой)
 //	GET    /api/comments/{id}/history   — запись и её прежние тексты
-//	GET    /api/activity?project=&author=&kind=&before=&limit=  — лента, свежее сверху
+//	GET    /api/v1/activity?project=&author=&kind=&limit=&sort=&cursor=  — лента, свежее сверху
 func (a *app) routesComments(mux *router) {
 	mux.api("PATCH /comments/{id}", a.apiCommentEdit)
 	mux.api("DELETE /comments/{id}", a.apiCommentDelete)
@@ -102,16 +102,35 @@ func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
-	lim, _ := strconv.Atoi(q.Get("limit"))
-	items, more, err := a.store.Activity(r.Context(), store.ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
-		Kind: q.Get("kind"), Before: before, Limit: lim})
-	out := map[string]any{"activity": items}
-	if more && len(items) > 0 {
-		out["next_before"] = items[len(items)-1].ID
+	pr, err := parsePage(q, idPaging, queryKey(r))
+	var after int64
+	if err == nil {
+		after, err = pr.numAfter()
 	}
-	reply(w, r, http.StatusOK, out, err)
+	if err == nil {
+		err = enumParam(q, "kind", "comment", "event")
+	}
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	var last int64
+	total := 0
+	items, more, err := a.store.Activity(r.Context(), store.ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
+		Kind: strings.ToLower(q.Get("kind")), Limit: pr.Limit, Page: true, After: after, Asc: !pr.Desc(), LastID: &last, Total: &total})
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	var tp *int
+	if total >= 0 {
+		tp = &total
+	}
+	writeJSON(w, http.StatusOK, pr.EnvelopeTotal(items, more, tp, last))
 }
+
+// idPaging — коллекции, растущие по id и листаемые в SQL: свежие сверху или от старых.
+var idPaging = stdPaging("-created", "created")
 
 var journalPaging = pageSpec{DefaultLimit: 50, MaxLimit: 500, Sorts: []string{"-created", "created"}}
 
@@ -142,7 +161,7 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 			writeErr(w, r, err)
 			return
 		}
-		page, err := view.ReadJournal(d.Log, kind, f, view.JournalReq{Desc: pr.Desc(), After: pr.After, HasAfter: pr.HasAfter, Limit: pr.Limit, MaxText: maxText})
+		page, err := view.ReadJournal(d.Log, kind, f, view.JournalReq{Desc: pr.Desc(), After: pr.After(), HasAfter: pr.HasAfter, Limit: pr.Limit, MaxText: maxText})
 		if err != nil {
 			writeErr(w, r, err)
 			return

@@ -250,7 +250,9 @@ func TestCreateWithBadLinkLeavesNoTask(t *testing.T) {
 	if !isErr {
 		t.Fatalf("MCP с несуществующим родителем: %s", txt)
 	}
-	var list struct{ Count int }
+	var list struct {
+		Count int `json:"total"`
+	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?include_archived=1", nil, 200), &list)
 	if list.Count != 2 {
 		t.Fatalf("задач %d, ждали 2: отказ при связях оставил задачу", list.Count)

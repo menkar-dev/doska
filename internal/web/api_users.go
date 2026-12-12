@@ -34,8 +34,12 @@ func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	us, err := a.store.Users(r.Context())
-	reply(w, r, http.StatusOK, map[string]any{"users": us}, err)
+	ss := newSorts("username", func(x *store.User) []string { return []string{ks(x.Username)} }).
+		add("-username", func(x *store.User) []string { return []string{ksd(x.Username)} }).
+		add("name", func(x *store.User) []string { return []string{ks(x.Name)} }).
+		add("id", func(x *store.User) []string { return nil })
+	listPage(w, r, ss, func(x *store.User) string { return itoa(x.ID) },
+		func() ([]*store.User, error) { return a.store.Users(r.Context()) }, nil)
 }
 
 type userReq struct {
@@ -111,8 +115,11 @@ func (a *app) apiMembers(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ms, err := a.store.Members(r.Context(), r.PathValue("key"))
-	reply(w, r, http.StatusOK, map[string]any{"members": ms}, err)
+	ss := newSorts("username", func(x *store.Member) []string { return []string{ks(x.Username)} }).
+		add("-username", func(x *store.Member) []string { return []string{ksd(x.Username)} }).
+		add("role", func(x *store.Member) []string { return []string{x.Role} })
+	listPage(w, r, ss, func(x *store.Member) string { return itoa(x.UserID) },
+		func() ([]*store.Member, error) { return a.store.Members(r.Context(), r.PathValue("key")) }, nil)
 }
 
 // PUT /api/projects/{key}/members {"user_id", "role": "editor"|"viewer"|""} — пустая роль снимает доступ.

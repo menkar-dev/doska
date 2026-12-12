@@ -131,6 +131,13 @@ type NotifyFilter struct {
 	Who        string
 	UnreadOnly bool
 	Limit      int
+	// Постраничный режим REST (см. ActivityFilter): Limit без потолка, keyset по id.
+	Page   bool
+	After  int64
+	Asc    bool
+	More   *bool
+	LastID *int64
+	Total  *int
 }
 
 const NotifyMax = 200
@@ -142,7 +149,7 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 		who = Owner
 	}
 	lim := f.Limit
-	if lim <= 0 || lim > NotifyMax {
+	if !f.Page && (lim <= 0 || lim > NotifyMax) {
 		lim = 50
 	}
 	unread, err := s.Unread(ctx, who)
@@ -160,7 +167,28 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 	if f.UnreadOnly {
 		q += ` AND n.read_at IS NULL`
 	}
-	q += ` ORDER BY n.id DESC LIMIT ?`
+	if f.Total != nil {
+		cq := strings.Replace(q, `SELECT n.id, n.kind, n.task_id, t.seq, st.project_prefix, t.title, n.entry_id, e.kind, e.author, e.text, e.key, e.args, n.at, n.read_at IS NOT NULL`, `SELECT COUNT(*)`, 1)
+		if err := s.DB.QueryRowContext(ctx, cq, qargs...).Scan(f.Total); err != nil {
+			return nil, 0, err
+		}
+	}
+	order := "DESC"
+	if f.Asc {
+		order = "ASC"
+	}
+	if f.After > 0 {
+		op := "<"
+		if f.Asc {
+			op = ">"
+		}
+		q += ` AND n.id ` + op + ` ?`
+		qargs = append(qargs, f.After)
+	}
+	q += ` ORDER BY n.id ` + order + ` LIMIT ?`
+	if f.Page {
+		lim++
+	}
 	var hv *hiddenView
 	if PrincipalOf(ctx) != nil && !IsAdmin(ctx) {
 		if hv, err = s.newHiddenView(ctx); err != nil {
@@ -197,6 +225,19 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 		return nil, 0, err
 	}
 	rows.Close() // одно соединение: проверки видимости идут после чтения
+	if f.Page {
+		lim--
+		more := len(out) > lim
+		if more {
+			out, raw = out[:lim], raw[:lim]
+		}
+		if f.More != nil {
+			*f.More = more
+		}
+		if f.LastID != nil && len(out) > 0 {
+			*f.LastID = out[len(out)-1].ID
+		}
+	}
 	if hv != nil {
 		keep := out[:0:0]
 		for i, n := range out {

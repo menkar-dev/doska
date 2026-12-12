@@ -2,7 +2,6 @@ package web
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/menkar-dev/doska/internal/store"
 )
@@ -20,11 +19,32 @@ func (a *app) routesNotify(mux *router) {
 	mux.api("POST /issues/{id}/watch", a.apiWatch)
 }
 
+// apiNotifications — GET /api/v1/notifications?who=&unread=1&limit=&sort=-created|created&cursor=;
+// помимо конверта — unread (сколько непрочитанных вообще, не только на странице).
 func (a *app) apiNotifications(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	lim, _ := strconv.Atoi(q.Get("limit"))
-	ns, unread, err := a.store.Notifications(r.Context(), store.NotifyFilter{Who: q.Get("who"), UnreadOnly: truthy(q.Get("unread")), Limit: lim})
-	reply(w, r, http.StatusOK, map[string]any{"notifications": ns, "unread": unread}, err)
+	pr, err := parsePage(q, idPaging, queryKey(r))
+	var after int64
+	if err == nil {
+		after, err = pr.numAfter()
+	}
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	var more bool
+	var last int64
+	total := 0
+	ns, unread, err := a.store.Notifications(r.Context(), store.NotifyFilter{Who: q.Get("who"), UnreadOnly: truthy(q.Get("unread")),
+		Limit: pr.Limit, Page: true, After: after, Asc: !pr.Desc(), More: &more, LastID: &last, Total: &total})
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		pageOf
+		Unread int `json:"unread"`
+	}{pr.EnvelopeTotal(ns, more, &total, last), unread})
 }
 
 func (a *app) apiNotifyRead(w http.ResponseWriter, r *http.Request) {
@@ -52,8 +72,15 @@ func (a *app) apiWatchers(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ws, err := a.store.Watchers(r.Context(), id)
-	reply(w, r, http.StatusOK, map[string]any{"watchers": ws}, err)
+	listPage(w, r, watcherSorts(), func(x store.Watcher) string { return x.Who },
+		func() ([]store.Watcher, error) { return a.store.Watchers(r.Context(), id) }, nil)
+}
+
+func watcherSorts() *sortSet[store.Watcher] {
+	return newSorts[store.Watcher]("order", nil).
+		add("who", func(x store.Watcher) []string { return []string{ks(x.Who)} }).
+		add("-who", func(x store.Watcher) []string { return []string{ksd(x.Who)} }).
+		add("since", func(x store.Watcher) []string { return []string{x.Since} })
 }
 
 func (a *app) apiWatch(w http.ResponseWriter, r *http.Request) {
