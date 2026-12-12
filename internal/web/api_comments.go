@@ -123,7 +123,7 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		f := view.EntryFilter{Author: strings.TrimSpace(q.Get("author")), Role: strings.ToLower(strings.TrimSpace(q.Get("role")))}
-		pr, err := parsePage(q, journalPaging, f.Author+"\x00"+f.Role)
+		pr, err := parsePage(q, journalPaging, r.URL.Path+"\x00"+f.Author+"\x00"+f.Role)
 		var maxText int
 		if err == nil {
 			maxText, err = nonNegParam(q, "max_text", 0)
