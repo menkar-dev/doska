@@ -27,10 +27,11 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 }
 
 func (s *Store) EditComment(ctx context.Context, id int64, author, text string, anyAuthor bool) (*Entry, error) {
-	if err := issue.EditComment(ctx, s.CommentRepo(), id, author, text, anyAuthor); err != nil {
+	e, err := issue.EditComment(ctx, s.CommentRepo(), id, author, text, anyAuthor)
+	if err != nil {
 		return nil, err
 	}
-	return s.CommentEntry(ctx, id)
+	return e.(*Entry), nil
 }
 
 func (s *Store) DeleteComment(ctx context.Context, id int64, author string, anyAuthor bool) error {

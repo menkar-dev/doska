@@ -121,6 +121,15 @@ func (u socialUnit) Comment(id int64) (*issue.Comment, bool, error) {
 	return &issue.Comment{ID: e.ID, Task: task, Kind: e.Kind, Author: e.Author, Text: e.Text, DeletedAt: e.DeletedAt}, true, nil
 }
 
+func (u socialUnit) Entry(id int64) (any, error) {
+	e, _, err := loadComment(u.tx, id)
+	if err != nil {
+		return nil, err
+	}
+	err = u.tx.QueryRow(`SELECT COUNT(*) FROM entry_revisions WHERE entry_id = ?`, id).Scan(&e.Revisions)
+	return e, err
+}
+
 func (u socialUnit) TouchAt(task int64, at string) (bool, error) {
 	res, err := u.tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, at, task)
 	if err != nil {

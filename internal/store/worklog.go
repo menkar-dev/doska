@@ -70,6 +70,9 @@ type LogWorkInput = issue.LogWorkInput
 
 // Worklog — запись журнала работ.
 func (s *Store) Worklog(ctx context.Context, id int64) (*Worklog, error) {
+	if err := s.seeVia(ctx, "worklogs", id); err != nil {
+		return nil, err
+	}
 	ws, err := s.scanWorklogs(s.DB, `id = ?`, id)
 	if err != nil {
 		return nil, err

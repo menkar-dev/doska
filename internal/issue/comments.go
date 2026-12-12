@@ -42,6 +42,8 @@ type CommentTx interface {
 	// Sink — запись комментария, события о стирании истории и упоминания.
 	Sink
 	Stamp() string
+	// Entry — запись журнала с числом ревизий для ответа адаптера; тип знает адаптер.
+	Entry(id int64) (any, error)
 	// Comment — запись журнала; found == false — такой нет.
 	Comment(id int64) (c *Comment, found bool, err error)
 	// TouchAt сдвигает updated_at задачи; found == false — задачи нет.
@@ -124,19 +126,21 @@ func AddComment(ctx context.Context, r CommentRepo, task int64, author, text str
 }
 
 // EditComment — новый текст комментария; прежний уходит в историю. Новые @упоминания будят упомянутых.
-func EditComment(ctx context.Context, r CommentRepo, id int64, author, text string, anyAuthor bool) error {
+// Возвращает запись, прочитанную в той же единице работы.
+func EditComment(ctx context.Context, r CommentRepo, id int64, author, text string, anyAuthor bool) (any, error) {
 	if err := r.CheckWriteEntry(ctx, id); err != nil {
-		return err
+		return nil, err
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return i18n.Invalid("err.comment.empty_edit")
+		return nil, i18n.Invalid("err.comment.empty_edit")
 	}
 	if err := CheckText(i18n.Key("err.w.comment"), text); err != nil {
-		return err
+		return nil, err
 	}
 	author = AuthorOr(author)
-	return r.Write(ctx, func(tx CommentTx) error {
+	var out any
+	err := r.Write(ctx, func(tx CommentTx) error {
 		c, err := loadComment(tx, id)
 		if err != nil {
 			return err
@@ -145,7 +149,8 @@ func EditComment(ctx context.Context, r CommentRepo, id int64, author, text stri
 			return err
 		}
 		if c.Text == text {
-			return nil
+			out, err = tx.Entry(id)
+			return err
 		}
 		now := tx.Stamp()
 		if err := tx.AddRevision(id, c.Text, author, now, "edit"); err != nil {
@@ -157,8 +162,16 @@ func EditComment(ctx context.Context, r CommentRepo, id int64, author, text stri
 		if _, err := tx.TouchAt(c.Task, now); err != nil {
 			return err
 		}
-		return tx.Emit(&Mentioned{Task: c.Task, Entry: id, Author: author, Text: text, Prev: c.Text})
+		if err := tx.Emit(&Mentioned{Task: c.Task, Entry: id, Author: author, Text: text, Prev: c.Text}); err != nil {
+			return err
+		}
+		out, err = tx.Entry(id)
+		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // DeleteComment — пометка «удалён»; текст уходит в историю, уведомления о нём — тоже (их текст больше нечем показать).

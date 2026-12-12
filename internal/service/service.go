@@ -123,10 +123,11 @@ func (s *Service) Move(ctx context.Context, id, before, after int64, author stri
 }
 
 func (s *Service) EditComment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {
-	if err := issue.EditComment(ctx, s.st.CommentRepo(), id, author, text, ActorOf(ctx).CanAnyAuthor()); err != nil {
+	e, err := issue.EditComment(ctx, s.st.CommentRepo(), id, author, text, ActorOf(ctx).CanAnyAuthor())
+	if err != nil {
 		return nil, err
 	}
-	return s.st.CommentEntry(ctx, id)
+	return e.(*store.Entry), nil
 }
 
 func (s *Service) DeleteComment(ctx context.Context, id int64, author string) error {

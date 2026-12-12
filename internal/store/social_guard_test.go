@@ -30,7 +30,7 @@ var socialIssueRules = map[string]bool{
 }
 
 func writeTable(table string) *regexp.Regexp {
-	return regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+` + table + `\b`)
+	return regexp.MustCompile(`(?i)\b(update(\s+or\s+\w+)?|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+` + table + `\b`)
 }
 
 // socialWrites — что пишут запросы со строкой-литералом, и в каких файлах это разрешено.
@@ -171,6 +171,7 @@ func writes() {
 	tx.Exec("INSERT OR REPLACE INTO worklogs(task_id) VALUES (?)")
 	tx.Exec("REPLACE INTO attachments(task_id) VALUES (?)")
 	tx.Exec("UPDATE entries SET text = ''")
+	tx.Exec("UPDATE OR REPLACE attachments SET size = 0")
 	tx.Exec("UPDATE tasks SET updated_at = ?")
 }
 func calls() { is.Link(nil, nil, 1, "", 2, ""); is.LogWork(nil, nil, 1, nil); is.Attach(nil, nil, 1, "", "", nil) }
@@ -180,11 +181,36 @@ func calls() { is.Link(nil, nil, 1, "", 2, ""); is.LogWork(nil, nil, 1, nil); is
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := socialViolations(t, fset, "x.go", f); len(got) != 14 {
-		t.Fatalf("ждали 14 нарушений, нашли %d: %v", len(got), got)
+	if got := socialViolations(t, fset, "x.go", f); len(got) != 15 {
+		t.Fatalf("ждали 15 нарушений, нашли %d: %v", len(got), got)
 	}
 	// В social_repo.go разрешены записи в ревизии, время, вложения и журнал: остаётся две записи в task_links.
 	if got := socialViolations(t, fset, "social_repo.go", f); len(got) != 10 {
 		t.Fatalf("в social_repo.go ждали 10 нарушений, нашли %d: %v", len(got), got)
+	}
+}
+
+// Файл из перечня kitSocialWrites, который перестал писать эти таблицы, — лишнее исключение: уберите его.
+func TestSocialKitExceptionsStillWrite(t *testing.T) {
+	fset := token.NewFileSet()
+	for p := range kitSocialWrites {
+		f, err := parser.ParseFile(fset, p, nil, 0)
+		if err != nil {
+			t.Fatalf("сторож не нашёл %s: %v", p, err)
+		}
+		writes := false
+		ast.Inspect(f, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+				if q, err := strconv.Unquote(lit.Value); err == nil {
+					for _, w := range socialWrites {
+						writes = writes || w.re.MatchString(q)
+					}
+				}
+			}
+			return true
+		})
+		if !writes {
+			t.Errorf("%s больше не пишет стережёные таблицы: уберите его из kitSocialWrites", p)
+		}
 	}
 }
