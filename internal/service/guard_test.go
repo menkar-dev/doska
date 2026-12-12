@@ -14,7 +14,7 @@ import (
 // writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
 // internal/store их звать нельзя, запись идёт через Service.
 var writeMethods = set(
-	"Write", "Issues", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
+	"Write", "Issues", "SprintRepo", "Planning", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
 	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
 	"MarkRead", "Watch", "LogWork", "DeleteWorklog",
@@ -226,7 +226,8 @@ func issueLocalName(t *testing.T, f *ast.File) string {
 }
 
 // Сценарии записи internal/issue гонит единица работы хранилища: звать их можно только из service и store.
-var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch")
+var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch",
+	"CreateSprint", "UpdateSprint", "StartSprint", "CompleteSprint", "DeleteSprint", "Plan", "MoveInBacklog")
 
 func TestOnlyServiceRunsIssueScenarios(t *testing.T) {
 	dirs, err := filepath.Glob("../*")

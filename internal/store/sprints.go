@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -20,35 +19,8 @@ import (
 // (Store.write) пересчитывается строка burndown за сегодня, поэтому его кормит любой
 // путь записи.
 
-type Sprint struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Goal        string `json:"goal"`
-	State       string `json:"state"` // planned | active | closed
-	StartDate   string `json:"start_date,omitempty"`
-	EndDate     string `json:"end_date,omitempty"`
-	Capacity    *int   `json:"capacity,omitempty"` // ёмкость, SP
-	StartedAt   string `json:"started_at,omitempty"`
-	CompletedAt string `json:"completed_at,omitempty"`
-	Committed   *int   `json:"committed,omitempty"` // SP на момент старта
-	// Сейчас: отменённые не считаются.
-	Tasks       int  `json:"tasks"`
-	Done        int  `json:"done"`
-	Points      int  `json:"points"`
-	DonePoints  int  `json:"done_points"`
-	Unestimated int  `json:"unestimated"`
-	DaysLeft    *int `json:"days_left,omitempty"`
-}
-
-// Over — запланировано больше ёмкости.
-func (sp *Sprint) Over() bool { return sp.Capacity != nil && sp.Points > *sp.Capacity }
-
-func (sp *Sprint) Percent() int {
-	if sp.Points == 0 {
-		return 0
-	}
-	return sp.DonePoints * 100 / sp.Points
-}
+// Sprint — спринт доски; тип и правила — в internal/issue.
+type Sprint = issue.Sprint
 
 // Состав спринта — sprint_members: у закрытого замороженный (sprint_tasks), у остальных — tasks.sprint.
 func sprintColsFor(vis string) string {
@@ -170,520 +142,39 @@ func (s *Store) ActiveSprint(ctx context.Context) (*Sprint, error) {
 	return ss[0], nil
 }
 
-// SprintInput — создание и правка; nil — не трогать. Capacity 0 — снять.
-type SprintInput struct {
-	Name      *string `json:"name"`
-	Goal      *string `json:"goal"`
-	StartDate *string `json:"start_date"`
-	EndDate   *string `json:"end_date"`
-	Capacity  *int    `json:"capacity"`
-	Author    string  `json:"author"`
-}
+type (
+	SprintInput    = issue.SprintInput
+	CompleteInput  = issue.CompleteInput
+	CompleteResult = issue.CompleteResult
+	PlanInput      = issue.PlanInput
+	SprintLoad     = issue.SprintLoad
+)
 
 // sprintNameMax — предел имени спринта, как в CHECK таблицы sprints.
-const sprintNameMax = 60
+const sprintNameMax = issue.SprintNameMax
 
-func checkSprintName(v string) (string, error) {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return "", i18n.Invalid("err.sprint.empty_name")
-	}
-	if n := utf8.RuneCountInString(v); n > sprintNameMax {
-		return "", i18n.Invalid("err.sprint.name_long", n, sprintNameMax)
-	}
-	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-		return "", i18n.Invalid("err.sprint.name_digits", v, strings.TrimPrefix(v, "#"))
-	}
-	if reservedName(v) {
-		return "", i18n.Invalid("err.sprint.name_reserved", v)
-	}
-	return v, nil
-}
-
-// NextSprintName — первое свободное «Sprint N» начиная с числа спринтов + 1:
-// после удаления запланированного счёт мог совпасть с занятым именем.
+// NextSprintName — первое свободное «Sprint N»; выбор имени — в internal/issue.
 func NextSprintName(q interface {
 	QueryRow(string, ...any) *sql.Row
 }) string {
-	var n, dup int
-	q.QueryRow(`SELECT COUNT(*) FROM sprints`).Scan(&n)
-	for n++; ; n++ {
-		name := fmt.Sprintf("Sprint %d", n)
-		q.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
-		if dup == 0 {
-			return name
-		}
+	return issue.NextSprintName(rowNames{q})
+}
+
+type rowNames struct {
+	q interface {
+		QueryRow(string, ...any) *sql.Row
 	}
 }
 
-// insertSprintTx заводит спринт в открытой транзакции: общий путь POST /api/sprints и завершения с new_sprint.
-func (s *Store) insertSprintTx(tx *sql.Tx, in SprintInput, author string) (int64, error) {
-	name := ""
-	if in.Name != nil {
-		name = *in.Name
-	}
-	if strings.TrimSpace(name) == "" {
-		name = NextSprintName(tx)
-	}
-	name, err := checkSprintName(name)
-	if err != nil {
-		return 0, err
-	}
-	var dup int
-	tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&dup)
-	if dup > 0 {
-		return 0, i18n.Conflict("err.conflict.sprint_exists", name)
-	}
-	sp := Sprint{}
-	if err := applySprintInput(&sp, in); err != nil {
-		return 0, err
-	}
-	id, err := InsertID(tx, `INSERT INTO sprints(name, goal, start_date, end_date, capacity, created_at) VALUES (?,?,?,?,?,?)`,
-		name, sp.Goal, nullStr(sp.StartDate), nullStr(sp.EndDate), sp.Capacity, s.Stamp())
-	if err != nil {
-		return 0, err
-	}
-	return id, s.audit(tx, author, sprintSubject(id), ev("au.sprint_created", name))
+func (r rowNames) SprintCount() (n int, err error) {
+	err = r.q.QueryRow(`SELECT COUNT(*) FROM sprints`).Scan(&n)
+	return n, err
 }
 
-func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	var id int64
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		var err error
-		id, err = s.insertSprintTx(tx, in, in.Author)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.Sprint(ctx, id)
-}
-
-func sprintSubject(id int64) string { return "sprint:" + strconv.FormatInt(id, 10) }
-
-// applySprintInput переносит цель, даты и ёмкость в sp с проверкой; список изменений — для журнала.
-func applySprintInput(sp *Sprint, in SprintInput) error {
-	_, err := sprintChanges(sp, in)
-	return err
-}
-
-func sprintChanges(sp *Sprint, in SprintInput) ([]i18n.M, error) {
-	var ch []i18n.M
-	if in.Goal != nil {
-		g := strings.TrimSpace(*in.Goal)
-		if len(g) > 2000 {
-			return nil, i18n.Invalid("err.sprint.goal_long")
-		}
-		if g != sp.Goal {
-			ch = append(ch, ev("ev.sp_goal"))
-			sp.Goal = g
-		}
-	}
-	for _, d := range []struct {
-		in   *string
-		cur  *string
-		what string
-	}{{in.StartDate, &sp.StartDate, "ev.sp_start"}, {in.EndDate, &sp.EndDate, "ev.sp_end"}} {
-		if d.in == nil {
-			continue
-		}
-		v := strings.TrimSpace(*d.in)
-		if err := issue.CheckDue(v); err != nil {
-			return nil, i18n.Invalid("err.sprint.date", v)
-		}
-		if v != *d.cur {
-			ch = append(ch, ev(d.what, OptStr(*d.cur), OptStr(v)))
-			*d.cur = v
-		}
-	}
-	if sp.StartDate != "" && sp.EndDate != "" && sp.StartDate > sp.EndDate {
-		return nil, i18n.Invalid("err.sprint.start_after_end", sp.StartDate, sp.EndDate)
-	}
-	if in.Capacity != nil {
-		var v *int
-		if *in.Capacity < 0 || *in.Capacity > 1000 {
-			return nil, i18n.Invalid("err.sprint.capacity", *in.Capacity)
-		}
-		if *in.Capacity > 0 {
-			c := *in.Capacity
-			v = &c
-		}
-		if optInt(v) != optInt(sp.Capacity) {
-			ch = append(ch, ev("ev.sp_cap", optInt(sp.Capacity), optInt(v)))
-			sp.Capacity = v
-		}
-	}
-	return ch, nil
-}
-
-// sprintWritable — спринт есть и не закрыт.
-func sprintWritable(s *Store, tx *sql.Tx, id int64) (*Sprint, error) {
-	sp, err := sprintTx(s, tx, id)
-	if err != nil {
-		return nil, err
-	}
-	if sp.State == "closed" {
-		return nil, i18n.Invalid("err.sprint.closed_unchangeable", sp.Name, sp.CompletedAt)
-	}
-	return sp, nil
-}
-
-func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sprint, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		sp, err := sprintWritable(s, tx, id)
-		if err != nil {
-			return err
-		}
-		old := sp.Name
-		// У идущего спринта начало — факт, а конец — обязателен: иначе
-		// burndown начинался бы в будущем или схлопывался в один день.
-		if sp.State == "active" {
-			if in.StartDate != nil && strings.TrimSpace(*in.StartDate) != sp.StartDate {
-				return i18n.Invalid("err.sprint.start_locked", sp.Name, sp.StartDate)
-			}
-			if in.EndDate != nil && strings.TrimSpace(*in.EndDate) == "" {
-				return i18n.Invalid("err.sprint.need_end", sp.Name)
-			}
-		}
-		ch, err := sprintChanges(sp, in)
-		if err != nil {
-			return err
-		}
-		if in.Name != nil {
-			n, err := checkSprintName(*in.Name)
-			if err != nil {
-				return err
-			}
-			if n != sp.Name {
-				var dup int
-				tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ? AND id <> ?`, n, id).Scan(&dup)
-				if dup > 0 {
-					return i18n.Conflict("err.conflict.sprint_exists", n)
-				}
-				ch = append(ch, ev("ev.name_change", sp.Name, n))
-				sp.Name = n
-			}
-		}
-		if len(ch) == 0 {
-			return nil
-		}
-		if _, err := tx.Exec(`UPDATE sprints SET name = ?, goal = ?, start_date = ?, end_date = ?, capacity = ? WHERE id = ?`,
-			sp.Name, sp.Goal, nullStr(sp.StartDate), nullStr(sp.EndDate), sp.Capacity, id); err != nil {
-			return err
-		}
-		return s.audit(tx, in.Author, sprintSubject(id), ev("au.sprint_changed", old, evJoin(ch...)))
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.Sprint(ctx, id)
-}
-
-// StartSprint запускает запланированный спринт. Даты: начало — сегодня,
-// если не задано; конец — через две недели, если не задан.
-func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Sprint, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	author := authorOr(in.Author)
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		sp, err := sprintWritable(s, tx, id)
-		if err != nil {
-			return err
-		}
-		if sp.State != "planned" {
-			return i18n.Invalid("err.sprint.already_running", sp.Name)
-		}
-		var other string
-		if err := tx.QueryRow(`SELECT name FROM sprints WHERE state = 'active'`).Scan(&other); err == nil {
-			return i18n.Conflict("err.conflict.sprint_running", other)
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		in.Name = nil
-		if _, err := sprintChanges(sp, in); err != nil {
-			return err
-		}
-		today := s.Today()
-		// Старт раньше плановой даты — сегодня: иначе burndown начинался бы в будущем.
-		if sp.StartDate == "" || sp.StartDate > today {
-			sp.StartDate = today
-		}
-		if sp.EndDate == "" {
-			t, _ := time.Parse(DateLayout, sp.StartDate)
-			sp.EndDate = t.AddDate(0, 0, 14).Format(DateLayout)
-		}
-		if sp.EndDate < sp.StartDate {
-			return i18n.Invalid("err.sprint.end_before_start", sp.EndDate, sp.StartDate)
-		}
-		if _, err := tx.Exec(`UPDATE sprints SET state = 'active', started_at = ?, start_date = ?, end_date = ?, goal = ?, capacity = ?, committed = ? WHERE id = ?`,
-			s.Stamp(), sp.StartDate, sp.EndDate, sp.Goal, sp.Capacity, sp.Points, id); err != nil {
-			return err
-		}
-		var capNote, unest any = "", ""
-		if sp.Capacity != nil {
-			capNote = ev("au.sp_cap_note", *sp.Capacity)
-		}
-		if sp.Unestimated > 0 {
-			unest = ev("au.sp_unest_note", sp.Unestimated)
-		}
-		return s.audit(tx, author, sprintSubject(id), ev("au.sprint_started", sp.Name, sp.StartDate, sp.EndDate, sp.Points, capNote, unest))
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.Sprint(ctx, id)
-}
-
-// CompleteInput — куда незакрытые: "next" — ближайший запланированный, "new" —
-// новый спринт, "backlog" — вне спринта, или номер/имя запланированного спринта.
-type CompleteInput struct {
-	MoveTo string `json:"move_to"`
-	Author string `json:"author"`
-	// NewSprint — при move_to=new: имя, цель, даты и ёмкость нового спринта вместо «<имя> (continued)».
-	NewSprint *SprintInput `json:"new_sprint,omitempty"`
-}
-
-type CompleteResult struct {
-	Sprint  *Sprint `json:"sprint"`
-	Moved   []Ref   `json:"moved"`
-	MovedTo string  `json:"moved_to,omitempty"` // имя спринта или пусто — бэклог
-}
-
-func (s *Store) nextSprint(q Querier, sp *Sprint) (*Sprint, error) {
-	ss, err := s.scanSprints(q, `s.state = 'planned' AND s.id <> ?`, sp.ID)
-	if err != nil || len(ss) == 0 {
-		return nil, err
-	}
-	return ss[0], nil
-}
-
-func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) (*CompleteResult, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	author := authorOr(in.Author)
-	res := &CompleteResult{Moved: []Ref{}}
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		sp, err := sprintWritable(s, tx, id)
-		if err != nil {
-			return err
-		}
-		if sp.State != "active" {
-			return i18n.Invalid("err.sprint.not_running", sp.Name)
-		}
-		open, err := refsTx(tx, `t.sprint = ? AND st.category NOT IN ('done', 'cancelled')`, id)
-		if err != nil {
-			return err
-		}
-		// Последняя точка burndown — до закрытия, пока спринт активен.
-		if err := s.snapBurndown(tx); err != nil {
-			return err
-		}
-		var target *Sprint
-		choice := strings.TrimSpace(in.MoveTo)
-		if len(open) > 0 {
-			switch strings.ToLower(choice) {
-			case "":
-				var hint any = i18n.Key("err.sprint.hint_base")
-				if nx, _ := s.nextSprint(tx, sp); nx != nil {
-					hint = i18n.M{Key: "err.sprint.hint_next", Args: []any{nx.Name, hint}}
-				}
-				return confirmErr(open, len(open), "err.sprint.unfinished_choose", sp.Name, len(open), hint)
-			case "backlog", "none":
-			case "next":
-				if target, err = s.nextSprint(tx, sp); err != nil {
-					return err
-				}
-				if target == nil {
-					return i18n.Invalid("err.sprint.no_planned")
-				}
-			case "new":
-				if in.NewSprint != nil && in.NewSprint.Name != nil && strings.TrimSpace(*in.NewSprint.Name) != "" {
-					nid, err := s.insertSprintTx(tx, *in.NewSprint, author)
-					if err != nil {
-						return err
-					}
-					if target, err = sprintTx(s, tx, nid); err != nil {
-						return err
-					}
-					break
-				}
-				// Основа имени укорачивается: «<имя> (продолжение N)» обязано
-				// влезть в 60 символов, иначе CHECK базы давал 500.
-				base := sp.Name
-				if r := []rune(base); len(r) > sprintNameMax-len([]rune(" (continued 999)")) {
-					base = strings.TrimSpace(string(r[:sprintNameMax-len([]rune(" (continued 999)"))-1])) + "…"
-				}
-				name := base + " (continued)"
-				for i := 2; ; i++ {
-					var n int
-					if err := tx.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ?`, name).Scan(&n); err != nil {
-						return err
-					}
-					if n == 0 {
-						break
-					}
-					name = fmt.Sprintf("%s (continued %d)", base, i)
-				}
-				if _, err := checkSprintName(name); err != nil {
-					return err
-				}
-				r, err := InsertID(tx, `INSERT INTO sprints(name, goal, capacity, created_at) VALUES (?,?,?,?)`,
-					name, sp.Goal, sp.Capacity, s.Stamp())
-				if err != nil {
-					return err
-				}
-				nid := r
-				if target, err = sprintTx(s, tx, nid); err != nil {
-					return err
-				}
-				if err := s.audit(tx, author, sprintSubject(nid), ev("au.sprint_tail_created", name, sp.Name)); err != nil {
-					return err
-				}
-			default:
-				tid, err := resolveSprint(tx, choice)
-				if err != nil {
-					return err
-				}
-				if tid == nil || *tid == id {
-					return i18n.Invalid("err.sprint.unfinished_stay")
-				}
-				if target, err = sprintTx(s, tx, *tid); err != nil {
-					return err
-				}
-				if target.State != "planned" {
-					return i18n.Invalid("err.sprint.not_planned", target.Name)
-				}
-			}
-		}
-		// Состав замораживается целиком, до переноса хвоста: все задачи спринта с SP и категорией
-		// на момент завершения.
-		if _, err := tx.Exec(`INSERT INTO sprint_tasks(sprint_id, task_id, points, category)
-			SELECT t.sprint, t.id, t.points, st.category FROM tasks t JOIN task_state st ON st.task_id = t.id
-			WHERE t.sprint = ?`, id); err != nil {
-			return err
-		}
-		for _, t := range open {
-			var to *int64
-			var toName any = i18n.Key("ev.v.backlog")
-			if target != nil {
-				to, toName = &target.ID, target.Name
-			}
-			if _, err := tx.Exec(`UPDATE tasks SET sprint = ?, updated_at = ? WHERE id = ?`, to, s.Stamp(), t.ID); err != nil {
-				return err
-			}
-			msg := ev("ev.chg", Fld("Sprint"), sp.Name, toName, Paren{ev("ev.why_sprint_done", sp.Name)})
-			// Хвост в бэклог — по правилу «спринт ⇔ статус», где процесс пускает
-			// (To Do → Backlog); начатая работа статус сохраняет: завершение
-			// спринта из-за неё не отказывают.
-			if to == nil {
-				var tproj string
-				if err := tx.QueryRow(`SELECT COALESCE(project, '') FROM tasks WHERE id = ?`, t.ID).Scan(&tproj); err != nil {
-					return err
-				}
-				wf, err := workflowOf(tx, tproj)
-				if err != nil {
-					return err
-				}
-				if st, err := issue.SprintMoveStatus(wf, issue.Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, Handle: t.Handle()}, nil); err == nil && st != "" {
-					if _, err := tx.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, st, t.ID); err != nil {
-						return err
-					}
-					msg = evJoin(msg, ev("ev.chg", Fld("State"), St{WF: wf.ID, Key: t.Status, Lab: t.StatusLabel}, stOf(wf, wf.Status(st)), Paren(nil)))
-				}
-			}
-			if err := s.logTx(tx, t.ID, author, msg); err != nil {
-				return err
-			}
-		}
-		res.Moved = open
-		if target != nil {
-			res.MovedTo = target.Name
-		}
-		if _, err := tx.Exec(`UPDATE sprints SET state = 'closed', completed_at = ?, scope_points = ? WHERE id = ?`, s.Stamp(), sp.Points, id); err != nil {
-			return err
-		}
-		committed := 0
-		if sp.Committed != nil {
-			committed = *sp.Committed
-		}
-		var tail any = ""
-		if len(open) > 0 {
-			var dest any = i18n.Key("au.sp_to_backlog")
-			if target != nil {
-				dest = ev("au.sp_to", target.Name)
-			}
-			tail = ev("au.sp_tail", len(open), dest)
-		}
-		return s.audit(tx, author, sprintSubject(id), ev("au.sprint_done", sp.Name, sp.DonePoints, sp.Points, committed, tail))
-	})
-	if err != nil {
-		return nil, err
-	}
-	if res.Sprint, err = s.Sprint(ctx, id); err != nil {
-		return nil, err
-	}
-	return res, nil
-}
-
-// DeleteSprint удаляет запланированный спринт; задачи из него уходят в бэклог
-// (с подтверждением числа и событием на каждой). Идущий и закрытый не удаляют.
-func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author string) error {
-	if err := RequireAdmin(ctx); err != nil {
-		return err
-	}
-	author = authorOr(author)
-	return s.Write(ctx, func(tx *sql.Tx) error {
-		sp, err := sprintWritable(s, tx, id)
-		if err != nil {
-			return err
-		}
-		if sp.State != "planned" {
-			return i18n.Invalid("err.sprint.delete_running", sp.Name)
-		}
-		tasks, err := refsTx(tx, `t.sprint = ?`, id)
-		if err != nil {
-			return err
-		}
-		if len(tasks) > 0 && confirm != len(tasks) {
-			return confirmErr(tasks, len(tasks), "err.sprint.delete_confirm", sp.Name, len(tasks), len(tasks))
-		}
-		for _, t := range tasks {
-			msg := ev("ev.chg", Fld("Sprint"), sp.Name, i18n.Key("ev.v.backlog"), Paren{i18n.Key("ev.why_sprint_deleted")})
-			// Как при завершении спринта: правило «спринт ⇔ статус», где процесс пускает.
-			var tproj string
-			if err := tx.QueryRow(`SELECT COALESCE(project, '') FROM tasks WHERE id = ?`, t.ID).Scan(&tproj); err != nil {
-				return err
-			}
-			wf, err := workflowOf(tx, tproj)
-			if err != nil {
-				return err
-			}
-			if st, err := issue.SprintMoveStatus(wf, issue.Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, Handle: t.Handle()}, nil); err == nil && st != "" {
-				if _, err := tx.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, st, t.ID); err != nil {
-					return err
-				}
-				msg = evJoin(msg, ev("ev.chg", Fld("State"), St{WF: wf.ID, Key: t.Status, Lab: t.StatusLabel}, stOf(wf, wf.Status(st)), Paren(nil)))
-			}
-			if err := s.touchLog(tx, t.ID, author, msg); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.Exec(`UPDATE tasks SET sprint = NULL WHERE sprint = ?`, id); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DELETE FROM sprints WHERE id = ?`, id); err != nil {
-			return err
-		}
-		return s.audit(tx, author, sprintSubject(id), ev("au.sprint_deleted", sp.Name, len(tasks)))
-	})
+func (r rowNames) SprintNameTaken(name string, except int64) (bool, error) {
+	var n int
+	err := r.q.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ? AND id <> ?`, name, except).Scan(&n)
+	return n > 0, err
 }
 
 // resolveSprint — спринт по номеру, имени или слову: "current" ("active") — идущий,
@@ -769,10 +260,7 @@ func (s *Store) detachFromClosedSprint(tx *sql.Tx, id int64, author string, why 
 	if _, err := tx.Exec(`UPDATE tasks SET sprint = NULL WHERE id = ?`, id); err != nil {
 		return err
 	}
-	if why.Key == "" {
-		return s.logTx(tx, id, author, ev("ev.sprint_detached", name))
-	}
-	return s.logTx(tx, id, author, ev("ev.sprint_detached_why", name, why))
+	return s.effects(tx).Emit(&issue.EntryAppended{Task: id, Author: author, Event: issue.SprintDetached(name, why)})
 }
 
 // SprintTasks — задачи спринта по рангу, вместе с закрытыми.
@@ -935,27 +423,6 @@ func BurndownSVGLang(lang string, days []BurnDay) template.HTML {
 	return template.HTML(sb.String())
 }
 
-// PlanInput — состав спринта одним пакетом.
-type PlanInput struct {
-	Add    []int64 `json:"-"`
-	Remove []int64 `json:"-"`
-	DryRun bool    `json:"dry_run"`
-	Author string  `json:"author"`
-	// IfUpdatedAt — updated_at, которые видел клиент, по номеру задачи.
-	IfUpdatedAt map[string]string `json:"if_updated_at"`
-	// Undo — это отмена прошлого действия: начатая задача выходит из спринта без
-	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
-	// из remove — сервер убеждается, что с момента добавления её не трогали.
-	Undo        bool `json:"undo"`
-	AckWarnings bool `json:"ack_warnings"`
-}
-
-// SprintLoad — объём спринта: SP и число задач.
-type SprintLoad struct {
-	Points int `json:"points"`
-	Tasks  int `json:"tasks"`
-}
-
 // PlanResult — итог: спринт до правки, объём после, velocity, затронутые задачи.
 type PlanResult struct {
 	Sprint   *Sprint        `json:"sprint"`
@@ -966,110 +433,4 @@ type PlanResult struct {
 	Tasks    []*Task        `json:"tasks"`
 	Failures []BulkFailure  `json:"failures"`
 	Warnings []TaskWarnings `json:"warnings,omitempty"`
-}
-
-// Plan — добавить и вынуть задачи спринта одной транзакцией: всё или ничего.
-// Пробный прогон откатывается.
-func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanResult, error) {
-	if err := s.writeIDs(ctx, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
-		return nil, err
-	}
-	before, err := s.Sprint(ctx, sprintID)
-	if err != nil {
-		return nil, err
-	}
-	if before.State == "closed" {
-		return nil, i18n.Invalid("err.sprint.frozen", before.Name)
-	}
-	if len(in.Add)+len(in.Remove) == 0 {
-		return nil, i18n.Invalid("err.sprint.nothing_to_do")
-	}
-	isRemove := map[int64]bool{}
-	for _, id := range in.Remove {
-		isRemove[id] = true
-	}
-	for _, id := range in.Add {
-		if isRemove[id] {
-			return nil, i18n.Invalid("err.sprint.both_add_remove", id)
-		}
-	}
-	ids := append(append([]int64{}, in.Add...), in.Remove...)
-	ref := strconv.FormatInt(sprintID, 10)
-	// if_updated_at: ключ — номер или ключ задачи (как в add/remove), только из
-	// этого пакета; иначе проверка молча не сработала бы.
-	ifUpdated := map[string]string{}
-	inBatch := map[int64]bool{}
-	for _, id := range ids {
-		inBatch[id] = true
-	}
-	if in.Undo {
-		for _, id := range in.Remove {
-			covered := false
-			for k := range in.IfUpdatedAt {
-				if rid, err := ResolveRef(s.DB, k); err == nil && rid == id {
-					covered = true
-				}
-			}
-			if !covered {
-				return nil, i18n.Invalid("err.sprint.undo_need", id)
-			}
-		}
-	}
-	for k, v := range in.IfUpdatedAt {
-		id, err := ResolveRef(s.DB, k)
-		if err != nil {
-			return nil, i18n.Invalid("err.sprint.if_updated_at", k, i18n.Nested(err))
-		}
-		if !inBatch[id] {
-			return nil, i18n.Invalid("err.sprint.if_updated_at_orphan", k, id)
-		}
-		ifUpdated[strconv.FormatInt(id, 10)] = v
-	}
-	// Вынуть можно только то, что в этом спринте: иначе «убрать из спринта»
-	// молча выбросило бы задачу из соседнего.
-	check := func(tx issue.Tx) ([]BulkFailure, error) {
-		var fails []BulkFailure
-		for _, id := range in.Remove {
-			cur, found, err := tx.SprintOf(id)
-			if err != nil {
-				return nil, err
-			}
-			if !found {
-				continue // «нет задачи» назовёт сам пакет
-			}
-			if cur == nil || *cur != sprintID {
-				fails = append(fails, issue.FailureOf(id, i18n.Invalid("err.sprint.task_not_in", before.Name)))
-			}
-		}
-		return fails, nil
-	}
-	bo, err := issue.RunBatch(ctx, s.Issues(), issue.Batch{IDs: ids, Ack: in.AckWarnings, Dry: in.DryRun, Before: check, Patch: func(cur *issue.State) Patch {
-		p := Patch{Author: in.Author, IfUpdatedAt: ifUpdated[strconv.FormatInt(cur.ID, 10)]}
-		to := ref
-		if isRemove[cur.ID] {
-			to = ""
-		}
-		p.Sprint = &to
-		p.LeaveStarted = in.Undo && isRemove[cur.ID]
-		return p
-	}})
-	if err != nil {
-		return nil, err
-	}
-	res, err := s.Batched(ctx, ids, in.DryRun, bo)
-	if err != nil {
-		return nil, err
-	}
-	out := &PlanResult{Sprint: before, DryRun: in.DryRun, Count: res.Count, Tasks: res.Tasks, Failures: []BulkFailure{}, Warnings: res.Warnings,
-		After: SprintLoad{Points: before.Points, Tasks: before.Tasks}}
-	for _, d := range res.Sprints {
-		if d.ID == sprintID {
-			out.After = SprintLoad{Points: d.After, Tasks: d.TasksAfter}
-			out.Velocity = d.Velocity
-		}
-	}
-	if out.Velocity == 0 {
-		out.Velocity, err = s.VelocityAvg(s.DB, 3)
-	}
-	return out, err
 }

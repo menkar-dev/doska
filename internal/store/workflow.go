@@ -386,30 +386,12 @@ func (s *Store) pickPrefix(tx *sql.Tx, key string, want *string) (string, error)
 	return v, nil
 }
 
-// ConfirmError — действие требует подтверждения: в ответе то, что будет
-// затронуто (открытые задачи архивируемого проекта, число карточек).
-type ConfirmError struct {
-	Msg   string // по-английски: для логов и тестов
-	Key   string
-	Args  []any
-	Tasks []Ref
-	Count int
-}
+// ConfirmError — действие требует подтверждения; тип живёт в internal/issue, где его же дают сценарии спринта.
+type ConfirmError = issue.ConfirmError
 
 func confirmErr(tasks []Ref, count int, key string, a ...any) *ConfirmError {
-	e := &ConfirmError{Key: key, Args: a, Tasks: tasks, Count: count}
-	e.Msg = e.Text(i18n.LangEN)
-	return e
+	return issue.NewConfirmError(tasks, count, key, a...)
 }
-
-func (e *ConfirmError) Error() string { return e.Msg }
-
-// Text — что будет затронуто и как подтвердить, на языке запроса.
-func (e *ConfirmError) Text(lang string) string { return i18n.MsgText(lang, e.Key, e.Args) }
-
-func (e *ConfirmError) Code() string { return e.Key }
-
-func (e *ConfirmError) Unwrap() error { return i18n.ErrConflict }
 
 // ArchiveProject прячет проект. Открытые задачи — только с подтверждением:
 // их статусы не меняются, но с доски и из бэклога они уйдут.

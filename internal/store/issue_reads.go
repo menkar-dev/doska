@@ -118,7 +118,7 @@ func (t *Task) State() *issue.State {
 		FixVersionID: t.FixVersionID, FixVersion: t.FixVersion,
 		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState,
 		ExplicitMin: t.ExplicitMin, WorkflowID: t.WorkflowID, ProjectArchived: t.ProjectArchived,
-		Custom: t.Custom, DoneAt: t.DoneAt, UpdatedAt: t.UpdatedAt,
+		Custom: t.Custom, DoneAt: t.DoneAt, UpdatedAt: t.UpdatedAt, Rank: t.Rank,
 	}
 }
 

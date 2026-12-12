@@ -1,0 +1,242 @@
+## owner creates [en]
+-- POST /api/sprints 201
+{"id":1,"name":"Own","goal":"","state":"planned","tasks":0,"done":0,"points":0,"done_points":0,"unestimated":0}
+
+## owner creates [ru]
+-- POST /api/sprints 409
+{"code":"err.conflict.sprint_exists","error":"конфликт: спринт \"Own\" уже существует"}
+
+## owner creates second [en]
+-- POST /api/sprints 201
+{"id":2,"name":"Own2","goal":"","state":"planned","tasks":0,"done":0,"points":0,"done_points":0,"unestimated":0}
+
+## owner creates second [ru]
+-- POST /api/sprints 409
+{"code":"err.conflict.sprint_exists","error":"конфликт: спринт \"Own2\" уже существует"}
+
+## owner plans [en]
+-- PATCH /api/tasks/1 200
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"ready","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"doska","sprint_id":1,"sprint":"Own","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## owner plans [ru]
+-- PATCH /api/tasks/1 200
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"ready","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"doska","sprint_id":1,"sprint":"Own","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## editor creates [en]
+-- POST /api/sprints 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor creates [ru]
+-- POST /api/sprints 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor updates [en]
+-- PATCH /api/sprints/1 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor updates [ru]
+-- PATCH /api/sprints/1 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor starts [en]
+-- POST /api/sprints/1/start 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor starts [ru]
+-- POST /api/sprints/1/start 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor deletes [en]
+-- DELETE /api/sprints/2?author=alice 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor deletes [ru]
+-- DELETE /api/sprints/2?author=alice 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## viewer-only member completes [en]
+-- POST /api/sprints/1/complete 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## viewer-only member completes [ru]
+-- POST /api/sprints/1/complete 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## owner starts [en]
+-- POST /api/sprints/1/start 200
+{"id":1,"name":"Own","goal":"","state":"active","start_date":"2026-12-13","end_date":"2026-12-27","started_at":"<wall>","committed":0,"tasks":1,"done":0,"points":0,"done_points":0,"unestimated":1,"days_left":14}
+
+## owner starts [ru]
+-- POST /api/sprints/1/start 400
+{"code":"err.sprint.already_running","error":"неверный запрос: спринт «Own» уже идёт"}
+
+## editor completes [en]
+-- POST /api/sprints/1/complete 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor completes [ru]
+-- POST /api/sprints/1/complete 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor plans foreign [en]
+-- POST /api/sprints/2/plan 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## editor plans foreign [ru]
+-- POST /api/sprints/2/plan 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## editor plans invisible [en]
+-- POST /api/sprints/2/plan 404
+{"code":"err.nf.issue_id","error":"not found: issue #5"}
+
+## editor plans invisible [ru]
+-- POST /api/sprints/2/plan 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #5"}
+
+## owner completes [en]
+-- POST /api/sprints/1/complete 200
+{"sprint":{"id":1,"name":"Own","goal":"","state":"closed","start_date":"2026-12-13","end_date":"2026-12-27","started_at":"<wall>","completed_at":"<wall>","committed":0,"tasks":1,"done":0,"points":0,"done_points":0,"unestimated":1},"moved":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","status":"ready","status_label":"To Do","category":"active","status_color":"#495057","priority":2}],"moved_to":"Own2"}
+
+## owner completes [ru]
+-- POST /api/sprints/1/complete 400
+{"code":"err.sprint.closed_unchangeable","error":"неверный запрос: спринт «Own» закрыт <wall> — менять его нельзя"}
+
+## owner deletes [en]
+-- DELETE /api/sprints/2?confirm=1&author=owner 200
+{"deleted":2}
+
+## owner deletes [ru]
+-- DELETE /api/sprints/2?confirm=1&author=owner 404
+{"code":"err.nf.sprint_id","error":"не найдено: спринт #2"}
+
+## editor moves own [en]
+-- POST /api/tasks/2/move 200
+{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"9","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## editor moves own [ru]
+-- POST /api/tasks/2/move 200
+{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"9","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## editor moves after own [en]
+-- POST /api/tasks/3/move 200
+{"id":3,"key":"DSK-3","type":"task","title":"Доска три","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## editor moves after own [ru]
+-- POST /api/tasks/3/move 200
+{"id":3,"key":"DSK-3","type":"task","title":"Доска три","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## editor moves viewer project [en]
+-- POST /api/tasks/4/move 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## editor moves viewer project [ru]
+-- POST /api/tasks/4/move 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## editor moves against viewer project [en]
+-- POST /api/tasks/1/move 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+
+## editor moves against viewer project [ru]
+-- POST /api/tasks/1/move 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+
+## editor moves invisible [en]
+-- POST /api/tasks/5/move 404
+{"code":"err.nf.issue_id","error":"not found: issue #5"}
+
+## editor moves invisible [ru]
+-- POST /api/tasks/5/move 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #5"}
+
+## editor moves against invisible [en]
+-- POST /api/tasks/1/move 404
+{"code":"err.nf.issue_id","error":"not found: issue #5"}
+
+## editor moves against invisible [ru]
+-- POST /api/tasks/1/move 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #5"}
+
+## viewer-only member moves [en]
+-- POST /api/tasks/1/move 404
+{"code":"err.nf.issue_id","error":"not found: issue #1"}
+
+## viewer-only member moves [ru]
+-- POST /api/tasks/1/move 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #1"}
+
+## owner moves any [en]
+-- POST /api/tasks/5/move 200
+{"id":5,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+## owner moves any [ru]
+-- POST /api/tasks/5/move 200
+{"id":5,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | Доска раз |  | todo | doska | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i | доска раз
+
+
+doska | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+2 | Доска два |  | todo | doska | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 9 | доска два
+
+
+doska | <wall> | <wall> | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+3 | Доска три |  | todo | doska | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i001 | доска три
+
+
+doska | <wall> | <wall> | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+4 | Трекер |  | todo | tracker | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | трекер
+
+
+tracker | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+5 | Операции |  | todo | ops | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | операции
+
+
+ops | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+2 | 2 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+3 | 3 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+4 | 4 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+5 | 5 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+6 | 1 | event | владелец | Sprint: backlog → Own, State: Backlog → To Do | <wall> | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Own",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[]}],"k":"ev.chg"}]
+7 | 1 | event | владелец | Sprint: Own → Own2 («Own» completed) | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Sprint"},"Own","Own2",{"$":"p","a":[{"$":"m","a":["Own"],"k":"ev.why_sprint_done"}]}]
+8 | 1 | event | владелец | Sprint: Own2 → backlog (sprint deleted), State: To Do → Backlog | <wall> | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Own2",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[{"$":"k","k":"ev.why_sprint_deleted"}]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}],"k":"ev.chg"}]
+9 | 2 | event | alice | Backlog: moved before DSK-1 «Доска раз» | <wall> | <nil> | <nil> | <nil> | ev.backlog_before | ["DSK-1 «Доска раз»"]
+10 | 2 | event | alice | Backlog: moved before DSK-1 «Доска раз» | <wall> | <nil> | <nil> | <nil> | ev.backlog_before | ["DSK-1 «Доска раз»"]
+11 | 3 | event | alice | Backlog: moved after DSK-1 «Доска раз» | <wall> | <nil> | <nil> | <nil> | ev.backlog_after | ["DSK-1 «Доска раз»"]
+12 | 3 | event | alice | Backlog: moved after DSK-1 «Доска раз» | <wall> | <nil> | <nil> | <nil> | ev.backlog_after | ["DSK-1 «Доска раз»"]
+13 | 5 | event | владелец | Backlog: moved before TRC-1 «Трекер» | <wall> | <nil> | <nil> | <nil> | ev.backlog_before | ["TRC-1 «Трекер»"]
+14 | 5 | event | владелец | Backlog: moved before TRC-1 «Трекер» | <wall> | <nil> | <nil> | <nil> | ev.backlog_before | ["TRC-1 «Трекер»"]
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+1 | test | 1 | 6 | watch | <wall> | <nil>
+2 | test | 1 | 7 | watch | <wall> | <nil>
+3 | test | 1 | 8 | watch | <wall> | <nil>
+4 | test | 2 | 9 | watch | <wall> | <nil>
+5 | test | 2 | 10 | watch | <wall> | <nil>
+6 | test | 3 | 11 | watch | <wall> | <nil>
+7 | test | 3 | 12 | watch | <wall> | <nil>
+8 | test | 5 | 13 | watch | <wall> | <nil>
+9 | test | 5 | 14 | watch | <wall> | <nil>
+== sprints (id, name, goal, state, start_date, end_date, capacity, committed, started_at, completed_at, created_at, scope_points)
+1 | Own |  | closed | 2026-12-13 | 2026-12-27 | <nil> | 0 | <wall> | <wall> | <wall> | 0
+== sprint_tasks (sprint_id, task_id, points, category)
+1 | 1 | <nil> | active
+== audit (id, at, author, subject, text, key, args)
+1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144) | <nil> | <nil>
+2 | <wall> | api | user:owner | Password of user owner changed | au.user_password | ["owner"]
+3 | <wall> | test | project:doska | Project created: «doska», keys DSK-…, workflow «Standard» | au.project_created | ["doska","DSK","Standard"]
+4 | <wall> | test | project:tracker | Project created: «tracker», keys TRC-…, workflow «Standard» | au.project_created | ["tracker","TRC","Standard"]
+5 | <wall> | test | project:ops | Project created: «ops», keys OPS-…, workflow «Standard» | au.project_created | ["ops","OPS","Standard"]
+6 | <wall> | api | user:alice | User created: alice, role member | au.user_created | ["alice","member"]
+7 | <wall> | api | user:bob | User created: bob, role member | au.user_created | ["bob","member"]
+8 | <wall> | api | project:doska | Access of user #2: "editor" | au.user_access | [2,"editor"]
+9 | <wall> | api | project:tracker | Access of user #2: "viewer" | au.user_access | [2,"viewer"]
+10 | <wall> | api | project:tracker | Access of user #3: "editor" | au.user_access | [3,"editor"]
+11 | <wall> | владелец | sprint:1 | Sprint «Own» created | au.sprint_created | ["Own"]
+12 | <wall> | владелец | sprint:2 | Sprint «Own2» created | au.sprint_created | ["Own2"]
+13 | <wall> | владелец | sprint:1 | Sprint «Own» started: 2026-12-13 — 2026-12-27, commitment 0 SP, unestimated issues: 1 | au.sprint_started | ["Own","2026-12-13","2026-12-27",0,"",{"$":"m","a":[1],"k":"au.sp_unest_note"}]
+14 | <wall> | владелец | sprint:1 | Sprint «Own» completed: done 0 of 0 SP (commitment 0); unfinished (1) — to «Own2» | au.sprint_done | ["Own",0,0,0,{"$":"m","a":[1,{"$":"m","a":["Own2"],"k":"au.sp_to"}],"k":"au.sp_tail"}]
+15 | <wall> | владелец | sprint:2 | Sprint «Own2» deleted, issues sent to the backlog: 1 | au.sprint_deleted | ["Own2",1]

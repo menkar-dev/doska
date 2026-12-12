@@ -112,7 +112,10 @@ func (s *Service) Unlink(ctx context.Context, from int64, typ string, to int64, 
 }
 
 func (s *Service) Move(ctx context.Context, id, before, after int64, author string) (*store.Task, error) {
-	return s.st.Move(ctx, id, before, after, author)
+	if err := issue.MoveInBacklog(ctx, s.st.Issues(), id, before, after, author); err != nil {
+		return nil, err
+	}
+	return s.st.Get(ctx, id)
 }
 
 func (s *Service) EditComment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {

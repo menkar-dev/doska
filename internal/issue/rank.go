@@ -1,4 +1,4 @@
-package store
+package issue
 
 import "strings"
 
@@ -18,9 +18,9 @@ func rankDigit(c byte) int {
 	return 0
 }
 
-// rankBetween возвращает ключ строго между a и b. Пустой a — «начало списка»,
+// RankBetween возвращает ключ строго между a и b. Пустой a — «начало списка»,
 // пустой b — «конец списка». Требует a < b, когда оба непусты.
-func rankBetween(a, b string) string {
+func RankBetween(a, b string) string {
 	if b != "" {
 		// Общий префикс (a дополняется нулями справа) переносится как есть.
 		n := 0
@@ -39,7 +39,7 @@ func rankBetween(a, b string) string {
 			if n < len(a) {
 				rest = a[n:]
 			}
-			return b[:n] + rankBetween(rest, b[n:])
+			return b[:n] + RankBetween(rest, b[n:])
 		}
 	}
 	da := 0
@@ -61,26 +61,26 @@ func rankBetween(a, b string) string {
 	if len(a) > 1 {
 		rest = a[1:]
 	}
-	return string(rankDigits[da]) + rankBetween(rest, "")
+	return string(rankDigits[da]) + RankBetween(rest, "")
 }
 
-// rankMaxLen — длина ключа, после которой ранги всей доски пересчитываются заново
-// (rebalanceTx).
-const rankMaxLen = 16
+// RankMaxLen — длина ключа, после которой ранги всей доски пересчитываются заново
+// (Tx.Rebalance).
+const RankMaxLen = 16
 
-// rankAppendWidth — минимальная разрядность, в которой rankAfter прибавляет единицу.
-const rankAppendWidth = 4
+// RankAppendWidth — минимальная разрядность, в которой RankAfter прибавляет единицу.
+const RankAppendWidth = 4
 
-// rankAfter — ключ для конца списка: не середина до «бесконечности», а +1 в последнем разряде
+// RankAfter — ключ для конца списка: не середина до «бесконечности», а +1 в последнем разряде
 // с переносом ("hxz" → "hy"), чтобы ключ не рос на каждом добавлении.
-func rankAfter(a string) string {
+func RankAfter(a string) string {
 	if a == "" {
-		return rankBetween("", "")
+		return RankBetween("", "")
 	}
-	// Короткий ключ сначала дополняется нулями до rankAppendWidth: "h" + 1 — это "i", и через 18
+	// Короткий ключ сначала дополняется нулями до RankAppendWidth: "h" + 1 — это "i", и через 18
 	// добавлений ключи упёрлись бы в "z"; "h000" + 1 — "h001".
 	b := []byte(a)
-	for len(b) < rankAppendWidth {
+	for len(b) < RankAppendWidth {
 		b = append(b, '0')
 	}
 	for i := len(b) - 1; i >= 0; i-- {
@@ -92,11 +92,11 @@ func rankAfter(a string) string {
 	return a + "1"
 }
 
-// spacedRanks — n ключей одинаковой длины с равными промежутками (не меньше
+// SpacedRanks — n ключей одинаковой длины с равными промежутками (не меньше
 // 4) в нижней половине пространства: между соседями снова есть место для
 // переносов, а сверху — для добавлений в конец. Хвостовые нули отбрасываются
 // (см. инвариант выше) — порядок от этого не меняется.
-func spacedRanks(n int) []string {
+func SpacedRanks(n int) []string {
 	w, span := 1, int64(len(rankDigits))
 	for span < 8*int64(n+1) && w < 12 {
 		w++
@@ -115,3 +115,6 @@ func spacedRanks(n int) []string {
 	}
 	return out
 }
+
+// RankOverflow — ключ вышел за предел длины: ранги всей доски пора пересчитать.
+func RankOverflow(rank string) bool { return len(rank) > RankMaxLen }
