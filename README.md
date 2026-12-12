@@ -568,9 +568,66 @@ SP на момент закрытия; у не сделанных видно, г
 
 Все пути — под `/api/v1`. Старые `/api/...` (с `tasks` вместо `issues`) — устаревшие алиасы на те же обработчики, отвечают так же.
 
+### Коллекции и пагинация
+
+Каждый GET-список v1 — один и тот же конверт и одни и те же параметры; обёрток `tasks`, `projects`, `notifications` и т. п. больше нет
+(старые `/api/...` отвечают так же — это алиасы).
+
+```
+{"items": [...], "next_cursor": "…" | null, "has_more": bool, "total": N | null}
+```
+
+- `limit` — 1–500, по умолчанию 50 (0, отрицательное, больше 500, не число — 400).
+- `sort` — поле, `-` в начале — по убыванию; белый список свой у каждой коллекции (таблица ниже), первый — по умолчанию.
+  Неизвестное значение — 400. `sort=order` у справочников — порядок самого сервера (у `sprints` активный первым, у `workflows`
+  процесс по умолчанию первым и т. д.).
+- `cursor` — непрозрачная строка из `next_cursor`; ею продолжают тот же запрос. Курсор — keyset: значения ключа сортировки
+  последней выданной записи и её id как тай-брейк (`{k, id}`), плюс `sort` и хэш пути и фильтров. Продолжение идёт «после этой записи»,
+  а не «с N-й», поэтому записи, добавленные или удалённые между страницами, не дают ни пропусков, ни дублей. С другим `sort`, другими
+  фильтрами или повреждённый — 400 (`err.read.bad_cursor`).
+- `total` — сколько записей подходит фильтру (не страницы); `null`, если посчитать нельзя: у `activity` для пользователя без права
+  видеть всё (часть записей скрывается).
+- Параметры других схем — `before`, `after`, `offset`, `page`, `next_before` — отклоняются (400, `err.read.unknown_param`): молча
+  их игнорировать нельзя, клиент решил бы, что листает. Неизвестное значение перечислимого фильтра (`type`, `category`, `kind`) —
+  400 `err.read.bad_enum` со списком допустимых, а не пустой список.
+- Рядом с конвертом остаются ключи, которые описывают весь результат, а не страницу: `unread` (`/notifications`), `counts` (`/filters?counts=1`),
+  `jql`, `filter`, `points` (`/search`), `preliminary` (`/fields`).
+- Справочники (`labels`, `projects`, `workflows`, `statuses`, `fields`, `users`, `members`, `filters`, `sprints`, `versions`, `watchers`) отдаются
+  тем же конвертом; при умолчании 50 фронт, которому нужен весь справочник, берёт `limit=500` и идёт по `next_cursor` (`TB.apiAll`
+  в `app.js`).
+- Исключение — `GET /api/v1/statuses?project=` и `GET /api/v1/projects/{key}/workflow`: это один процесс, не список; `meta`, отчёты,
+  дашборд, `roadmap`, `summary`, `status` — тоже не коллекции.
+
+Как устроен порядок. Хранилище отдаёт справочники и списки задач целиком; конверт режет их в `internal/web/collections.go`: записи
+упорядочиваются по кортежу ключей и id, курсор — это положение в этом порядке. `activity`, `notifications` и `audit` растут без предела,
+поэтому листаются в SQL по `id` (`WHERE id < ?` / `>` и `LIMIT limit+1`). У `issues` и `search` с JQL без явного `sort` порядок — тот,
+что задал `ORDER BY` запроса: выражение произвольное, поэтому курсор там позиционный (смещение плюс id опорной записи; если состав сдвинулся,
+опора ищется по id) — клиенту он всё равно непрозрачен, но между страницами возможен сдвиг, если записи меняются. Явный `sort` в запросе с JQL
+перекрывает `ORDER BY`. Общий разбор — `internal/web/page.go`.
+
+| Коллекция | Сортировки (первая — по умолчанию) | Фильтры |
+|---|---|---|
+| `issues`, `search` | `priority` (приоритет, затем свежие), `rank`, `-updated`, `updated`, `-created`, `created`, `due`, `-due` (без срока — в конце), `-score`, `score`, `jql` (порядок запроса; по умолчанию, если задан `jql`) | как раньше; `type` и `category` проверяются |
+| `projects` | `key`, `-key`, `name`, `-name` (архивные в конце) | `include_archived` |
+| `sprints` | `order`, `name`, `-name`, `start`, `-start`, `id` | `closed` |
+| `projects/{key}/versions` | `order`, `name`, `-name`, `release`, `-release`, `id` | `released` |
+| `labels` | `key`, `-key`, `name`, `-usage` | |
+| `filters` | `order` (по имени), `name`, `-name`, `-updated`, `id` | `counts`, `archived_projects` |
+| `users`, `projects/{key}/members` | `username`, `-username`, `name`, `id` / `username`, `-username`, `role` | |
+| `notifications` | `-created`, `created` | `who`, `unread` |
+| `activity` | `-created`, `created` | `project`, `author`, `kind=comment\|event` |
+| `audit` | `-created`, `created` | |
+| `issues/{id}/attachments` | `created`, `-created`, `name`, `-name`, `size`, `-size` | |
+| `issues/{id}/worklog` | `order` (день и номер, новые сверху), `created`, `-created`, `day`, `-day` | |
+| `issues/{id}/watchers` | `order` (владелец первым), `who`, `-who`, `since` | |
+| `issues/{id}/comments`, `/events` | `-created`, `created` | `author`, `role` |
+| `workflows` | `order`, `name`, `-name`, `id` | |
+| `statuses` | `order`, `key`, `-key` | |
+| `fields` | `order`, `key`, `-key` | |
+
 | Метод | Путь | Что |
 |---|---|---|
-| GET | `/api/v1/issues?status=&category=&type=&fix_version=&sprint=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; `sort` = rank, priority, updated, created, score, due |
+| GET | `/api/v1/issues?status=&category=&type=&fix_version=&sprint=&project=&tag=&q=&assignee=&priority=&blocked=&has_open_blockers=&parent=&due_before=&unestimated=&backlog=&include_archived=&archived_projects=&sort=&limit=&cursor=` | список; `backlog=1` — бэклог по рангу; `archived_projects=1` — и задачи архивных проектов; порядок и страницы — см. «Коллекции и пагинация»; `fields`, `max_text` — проекция полей |
 | POST | `/api/v1/issues` | создать (`title` ≤ 200 символов, `description` ≤ 64 КБ, …, `estimate`, `value`, `parent`, `blocked_by`, `create_labels`, `author`); задача и связи — одной транзакцией, неверный `parent`/`blocked_by` не оставляет задачи |
 | GET | `/api/v1/issues/{id}` | задача со связями, подзадачами и журналом; `{id}` здесь и ниже — номер или ключ (`TSK-12`); по запросу — проекция чтения: `fields=a,b` (ключ всегда; неизвестное поле — 400 со списком допустимых), `comments=N`/`log_kinds=comment,event,all` (**устарели**, работают, будут удалены отдельной карточкой — журнал читайте ресурсами ниже), `max_text=K` (резать description и тексты комментариев, пометка `truncated`); `view=` по REST — 400 с подсказкой: наборы по ролям (`brief|dev|review|qa` из `readviews.json`) есть только в MCP `get_task`; то же у `GET /api/v1/issues` и `GET /api/v1/search` (`fields`, `max_text`); без параметров ответ прежний. У MCP `get_task` умолчания экономные: журнал не отдаётся (`log_total` — сколько записей), `verbose: true` возвращает прежний полный ответ; `list_tasks`/`search_tasks` принимают `fields` |
 | GET | `/api/v1/issues/{id}/comments` | журнал: комментарии карточки, курсорная пагинация (см. «Журнал карточки» ниже). `limit` (1–500, по умолчанию 50), `sort=-created` (по умолчанию, новые сначала) или `created`, `cursor` (из `next_cursor`), `author` (точное имя, без регистра), `role=dev|review|qa` (`claude-<роль>` и `claude-<роль>-*`), `max_text=K` (резать текст, `truncated`). Права и архив — как у карточки; удалённые комментарии приходят как в журнале карточки (`deleted_at`, пустой `text`) |
@@ -581,7 +638,7 @@ SP на момент закрытия; у не сделанных видно, г
 | DELETE | `/api/v1/issues/{id}/links?type=&to=&author=` | снять связь |
 | POST | `/api/v1/issues/{id}/move` | `{"before": id}` или `{"after": id}` — место в бэклоге; обе задачи должны быть в бэклоге |
 | POST | `/api/v1/issues/bulk` | массовая правка, до 500 задач (`ids` — номера или ключи): `status` или `category`, `assignee` (`""` — снять), `priority`, `sprint` (`backlog` — убрать), `fix_version` (`none` — снять), `type`, `estimate` (SP, `0` — снять), `parent` (номер или ключ, `none` — снять; правила те же, что у `PATCH /api/v1/issues/{id}`), `add_labels`/`remove_labels` (`create_labels`), `comment`, `dry_run` — всё проверить и откатить: ответ — задачи «после» и `sprints` (SP и число задач до/после, `capacity`, `velocity` — среднее трёх последних закрытых). Одной транзакцией, каждая задача — через обычную правку со всеми её правилами: при отказе любой не меняется ни одна (и метки, заведённые `create_labels`, тоже), 400 и `failures` с причиной по каждой; тело — до 64 КБ, больше 500 задач — отказ до разбора ключей |
-| GET | `/api/v1/fields` | реестр системных полей: `jql` (имя в JQL, не в REST), синонимы, фильтр, сортировка, источник подсказок, колонка списка, слова команды; `preliminary: true` — форма изменится с кастомными полями (DOSKA-95) |
+| GET | `/api/v1/fields` | реестр системных полей: `jql` (имя в JQL, не в REST), синонимы, фильтр, сортировка, источник подсказок, колонка списка, слова команды; `preliminary: true` рядом с конвертом — форма изменится с кастомными полями (DOSKA-95) |
 | GET | `/api/v1/summary?archived_projects=`, `/api/v1/meta`, `/healthz` | итоги бэклога без архивных проектов (и `backup` — последняя копия), словари (процессы, категории, проекты, метки), живость (`ok` / `degraded`) |
 | GET/POST | `/api/v1/projects?include_archived=` | проекты / создать `{"key","prefix","name","color","workflow_id"}` |
 | PATCH/DELETE | `/api/v1/projects/{key}` | имя, цвет, префикс ключей / удалить (с задачами — `?delete_tasks=N`, N = их числу; перед этим снимок) |
@@ -605,14 +662,14 @@ SP на момент закрытия; у не сделанных видно, г
 | GET/POST | `/api/v1/issues/{id}/attachments` | вложения / приложить: тело — сам файл (любой Content-Type, тело не разбирается), имя — в заголовке `X-Filename` (URL-кодированное), автор — только `?author=`; на тело 10 минут |
 | GET | `/api/v1/attachments/{id}`, `/raw` | описание / содержимое: PNG, JPEG, GIF, WebP — `inline`, остальное — скачать как `application/octet-stream`, всё в песочнице CSP |
 | DELETE | `/api/v1/attachments/{id}?author=` | удалить вложение (по токену — только своё; вложения владельца — никогда) |
-| GET | `/api/v1/notifications?who=&unread=1&limit=` | уведомления (пусто — владелец) и `unread` — сколько непрочитанных |
+| GET | `/api/v1/notifications?who=&unread=1` | уведомления (пусто — владелец), конверт и `unread` — сколько непрочитанных |
 | POST | `/api/v1/notifications/read` | `{"author", "ids": [..]}` или `{"author", "all": true}` — только свои |
 | GET/POST | `/api/v1/issues/{id}/watchers`, `/watch` | кто следит / `{"author", "watch": true\|false}` — подписать себя |
 | PATCH/DELETE | `/api/v1/comments/{id}` | правка `{"author","text"}` / удаление `?author=` (по токену — только свой) |
 | GET | `/api/v1/comments/{id}/history` | запись и её прежние тексты |
 | GET | `/api/v1/roadmap?project=&closed=1` | роадмап эпиков: начало, конец, откуда взяты, прогресс, просрочка |
-| GET | `/api/v1/activity?project=&author=&kind=&before=&limit=` | лента активности; следующая страница — `before=next_before` |
-| GET | `/api/v1/search?jql=&filter=&limit=&archived_projects=` | поиск запросом или сохранённым фильтром; `jql=` годится и в `/api/v1/issues` |
+| GET | `/api/v1/activity?project=&author=&kind=` | лента активности, свежее сверху; страницы — `next_cursor` |
+| GET | `/api/v1/search?jql=&filter=&archived_projects=` | поиск запросом или сохранённым фильтром; `jql=` годится и в `/api/v1/issues` |
 | GET | `/api/v1/jql/suggest?q=&pos=` | подсказка JQL на позиции курсора `pos` (в символах, с нуля; без него — в конце): `context` (field, operator, value, keyword, order, none), `items` ≤ 20 — `text`, `insert`, `kind`, `category`, `count`, `hint`, `from`/`to` (что заменить), у статуса последний пункт `category = active`; `error{pos,message}` — разбор всего запроса (`pos` с единицы). Значения — статусы процессов, проекты, метки, исполнители, спринты, релизы, типы, приоритеты. Разбор и фильтр — на сервере (`jql_suggest.go`), клиент только подставляет `insert` на `[from, to)` |
 | POST | `/api/v1/command` | команда над задачами (`docs/youtrack-ux-spec.md` §4.4): `{ids, command, comment, author, dry_run, create_labels}`. Грамматика — пары «слово значение» без учёта регистра, значения с пробелами берутся по самому длинному совпадению со справочником: `state` (статус), `for me`/имя, `assignee me`/имя/`none`, `priority` (P0–P3, Critical, High, Normal, Low), `sprint` (`current`, `next`, `backlog`, имя или номер), `version` (имя или `none`), `tag`/`untag`, `type` (task, bug, story, epic, subtask), `estimate` (1–13 или `none`), `parent` (ключ любой задачи, проверяется напрямую, а не по списку эпиков из подсказки; `none` — снять); `for none` снимает исполнителя. `me` — `author` запроса. Исполняется через `/api/v1/issues/bulk` без собственной логики записи: его правила, всё или ничего, `dry_run` — разбор и проверка с откатом, ничего не пишется. Спринт применяется раньше статуса (`sprint current state in progress` для задачи из Backlog законно). Новая метка — отказ, пока не передан `create_labels`. Ответ как у bulk плюс `steps` (`word`, `value`, `field`, `offset`, `length`). Ошибка разбора — 400 с `offset` (с нуля, в символах), `length` и `expected` (что ждали); отказ задач — `failures`, как у bulk |
 | GET | `/api/v1/command/suggest?q=&pos=` | подсказка команды на позиции курсора `pos` — по образцу `/api/v1/jql/suggest` (та же форма ответа, `items` ≤ 20, `from`/`to`, `error{pos,message}` с единицы): `context` — `word` (следующее слово команды) или `value` (значение слова `field`: статусы с категорией и числом задач, спринты, релизы, исполнители, метки, эпики для `parent`, приоритеты и т. д.; значения с пробелами подсказываются целиком по набранному началу). Новая метка предлагается только явным последним пунктом `kind: create` «+ create label «u»» — выбрав его, клиент шлёт команду с `create_labels: true`. Разбор — на сервере (`command.go`, `command_suggest.go`) |
@@ -624,7 +681,7 @@ SP на момент закрытия; у не сделанных видно, г
 | GET | `/api/v1/reports/releases?project=` | релизы проекта и их задачи по категориям |
 | GET | `/api/v1/dashboard?assignee=` | дашборд: пусто — владелец, иначе имя агента |
 | GET | `/api/v1/status?project=&label=` | экран статуса (DOSKA-19, страница `/status`, MCP `get_status`, клавиши `g t`): счётчики с SP, проекты и эпики, матрица эпик × статус, списки с давностью в статусе; Blocked — маркер по блокерам |
-| GET | `/api/v1/audit?limit=` | журнал настроек |
+| GET | `/api/v1/audit` | журнал настроек, свежее сверху |
 | POST | `/api/v1/admin/backup` | снимок базы сейчас; 200 и статус снимка или 500 с `error` |
 
 ## MCP для агентов
@@ -661,12 +718,9 @@ claude mcp add --transport http doska http://127.0.0.1:8095/mcp --header "Author
 Задачу везде можно назвать номером (`12`) или ключом (`TSK-12`): `id`, `parent`, `blocked_by`,
 `from`/`to`, `before`/`after`. Тип — `type` в `create_task`/`update_task` и фильтр в `list_tasks`.
 
-**Журнал карточки** (`/comments`, `/events`). Ответ: `{"items": [...], "next_cursor": "…" | null, "has_more": bool, "total": N}`;
-порядок `items` — по `sort`, `total` — сколько записей подходит фильтру `author`/`role`. `next_cursor` — непрозрачный: id последней
-записи страницы, `sort` и хэш фильтров. Его отдают обратно как `cursor` с теми же `sort`, `author`, `role`; повреждённый курсор
-или другой `sort`/фильтр — 400. Продолжение идёт по id, поэтому записи, дописанные между страницами, не дают ни пропусков, ни дублей
-(при `-created` новые на следующие страницы не попадают, при `created` доезжают в конце). Параметры `before`/`after` не поддерживаются.
-Общий разбор `limit`/`sort`/`cursor` и конверт — `internal/web/page.go`.
+**Журнал карточки** (`/comments`, `/events`) — коллекции с общей пагинацией (см. «Коллекции и пагинация»): `total` — сколько записей
+подходит фильтру `author`/`role` (`role` — имя роли агента, `claude-<роль>` и `claude-<роль>-*`, не перечисление). Продолжение идёт
+по id: при `-created` новые записи на следующие страницы не попадают, при `created` доезжают в конце.
 
 ```
 GET /api/v1/issues/TSK-12/comments?role=dev&limit=2

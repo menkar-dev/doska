@@ -87,7 +87,9 @@ func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 			u.Errorf("ранг: бросок не принят")
 		}
 		u.waitToast("Re-ranked", false)
-		var list struct{ Tasks []store.Task }
+		var list struct {
+			Tasks []store.Task `json:"items"`
+		}
 		u.api("GET", "/api/tasks?backlog=1", nil, &list)
 		sort.SliceStable(list.Tasks, func(i, j int) bool { return list.Tasks[i].Rank < list.Tasks[j].Rank })
 		var order []int64

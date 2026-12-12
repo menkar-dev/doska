@@ -51,7 +51,7 @@ func TestBrowserAskDialogDOSKA172(t *testing.T) {
 
 func sprintNames(u *U) map[string]*store.Sprint {
 	var r struct {
-		Sprints []*store.Sprint `json:"sprints"`
+		Sprints []*store.Sprint `json:"items"`
 	}
 	u.api("GET", "/api/sprints", nil, &r)
 	m := map[string]*store.Sprint{}
@@ -148,7 +148,9 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		u.project("alpha", "Альфа")
 		epic := u.task("alpha", "Эпик", map[string]any{"type": "epic"})
 		count := func() int {
-			var r struct{ Tasks []store.Task }
+			var r struct {
+				Tasks []store.Task `json:"items"`
+			}
 			u.api("GET", "/api/tasks?project=alpha", nil, &r)
 			return len(r.Tasks)
 		}
@@ -185,7 +187,9 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		u.fill("#dlg-issue input[name=title]", "В эпик")
 		u.key("Enter")
 		u.waitToast("Subtask created", false)
-		var r struct{ Tasks []store.Task }
+		var r struct {
+			Tasks []store.Task `json:"items"`
+		}
 		u.api("GET", "/api/tasks?parent="+id(epic.ID), nil, &r)
 		if len(r.Tasks) != 1 || r.Tasks[0].Title != "В эпик" {
 			t.Fatalf("дочерние эпика: %+v", r.Tasks)
@@ -211,7 +215,7 @@ func TestBrowserReleaseDialogDOSKA172(t *testing.T) {
 		u.click("#dlg-release button.primary")
 		u.waitToast("Release created", false)
 		var r struct {
-			Versions []store.Version `json:"versions"`
+			Versions []store.Version `json:"items"`
 		}
 		u.api("GET", "/api/projects/beta/versions", nil, &r)
 		if len(r.Versions) != 1 || r.Versions[0].Name != "1.0" {
@@ -238,7 +242,7 @@ func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
 			t.Fatalf("ушли со страницы: %s", u.url())
 		}
 		var r struct {
-			Filters []struct{ Name, JQL string } `json:"filters"`
+			Filters []struct{ Name, JQL string } `json:"items"`
 		}
 		u.api("GET", "/api/filters", nil, &r)
 		if len(r.Filters) != 1 || r.Filters[0].JQL != `project = "alpha"` {
@@ -294,7 +298,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		u.waitToast("Project created", false)
 		u.wait("открыта страница нового проекта", `location.pathname === "/settings/projects/infra-team"`)
 		var pr struct {
-			Projects []store.Project `json:"projects"`
+			Projects []store.Project `json:"items"`
 		}
 		u.api("GET", "/api/projects", nil, &pr)
 		found := false
@@ -376,7 +380,7 @@ func TestBrowserSaveFilterFromBoardDOSKA172(t *testing.T) {
 		u.key("Enter")
 		u.waitToast("Filter saved", false)
 		var r struct {
-			Filters []struct{ Name, JQL string } `json:"filters"`
+			Filters []struct{ Name, JQL string } `json:"items"`
 		}
 		u.api("GET", "/api/filters", nil, &r)
 		want := `project = "alpha" AND type in ("bug") AND (priority = P1)`
