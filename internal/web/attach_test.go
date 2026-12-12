@@ -116,7 +116,9 @@ func TestAttachmentsOverREST(t *testing.T) {
 		!strings.Contains(string(body), "<script>") {
 		t.Fatalf("html отдан: %v", resp.Header)
 	}
-	var list struct{ Attachments []store.Attachment }
+	var list struct {
+		Attachments []store.Attachment `json:"items"`
+	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/INF-1/attachments", nil, 200), &list)
 	if len(list.Attachments) != 3 {
 		t.Fatalf("список: %+v", list)

@@ -1427,6 +1427,7 @@ func onlyVisible(ctx context.Context, w *workflow.Workflow) *workflow.Workflow {
 
 // AuditEntry — запись журнала настроек.
 type AuditEntry struct {
+	ID      int64  `json:"-"`
 	At      string `json:"at"`
 	Author  string `json:"author"`
 	Subject string `json:"subject"`
@@ -1434,29 +1435,49 @@ type AuditEntry struct {
 }
 
 func (s *Store) Audit(ctx context.Context, limit int) ([]AuditEntry, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
 	if limit <= 0 {
 		limit = 50
 	}
+	es, _, err := s.AuditPage(ctx, 0, false, limit, nil)
+	return es, err
+}
+
+// AuditPage — keyset по id: after — id последней выданной записи (0 — с начала), asc — от старых;
+// второй результат — есть ли ещё. total, если задан, получает число записей.
+func (s *Store) AuditPage(ctx context.Context, after int64, asc bool, limit int, total *int) ([]AuditEntry, bool, error) {
+	if err := RequireAdmin(ctx); err != nil {
+		return nil, false, err
+	}
+	if total != nil {
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit`).Scan(total); err != nil {
+			return nil, false, err
+		}
+	}
+	op, order := "<", "DESC"
+	if asc {
+		op, order = ">", "ASC"
+	}
 	rd := s.renderer(ctx)
-	rows, err := s.DB.QueryContext(ctx, `SELECT at, author, subject, text, key, args FROM audit ORDER BY id DESC LIMIT ?`, limit)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, at, author, subject, text, key, args FROM audit WHERE (? = 0 OR id `+op+` ?) ORDER BY id `+order+` LIMIT ?`, after, after, limit+1)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer rows.Close()
 	out := []AuditEntry{}
 	for rows.Next() {
 		var e AuditEntry
 		var key, args sql.NullString
-		if err := rows.Scan(&e.At, &e.Author, &e.Subject, &e.Text, &key, &args); err != nil {
-			return nil, err
+		if err := rows.Scan(&e.ID, &e.At, &e.Author, &e.Subject, &e.Text, &key, &args); err != nil {
+			return nil, false, err
 		}
 		e.Text = rd.text(key.String, args.String, e.Text)
 		out = append(out, e)
 	}
-	return out, rows.Err()
+	more := len(out) > limit
+	if more {
+		out = out[:limit]
+	}
+	return out, more, rows.Err()
 }
 
 type Label struct {

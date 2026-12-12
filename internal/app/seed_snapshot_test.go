@@ -30,9 +30,9 @@ func seedRecord(t *testing.T, dry bool) string {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/v1/issues"):
-			io.WriteString(w, `{"Tasks":[{"ID":1,"Title":"D2: текст согласия v2 и повторное согласие (C-2)"}]}`)
+			io.WriteString(w, `{"items":[{"ID":1,"Title":"D2: текст согласия v2 и повторное согласие (C-2)"}]}`)
 		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/v1/projects"):
-			io.WriteString(w, `{"Projects":[{"Key":"infra"}]}`)
+			io.WriteString(w, `{"items":[{"Key":"infra"}]}`)
 		default:
 			var body map[string]any
 			_ = json.Unmarshal(b, &body)

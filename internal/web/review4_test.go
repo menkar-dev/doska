@@ -100,10 +100,12 @@ func TestSearchTruncationAndJQLOnTasks(t *testing.T) {
 	}
 	// Давно закрытая: /api/tasks прячет, с jql= — как /api/search, нет.
 	s.Now = func() time.Time { return time.Date(2027, 3, 1, 0, 0, 0, 0, time.Local) }
-	var plain, withJQL struct{ Tasks []*store.Task }
+	var plain, withJQL struct {
+		Tasks []*store.Task `json:"items"`
+	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?project=infra", nil, 200), &plain)
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?jql="+url.QueryEscape("project = infra"), nil, 200), &withJQL)
-	var srch store.SearchResult
+	var srch searchPage
 	json.Unmarshal(call(t, srv, "GET", "/api/search?jql="+url.QueryEscape("project = infra"), nil, 200), &srch)
 	if len(plain.Tasks) != 2 || len(withJQL.Tasks) != 3 || srch.Count != 3 {
 		t.Fatalf("давно закрытые: без jql %d, с jql %d, search %d", len(plain.Tasks), len(withJQL.Tasks), srch.Count)

@@ -239,38 +239,74 @@ func filterFromQuery(q url.Values) (store.Filter, error) {
 		}
 		f.Parent = n
 	}
-	if v := q.Get("limit"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 0 {
-			return f, i18n.Invalid("err.api.limit", v)
-		}
-		f.Limit = n
-	}
 	return f, nil
 }
 
+var (
+	taskTypes      = []string{"task", "bug", "story", "epic", "subtask"}
+	taskCategories = []string{"backlog", "active", "waiting", "done", "cancelled"}
+)
+
+// taskPage — общая часть списка и поиска: порядок (без явного sort с JQL — порядок самого
+// запроса), срез по курсору и проекция полей. Вне постраничности хранилищу sort и limit не
+// передаются.
+func taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, load func() ([]*store.Task, error), wrap func(pageOf, []*store.Task) any) {
+	if err := firstErr(enumParam(q, "type", taskTypes...), enumParam(q, "category", taskCategories...)); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	ss := taskSorts()
+	if byJQL && q.Get("sort") == "" {
+		ss.names = append([]string{"jql"}, ss.names...)
+	}
+	pr, err := parsePage(q, ss.spec(), queryKey(r))
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	o, err := view.ReadOptsFromQuery(q)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	tasks, err := load()
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	page, env, err := paginate(pr, tasks, func(t *store.Task) string { return itoa(t.ID) }, ss.keys[pr.Sort])
+	if err == nil {
+		env.Items, err = view.ReadTasks(page, o)
+	}
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	var out any = env
+	if wrap != nil {
+		out = wrap(env, tasks)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func firstErr(errs ...error) error {
+	for _, e := range errs {
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
 func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
-	f, err := filterFromQuery(r.URL.Query())
+	q := r.URL.Query()
+	f, err := filterFromQuery(q)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	tasks, err := a.store.List(r.Context(), f)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	o, err := view.ReadOptsFromQuery(r.URL.Query())
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	proj, err := view.ReadTasks(tasks, o)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"tasks": proj, "count": len(tasks)})
+	f.Limit, f.Sort = 0, ""
+	taskPage(w, r, q, f.JQL != "", func() ([]*store.Task, error) { return a.store.List(r.Context(), f) }, nil)
 }
 
 // createRequest — NewTask (вместе со связями, которые удобно задать сразу)

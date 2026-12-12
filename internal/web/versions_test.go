@@ -20,7 +20,9 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("создание с версией: %+v", tk)
 	}
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "b", "project": "infra", "fix_version": "1.0", "author": "владелец"}, 201)
-	var list struct{ Tasks []store.Task }
+	var list struct {
+		Tasks []store.Task `json:"items"`
+	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?fix_version="+store.Itoa(v1.ID), nil, 200), &list)
 	if len(list.Tasks) != 2 {
 		t.Fatalf("фильтр fix_version: %d", len(list.Tasks))

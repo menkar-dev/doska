@@ -129,7 +129,9 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"worklog": [`) || !strings.Contains(txt, `"comment": "тесты"`) {
 		t.Fatalf("get_task с журналом работ: %s", txt)
 	}
-	var got struct{ Worklog []store.Worklog }
+	var got struct {
+		Worklog []store.Worklog `json:"items"`
+	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/INF-1/worklog", nil, 200), &got)
 	if len(got.Worklog) != 2 {
 		t.Fatalf("GET worklog: %+v", got)

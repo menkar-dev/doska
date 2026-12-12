@@ -214,6 +214,8 @@ type SearchInput struct {
 	Filter           string // номер или имя сохранённого фильтра
 	ArchivedProjects bool
 	Limit            int
+	// All — отдать всё найденное без потолка SearchMax: постраничный REST листает сам.
+	All bool
 }
 
 // SearchResult — найденное и сам выполненный запрос.
@@ -258,6 +260,19 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	}
 	if res.JQL == "" {
 		return nil, i18n.Invalid("err.filter.empty_query_example")
+	}
+	if in.All {
+		ts, err := s.List(ctx, Filter{JQL: res.JQL, IncludeArchived: true, ArchivedProject: in.ArchivedProjects})
+		if err != nil {
+			return nil, err
+		}
+		res.Tasks, res.Count, res.Total = ts, len(ts), len(ts)
+		for _, t := range ts {
+			if t.Points != nil {
+				res.Points += *t.Points
+			}
+		}
+		return res, nil
 	}
 	if in.Limit <= 0 || in.Limit > SearchMax {
 		in.Limit = SearchMax

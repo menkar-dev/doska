@@ -16,7 +16,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "баг <b>жирный</b>", "project": "infra", "type": "bug", "author": "владелец"}, 201)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "история", "project": "infra", "type": "story", "author": "владелец"}, 201)
-	var res store.SearchResult
+	var res searchPage
 	json.Unmarshal(call(t, srv, "GET", "/api/search?jql="+url.QueryEscape("type = bug"), nil, 200), &res)
 	if res.Count != 1 || res.Tasks[0].Key != "INF-1" {
 		t.Fatalf("REST search: %+v", res)
