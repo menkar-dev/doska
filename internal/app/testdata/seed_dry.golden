@@ -19,7 +19,7 @@
   R5   создам [todo] Пример задачи R5
   R6   создам [todo] Пример задачи R6
   D1   создам [waiting_owner] Пример задачи D1
-  D2   создам [waiting_owner] Пример задачи D2
+  D2   уже есть: #1 Пример задачи D2
   D3   создам [waiting_owner] Пример задачи D3
   D4   создам [waiting_owner] Пример задачи D4
 --- requests

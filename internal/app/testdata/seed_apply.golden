@@ -19,10 +19,10 @@
   R5   создана #117 [todo] Пример задачи R5
   R6   создана #118 [todo] Пример задачи R6
   D1   создана #119 [waiting_owner] Пример задачи D1
-  D2   создана #120 [waiting_owner] Пример задачи D2
-  D3   создана #121 [waiting_owner] Пример задачи D3
-  D4   создана #122 [waiting_owner] Пример задачи D4
-создано задач: 22, всего в плане: 22, связей проверено: 24
+  D2   уже есть: #1 Пример задачи D2
+  D3   создана #120 [waiting_owner] Пример задачи D3
+  D4   создана #121 [waiting_owner] Пример задачи D4
+создано задач: 21, всего в плане: 22, связей проверено: 24
 --- requests
 POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Описание примера NET.","project":"infra","refs":"","tags":["стенд"],"title":"Пример задачи NET"}
 PATCH /api/v1/issues/101 {"author":"seed","comment":"Оценка агента при импорте: P1, 1 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":1,"priority":"P1","reason":"оценка агента","status":"waiting_owner","value":5}
@@ -67,16 +67,14 @@ POST /api/v1/issues {"assignee":"владелец","author":"seed","create_label
 PATCH /api/v1/issues/118 {"author":"seed","comment":"Оценка агента при импорте: P1, 3 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P1","reason":"оценка агента","value":5}
 POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример D1\n\n**Рекомендация:** —\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D1 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение"],"title":"Пример задачи D1"}
 PATCH /api/v1/issues/119 {"author":"seed","comment":"Оценка агента при импорте: P1, 2 SP, ценность 4. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P1","reason":"оценка агента","status":"waiting_owner","value":4}
-POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример D2\n\n**Рекомендация:** —\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D2 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение"],"title":"Пример задачи D2"}
-PATCH /api/v1/issues/120 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","status":"waiting_owner","value":3}
 POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример D3\n\n**Рекомендация:** —\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D3 (импорт \u003cдата\u003e).","project":"research","refs":"","tags":["решение","rewards"],"title":"Пример задачи D3"}
-PATCH /api/v1/issues/121 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","status":"waiting_owner","value":3}
+PATCH /api/v1/issues/120 {"author":"seed","comment":"Оценка агента при импорте: P2, 2 SP, ценность 3. Первичная прикидка — поправьте, если не так.","estimate":2,"priority":"P2","reason":"оценка агента","status":"waiting_owner","value":3}
 POST /api/v1/issues {"assignee":"владелец","author":"seed","create_labels":true,"description":"Пример D4\n\n**Рекомендация:** —\n\nИсточник: tracker docs/status-current.md, раздел «Решения владельца», строка D4 (импорт \u003cдата\u003e).","project":"release","refs":"","tags":["решение","store"],"title":"Пример задачи D4"}
-PATCH /api/v1/issues/122 {"author":"seed","comment":"Оценка агента при импорте: P0, 3 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P0","reason":"оценка агента","status":"waiting_owner","value":5}
+PATCH /api/v1/issues/121 {"author":"seed","comment":"Оценка агента при импорте: P0, 3 SP, ценность 5. Первичная прикидка — поправьте, если не так.","estimate":3,"priority":"P0","reason":"оценка агента","status":"waiting_owner","value":5}
 POST /api/v1/issues/103/links {"author":"seed","to":101,"type":"blocked_by"}
 POST /api/v1/issues/104/links {"author":"seed","to":103,"type":"blocked_by"}
 POST /api/v1/issues/105/links {"author":"seed","to":103,"type":"relates_to"}
-POST /api/v1/issues/106/links {"author":"seed","to":121,"type":"blocks"}
+POST /api/v1/issues/106/links {"author":"seed","to":120,"type":"blocks"}
 POST /api/v1/issues/108/links {"author":"seed","to":107,"type":"relates_to"}
 POST /api/v1/issues/109/links {"author":"seed","to":108,"type":"relates_to"}
 POST /api/v1/issues/110/links {"author":"seed","to":107,"type":"blocked_by"}
@@ -84,16 +82,16 @@ POST /api/v1/issues/110/links {"author":"seed","to":108,"type":"blocked_by"}
 POST /api/v1/issues/110/links {"author":"seed","to":109,"type":"blocked_by"}
 POST /api/v1/issues/112/links {"author":"seed","to":107,"type":"relates_to"}
 POST /api/v1/issues/113/links {"author":"seed","to":102,"type":"subtask_of"}
-POST /api/v1/issues/113/links {"author":"seed","to":122,"type":"relates_to"}
+POST /api/v1/issues/113/links {"author":"seed","to":121,"type":"relates_to"}
 POST /api/v1/issues/114/links {"author":"seed","to":102,"type":"subtask_of"}
-POST /api/v1/issues/114/links {"author":"seed","to":122,"type":"relates_to"}
+POST /api/v1/issues/114/links {"author":"seed","to":121,"type":"relates_to"}
 POST /api/v1/issues/115/links {"author":"seed","to":102,"type":"subtask_of"}
-POST /api/v1/issues/115/links {"author":"seed","to":122,"type":"relates_to"}
+POST /api/v1/issues/115/links {"author":"seed","to":121,"type":"relates_to"}
 POST /api/v1/issues/116/links {"author":"seed","to":102,"type":"subtask_of"}
-POST /api/v1/issues/116/links {"author":"seed","to":122,"type":"blocked_by"}
+POST /api/v1/issues/116/links {"author":"seed","to":121,"type":"blocked_by"}
 POST /api/v1/issues/117/links {"author":"seed","to":102,"type":"subtask_of"}
 POST /api/v1/issues/117/links {"author":"seed","to":114,"type":"blocked_by"}
 POST /api/v1/issues/118/links {"author":"seed","to":102,"type":"subtask_of"}
 POST /api/v1/issues/118/links {"author":"seed","to":114,"type":"blocked_by"}
 POST /api/v1/issues/119/links {"author":"seed","to":102,"type":"relates_to"}
-POST /api/v1/issues/122/links {"author":"seed","to":102,"type":"subtask_of"}
+POST /api/v1/issues/121/links {"author":"seed","to":102,"type":"subtask_of"}
