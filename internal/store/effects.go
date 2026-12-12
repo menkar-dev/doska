@@ -1,0 +1,107 @@
+package store
+
+import (
+	"database/sql"
+	"strconv"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
+)
+
+// effectPorts — записи журнала и чтения блокеров для обработчиков эффектов (issue.Effects): какие записи
+// писать и кого уведомлять, решает internal/issue, здесь они только ложатся в базу той же транзакцией.
+type effectPorts struct {
+	s  *Store
+	tx *sql.Tx
+}
+
+// effects — обработчики эффектов над транзакцией tx.
+func (s *Store) effects(tx *sql.Tx) *issue.Effects { return issue.NewEffects(effectPorts{s, tx}) }
+
+func (p effectPorts) AppendEvent(task int64, author string, e i18n.M) (int64, error) {
+	return p.s.logIDTx(p.tx, task, author, e)
+}
+
+func (p effectPorts) AppendComment(task int64, author, text string) (int64, error) {
+	return InsertID(p.tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'comment', ?, ?, ?)`,
+		task, author, text, p.s.Stamp())
+}
+
+func (p effectPorts) TouchTask(task int64) error {
+	_, err := p.tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, p.s.Stamp(), task)
+	return err
+}
+
+// WatchTarget — исполнитель и последняя запись журнала задачи: уведомление ему идёт о ней.
+func (p effectPorts) WatchTarget(task int64) (string, int64, error) {
+	var assignee string
+	var eid int64
+	err := p.tx.QueryRow(`SELECT t.assignee, (SELECT MAX(id) FROM entries WHERE task_id = t.id) FROM tasks t WHERE t.id = ?`, task).Scan(&assignee, &eid)
+	return assignee, eid, err
+}
+
+// Seen — имя уже встречается на доске: наблюдатель, автор записи или исполнитель.
+func (p effectPorts) Seen(who string) (bool, error) {
+	var x bool
+	err := p.tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)
+		OR EXISTS (SELECT 1 FROM tasks WHERE assignee = ?)`, who, who, who).Scan(&x)
+	return x, err
+}
+
+// Dependents — задачи, которые блокирует blocker, в порядке выдачи базы.
+func (p effectPorts) Dependents(blocker int64) ([]issue.Dependent, error) {
+	rows, err := p.tx.Query(`SELECT l.dst, ds.category, ds.project_archived FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
+		WHERE l.kind = '`+linkBlocks+`' AND l.src = ?`, blocker)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.Dependent
+	for rows.Next() {
+		var d issue.Dependent
+		if err := rows.Scan(&d.ID, &d.Category, &d.Archived); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func (p effectPorts) OpenBlockers(task int64) ([]int64, error) { return openBlockersTx(p.tx, task) }
+
+func (p effectPorts) BlockerFacts(blocker int64) issue.BlockerFacts {
+	return blockerFacts{p.tx, blocker}
+}
+
+// blockerFacts — названия блокера для событий зависимых; читаются, когда понадобились.
+type blockerFacts struct {
+	q  Querier
+	id int64
+}
+
+func (f blockerFacts) State() (issue.St, error) {
+	var wf int64
+	var key, label string
+	if err := f.q.QueryRow(`SELECT st.workflow_id, t.status, st.label FROM task_state st JOIN tasks t ON t.id = st.task_id WHERE st.task_id = ?`, f.id).Scan(&wf, &key, &label); err != nil {
+		return issue.St{}, err
+	}
+	return issue.St{WF: wf, Key: key, Lab: label}, nil
+}
+
+func (f blockerFacts) Name() string { return blockerName(f.q, f.id) }
+
+func (f blockerFacts) Label() string { return taskLabel(f.q, f.id) }
+
+func (f blockerFacts) Labels(ids []int64) string { return labelList(f.q, ids) }
+
+// blockerName — «KEY Название» (без ключа — «#номер Название») для событий.
+func blockerName(q Querier, id int64) string {
+	key, title, ok := TaskInfo(q, id)
+	if !ok {
+		return "#" + strconv.FormatInt(id, 10)
+	}
+	if key == "" {
+		key = "#" + strconv.FormatInt(id, 10)
+	}
+	return key + " " + ShortTitle(title)
+}

@@ -79,15 +79,14 @@ type Tx interface {
 	ResolveSprint(ref string) (*int64, error)
 	Lists
 	Author(a string) string
+	// Sink — побочные эффекты записи (журнал, упоминания, блокеры, уведомления) событиями той же единицы работы.
+	Sink
 
 	// NextRank — ранг в конец бэклога; Insert пишет строку и теги, RankOverflow говорит, пора ли пересчитать ранги.
 	NextRank() (string, error)
 	Insert(r Row) (int64, error)
 	EnsureLabels(tags []string, create bool, author string) error
 	AddTags(id int64, tags []string) error
-	LogCreated(id int64, author string, c Created) (entry int64, err error)
-	Mention(id, entry int64, author, text string) error
-	LogEvents(id int64, author string, events []i18n.M) error
 	Link(id int64, kind string, other int64, author string) error
 	TypeConflict(id int64) error
 	RankOverflow(rank string) bool
@@ -112,11 +111,7 @@ type Tx interface {
 	Save(id int64, s State) error
 	Touch(id int64) error
 	ReplaceTags(id int64, tags []string) error
-	LogEntry(id int64, author string, e i18n.M) (entry int64, err error)
-	MentionChange(id, entry int64, author, text, prev string) error
 	RemoveParent(parent, id int64, author string) error
-	AddComment(id int64, author, text string) error
-	BlockerChanged(id int64, closed bool, author string) error
 	// Snapshot — задача «до» для ответа адаптера; тип знает адаптер.
 	Snapshot(id int64) (any, error)
 }
@@ -271,15 +266,17 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 	if err := tx.AddTags(id, tags); err != nil {
 		return 0, err
 	}
-	eid, err := tx.LogCreated(id, author, Created{Type: typ, Workflow: w, Status: st, ViaSprint: viaSprint, Points: n.Points})
-	if err != nil {
+	created := &EntryAppended{Task: id, Author: author, Event: createdEvent(Created{Type: typ, Workflow: w, Status: st, ViaSprint: viaSprint, Points: n.Points})}
+	if err := tx.Emit(created); err != nil {
 		return 0, err
 	}
-	if err := tx.Mention(id, eid, author, n.Description); err != nil {
+	if err := tx.Emit(&Mentioned{Task: id, Entry: created.ID, Author: author, Text: n.Description}); err != nil {
 		return 0, err
 	}
-	if err := tx.LogEvents(id, author, checkEvents); err != nil {
-		return 0, err
+	for _, e := range checkEvents {
+		if err := tx.Emit(&EntryAppended{Task: id, Author: author, Event: e}); err != nil {
+			return 0, err
+		}
 	}
 	if n.Parent != 0 {
 		if err := tx.Link(id, "subtask_of", n.Parent, author); err != nil {
@@ -300,4 +297,16 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 		}
 	}
 	return id, nil
+}
+
+// createdEvent — запись журнала о новой задаче.
+func createdEvent(c Created) i18n.M {
+	var why Paren
+	if c.ViaSprint {
+		why = Paren{i18n.Key("ev.why_sprint")}
+	}
+	if c.Points != nil {
+		return Ev("ev.created_sp", Typ(c.Type), StOf(c.Workflow, c.Status), why, *c.Points)
+	}
+	return Ev("ev.created", Typ(c.Type), StOf(c.Workflow, c.Status), why)
 }

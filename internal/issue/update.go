@@ -618,12 +618,12 @@ func (d *decision) write(tx Tx, id int64) error {
 			}
 		}
 		for i, e := range d.events {
-			eid, err := tx.LogEntry(id, d.author, e)
-			if err != nil {
+			entry := &EntryAppended{Task: id, Author: d.author, Event: e}
+			if err := tx.Emit(entry); err != nil {
 				return err
 			}
 			if i == d.descEvent {
-				if err := tx.MentionChange(id, eid, d.author, d.next.Description, d.cur.Description); err != nil {
+				if err := tx.Emit(&Mentioned{Task: id, Entry: entry.ID, Author: d.author, Text: d.next.Description, Prev: d.cur.Description}); err != nil {
 					return err
 				}
 			}
@@ -644,13 +644,13 @@ func (d *decision) write(tx Tx, id int64) error {
 		}
 	}
 	if d.comment != "" {
-		if err := tx.AddComment(id, d.author, d.comment); err != nil {
+		if err := tx.Emit(&EntryAppended{Task: id, Author: d.author, Comment: d.comment}); err != nil {
 			return err
 		}
 	}
 	for _, e := range d.effects {
 		if e.blockers != nil {
-			if err := tx.BlockerChanged(id, *e.blockers, d.author); err != nil {
+			if err := tx.Emit(&BlockerStateChanged{Blocker: id, Closed: *e.blockers, Author: d.author}); err != nil {
 				return err
 			}
 		}

@@ -839,7 +839,7 @@ func (s *Store) applyMoves(tx *sql.Tx, moves []Move, to *workflow.Workflow, wher
 				return 0, err
 			}
 			if workflow.IsClosed(m.FromCategory) != workflow.IsClosed(ts.Category) {
-				if err := s.blockerChanged(tx, r.id, workflow.IsClosed(ts.Category), author); err != nil {
+				if err := s.effects(tx).Emit(&issue.BlockerStateChanged{Blocker: r.id, Closed: workflow.IsClosed(ts.Category), Author: author}); err != nil {
 					return 0, err
 				}
 			}
