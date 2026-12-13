@@ -229,7 +229,7 @@ func loadCmdRefs(ctx context.Context, s *store.Store) (*cmdRefs, error) {
 		epicVis = " AND " + epicVis
 	}
 	if err := cmdQuery(ctx, s, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
-		LEFT JOIN projects p ON p.key = t.project WHERE t.type = 'epic'`+epicVis+` ORDER BY t.updated_at DESC LIMIT 40`, epicArgs, func(a, b string) {
+		LEFT JOIN projects p ON p.key = t.project WHERE t.type = 'epic'`+epicVis+` ORDER BY t.updated_at DESC, t.id DESC LIMIT 40`, epicArgs, func(a, b string) {
 		r.epics = append(r.epics, cmdVal{text: a, accept: []string{a}, value: a, category: "issue", hint: b})
 	}); err != nil {
 		return nil, err

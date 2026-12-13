@@ -819,7 +819,7 @@ func suggestValues(ctx context.Context, s *store.Store, st sPos, sep string, pro
 			sargs = va
 		}
 		rows, err := s.DB.QueryContext(ctx, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
-			LEFT JOIN projects p ON p.key = t.project WHERE `+where+` ORDER BY t.updated_at DESC LIMIT 40`, sargs...)
+			LEFT JOIN projects p ON p.key = t.project WHERE `+where+` ORDER BY t.updated_at DESC, t.id DESC LIMIT 40`, sargs...)
 		if err != nil {
 			return nil, err
 		}
