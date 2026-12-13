@@ -12,7 +12,8 @@ import (
 
 // BoardCfg — настройка доски одного проекта.
 type BoardCfg struct {
-	ShowBacklog bool `json:"show_backlog"`
+	ShowBacklog    bool `json:"show_backlog"`
+	CollapseGroups bool `json:"collapse_groups"`
 }
 
 // ChecklistView — настройка вместе с именем поля, как её отдают GET и MCP.
@@ -60,6 +61,20 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 	return nil
 }
 
+// MergeBoard накладывает заданные поля на текущую настройку; не задано ни одно — отказ.
+func MergeBoard(cur BoardCfg, show, collapse *bool) (BoardCfg, error) {
+	if show == nil && collapse == nil {
+		return cur, i18n.Invalid("err.settings.show_backlog")
+	}
+	if show != nil {
+		cur.ShowBacklog = *show
+	}
+	if collapse != nil {
+		cur.CollapseGroups = *collapse
+	}
+	return cur, nil
+}
+
 // SetBoardSettings показывает или прячет панель Backlog на доске проекта.
 func SetBoardSettings(ctx context.Context, r AdminRepo, project string, c BoardCfg, author string) error {
 	if err := r.RequireAdmin(ctx); err != nil {
@@ -75,7 +90,10 @@ func SetBoardSettings(ctx context.Context, r AdminRepo, project string, c BoardC
 		if err := tx.PutBoardSettings(project, c); err != nil {
 			return err
 		}
-		return tx.Audit(author, "board settings", Ev("au.board_settings", project, c.ShowBacklog))
+		if err := tx.Audit(author, "board settings", Ev("au.board_settings", project, c.ShowBacklog)); err != nil {
+			return err
+		}
+		return tx.Audit(author, "board settings", Ev("au.board_groups", project, c.CollapseGroups))
 	})
 }
 

@@ -88,6 +88,14 @@
       <label class="sw board-opt"><input type="checkbox" data-track data-board-backlog="{{.Project.Key}}" {{if .ShowBacklog}}checked{{end}} {{if .Project.Archived}}disabled{{end}}> {{tr "set.board_backlog"}}</label>
       <div class="t"><span>{{tr "set.board_hint"}}</span></div>
     </div>
+    <div class="ps-opt">
+      <label for="board-groups">{{tr "set.board_groups"}}</label>
+      <select id="board-groups" data-track data-board-groups {{if .Project.Archived}}disabled{{end}}>
+        <option value="open" {{if not .CollapseGroups}}selected{{end}}>{{tr "set.board_groups_open"}}</option>
+        <option value="shut" {{if .CollapseGroups}}selected{{end}}>{{tr "set.board_groups_shut"}}</option>
+      </select>
+      <div class="t"><span>{{tr "set.board_groups_hint"}}</span></div>
+    </div>
     {{with .Current}}
     <div class="ps-opt ps-block">
       <div class="ps-wfline spread"><b>{{tr "set.wip_title"}}</b><a class="small" href="/settings/workspace?wf={{.ID}}#workflows">{{tr "set.wip_change"}}</a></div>

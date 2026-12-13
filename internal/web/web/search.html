@@ -44,7 +44,7 @@
       </details>
     </div>
   </div>
-  <div data-groups="search">{{template "group-switch" (dict "Path" "/search" "Mode" .Group "Q" .Query "Groups" .Groups)}}</div>
+  <div data-groups="search">{{template "group-switch" (dict "Path" "/search" "Mode" .Group "Q" .Query "Groups" .Groups "Collapsed" .GroupsCollapsed)}}</div>
   <table class="yt-tbl search-results" data-list-table>
     <thead><tr>
       <th class="c-pick"><input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}"></th>

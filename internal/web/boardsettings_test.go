@@ -57,3 +57,37 @@ func TestBoardSettings(t *testing.T) {
 		t.Fatalf("настройка пережила удаление проекта: %s", v)
 	}
 }
+
+// «Группы по умолчанию»: по умолчанию развёрнуты, PUT меняет только присланные поля, отказ без обоих.
+func TestBoardSettingsCollapseGroups(t *testing.T) {
+	st, srv := checklistBoard(t)
+	if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, `"collapse_groups":false`) {
+		t.Fatalf("по умолчанию: %s", v)
+	}
+	call(t, srv, "PUT", "/api/projects/alpha/board", map[string]any{"collapse_groups": true, "author": "t"}, 200)
+	v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200))
+	if !strings.Contains(v, `"collapse_groups":true`) || !strings.Contains(v, `"show_backlog":true`) {
+		t.Fatalf("после PUT одного поля: %s", v)
+	}
+	call(t, srv, "PUT", "/api/projects/alpha/board", map[string]any{"show_backlog": false, "author": "t"}, 200)
+	if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, `"collapse_groups":true`) || !strings.Contains(v, `"show_backlog":false`) {
+		t.Fatalf("show_backlog затёр collapse_groups: %s", v)
+	}
+	call(t, srv, "PUT", "/api/projects/alpha/board", map[string]any{"author": "t"}, 400)
+	ps, _ := st.Projects(context.Background(), true)
+	var alpha, beta []*store.Project
+	for _, p := range ps {
+		switch p.Key {
+		case "alpha":
+			alpha = append(alpha, p)
+		case "beta":
+			beta = append(beta, p)
+		}
+	}
+	if !st.GroupsCollapsed("alpha", nil) || st.GroupsCollapsed("beta", nil) {
+		t.Fatal("по проекту")
+	}
+	if !st.GroupsCollapsed("", alpha) || st.GroupsCollapsed("", append(alpha, beta...)) {
+		t.Fatal("All projects: свёрнуты только если у всех видимых")
+	}
+}

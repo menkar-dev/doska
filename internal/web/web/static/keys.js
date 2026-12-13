@@ -18,7 +18,7 @@
     ["lists", [
       ["j / k", "move"], ["Enter | o", "open"], ["n", "new"],
       ["e", "edit"], ["c", "comment"], ["w", "watch"], ["s", "sprint"], ["Shift+S", "sprint_pick"],
-      ["x", "select"], ["Shift+X", "select_range"], ["a / Shift+A", "plan_add"], ["Delete", "plan_remove"],
+      ["x", "select"], ["Shift+X", "select_range"], ["z", "grp_fold"], ["a / Shift+A", "plan_add"], ["Delete", "plan_remove"],
     ]],
     ["board", [["Ctrl+M", "assign_me"]]],
     ["command", [

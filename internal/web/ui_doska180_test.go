@@ -63,10 +63,13 @@ func TestBrowserBacklogGroupingDOSKA180(t *testing.T) {
 		if u.visibleRows(`section.grp li.row`) != 4 {
 			u.Errorf("после перезагрузки видны %d задач, ждали 4 из других групп (задача второго эпика, два эпика и одна без эпика)", u.visibleRows(`section.grp li.row`))
 		}
-		u.click(`button[data-group-all="expand"]`)
-		u.wait("«Expand all»", `document.querySelectorAll('section.grp.collapsed').length === 0`)
-		u.click(`button[data-group-all="collapse"]`)
+		// одна кнопка: часть групп раскрыта — сворачивает все, все свёрнуты — разворачивает
+		u.click(`button[data-group-fold]`)
 		u.wait("«Collapse all»", `document.querySelectorAll('section.grp.collapsed').length === 3`)
+		u.click(`button[data-group-fold]`)
+		u.wait("«Expand all»", `document.querySelectorAll('section.grp.collapsed').length === 0`)
+		u.click(`button[data-group-fold]`)
+		u.wait("«Collapse all» снова", `document.querySelectorAll('section.grp.collapsed').length === 3`)
 		u.open("/backlog?group=epic")
 		u.wait("все свёрнуты и после перезагрузки", `document.querySelectorAll('section.grp.collapsed').length === 3`)
 		// клавиатура: фокус на кнопке, Enter разворачивает
@@ -79,7 +82,7 @@ func TestBrowserBacklogGroupingDOSKA180(t *testing.T) {
 		if n := u.count("section.grp.collapsed"); n != 0 {
 			u.Errorf("свёрнутые группы эпиков затронули режим исполнителя: %d", n)
 		}
-		u.click(`button[data-group-all="collapse"]`)
+		u.click(`button[data-group-fold]`)
 		u.open("/backlog?group=epic")
 		if n := u.count("section.grp.collapsed"); n != epicOff {
 			u.Errorf("свёртка в режиме исполнителя стёрла эпики: свёрнуто %d, было %d", n, epicOff)

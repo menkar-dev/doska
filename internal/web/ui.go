@@ -595,6 +595,8 @@ type common struct {
 	ctx          context.Context
 	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
 	SN           i18n.Names // имена статусов по ролям в процессе страницы (statusnames.go)
+	// GroupsCollapsed — группы списков по умолчанию свёрнуты (настройка доски); считается только для списков.
+	GroupsCollapsed bool
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
@@ -657,7 +659,11 @@ func (a *app) common(r *http.Request, nav, title string) common {
 			noPw = true
 		}
 	}
-	return common{Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
+	collapsed := false
+	if nav == "sprints" || nav == "backlog" || nav == "search" {
+		collapsed = a.store.GroupsCollapsed(r.URL.Query().Get("project"), projects)
+	}
+	return common{GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		Me: me, IsAdmin: store.IsAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
 		Unread: unread, Quick: quick, NextSprint: store.NextSprintName(a.store.DB), Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
@@ -1461,13 +1467,14 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	c.Scripts = []string{"/static/settings.js"}
 	a.render(w, a.pg(r).settings, struct {
 		common
-		AllProjects []*store.Project
-		Project     *store.Project
-		Workflows   []*workflow.Workflow
-		Current     *workflow.Workflow
-		ShowBacklog bool
-		LabelCount  int
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, len(labels)})
+		AllProjects    []*store.Project
+		Project        *store.Project
+		Workflows      []*workflow.Workflow
+		Current        *workflow.Workflow
+		ShowBacklog    bool
+		CollapseGroups bool
+		LabelCount     int
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels)})
 }
 
 // pageSettingsWorkspace — то, что общее для всех проектов: процессы, метки, журнал настроек.

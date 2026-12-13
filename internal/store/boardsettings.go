@@ -18,30 +18,31 @@ const fieldBoardSettings = "ui_board"
 // BoardCfg — настройка доски одного проекта; сценарий записи — в internal/issue.
 type BoardCfg = issue.BoardCfg
 
-func loadBoardSettings(q Querier) (map[string]bool, error) {
+// boardRec — запись проекта; nil — не задано, действует умолчание.
+type boardRec struct {
+	ShowBacklog    *bool `json:"show_backlog"`
+	CollapseGroups *bool `json:"collapse_groups"`
+}
+
+func loadBoardSettings(q Querier) (map[string]boardRec, error) {
 	var cfg string
 	err := q.QueryRow(`SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&cfg)
 	if errors.Is(err, sql.ErrNoRows) {
-		return map[string]bool{}, nil
+		return map[string]boardRec{}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	var c struct {
-		Projects map[string]struct {
-			ShowBacklog *bool `json:"show_backlog"`
-		} `json:"projects"`
+		Projects map[string]boardRec `json:"projects"`
 	}
 	if err := json.Unmarshal([]byte(cfg), &c); err != nil {
 		return nil, fmt.Errorf("fields.config of %s: %w", fieldBoardSettings, err)
 	}
-	out := map[string]bool{}
-	for k, v := range c.Projects {
-		if v.ShowBacklog != nil {
-			out[k] = *v.ShowBacklog
-		}
+	if c.Projects == nil {
+		c.Projects = map[string]boardRec{}
 	}
-	return out, nil
+	return c.Projects, nil
 }
 
 // BoardBacklogShown — показывать ли панель на доске: проект один — по его настройке, иначе если
@@ -52,8 +53,8 @@ func (s *Store) BoardBacklogShown(ctx context.Context, project string, visible [
 		return true
 	}
 	on := func(key string) bool {
-		v, ok := set[key]
-		return !ok || v
+		v := set[key].ShowBacklog
+		return v == nil || *v
 	}
 	if project != "" {
 		return on(project)
@@ -78,8 +79,36 @@ func (s *Store) BoardSettings(ctx context.Context, project string) (BoardCfg, er
 	if err != nil {
 		return BoardCfg{}, err
 	}
-	v, ok := set[project]
-	return BoardCfg{ShowBacklog: !ok || v}, nil
+	rec := set[project]
+	return BoardCfg{ShowBacklog: rec.ShowBacklog == nil || *rec.ShowBacklog, CollapseGroups: rec.CollapseGroups != nil && *rec.CollapseGroups}, nil
+}
+
+// GroupsCollapsed — свёрнуты ли группы списков по умолчанию: проект один — по его настройке,
+// иначе только если свёрнуты у всех видимых.
+func (s *Store) GroupsCollapsed(project string, visible []*Project) bool {
+	set, err := loadBoardSettings(s.DB)
+	if err != nil {
+		return false
+	}
+	on := func(key string) bool { v := set[key].CollapseGroups; return v != nil && *v }
+	if project != "" {
+		return on(project)
+	}
+	for _, p := range visible {
+		if !on(p.Key) {
+			return false
+		}
+	}
+	return len(visible) > 0
+}
+
+// MergeBoard накладывает заданные поля на текущую настройку проекта.
+func (s *Store) MergeBoard(ctx context.Context, project string, show, collapse *bool) (BoardCfg, error) {
+	c, err := s.BoardSettings(ctx, project)
+	if err != nil {
+		return BoardCfg{}, err
+	}
+	return issue.MergeBoard(c, show, collapse)
 }
 
 // dropBoardSettings убирает настройку удалённого проекта: новый проект с тем же ключом стартует с панелью.

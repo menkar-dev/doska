@@ -383,27 +383,29 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// GET /api/projects/{key}/board — настройка доски проекта: {"show_backlog": bool}, по умолчанию true.
+// GET /api/projects/{key}/board — настройка доски проекта: {"show_backlog": bool, "collapse_groups": bool}; по умолчанию true и false.
 func (a *app) apiBoardSettings(w http.ResponseWriter, r *http.Request) {
 	v, err := a.store.BoardSettings(r.Context(), r.PathValue("key"))
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// PUT /api/projects/{key}/board {"show_backlog": bool, "author"}.
+// PUT /api/projects/{key}/board {"show_backlog"?, "collapse_groups"?, "author"}: заданные поля меняются, остальные как были.
 func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ShowBacklog *bool  `json:"show_backlog"`
-		Author      string `json:"author"`
+		ShowBacklog    *bool  `json:"show_backlog"`
+		CollapseGroups *bool  `json:"collapse_groups"`
+		Author         string `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	if in.ShowBacklog == nil {
-		writeErr(w, r, i18n.Invalid("err.settings.show_backlog"))
+	cfg, err := a.store.MergeBoard(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups)
+	if err != nil {
+		writeErr(w, r, err)
 		return
 	}
-	v, err := a.svc.SetBoardSettings(r.Context(), r.PathValue("key"), store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
+	v, err := a.svc.SetBoardSettings(r.Context(), r.PathValue("key"), cfg, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }
 

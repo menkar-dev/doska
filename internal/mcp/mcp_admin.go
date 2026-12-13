@@ -114,9 +114,10 @@ type projectKeyIn struct {
 }
 
 type boardSettingsIn struct {
-	Author      string `json:"author" jsonschema:"your agent name"`
-	Project     string `json:"project" jsonschema:"project key"`
-	ShowBacklog *bool  `json:"show_backlog" jsonschema:"show the backlog column on the project's board"`
+	Author         string `json:"author" jsonschema:"your agent name"`
+	Project        string `json:"project" jsonschema:"project key"`
+	ShowBacklog    *bool  `json:"show_backlog,omitempty" jsonschema:"show the backlog column on the project's board"`
+	CollapseGroups *bool  `json:"collapse_groups,omitempty" jsonschema:"list groups (epics etc.) start collapsed"`
 }
 
 type createLabelIn struct {
@@ -412,7 +413,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "get_board_settings",
 		Annotations: readOnly,
-		Description: "A project's board settings: show_backlog (the backlog column on the board; on by default).",
+		Description: "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in projectKeyIn) (*mcp.CallToolResult, any, error) {
 		v, err := st.BoardSettings(ctx, in.Project)
 		if err != nil {
@@ -424,15 +425,16 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "set_board_settings",
 		Annotations: closedW,
-		Description: "Show or hide the backlog column on a project's board (administrators only; an archived project is refused).",
+		Description: "Show or hide the backlog column on a project's board and set whether list groups start collapsed; pass only the fields to change (administrators only; an archived project is refused).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in boardSettingsIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if in.ShowBacklog == nil {
-			return nil, nil, i18n.Invalid("err.settings.show_backlog")
+		cfg, err := st.MergeBoard(ctx, in.Project, in.ShowBacklog, in.CollapseGroups)
+		if err != nil {
+			return nil, nil, err
 		}
-		v, err := svc.SetBoardSettings(ctx, in.Project, store.BoardCfg{ShowBacklog: *in.ShowBacklog}, in.Author)
+		v, err := svc.SetBoardSettings(ctx, in.Project, cfg, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
