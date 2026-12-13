@@ -400,12 +400,7 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	cfg, err := a.store.MergeBoard(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	v, err := a.svc.SetBoardSettings(r.Context(), r.PathValue("key"), cfg, in.Author)
+	v, err := a.svc.SetBoardSettings(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }
 

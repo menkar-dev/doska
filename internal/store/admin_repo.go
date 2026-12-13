@@ -554,6 +554,15 @@ func (u adminUnit) PutChecklist(field, project string, c issue.ChecklistCfg) err
 	return f.save(u.tx)
 }
 
+// BoardCfg читает настройку доски проекта в текущей транзакции.
+func (u adminUnit) BoardCfg(project string) (issue.BoardCfg, error) {
+	set, err := loadBoardSettings(u.tx)
+	if err != nil {
+		return issue.BoardCfg{}, err
+	}
+	return set[project].cfg(), nil
+}
+
 // PutBoardSettings кладёт настройку проекта в fields.config строкой типа settings.
 func (u adminUnit) PutBoardSettings(project string, c issue.BoardCfg) error {
 	tx := u.tx

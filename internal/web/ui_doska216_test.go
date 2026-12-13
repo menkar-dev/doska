@@ -35,7 +35,7 @@ func TestBrowserGroupFoldButtonDOSKA216(t *testing.T) {
 		if u.foldLabel() != "Collapse all" || u.jsStr(`document.querySelector('`+foldBtn+`').title`) != "Collapse all groups (Z)" {
 			u.Errorf("исходная подпись: %q", u.foldLabel())
 		}
-		if !u.jsBool(`document.querySelector('[data-fold-state]').hidden`) {
+		if !u.jsBool(`document.querySelector('[data-fold-state]').textContent === ""`) {
 			u.Errorf("«N of M» показано без смешанного состояния")
 		}
 		if u.jsStr(`document.querySelector('`+foldBtn+`').getAttribute("aria-keyshortcuts")`) != "z" ||
@@ -52,7 +52,7 @@ func TestBrowserGroupFoldButtonDOSKA216(t *testing.T) {
 
 		u.click(foldBtn)
 		u.wait("все свёрнуты", fmt.Sprintf(`document.querySelectorAll('[data-group].collapsed').length === %d`, total))
-		if u.foldLabel() != "Expand all" || !u.jsBool(`document.querySelector('[data-fold-state]').hidden`) {
+		if u.foldLabel() != "Expand all" || !u.jsBool(`document.querySelector('[data-fold-state]').textContent === ""`) {
 			u.Errorf("при всех свёрнутых подпись %q", u.foldLabel())
 		}
 		if !u.jsBool(`document.activeElement === document.querySelector('` + foldBtn + `')`) {

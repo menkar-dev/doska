@@ -430,11 +430,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		cfg, err := st.MergeBoard(ctx, in.Project, in.ShowBacklog, in.CollapseGroups)
-		if err != nil {
-			return nil, nil, err
-		}
-		v, err := svc.SetBoardSettings(ctx, in.Project, cfg, in.Author)
+		v, err := svc.SetBoardSettings(ctx, in.Project, in.ShowBacklog, in.CollapseGroups, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}

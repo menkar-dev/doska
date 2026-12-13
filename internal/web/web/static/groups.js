@@ -39,8 +39,7 @@
     b.toggleAttribute("aria-disabled", !all.length);
     const st = document.querySelector("[data-fold-state]");
     if (st) {
-      st.hidden = !(n > 0 && n < all.length);
-      st.textContent = st.hidden ? "" : t("js.groups.partial", n, all.length);
+      st.textContent = n > 0 && n < all.length ? t("js.groups.partial", n, all.length) : "";
     }
   };
 

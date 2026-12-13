@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/store"
@@ -89,5 +90,33 @@ func TestBoardSettingsCollapseGroups(t *testing.T) {
 	}
 	if !st.GroupsCollapsed("", alpha) || st.GroupsCollapsed("", append(alpha, beta...)) {
 		t.Fatal("All projects: свёрнуты только если у всех видимых")
+	}
+}
+
+// Параллельные частичные записи разных полей не затирают друг друга: слияние идёт внутри транзакции.
+func TestBoardSettingsPartialWritesDoNotClobber(t *testing.T) {
+	st, _ := checklistBoard(t)
+	ctx := context.Background()
+	yes, no := true, false
+	var wg sync.WaitGroup
+	errs := make(chan error, 40)
+	for i := 0; i < 20; i++ {
+		wg.Add(2)
+		go func() { defer wg.Done(); _, err := st.SetBoardSettings(ctx, "alpha", &no, nil, "t"); errs <- err }()
+		go func() { defer wg.Done(); _, err := st.SetBoardSettings(ctx, "alpha", nil, &yes, "t"); errs <- err }()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, err := st.BoardSettings(ctx, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ShowBacklog || !c.CollapseGroups {
+		t.Fatalf("одна запись затёрла другую: %+v", c)
 	}
 }

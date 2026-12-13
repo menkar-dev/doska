@@ -100,11 +100,8 @@ func (s *Service) SetChecklists(ctx context.Context, project string, in map[stri
 	return issue.SetChecklists(ctx, s.st.AdminRepo(), project, in, author)
 }
 
-func (s *Service) SetBoardSettings(ctx context.Context, project string, c store.BoardCfg, author string) (store.BoardCfg, error) {
-	if err := issue.SetBoardSettings(ctx, s.st.AdminRepo(), project, c, author); err != nil {
-		return store.BoardCfg{}, err
-	}
-	return c, nil
+func (s *Service) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, author string) (store.BoardCfg, error) {
+	return issue.SetBoardSettings(ctx, s.st.AdminRepo(), project, show, collapse, author)
 }
 
 func (s *Service) CreateVersion(ctx context.Context, project string, in store.VersionInput) (*store.Version, error) {

@@ -1429,6 +1429,7 @@ a.who { align-self: center; font-size: 12px; color: inherit; opacity: .8; margin
 /* группировка списков */
 .grp-tools { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; margin: 0 0 var(--s3); }
 .grp-fold { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; min-width: 156px; padding: 0 10px 0 8px; font-size: var(--fs-s); color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
+[data-fold-state]:empty { margin-left: calc(-1 * var(--s4)); }
 .grp-fold svg { width: 16px; height: 16px; flex: none; }
 .grp-fold kbd { margin-left: auto; font-size: 11px; line-height: 16px; padding: 0 4px; color: var(--muted); }
 .grp-fold:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

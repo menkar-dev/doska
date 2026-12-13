@@ -79,8 +79,11 @@ func (s *Store) BoardSettings(ctx context.Context, project string) (BoardCfg, er
 	if err != nil {
 		return BoardCfg{}, err
 	}
-	rec := set[project]
-	return BoardCfg{ShowBacklog: rec.ShowBacklog == nil || *rec.ShowBacklog, CollapseGroups: rec.CollapseGroups != nil && *rec.CollapseGroups}, nil
+	return set[project].cfg(), nil
+}
+
+func (r boardRec) cfg() BoardCfg {
+	return BoardCfg{ShowBacklog: r.ShowBacklog == nil || *r.ShowBacklog, CollapseGroups: r.CollapseGroups != nil && *r.CollapseGroups}
 }
 
 // GroupsCollapsed — свёрнуты ли группы списков по умолчанию: проект один — по его настройке,
@@ -100,15 +103,6 @@ func (s *Store) GroupsCollapsed(project string, visible []*Project) bool {
 		}
 	}
 	return len(visible) > 0
-}
-
-// MergeBoard накладывает заданные поля на текущую настройку проекта.
-func (s *Store) MergeBoard(ctx context.Context, project string, show, collapse *bool) (BoardCfg, error) {
-	c, err := s.BoardSettings(ctx, project)
-	if err != nil {
-		return BoardCfg{}, err
-	}
-	return issue.MergeBoard(c, show, collapse)
 }
 
 // dropBoardSettings убирает настройку удалённого проекта: новый проект с тем же ключом стартует с панелью.
