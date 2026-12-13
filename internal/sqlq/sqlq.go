@@ -23,7 +23,7 @@ func Const(s lit) Frag { return Frag{sql: string(s)} }
 // Arg — один плейсхолдер `?` со значением.
 func Arg(v any) Frag { return Frag{sql: "?", args: []any{v}} }
 
-// In — список `?,?,…` по числу значений; пустой список даёт пустой текст (`IN ()`, как и прежняя склейка).
+// In — список `?,?,…` по числу значений; пустой список даёт пустой текст (`IN ()`): проверяйте длину до вызова.
 func In[T any](vals []T) Frag {
 	f := Frag{args: make([]any, len(vals))}
 	for i, v := range vals {

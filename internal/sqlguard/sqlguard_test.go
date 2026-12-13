@@ -2,6 +2,7 @@
 package sqlguard
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -475,8 +476,27 @@ func fragViolations(fset *token.FileSet, files []*ast.File, info *types.Info, pk
 	return out
 }
 
+// sqlqSum — отпечаток sqlq.go: любая правка пакета, которому sqlguard доверяет, — осознанная (перепроверить конструкторы и обновить).
+const sqlqSum = "deb43581f8dd5fee230dfa707fd141a0e4a6f2d673642e9fa41c5cb66b4ff584"
+
+func TestSqlqPinned(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join(moduleRoot(t), "internal/sqlq/sqlq.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(src, []byte("\r\n"), []byte("\n")))); got != sqlqSum {
+		t.Fatalf("sqlq.go изменён (%s): Frag не должен принимать строку времени выполнения — перепроверьте и обновите sqlqSum", got)
+	}
+}
+
 func TestFragCannotBeForged(t *testing.T) {
-	l := newLoader(moduleRoot(t), nil)
+	for _, tags := range [][]string{nil, {"pg"}} {
+		fragCannotBeForged(t, tags)
+	}
+}
+
+func fragCannotBeForged(t *testing.T, tags []string) {
+	l := newLoader(moduleRoot(t), tags)
 	var paths []string
 	filepath.WalkDir(l.root, func(p string, d os.DirEntry, err error) error {
 		if err == nil && d.IsDir() {
@@ -566,5 +586,37 @@ func TestFragRuleCatchesBypasses(t *testing.T) {
 		if !want[line] {
 			t.Errorf("ложная находка на строке %d", line)
 		}
+	}
+}
+
+func TestFragSQLTrustIsNarrow(t *testing.T) {
+	l := newLoader(moduleRoot(t), nil)
+	const p = modPath + "/internal/sqlguard/testdata/bypass"
+	if _, err := l.Import(p); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, f := range l.files[p] {
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil || len(fd.Body.List) == 0 {
+				continue
+			}
+			trusted := strings.HasPrefix(fd.Name.Name, "Trusted")
+			if !trusted && !strings.HasPrefix(fd.Name.Name, "Untrusted") {
+				continue
+			}
+			ret, ok := fd.Body.List[len(fd.Body.List)-1].(*ast.ReturnStmt)
+			if !ok || len(ret.Results) != 1 {
+				t.Fatalf("%s: нужен return одного выражения", fd.Name.Name)
+			}
+			seen++
+			if got := fragSQL(l.infos[p], ret.Results[0]); got != trusted {
+				t.Errorf("%s: fragSQL = %v, ждали %v", fd.Name.Name, got, trusted)
+			}
+		}
+	}
+	if seen < 5 {
+		t.Fatalf("фикстура доверия: найдено %d случаев из 5", seen)
 	}
 }
