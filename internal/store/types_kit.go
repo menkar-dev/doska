@@ -1,4 +1,4 @@
-//go:build testkit
+//go:build !prod
 
 package store
 

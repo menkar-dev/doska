@@ -4,7 +4,7 @@
 # локалями — тот же образ и параметры initdb в compose.yaml, DOSKA-128; PG_IMAGE подменяет) на случайном
 # порту loopback, пароль сгенерирован на прогон, не лежит в файлах и не попадает в argv docker
 # (передаётся из окружения процесса), контейнер удаляется при любом выходе, в том числе по сигналу. Нужен docker. Аргументы передаются в go test:
-#   scripts/pg-test.sh            # go test -tags testkit,pg -run Pg ./...
+#   scripts/pg-test.sh            # go test -tags pg -run Pg ./...
 #   scripts/pg-test.sh -v         # то же подробно
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -43,4 +43,4 @@ done
 
 export PG_TEST_URL="postgres://postgres:${PASS}@127.0.0.1:${PORT}/postgres?sslmode=disable"
 # -p 1: пакеты store и app строят шаблон базы в одном сервере (CREATE ROLE), параллельно они спотыкаются друг о друга.
-go test -tags testkit,pg -count=1 -p 1 "$@" ./...
+go test -tags pg -count=1 -p 1 "$@" ./...
