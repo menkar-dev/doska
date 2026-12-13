@@ -106,7 +106,7 @@ type parentChange struct {
 // upd — ход одного решения: поля, место (проект, версия, спринт), статус, замки закрытого спринта,
 // родитель, списки. Порядок шагов определяет, какой из двух отказов увидит клиент.
 type upd struct {
-	tx     Tx
+	tx     Reads
 	p      Patch
 	warned *[]string
 	d      *decision
@@ -117,7 +117,7 @@ type upd struct {
 	sprintBare    i18n.M // оно же без пояснения: у составной записи пояснение стоит в конце
 }
 
-func decide(tx Tx, cur *State, p Patch, warned *[]string) (*decision, error) {
+func decide(tx Reads, cur *State, p Patch, warned *[]string) (*decision, error) {
 	author := tx.Author(p.Author)
 	if p.IfUpdatedAt != "" && p.IfUpdatedAt != cur.UpdatedAt {
 		return nil, i18n.Conflict("err.conflict.stale", cur.ID, OptStr(tx.LastAuthor(cur.ID)), cur.UpdatedAt)
@@ -565,7 +565,7 @@ func (u *upd) checks() error {
 	d := u.d
 	cur, next := d.cur, d.next
 	if len(u.p.Fields) > 0 {
-		custom, evs, err := u.tx.ApplyChecks(next.Project, cur.Custom, u.p.Fields, d.author)
+		custom, evs, err := ApplyChecks(u.tx, next.Project, cur.Custom, u.p.Fields, d.author, u.tx.Stamp())
 		if err != nil {
 			return err
 		}

@@ -65,3 +65,16 @@ func (s *Store) Attach(ctx context.Context, task int64, name, author string, r i
 func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, anyAuthor bool) error {
 	return issue.DeleteAttachment(ctx, s.AttachRepo(), id, author, anyAuthor)
 }
+
+// CommentEntry — запись журнала с числом ревизий: для проверки видимости комментария.
+func (s *Store) CommentEntry(ctx context.Context, id int64) (*Entry, error) {
+	if err := s.seeVia(ctx, "entries", id); err != nil {
+		return nil, err
+	}
+	e, _, err := loadComment(s.DB, id)
+	if err != nil {
+		return nil, err
+	}
+	e.Revisions, err = s.revisionCount(ctx, id)
+	return e, err
+}

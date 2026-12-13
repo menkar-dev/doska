@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -107,11 +106,6 @@ func (t issueTx) ParentOf(id int64) (int64, error) {
 		return 0, err
 	}
 	return parent, nil
-}
-
-// ApplyChecks — новые пункты списков задачи и события журнала по правкам запроса.
-func (t issueTx) ApplyChecks(project, custom string, ops map[string]issue.ChecklistOps, author string) (string, []i18n.M, error) {
-	return applyChecks(t.tx, project, custom, ops, author, t.s.Stamp())
 }
 
 // State — задача глазами правок.

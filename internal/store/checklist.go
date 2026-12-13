@@ -6,13 +6,10 @@ package store
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
-	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -21,9 +18,6 @@ import (
 const (
 	FieldDoR = issue.FieldDoR
 	FieldDoD = issue.FieldDoD
-
-	checklistMaxItems = 30
-	checklistMaxText  = 200
 )
 
 // Типы настройки, пунктов и правок списков — в internal/issue: на них держатся правила правки и переходов.
@@ -187,30 +181,6 @@ func projectExists(q Querier, key string) error {
 	return err
 }
 
-func parseCustom(raw string) (map[string]json.RawMessage, error) {
-	m := map[string]json.RawMessage{}
-	if strings.TrimSpace(raw) == "" {
-		return m, nil
-	}
-	if err := json.Unmarshal([]byte(raw), &m); err != nil {
-		return nil, fmt.Errorf("tasks.custom: %w", err)
-	}
-	return m, nil
-}
-
-// itemsOf — пункты списка задачи. Прежний формат (объект отметок по шаблону) читается как пустой список.
-func itemsOf(custom map[string]json.RawMessage, key string) ([]ChecklistItemState, error) {
-	raw, ok := custom[key]
-	if !ok || !strings.HasPrefix(strings.TrimSpace(string(raw)), "[") {
-		return []ChecklistItemState{}, nil
-	}
-	var items []ChecklistItemState
-	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, fmt.Errorf("tasks.custom.%s: %w", key, err)
-	}
-	return items, nil
-}
-
 // decorateChecklists добавляет в JSON задач блоки fields.cf_* — только для списков, включённых
 // в проекте задачи. Проект с обоими выключенными JSON не меняет.
 func (s *Store) decorateChecklists(q Querier, tasks []*Task) error {
@@ -234,11 +204,11 @@ func (s *Store) decorateChecklists(q Querier, tasks []*Task) error {
 				continue
 			}
 			if custom == nil {
-				if custom, err = parseCustom(t.Custom); err != nil {
+				if custom, err = issue.ParseCustom(t.Custom); err != nil {
 					return err
 				}
 			}
-			items, err := itemsOf(custom, k)
+			items, err := issue.ItemsOf(custom, k)
 			if err != nil {
 				return err
 			}
@@ -262,154 +232,6 @@ func checklistBlock(items []ChecklistItemState) *ChecklistBlock {
 		}
 	}
 	return b
-}
-
-func newItemID() string {
-	b := make([]byte, 4)
-	rand.Read(b)
-	return hex.EncodeToString(b)
-}
-
-func checkItemText(k, text string) (string, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return "", i18n.Invalid("err.checklist.empty_item", k)
-	}
-	if len([]rune(text)) > checklistMaxText {
-		return "", i18n.Invalid("err.checklist.item_long", k, checklistMaxText)
-	}
-	return text, nil
-}
-
-// applyChecks применяет правки списков к tasks.custom и возвращает новое значение и события журнала.
-// Вызывается внутри правки задачи (issue.Update): чтение и запись одной транзакцией под мьютексом записи.
-func applyChecks(q Querier, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []i18n.M, error) {
-	custom, err := parseCustom(customRaw)
-	if err != nil {
-		return "", nil, err
-	}
-	fs, err := LoadChecklistFields(q)
-	if err != nil {
-		return "", nil, err
-	}
-	var events []i18n.M
-	for _, k := range SortedKeys(ops) {
-		f, op := fs[k], ops[k]
-		if f == nil {
-			return "", nil, i18n.Invalid("err.checklist.unknown_field", k, strings.Join(SortedKeys(fs), ", "))
-		}
-		if !f.cfg(project).Enabled {
-			return "", nil, i18n.Invalid("err.checklist.off", k, project)
-		}
-		items, err := itemsOf(custom, k)
-		if err != nil {
-			return "", nil, err
-		}
-		find := func(id string) (int, error) {
-			for i := range items {
-				if items[i].ID == id {
-					return i, nil
-				}
-			}
-			return -1, i18n.Invalid("err.checklist.no_item", k, id)
-		}
-		for _, a := range op.Add {
-			text, err := checkItemText(k, a.Text)
-			if err != nil {
-				return "", nil, err
-			}
-			items = append(items, ChecklistItemState{ID: newItemID(), Text: text, Required: a.Required})
-			events = append(events, ev("ev.cl_add", f.name, text))
-		}
-		for _, e := range op.Edit {
-			i, err := find(e.ID)
-			if err != nil {
-				return "", nil, err
-			}
-			if e.Text != nil {
-				text, err := checkItemText(k, *e.Text)
-				if err != nil {
-					return "", nil, err
-				}
-				if text != items[i].Text {
-					events = append(events, ev("ev.cl_edit", f.name, items[i].Text, text))
-					items[i].Text = text
-				}
-			}
-			if e.Required != nil && *e.Required != items[i].Required {
-				items[i].Required = *e.Required
-				mark := i18n.Key("ev.v.optional")
-				if *e.Required {
-					mark = i18n.Key("ev.v.required")
-				}
-				events = append(events, ev("ev.cl_req", f.name, items[i].Text, mark))
-			}
-		}
-		both := map[string]bool{}
-		for _, id := range op.Check {
-			both[id] = true
-		}
-		for _, id := range op.Uncheck {
-			if both[id] {
-				return "", nil, i18n.Invalid("err.checklist.both", k, id)
-			}
-		}
-		for _, id := range op.Check {
-			i, err := find(id)
-			if err != nil {
-				return "", nil, err
-			}
-			if !items[i].Done {
-				items[i].Done, items[i].By, items[i].At = true, author, at
-				events = append(events, ev("ev.cl_check", f.name, items[i].Text))
-			}
-		}
-		for _, id := range op.Uncheck {
-			i, err := find(id)
-			if err != nil {
-				return "", nil, err
-			}
-			if items[i].Done {
-				items[i].Done, items[i].By, items[i].At = false, "", ""
-				events = append(events, ev("ev.cl_uncheck", f.name, items[i].Text))
-			}
-		}
-		for _, id := range op.Remove {
-			i, err := find(id)
-			if err != nil {
-				return "", nil, err
-			}
-			events = append(events, ev("ev.cl_remove", f.name, items[i].Text))
-			items = append(items[:i], items[i+1:]...)
-		}
-		for _, m := range op.Move {
-			i, err := find(m.ID)
-			if err != nil {
-				return "", nil, err
-			}
-			to := min(max(m.To, 0), len(items)-1)
-			it := items[i]
-			items = append(items[:i], items[i+1:]...)
-			items = append(items[:to], append([]ChecklistItemState{it}, items[to:]...)...)
-			if to != i {
-				events = append(events, ev("ev.cl_move", f.name, it.Text))
-			}
-		}
-		if len(items) > checklistMaxItems {
-			return "", nil, i18n.Invalid("err.checklist.too_many", k, len(items), checklistMaxItems)
-		}
-		if len(items) == 0 {
-			delete(custom, k)
-			continue
-		}
-		raw, err := json.Marshal(items)
-		if err != nil {
-			return "", nil, err
-		}
-		custom[k] = raw
-	}
-	b, err := json.Marshal(custom)
-	return string(b), events, err
 }
 
 // dropChecklistProject убирает настройку проекта из обоих полей: новый проект с тем же ключом

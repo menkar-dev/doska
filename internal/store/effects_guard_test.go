@@ -67,8 +67,7 @@ func TestNotificationsWrittenOnlyByRepository(t *testing.T) {
 // Файлы, где хранилище ещё само строит события журнала (ev(...)) — по сценариям, которые не перешли в
 // сервис. Файла нет в списке — строить события ему нельзя; файл в списке без ev( — убрать из списка.
 var eventsStillBuiltHere = map[string]string{
-	"checklist.go": "правила чек-листов",
-	"users.go":     "пользователи",
+	"users.go": "пользователи",
 }
 
 func TestEventsNotBuiltInStoreOutsideLegacyList(t *testing.T) {

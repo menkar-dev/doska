@@ -35,7 +35,7 @@ var bannedIssue = map[string]bool{
 	"DerivePrefix": true, "NormPrefix": true, "CheckProjectWritable": true, "NormColor": true, "CheckName": true,
 	"CreateWorkflow": true, "SaveWorkflow": true, "DeleteWorkflow": true, "SetProjectWorkflow": true, "NoMovesCheck": true,
 	"CreateLabel": true, "UpdateLabel": true, "MergeLabel": true, "DeleteLabel": true, "EnsureLabels": true,
-	"SetChecklists": true, "SetBoardSettings": true,
+	"SetChecklists": true, "SetBoardSettings": true, "ApplyChecks": true,
 }
 
 // adminRuleFuncs — имена, которым в store нет места: функции-правила и прежние сценарии.
@@ -46,23 +46,22 @@ var adminRuleFuncs = map[string]bool{
 	"projectWritable": true, "projectMissing": true, "validateWorkflow": true, "planMoves": true, "applyMoves": true,
 	"archivedReopen": true, "diffWorkflow": true, "planWorkflow": true, "planProject": true, "snapshotBefore": true,
 	"ensureLabels": true, "labelNameTaken": true, "validateChecklist": true, "detachFromClosedSprint": true,
+	"applyChecks": true, "checkItemText": true, "newItemID": true,
 }
 
 // leftovers — что в хранилище остаётся от правил вне карточки: файл:функция → почему не перенесено. Запись, которой
 // больше нет, — ошибка: уберите её.
 var leftovers = map[string]string{
 	// Чтения: отказы разбора запроса или фильтра на входе списка, а не решения записи.
-	"store.go:List":              "чтение: разбор фильтра списка (отказ по неверному параметру)",
-	"filters.go:Search":          "чтение: пустой запрос поиска",
-	"comments.go:Activity":       "чтение: вид записей журнала",
-	"attachments.go:put":         "ввод вложения: отказ чтения тела (хвост шага 8)",
-	"types.go:ResolveRef":        "чтение: разбор ссылки на задачу, им пользуется и JQL",
-	"types.go:ResolveAny":        "чтение: ссылка на задачу из JSON",
-	"sprints.go:resolveSprint":   "порт сценариев создания и правки: выбор спринта (DOSKA-213)",
-	"notify.go:MarkRead":         "уведомления, не настройки доски (DOSKA-213)",
-	"notify.go:Watch":            "уведомления, не настройки доски (DOSKA-213)",
-	"checklist.go:applyChecks":   "правка пунктов чеклиста внутри issue.Update (DOSKA-213)",
-	"checklist.go:checkItemText": "правка пунктов чеклиста внутри issue.Update (DOSKA-213)",
+	"store.go:List":            "чтение: разбор фильтра списка (отказ по неверному параметру)",
+	"filters.go:Search":        "чтение: пустой запрос поиска",
+	"comments.go:Activity":     "чтение: вид записей журнала",
+	"attachments.go:put":       "ввод вложения: отказ чтения тела (хвост шага 8)",
+	"types.go:ResolveRef":      "чтение: разбор ссылки на задачу, им пользуется и JQL",
+	"types.go:ResolveAny":      "чтение: ссылка на задачу из JSON",
+	"sprints.go:resolveSprint": "порт сценариев создания и правки: выбор спринта (DOSKA-213)",
+	"notify.go:MarkRead":       "уведомления, не настройки доски (DOSKA-213)",
+	"notify.go:Watch":          "уведомления, не настройки доски (DOSKA-213)",
 	// Пользователи и членство — отдельная подсистема, сценарий для неё в этом шаге не заводился.
 	"users.go:CreateUser":         "пользователи и членство: нет сценария (DOSKA-213)",
 	"users.go:UpdateUser":         "пользователи и членство: нет сценария (DOSKA-213)",
@@ -77,7 +76,7 @@ var leftovers = map[string]string{
 	"sprint_repo.go:RequireAdmin": "порт сценариев спринта: право берётся у принципала",
 	"admin_repo.go:RequireAdmin":  "порт сценариев настроек: право берётся у принципала",
 	// Обёртки событий для остального кода хранилища (пользователи, чеклисты).
-	"events.go:ev": "обёртка над issue.Ev для users.go и checklist.go",
+	"events.go:ev": "обёртка над issue.Ev для users.go",
 	// Порты сценариев создания и правки: правило в issue, вызов сводит его с чтениями единицы работы.
 	"issue_reads.go:ProjectWritable":      "правило в issue.CheckProjectWritable",
 	"issue_reads.go:ResolveVersion":       "правило в issue.ResolveVersion",
@@ -317,6 +316,8 @@ func writes() {
 }
 func ev2() error { return i18n.Conflict("err.y") }
 func evs() { ev("k"); confirmErr(nil, 0, "k") }
+func applyChecks() { is.ApplyChecks(nil, "", "", nil, "", "") }
+func (s *Store) checkItemText() {}
 `
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "x.go", src, 0)
@@ -324,9 +325,10 @@ func evs() { ev("k"); confirmErr(nil, 0, "k") }
 		t.Fatal(err)
 	}
 	calls, sql := adminViolations(t, fset, "x.go", f)
-	// checkName (функцией и методом), ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr.
-	if len(calls) != 9 {
-		t.Fatalf("ждали 9 вызовов, нашли %d: %v", len(calls), calls)
+	// checkName (функцией и методом), ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr,
+	// applyChecks (функция и вызов issue.ApplyChecks) и метод checkItemText.
+	if len(calls) != 12 {
+		t.Fatalf("ждали 12 вызовов, нашли %d: %v", len(calls), calls)
 	}
 	if len(sql) != 5 {
 		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
