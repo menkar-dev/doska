@@ -211,8 +211,7 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("transition refused from in_progress", a, map[string]any{"status": "done"})
 	patch("transition and bad title", a, map[string]any{"status": "done", "title": ""})
 	patch("transition refused and bad priority", a, map[string]any{"status": "done", "priority": "urgent"})
-	dep := mk("infra", "Зависимая от основной", map[string]any{"blocked_by": []int64{a}})
-	_ = dep
+	mk("infra", "Зависимая от основной", map[string]any{"blocked_by": []int64{a}})
 	patch("blockers closed", a, map[string]any{"status": "cancelled"})
 	patch("reopen", a, map[string]any{"status": "todo"})
 

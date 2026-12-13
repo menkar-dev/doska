@@ -28,7 +28,6 @@ func TestEffectsCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	day := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	// Часы шагают на минуту с каждым запросом: updated_at зависимых задач различим между шагами.
 	st.Now = func() time.Time { return day }
 	ctx := context.Background()
 
@@ -62,6 +61,7 @@ func TestEffectsCorpus(t *testing.T) {
 	do := func(name, method, path string, body map[string]any) []byte {
 		t.Helper()
 		fmt.Fprintf(&out, "## %s\n", name)
+		// Минута на запрос: updated_at зависимых задач различим между шагами.
 		day = day.Add(time.Minute)
 		if body != nil {
 			if _, ok := body["author"]; !ok {

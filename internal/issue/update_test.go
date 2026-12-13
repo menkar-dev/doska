@@ -53,9 +53,9 @@ func (f *updTx) ProjectWritable(p string) error {
 	}
 	return nil
 }
-func (f *updTx) NextSeq(string) (*int64, error)                { n := int64(7); return &n, nil }
+func (f *updTx) NextSeq(string) (*int64, error)                { f.call("claim:seq"); n := int64(7); return &n, nil }
 func (f *updTx) KeyOf(p string, _ *int64) (string, error)      { return "X-7", nil }
-func (f *updTx) RememberKey(string, int64) error               { return nil }
+func (f *updTx) RememberKey(string, int64) error               { f.call("claim:key"); return nil }
 func (f *updTx) ResolveVersion(string, string) (*int64, error) { return nil, nil }
 func (f *updTx) OpenVersion(*int64) error                      { return nil }
 func (f *updTx) VersionName(int64) string                      { return "1.0" }
@@ -76,7 +76,7 @@ func (f *updTx) ResolveSprint(ref string) (*int64, error) {
 	return &id, nil
 }
 func (f *updTx) Tags(int64) ([]string, error)              { return nil, nil }
-func (f *updTx) EnsureLabels([]string, bool, string) error { return nil }
+func (f *updTx) EnsureLabels([]string, bool, string) error { f.call("claim:labels"); return nil }
 func (f *updTx) ResolveRef(string) (int64, error)          { return 99, nil }
 func (f *updTx) ParentOf(int64) (int64, error)             { return f.parentOf, nil }
 func (f *updTx) ChecklistFields(string) (map[string]ChecklistView, error) {
@@ -138,6 +138,14 @@ func taskIn(status, category string) State {
 	label := map[string]string{"todo": "Backlog", "ready": "To Do", "doing": "Doing", "done": "Done", "new": "New", "work": "Work", "fin": "Finished"}[status]
 	return State{ID: 5, Key: "INF-5", Type: "task", Title: "t", Status: status, StatusLabel: label, Category: category,
 		Project: "infra", Priority: 2, WorkflowID: 1, UpdatedAt: "2026-11-01T00:00:00.000Z"}
+}
+
+// freTask — задача в свободном процессе: open → closed проходит и DoR, и DoD.
+func freTask(status, category string) State {
+	st := taskIn(status, category)
+	st.Project, st.WorkflowID, st.Key = "fre", 3, "FRE-5"
+	st.StatusLabel = map[string]string{"open": "Open", "wip": "Wip", "closed": "Closed"}[status]
+	return st
 }
 
 func str(s string) *string { return &s }
@@ -309,9 +317,10 @@ func TestDecideReadsInOrder(t *testing.T) {
 	}{
 		{"stale stops at once", taskIn("todo", "backlog"), Patch{IfUpdatedAt: "x", Project: str("kan")}, nil, []string{"last_author"}},
 		{"unknown sprint before status", taskIn("todo", "backlog"), Patch{Sprint: str("zzz"), Status: str("nope")}, nil, []string{"sprint"}},
-		{"project move reads target", taskIn("doing", "active"), Patch{Project: str("kan")}, nil, []string{"project", "workflow"}},
+		{"project move reads target", taskIn("doing", "active"), Patch{Project: str("kan")}, nil, []string{"project", "workflow", "claim:key", "claim:seq"}},
+		{"labels claimed after reads", taskIn("todo", "backlog"), Patch{Tags: &[]string{"x"}}, nil, []string{"claim:labels"}},
 		{"title only reads nothing", taskIn("todo", "backlog"), Patch{Title: str("новое")}, nil, nil},
-		{"one config read per transition", taskIn("todo", "backlog"), Patch{Status: str("ready")},
+		{"one config read per transition", freTask("open", "backlog"), Patch{Status: str("closed")},
 			map[string]ChecklistCfg{FieldDoR: {Enabled: true, Mode: "warn"}, FieldDoD: {Enabled: true, Mode: "block"}}, []string{"checklists"}},
 		{"no rule, no config read", taskIn("todo", "backlog"), Patch{Priority: str("P1")}, nil, nil},
 	} {
