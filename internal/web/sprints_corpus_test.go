@@ -361,6 +361,9 @@ func TestSprintsCorpus(t *testing.T) {
 // Только REST: у MCP принципала нет.
 func TestSprintsRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t)
+	// Даты спринта по умолчанию — от часов стора: без фиксации эталон устаревает назавтра.
+	day := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	st.Now = func() time.Time { return day }
 	ctx := context.Background()
 	for _, p := range []string{"doska", "tracker", "ops"} {
 		if _, err := st.CreateProject(ctx, store.ProjectInput{Key: p, Author: "test"}); err != nil {
