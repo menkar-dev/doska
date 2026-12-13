@@ -403,12 +403,10 @@ func textResult(v any) (*mcp.CallToolResult, any, error) {
 }
 
 // needAuthor: author обязателен и не может быть владельцем; правило — service.CheckAuthor.
+// Отказ без класса и с тем же ключом, что у REST-защиты (web.ownerGuard): текст один на оба канала.
 func needAuthor(a string) error {
-	switch service.CheckAuthor(service.Actor{Via: service.ViaMCP}, a, nil) {
-	case service.AuthorEmpty:
-		return i18n.Invalid("err.mcp.need_author")
-	case service.AuthorOwner:
-		return i18n.Invalid("err.mcp.author_owner", strings.TrimSpace(a))
+	if service.CheckAuthor(service.Actor{Via: service.ViaMCP}, a, nil) != service.AuthorOK {
+		return i18n.NewMsg(nil, "err.auth.signed_as_user", nil)
 	}
 	return nil
 }

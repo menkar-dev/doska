@@ -1547,8 +1547,6 @@
   "err.link.has_parent": "у %s уже есть родитель %s — сначала снимите ту связь",
   "err.link.archived": "проект %q в архиве: задача %s только для чтения, её связи не меняются",
   "err.nf.link": "такой связи нет",
-  "err.mcp.need_author": "укажите author — имя агента",
-  "err.mcp.author_owner": "автор %q — владелец; агент подписывается своим именем, например claude-tracker-backend",
   "err.mcp.need_issue": "укажите задачу: номер (12) или ключ (TSK-12)",
   "err.mcp.text_or_content": "нужно ровно одно из text или content_base64",
   "err.mcp.content_base64": "content_base64: %v",

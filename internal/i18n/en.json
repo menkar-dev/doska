@@ -1531,8 +1531,6 @@
   "err.link.has_parent": "%s already has a parent %s — remove that link first",
   "err.link.archived": "project %q is archived: issue %s is read-only, its links do not change",
   "err.nf.link": "no such link",
-  "err.mcp.need_author": "specify author — the agent name",
-  "err.mcp.author_owner": "author %q is the owner; an agent signs with its own name, e.g. claude-tracker-backend",
   "err.mcp.need_issue": "specify an issue: number (12) or key (TSK-12)",
   "err.mcp.text_or_content": "exactly one of text or content_base64 is required",
   "err.mcp.content_base64": "content_base64: %v",
