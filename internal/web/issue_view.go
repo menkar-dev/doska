@@ -29,9 +29,10 @@ type issuePage struct {
 	Parents      []*store.Task    // кандидаты в родители: эпики проекта или задачи для подзадачи
 	Reporter     string           // кто завёл: автор первой записи журнала
 	ReporterAt   string
-	LastAuthor   string             // автор последней записи журнала
-	AttachMax    int64              // 0 — вложения выключены
-	Activity     store.ActivityView // лента: комментарии, история, время
+	LastAuthor   string               // автор последней записи журнала
+	AttachMax    int64                // 0 — вложения выключены
+	Activity     store.ActivityView   // лента: комментарии, история, время
+	Workflows    []*workflow.Workflow // для диалога «New project» из выбора проекта
 }
 
 // issueData собирает страницу задачи.
@@ -50,6 +51,9 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 		if n != store.Owner {
 			p.Assignees = append(p.Assignees, n)
 		}
+	}
+	if store.IsAdmin(ctx) {
+		p.Workflows, _ = a.store.Workflows(ctx)
 	}
 	if d.Project == "" {
 		return p

@@ -13,6 +13,7 @@ func TestFilterJQLRefsAndQuoting(t *testing.T) {
 		{"sprint=Sprint+2", `sprint = "Sprint 2"`},
 		{"fix_version=3", "fixVersion = 3"},
 		{"fix_version=none", "fixVersion is empty"},
+		{"assignee=agents", "assignee is not empty AND assignee != currentUser()"},
 		{"tag=" + url.QueryEscape(`a\" OR x = "y`), `label = "a\\\" OR x = \"y"`},
 	}
 	for _, c := range cases {

@@ -10,7 +10,7 @@
 
 {{define "main"}}
 {{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}
-<article class="task yt-issue" data-task="{{$t.ID}}" data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
+<article class="task yt-issue" data-task="{{$t.ID}}" data-project="{{$t.Project}}"{{with $t.Relations.Parent}}{{if eq $t.Type "subtask"}} data-sibling-of="{{.ID}}"{{end}}{{end}} data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
   {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}} <a href="/settings/projects/{{$t.Project}}">{{tr "iss.projects_link"}}</a>.</p>{{else if $t.ReadOnly}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
 
   <header class="yt-ihead">
@@ -64,7 +64,7 @@
             <option value="subtask_of">{{tr "iss.l_subtask_of"}}</option><option value="parent_of">{{tr "iss.l_parent_of"}}</option>
             <option value="duplicates">{{tr "iss.l_duplicates"}}</option><option value="duplicated_by">{{tr "iss.l_duplicated_by"}}</option>
           </select>
-          <input name="to" autocomplete="off" placeholder="{{tr "iss.link_to_ph"}}" required aria-label="{{tr "iss.link_to_aria"}}" size="12">
+          <button type="button" class="link-pick" data-link-pick aria-haspopup="listbox" aria-expanded="false" aria-label="{{tr "iss.link_to_aria"}}">{{tr "iss.link_pick"}}</button><input type="hidden" name="to">
           <button>{{tr "iss.link_btn"}}</button>
         </form>
       </details>{{end}}
@@ -189,6 +189,8 @@
   </form>{{end}}
 </details>{{end}}{{end}}
 
+{{define "dialogs"}}{{if .IsAdmin}}{{template "dlg-project" .}}{{end}}{{end}}
+
 {{/* Панель полей: каждое поле правится на месте обычным PATCH (issue.js).
      Пункты выбора лежат в <template> строки: сервер отрисовал их и экранировал,
      скрипт только показывает. data-field — имя поля в PATCH. */}}
@@ -198,6 +200,7 @@
   <span class="k">{{tr "fld.project"}}</span>
   <span class="v{{if not $t.Project}} empty{{end}}">{{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}—{{end}}</span>
   {{if $ed}}<template>{{range .Projects}}{{if not .Archived}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{.Name}}"{{template "opt-mark" (eq .Key $t.Project)}}><span class="proj" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span><span class="oh">{{.Key}}</span></div>{{end}}{{end}}
+    {{if .IsAdmin}}<div class="opt new" role="option" data-create="project" data-label="{{tr "fld.new_project"}}">{{tr "fld.new_project"}}</div>{{end}}
     <div class="note">{{tr "fld.move_note"}}</div></template>{{end}}
 </div>
 <div class="fr" data-field="type" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
@@ -237,7 +240,8 @@
   <span class="v{{if not $t.FixVersion}} empty{{end}}">{{if $t.FixVersion}}<span class="ver">{{$t.FixVersion}}</span>{{else}}—{{end}}</span>
   {{if and $ed $t.Project}}<template>{{if $t.FixVersionID}}<div class="opt" role="option" data-value="none" data-label="{{tr "fld.none"}}"><span class="muted">{{tr "fld.no_fix"}}</span></div>{{end}}
     {{range .TaskVersions}}<div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.FixVersionID (eq .ID (deref $t.FixVersionID)))}}{{if eq .Status "released"}} aria-disabled="true"{{end}}><span class="ver">{{.Name}}</span><span class="oh">{{if eq .Status "released"}}{{tr "fld.released"}}{{else}}{{with .ReleaseDate}}{{dateEn .}}{{end}}{{end}}</span></div>
-    {{else}}<div class="note">{{tr "fld.no_unreleased"}} <a href="/releases?project={{$t.Project}}">{{tr "fld.releases_link"}}</a>.</div>{{end}}</template>{{end}}
+    {{else}}<div class="note">{{tr "fld.no_unreleased"}} <a href="/releases?project={{$t.Project}}">{{tr "fld.releases_link"}}</a>.</div>{{end}}
+    {{if $.IsAdmin}}<div class="opt new" role="option" data-create="release" data-label="{{tr "fld.new_release"}}">{{tr "fld.new_release"}}</div>{{end}}</template>{{end}}
 </div>
 <div class="fr" data-field="parent" data-kind="list" data-search data-free="{{tr "fld.parent_free"}}"{{if and $ed (ne $t.Type "epic")}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.parent"}}</span>

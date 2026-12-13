@@ -153,13 +153,6 @@ type (
 // sprintNameMax — предел имени спринта, как в CHECK таблицы sprints.
 const sprintNameMax = issue.SprintNameMax
 
-// NextSprintName — первое свободное «Sprint N»; выбор имени — в internal/issue.
-func NextSprintName(q interface {
-	QueryRow(string, ...any) *sql.Row
-}) string {
-	return issue.NextSprintName(rowNames{q})
-}
-
 type rowNames struct {
 	q interface {
 		QueryRow(string, ...any) *sql.Row

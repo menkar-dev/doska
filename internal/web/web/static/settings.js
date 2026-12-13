@@ -478,31 +478,10 @@
   side.forEach((a) => a.addEventListener("click", () => lit(a.getAttribute("href").slice(1))));
 
   // Создание по месту — общие диалоги из layout/settings.html (TB.formDialog).
-  const slug = (v, sep) => v.toLowerCase().replace(/[^a-z0-9._-]+/g, sep).replace(/^[^a-z0-9]+|[-_]+$/g, "");
-  const dlgOf = (id, o) => {
-    const d = document.getElementById(id);
-    return window.TB.formDialog(d, {
-      focus: "input[name=" + (o.focus || "name") + "]",
-      prepare(f) {
-        const key = f.querySelector("[data-key-from]");
-        if (key) {
-          key.dataset.touched = "";
-          key.oninput = () => { key.dataset.touched = "1"; };
-          f.elements[key.dataset.keyFrom].oninput = (e) => { if (!key.dataset.touched) key.value = slug(e.target.value, "-"); };
-        }
-        if (o.prepare) o.prepare(f);
-      },
-      submit: (f) => {
-        const d = {};
-        new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
-        d.author = OWNER;
-        return o.submit(d);
-      },
-    });
-  };
+  const { slug, keyedDialog: dlgOf } = window.TB;
   const C = window.TB.creators;
   C.project = async () => {
-    const p = await dlgOf("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/v1/projects", d); } });
+    const p = await window.TB.newProject();
     if (p) { say(T("js.settings.project_created")); setTimeout(() => { location.href = "/settings/projects/" + encodeURIComponent(p.key || ""); }, 600); }
   };
   C.label = async () => {
