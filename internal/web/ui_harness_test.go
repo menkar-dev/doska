@@ -120,7 +120,6 @@ func refreshScript() string {
 // knownBugs — тесты на ещё не исправленные баги: провал — пропуск с ключом карточки, а
 // прохождение — провал с просьбой убрать строку отсюда.
 var knownBugs = map[string]string{
-	"TestBrowserCollapsedGroupSurvivesRefreshDOSKA215": "DOSKA-215",
 }
 
 // U — один UI-тест: свой сервер, своя база, своя вкладка. Fatalf/Errorf
