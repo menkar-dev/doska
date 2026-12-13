@@ -102,6 +102,26 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
 Токен сравнивается за постоянное время. Сменить: новый `.env`, `docker compose up -d`, заново
 войти в браузере и переподключить агентов.
 
+### Отказы по авторству и правам
+
+REST и MCP отдают один и тот же отказ: один ключ каталога (он же `code` в REST), один текст.
+У отказа инструмента MCP кода в ответе нет, но текст собран по тому же ключу; отказ транспорта
+(имя пользователя в `author`) несёт `code`, как REST. Тест — `TestRefusalsSameOnRESTAndMCP`.
+
+| Отказ | Ключ (`code`) | Текст en / ru |
+|---|---|---|
+| автор не указан, «owner»/«Владелец», имя пользователя в `author` по токену | `err.auth.signed_as_user` | a token writes under its own name: pass author (the agent or script name); the name of a user (and "owner") is for signing in the UI only / токен пишет под своим именем: передайте author (имя агента или скрипта); имя пользователя (и «owner») — только для входа в интерфейсе |
+| чужой комментарий: правка, удаление | `err.comment.edit_delete_other` | comment #%d was written by %s: only they or the owner can edit or delete it / комментарий #%d написал %s: править или удалять его могут только он сам или владелец |
+| комментарий владельца по токену | `err.comment.owner_token` | comment #%d belongs to the owner: it cannot be edited or deleted by token / комментарий #%d принадлежит владельцу: по токену его не править и не удалять |
+| чужая запись работы | `err.forbidden.worklog_other` | entry #%d was logged by %q — only they or the owner in the UI can delete it / запись #%d внёс %q — удалить её могут только он сам или владелец в интерфейсе |
+| запись работы владельца по токену | `err.forbidden.worklog_owner` | entry #%d was logged by the owner — it cannot be deleted by token, only in the UI / запись #%d внёс владелец — по токену её не удалить, только в интерфейсе |
+| viewer пишет | `err.forbidden.read_only` | read-only access to %s / только чтение в %s |
+| проект не виден (не участник) | `err.nf.project` | см. `en.json` / `ru.json` |
+| не администратор | `err.forbidden.admins_only` | administrators only / только для администраторов |
+
+Тексты — в `internal/i18n/{en,ru}.json`; роли (viewer, не участник, не администратор) существуют
+только у сессии интерфейса, по токену они недостижимы.
+
 ## Пользователи и доступ (Users and access)
 
 Люди входят в браузере **логином и паролем** (`/login`), агенты и скрипты — по-прежнему общим

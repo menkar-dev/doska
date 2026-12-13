@@ -120,7 +120,7 @@
   }
 }
 -- mcp update_task err=true
-invalid request: author "owner" is the owner; an agent signs with its own name, e.g. claude-tracker-backend
+a token writes under its own name: pass author (the agent or script name); the name of a user (and "owner") is for signing in the UI only
 == tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
 1 | Первая |  | done | infra | 2 | claude-dev |  | <nil> | 3 | <nil> | <nil> | i | первая
 

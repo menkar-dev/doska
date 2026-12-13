@@ -886,7 +886,7 @@ not found: issue NOPE-1
 не найдено: задача NOPE-1
 ## mcp mcp bulk no author [en]
 -- mcp bulk_update err=true
-invalid request: specify author — the agent name
+a token writes under its own name: pass author (the agent or script name); the name of a user (and "owner") is for signing in the UI only
 ## mcp mcp command good [en]
 -- mcp apply_command err=false
 {
@@ -1253,7 +1253,7 @@ command, position 1: empty command: a "word value" pair is required (expected: s
 }
 ## mcp mcp command no author [en]
 -- mcp apply_command err=true
-invalid request: specify author — the agent name
+a token writes under its own name: pass author (the agent or script name); the name of a user (and "owner") is for signing in the UI only
 == tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
 1 | Сделана в закрытом |  | todo | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i | сделана в закрытом
 
