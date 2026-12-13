@@ -186,7 +186,7 @@ func (l *loader) Import(path string) (*types.Package, error) {
 		}
 		files = append(files, f)
 	}
-	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}}
 	conf := types.Config{Importer: l, Error: func(error) {}}
 	p, _ := conf.Check(path, l.fset, files, info)
 	l.pkgs[path], l.infos[path], l.files[path] = p, info, files
@@ -241,10 +241,7 @@ func isString(info *types.Info, e ast.Expr) bool {
 // и append строк — независимо от имени переменной.
 func findings(t *testing.T, tags []string) map[string]*finding {
 	root := moduleRoot(t)
-	l := &loader{fset: token.NewFileSet(), ctxt: build.Default, root: root, pkgs: map[string]*types.Package{},
-		infos: map[string]*types.Info{}, files: map[string][]*ast.File{}, std: importer.Default()}
-	l.ctxt.BuildTags = tags
-	l.ctxt.CgoEnabled = false
+	l := newLoader(root, tags)
 	var paths []string
 	filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err == nil && d.IsDir() {
@@ -408,4 +405,166 @@ func fragSQL(info *types.Info, e ast.Expr) bool {
 	}
 	tv, ok := info.Types[sel.X]
 	return ok && tv.Type != nil && tv.Type.String() == modPath+"/internal/sqlq.Frag"
+}
+
+func newLoader(root string, tags []string) *loader {
+	l := &loader{fset: token.NewFileSet(), ctxt: build.Default, root: root, pkgs: map[string]*types.Package{},
+		infos: map[string]*types.Info{}, files: map[string][]*ast.File{}, std: importer.Default()}
+	l.ctxt.BuildTags = tags
+	l.ctxt.CgoEnabled = false
+	return l
+}
+
+const sqlqPath = modPath + "/internal/sqlq"
+
+// ctors — все экспортируемые функции и методы sqlq, возвращающие Frag. Новая попадает сюда осознанно:
+// каждая такая функция — ещё один способ собрать запрос, и она обязана принимать только константы и плейсхолдеры.
+var ctors = map[string]bool{"Const": true, "Arg": true, "In": true, "Cat": true, "Join": true}
+
+// trusted — конструкторы, чей параметр lit обходится дженериком или reflect; им верим только при прямом вызове
+// с константным текстом.
+var trusted = map[string]bool{"Const": true, "Join": true}
+
+func isFrag(t types.Type) bool { return t != nil && t.String() == sqlqPath+".Frag" }
+
+// fragViolations — места, где Frag собран в обход типа: Const/Join как значение, вызов с неконстантным текстом,
+// литерал Frag вне sqlq. Строки номеров — для сравнения с фикстурой.
+func fragViolations(fset *token.FileSet, files []*ast.File, info *types.Info, pkg string) []int {
+	var out []int
+	for _, f := range files {
+		called := map[*ast.Ident]bool{}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				var id *ast.Ident
+				switch fn := n.Fun.(type) {
+				case *ast.SelectorExpr:
+					id = fn.Sel
+				case *ast.Ident:
+					id = fn
+				}
+				if id == nil {
+					return true
+				}
+				fo, _ := info.Uses[id].(*types.Func)
+				if fo == nil || fo.Pkg() == nil || fo.Pkg().Path() != sqlqPath || !trusted[fo.Name()] {
+					return true
+				}
+				called[id] = true
+				if len(n.Args) == 0 || info.Types[n.Args[0]].Value == nil {
+					out = append(out, fset.Position(n.Pos()).Line)
+				}
+			case *ast.CompositeLit:
+				if pkg != sqlqPath && isFrag(info.Types[n].Type) {
+					out = append(out, fset.Position(n.Pos()).Line)
+				}
+			}
+			return true
+		})
+		ast.Inspect(f, func(n ast.Node) bool {
+			id, ok := n.(*ast.Ident)
+			if !ok || called[id] {
+				return true
+			}
+			if fo, _ := info.Uses[id].(*types.Func); fo != nil && fo.Pkg() != nil && fo.Pkg().Path() == sqlqPath && trusted[fo.Name()] {
+				out = append(out, fset.Position(id.Pos()).Line)
+			}
+			return true
+		})
+	}
+	return out
+}
+
+func TestFragCannotBeForged(t *testing.T) {
+	l := newLoader(moduleRoot(t), nil)
+	var paths []string
+	filepath.WalkDir(l.root, func(p string, d os.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			if n := d.Name(); n == ".git" || n == "node_modules" || n == "testdata" {
+				return filepath.SkipDir
+			}
+			if bp, e := l.ctxt.ImportDir(p, 0); e == nil && len(bp.GoFiles) > 0 {
+				rel, _ := filepath.Rel(l.root, p)
+				paths = append(paths, modPath+"/"+filepath.ToSlash(rel))
+			}
+		}
+		return nil
+	})
+	for _, p := range paths {
+		if _, err := l.Import(p); err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		for _, line := range fragViolations(l.fset, l.files[p], l.infos[p], p) {
+			t.Errorf("%s:%d: Frag собран в обход конструкторов sqlq", p, line)
+		}
+	}
+
+	// Закреплённый список: новый конструктор Frag вносят в ctors осознанно.
+	files, info := l.files[sqlqPath], l.infos[sqlqPath]
+	if len(files) == 0 {
+		t.Fatal("пакет sqlq не загрузился")
+	}
+	got := map[string]bool{}
+	for _, f := range files {
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || !fd.Name.IsExported() || fd.Type.Results == nil {
+				continue
+			}
+			for _, r := range fd.Type.Results.List {
+				if isFrag(info.Types[r.Type].Type) {
+					got[fd.Name.Name] = true
+				}
+			}
+		}
+	}
+	for n := range got {
+		if !ctors[n] {
+			t.Errorf("sqlq.%s возвращает Frag, но не внесена в ctors: проверьте, что она не принимает строку времени выполнения", n)
+		}
+	}
+	for n := range ctors {
+		if !got[n] {
+			t.Errorf("sqlq.%s в ctors, но функции нет", n)
+		}
+	}
+}
+
+// Каждый обход из фикстуры обязан дать находку, иначе правило ничего не стережёт.
+func TestFragRuleCatchesBypasses(t *testing.T) {
+	l := newLoader(moduleRoot(t), nil)
+	const p = modPath + "/internal/sqlguard/testdata/bypass"
+	if _, err := l.Import(p); err != nil {
+		t.Fatal(err)
+	}
+	if len(l.files[p]) == 0 {
+		t.Fatal("фикстура не загрузилась")
+	}
+	want := map[int]bool{}
+	src, err := os.ReadFile(filepath.Join(l.root, "internal/sqlguard/testdata/bypass/bypass.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, ln := range strings.Split(string(src), "\n") {
+		if strings.Contains(ln, "// want") {
+			want[i+1] = true
+		}
+	}
+	if len(want) < 6 {
+		t.Fatalf("в фикстуре %d обходов, ждали не меньше 6", len(want))
+	}
+	got := map[int]bool{}
+	for _, line := range fragViolations(l.fset, l.files[p], l.infos[p], p) {
+		got[line] = true
+	}
+	for line := range want {
+		if !got[line] {
+			t.Errorf("обход на строке %d не пойман", line)
+		}
+	}
+	for line := range got {
+		if !want[line] {
+			t.Errorf("ложная находка на строке %d", line)
+		}
+	}
 }

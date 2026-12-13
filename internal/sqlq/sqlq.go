@@ -4,8 +4,8 @@ package sqlq
 
 import "strings"
 
-// lit — тип параметра Const. Неэкспортируемый, поэтому переменная типа string не подставляется:
-// принимаются только константы (в том числе untyped), собранные из литералов.
+// lit — тип параметра Const и Join: строка времени выполнения напрямую не подставляется.
+// Дженерик и reflect это обходят — их ловит sqlguard (TestFragCannotBeForged).
 type lit string
 
 // Frag — кусок SQL: текст из констант и аргументы его плейсхолдеров по порядку.
@@ -14,7 +14,7 @@ type Frag struct {
 	args []any
 }
 
-// Const — фрагмент из константы. Строка времени выполнения не компилируется:
+// Const — фрагмент из константы. Строка времени выполнения напрямую не компилируется:
 //
 //	var s string
 //	sqlq.Const(s) // cannot use s (variable of type string) as sqlq.lit value
@@ -23,7 +23,7 @@ func Const(s lit) Frag { return Frag{sql: string(s)} }
 // Arg — один плейсхолдер `?` со значением.
 func Arg(v any) Frag { return Frag{sql: "?", args: []any{v}} }
 
-// In — список `?,?,…` по числу значений; пустой список даёт пустой текст.
+// In — список `?,?,…` по числу значений; пустой список даёт пустой текст (`IN ()`, как и прежняя склейка).
 func In[T any](vals []T) Frag {
 	f := Frag{args: make([]any, len(vals))}
 	for i, v := range vals {

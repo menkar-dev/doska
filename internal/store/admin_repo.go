@@ -346,18 +346,12 @@ func (u adminUnit) WorkflowNameTaken(name string, except int64) (bool, error) {
 }
 
 func (u adminUnit) ArchivedIn(wid int64, statuses []string) ([]issue.Ref, error) {
-	w := sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(wid),
-		sqlq.Const(` AND st.project_archived AND t.status IN (`), sqlq.In(statuses), sqlq.Const(`)`))
+	w := archivedInWhere(wid, statuses)
 	return refsTx(u.q, w.SQL(), w.Args()...)
 }
 
 func (u adminUnit) MovableTasks(status string, scope issue.MoveScope) ([]issue.MovableTask, error) {
-	cond := sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(scope.Workflow))
-	if scope.Project != "" {
-		cond = sqlq.Cat(sqlq.Const(`t.project = `), sqlq.Arg(scope.Project))
-	}
-	q := sqlq.Cat(sqlq.Const(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE t.status = `), sqlq.Arg(status), sqlq.Const(` AND NOT st.project_archived AND `), cond)
+	q := movableQuery(status, scope)
 	rows, err := u.q.Query(q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
@@ -602,8 +596,7 @@ func writeStatuses(tx *sql.Tx, wid int64, ss []workflow.WStatus, tr []workflow.T
 	for i, st := range ss {
 		keys[i] = st.Key
 	}
-	del := sqlq.Cat(sqlq.Const(`DELETE FROM workflow_statuses WHERE workflow_id = `), sqlq.Arg(wid),
-		sqlq.Const(` AND key NOT IN (`), sqlq.In(keys), sqlq.Const(`)`))
+	del := deleteStatusesQuery(wid, keys)
 	if _, err := tx.Exec(del.SQL(), del.Args()...); err != nil {
 		return err
 	}
@@ -635,4 +628,23 @@ func upsertStatuses(tx *sql.Tx, wid int64, ss []workflow.WStatus) error {
 		}
 	}
 	return nil
+}
+
+func archivedInWhere(wid int64, statuses []string) sqlq.Frag {
+	return sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(wid),
+		sqlq.Const(` AND st.project_archived AND t.status IN (`), sqlq.In(statuses), sqlq.Const(`)`))
+}
+
+func movableQuery(status string, scope issue.MoveScope) sqlq.Frag {
+	cond := sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(scope.Workflow))
+	if scope.Project != "" {
+		cond = sqlq.Cat(sqlq.Const(`t.project = `), sqlq.Arg(scope.Project))
+	}
+	return sqlq.Cat(sqlq.Const(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
+		WHERE t.status = `), sqlq.Arg(status), sqlq.Const(` AND NOT st.project_archived AND `), cond)
+}
+
+func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {
+	return sqlq.Cat(sqlq.Const(`DELETE FROM workflow_statuses WHERE workflow_id = `), sqlq.Arg(wid),
+		sqlq.Const(` AND key NOT IN (`), sqlq.In(keys), sqlq.Const(`)`))
 }
