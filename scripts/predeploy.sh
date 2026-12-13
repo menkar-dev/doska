@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 echo "== ворота: go vet"
 go vet ./...
 go vet -tags ui ./...
+go vet -tags prod ./cmd/...
 echo "== ворота: gosec G201/G202 (склейка SQL)"
 # Версия закреплена: go run ставит её в кэш модулей при первом прогоне (нужна сеть: без неё на чистой машине ворота падают), дальше офлайн.
 # Второй прогон с -tags pg — файлы Postgres. Слепые зоны gosec закрывает тест internal/sqlguard (go test ./... ниже).
@@ -16,6 +17,12 @@ go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" -include=G201,G
 go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" -include=G201,G202 -quiet -tags pg ./...
 echo "== ворота: unit-тесты"
 go test ./... -count=1
+echo "== ворота: в прод-бинаре нет тестовой оснастки"
+bin=$(mktemp); trap 'rm -f "$bin"' EXIT
+go build -tags prod -o "$bin" ./cmd/doska
+if go tool nm "$bin" | grep -E 'NewTestStore|\.OpenMem|\.MustExec|\.RoleWF|\.SkipPG|testing\.'; then
+  echo "тестовая оснастка (*_kit.go) попала в прод-бинарь" >&2; exit 1
+fi
 echo "== ворота: тесты на Postgres (одноразовый контейнер)"
 scripts/pg-test.sh
 echo "== ворота: сборка Docker-образа"

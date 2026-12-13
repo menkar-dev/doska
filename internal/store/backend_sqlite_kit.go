@@ -1,4 +1,4 @@
-//go:build !pg || ui
+//go:build !prod && (!pg || ui)
 
 package store
 

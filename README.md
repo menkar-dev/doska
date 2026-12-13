@@ -984,7 +984,7 @@ PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -
 С тегом `pg` весь набор идёт на Postgres: хелпер `openMem` (`backend_pg_test.go`) отдаёт каждому
 тесту свою базу — копию шаблона с накатанными миграциями. Тесты, привязанные к файлу SQLite
 (миграции v1..v25, снимки `VACUUM INTO`, перезапуск на том же пути), на Postgres пропускаются через
-`skipPG` с причиной. Без тега `go test ./...` — SQLite, как раньше.
+`skipPG` с причиной. Без тега `pg` `go test ./...` — SQLite, как раньше.
 
 ## Postgres в эксплуатации
 
@@ -1085,6 +1085,8 @@ Postgres, и хранится до проверки (данные, записа�
 ```bash
 go vet ./... && go test ./... -count=1
 ```
+
+Прод собирается с `-tags prod` (Dockerfile, ворота `predeploy.sh`): `*_kit.go` (тестовая оснастка) туда не попадают, `go tool nm` не находит `testing`.
 
 ```bash
 go test -race -run 'Parallel|Security|Login|Transitions|Rollback' ./...   # гонки; нужен cgo (gcc)
