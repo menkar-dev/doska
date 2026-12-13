@@ -85,13 +85,21 @@
   }
 
   // newSprint — общий диалог «New sprint»; o.name/title/ok меняют предзаполнение и надписи.
-  function newSprint(o) {
+  async function nextSprintName() {
+    const names = new Set(), all = await apiAll("/api/v1/sprints");
+    all.forEach((s) => names.add(s.name));
+    let n = all.length + 1;
+    while (names.has("Sprint " + n)) n++;
+    return "Sprint " + n;
+  }
+  async function newSprint(o) {
     o = o || {};
     const d = document.getElementById("dlg-sprint");
+    const next = o.name || await nextSprintName().catch(() => "");
     return formDialog(d, {
       focus: "input[name=name]",
       prepare(f) {
-        f.elements.name.value = o.name || d.dataset.next;
+        f.elements.name.value = next;
         f.elements.goal.value = o.goal || "";
         f.elements.capacity.value = o.capacity || "";
         const t = d.querySelector("[data-dlg-title]"), ok = d.querySelector("[data-dlg-ok]");
@@ -136,23 +144,50 @@
     }).then((t) => { if (t) refresh().then(() => (parent && o.hide ? say(T("js.app.subtask_created")) : announceCreated(t))); return t; });
   }
   creators.issue = newIssue;
-  creators.release = async () => {
+  // newRelease — диалог «New release»; project — проект по умолчанию (иначе из адреса).
+  async function newRelease(project) {
     const d = document.getElementById("dlg-release");
-    const v = await formDialog(d, {
+    return formDialog(d, {
       focus: "input[name=name]",
-      prepare(f) { const p = new URLSearchParams(location.search).get("project"); if (p && f.elements.project.querySelector('[value="' + CSS.escape(p) + '"]')) f.elements.project.value = p; },
+      prepare(f) {
+        const p = project || new URLSearchParams(location.search).get("project");
+        if (p && f.elements.project.querySelector('[value="' + CSS.escape(p) + '"]')) f.elements.project.value = p;
+      },
       submit(f) {
         const b = { author: OWNER };
         new FormData(f).forEach((x, k) => { b[k] = String(x).trim(); });
-        const project = b.project;
+        const key = b.project;
         delete b.project;
-        return api("POST", "/api/v1/projects/" + encodeURIComponent(project) + "/versions", b);
+        return api("POST", "/api/v1/projects/" + encodeURIComponent(key) + "/versions", b);
       },
     });
-    if (!v) return;
+  }
+  creators.release = async (btn) => {
+    if (!await newRelease(btn && btn.dataset ? btn.dataset.project : "")) return;
     say(T("js.app.release_created"));
     refresh();
   };
+  // keyedDialog — диалог создания с полем «ключ», выводимым из имени, пока его не правили руками.
+  const slug = (v, sep) => v.toLowerCase().replace(/[^a-z0-9._-]+/g, sep).replace(/^[^a-z0-9]+|[-_]+$/g, "");
+  const keyedDialog = (id, o) => formDialog(document.getElementById(id), {
+    focus: "input[name=" + (o.focus || "name") + "]",
+    prepare(f) {
+      const key = f.querySelector("[data-key-from]");
+      if (key) {
+        key.dataset.touched = "";
+        key.oninput = () => { key.dataset.touched = "1"; };
+        f.elements[key.dataset.keyFrom].oninput = (e) => { if (!key.dataset.touched) key.value = slug(e.target.value, "-"); };
+      }
+      if (o.prepare) o.prepare(f);
+    },
+    submit: (f) => {
+      const d = {};
+      new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
+      d.author = OWNER;
+      return o.submit(d);
+    },
+  });
+  const newProject = () => keyedDialog("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/v1/projects", d); } });
   // Фильтр сохраняется с того места, где его набрали; без перехода на /search.
   creators.filter = async (btn) => {
     const q = main.querySelector("input[name=jql]");
@@ -173,7 +208,7 @@
     const sp = await newSprint();
     if (!sp) return;
     if (btn && btn.dataset.task) {
-      await api("PATCH", "/api/v1/issues/" + btn.dataset.task, { sprint: String(sp.id), author: OWNER }).catch((e) => say(e.message, true));
+      await ack((x) => api("PATCH", "/api/v1/issues/" + btn.dataset.task, { sprint: String(sp.id), author: OWNER, ...x })).catch((e) => { if (!e.cancelled) say(e.message, true); });
       refresh();
       return;
     }
@@ -251,8 +286,6 @@
     // (правка на месте на странице задачи): снять до подмены, вернуть после.
     const kept = hooks.map((h) => h.save());
     main.innerHTML = fresh.innerHTML;
-    const nd = doc.getElementById("dlg-sprint"), cd = document.getElementById("dlg-sprint");
-    if (nd && cd) cd.dataset.next = nd.dataset.next;
     snapshot(main);
     hooks.forEach((h, i) => h.restore(kept[i]));
     // Доска — свой контейнер прокрутки (вбок и вниз): без этого обновление
@@ -943,43 +976,29 @@
   }
   const ymd = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) : "";
   const NEW_SPRINT = "__new";
-  async function openCombo(btn) {
+  // openPicker — общий комбобокс у кнопки btn. spec: listLabel, placeholder, inputLabel;
+  // load(q) -> { groups: [{ title, items: [{ value, name, info }] }], empty } (можно промисом;
+  // delay — задержка набора, мс); extra — { value, label } пункт «+ New…» в конце;
+  // choose(o) — выбранный <li> (o.dataset.value).
+  function openPicker(btn, spec) {
     closeCombo(false);
-    const mode = btn.dataset.sprintPick;
-    const bulk = mode === "bulk";
-    // plan, plan-bulk — экран планирования (plan.js): значение — номер спринта, выбор отдаётся ему.
-    const plan = mode === "plan" || mode === "plan-bulk";
-    const pick = bulk || plan ? null : btn.closest(".sprint-pick");
-    // Спринты общие для всех проектов: один список на всех.
-    let list0;
-    try {
-      list0 = await apiAll("/api/v1/sprints");
-    } catch (e) { say(e.message, true); return; }
-    const seen = new Map();
-    for (const s of list0) {
-      if (s.state === "closed" || (!bulk && !plan && String(s.id) === pick.dataset.pickSprint)) continue;
-      seen.set(bulk ? s.name : String(s.id), { ...s });
-    }
-    const all = [...seen.values()].sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1) ||
-      (a.start_date ? 0 : 1) - (b.start_date ? 0 : 1) || String(a.start_date || "").localeCompare(String(b.start_date || "")) || a.id - b.id);
-
     const box = document.createElement("div");
     box.className = "combo";
     const input = document.createElement("input");
     const list = document.createElement("ul");
     list.id = "combo-list";
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", T("js.app.sprints"));
+    list.setAttribute("aria-label", spec.listLabel);
     input.type = "text";
-    input.placeholder = T("js.app.search_sprints");
+    input.placeholder = spec.placeholder;
     input.autocomplete = "off";
     input.setAttribute("role", "combobox");
-    input.setAttribute("aria-label", bulk || mode === "plan-bulk" ? T("js.app.combo_bulk") : plan ? T("js.app.combo_one") : T("js.app.combo_handle", pick.dataset.pickHandle));
+    input.setAttribute("aria-label", spec.inputLabel);
     input.setAttribute("aria-expanded", "true");
     input.setAttribute("aria-controls", list.id);
     input.setAttribute("aria-autocomplete", "list");
     box.append(input, list);
-    let opts = [], cur = -1;
+    let opts = [], cur = -1, seq = 0, timer = 0;
     const mark = (i) => {
       cur = opts.length ? (i + opts.length) % opts.length : -1;
       opts.forEach((o, j) => o.setAttribute("aria-selected", j === cur ? "true" : "false"));
@@ -991,29 +1010,31 @@
       }
       else input.removeAttribute("aria-activedescendant");
     };
-    const draw = () => {
-      const q = input.value.trim().toLowerCase();
+    const render = (res) => {
       list.textContent = "";
       opts = [];
-      for (const [state, title] of [["active", T("js.app.g_active")], ["planned", T("js.app.g_planned")]]) {
-        const group = all.filter((s) => s.state === state && (!q || s.name.toLowerCase().includes(q)));
-        if (!group.length) continue;
-        const h = document.createElement("li");
-        h.className = "combo-group";
-        h.setAttribute("role", "presentation");
-        h.textContent = title;
-        list.append(h);
-        for (const s of group) {
+      for (const g of res.groups) {
+        if (!g.items.length) continue;
+        if (g.title) {
+          const h = document.createElement("li");
+          h.className = "combo-group";
+          h.setAttribute("role", "presentation");
+          h.textContent = g.title;
+          list.append(h);
+        }
+        for (const it of g.items) {
           const o = document.createElement("li");
           o.id = "combo-opt-" + opts.length;
           o.setAttribute("role", "option");
-          o.dataset.value = bulk ? s.name : String(s.id);
+          o.dataset.value = it.value;
           const name = document.createElement("span");
-          name.textContent = s.name;
-          const info = document.createElement("small");
-          const dates = s.start_date || s.end_date ? ymd(s.start_date) + "–" + ymd(s.end_date) + " · " : "";
-          info.textContent = dates + s.points + (s.capacity != null ? " / " + s.capacity : "") + " SP";
-          o.append(name, info);
+          name.textContent = it.name;
+          o.append(name);
+          if (it.info) {
+            const info = document.createElement("small");
+            info.textContent = it.info;
+            o.append(info);
+          }
           list.append(o);
           opts.push(o);
         }
@@ -1022,35 +1043,36 @@
         const e = document.createElement("li");
         e.className = "combo-empty";
         e.setAttribute("role", "presentation");
-        e.textContent = all.length ? T("js.app.no_match") : T("js.app.no_open_sprints");
+        e.textContent = res.empty;
         list.append(e);
       }
-      const nw = document.createElement("li");
-      nw.id = "combo-opt-" + opts.length;
-      nw.className = "combo-new";
-      nw.setAttribute("role", "option");
-      nw.dataset.value = NEW_SPRINT;
-      nw.textContent = T("js.app.new_sprint_opt");
-      list.append(nw);
-      opts.push(nw);
+      if (spec.extra) {
+        const nw = document.createElement("li");
+        nw.id = "combo-opt-" + opts.length;
+        nw.className = "combo-new";
+        nw.setAttribute("role", "option");
+        nw.dataset.value = spec.extra.value;
+        nw.textContent = spec.extra.label;
+        list.append(nw);
+        opts.push(nw);
+      }
       mark(0);
     };
-    const choose = async (o) => {
+    const draw = () => {
+      const r = spec.load(input.value.trim());
+      if (!r || !r.then) { render(r); return; }
+      const my = ++seq;
+      r.then((res) => { if (my === seq && combo && combo.box === box) render(res); });
+    };
+    const choose = (o) => {
       if (!o) return;
       closeCombo(true);
-      if (o.dataset.value === NEW_SPRINT) {
-        const sp = await newSprint();
-        if (!sp) return;
-        if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, String(sp.id)); }
-        else if (bulk) bulkSprint(sp.name, btn);
-        else moveSprint(pick, String(sp.id), btn.isConnected ? btn : null);
-        return;
-      }
-      if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, o.dataset.value); }
-      else if (bulk) bulkSprint(o.dataset.value, btn);
-      else moveSprint(pick, o.dataset.value, btn.isConnected ? btn : null);
+      spec.choose(o);
     };
-    input.addEventListener("input", draw);
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      if (spec.delay) timer = setTimeout(draw, spec.delay); else draw();
+    });
     input.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown") { e.preventDefault(); mark(cur + 1); }
       else if (e.key === "ArrowUp") { e.preventDefault(); mark(cur - 1); }
@@ -1073,6 +1095,80 @@
     draw();
     input.focus({ preventScroll: true });
   }
+
+  async function openCombo(btn) {
+    closeCombo(false);
+    const mode = btn.dataset.sprintPick;
+    const bulk = mode === "bulk";
+    // plan, plan-bulk — экран планирования (plan.js): значение — номер спринта, выбор отдаётся ему.
+    const plan = mode === "plan" || mode === "plan-bulk";
+    const pick = bulk || plan ? null : btn.closest(".sprint-pick");
+    // Спринты общие для всех проектов: один список на всех.
+    let list0;
+    try {
+      list0 = await apiAll("/api/v1/sprints");
+    } catch (e) { say(e.message, true); return; }
+    const seen = new Map();
+    for (const s of list0) {
+      if (s.state === "closed" || (!bulk && !plan && String(s.id) === pick.dataset.pickSprint)) continue;
+      seen.set(bulk ? s.name : String(s.id), { ...s });
+    }
+    const all = [...seen.values()].sort((a, b) => (a.state === "active" ? 0 : 1) - (b.state === "active" ? 0 : 1) ||
+      (a.start_date ? 0 : 1) - (b.start_date ? 0 : 1) || String(a.start_date || "").localeCompare(String(b.start_date || "")) || a.id - b.id);
+    openPicker(btn, {
+      listLabel: T("js.app.sprints"),
+      placeholder: T("js.app.search_sprints"),
+      inputLabel: bulk || mode === "plan-bulk" ? T("js.app.combo_bulk") : plan ? T("js.app.combo_one") : T("js.app.combo_handle", pick.dataset.pickHandle),
+      extra: { value: NEW_SPRINT, label: T("js.app.new_sprint_opt") },
+      load(q) {
+        q = q.toLowerCase();
+        const groups = [["active", T("js.app.g_active")], ["planned", T("js.app.g_planned")]].map(([state, title]) => ({
+          title,
+          items: all.filter((s) => s.state === state && (!q || s.name.toLowerCase().includes(q))).map((s) => {
+            const dates = s.start_date || s.end_date ? ymd(s.start_date) + "–" + ymd(s.end_date) + " · " : "";
+            return { value: bulk ? s.name : String(s.id), name: s.name, info: dates + s.points + (s.capacity != null ? " / " + s.capacity : "") + " SP" };
+          }),
+        }));
+        return { groups, empty: all.length ? T("js.app.no_match") : T("js.app.no_open_sprints") };
+      },
+      async choose(o) {
+        let v = o.dataset.value;
+        if (v === NEW_SPRINT) {
+          const sp = await newSprint();
+          if (!sp) return;
+          v = bulk ? sp.name : String(sp.id);
+        }
+        if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, v); }
+        else if (bulk) bulkSprint(v, btn);
+        else moveSprint(pick, v, btn.isConnected ? btn : null);
+      },
+    });
+  }
+
+  // «Add link»: кнопка выбора задачи открывает тот же комбобокс с поиском по API;
+  // выбранный ключ уходит в скрытое поле формы.
+  function openLinkPick(btn) {
+    const form = btn.closest("form");
+    openPicker(btn, {
+      listLabel: T("js.app.link_issues"),
+      placeholder: T("js.app.link_search"),
+      inputLabel: T("js.app.link_issues"),
+      delay: 200,
+      async load(q) {
+        const q1 = q.replace(/^#/, "");
+        if (!q1) return { groups: [], empty: T("js.app.link_type") };
+        try {
+          const r = await api("GET", "/api/v1/issues?limit=8&q=" + encodeURIComponent(q1));
+          return { groups: [{ title: "", items: (r.items || []).map((t) => ({ value: t.key || String(t.id), name: (t.key || "#" + t.id) + " " + t.title })) }], empty: T("js.app.link_none") };
+        } catch (x) { return { groups: [], empty: x.message }; }
+      },
+      choose(o) {
+        form.elements.to.value = o.dataset.value;
+        btn.textContent = o.firstChild.textContent;
+        form.querySelector("button:not([type=button])").focus();
+      },
+    });
+  }
   window.addEventListener("scroll", () => { if (combo) closeCombo(false); }, { passive: true });
 
   main.addEventListener("click", (e) => {
@@ -1081,6 +1177,13 @@
       e.preventDefault();
       if (combo && combo.btn === open) closeCombo(true);
       else openCombo(open);
+      return;
+    }
+    const lp = e.target.closest("button[data-link-pick]");
+    if (lp) {
+      e.preventDefault();
+      if (combo && combo.btn === lp) closeCombo(true);
+      else openLinkPick(lp);
       return;
     }
     const q = e.target.closest("button[data-sprint-quick]");
@@ -1152,90 +1255,16 @@
         break;
       case "link":
         data.to = String(data.to).replace("#", "").trim();
+        if (!data.to) { say(T("js.app.link_pick_first"), true); break; }
         run(api("POST", "/api/v1/issues/" + id + "/links", data).then(resyncIssue), T("js.app.link_added"));
         break;
     }
   });
 
-  // «Add link»: поле «ключ» — комбобокс с поиском задачи; раскрытие ставит фокус в поле.
   main.addEventListener("toggle", (e) => {
     const d = e.target;
-    if (d.matches && d.matches("details.yt-add") && d.open) { const i = d.querySelector("input[name=to]"); if (i) i.focus(); }
+    if (d.matches && d.matches("details.yt-add") && d.open) { const b = d.querySelector("[data-link-pick]"); if (b) openLinkPick(b); }
   }, true);
-  let linkTimer = 0, linkSeq = 0;
-  const linkList = (inp) => inp.parentNode.querySelector("ul.link-combo");
-  const linkClose = (inp) => {
-    const ul = linkList(inp);
-    if (ul) ul.textContent = "";
-    inp.setAttribute("aria-expanded", "false");
-    inp.removeAttribute("aria-activedescendant");
-  };
-  const linkMark = (inp, i) => {
-    const opts = [...linkList(inp).querySelectorAll("[role=option]")];
-    if (!opts.length) return;
-    const n = (i + opts.length) % opts.length;
-    opts.forEach((o, j) => o.setAttribute("aria-selected", j === n ? "true" : "false"));
-    inp.setAttribute("aria-activedescendant", opts[n].id);
-  };
-  const linkPick = (inp, o) => { inp.value = o.dataset.value; linkClose(inp); inp.focus(); };
-  main.addEventListener("input", (e) => {
-    const inp = e.target.closest("form[data-form=link] input[name=to]");
-    if (!inp) return;
-    clearTimeout(linkTimer);
-    linkTimer = setTimeout(async () => {
-      let ul = linkList(inp);
-      const q = inp.value.trim().replace(/^#/, "");
-      if (!ul) {
-        ul = document.createElement("ul");
-        ul.className = "link-combo";
-        ul.id = "link-combo-list";
-        ul.setAttribute("role", "listbox");
-        ul.setAttribute("aria-label", T("js.app.link_issues"));
-        inp.setAttribute("role", "combobox");
-        inp.setAttribute("aria-controls", ul.id);
-        inp.setAttribute("aria-autocomplete", "list");
-        inp.after(ul);
-      }
-      const my = ++linkSeq;
-      if (!q) { linkClose(inp); return; }
-      let r;
-      try { r = await api("GET", "/api/v1/issues?limit=8&q=" + encodeURIComponent(q)); } catch (x) { return; }
-      if (my !== linkSeq) return; // устаревший ответ
-      ul.textContent = "";
-      (r.items || []).forEach((t, i) => {
-        const li = document.createElement("li");
-        li.id = "link-opt-" + i;
-        li.setAttribute("role", "option");
-        li.setAttribute("aria-selected", "false");
-        li.dataset.value = t.key || String(t.id);
-        li.textContent = (t.key || "#" + t.id) + " " + t.title;
-        ul.append(li);
-      });
-      if (!ul.children.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = T("js.app.link_none"); ul.append(li); }
-      inp.setAttribute("aria-expanded", "true");
-      linkMark(inp, 0);
-    }, 200);
-  });
-  main.addEventListener("keydown", (e) => {
-    const inp = e.target.closest("form[data-form=link] input[name=to]");
-    if (!inp || !linkList(inp) || !linkList(inp).querySelector("[role=option]")) return;
-    const cur = linkList(inp).querySelector("[aria-selected=true]");
-    const idx = cur ? [...linkList(inp).children].indexOf(cur) : 0;
-    if (e.key === "ArrowDown") { e.preventDefault(); linkMark(inp, idx + 1); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); linkMark(inp, idx - 1); }
-    else if (e.key === "Enter" && cur) { e.preventDefault(); linkPick(inp, cur); }
-    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); linkClose(inp); }
-  }, true);
-  main.addEventListener("focusout", (e) => {
-    const inp = e.target.closest && e.target.closest("form[data-form=link] input[name=to]");
-    if (inp) setTimeout(() => { if (inp.isConnected && document.activeElement !== inp) linkClose(inp); }, 150);
-  });
-  main.addEventListener("mousedown", (e) => {
-    const o = e.target.closest("ul.link-combo [role=option]");
-    if (!o) return;
-    e.preventDefault();
-    linkPick(o.closest("form").querySelector("input[name=to]"), o);
-  });
 
   // Страница из bfcache возвращается с последним выбором в фильтрах, а список — по адресу.
   window.addEventListener("pageshow", (e) => {
@@ -1322,7 +1351,7 @@
 
   // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
   // индикатор и перечитывание, то же правило про несохранённый ввод.
-  window.TB = { yes, askText, openDialog, formDialog, creators, api, apiAll, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

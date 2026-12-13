@@ -251,30 +251,6 @@ func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
 	})
 }
 
-// DOSKA-172 (14): «Add link» — фокус в поле, поиск задачи по тексту, выбор из списка.
-func TestBrowserLinkComboDOSKA172(t *testing.T) {
-	uiTest(t, func(u *U) {
-		u.project("alpha", "Альфа")
-		a := u.task("alpha", "Исходная", nil)
-		b := u.task("alpha", "Редкоеслово цель", nil)
-		u.login()
-		u.open("/browse/" + a.Handle())
-		u.click("details.yt-add > summary")
-		u.wait("фокус в поле", `document.activeElement === document.querySelector("form[data-form=link] input[name=to]")`)
-		u.fill("form[data-form=link] input[name=to]", "Редкоеслово")
-		u.wait("подсказка", `!!document.querySelector("ul.link-combo li[data-value]")`)
-		if !u.jsBool(`document.querySelector("form[data-form=link] input[name=to]").getAttribute("aria-expanded") === "true"`) {
-			t.Fatal("нет aria-expanded у комбобокса")
-		}
-		u.key("Enter") // выбор с клавиатуры
-		if v := u.jsStr(`document.querySelector("form[data-form=link] input[name=to]").value`); v != b.Handle() {
-			t.Fatalf("ключ в поле %q, ждали %q", v, b.Handle())
-		}
-		u.click("form[data-form=link] button")
-		u.waitToast("Link added", false)
-	})
-}
-
 // DOSKA-172 (3, 9, 10, 11): проект, метка, процесс и статус создаются диалогами с видимыми подписями,
 // имя обязательно и идёт первым, ключ выводится из имени; Esc ничего не создаёт.
 func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {

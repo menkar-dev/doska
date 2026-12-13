@@ -39,10 +39,10 @@
 </main>
 <footer class="foot small muted">{{with .Backup}}{{if .OK}}{{$.Tr "foot.backup_ok" ($.Stamp .At) .File}}{{else}}<span class="bad">{{$.Tr "foot.backup_fail" ($.Stamp .At) .Error}}</span>{{if .LastOK}} · {{$.Tr "foot.backup_last_ok" ($.Stamp .LastOK)}}{{end}}{{end}}{{else}}{{$.Tr "foot.backup_none"}}{{end}}</footer>
 <div id="toast" role="status" aria-live="polite"></div>
-<dialog class="modal" id="dlg-sprint" data-next="{{.NextSprint}}" aria-labelledby="dlg-sprint-h">
+<dialog class="modal" id="dlg-sprint" aria-labelledby="dlg-sprint-h">
   <form class="modal-form sprint-fields" method="dialog" data-sprint-create>
     <h2 id="dlg-sprint-h" data-dlg-title data-default="{{.Tr "pl.new_title"}}">{{.Tr "pl.new_title"}}</h2>
-    {{template "sprint-create-fields" dict "Name" .NextSprint}}
+    {{template "sprint-create-fields" dict "Name" ""}}
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary" data-dlg-ok data-default="{{.Tr "pl.create"}}">{{.Tr "pl.create"}}</button></div>
   </form>

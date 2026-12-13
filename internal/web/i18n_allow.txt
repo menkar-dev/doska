@@ -34,6 +34,7 @@ go | jql/command.go | Clear the parent | английский текст под�
 go | filter_jql.go | sprint is empty | фрагмент текста запроса JQL, а не подпись
 go | filter_jql.go | sprint in openSprints() | фрагмент текста запроса JQL, а не подпись
 go | filter_jql.go | assignee is empty | фрагмент текста запроса JQL, а не подпись
+go | filter_jql.go | assignee is not empty | фрагмент текста запроса JQL, а не подпись
 go | filter_jql.go | estimate is empty | фрагмент текста запроса JQL, а не подпись
 go | issue/links.go | is blocked by | подписи типов связей в /api/meta и MCP — для агентов
 go | issue/links.go | is the parent of (epic → issue) | подписи типов связей в /api/meta и MCP — для агентов

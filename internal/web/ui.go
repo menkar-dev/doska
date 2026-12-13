@@ -229,7 +229,7 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	if p.backlog, err = one("backlog.html"); err != nil {
 		return nil, err
 	}
-	if p.task, err = one("task.html"); err != nil {
+	if p.task, err = one("task.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
 	if p.settings, err = one("settings_project.html", "settings_common.html"); err != nil {
@@ -588,7 +588,6 @@ type common struct {
 	Quick        *store.Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
 	Lang         string           // язык интерфейса (i18n.go)
 	URI          string           // адрес страницы — куда вернуться после смены языка
-	NextSprint   string           // имя по умолчанию для диалога «New sprint»
 	Me           string           // вошедший пользователь; пусто — вход без учёток (токен, loopback)
 	IsAdmin      bool             // видны настройки и пользователи
 	OwnerNoPw    bool             // у owner нет пароля: админу — баннер «задайте пароль»
@@ -666,7 +665,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	return common{GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		Me: me, IsAdmin: store.IsAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
-		Unread: unread, Quick: quick, NextSprint: store.NextSprintName(a.store.DB), Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
+		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
 // pageNames — страница, знающая язык и имена статусов своего процесса (common).

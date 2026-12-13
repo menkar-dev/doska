@@ -169,7 +169,7 @@
     const q = st.q ? st.q.value.trim() : "";
     const ql = q.toLowerCase();
     let exact = false;
-    for (const o of st.list.querySelectorAll(".opt:not(.free)")) {
+    for (const o of st.list.querySelectorAll(".opt:not(.free):not(.new)")) {
       const text = ((o.dataset.label || "") + " " + o.textContent).toLowerCase();
       o.hidden = ql !== "" && !text.includes(ql);
       if ((o.dataset.value || "").toLowerCase() === ql || (o.dataset.label || "").toLowerCase() === ql) exact = true;
@@ -202,8 +202,29 @@
   // selected — отмеченные значения (для меток — все, для списка — одно).
   const selected = (st) => [...st.list.querySelectorAll('.opt[aria-selected="true"]')].map((o) => o.dataset.value);
 
+  // createIn — «+ New …» в выборе поля: общий диалог создания, затем созданное ставится в поле.
+  async function createIn(st, what) {
+    const field = st.field;
+    closePop(false);
+    const back = () => { const r = fieldRow(field); if (r) r.focus({ preventScroll: true }); };
+    if (what === "project") {
+      const p = await TB.newProject();
+      if (!p) { back(); return; }
+      TB.say(T("js.app.project_created"));
+      if (!await yes(T("js.issue.why_move", p.name))) { back(); return; }
+      wantFocus = true;
+      patch({ project: p.key }, T("js.issue.moved_to", p.name), field);
+      return;
+    }
+    const v = await TB.newRelease(issue().dataset.project);
+    if (!v) { back(); return; }
+    wantFocus = true;
+    patch({ fix_version: String(v.id) }, T("js.app.release_created") + ": " + v.name, field);
+  }
+
   async function choose(st, opt) {
     if (!opt || opt.getAttribute("aria-disabled") === "true") return;
+    if (opt.dataset.create) { createIn(st, opt.dataset.create); return; }
     if (st.kind === "multi") {
       const on = opt.getAttribute("aria-selected") === "true";
       if (opt.classList.contains("free")) {
