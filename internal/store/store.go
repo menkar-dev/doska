@@ -863,15 +863,15 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	case f.Sort == "rank":
 		q += " ORDER BY t.rank"
 	case f.Sort == "" || f.Sort == "priority":
-		q += " ORDER BY t.priority, t.updated_at DESC"
+		q += " ORDER BY t.priority, t.updated_at DESC, t.id"
 	case f.Sort == "updated":
-		q += " ORDER BY t.updated_at DESC"
+		q += " ORDER BY t.updated_at DESC, t.id"
 	case f.Sort == "created":
 		q += " ORDER BY t.id DESC"
 	case f.Sort == "score":
 		q += " ORDER BY " + scoreOrderSQL + ", t.rank"
 	case f.Sort == "due":
-		q += " ORDER BY t.due IS NULL, t.due, t.priority"
+		q += " ORDER BY t.due IS NULL, t.due, t.priority, t.id"
 	default:
 		return nil, i18n.Invalid("err.task.sort", f.Sort)
 	}

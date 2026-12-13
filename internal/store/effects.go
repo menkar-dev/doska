@@ -48,10 +48,10 @@ func (p effectPorts) Seen(who string) (bool, error) {
 	return x, err
 }
 
-// Dependents — задачи, которые блокирует blocker, в порядке выдачи базы.
+// Dependents — задачи, которые блокирует blocker, по возрастанию id.
 func (p effectPorts) Dependents(blocker int64) ([]issue.Dependent, error) {
 	rows, err := p.tx.Query(`SELECT l.dst, ds.category, ds.project_archived FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
-		WHERE l.kind = '`+linkBlocks+`' AND l.src = ?`, blocker)
+		WHERE l.kind = '`+linkBlocks+`' AND l.src = ? ORDER BY l.dst`, blocker)
 	if err != nil {
 		return nil, err
 	}
