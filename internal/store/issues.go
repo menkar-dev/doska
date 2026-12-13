@@ -29,13 +29,26 @@ func (r issueRepo) CheckWrite(ctx context.Context, project string, parent int64,
 }
 
 func (r issueRepo) Write(ctx context.Context, fn func(issue.Tx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(issueTx{r.s, tx, ctx}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(newIssueTx(r.s, tx, ctx)) })
 }
 
 type issueTx struct {
 	s   *Store
 	tx  *sql.Tx
 	ctx context.Context
+	// Правила записи в проект, выбора версии, спринта, задачи и меток — в internal/issue; здесь они гоняются
+	// над чтениями этой же единицы работы.
+	issue.Rules
+}
+
+func newIssueTx(s *Store, tx *sql.Tx, ctx context.Context) issueTx {
+	t := issueTx{s: s, tx: tx, ctx: ctx}
+	var q Querier = s.DB
+	if tx != nil {
+		q = tx
+	}
+	t.Rules = issue.Rules{R: adminUnit{t, q}}
+	return t
 }
 
 // Insert пишет строку задачи; поиск и «нет проекта» выводятся из полей.
@@ -70,10 +83,6 @@ func (t issueTx) NextRank() (string, error) {
 func (t issueTx) RankOverflow(rank string) bool { return issue.RankOverflow(rank) }
 
 func (t issueTx) Rebalance() error { return rebalanceTx(t.tx) }
-
-func (t issueTx) EnsureLabels(tags []string, create bool, author string) error {
-	return issue.EnsureLabels(t.rules(), tags, create, author)
-}
 
 func (t issueTx) AddTags(id int64, tags []string) error {
 	for _, tag := range tags {

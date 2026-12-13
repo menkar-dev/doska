@@ -36,6 +36,8 @@ var bannedIssue = map[string]bool{
 	"CreateWorkflow": true, "SaveWorkflow": true, "DeleteWorkflow": true, "SetProjectWorkflow": true, "NoMovesCheck": true,
 	"CreateLabel": true, "UpdateLabel": true, "MergeLabel": true, "DeleteLabel": true, "EnsureLabels": true,
 	"SetChecklists": true, "SetBoardSettings": true, "ApplyChecks": true,
+	"CreateUser": true, "UpdateUser": true, "SetPassword": true, "SeedOwnerPassword": true, "SetMember": true, "CheckPassword": true,
+	"MarkRead": true, "Watch": true, "ResolveSprint": true,
 }
 
 // adminRuleFuncs — имена, которым в store нет места: функции-правила и прежние сценарии.
@@ -46,44 +48,17 @@ var adminRuleFuncs = map[string]bool{
 	"projectWritable": true, "projectMissing": true, "validateWorkflow": true, "planMoves": true, "applyMoves": true,
 	"archivedReopen": true, "diffWorkflow": true, "planWorkflow": true, "planProject": true, "snapshotBefore": true,
 	"ensureLabels": true, "labelNameTaken": true, "validateChecklist": true, "detachFromClosedSprint": true,
-	"applyChecks": true, "checkItemText": true, "newItemID": true,
+	"applyChecks": true, "checkItemText": true, "newItemID": true, "checkPasswordRules": true, "resolveSprint": true,
 }
 
 // leftovers — что в хранилище остаётся от правил вне карточки: файл:функция → почему не перенесено. Запись, которой
-// больше нет, — ошибка: уберите её.
+// больше нет, — ошибка: уберите её. Остаются чтения с отказом разбора на входе списка и ввод-вывод.
 var leftovers = map[string]string{
-	// Чтения: отказы разбора запроса или фильтра на входе списка, а не решения записи.
-	"store.go:List":            "чтение: разбор фильтра списка (отказ по неверному параметру)",
-	"filters.go:Search":        "чтение: пустой запрос поиска",
-	"comments.go:Activity":     "чтение: вид записей журнала",
-	"attachments.go:put":       "ввод вложения: отказ чтения тела (хвост шага 8)",
-	"types.go:ResolveRef":      "чтение: разбор ссылки на задачу, им пользуется и JQL",
-	"types.go:ResolveAny":      "чтение: ссылка на задачу из JSON",
-	"sprints.go:resolveSprint": "порт сценариев создания и правки: выбор спринта (DOSKA-213)",
-	"notify.go:MarkRead":       "уведомления, не настройки доски (DOSKA-213)",
-	"notify.go:Watch":          "уведомления, не настройки доски (DOSKA-213)",
-	// Пользователи и членство — отдельная подсистема, сценарий для неё в этом шаге не заводился.
-	"users.go:CreateUser":         "пользователи и членство: нет сценария (DOSKA-213)",
-	"users.go:UpdateUser":         "пользователи и членство: нет сценария (DOSKA-213)",
-	"users.go:SetPassword":        "пользователи и членство: нет сценария (DOSKA-213)",
-	"users.go:SetMember":          "пользователи и членство: нет сценария (DOSKA-213)",
-	"users.go:Members":            "пользователи и членство: чтение только для администратора",
-	"users.go:Users":              "пользователи и членство: чтение только для администратора",
-	"users.go:checkPasswordRules": "пользователи и членство: нет сценария (DOSKA-213)",
-	"users.go:requireWrite":       "право записи в проект: решает принципал",
-	"users.go:RequireAdmin":       "право администратора: определение, которым пользуются сценарии",
-	"social_repo.go:RequireAdmin": "порт сценариев комментариев: право берётся у принципала",
-	"sprint_repo.go:RequireAdmin": "порт сценариев спринта: право берётся у принципала",
-	"admin_repo.go:RequireAdmin":  "порт сценариев настроек: право берётся у принципала",
-	// Обёртки событий для остального кода хранилища (пользователи, чеклисты).
-	"events.go:ev": "обёртка над issue.Ev для users.go",
-	// Порты сценариев создания и правки: правило в issue, вызов сводит его с чтениями единицы работы.
-	"issue_reads.go:ProjectWritable":      "правило в issue.CheckProjectWritable",
-	"issue_reads.go:ResolveVersion":       "правило в issue.ResolveVersion",
-	"issue_reads.go:OpenVersion":          "правило в issue.OpenVersion",
-	"issues.go:EnsureLabels":              "правило в issue.EnsureLabels",
-	"social_repo.go:CheckProjectWritable": "порт вложений: правило в issue.CheckProjectWritable",
-	"types.go:backfillTypesAndKeys":       "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
+	"store.go:List":                 "чтение: разбор фильтра списка (отказ по неверному параметру)",
+	"filters.go:Search":             "чтение: пустой запрос поиска",
+	"comments.go:Activity":          "чтение: вид записей журнала",
+	"attachments.go:put":            "ввод-вывод: отказ чтения тела вложения",
+	"types.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
 }
 
 func writeTableRe(table string) *regexp.Regexp {
@@ -105,6 +80,11 @@ var adminTableWrites = []struct {
 	{"projects", writeTableRe("projects"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "номер задачи и миграция префиксов", "issues.go": "сквозной номер", "standard_workflow.go": "посев стандартного процесса"}},
 	{"audit", writeTableRe("audit"), map[string]string{"workflow.go": "запись журнала настроек (audit)", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса", "types.go": "миграция №5"}},
 	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"admin_repo.go": "репозиторий", "reports.go": "срез потока по дням", "schema.go": "схема и миграции"}},
+	{"users", writeTableRe("users"), map[string]string{"users_repo.go": "репозиторий", "users.go": "посев владельца", "schema.go": "схема и миграции"}},
+	{"sessions", writeTableRe("sessions"), map[string]string{"users_repo.go": "репозиторий", "sessions.go": "входы", "schema.go": "схема и миграции"}},
+	{"project_members", writeTableRe("project_members"), map[string]string{"users_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "social_repo.go": "репозиторий комментариев: уведомления удалённой записи", "notify.go": "уборка прочитанных", "schema.go": "схема и миграции"}},
+	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 }
 
 // kitAdminWrites — тестовые помощники, которым разрешено писать эти таблицы напрямую.
@@ -318,6 +298,9 @@ func ev2() error { return i18n.Conflict("err.y") }
 func evs() { ev("k"); confirmErr(nil, 0, "k") }
 func applyChecks() { is.ApplyChecks(nil, "", "", nil, "", "") }
 func (s *Store) checkItemText() {}
+func users() { is.CreateUser(nil, nil, is.UserInput{}); is.MarkRead(nil, nil, "", nil, false); is.ResolveSprint(nil, "") }
+func (s *Store) checkPasswordRules() {}
+func resolveSprint() {}
 `
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "x.go", src, 0)
@@ -326,9 +309,10 @@ func (s *Store) checkItemText() {}
 	}
 	calls, sql := adminViolations(t, fset, "x.go", f)
 	// checkName (функцией и методом), ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr,
-	// applyChecks (функция и вызов issue.ApplyChecks) и метод checkItemText.
-	if len(calls) != 12 {
-		t.Fatalf("ждали 12 вызовов, нашли %d: %v", len(calls), calls)
+	// applyChecks (функция и вызов issue.ApplyChecks), метод checkItemText, CreateUser, MarkRead, ResolveSprint
+	// и функции checkPasswordRules и resolveSprint.
+	if len(calls) != 17 {
+		t.Fatalf("ждали 17 вызовов, нашли %d: %v", len(calls), calls)
 	}
 	if len(sql) != 5 {
 		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
@@ -337,6 +321,26 @@ func (s *Store) checkItemText() {}
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
 	if len(sql) != 0 {
 		t.Fatalf("в admin_repo.go ждали 0 нарушений, нашли %v", sql)
+	}
+	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
+	const people = `package store
+
+func writes() {
+	tx.Exec("DELETE FROM sessions WHERE id = ?")
+	tx.Exec("insert or replace into users(username) values (?)")
+	tx.Exec("UPDATE OR IGNORE notifications SET read_at = ?")
+	tx.Exec("delete from project_members WHERE user_id = ?")
+	tx.Exec("REPLACE INTO watchers(who) VALUES (?)")
+}
+`
+	pf, err := parser.ParseFile(fset, "p.go", people, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]int{"x.go": 5, "users_repo.go": 2, "notifications_repo.go": 3} {
+		if _, got := adminViolations(t, fset, file, pf); len(got) != want {
+			t.Fatalf("в %s ждали %d нарушений, нашли %v", file, want, got)
+		}
 	}
 	const clean = `package store
 
@@ -375,6 +379,33 @@ func TestAdminKitExceptionsStillWrite(t *testing.T) {
 		})
 		if !writes {
 			t.Errorf("%s больше не пишет стережёные таблицы: уберите его из kitAdminWrites", p)
+		}
+	}
+}
+
+// Пользователи и уведомления: репозиторий из перечня действительно пишет свою таблицу.
+func TestPeopleRepositoriesWriteTheirTables(t *testing.T) {
+	for _, w := range adminTableWrites {
+		for file, why := range w.files {
+			if why != "репозиторий" || file == "admin_repo.go" {
+				continue
+			}
+			f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+			if err != nil {
+				t.Fatalf("сторож не нашёл %s: %v", file, err)
+			}
+			wrote := false
+			ast.Inspect(f, func(n ast.Node) bool {
+				if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+					if q, err := strconv.Unquote(lit.Value); err == nil && w.re.MatchString(q) {
+						wrote = true
+					}
+				}
+				return true
+			})
+			if !wrote {
+				t.Errorf("%s не пишет %s, а сторож это разрешает", file, w.table)
+			}
 		}
 	}
 }

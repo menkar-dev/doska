@@ -12,12 +12,6 @@ import (
 
 // Правила записи в проект, выбора версии и меток — в internal/issue; порт сценариев создания и правки
 // сводит их с чтениями этой единицы работы.
-func (t issueTx) rules() adminUnit { return adminUnit{t, t.tx} }
-
-func (t issueTx) ProjectWritable(project string) error {
-	return issue.CheckProjectWritable(t.rules(), project)
-}
-
 func (t issueTx) Workflow(project string) (*workflow.Workflow, error) {
 	return workflowOf(t.tx, project)
 }
@@ -27,14 +21,6 @@ func (t issueTx) DefaultChildType(parent int64) (string, error) {
 }
 
 func (t issueTx) NextSeq(project string) (*int64, error) { return nextSeq(t.tx, project) }
-
-func (t issueTx) ResolveVersion(project, ref string) (*int64, error) {
-	return issue.ResolveVersion(t.rules(), project, ref)
-}
-
-func (t issueTx) OpenVersion(id *int64) error { return issue.OpenVersion(t.rules(), id) }
-
-func (t issueTx) ResolveSprint(ref string) (*int64, error) { return resolveSprint(t.tx, ref) }
 
 func (t issueTx) Author(a string) string { return authorOr(a) }
 
@@ -95,8 +81,6 @@ func (t issueTx) SprintName(id int64) string {
 	t.tx.QueryRow(`SELECT name FROM sprints WHERE id = ?`, id).Scan(&n)
 	return n
 }
-
-func (t issueTx) ResolveRef(ref string) (int64, error) { return ResolveRef(t.tx, ref) }
 
 // ParentOf — родитель по связи subtask_of; 0, если его нет.
 func (t issueTx) ParentOf(id int64) (int64, error) {

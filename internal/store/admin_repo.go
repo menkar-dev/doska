@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -21,10 +22,10 @@ func (s *Store) AdminRepo() issue.AdminRepo { return adminRepo{s} }
 
 type adminRepo struct{ s *Store }
 
-func (r adminRepo) RequireAdmin(ctx context.Context) error { return RequireAdmin(ctx) }
+func (r adminRepo) RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
 func (r adminRepo) Reads() issue.AdminReads {
-	return adminUnit{issueTx{r.s, nil, context.Background()}, r.s.DB}
+	return adminUnit{newIssueTx(r.s, nil, context.Background()), r.s.DB}
 }
 
 func (r adminRepo) HasBackup() bool { return r.s.Snapshot != nil }
@@ -32,7 +33,7 @@ func (r adminRepo) HasBackup() bool { return r.s.Snapshot != nil }
 func (r adminRepo) Backup(ctx context.Context) error { return r.s.Snapshot(ctx) }
 
 func (r adminRepo) Write(ctx context.Context, fn func(issue.AdminTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(adminUnit{issueTx{r.s, tx, ctx}, tx}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(adminUnit{newIssueTx(r.s, tx, ctx), tx}) })
 }
 
 // adminUnit — единица работы настроек; Emit и Stamp берёт у issueTx. Чтение вне единицы — тот же тип над
@@ -546,7 +547,7 @@ func (u adminUnit) PutChecklist(field, project string, c issue.ChecklistCfg) err
 	}
 	f := fs[field]
 	if f == nil {
-		return nil
+		return fmt.Errorf("checklist field %q not found: the scenario must have checked it", field)
 	}
 	if err := f.set(project, c); err != nil {
 		return err

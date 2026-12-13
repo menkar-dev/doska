@@ -1507,7 +1507,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 // pageUsers — пользователи и участники проектов (только администратор).
 func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	users, err := a.store.Users(ctx)
+	users, err := a.svc.Users(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1516,7 +1516,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	c.Scripts = []string{"/static/users.js"}
 	members := map[string][]*store.Member{}
 	for _, p := range c.Projects {
-		if members[p.Key], err = a.store.Members(ctx, p.Key); err != nil {
+		if members[p.Key], err = a.svc.Members(ctx, p.Key); err != nil {
 			uiErr(w, r, err)
 			return
 		}

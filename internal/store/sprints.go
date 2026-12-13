@@ -177,50 +177,6 @@ func (r rowNames) SprintNameTaken(name string, except int64) (bool, error) {
 	return n > 0, err
 }
 
-// resolveSprint — спринт по номеру, имени или слову: "current" ("active") — идущий,
-// "next" — ближайший запланированный. "", "0", "none", "backlog" — вне спринта.
-func resolveSprint(q Querier, ref string) (*int64, error) {
-	ref = strings.TrimSpace(ref)
-	switch strings.ToLower(ref) {
-	case "", "0", "none", "-", "backlog":
-		return nil, nil
-	}
-	var id int64
-	var state string
-	var err error
-	openNames := func() string {
-		names, _ := StringList(q, `SELECT name FROM sprints WHERE state <> 'closed' ORDER BY id`)
-		return OptStr(strings.Join(names, ", "))
-	}
-	if strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current") {
-		err = q.QueryRow(`SELECT id, state FROM sprints WHERE state = 'active'`).Scan(&id, &state)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, i18n.Invalid("err.sprint.no_active", openNames())
-		}
-	} else if strings.EqualFold(ref, "next") {
-		// Ближайший запланированный: по дате начала, без даты — в конце, затем по номеру.
-		err = q.QueryRow(`SELECT id, state FROM sprints WHERE state = 'planned'
-			ORDER BY start_date IS NULL, start_date, id LIMIT 1`).Scan(&id, &state)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, i18n.Invalid("err.sprint.no_planned_list", openNames())
-		}
-	} else if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
-		err = q.QueryRow(`SELECT id, state FROM sprints WHERE id = ?`, n).Scan(&id, &state)
-	} else {
-		err = q.QueryRow(`SELECT id, state FROM sprints WHERE name = ?`, ref).Scan(&id, &state)
-	}
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, i18n.Invalid("err.sprint.not_found_list", ref, openNames())
-	}
-	if err != nil {
-		return nil, err
-	}
-	if state == "closed" {
-		return nil, i18n.Invalid("err.sprint.closed_add", id)
-	}
-	return &id, nil
-}
-
 // SprintRef — номер спринта по номеру, имени или слову active (для MCP).
 func (s *Store) SprintRef(ctx context.Context, ref string) (int64, error) {
 	ref = strings.TrimSpace(ref)

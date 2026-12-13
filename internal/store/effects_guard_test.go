@@ -64,38 +64,46 @@ func TestNotificationsWrittenOnlyByRepository(t *testing.T) {
 	}
 }
 
-// Файлы, где хранилище ещё само строит события журнала (ev(...)) — по сценариям, которые не перешли в
-// сервис. Файла нет в списке — строить события ему нельзя; файл в списке без ev( — убрать из списка.
-var eventsStillBuiltHere = map[string]string{
-	"users.go": "пользователи",
-}
-
-func TestEventsNotBuiltInStoreOutsideLegacyList(t *testing.T) {
+// Событие журнала строит сценарий в internal/issue; хранилище его только кодирует и читает.
+func TestEventsNotBuiltInStore(t *testing.T) {
 	fset, files := storeSources(t)
-	built := map[string]bool{}
 	for p, f := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
-			if d, ok := n.(*ast.FuncDecl); ok && d.Recv == nil && evBuilders[d.Name.Name] {
-				return false // определения обёрток
-			}
 			if buildsEvent(n) {
-				built[p] = true
-				if _, listed := eventsStillBuiltHere[p]; !listed {
-					t.Errorf("%s: событие журнала строится в хранилище — его выпускает сценарий в internal/issue", fset.Position(n.Pos()))
-				}
+				t.Errorf("%s (%s): событие журнала строится в хранилище — его выпускает сценарий в internal/issue", fset.Position(n.Pos()), p)
 			}
 			return true
 		})
 	}
-	for p := range eventsStillBuiltHere {
-		if _, ok := files[p]; !ok {
-			t.Errorf("%s в списке, но файла нет", p)
-		} else if !built[p] {
-			t.Errorf("%s больше не строит события: уберите его из списка", p)
-		}
+}
+
+// Сторож узнаёт каждый способ построить событие; без этого он мог бы молчать, глядя не туда.
+func TestEventsGuardCatchesBuilders(t *testing.T) {
+	const src = `package store
+
+import (
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
+)
+
+func a() { _ = ev("ev.x") }
+func b() { _ = issue.Ev("ev.x"); _ = issue.Join() }
+func c() { _ = i18n.M{Key: "ev.x"} }
+func ok() { _ = i18n.M{Key: "err.x"}; other.Ev("ev.x") }
+`
+	f, err := parser.ParseFile(token.NewFileSet(), "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(built) == 0 {
-		t.Fatal("сторож не нашёл ни одного ev( — он смотрит не туда")
+	n := 0
+	ast.Inspect(f, func(x ast.Node) bool {
+		if buildsEvent(x) {
+			n++
+		}
+		return true
+	})
+	if n != 4 {
+		t.Fatalf("ждали 4 события, нашли %d", n)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 func evCtx(lang string) context.Context { return i18n.WithLang(context.Background(), lang) }
@@ -163,3 +164,5 @@ func TestEventBadArgsRenderAsStored(t *testing.T) {
 	}
 	_ = BuildActivity(mustDetail(t, s, tk.ID).Log, nil)
 }
+
+func ev(key string, a ...any) i18n.M { return issue.Ev(key, a...) }

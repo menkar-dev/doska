@@ -23,7 +23,7 @@ func (r linkRepo) CheckWrite(ctx context.Context, ids ...int64) error {
 }
 
 func (r linkRepo) Write(ctx context.Context, fn func(issue.LinkTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(issueTx{r.s, tx, ctx}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(newIssueTx(r.s, tx, ctx)) })
 }
 
 func (t issueTx) LinkTarget(id int64) (issue.LinkTarget, error) {

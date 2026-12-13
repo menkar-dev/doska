@@ -14,7 +14,7 @@ import (
 // writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
 // internal/store их звать нельзя, запись идёт через Service.
 var writeMethods = set(
-	"Write", "Issues", "SprintRepo", "AdminRepo", "Planning", "LinkRepo", "CommentRepo", "WorkRepo", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
+	"Write", "Issues", "SprintRepo", "AdminRepo", "UserRepo", "NotifyRepo", "Planning", "LinkRepo", "CommentRepo", "WorkRepo", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
 	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
 	"MarkRead", "Watch", "LogWork", "DeleteWorklog",
@@ -33,7 +33,7 @@ var writeMethods = set(
 // allowed — что пакеты вне сервиса делают с хранилищем напрямую: запуск и уборка до того,
 // как поднят обработчик, и вход (сессии), которому сервис не нужен.
 var allowed = map[string]map[string]bool{
-	"app": set("SetPassword", "SeedOwnerPassword", "DropChecklistTemplates", "PruneNotifications", "GCFiles"),
+	"app": set("DropChecklistTemplates", "PruneNotifications", "GCFiles"),
 	"web": set("CreateSession", "RevokeSession"),
 }
 
@@ -233,7 +233,8 @@ var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch",
 	"CreateFilter", "UpdateFilter", "DeleteFilter",
 	"CreateProject", "UpdateProject", "ArchiveProject", "UnarchiveProject", "DeleteProject",
 	"CreateWorkflow", "SaveWorkflow", "DeleteWorkflow", "SetProjectWorkflow",
-	"CreateLabel", "UpdateLabel", "MergeLabel", "DeleteLabel", "SetChecklists", "SetBoardSettings")
+	"CreateLabel", "UpdateLabel", "MergeLabel", "DeleteLabel", "SetChecklists", "SetBoardSettings",
+	"CreateUser", "UpdateUser", "SetPassword", "SeedOwnerPassword", "SetMember", "MarkRead", "Watch")
 
 func TestOnlyServiceRunsIssueScenarios(t *testing.T) {
 	dirs, err := filepath.Glob("../*")

@@ -3,11 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,7 +59,7 @@ func TypeIcon(t string) template.HTML {
 
 func TypeLabel(t string) string { return TypeNameLang(i18n.DefaultLng, t) }
 
-var reKey = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+)$`)
+var reKey = issue.KeyRe
 
 func taskKey(prefix string, seq *int64) string {
 	if prefix == "" || seq == nil {
@@ -120,42 +118,7 @@ func labelList(q Querier, ids []int64) string {
 
 // ResolveRef — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе
 // прежнему, до переноса или смены префикса).
-func ResolveRef(q Querier, ref string) (int64, error) {
-	ref = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
-	if ref == "" {
-		return 0, i18n.Invalid("err.ref.empty")
-	}
-	if n, err := strconv.ParseInt(ref, 10, 64); err == nil {
-		if n <= 0 {
-			return 0, i18n.Invalid("err.ref.number", n)
-		}
-		return n, nil
-	}
-	m := reKey.FindStringSubmatch(ref)
-	if m == nil {
-		return 0, i18n.Invalid("err.ref.bad", ref)
-	}
-	// Ключ собирается из разобранного числа: TSK-012 — это TSK-12.
-	seq, perr := strconv.ParseInt(m[2], 10, 64)
-	if perr != nil || seq <= 0 {
-		return 0, i18n.Invalid("err.ref.key_number", ref)
-	}
-	key := strings.ToUpper(m[1]) + "-" + strconv.FormatInt(seq, 10)
-	var id int64
-	err := q.QueryRow(`SELECT t.id FROM tasks t JOIN projects p ON p.key = t.project
-		WHERE p.prefix = ? AND t.seq = ?`, strings.ToUpper(m[1]), seq).Scan(&id)
-	if err == nil {
-		return id, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return 0, err
-	}
-	err = q.QueryRow(`SELECT task_id FROM task_keys WHERE key = ?`, key).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, i18n.NotFound("err.nf.issue_key", key)
-	}
-	return id, err
-}
+func ResolveRef(q Querier, ref string) (int64, error) { return issue.ResolveRef(refReads(q), ref) }
 
 // Resolve — то же для REST и MCP.
 func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
@@ -173,40 +136,11 @@ func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
 }
 
 // NormKeyRef — ключ в том же виде, что в отказе resolveRef для несуществующей задачи (TSK-012 → TSK-12).
-func NormKeyRef(ref string) string {
-	ref = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
-	if m := reKey.FindStringSubmatch(ref); m != nil {
-		if seq, err := strconv.ParseInt(m[2], 10, 64); err == nil {
-			return strings.ToUpper(m[1]) + "-" + strconv.FormatInt(seq, 10)
-		}
-	}
-	return strings.ToUpper(ref)
-}
+func NormKeyRef(ref string) string { return issue.NormKeyRef(ref) }
 
-// ResolveAny — номер из значения JSON: число или строка (номер или ключ).
-// nil и пустая строка — 0 (не задано).
+// ResolveAny — номер из значения JSON: число или строка (номер или ключ); nil и пустая строка — 0.
 func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {
-	switch x := v.(type) {
-	case nil:
-		return 0, nil
-	case float64:
-		if x != float64(int64(x)) || x < 0 {
-			return 0, i18n.Invalid("err.ref.number_any", x)
-		}
-		return int64(x), nil
-	case int64:
-		return x, nil
-	case int:
-		return int64(x), nil
-	case json.Number:
-		return s.Resolve(ctx, x.String())
-	case string:
-		if strings.TrimSpace(x) == "" {
-			return 0, nil
-		}
-		return s.Resolve(ctx, x)
-	}
-	return 0, i18n.Invalid("err.ref.type", v)
+	return issue.ResolveAny(v, func(ref string) (int64, error) { return s.Resolve(ctx, ref) })
 }
 
 // nextSeq выдаёт следующий номер задачи в проекте. Пустой проект — без номера.

@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/view"
 	"github.com/menkar-dev/doska/internal/web"
 
@@ -115,13 +116,14 @@ func Main() {
 		log.Fatalf("база %s: %v", dbDesc, err)
 	}
 	defer st.Close()
+	svc := service.New(st)
 	if err := st.DropChecklistTemplates(context.Background()); err != nil {
 		log.Printf("шаблоны DoR/DoD прежней модели не сняты: %v", err)
 	}
 	if *setPassword != "" {
 		pw, err := readPassword(os.Stdin)
 		if err == nil {
-			err = st.SetPassword(context.Background(), *setPassword, pw)
+			err = svc.SetPassword(context.Background(), *setPassword, pw)
 		}
 		if err != nil {
 			log.Fatalf("-set-password: %v", err)
@@ -129,7 +131,7 @@ func Main() {
 		log.Printf("пароль пользователя %s задан, его входы отозваны", *setPassword)
 		return
 	}
-	if set, err := st.SeedOwnerPassword(context.Background(), os.Getenv("DOSKA_ADMIN_PASSWORD")); err != nil {
+	if set, err := svc.SeedOwnerPassword(context.Background(), os.Getenv("DOSKA_ADMIN_PASSWORD")); err != nil {
 		log.Fatalf("DOSKA_ADMIN_PASSWORD: %v", err)
 	} else if set {
 		log.Print("пароль пользователя owner задан из DOSKA_ADMIN_PASSWORD")

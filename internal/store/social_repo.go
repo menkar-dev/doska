@@ -34,10 +34,10 @@ func (r commentRepo) CheckWriteEntry(ctx context.Context, entry int64) error {
 	return r.s.writeVia(ctx, "entries", entry)
 }
 
-func (r commentRepo) RequireAdmin(ctx context.Context) error { return RequireAdmin(ctx) }
+func (r commentRepo) RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
 func (r commentRepo) Write(ctx context.Context, fn func(issue.CommentTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{issueTx{r.s, tx, ctx}}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx, ctx)}) })
 }
 
 type workRepo struct{ s *Store }
@@ -53,7 +53,7 @@ func (r workRepo) CheckWriteWorklog(ctx context.Context, id int64) error {
 }
 
 func (r workRepo) Write(ctx context.Context, fn func(issue.WorkTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{issueTx{r.s, tx, ctx}}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx, ctx)}) })
 }
 
 type attachRepo struct{ s *Store }
@@ -78,7 +78,7 @@ func (r attachRepo) CheckProjectWritable(ctx context.Context, task int64) error 
 	if err != nil {
 		return err
 	}
-	return issue.CheckProjectWritable(adminUnit{issueTx{r.s, nil, ctx}, r.s.DB}, t.Project)
+	return newIssueTx(r.s, nil, ctx).ProjectWritable(t.Project)
 }
 
 func (r attachRepo) Stage(body io.Reader) (*issue.Upload, error) {
@@ -106,7 +106,7 @@ func (r attachRepo) DropUnused(sum string) { r.s.dropUnusedLocked(sum) }
 func (r attachRepo) Reclaim() { r.s.GCFiles(time.Hour) }
 
 func (r attachRepo) Write(ctx context.Context, fn func(issue.AttachTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{issueTx{r.s, tx, ctx}}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx, ctx)}) })
 }
 
 // socialUnit — единица работы комментариев, учёта времени и вложений; Emit, Stamp, Touch и

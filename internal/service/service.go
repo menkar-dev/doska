@@ -151,11 +151,11 @@ func (s *Service) DeleteAttachment(ctx context.Context, id int64, author string)
 }
 
 func (s *Service) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
-	return s.st.MarkRead(ctx, who, ids, all)
+	return issue.MarkRead(ctx, s.st.NotifyRepo(), who, ids, all)
 }
 
 func (s *Service) Watch(ctx context.Context, taskID int64, who string, on bool) ([]store.Watcher, error) {
-	return s.st.Watch(ctx, taskID, who, on)
+	return issue.Watch(ctx, s.st.NotifyRepo(), taskID, who, on)
 }
 
 func (s *Service) LogWork(ctx context.Context, id int64, in store.LogWorkInput) (*store.Worklog, error) {
