@@ -28,6 +28,7 @@ func TestEffectsCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	day := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	// Часы шагают на минуту с каждым запросом: updated_at зависимых задач различим между шагами.
 	st.Now = func() time.Time { return day }
 	ctx := context.Background()
 
@@ -61,6 +62,7 @@ func TestEffectsCorpus(t *testing.T) {
 	do := func(name, method, path string, body map[string]any) []byte {
 		t.Helper()
 		fmt.Fprintf(&out, "## %s\n", name)
+		day = day.Add(time.Minute)
 		if body != nil {
 			if _, ok := body["author"]; !ok {
 				body["author"] = "claude-dev"
@@ -85,6 +87,7 @@ func TestEffectsCorpus(t *testing.T) {
 	mcp := func(name, tool string, args map[string]any) {
 		t.Helper()
 		fmt.Fprintf(&out, "## mcp %s\n", name)
+		day = day.Add(time.Minute)
 		if _, ok := args["author"]; !ok {
 			args["author"] = "claude-dev"
 		}
@@ -216,7 +219,7 @@ func TestEffectsCorpus(t *testing.T) {
 	for _, tb := range tables {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))
 	}
-	res := stableStamps(stableItemIDs(out.String()))
+	res := stableTickStamps(stableItemIDs(out.String()))
 	gold := filepath.Join("testdata", "golden_effects_"+scenarioBackend+".txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(gold, []byte(res), 0o644); err != nil {
@@ -240,6 +243,16 @@ var reStamp = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z`)
 func stableStamps(s string) string {
 	return reStamp.ReplaceAllStringFunc(s, func(m string) string {
 		if m == "2026-12-01T10:00:00.000Z" {
+			return m
+		}
+		return "<wall>"
+	})
+}
+
+// stableTickStamps — как stableStamps, но метки шагающих часов корпуса (2026-12-01T10:xx) остаются.
+func stableTickStamps(s string) string {
+	return reStamp.ReplaceAllStringFunc(s, func(m string) string {
+		if strings.HasPrefix(m, "2026-12-01T10:") {
 			return m
 		}
 		return "<wall>"

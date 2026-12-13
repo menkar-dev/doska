@@ -1298,11 +1298,11 @@ old | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <
 11 | DoR раз |  | ready | dor | 0 |  |  | <nil> | <nil> | <nil> | <nil> | i00a | dor раз
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0003", "done": false, "text": "Спека", "required": true}]}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0001", "done": false, "text": "Спека", "required": true}]}
 12 | DoR два |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00b | dor два
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0004", "done": false, "text": "Спека", "required": true}]}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0002", "done": false, "text": "Спека", "required": true}]}
 13 | DoR три, без пунктов |  | in_progress | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00c | dor три, без пунктов
 
 

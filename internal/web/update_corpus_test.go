@@ -70,7 +70,7 @@ func TestUpdateCorpus(t *testing.T) {
 	}
 	for _, p := range []store.ProjectInput{
 		{Key: "infra", WorkflowID: strict.ID}, {Key: "old"}, {Key: "dor", WorkflowID: strict.ID}, {Key: "dod", WorkflowID: strict.ID},
-		{Key: "kan", WorkflowID: kanban.ID}, {Key: "fre", WorkflowID: free.ID},
+		{Key: "kan", WorkflowID: kanban.ID}, {Key: "fre", WorkflowID: free.ID}, {Key: "frd", WorkflowID: free.ID},
 	} {
 		p.Author = "test"
 		if _, err := st.CreateProject(ctx, p); err != nil {
@@ -152,6 +152,8 @@ func TestUpdateCorpus(t *testing.T) {
 	call(t, srv, "PUT", "/api/projects/dor/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "warn"}}, 200)
 	call(t, srv, "PUT", "/api/projects/dod/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "block"}, "cf_dor": map[string]any{"enabled": true, "mode": "warn"}}, 200)
 
+	call(t, srv, "PUT", "/api/projects/frd/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "warn"}, "cf_dod": map[string]any{"enabled": true, "mode": "warn"}}, 200)
+
 	a := mk("infra", "Основная", nil)
 	b := mk("infra", "Вторая", map[string]any{"tags": []string{"known"}})
 	epic := mk("infra", "Эпик", map[string]any{"type": "epic"})
@@ -209,6 +211,8 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("transition refused from in_progress", a, map[string]any{"status": "done"})
 	patch("transition and bad title", a, map[string]any{"status": "done", "title": ""})
 	patch("transition refused and bad priority", a, map[string]any{"status": "done", "priority": "urgent"})
+	dep := mk("infra", "Зависимая от основной", map[string]any{"blocked_by": []int64{a}})
+	_ = dep
 	patch("blockers closed", a, map[string]any{"status": "cancelled"})
 	patch("reopen", a, map[string]any{"status": "todo"})
 
@@ -317,6 +321,18 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("dod check and close", e1, map[string]any{"status": "done", "fields": map[string]any{"cf_dod": map[string]any{"check": []string{itemID}}}})
 	patch("dod unknown item", e1, map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"check": []string{"nope"}}}})
 
+	// Свободный процесс: из Backlog сразу в Done — оба списка применяются к одному переходу.
+	g1 := mk("frd", "Оба списка", nil)
+	patch("both add items", g1, map[string]any{"fields": map[string]any{
+		"cf_dor": map[string]any{"add": []map[string]any{{"text": "Вход", "required": true}}},
+		"cf_dod": map[string]any{"add": []map[string]any{{"text": "Выход", "required": true}}}}})
+	patch("both warn without ack", g1, map[string]any{"status": "closed"})
+	patch("both warn with ack", g1, map[string]any{"status": "closed", "ack_warnings": true})
+	patch("both reopen", g1, map[string]any{"status": "open"})
+	call(t, srv, "PUT", "/api/projects/frd/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "block"}}, 200)
+	patch("both dod block", g1, map[string]any{"status": "closed", "ack_warnings": true})
+	patch("both dor only", g1, map[string]any{"status": "work", "ack_warnings": true})
+
 	// MCP: те же правила, ответ в виде текста инструмента.
 	k1 := mk("infra", "MCP", nil)
 	mcp("transition refused", map[string]any{"id": k1, "status": "done"})
@@ -419,9 +435,10 @@ var reItemID = regexp.MustCompile(`"id":\s?"[0-9a-f]{8}"`)
 func stableItemIDs(s string) string {
 	seen := map[string]string{}
 	return reItemID.ReplaceAllStringFunc(s, func(m string) string {
-		if _, ok := seen[m]; !ok {
-			seen[m] = fmt.Sprintf(`"id":"item%04d"`, len(seen)+1)
+		id := m[strings.LastIndex(m, `"`)-8 : strings.LastIndex(m, `"`)] // pg печатает jsonb с пробелом после двоеточия
+		if _, ok := seen[id]; !ok {
+			seen[id] = fmt.Sprintf(`"id":"item%04d"`, len(seen)+1)
 		}
-		return seen[m]
+		return seen[id]
 	})
 }
