@@ -10,6 +10,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -345,23 +346,13 @@ func (u adminUnit) WorkflowNameTaken(name string, except int64) (bool, error) {
 }
 
 func (u adminUnit) ArchivedIn(wid int64, statuses []string) ([]issue.Ref, error) {
-	args := []any{wid}
-	ph := make([]string, len(statuses))
-	for i, st := range statuses {
-		args = append(args, st)
-		ph[i] = "?"
-	}
-	return refsTx(u.q, `st.workflow_id = ? AND st.project_archived AND t.status IN (`+strings.Join(ph, ",")+`)`, args...)
+	w := archivedInWhere(wid, statuses)
+	return refsTx(u.q, w.SQL(), w.Args()...)
 }
 
 func (u adminUnit) MovableTasks(status string, scope issue.MoveScope) ([]issue.MovableTask, error) {
-	where, arg := `st.workflow_id = ?`, any(scope.Workflow)
-	if scope.Project != "" {
-		where, arg = `t.project = ?`, scope.Project
-	}
-	// #nosec G202 -- where — одна из двух констант выше
-	rows, err := u.q.Query(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE t.status = ? AND NOT st.project_archived AND `+where, status, arg)
+	q := movableQuery(status, scope)
+	rows, err := u.q.Query(q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -601,15 +592,12 @@ func writeStatuses(tx *sql.Tx, wid int64, ss []workflow.WStatus, tr []workflow.T
 	if _, err := tx.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
 		return err
 	}
-	keep := make([]any, 0, len(ss)+1)
-	keep = append(keep, wid)
-	ph := make([]string, len(ss))
+	keys := make([]string, len(ss))
 	for i, st := range ss {
-		keep = append(keep, st.Key)
-		ph[i] = "?"
+		keys[i] = st.Key
 	}
-	// #nosec G202 -- плейсхолдеры по числу статусов
-	if _, err := tx.Exec(`DELETE FROM workflow_statuses WHERE workflow_id = ? AND key NOT IN (`+strings.Join(ph, ",")+`)`, keep...); err != nil {
+	del := deleteStatusesQuery(wid, keys)
+	if _, err := tx.Exec(del.SQL(), del.Args()...); err != nil {
 		return err
 	}
 	for i, st := range ss {
@@ -640,4 +628,23 @@ func upsertStatuses(tx *sql.Tx, wid int64, ss []workflow.WStatus) error {
 		}
 	}
 	return nil
+}
+
+func archivedInWhere(wid int64, statuses []string) sqlq.Frag {
+	return sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(wid),
+		sqlq.Const(` AND st.project_archived AND t.status IN (`), sqlq.In(statuses), sqlq.Const(`)`))
+}
+
+func movableQuery(status string, scope issue.MoveScope) sqlq.Frag {
+	cond := sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(scope.Workflow))
+	if scope.Project != "" {
+		cond = sqlq.Cat(sqlq.Const(`t.project = `), sqlq.Arg(scope.Project))
+	}
+	return sqlq.Cat(sqlq.Const(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
+		WHERE t.status = `), sqlq.Arg(status), sqlq.Const(` AND NOT st.project_archived AND `), cond)
+}
+
+func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {
+	return sqlq.Cat(sqlq.Const(`DELETE FROM workflow_statuses WHERE workflow_id = `), sqlq.Arg(wid),
+		sqlq.Const(` AND key NOT IN (`), sqlq.In(keys), sqlq.Const(`)`))
 }
