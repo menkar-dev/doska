@@ -1082,7 +1082,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.VersionRef(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}

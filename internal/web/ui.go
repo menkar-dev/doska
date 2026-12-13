@@ -1125,7 +1125,8 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if v.Status == "unreleased" {
-				next, _ := a.store.NextVersion(a.store.DB, v)
+				open, _ := a.store.OpenVersions(v.Project, v.ID)
+				next := issue.NextVersion(open, v)
 				if next != nil {
 					row.Targets = append(row.Targets, next)
 				}

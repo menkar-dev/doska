@@ -51,23 +51,3 @@ func (s *Service) Plan(ctx context.Context, sprintID int64, in store.PlanInput) 
 	}
 	return s.st.PlanReply(ctx, run, in.DryRun)
 }
-
-func (s *Service) CreateVersion(ctx context.Context, project string, in store.VersionInput) (*store.Version, error) {
-	return s.st.CreateVersion(ctx, project, in)
-}
-
-func (s *Service) UpdateVersion(ctx context.Context, id int64, in store.VersionInput) (*store.Version, error) {
-	return s.st.UpdateVersion(ctx, id, in)
-}
-
-func (s *Service) ReleaseVersion(ctx context.Context, id int64, in store.ReleaseInput) (*store.ReleaseResult, error) {
-	return s.st.ReleaseVersion(ctx, id, in)
-}
-
-func (s *Service) UnreleaseVersion(ctx context.Context, id int64, author string) (*store.Version, error) {
-	return s.st.UnreleaseVersion(ctx, id, author)
-}
-
-func (s *Service) DeleteVersion(ctx context.Context, id int64, confirm int, author string) error {
-	return s.st.DeleteVersion(ctx, id, confirm, author)
-}

@@ -78,7 +78,7 @@ func (r attachRepo) CheckProjectWritable(ctx context.Context, task int64) error 
 	if err != nil {
 		return err
 	}
-	return projectWritable(r.s.DB, t.Project)
+	return issue.CheckProjectWritable(adminUnit{issueTx{r.s, nil, ctx}, r.s.DB}, t.Project)
 }
 
 func (r attachRepo) Stage(body io.Reader) (*issue.Upload, error) {

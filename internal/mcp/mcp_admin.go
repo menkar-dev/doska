@@ -8,6 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -213,7 +214,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Annotations: readOnly,
 		Description: "A release: dates, status, progress and all its issues (closed ones too, short form).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in versionRefIn) (*mcp.CallToolResult, any, error) {
-		id, err := st.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.VersionRef(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -236,7 +237,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.VersionRef(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -256,7 +257,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.VersionRef(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -473,7 +474,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Annotations: readOnly,
 		Description: "The settings log (projects, workflows, labels, releases, sprints), newest first. Administrators only.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in auditIn) (*mcp.CallToolResult, any, error) {
-		es, err := st.Audit(ctx, in.Limit)
+		es, err := svc.Audit(ctx, in.Limit)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -635,7 +636,7 @@ func runPlan(ctx context.Context, dry bool, run func(dry, noMoves bool) (*store.
 	if err != nil || dry {
 		return planResult(ctx, plan, err)
 	}
-	if err := store.NoMovesCheck(plan.Moves); err != nil {
+	if err := issue.NoMovesCheck(plan.Moves); err != nil {
 		return planResult(ctx, plan, err)
 	}
 	p, err := run(false, true)

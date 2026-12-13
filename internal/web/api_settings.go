@@ -67,7 +67,9 @@ func (a *app) apiProjects(w http.ResponseWriter, r *http.Request) {
 		add("name", func(x *store.Project) []string { return []string{flag(x), ks(x.Name)} }).
 		add("-name", func(x *store.Project) []string { return []string{flag(x), ksd(ks(x.Name))} })
 	listPage(w, r, ss, func(x *store.Project) string { return x.Key },
-		func() ([]*store.Project, error) { return a.store.Projects(r.Context(), truthy(r.URL.Query().Get("include_archived"))) }, nil)
+		func() ([]*store.Project, error) {
+			return a.store.Projects(r.Context(), truthy(r.URL.Query().Get("include_archived")))
+		}, nil)
 }
 
 func (a *app) apiProjectCreate(w http.ResponseWriter, r *http.Request) {
@@ -334,7 +336,7 @@ func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	total := 0
-	es, more, err := a.store.AuditPage(r.Context(), after, !pr.Desc(), pr.Limit, &total)
+	es, more, err := a.svc.AuditPage(r.Context(), after, !pr.Desc(), pr.Limit, &total)
 	if err != nil {
 		writeErr(w, r, err)
 		return

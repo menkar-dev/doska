@@ -28,17 +28,6 @@ type (
 
 func ev(key string, a ...any) i18n.M { return issue.Ev(key, a...) }
 
-func evJoin(parts ...i18n.M) i18n.M { return issue.Join(parts...) }
-
-// evJoinWith — то же, но через «; ».
-func evJoinWith(sep string, parts ...i18n.M) i18n.M {
-	m := evJoin(parts...)
-	if sep == "; " {
-		m.Key = i18n.EvJoinSemi
-	}
-	return m
-}
-
 // evPlain — текст события на языке по умолчанию: запасной в колонке text.
 func evPlain(e i18n.M) string { return e.Text(i18n.DefaultLng) }
 

@@ -72,7 +72,7 @@ func (t issueTx) RankOverflow(rank string) bool { return issue.RankOverflow(rank
 func (t issueTx) Rebalance() error { return rebalanceTx(t.tx) }
 
 func (t issueTx) EnsureLabels(tags []string, create bool, author string) error {
-	return t.s.ensureLabels(t.tx, tags, create, author)
+	return issue.EnsureLabels(t.rules(), tags, create, author)
 }
 
 func (t issueTx) AddTags(id int64, tags []string) error {
