@@ -38,7 +38,7 @@ var exceptions = map[string]exception{
 	"internal/jql/jql.go:anyOf":                                 {"1f2c1974", "conds — условия компилятора JQL: колонки из словаря, значения `?`"},
 	"internal/jql/jql.go:listOf":                                {"c69b3e35", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (литерал плюс ByteOrder диалекта)"},
 	"internal/jql/jql_suggest.go:countBy":                       {"bd31062c", "query — литерал плюс vis от VisSQL/VisLit"},
-	"internal/jql/jql_suggest.go:suggestStatuses":               {"dddea250", "where — список `?` по числу значений, значения аргументами"},
+	"internal/jql/jql_suggest.go:suggestStatuses":               {"224a9e7b", "where — список `?` по числу значений, значения аргументами"},
 	"internal/jql/jql_suggest.go:suggestValues":                 {"9d15d7de", "VisLit/AndVis*: ключи проектов только слаги по slugRe, значения клиента — плейсхолдеры; ByteOrder/ConcatDistinct — литералы диалекта"},
 	"internal/store/access.go:VisLit":                           {"9e91c4bf", "ключ проекта вписан литералом только после slugRe (кавычка невозможна)"},
 	"internal/store/access.go:taskVia":                          {"45713800", "table — литерал из этого файла"},

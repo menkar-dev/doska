@@ -672,7 +672,7 @@ func suggestValues(ctx context.Context, s *store.Store, st sPos, sep string, pro
 	}
 	switch valuesOf(st.field) {
 	case "status":
-		return suggestStatuses(ctx, s, st, sep, projects)
+		return suggestStatuses(ctx, s, st, sep, projects, false)
 	case "checklist":
 		return []SuggestItem{
 			{Text: "met", Insert: "met" + sep, Kind: "value", Hint: "All required items are checked"},
@@ -892,7 +892,8 @@ func queryProjects(toks []sTok) []string {
 // suggestStatuses — статусы процессов по подписи (jqlStatus читает и подпись, и ключ),
 // с категорией и числом задач. Если в запросе есть project, берутся процессы этих проектов,
 // иначе все: общий ключ в двух процессах иначе показал бы подпись первого по id.
-func suggestStatuses(ctx context.Context, s *store.Store, st sPos, sep string, projects []string) ([]SuggestItem, error) {
+// fallback — проект в запросе не найден: подпись общего ключа одна (DOSKA-134); без проекта — каждая подпись (DOSKA-132).
+func suggestStatuses(ctx context.Context, s *store.Store, st sPos, sep string, projects []string, fallback bool) ([]SuggestItem, error) {
 	counts, err := countBy(ctx, s, `SELECT status, COUNT(*) FROM tasks GROUP BY status`)
 	if err != nil {
 		return nil, err
@@ -921,20 +922,24 @@ func suggestStatuses(ctx context.Context, s *store.Store, st sPos, sep string, p
 		if err := rows.Scan(&key, &label, &cat, &color, &wf); err != nil {
 			return nil, err
 		}
-		if i, ok := seen[key]; ok {
+		id := key
+		if !fallback {
+			id += "\x00" + label
+		}
+		if i, ok := seen[id]; ok {
 			if !strings.Contains(out[i].Hint, wf) {
 				out[i].Hint += ", " + wf
 			}
 			continue
 		}
-		seen[key] = len(out)
+		seen[id] = len(out)
 		out = append(out, SuggestItem{Text: label, Insert: QuoteJQL(label) + sep, Kind: "value", Category: cat, Count: PtrCount(counts[key]), Color: color, Hint: wf, Named: true})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	if len(out) == 0 && len(projects) > 0 { // проекта нет или он недописан
-		return suggestStatuses(ctx, s, st, sep, nil)
+		return suggestStatuses(ctx, s, st, sep, nil, true)
 	}
 	op := "="
 	if st.op == "!=" || st.op == "not in" {
