@@ -151,7 +151,9 @@ func TestMigration24MergesPlannedAndClosedSprints(t *testing.T) {
 	for rows.Next() {
 		var id int64
 		var n string
-		rows.Scan(&id, &n)
+		if err := rows.Scan(&id, &n); err != nil {
+			t.Fatal(err)
+		}
 		names[id] = n
 	}
 	rows.Close()

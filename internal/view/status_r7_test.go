@@ -244,20 +244,44 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 	}
 }
 
-// задача вне собранных процессов: «ждёт владельца» берётся у статуса с её ключом.
+// задача без проекта, чей статус не входит в собранные процессы: «ждёт владельца» —
+// у статуса стандартного процесса, а не другого процесса с тем же ключом.
 func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 	s := store.NewTestStore(t)
+	ctx := context.Background()
+	for _, w := range []struct {
+		proj string
+		sts  []workflow.WStatus
+	}{
+		{"pb", []workflow.WStatus{{Key: "todo", Label: "Backlog", Category: "backlog"}, {Key: "doing", Label: "Doing", Category: "active"}, {Key: "done", Label: "Done", Category: "done"}}},
+		{"pc", []workflow.WStatus{{Key: "todo", Label: "Backlog", Category: "backlog"}, {Key: "waiting_owner", Label: "Parked", Category: "waiting"}, {Key: "done", Label: "Done", Category: "done"}}},
+	} {
+		wf, err := s.CreateWorkflow(ctx, store.WorkflowInput{Name: "WF " + w.proj, Author: "test", Statuses: w.sts})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.CreateProject(ctx, store.ProjectInput{Key: w.proj, WorkflowID: wf.ID, Author: "test"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Остаются собранными только процессы pb: стандартный и pc в выборку не попадают.
+	for _, p := range []string{"pc", "tracker", "prilavok", "taskboard", "infra"} {
+		_, _ = s.ArchiveProject(ctx, p, true, "test")
+	}
 	store.Mk(t, s, "без проекта: ждёт владельца", store.WithStatus("waiting_owner"))
-	store.Mk(t, s, "без проекта: ждёт устройство", store.WithStatus("waiting_device"))
-	rep, err := Status(context.Background(), s, "", "")
+	rep, err := Status(ctx, s, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range rep.Lists {
-		if (l.Key == "owner" || l.Key == "device") && l.Total != 1 {
-			t.Errorf("список %s: %d, ждали 1", l.Key, l.Total)
+		if l.Key == "owner" {
+			if l.Total != 1 || l.Href == "" {
+				t.Fatalf("список owner: %d, href %q; ждали 1 и ссылку", l.Total, l.Href)
+			}
+			return
 		}
 	}
+	t.Fatal("нет списка owner")
 }
 
 // в процессе нет статуса ревью — ссылка списка «ревью» строится и ищет без ошибки.

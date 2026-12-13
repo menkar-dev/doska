@@ -2,6 +2,8 @@ package view
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/url"
 	"slices"
 	"sort"
@@ -227,8 +229,13 @@ func Status(ctx context.Context, s *store.Store, project, label string) (*Status
 			continue
 		}
 		in := stInfo{queue: t.Queue}
-		// Флаг «ждёт владельца» у задачи не хранится: берём его у статуса с этим ключом.
-		_ = s.DB.QueryRowContext(ctx, `SELECT waits_owner FROM workflow_statuses WHERE key = ? ORDER BY workflow_id LIMIT 1`, t.Status).Scan(&in.waitsOwner)
+		// Флаг «ждёт владельца» у задачи не хранится: берём его у статуса процесса её проекта.
+		err := s.DB.QueryRowContext(ctx, `SELECT ws.waits_owner FROM workflow_statuses ws
+			WHERE ws.key = ? AND ws.workflow_id = COALESCE((SELECT workflow_id FROM projects WHERE key = ?), (SELECT id FROM workflows WHERE is_default = 1))`,
+			t.Status, t.Project).Scan(&in.waitsOwner)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
 		in.Key, in.Label, in.Category, in.Color = t.Status, t.StatusLabel, t.Category, t.StatusColor
 		if in.Label == "" {
 			in.Label = t.Status
