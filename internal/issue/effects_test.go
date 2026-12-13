@@ -3,6 +3,7 @@ package issue
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -170,4 +171,12 @@ func TestEntryTouchComesBeforeWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantLog(t, f, "touch 3", "event 3 a ev.x")
+}
+
+func TestMentionsParse(t *testing.T) {
+	got := Mentions("@claude-a, глянь; и @владелец. Почта a@b.c — нет; `@code` нет;\n```\n@fenced\n```\n@claude-a снова, @owner, @x.")
+	want := []string{"claude-a", Owner, "x"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("упоминания: %q, ждали %q", got, want)
+	}
 }

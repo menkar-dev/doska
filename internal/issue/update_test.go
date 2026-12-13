@@ -3,7 +3,9 @@ package issue
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -77,12 +79,16 @@ func (f *updTx) Tags(int64) ([]string, error)              { return nil, nil }
 func (f *updTx) EnsureLabels([]string, bool, string) error { return nil }
 func (f *updTx) ResolveRef(string) (int64, error)          { return 99, nil }
 func (f *updTx) ParentOf(int64) (int64, error)             { return f.parentOf, nil }
-func (f *updTx) ApplyChecks(_, custom string, _ map[string]ChecklistOps, _ string) (string, []i18n.M, error) {
-	return custom, nil, nil
-}
-func (f *updTx) ChecklistCfg(field, _ string) (ChecklistCfg, bool, error) {
-	c, ok := f.cfg[field]
-	return c, ok, nil
+func (f *updTx) ChecklistFields(string) (map[string]ChecklistView, error) {
+	f.call("checklists")
+	out := map[string]ChecklistView{}
+	for _, k := range []string{FieldDoR, FieldDoD} {
+		out[k] = ChecklistView{Name: k[3:], ChecklistCfg: ChecklistCfg{Mode: "none"}}
+	}
+	for k, c := range f.cfg {
+		out[k] = ChecklistView{Name: k[3:], ChecklistCfg: c}
+	}
+	return out, nil
 }
 func (f *updTx) ChecklistItems(_, field string) ([]ChecklistItemState, error) {
 	return f.items[field], nil
@@ -289,5 +295,113 @@ func TestUpdateStopsOnAccessDenied(t *testing.T) {
 	r := &denyRepo{err: denied}
 	if _, err := Update(context.Background(), r, 1, Patch{}, nil); !errors.Is(err, denied) {
 		t.Fatalf("%v", err)
+	}
+}
+
+// Порядок обращений решения к чтениям: отказ раньше шага не оставляет после себя лишних чтений.
+func TestDecideReadsInOrder(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		cur   State
+		p     Patch
+		cfg   map[string]ChecklistCfg
+		calls []string
+	}{
+		{"stale stops at once", taskIn("todo", "backlog"), Patch{IfUpdatedAt: "x", Project: str("kan")}, nil, []string{"last_author"}},
+		{"unknown sprint before status", taskIn("todo", "backlog"), Patch{Sprint: str("zzz"), Status: str("nope")}, nil, []string{"sprint"}},
+		{"project move reads target", taskIn("doing", "active"), Patch{Project: str("kan")}, nil, []string{"project", "workflow"}},
+		{"title only reads nothing", taskIn("todo", "backlog"), Patch{Title: str("новое")}, nil, nil},
+		{"one config read per transition", taskIn("todo", "backlog"), Patch{Status: str("ready")},
+			map[string]ChecklistCfg{FieldDoR: {Enabled: true, Mode: "warn"}, FieldDoD: {Enabled: true, Mode: "block"}}, []string{"checklists"}},
+		{"no rule, no config read", taskIn("todo", "backlog"), Patch{Priority: str("P1")}, nil, nil},
+	} {
+		tx := newUpdTx()
+		tx.cfg = c.cfg
+		cur := c.cur
+		decide(tx, &cur, c.p, nil)
+		if !slices.Equal(tx.calls, c.calls) {
+			t.Errorf("%s: обращения %v, ждали %v", c.name, tx.calls, c.calls)
+		}
+	}
+}
+
+// Одна правка списка: порядок применения, события, метка отметки и отказы без записи.
+func TestApplyChecks(t *testing.T) {
+	tx := newUpdTx()
+	tx.cfg = map[string]ChecklistCfg{FieldDoR: {Enabled: true, Mode: "warn"}}
+	const at = "2026-12-01T10:00:00.000Z"
+	custom, evs, err := ApplyChecks(tx, "infra", "", map[string]ChecklistOps{
+		FieldDoR: {Add: []ChecklistNew{{Text: " Спека ", Required: true}, {Text: "Макет"}}},
+	}, "dev", at)
+	if err != nil || len(evs) != 2 {
+		t.Fatalf("%v %v", evs, err)
+	}
+	items := mustItems(t, custom, FieldDoR)
+	if len(items) != 2 || items[0].Text != "Спека" || !items[0].Required || items[0].ID == "" {
+		t.Fatalf("пункты: %+v", items)
+	}
+	custom, evs, err = ApplyChecks(tx, "infra", custom, map[string]ChecklistOps{
+		FieldDoR: {Check: []string{items[0].ID}, Move: []ChecklistMove{{ID: items[1].ID, To: 0}}},
+	}, "dev", at)
+	if err != nil || len(evs) != 2 {
+		t.Fatalf("%v %v", evs, err)
+	}
+	if got := mustItems(t, custom, FieldDoR); got[0].ID != items[1].ID || !got[1].Done || got[1].By != "dev" || got[1].At != at {
+		t.Fatalf("отметка и перенос: %+v", got)
+	}
+	custom, _, err = ApplyChecks(tx, "infra", custom, map[string]ChecklistOps{FieldDoR: {Remove: []string{items[0].ID, items[1].ID}}}, "dev", at)
+	if err != nil || custom != "{}" {
+		t.Fatalf("пустой список убирает поле: %q %v", custom, err)
+	}
+
+	for _, c := range []struct {
+		name string
+		ops  map[string]ChecklistOps
+		key  string
+	}{
+		{"unknown field", map[string]ChecklistOps{"cf_nope": {}}, "err.checklist.unknown_field"},
+		{"off", map[string]ChecklistOps{FieldDoD: {Add: []ChecklistNew{{Text: "x"}}}}, "err.checklist.off"},
+		{"empty item", map[string]ChecklistOps{FieldDoR: {Add: []ChecklistNew{{Text: "  "}}}}, "err.checklist.empty_item"},
+		{"no item", map[string]ChecklistOps{FieldDoR: {Check: []string{"zz"}}}, "err.checklist.no_item"},
+		{"both", map[string]ChecklistOps{FieldDoR: {Check: []string{"a"}, Uncheck: []string{"a"}}}, "err.checklist.both"},
+	} {
+		if _, _, err := ApplyChecks(tx, "infra", "", c.ops, "dev", at); i18n.ErrKey(err) != c.key {
+			t.Errorf("%s: ключ %q (%v), ждали %q", c.name, i18n.ErrKey(err), err, c.key)
+		}
+	}
+}
+
+func mustItems(t *testing.T, custom, field string) []ChecklistItemState {
+	t.Helper()
+	m, err := ParseCustom(custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := ItemsOf(m, field)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return items
+}
+
+// Решение читает через Reads: записи в нём — только Claims. Сторож смотрит на состав интерфейса, а не на вызовы.
+func TestReadsHasNoWrites(t *testing.T) {
+	writes := []string{"Save", "Touch", "Insert", "Emit", "Replace", "Add", "Set", "Remove", "Delete", "Put", "Rebalance", "Savepoint"}
+	bad := func(typ reflect.Type) (out []string) {
+		for i := 0; i < typ.NumMethod(); i++ {
+			name := typ.Method(i).Name
+			for _, w := range writes {
+				if strings.HasPrefix(name, w) {
+					out = append(out, name)
+				}
+			}
+		}
+		return out
+	}
+	if got := bad(reflect.TypeOf((*Reads)(nil)).Elem()); len(got) != 0 {
+		t.Errorf("в Reads записи: %v — решение пишет только через Claims", got)
+	}
+	if got := bad(reflect.TypeOf((*Tx)(nil)).Elem()); len(got) == 0 {
+		t.Error("сторож не видит записей даже в Tx: список приставок устарел")
 	}
 }

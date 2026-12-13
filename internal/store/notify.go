@@ -15,9 +15,6 @@ import (
 // №16), так что путь записи значения не имеет: забыть уведомить нельзя. @упоминание — уведомление
 // mention; в описании считаются только новые упоминания.
 
-// mentions — упомянутые в тексте имена: разбор живёт в internal/issue, рядом с решением, кого будить.
-func mentions(text string) []string { return issue.Mentions(text) }
-
 // Notification — уведомление вместе с тем, о чём оно.
 type Notification struct {
 	ID        int64  `json:"id"`

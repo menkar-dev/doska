@@ -71,24 +71,45 @@ type Repo interface {
 	Write(ctx context.Context, fn func(Tx) error) error
 }
 
-// Tx — репозиторий задач внутри единицы работы: чтения для решений и записи без решений.
-type Tx interface {
+// Reads — чтения, на которых решает правка: ни одной записи, кроме Claims.
+type Reads interface {
+	Lists
+	Claims
+	Author(a string) string
+	Stamp() string
 	ProjectWritable(project string) error
 	Workflow(project string) (*workflow.Workflow, error)
-	DefaultChildType(parent int64) (string, error)
-	NextSeq(project string) (*int64, error)
+	WorkflowByID(id int64) (*workflow.Workflow, error)
 	ResolveVersion(project, ref string) (*int64, error)
 	OpenVersion(id *int64) error
+	VersionName(id int64) string
 	ResolveSprint(ref string) (*int64, error)
-	Lists
-	Author(a string) string
+	SprintName(id int64) string
+	LastAuthor(id int64) string
+	Tags(id int64) ([]string, error)
+	KeyOf(project string, seq *int64) (string, error)
+	ResolveRef(ref string) (int64, error)
+	ParentOf(id int64) (int64, error)
+}
+
+// Claims — единственные записи внутри решения: занимают метки, номер и ключ при переносе в другой проект.
+// Единица работы откатывается целиком, если решение дальше откажет; порядок вызовов определяет порядок отказов.
+type Claims interface {
+	EnsureLabels(tags []string, create bool, author string) error
+	NextSeq(project string) (*int64, error)
+	RememberKey(key string, id int64) error
+}
+
+// Tx — репозиторий задач внутри единицы работы: чтения для решений и записи без решений.
+type Tx interface {
+	Reads
+	DefaultChildType(parent int64) (string, error)
 	// Sink — побочные эффекты записи (журнал, упоминания, блокеры, уведомления) событиями той же единицы работы.
 	Sink
 
 	// NextRank — ранг в конец бэклога; Insert пишет строку и теги, RankOverflow говорит, пора ли пересчитать ранги.
 	NextRank() (string, error)
 	Insert(r Row) (int64, error)
-	EnsureLabels(tags []string, create bool, author string) error
 	AddTags(id int64, tags []string) error
 	LinkTx
 	RankOverflow(rank string) bool
@@ -99,20 +120,8 @@ type Tx interface {
 	SetRank(id int64, rank string) error
 	TaskLabel(id int64) string
 
-	// Правка. Чтения — для решений. NextSeq и RememberKey занимают номер и ключ при переносе в другой
-	// проект: единица работы откатывается целиком, если решение дальше откажет.
+	// Правка: задача для решения, затем записи.
 	Current(id int64) (*State, error)
-	LastAuthor(id int64) string
-	Tags(id int64) ([]string, error)
-	WorkflowByID(id int64) (*workflow.Workflow, error)
-	KeyOf(project string, seq *int64) (string, error)
-	RememberKey(key string, id int64) error
-	VersionName(id int64) string
-	SprintName(id int64) string
-	ResolveRef(ref string) (int64, error)
-	ParentOf(id int64) (int64, error)
-	Stamp() string
-	ApplyChecks(project, custom string, ops map[string]ChecklistOps, author string) (string, []i18n.M, error)
 
 	// Правка. Записи: решений в них нет.
 	Save(id int64, s State) error

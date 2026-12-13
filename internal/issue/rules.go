@@ -12,8 +12,8 @@ import (
 
 // Lists — настройка и пункты списков: правила читают их через хранилище.
 type Lists interface {
-	// ChecklistCfg — настройка поля в проекте; known — такое поле есть.
-	ChecklistCfg(field, project string) (cfg ChecklistCfg, known bool, err error)
+	// ChecklistFields — оба списка с именем и настройкой в проекте; проект без записи — выключен, режим none.
+	ChecklistFields(project string) (map[string]ChecklistView, error)
 	// ChecklistItems — пункты поля в tasks.custom задачи.
 	ChecklistItems(custom, field string) ([]ChecklistItemState, error)
 }
@@ -94,14 +94,18 @@ func evalTransitionRules(l Lists, project, custom, from, to string) (block, warn
 	if from == to {
 		return nil, nil, nil
 	}
+	var fs map[string]ChecklistView // читается один раз на переход, когда он нужен любому правилу
 	for _, r := range transitionRules {
 		if !r.applies(from, to) {
 			continue
 		}
-		c, known, err := l.ChecklistCfg(r.field, project)
-		if err != nil {
-			return nil, nil, err
+		if fs == nil {
+			var err error
+			if fs, err = l.ChecklistFields(project); err != nil {
+				return nil, nil, err
+			}
 		}
+		c, known := fs[r.field]
 		if !known || !c.Enabled || c.Mode == "none" {
 			continue
 		}

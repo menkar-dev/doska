@@ -50,19 +50,6 @@ func commentRow(q Querier, id int64) (e *Entry, task int64, found bool, err erro
 	return e, task, true, nil
 }
 
-// CommentEntry — запись журнала с числом ревизий.
-func (s *Store) CommentEntry(ctx context.Context, id int64) (*Entry, error) {
-	if err := s.seeVia(ctx, "entries", id); err != nil {
-		return nil, err
-	}
-	e, _, err := loadComment(s.DB, id)
-	if err != nil {
-		return nil, err
-	}
-	e.Revisions, err = s.revisionCount(ctx, id)
-	return e, err
-}
-
 // NewEntry — запись журнала о только что созданном комментарии.
 func NewEntry(c *issue.CommentAdded) *Entry {
 	return &Entry{ID: c.ID, Kind: "comment", Author: c.Author, Text: c.Text, At: c.At}

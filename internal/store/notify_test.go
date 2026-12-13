@@ -30,14 +30,6 @@ func whoWatches(t *testing.T, s *Store, id int64) []string {
 	return out
 }
 
-func TestMentionsParse(t *testing.T) {
-	got := mentions("@claude-a, глянь; и @владелец. Почта a@b.c — нет; `@code` нет;\n```\n@fenced\n```\n@claude-a снова, @owner, @x.")
-	want := []string{"claude-a", Owner, "x"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("упоминания: %q, ждали %q", got, want)
-	}
-}
-
 func TestWatchersAndNotificationsFlow(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

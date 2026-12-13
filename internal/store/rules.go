@@ -12,24 +12,20 @@ type (
 	WarnError = issue.WarnError
 )
 
-// ChecklistCfg читает настройку поля в проекте.
-func (t issueTx) ChecklistCfg(field, project string) (issue.ChecklistCfg, bool, error) {
+// ChecklistFields читает настройку обоих списков в проекте.
+func (t issueTx) ChecklistFields(project string) (map[string]issue.ChecklistView, error) {
 	fs, err := LoadChecklistFields(t.tx)
 	if err != nil {
-		return issue.ChecklistCfg{}, false, err
+		return nil, err
 	}
-	f := fs[field]
-	if f == nil {
-		return issue.ChecklistCfg{}, false, nil
-	}
-	return f.cfg(project), true, nil
+	return checklistViews(fs, project), nil
 }
 
 // ChecklistItems читает пункты поля из custom задачи.
 func (t issueTx) ChecklistItems(custom, field string) ([]issue.ChecklistItemState, error) {
-	cm, err := parseCustom(custom)
+	cm, err := issue.ParseCustom(custom)
 	if err != nil {
 		return nil, err
 	}
-	return itemsOf(cm, field)
+	return issue.ItemsOf(cm, field)
 }

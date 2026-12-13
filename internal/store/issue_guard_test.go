@@ -70,6 +70,7 @@ var updateDecisions = map[string]bool{
 	"updateTx": true, "CanMove": true, "TransitionErr": true, "ReachesCategory": true,
 	"SprintLeaveStatus": true, "SprintEnterStatus": true, "checkTransition": true,
 	"evalTransitionRules": true, "sprintMoveStatus": true, "CheckTransition": true,
+	"applyChecks": true, "ApplyChecks": true,
 }
 
 // Переезд проекта на другой процесс (workflow.go) раскладывает карточки по статусам нового — это решение
