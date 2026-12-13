@@ -65,7 +65,7 @@
 <p class="list-head">{{trn "bl.count" (len .Tasks) .Points}}</p>
 {{if and (ne .Group "none") .Groups}}
 <div data-groups="backlog">
-{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Groups" .Groups)}}
+{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Groups" .Groups "Collapsed" .GroupsCollapsed)}}
 {{range .Groups}}<section class="grp" data-group="{{.Key}}">
   {{template "group-head" (dict "G" . "Mode" $.Group)}}
   <ol class="backlog grp-body{{if $.Ranked}} ranked{{end}}">
@@ -74,7 +74,7 @@
 </section>{{end}}
 </div>
 {{else}}
-<div data-groups="backlog">{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query)}}</div>
+<div data-groups="backlog">{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}</div>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">
 {{range .Tasks}}{{template "backlog-row" (dict "T" . "R" $.Ranked "Q" $.Quick)}}
 {{else}}

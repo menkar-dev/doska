@@ -394,10 +394,11 @@
   }
 
   const boxBL = root.querySelector("input[data-board-backlog]");
+  const selGroups = root.querySelector("select[data-board-groups]");
   const saveBoard = root.querySelector("[data-board-save]");
   if (saveBoard) {
     saveBoard.addEventListener("click", () => {
-      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, author: OWNER })
+      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, collapse_groups: selGroups.value === "shut", author: OWNER })
         .then(() => { say(T("js.settings.board_saved")); saved(boxBL.closest("[data-sec]")); }).catch(failIn(boxBL.closest("[data-sec]")));
     });
   }

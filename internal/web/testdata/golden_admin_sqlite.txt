@@ -1184,11 +1184,11 @@ not found: label "none"
 
 ## board hide [en]
 -- PUT /api/projects/infra/board 200
-{"show_backlog":false}
+{"show_backlog":false,"collapse_groups":false}
 
 ## board show [en]
 -- PUT /api/projects/infra/board 200
-{"show_backlog":true}
+{"show_backlog":true,"collapse_groups":false}
 
 ## board unknown project [en]
 -- PUT /api/projects/ghost/board 404
@@ -1200,23 +1200,24 @@ not found: label "none"
 
 ## board get [en]
 -- GET /api/projects/infra/board 200
-{"show_backlog":true}
+{"show_backlog":true,"collapse_groups":false}
 
 ## board get [ru]
 -- GET /api/projects/infra/board 200
-{"show_backlog":true}
+{"show_backlog":true,"collapse_groups":false}
 
 ## mcp mcp board [en]
 -- mcp set_board_settings err=false
 {
-  "show_backlog": false
+  "show_backlog": false,
+  "collapse_groups": false
 }
 ## mcp mcp board no flag [en]
 -- mcp set_board_settings err=true
-validating "arguments": validating root: required: missing properties: ["show_backlog"]
+invalid request: show_backlog and collapse_groups: expected true or false; pass at least one
 ## mcp mcp board no flag [ru]
 -- mcp set_board_settings err=true
-validating "arguments": validating root: required: missing properties: ["show_backlog"]
+неверный запрос: show_backlog и collapse_groups: ожидалось true или false; нужно хотя бы одно
 ## mcp mcp board unknown [en]
 -- mcp get_board_settings err=true
 validating "arguments": validating root: unexpected additional properties ["author"]
@@ -2277,5 +2278,5 @@ ux | ux |  |  | 2026-12-01T10:00:00.000Z
 == fields (key, name, type, config, archived_at)
 cf_dod | Done | checklist | {"projects":{"infra":{"enabled":true,"mode":"block"}}} | <nil>
 cf_dor | Ready | checklist | {"projects":{"dev":{"enabled":true,"mode":"none"},"infra":{"enabled":true,"mode":"warn"}}} | <nil>
-ui_board | Board | settings | {"projects":{"dev":{"show_backlog":false},"infra":{"show_backlog":true}}} | <nil>
+ui_board | Board | settings | {"projects":{"dev":{"show_backlog":false,"collapse_groups":false},"infra":{"show_backlog":true,"collapse_groups":false}}} | <nil>
 == sprint_tasks (sprint_id, task_id, points, category)

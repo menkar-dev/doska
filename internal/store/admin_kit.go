@@ -154,11 +154,8 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 	return issue.SetChecklists(ctx, s.AdminRepo(), project, in, author)
 }
 
-func (s *Store) SetBoardSettings(ctx context.Context, project string, c BoardCfg, author string) (BoardCfg, error) {
-	if err := issue.SetBoardSettings(ctx, s.AdminRepo(), project, c, author); err != nil {
-		return BoardCfg{}, err
-	}
-	return c, nil
+func (s *Store) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, author string) (BoardCfg, error) {
+	return issue.SetBoardSettings(ctx, s.AdminRepo(), project, show, collapse, author)
 }
 
 // VersionRef — номер версии по номеру или по имени в проекте.

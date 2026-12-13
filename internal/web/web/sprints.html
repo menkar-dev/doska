@@ -30,7 +30,7 @@
   {{if .ClosedN}}<a href="/sprints?closed=1#closed">{{tr "spr.closed" .ClosedN}}</a>{{end}}
   {{with .Active}}<a href="/?sprint=active">{{tr "spr.board"}}</a>{{end}}
 </section>
-{{template "group-switch" (dict "Path" "/sprints" "Mode" .Group "Q" .Query)}}
+{{template "group-switch" (dict "Path" "/sprints" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}
 
 {{$ro := false}}
 

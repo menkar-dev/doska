@@ -12,7 +12,8 @@ import (
 
 // BoardCfg — настройка доски одного проекта.
 type BoardCfg struct {
-	ShowBacklog bool `json:"show_backlog"`
+	ShowBacklog    bool `json:"show_backlog"`
+	CollapseGroups bool `json:"collapse_groups"`
 }
 
 // ChecklistView — настройка вместе с именем поля, как её отдают GET и MCP.
@@ -29,6 +30,8 @@ type SettingsReads interface {
 	ChecklistFieldKeys() ([]string, error)
 	// ChecklistViews — настройка обоих списков проекта.
 	ChecklistViews(project string) (map[string]ChecklistView, error)
+	// BoardCfg — текущая настройка доски проекта (умолчания, если записи нет).
+	BoardCfg(project string) (BoardCfg, error)
 }
 
 // SettingsWrites — записи сценариев настроек проекта.
@@ -60,23 +63,49 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 	return nil
 }
 
-// SetBoardSettings показывает или прячет панель Backlog на доске проекта.
-func SetBoardSettings(ctx context.Context, r AdminRepo, project string, c BoardCfg, author string) error {
+// SetBoardSettings меняет присланные поля настройки доски проекта, остальные остаются как были.
+// Чтение и запись — в одной транзакции: параллельные частичные PUT не затирают друг друга.
+// Аудит — по каждому реально изменившемуся полю; нет присланных полей — отказ.
+func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, collapse *bool, author string) (BoardCfg, error) {
 	if err := r.RequireAdmin(ctx); err != nil {
-		return err
+		return BoardCfg{}, err
 	}
-	return r.Write(ctx, func(tx AdminTx) error {
+	if show == nil && collapse == nil {
+		return BoardCfg{}, i18n.Invalid("err.settings.show_backlog")
+	}
+	var out BoardCfg
+	err := r.Write(ctx, func(tx AdminTx) error {
 		if err := requireProject(tx, project); err != nil {
 			return err
 		}
 		if err := CheckProjectWritable(tx, project); err != nil {
 			return err
 		}
-		if err := tx.PutBoardSettings(project, c); err != nil {
+		cur, err := tx.BoardCfg(project)
+		if err != nil {
 			return err
 		}
-		return tx.Audit(author, "board settings", Ev("au.board_settings", project, c.ShowBacklog))
+		out = cur
+		if show != nil {
+			out.ShowBacklog = *show
+		}
+		if collapse != nil {
+			out.CollapseGroups = *collapse
+		}
+		if err := tx.PutBoardSettings(project, out); err != nil {
+			return err
+		}
+		if out.ShowBacklog != cur.ShowBacklog || (show != nil && collapse == nil) {
+			if err := tx.Audit(author, "board settings", Ev("au.board_settings", project, out.ShowBacklog)); err != nil {
+				return err
+			}
+		}
+		if out.CollapseGroups != cur.CollapseGroups {
+			return tx.Audit(author, "board settings", Ev("au.board_groups", project, out.CollapseGroups))
+		}
+		return nil
 	})
+	return out, err
 }
 
 // SetChecklists заменяет настройку перечисленных полей проекта; неупомянутые остаются как были.

@@ -1175,7 +1175,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "A project's board settings: show_backlog (the backlog column on the board; on by default).",
+   "description": "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default).",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2508,13 +2508,20 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Show or hide the backlog column on a project's board (administrators only; an archived project is refused).",
+   "description": "Show or hide the backlog column on a project's board and set whether list groups start collapsed; pass only the fields to change (administrators only; an archived project is refused).",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
      "author": {
       "description": "your agent name",
       "type": "string"
+     },
+     "collapse_groups": {
+      "description": "list groups (epics etc.) start collapsed",
+      "type": [
+       "null",
+       "boolean"
+      ]
      },
      "lang": {
       "description": "language of error messages and history texts: en (default) or ru",
@@ -2538,8 +2545,7 @@
     },
     "required": [
      "author",
-     "project",
-     "show_backlog"
+     "project"
     ],
     "type": "object"
    },
