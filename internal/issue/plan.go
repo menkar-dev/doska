@@ -2,6 +2,7 @@ package issue
 
 import (
 	"context"
+	"sort"
 	"strconv"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -78,7 +79,14 @@ func Plan(ctx context.Context, r PlanRepo, sprintID int64, in PlanInput) (*PlanR
 			}
 		}
 	}
-	for k, v := range in.IfUpdatedAt {
+	// Порядок ключей фиксирован: от него зависит, какой попадёт в текст ошибки.
+	keys := make([]string, 0, len(in.IfUpdatedAt))
+	for k := range in.IfUpdatedAt {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := in.IfUpdatedAt[k]
 		id, err := r.TaskRef(ctx, k)
 		if err != nil {
 			return nil, i18n.Invalid("err.sprint.if_updated_at", k, i18n.Nested(err))

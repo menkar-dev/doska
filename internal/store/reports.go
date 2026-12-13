@@ -16,7 +16,12 @@ func (s *Store) VelocityAvg(q Querier, n int) (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].CompletedAt > all[j].CompletedAt })
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].CompletedAt != all[j].CompletedAt {
+			return all[i].CompletedAt > all[j].CompletedAt
+		}
+		return all[i].ID > all[j].ID
+	})
 	if len(all) > n {
 		all = all[:n]
 	}
