@@ -1,0 +1,373 @@
+## create bad username [en]
+-- POST /api/users 400
+{"code":"err.users.username","error":"invalid request: username: 2–32 characters, latin letters, digits, . _ -"}
+
+## create bad username [ru]
+-- POST /api/users 400
+{"code":"err.users.username","error":"неверный запрос: имя пользователя: 2–32 символа, латинские буквы, цифры, . _ -"}
+
+## create short username [en]
+-- POST /api/users 400
+{"code":"err.users.username","error":"invalid request: username: 2–32 characters, latin letters, digits, . _ -"}
+
+## create short username [ru]
+-- POST /api/users 400
+{"code":"err.users.username","error":"неверный запрос: имя пользователя: 2–32 символа, латинские буквы, цифры, . _ -"}
+
+## create empty username [en]
+-- POST /api/users 400
+{"code":"err.users.username","error":"invalid request: username: 2–32 characters, latin letters, digits, . _ -"}
+
+## create empty username [ru]
+-- POST /api/users 400
+{"code":"err.users.username","error":"неверный запрос: имя пользователя: 2–32 символа, латинские буквы, цифры, . _ -"}
+
+## create bad role [en]
+-- POST /api/users 400
+{"code":"err.users.role","error":"invalid request: role must be admin or member"}
+
+## create bad role [ru]
+-- POST /api/users 400
+{"code":"err.users.role","error":"неверный запрос: роль должна быть admin или member"}
+
+## create short password [en]
+-- POST /api/users 400
+{"code":"err.users.password_short","error":"invalid request: the password is shorter than 8 characters"}
+
+## create short password [ru]
+-- POST /api/users 400
+{"code":"err.users.password_short","error":"неверный запрос: пароль короче 8 символов"}
+
+## create long password [en]
+-- POST /api/users 400
+{"code":"err.users.password_long","error":"invalid request: the password is longer than 72 bytes"}
+
+## create long password [ru]
+-- POST /api/users 400
+{"code":"err.users.password_long","error":"неверный запрос: пароль длиннее 72 байт"}
+
+## create no password [en]
+-- POST /api/users 400
+{"code":"err.users.password_short","error":"invalid request: the password is shorter than 8 characters"}
+
+## create no password [ru]
+-- POST /api/users 400
+{"code":"err.users.password_short","error":"неверный запрос: пароль короче 8 символов"}
+
+## create agent name [en]
+-- POST /api/users 409
+{"code":"err.conflict.name_is_author","error":"conflict: the name \"claude-dev\" is already used as an author of log entries"}
+
+## create agent name [ru]
+-- POST /api/users 409
+{"code":"err.conflict.name_is_author","error":"конфликт: имя \"claude-dev\" уже занято как автор записей журнала"}
+
+## create alice [en]
+-- POST /api/users 201
+{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## create exists [en]
+-- POST /api/users 409
+{"code":"err.conflict.user_exists","error":"conflict: user \"alice\" already exists"}
+
+## create exists [ru]
+-- POST /api/users 409
+{"code":"err.conflict.user_exists","error":"конфликт: пользователь \"alice\" уже существует"}
+
+## create exists case [en]
+-- POST /api/users 409
+{"code":"err.conflict.user_exists","error":"conflict: user \"alice\" already exists"}
+
+## create exists case [ru]
+-- POST /api/users 409
+{"code":"err.conflict.user_exists","error":"конфликт: пользователь \"alice\" уже существует"}
+
+## create bob admin [en]
+-- POST /api/users 201
+{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## create carol [en]
+-- POST /api/users 201
+{"id":4,"username":"carol","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## users list [en]
+-- GET /api/users 200
+{"items":[{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"carol","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":4}
+
+## users list [ru]
+-- GET /api/users 200
+{"items":[{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"carol","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":4}
+
+## update unknown [en]
+-- PATCH /api/users/999 404
+{"code":"err.nf.user_id","error":"not found: user #999"}
+
+## update unknown [ru]
+-- PATCH /api/users/999 404
+{"code":"err.nf.user_id","error":"не найдено: пользователь #999"}
+
+## update bad role [en]
+-- PATCH /api/users/2 400
+{"code":"err.users.role","error":"invalid request: role must be admin or member"}
+
+## update bad role [ru]
+-- PATCH /api/users/2 400
+{"code":"err.users.role","error":"неверный запрос: роль должна быть admin или member"}
+
+## update bad id [en]
+-- PATCH /api/users/x 400
+{"code":"err.users.bad_number","error":"invalid request: user number: \"x\""}
+
+## update bad id [ru]
+-- PATCH /api/users/x 400
+{"code":"err.users.bad_number","error":"неверный запрос: номер пользователя: \"x\""}
+
+## update rename [en]
+-- PATCH /api/users/4 200
+{"id":4,"username":"carol","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## update promote [en]
+-- PATCH /api/users/4 200
+{"id":4,"username":"carol","name":"Кэрол","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## update demote [en]
+-- PATCH /api/users/4 200
+{"id":4,"username":"carol","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## update nothing [en]
+-- PATCH /api/users/4 200
+{"id":4,"username":"carol","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## demote bob [en]
+-- PATCH /api/users/3 200
+{"id":3,"username":"bob","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## last admin demote [en]
+-- PATCH /api/users/1 409
+{"code":"err.conflict.last_admin","error":"conflict: the last active administrator cannot be disabled or demoted"}
+
+## last admin demote [ru]
+-- PATCH /api/users/1 409
+{"code":"err.conflict.last_admin","error":"конфликт: последнего активного администратора нельзя отключить или понизить"}
+
+## last admin disable [en]
+-- PATCH /api/users/1 409
+{"code":"err.conflict.last_admin","error":"conflict: the last active administrator cannot be disabled or demoted"}
+
+## last admin disable [ru]
+-- PATCH /api/users/1 409
+{"code":"err.conflict.last_admin","error":"конфликт: последнего активного администратора нельзя отключить или понизить"}
+
+## last admin both [en]
+-- PATCH /api/users/1 409
+{"code":"err.conflict.last_admin","error":"conflict: the last active administrator cannot be disabled or demoted"}
+
+## last admin both [ru]
+-- PATCH /api/users/1 409
+{"code":"err.conflict.last_admin","error":"конфликт: последнего активного администратора нельзя отключить или понизить"}
+
+## promote bob [en]
+-- PATCH /api/users/3 200
+{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## demote owner while bob admin [en]
+-- PATCH /api/users/1 200
+{"id":1,"username":"owner","name":"Owner","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## last admin after swap [en]
+-- PATCH /api/users/3 409
+{"code":"err.conflict.last_admin","error":"conflict: the last active administrator cannot be disabled or demoted"}
+
+## last admin after swap [ru]
+-- PATCH /api/users/3 409
+{"code":"err.conflict.last_admin","error":"конфликт: последнего активного администратора нельзя отключить или понизить"}
+
+## promote owner back [en]
+-- PATCH /api/users/1 200
+{"id":1,"username":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## disable bob [en]
+-- PATCH /api/users/3 200
+{"id":3,"username":"bob","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## disable bob again [en]
+-- PATCH /api/users/3 200
+{"id":3,"username":"bob","name":"","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## enable bob [en]
+-- PATCH /api/users/3 200
+{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## sessions before disable: 3
+## disable alice [en]
+-- PATCH /api/users/2 200
+{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## sessions after disable alice: 1
+## authenticate alice disabled: false
+## enable alice [en]
+-- PATCH /api/users/2 200
+{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+
+## authenticate alice enabled: true
+## password unknown user [en]
+-- POST /api/users/999/password 404
+{"code":"err.nf.user_id","error":"not found: user #999"}
+
+## password unknown user [ru]
+-- POST /api/users/999/password 404
+{"code":"err.nf.user_id","error":"не найдено: пользователь #999"}
+
+## password short [en]
+-- POST /api/users/3/password 400
+{"code":"err.users.password_short","error":"invalid request: the password is shorter than 8 characters"}
+
+## password short [ru]
+-- POST /api/users/3/password 400
+{"code":"err.users.password_short","error":"неверный запрос: пароль короче 8 символов"}
+
+## password long [en]
+-- POST /api/users/3/password 400
+{"code":"err.users.password_long","error":"invalid request: the password is longer than 72 bytes"}
+
+## password long [ru]
+-- POST /api/users/3/password 400
+{"code":"err.users.password_long","error":"неверный запрос: пароль длиннее 72 байт"}
+
+## password empty [en]
+-- POST /api/users/3/password 400
+{"code":"err.users.password_short","error":"invalid request: the password is shorter than 8 characters"}
+
+## password empty [ru]
+-- POST /api/users/3/password 400
+{"code":"err.users.password_short","error":"неверный запрос: пароль короче 8 символов"}
+
+## sessions before password: 1
+## password set [en]
+-- POST /api/users/3/password 200
+{"ok":true}
+
+## sessions after password bob: 0
+## authenticate bob old password: false
+## authenticate bob new password: true
+## password for disabled [en]
+-- POST /api/users/2/password 200
+{"ok":true}
+
+## authenticate alice new password: true
+## own password no principal [en]
+-- POST /api/account/password 400
+{"code":"err.users.password_signed_in","error":"invalid request: only a signed-in user has a password"}
+
+## own password no principal [ru]
+-- POST /api/account/password 400
+{"code":"err.users.password_signed_in","error":"неверный запрос: пароль есть только у вошедшего пользователя"}
+
+## members unknown project [en]
+-- GET /api/projects/ghost/members 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## members unknown project [ru]
+-- GET /api/projects/ghost/members 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## members empty [en]
+-- GET /api/projects/infra/members 200
+{"items":[],"next_cursor":null,"has_more":false,"total":0}
+
+## members empty [ru]
+-- GET /api/projects/infra/members 200
+{"items":[],"next_cursor":null,"has_more":false,"total":0}
+
+## member bad role [en]
+-- PUT /api/projects/infra/members 400
+{"code":"err.users.project_role","error":"invalid request: project role must be editor or viewer"}
+
+## member bad role [ru]
+-- PUT /api/projects/infra/members 400
+{"code":"err.users.project_role","error":"неверный запрос: роль в проекте должна быть editor или viewer"}
+
+## member unknown project [en]
+-- PUT /api/projects/ghost/members 404
+{"code":"err.nf.project","error":"not found: project \"ghost\""}
+
+## member unknown project [ru]
+-- PUT /api/projects/ghost/members 404
+{"code":"err.nf.project","error":"не найдено: проект \"ghost\""}
+
+## member unknown user [en]
+-- PUT /api/projects/infra/members 404
+{"code":"err.nf.user_id","error":"not found: user #999"}
+
+## member unknown user [ru]
+-- PUT /api/projects/infra/members 404
+{"code":"err.nf.user_id","error":"не найдено: пользователь #999"}
+
+## member editor [en]
+-- PUT /api/projects/infra/members 200
+{"ok":true}
+
+## member viewer [en]
+-- PUT /api/projects/infra/members 200
+{"ok":true}
+
+## member change [en]
+-- PUT /api/projects/infra/members 200
+{"ok":true}
+
+## member other project [en]
+-- PUT /api/projects/web/members 200
+{"ok":true}
+
+## member remove [en]
+-- PUT /api/projects/web/members 200
+{"ok":true}
+
+## member remove absent [en]
+-- PUT /api/projects/web/members 200
+{"ok":true}
+
+## members list [en]
+-- GET /api/projects/infra/members 200
+{"items":[{"project":"infra","user_id":2,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":4,"username":"carol","name":"Кэрол","role":"viewer"}],"next_cursor":null,"has_more":false,"total":2}
+
+## members list [ru]
+-- GET /api/projects/infra/members 200
+{"items":[{"project":"infra","user_id":2,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":4,"username":"carol","name":"Кэрол","role":"viewer"}],"next_cursor":null,"has_more":false,"total":2}
+
+== users (id, username, name, role, disabled_at, has_password, created_at)
+1 | owner | Owner | admin | <nil> | 0 | 2026-12-01T10:00:00.000Z
+2 | alice | Алиса | member | <nil> | 1 | 2026-12-01T10:00:00.000Z
+3 | bob |  | admin | <nil> | 1 | 2026-12-01T10:00:00.000Z
+4 | carol | Кэрол | member | <nil> | 1 | 2026-12-01T10:00:00.000Z
+== sessions (user_id, COUNT(*))
+== project_members (project, user_id, role)
+infra | 2 | viewer
+infra | 4 | viewer
+== audit (id, at, author, subject, text, key, args)
+5 | 2026-12-01T10:00:00.000Z | test | project:infra | Project created: «infra», keys INF-…, workflow «Standard» | au.project_created | ["infra","INF","Standard"]
+6 | 2026-12-01T10:00:00.000Z | test | project:web | Project created: «web», keys WEB-…, workflow «Standard» | au.project_created | ["web","WEB","Standard"]
+7 | 2026-12-01T10:00:00.000Z | api | user:alice | User created: alice, role member | au.user_created | ["alice","member"]
+8 | 2026-12-01T10:00:00.000Z | api | user:bob | User created: bob, role admin | au.user_created | ["bob","admin"]
+9 | 2026-12-01T10:00:00.000Z | api | user:carol | User created: carol, role member | au.user_created | ["carol","member"]
+10 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled false | au.user_changed | [4,"member",false]
+11 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role admin, disabled false | au.user_changed | [4,"admin",false]
+12 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled false | au.user_changed | [4,"member",false]
+13 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled false | au.user_changed | [4,"member",false]
+14 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled false | au.user_changed | [3,"member",false]
+15 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled false | au.user_changed | [3,"admin",false]
+16 | 2026-12-01T10:00:00.000Z | api | user:1 | User #1 changed: role member, disabled false | au.user_changed | [1,"member",false]
+17 | 2026-12-01T10:00:00.000Z | api | user:1 | User #1 changed: role admin, disabled false | au.user_changed | [1,"admin",false]
+18 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled true | au.user_changed | [3,"admin",true]
+19 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled true | au.user_changed | [3,"member",true]
+20 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled false | au.user_changed | [3,"admin",false]
+21 | 2026-12-01T10:00:00.000Z | api | user:2 | User #2 changed: role member, disabled true | au.user_changed | [2,"member",true]
+22 | 2026-12-01T10:00:00.000Z | api | user:2 | User #2 changed: role member, disabled false | au.user_changed | [2,"member",false]
+23 | 2026-12-01T10:00:00.000Z | api | user:bob | Password of user bob changed | au.user_password | ["bob"]
+24 | 2026-12-01T10:00:00.000Z | api | user:alice | Password of user alice changed | au.user_password | ["alice"]
+25 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #2: "editor" | au.user_access | [2,"editor"]
+26 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #4: "viewer" | au.user_access | [4,"viewer"]
+27 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #2: "viewer" | au.user_access | [2,"viewer"]
+28 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "editor" | au.user_access | [2,"editor"]
+29 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "" | au.user_access | [2,""]
+30 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "" | au.user_access | [2,""]

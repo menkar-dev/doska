@@ -1,0 +1,103 @@
+## alice inbox [en]
+-- GET /api/notifications 200
+{"items":[],"next_cursor":null,"has_more":false,"total":null,"unread":0}
+
+## alice inbox [ru]
+-- GET /api/notifications 200
+{"items":[],"next_cursor":null,"has_more":false,"total":null,"unread":0}
+
+## alice inbox asks for owner [en]
+-- GET /api/notifications?who=owner 200
+{"items":[],"next_cursor":null,"has_more":false,"total":null,"unread":0}
+
+## alice inbox asks for owner [ru]
+-- GET /api/notifications?who=owner 200
+{"items":[],"next_cursor":null,"has_more":false,"total":null,"unread":0}
+
+## owner inbox [en]
+-- GET /api/notifications?who=owner 200
+{"items":[{"id":2,"kind":"mention","task_id":2,"task_key":"TRC-1","task_title":"Трекер раз","entry_id":4,"entry_kind":"comment","author":"test","text":"@alice @owner два","at":"2026-12-01T10:00:00.000Z","read":false},{"id":1,"kind":"mention","task_id":1,"task_key":"DSK-1","task_title":"Доска раз","entry_id":3,"entry_kind":"comment","author":"test","text":"@alice @bob @owner раз","at":"2026-12-01T10:00:00.000Z","read":false}],"next_cursor":null,"has_more":false,"total":2,"unread":2}
+
+## owner inbox [ru]
+-- GET /api/notifications?who=owner 200
+{"items":[{"id":2,"kind":"mention","task_id":2,"task_key":"TRC-1","task_title":"Трекер раз","entry_id":4,"entry_kind":"comment","author":"test","text":"@alice @owner два","at":"2026-12-01T10:00:00.000Z","read":false},{"id":1,"kind":"mention","task_id":1,"task_key":"DSK-1","task_title":"Доска раз","entry_id":3,"entry_kind":"comment","author":"test","text":"@alice @bob @owner раз","at":"2026-12-01T10:00:00.000Z","read":false}],"next_cursor":null,"has_more":false,"total":2,"unread":2}
+
+## alice watch no author [en]
+-- POST /api/tasks/1/watch 200
+{"watchers":[{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## alice watch no author [ru]
+-- POST /api/tasks/1/watch 200
+{"watchers":[{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## alice watch other project [en]
+-- POST /api/tasks/2/watch 404
+{"code":"err.nf.issue_id","error":"not found: issue #2"}
+
+## alice watch other project [ru]
+-- POST /api/tasks/2/watch 404
+{"code":"err.nf.issue_id","error":"не найдено: задача #2"}
+
+## bob viewer watch [en]
+-- POST /api/tasks/1/watch 403
+{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+
+## bob viewer watch [ru]
+-- POST /api/tasks/1/watch 403
+{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+
+## alice watch [en]
+-- POST /api/tasks/1/watch 200
+{"watchers":[{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
+
+## alice watchers [en]
+-- GET /api/tasks/1/watchers 200
+{"items":[{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":2}
+
+## alice watchers [ru]
+-- GET /api/tasks/1/watchers 200
+{"items":[{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":2}
+
+## alice read nothing [en]
+-- POST /api/notifications/read 400
+{"code":"err.notify.which","error":"invalid request: which notifications: ids or all"}
+
+## alice read nothing [ru]
+-- POST /api/notifications/read 400
+{"code":"err.notify.which","error":"неверный запрос: какие уведомления: ids или all"}
+
+## alice read foreign [en]
+-- POST /api/notifications/read 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"owner\") differ — give the author once"}
+
+## alice read foreign [ru]
+-- POST /api/notifications/read 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"owner\") не совпадают — укажите автора один раз"}
+
+## alice read all [en]
+-- POST /api/notifications/read 200
+{"marked":0,"unread":0}
+
+## alice inbox after [en]
+-- GET /api/notifications 200
+{"items":[],"next_cursor":null,"has_more":false,"total":null,"unread":0}
+
+## alice inbox after [ru]
+-- GET /api/notifications 200
+{"items":[],"next_cursor":null,"has_more":false,"total":null,"unread":0}
+
+## owner inbox after [en]
+-- GET /api/notifications?who=owner 200
+{"items":[{"id":2,"kind":"mention","task_id":2,"task_key":"TRC-1","task_title":"Трекер раз","entry_id":4,"entry_kind":"comment","author":"test","text":"@alice @owner два","at":"2026-12-01T10:00:00.000Z","read":false},{"id":1,"kind":"mention","task_id":1,"task_key":"DSK-1","task_title":"Доска раз","entry_id":3,"entry_kind":"comment","author":"test","text":"@alice @bob @owner раз","at":"2026-12-01T10:00:00.000Z","read":false}],"next_cursor":null,"has_more":false,"total":2,"unread":2}
+
+## owner inbox after [ru]
+-- GET /api/notifications?who=owner 200
+{"items":[{"id":2,"kind":"mention","task_id":2,"task_key":"TRC-1","task_title":"Трекер раз","entry_id":4,"entry_kind":"comment","author":"test","text":"@alice @owner два","at":"2026-12-01T10:00:00.000Z","read":false},{"id":1,"kind":"mention","task_id":1,"task_key":"DSK-1","task_title":"Доска раз","entry_id":3,"entry_kind":"comment","author":"test","text":"@alice @bob @owner раз","at":"2026-12-01T10:00:00.000Z","read":false}],"next_cursor":null,"has_more":false,"total":2,"unread":2}
+
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+1 | владелец | 1 | 3 | mention | 2026-12-01T10:00:00.000Z | <nil>
+2 | владелец | 2 | 4 | mention | 2026-12-01T10:00:00.000Z | <nil>
+== watchers (task_id, who, since)
+1 | alice | 2026-12-01T10:00:00.000Z
+1 | test | 2026-12-01T10:00:00.000Z
+2 | test | 2026-12-01T10:00:00.000Z
