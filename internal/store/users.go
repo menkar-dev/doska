@@ -7,31 +7,24 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
-	"regexp"
-	"strings"
 	"sync"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"golang.org/x/crypto/bcrypt"
 )
 
 const (
-	roleAdmin  = "admin"
-	roleMember = "member"
-	RoleEditor = "editor"
-	RoleViewer = "viewer"
+	roleAdmin  = issue.RoleAdmin
+	roleMember = issue.RoleMember
+	RoleEditor = issue.RoleEditor
+	RoleViewer = issue.RoleViewer
 
 	OwnerUser = "owner"
-	// bcrypt смотрит только первые 72 байта: длиннее — отказ, а не молчаливое усечение.
-	maxPassword = 72
-	minPassword = 8
 )
 
 // bcryptCost поднимать можно, снижается только в тестах.
 var bcryptCost = 11
-
-var usernameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,31}$`)
 
 type User struct {
 	ID          int64  `json:"id"`
@@ -51,29 +44,18 @@ type Member struct {
 	Role     string `json:"role"`
 }
 
-type UserInput struct {
-	Username string
-	Name     string
-	Password string
-	Role     string
-}
+type (
+	UserInput = issue.UserInput
+	UserPatch = issue.UserPatch
+)
 
-func checkPasswordRules(pw string) error {
-	if len(pw) < minPassword {
-		return i18n.Invalid("err.users.password_short", minPassword)
-	}
-	if len(pw) > maxPassword {
-		return i18n.Invalid("err.users.password_long", maxPassword)
-	}
-	return nil
-}
+const userCols = `id, username, name, role, disabled_at IS NOT NULL, pw_hash <> '', created_at`
 
-func hashPassword(pw string) (string, error) {
-	if err := checkPasswordRules(pw); err != nil {
-		return "", err
-	}
-	h, err := bcrypt.GenerateFromPassword([]byte(pw), bcryptCost)
-	return string(h), err
+type rowScanner interface{ Scan(...any) error }
+
+func scanUser(r rowScanner) (*User, error) {
+	u := &User{}
+	return u, r.Scan(&u.ID, &u.Username, &u.Name, &u.Role, &u.Disabled, &u.HasPassword, &u.CreatedAt)
 }
 
 // dummyHash выравнивает время ответа «нет такого пользователя» и «пароль не тот»; считается
@@ -88,23 +70,12 @@ func dummyCompare(pw string) {
 	bcrypt.CompareHashAndPassword(dummyHash, []byte(pw))
 }
 
-const userCols = `id, username, name, role, disabled_at IS NOT NULL, pw_hash <> '', created_at`
-
-type rowScanner interface{ Scan(...any) error }
-
-func scanUser(r rowScanner) (*User, error) {
-	u := &User{}
-	return u, r.Scan(&u.ID, &u.Username, &u.Name, &u.Role, &u.Disabled, &u.HasPassword, &u.CreatedAt)
-}
-
-func NormUsername(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
+func NormUsername(v string) string { return issue.NormUsername(v) }
 
 func userNotFound(who string) error { return i18n.NotFound("err.nf.user", who) }
 
+// Users — все пользователи; кому их показывать, решает сервис.
 func (s *Store) Users(ctx context.Context) ([]*User, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+userCols+` FROM users ORDER BY username`)
 	if err != nil {
 		return nil, err
@@ -137,54 +108,6 @@ func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 	return u, err
 }
 
-func (s *Store) CreateUser(ctx context.Context, in UserInput) (*User, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	name := NormUsername(in.Username)
-	if !usernameRE.MatchString(name) {
-		return nil, i18n.Invalid("err.users.username")
-	}
-	role := in.Role
-	if role == "" {
-		role = roleMember
-	}
-	if role != roleAdmin && role != roleMember {
-		return nil, i18n.Invalid("err.users.role")
-	}
-	hash, err := hashPassword(in.Password)
-	if err != nil {
-		return nil, err
-	}
-	var id int64
-	err = s.Write(ctx, func(tx *sql.Tx) error {
-		var n int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM users WHERE username = ?`, name).Scan(&n); err != nil {
-			return err
-		}
-		if n > 0 {
-			return i18n.Conflict("err.conflict.user_exists", name)
-		}
-		// Имя, под которым уже пишет агент, занимать нельзя: оно запёрлось бы для токена и
-		// отдало бы пользователю чужие записи.
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM entries WHERE author = ?`, name).Scan(&n); err != nil {
-			return err
-		}
-		if n > 0 {
-			return i18n.Conflict("err.conflict.name_is_author", name)
-		}
-		if err := tx.QueryRow(`INSERT INTO users(username, name, pw_hash, role, created_at) VALUES (?,?,?,?,?) RETURNING id`,
-			name, strings.TrimSpace(in.Name), hash, role, s.Stamp()).Scan(&id); err != nil {
-			return err
-		}
-		return s.audit(tx, auditWho(ctx), "user:"+name, ev("au.user_created", name, role))
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.UserByID(ctx, id)
-}
-
 // EnsureOwner заводит администратора owner без пароля: войти им можно, пока пароль не задан,
 // только токеном (см. login), либо сразу с DOSKA_ADMIN_PASSWORD.
 func (s *Store) EnsureOwner(ctx context.Context) error {
@@ -197,107 +120,6 @@ func (s *Store) EnsureOwner(ctx context.Context) error {
 			OwnerUser, "Owner", roleAdmin, s.Stamp())
 		return err
 	})
-}
-
-// SetPassword меняет пароль и гасит все входы пользователя.
-func (s *Store) SetPassword(ctx context.Context, username, pw string) error {
-	hash, err := hashPassword(pw)
-	if err != nil {
-		return err
-	}
-	return s.Write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.Exec(`UPDATE users SET pw_hash = ? WHERE username = ?`, hash, NormUsername(username))
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return userNotFound(username)
-		}
-		if _, err = tx.Exec(`DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)`, NormUsername(username)); err != nil {
-			return err
-		}
-		return s.audit(tx, auditWho(ctx), "user:"+NormUsername(username), ev("au.user_password", NormUsername(username)))
-	})
-}
-
-// SeedOwnerPassword задаёт пароль owner из окружения один раз: если пароль уже есть, не трогает.
-func (s *Store) SeedOwnerPassword(ctx context.Context, pw string) (bool, error) {
-	u, err := s.UserByName(ctx, OwnerUser)
-	if err != nil || u.HasPassword || pw == "" {
-		return false, err
-	}
-	return true, s.SetPassword(ctx, OwnerUser, pw)
-}
-
-type UserPatch struct {
-	Name     *string
-	Role     *string
-	Disabled *bool
-}
-
-// UpdateUser меняет имя, роль, блокировку. Блокировка отзывает сессии; последнего
-// действующего администратора не отключить и не понизить.
-func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	if p.Role != nil && *p.Role != roleAdmin && *p.Role != roleMember {
-		return nil, i18n.Invalid("err.users.role")
-	}
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		var role string
-		var dis sql.NullString
-		if err := tx.QueryRow(`SELECT role, disabled_at FROM users WHERE id = ?`, id).Scan(&role, &dis); errors.Is(err, sql.ErrNoRows) {
-			return i18n.NotFound("err.nf.user_id", id)
-		} else if err != nil {
-			return err
-		}
-		newRole, newDis := role, dis.Valid
-		if p.Role != nil {
-			newRole = *p.Role
-		}
-		if p.Disabled != nil {
-			newDis = *p.Disabled
-		}
-		if role == roleAdmin && !dis.Valid && (newRole != roleAdmin || newDis) {
-			var others int
-			if err := tx.QueryRow(`SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled_at IS NULL AND id <> ?`, id).Scan(&others); err != nil {
-				return err
-			}
-			if others == 0 {
-				return i18n.Conflict("err.conflict.last_admin")
-			}
-		}
-		if p.Name != nil {
-			if _, err := tx.Exec(`UPDATE users SET name = ? WHERE id = ?`, strings.TrimSpace(*p.Name), id); err != nil {
-				return err
-			}
-		}
-		if p.Role != nil {
-			if _, err := tx.Exec(`UPDATE users SET role = ? WHERE id = ?`, newRole, id); err != nil {
-				return err
-			}
-		}
-		if p.Disabled != nil {
-			var at any
-			if newDis {
-				at = s.Stamp()
-			}
-			if _, err := tx.Exec(`UPDATE users SET disabled_at = ? WHERE id = ?`, at, id); err != nil {
-				return err
-			}
-			if newDis {
-				if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
-					return err
-				}
-			}
-		}
-		return s.audit(tx, auditWho(ctx), fmt.Sprintf("user:%d", id), ev("au.user_changed", int(id), newRole, newDis))
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.UserByID(ctx, id)
 }
 
 var errBadLogin = errors.New("bad username or password")
@@ -338,10 +160,8 @@ func (s *Store) Memberships(ctx context.Context, userID int64) (map[string]strin
 	return out, rows.Err()
 }
 
+// Members — участники проекта; кому их показывать, решает сервис.
 func (s *Store) Members(ctx context.Context, project string) ([]*Member, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
 	if _, err := s.Project(ctx, project); err != nil {
 		return nil, err
 	}
@@ -360,33 +180,6 @@ func (s *Store) Members(ctx context.Context, project string) ([]*Member, error) 
 		out = append(out, m)
 	}
 	return out, rows.Err()
-}
-
-// SetMember задаёт роль пользователя в проекте; пустая роль снимает доступ.
-func (s *Store) SetMember(ctx context.Context, project string, userID int64, role string) error {
-	if err := RequireAdmin(ctx); err != nil {
-		return err
-	}
-	if role != "" && role != RoleEditor && role != RoleViewer {
-		return i18n.Invalid("err.users.project_role")
-	}
-	if _, err := s.Project(ctx, project); err != nil {
-		return err
-	}
-	if _, err := s.UserByID(ctx, userID); err != nil {
-		return err
-	}
-	return s.Write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`DELETE FROM project_members WHERE project = ? AND user_id = ?`, project, userID); err != nil {
-			return err
-		}
-		if role != "" {
-			if _, err := tx.Exec(`INSERT INTO project_members(project, user_id, role) VALUES (?,?,?)`, project, userID, role); err != nil {
-				return err
-			}
-		}
-		return s.audit(tx, auditWho(ctx), "project:"+project, ev("au.user_access", int(userID), role))
-	})
 }
 
 // Принципал — кто выполняет запрос. Его нет в контексте у токена, у открытого loopback и у
@@ -442,21 +235,10 @@ func visibleProjects(ctx context.Context) []string {
 // requireWrite: 404 для невидимого проекта, 403 для viewer.
 func requireWrite(ctx context.Context, project string) error {
 	p := PrincipalOf(ctx)
-	if !p.canSee(project) {
-		return i18n.NotFound("err.nf.project", project)
-	}
-	if !p.canWrite(project) {
-		return i18n.Forbidden("err.forbidden.read_only", project)
-	}
-	return nil
+	return issue.RequireWrite(p.canSee(project), p.canWrite(project), project)
 }
 
-func RequireAdmin(ctx context.Context) error {
-	if !IsAdmin(ctx) {
-		return i18n.Forbidden("err.forbidden.admins_only")
-	}
-	return nil
-}
+func RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
 // PrincipalFor собирает принципала пользователя из базы.
 func (s *Store) PrincipalFor(ctx context.Context, u *User) (*Principal, error) {

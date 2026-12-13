@@ -6,7 +6,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -43,7 +42,7 @@ type NotifyFilter struct {
 	Total  *int
 }
 
-const NotifyMax = 200
+const NotifyMax = issue.NotifyMax
 
 // Notifications — уведомления адресата, свежие сверху, и сколько непрочитанных.
 func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notification, int, error) {
@@ -176,45 +175,8 @@ func (s *Store) Unread(ctx context.Context, who string) (int, error) {
 	return n, err
 }
 
-// MarkRead — отметить прочитанными свои уведомления: перечисленные или все
-// (ids пусто и all). Чужие номера молча не трогаются — адресат в условии.
-func (s *Store) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
-	who = NormAssignee(WhoFor(ctx, who))
-	if who == "" {
-		return 0, i18n.Invalid("err.notify.need_author")
-	}
-	if !all && len(ids) == 0 {
-		return 0, i18n.Invalid("err.notify.which")
-	}
-	if len(ids) > NotifyMax*5 {
-		return 0, i18n.Invalid("err.notify.max", NotifyMax*5)
-	}
-	var n int64
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		q := `UPDATE notifications SET read_at = ? WHERE who = ? AND read_at IS NULL`
-		args := []any{s.Stamp(), who}
-		if !all {
-			// #nosec G202 -- плейсхолдеры по числу id
-			q += ` AND id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)`
-			for _, id := range ids {
-				args = append(args, id)
-			}
-		}
-		res, err := tx.Exec(q, args...)
-		if err != nil {
-			return err
-		}
-		n, _ = res.RowsAffected()
-		return nil
-	})
-	return int(n), err
-}
-
 // Watcher — кто следит за задачей.
-type Watcher struct {
-	Who   string `json:"who"`
-	Since string `json:"since"`
-}
+type Watcher = issue.Watcher
 
 func (s *Store) Watchers(ctx context.Context, taskID int64) ([]Watcher, error) {
 	if err := s.CanSeeTask(ctx, taskID); err != nil {
@@ -241,46 +203,6 @@ func watchersOf(q Querier, taskID int64) ([]Watcher, error) {
 		out = append(out, w)
 	}
 	return out, rows.Err()
-}
-
-// Watch — подписаться на задачу или отписаться. Подписывают только себя: who — это
-// автор запроса.
-func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([]Watcher, error) {
-	if err := s.canWriteTask(ctx, taskID); err != nil {
-		return nil, err
-	}
-	who = NormAssignee(who)
-	if who == "" {
-		return nil, i18n.Invalid("err.notify.watch_need_author")
-	}
-	if issue.IsServiceName(who) {
-		return nil, i18n.Invalid("err.notify.service_name", who)
-	}
-	if utf8.RuneCountInString(who) > 64 {
-		return nil, i18n.Invalid("err.notify.name_long")
-	}
-	var out []Watcher
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		var x int
-		if err := tx.QueryRow(`SELECT 1 FROM tasks WHERE id = ?`, taskID).Scan(&x); err != nil {
-			if err == sql.ErrNoRows {
-				return i18n.NotFound("err.nf.issue_id", taskID)
-			}
-			return err
-		}
-		var err error
-		if on {
-			_, err = tx.Exec(`INSERT INTO watchers(task_id, who, since) VALUES (?,?,?) ON CONFLICT DO NOTHING`, taskID, who, s.Stamp())
-		} else {
-			_, err = tx.Exec(`DELETE FROM watchers WHERE task_id = ? AND who = ?`, taskID, who)
-		}
-		if err != nil {
-			return err
-		}
-		out, err = watchersOf(tx, taskID)
-		return err
-	})
-	return out, err
 }
 
 // unreadAgentDays — сколько живут непрочитанные уведомления агентов: агент,

@@ -20,10 +20,10 @@ func (s *Store) Planning() issue.PlanRepo { return planRepo{issueRepo{s}} }
 
 type sprintRepo struct{ s *Store }
 
-func (r sprintRepo) RequireAdmin(ctx context.Context) error { return RequireAdmin(ctx) }
+func (r sprintRepo) RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
 func (r sprintRepo) Write(ctx context.Context, fn func(issue.SprintTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(sprintUnit{issueTx{r.s, tx, ctx}}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(sprintUnit{newIssueTx(r.s, tx, ctx)}) })
 }
 
 // sprintUnit — единица работы спринта; Emit, Author, Workflow и ResolveSprint берёт у issueTx.

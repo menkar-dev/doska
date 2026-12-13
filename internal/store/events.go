@@ -26,8 +26,6 @@ type (
 	Dur   = issue.Dur
 )
 
-func ev(key string, a ...any) i18n.M { return issue.Ev(key, a...) }
-
 // evPlain — текст события на языке по умолчанию: запасной в колонке text.
 func evPlain(e i18n.M) string { return e.Text(i18n.DefaultLng) }
 

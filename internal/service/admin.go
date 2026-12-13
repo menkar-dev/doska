@@ -172,19 +172,47 @@ func (s *Service) DeleteFilter(ctx context.Context, id int64, author string) err
 }
 
 func (s *Service) CreateUser(ctx context.Context, in store.UserInput) (*store.User, error) {
-	return s.st.CreateUser(ctx, in)
+	id, err := issue.CreateUser(ctx, s.st.UserRepo(), in)
+	if err != nil {
+		return nil, err
+	}
+	return s.st.UserByID(ctx, id)
 }
 
 func (s *Service) UpdateUser(ctx context.Context, id int64, p store.UserPatch) (*store.User, error) {
-	return s.st.UpdateUser(ctx, id, p)
+	if err := issue.UpdateUser(ctx, s.st.UserRepo(), id, p); err != nil {
+		return nil, err
+	}
+	return s.st.UserByID(ctx, id)
 }
 
 func (s *Service) SetPassword(ctx context.Context, username, pw string) error {
-	return s.st.SetPassword(ctx, username, pw)
+	return issue.SetPassword(ctx, s.st.UserRepo(), username, pw)
+}
+
+// SeedOwnerPassword задаёт пароль owner из окружения один раз: если пароль уже есть, не трогает.
+func (s *Service) SeedOwnerPassword(ctx context.Context, pw string) (bool, error) {
+	return issue.SeedOwnerPassword(ctx, s.st.UserRepo(), store.OwnerUser, pw)
 }
 
 func (s *Service) SetMember(ctx context.Context, project string, userID int64, role string) error {
-	return s.st.SetMember(ctx, project, userID, role)
+	return issue.SetMember(ctx, s.st.UserRepo(), project, userID, role)
+}
+
+// Users — все пользователи; видит только администратор.
+func (s *Service) Users(ctx context.Context) ([]*store.User, error) {
+	if err := store.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	return s.st.Users(ctx)
+}
+
+// Members — участники проекта; видит только администратор.
+func (s *Service) Members(ctx context.Context, project string) ([]*store.Member, error) {
+	if err := store.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	return s.st.Members(ctx, project)
 }
 
 // Audit — журнал настроек; читает только администратор.

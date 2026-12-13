@@ -1,0 +1,105 @@
+## member lists users [en]
+-- GET /api/users 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## member lists users [ru]
+-- GET /api/users 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## member creates user [en]
+-- POST /api/users 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## member creates user [ru]
+-- POST /api/users 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## member updates user [en]
+-- PATCH /api/users/2 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## member updates user [ru]
+-- PATCH /api/users/2 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## member sets password [en]
+-- POST /api/users/2/password 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## member sets password [ru]
+-- POST /api/users/2/password 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## member lists members [en]
+-- GET /api/projects/infra/members 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## member lists members [ru]
+-- GET /api/projects/infra/members 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## member sets member [en]
+-- PUT /api/projects/infra/members 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## member sets member [ru]
+-- PUT /api/projects/infra/members 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## bearer lists users
+-- GET /api/users 403
+{"code":"err.users.admin_only_ui","error":"forbidden: users are managed by an administrator in the UI, not by token"}
+
+## bearer creates user
+-- POST /api/users 403
+{"code":"err.auth.signed_as_user","error":"a token writes under its own name: pass author (the agent or script name); the name of a user (and \"owner\") is for signing in the UI only"}
+
+## bearer members
+-- GET /api/projects/infra/members 403
+{"code":"err.users.admin_only_ui","error":"forbidden: users are managed by an administrator in the UI, not by token"}
+
+## sessions alice before: 1
+## own password wrong current [en]
+-- POST /api/account/password 400
+{"code":"err.users.password_wrong","error":"invalid request: the current password is wrong"}
+
+## own password wrong current [ru]
+-- POST /api/account/password 400
+{"code":"err.users.password_wrong","error":"неверный запрос: текущий пароль неверен"}
+
+## own password short [en]
+-- POST /api/account/password 400
+{"code":"err.users.password_short","error":"invalid request: the password is shorter than 8 characters"}
+
+## own password short [ru]
+-- POST /api/account/password 400
+{"code":"err.users.password_short","error":"неверный запрос: пароль короче 8 символов"}
+
+## own password long [en]
+-- POST /api/account/password 400
+{"code":"err.users.password_long","error":"invalid request: the password is longer than 72 bytes"}
+
+## own password long [ru]
+-- POST /api/account/password 400
+{"code":"err.users.password_long","error":"неверный запрос: пароль длиннее 72 байт"}
+
+## sessions alice after refusals: 1
+## own password ok [en]
+-- POST /api/account/password 200
+{"ok":true}
+
+## sessions alice after change: 0
+## login old password: 401
+## login new password: 303
+## other session unaffected [en]
+-- GET /api/users 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## other session unaffected [ru]
+-- GET /api/users 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## owner lists users [en]
+-- GET /api/users 200
+{"items":[{"id":2,"username":"alice","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","name":"Owner","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":3}
+
