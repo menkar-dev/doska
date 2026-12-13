@@ -58,19 +58,19 @@ var leftovers = map[string]string{
 	"attachments.go:put":         "ввод вложения: отказ чтения тела (хвост шага 8)",
 	"types.go:ResolveRef":        "чтение: разбор ссылки на задачу, им пользуется и JQL",
 	"types.go:ResolveAny":        "чтение: ссылка на задачу из JSON",
-	"sprints.go:resolveSprint":   "порт сценариев создания и правки: выбор спринта (шаг 7)",
-	"notify.go:MarkRead":         "уведомления, не настройки доски (хвост шага 5)",
-	"notify.go:Watch":            "уведомления, не настройки доски (хвост шага 5)",
-	"checklist.go:applyChecks":   "правка пунктов чеклиста внутри issue.Update (хвост шага 4)",
-	"checklist.go:checkItemText": "правка пунктов чеклиста внутри issue.Update (хвост шага 4)",
+	"sprints.go:resolveSprint":   "порт сценариев создания и правки: выбор спринта (DOSKA-213)",
+	"notify.go:MarkRead":         "уведомления, не настройки доски (DOSKA-213)",
+	"notify.go:Watch":            "уведомления, не настройки доски (DOSKA-213)",
+	"checklist.go:applyChecks":   "правка пунктов чеклиста внутри issue.Update (DOSKA-213)",
+	"checklist.go:checkItemText": "правка пунктов чеклиста внутри issue.Update (DOSKA-213)",
 	// Пользователи и членство — отдельная подсистема, сценарий для неё в этом шаге не заводился.
-	"users.go:CreateUser":         "пользователи и членство: нет сценария",
-	"users.go:UpdateUser":         "пользователи и членство: нет сценария",
-	"users.go:SetPassword":        "пользователи и членство: нет сценария",
-	"users.go:SetMember":          "пользователи и членство: нет сценария",
+	"users.go:CreateUser":         "пользователи и членство: нет сценария (DOSKA-213)",
+	"users.go:UpdateUser":         "пользователи и членство: нет сценария (DOSKA-213)",
+	"users.go:SetPassword":        "пользователи и членство: нет сценария (DOSKA-213)",
+	"users.go:SetMember":          "пользователи и членство: нет сценария (DOSKA-213)",
 	"users.go:Members":            "пользователи и членство: чтение только для администратора",
 	"users.go:Users":              "пользователи и членство: чтение только для администратора",
-	"users.go:checkPasswordRules": "пользователи и членство: нет сценария",
+	"users.go:checkPasswordRules": "пользователи и членство: нет сценария (DOSKA-213)",
 	"users.go:requireWrite":       "право записи в проект: решает принципал",
 	"users.go:RequireAdmin":       "право администратора: определение, которым пользуются сценарии",
 	"social_repo.go:RequireAdmin": "порт сценариев комментариев: право берётся у принципала",
@@ -156,7 +156,7 @@ func adminViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File
 		if !ok {
 			continue
 		}
-		if fd.Recv == nil && adminRuleFuncs[fd.Name.Name] {
+		if adminRuleFuncs[fd.Name.Name] {
 			calls = append(calls, adminFinding{fd.Name.Name, "func " + fd.Name.Name})
 		}
 		if fd.Body == nil {
@@ -300,6 +300,7 @@ import (
 )
 
 func checkName() {}
+func (s *Store) checkName() {}
 func (s *Store) Method() error {
 	is.ReleaseVersion(nil, nil, 1, is.ReleaseInput{})
 	_ = is.Ev("k")
@@ -311,6 +312,7 @@ func writes() {
 	tx.Exec("delete from saved_filters WHERE id = ?")
 	tx.Exec("UPDATE OR REPLACE workflows SET name = ''")
 	tx.Exec("REPLACE INTO labels(key) VALUES (?)")
+	tx.Exec("insert or ignore into versions(project) values (?)")
 	tx.Exec("UPDATE tasks SET updated_at = ?")
 }
 func ev2() error { return i18n.Conflict("err.y") }
@@ -322,12 +324,12 @@ func evs() { ev("k"); confirmErr(nil, 0, "k") }
 		t.Fatal(err)
 	}
 	calls, sql := adminViolations(t, fset, "x.go", f)
-	// checkName, ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr.
-	if len(calls) != 8 {
-		t.Fatalf("ждали 8 вызовов, нашли %d: %v", len(calls), calls)
+	// checkName (функцией и методом), ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr.
+	if len(calls) != 9 {
+		t.Fatalf("ждали 9 вызовов, нашли %d: %v", len(calls), calls)
 	}
-	if len(sql) != 4 {
-		t.Fatalf("ждали 4 записи, нашли %d: %v", len(sql), sql)
+	if len(sql) != 5 {
+		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
 	}
 	// admin_repo.go пишет таблицы настроек — остаётся то, что вне репозитория: чужая таблица tasks не стережётся.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)

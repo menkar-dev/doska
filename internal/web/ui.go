@@ -1482,7 +1482,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	audit, _ := a.store.Audit(ctx, 40)
+	audit, _ := a.svc.Audit(ctx, 40)
 	var cur *workflow.Workflow
 	if v, err := strconv.ParseInt(r.URL.Query().Get("wf"), 10, 64); err == nil {
 		for _, w := range wfs {
