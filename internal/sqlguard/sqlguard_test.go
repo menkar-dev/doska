@@ -364,7 +364,7 @@ func isHelper(name string) bool {
 }
 
 func TestSQLArgumentsAreConstant(t *testing.T) {
-	for _, tags := range [][]string{nil, {"pg"}} {
+	for _, tags := range [][]string{{"testkit"}, {"testkit", "pg"}} {
 		t.Run(strings.Join(append([]string{"tags"}, tags...), "-"), func(t *testing.T) {
 			got := findings(t, tags)
 			var keys []string

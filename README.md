@@ -963,10 +963,10 @@ Postgres-специфичный запрос целиком (jsonb `?`, `?|`, `?
 `?` в общем запросе — `??`.
 
 ```bash
-scripts/pg-test.sh          # одноразовый postgres:17.6 в docker, пароль на прогон; весь набор на Postgres (go test -tags pg ./...)
+scripts/pg-test.sh          # одноразовый postgres:17.6 в docker, пароль на прогон; весь набор на Postgres (go test -tags testkit,pg ./...)
 scripts/pg-test.sh -v       # подробно
 scripts/pg-test.sh -run Pg  # только тесты схемы
-PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -count=1 .   # свой сервер
+PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags testkit,pg -count=1 .   # свой сервер
 ```
 
 Осознанные отличия Postgres: номера (`id`, `#N`) после отклонённой вставки не переиспользуются
@@ -984,7 +984,7 @@ PG_TEST_URL='postgres://postgres:...@127.0.0.1:5432/postgres' go test -tags pg -
 С тегом `pg` весь набор идёт на Postgres: хелпер `openMem` (`backend_pg_test.go`) отдаёт каждому
 тесту свою базу — копию шаблона с накатанными миграциями. Тесты, привязанные к файлу SQLite
 (миграции v1..v25, снимки `VACUUM INTO`, перезапуск на том же пути), на Postgres пропускаются через
-`skipPG` с причиной. Без тега `go test ./...` — SQLite, как раньше.
+`skipPG` с причиной. Без тега `pg` `go test -tags testkit ./...` — SQLite, как раньше.
 
 ## Postgres в эксплуатации
 
@@ -1083,12 +1083,15 @@ Postgres, и хранится до проверки (данные, записа�
 ## Разработка
 
 ```bash
-go vet ./... && go test ./... -count=1
+go vet -tags testkit ./... && go test -tags testkit ./... -count=1
 ```
 
+Тестовая оснастка (`*_kit.go`) собирается только под тегом `testkit`: в прод-бинарь она не попадает (`go tool nm` на `cmd/doska` не
+находит `testing`, `NewTestStore`; это проверяют ворота `predeploy.sh`). Без тега тесты пакетов не соберутся — он нужен и командам ниже.
+
 ```bash
-go test -race -run 'Parallel|Security|Login|Transitions|Rollback' ./...   # гонки; нужен cgo (gcc)
-go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s ./internal/store
+go test -tags testkit -race -run 'Parallel|Security|Login|Transitions|Rollback' ./...   # гонки; нужен cgo (gcc)
+go test -tags testkit -run XXX -fuzz FuzzRankBetween -fuzztime 30s ./internal/store
 ```
 
 Код разложен по пакетам (внутри `internal/`; `//go:embed` видит только каталог своего пакета, поэтому файлы данных лежат рядом с тем, кто их встраивает):
@@ -1145,7 +1148,7 @@ go test -run XXX -fuzz FuzzRankBetween -fuzztime 30s ./internal/store
 scripts/ui-test.sh                             # весь набор, около минуты
 scripts/ui-test.sh -run BOARD35                # один тест — по ключу карточки в имени
 scripts/ui-test.sh -run 'TestBrowserHotkeys$' -v
-go test -tags ui -run '^TestBrowserCommentBOARD35$' -count=1 -v .   # то же без скрипта
+go test -tags testkit,ui -run '^TestBrowserCommentBOARD35$' -count=1 -v .   # то же без скрипта
 ```
 
 Что покрыто: создание и правка задачи (все поля формы), статус списком и перетаскиванием по

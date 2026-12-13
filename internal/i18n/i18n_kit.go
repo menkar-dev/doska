@@ -1,3 +1,5 @@
+//go:build testkit
+
 package i18n
 
 import (

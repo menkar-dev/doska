@@ -1,4 +1,4 @@
-//go:build !pg || ui
+//go:build testkit && (!pg || ui)
 
 package store
 

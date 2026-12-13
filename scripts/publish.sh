@@ -12,7 +12,7 @@ ver=$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/view/meta.go)
 [ -n "$ver" ] || { echo "нет const Version в internal/view/meta.go" >&2; exit 1; }
 tag="$ver-$(git rev-parse --short=7 HEAD)"
 
-go test ./... -count=1 >/dev/null
+go test -tags testkit ./... -count=1 >/dev/null
 docker build -t "$REPO:$tag" .
 docker run --rm --entrypoint /doska "$REPO:$tag" -h >/dev/null 2>&1 || true
 docker push "$REPO:$tag"

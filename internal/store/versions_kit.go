@@ -1,3 +1,5 @@
+//go:build testkit
+
 package store
 
 import (

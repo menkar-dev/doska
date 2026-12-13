@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# UI-регрессия доски (DOSKA-42): go test -tags ui в headless Chrome.
+# UI-регрессия доски (DOSKA-42): go test -tags testkit,ui в headless Chrome.
 # Сервер поднимается в процессе теста на случайном порту со свежей базой во
 # временном каталоге и одноразовым токеном — рабочий экземпляр (:8095), его
 # том и .env не трогаются. Один Chrome на весь прогон, после — закрывается.
@@ -26,7 +26,7 @@ done
 log="${TMPDIR:-/tmp}/doska-ui-test.log"
 start=$(date +%s)
 set +e
-go test -tags ui -count=1 -timeout 15m -v ${args[@]+"${args[@]}"} ./internal/web 2>&1 | tee "$log" |
+go test -tags testkit,ui -count=1 -timeout 15m -v ${args[@]+"${args[@]}"} ./internal/web 2>&1 | tee "$log" |
   grep -E '^\s*--- (FAIL|SKIP)|^(ok|FAIL|panic)|ОЖИДАЕМЫЙ|^\s+ui_[a-z_]+\.go:[0-9]+: '
 rc=${PIPESTATUS[0]}
 set -e
