@@ -11,7 +11,13 @@ import (
 
 // Чтения, на которых сценарии создания и правки принимают решения; сами решения — в internal/issue.
 
-func (t issueTx) ProjectWritable(project string) error { return projectWritable(t.tx, project) }
+// Правила записи в проект, выбора версии и меток — в internal/issue; порт сценариев создания и правки
+// сводит их с чтениями этой единицы работы.
+func (t issueTx) rules() adminUnit { return adminUnit{t, t.tx} }
+
+func (t issueTx) ProjectWritable(project string) error {
+	return issue.CheckProjectWritable(t.rules(), project)
+}
 
 func (t issueTx) Workflow(project string) (*workflow.Workflow, error) {
 	return workflowOf(t.tx, project)
@@ -24,10 +30,10 @@ func (t issueTx) DefaultChildType(parent int64) (string, error) {
 func (t issueTx) NextSeq(project string) (*int64, error) { return nextSeq(t.tx, project) }
 
 func (t issueTx) ResolveVersion(project, ref string) (*int64, error) {
-	return resolveVersion(t.tx, project, ref)
+	return issue.ResolveVersion(t.rules(), project, ref)
 }
 
-func (t issueTx) OpenVersion(id *int64) error { return openVersion(t.tx, id) }
+func (t issueTx) OpenVersion(id *int64) error { return issue.OpenVersion(t.rules(), id) }
 
 func (t issueTx) ResolveSprint(ref string) (*int64, error) { return resolveSprint(t.tx, ref) }
 

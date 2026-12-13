@@ -113,3 +113,12 @@ func TextChange(field Fld, old string, reason Paren) i18n.M {
 	}
 	return Ev("ev.text_changed", field, reason, old)
 }
+
+// joinWith — то же, что Join, но через «; ».
+func joinWith(sep string, parts ...i18n.M) i18n.M {
+	m := Join(parts...)
+	if sep == "; " {
+		m.Key = i18n.EvJoinSemi
+	}
+	return m
+}

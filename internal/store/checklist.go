@@ -37,10 +37,7 @@ type (
 )
 
 // ChecklistView — настройка вместе с именем поля, как её отдают GET и MCP.
-type ChecklistView struct {
-	Name string `json:"name"`
-	ChecklistCfg
-}
+type ChecklistView = issue.ChecklistView
 
 type ChecklistProgress struct {
 	Done         int `json:"done"`
@@ -188,62 +185,6 @@ func projectExists(q Querier, key string) error {
 		return i18n.NotFound("err.nf.project", key)
 	}
 	return err
-}
-
-func validateChecklist(key string, c *ChecklistCfg) error {
-	c.Mode = strings.TrimSpace(c.Mode)
-	if c.Mode == "" {
-		c.Mode = "none"
-	}
-	if c.Mode != "none" && c.Mode != "warn" && c.Mode != "block" {
-		return i18n.Invalid("err.checklist.mode", key, c.Mode)
-	}
-	return nil
-}
-
-// SetChecklists заменяет настройку перечисленных полей проекта; неупомянутые остаются как были.
-func (s *Store) SetChecklists(ctx context.Context, project string, in map[string]ChecklistCfg, author string) (map[string]ChecklistView, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	var out map[string]ChecklistView
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		if project == "" {
-			return i18n.Invalid("err.checklist.need_project")
-		}
-		if err := projectExists(tx, project); err != nil {
-			return err
-		}
-		if err := projectWritable(tx, project); err != nil {
-			return err
-		}
-		fs, err := LoadChecklistFields(tx)
-		if err != nil {
-			return err
-		}
-		for _, k := range SortedKeys(in) {
-			f := fs[k]
-			if f == nil {
-				return i18n.Invalid("err.checklist.unknown_field", k, strings.Join(SortedKeys(fs), ", "))
-			}
-			c := in[k]
-			if err := validateChecklist(k, &c); err != nil {
-				return err
-			}
-			if err := f.set(project, c); err != nil {
-				return err
-			}
-			if err := f.save(tx); err != nil {
-				return err
-			}
-			if err := s.audit(tx, author, "checklist "+k, ev("au.checklist_settings", project, c.Enabled, c.Mode)); err != nil {
-				return err
-			}
-		}
-		out = checklistViews(fs, project)
-		return nil
-	})
-	return out, err
 }
 
 func parseCustom(raw string) (map[string]json.RawMessage, error) {

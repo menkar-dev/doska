@@ -246,23 +246,6 @@ func (s *Store) SprintRef(ctx context.Context, ref string) (int64, error) {
 	return id, err
 }
 
-// detachFromClosedSprint — переоткрытая задача выходит из закрытого спринта:
-// его состав заморожен (sprint_tasks), а задача снова планируется.
-func (s *Store) detachFromClosedSprint(tx *sql.Tx, id int64, author string, why i18n.M) error {
-	var name string
-	err := tx.QueryRow(`SELECT sp.name FROM tasks t JOIN sprints sp ON sp.id = t.sprint WHERE t.id = ? AND sp.state = 'closed'`, id).Scan(&name)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`UPDATE tasks SET sprint = NULL WHERE id = ?`, id); err != nil {
-		return err
-	}
-	return s.effects(tx).Emit(&issue.EntryAppended{Task: id, Author: author, Event: issue.SprintDetached(name, why)})
-}
-
 // SprintTasks — задачи спринта по рангу, вместе с закрытыми.
 func (s *Store) SprintTasks(ctx context.Context, id int64) ([]*Task, error) {
 	return s.List(ctx, Filter{Sprint: strconv.FormatInt(id, 10), IncludeArchived: true, ArchivedProject: true, Sort: "rank"})

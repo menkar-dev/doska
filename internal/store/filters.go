@@ -2,12 +2,11 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Сохранённые фильтры — именованные запросы JQL (jql.go). Правят и удаляют:
@@ -15,45 +14,11 @@ import (
 // никогда — фильтр владельца. Имена агентов под одним токеном не проверяются: это
 // защита от ошибки, не от умысла.
 
-type SavedFilter struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	JQL       string `json:"jql"`
-	Author    string `json:"author"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
-}
-
-type FilterInput struct {
-	Name   *string `json:"name"`
-	JQL    *string `json:"jql"`
-	Author string  `json:"author"`
-}
-
-func checkFilterName(v string) (string, error) {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return "", i18n.Invalid("err.filter.empty_name")
-	}
-	if n := utf8.RuneCountInString(v); n > 80 {
-		return "", i18n.Invalid("err.filter.name_long", n)
-	}
-	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-		return "", i18n.Invalid("err.filter.name_digits", v)
-	}
-	return v, nil
-}
-
-func (s *Store) checkJQL(q Querier, jql string) (string, error) {
-	jql = strings.TrimSpace(jql)
-	if jql == "" {
-		return "", i18n.Invalid("err.filter.empty_query")
-	}
-	if _, err := CompileJQL(q, s.Dialect, jql, s.Now()); err != nil {
-		return "", err
-	}
-	return jql, nil
-}
+// Типы сценариев фильтров живут в internal/issue; здесь — те же имена для адаптеров и тестов.
+type (
+	SavedFilter = issue.SavedFilter
+	FilterInput = issue.FilterInput
+)
 
 func scanFilters(q Querier, where string, args ...any) ([]*SavedFilter, error) {
 	rows, err := q.Query(`SELECT id, name, jql, author, created_at, updated_at FROM saved_filters WHERE `+where+` ORDER BY name_key`, args...)
@@ -98,114 +63,6 @@ func filterByRef(q Querier, ref string) (*SavedFilter, error) {
 		return nil, i18n.NotFound("err.nf.filter_existing", ref, OptStr(strings.Join(names, ", ")))
 	}
 	return fs[0], nil
-}
-
-// filterWritable — может ли author (по токену, если !anyAuthor) править фильтр f.
-func filterWritable(f *SavedFilter, author string, anyAuthor bool) error {
-	if anyAuthor {
-		return nil
-	}
-	if NormAssignee(f.Author) == Owner {
-		return i18n.Forbidden("err.filter.owner_token", f.Name)
-	}
-	if f.Author != authorOr(author) {
-		return i18n.Forbidden("err.filter.edit_other", f.Name, f.Author)
-	}
-	return nil
-}
-
-func (s *Store) CreateFilter(ctx context.Context, in FilterInput) (*SavedFilter, error) {
-	if in.Name == nil || in.JQL == nil {
-		return nil, i18n.Invalid("err.filter.need_name_jql")
-	}
-	name, err := checkFilterName(*in.Name)
-	if err != nil {
-		return nil, err
-	}
-	var id int64
-	err = s.Write(ctx, func(tx *sql.Tx) error {
-		jql, err := s.checkJQL(tx, *in.JQL)
-		if err != nil {
-			return err
-		}
-		if f, _ := filterByRef(tx, name); f != nil {
-			return i18n.Conflict("err.filter.exists", f.Name, f.ID)
-		}
-		res, err := InsertID(tx, `INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
-			name, strings.ToLower(name), jql, authorOr(in.Author), s.Stamp(), s.Stamp())
-		if err != nil {
-			return err
-		}
-		id = res
-		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), ev("au.filter_saved", name, jql))
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.FilterByRef(ctx, strconv.FormatInt(id, 10))
-}
-
-func (s *Store) UpdateFilter(ctx context.Context, id int64, in FilterInput, anyAuthor bool) (*SavedFilter, error) {
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		f, err := filterByRef(tx, strconv.FormatInt(id, 10))
-		if err != nil {
-			return err
-		}
-		if err := filterWritable(f, in.Author, anyAuthor); err != nil {
-			return err
-		}
-		var ch []i18n.M
-		if in.Name != nil {
-			name, err := checkFilterName(*in.Name)
-			if err != nil {
-				return err
-			}
-			if name != f.Name {
-				if o, _ := filterByRef(tx, name); o != nil && o.ID != id {
-					return i18n.Conflict("err.filter.exists", o.Name, o.ID)
-				}
-				ch = append(ch, ev("ev.name_change", f.Name, name))
-				f.Name = name
-			}
-		}
-		if in.JQL != nil {
-			jql, err := s.checkJQL(tx, *in.JQL)
-			if err != nil {
-				return err
-			}
-			if jql != f.JQL {
-				ch = append(ch, ev("au.filter_query", jql))
-				f.JQL = jql
-			}
-		}
-		if len(ch) == 0 {
-			return nil
-		}
-		if _, err := tx.Exec(`UPDATE saved_filters SET name = ?, name_key = ?, jql = ?, updated_at = ? WHERE id = ?`, f.Name, strings.ToLower(f.Name), f.JQL, s.Stamp(), id); err != nil {
-			return err
-		}
-		return s.audit(tx, in.Author, "filter:"+strconv.FormatInt(id, 10), ev("au.filter_changed", evJoin(ch...)))
-	})
-	if err != nil {
-		return nil, err
-	}
-	return s.FilterByRef(ctx, strconv.FormatInt(id, 10))
-}
-
-func (s *Store) DeleteFilter(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	return s.Write(ctx, func(tx *sql.Tx) error {
-		f, err := filterByRef(tx, strconv.FormatInt(id, 10))
-		if err != nil {
-			return err
-		}
-		if err := filterWritable(f, author, anyAuthor); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DELETE FROM saved_filters WHERE id = ?`, id); err != nil {
-			return err
-		}
-		return s.audit(tx, author, "filter:"+strconv.FormatInt(id, 10), ev("au.filter_deleted", f.Name, f.JQL))
-	})
 }
 
 // SearchInput — поиск: запрос или сохранённый фильтр.

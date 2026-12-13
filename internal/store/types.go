@@ -61,80 +61,13 @@ func TypeIcon(t string) template.HTML {
 
 func TypeLabel(t string) string { return TypeNameLang(i18n.DefaultLng, t) }
 
-var (
-	rePrefix = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}$`)
-	reKey    = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+)$`)
-)
+var reKey = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+)$`)
 
 func taskKey(prefix string, seq *int64) string {
 	if prefix == "" || seq == nil {
 		return ""
 	}
 	return prefix + "-" + strconv.FormatInt(*seq, 10)
-}
-
-// derivePrefix придумывает префикс из ключа проекта: из нескольких слов —
-// первые буквы (parent-app → PA), из одного — первая буква и следующие
-// согласные (taskboard → TSK), иначе первые три буквы. Занятый — с цифрой.
-func derivePrefix(projectKey string, taken map[string]bool) string {
-	words := strings.FieldsFunc(strings.ToUpper(projectKey), func(r rune) bool {
-		return !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
-	})
-	var p string
-	switch {
-	case len(words) == 0:
-		p = "PR"
-	case len(words) > 1:
-		for _, w := range words {
-			if len(p) < 4 && w[0] >= 'A' && w[0] <= 'Z' {
-				p += w[:1]
-			}
-		}
-	default:
-		w := words[0]
-		if w[0] >= 'A' && w[0] <= 'Z' {
-			p = w[:1]
-			for _, c := range w[1:] {
-				if len(p) == 3 {
-					break
-				}
-				if c >= 'B' && c <= 'Z' && !strings.ContainsRune("EIOUY", c) {
-					p += string(c)
-				}
-			}
-			if len(p) < 3 {
-				p = w[:min(3, len(w))]
-			}
-		}
-	}
-	if len(p) < 2 || !rePrefix.MatchString(p) {
-		p = "PR" + p
-		p = strings.Map(func(r rune) rune {
-			if r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
-				return r
-			}
-			return -1
-		}, p)
-		if len(p) > 6 {
-			p = p[:6]
-		}
-	}
-	base, out := p, p
-	for i := 2; taken[out]; i++ {
-		out = base + strconv.Itoa(i)
-	}
-	taken[out] = true
-	return out
-}
-
-// normPrefix — префикс от пользователя: заглавные латинские буквы и цифры,
-// 2–10 символов, с буквы.
-func normPrefix(v string) (string, error) {
-	v = strings.ToUpper(strings.TrimSpace(v))
-	if !rePrefix.MatchString(v) {
-		return "", i18n.Invalid("err.type.prefix", v)
-	}
-	return v, nil
 }
 
 // labelMax — сколько символов названия попадает в подпись задачи.
@@ -354,7 +287,7 @@ func backfillTypesAndKeys(tx *sql.Tx) error {
 	taken := map[string]bool{}
 	var prefixes []string
 	for _, k := range keys {
-		p := derivePrefix(k, taken)
+		p := issue.DerivePrefix(k, taken)
 		prefixes = append(prefixes, k+"="+p)
 		if _, err := tx.Exec(`UPDATE projects SET prefix = ? WHERE key = ?`, p, k); err != nil {
 			return err

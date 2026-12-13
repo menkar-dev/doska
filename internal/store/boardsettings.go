@@ -9,13 +9,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 const fieldBoardSettings = "ui_board"
 
-type BoardCfg struct {
-	ShowBacklog bool `json:"show_backlog"`
-}
+// BoardCfg — настройка доски одного проекта; сценарий записи — в internal/issue.
+type BoardCfg = issue.BoardCfg
 
 func loadBoardSettings(q Querier) (map[string]bool, error) {
 	var cfg string
@@ -79,49 +80,6 @@ func (s *Store) BoardSettings(ctx context.Context, project string) (BoardCfg, er
 	}
 	v, ok := set[project]
 	return BoardCfg{ShowBacklog: !ok || v}, nil
-}
-
-func (s *Store) SetBoardSettings(ctx context.Context, project string, c BoardCfg, author string) (BoardCfg, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return BoardCfg{}, err
-	}
-	err := s.Write(ctx, func(tx *sql.Tx) error {
-		if err := projectExists(tx, project); err != nil {
-			return err
-		}
-		if err := projectWritable(tx, project); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`INSERT INTO fields(key, name, type, config) VALUES ('` + fieldBoardSettings + `', 'Board', 'settings', '{"projects":{}}') ON CONFLICT (key) DO NOTHING`); err != nil {
-			return err
-		}
-		var raw string
-		if err := tx.QueryRow(`SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&raw); err != nil {
-			return err
-		}
-		var m map[string]json.RawMessage
-		if err := json.Unmarshal([]byte(raw), &m); err != nil {
-			return err
-		}
-		projects := map[string]json.RawMessage{}
-		if p, ok := m["projects"]; ok {
-			if err := json.Unmarshal(p, &projects); err != nil {
-				return err
-			}
-		}
-		b, _ := json.Marshal(c)
-		projects[project] = b
-		m["projects"], _ = json.Marshal(projects)
-		out, err := json.Marshal(m)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings); err != nil {
-			return err
-		}
-		return s.audit(tx, author, "board settings", ev("au.board_settings", project, c.ShowBacklog))
-	})
-	return c, err
 }
 
 // dropBoardSettings убирает настройку удалённого проекта: новый проект с тем же ключом стартует с панелью.

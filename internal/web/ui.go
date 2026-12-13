@@ -1125,7 +1125,8 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if v.Status == "unreleased" {
-				next, _ := a.store.NextVersion(a.store.DB, v)
+				open, _ := a.store.OpenVersions(v.Project, v.ID)
+				next := issue.NextVersion(open, v)
 				if next != nil {
 					row.Targets = append(row.Targets, next)
 				}
@@ -1481,7 +1482,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	audit, _ := a.store.Audit(ctx, 40)
+	audit, _ := a.svc.Audit(ctx, 40)
 	var cur *workflow.Workflow
 	if v, err := strconv.ParseInt(r.URL.Query().Get("wf"), 10, 64); err == nil {
 		for _, w := range wfs {

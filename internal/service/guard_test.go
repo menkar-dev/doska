@@ -14,10 +14,11 @@ import (
 // writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
 // internal/store их звать нельзя, запись идёт через Service.
 var writeMethods = set(
-	"Write", "Issues", "SprintRepo", "Planning", "LinkRepo", "CommentRepo", "WorkRepo", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
+	"Write", "Issues", "SprintRepo", "AdminRepo", "Planning", "LinkRepo", "CommentRepo", "WorkRepo", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
 	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
 	"MarkRead", "Watch", "LogWork", "DeleteWorklog",
+	"Audit", "AuditPage", // журнал администратора: право проверяет Service
 	"CreateFilter", "UpdateFilter", "DeleteFilter",
 	"CreateSprint", "UpdateSprint", "StartSprint", "CompleteSprint", "DeleteSprint",
 	"CreateVersion", "UpdateVersion", "ReleaseVersion", "UnreleaseVersion", "DeleteVersion",
@@ -227,7 +228,12 @@ func issueLocalName(t *testing.T, f *ast.File) string {
 
 // Сценарии записи internal/issue гонит единица работы хранилища: звать их можно только из service и store.
 var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch",
-	"CreateSprint", "UpdateSprint", "StartSprint", "CompleteSprint", "DeleteSprint", "Plan", "MoveInBacklog")
+	"CreateSprint", "UpdateSprint", "StartSprint", "CompleteSprint", "DeleteSprint", "Plan", "MoveInBacklog",
+	"CreateVersion", "UpdateVersion", "ReleaseVersion", "UnreleaseVersion", "DeleteVersion",
+	"CreateFilter", "UpdateFilter", "DeleteFilter",
+	"CreateProject", "UpdateProject", "ArchiveProject", "UnarchiveProject", "DeleteProject",
+	"CreateWorkflow", "SaveWorkflow", "DeleteWorkflow", "SetProjectWorkflow",
+	"CreateLabel", "UpdateLabel", "MergeLabel", "DeleteLabel", "SetChecklists", "SetBoardSettings")
 
 func TestOnlyServiceRunsIssueScenarios(t *testing.T) {
 	dirs, err := filepath.Glob("../*")

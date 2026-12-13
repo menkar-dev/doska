@@ -1,0 +1,569 @@
+## editor creates project [en]
+-- POST /api/projects 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor creates project [ru]
+-- POST /api/projects 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor updates project [en]
+-- PATCH /api/projects/doska 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor updates project [ru]
+-- PATCH /api/projects/doska 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor archives project [en]
+-- POST /api/projects/doska/archive 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor archives project [ru]
+-- POST /api/projects/doska/archive 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor unarchives project [en]
+-- POST /api/projects/doska/unarchive 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor unarchives project [ru]
+-- POST /api/projects/doska/unarchive 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor deletes project [en]
+-- DELETE /api/projects/tracker?delete_tasks=1&author=editor 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor deletes project [ru]
+-- DELETE /api/projects/tracker?delete_tasks=1&author=editor 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor creates workflow [en]
+-- POST /api/workflows 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor creates workflow [ru]
+-- POST /api/workflows 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor saves workflow [en]
+-- PUT /api/workflows/1 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor saves workflow [ru]
+-- PUT /api/workflows/1 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor deletes workflow [en]
+-- DELETE /api/workflows/1?author=editor 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor deletes workflow [ru]
+-- DELETE /api/workflows/1?author=editor 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor sets project workflow [en]
+-- POST /api/projects/doska/workflow 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor sets project workflow [ru]
+-- POST /api/projects/doska/workflow 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor creates label [en]
+-- POST /api/labels 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor creates label [ru]
+-- POST /api/labels 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor updates label [en]
+-- PATCH /api/labels/ui 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor updates label [ru]
+-- PATCH /api/labels/ui 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor merges label [en]
+-- POST /api/labels/ui/merge 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor merges label [ru]
+-- POST /api/labels/ui/merge 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor deletes label [en]
+-- DELETE /api/labels/ui?author=editor 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor deletes label [ru]
+-- DELETE /api/labels/ui?author=editor 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor sets board [en]
+-- PUT /api/projects/doska/board 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor sets board [ru]
+-- PUT /api/projects/doska/board 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor sets checklists [en]
+-- PUT /api/projects/doska/checklists 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor sets checklists [ru]
+-- PUT /api/projects/doska/checklists 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor creates version [en]
+-- POST /api/projects/doska/versions 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor creates version [ru]
+-- POST /api/projects/doska/versions 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor updates version [en]
+-- PATCH /api/versions/1 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor updates version [ru]
+-- PATCH /api/versions/1 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor releases version [en]
+-- POST /api/versions/1/release 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor releases version [ru]
+-- POST /api/versions/1/release 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor unreleases version [en]
+-- POST /api/versions/1/unrelease 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"alice\") and in the body (\"editor\") differ — give the author once"}
+
+## editor unreleases version [ru]
+-- POST /api/versions/1/unrelease 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
+
+## editor deletes version [en]
+-- DELETE /api/versions/1?author=editor 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor deletes version [ru]
+-- DELETE /api/versions/1?author=editor 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## editor reads audit [en]
+-- GET /api/audit 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## editor reads audit [ru]
+-- GET /api/audit 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## viewer creates project [en]
+-- POST /api/projects 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer creates project [ru]
+-- POST /api/projects 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer updates project [en]
+-- PATCH /api/projects/doska 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer updates project [ru]
+-- PATCH /api/projects/doska 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer archives project [en]
+-- POST /api/projects/doska/archive 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer archives project [ru]
+-- POST /api/projects/doska/archive 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer unarchives project [en]
+-- POST /api/projects/doska/unarchive 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer unarchives project [ru]
+-- POST /api/projects/doska/unarchive 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer deletes project [en]
+-- DELETE /api/projects/tracker?delete_tasks=1&author=viewer 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## viewer deletes project [ru]
+-- DELETE /api/projects/tracker?delete_tasks=1&author=viewer 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## viewer creates workflow [en]
+-- POST /api/workflows 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer creates workflow [ru]
+-- POST /api/workflows 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer saves workflow [en]
+-- PUT /api/workflows/1 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer saves workflow [ru]
+-- PUT /api/workflows/1 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer deletes workflow [en]
+-- DELETE /api/workflows/1?author=viewer 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## viewer deletes workflow [ru]
+-- DELETE /api/workflows/1?author=viewer 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## viewer sets project workflow [en]
+-- POST /api/projects/doska/workflow 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer sets project workflow [ru]
+-- POST /api/projects/doska/workflow 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer creates label [en]
+-- POST /api/labels 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer creates label [ru]
+-- POST /api/labels 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer updates label [en]
+-- PATCH /api/labels/ui 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer updates label [ru]
+-- PATCH /api/labels/ui 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer merges label [en]
+-- POST /api/labels/ui/merge 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer merges label [ru]
+-- POST /api/labels/ui/merge 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer deletes label [en]
+-- DELETE /api/labels/ui?author=viewer 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## viewer deletes label [ru]
+-- DELETE /api/labels/ui?author=viewer 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## viewer sets board [en]
+-- PUT /api/projects/doska/board 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer sets board [ru]
+-- PUT /api/projects/doska/board 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer sets checklists [en]
+-- PUT /api/projects/doska/checklists 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## viewer sets checklists [ru]
+-- PUT /api/projects/doska/checklists 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## viewer creates version [en]
+-- POST /api/projects/doska/versions 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer creates version [ru]
+-- POST /api/projects/doska/versions 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer updates version [en]
+-- PATCH /api/versions/1 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer updates version [ru]
+-- PATCH /api/versions/1 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer releases version [en]
+-- POST /api/versions/1/release 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer releases version [ru]
+-- POST /api/versions/1/release 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer unreleases version [en]
+-- POST /api/versions/1/unrelease 400
+{"code":"err.auth.author_differs","error":"invalid request: author in the URL (\"bob\") and in the body (\"viewer\") differ — give the author once"}
+
+## viewer unreleases version [ru]
+-- POST /api/versions/1/unrelease 400
+{"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
+
+## viewer deletes version [en]
+-- DELETE /api/versions/1?author=viewer 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## viewer deletes version [ru]
+-- DELETE /api/versions/1?author=viewer 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## viewer reads audit [en]
+-- GET /api/audit 403
+{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+
+## viewer reads audit [ru]
+-- GET /api/audit 403
+{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+
+## owner creates project [en]
+-- POST /api/projects 201
+{"key":"ops","prefix":"OPS","name":"Ops","color":"","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+
+## owner creates version [en]
+-- POST /api/projects/doska/versions 201
+{"id":1,"project":"doska","name":"1.0","description":"","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## owner releases version [en]
+-- POST /api/versions/1/release 200
+{"version":{"id":1,"project":"doska","name":"1.0","description":"","release_date":"2026-12-01","status":"released","released_at":"2026-12-01T10:00:00.000Z","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0},"moved":[]}
+
+## owner releases version [ru]
+-- POST /api/versions/1/release 400
+{"code":"err.version.already_released","error":"неверный запрос: версия «1.0» уже выпущена 2026-12-01T10:00:00.000Z"}
+
+## owner unreleases version [en]
+-- POST /api/versions/1/unrelease 200
+{"id":1,"project":"doska","name":"1.0","description":"","release_date":"2026-12-01","status":"unreleased","tasks":0,"done":0,"open":0,"points":0,"done_points":0,"unestimated":0}
+
+## owner unreleases version [ru]
+-- POST /api/versions/1/unrelease 400
+{"code":"err.version.not_released","error":"неверный запрос: версия «1.0» не выпущена"}
+
+## agent saves filter [en]
+-- POST /api/filters?author=claude-a 201
+{"id":1,"name":"Агентский","jql":"project = doska","author":"claude-a","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## owner saves filter [en]
+-- POST /api/filters 201
+{"id":2,"name":"Владельца","jql":"project = tracker","author":"api","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## editor saves filter [en]
+-- POST /api/filters 201
+{"id":3,"name":"Алисин","jql":"project = doska","author":"alice","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## other agent edits filter [en]
+-- PATCH /api/filters/1?author=claude-b 403
+{"code":"err.filter.edit_other","error":"forbidden: filter \"Агентский\" was created by \"claude-a\" — only they or the owner in the UI can edit it"}
+
+## other agent edits filter [ru]
+-- PATCH /api/filters/1?author=claude-b 403
+{"code":"err.filter.edit_other","error":"запрещено: фильтр «Агентский» создал \"claude-a\" — править его могут только он сам или владелец в интерфейсе"}
+
+## agent edits owners filter [en]
+-- PATCH /api/filters/2?author=claude-a 403
+{"code":"err.filter.edit_other","error":"forbidden: filter \"Владельца\" was created by \"api\" — only they or the owner in the UI can edit it"}
+
+## agent edits owners filter [ru]
+-- PATCH /api/filters/2?author=claude-a 403
+{"code":"err.filter.edit_other","error":"запрещено: фильтр «Владельца» создал \"api\" — править его могут только он сам или владелец в интерфейсе"}
+
+## agent deletes owners filter [en]
+-- DELETE /api/filters/2?author=claude-a 403
+{"code":"err.filter.edit_other","error":"forbidden: filter \"Владельца\" was created by \"api\" — only they or the owner in the UI can edit it"}
+
+## agent deletes owners filter [ru]
+-- DELETE /api/filters/2?author=claude-a 403
+{"code":"err.filter.edit_other","error":"запрещено: фильтр «Владельца» создал \"api\" — править его могут только он сам или владелец в интерфейсе"}
+
+## other agent deletes filter [en]
+-- DELETE /api/filters/1?author=claude-b 403
+{"code":"err.filter.edit_other","error":"forbidden: filter \"Агентский\" was created by \"claude-a\" — only they or the owner in the UI can edit it"}
+
+## other agent deletes filter [ru]
+-- DELETE /api/filters/1?author=claude-b 403
+{"code":"err.filter.edit_other","error":"запрещено: фильтр «Агентский» создал \"claude-a\" — править его могут только он сам или владелец в интерфейсе"}
+
+## agent edits own filter [en]
+-- PATCH /api/filters/1?author=claude-a 200
+{"id":1,"name":"Агентский","jql":"project = tracker","author":"claude-a","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## agent edits own filter [ru]
+-- PATCH /api/filters/1?author=claude-a 200
+{"id":1,"name":"Агентский","jql":"project = tracker","author":"claude-a","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## editor edits owners filter [en]
+-- PATCH /api/filters/2 403
+{"code":"err.filter.edit_other","error":"forbidden: filter \"Владельца\" was created by \"api\" — only they or the owner in the UI can edit it"}
+
+## editor edits owners filter [ru]
+-- PATCH /api/filters/2 403
+{"code":"err.filter.edit_other","error":"запрещено: фильтр «Владельца» создал \"api\" — править его могут только он сам или владелец в интерфейсе"}
+
+## editor deletes owners filter [en]
+-- DELETE /api/filters/2?author=alice 403
+{"code":"err.filter.edit_other","error":"forbidden: filter \"Владельца\" was created by \"api\" — only they or the owner in the UI can edit it"}
+
+## editor deletes owners filter [ru]
+-- DELETE /api/filters/2?author=alice 403
+{"code":"err.filter.edit_other","error":"запрещено: фильтр «Владельца» создал \"api\" — править его могут только он сам или владелец в интерфейсе"}
+
+## owner edits foreign filter [en]
+-- PATCH /api/filters/1 200
+{"id":1,"name":"Правка владельца","jql":"project = tracker","author":"claude-a","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## owner edits foreign filter [ru]
+-- PATCH /api/filters/1 200
+{"id":1,"name":"Правка владельца","jql":"project = tracker","author":"claude-a","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+
+## owner deletes foreign filter [en]
+-- DELETE /api/filters/1 200
+{"deleted":1}
+
+## owner deletes foreign filter [ru]
+-- DELETE /api/filters/1 404
+{"code":"err.nf.filter_existing","error":"не найдено: фильтр \"1\"; есть: Алисин, Владельца"}
+
+## agent deletes own filter [en]
+-- DELETE /api/filters/3?author=alice 403
+{"code":"err.auth.signed_as_user","error":"a token writes under its own name: pass author (the agent or script name); the name of a user (and \"owner\") is for signing in the UI only"}
+
+## agent deletes own filter [ru]
+-- DELETE /api/filters/3?author=alice 403
+{"code":"err.auth.signed_as_user","error":"токен пишет под своим именем: передайте author (имя агента или скрипта); имя пользователя (и «owner») — только для входа в интерфейсе"}
+
+## mcp mcp agent saves [en]
+-- mcp save_filter err=false
+{
+  "id": 4,
+  "name": "Агент mcp",
+  "jql": "project = doska",
+  "author": "claude-a",
+  "created_at": "2026-12-01T10:00:00.000Z",
+  "updated_at": "2026-12-01T10:00:00.000Z"
+}
+## mcp mcp other agent replaces [en]
+-- mcp save_filter err=true
+forbidden: filter "Агент mcp" was created by "claude-a" — only they or the owner in the UI can edit it
+## mcp mcp other agent replaces [ru]
+-- mcp save_filter err=true
+запрещено: фильтр «Агент mcp» создал "claude-a" — править его могут только он сам или владелец в интерфейсе
+## mcp mcp agent replaces owners [en]
+-- mcp save_filter err=true
+forbidden: filter "Владельца" was created by "api" — only they or the owner in the UI can edit it
+## mcp mcp agent replaces owners [ru]
+-- mcp save_filter err=true
+запрещено: фильтр «Владельца» создал "api" — править его могут только он сам или владелец в интерфейсе
+## mcp mcp other agent deletes [en]
+-- mcp delete_filter err=true
+forbidden: filter "Агент mcp" was created by "claude-a" — only they or the owner in the UI can edit it
+## mcp mcp other agent deletes [ru]
+-- mcp delete_filter err=true
+запрещено: фильтр «Агент mcp» создал "claude-a" — править его могут только он сам или владелец в интерфейсе
+## mcp mcp agent deletes own [en]
+-- mcp delete_filter err=false
+{
+  "deleted": 4,
+  "name": "Агент mcp"
+}
+## mcp mcp agent creates label [en]
+-- mcp create_label err=false
+{
+  "key": "mcp-l",
+  "name": "mcp-l",
+  "color": "",
+  "usage": 0
+}
+## mcp mcp agent label exists [en]
+-- mcp create_label err=true
+conflict: label "mcp-l" already exists
+## mcp mcp agent label exists [ru]
+-- mcp create_label err=true
+конфликт: метка "mcp-l" уже существует
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+1 | Доска раз |  | todo | doska | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i | доска раз
+
+
+doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+2 | Трекер |  | todo | tracker | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i001 | трекер
+
+
+tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+== entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
+1 | 1 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+2 | 2 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+== audit (id, at, author, subject, text, key, args)
+1 | <wall> | миграция | workflow:1 | Процесс «Стандартный» создан из прежних семи статусов; на нём все проекты | <nil> | <nil>
+2 | <wall> | миграция | schema:5 | Типы задач: эпиков 0, подзадач 0, задач 0 (историй и багов при переносе нет). Префиксы ключей:  | <nil> | <nil>
+3 | <wall> | миграция | workflow:1 | Статус «Blocked» убран из процесса по ключу blocked (подпись и категория не важны; статус другого ключа с подписью Blocked остаётся), карточек переведено: 0 (DOSKA-60) | <nil> | <nil>
+4 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144) | <nil> | <nil>
+5 | <wall> | api | user:owner | Password of user owner changed | au.user_password | ["owner"]
+6 | 2026-12-01T10:00:00.000Z | test | project:doska | Project created: «doska», keys DSK-…, workflow «Standard» | au.project_created | ["doska","DSK","Standard"]
+7 | 2026-12-01T10:00:00.000Z | test | project:tracker | Project created: «tracker», keys TRC-…, workflow «Standard» | au.project_created | ["tracker","TRC","Standard"]
+8 | 2026-12-01T10:00:00.000Z | api | user:alice | User created: alice, role member | au.user_created | ["alice","member"]
+9 | 2026-12-01T10:00:00.000Z | api | user:bob | User created: bob, role member | au.user_created | ["bob","member"]
+10 | 2026-12-01T10:00:00.000Z | api | project:doska | Access of user #2: "editor" | au.user_access | [2,"editor"]
+11 | 2026-12-01T10:00:00.000Z | api | project:doska | Access of user #3: "viewer" | au.user_access | [3,"viewer"]
+12 | 2026-12-01T10:00:00.000Z | api | project:ops | Project created: «Ops», keys OPS-…, workflow «Standard» | au.project_created | ["Ops","OPS","Standard"]
+13 | 2026-12-01T10:00:00.000Z | api | version:1 | Version «1.0» created in project doska | au.version_created | ["1.0","doska",""]
+14 | 2026-12-01T10:00:00.000Z | api | version:1 | Version «1.0» released 2026-12-01 | au.version_released | ["1.0","2026-12-01",""]
+15 | 2026-12-01T10:00:00.000Z | api | version:1 | Version «1.0» is unreleased again | au.version_unreleased | ["1.0"]
+16 | 2026-12-01T10:00:00.000Z | claude-a | filter:1 | Filter «Агентский» saved: project = doska | au.filter_saved | ["Агентский","project = doska"]
+17 | 2026-12-01T10:00:00.000Z | api | filter:2 | Filter «Владельца» saved: project = tracker | au.filter_saved | ["Владельца","project = tracker"]
+18 | 2026-12-01T10:00:00.000Z | alice | filter:3 | Filter «Алисин» saved: project = doska | au.filter_saved | ["Алисин","project = doska"]
+19 | 2026-12-01T10:00:00.000Z | claude-a | filter:1 | Filter: query: project = tracker | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["project = tracker"],"k":"au.filter_query"}],"k":"ev.join"}]
+20 | 2026-12-01T10:00:00.000Z | api | filter:1 | Filter: name «Агентский» → «Правка владельца» | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["Агентский","Правка владельца"],"k":"ev.name_change"}],"k":"ev.join"}]
+21 | 2026-12-01T10:00:00.000Z | api | filter:1 | Filter «Правка владельца» deleted (was: project = tracker) | au.filter_deleted | ["Правка владельца","project = tracker"]
+22 | 2026-12-01T10:00:00.000Z | claude-a | filter:4 | Filter «Агент mcp» saved: project = doska | au.filter_saved | ["Агент mcp","project = doska"]
+23 | 2026-12-01T10:00:00.000Z | claude-a | filter:4 | Filter «Агент mcp» deleted (was: project = doska) | au.filter_deleted | ["Агент mcp","project = doska"]
+24 | 2026-12-01T10:00:00.000Z | claude-a | label:mcp-l | Label created: «mcp-l» | au.label_created | ["mcp-l"]
+== notifications (id, who, task_id, entry_id, kind, at, read_at)
+== task_links (id, kind, src, dst, created_at)
+== task_tags (task_id, tag)
+== task_keys (key, task_id)
+== projects (key, name, color, workflow_id, archived_at, created_at, prefix, next_seq)
+doska | doska |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | DSK | 2
+ops | Ops |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OPS | 1
+tracker | tracker |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | TRC | 2
+== versions (id, project, name, description, start_date, release_date, status, released_at, created_at)
+1 | doska | 1.0 |  | <nil> | 2026-12-01 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
+== saved_filters (id, name, name_key, jql, author, created_at, updated_at)
+2 | Владельца | владельца | project = tracker | api | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+3 | Алисин | алисин | project = doska | alice | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+== workflows (id, name, is_default, created_at, updated_at)
+1 | Standard | 1 | <wall> | <wall>
+== workflow_statuses (workflow_id, key, label, color, category, wip, pos, waits_owner, queue)
+1 | todo | Backlog | #868e96 | backlog | <nil> | 0 | 0 | 0
+1 | ready | To Do | #495057 | active | <nil> | 1 | 0 | 1
+1 | in_progress | In Progress | #3b5bdb | active | 3 | 2 | 0 | 0
+1 | review | Code Review | #0c8599 | active | 3 | 3 | 0 | 0
+1 | qa | Testing | #5f3dc4 | active | 2 | 4 | 0 | 0
+1 | waiting_owner | Waiting for Owner | #b54708 | waiting | <nil> | 5 | 1 | 0
+1 | waiting_device | Waiting for Device | #7048e8 | waiting | <nil> | 6 | 0 | 0
+1 | done | Done | #2b8a3e | done | <nil> | 7 | 0 | 0
+1 | cancelled | Won't Do | #adb5bd | cancelled | <nil> | 8 | 0 | 0
+== workflow_transitions (workflow_id, from_key, to_key)
+== labels (key, name, color, description, created_at)
+mcp-l | mcp-l |  |  | 2026-12-01T10:00:00.000Z
+== fields (key, name, type, config, archived_at)
+cf_dod | Done | checklist | {"projects":{}} | <nil>
+cf_dor | Ready | checklist | {"projects":{}} | <nil>
+== sprint_tasks (sprint_id, task_id, points, category)

@@ -169,15 +169,3 @@ func (s *Service) LogWork(ctx context.Context, id int64, in store.LogWorkInput) 
 func (s *Service) DeleteWorklog(ctx context.Context, wid int64, author string) error {
 	return issue.DeleteWorklog(ctx, s.st.WorkRepo(), wid, author, ActorOf(ctx).CanAnyAuthor())
 }
-
-func (s *Service) CreateFilter(ctx context.Context, in store.FilterInput) (*store.SavedFilter, error) {
-	return s.st.CreateFilter(ctx, in)
-}
-
-func (s *Service) UpdateFilter(ctx context.Context, id int64, in store.FilterInput) (*store.SavedFilter, error) {
-	return s.st.UpdateFilter(ctx, id, in, ActorOf(ctx).CanAnyAuthor())
-}
-
-func (s *Service) DeleteFilter(ctx context.Context, id int64, author string) error {
-	return s.st.DeleteFilter(ctx, id, author, ActorOf(ctx).CanAnyAuthor())
-}
