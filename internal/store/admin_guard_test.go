@@ -37,7 +37,7 @@ var bannedIssue = map[string]bool{
 	"CreateLabel": true, "UpdateLabel": true, "MergeLabel": true, "DeleteLabel": true, "EnsureLabels": true,
 	"SetChecklists": true, "SetBoardSettings": true, "ApplyChecks": true,
 	"CreateUser": true, "UpdateUser": true, "SetPassword": true, "SeedOwnerPassword": true, "SetMember": true, "CheckPassword": true,
-	"MarkRead": true, "Watch": true, "ResolveSprint": true,
+	"MarkRead": true, "Watch": true, "ResolveSprint": true, "RequireAdmin": true, "RequireWrite": true,
 }
 
 // adminRuleFuncs — имена, которым в store нет места: функции-правила и прежние сценарии.
@@ -59,6 +59,12 @@ var leftovers = map[string]string{
 	"comments.go:Activity":          "чтение: вид записей журнала",
 	"attachments.go:put":            "ввод-вывод: отказ чтения тела вложения",
 	"types.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
+	"users.go:RequireAdmin":         "порт: принципал из ctx → issue.RequireAdmin, правило в issue",
+	"users.go:requireWrite":         "порт: видимость и запись принципала → issue.RequireWrite, правило в issue",
+	"users_repo.go:RequireAdmin":    "порт userRepo: принципал из ctx → issue.RequireAdmin",
+	"admin_repo.go:RequireAdmin":    "порт adminRepo: принципал из ctx → issue.RequireAdmin",
+	"social_repo.go:RequireAdmin":   "порт commentRepo: принципал из ctx → issue.RequireAdmin",
+	"sprint_repo.go:RequireAdmin":   "порт sprintRepo: принципал из ctx → issue.RequireAdmin",
 }
 
 func writeTableRe(table string) *regexp.Regexp {

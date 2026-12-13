@@ -20,7 +20,7 @@ import (
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestUsersCorpus|TestUsersRightsCorpus|TestNotifyCorpus' (на SQLite и с -tags pg).
 
 // Выдуманные пароли корпуса: ни один не должен встретиться в ответах и эталонах.
-var corpusPasswords = []string{"corpus-pass-alice-1", "corpus-pass-bob-22", "corpus-pass-new-333", "corpus-pass-own-4444", "corpus-pass-owner-5"}
+var corpusPasswords = []string{"corpus-pass-alice-1", "corpus-pass-bob-22", "corpus-pass-new-333", "corpus-pass-own-4444", "corpus-pass-owner-5", "owner-password-1"}
 
 func noSecrets(t *testing.T, res string) {
 	t.Helper()

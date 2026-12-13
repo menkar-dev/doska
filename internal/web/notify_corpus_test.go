@@ -129,6 +129,12 @@ func TestNotifyRightsCorpus(t *testing.T) {
 	alice := mustLogin(t, srv, "alice", corpusPasswords[0])
 	bob := mustLogin(t, srv, "bob", corpusPasswords[1])
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
+	// Упоминание будит только тех, кто уже был на доске: alice и bob пишут по комментарию.
+	for _, who := range []string{"alice", "bob"} {
+		if _, err := st.Comment(ctx, d1, who, "привет"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Упоминания рождают уведомления участникам и владельцу; задачи другого проекта — вне видимости alice.
 	for _, c := range []struct {
 		id   int64
@@ -171,5 +177,6 @@ func TestNotifyRightsCorpus(t *testing.T) {
 	for _, tb := range notifyTables[2:] {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))
 	}
+	noSecrets(t, out.String())
 	compareAdminGolden(t, "notify_rights", stableStamps(out.String()))
 }
