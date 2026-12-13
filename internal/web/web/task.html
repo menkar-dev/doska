@@ -241,7 +241,7 @@
   {{if and $ed $t.Project}}<template>{{if $t.FixVersionID}}<div class="opt" role="option" data-value="none" data-label="{{tr "fld.none"}}"><span class="muted">{{tr "fld.no_fix"}}</span></div>{{end}}
     {{range .TaskVersions}}<div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.FixVersionID (eq .ID (deref $t.FixVersionID)))}}{{if eq .Status "released"}} aria-disabled="true"{{end}}><span class="ver">{{.Name}}</span><span class="oh">{{if eq .Status "released"}}{{tr "fld.released"}}{{else}}{{with .ReleaseDate}}{{dateEn .}}{{end}}{{end}}</span></div>
     {{else}}<div class="note">{{tr "fld.no_unreleased"}} <a href="/releases?project={{$t.Project}}">{{tr "fld.releases_link"}}</a>.</div>{{end}}
-    <div class="opt new" role="option" data-create="release" data-label="{{tr "fld.new_release"}}">{{tr "fld.new_release"}}</div></template>{{end}}
+    {{if $.IsAdmin}}<div class="opt new" role="option" data-create="release" data-label="{{tr "fld.new_release"}}">{{tr "fld.new_release"}}</div>{{end}}</template>{{end}}
 </div>
 <div class="fr" data-field="parent" data-kind="list" data-search data-free="{{tr "fld.parent_free"}}"{{if and $ed (ne $t.Type "epic")}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.parent"}}</span>

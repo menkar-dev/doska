@@ -86,7 +86,7 @@
 
   // newSprint — общий диалог «New sprint»; o.name/title/ok меняют предзаполнение и надписи.
   async function nextSprintName() {
-    const names = new Set(), all = await apiAll("/api/v1/sprints");
+    const names = new Set(), all = await apiAll("/api/v1/sprints?closed=1");
     all.forEach((s) => names.add(s.name));
     let n = all.length + 1;
     while (names.has("Sprint " + n)) n++;

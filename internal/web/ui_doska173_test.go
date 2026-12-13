@@ -3,6 +3,7 @@
 package web
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -237,8 +238,12 @@ func TestBrowserSprintNameFreshDOSKA173(t *testing.T) {
 		if u.jsBool(`document.querySelector("#dlg-sprint").hasAttribute("data-next")`) {
 			t.Fatal("имя спринта снова считается на сервере при каждом показе страницы")
 		}
-		u.sprint("alpha", "Sprint 1", nil)
-		u.sprint("alpha", "Sprint 2", nil)
+		// Закрытые спринты тоже занимают имена: сервер считает по всем.
+		for _, n := range []string{"Sprint 1", "Sprint 2"} {
+			sp := u.sprint("alpha", n, nil)
+			u.startSprint(sp.ID)
+			u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", sp.ID), map[string]any{"move_to": "backlog"}, nil)
+		}
 		u.click("[data-new=sprint]")
 		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-sprint input[name=name]").value`); v != "Sprint 3" {
