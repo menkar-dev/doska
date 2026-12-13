@@ -33,6 +33,7 @@
 <article class="report">
   <h2>{{tr "st.by_epic"}}</h2>
   {{template "st-groups" $r.Epics}}
+  {{if $r.Epics}}<p class="muted small" data-epic-note>{{tr "st.epic_note"}}</p>{{end}}
 </article>
 </div>
 

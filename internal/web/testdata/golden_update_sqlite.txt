@@ -252,11 +252,11 @@
 
 ## close and leave active sprint
 -- PATCH /api/tasks/9 400
-{"code":"err.task.in_active_sprint","error":"invalid request: INF-8 is in the active sprint «Sprint P»: finished work stays in its sprint"}
+{"code":"err.task.in_active_sprint","error":"invalid request: INF-8 is in the active sprint \"Sprint P\": finished work stays in its sprint"}
 
 ## cancel and leave active sprint
 -- PATCH /api/tasks/9 400
-{"code":"err.task.in_active_sprint","error":"invalid request: INF-8 is in the active sprint «Sprint P»: finished work stays in its sprint"}
+{"code":"err.task.in_active_sprint","error":"invalid request: INF-8 is in the active sprint \"Sprint P\": finished work stays in its sprint"}
 
 ## done stays in active sprint
 -- PATCH /api/tasks/9 400

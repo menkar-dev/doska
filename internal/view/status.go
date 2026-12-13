@@ -227,6 +227,8 @@ func Status(ctx context.Context, s *store.Store, project, label string) (*Status
 			continue
 		}
 		in := stInfo{queue: t.Queue}
+		// Флаг «ждёт владельца» у задачи не хранится: берём его у статуса с этим ключом.
+		_ = s.DB.QueryRowContext(ctx, `SELECT waits_owner FROM workflow_statuses WHERE key = ? ORDER BY workflow_id LIMIT 1`, t.Status).Scan(&in.waitsOwner)
 		in.Key, in.Label, in.Category, in.Color = t.Status, t.StatusLabel, t.Category, t.StatusColor
 		if in.Label == "" {
 			in.Label = t.Status
@@ -341,7 +343,7 @@ func Status(ctx context.Context, s *store.Store, project, label string) (*Status
 		}
 	}
 	for _, t := range tasks {
-		if t.Type != "epic" && t.Parent != 0 && epicOf[t.Parent] == nil {
+		if _, seen := epicOf[t.Parent]; t.Type != "epic" && t.Parent != 0 && !seen {
 			need = append(need, t.Parent)
 			epicOf[t.Parent] = nil
 		}

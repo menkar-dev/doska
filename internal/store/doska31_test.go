@@ -107,3 +107,79 @@ func TestMigration24MergesPerProjectSprints(t *testing.T) {
 		t.Fatalf("current: %d %v", id, err)
 	}
 }
+
+// миграция №24 и не идущие спринты: запланированные с одним именем и датами сливаются,
+// закрытые — тоже (замороженный состав и burndown складываются), а то же имя с другими
+// датами остаётся отдельным спринтом с проектом в имени.
+func TestMigration24MergesPlannedAndClosedSprints(t *testing.T) {
+	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "v23.db")
+	db := MigrateTo(t, path, 23)
+	for _, k := range []string{"a", "b"} {
+		MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES (?, ?, 1, 'x', ?, 10)`, k, k, "P"+strings.ToUpper(k))
+	}
+	MustExec(t, db, `INSERT INTO sprints(id, project, name, goal, state, start_date, end_date, capacity, created_at) VALUES
+		(1, 'a', 'Спринт 3', 'g1', 'planned', '2027-01-01', '2027-01-08', 5, '2026-12-03T05:00:00.000Z'),
+		(2, 'b', 'Спринт 3', 'g2', 'planned', '2027-01-01', '2027-01-08', 7, '2026-12-03T06:00:00.000Z'),
+		(3, 'a', 'Спринт 4', '', 'planned', '2027-02-01', '2027-02-08', NULL, '2026-12-03T07:00:00.000Z'),
+		(4, 'b', 'Спринт 4', '', 'planned', '2027-02-02', '2027-02-09', NULL, '2026-12-03T08:00:00.000Z')`)
+	MustExec(t, db, `INSERT INTO sprints(id, project, name, state, start_date, end_date, started_at, completed_at, created_at, scope_points) VALUES
+		(5, 'a', 'Спринт 0', 'closed', '2026-11-20', '2026-11-27', 'x', '2026-11-27T05:00:00.000Z', '2026-11-19T05:00:00.000Z', 3),
+		(6, 'b', 'Спринт 0', 'closed', '2026-11-20', '2026-11-27', 'x', '2026-11-27T06:00:00.000Z', '2026-11-19T06:00:00.000Z', 2)`)
+	MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, sprint, points) VALUES
+		(1, 'a1', 'ready', 'a', 'ia', 'x', 'x', 1, 1, 3),
+		(2, 'b1', 'ready', 'b', 'ib', 'x', 'x', 1, 2, 5),
+		(3, 'a2', 'ready', 'a', 'ic', 'x', 'x', 2, 3, 1),
+		(4, 'b2', 'ready', 'b', 'id', 'x', 'x', 2, 4, 1),
+		(5, 'a3', 'done', 'a', 'ie', 'x', 'x', 3, 5, 3),
+		(6, 'b3', 'done', 'b', 'if', 'x', 'x', 3, 6, 2)`)
+	MustExec(t, db, `INSERT INTO sprint_burndown(sprint_id, day, scope, remaining) VALUES (5, '2026-11-21', 3, 3), (6, '2026-11-21', 2, 2)`)
+	MustExec(t, db, `INSERT INTO sprint_tasks(sprint_id, task_id, points, category) VALUES (5, 5, 3, 'done'), (6, 6, 2, 'done')`)
+	db.Close()
+
+	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
+	if err != nil {
+		t.Fatalf("миграция v23 → v24: %v", err)
+	}
+	defer s.Close()
+	names := map[int64]string{}
+	rows, err := s.DB.Query(`SELECT id, name FROM sprints ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var id int64
+		var n string
+		rows.Scan(&id, &n)
+		names[id] = n
+	}
+	rows.Close()
+	if len(names) != 4 || names[1] != "Sprint 3" || names[3] != "Sprint 4" || names[4] != "Sprint 4 (b)" || names[5] != "Sprint 0" {
+		t.Fatalf("спринты после слияния: %v", names)
+	}
+	var capacity int
+	var goal string
+	s.DB.QueryRow(`SELECT capacity, goal FROM sprints WHERE id = 1`).Scan(&capacity, &goal)
+	if capacity != 12 || goal != "g1; g2" {
+		t.Errorf("запланированный: capacity %d, цель %q", capacity, goal)
+	}
+	var in1, in5 int
+	s.DB.QueryRow(`SELECT COUNT(*) FROM tasks WHERE sprint = 1`).Scan(&in1)
+	s.DB.QueryRow(`SELECT COUNT(*) FROM tasks WHERE sprint = 5`).Scan(&in5)
+	if in1 != 2 || in5 != 2 {
+		t.Errorf("задач в слитых: запланированном %d, закрытом %d", in1, in5)
+	}
+	var frozen, pts, scope, bd int
+	s.DB.QueryRow(`SELECT COUNT(*), COALESCE(SUM(points), 0) FROM sprint_tasks WHERE sprint_id = 5`).Scan(&frozen, &pts)
+	s.DB.QueryRow(`SELECT scope_points FROM sprints WHERE id = 5`).Scan(&scope)
+	s.DB.QueryRow(`SELECT scope FROM sprint_burndown WHERE sprint_id = 5 AND day = '2026-11-21'`).Scan(&bd)
+	if frozen != 2 || pts != 5 || scope != 5 || bd != 5 {
+		t.Errorf("закрытый: состав %d (%d SP), scope_points %d, burndown %d", frozen, pts, scope, bd)
+	}
+	var left int
+	s.DB.QueryRow(`SELECT COUNT(*) FROM tasks WHERE sprint IN (2, 6)`).Scan(&left)
+	if left != 0 {
+		t.Errorf("задач в исчезнувших спринтах: %d", left)
+	}
+}

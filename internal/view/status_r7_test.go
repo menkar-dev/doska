@@ -243,3 +243,51 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 		}
 	}
 }
+
+// задача вне собранных процессов: «ждёт владельца» берётся у статуса с её ключом.
+func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
+	s := store.NewTestStore(t)
+	store.Mk(t, s, "без проекта: ждёт владельца", store.WithStatus("waiting_owner"))
+	store.Mk(t, s, "без проекта: ждёт устройство", store.WithStatus("waiting_device"))
+	rep, err := Status(context.Background(), s, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range rep.Lists {
+		if (l.Key == "owner" || l.Key == "device") && l.Total != 1 {
+			t.Errorf("список %s: %d, ждали 1", l.Key, l.Total)
+		}
+	}
+}
+
+// в процессе нет статуса ревью — ссылка списка «ревью» строится и ищет без ошибки.
+func TestStatusWithoutReviewStatus(t *testing.T) {
+	s := store.NewTestStore(t)
+	ctx := context.Background()
+	wf, err := s.CreateWorkflow(ctx, store.WorkflowInput{Name: "Без ревью", Author: "test", Statuses: []workflow.WStatus{
+		{Key: "todo", Label: "Backlog", Category: "backlog"},
+		{Key: "doing", Label: "Doing", Category: "active"},
+		{Key: "done", Label: "Done", Category: "done"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateProject(ctx, store.ProjectInput{Key: "nr", WorkflowID: wf.ID, Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	store.Mk(t, s, "в работе", func(n *store.NewTask) { n.Project = "nr" }, store.WithStatus("doing"))
+	rep, err := Status(ctx, s, "nr", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range rep.Lists {
+		if l.Key == "review" {
+			if l.Total != 0 {
+				t.Errorf("ревью: %d задач без статуса ревью", l.Total)
+			}
+			if l.Href != "" {
+				statusTotal(t, s, l.Href)
+			}
+		}
+	}
+}
