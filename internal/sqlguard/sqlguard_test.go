@@ -84,11 +84,8 @@ var exceptions = map[string]exception{
 	"internal/store/versions.go:scanVersions":                   {"601682d5", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/workflow.go:AuditPage":                      {"fcc60610", "op/order — выбор из двух литералов"},
 	"internal/store/workflow.go:Projects":                       {"bb06f401", "q — литералы и VisSQL"},
-	"internal/store/admin_repo.go:MovableTasks":                 {"ba8160d0", "where — одна из двух констант: st.workflow_id = ? / t.project = ?"},
-	"internal/store/admin_repo.go:ArchivedIn":                   {"cc236a9e", "число плейсхолдеров `?` по длине списка"},
 	"internal/store/admin_repo.go:UsedPrefixes":                 {"3da9b858", "запросы — литералы, позиция разделителя — выражение диалекта"},
 	"internal/store/workflow.go:refsTx":                         {"c67ffaec", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/admin_repo.go:writeStatuses":                {"880cc907", "число плейсхолдеров `?` по длине списка"},
 	"internal/store/worklog.go:scanWorklogs":                    {"d9c646c1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/view/dashboard.go:DashboardOf":                    {"25482fdd", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
 	"internal/view/reports.go:FlowOf":                           {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
@@ -280,7 +277,7 @@ func findings(t *testing.T, tags []string) map[string]*finding {
 				}
 				nonConst := func(e ast.Expr) bool {
 					tv, ok := info.Types[e]
-					return !ok || tv.Value == nil
+					return (!ok || tv.Value == nil) && !fragSQL(info, e)
 				}
 				inner := map[ast.Node]bool{}
 				ast.Inspect(fd.Body, func(n ast.Node) bool {
@@ -396,4 +393,19 @@ func TestSQLArgumentsAreConstant(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fragSQL — вызов SQL() у sqlq.Frag: текст фрагмента по построению состоит из констант и `?`,
+// так что такой аргумент равен константе, а его сборку стережёт тип, а не реестр.
+func fragSQL(info *types.Info, e ast.Expr) bool {
+	call, ok := e.(*ast.CallExpr)
+	if !ok || len(call.Args) != 0 {
+		return false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "SQL" {
+		return false
+	}
+	tv, ok := info.Types[sel.X]
+	return ok && tv.Type != nil && tv.Type.String() == modPath+"/internal/sqlq.Frag"
 }
