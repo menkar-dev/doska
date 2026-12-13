@@ -70,7 +70,7 @@ type Ports interface {
 	AppendEvent(task int64, author string, e i18n.M) (int64, error)
 	AppendComment(task int64, author, text string) (int64, error)
 	TouchTask(task int64) error
-	// Уведомления. Seen — имя уже встречается на доске (наблюдатель, автор записи, исполнитель).
+	// Уведомления. Seen — имя известно: действующий пользователь доски или след на ней (наблюдатель, автор, исполнитель).
 	Seen(who string) (bool, error)
 	NotifyMention(who string, task, entry int64) error
 	NotifyWatch(who string, task, entry int64) error

@@ -43,8 +43,11 @@ func (p effectPorts) WatchTarget(task int64) (string, int64, error) {
 // Seen — имя уже встречается на доске: наблюдатель, автор записи или исполнитель.
 func (p effectPorts) Seen(who string) (bool, error) {
 	var x bool
-	err := p.tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)
-		OR EXISTS (SELECT 1 FROM tasks WHERE assignee = ?)`, who, who, who).Scan(&x)
+	// Пользователь доски известен сразу, пока не отключён; прочие имена (агенты) — по следам на доске.
+	err := p.tx.QueryRow(`SELECT CASE WHEN EXISTS (SELECT 1 FROM users WHERE username = ?)
+		THEN EXISTS (SELECT 1 FROM users WHERE username = ? AND disabled_at IS NULL)
+		ELSE EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)
+			OR EXISTS (SELECT 1 FROM tasks WHERE assignee = ?) END`, who, who, who, who, who).Scan(&x)
 	return x, err
 }
 
