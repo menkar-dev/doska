@@ -103,7 +103,7 @@
 видит» там принимает модель, но звать сервис из этих запросов нечем, пока их домен не перенесён.
 
 Журнал настроек (DOSKA-240) — копия образца: `store/audit_repo.go` (`auditRepo` — страницы по id, `auditTx` — запись в `audit`; только
-этот файл пишет таблицу, миграции схемы не в счёт), `issue/audit{,_ports,_read}.go`, `service/audit.go` (`svc.Audit()`) и `audit_dto.go`.
+этот файл пишет таблицу, кроме посева стандартного процесса в `standard_workflow.go` и миграций схемы), `issue/audit{,_ports,_read}.go`, `service/audit.go` (`svc.Audit()`) и `audit_dto.go`.
 Отличия: порт записи `AuditTx.Audit` не отдельный сценарий, а метод единиц работы всех доменов (`AdminTx`, `SprintUnit`, `UserUnit`),
 каждая отдаёт запись через `Store.auditTx(tx)`; текст записи собирается на языке читателя в репозитории; «лишняя запись сверх limit» —
 правило `issue.ReadAudit`, читает журнал только администратор (`AuditService`, `Access`).

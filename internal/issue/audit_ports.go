@@ -14,7 +14,7 @@ type AuditRepo interface {
 	AuditCount(ctx context.Context) (int, error)
 }
 
-// AuditTx — запись журнала настроек в транзакции единицы работы; её же объявляют единицы работы других доменов.
+// AuditTx — запись журнала настроек в транзакции единицы работы; метод Audit с той же сигнатурой есть у AdminTx, SprintUnit и UserUnit.
 type AuditTx interface {
 	// Audit пишет событие: адресат и ключ с аргументами.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
