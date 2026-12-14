@@ -39,9 +39,11 @@
   сценарий пишет `wf.RenameWorkflow(…)`. **Правило:** вне транзакции — `r.Reads().Workflows()`, внутри — только
   репозиторий единицы работы, взятый один раз (`wf := tx.WorkflowTx()`), для чтений и записей; не вперемешку;
 - `service/workflow.go` — `WorkflowService`: чтения с видимостью проектов и записи (`Create`, `Save`, `Delete`,
-  `SetProject`), граница транзакции — сценарий `issue.*` над `AdminRepo`. Достаётся как `Service.Workflows()` —
-  сервис без состояния сверх хранилища, поэтому не поле: `service.New(st)` не меняется, а у каждого домена будет
-  свой геттер (`svc.Versions()`, `svc.Projects()`, …) вместо разрастающегося `Service`;
+  `SetProject`), граница транзакции — сценарий `issue.*` над `AdminRepo`. **Внедрение через конструктор:**
+  `NewWorkflowService(repo issue.WorkflowRepo, units issue.AdminRepo, acl Access)` — сервис хранит только порты и не
+  импортирует `store` (порт прав `service.Access` объявлен в `service`, адаптер над `store.IsAdmin/CanSee` — пока
+  там же). **Точка сборки** — `service.New(st)`: строит доменные сервисы один раз и держит в полях, `svc.Workflows()`
+  отдаёт поле; зовут её app, web и mcp, store о service не знает. Тест сервиса без базы — `workflow_service_test.go`;
 - `service/workflow_dto.go` — `WorkflowDTO`, `WorkflowView`, `StatusInfo` и мапперы `workflowDTO`/`workflowView`.
 
 Отступление, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
