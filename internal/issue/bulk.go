@@ -423,7 +423,7 @@ func statusForCategory(tx Tx, cur *State, cat string) (string, error) {
 	if cur.Category == cat {
 		return cur.Status, nil
 	}
-	w, err := tx.WorkflowByID(cur.WorkflowID)
+	w, err := LoadWorkflow(tx, cur.WorkflowID)
 	if err != nil {
 		return "", err
 	}

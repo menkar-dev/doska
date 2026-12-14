@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"github.com/menkar-dev/doska/internal/issue"
 	"strings"
 	"testing"
 )
@@ -11,7 +12,7 @@ import (
 func TestProjectMoveSkipsSprintRuleR4S1(t *testing.T) {
 	s, cur, _, _ := D46Store(t)
 	ctx := context.Background()
-	wf, _ := s.WorkflowOf(ctx, "doska")
+	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "doska")
 	Must(t, ErrOnly(s.CreateProject(ctx, ProjectInput{Key: "doska2", WorkflowID: wf.ID, Author: "test"})))
 	for _, st := range []string{"in_progress", "ready"} {
 		id := D46Task(t, s, "t "+st, st, cur)

@@ -1,17 +1,13 @@
 package store
 
-// Процессы (workflow), проекты и метки. Статус имеет неизменный ключ и категорию
-// (backlog / active / waiting / done / cancelled); вся логика доски идёт по
-// категории, а не по ключу. Задача без проекта живёт по процессу по умолчанию.
+// Проекты, метки, журнал настроек. Хранение процессов — workflow_repo.go, правила над ними — internal/issue.
 
 import (
 	"context"
 	"database/sql"
-	"errors"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
-	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // ctxQuerier — *sql.DB или *sql.Tx.
@@ -24,90 +20,6 @@ type ctxQuerier interface {
 type Querier interface {
 	Query(query string, args ...any) (*sql.Rows, error)
 	QueryRow(query string, args ...any) *sql.Row
-}
-
-func LoadWorkflow(q Querier, id int64) (*workflow.Workflow, error) {
-	w := &workflow.Workflow{ID: id, Statuses: []workflow.WStatus{}, Transitions: []workflow.Transition{}, Projects: []string{}}
-	var def bool
-	err := q.QueryRow(`SELECT name, is_default, updated_at FROM workflows WHERE id = ?`, id).Scan(&w.Name, &def, &w.UpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, i18n.NotFound("err.nf.workflow", id)
-	}
-	if err != nil {
-		return nil, err
-	}
-	w.Default = def
-	rows, err := q.Query(`SELECT key, label, color, category, wip, waits_owner, queue FROM workflow_statuses WHERE workflow_id = ? ORDER BY pos`, id)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var s workflow.WStatus
-		var wip sql.NullInt64
-		if err := rows.Scan(&s.Key, &s.Label, &s.Color, &s.Category, &wip, &s.WaitsOwner, &s.Queue); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if wip.Valid {
-			v := int(wip.Int64)
-			s.WIP = &v
-		}
-		w.Statuses = append(w.Statuses, s)
-	}
-	rows.Close()
-	rows, err = q.Query(`SELECT t.from_key, t.to_key FROM workflow_transitions t
-		JOIN workflow_statuses a ON a.workflow_id = t.workflow_id AND a.key = t.from_key
-		JOIN workflow_statuses b ON b.workflow_id = t.workflow_id AND b.key = t.to_key
-		WHERE t.workflow_id = ? ORDER BY a.pos, b.pos`, id)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var t workflow.Transition
-		if err := rows.Scan(&t.From, &t.To); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		w.Transitions = append(w.Transitions, t)
-	}
-	rows.Close()
-	rows, err = q.Query(`SELECT key FROM projects WHERE workflow_id = ? ORDER BY key`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var k string
-		if err := rows.Scan(&k); err != nil {
-			return nil, err
-		}
-		w.Projects = append(w.Projects, k)
-	}
-	return w, rows.Err()
-}
-
-func DefaultWorkflowID(q Querier) (int64, error) {
-	var id int64
-	err := q.QueryRow(`SELECT id FROM workflows WHERE is_default`).Scan(&id)
-	return id, err
-}
-
-// workflowOf — процесс проекта ("" — без проекта: процесс по умолчанию).
-func workflowOf(q Querier, project string) (*workflow.Workflow, error) {
-	var id int64
-	var err error
-	if project == "" {
-		id, err = DefaultWorkflowID(q)
-	} else {
-		err = q.QueryRow(`SELECT workflow_id FROM projects WHERE key = ?`, project).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, i18n.NotFound("err.nf.project", project)
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
-	return LoadWorkflow(q, id)
 }
 
 type Project struct {
@@ -235,59 +147,11 @@ func StatusCounts(q Querier, wid int64, archived bool) (map[string]int, error) {
 	return out, rows.Err()
 }
 
+// WorkflowRepo — хранение процессов для сервисного слоя.
+func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{s.DB} }
+
 // migrationHook — точка отказа для тестов: вызывается посреди применения, после переезда карточек, до записи процесса.
 var migrationHook func(step string) error
-
-func (s *Store) Workflows(ctx context.Context) ([]*workflow.Workflow, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM workflows ORDER BY is_default DESC, name`)
-	if err != nil {
-		return nil, err
-	}
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	out := []*workflow.Workflow{}
-	for _, id := range ids {
-		w, err := LoadWorkflow(s.DB, id)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, onlyVisible(ctx, w))
-	}
-	return out, nil
-}
-
-func (s *Store) WorkflowOf(ctx context.Context, project string) (*workflow.Workflow, error) {
-	w, err := workflowOf(s.DB, project)
-	return onlyVisible(ctx, w), err
-}
-
-func (s *Store) Workflow(ctx context.Context, id int64) (*workflow.Workflow, error) {
-	w, err := LoadWorkflow(s.DB, id)
-	return onlyVisible(ctx, w), err
-}
-
-// onlyVisible — в процессе остаются только видимые читающему проекты.
-func onlyVisible(ctx context.Context, w *workflow.Workflow) *workflow.Workflow {
-	if w == nil || IsAdmin(ctx) {
-		return w
-	}
-	keep := []string{}
-	for _, k := range w.Projects {
-		if canSee(ctx, k) {
-			keep = append(keep, k)
-		}
-	}
-	w.Projects = keep
-	return w
-}
 
 // AuditEntry — запись журнала настроек.
 type AuditEntry struct {
@@ -385,34 +249,4 @@ func (s *Store) Label(ctx context.Context, key string) (*Label, error) {
 		}
 	}
 	return nil, i18n.NotFound("err.nf.label", key)
-}
-
-// StatusInfo — статус глазами всех процессов (list_statuses без проекта).
-type StatusInfo struct {
-	Key       string   `json:"key"`
-	Label     string   `json:"label"`
-	Category  string   `json:"category"`
-	Color     string   `json:"color"`
-	Workflows []string `json:"workflows"`
-}
-
-func (s *Store) AllStatuses(ctx context.Context) ([]StatusInfo, error) {
-	wfs, err := s.Workflows(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var out []StatusInfo
-	idx := map[string]int{}
-	for _, w := range wfs {
-		for _, st := range w.Statuses {
-			k := st.Key + "\x1f" + st.Category
-			if i, ok := idx[k]; ok {
-				out[i].Workflows = append(out[i].Workflows, w.Name)
-				continue
-			}
-			idx[k] = len(out)
-			out = append(out, StatusInfo{Key: st.Key, Label: st.Label, Category: st.Category, Color: st.Color, Workflows: []string{w.Name}})
-		}
-	}
-	return out, nil
 }

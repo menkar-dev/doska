@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/jql"
-	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -131,12 +131,12 @@ func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 	if key == "-" { // задачи без проекта
 		key = ""
 	}
-	wf, err := a.store.WorkflowOf(r.Context(), key)
+	wf, err := a.svc.ProjectWorkflow(r.Context(), key)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, view.ViewWorkflow(wf))
+	writeJSON(w, http.StatusOK, wf)
 }
 
 // POST /api/projects/{key}/workflow {"workflow_id", "mapping", "dry_run"} —
@@ -161,17 +161,12 @@ func replyPlan(w http.ResponseWriter, r *http.Request, plan *store.Plan, err err
 }
 
 func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
-	ss := newSorts[view.WorkflowView]("order", nil).
-		add("name", func(x view.WorkflowView) []string { return []string{ks(x.Name)} }).
-		add("-name", func(x view.WorkflowView) []string { return []string{ksd(ks(x.Name))} }).
-		add("id", func(x view.WorkflowView) []string { return nil })
-	listPage(w, r, ss, func(x view.WorkflowView) string { return itoa(x.ID) }, func() ([]view.WorkflowView, error) {
-		wfs, err := a.store.Workflows(r.Context())
-		out := make([]view.WorkflowView, len(wfs))
-		for i, wf := range wfs {
-			out[i] = view.ViewWorkflow(wf)
-		}
-		return out, err
+	ss := newSorts[service.WorkflowView]("order", nil).
+		add("name", func(x service.WorkflowView) []string { return []string{ks(x.Name)} }).
+		add("-name", func(x service.WorkflowView) []string { return []string{ksd(ks(x.Name))} }).
+		add("id", func(x service.WorkflowView) []string { return nil })
+	listPage(w, r, ss, func(x service.WorkflowView) string { return itoa(x.ID) }, func() ([]service.WorkflowView, error) {
+		return a.svc.Workflows(r.Context())
 	}, nil)
 }
 
@@ -186,7 +181,7 @@ func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, view.ViewWorkflow(wf))
+	writeJSON(w, http.StatusCreated, wf)
 }
 
 func wfID(r *http.Request) (int64, error) {
@@ -203,25 +198,8 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	wf, err := a.store.Workflow(r.Context(), id)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	v := view.ViewWorkflow(wf)
-	if !store.IsAdmin(r.Context()) { // счётчики задач по статусам — по всей доске
-		reply(w, r, http.StatusOK, v, nil)
-		return
-	}
-	if v.Counts, err = store.StatusCounts(a.store.DB, id, false); err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	if v.ArchivedCounts, err = store.StatusCounts(a.store.DB, id, true); err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, v)
+	v, err := a.svc.Workflow(r.Context(), id)
+	reply(w, r, http.StatusOK, v, err)
 }
 
 // PUT /api/workflows/{id} — процесс целиком (name, statuses, transitions);
@@ -255,19 +233,19 @@ func (a *app) apiWorkflowDelete(w http.ResponseWriter, r *http.Request) {
 // статусы всех процессов.
 func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 	if p, ok := r.URL.Query()["project"]; ok {
-		wf, err := a.store.WorkflowOf(r.Context(), strings.Join(p, ""))
+		wf, err := a.svc.ProjectWorkflow(r.Context(), strings.Join(p, ""))
 		if err != nil {
 			writeErr(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"workflow": wf.Name, "statuses": wf.Statuses, "allowed": wf.AllowedMap()})
+		writeJSON(w, http.StatusOK, map[string]any{"workflow": wf.Name, "statuses": wf.Statuses, "allowed": wf.Allowed})
 		return
 	}
-	ss := newSorts[store.StatusInfo]("order", nil).
-		add("key", func(x store.StatusInfo) []string { return []string{ks(x.Key)} }).
-		add("-key", func(x store.StatusInfo) []string { return []string{ksd(x.Key)} })
-	listPage(w, r, ss, func(x store.StatusInfo) string { return x.Key + "\x1f" + x.Category },
-		func() ([]store.StatusInfo, error) { return a.store.AllStatuses(r.Context()) }, nil)
+	ss := newSorts[service.StatusInfo]("order", nil).
+		add("key", func(x service.StatusInfo) []string { return []string{ks(x.Key)} }).
+		add("-key", func(x service.StatusInfo) []string { return []string{ksd(x.Key)} })
+	listPage(w, r, ss, func(x service.StatusInfo) string { return x.Key + "\x1f" + x.Category },
+		func() ([]service.StatusInfo, error) { return a.svc.AllStatuses(r.Context()) }, nil)
 }
 
 func (a *app) apiLabels(w http.ResponseWriter, r *http.Request) {

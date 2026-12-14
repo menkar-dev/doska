@@ -35,13 +35,16 @@ func (f *updTx) LastAuthor(int64) string {
 	f.call("last_author")
 	return f.lastBy
 }
-func (f *updTx) WorkflowByID(id int64) (*workflow.Workflow, error) { return f.wfs[id], nil }
-func (f *updTx) Workflow(p string) (*workflow.Workflow, error) {
+func (f *updTx) Workflow(id int64) (*workflow.Workflow, bool, error) {
+	w := f.wfs[id]
+	return w, w != nil, nil
+}
+func (f *updTx) ProjectWorkflowID(p string) (int64, bool, error) {
 	f.call("workflow")
 	if w := f.projects[p]; w != nil {
-		return w, nil
+		return w.ID, true, nil
 	}
-	return nil, i18n.NotFound("err.nf.project", p)
+	return 0, false, nil
 }
 func (f *updTx) ProjectWritable(p string) error {
 	f.call("project")

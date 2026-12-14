@@ -108,11 +108,7 @@ type MovableTask struct {
 
 // WorkflowReads — чтения сценариев процессов.
 type WorkflowReads interface {
-	// LoadWorkflow — процесс с проектами; нет такого — NotFound.
-	LoadWorkflow(id int64) (*workflow.Workflow, error)
-	DefaultWorkflowID() (int64, error)
-	// WorkflowOf — процесс проекта; нет проекта — NotFound.
-	WorkflowOf(project string) (*workflow.Workflow, error)
+	WorkflowRepo
 	// StatusCounts — карточек в каждом статусе процесса: archived=false — в живых проектах, true — в архивных.
 	StatusCounts(wid int64, archived bool) (map[string]int, error)
 	// ProjectStatusCounts — карточек проекта в каждом статусе.
@@ -475,11 +471,11 @@ func planWorkflow(q WorkflowReads, cur, next *workflow.Workflow, in *WorkflowInp
 
 func planProject(q WorkflowReads, key string, in *ProjectWorkflowInput) (*WorkflowPlan, [2]*workflow.Workflow, error) {
 	var ws [2]*workflow.Workflow
-	cur, err := q.WorkflowOf(key)
+	cur, err := WorkflowOf(q, key)
 	if err != nil {
 		return nil, ws, err
 	}
-	next, err := q.LoadWorkflow(in.WorkflowID)
+	next, err := LoadWorkflow(q, in.WorkflowID)
 	if err != nil {
 		return nil, ws, err
 	}
@@ -508,7 +504,7 @@ func CreateWorkflow(ctx context.Context, r AdminRepo, in WorkflowInput) (int64, 
 		return 0, err
 	}
 	if in.CopyFrom != 0 {
-		src, err := r.Reads().LoadWorkflow(in.CopyFrom)
+		src, err := LoadWorkflow(r.Reads(), in.CopyFrom)
 		if err != nil {
 			return 0, err
 		}
@@ -549,7 +545,7 @@ func saveWorkflow(ctx context.Context, r AdminRepo, id int64, in WorkflowInput) 
 		return nil, err
 	}
 	in.Author = AuthorOr(in.Author)
-	cur, err := r.Reads().LoadWorkflow(id)
+	cur, err := LoadWorkflow(r.Reads(), id)
 	if err != nil {
 		return nil, err
 	}
@@ -571,7 +567,7 @@ func saveWorkflow(ctx context.Context, r AdminRepo, id int64, in WorkflowInput) 
 	}
 	err = r.Write(ctx, func(tx AdminTx) error {
 		// Перечитываем внутри транзакции: между предпросмотром и записью кто-то мог перевести карточки.
-		cur, err := tx.LoadWorkflow(id)
+		cur, err := LoadWorkflow(tx, id)
 		if err != nil {
 			return err
 		}
@@ -636,7 +632,7 @@ func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) e
 		return err
 	}
 	return r.Write(ctx, func(tx AdminTx) error {
-		w, err := tx.LoadWorkflow(id)
+		w, err := LoadWorkflow(tx, id)
 		if err != nil {
 			return err
 		}

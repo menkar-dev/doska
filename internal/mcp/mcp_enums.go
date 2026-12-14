@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -121,18 +122,13 @@ func mcpLang(req *mcp.CallToolRequest) string {
 
 // DefaultRoles — роли статусов процесса по умолчанию; нет процесса или базы — пусто,
 // и оговорки со статусами в инструкции просто опускаются.
-func DefaultRoles(st *store.Store) (string, workflow.StatusRoles) {
-	id, err := store.DefaultWorkflowID(st.DB)
-	if err != nil {
-		log.Printf("MCP: процесс по умолчанию не найден, инструкция без ключей статусов: %v", err)
-		return "", workflow.StatusRoles{}
-	}
-	w, err := store.LoadWorkflow(st.DB, id)
+func DefaultRoles(svc *service.Service) (string, workflow.StatusRoles) {
+	name, roles, err := svc.DefaultRoles()
 	if err != nil {
 		log.Printf("MCP: процесс по умолчанию не прочитан, инструкция без ключей статусов: %v", err)
 		return "", workflow.StatusRoles{}
 	}
-	return w.Name, w.Roles()
+	return name, roles
 }
 
 // McpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов

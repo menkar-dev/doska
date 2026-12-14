@@ -87,7 +87,7 @@ func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, mode string) 
 	}
 	statusPos := map[string]int{}
 	if mode == "status" {
-		wfs, err := a.store.Workflows(ctx)
+		wfs, err := a.svc.Workflows(ctx)
 		if err != nil {
 			log.Printf("группировка списка: процессы: %v", err)
 		}

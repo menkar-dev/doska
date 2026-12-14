@@ -19,6 +19,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -638,7 +639,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	sprints, _ := a.store.Sprints(r.Context(), false)
 	var sn i18n.Names // страница задачи берёт имена процесса задачи сама (forWorkflow)
 	if nav != "task" {
-		sn = a.store.NamesOfProject(r.Context(), r.URL.Query().Get("project"), langOf(r))
+		sn = a.svc.StatusNames(r.URL.Query().Get("project"), langOf(r))
 	}
 	me, ro := "", false
 	ownerName := store.Owner
@@ -769,7 +770,7 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 		}
 		w := wfs[t.WorkflowID]
 		if w == nil {
-			w, _ = a.store.Workflow(r.Context(), t.WorkflowID)
+			w, _ = a.svc.WorkflowModel(r.Context(), t.WorkflowID)
 			wfs[t.WorkflowID] = w
 		}
 		if w != nil {
@@ -832,7 +833,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	byKey := map[string]*column{}
 	if f.Project != "" {
 		// Один проект — колонки его процесса.
-		if wf, err = a.store.WorkflowOf(r.Context(), f.Project); err != nil {
+		if wf, err = a.svc.ProjectWorkflowModel(r.Context(), f.Project); err != nil {
 			uiErr(w, r, err)
 			return
 		}
@@ -848,7 +849,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		// Все проекты — колонки по статусам, цвета статусов. Процессы
 		// делят ключи статусов, поэтому колонка одна на ключ: порядок первого
 		// процесса, чужие ключи встают после предыдущего своего соседа.
-		wfs, err := a.store.Workflows(r.Context())
+		wfs, err := a.svc.Workflows(r.Context())
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -943,7 +944,7 @@ type bulkOption struct{ Value, Label string }
 func (a *app) bulkOptions(ctx context.Context, project, lang string) []bulkOption {
 	var bulk []bulkOption
 	if project != "" {
-		if wf, err := a.store.WorkflowOf(ctx, project); err == nil {
+		if wf, err := a.svc.ProjectWorkflow(ctx, project); err == nil {
 			for _, st := range wf.Statuses {
 				bulk = append(bulk, bulkOption{"status:" + st.Key, st.Label})
 			}
@@ -1057,7 +1058,7 @@ func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDetail) {
 	c := a.common(r, "task", "")
-	if wf, err := a.store.Workflow(r.Context(), d.WorkflowID); err == nil {
+	if wf, err := a.svc.WorkflowModel(r.Context(), d.WorkflowID); err == nil {
 		c.forWorkflow(wf)
 		if d.SprintID != nil {
 			_, lerr := issue.SprintMoveStatus(wf, d.Task.Placed(), nil)
@@ -1444,15 +1445,15 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, i18n.NotFound("err.nf.project", r.PathValue("key")))
 		return
 	}
-	wfs, err := a.store.Workflows(ctx)
+	wfs, err := a.svc.Workflows(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	var cur *workflow.Workflow
-	for _, wf := range wfs {
-		if wf.ID == proj.WorkflowID {
-			cur = wf
+	var cur *service.WorkflowView
+	for i := range wfs {
+		if wfs[i].ID == proj.WorkflowID {
+			cur = &wfs[i]
 		}
 	}
 	board, err := a.store.BoardSettings(ctx, proj.Key)
@@ -1468,8 +1469,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		common
 		AllProjects    []*store.Project
 		Project        *store.Project
-		Workflows      []*workflow.Workflow
-		Current        *workflow.Workflow
+		Workflows      []service.WorkflowView
+		Current        *service.WorkflowView
 		ShowBacklog    bool
 		CollapseGroups bool
 		LabelCount     int
@@ -1483,29 +1484,29 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	wfs, err := a.store.Workflows(ctx)
+	wfs, err := a.svc.Workflows(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	audit, _ := a.svc.Audit(ctx, 40)
-	var cur *workflow.Workflow
+	var cur *service.WorkflowView
 	if v, err := strconv.ParseInt(r.URL.Query().Get("wf"), 10, 64); err == nil {
-		for _, w := range wfs {
-			if w.ID == v {
-				cur = w
+		for i := range wfs {
+			if wfs[i].ID == v {
+				cur = &wfs[i]
 			}
 		}
 	}
 	if cur == nil && len(wfs) > 0 {
-		cur = wfs[0]
+		cur = &wfs[0]
 	}
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js"}
 	a.render(w, a.pg(r).settingsWS, struct {
 		common
-		Workflows []*workflow.Workflow
-		Current   *workflow.Workflow
+		Workflows []service.WorkflowView
+		Current   *service.WorkflowView
 		Audit     []store.AuditEntry
 	}{c, wfs, cur, audit})
 }

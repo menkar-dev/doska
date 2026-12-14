@@ -309,13 +309,17 @@ func (u adminUnit) DropBoardSettings(key string) error { return dropBoardSetting
 
 // Процессы.
 
-func (u adminUnit) LoadWorkflow(id int64) (*workflow.Workflow, error) { return LoadWorkflow(u.q, id) }
-
-func (u adminUnit) DefaultWorkflowID() (int64, error) { return DefaultWorkflowID(u.q) }
-
-func (u adminUnit) WorkflowOf(project string) (*workflow.Workflow, error) {
-	return workflowOf(u.q, project)
+func (u adminUnit) Workflow(id int64) (*workflow.Workflow, bool, error) {
+	return workflowRepo{u.q}.Workflow(id)
 }
+
+func (u adminUnit) DefaultWorkflowID() (int64, error) { return workflowRepo{u.q}.DefaultWorkflowID() }
+
+func (u adminUnit) ProjectWorkflowID(project string) (int64, bool, error) {
+	return workflowRepo{u.q}.ProjectWorkflowID(project)
+}
+
+func (u adminUnit) WorkflowIDs() ([]int64, error) { return workflowRepo{u.q}.WorkflowIDs() }
 
 func (u adminUnit) StatusCounts(wid int64, archived bool) (map[string]int, error) {
 	return StatusCounts(u.q, wid, archived)

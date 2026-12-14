@@ -487,7 +487,7 @@ func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 
 func NewMCPServer(st *store.Store) *mcp.Server {
 	svc := service.New(st)
-	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: view.Version}, &mcp.ServerOptions{Instructions: McpInstructions(DefaultRoles(st))})
+	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: view.Version}, &mcp.ServerOptions{Instructions: McpInstructions(DefaultRoles(svc))})
 	s.AddReceivingMiddleware(recoverMCP)
 
 	addTool(s, &mcp.Tool{
@@ -725,14 +725,14 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			"free=true — transitions are unrestricted. Without project — the workflow of issues without a project. " +
 			"checklists — the project's DoR/DoD switches (cf_dor, cf_dod): enabled and mode (none/warn/block). The items are written per issue: update_task checklist.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in workflowIn) (*mcp.CallToolResult, any, error) {
-		w, err := st.WorkflowOf(ctx, in.Project)
+		w, err := svc.ProjectWorkflow(ctx, in.Project)
 		if err != nil {
 			return nil, nil, err
 		}
 		out := struct {
-			view.WorkflowView
+			service.WorkflowView
 			Checklists map[string]store.ChecklistView `json:"checklists,omitempty"`
-		}{WorkflowView: view.ViewWorkflow(w)}
+		}{WorkflowView: *w}
 		if in.Project != "" {
 			if out.Checklists, err = st.Checklists(ctx, in.Project); err != nil {
 				return nil, nil, err
@@ -747,13 +747,13 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		Description: "Statuses: with project — the project workflow's statuses and where each can go; without — all statuses of all workflows with categories.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in statusesIn) (*mcp.CallToolResult, any, error) {
 		if in.Project != "" {
-			w, err := st.WorkflowOf(ctx, in.Project)
+			w, err := svc.ProjectWorkflow(ctx, in.Project)
 			if err != nil {
 				return nil, nil, err
 			}
-			return textResult(map[string]any{"workflow": w.Name, "statuses": w.Statuses, "allowed": w.AllowedMap()})
+			return textResult(map[string]any{"workflow": w.Name, "statuses": w.Statuses, "allowed": w.Allowed})
 		}
-		all, err := st.AllStatuses(ctx)
+		all, err := svc.AllStatuses(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
