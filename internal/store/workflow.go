@@ -29,7 +29,6 @@ type (
 	ProjectWorkflowInput = issue.ProjectWorkflowInput
 	Move                 = issue.Move
 	LabelsError          = issue.LabelsError
-	LabelInput           = issue.LabelInput
 	// ConfirmError — действие требует подтверждения.
 	ConfirmError = issue.ConfirmError
 )
@@ -115,50 +114,4 @@ func (s *Store) AuditPage(ctx context.Context, after int64, asc bool, limit int,
 		out = out[:limit]
 	}
 	return out, more, rows.Err()
-}
-
-type Label struct {
-	Key         string `json:"key"`
-	Name        string `json:"name"`
-	Color       string `json:"color"`
-	Description string `json:"description,omitempty"`
-	Usage       int    `json:"usage"`
-	// Skipped — после слияния: задачи архивных проектов, которых оно не коснулось.
-	Skipped int `json:"skipped_archived,omitempty"`
-}
-
-func (s *Store) Labels(ctx context.Context) ([]*Label, error) {
-	return labelsQ(ctx, s.DB)
-}
-
-func labelsQ(ctx context.Context, q Querier) ([]*Label, error) {
-	rows, err := q.QueryContext(ctx, `SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key)
-		FROM labels l ORDER BY l.key`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*Label{}
-	for rows.Next() {
-		var l Label
-		if err := rows.Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage); err != nil {
-			return nil, err
-		}
-		out = append(out, &l)
-	}
-	return out, rows.Err()
-}
-
-// Label — метка справочника по ключу.
-func (s *Store) Label(ctx context.Context, key string) (*Label, error) {
-	all, err := s.Labels(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, l := range all {
-		if l.Key == key {
-			return l, nil
-		}
-	}
-	return nil, i18n.NotFound("err.nf.label", key)
 }

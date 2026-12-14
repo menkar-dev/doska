@@ -14,7 +14,7 @@ func Meta(ctx context.Context, s *store.Store, svc *service.Service, archived bo
 	if err != nil {
 		return nil, err
 	}
-	labels, err := s.Labels(ctx)
+	labels, err := svc.Labels().List(ctx)
 	if err != nil {
 		return nil, err
 	}

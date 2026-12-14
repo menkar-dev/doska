@@ -121,7 +121,7 @@ type Task struct {
 	Parent      int64        `json:"parent,omitempty"`
 	Subtasks    *Rollup      `json:"subtasks_summary,omitempty"`
 	// LabelInfo — метки с именами и цветами (для интерфейса).
-	LabelInfo []*Label `json:"-"`
+	LabelInfo []*issue.Label `json:"-"`
 	// LeftSprint — в списке закрытого спринта: задача была в нём при
 	// завершении, потом переоткрыта и вынута (его состав заморожен).
 	LeftSprint bool `json:"left_sprint,omitempty"`
@@ -407,14 +407,14 @@ func (s *Store) decorateIn(ctx context.Context, q Querier, tasks []*Task) error 
 			t.Overdue = true
 		}
 	}
-	labels := map[string]*Label{}
+	labels := map[string]*issue.Label{}
 	rows, err := q.QueryContext(ctx, `SELECT g.task_id, l.key, l.name, l.color FROM task_tags g JOIN labels l ON l.key = g.tag ORDER BY l.key`)
 	if err != nil {
 		return err
 	}
 	for rows.Next() {
 		var id int64
-		var l Label
+		var l issue.Label
 		if err := rows.Scan(&id, &l.Key, &l.Name, &l.Color); err != nil {
 			rows.Close()
 			return err

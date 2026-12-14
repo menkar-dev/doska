@@ -81,7 +81,7 @@ var adminTableWrites = []struct {
 	{"workflows", writeTableRe("workflows"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
-	{"labels", writeTableRe("labels"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"labels", writeTableRe("labels"), map[string]string{"label_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "номер задачи и миграция префиксов", "issues.go": "сквозной номер", "standard_workflow.go": "посев стандартного процесса"}},
 	{"audit", writeTableRe("audit"), map[string]string{"workflow.go": "запись журнала настроек (audit)", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса", "types.go": "миграция №5"}},
 	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "reports.go": "срез потока по дням", "schema.go": "схема и миграции"}},
@@ -326,15 +326,19 @@ func resolveSprint() {}
 	if len(sql) != 5 {
 		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
 	}
-	// admin_repo.go пишет таблицы настроек, но не процессов, версий и фильтров: их пишут workflow_repo.go, version_repo.go
-	// и filter_repo.go; чужая таблица tasks не стережётся.
+	// admin_repo.go пишет таблицы настроек, но не процессов, версий, фильтров и меток: их пишут workflow_repo.go, version_repo.go,
+	// filter_repo.go и label_repo.go; чужая таблица tasks не стережётся.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
-	if len(sql) != 4 {
-		t.Fatalf("в admin_repo.go ждали 4 нарушения (процессы, фильтры, две записи в versions), нашли %v", sql)
+	if len(sql) != 5 {
+		t.Fatalf("в admin_repo.go ждали 5 нарушений (процессы, фильтры, метки, две записи в versions), нашли %v", sql)
 	}
 	_, sql = adminViolations(t, fset, "version_repo.go", f)
 	if len(sql) != 3 {
 		t.Fatalf("в version_repo.go ждали 3 чужие записи (фильтры, процессы, метки), нашли %v", sql)
+	}
+	_, sql = adminViolations(t, fset, "label_repo.go", f)
+	if len(sql) != 4 {
+		t.Fatalf("в label_repo.go ждали 4 чужие записи (две в versions, фильтры, процессы), нашли %v", sql)
 	}
 	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 4 {
 		t.Fatalf("в filter_repo.go ждали 4 чужие записи (две в versions, процессы, метки), нашли %v", sql)

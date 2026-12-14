@@ -27,7 +27,6 @@ type AdminRepo interface {
 // AdminReads — чтения сценариев настроек; в единице работы они видят её записи.
 type AdminReads interface {
 	ProjectReader
-	LabelReads
 	Today() string
 	Stamp() string
 }
@@ -43,7 +42,8 @@ type AdminTx interface {
 	ProjectTx() ProjectTx
 	ProjectTaskOps
 	MoveOps
-	LabelWrites
+	LabelTx() LabelTx
+	LabelTaskOps
 	// Audit — запись журнала настроек: адресат и событие.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
