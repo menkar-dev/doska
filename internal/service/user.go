@@ -10,13 +10,10 @@ import (
 // UserService — пользователи, участники проектов и пароли; AuthService — вход, входы по cookie и принципал.
 // Права администратора проверяет сервис, правила — internal/issue (user_*.go), хэш пароля считает порт.
 
-// OwnerUser — учётная запись владельца.
 const OwnerUser = issue.OwnerUser
 
-// SessionTTL — сколько живёт вход в браузере.
 const SessionTTL = issue.SessionTTL
 
-// RoleEditor — роль участника проекта с правом записи.
 const RoleEditor = issue.RoleEditor
 
 // Principal — кто выполняет запрос (модель прав); кладёт в контекст адаптер аутентификации.
@@ -28,7 +25,6 @@ func WithPrincipal(ctx context.Context, p *Principal) context.Context {
 
 func PrincipalOf(ctx context.Context) *Principal { return issue.PrincipalOf(ctx) }
 
-// NormUsername — имя для входа в каноническом виде.
 func NormUsername(v string) string { return issue.NormUsername(v) }
 
 // IsAdmin — читающий администратор: настройки, пользователи, спринты, релизы.
@@ -78,12 +74,6 @@ func (s *UserService) Members(ctx context.Context, project string) ([]*MemberDTO
 	return memberDTOs(ms), err
 }
 
-// ByName — пользователь по имени; нет такого — NotFound.
-func (s *UserService) ByName(ctx context.Context, name string) (*UserDTO, error) {
-	u, err := issue.LoadUserByName(ctx, s.repo, name)
-	return userDTO(u), err
-}
-
 // ByID — пользователь по номеру; нет такого — NotFound.
 func (s *UserService) ByID(ctx context.Context, id int64) (*UserDTO, error) {
 	u, err := issue.LoadUser(ctx, s.repo, id)
@@ -123,8 +113,7 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatchDTO) (*Us
 	return s.ByID(ctx, id)
 }
 
-// SetPassword меняет пароль и гасит входы пользователя. Права не проверяет: им пользуются и свой пароль, и запуск
-// (-set-password), и администратор через интерфейс (его право — на входе).
+// SetPassword — права не проверяет: право на входе адаптера (см. issue.SetPassword).
 func (s *UserService) SetPassword(ctx context.Context, username, pw string) error {
 	return issue.SetPassword(ctx, s.units, s.hasher, username, pw)
 }

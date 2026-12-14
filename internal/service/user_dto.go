@@ -48,12 +48,12 @@ func memberDTOs(ms []*issue.Member) []*MemberDTO {
 	return out
 }
 
-// UserInputDTO — вход создания пользователя; пароль только на вход.
+// UserInputDTO — вход создания пользователя; пароль только на вход (JSON-тегов нет: адаптер заполняет сам).
 type UserInputDTO struct {
-	Username string `json:"username"`
-	Name     string `json:"name"`
-	Password string `json:"password"`
-	Role     string `json:"role"`
+	Username string
+	Name     string
+	Password string
+	Role     string
 }
 
 func (in UserInputDTO) model() issue.UserInput {
@@ -62,9 +62,9 @@ func (in UserInputDTO) model() issue.UserInput {
 
 // UserPatchDTO — вход правки пользователя; nil-поля не трогаются.
 type UserPatchDTO struct {
-	Name     *string `json:"name"`
-	Role     *string `json:"role"`
-	Disabled *bool   `json:"disabled"`
+	Name     *string
+	Role     *string
+	Disabled *bool
 }
 
 func (p UserPatchDTO) model() issue.UserPatch {

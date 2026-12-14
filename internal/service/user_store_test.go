@@ -46,7 +46,7 @@ func TestUserServiceLifecycle(t *testing.T) {
 	if _, err := us.Create(ctx, UserInputDTO{Username: "DANA", Password: fakePW}); !errors.Is(err, i18n.ErrConflict) {
 		t.Errorf("дубль имени — конфликт: %v", err)
 	}
-	if _, err := us.ByName(ctx, "nobody"); !errors.Is(err, i18n.ErrNotFound) {
+	if _, err := us.ByID(ctx, 999); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("нет такого: %v", err)
 	}
 	if !us.Exists(ctx, " Dana ") || us.Exists(ctx, "nobody") {

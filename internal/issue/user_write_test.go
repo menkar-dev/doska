@@ -126,8 +126,8 @@ func (f *fakeUsers) ReplaceMember(_ context.Context, p string, _ int64, role str
 
 type fakeSessions struct{ f *fakeUsers }
 
-func (s fakeSessions) LiveSession(context.Context, string, time.Time) (Session, bool, error) {
-	return Session{}, false, nil
+func (s fakeSessions) LiveSessionUser(context.Context, string, time.Time) (int64, bool, error) {
+	return 0, false, nil
 }
 func (s fakeSessions) InsertSession(_ context.Context, x Session) error {
 	s.f.call("session:" + x.ID[:0])

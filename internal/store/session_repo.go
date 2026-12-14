@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -27,14 +28,14 @@ var (
 // SessionRepo — чтение входов для сервисного слоя.
 func (s *Store) SessionRepo() issue.SessionRepo { return sessionRepo{s.DB} }
 
-func (r sessionRepo) LiveSession(ctx context.Context, id string, now time.Time) (issue.Session, bool, error) {
-	s := issue.Session{ID: id}
+func (r sessionRepo) LiveSessionUser(ctx context.Context, id string, now time.Time) (int64, bool, error) {
+	var uid int64
 	err := r.q.QueryRowContext(ctx, `SELECT user_id FROM sessions WHERE id = ? AND expires_at > ? AND user_id IS NOT NULL`,
-		id, now.UTC().Format(TimeLayout)).Scan(&s.UserID)
-	if err == sql.ErrNoRows {
-		return issue.Session{}, false, nil
+		id, now.UTC().Format(TimeLayout)).Scan(&uid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
 	}
-	return s, err == nil, err
+	return uid, err == nil, err
 }
 
 func (r sessionTx) InsertSession(ctx context.Context, s issue.Session) error {

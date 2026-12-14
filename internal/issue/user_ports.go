@@ -50,8 +50,8 @@ type UserTx interface {
 
 // SessionRepo — порт хранения входов.
 type SessionRepo interface {
-	// LiveSession — не истёкший вход с пользователем; found == false — нет такого или истёк.
-	LiveSession(ctx context.Context, id string, now time.Time) (s Session, found bool, err error)
+	// LiveSessionUser — пользователь не истёкшего входа; found == false — нет такого или истёк.
+	LiveSessionUser(ctx context.Context, id string, now time.Time) (userID int64, found bool, err error)
 }
 
 // SessionTx — запись входов.

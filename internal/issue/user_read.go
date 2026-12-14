@@ -70,11 +70,11 @@ func ProjectMembers(ctx context.Context, r UserRepo, checkProject func(context.C
 
 // SessionUser — пользователь живого входа; сессия отключённого пользователя мертва, ошибки чтения — «нет входа».
 func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, id string, now time.Time) (*User, bool) {
-	s, found, err := sessions.LiveSession(ctx, id, now)
+	uid, found, err := sessions.LiveSessionUser(ctx, id, now)
 	if err != nil || !found {
 		return nil, false
 	}
-	u, found, err := users.UserByID(ctx, s.UserID)
+	u, found, err := users.UserByID(ctx, uid)
 	if err != nil || !found || u.Disabled {
 		return nil, false
 	}

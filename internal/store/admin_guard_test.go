@@ -22,7 +22,7 @@ import (
 var bannedCalls = map[string]string{
 	"i18n.Invalid": "отказ валидации", "i18n.Forbidden": "отказ в праве", "i18n.Conflict": "отказ-конфликт",
 	"issue.NewConfirmError": "запрос подтверждения", "issue.Ev": "событие журнала", "issue.Join": "событие журнала",
-	"RequireAdmin": "проверка права", "ev": "событие журнала",
+	"RequireAdmin": "проверка права", "RequireWrite": "проверка права записи", "ev": "событие журнала",
 	"confirmErr": "запрос подтверждения",
 }
 
@@ -60,6 +60,7 @@ var leftovers = map[string]string{
 	"comments.go:Activity":          "чтение: вид записей журнала",
 	"attachments.go:put":            "ввод-вывод: отказ чтения тела вложения",
 	"types.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
+	"access.go:requireWrite":        "видимость и запись принципала → модель Principal.RequireWrite, правило в issue",
 	"admin_repo.go:RequireAdmin":    "порт adminRepo: принципал из ctx → issue.RequireAdmin",
 	"social_repo.go:RequireAdmin":   "порт commentRepo: принципал из ctx → issue.RequireAdmin",
 	"sprint_repo.go:RequireAdmin":   "порт sprintRepo: принципал из ctx → issue.RequireAdmin",
@@ -153,6 +154,9 @@ func adminViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File
 				case *ast.Ident:
 					key = c.Name
 				case *ast.SelectorExpr:
+					if _, isIdent := c.X.(*ast.Ident); !isIdent && c.Sel.Name == "RequireWrite" {
+						key = "RequireWrite" // метод правила на модели: PrincipalOf(ctx).RequireWrite(...)
+					}
 					if id, ok := c.X.(*ast.Ident); ok {
 						switch {
 						case i18 != "" && id.Name == i18:
@@ -298,6 +302,7 @@ func writes() {
 	tx.Exec("insert or ignore into versions(project) values (?)")
 	tx.Exec("UPDATE tasks SET updated_at = ?")
 }
+func rw() error { return PrincipalOf(nil).RequireWrite("p") }
 func ev2() error { return i18n.Conflict("err.y") }
 func evs() { ev("k"); confirmErr(nil, 0, "k") }
 func applyChecks() { is.ApplyChecks(nil, "", "", nil, "", "") }
@@ -314,9 +319,9 @@ func resolveSprint() {}
 	calls, sql := adminViolations(t, fset, "x.go", f)
 	// checkName (функцией и методом), ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr,
 	// applyChecks (функция и вызов issue.ApplyChecks), метод checkItemText, CreateUser, MarkRead, ResolveSprint
-	// и функции checkPasswordRules и resolveSprint.
-	if len(calls) != 17 {
-		t.Fatalf("ждали 17 вызовов, нашли %d: %v", len(calls), calls)
+	// метод RequireWrite на модели и функции checkPasswordRules и resolveSprint.
+	if len(calls) != 18 {
+		t.Fatalf("ждали 18 вызовов, нашли %d: %v", len(calls), calls)
 	}
 	if len(sql) != 5 {
 		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
