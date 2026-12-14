@@ -113,6 +113,15 @@
 обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). Не перенесено: запись задач (DOSKA-234), разбор параметров списка
 остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `ResolveSprint`, подсказки меток в JQL, `Search`.
 
+Учёт времени (DOSKA-238): `store/worklog_repo.go` (`worklogRepo` — чтения журнала работ, `worklogTx` — пишет только `worklogs`; единица работы
+`worklogUnit` раздаёт `WorklogTx()`), `issue/worklog{,_ports,_read,_write}.go` (модель `issue.Worklog` без JSON-тегов и с отказным `MarshalJSON`),
+`service/worklog.go` (`svc.Worklogs()`: `Get`, `List`, `Log`, `Delete`), `service/worklog_dto.go` (`WorklogDTO`, `LogWorkInputDTO`). Отличия:
+остаток задачи (`WorkTask`, `SetRemaining`) — порт `WorklogTaskOps` на единице работы, как `MoveOps`: чтение и запись домена задач; права на задачу
+(`CheckTaskWrite`, `CheckWorklogWrite`, видимость `LoadWorklog`) — правила `issue` над портами `TaskProjects` и `ProjectRights`, их исполняет
+`Access` (в него добавлены `Scoped` — запрос под принципалом, и `CanWrite`); без принципала проект задачи не ищут, как и прежде. Проверки до сценария,
+«сегодня» передаёт сервис. Журнал работ карточки `TaskService` берёт у `WorklogRepo`. Запись работы, остаток и событие журнала — одна транзакция.
+Методы `Store.LogWork/DeleteWorklog/Worklog/Worklogs` остались только тестовыми помощниками (`worklog_kit.go`).
+
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`) — шаблонам страницы нужна модель, в JSON она не идёт; `PlanResultDTO` уже отдаёт `TaskDTO`. Ещё, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
@@ -140,7 +149,7 @@ store.<Repo>() → Write    репозиторий: открывает един�
 ```
 
 Порты по предметам: `issue.Repo`/`Tx` (задачи), `SprintRepo` (спринты), `PlanRepo`, `LinkRepo`, `CommentRepo`,
-`WorkRepo`, `AttachRepo` и `AdminRepo`/`AdminTx` (версии, фильтры, проекты, процессы, метки, настройки проекта).
+`WorklogRepo`, `AttachRepo` и `AdminRepo`/`AdminTx` (версии, фильтры, проекты, процессы, метки, настройки проекта).
 
 ## Где лежит новое правило
 

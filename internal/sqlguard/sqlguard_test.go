@@ -80,7 +80,6 @@ var exceptions = map[string]exception{
 	"internal/store/workflow.go:AuditPage":                      {"fcc60610", "op/order — выбор из двух литералов"},
 	"internal/store/project_repo.go:UsedPrefixes":               {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
 	"internal/store/workflow.go:refsTx":                         {"ecc9454f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/worklog.go:scanWorklogs":                    {"fdbd066b", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/view/dashboard.go:DashboardOf":                    {"25482fdd", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
 	"internal/view/reports.go:FlowOf":                           {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
 	"internal/view/roadmap.go:RoadmapOf":                        {"321d79be", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
@@ -92,7 +91,7 @@ var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "P
 // sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
 	"cmdQuery": 2, "strings": 1, "intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
-	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2, "scanWorklogs": 2,
+	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2,
 	"rows": 0, "exec": 0, "column": 0,
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "listOf": 2, "countBy": 2, "taskVia": 1,
 }

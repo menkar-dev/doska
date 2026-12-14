@@ -12,14 +12,11 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозитории комментариев, учёта времени и вложений: читают и пишут строки, решений в них нет — они в
-// internal/issue (comments.go, worklog.go, attach.go). Репозиторий связей — в links.go.
+// Репозитории комментариев и вложений: читают и пишут строки, решений в них нет — они в
+// internal/issue (comments.go, attach.go). Репозитории связей и учёта времени — в links.go и worklog_repo.go.
 
 // CommentRepo — порт сценариев комментариев над единицей работы хранилища.
 func (s *Store) CommentRepo() issue.CommentRepo { return commentRepo{s} }
-
-// WorkRepo — порт сценариев учёта времени.
-func (s *Store) WorkRepo() issue.WorkRepo { return workRepo{s} }
 
 // AttachRepo — порт сценариев вложений.
 func (s *Store) AttachRepo() issue.AttachRepo { return attachRepo{s} }
@@ -37,22 +34,6 @@ func (r commentRepo) CheckWriteEntry(ctx context.Context, entry int64) error {
 func (r commentRepo) RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
 func (r commentRepo) Write(ctx context.Context, fn func(issue.CommentTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx)}) })
-}
-
-type workRepo struct{ s *Store }
-
-func (r workRepo) Today() string { return r.s.Today() }
-
-func (r workRepo) CheckWrite(ctx context.Context, task int64) error {
-	return r.s.canWriteTask(ctx, task)
-}
-
-func (r workRepo) CheckWriteWorklog(ctx context.Context, id int64) error {
-	return r.s.writeVia(ctx, "worklogs", id)
-}
-
-func (r workRepo) Write(ctx context.Context, fn func(issue.WorkTx) error) error {
 	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx)}) })
 }
 
@@ -112,7 +93,7 @@ func (r attachRepo) Write(ctx context.Context, fn func(issue.AttachTx) error) er
 	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx)}) })
 }
 
-// socialUnit — единица работы комментариев, учёта времени и вложений; Emit, Stamp, Touch и
+// socialUnit — единица работы комментариев и вложений; Emit, Stamp, Touch и
 // ProjectWritable берёт у issueTx.
 type socialUnit struct{ issueTx }
 
@@ -169,38 +150,6 @@ func (u socialUnit) PurgeRevisions(ctx context.Context, entry int64, at string) 
 	}
 	n, _ := res.RowsAffected()
 	return n, nil
-}
-
-func (u socialUnit) WorkTask(ctx context.Context, id int64) (issue.WorkTask, error) {
-	t, err := getTx(ctx, u.tx, id)
-	if err != nil {
-		return issue.WorkTask{}, err
-	}
-	return issue.WorkTask{Project: t.Project, Handle: t.Handle(), Archived: t.ProjectArchived, Remaining: t.RemainingMin, Explicit: t.ExplicitMin}, nil
-}
-
-func (u socialUnit) InsertWorklog(ctx context.Context, task int64, author string, minutes int, day, comment string, delta *int) (int64, error) {
-	return InsertID(ctx, u.tx, `INSERT INTO worklogs(task_id, author, minutes, day, comment, created_at, delta_min) VALUES (?,?,?,?,?,?,?)`,
-		task, author, minutes, day, comment, u.s.Stamp(), delta)
-}
-
-func (u socialUnit) SetRemaining(ctx context.Context, task int64, minutes *int) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET remaining_min = ?, updated_at = ? WHERE id = ?`, minutes, u.s.Stamp(), task)
-	return err
-}
-
-func (u socialUnit) Worklog(ctx context.Context, id int64) (issue.WorkRow, bool, error) {
-	ws, err := u.s.scanWorklogs(ctx, u.tx, `id = ?`, id)
-	if err != nil || len(ws) == 0 {
-		return issue.WorkRow{}, false, err
-	}
-	w := ws[0]
-	return issue.WorkRow{ID: w.ID, Task: w.TaskID, Author: w.Author, Minutes: w.Minutes, Day: w.Day, Delta: w.Delta}, true, nil
-}
-
-func (u socialUnit) DeleteWorklog(ctx context.Context, id int64) error {
-	_, err := u.tx.ExecContext(ctx, `DELETE FROM worklogs WHERE id = ?`, id)
-	return err
 }
 
 func (u socialUnit) ProjectOfTask(ctx context.Context, task int64) (string, bool, error) {

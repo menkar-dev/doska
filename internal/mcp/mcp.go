@@ -1311,7 +1311,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		wl, err := svc.LogWork(ctx, id, store.LogWorkInput{Time: in.Time, Hours: in.Hours, Day: in.Day, Comment: in.Comment,
+		wl, err := svc.Worklogs().Log(ctx, id, service.LogWorkInputDTO{Time: in.Time, Hours: in.Hours, Day: in.Day, Comment: in.Comment,
 			Remaining: in.Remaining, Author: in.Author})
 		if err != nil {
 			return nil, nil, err

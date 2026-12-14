@@ -5,10 +5,9 @@ import (
 	"database/sql"
 )
 
-// TaskExtras — журнал, работы, вложения и наблюдатели карточки: их домены ещё в хранилище, сервис собирает карточку из них.
+// TaskExtras — журнал, вложения и наблюдатели карточки: их домены ещё в хранилище, сервис собирает карточку из них.
 type TaskExtras struct {
 	Log         []Entry
-	Worklog     []*Worklog
 	Attachments []*Attachment
 	Watchers    []Watcher
 }
@@ -17,9 +16,6 @@ type TaskExtras struct {
 func (s *Store) Extras(ctx context.Context, id int64) (*TaskExtras, error) {
 	d := &TaskExtras{Log: []Entry{}}
 	var err error
-	if d.Worklog, err = s.scanWorklogs(ctx, s.DB, `task_id = ?`, id); err != nil {
-		return nil, err
-	}
 	if d.Attachments, err = scanAttachments(ctx, s.DB, `task_id = ?`, id); err != nil {
 		return nil, err
 	}

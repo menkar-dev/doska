@@ -22,6 +22,7 @@ type Service struct {
 	users     *UserService
 	auth      *AuthService
 	tasks     *TaskService
+	worklogs  *WorklogService
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
@@ -37,7 +38,8 @@ func New(st *store.Store) *Service {
 		sprints:   NewSprintService(st.SprintRepo(), st.SprintUnits(), st.Planning(), st, acl, st.Today),
 		users:     NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
 		auth:      NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
-		tasks:     NewTaskService(st.TaskRepo(), st.WorkflowRepo(), st, acl),
+		tasks:     NewTaskService(st.TaskRepo(), st.WorkflowRepo(), st.WorklogRepo(), st, acl),
+		worklogs:  NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
 	}
 }
 
@@ -181,16 +183,4 @@ func (s *Service) MarkRead(ctx context.Context, who string, ids []int64, all boo
 
 func (s *Service) Watch(ctx context.Context, taskID int64, who string, on bool) ([]store.Watcher, error) {
 	return issue.Watch(ctx, s.st.NotifyRepo(), taskID, who, on)
-}
-
-func (s *Service) LogWork(ctx context.Context, id int64, in store.LogWorkInput) (*store.Worklog, error) {
-	wid, err := issue.LogWork(ctx, s.st.WorkRepo(), id, in)
-	if err != nil {
-		return nil, err
-	}
-	return s.st.Worklog(ctx, wid)
-}
-
-func (s *Service) DeleteWorklog(ctx context.Context, wid int64, author string) error {
-	return issue.DeleteWorklog(ctx, s.st.WorkRepo(), wid, author, ActorOf(ctx).CanAnyAuthor())
 }
