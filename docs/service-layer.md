@@ -130,6 +130,9 @@
 
 Отчёты и экраны (DOSKA-220): `store/report_repo.go` (`reportRepo` — агрегирующие чтения: счётчики доски, срезы потока, итоги версий и эпиков, статусы процессов, давность статуса; SQL только там, чтения соединяют таблицы; срезы потока по-прежнему пишет `Store.snapFlow`), порт `issue/report_ports.go` (`ReportRepo` и строки-модели), `service/reports*.go` (`svc.Reports()`: `Dashboard`, `Status`, `Roadmap`, `Velocity`, `Flow`, `Releases`, `Sprint`), `service/reports_dto.go` (`DashboardDTO`, `StatusReportDTO`, `RoadmapDTO`, `FlowDTO`, `ReleaseProgressDTO`, `VelocityDTO` и части; JSON прежний). Сервис берёт задачи у `TaskService`, спринты, проекты и версии у их сервисов, «сегодня» — часы сборки. Отличия: экран и есть DTO, отдельной модели экрана нет — правила (роли статусов, «ждёт владельца», подсказки поиска, шкала роадмапа) считаются в сервисе и проверяются на фейках портов (`reports_test.go`); DTO держат `*issue.Task` ради шаблонов страниц, в JSON он идёт зеркалами. Пакет `view` отчётов больше не строит: в нём остались проекции ответов (`readproj`, `writeproj`, `journal`, `meta`) и SVG-графики (`charts.go`, `burndown.go`) над DTO.
 
+Ещё отступление отчётов: имена и категории статусов процессов (`StatusLabels`, `ProcessStatuses`, `StatusWaitsOwner`) читает
+`reportRepo` агрегирующим чтением, а не `WorkflowService`.
+
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`) — шаблонам страницы нужна модель, в JSON она не идёт; `PlanResultDTO` уже отдаёт `TaskDTO`. Ещё, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
