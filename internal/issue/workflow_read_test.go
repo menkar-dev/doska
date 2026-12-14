@@ -24,7 +24,8 @@ func (r wfRepo) ProjectWorkflowID(p string) (int64, bool, error) {
 	id, ok := r.projects[p]
 	return id, ok, nil
 }
-func (r wfRepo) WorkflowIDs() ([]int64, error) { return []int64{r.def, 2}, nil }
+func (r wfRepo) WorkflowIDs() ([]int64, error)                    { return []int64{r.def, 2}, nil }
+func (r wfRepo) StatusCounts(int64, bool) (map[string]int, error) { return nil, nil }
 
 func TestWorkflowReadRules(t *testing.T) {
 	std := &workflow.Workflow{ID: 1, Name: "Standard", Projects: []string{"a", "b"}}

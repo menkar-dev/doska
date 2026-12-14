@@ -92,6 +92,10 @@ func (r workflowRepo) ProjectWorkflowID(project string) (int64, bool, error) {
 	return id, err == nil, err
 }
 
+func (r workflowRepo) StatusCounts(wid int64, archived bool) (map[string]int, error) {
+	return StatusCounts(r.q, wid, archived)
+}
+
 func (r workflowRepo) WorkflowIDs() ([]int64, error) {
 	rows, err := r.q.Query(`SELECT id FROM workflows ORDER BY is_default DESC, name`)
 	if err != nil {

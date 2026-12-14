@@ -17,6 +17,8 @@ type WorkflowRepo interface {
 	ProjectWorkflowID(project string) (id int64, found bool, err error)
 	// WorkflowIDs — все процессы: процесс по умолчанию первым, дальше по имени.
 	WorkflowIDs() ([]int64, error)
+	// StatusCounts — карточек в каждом статусе процесса: archived=false — в живых проектах, true — в архивных.
+	StatusCounts(wid int64, archived bool) (map[string]int, error)
 }
 
 // LoadWorkflow — процесс с проектами; нет такого — NotFound.

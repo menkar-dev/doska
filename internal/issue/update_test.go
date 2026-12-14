@@ -46,9 +46,13 @@ func (f *updTx) ProjectWorkflowID(p string) (int64, bool, error) {
 	}
 	return 0, false, nil
 }
+func (f *updTx) DefaultWorkflowID() (int64, error) {
+	f.call("workflow")
+	return 1, nil
+}
 func (f *updTx) ProjectWritable(p string) error {
 	f.call("project")
-	if f.projects[p] == nil {
+	if p != "" && f.projects[p] == nil {
 		return i18n.Invalid("err.project.unknown", p)
 	}
 	if f.archived[p] {
@@ -321,6 +325,7 @@ func TestDecideReadsInOrder(t *testing.T) {
 		{"stale stops at once", taskIn("todo", "backlog"), Patch{IfUpdatedAt: "x", Project: str("kan")}, nil, []string{"last_author"}},
 		{"unknown sprint before status", taskIn("todo", "backlog"), Patch{Sprint: str("zzz"), Status: str("nope")}, nil, []string{"sprint"}},
 		{"project move reads target", taskIn("doing", "active"), Patch{Project: str("kan")}, nil, []string{"project", "workflow", "claim:key", "claim:seq"}},
+		{"move out of project reads default", taskIn("doing", "active"), Patch{Project: str("")}, nil, []string{"project", "workflow", "claim:key", "claim:seq"}},
 		{"labels claimed after reads", taskIn("todo", "backlog"), Patch{Tags: &[]string{"x"}}, nil, []string{"claim:labels"}},
 		{"title only reads nothing", taskIn("todo", "backlog"), Patch{Title: str("новое")}, nil, nil},
 		{"one config read per transition", freTask("open", "backlog"), Patch{Status: str("closed")},

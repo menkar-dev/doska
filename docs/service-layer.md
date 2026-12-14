@@ -25,7 +25,7 @@
   администратору), `ProjectWorkflow`, `AllStatuses`, `StatusNames`; REST, MCP и страницы настроек берут только их.
 
 Отступление, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают модель
-(`Service.WorkflowModel`, `ProjectWorkflowModel`, `WorkflowModels`) — правила процесса ещё живут в их обработчиках.
+(`Service.WorkflowModel`, `ProjectWorkflowModel`) — правила процесса ещё живут в их обработчиках.
 
 ## Куда что идёт
 

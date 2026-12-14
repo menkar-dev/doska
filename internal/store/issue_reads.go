@@ -24,6 +24,10 @@ func (t issueTx) ProjectWorkflowID(project string) (int64, bool, error) {
 
 func (t issueTx) WorkflowIDs() ([]int64, error) { return workflowRepo{t.tx}.WorkflowIDs() }
 
+func (t issueTx) StatusCounts(wid int64, archived bool) (map[string]int, error) {
+	return workflowRepo{t.tx}.StatusCounts(wid, archived)
+}
+
 func (t issueTx) DefaultChildType(parent int64) (string, error) {
 	return defaultChildType(t.tx, parent)
 }

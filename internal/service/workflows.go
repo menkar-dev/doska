@@ -130,10 +130,11 @@ func (s *Service) Workflow(ctx context.Context, id int64) (*WorkflowView, error)
 	if !store.IsAdmin(ctx) {
 		return &v, nil
 	}
-	if v.Counts, err = store.StatusCounts(s.st.DB, id, false); err != nil {
+	r := s.st.WorkflowRepo()
+	if v.Counts, err = r.StatusCounts(id, false); err != nil {
 		return nil, err
 	}
-	if v.ArchivedCounts, err = store.StatusCounts(s.st.DB, id, true); err != nil {
+	if v.ArchivedCounts, err = r.StatusCounts(id, true); err != nil {
 		return nil, err
 	}
 	return &v, nil
@@ -204,8 +205,4 @@ func (s *Service) WorkflowModel(ctx context.Context, id int64) (*workflow.Workfl
 func (s *Service) ProjectWorkflowModel(ctx context.Context, project string) (*workflow.Workflow, error) {
 	w, err := issue.WorkflowOf(s.st.WorkflowRepo(), project)
 	return s.visible(ctx, w), err
-}
-
-func (s *Service) WorkflowModels(ctx context.Context) ([]*workflow.Workflow, error) {
-	return s.workflows(ctx)
 }

@@ -39,7 +39,7 @@ type issuePage struct {
 // issueData собирает страницу задачи.
 func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *issuePage {
 	p := &issuePage{common: c, T: d, AttachMax: a.attachMax(), Activity: store.BuildActivity(d.Log, d.Worklog)}
-	if wf, err := a.svc.Workflow(ctx, d.WorkflowID); err == nil {
+	if wf, err := a.svc.WorkflowModel(ctx, d.WorkflowID); err == nil {
 		p.Workflow = wf.Name
 	}
 	if len(d.Log) > 0 {

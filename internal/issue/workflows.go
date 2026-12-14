@@ -109,8 +109,6 @@ type MovableTask struct {
 // WorkflowReads — чтения сценариев процессов.
 type WorkflowReads interface {
 	WorkflowRepo
-	// StatusCounts — карточек в каждом статусе процесса: archived=false — в живых проектах, true — в архивных.
-	StatusCounts(wid int64, archived bool) (map[string]int, error)
 	// ProjectStatusCounts — карточек проекта в каждом статусе.
 	ProjectStatusCounts(project string) (map[string]int, error)
 	WorkflowNameTaken(name string, except int64) (bool, error)
