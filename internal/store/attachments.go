@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -130,16 +129,10 @@ var ErrNoFiles = issue.ErrNoFiles
 // keptNote — сколько ещё лежит файлов без строк (их держат снимки базы до
 // ротации): в квоту они не входят, но место на диске занимают.
 func (f *Files) keptNote(ctx context.Context, q Querier) string {
-	rows, err := q.QueryContext(ctx, `SELECT sha256 FROM attachment_orphans`)
-	if err != nil {
-		return ""
-	}
-	defer rows.Close()
 	var n int
 	var total int64
-	for rows.Next() {
-		var h string
-		if rows.Scan(&h) != nil || !contentName.MatchString(h) {
+	for _, h := range orphanHashes(ctx, q) {
+		if !contentName.MatchString(h) {
 			continue
 		}
 		if fi, err := os.Stat(filepath.Join(f.Dir, h)); err == nil {
@@ -183,39 +176,16 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	}
 	s.Files.pub.Lock() // не между появлением файла и строкой на него
 	defer s.Files.pub.Unlock()
-	used := map[string]bool{}
-	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT sha256 FROM attachments`)
+	sums, err := usedHashes(ctx, s.DB)
 	if err != nil {
 		return 0, err
 	}
-	for rows.Next() {
-		var h string
-		if err := rows.Scan(&h); err != nil {
-			rows.Close()
-			return 0, err
-		}
+	used := map[string]bool{}
+	for _, h := range sums {
 		used[h] = true
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
-	orphanSince := map[string]time.Time{}
-	rows, err = s.DB.QueryContext(ctx, `SELECT sha256, since FROM attachment_orphans`)
+	orphanSince, err := orphanSinceMap(ctx, s.DB)
 	if err != nil {
-		return 0, err
-	}
-	for rows.Next() {
-		var h, since string
-		if err := rows.Scan(&h, &since); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		at, _ := time.Parse(TimeLayout, since)
-		orphanSince[h] = at
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return 0, err
 	}
 	ents, err := os.ReadDir(s.Files.Dir)
@@ -252,7 +222,7 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 		if os.Remove(filepath.Join(s.Files.Dir, name)) == nil {
 			n++
 			s.mu.Lock()
-			s.DB.ExecContext(ctx, `DELETE FROM attachment_orphans WHERE sha256 = ?`, name)
+			forgetOrphan(ctx, s.DB, name)
 			s.mu.Unlock()
 		}
 	}
@@ -282,26 +252,8 @@ func CheckAttachDir(attach string, others ...string) error {
 // linkSnapshot кладёт файлы снимка snap жёсткими ссылками в dst (на другом томе — копией):
 // файлы содержимого не меняются никогда.
 func (f *Files) linkSnapshot(ctx context.Context, snap, dst string) (int, []string, error) {
-	db, err := sql.Open("sqlite", "file:"+snap+"?mode=ro")
+	sums, err := snapshotHashes(ctx, snap)
 	if err != nil {
-		return 0, nil, err
-	}
-	defer db.Close()
-	rows, err := db.QueryContext(ctx, `SELECT DISTINCT sha256 FROM attachments`)
-	if err != nil {
-		return 0, nil, err
-	}
-	var sums []string
-	for rows.Next() {
-		var h string
-		if err := rows.Scan(&h); err != nil {
-			rows.Close()
-			return 0, nil, err
-		}
-		sums = append(sums, h)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return 0, nil, err
 	}
 	if err := os.MkdirAll(dst, 0o750); err != nil {
@@ -407,8 +359,7 @@ func (f attachFiles) Open(a *issue.Attachment) (io.ReadCloser, error) {
 func (s *Store) dropUnusedLocked(ctx context.Context, sum string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var n int
-	if s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM attachments WHERE sha256 = ?`, sum).Scan(&n) == nil && n == 0 {
+	if n, ok := contentRefs(ctx, s.DB, sum); ok && n == 0 {
 		os.Remove(filepath.Join(s.Files.Dir, sum))
 	}
 }

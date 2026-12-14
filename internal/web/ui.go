@@ -163,21 +163,18 @@ func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
 			if st.CanSeeTask(ctx, id) != nil {
 				return "", "", false
 			}
-			k, t, ok := store.TaskInfo(ctx, st.DB, id)
+			k, t, ok := st.Info(ctx, id)
 			return k, t, ok
 		},
 		prefix: func(p string) bool {
-			var n int
-			err := st.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM projects WHERE prefix = ?) +
-				(SELECT COUNT(*) FROM task_keys WHERE key LIKE ?)`, p, p+"-%").Scan(&n)
-			return err == nil && n > 0
+			return st.PrefixKnown(ctx, p)
 		},
 	}
 	return template.FuncMap{
 		"md": func(s string) template.HTML { return renderMarkdownRefs(s, refs) },
 		// taskRef — ссылка «KEY Название» с полным названием в подсказке.
 		"taskRef": func(id int64) template.HTML {
-			key, title, ok := store.TaskInfo(ctx, st.DB, id)
+			key, title, ok := st.Info(ctx, id)
 			if !ok || st.CanSeeTask(ctx, id) != nil {
 				return template.HTML("#" + strconv.FormatInt(id, 10))
 			}

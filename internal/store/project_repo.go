@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/sqlq"
@@ -386,4 +387,46 @@ func (r projectRepo) KeyOf(ctx context.Context, project string, seq *int64) (str
 		}
 	}
 	return taskKey(prefix, seq), nil
+}
+
+func (s *Store) newHiddenView(ctx context.Context) (*hiddenView, error) {
+	h := &hiddenView{s: s, ctx: ctx, pref: map[string]bool{}, seen: map[string]bool{}}
+	rows, err := s.DB.QueryContext(ctx, `SELECT key, prefix FROM projects`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k, pfx string
+		if err := rows.Scan(&k, &pfx); err != nil {
+			return nil, err
+		}
+		if canSee(ctx, k) {
+			h.pref[strings.ToUpper(pfx)] = true
+		} else {
+			h.hidden = append(h.hidden, strings.ToLower(k))
+		}
+	}
+	return h, rows.Err()
+}
+
+// ProjectKeyByRef — ключ проекта по ключу, префиксу или имени (без учёта регистра); ошибка — проекта нет или чтение не прошло.
+func ProjectKeyByRef(ctx context.Context, q Querier, ref string) (string, error) {
+	var key string
+	err := q.QueryRowContext(ctx, `SELECT key FROM projects WHERE key = ulower(?1) OR prefix = upper(?1) OR ulower(name) = ulower(?1)`, ref).Scan(&key)
+	return key, err
+}
+
+// PrefixKnown — префикс есть у проекта или у прежнего ключа задачи (ссылка «PREFIX-N» может вести на неё).
+func (s *Store) PrefixKnown(ctx context.Context, prefix string) bool {
+	var n int
+	err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM projects WHERE prefix = ?) +
+		(SELECT COUNT(*) FROM task_keys WHERE key LIKE ?)`, prefix, prefix+"-%").Scan(&n)
+	return err == nil && n > 0
+}
+
+// ProjectKeysHint — ключи проектов через запятую для подсказки отказа JQL.
+func ProjectKeysHint(ctx context.Context, q Querier, d Dialect) string {
+	vs, _ := StringList(ctx, q, `SELECT key FROM projects ORDER BY `+d.ByteOrder("key"))
+	return OptStr(strings.Join(vs, ", "))
 }

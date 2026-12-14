@@ -61,7 +61,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	// контейнера копию не починит). Подробности — в /api/summary, за токеном.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		if err := st.DB.PingContext(r.Context()); err != nil {
+		if err := st.Ping(r.Context()); err != nil {
 			log.Printf("healthz: база: %v", err)
 			http.Error(w, "unavailable", http.StatusServiceUnavailable)
 			return

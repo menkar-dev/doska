@@ -19,15 +19,9 @@ var sqlCalls = map[string]bool{
 	"Exec": true, "ExecContext": true, "Scan": true,
 }
 
-// registry — места вне internal/store, где ещё ходят в базу или сканируют строки: "файл:функция"
-// (метод — Тип.Метод) от корня internal. Реестр только убывает: перенёс домен в репозиторий —
-// удали его строки; новое место сюда не добавляют, а пишут в store. Точность — до функции: новый
-// запрос внутри уже записанной функции сторож не заметит.
-var registry = set(
-	"jql/jql.go:jqlProject",
-	"web/handler.go:NewHandler",
-	"web/ui.go:storeFuncsCtx",
-)
+// registry — места вне internal/store, где ещё ходят в базу или сканируют строки: "файл:функция" (метод — Тип.Метод)
+// от корня internal. Пуст; новое место сюда не добавляют, а пишут в store.
+var registry = set()
 
 func set(names ...string) map[string]bool {
 	m := map[string]bool{}

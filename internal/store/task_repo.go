@@ -531,3 +531,77 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	return out, r.decorate(ctx, out)
 }
+
+// Разбор ссылки на задачу: правило — issue.ResolveRef, здесь только строки.
+
+func (r taskRepo) TaskBySeq(ctx context.Context, prefix string, seq int64) (int64, bool, error) {
+	var id int64
+	err := r.q.QueryRowContext(ctx, `SELECT t.id FROM tasks t JOIN projects p ON p.key = t.project
+		WHERE p.prefix = ? AND t.seq = ?`, prefix, seq).Scan(&id)
+	return id, err == nil, notNoRows(err)
+}
+
+func (r taskRepo) TaskByOldKey(ctx context.Context, key string) (int64, bool, error) {
+	var id int64
+	err := r.q.QueryRowContext(ctx, `SELECT task_id FROM task_keys WHERE key = ?`, key).Scan(&id)
+	return id, err == nil, notNoRows(err)
+}
+
+// projectOfTask — проект задачи для проверки доступа; ErrNotFound, если задачи нет.
+func (s *Store) projectOfTask(ctx context.Context, id int64) (string, error) {
+	var p sql.NullString
+	if err := s.DB.QueryRowContext(ctx, `SELECT project FROM tasks WHERE id = ?`, id).Scan(&p); err != nil {
+		if err == sql.ErrNoRows {
+			return "", taskNotFound(id)
+		}
+		return "", err
+	}
+	return p.String, nil
+}
+
+// refsTx — короткие ссылки на задачи по условию над t (tasks) и st (task_state).
+func refsTx(ctx context.Context, q Querier, where string, args ...any) ([]Ref, error) {
+	rows, err := q.QueryContext(ctx, `SELECT t.id, t.type, t.seq, st.project_prefix, t.title, t.status, st.label, st.category, st.color, t.priority, t.points
+		FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE `+where+` ORDER BY t.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Ref{}
+	for rows.Next() {
+		var r Ref
+		var pts, seq sql.NullInt64
+		var prefix string
+		if err := rows.Scan(&r.ID, &r.Type, &seq, &prefix, &r.Title, &r.Status, &r.StatusLabel, &r.Category, &r.StatusColor, &r.Priority, &pts); err != nil {
+			return nil, err
+		}
+		if seq.Valid {
+			r.Key = taskKey(prefix, &seq.Int64)
+		}
+		if pts.Valid {
+			p := int(pts.Int64)
+			r.Points = &p
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// TaskInfo — ключ и полное название задачи; ok=false, если задачи нет.
+func TaskInfo(ctx context.Context, q Querier, id int64) (key, title string, ok bool) {
+	var prefix sql.NullString
+	var seq sql.NullInt64
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(p.prefix, ''), t.seq, t.title FROM tasks t
+		LEFT JOIN projects p ON p.key = t.project WHERE t.id = ?`, id).Scan(&prefix, &seq, &title); err != nil {
+		return "", "", false
+	}
+	if seq.Valid {
+		key = taskKey(prefix.String, &seq.Int64)
+	}
+	return key, title, true
+}
+
+// Info — ключ и полное название задачи (TaskInfo над базой); ok=false, если задачи нет.
+func (s *Store) Info(ctx context.Context, id int64) (key, title string, ok bool) {
+	return TaskInfo(ctx, s.DB, id)
+}

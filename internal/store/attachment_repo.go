@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -134,4 +135,89 @@ func (t attachmentTx) InsertAttachment(ctx context.Context, task int64, name, mi
 func (t attachmentTx) DeleteAttachment(ctx context.Context, id int64) error {
 	_, err := t.tx.ExecContext(ctx, `DELETE FROM attachments WHERE id = ?`, id)
 	return err
+}
+
+// Учёт файлов содержимого: что на них ссылается и что ждёт ротации снимков (attachments.go держит сами файлы).
+
+// orphanHashes — хэши файлов без строк, которые ещё держат снимки базы; нечитаемая строка пропускается.
+func orphanHashes(ctx context.Context, q Querier) []string {
+	rows, err := q.QueryContext(ctx, `SELECT sha256 FROM attachment_orphans`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var h string
+		if rows.Scan(&h) != nil {
+			continue
+		}
+		out = append(out, h)
+	}
+	return out
+}
+
+// usedHashes — хэши содержимого, на которое есть строки вложений.
+func usedHashes(ctx context.Context, q Querier) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT sha256 FROM attachments`)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for rows.Next() {
+		var h string
+		if err := rows.Scan(&h); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// orphanSinceMap — когда содержимое осталось без строк.
+func orphanSinceMap(ctx context.Context, q Querier) (map[string]time.Time, error) {
+	out := map[string]time.Time{}
+	rows, err := q.QueryContext(ctx, `SELECT sha256, since FROM attachment_orphans`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var h, since string
+		if err := rows.Scan(&h, &since); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		at, _ := time.Parse(TimeLayout, since)
+		out[h] = at
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// forgetOrphan — файл удалён с диска: запись об ожидании ротации не нужна.
+func forgetOrphan(ctx context.Context, db *sql.DB, sum string) {
+	db.ExecContext(ctx, `DELETE FROM attachment_orphans WHERE sha256 = ?`, sum)
+}
+
+// contentRefs — сколько строк вложений ссылается на содержимое; ok — запрос прошёл.
+func contentRefs(ctx context.Context, q Querier, sum string) (n int, ok bool) {
+	return n, q.QueryRowContext(ctx, `SELECT COUNT(*) FROM attachments WHERE sha256 = ?`, sum).Scan(&n) == nil
+}
+
+// snapshotHashes — хэши содержимого в снимке базы (только чтение).
+func snapshotHashes(ctx context.Context, snap string) ([]string, error) {
+	db, err := sql.Open("sqlite", "file:"+snap+"?mode=ro")
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	return usedHashes(ctx, db)
 }

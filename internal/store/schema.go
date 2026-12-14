@@ -8,9 +8,13 @@ import (
 	"log"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // migration — шаг схемы. fkOff — шаг пересобирает таблицы, на которые ссылаются внешние ключи:
@@ -1279,4 +1283,183 @@ func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// backfillTypesAndKeys — данные к миграции №5: эпик — задача с подзадачами, названная эпиком
+// (метка или заголовок «Эпик…»/«Э<цифра>…»).
+func backfillTypesAndKeys(ctx context.Context, tx *sql.Tx) error {
+	const hasKids = `EXISTS (SELECT 1 FROM task_links k WHERE k.kind = 'parent' AND k.src = tasks.id)`
+	const hasParent = `EXISTS (SELECT 1 FROM task_links k WHERE k.kind = 'parent' AND k.dst = tasks.id)`
+	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET type = 'epic' WHERE `+hasKids+` AND NOT `+hasParent+`
+		AND (EXISTS (SELECT 1 FROM task_tags g WHERE g.task_id = tasks.id AND g.tag IN ('epic', 'эпик'))
+			OR title LIKE 'Эпик%' OR title GLOB 'Э[0-9]*')`); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET type = 'subtask' WHERE NOT `+hasKids+`
+		AND EXISTS (SELECT 1 FROM task_links k JOIN tasks p ON p.id = k.src
+			WHERE k.kind = 'parent' AND k.dst = tasks.id AND p.type <> 'epic')`); err != nil {
+		return err
+	}
+
+	rows, err := tx.QueryContext(ctx, `SELECT key FROM projects ORDER BY created_at, key`)
+	if err != nil {
+		return err
+	}
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			rows.Close()
+			return err
+		}
+		keys = append(keys, k)
+	}
+	rows.Close()
+	sort.Strings(keys)
+	taken := map[string]bool{}
+	var prefixes []string
+	for _, k := range keys {
+		p := issue.DerivePrefix(k, taken)
+		prefixes = append(prefixes, k+"="+p)
+		if _, err := tx.ExecContext(ctx, `UPDATE projects SET prefix = ? WHERE key = ?`, p, k); err != nil {
+			return err
+		}
+		ids, err := intList(ctx, tx, `SELECT id FROM tasks WHERE project = ? ORDER BY id`, k)
+		if err != nil {
+			return err
+		}
+		for i, id := range ids {
+			if _, err := tx.ExecContext(ctx, `UPDATE tasks SET seq = ? WHERE id = ?`, i+1, id); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE projects SET next_seq = ? WHERE key = ?`, len(ids)+1, k); err != nil {
+			return err
+		}
+	}
+
+	count := map[string]int{}
+	rows, err = tx.QueryContext(ctx, `SELECT type, COUNT(*) FROM tasks GROUP BY type`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var t string
+		var n int
+		if err := rows.Scan(&t, &n); err != nil {
+			rows.Close()
+			return err
+		}
+		count[t] = n
+	}
+	rows.Close()
+	text := fmt.Sprintf("Типы задач: эпиков %d, подзадач %d, задач %d (историй и багов при переносе нет). Префиксы ключей: %s",
+		count["epic"], count["subtask"], count["task"], strings.Join(prefixes, ", "))
+	_, err = tx.ExecContext(ctx, `INSERT INTO audit (at, author, subject, text)
+		VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'миграция', 'schema:5', ?)`, text)
+	return err
+}
+
+func intList(ctx context.Context, q Querier, query string, args ...any) ([]int64, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// backfillFlow — срезы за прошлые дни для миграции: по датам создания и закрытия.
+// Помечается approx: точной истории категорий до этого дня нет.
+func backfillFlow(ctx context.Context, tx *sql.Tx) error {
+	type tk struct {
+		project, cat  string
+		created, done string
+		points        int
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT COALESCE(t.project, ''), st.category, t.created_at, t.done_at, COALESCE(t.points, 0)
+		FROM tasks t JOIN task_state st ON st.task_id = t.id`)
+	if err != nil {
+		return err
+	}
+	var ts []tk
+	first := ""
+	localDay := func(stamp string) string {
+		at, err := time.Parse(TimeLayout, stamp)
+		if err != nil {
+			if len(stamp) >= 10 {
+				return stamp[:10]
+			}
+			return ""
+		}
+		return at.Local().Format(DateLayout)
+	}
+	for rows.Next() {
+		var x tk
+		var done sql.NullString // NULL — не закрыта (в Postgres done_at бывает только NULL)
+		if err := rows.Scan(&x.project, &x.cat, &x.created, &done, &x.points); err != nil {
+			rows.Close()
+			return err
+		}
+		x.done = done.String
+		x.created = localDay(x.created)
+		if x.done != "" {
+			x.done = localDay(x.done)
+		}
+		if x.created != "" && (first == "" || x.created < first) {
+			first = x.created
+		}
+		ts = append(ts, x)
+	}
+	rows.Close()
+	today := time.Now()
+	// Сегодня — точный срез: нынешнее состояние известно.
+	if _, err := tx.ExecContext(ctx, `INSERT INTO flow_daily(project, day, category, tasks, points, approx)
+		SELECT COALESCE(t.project, ''), ?, st.category, COUNT(*), COALESCE(SUM(t.points), 0), false
+		FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), st.category`, today.Format(DateLayout)); err != nil {
+		return err
+	}
+	if first == "" {
+		return nil
+	}
+	start, _ := time.ParseInLocation(DateLayout, first, time.Local)
+	if lim := today.AddDate(0, 0, -365); start.Before(lim) {
+		start = lim
+	}
+	for d := start; d.Format(DateLayout) < today.Format(DateLayout); d = d.AddDate(0, 0, 1) {
+		day := d.Format(DateLayout)
+		type key struct{ p, c string }
+		agg := map[key][2]int{}
+		for _, x := range ts {
+			if x.created == "" || x.created > day {
+				continue
+			}
+			c := x.cat
+			switch {
+			case x.done != "" && x.done <= day:
+				if !workflow.IsClosed(c) {
+					c = "done"
+				}
+			case workflow.IsClosed(c):
+				c = "active"
+			}
+			v := agg[key{x.project, c}]
+			agg[key{x.project, c}] = [2]int{v[0] + 1, v[1] + x.points}
+		}
+		for k, v := range agg {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO flow_daily(project, day, category, tasks, points, approx) VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING`,
+				k.p, day, k.c, v[0], v[1]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
