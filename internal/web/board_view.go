@@ -81,7 +81,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 			}
 		}
 		if len(ids) > 0 {
-			ts, err := a.store.List(ctx, store.Filter{IDs: ids})
+			ts, err := a.svc.Tasks().List(ctx, store.Filter{IDs: ids})
 			if err != nil {
 				log.Printf("доска: родители карточек для дорожек: %v", err)
 			}
@@ -207,11 +207,11 @@ type backlogPanel struct {
 func (a *app) boardBacklog(r *http.Request, f store.Filter, q string) backlogPanel {
 	p := backlogPanel{Query: q}
 	bf := store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
-	tasks, err := a.store.List(r.Context(), bf)
+	tasks, err := a.svc.Tasks().List(r.Context(), bf)
 	if err != nil {
 		p.Error = i18n.ErrText(langOf(r), err)
 		bf.JQL = ""
-		tasks, _ = a.store.List(r.Context(), bf)
+		tasks, _ = a.svc.Tasks().List(r.Context(), bf)
 	}
 	for _, t := range tasks {
 		if t.Points != nil {

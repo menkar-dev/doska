@@ -7,12 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
 func TestNotificationsOverRESTAndUI(t *testing.T) {
 	srv := newTestServer(t)
-	var task store.Task
+	var task service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "<b>t</b>", "author": "claude-a"}, 201), &task)
 	call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", task.ID), map[string]any{"author": "claude-a", "text": "@владелец <img src=x onerror=alert(1)>"}, 201)
 	var out struct {

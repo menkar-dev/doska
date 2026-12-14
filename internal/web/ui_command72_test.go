@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -36,7 +37,7 @@ func init() {
 const cmdBox = `.yt-cmd`
 
 // cmdSeed — проект на строгом процессе: из Backlog в In Progress нельзя, из To Do можно.
-func (u *U) cmdSeed() (ready, backlog *store.Task) {
+func (u *U) cmdSeed() (ready, backlog *service.TaskDTO) {
 	wf := u.ytWorkflow()
 	u.projectWithWorkflow("cm", "Command", wf)
 	ready = u.task("cm", "Ready one", map[string]any{"status": "ready", "estimate": 2})

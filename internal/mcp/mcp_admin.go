@@ -612,11 +612,11 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Annotations: readOnly,
 		Description: "Backlog header totals as in GET /api/summary: SP by status and by project, remaining SP, open and unestimated issues. Without the backup status; get_status is a different screen (/api/status).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in summaryIn) (*mcp.CallToolResult, any, error) {
-		sum, err := st.Summary(ctx, in.ArchivedProjects)
+		sum, err := svc.Tasks().Summary(ctx, in.ArchivedProjects)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(sum)
+		return textResult(service.NewSummaryDTO(sum))
 	})
 }
 

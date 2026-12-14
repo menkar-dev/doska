@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -17,8 +18,8 @@ import (
 // ёмкостью, запланированный «Sprint 5»; в бэклоге три задачи двух проектов.
 type planWorld struct {
 	cur, next       *store.Sprint
-	todo, wip, done *store.Task // в Sprint 4
-	b1, b2, b3      *store.Task // в бэклоге: 3 SP, 5 SP, без оценки
+	todo, wip, done *service.TaskDTO // в Sprint 4
+	b1, b2, b3      *service.TaskDTO // в бэклоге: 3 SP, 5 SP, без оценки
 	workflowID      int64
 }
 
@@ -164,10 +165,10 @@ func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 			u.click(f + "button.primary")
 			u.waitToast("in Backlog", false)
 			var list struct {
-				Tasks []store.Task `json:"items"`
+				Tasks []service.TaskDTO `json:"items"`
 			}
 			u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
-			var tk *store.Task
+			var tk *service.TaskDTO
 			for i := range list.Tasks {
 				if list.Tasks[i].Title == "Created from "+page {
 					tk = &list.Tasks[i]

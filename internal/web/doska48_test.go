@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -70,7 +71,7 @@ func TestPlanRESTAndMCP(t *testing.T) {
 func TestCreateDefaultsToBacklog(t *testing.T) {
 	s, cur, _, _ := store.D46Store(t)
 	srv := d48Server(t, s)
-	var tk store.Task
+	var tk service.TaskDTO
 	store.Must(t, json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Без спринта", "project": "doska"}, 201), &tk))
 	if tk.SprintID != nil || tk.Category != "backlog" {
 		t.Fatalf("REST: %+v", tk)

@@ -32,17 +32,10 @@ type (
 // ChecklistView — настройка вместе с именем поля, как её отдают GET и MCP.
 type ChecklistView = issue.ChecklistView
 
-type ChecklistProgress struct {
-	Done         int `json:"done"`
-	Total        int `json:"total"`
-	RequiredLeft int `json:"required_left"`
-}
+type ChecklistProgress = issue.ChecklistProgress
 
-// ChecklistBlock — значение поля checklist в JSON задачи.
-type ChecklistBlock struct {
-	Items    []ChecklistItemState `json:"items"`
-	Progress ChecklistProgress    `json:"progress"`
-}
+// ChecklistBlock — значение поля checklist в задаче; модель в issue.
+type ChecklistBlock = issue.ChecklistBlock
 
 type checklistField struct {
 	key, name string
@@ -158,7 +151,7 @@ func checklistViews(fs map[string]*checklistField, project string) map[string]Ch
 
 // decorateChecklists добавляет в JSON задач блоки fields.cf_* — только для списков, включённых
 // в проекте задачи. Проект с обоими выключенными JSON не меняет.
-func (s *Store) decorateChecklists(ctx context.Context, q Querier, tasks []*Task) error {
+func decorateChecklists(ctx context.Context, q Querier, tasks []*Task) error {
 	fs, err := LoadChecklistFields(ctx, q)
 	if err != nil {
 		return err

@@ -38,33 +38,6 @@ const evWorkLogged = issue.EvWorkLogged
 
 func round2(h float64) float64 { return math.Round(h*100) / 100 }
 
-// TimePct — доля потраченного: от потрачено+осталось, а без остатка — от оценки.
-func (t *Task) TimePct() int {
-	total := 0
-	switch {
-	case t.RemainingMin != nil:
-		total = t.SpentMin + *t.RemainingMin
-	case t.Hours != nil:
-		total = HoursToMin(*t.Hours)
-	}
-	if total <= 0 {
-		return 0
-	}
-	return min(100, t.SpentMin*100/total)
-}
-
-// TimeOver — потрачено больше оценки.
-func (t *Task) TimeOver() bool { return t.Hours != nil && t.SpentMin > HoursToMin(*t.Hours) }
-
-// ExplicitRemaining — явно заданный остаток в часах (для формы правки).
-func (t *Task) ExplicitRemaining() *float64 {
-	if t.ExplicitMin == nil {
-		return nil
-	}
-	h := minToHours(*t.ExplicitMin)
-	return &h
-}
-
 // LogWorkInput — списание времени.
 type LogWorkInput = issue.LogWorkInput
 

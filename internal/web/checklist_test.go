@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -37,7 +38,7 @@ var dodAdd = map[string]any{"add": []map[string]any{{"text": "Tests green", "req
 
 func newTaskIn(t *testing.T, srv *httptest.Server, project string) int64 {
 	t.Helper()
-	var task store.Task
+	var task service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": project}, 201), &task)
 	return task.ID
 }
@@ -52,10 +53,10 @@ func rawTask(t *testing.T, srv *httptest.Server, id int64) map[string]json.RawMe
 	return m
 }
 
-func blockOf(t *testing.T, srv *httptest.Server, id int64, key string) *store.ChecklistBlock {
+func blockOf(t *testing.T, srv *httptest.Server, id int64, key string) *service.ChecklistBlockDTO {
 	t.Helper()
 	var d struct {
-		Fields map[string]*store.ChecklistBlock `json:"fields"`
+		Fields map[string]*service.ChecklistBlockDTO `json:"fields"`
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/"+store.Itoa(id), nil, 200), &d)
 	return d.Fields[key]
@@ -67,7 +68,7 @@ func patchList(t *testing.T, srv *httptest.Server, id int64, field string, op ma
 }
 
 // itemID — id пункта по тексту.
-func itemID(t *testing.T, b *store.ChecklistBlock, text string) string {
+func itemID(t *testing.T, b *service.ChecklistBlockDTO, text string) string {
 	t.Helper()
 	for _, it := range b.Items {
 		if it.Text == text {
@@ -78,7 +79,7 @@ func itemID(t *testing.T, b *store.ChecklistBlock, text string) string {
 	return ""
 }
 
-func clTexts(b *store.ChecklistBlock) string {
+func clTexts(b *service.ChecklistBlockDTO) string {
 	var out []string
 	for _, it := range b.Items {
 		s := it.Text
@@ -316,7 +317,7 @@ func TestChecklistMCP(t *testing.T) {
 	}
 	txt, _ = tool("get_task", map[string]any{"id": id, "verbose": true})
 	var d struct {
-		Fields map[string]*store.ChecklistBlock `json:"fields"`
+		Fields map[string]*service.ChecklistBlockDTO `json:"fields"`
 	}
 	json.Unmarshal([]byte(txt), &d)
 	b := d.Fields["cf_dod"]

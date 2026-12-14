@@ -5,6 +5,8 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -42,7 +44,7 @@ func TestPGParityOneScenario(t *testing.T) {
 		Must(t, err)
 		var out []string
 		for _, v := range []any{mustGet(t, s, a.ID), mustGet(t, s, b.ID), MustVal(s.List(ctx, Filter{IncludeArchived: true})), MustVal(sp, nil)} {
-			j, err := json.Marshal(v)
+			j, err := json.Marshal(plain(reflect.ValueOf(v)))
 			Must(t, err)
 			out = append(out, string(j))
 		}
@@ -64,4 +66,40 @@ func mustGet(t *testing.T, s *Store, id int64) *Task {
 	tk, err := s.Get(context.Background(), id)
 	Must(t, err)
 	return tk
+}
+
+// plain разворачивает значение в карту/срез/скаляры: модели задач не кодируются в JSON (кодирует DTO в service), а сравнить
+// две базы надо по всем их полям.
+func plain(v reflect.Value) any {
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			return nil
+		}
+		return plain(v.Elem())
+	case reflect.Struct:
+		m := map[string]any{}
+		for i := 0; i < v.NumField(); i++ {
+			if f := v.Type().Field(i); f.IsExported() {
+				m[f.Name] = plain(v.Field(i))
+			}
+		}
+		return m
+	case reflect.Slice:
+		if v.IsNil() {
+			return nil
+		}
+		out := make([]any, v.Len())
+		for i := range out {
+			out[i] = plain(v.Index(i))
+		}
+		return out
+	case reflect.Map:
+		m := map[string]any{}
+		for _, k := range v.MapKeys() {
+			m[fmt.Sprint(k.Interface())] = plain(v.MapIndex(k))
+		}
+		return m
+	}
+	return v.Interface()
 }

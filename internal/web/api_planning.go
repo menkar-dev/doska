@@ -119,7 +119,7 @@ func (a *app) apiSprintGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	burn, err := a.svc.Sprints().Burndown(r.Context(), id)
-	reply(w, r, http.StatusOK, map[string]any{"sprint": sp, "tasks": tasks, "burndown": burn}, err)
+	reply(w, r, http.StatusOK, map[string]any{"sprint": sp, "tasks": service.NewTaskDTOs(tasks), "burndown": burn}, err)
 }
 
 func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
@@ -243,7 +243,7 @@ func (a *app) apiVersionGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tasks, err := a.svc.Versions().Tasks(r.Context(), id)
-	reply(w, r, http.StatusOK, map[string]any{"version": v, "tasks": tasks}, err)
+	reply(w, r, http.StatusOK, map[string]any{"version": v, "tasks": service.NewTaskDTOs(tasks)}, err)
 }
 
 func (a *app) apiVersionUpdate(w http.ResponseWriter, r *http.Request) {

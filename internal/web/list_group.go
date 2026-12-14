@@ -179,7 +179,7 @@ func (a *app) epicsOf(ctx context.Context, tasks []*store.Task) map[int64]*store
 	if len(ids) == 0 {
 		return out
 	}
-	ts, err := a.store.List(ctx, store.Filter{IDs: ids})
+	ts, err := a.svc.Tasks().List(ctx, store.Filter{IDs: ids})
 	if err != nil {
 		log.Printf("группировка списка: эпики: %v", err)
 		return out

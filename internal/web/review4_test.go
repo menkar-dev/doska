@@ -103,7 +103,7 @@ func TestSearchTruncationAndJQLOnTasks(t *testing.T) {
 	// Давно закрытая: /api/tasks прячет, с jql= — как /api/search, нет.
 	s.Now = func() time.Time { return time.Date(2027, 3, 1, 0, 0, 0, 0, time.Local) }
 	var plain, withJQL struct {
-		Tasks []*store.Task `json:"items"`
+		Tasks []*service.TaskDTO `json:"items"`
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?project=infra", nil, 200), &plain)
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?jql="+url.QueryEscape("project = infra"), nil, 200), &withJQL)

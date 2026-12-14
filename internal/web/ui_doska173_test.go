@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 const popOpt = `.yt-pop .opt.new[data-create="%s"]`
@@ -124,7 +124,7 @@ func TestBrowserNewKeyOnIssuePageDOSKA173(t *testing.T) {
 		u.key("Enter")
 		u.waitToast("Subtask created", false)
 		var r struct {
-			Tasks []store.Task `json:"items"`
+			Tasks []service.TaskDTO `json:"items"`
 		}
 		u.api("GET", "/api/tasks?parent="+id(a.ID), nil, &r)
 		if len(r.Tasks) != 1 || r.Tasks[0].Title != "Дочерняя" {
@@ -220,7 +220,7 @@ func TestBrowserSaveFilterAgentsDOSKA173(t *testing.T) {
 			t.Fatalf("фильтры: %+v", r.Filters)
 		}
 		var found struct {
-			Tasks []store.Task `json:"items"`
+			Tasks []service.TaskDTO `json:"items"`
 		}
 		u.api("GET", "/api/tasks?jql="+urlQ(r.Filters[0].JQL), nil, &found)
 		if len(found.Tasks) != 1 || found.Tasks[0].Title != "У агента" {

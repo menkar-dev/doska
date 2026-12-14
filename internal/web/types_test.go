@@ -5,25 +5,25 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 func TestKeysOverRESTAndMCP(t *testing.T) {
 	srv := newTestServer(t)
-	var epic, task store.Task
+	var epic, task service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Эпик", "type": "epic", "project": "infra", "author": "владелец"}, 201), &epic)
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Баг", "type": "bug", "project": "infra", "parent": "INF-1", "author": "владелец"}, 201), &task)
 	if epic.Key != "INF-1" || task.Key != "INF-2" || task.Type != "bug" || task.Parent != epic.ID {
 		t.Fatalf("создание: %+v %+v", epic, task)
 	}
-	var d store.TaskDetail
+	var d service.TaskDetailDTO
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/inf-2", nil, 200), &d)
 	if d.ID != task.ID || d.Relations.Parent == nil || d.Relations.Parent.Key != "INF-1" || d.Relations.Parent.Type != "epic" {
 		t.Fatalf("GET по ключу: %+v", d)
 	}
 	call(t, srv, "GET", "/api/tasks/NOPE-1", nil, 404)
 	var list struct {
-		Tasks []store.Task `json:"items"`
+		Tasks []service.TaskDTO `json:"items"`
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?type=bug", nil, 200), &list)
 	if len(list.Tasks) != 1 || list.Tasks[0].ID != task.ID {

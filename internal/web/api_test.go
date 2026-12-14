@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -55,7 +56,7 @@ func call(t *testing.T, srv *httptest.Server, method, path string, body any, wan
 
 func TestRESTRoundTrip(t *testing.T) {
 	srv := newTestServer(t)
-	var a, b store.Task
+	var a, b service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{
 		"title": "Первая", "project": "infra", "priority": 1, "estimate": "3", "tags": []string{"x, y"}, "create_labels": true, "author": "владелец",
 	}, 201), &a)
@@ -72,8 +73,8 @@ func TestRESTRoundTrip(t *testing.T) {
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "estimate": 4}, 400)
 
 	var list struct {
-		Tasks []store.Task `json:"items"`
-		Count int          `json:"total"`
+		Tasks []service.TaskDTO `json:"items"`
+		Count int               `json:"total"`
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?backlog=1", nil, 200), &list)
 	if list.Count != 2 || list.Tasks[0].ID != a.ID {
@@ -100,7 +101,7 @@ func TestRESTRoundTrip(t *testing.T) {
 	}
 	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{a.ID}, "status": "done"}, 200)
 
-	var d store.TaskDetail
+	var d service.TaskDetailDTO
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/2", nil, 200), &d)
 	if len(d.Relations.BlockedBy) != 1 || len(d.OpenBlockers) != 0 {
 		t.Fatalf("связи #2 %+v, открытые блокеры %v", d.Relations, d.OpenBlockers)

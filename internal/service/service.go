@@ -21,6 +21,7 @@ type Service struct {
 	sprints   *SprintService
 	users     *UserService
 	auth      *AuthService
+	tasks     *TaskService
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
@@ -36,18 +37,19 @@ func New(st *store.Store) *Service {
 		sprints:   NewSprintService(st.SprintRepo(), st.SprintUnits(), st.Planning(), st, acl, st.Today),
 		users:     NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
 		auth:      NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
+		tasks:     NewTaskService(st.TaskRepo(), st.WorkflowRepo(), st, acl),
 	}
 }
 
 func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {
-	return s.st.Resolve(ctx, ref)
+	return s.tasks.Resolve(ctx, ref)
 }
 
-func (s *Service) Ref(ctx context.Context, v any) (int64, error) { return s.st.ResolveAny(ctx, v) }
+func (s *Service) Ref(ctx context.Context, v any) (int64, error) { return s.tasks.ResolveAny(ctx, v) }
 
 // RefRequired — как Ref, но пустая ссылка отказ empty: текст отказа у каждого канала свой.
 func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (int64, error) {
-	id, err := s.st.ResolveAny(ctx, v)
+	id, err := s.tasks.ResolveAny(ctx, v)
 	if err == nil && id == 0 {
 		err = empty()
 	}

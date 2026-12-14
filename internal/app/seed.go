@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/service"
-	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Разовый импорт из docs/status-current.md трекера через REST: таблицы разбираются из файла,
@@ -205,7 +204,7 @@ func runSeed(file, base string, dry bool) error {
 		return err
 	}
 	cl := &seedClient{base: strings.TrimRight(base, "/"), c: http.Client{Timeout: 15 * time.Second}}
-	var tasks []store.Task
+	var tasks []service.TaskDTO
 	if err := seedAll(cl, "/api/v1/issues?include_archived=1", &tasks); err != nil {
 		return err
 	}
@@ -254,7 +253,7 @@ func runSeed(file, base string, dry bool) error {
 			}
 			known[plan.Project] = true
 		}
-		var t store.Task
+		var t service.TaskDTO
 		if err := cl.do("POST", "/api/v1/issues", map[string]any{
 			"title": plan.Title, "description": desc, "project": plan.Project,
 			"assignee": plan.Assignee, "refs": row.Refs, "tags": plan.Tags, "author": seedAuthor,

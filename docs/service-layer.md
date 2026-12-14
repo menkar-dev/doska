@@ -102,7 +102,18 @@
 (строится в `store/access.go` из `Principal.VisibleKeys()`): его зовут чтения задач, отчётов и поиска, и решение «кто что
 видит» там принимает модель, но звать сервис из этих запросов нечем, пока их домен не перенесён.
 
-Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`, `sprint_dto.go`) — до переноса домена задач (DOSKA-233). Ещё, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
+Задачи, чтения (DOSKA-233): модель `issue.Task` (`issue/task.go`; `store.Task` — алиас) без JSON-тегов и с `MarshalJSON`, который отказывает: закодировать
+её мимо `service.TaskDTO` нельзя, забытое место падает, а не меняет ответ. `store/task_repo.go` — `taskRepo` (карточка с производными полями,
+список по `TaskFilter` вместе с компиляцией JQL и предикатом `VisSQL`, связи, исполнители, разбор ссылки); `issue/task_ports.go` — порт
+`TaskRepo` и `TaskFilter`; `issue/task_read.go` — правила (`LoadTask`: нет или не видна — один отказ, `GroupLinks` прячет задачи
+невидимых проектов, `AllowedFrom`, `ResolveVisible`), `issue/task_summary.go` — `Summarize`; `service/task.go` — `TaskService`
+(`svc.Tasks()`: `Get`, `Detail`, `List`, `Summary`, `Assignees`, `Resolve`), `service/task_dto.go` — `TaskDTO`, `TaskDetailDTO`, `SummaryDTO`,
+`BulkResultDTO`, мапперы. Карточку собирает сервис: журнал, работы, вложения и наблюдатели — чужие, ещё не перенесённые домены, их отдаёт
+`Store.Extras`. Отчёты `view` (дашборд, роадмап) держат модель и кодируют её зеркалами в `view/task_json.go`. `Store.Get/List/Assignees` — тонкие
+обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). Не перенесено: запись задач (DOSKA-234), разбор параметров списка
+остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `ResolveSprint`, подсказки меток в JQL, `Search`.
+
+Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`) — шаблонам страницы нужна модель, в JSON она не идёт; `PlanResultDTO` уже отдаёт `TaskDTO`. Ещё, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
 — записи домена задач (оба уйдут с их доменами); `store.requireWrite` (обёртка над `Principal.RequireWrite` для записей задач) остаётся в `leftovers` до переноса домена задач; `Store.CheckProject` (существование и видимость проекта) остался у ленты (`Activity`), пока её домен не перенесён (участники проверяют проект через `ProjectRepo` и `Access`); в `store/workflow.go` остался журнал настроек;

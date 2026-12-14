@@ -171,7 +171,7 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 		in.IDs = append(in.IDs, id)
 	}
 	out, err := a.svc.ApplyCommand(r.Context(), in)
-	reply(w, r, http.StatusOK, out, err)
+	reply(w, r, http.StatusOK, service.NewCommandResultDTO(out), err)
 }
 
 // GET /api/command/suggest?q=&pos= — подсказка команды на позиции курсора (command_suggest.go),

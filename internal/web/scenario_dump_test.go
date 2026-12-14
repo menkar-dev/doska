@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -88,7 +89,7 @@ func TestScenarioDump(t *testing.T) {
 		fmt.Fprintf(&out, "-- %s %s\n%s\n", method, path, raw)
 		return raw
 	}
-	var a, b, c store.Task
+	var a, b, c service.TaskDTO
 	json.Unmarshal(rest("POST", "/api/tasks", map[string]any{"title": "Первая", "project": "infra", "estimate": 3, "priority": 1, "tags": []string{"x"}, "create_labels": true, "author": "claude-dev"}, 201), &a)
 	json.Unmarshal(rest("POST", "/api/tasks", map[string]any{"title": "Вторая", "project": "infra", "estimate": 2, "blocked_by": []int64{a.ID}, "author": "claude-dev"}, 201), &b)
 	json.Unmarshal(rest("POST", "/api/tasks?short=1", map[string]any{"title": "Третья @claude-qa", "project": "infra", "estimate": 5, "author": "claude-dev"}, 201), &c)

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -87,7 +88,7 @@ func TestCommentsOverMCP(t *testing.T) {
 // пустой и пробельный комментарий — 400 с понятным английским текстом и по REST, и по MCP.
 func TestEmptyCommentRefusedDOSKA35(t *testing.T) {
 	srv := newTestServer(t)
-	var tk store.Task
+	var tk service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": "infra", "author": "o"}, 201), &tk)
 	for _, text := range []string{"", "   ", "\n\t "} {
 		out := call(t, srv, "POST", "/api/tasks/"+fmt.Sprint(tk.ID)+"/comments", map[string]any{"author": "o", "text": text}, 400)

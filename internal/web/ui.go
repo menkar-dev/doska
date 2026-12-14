@@ -825,7 +825,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		cats = append(cats, "cancelled")
 	}
 	f.Category, f.Status = cats, nil
-	tasks, err := a.store.List(r.Context(), f)
+	tasks, err := a.svc.Tasks().List(r.Context(), f)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -970,13 +970,13 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	if f.Sort == "" {
 		f.Sort = "rank"
 	}
-	tasks, err := a.store.List(r.Context(), f)
+	tasks, err := a.svc.Tasks().List(r.Context(), f)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	// Шапка считается по тому же отбору, что и список (без пользовательских фильтров страницы).
-	all, err := a.store.List(r.Context(), store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
+	all, err := a.svc.Tasks().List(r.Context(), store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1021,10 +1021,10 @@ func (a *app) pageLegacyTask(w http.ResponseWriter, r *http.Request) {
 
 // browseRedirect отвечает 301 на текущий адрес задачи; неизвестная — 404.
 func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string) {
-	id, err := a.store.Resolve(r.Context(), ref)
+	id, err := a.svc.Resolve(r.Context(), ref)
 	if err == nil {
 		var d *store.Task
-		if d, err = a.store.Get(r.Context(), id); err == nil {
+		if d, err = a.svc.Tasks().Get(r.Context(), id); err == nil {
 			to := d.URL()
 			if r.URL.RawQuery != "" {
 				to += "?" + r.URL.RawQuery
@@ -1041,12 +1041,12 @@ func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string)
 // прежние ключи (после переноса или смены префикса) уводят 301 на текущий.
 func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 	raw := r.PathValue("key")
-	id, err := a.store.Resolve(r.Context(), raw)
+	id, err := a.svc.Resolve(r.Context(), raw)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	d, err := a.store.Detail(r.Context(), id)
+	d, err := a.svc.Tasks().Detail(r.Context(), id)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1280,7 +1280,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		if proj != nil {
 			bf.Project, bf.ArchivedProject = proj.Key, true
 		}
-		data.Backlog, err = a.store.List(ctx, bf)
+		data.Backlog, err = a.svc.Tasks().List(ctx, bf)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -1328,7 +1328,7 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	assignees, err := a.store.Assignees(ctx)
+	assignees, err := a.svc.Tasks().Assignees(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return

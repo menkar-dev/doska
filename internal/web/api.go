@@ -172,7 +172,7 @@ func decodeBody(body []byte, v any, author string) error {
 
 // pathID — задача из пути: номер (12, #12) или ключ (TSK-12, в том числе прежний).
 func (a *app) pathID(r *http.Request) (int64, error) {
-	return a.store.Resolve(r.Context(), r.PathValue("id"))
+	return a.svc.Resolve(r.Context(), r.PathValue("id"))
 }
 
 // wantShort — ?short=1: короткий ответ на запись вместо полной карточки (по умолчанию ответ прежний).
@@ -282,7 +282,7 @@ func taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, 
 	}
 	page, env, err := paginate(pr, tasks, func(t *store.Task) string { return itoa(t.ID) }, ss.keys[pr.Sort])
 	if err == nil {
-		env.Items, err = view.ReadTasks(page, o)
+		env.Items, err = view.ReadTasks(service.NewTaskDTOs(page), o)
 	}
 	if err != nil {
 		writeErr(w, r, err)
@@ -312,7 +312,7 @@ func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.Limit, f.Sort = 0, ""
-	taskPage(w, r, q, f.JQL != "", func() ([]*store.Task, error) { return a.store.List(r.Context(), f) }, nil)
+	taskPage(w, r, q, f.JQL != "", func() ([]*store.Task, error) { return a.svc.Tasks().List(r.Context(), f) }, nil)
 }
 
 // createRequest — NewTask (вместе со связями, которые удобно задать сразу)
@@ -371,7 +371,7 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, t)
+	writeJSON(w, http.StatusCreated, service.NewTaskDTO(t))
 }
 
 func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
@@ -380,7 +380,7 @@ func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	d, err := a.store.Detail(r.Context(), id)
+	d, err := a.svc.Tasks().Detail(r.Context(), id)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -388,7 +388,7 @@ func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
 	o, err := view.ReadOptsFromQuery(r.URL.Query())
 	if err == nil {
 		var out any
-		if out, err = view.ReadDetail(d, o, false); err == nil {
+		if out, err = view.ReadDetail(service.NewTaskDetailDTO(d), o, false); err == nil {
 			writeJSON(w, http.StatusOK, out)
 			return
 		}
@@ -422,7 +422,7 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, t)
+	writeJSON(w, http.StatusOK, service.NewTaskDTO(t))
 }
 
 func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
@@ -481,12 +481,12 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, view.ShortTouch(r.Context(), a.store, id, "link", added))
 		return
 	}
-	d, err := a.store.Detail(r.Context(), id)
+	d, err := a.svc.Tasks().Detail(r.Context(), id)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, d)
+	writeJSON(w, http.StatusOK, service.NewTaskDetailDTO(d))
 }
 
 // DELETE /api/v1/issues/{id}/links?type=blocks&to=5&author=...
@@ -506,12 +506,12 @@ func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	d, err := a.store.Detail(r.Context(), id)
+	d, err := a.svc.Tasks().Detail(r.Context(), id)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, d)
+	writeJSON(w, http.StatusOK, service.NewTaskDetailDTO(d))
 }
 
 func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
@@ -534,7 +534,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, t)
+	writeJSON(w, http.StatusOK, service.NewTaskDTO(t))
 }
 
 // POST /api/v1/issues/bulk {"ids":[…], "status"|"category":…, поля…}. Всё или ничего: при отказе
@@ -575,19 +575,19 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	writeJSON(w, http.StatusOK, service.NewBulkResultDTO(out))
 }
 
 func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
-	s, err := a.store.Summary(r.Context(), truthy(r.URL.Query().Get("archived_projects")))
+	s, err := a.svc.Tasks().Summary(r.Context(), truthy(r.URL.Query().Get("archived_projects")))
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
-		*store.Summary
+		*service.SummaryDTO
 		Backup *store.BackupStatus `json:"backup,omitempty"`
-	}{s, a.backups.Status()})
+	}{service.NewSummaryDTO(s), a.backups.Status()})
 }
 
 // POST /api/v1/admin/backup — снимок базы сейчас, не дожидаясь суточного.

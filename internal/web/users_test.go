@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -205,7 +206,7 @@ func TestUIWriteIsSignedWithUsername(t *testing.T) {
 		t.Fatal(err)
 	}
 	dave := mustLogin(t, srv, "dave", "daves-password-1")
-	var task store.Task
+	var task service.TaskDTO
 	json.Unmarshal(dave.want(t, "POST", "/api/tasks", map[string]any{"title": "from dave", "project": "infra"}, 201), &task)
 	det, err := st.Detail(ctx, task.ID)
 	if err != nil {

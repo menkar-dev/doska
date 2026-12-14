@@ -1,0 +1,533 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/workflow"
+)
+
+// taskRepo — чтения задач (карточка, список, связи, исполнители) и их производные поля; пишет не здесь.
+type taskRepo struct {
+	q            Querier
+	d            Dialect
+	now          func() time.Time
+	archiveAfter func() time.Duration // читаются при каждом запросе: часы и срок архива тесты подменяют после сборки
+}
+
+func (s *Store) taskRepo() taskRepo {
+	return taskRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }, archiveAfter: func() time.Duration { return s.archiveAfter }}
+}
+
+// Репозиторий задач выдаётся и сценариям, и сервису.
+func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
+
+// taskFrom — задача вместе со своим статусом глазами процесса (task_state).
+const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
+
+const taskCols = `t.id, t.title, t.description, t.status, COALESCE(t.project, ''), t.priority, t.assignee, t.refs,
+	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
+	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
+	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom`
+
+type scanner interface{ Scan(dest ...any) error }
+
+func scanTask(r scanner) (*Task, error) {
+	var t Task
+	var due, doneAt, start sql.NullString
+	var points, value sql.NullInt64
+	var hours sql.NullFloat64
+	var seq, fixv, spr sql.NullInt64
+	var remaining sql.NullInt64
+	var prefix string
+	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
+		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
+		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom); err != nil {
+		return nil, err
+	}
+	if seq.Valid {
+		v := seq.Int64
+		t.Seq = &v
+		t.Key = taskKey(prefix, t.Seq)
+	}
+	if fixv.Valid {
+		v := fixv.Int64
+		t.FixVersionID = &v
+	}
+	if spr.Valid {
+		v := spr.Int64
+		t.SprintID = &v
+	}
+	if remaining.Valid {
+		v := int(remaining.Int64)
+		t.ExplicitMin = &v
+	}
+	t.Spent = minToHours(t.SpentMin)
+	t.Due, t.DoneAt, t.Start = due.String, doneAt.String, start.String
+	if points.Valid {
+		p := int(points.Int64)
+		t.Points = &p
+	}
+	if hours.Valid {
+		h := hours.Float64
+		t.Hours = &h
+	}
+	if value.Valid {
+		v := int(value.Int64)
+		t.Value = &v
+	}
+	if t.RemainingMin = issue.RemainingMin(t.ExplicitMin, t.Hours, t.SpentMin); t.RemainingMin != nil {
+		h := minToHours(*t.RemainingMin)
+		t.RemainingHours = &h
+	}
+	return &t, nil
+}
+
+func getTx(ctx context.Context, q Querier, id int64) (*Task, error) {
+	t, err := scanTask(q.QueryRowContext(ctx, `SELECT `+taskCols+` FROM `+taskFrom+` WHERE t.id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, taskNotFound(id)
+	}
+	return t, err
+}
+
+// decorate дописывает вычисляемые поля: теги, открытые блокеры, родителя, сводку
+// подзадач, просрочку и score.
+func (r taskRepo) decorate(ctx context.Context, tasks []*Task) error {
+	return r.decorateIn(ctx, r.q, tasks)
+}
+
+// decorateIn — decorate поверх заданного соединения: в dry-run это транзакция,
+// иначе при единственном соединении в пуле запрос завис бы, а сделанные шагами
+// правки не были бы видны.
+func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) error {
+	if len(tasks) == 0 {
+		return nil
+	}
+	if err := decorateChecklists(ctx, q, tasks); err != nil {
+		return err
+	}
+	byID := map[int64]*Task{}
+	for _, t := range tasks {
+		byID[t.ID] = t
+		t.Tags = []string{}
+		t.BlockedByOpen = []string{}
+		t.PriorityLabel = PriorityLabel(t.Priority)
+		t.ReadOnly = !PrincipalOf(ctx).CanWrite(t.Project)
+		if t.Value != nil && t.Points != nil && *t.Points > 0 {
+			sc := scoreOf(*t.Value, *t.Points)
+			t.Score = &sc
+		}
+		if t.Due != "" && !workflow.IsClosed(t.Category) && t.Due < r.now().Format(DateLayout) {
+			t.Overdue = true
+		}
+	}
+	labels := map[string]*issue.Label{}
+	rows, err := q.QueryContext(ctx, `SELECT g.task_id, l.key, l.name, l.color FROM task_tags g JOIN labels l ON l.key = g.tag ORDER BY l.key`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int64
+		var l issue.Label
+		if err := rows.Scan(&id, &l.Key, &l.Name, &l.Color); err != nil {
+			rows.Close()
+			return err
+		}
+		if t := byID[id]; t != nil {
+			if labels[l.Key] == nil {
+				labels[l.Key] = &l
+			}
+			t.Tags = append(t.Tags, l.Key)
+			t.LabelInfo = append(t.LabelInfo, labels[l.Key])
+		}
+	}
+	rows.Close()
+
+	rows, err = q.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix, o.project
+		FROM task_links l JOIN tasks o ON o.id = CASE l.kind WHEN '`+linkBlocks+`' THEN l.src ELSE l.dst END
+		JOIN task_state ost ON ost.task_id = o.id
+		WHERE l.kind IN ('`+linkBlocks+`', 'parent') ORDER BY l.src`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var kind, cat string
+		var src, dst int64
+		var pts, oseq sql.NullInt64
+		var otitle, oprefix string
+		var oproject sql.NullString
+		if err := rows.Scan(&kind, &src, &dst, &cat, &pts, &otitle, &oseq, &oprefix, &oproject); err != nil {
+			return err
+		}
+		switch kind {
+		case linkBlocks: // o — блокер src; интересует блокируемая dst
+			if t := byID[dst]; t != nil && !workflow.IsClosed(cat) && canSee(ctx, oproject.String) {
+				t.OpenBlockers = append(t.OpenBlockers, src)
+				var sq *int64
+				if oseq.Valid {
+					sq = &oseq.Int64
+				}
+				br := BlockerRef{ID: src, Key: taskKey(oprefix, sq), Title: otitle}
+				t.BlockerRefs = append(t.BlockerRefs, br)
+				t.BlockedByOpen = append(t.BlockedByOpen, br.Handle())
+			}
+		case "parent": // o — подзадача dst
+			if t := byID[dst]; t != nil {
+				t.Parent = src
+			}
+			if t := byID[src]; t != nil && cat != "cancelled" {
+				if t.Subtasks == nil {
+					t.Subtasks = &Rollup{}
+				}
+				r := t.Subtasks
+				r.Total++
+				if pts.Valid {
+					r.Points += int(pts.Int64)
+				} else {
+					r.Unestimated++
+				}
+				if cat == "done" {
+					r.Done++
+					if pts.Valid {
+						r.DonePoints += int(pts.Int64)
+					}
+				}
+			}
+		}
+	}
+	return rows.Err()
+}
+
+// Links — связи задачи с обеих сторон, в порядке ранга соседей; видимость соседей решает сервис.
+func (r taskRepo) Links(ctx context.Context, id int64) ([]issue.TaskLink, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.type, o.seq, ost.project_prefix, o.title, o.status, ost.label, ost.category, ost.color, o.priority, o.points, o.project
+		FROM task_links l JOIN tasks o ON o.id = CASE WHEN l.src = ? THEN l.dst ELSE l.src END
+		JOIN task_state ost ON ost.task_id = o.id
+		WHERE l.src = ? OR l.dst = ? ORDER BY o.rank`, id, id, id, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.TaskLink
+	for rows.Next() {
+		var l issue.TaskLink
+		var pts, seq sql.NullInt64
+		var prefix string
+		var oproject sql.NullString
+		ref := &l.Ref
+		if err := rows.Scan(&l.Kind, &l.Outgoing, &ref.ID, &ref.Type, &seq, &prefix, &ref.Title, &ref.Status, &ref.StatusLabel, &ref.Category, &ref.StatusColor, &ref.Priority, &pts, &oproject); err != nil {
+			return nil, err
+		}
+		l.Project = oproject.String
+		if seq.Valid {
+			ref.Key = taskKey(prefix, &seq.Int64)
+		}
+		if pts.Valid {
+			p := int(pts.Int64)
+			ref.Points = &p
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+// ProjectOf — проект задачи; found=false, если задачи нет.
+func (r taskRepo) ProjectOf(ctx context.Context, id int64) (string, bool, error) {
+	var p sql.NullString
+	err := r.q.QueryRowContext(ctx, `SELECT project FROM tasks WHERE id = ?`, id).Scan(&p)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return p.String, err == nil, err
+}
+
+// ResolveRef — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе прежнему).
+func (r taskRepo) ResolveRef(ctx context.Context, ref string) (int64, error) {
+	return ResolveRef(ctx, r.q, ref)
+}
+
+// Assignees — исполнители видимых задач, в байтовом порядке.
+func (r taskRepo) Assignees(ctx context.Context) ([]string, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+AndVis(ctx, "project")+` GROUP BY assignee ORDER BY `+r.d.ByteOrder("assignee"))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// Task — задача с вычисляемыми полями; found=false, если её нет. Видимость решает сервис.
+func (r taskRepo) Task(ctx context.Context, id int64) (*Task, bool, error) {
+	t, err := scanTask(r.q.QueryRowContext(ctx, `SELECT `+taskCols+` FROM `+taskFrom+` WHERE t.id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return t, true, r.decorate(ctx, []*Task{t})
+}
+
+func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
+	var where []string
+	var args []any
+	if vis, va := VisSQL(ctx, "t.project"); vis != "" {
+		where = append(where, vis)
+		args = append(args, va...)
+	}
+	if f.Backlog {
+		f.Category = []string{"backlog"}
+		// Общий бэклог — то, что не взято в открытый спринт; вернувшиеся из закрытого видны.
+		where = append(where, "(t.sprint IS NULL OR sp.state = 'closed')")
+		if f.Sort == "" {
+			f.Sort = "rank"
+		}
+	}
+	in := func(col string, vals []string) {
+		ph := make([]string, len(vals))
+		for i, v := range vals {
+			ph[i] = "?"
+			args = append(args, v)
+		}
+		where = append(where, col+" IN ("+strings.Join(ph, ",")+")")
+	}
+	if len(f.Status) > 0 {
+		for _, st := range f.Status {
+			var n int
+			if err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM workflow_statuses WHERE key = ?`, st).Scan(&n); err != nil {
+				return nil, err
+			}
+			if n == 0 {
+				if strings.EqualFold(st, LegacyBlockedKey) {
+					return nil, i18n.Invalid("err.task.blocked_gone")
+				}
+				return nil, i18n.Invalid("err.task.status_unknown", st)
+			}
+		}
+		in("t.status", f.Status)
+	}
+	if len(f.Category) > 0 {
+		for _, c := range f.Category {
+			if !workflow.ValidCategory(c) {
+				return nil, i18n.Invalid("err.jql.category", c)
+			}
+		}
+		in("st.category", f.Category)
+	}
+	if len(f.Type) > 0 {
+		for i, v := range f.Type {
+			t, err := NormType(v)
+			if err != nil {
+				return nil, err
+			}
+			f.Type[i] = t
+		}
+		in("t.type", f.Type)
+	}
+	switch v := strings.TrimSpace(f.FixVersion); {
+	case v == "":
+	case strings.EqualFold(v, "none"):
+		where = append(where, "t.fix_version IS NULL")
+	default:
+		if n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
+			where = append(where, "t.fix_version = ?")
+			args = append(args, n)
+		} else {
+			where = append(where, "fv.name = ?")
+			args = append(args, v)
+		}
+	}
+	switch v := strings.TrimSpace(f.Sprint); {
+	case v == "":
+	case strings.EqualFold(v, "none"), strings.EqualFold(v, "backlog"):
+		where = append(where, "t.sprint IS NULL")
+	case strings.EqualFold(v, "active"):
+		where = append(where, "sp.state = 'active'")
+	default:
+		// Состав спринта: текущий по tasks.sprint и замороженный у закрытого
+		// (там и задачи, переоткрытые и вынутые после завершения).
+		if n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
+			where = append(where, "(t.sprint = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))")
+			args = append(args, n, n)
+		} else {
+			where = append(where, `(sp.name = ? OR t.id IN (SELECT m.task_id FROM sprint_tasks m JOIN sprints x ON x.id = m.sprint_id
+				WHERE x.name = ?))`)
+			args = append(args, v, v)
+		}
+	}
+	var jq *JQLQuery
+	if strings.TrimSpace(f.JQL) != "" {
+		var err error
+		if jq, err = CompileJQL(ctx, r.q, r.d, f.JQL, r.now()); err != nil {
+			return nil, err
+		}
+		if jq.Where != "" {
+			where = append(where, jq.Where)
+			args = append(args, jq.Args...)
+		}
+	}
+	if len(f.IDs) > 0 {
+		ph := make([]string, len(f.IDs))
+		for i, id := range f.IDs {
+			ph[i] = "?"
+			args = append(args, id)
+		}
+		where = append(where, "t.id IN ("+strings.Join(ph, ",")+")")
+		f.ArchivedProject, f.IncludeArchived = true, true
+	}
+	if f.Project != "" {
+		where = append(where, "t.project = ?")
+		args = append(args, f.Project)
+	} else if !f.ArchivedProject && (jq == nil || !jq.Projects) {
+		where = append(where, "NOT st.project_archived")
+	}
+	if f.Tag != "" {
+		where = append(where, "EXISTS (SELECT 1 FROM task_tags g WHERE g.task_id = t.id AND g.tag = ?)")
+		args = append(args, strings.ToLower(strings.TrimPrefix(f.Tag, "#")))
+	}
+	if q := strings.TrimSpace(f.Q); q != "" {
+		cond, targs := TextMatch("t.search", strings.ToLower(q))
+		args = append(args, targs...)
+		if n, err := strconv.ParseInt(strings.TrimPrefix(q, "#"), 10, 64); err == nil {
+			cond += " OR t.id = ?"
+			args = append(args, n)
+		} else if reKey.MatchString(q) {
+			if id, err := ResolveRef(ctx, r.q, q); err == nil {
+				cond += " OR t.id = ?"
+				args = append(args, id)
+			}
+		}
+		where = append(where, "("+cond+")")
+	}
+	switch a := strings.TrimSpace(f.Assignee); a {
+	case "":
+	case "mine":
+		where = append(where, "t.assignee = ?")
+		args = append(args, Owner)
+	case "agents":
+		where = append(where, "t.assignee <> '' AND t.assignee <> ?")
+		args = append(args, Owner)
+	case "none":
+		where = append(where, "t.assignee = ''")
+	default:
+		where = append(where, "t.assignee = ?")
+		args = append(args, NormAssignee(a))
+	}
+	if f.Priority != nil {
+		where = append(where, "t.priority = ?")
+		args = append(args, *f.Priority)
+	}
+	if f.Blocked {
+		where = append(where, OpenBlockerSQL)
+	}
+	if f.HasOpenBlockers {
+		where = append(where, OpenBlockerSQL)
+	}
+	if f.ParentRef != "" {
+		id, err := ResolveRef(ctx, r.q, f.ParentRef)
+		if err != nil {
+			return nil, err
+		}
+		f.Parent = id
+	}
+	if f.Parent != 0 {
+		where = append(where, "EXISTS (SELECT 1 FROM task_links p WHERE p.kind = 'parent' AND p.src = ? AND p.dst = t.id)")
+		args = append(args, f.Parent)
+	}
+	if f.DueBefore != "" {
+		if err := issue.CheckDue(f.DueBefore); err != nil {
+			return nil, err
+		}
+		where = append(where, "t.due IS NOT NULL AND t.due < ?")
+		args = append(args, f.DueBefore)
+	}
+	if f.Unestimated {
+		// Эпик без своей оценки не «неоценён»: у него сумма подзадач.
+		where = append(where, "t.points IS NULL AND NOT EXISTS (SELECT 1 FROM task_links e WHERE e.kind = 'parent' AND e.src = t.id)")
+	}
+	if !f.IncludeArchived && jq == nil && r.archiveAfter() > 0 {
+		where = append(where, "NOT (st.category IN ('done', 'cancelled') AND t.done_at < ?)")
+		args = append(args, r.now().Add(-r.archiveAfter()).UTC().Format(TimeLayout))
+	}
+	cond := ""
+	if len(where) > 0 {
+		cond = " WHERE " + strings.Join(where, " AND ")
+	}
+	if f.CountInto != nil {
+		return nil, r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+taskFrom+cond, args...).Scan(f.CountInto)
+	}
+	q := `SELECT ` + taskCols + ` FROM ` + taskFrom + cond
+	switch {
+	case jq != nil && jq.Order != "":
+		q += jq.Order
+	case f.Sort == "rank":
+		q += " ORDER BY t.rank"
+	case f.Sort == "" || f.Sort == "priority":
+		q += " ORDER BY t.priority, t.updated_at DESC, t.id"
+	case f.Sort == "updated":
+		q += " ORDER BY t.updated_at DESC, t.id"
+	case f.Sort == "created":
+		q += " ORDER BY t.id DESC"
+	case f.Sort == "score":
+		q += " ORDER BY " + scoreOrderSQL + ", t.rank"
+	case f.Sort == "due":
+		q += " ORDER BY t.due IS NULL, t.due, t.priority, t.id"
+	default:
+		return nil, i18n.Invalid("err.task.sort", f.Sort)
+	}
+	if f.Limit > 0 {
+		// #nosec G202 -- Limit — int
+		q += " LIMIT " + strconv.Itoa(f.Limit)
+	}
+	rows, err := r.q.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Task
+	for rows.Next() {
+		t, err := scanTask(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = []*Task{}
+	}
+	// Список спринта по номеру или имени: задачи из замороженного состава,
+	// которые сейчас не в нём, — переоткрытые и вынутые.
+	if v := strings.TrimSpace(f.Sprint); v != "" && !strings.EqualFold(v, "active") && !strings.EqualFold(v, "none") && !strings.EqualFold(v, "backlog") {
+		n, nerr := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64)
+		for _, t := range out {
+			if nerr == nil {
+				t.LeftSprint = t.SprintID == nil || *t.SprintID != n
+			} else {
+				t.LeftSprint = t.SprintName != v
+			}
+		}
+	}
+	return out, r.decorate(ctx, out)
+}

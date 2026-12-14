@@ -453,15 +453,25 @@ type compact struct {
 	Overdue      bool     `json:"overdue,omitempty"`
 	OpenBlockers []int64  `json:"open_blockers,omitempty"`
 	// BlockedByOpen — ключи открытых блокеров; признак «заблокирована» выводится из связей.
-	BlockedByOpen []string      `json:"blocked_by_open,omitempty"`
-	Parent        int64         `json:"parent,omitempty"`
-	Subtasks      *store.Rollup `json:"subtasks_summary,omitempty"`
-	Updated       string        `json:"updated_at"`
+	BlockedByOpen []string           `json:"blocked_by_open,omitempty"`
+	Parent        int64              `json:"parent,omitempty"`
+	Subtasks      *service.RollupDTO `json:"subtasks_summary,omitempty"`
+	Updated       string             `json:"updated_at"`
 }
 
-func compactOf(t *store.Task) compact {
+func compactOf(t *store.Task) compact { return compactOfDTO(service.NewTaskDTO(t)) }
+
+func compactOfDTO(t *service.TaskDTO) compact {
 	return compact{t.ID, t.Key, t.Type, t.Title, t.Status, t.Category, t.PriorityLabel, t.Project, t.Assignee, t.Tags, t.Points, t.Value,
 		t.Due, t.Overdue, t.OpenBlockers, t.BlockedByOpen, t.Parent, t.Subtasks, t.UpdatedAt}
+}
+
+func compactDTOs(ts []*service.TaskDTO) []compact {
+	out := make([]compact, len(ts))
+	for i, t := range ts {
+		out[i] = compactOfDTO(t)
+	}
+	return out
 }
 
 func compactAll(ts []*store.Task) []compact {
@@ -530,7 +540,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		}
 		limit := f.Limit
 		f.Limit++ // одна лишняя — узнать, что список обрезан
-		tasks, err := st.List(ctx, f)
+		tasks, err := svc.Tasks().List(ctx, f)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -567,11 +577,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		d, err := st.Detail(ctx, id)
+		d, err := svc.Tasks().Detail(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
-		out, err := view.ReadDetail(d, view.ReadOpts{Fields: in.Fields, Comments: in.Comments, LogKinds: in.LogKinds, MaxText: in.MaxText, View: in.View}, !in.Verbose)
+		out, err := view.ReadDetail(service.NewTaskDetailDTO(d), view.ReadOpts{Fields: in.Fields, Comments: in.Comments, LogKinds: in.LogKinds, MaxText: in.MaxText, View: in.View}, !in.Verbose)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -622,7 +632,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(t)
+		return textResult(service.NewTaskDTO(t))
 	})
 
 	addTool(s, &mcp.Tool{
@@ -701,7 +711,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(t)
+		return textResult(service.NewTaskDTO(t))
 	})
 
 	addTool(s, &mcp.Tool{
@@ -1166,7 +1176,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			return nil, nil, err
 		}
 		out := map[string]any{"sprint": res.Sprint, "after": res.After, "velocity": res.Velocity, "dry_run": res.DryRun,
-			"count": res.Count, "tasks": compactAll(res.Tasks), "failures": res.Failures}
+			"count": res.Count, "tasks": compactDTOs(res.Tasks), "failures": res.Failures}
 		if len(res.Warnings) > 0 {
 			out["warnings"] = res.Warnings
 		}
@@ -1306,7 +1316,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		t, err := st.Get(ctx, id)
+		t, err := svc.Tasks().Get(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1526,11 +1536,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if !in.Verbose {
 			return textResult(view.ShortTouch(ctx, st, from, "link", added))
 		}
-		d, err := st.Detail(ctx, from)
+		d, err := svc.Tasks().Detail(ctx, from)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(d.Relations)
+		return textResult(service.NewRelationsDTO(d.Relations))
 	})
 
 	addTool(s, &mcp.Tool{
@@ -1548,11 +1558,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := svc.Unlink(ctx, from, in.Type, to, in.Author); err != nil {
 			return nil, nil, err
 		}
-		d, err := st.Detail(ctx, from)
+		d, err := svc.Tasks().Detail(ctx, from)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(d.Relations)
+		return textResult(service.NewRelationsDTO(d.Relations))
 	})
 
 	addTool(s, &mcp.Tool{

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -14,14 +15,14 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "release_date": "2026-12-10", "author": "владелец"}, 201), &v1)
 	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.1", "author": "владелец"}, 201), &v2)
 	call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "author": "владелец"}, 409)
-	var tk store.Task
+	var tk service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "fix_version": v1.ID, "estimate": 3, "author": "владелец"}, 201), &tk)
 	if tk.FixVersion != "1.0" {
 		t.Fatalf("создание с версией: %+v", tk)
 	}
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "b", "project": "infra", "fix_version": "1.0", "author": "владелец"}, 201)
 	var list struct {
-		Tasks []store.Task `json:"items"`
+		Tasks []service.TaskDTO `json:"items"`
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?fix_version="+store.Itoa(v1.ID), nil, 200), &list)
 	if len(list.Tasks) != 2 {

@@ -50,7 +50,7 @@ func (t issueTx) Current(ctx context.Context, id int64) (*issue.State, error) {
 func (t issueTx) Snapshot(ctx context.Context, id int64) (any, error) {
 	b, err := getTx(ctx, t.tx, id)
 	if err == nil {
-		err = t.s.decorateIn(ctx, t.tx, []*Task{b})
+		err = t.s.taskRepo().decorateIn(ctx, t.tx, []*Task{b})
 	}
 	if err != nil {
 		return nil, err
@@ -97,23 +97,4 @@ func (t issueTx) ParentOf(ctx context.Context, id int64) (int64, error) {
 		return 0, err
 	}
 	return parent, nil
-}
-
-// State — задача глазами правок.
-func (t *Task) State() *issue.State {
-	return &issue.State{
-		ID: t.ID, Key: t.Key, Type: t.Type, Title: t.Title, Description: t.Description,
-		Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, Project: t.Project,
-		Priority: t.Priority, Assignee: t.Assignee, Refs: t.Refs, Due: t.Due, Start: t.Start,
-		Points: t.Points, Hours: t.Hours, Value: t.Value, Seq: t.Seq,
-		FixVersionID: t.FixVersionID, FixVersion: t.FixVersion,
-		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState,
-		ExplicitMin: t.ExplicitMin, WorkflowID: t.WorkflowID, ProjectArchived: t.ProjectArchived,
-		Custom: t.Custom, DoneAt: t.DoneAt, UpdatedAt: t.UpdatedAt, Rank: t.Rank,
-	}
-}
-
-// Placed — статус и спринт задачи для правила «спринт ⇔ статус».
-func (t *Task) Placed() issue.Placed {
-	return issue.Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, SprintState: t.SprintState, Handle: t.Handle()}
 }

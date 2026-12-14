@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -355,7 +356,7 @@ func (u *U) projectWithWorkflow(key, name string, wf int64) {
 }
 
 // task создаёт задачу (в бэклог, как и UI); status в extra — следом PATCH.
-func (u *U) task(project, title string, extra map[string]any) *store.Task {
+func (u *U) task(project, title string, extra map[string]any) *service.TaskDTO {
 	body := map[string]any{"title": title, "project": project}
 	status := ""
 	for k, v := range extra {
@@ -365,7 +366,7 @@ func (u *U) task(project, title string, extra map[string]any) *store.Task {
 		}
 		body[k] = v
 	}
-	var t store.Task
+	var t service.TaskDTO
 	u.api("POST", "/api/tasks", body, &t)
 	if status != "" {
 		u.patch(t.ID, map[string]any{"status": status})
@@ -378,8 +379,8 @@ func (u *U) patch(id int64, fields map[string]any) {
 	u.api("PATCH", fmt.Sprintf("/api/tasks/%d", id), fields, nil)
 }
 
-func (u *U) get(id int64) *store.Task {
-	var t store.Task
+func (u *U) get(id int64) *service.TaskDTO {
+	var t service.TaskDTO
 	u.api("GET", fmt.Sprintf("/api/tasks/%d", id), nil, &t)
 	return &t
 }
