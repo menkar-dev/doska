@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -398,9 +399,9 @@ func (u *U) startSprint(id int64) {
 	u.api("POST", fmt.Sprintf("/api/sprints/%d/start", id), map[string]any{}, nil)
 }
 
-func (u *U) getSprint(id int64) *store.Sprint {
+func (u *U) getSprint(id int64) *service.SprintDTO {
 	var out struct {
-		Sprint store.Sprint `json:"sprint"`
+		Sprint service.SprintDTO `json:"sprint"`
 	}
 	u.api("GET", fmt.Sprintf("/api/sprints/%d", id), nil, &out)
 	return &out.Sprint
