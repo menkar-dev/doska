@@ -10,7 +10,6 @@ import (
 // Вложения: весь SQL таблицы attachments; правила (размер, тип, квота, число на задачу, права удаления) — в
 // internal/issue, содержимое файлов — в attachments.go. Чтения задач для правил — в taskTx.
 
-// Attachment — модель вложения из internal/issue.
 type Attachment = issue.Attachment
 
 // attachmentRepo — чтения вложений: запросы и сборка модели. Записей у него нет по типу: пишет только attachmentTx.
@@ -115,7 +114,6 @@ func (r attachmentRepo) HasContent(ctx context.Context, sum string) (bool, error
 	return known, err
 }
 
-// UsedBytes — сколько занимают вложения: разные файлы по строкам.
 func (r attachmentRepo) UsedBytes(ctx context.Context) (int64, error) {
 	var used int64
 	err := r.q.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM attachments GROUP BY sha256)`).Scan(&used)
