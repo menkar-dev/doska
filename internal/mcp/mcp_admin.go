@@ -582,7 +582,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := jql.JQLSuggest(ctx, st, in.Q, pos)
+		res, err := svc.Suggest().JQLSuggest(ctx, in.Q, pos)
 		res.Localize(i18n.LangOfCtx(ctx))
 		if err != nil {
 			return nil, nil, err
@@ -599,7 +599,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := jql.CommandSuggest(ctx, st, in.Q, pos)
+		res, err := svc.Suggest().CommandSuggest(ctx, in.Q, pos)
 		res.Localize(i18n.LangOfCtx(ctx))
 		if err != nil {
 			return nil, nil, err

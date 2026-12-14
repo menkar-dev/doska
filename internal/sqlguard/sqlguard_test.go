@@ -33,13 +33,8 @@ var exceptions = map[string]exception{
 	"internal/jql/jql.go:jqlStatus":                             {"c7cb7525", "запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
 	"internal/store/access.go:seeVia":                           {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
 	"internal/store/access.go:writeVia":                         {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
-	"internal/jql/command.go:cmdQuery":                          {"bb06f401", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/jql/command.go:loadCmdRefs":                       {"1714aba8", "VisLit/AndVis*: ключи проектов только слаги по slugRe, значения клиента — плейсхолдеры; ByteOrder — литерал диалекта"},
 	"internal/jql/jql.go:anyOf":                                 {"1f2c1974", "conds — условия компилятора JQL: колонки из словаря, значения `?`"},
 	"internal/jql/jql.go:listOf":                                {"c69b3e35", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (литерал плюс ByteOrder диалекта)"},
-	"internal/jql/jql_suggest.go:countBy":                       {"bd31062c", "query — литерал плюс vis от VisSQL/VisLit"},
-	"internal/jql/jql_suggest.go:suggestStatuses":               {"224a9e7b", "where — список `?` по числу значений, значения аргументами"},
-	"internal/jql/jql_suggest.go:suggestValues":                 {"9d15d7de", "VisLit/AndVis*: ключи проектов только слаги по slugRe, значения клиента — плейсхолдеры; ByteOrder/ConcatDistinct — литералы диалекта"},
 	"internal/store/access.go:VisLit":                           {"9e91c4bf", "ключ проекта вписан литералом только после slugRe (кавычка невозможна)"},
 	"internal/store/access.go:taskVia":                          {"45713800", "table — литерал из этого файла"},
 	"internal/store/attachments.go:scanAttachments":             {"e4463e07", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
@@ -89,10 +84,10 @@ var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "P
 
 // sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
-	"cmdQuery": 2, "strings": 1, "intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
+	"strings": 1, "intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
 	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2,
 	"rows": 0, "exec": 0, "column": 0,
-	"seeVia": 1, "writeVia": 1, "MustExec": 2, "listOf": 2, "countBy": 2, "taskVia": 1,
+	"seeVia": 1, "writeVia": 1, "MustExec": 2, "listOf": 2, "taskVia": 1,
 }
 
 // sqlArg — SQL-аргумент вызова: Query/QueryRow/Exec/Prepare (и их Context-варианты) любого получателя,

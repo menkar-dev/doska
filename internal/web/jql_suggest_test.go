@@ -52,7 +52,7 @@ func sg(t *testing.T, s *store.Store, q string) *jql.Suggestion {
 			break
 		}
 	}
-	res, err := jql.JQLSuggest(context.Background(), s, string(rs), pos)
+	res, err := suggester(s).JQLSuggest(context.Background(), string(rs), pos)
 	if err != nil {
 		t.Fatalf("%q: %v", q, err)
 	}

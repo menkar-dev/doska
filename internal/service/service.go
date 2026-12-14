@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/jql"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -26,6 +27,7 @@ type Service struct {
 	tasks     *TaskService
 	worklogs  *WorklogService
 	reports   *ReportService
+	suggest   *jql.Suggester
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
@@ -48,6 +50,7 @@ func New(st *store.Store) *Service {
 		audit:     NewAuditService(st.AuditRepo(), acl),
 		tasks:     tasks,
 		worklogs:  NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
+		suggest:   jql.NewSuggester(st.SuggestRepo(), tasks),
 		reports:   NewReportService(st.ReportRepo(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
 	}
 }

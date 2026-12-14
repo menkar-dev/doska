@@ -40,7 +40,7 @@ func TestDoska137SprintCurrentStateFromBacklog(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := store.NewTestStore(t)
 			id, _ := strict3(t, s, "strict3")
-			res, err := ApplyCommand(context.Background(), s, CommandInput{IDs: []int64{id}, Command: "sprint current state in progress", Author: "claude-qa", DryRun: dry}, s.BulkEdit)
+			res, err := suggester(s).ApplyCommand(context.Background(), CommandInput{IDs: []int64{id}, Command: "sprint current state in progress", Author: "claude-qa", DryRun: dry}, s.BulkEdit)
 			if err != nil {
 				t.Fatalf("команда отклонена: %v", err)
 			}
@@ -63,7 +63,7 @@ func TestDoska137SprintCurrentStateFromBacklog(t *testing.T) {
 func TestDoska137SprintStepDoesNotBypassWorkflow(t *testing.T) {
 	s := store.NewTestStore(t)
 	id, _ := strict3(t, s, "strict3")
-	_, err := ApplyCommand(context.Background(), s, CommandInput{IDs: []int64{id}, Command: "sprint current state done", Author: "test"}, s.BulkEdit)
+	_, err := suggester(s).ApplyCommand(context.Background(), CommandInput{IDs: []int64{id}, Command: "sprint current state done", Author: "test"}, s.BulkEdit)
 	if err == nil {
 		t.Fatal("To Do → Done должен быть отклонён")
 	}
@@ -77,12 +77,12 @@ func TestDoska137AlreadyInSprintUnchanged(t *testing.T) {
 	s := store.NewTestStore(t)
 	id, _ := strict3(t, s, "strict3")
 	ctx := context.Background()
-	_, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id}, Command: "sprint current", Author: "test"}, s.BulkEdit)
+	_, err := suggester(s).ApplyCommand(ctx, CommandInput{IDs: []int64{id}, Command: "sprint current", Author: "test"}, s.BulkEdit)
 	store.Must(t, err)
 	if st := store.Status(t, s, id); st != "todo" {
 		t.Fatalf("после sprint: %q", st)
 	}
-	_, err = ApplyCommand(ctx, s, CommandInput{IDs: []int64{id}, Command: "sprint current state in progress", Author: "test"}, s.BulkEdit)
+	_, err = suggester(s).ApplyCommand(ctx, CommandInput{IDs: []int64{id}, Command: "sprint current state in progress", Author: "test"}, s.BulkEdit)
 	store.Must(t, err)
 	if st := store.Status(t, s, id); st != "in_progress" {
 		t.Errorf("статус %q", st)
@@ -112,7 +112,7 @@ func TestDoska137DirectTransitionStillAllowed(t *testing.T) {
 	sp := store.MkSprint(t, s, "direct", "S1", 0)
 	store.Must(t, store.ErrOnly(s.StartSprint(ctx, sp.ID, store.SprintInput{Author: "test"})))
 	id := store.Mk(t, s, "из бэклога", func(n *store.NewTask) { n.Project = "direct" })
-	if _, err := ApplyCommand(ctx, s, CommandInput{IDs: []int64{id}, Command: "sprint current state in progress", Author: "test"}, s.BulkEdit); err != nil {
+	if _, err := suggester(s).ApplyCommand(ctx, CommandInput{IDs: []int64{id}, Command: "sprint current state in progress", Author: "test"}, s.BulkEdit); err != nil {
 		t.Fatalf("прямой переход отклонён: %v", err)
 	}
 	if st := store.Status(t, s, id); st != "in_progress" {

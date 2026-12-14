@@ -24,13 +24,7 @@ var sqlCalls = map[string]bool{
 // удали его строки; новое место сюда не добавляют, а пишут в store. Точность — до функции: новый
 // запрос внутри уже записанной функции сторож не заметит.
 var registry = set(
-	"jql/command.go:cmdQuery",
-	"jql/command.go:loadCmdRefs",
 	"jql/jql.go:jqlProject",
-	"jql/jql_suggest.go:JQLSuggest",
-	"jql/jql_suggest.go:countBy",
-	"jql/jql_suggest.go:suggestStatuses",
-	"jql/jql_suggest.go:suggestValues",
 	"web/handler.go:NewHandler",
 	"web/ui.go:storeFuncsCtx",
 )

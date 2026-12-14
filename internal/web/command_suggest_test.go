@@ -24,7 +24,7 @@ func cs(t *testing.T, s *store.Store, q string) *jql.Suggestion {
 			break
 		}
 	}
-	res, err := jql.CommandSuggest(context.Background(), s, string(rs), pos)
+	res, err := suggester(s).CommandSuggest(context.Background(), string(rs), pos)
 	if err != nil {
 		t.Fatalf("%q: %v", q, err)
 	}

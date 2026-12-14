@@ -81,8 +81,7 @@
 `service/label.go` (`svc.Labels()`), `service/label_dto.go`. Отличия: модель `issue.Label` несёт `Usage` — число задач считается подзапросом по
 `task_tags` в самом чтении; записи в `task_tags` (`Retag`, `RemoveTag` при слиянии и удалении) — запись домена задач, остались на `AdminTx`
 (порт `LabelTaskOps`); «быстрая» метка из правки задачи (`EnsureLabels`) заводится через `LabelTx()` единицы работы задачи, права на неё
-не проверяются, как и раньше. Чтение меток задачи (`store.go`, соединение `task_tags` с `labels`) и подсказки меток в JQL и командах
-(`jql/jql_suggest.go`, `jql/command.go`) — чтения домена задач, переедут с ним (DOSKA-221/233).
+не проверяются, как и раньше. Чтение меток задачи (`store.go`, соединение `task_tags` с `labels`) — чтение домена задач, переедет с ним. Подсказки меток в JQL и командах читает `SuggestRepo` (DOSKA-221).
 
 Проекты (DOSKA-227) устроены так же: `store/project_repo.go` (`projectRepo`/`projectTx`, пишет `projects`, `flow_daily` и
 настройки доски и чеклистов проекта в `fields.config`), `issue/project_{ports,read,write}.go`, `service/project.go` +
@@ -117,7 +116,7 @@
 `BulkResultDTO`, мапперы. Карточку собирает сервис: журнал, работы, вложения и наблюдатели — чужие, ещё не перенесённые домены, их отдаёт
 `Store.Extras`. Экраны отчётов (дашборд, роадмап, статус) держат модель задачи и кодируют её зеркалами `MarshalJSON` в `service/reports_dto.go`. `Store.Get/List/Assignees` — тонкие
 обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). `Store.Extras` — чтения чужих доменов в карточке (журнал, работы, вложения, наблюдатели), уйдёт с ними. Не перенесено: запись задач (DOSKA-234), разбор параметров списка
-остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `ResolveSprint`, подсказки меток в JQL, `Search`.
+остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `ResolveSprint`, `Search`.
 
 Учёт времени (DOSKA-238): `store/worklog_repo.go` (`worklogRepo` — чтения журнала работ, `worklogTx` — пишет только `worklogs`; единица работы
 `worklogUnit` раздаёт `WorklogTx()`), `issue/worklog{,_ports,_read,_write}.go` (модель `issue.Worklog` без JSON-тегов и с отказным `MarshalJSON`),
@@ -129,6 +128,8 @@
 Методы `Store.LogWork/DeleteWorklog/Worklog/Worklogs` остались только тестовыми помощниками (`worklog_kit.go`).
 
 Отчёты и экраны (DOSKA-220): `store/report_repo.go` (`reportRepo` — агрегирующие чтения: счётчики доски, срезы потока, итоги версий и эпиков, статусы процессов, давность статуса; SQL только там, чтения соединяют таблицы; срезы потока по-прежнему пишет `Store.snapFlow`), порт `issue/report_ports.go` (`ReportRepo` и строки-модели), `service/reports*.go` (`svc.Reports()`: `Dashboard`, `Status`, `Roadmap`, `Velocity`, `Flow`, `Releases`, `Sprint`), `service/reports_dto.go` (`DashboardDTO`, `StatusReportDTO`, `RoadmapDTO`, `FlowDTO`, `ReleaseProgressDTO`, `VelocityDTO` и части; JSON прежний). Сервис берёт задачи у `TaskService`, спринты, проекты и версии у их сервисов, «сегодня» — часы сборки. Отличия: экран и есть DTO, отдельной модели экрана нет — правила (роли статусов, «ждёт владельца», подсказки поиска, шкала роадмапа) считаются в сервисе и проверяются на фейках портов (`reports_test.go`); DTO держат `*issue.Task` ради шаблонов страниц, в JSON он идёт зеркалами. Пакет `view` отчётов больше не строит: в нём остались проекции ответов (`readproj`, `writeproj`, `journal`, `meta`) и SVG-графики (`charts.go`, `burndown.go`) над DTO.
+
+Подсказки JQL и команд (DOSKA-221): пакет `jql` больше не знает `*store.Store` и SQL. `issue/suggest_ports.go` — порт `SuggestRepo` (разбор запроса, счётчики задач, справочники статусов, проектов, меток, исполнителей, спринтов, релизов, эпиков и последних задач; строки-модели `Suggest*`), `store/suggest_repo.go` — его реализация: чтения соединяют несколько доменов, видимость — предикат из принципала, собранный типом `sqlq.Frag` (записей в реестре сторожа нет), равные по счёту сортируются в Go побайтово, а не `ByteOrder` диалекта. `jql.Suggester` (`jql/suggester.go`: `JQLSuggest`, `CommandSuggest`, `ParseCommand`, `ApplyCommand`) получает порт и `TaskRefs` (разбор ссылки родителя — `TaskService.ResolveAny`) через конструктор; точка сборки — `service.New`, доступ у адаптеров — `svc.Suggest()`. Отступления: запись пакетной правки команды идёт через `Service.BulkEdit` (домен задач, DOSKA-234); компилятор JQL в SQL (`jql.go`, `jqlProject` в реестре сторожа) остаётся частью DAO задач.
 
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`) — шаблонам страницы нужна модель, в JSON она не идёт; `PlanResultDTO` уже отдаёт `TaskDTO`. Ещё, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели

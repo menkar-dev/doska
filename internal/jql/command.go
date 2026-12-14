@@ -2,7 +2,6 @@ package jql
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
@@ -157,102 +156,68 @@ type cmdRefs struct {
 	epics     []cmdVal
 }
 
-func loadCmdRefs(ctx context.Context, s *store.Store) (*cmdRefs, error) {
+func (g *Suggester) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 	r := &cmdRefs{}
-	counts, err := countBy(ctx, s, `SELECT status, COUNT(*) FROM tasks GROUP BY status`)
+	counts, err := g.repo.TaskCounts(ctx, issue.CountByStatus)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.QueryContext(ctx, `
-		SELECT ws.key, ws.label, ws.category, ws.color, w.name
-		FROM workflow_statuses ws
-		JOIN workflows w ON w.id = ws.workflow_id
-		ORDER BY w.id, ws.pos
-								   `)
+	sts, err := g.repo.Statuses(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	seen := map[string]int{}
-	for rows.Next() {
-		var key, label, cat, color, wf string
-		if err := rows.Scan(&key, &label, &cat, &color, &wf); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if i, ok := seen[key]; ok {
-			if !strings.Contains(r.statuses[i].hint, wf) {
-				r.statuses[i].hint += ", " + wf
+	for _, st := range sts {
+		if i, ok := seen[st.Key]; ok {
+			if !strings.Contains(r.statuses[i].hint, st.Workflow) {
+				r.statuses[i].hint += ", " + st.Workflow
 			}
 			continue
 		}
-		seen[key] = len(r.statuses)
-		r.statuses = append(r.statuses, cmdVal{text: label, accept: []string{label, key, strings.ReplaceAll(key, "_", " ")}, value: key, category: cat, color: color, hint: wf, named: true, count: PtrCount(counts[key])})
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+		seen[st.Key] = len(r.statuses)
+		r.statuses = append(r.statuses, cmdVal{text: st.Label, accept: []string{st.Label, st.Key, strings.ReplaceAll(st.Key, "_", " ")}, value: st.Key, category: st.Category, color: st.Color, hint: st.Workflow, named: true, count: PtrCount(counts[st.Key])})
 	}
 
-	if err := cmdQuery(ctx, s, `SELECT s.name, s.state FROM sprints s
-		ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC`, nil, func(a, b string) {
-		r.sprints = append(r.sprints, cmdVal{text: a, accept: []string{a}, value: a, category: "sprint", hint: b})
-	}); err != nil {
+	sps, err := g.repo.SprintNames(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if err := cmdQuery(ctx, s, `SELECT name, MIN(status) FROM versions` + store.VersionVis2(ctx) + ` GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`, nil, func(a, b string) {
-		r.versions = append(r.versions, cmdVal{text: a, accept: []string{a}, value: a, category: "release", hint: b})
-	}); err != nil {
+	for _, sp := range sps {
+		r.sprints = append(r.sprints, cmdVal{text: sp.Name, accept: []string{sp.Name}, value: sp.Name, category: "sprint", hint: sp.State})
+	}
+	vs, err := g.repo.VersionNames(ctx)
+	if err != nil {
 		return nil, err
 	}
-	if err := cmdQuery(ctx, s, `SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`+store.AndVis(ctx, "project")+` GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`, nil, func(a, n string) {
-		c, _ := strconv.Atoi(n)
-		v := cmdVal{text: a, accept: []string{a}, value: a, category: "assignee", count: PtrCount(c), hint: "agent"}
-		if a == store.Owner {
+	for _, v := range vs {
+		r.versions = append(r.versions, cmdVal{text: v.Name, accept: []string{v.Name}, value: v.Name, category: "release", hint: v.Status})
+	}
+	as, err := g.repo.Assignees(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range as {
+		v := cmdVal{text: a.Name, accept: []string{a.Name}, value: a.Name, category: "assignee", count: PtrCount(a.Tasks), hint: "agent"}
+		if a.Name == store.Owner {
 			v.hint = "owner"
 		}
 		r.assignees = append(r.assignees, v)
-	}); err != nil {
+	}
+	ls, err := g.repo.Labels(ctx, false)
+	if err != nil {
 		return nil, err
 	}
-	if err := cmdQuery(ctx, s, `SELECT l.key, l.color || '|' || COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`+store.AndVisTags(ctx)+`
-		GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key`, nil, func(a, b string) {
-		color, n, _ := strings.Cut(b, "|")
-		c, _ := strconv.Atoi(n)
-		r.labels = append(r.labels, cmdVal{text: a, accept: []string{a}, value: a, category: "label", color: color, count: PtrCount(c)})
-	}); err != nil {
+	for _, l := range ls {
+		r.labels = append(r.labels, cmdVal{text: l.Key, accept: []string{l.Key}, value: l.Key, category: "label", color: l.Color, count: PtrCount(l.Tasks)})
+	}
+	es, err := g.repo.Issues(ctx, true)
+	if err != nil {
 		return nil, err
 	}
-	epicVis, epicArgs := store.VisSQL(ctx, "t.project")
-	if epicVis != "" {
-		epicVis = " AND " + epicVis
-	}
-	if err := cmdQuery(ctx, s, `SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
-		LEFT JOIN projects p ON p.key = t.project WHERE t.type = 'epic'`+epicVis+` ORDER BY t.updated_at DESC, t.id DESC LIMIT 40`, epicArgs, func(a, b string) {
-		r.epics = append(r.epics, cmdVal{text: a, accept: []string{a}, value: a, category: "issue", hint: b})
-	}); err != nil {
-		return nil, err
+	for _, e := range es {
+		r.epics = append(r.epics, cmdVal{text: e.Key, accept: []string{e.Key}, value: e.Key, category: "issue", hint: e.Title})
 	}
 	return r, nil
-}
-
-// cmdQuery читает пары столбцов (второй приводится к строке).
-func cmdQuery(ctx context.Context, s *store.Store, q string, args []any, each func(a, b string)) error {
-	rows, err := s.DB.QueryContext(ctx, q, args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var a string
-		var b any
-		if err := rows.Scan(&a, &b); err != nil {
-			return err
-		}
-		each(a, fmt.Sprint(b))
-	}
-	return rows.Err()
 }
 
 func staticVal(text, value, hint string, accept ...string) cmdVal {
@@ -358,15 +323,15 @@ func expectedOf(vals []cmdVal) []string {
 }
 
 // ParseCommand разбирает команду по справочникам. author — кому «me»: пусто — владельцу.
-func ParseCommand(ctx context.Context, s *store.Store, text, author string) (*ParsedCommand, error) {
-	refs, err := loadCmdRefs(ctx, s)
+func (g *Suggester) ParseCommand(ctx context.Context, text, author string) (*ParsedCommand, error) {
+	refs, err := g.loadCmdRefs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return parseCommandWith(ctx, s, refs, text, author)
+	return g.parseCommandWith(ctx, refs, text, author)
 }
 
-func parseCommandWith(ctx context.Context, s *store.Store, refs *cmdRefs, text, author string) (*ParsedCommand, error) {
+func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, author string) (*ParsedCommand, error) {
 	if len(text) > CmdMax {
 		return nil, i18n.Invalid("err.cmd.too_long", CmdMax)
 	}
@@ -410,7 +375,7 @@ func parseCommandWith(ctx context.Context, s *store.Store, refs *cmdRefs, text, 
 				value = "" // for none / for "" — снять исполнителя, как assignee none
 			}
 			if w.Name == "parent" {
-				id, err := s.ResolveAny(ctx, vt.s)
+				id, err := g.tasks.ResolveAny(ctx, vt.s)
 				if err != nil || id == 0 {
 					return nil, cmdError(vt.start, vt.end-vt.start, expectedOf(vals), "err.cmd.no_parent", vt.s)
 				}
@@ -489,8 +454,8 @@ type CommandResult struct {
 }
 
 // ApplyCommand разбирает команду и отдаёт пакетной правке bulk — со всеми её правилами.
-func ApplyCommand(ctx context.Context, s *store.Store, in CommandInput, bulk func(context.Context, store.BulkInput) (*store.BulkResult, error)) (*CommandResult, error) {
-	pc, err := ParseCommand(ctx, s, in.Command, in.Author)
+func (g *Suggester) ApplyCommand(ctx context.Context, in CommandInput, bulk func(context.Context, store.BulkInput) (*store.BulkResult, error)) (*CommandResult, error) {
+	pc, err := g.ParseCommand(ctx, in.Command, in.Author)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,309 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
+)
+
+// suggestRepo — чтения справочников для подсказок JQL и команд; над базой, записей нет.
+type suggestRepo struct {
+	q   Querier
+	d   Dialect
+	now func() time.Time
+}
+
+var _ issue.SuggestRepo = suggestRepo{}
+
+// SuggestRepo — чтения справочников для подсказок и разбора команд.
+func (s *Store) SuggestRepo() issue.SuggestRepo {
+	return suggestRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }}
+}
+
+// visPart — before + «col в видимых проектах» + after; пустой фрагмент, если ограничений нет.
+func visPart(ctx context.Context, before, col, after sqlq.Frag) sqlq.Frag {
+	keys := visibleProjects(ctx)
+	switch {
+	case keys == nil:
+		return sqlq.Cat()
+	case len(keys) == 0:
+		return sqlq.Cat(before, sqlq.Const(`1 = 0`), after)
+	}
+	return sqlq.Cat(before, col, sqlq.Const(` IN (`), sqlq.In(keys), sqlq.Const(`)`), after)
+}
+
+func (r suggestRepo) ValidateJQL(ctx context.Context, jql string) error {
+	_, err := CompileJQL(ctx, r.q, r.d, jql, r.now())
+	return err
+}
+
+func (r suggestRepo) TaskCounts(ctx context.Context, by string) (map[string]int, error) {
+	// Счётчики — по видимым задачам: условие перед GROUP BY.
+	vis := visPart(ctx, sqlq.Const(` WHERE `), sqlq.Const(`project`), sqlq.Cat())
+	var q sqlq.Frag
+	switch by {
+	case issue.CountByStatus:
+		q = sqlq.Cat(sqlq.Const(`SELECT status, COUNT(*) FROM tasks`), vis, sqlq.Const(` GROUP BY status`))
+	case issue.CountByPriority:
+		q = sqlq.Cat(sqlq.Const(`SELECT priority, COUNT(*) FROM tasks`), vis, sqlq.Const(` GROUP BY priority`))
+	case issue.CountByType:
+		q = sqlq.Cat(sqlq.Const(`SELECT type, COUNT(*) FROM tasks`), vis, sqlq.Const(` GROUP BY type`))
+	case issue.CountByCategory:
+		q = sqlq.Cat(sqlq.Const(`SELECT st.category, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id`), vis, sqlq.Const(` GROUP BY st.category`))
+	default:
+		return nil, fmt.Errorf("suggest: unknown count kind %q", by)
+	}
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var k any
+		var n int
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		switch v := k.(type) {
+		case string:
+			out[v] = n
+		case int64:
+			out[strconv.FormatInt(v, 10)] = n
+		}
+	}
+	return out, rows.Err()
+}
+
+func (r suggestRepo) Statuses(ctx context.Context, projects []string) ([]issue.SuggestStatus, error) {
+	where := sqlq.Cat()
+	if len(projects) > 0 {
+		lower, upper := make([]string, len(projects)), make([]string, len(projects))
+		for i, p := range projects {
+			lower[i], upper[i] = strings.ToLower(p), strings.ToUpper(p)
+		}
+		where = sqlq.Cat(sqlq.Const(` WHERE w.id IN (SELECT workflow_id FROM projects WHERE key IN (`), sqlq.In(lower),
+			sqlq.Const(`) OR prefix IN (`), sqlq.In(upper), sqlq.Const(`) OR ulower(name) IN (`), sqlq.In(lower), sqlq.Const(`))`))
+	}
+	q := sqlq.Cat(sqlq.Const(`SELECT ws.key, ws.label, ws.category, ws.color, w.name
+		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id`), where, sqlq.Const(` ORDER BY w.id, ws.pos`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestStatus
+	for rows.Next() {
+		var s issue.SuggestStatus
+		if err := rows.Scan(&s.Key, &s.Label, &s.Category, &s.Color, &s.Workflow); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r suggestRepo) Projects(ctx context.Context) ([]issue.SuggestProject, error) {
+	vis := visPart(ctx, sqlq.Const(` WHERE `), sqlq.Const(`p.key`), sqlq.Cat())
+	if vis.SQL() == "" {
+		vis = sqlq.Const(` WHERE 1 = 1`)
+	}
+	q := sqlq.Cat(sqlq.Const(`SELECT p.key, p.name, p.color, p.archived_at IS NOT NULL, COUNT(t.id)
+		FROM projects p LEFT JOIN tasks t ON t.project = p.key`), vis, sqlq.Const(` GROUP BY p.key ORDER BY p.archived_at IS NOT NULL, COUNT(t.id) DESC`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestProject
+	for rows.Next() {
+		var p issue.SuggestProject
+		if err := rows.Scan(&p.Key, &p.Name, &p.Color, &p.Archived, &p.Tasks); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	// Равные — побайтово: порядок текста в Postgres зависит от локали базы.
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Archived != b.Archived {
+			return !a.Archived
+		}
+		if a.Tasks != b.Tasks {
+			return a.Tasks > b.Tasks
+		}
+		return a.Key < b.Key
+	})
+	return out, rows.Err()
+}
+
+func (r suggestRepo) Labels(ctx context.Context, byteOrder bool) ([]issue.SuggestLabel, error) {
+	vis := visPart(ctx, sqlq.Const(` AND g.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
+	q := sqlq.Cat(sqlq.Const(`SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`), vis,
+		sqlq.Const(` GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestLabel
+	for rows.Next() {
+		var l issue.SuggestLabel
+		if err := rows.Scan(&l.Key, &l.Color, &l.Tasks); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	if byteOrder {
+		sort.SliceStable(out, func(i, j int) bool {
+			if out[i].Tasks != out[j].Tasks {
+				return out[i].Tasks > out[j].Tasks
+			}
+			return out[i].Key < out[j].Key
+		})
+	}
+	return out, rows.Err()
+}
+
+func (r suggestRepo) Assignees(ctx context.Context, byteOrder bool) ([]issue.SuggestAssignee, error) {
+	vis := visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`project`), sqlq.Cat())
+	q := sqlq.Cat(sqlq.Const(`SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`), vis, sqlq.Const(` GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestAssignee
+	for rows.Next() {
+		var a issue.SuggestAssignee
+		if err := rows.Scan(&a.Name, &a.Tasks); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	if byteOrder {
+		sort.SliceStable(out, func(i, j int) bool {
+			if out[i].Tasks != out[j].Tasks {
+				return out[i].Tasks > out[j].Tasks
+			}
+			return out[i].Name < out[j].Name
+		})
+	}
+	return out, rows.Err()
+}
+
+func (r suggestRepo) Sprints(ctx context.Context) ([]issue.SuggestSprint, error) {
+	closedVis := visPart(ctx, sqlq.Const(` AND m.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
+	openVis := visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`t.project`), sqlq.Cat())
+	q := sqlq.Cat(sqlq.Const(`SELECT s.name, s.state,
+		CASE WHEN s.state = 'closed' THEN (SELECT COUNT(*) FROM sprint_tasks m WHERE m.sprint_id = s.id`), closedVis,
+		sqlq.Const(`)
+		     ELSE (SELECT COUNT(*) FROM tasks t WHERE t.sprint = s.id`), openVis,
+		sqlq.Const(`) END
+		FROM sprints s ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC LIMIT 60`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestSprint
+	for rows.Next() {
+		var s issue.SuggestSprint
+		if err := rows.Scan(&s.Name, &s.State, &s.Tasks); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r suggestRepo) SprintNames(ctx context.Context) ([]issue.SuggestSprint, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT s.name, s.state FROM sprints s
+		ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, s.id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestSprint
+	for rows.Next() {
+		var s issue.SuggestSprint
+		if err := rows.Scan(&s.Name, &s.State); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r suggestRepo) Versions(ctx context.Context) ([]issue.SuggestVersion, error) {
+	projects := sqlq.Const(`group_concat(DISTINCT v.project)`)
+	if r.d.name() == "postgres" {
+		projects = sqlq.Const(`string_agg(DISTINCT v.project, ',')`)
+	}
+	vis := visPart(ctx, sqlq.Const(` WHERE `), sqlq.Const(`v.project`), sqlq.Cat())
+	q := sqlq.Cat(sqlq.Const(`SELECT v.name, MIN(v.status), `), projects, sqlq.Const(`, COUNT(t.id)
+		FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id`), vis, sqlq.Const(` GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestVersion
+	for rows.Next() {
+		var v issue.SuggestVersion
+		if err := rows.Scan(&v.Name, &v.Status, &v.Projects, &v.Tasks); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (r suggestRepo) VersionNames(ctx context.Context) ([]issue.SuggestVersion, error) {
+	vis := visPart(ctx, sqlq.Const(` WHERE `), sqlq.Const(`project`), sqlq.Cat())
+	q := sqlq.Cat(sqlq.Const(`SELECT name, MIN(status) FROM versions`), vis, sqlq.Const(` GROUP BY name ORDER BY MIN(status) DESC, MAX(id) DESC`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestVersion
+	for rows.Next() {
+		var v issue.SuggestVersion
+		if err := rows.Scan(&v.Name, &v.Status); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (r suggestRepo) Issues(ctx context.Context, epicsOnly bool) ([]issue.SuggestIssue, error) {
+	where := sqlq.Const(`true`)
+	if epicsOnly {
+		where = sqlq.Const(`t.type = 'epic'`)
+	}
+	vis := visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`t.project`), sqlq.Cat())
+	q := sqlq.Cat(sqlq.Const(`SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t
+		LEFT JOIN projects p ON p.key = t.project WHERE `), where, vis, sqlq.Const(` ORDER BY t.updated_at DESC, t.id DESC LIMIT 40`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.SuggestIssue
+	for rows.Next() {
+		var i issue.SuggestIssue
+		if err := rows.Scan(&i.Key, &i.Title); err != nil {
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, rows.Err()
+}
