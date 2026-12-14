@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
@@ -24,24 +25,30 @@ type Service struct {
 	audit     *AuditService
 	tasks     *TaskService
 	worklogs  *WorklogService
+	reports   *ReportService
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
 func New(st *store.Store) *Service {
 	acl := principalAccess{}
 	hasher := st.Hasher()
+	tasks := NewTaskService(st.TaskRepo(), st.WorkflowRepo(), st.WorklogRepo(), st, acl)
+	versions := NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today)
+	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), st.Planning(), st, acl, st.Today)
+	projects := NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl)
 	return &Service{st: st,
 		workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
-		versions:  NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today),
+		versions:  versions,
 		filters:   NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
 		labels:    NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
-		projects:  NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl),
-		sprints:   NewSprintService(st.SprintRepo(), st.SprintUnits(), st.Planning(), st, acl, st.Today),
+		projects:  projects,
+		sprints:   sprints,
 		users:     NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
 		auth:      NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
 		audit:     NewAuditService(st.AuditRepo(), acl),
-		tasks:     NewTaskService(st.TaskRepo(), st.WorkflowRepo(), st.WorklogRepo(), st, acl),
+		tasks:     tasks,
 		worklogs:  NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
+		reports:   NewReportService(st.ReportRepo(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
 	}
 }
 

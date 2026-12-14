@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/menkar-dev/doska/internal/view"
-
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/service"
@@ -121,7 +119,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			}
 			data.Rows = append(data.Rows, row)
 		}
-		vel, err := view.VelocityOf(ctx, a.svc.Sprints(), 3)
+		vel, err := a.svc.Reports().Velocity(ctx, 3)
 		if err != nil {
 			uiErr(w, r, err)
 			return

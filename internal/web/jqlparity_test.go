@@ -14,8 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/menkar-dev/doska/internal/view"
-
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
@@ -310,15 +308,15 @@ func TestPGParityReports(t *testing.T) {
 	ctx := context.Background()
 	reports := map[string]func(*store.Store) (any, error){
 		"burndown-1": func(s *store.Store) (any, error) { return s.Burndown(ctx, 1) },
-		"flow-30":    func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "", 30, "tasks") },
-		"flow-pts":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "", 14, "points") },
-		"flow-infra": func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "infra", 10, "tasks") },
-		"flow-web":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "web", 10, "points") },
-		"velocity":   func(s *store.Store) (any, error) { return view.VelocityOf(ctx, service.New(s).Sprints(), 8) },
-		"releases":   func(s *store.Store) (any, error) { return view.ReleaseReport(ctx, s, service.New(s), "infra") },
-		"roadmap":    func(s *store.Store) (any, error) { return view.RoadmapOf(ctx, s, service.New(s), "infra", true) },
-		"status":     func(s *store.Store) (any, error) { return view.Status(ctx, s, "", "") },
-		"dashboard":  func(s *store.Store) (any, error) { return view.DashboardOf(ctx, s, service.New(s), store.Owner) },
+		"flow-30":    func(s *store.Store) (any, error) { return service.New(s).Reports().Flow(ctx, "", 30, "tasks") },
+		"flow-pts":   func(s *store.Store) (any, error) { return service.New(s).Reports().Flow(ctx, "", 14, "points") },
+		"flow-infra": func(s *store.Store) (any, error) { return service.New(s).Reports().Flow(ctx, "infra", 10, "tasks") },
+		"flow-web":   func(s *store.Store) (any, error) { return service.New(s).Reports().Flow(ctx, "web", 10, "points") },
+		"velocity":   func(s *store.Store) (any, error) { return service.New(s).Reports().Velocity(ctx, 8) },
+		"releases":   func(s *store.Store) (any, error) { return service.New(s).Reports().Releases(ctx, "infra") },
+		"roadmap":    func(s *store.Store) (any, error) { return service.New(s).Reports().Roadmap(ctx, "infra", true) },
+		"status":     func(s *store.Store) (any, error) { return service.New(s).Reports().Status(ctx, "", "") },
+		"dashboard":  func(s *store.Store) (any, error) { return service.New(s).Reports().Dashboard(ctx, store.Owner) },
 		"assignees":  func(s *store.Store) (any, error) { return s.Assignees(ctx) },
 	}
 	for name, f := range reports {

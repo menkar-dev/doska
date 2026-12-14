@@ -1,4 +1,4 @@
-package view
+package service
 
 import (
 	"context"
@@ -60,11 +60,11 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	newer := store.Mk(t, s, "недавно", in, store.WithStatus("in_progress"))
 	moved := clock
 	clock = clock.Add(24 * time.Hour)
-	rep, err := Status(ctx, s, "w", "")
+	rep, err := New(s).Reports().Status(ctx, "w", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var l StatusList
+	var l StatusListDTO
 	for _, x := range rep.Lists {
 		if x.Key == "progress" {
 			l = x
@@ -85,7 +85,7 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	if _, err := s.Update(ctx, older, store.Patch{Status: &back, Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	rep, _ = Status(ctx, s, "w", "")
+	rep, _ = New(s).Reports().Status(ctx, "w", "")
 	for _, x := range rep.Lists {
 		if x.Key == "progress" && (x.Rows[len(x.Rows)-1].ID != older || x.Rows[len(x.Rows)-1].AgeHours != 0) {
 			t.Errorf("после повторной смены: %+v", x.Rows)
@@ -108,7 +108,7 @@ func TestStatusLabelKeepsEpics(t *testing.T) {
 		e := e
 		store.Mk(t, s, "ребёнок", in, lab, func(n *store.NewTask) { n.Parent = e })
 	}
-	rep, err := Status(ctx, s, "", "ios")
+	rep, err := New(s).Reports().Status(ctx, "", "ios")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
 	if _, err := s.ArchiveProject(ctx, "infra", true, "test"); err != nil {
 		t.Fatal(err)
 	}
-	sum := func(r *StatusReport) (n int) {
+	sum := func(r *StatusReportDTO) (n int) {
 		for _, c := range r.Counters {
 			if !c.Marker {
 				n += c.N
@@ -150,11 +150,11 @@ func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
 		}
 		return
 	}
-	rep, err := Status(ctx, s, "", "")
+	rep, err := New(s).Reports().Status(ctx, "", "")
 	if err != nil || rep.Total != 1 || sum(rep) != 1 {
 		t.Fatalf("без проекта: total %d, сумма %d, %v", rep.Total, sum(rep), err)
 	}
-	rep, err = Status(ctx, s, "infra", "")
+	rep, err = New(s).Reports().Status(ctx, "infra", "")
 	if err != nil || rep.Total != 1 || sum(rep) != 1 {
 		t.Fatalf("архивный проект: total %d, сумма %d, %v", rep.Total, sum(rep), err)
 	}
@@ -189,7 +189,7 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 	}
 
 	for _, scope := range [][2]string{{"", ""}, {"w", ""}} {
-		rep, err := Status(ctx, s, scope[0], scope[1])
+		rep, err := New(s).Reports().Status(ctx, scope[0], scope[1])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -213,7 +213,7 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 				t.Errorf("список %s: %d, поиск %d (%s)", l.Key, l.Total, got, l.Href)
 			}
 		}
-		for _, g := range append(append([]StatusGroup{}, rep.Epics...), rep.Projects...) {
+		for _, g := range append(append([]StatusGroupDTO{}, rep.Epics...), rep.Projects...) {
 			if g.Href == "" {
 				continue
 			}
@@ -269,7 +269,7 @@ func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 		_, _ = s.ArchiveProject(ctx, p, true, "test")
 	}
 	store.Mk(t, s, "без проекта: ждёт владельца", store.WithStatus("waiting_owner"))
-	rep, err := Status(ctx, s, "", "")
+	rep, err := New(s).Reports().Status(ctx, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +300,7 @@ func TestStatusWithoutReviewStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.Mk(t, s, "в работе", func(n *store.NewTask) { n.Project = "nr" }, store.WithStatus("doing"))
-	rep, err := Status(ctx, s, "nr", "")
+	rep, err := New(s).Reports().Status(ctx, "nr", "")
 	if err != nil {
 		t.Fatal(err)
 	}

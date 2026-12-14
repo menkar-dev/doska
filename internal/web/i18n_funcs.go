@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -93,7 +94,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 		"tr":  tl,
 		"trn": tn,
 		// tickLabel — подпись деления роадмапа: «02.01» по понедельникам, иначе «Dec 2026» / «дек 2026».
-		"tickLabel": func(tk view.RoadmapTick) string {
+		"tickLabel": func(tk service.RoadmapTickDTO) string {
 			if tk.Week {
 				return tk.At.Format("02.01")
 			}
@@ -103,7 +104,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 			}
 			return l
 		},
-		"relbar": func(rp view.ReleaseProgress) template.HTML { return view.RelBarSVGLang(lang, rp, names) },
+		"relbar": func(rp service.ReleaseProgressDTO) template.HTML { return view.RelBarSVGLang(lang, rp, names) },
 		// ageOf — «<1 h», «3 h», «2 d» по часам в статусе.
 		"ageOf": func(h int) string {
 			switch {
@@ -135,9 +136,9 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 				return name
 			}
 			switch name {
-			case view.NoProjectName:
+			case service.NoProjectName:
 				return tl("st.no_project")
-			case view.NoEpicName:
+			case service.NoEpicName:
 				return tl("st.no_epic")
 			}
 			return name

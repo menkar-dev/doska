@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/menkar-dev/doska/internal/view"
-
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
@@ -26,7 +24,7 @@ func (a *app) routesReports(mux *router) {
 
 // GET /api/dashboard?assignee= — сводка: пусто — владелец.
 func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := view.DashboardOf(r.Context(), a.store, a.svc, r.URL.Query().Get("assignee"))
+	d, err := a.svc.Reports().Dashboard(r.Context(), r.URL.Query().Get("assignee"))
 	reply(w, r, http.StatusOK, d, err)
 }
 
@@ -44,7 +42,7 @@ func intParam(v, name string) (int, error) {
 
 func (a *app) apiReportBurndown(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	sp, err := view.ReportSprint(r.Context(), a.svc.Sprints(), q.Get("sprint"))
+	sp, err := a.svc.Reports().Sprint(r.Context(), q.Get("sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -60,7 +58,7 @@ func (a *app) apiReportVelocity(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := view.VelocityOf(r.Context(), a.svc.Sprints(), n)
+	v, err := a.svc.Reports().Velocity(r.Context(), n)
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -71,18 +69,18 @@ func (a *app) apiReportFlow(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	f, err := view.FlowOf(r.Context(), a.store, a.svc, q.Get("project"), days, q.Get("unit"))
+	f, err := a.svc.Reports().Flow(r.Context(), q.Get("project"), days, q.Get("unit"))
 	reply(w, r, http.StatusOK, f, err)
 }
 
 func (a *app) apiReportReleases(w http.ResponseWriter, r *http.Request) {
-	rs, err := view.ReleaseReport(r.Context(), a.store, a.svc, r.URL.Query().Get("project"))
+	rs, err := a.svc.Reports().Releases(r.Context(), r.URL.Query().Get("project"))
 	reply(w, r, http.StatusOK, rs, err)
 }
 
 // GET /api/status?project=&label= — сводка экрана статуса (status.go).
 func (a *app) apiStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	rep, err := view.Status(r.Context(), a.store, q.Get("project"), q.Get("label"))
+	rep, err := a.svc.Reports().Status(r.Context(), q.Get("project"), q.Get("label"))
 	reply(w, r, http.StatusOK, rep, err)
 }

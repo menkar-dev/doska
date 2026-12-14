@@ -31,12 +31,6 @@ var registry = set(
 	"jql/jql_suggest.go:countBy",
 	"jql/jql_suggest.go:suggestStatuses",
 	"jql/jql_suggest.go:suggestValues",
-	"view/dashboard.go:DashboardOf",
-	"view/reports.go:FlowOf",
-	"view/reports.go:ReleaseReport",
-	"view/roadmap.go:RoadmapOf",
-	"view/status.go:Status",
-	"view/status.go:statusSince",
 	"web/handler.go:NewHandler",
 	"web/ui.go:storeFuncsCtx",
 )

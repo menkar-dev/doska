@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/view"
+	"github.com/menkar-dev/doska/internal/service"
 
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
@@ -103,7 +103,7 @@ func TestQA156StatusNumbersMatchTheirSearchEqualLabels(t *testing.T) {
 	store.Mk(t, s, "a1", func(n *store.NewTask) { n.Project = "pa" }, store.WithStatus("testing"))
 	store.Mk(t, s, "b1", func(n *store.NewTask) { n.Project = "pb" }, store.WithStatus("qa"))
 	store.Mk(t, s, "b2", func(n *store.NewTask) { n.Project = "pb" }, store.WithStatus("qa"))
-	rep, err := view.Status(context.Background(), s, "", "")
+	rep, err := service.New(s).Reports().Status(context.Background(), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

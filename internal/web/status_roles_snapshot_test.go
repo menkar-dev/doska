@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/menkar-dev/doska/internal/view"
-
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
@@ -40,7 +38,7 @@ func TestStatusRolesSnapshot(t *testing.T) {
 	}
 	out := map[string]any{}
 	for _, sc := range [][2]string{{"", ""}, {"w", ""}, {"infra", ""}} {
-		rep, err := view.Status(ctx, s, sc[0], sc[1])
+		rep, err := service.New(s).Reports().Status(ctx, sc[0], sc[1])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,7 +52,7 @@ func TestStatusRolesSnapshot(t *testing.T) {
 		}
 		out["status:"+sc[0]] = map[string]any{"total": rep.Total, "counters": rep.Counters, "projects": rep.Projects, "epics": rep.Epics, "lists": lists}
 	}
-	d, err := view.DashboardOf(ctx, s, service.New(s), "claude-dev")
+	d, err := service.New(s).Reports().Dashboard(ctx, "claude-dev")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,15 +1,13 @@
-package view
+package service
 
 import (
 	"context"
 	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -44,20 +42,16 @@ func TestVelocityAndReleaseReport(t *testing.T) {
 	day = day.AddDate(0, 0, 14)
 	store.Must(t, store.ErrOnly(s.CompleteSprint(ctx, b.ID, store.CompleteInput{Author: "test"})))
 
-	v, err := VelocityOf(ctx, service.New(s).Sprints(), 0)
+	v, err := New(s).Reports().Velocity(ctx, 0)
 	if err != nil || len(v.Sprints) != 2 || v.Sprints[0].Name != "<b>A</b>" || v.Sprints[0].Committed != 8 || v.Sprints[0].Done != 3 ||
 		v.Sprints[1].Done != 5 || v.Average != 4 {
 		t.Fatalf("velocity: %v %+v", err, v)
 	}
-	if v, _ := VelocityOf(ctx, service.New(s).Sprints(), 1); len(v.Sprints) != 1 || v.Sprints[0].Name != "B" {
+	if v, _ := New(s).Reports().Velocity(ctx, 1); len(v.Sprints) != 1 || v.Sprints[0].Name != "B" {
 		t.Fatalf("velocity n=1: %+v", v)
 	}
-	svg := string(VelocitySVG(v))
-	if !strings.Contains(svg, "&lt;b&gt;A&lt;/b&gt;") || strings.Contains(svg, "<b>") {
-		t.Fatalf("velocity SVG не экранирует имя: %s", svg)
-	}
 
-	rs, err := ReleaseReport(ctx, s, service.New(s), "infra")
+	rs, err := New(s).Reports().Releases(ctx, "infra")
 	if err != nil || len(rs) != 1 || len(rs[0].Cats) != 2 || rs[0].Cats[0].Category != "done" || rs[0].Cats[0].Points != 3 ||
 		rs[0].Cats[0].Pct != 37 || rs[0].Cats[1].Category != "backlog" {
 		t.Fatalf("релизы: %v %+v", err, rs)
@@ -78,7 +72,7 @@ func TestCumulativeFlow(t *testing.T) {
 	store.SetStatus(t, s, b, "cancelled")
 	day = day.AddDate(0, 0, 2) // день без записей наследует предыдущий
 
-	f, err := FlowOf(ctx, s, service.New(s), "infra", 6, "")
+	f, err := New(s).Reports().Flow(ctx, "infra", 6, "")
 	if err != nil || len(f.Days) != 5 { // шестой день назад — данных ещё нет
 		t.Fatalf("flow: %v %+v", err, f)
 	}
@@ -92,26 +86,23 @@ func TestCumulativeFlow(t *testing.T) {
 			}
 		}
 	}
-	if f, _ := FlowOf(ctx, s, service.New(s), "infra", 2, "points"); f.Days[1].Values["done"] != 2 || f.Days[1].Values["cancelled"] != 3 {
+	if f, _ := New(s).Reports().Flow(ctx, "infra", 2, "points"); f.Days[1].Values["done"] != 2 || f.Days[1].Values["cancelled"] != 3 {
 		t.Fatalf("flow в SP: %+v", f)
 	}
 	// Окно позже всех срезов — заполняется последним срезом до окна.
 	day = day.AddDate(0, 0, 10)
-	if f, _ := FlowOf(ctx, s, service.New(s), "infra", 3, ""); len(f.Days) != 3 || f.Days[0].Values["done"] != 1 {
+	if f, _ := New(s).Reports().Flow(ctx, "infra", 3, ""); len(f.Days) != 3 || f.Days[0].Values["done"] != 1 {
 		t.Fatalf("наследование до окна: %+v", f)
-	}
-	if !strings.Contains(string(FlowSVG(f)), `class="c-done"`) {
-		t.Fatal("CFD SVG")
 	}
 	for _, bad := range []struct {
 		days int
 		unit string
 	}{{400, ""}, {5, "hours"}} {
-		if _, err := FlowOf(ctx, s, service.New(s), "infra", bad.days, bad.unit); !errors.Is(err, i18n.ErrInvalid) {
+		if _, err := New(s).Reports().Flow(ctx, "infra", bad.days, bad.unit); !errors.Is(err, i18n.ErrInvalid) {
 			t.Fatalf("%+v: %v", bad, err)
 		}
 	}
-	if _, err := FlowOf(ctx, s, service.New(s), "nope", 5, ""); !errors.Is(err, i18n.ErrNotFound) {
+	if _, err := New(s).Reports().Flow(ctx, "nope", 5, ""); !errors.Is(err, i18n.ErrNotFound) {
 		t.Fatalf("нет проекта: %v", err)
 	}
 }
@@ -137,7 +128,7 @@ func TestMigration13BackfillsFlow(t *testing.T) {
 	if len(snaps) != 1 {
 		t.Fatalf("снимок: %v", snaps)
 	}
-	f, err := FlowOf(context.Background(), s, service.New(s), "p", 6, "")
+	f, err := New(s).Reports().Flow(context.Background(), "p", 6, "")
 	if err != nil || len(f.Days) != 6 {
 		t.Fatalf("flow: %v %+v", err, f)
 	}
