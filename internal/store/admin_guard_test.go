@@ -155,7 +155,7 @@ func adminViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File
 					key = c.Name
 				case *ast.SelectorExpr:
 					if _, isIdent := c.X.(*ast.Ident); !isIdent && c.Sel.Name == "RequireWrite" {
-						key = "RequireWrite" // метод правила на модели: PrincipalOf(ctx).RequireWrite(...)
+						key = "RequireWrite" // метод правила на модели: PrincipalOf(ctx).RequireWrite(...), p.RequireWrite(...)
 					}
 					if id, ok := c.X.(*ast.Ident); ok {
 						switch {
@@ -167,8 +167,8 @@ func adminViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File
 							}
 							key = "issue." + c.Sel.Name
 						default:
-							if c.Sel.Name == "RequireAdmin" {
-								key = "RequireAdmin"
+							if c.Sel.Name == "RequireAdmin" || c.Sel.Name == "RequireWrite" {
+								key = c.Sel.Name
 							}
 						}
 					}
@@ -303,6 +303,7 @@ func writes() {
 	tx.Exec("UPDATE tasks SET updated_at = ?")
 }
 func rw() error { return PrincipalOf(nil).RequireWrite("p") }
+func rw2() error { p := PrincipalOf(nil); return p.RequireWrite("p") }
 func ev2() error { return i18n.Conflict("err.y") }
 func evs() { ev("k"); confirmErr(nil, 0, "k") }
 func applyChecks() { is.ApplyChecks(nil, "", "", nil, "", "") }
@@ -319,9 +320,9 @@ func resolveSprint() {}
 	calls, sql := adminViolations(t, fset, "x.go", f)
 	// checkName (функцией и методом), ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr,
 	// applyChecks (функция и вызов issue.ApplyChecks), метод checkItemText, CreateUser, MarkRead, ResolveSprint
-	// метод RequireWrite на модели и функции checkPasswordRules и resolveSprint.
-	if len(calls) != 18 {
-		t.Fatalf("ждали 18 вызовов, нашли %d: %v", len(calls), calls)
+	// метод RequireWrite на модели (вызовом и через переменную) и функции checkPasswordRules и resolveSprint.
+	if len(calls) != 19 {
+		t.Fatalf("ждали 19 вызовов, нашли %d: %v", len(calls), calls)
 	}
 	if len(sql) != 5 {
 		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
