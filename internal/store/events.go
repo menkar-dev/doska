@@ -149,7 +149,7 @@ func (s *Store) renderer(ctx context.Context) *evRender {
 		rows.Close()
 	}
 	for _, id := range ids {
-		if w, err := LoadWorkflow(s.DB, id); err == nil {
+		if w, found, err := (workflowRepo{s.DB}).Workflow(id); err == nil && found {
 			r.wfs[id] = w
 		}
 	}

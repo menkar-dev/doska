@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -17,7 +18,7 @@ import (
 func WithReady(t *testing.T, s *Store, project string, queue bool) *workflow.Workflow {
 	t.Helper()
 	ctx := context.Background()
-	wf, err := s.WorkflowOf(ctx, project)
+	wf, err := issue.WorkflowOf(s.WorkflowRepo(), project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,6 +35,6 @@ func WithReady(t *testing.T, s *Store, project string, queue bool) *workflow.Wor
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err != nil {
 		t.Fatal(err)
 	}
-	wf, _ = s.WorkflowOf(ctx, project)
+	wf, _ = issue.WorkflowOf(s.WorkflowRepo(), project)
 	return wf
 }

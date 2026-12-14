@@ -306,7 +306,7 @@ func (u *upd) place() error {
 	p, d, tx := u.p, u.d, u.tx
 	cur, next := d.cur, d.next
 	var err error
-	if u.curWF, err = tx.WorkflowByID(cur.WorkflowID); err != nil {
+	if u.curWF, err = LoadWorkflow(tx, cur.WorkflowID); err != nil {
 		return err
 	}
 	u.nextWF = u.curWF
@@ -316,7 +316,7 @@ func (u *upd) place() error {
 		if err := tx.ProjectWritable(v); err != nil {
 			return err
 		}
-		if u.nextWF, err = tx.Workflow(v); err != nil {
+		if u.nextWF, err = WorkflowOf(tx, v); err != nil {
 			return err
 		}
 		u.change("Project", OptStr(cur.Project), OptStr(v))

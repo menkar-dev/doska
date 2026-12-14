@@ -100,7 +100,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			row := planRow{T: t}
 			wf := wfs[t.WorkflowID]
 			if wf == nil {
-				if wf, err = a.store.Workflow(ctx, t.WorkflowID); err != nil {
+				if wf, err = a.svc.WorkflowModel(ctx, t.WorkflowID); err != nil {
 					uiErr(w, r, err)
 					return
 				}

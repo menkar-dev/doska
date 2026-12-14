@@ -78,8 +78,7 @@ type Reads interface {
 	Author(a string) string
 	Stamp() string
 	ProjectWritable(project string) error
-	Workflow(project string) (*workflow.Workflow, error)
-	WorkflowByID(id int64) (*workflow.Workflow, error)
+	WorkflowRepo
 	ResolveVersion(project, ref string) (*int64, error)
 	OpenVersion(id *int64) error
 	VersionName(id int64) string
@@ -174,7 +173,7 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 	if err := tx.ProjectWritable(n.Project); err != nil {
 		return 0, err
 	}
-	w, err := tx.Workflow(n.Project)
+	w, err := WorkflowOf(tx, n.Project)
 	if err != nil {
 		return 0, err
 	}

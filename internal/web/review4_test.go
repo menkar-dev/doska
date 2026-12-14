@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/menkar-dev/doska/internal/issue"
 	"net/url"
 	"strings"
 	"testing"
@@ -214,7 +215,7 @@ func TestFlowEdges(t *testing.T) {
 		t.Fatalf("комментарий пересчитал срез: %d → %d", n0, n1)
 	}
 	// Смена категории статуса в процессе — срез пересчитан: todo теперь «в работе».
-	wf, _ := s.WorkflowOf(ctx, "b")
+	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "b")
 	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
 		if in.Statuses[i].Key == "todo" {
@@ -242,7 +243,7 @@ func TestFlowEdges(t *testing.T) {
 func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
-	wf, _ := s.WorkflowOf(ctx, "infra")
+	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "infra")
 	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
 		switch in.Statuses[i].Key {

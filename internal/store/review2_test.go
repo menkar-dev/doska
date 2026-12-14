@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/menkar-dev/doska/internal/issue"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,7 +145,7 @@ func TestCardEditedBetweenDryRunAndApply(t *testing.T) {
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("применение без соответствия для новой карточки: %v", err)
 	}
-	if w, _ := s.Workflow(ctx, wf.ID); w.Status("review") == nil || Status(t, s, a) != "review" {
+	if w, _ := issue.LoadWorkflow(s.WorkflowRepo(), wf.ID); w.Status("review") == nil || Status(t, s, a) != "review" {
 		t.Fatal("отказ, а процесс или карточка изменились")
 	}
 }
@@ -242,7 +243,7 @@ func TestLabelNamesUniqueIgnoringCase(t *testing.T) {
 func TestSameWorkflowSwitchNoAudit(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
-	std, _ := DefaultWorkflowID(s.DB)
+	std, _ := s.WorkflowRepo().DefaultWorkflowID()
 	n0, _ := s.Audit(ctx, 100)
 	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: std, Author: "t"}); err != nil {
 		t.Fatal(err)

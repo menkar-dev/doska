@@ -182,7 +182,7 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 				return err
 			}
 		}
-		w, err := tx.LoadWorkflow(wid)
+		w, err := LoadWorkflow(tx, wid)
 		if err != nil {
 			return err
 		}

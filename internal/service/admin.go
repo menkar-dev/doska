@@ -6,7 +6,6 @@ import (
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
-	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Настройки доски: сценарии — в internal/issue, здесь они гонятся над хранилищем и после записи читается
@@ -45,12 +44,17 @@ func (s *Service) DeleteProject(ctx context.Context, key string, confirmTasks in
 	return issue.DeleteProject(ctx, s.st.AdminRepo(), key, confirmTasks, author)
 }
 
-func (s *Service) CreateWorkflow(ctx context.Context, in store.WorkflowInput) (*workflow.Workflow, error) {
+func (s *Service) CreateWorkflow(ctx context.Context, in store.WorkflowInput) (*WorkflowView, error) {
 	id, err := issue.CreateWorkflow(ctx, s.st.AdminRepo(), in)
 	if err != nil {
 		return nil, err
 	}
-	return store.LoadWorkflow(s.st.DB, id)
+	w, err := issue.LoadWorkflow(s.st.WorkflowRepo(), id)
+	if err != nil {
+		return nil, err
+	}
+	v := workflowView(w)
+	return &v, nil
 }
 
 func (s *Service) SaveWorkflow(ctx context.Context, id int64, in store.WorkflowInput) (*store.Plan, error) {

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Сценарии спринта: создание, правка, старт, завершение, удаление. Решения — здесь, хранилище
@@ -25,7 +24,7 @@ type SprintTx interface {
 	SprintNames
 	Author(a string) string
 	Today() string
-	Workflow(project string) (*workflow.Workflow, error)
+	WorkflowRepo
 	ResolveSprint(ref string) (*int64, error)
 	ProjectOf(task int64) (string, error)
 
@@ -258,7 +257,7 @@ func leaveToBacklog(tx SprintTx, t Ref, msg i18n.M) (i18n.M, error) {
 	if err != nil {
 		return msg, err
 	}
-	wf, err := tx.Workflow(project)
+	wf, err := WorkflowOf(tx, project)
 	if err != nil {
 		return msg, err
 	}

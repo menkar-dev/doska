@@ -1,5 +1,5 @@
-// Package service — сценарии записи доски. Адаптеры (web, mcp) разбирают вход и кодируют ответ,
-// запись идёт через Service; пока он только передаёт вызов в store.
+// Package service — вход адаптеров (web, mcp, view): запись и чтения доски. Наружу уходит DTO,
+// внутри — модель от репозиториев store и правила internal/issue (docs/service-layer.md).
 package service
 
 import (

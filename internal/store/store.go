@@ -507,7 +507,10 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	d := &TaskDetail{Task: *t, Relations: Relations{
 		Blocks: []Ref{}, BlockedBy: []Ref{}, RelatesTo: []Ref{}, Subtasks: []Ref{}, Duplicates: []Ref{}, DuplicatedBy: []Ref{},
 	}, Log: []Entry{}, Allowed: []workflow.WStatus{}}
-	w, err := LoadWorkflow(s.DB, t.WorkflowID)
+	w, found, err := workflowRepo{s.DB}.Workflow(t.WorkflowID)
+	if err == nil && !found {
+		err = i18n.NotFound("err.nf.workflow", t.WorkflowID)
+	}
 	if err != nil {
 		return nil, err
 	}

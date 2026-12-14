@@ -3,29 +3,13 @@ package view
 import (
 	"context"
 
-	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// WorkflowView — процесс с картой «откуда куда можно» для клиентов.
-type WorkflowView struct {
-	*workflow.Workflow
-	Allowed    map[string][]string `json:"allowed"`
-	Free       bool                `json:"free"`
-	Categories []map[string]string `json:"categories"`
-	// Counts — карточек в каждом статусе (по всем проектам процесса); только у одного процесса.
-	Counts map[string]int `json:"counts,omitempty"`
-	// ArchivedCounts — то же в архивных проектах: их карточки миграция не трогает.
-	ArchivedCounts map[string]int `json:"archived_counts,omitempty"`
-}
-
-func ViewWorkflow(w *workflow.Workflow) WorkflowView {
-	return WorkflowView{Workflow: w, Allowed: w.AllowedMap(), Free: w.Free(), Categories: workflow.CategoryViews(i18n.DefaultLng)}
-}
-
 // Meta — словари для клиентов; общий для REST и MCP.
-func Meta(ctx context.Context, s *store.Store, archived bool, lang string) (map[string]any, error) {
+func Meta(ctx context.Context, s *store.Store, svc *service.Service, archived bool, lang string) (map[string]any, error) {
 	projects, err := s.Projects(ctx, archived)
 	if err != nil {
 		return nil, err
@@ -34,7 +18,7 @@ func Meta(ctx context.Context, s *store.Store, archived bool, lang string) (map[
 	if err != nil {
 		return nil, err
 	}
-	wfs, err := s.Workflows(ctx)
+	wfs, err := svc.WorkflowList(ctx)
 	if err != nil {
 		return nil, err
 	}

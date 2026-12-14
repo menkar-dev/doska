@@ -275,8 +275,10 @@ func (f *fakeSprintTx) Audit(_, subject string, e i18n.M) error {
 	f.call("audit %s %s", subject, e.Key)
 	return nil
 }
-func (f *fakeSprintTx) ProjectOf(int64) (string, error)             { return "p", nil }
-func (f *fakeSprintTx) Workflow(string) (*workflow.Workflow, error) { return f.wf, nil }
+func (f *fakeSprintTx) ProjectOf(int64) (string, error)                  { return "p", nil }
+func (f *fakeSprintTx) ProjectWorkflowID(string) (int64, bool, error)    { return f.wf.ID, true, nil }
+func (f *fakeSprintTx) DefaultWorkflowID() (int64, error)                { return f.wf.ID, nil }
+func (f *fakeSprintTx) Workflow(int64) (*workflow.Workflow, bool, error) { return f.wf, true, nil }
 func (f *fakeSprintTx) Emit(e Event) error {
 	f.events = append(f.events, e.(*EntryAppended))
 	return nil

@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"github.com/menkar-dev/doska/internal/service"
 	"os"
 	"regexp"
 	"strings"
@@ -133,7 +134,7 @@ func TestMCPInstructionsFromRoles(t *testing.T) {
 // настоящий процесс по умолчанию отдаёт ключи «Стандартного».
 func TestMCPInstructionsDefaultWorkflow(t *testing.T) {
 	s := store.NewTestStore(t)
-	got := mcp.McpInstructions(mcp.DefaultRoles(s))
+	got := mcp.McpInstructions(mcp.DefaultRoles(service.New(s)))
 	for _, k := range []string{"in_progress", "waiting_owner", "waiting_device"} {
 		if !strings.Contains(got, k) {
 			t.Errorf("в инструкции нет %q", k)

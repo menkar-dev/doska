@@ -611,6 +611,6 @@ func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 // GET /api/meta — словари для клиентов: процессы, категории, типы связей,
 // шкала оценок, проекты и метки.
 func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
-	m, err := view.Meta(r.Context(), a.store, truthy(r.URL.Query().Get("include_archived")), langOf(r))
+	m, err := view.Meta(r.Context(), a.store, a.svc, truthy(r.URL.Query().Get("include_archived")), langOf(r))
 	reply(w, r, http.StatusOK, m, err)
 }

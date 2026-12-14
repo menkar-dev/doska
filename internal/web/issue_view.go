@@ -14,6 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -29,16 +30,16 @@ type issuePage struct {
 	Parents      []*store.Task    // кандидаты в родители: эпики проекта или задачи для подзадачи
 	Reporter     string           // кто завёл: автор первой записи журнала
 	ReporterAt   string
-	LastAuthor   string               // автор последней записи журнала
-	AttachMax    int64                // 0 — вложения выключены
-	Activity     store.ActivityView   // лента: комментарии, история, время
-	Workflows    []*workflow.Workflow // для диалога «New project» из выбора проекта
+	LastAuthor   string                 // автор последней записи журнала
+	AttachMax    int64                  // 0 — вложения выключены
+	Activity     store.ActivityView     // лента: комментарии, история, время
+	Workflows    []service.WorkflowView // для диалога «New project» из выбора проекта
 }
 
 // issueData собирает страницу задачи.
 func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *issuePage {
 	p := &issuePage{common: c, T: d, AttachMax: a.attachMax(), Activity: store.BuildActivity(d.Log, d.Worklog)}
-	if wf, err := a.store.Workflow(ctx, d.WorkflowID); err == nil {
+	if wf, err := a.svc.WorkflowModel(ctx, d.WorkflowID); err == nil {
 		p.Workflow = wf.Name
 	}
 	if len(d.Log) > 0 {
@@ -53,7 +54,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 		}
 	}
 	if store.IsAdmin(ctx) {
-		p.Workflows, _ = a.store.Workflows(ctx)
+		p.Workflows, _ = a.svc.Workflows(ctx)
 	}
 	if d.Project == "" {
 		return p

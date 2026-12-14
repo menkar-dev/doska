@@ -213,6 +213,9 @@ func (p *Principal) canWrite(project string) bool {
 
 func canSee(ctx context.Context, project string) bool { return PrincipalOf(ctx).canSee(project) }
 
+// CanSee — видит ли читающий проект.
+func CanSee(ctx context.Context, project string) bool { return canSee(ctx, project) }
+
 // IsAdmin — настройки, пользователи, спринты, релизы.
 func IsAdmin(ctx context.Context) bool {
 	p := PrincipalOf(ctx)

@@ -106,7 +106,7 @@ func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*workflow
 	if err != nil {
 		return nil, err
 	}
-	return LoadWorkflow(s.DB, id)
+	return issue.LoadWorkflow(s.WorkflowRepo(), id)
 }
 
 func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*Plan, error) {

@@ -12,8 +12,20 @@ import (
 
 // Правила записи в проект, выбора версии и меток — в internal/issue; порт сценариев создания и правки
 // сводит их с чтениями этой единицы работы.
-func (t issueTx) Workflow(project string) (*workflow.Workflow, error) {
-	return workflowOf(t.tx, project)
+func (t issueTx) Workflow(id int64) (*workflow.Workflow, bool, error) {
+	return workflowRepo{t.tx}.Workflow(id)
+}
+
+func (t issueTx) DefaultWorkflowID() (int64, error) { return workflowRepo{t.tx}.DefaultWorkflowID() }
+
+func (t issueTx) ProjectWorkflowID(project string) (int64, bool, error) {
+	return workflowRepo{t.tx}.ProjectWorkflowID(project)
+}
+
+func (t issueTx) WorkflowIDs() ([]int64, error) { return workflowRepo{t.tx}.WorkflowIDs() }
+
+func (t issueTx) StatusCounts(wid int64, archived bool) (map[string]int, error) {
+	return workflowRepo{t.tx}.StatusCounts(wid, archived)
 }
 
 func (t issueTx) DefaultChildType(parent int64) (string, error) {
@@ -55,8 +67,6 @@ func (t issueTx) LastAuthor(id int64) string {
 }
 
 func (t issueTx) Tags(id int64) ([]string, error) { return tagsTx(t.tx, id) }
-
-func (t issueTx) WorkflowByID(id int64) (*workflow.Workflow, error) { return LoadWorkflow(t.tx, id) }
 
 // KeyOf — ключ задачи в проекте по номеру: префикс проекта и номер.
 func (t issueTx) KeyOf(project string, seq *int64) (string, error) {

@@ -22,11 +22,16 @@ type fakeTx struct {
 }
 
 func (f *fakeTx) ProjectWritable(string) error { f.calls = append(f.calls, "project"); return nil }
-func (f *fakeTx) Workflow(string) (*workflow.Workflow, error) {
+func (f *fakeTx) ProjectWorkflowID(string) (int64, bool, error) {
 	f.calls = append(f.calls, "workflow")
-	return f.wf, nil
+	return f.wf.ID, true, nil
 }
-func (f *fakeTx) Author(a string) string { return a }
+func (f *fakeTx) DefaultWorkflowID() (int64, error) {
+	f.calls = append(f.calls, "workflow")
+	return f.wf.ID, nil
+}
+func (f *fakeTx) Workflow(int64) (*workflow.Workflow, bool, error) { return f.wf, true, nil }
+func (f *fakeTx) Author(a string) string                           { return a }
 
 type fakeRepo struct {
 	Repo

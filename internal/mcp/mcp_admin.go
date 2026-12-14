@@ -485,28 +485,15 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Description: "Workflows: statuses with categories, transitions, projects on each. With id — one workflow, and for administrators the number of issues in each status (counts, archived_counts).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listWorkflowsIn) (*mcp.CallToolResult, any, error) {
 		if in.ID != 0 {
-			wf, err := st.Workflow(ctx, in.ID)
+			v, err := svc.Workflow(ctx, in.ID)
 			if err != nil {
 				return nil, nil, err
 			}
-			v := view.ViewWorkflow(wf)
-			if store.IsAdmin(ctx) {
-				if v.Counts, err = store.StatusCounts(st.DB, in.ID, false); err != nil {
-					return nil, nil, err
-				}
-				if v.ArchivedCounts, err = store.StatusCounts(st.DB, in.ID, true); err != nil {
-					return nil, nil, err
-				}
-			}
 			return textResult(v)
 		}
-		wfs, err := st.Workflows(ctx)
+		out, err := svc.Workflows(ctx)
 		if err != nil {
 			return nil, nil, err
-		}
-		out := make([]view.WorkflowView, len(wfs))
-		for i, wf := range wfs {
-			out[i] = view.ViewWorkflow(wf)
 		}
 		return textResult(map[string]any{"workflows": out})
 	})
@@ -524,7 +511,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(view.ViewWorkflow(wf))
+		return textResult(wf)
 	})
 
 	addTool(s, &mcp.Tool{
@@ -564,7 +551,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Annotations: readOnly,
 		Description: "Reference data as in the UI: workflows, status categories, link types, issue types, the SP scale, priorities, projects and labels.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in metaIn) (*mcp.CallToolResult, any, error) {
-		m, err := view.Meta(ctx, st, in.IncludeArchived, i18n.LangOfCtx(ctx))
+		m, err := view.Meta(ctx, st, svc, in.IncludeArchived, i18n.LangOfCtx(ctx))
 		if err != nil {
 			return nil, nil, err
 		}
