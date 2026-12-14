@@ -302,24 +302,23 @@ func TestCheckFileName(t *testing.T) {
 }
 
 func TestAttachDeleteRights(t *testing.T) {
-	a := AttachRow{Name: "a.txt", Author: "claude-a"}
+	a := &Attachment{Name: "a.txt", Author: "claude-a"}
 	if err := CanDeleteAttachment(a, "claude-a", false); err != nil {
 		t.Errorf("своё: %v", err)
 	}
 	if err := CanDeleteAttachment(a, "claude-b", false); i18n.ErrKey(err) != "err.attach.delete_other" {
 		t.Errorf("чужое: %v", err)
 	}
-	if err := CanDeleteAttachment(AttachRow{Author: Owner}, "claude-a", false); i18n.ErrKey(err) != "err.attach.delete_owner" {
+	if err := CanDeleteAttachment(&Attachment{Author: Owner}, "claude-a", false); i18n.ErrKey(err) != "err.attach.delete_owner" {
 		t.Errorf("владельца: %v", err)
 	}
-	if err := CanDeleteAttachment(AttachRow{Author: Owner}, "claude-a", true); err != nil {
+	if err := CanDeleteAttachment(&Attachment{Author: Owner}, "claude-a", true); err != nil {
 		t.Errorf("администратор: %v", err)
 	}
 }
 
 // memAttach — хранилище вложений в памяти: лимиты и отказы проверяются без базы и файлов.
 type memAttach struct {
-	AttachRepo
 	AttachTx
 	lim       AttachLimits
 	noFiles   bool
@@ -334,8 +333,7 @@ type memAttach struct {
 	failWrite error
 }
 
-func (m *memAttach) CheckWrite(context.Context, int64) error { return nil }
-func (m *memAttach) Limits() (AttachLimits, bool)            { return m.lim, !m.noFiles }
+func (m *memAttach) Limits() (AttachLimits, bool) { return m.lim, !m.noFiles }
 func (m *memAttach) CheckProjectWritable(context.Context, int64) error {
 	return nil
 }
@@ -348,7 +346,11 @@ func (m *memAttach) Publish(*Upload) (bool, func(), error) {
 	return true, func() { m.released = true }, nil
 }
 func (m *memAttach) DropUnused(context.Context, string) { m.dropped = true }
-func (m *memAttach) Write(_ context.Context, fn func(AttachTx) error) error {
+func (m *memAttach) Reclaim(context.Context)            {}
+func (m *memAttach) Open(*Attachment) (io.ReadCloser, error) {
+	return nil, nil
+}
+func (m *memAttach) Write(_ context.Context, fn func(AttachScope) error) error {
 	if m.failWrite != nil {
 		return m.failWrite
 	}
@@ -410,7 +412,7 @@ func TestAttachRules(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			m := c.m
-			id, err := Attach(context.Background(), &m, 1, "a.txt", "claude-a", strings.NewReader(c.body))
+			id, err := Attach(context.Background(), &m, &m, 1, "a.txt", "claude-a", strings.NewReader(c.body))
 			if c.key == "" {
 				if err != nil || id != 7 {
 					t.Fatalf("id=%d err=%v", id, err)
@@ -422,5 +424,48 @@ func TestAttachRules(t *testing.T) {
 				c.check(t, &m)
 			}
 		})
+	}
+}
+
+type attachReads map[int64]*Attachment
+
+func (m attachReads) Attachment(_ context.Context, id int64) (*Attachment, bool, error) {
+	a, ok := m[id]
+	return a, ok, nil
+}
+
+func (m attachReads) TaskAttachments(context.Context, int64) ([]*Attachment, error) { return nil, nil }
+
+func TestAttachmentRightsFollowTaskProject(t *testing.T) {
+	ctx := context.Background()
+	r := attachReads{5: {ID: 5, Task: 1}, 6: {ID: 6, Task: 2}, 7: {ID: 7, Task: 3}}
+	tasks := fakeTaskProjects{1: "a", 2: "b", 3: "c"}
+	rights := fakeRights{scoped: true, see: map[string]bool{"a": true, "b": true}, write: map[string]bool{"a": true}}
+	free := fakeRights{}
+	for name, c := range map[string]struct {
+		got  error
+		want string
+	}{
+		"запись в свою":  {CheckAttachmentWrite(ctx, r, tasks, rights, 5), ""},
+		"читатель":       {CheckAttachmentWrite(ctx, r, tasks, rights, 6), "err.forbidden.read_only"},
+		"невидимая":      {CheckAttachmentWrite(ctx, r, tasks, rights, 7), "err.nf.issue_id"},
+		"нет вложения":   {CheckAttachmentWrite(ctx, r, tasks, rights, 99), "err.nf.ref"},
+		"без принципала": {CheckAttachmentWrite(ctx, r, tasks, free, 99), ""},
+	} {
+		if c.want == "" && c.got != nil || c.want != "" && i18n.ErrKey(c.got) != c.want {
+			t.Errorf("%s: %v, ждали %q", name, c.got, c.want)
+		}
+	}
+	if _, err := LoadAttachment(ctx, r, tasks, rights, 7); i18n.ErrKey(err) != "err.nf.issue_id" {
+		t.Errorf("чтение невидимой: %v", err)
+	}
+	if _, err := LoadAttachment(ctx, r, tasks, rights, 99); i18n.ErrKey(err) != "err.nf.ref" {
+		t.Errorf("нет вложения под принципалом: %v", err)
+	}
+	if _, err := LoadAttachment(ctx, r, tasks, free, 99); i18n.ErrKey(err) != "err.nf.attachment" {
+		t.Errorf("нет вложения без принципала: %v", err)
+	}
+	if a, err := LoadAttachment(ctx, r, tasks, rights, 6); err != nil || a.ID != 6 {
+		t.Errorf("чтение видимой: %+v %v", a, err)
 	}
 }

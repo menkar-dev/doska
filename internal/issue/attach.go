@@ -55,74 +55,13 @@ func DetectMime(head []byte) string {
 	return mime
 }
 
-// Upload — загруженное содержимое, ещё не под своим именем: хэш, размер и начало для определения типа.
-type Upload struct {
-	Sum  string
-	Size int64
-	Head []byte
-	// Handle — как хранилище находит свой временный файл.
-	Handle any
-}
-
 // AttachLimits — пределы хранилища файлов: на один файл и на все вместе (0 — без предела).
 type AttachLimits struct{ Max, Total int64 }
 
-// AttachRepo — порт сценариев вложений: права, файлы и единица работы.
-type AttachRepo interface {
-	CheckWrite(ctx context.Context, task int64) error
-	CheckWriteAttachment(ctx context.Context, id int64) error
-	// Limits — пределы каталога файлов; ok == false — каталога нет.
-	Limits() (l AttachLimits, ok bool)
-	// CheckProjectWritable — задача видна и её проект не в архиве.
-	CheckProjectWritable(ctx context.Context, task int64) error
-	// Stage читает содержимое во временный файл не больше Max+1 байт.
-	Stage(r io.Reader) (*Upload, error)
-	// Discard убирает временный файл отклонённой загрузки.
-	Discard(u *Upload)
-	// Publish ставит содержимое под его имя; release снимает блокировку публикации — её держат до
-	// конца единицы работы, чтобы откат чужой загрузки того же содержимого не удалил файл между делом.
-	Publish(u *Upload) (created bool, release func(), err error)
-	// DropUnused удаляет файл, на который нет строки (вызывать между Publish и release).
-	DropUnused(ctx context.Context, sum string)
-	// Reclaim убирает файлы без строк, срок хранения которых вышел.
-	Reclaim(ctx context.Context)
-	Write(ctx context.Context, fn func(AttachTx) error) error
-}
-
-// AttachRow — вложение глазами правил удаления.
-type AttachRow struct {
-	ID     int64
-	Task   int64
-	Name   string
-	Author string
-}
-
-// AttachTx — чтения и записи сценариев вложений внутри единицы работы; решений в них нет.
-type AttachTx interface {
-	// Sink — запись журнала о добавленном и удалённом вложении.
-	Sink
-	// ProjectOfTask — проект задачи; found == false — задачи нет.
-	ProjectOfTask(ctx context.Context, task int64) (project string, found bool, err error)
-	ProjectWritable(ctx context.Context, project string) error
-	// HasContent — есть ли строка с таким содержимым.
-	HasContent(ctx context.Context, sum string) (bool, error)
-	// UsedBytes — сколько занимают вложения: разные файлы по строкам.
-	UsedBytes(ctx context.Context) (int64, error)
-	// KeptNote — пояснение к отказу по квоте: сколько ещё лежит файлов без строк.
-	KeptNote(ctx context.Context) string
-	CountAttachments(ctx context.Context, task int64) (int, error)
-	InsertAttachment(ctx context.Context, task int64, name, mime string, size int64, sum, author string) (int64, error)
-	Touch(ctx context.Context, task int64) error
-	Attachment(ctx context.Context, id int64) (a AttachRow, found bool, err error)
-	DeleteAttachment(ctx context.Context, id int64) error
-}
-
-// Attach — новое вложение задачи; возвращает номер строки. Задача архивного проекта — только чтение.
-func Attach(ctx context.Context, r AttachRepo, task int64, name, author string, body io.Reader) (int64, error) {
-	if err := r.CheckWrite(ctx, task); err != nil {
-		return 0, err
-	}
-	lim, ok := r.Limits()
+// Attach — новое вложение задачи; возвращает номер строки. Права записи в задачу проверяет вызывающий.
+// Задача архивного проекта — только чтение.
+func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name, author string, body io.Reader) (int64, error) {
+	lim, ok := f.Limits()
 	if !ok {
 		return 0, ErrNoFiles
 	}
@@ -131,29 +70,29 @@ func Attach(ctx context.Context, r AttachRepo, task int64, name, author string, 
 		return 0, err
 	}
 	author = AuthorOr(author)
-	if err := r.CheckProjectWritable(ctx, task); err != nil {
+	if err := u.CheckProjectWritable(ctx, task); err != nil {
 		return 0, err
 	}
-	up, err := r.Stage(body)
+	up, err := f.Stage(body)
 	if err != nil {
 		return 0, err
 	}
 	if up.Size > lim.Max {
-		r.Discard(up)
+		f.Discard(up)
 		return 0, i18n.Invalid("err.attach.too_large", HumanSize(lim.Max))
 	}
 	if up.Size == 0 {
-		r.Discard(up)
+		f.Discard(up)
 		return 0, i18n.Invalid("err.attach.empty")
 	}
 	mime := DetectMime(up.Head)
-	created, release, err := r.Publish(up)
+	created, release, err := f.Publish(up)
 	if err != nil {
 		return 0, err
 	}
 	defer release()
 	var id int64
-	err = r.Write(ctx, func(tx AttachTx) error {
+	err = u.Write(ctx, func(tx AttachScope) error {
 		project, found, err := tx.ProjectOfTask(ctx, task)
 		if err != nil {
 			return err
@@ -198,7 +137,7 @@ func Attach(ctx context.Context, r AttachRepo, task int64, name, author string, 
 	})
 	if err != nil {
 		if created {
-			r.DropUnused(ctx, up.Sum) // наш новый файл без строки — не ждать уборки
+			f.DropUnused(ctx, up.Sum) // наш новый файл без строки — не ждать уборки
 		}
 		return 0, err
 	}
@@ -206,7 +145,7 @@ func Attach(ctx context.Context, r AttachRepo, task int64, name, author string, 
 }
 
 // CanDeleteAttachment — по токену только своё и никогда не владельца; администратор в интерфейсе удаляет любое.
-func CanDeleteAttachment(a AttachRow, author string, anyAuthor bool) error {
+func CanDeleteAttachment(a *Attachment, author string, anyAuthor bool) error {
 	if anyAuthor {
 		return nil
 	}
@@ -219,13 +158,11 @@ func CanDeleteAttachment(a AttachRow, author string, anyAuthor bool) error {
 	return nil
 }
 
-// DeleteAttachment удаляет вложение; файл уходит, когда на него больше никто не ссылается.
-func DeleteAttachment(ctx context.Context, r AttachRepo, id int64, author string, anyAuthor bool) error {
-	if err := r.CheckWriteAttachment(ctx, id); err != nil {
-		return err
-	}
+// DeleteAttachment удаляет вложение; файл уходит, когда на него больше никто не ссылается. Права записи в задачу
+// проверяет вызывающий.
+func DeleteAttachment(ctx context.Context, u AttachUnits, f AttachFiles, id int64, author string, anyAuthor bool) error {
 	author = AuthorOr(author)
-	err := r.Write(ctx, func(tx AttachTx) error {
+	err := u.Write(ctx, func(tx AttachScope) error {
 		a, found, err := tx.Attachment(ctx, id)
 		if err != nil {
 			return err
@@ -257,9 +194,57 @@ func DeleteAttachment(ctx context.Context, r AttachRepo, id int64, author string
 	if err != nil {
 		return err
 	}
-	r.Reclaim(ctx)
+	f.Reclaim(ctx)
 	return nil
 }
 
 // ErrNoFiles — каталог вложений не настроен.
 var ErrNoFiles = i18n.Invalid("err.attach.disabled")
+
+// CheckAttachmentWrite — запись в задачу, к которой относится вложение.
+func CheckAttachmentWrite(ctx context.Context, r AttachRepo, tasks TaskProjects, rights ProjectRights, id int64) error {
+	if !rights.Scoped(ctx) {
+		return nil
+	}
+	a, found, err := r.Attachment(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return i18n.NotFound("err.nf.ref", id)
+	}
+	return CheckTaskWrite(ctx, tasks, rights, a.Task)
+}
+
+// LoadAttachment — вложение; вложение невидимой задачи отвечает как несуществующее.
+func LoadAttachment(ctx context.Context, r AttachRepo, tasks TaskProjects, rights ProjectRights, id int64) (*Attachment, error) {
+	a, found, err := r.Attachment(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if rights.Scoped(ctx) {
+		if !found {
+			return nil, i18n.NotFound("err.nf.ref", id)
+		}
+		if _, err := seeTask(ctx, tasks, rights, a.Task); err != nil {
+			return nil, err
+		}
+	}
+	if !found {
+		return nil, i18n.NotFound("err.nf.attachment", id)
+	}
+	return a, nil
+}
+
+// TaskAttachmentList — вложения задачи; невидимая и несуществующая задача отвечают одинаково.
+func TaskAttachmentList(ctx context.Context, r AttachRepo, tasks TaskRepo, rights ProjectRights, task int64) ([]*Attachment, error) {
+	if rights.Scoped(ctx) {
+		if _, err := seeTask(ctx, tasks, rights, task); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := LoadTask(ctx, tasks, task, func(p string) bool { return rights.CanSee(ctx, p) }); err != nil {
+		return nil, err
+	}
+	return r.TaskAttachments(ctx, task)
+}

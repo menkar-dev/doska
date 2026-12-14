@@ -18,7 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Вложения: файлы лежат в каталоге под именем — SHA-256 содержимого, в базе — строка с
+// Содержимое вложений: файлы лежат в каталоге под именем — SHA-256 содержимого, в базе — строка с
 // метаданными. Файл пишется до записи в базу (tmp + rename): упавшая транзакция оставляет
 // только сироту для gc, строки без файла не бывает.
 
@@ -44,70 +44,6 @@ func NewFiles(dir string, max int64, keep time.Duration) (*Files, error) {
 		return nil, err
 	}
 	return &Files{Dir: dir, Max: max, Keep: keep}, nil
-}
-
-type Attachment struct {
-	ID        int64  `json:"id"`
-	TaskID    int64  `json:"task_id"`
-	Name      string `json:"name"`
-	Mime      string `json:"mime"`
-	Size      int64  `json:"size"`
-	SHA256    string `json:"sha256"`
-	Author    string `json:"author"`
-	CreatedAt string `json:"created_at"`
-	// Image — безопасная растровая картинка: показывается превью прямо на
-	// странице. Остальное (и SVG, и HTML) только скачивается.
-	Image bool   `json:"image"`
-	URL   string `json:"url"`
-}
-
-// inlineImages — что отдаётся inline и годится в превью. SVG нет намеренно:
-// в нём бывает скрипт.
-var inlineImages = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
-
-const attachCols = `id, task_id, name, mime, size, sha256, author, created_at`
-
-func scanAttachments(ctx context.Context, q Querier, where string, args ...any) ([]*Attachment, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+attachCols+` FROM attachments WHERE `+where+` ORDER BY id`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*Attachment{}
-	for rows.Next() {
-		var a Attachment
-		if err := rows.Scan(&a.ID, &a.TaskID, &a.Name, &a.Mime, &a.Size, &a.SHA256, &a.Author, &a.CreatedAt); err != nil {
-			return nil, err
-		}
-		a.Image = inlineImages[a.Mime]
-		a.URL = fmt.Sprintf("/api/v1/attachments/%d/raw", a.ID)
-		out = append(out, &a)
-	}
-	return out, rows.Err()
-}
-
-func (s *Store) Attachments(ctx context.Context, taskID int64) ([]*Attachment, error) {
-	if err := s.CanSeeTask(ctx, taskID); err != nil {
-		return nil, err
-	}
-	if _, err := s.Get(ctx, taskID); err != nil {
-		return nil, err
-	}
-	return scanAttachments(ctx, s.DB, "task_id = ?", taskID)
-}
-
-func (s *Store) Attachment(ctx context.Context, id int64) (*Attachment, error) {
-	if err := s.seeVia(ctx, "attachments", id); err != nil {
-		return nil, err
-	}
-	as, err := scanAttachments(ctx, s.DB, "id = ?", id)
-	if err != nil {
-		return nil, err
-	}
-	if len(as) == 0 {
-		return nil, i18n.NotFound("err.nf.attachment", id)
-	}
-	return as[0], nil
 }
 
 // staged — загруженное содержимое во временном файле, ещё не под своим именем.
@@ -182,7 +118,7 @@ func (f *Files) publish(st *staged) (created bool, err error) {
 func HumanSize(n int64) string { return issue.HumanSize(n) }
 
 // Open — содержимое вложения.
-func (f *Files) Open(a *Attachment) (*os.File, error) {
+func (f *Files) Open(a *issue.Attachment) (*os.File, error) {
 	if len(a.SHA256) != 64 || strings.Trim(a.SHA256, "0123456789abcdef") != "" {
 		return nil, fmt.Errorf("corrupted hash of attachment #%d", a.ID)
 	}
@@ -190,13 +126,6 @@ func (f *Files) Open(a *Attachment) (*os.File, error) {
 }
 
 var ErrNoFiles = issue.ErrNoFiles
-
-// usedBytes — сколько занимают вложения: разные файлы по строкам.
-func usedBytes(ctx context.Context, q Querier) (int64, error) {
-	var used int64
-	err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM attachments GROUP BY sha256)`).Scan(&used)
-	return used, err
-}
 
 // keptNote — сколько ещё лежит файлов без строк (их держат снимки базы до
 // ротации): в квоту они не входят, но место на диске занимают.
@@ -419,4 +348,67 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// attachFiles — порт каталога файлов для сценариев вложений.
+type attachFiles struct{ s *Store }
+
+var _ issue.AttachFiles = attachFiles{}
+
+// AttachFiles — каталог файлов содержимого; без каталога (Files == nil) вложения выключены.
+func (s *Store) AttachFiles() issue.AttachFiles { return attachFiles{s} }
+
+func (f attachFiles) Limits() (issue.AttachLimits, bool) {
+	if f.s.Files == nil {
+		return issue.AttachLimits{}, false
+	}
+	return issue.AttachLimits{Max: f.s.Files.Max, Total: f.s.Files.Total}, true
+}
+
+func (f attachFiles) Stage(body io.Reader) (*issue.Upload, error) {
+	st, err := f.s.Files.put(body)
+	if err != nil {
+		return nil, err
+	}
+	return &issue.Upload{Sum: st.sum, Size: st.size, Head: st.head, Handle: st}, nil
+}
+
+func (f attachFiles) Discard(u *issue.Upload) { os.Remove(u.Handle.(*staged).tmp) }
+
+func (f attachFiles) Publish(u *issue.Upload) (bool, func(), error) {
+	f.s.Files.pub.Lock()
+	created, err := f.s.Files.publish(u.Handle.(*staged))
+	if err != nil {
+		f.s.Files.pub.Unlock()
+		return false, nil, err
+	}
+	return created, f.s.Files.pub.Unlock, nil
+}
+
+// Уборка файлов идёт и после отмены запроса: клиент мог закрыть вкладку, а файл остался бы до суточной.
+func (f attachFiles) DropUnused(ctx context.Context, sum string) {
+	f.s.dropUnusedLocked(context.WithoutCancel(ctx), sum)
+}
+
+func (f attachFiles) Reclaim(ctx context.Context) { f.s.GCFiles(context.WithoutCancel(ctx), time.Hour) }
+
+func (f attachFiles) Open(a *issue.Attachment) (io.ReadCloser, error) {
+	if f.s.Files == nil {
+		return nil, ErrNoFiles
+	}
+	r, err := f.s.Files.Open(a)
+	if err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// dropUnusedLocked — удалить файл, если на него нет строки (отказ после записи файла). Вызывать под Files.pub.
+func (s *Store) dropUnusedLocked(ctx context.Context, sum string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n int
+	if s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM attachments WHERE sha256 = ?`, sum).Scan(&n) == nil && n == 0 {
+		os.Remove(filepath.Join(s.Files.Dir, sum))
+	}
 }

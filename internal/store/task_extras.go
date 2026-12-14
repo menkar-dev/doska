@@ -13,7 +13,7 @@ type TaskExtras struct {
 func (s *Store) Extras(ctx context.Context, id int64) (*TaskExtras, error) {
 	d := &TaskExtras{}
 	var err error
-	if d.Attachments, err = scanAttachments(ctx, s.DB, `task_id = ?`, id); err != nil {
+	if d.Attachments, err = (attachmentRepo{s.DB}).TaskAttachments(ctx, id); err != nil {
 		return nil, err
 	}
 	if d.Watchers, err = watchersOf(ctx, s.DB, id); err != nil {

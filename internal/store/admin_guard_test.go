@@ -89,6 +89,7 @@ var adminTableWrites = []struct {
 	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_tasks", writeTableRe("sprint_tasks"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции", "sprint_tails_migration.go": "миграция хвостов закрытых спринтов"}},
 	{"task_links", writeTableRe("task_links"), map[string]string{"link_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"attachments", writeTableRe("attachments"), map[string]string{"attachment_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"worklogs", writeTableRe("worklogs"), map[string]string{"worklog_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "миграция №5: типы и номера"}},
@@ -263,6 +264,9 @@ func TestAdminRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTable
 // То же для задач: tasks, task_tags и task_keys пишет task_tx.go.
 func TestTaskRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "task_tx.go") }
 func TestLinkRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "link_repo.go") }
+func TestAttachmentRepositoryWritesItsTables(t *testing.T) {
+	repositoryWritesItsTables(t, "attachment_repo.go")
+}
 
 func repositoryWritesItsTables(t *testing.T, file string) {
 	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
@@ -374,6 +378,20 @@ func resolveSprint() {}
 	// link_repo.go пишет только связи: все двенадцать прочих записей — чужие.
 	if _, sql = adminViolations(t, fset, "link_repo.go", f); len(sql) != 12 {
 		t.Fatalf("в link_repo.go ждали 12 чужих записей (всё, кроме связей), нашли %v", sql)
+	}
+	// Вложения пишет только attachment_repo.go: в link_repo.go такая запись — чужая.
+	const files = `package store
+
+func writes() { tx.Exec("DELETE FROM attachments WHERE id = ?") }
+`
+	ff, err := parser.ParseFile(fset, "f.go", files, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]int{"link_repo.go": 1, "attachment_repo.go": 0} {
+		if _, got := adminViolations(t, fset, file, ff); len(got) != want {
+			t.Fatalf("в %s ждали %d нарушений, нашли %v", file, want, got)
+		}
 	}
 	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
 	const people = `package store

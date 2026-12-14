@@ -50,7 +50,7 @@ func (u taskUnit) Labels() issue.LabelTx { return labelTx{labelRepo{u.q}, u.tx, 
 
 func (u taskUnit) Links() issue.LinkTx { return linkTx{linkRepo{u.q}, u.tx, u.s.Stamp} }
 
-func (u taskUnit) Checklists() issue.Lists { return issueTx{s: u.s, tx: u.tx, q: u.q} }
+func (u taskUnit) Checklists() issue.Lists { return issueTx{u.q} }
 
 func (u taskUnit) Audit(ctx context.Context, author, subject string, e i18n.M) error {
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)

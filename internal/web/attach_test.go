@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -74,12 +75,12 @@ func filesIn(t *testing.T, dir string) int {
 func TestAttachmentsOverREST(t *testing.T) {
 	s, srv := filesStore(t, 1024)
 	id := store.Mk(t, s, "с файлами", func(n *store.NewTask) { n.Project = "infra" })
-	var png store.Attachment
+	var png service.AttachmentDTO
 	json.Unmarshal(upload(t, srv, "INF-1", "screen.png", pngBytes, "владелец", 201), &png)
 	if png.Mime != "image/png" || !png.Image || png.Size != int64(len(pngBytes)) || png.Author != store.Owner {
 		t.Fatalf("png: %+v", png)
 	}
-	var html store.Attachment
+	var html service.AttachmentDTO
 	json.Unmarshal(upload(t, srv, id, "../../etc/x.html", []byte("<html><script>alert(1)</script></html>"), "владелец", 201), &html)
 	if html.Name != "x.html" || html.Image {
 		t.Fatalf("html: %+v", html)
@@ -117,7 +118,7 @@ func TestAttachmentsOverREST(t *testing.T) {
 		t.Fatalf("html отдан: %v", resp.Header)
 	}
 	var list struct {
-		Attachments []store.Attachment `json:"items"`
+		Attachments []service.AttachmentDTO `json:"items"`
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/INF-1/attachments", nil, 200), &list)
 	if len(list.Attachments) != 3 {
@@ -220,7 +221,7 @@ func TestAttachmentsOverMCP(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"mime": "text/plain; charset=utf-8"`) {
 		t.Fatalf("attach_file text: %s", txt)
 	}
-	var a store.Attachment
+	var a service.AttachmentDTO
 	json.Unmarshal([]byte(txt), &a)
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "attach_file", "arguments": map[string]any{
 		"author": "claude-test", "task": "INF-1", "name": "s.png", "content_base64": base64.StdEncoding.EncodeToString(pngBytes)}}))

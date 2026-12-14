@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -36,14 +37,14 @@ func (a *app) apiAttachList(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ss := newSorts("created", func(x *store.Attachment) []string { return []string{x.CreatedAt} }).
-		add("-created", func(x *store.Attachment) []string { return []string{ksd(x.CreatedAt)} }).
-		add("name", func(x *store.Attachment) []string { return []string{ks(x.Name)} }).
-		add("-name", func(x *store.Attachment) []string { return []string{ksd(ks(x.Name))} }).
-		add("size", func(x *store.Attachment) []string { return []string{kn(x.Size)} }).
-		add("-size", func(x *store.Attachment) []string { return []string{knd(x.Size)} })
-	listPage(w, r, ss, func(x *store.Attachment) string { return itoa(x.ID) },
-		func() ([]*store.Attachment, error) { return a.store.Attachments(r.Context(), id) }, nil)
+	ss := newSorts("created", func(x *service.AttachmentDTO) []string { return []string{x.CreatedAt} }).
+		add("-created", func(x *service.AttachmentDTO) []string { return []string{ksd(x.CreatedAt)} }).
+		add("name", func(x *service.AttachmentDTO) []string { return []string{ks(x.Name)} }).
+		add("-name", func(x *service.AttachmentDTO) []string { return []string{ksd(ks(x.Name))} }).
+		add("size", func(x *service.AttachmentDTO) []string { return []string{kn(x.Size)} }).
+		add("-size", func(x *service.AttachmentDTO) []string { return []string{knd(x.Size)} })
+	listPage(w, r, ss, func(x *service.AttachmentDTO) string { return itoa(x.ID) },
+		func() ([]*service.AttachmentDTO, error) { return a.svc.Attachments().List(r.Context(), id) }, nil)
 }
 
 // apiAttachPut — тело запроса — файл как есть; X-Filename обязателен (см. isUpload).
@@ -63,15 +64,15 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, i18n.Invalid("err.attach.filename_header", err))
 		return
 	}
-	if a.store.Files != nil {
-		r.Body = http.MaxBytesReader(w, r.Body, a.store.Files.Max+1)
+	if max, ok := a.svc.Attachments().Limits(); ok {
+		r.Body = http.MaxBytesReader(w, r.Body, max+1)
 	}
 	// Общий ReadTimeout сервера (30 с) рассчитан на JSON; файл на медленном
 	// канале идёт дольше — только этому запросу граница отодвигается.
 	rc := http.NewResponseController(w)
 	rc.SetReadDeadline(time.Now().Add(uploadTimeout))
 	rc.SetWriteDeadline(time.Now().Add(uploadTimeout + time.Minute))
-	at, err := a.svc.Attach(r.Context(), id, name, r.URL.Query().Get("author"), r.Body)
+	at, err := a.svc.Attachments().Attach(r.Context(), id, service.AttachInputDTO{Name: name, Author: r.URL.Query().Get("author"), Body: r.Body})
 	reply(w, r, http.StatusCreated, at, err)
 }
 
@@ -89,7 +90,7 @@ func (a *app) apiAttachGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	at, err := a.store.Attachment(r.Context(), id)
+	at, err := a.svc.Attachments().Get(r.Context(), id)
 	reply(w, r, http.StatusOK, at, err)
 }
 
@@ -101,16 +102,16 @@ func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	at, err := a.store.Attachment(r.Context(), id)
+	at, err := a.svc.Attachments().Get(r.Context(), id)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	if a.store.Files == nil {
+	if _, ok := a.svc.Attachments().Limits(); !ok {
 		writeErr(w, r, store.ErrNoFiles)
 		return
 	}
-	f, err := a.store.Files.Open(at)
+	f, err := a.svc.Attachments().Open(at)
 	if err != nil {
 		writeErr(w, r, fmt.Errorf("attachment file #%d: %w", at.ID, err))
 		return
@@ -138,6 +139,6 @@ func (a *app) apiAttachDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.svc.DeleteAttachment(r.Context(), id, r.URL.Query().Get("author"))
+	err = a.svc.Attachments().Delete(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
