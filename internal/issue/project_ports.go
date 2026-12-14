@@ -46,7 +46,7 @@ type BoardRec struct {
 
 // ChecklistView — настройка вместе с именем поля.
 type ChecklistView struct {
-	Name string `json:"name"`
+	Name string
 	ChecklistCfg
 }
 
@@ -88,19 +88,23 @@ type ProjectRepo interface {
 	ChecklistViews(ctx context.Context, project string) (map[string]ChecklistView, error)
 }
 
+// ProjectTaskOps — то, чем сценарии проектов трогают таблицы задач: уйдёт вместе с переводом домена задач.
+type ProjectTaskOps interface {
+	// RetireKeys кладёт прежние ключи задач проекта в историю ключей: они остаются искомыми.
+	RetireKeys(ctx context.Context, project, prefix string) error
+	RemoveProjectTasks(ctx context.Context, key string) error
+}
+
 // ProjectTx — репозиторий над единицей работы: чтения в ней видят её записи.
 type ProjectTx interface {
 	ProjectRepo
 	InsertProject(ctx context.Context, key, name, color string, workflow int64, prefix string) error
 	SaveProject(ctx context.Context, key, name, color, prefix string) error
-	// RetireKeys кладёт прежние ключи задач проекта в историю ключей: они остаются искомыми.
-	RetireKeys(ctx context.Context, project, prefix string) error
 	SetArchived(ctx context.Context, key string) error
 	SetProjectWorkflow(ctx context.Context, project string, wid int64) error
 	// Restore достаёт проект из архива; false — он не был в архиве или его нет.
 	Restore(ctx context.Context, key string) (bool, error)
-	// Удаление проекта по частям, в порядке вызова: задачи, строка проекта, срезы потока, настройки чеклистов и доски.
-	RemoveProjectTasks(ctx context.Context, key string) error
+	// Удаление проекта по частям, в порядке вызова: задачи (ProjectTaskOps), строка проекта, срезы потока, настройки чеклистов и доски.
 	RemoveProject(ctx context.Context, key string) error
 	RemoveFlowDaily(ctx context.Context, key string) error
 	DropChecklistProject(ctx context.Context, key string) error

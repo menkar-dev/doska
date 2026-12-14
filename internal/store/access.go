@@ -301,3 +301,19 @@ func AndTaskVis(ctx context.Context) string {
 	}
 	return ""
 }
+
+// CheckProject — проект есть и виден читающему; иначе NotFound. Остаток для чтений версий, участников, ленты и
+// отчётов, пока их домены не перенесены.
+func (s *Store) CheckProject(ctx context.Context, key string) error {
+	if !canSee(ctx, key) {
+		return hiddenProject(key)
+	}
+	ok, err := s.ProjectRepo().ProjectExists(ctx, key)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return hiddenProject(key)
+	}
+	return nil
+}

@@ -290,3 +290,17 @@ func (u adminUnit) RemoveLabel(ctx context.Context, key string) error {
 	_, err := u.tx.ExecContext(ctx, `DELETE FROM labels WHERE key = ?`, key)
 	return err
 }
+
+// Задачи проекта: история ключей и каскад удаления (ProjectTaskOps).
+
+func (u adminUnit) RetireKeys(ctx context.Context, project, prefix string) error {
+	_, err := u.tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id)
+		SELECT ? || '-' || seq, id FROM tasks WHERE project = ? AND seq IS NOT NULL ON CONFLICT DO NOTHING`, prefix, project)
+	return err
+}
+
+// RemoveProjectTasks — каскад удаления проекта: его задачи уходят с ним одной транзакцией.
+func (u adminUnit) RemoveProjectTasks(ctx context.Context, key string) error {
+	_, err := u.tx.ExecContext(ctx, `DELETE FROM tasks WHERE project = ?`, key)
+	return err
+}

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
@@ -33,18 +32,6 @@ var (
 
 // ProjectRepo — чтения проектов для сервисного слоя.
 func (s *Store) ProjectRepo() issue.ProjectRepo { return projectRepo{q: s.DB, d: s.Dialect} }
-
-// CheckProject — проект есть и виден читающему; иначе NotFound. Для чтений других доменов, которым нужен только он.
-func (s *Store) CheckProject(ctx context.Context, key string) error {
-	_, found, err := s.ProjectRepo().Project(ctx, key)
-	if err != nil {
-		return err
-	}
-	if !found || !canSee(ctx, key) {
-		return i18n.NotFound("err.nf.project", key)
-	}
-	return nil
-}
 
 const projectSelect = `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
 			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
@@ -194,12 +181,6 @@ func (r projectTx) SaveProject(ctx context.Context, key, name, color, prefix str
 	return err
 }
 
-func (r projectTx) RetireKeys(ctx context.Context, project, prefix string) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id)
-		SELECT ? || '-' || seq, id FROM tasks WHERE project = ? AND seq IS NOT NULL ON CONFLICT DO NOTHING`, prefix, project)
-	return err
-}
-
 func (r projectTx) SetProjectWorkflow(ctx context.Context, project string, wid int64) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project)
 	return err
@@ -217,12 +198,6 @@ func (r projectTx) Restore(ctx context.Context, key string) (bool, error) {
 	}
 	n, _ := res.RowsAffected()
 	return n > 0, nil
-}
-
-// RemoveProjectTasks — каскад удаления проекта: его задачи уходят с ним одной транзакцией.
-func (r projectTx) RemoveProjectTasks(ctx context.Context, key string) error {
-	_, err := r.tx.ExecContext(ctx, `DELETE FROM tasks WHERE project = ?`, key)
-	return err
 }
 
 func (r projectTx) RemoveProject(ctx context.Context, key string) error {

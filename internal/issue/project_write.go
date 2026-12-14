@@ -201,7 +201,7 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 			}
 			// Прежние ключи задач остаются искомыми: TSK-3 после смены на TB всё ещё находит ту же задачу.
 			if prefix != "" {
-				if err := tx.RetireKeys(ctx, key, prefix); err != nil {
+				if err := atx.RetireKeys(ctx, key, prefix); err != nil {
 					return err
 				}
 			}
@@ -313,7 +313,7 @@ func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key strin
 				}
 			}
 		}
-		for _, rm := range []func(context.Context, string) error{tx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings} {
+		for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings} {
 			if err := rm(ctx, key); err != nil {
 				return err
 			}

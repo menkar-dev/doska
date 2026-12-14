@@ -43,6 +43,7 @@ type AdminTx interface {
 	VersionWrites
 	FilterWrites
 	ProjectTx() ProjectTx
+	ProjectTaskOps
 	MoveOps
 	LabelWrites
 	// Audit — запись журнала настроек: адресат и событие.
