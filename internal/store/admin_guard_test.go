@@ -57,11 +57,9 @@ var adminRuleFuncs = map[string]bool{
 var leftovers = map[string]string{
 	"task_repo.go:List":             "чтение: разбор фильтра списка (отказ по неверному параметру)",
 	"filters.go:Search":             "чтение: пустой запрос поиска",
-	"comments.go:Activity":          "чтение: вид записей журнала",
 	"attachments.go:put":            "ввод-вывод: отказ чтения тела вложения",
 	"types.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
 	"admin_repo.go:RequireAdmin":    "порт adminRepo: принципал из ctx → issue.RequireAdmin",
-	"social_repo.go:RequireAdmin":   "порт commentRepo: принципал из ctx → issue.RequireAdmin",
 }
 
 func writeTableRe(table string) *regexp.Regexp {
@@ -86,14 +84,13 @@ var adminTableWrites = []struct {
 	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"project_members", writeTableRe("project_members"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "social_repo.go": "репозиторий комментариев: уведомления удалённой записи", "notify.go": "уборка прочитанных", "schema.go": "схема и миграции"}},
+	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "notify.go": "уборка прочитанных", "schema.go": "схема и миграции"}},
 	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_tasks", writeTableRe("sprint_tasks"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции", "sprint_tails_migration.go": "миграция хвостов закрытых спринтов"}},
 	{"worklogs", writeTableRe("worklogs"), map[string]string{"worklog_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "миграция №5: типы и номера",
-		"social_repo.go": "репозиторий комментариев: TouchAt (уйдёт с доменом комментариев)"}},
+	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "миграция №5: типы и номера"}},
 	{"task_tags", writeTableRe("task_tags"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"task_keys", writeTableRe("task_keys"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 }

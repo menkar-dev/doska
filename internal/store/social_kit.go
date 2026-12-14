@@ -21,27 +21,35 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 }
 
 func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*Entry, error) {
-	c, err := issue.AddComment(ctx, s.CommentRepo(), id, author, text)
+	if err := s.canWriteTask(ctx, id); err != nil {
+		return nil, err
+	}
+	c, err := issue.AddComment(ctx, s.CommentUnits(), id, author, text)
 	if err != nil {
 		return nil, err
 	}
-	return NewEntry(c), nil
+	return c.Entry(), nil
 }
 
 func (s *Store) EditComment(ctx context.Context, id int64, author, text string, anyAuthor bool) (*Entry, error) {
-	e, err := issue.EditComment(ctx, s.CommentRepo(), id, author, text, anyAuthor)
-	if err != nil {
+	if err := issue.CheckEntryWrite(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id); err != nil {
 		return nil, err
 	}
-	return e.(*Entry), nil
+	return issue.EditComment(ctx, s.CommentUnits(), id, author, text, anyAuthor)
 }
 
 func (s *Store) DeleteComment(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	return issue.DeleteComment(ctx, s.CommentRepo(), id, author, anyAuthor)
+	if err := issue.CheckEntryWrite(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id); err != nil {
+		return err
+	}
+	return issue.DeleteComment(ctx, s.CommentUnits(), id, author, anyAuthor)
 }
 
 func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) {
-	return issue.PurgeCommentHistory(ctx, s.CommentRepo(), id)
+	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
+		return 0, err
+	}
+	return issue.PurgeCommentHistory(ctx, s.CommentUnits(), id)
 }
 
 func (s *Store) Attach(ctx context.Context, task int64, name, author string, r io.Reader) (*Attachment, error) {
@@ -61,10 +69,24 @@ func (s *Store) CommentEntry(ctx context.Context, id int64) (*Entry, error) {
 	if err := s.seeVia(ctx, "entries", id); err != nil {
 		return nil, err
 	}
-	e, _, err := loadComment(ctx, s.DB, id)
+	return issue.EntryWithRevisions(ctx, s.EntryRepo(), id)
+}
+
+// CommentHistory — комментарий и его прежние тексты, старые первыми.
+func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revision, error) {
+	return issue.CommentHistory(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id)
+}
+
+// feedRights — права читающего ленту: принципал из контекста.
+type feedRights struct{ taskRights }
+
+func (feedRights) IsAdmin(ctx context.Context) bool { return IsAdmin(ctx) }
+
+// Activity — лента журнала задач проекта (или всех), свежее сверху.
+func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bool, error) {
+	p, err := issue.ReadActivity(ctx, s.EntryRepo(), s.ProjectRepo(), feedRights{}, s, f)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	e.Revisions, err = s.revisionCount(ctx, id)
-	return e, err
+	return p.Items, p.More, nil
 }

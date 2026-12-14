@@ -131,15 +131,16 @@ func unmarshalArgs(raw string) ([]any, error) {
 // evRender — чтение событий на языке читателя. Процессы читаются сразу, до запросов записей:
 // база с одним соединением не отвечает, пока открыты строки.
 type evRender struct {
-	s    *Store
 	lang string
 	wfs  map[int64]*workflow.Workflow
 }
 
-func (s *Store) renderer(ctx context.Context) *evRender {
-	r := &evRender{s: s, lang: i18n.LangOfCtx(ctx), wfs: map[int64]*workflow.Workflow{}}
+func (s *Store) renderer(ctx context.Context) *evRender { return newRenderer(ctx, s.DB) }
+
+func newRenderer(ctx context.Context, q Querier) *evRender {
+	r := &evRender{lang: i18n.LangOfCtx(ctx), wfs: map[int64]*workflow.Workflow{}}
 	var ids []int64
-	if rows, err := s.DB.QueryContext(ctx, `SELECT id FROM workflows`); err == nil {
+	if rows, err := q.QueryContext(ctx, `SELECT id FROM workflows`); err == nil {
 		for rows.Next() {
 			var id int64
 			if rows.Scan(&id) == nil {
@@ -149,7 +150,7 @@ func (s *Store) renderer(ctx context.Context) *evRender {
 		rows.Close()
 	}
 	for _, id := range ids {
-		if w, found, err := (workflowRepo{q: s.DB}).Workflow(ctx, id); err == nil && found {
+		if w, found, err := (workflowRepo{q: q}).Workflow(ctx, id); err == nil && found {
 			r.wfs[id] = w
 		}
 	}

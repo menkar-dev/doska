@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/service"
-	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Плюс: Apply применяет показанное, а не заново прочитанное, и окно — настоящий диалог
@@ -167,7 +166,7 @@ func TestBrowserCommandApplyBulk(t *testing.T) {
 			if got.Status != "in_progress" || got.SprintName != "Sprint C" || len(got.Tags) != 1 || got.Tags[0] != "fresh" {
 				u.Errorf("%s после команды: %s / %q / %v", got.Handle(), got.Status, got.SprintName, got.Tags)
 			}
-			var withLog struct{ Log []store.Entry }
+			var withLog struct{ Log []service.EntryDTO }
 			u.api("GET", fmt.Sprintf("/api/tasks/%d", id), nil, &withLog)
 			found := false
 			for _, e := range withLog.Log {

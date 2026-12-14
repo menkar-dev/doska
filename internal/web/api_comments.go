@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // Комментарии и лента по REST:
@@ -59,7 +59,7 @@ func (a *app) apiCommentEdit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	e, err := a.svc.EditComment(r.Context(), id, req.Author, req.Text)
+	e, err := a.svc.Comments().Edit(r.Context(), id, req.Author, req.Text)
 	reply(w, r, http.StatusOK, e, err)
 }
 
@@ -69,7 +69,7 @@ func (a *app) apiCommentDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.svc.DeleteComment(r.Context(), id, r.URL.Query().Get("author"))
+	err = a.svc.Comments().Delete(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -79,8 +79,8 @@ func (a *app) apiCommentHistory(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	e, revs, err := a.store.CommentHistory(r.Context(), id)
-	reply(w, r, http.StatusOK, map[string]any{"entry": e, "revisions": revs}, err)
+	h, err := a.svc.Comments().History(r.Context(), id)
+	reply(w, r, http.StatusOK, h, err)
 }
 
 // apiCommentPurge — DELETE /api/comments/{id}/history: стереть прежние
@@ -96,7 +96,7 @@ func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, i18n.Forbidden("err.comment.erase_owner_only"))
 		return
 	}
-	n, err := a.svc.PurgeCommentHistory(r.Context(), id)
+	n, err := a.svc.Comments().PurgeHistory(r.Context(), id)
 	reply(w, r, http.StatusOK, map[string]any{"purged": n}, err)
 }
 
@@ -114,19 +114,17 @@ func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var last int64
-	total := 0
-	items, more, err := a.store.Activity(r.Context(), store.ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
-		Kind: strings.ToLower(q.Get("kind")), Limit: pr.Limit, Page: true, After: after, Asc: !pr.Desc(), LastID: &last, Total: &total})
+	p, err := a.svc.Comments().Activity(r.Context(), service.ActivityQueryDTO{Project: q.Get("project"), Author: q.Get("author"),
+		Kind: strings.ToLower(q.Get("kind")), Limit: pr.Limit, Page: true, After: after, Asc: !pr.Desc(), WithTotal: true})
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
 	var tp *int
-	if total >= 0 {
-		tp = &total
+	if p.Total >= 0 {
+		tp = &p.Total
 	}
-	writeJSON(w, http.StatusOK, pr.EnvelopeTotal(items, more, tp, last))
+	writeJSON(w, http.StatusOK, pr.EnvelopeTotal(p.Items, p.More, tp, p.LastID))
 }
 
 // idPaging — коллекции, растущие по id и листаемые в SQL: свежие сверху или от старых.
@@ -161,7 +159,7 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 			writeErr(w, r, err)
 			return
 		}
-		page, err := view.ReadJournal(d.Log, kind, f, view.JournalReq{Desc: pr.Desc(), After: pr.After(), HasAfter: pr.HasAfter, Limit: pr.Limit, MaxText: maxText})
+		page, err := view.ReadJournal(service.EntryDTOs(d.Log), kind, f, view.JournalReq{Desc: pr.Desc(), After: pr.After(), HasAfter: pr.HasAfter, Limit: pr.Limit, MaxText: maxText})
 		if err != nil {
 			writeErr(w, r, err)
 			return

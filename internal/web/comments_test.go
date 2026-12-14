@@ -35,8 +35,8 @@ func TestCommentsOverHTTP(t *testing.T) {
 	}
 	resp, out := do(t, "GET", fmt.Sprintf("%s/api/comments/%d/history", srv.URL, agent.ID), "", tok)
 	var h struct {
-		Entry     store.Entry
-		Revisions []store.Revision
+		Entry     service.EntryDTO
+		Revisions []service.RevisionDTO
 	}
 	json.Unmarshal([]byte(out), &h)
 	if resp.StatusCode != 200 || len(h.Revisions) != 2 || h.Entry.DeletedAt == "" {
@@ -66,7 +66,7 @@ func TestCommentsOverHTTP(t *testing.T) {
 func TestCommentsOverMCP(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": store.Owner, "project": "infra"}, 201)
-	var e store.Entry
+	var e service.EntryDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks/1/comments", map[string]any{"author": "claude-m", "text": "v1"}, 201), &e)
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "edit_comment", "arguments": map[string]any{"author": "claude-m", "id": e.ID, "text": "v2"}}))
 	if isErr || !strings.Contains(txt, `"revisions": 1`) {

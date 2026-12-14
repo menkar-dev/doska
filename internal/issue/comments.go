@@ -9,17 +9,7 @@ import (
 
 // Комментарии: создание, правка со своей ревизией, удаление и стирание истории. События журнала —
 // история, их не трогают. Прежний текст ложится в ревизии. По токену — только свои и не владельца;
-// удалить любой может администратор в интерфейсе.
-
-// Comment — запись журнала глазами правил комментариев.
-type Comment struct {
-	ID        int64
-	Task      int64
-	Kind      string
-	Author    string
-	Text      string
-	DeletedAt string
-}
+// удалить любой может администратор в интерфейсе. Права на задачу и администратора проверяет сервис до сценария.
 
 // CommentAdded — итог создания комментария.
 type CommentAdded struct {
@@ -27,38 +17,14 @@ type CommentAdded struct {
 	Author, Text, At string
 }
 
-// CommentRepo — порт сценариев комментариев: права до единицы работы и сама единица.
-type CommentRepo interface {
-	// CheckWrite — запись в задачу: невидимая 404, у viewer 403.
-	CheckWrite(ctx context.Context, task int64) error
-	// CheckWriteEntry — то же для задачи, к которой относится запись журнала.
-	CheckWriteEntry(ctx context.Context, entry int64) error
-	RequireAdmin(ctx context.Context) error
-	Write(ctx context.Context, fn func(CommentTx) error) error
-}
-
-// CommentTx — чтения и записи сценариев комментариев внутри единицы работы; решений в них нет.
-type CommentTx interface {
-	// Sink — запись комментария, события о стирании истории и упоминания.
-	Sink
-	Stamp() string
-	// Entry — запись журнала с числом ревизий для ответа адаптера; тип знает адаптер.
-	Entry(ctx context.Context, id int64) (any, error)
-	// Comment — запись журнала; found == false — такой нет.
-	Comment(ctx context.Context, id int64) (c *Comment, found bool, err error)
-	// TouchAt сдвигает updated_at задачи; found == false — задачи нет.
-	TouchAt(ctx context.Context, task int64, at string) (found bool, err error)
-	AddRevision(ctx context.Context, entry int64, text, author, at, action string) error
-	SetText(ctx context.Context, entry int64, text, at string) error
-	MarkDeleted(ctx context.Context, entry int64, by, at string) error
-	DropNotifications(ctx context.Context, entry int64) error
-	// PurgeRevisions стирает тексты ещё не стёртых ревизий и возвращает их число.
-	PurgeRevisions(ctx context.Context, entry int64, at string) (int64, error)
+// Entry — запись журнала о только что созданном комментарии.
+func (c *CommentAdded) Entry() *Entry {
+	return &Entry{ID: c.ID, Kind: "comment", Author: c.Author, Text: c.Text, At: c.At}
 }
 
 // CommentRights — можно ли автору author трогать комментарий c. anyAuthor — администратор в интерфейсе;
 // del — удаление (администратору можно любое).
-func CommentRights(c *Comment, author string, anyAuthor, del bool) error {
+func CommentRights(c *Entry, author string, anyAuthor, del bool) error {
 	if c.Kind != "comment" {
 		return i18n.Invalid("err.comment.is_event", c.ID)
 	}
@@ -80,22 +46,8 @@ func CommentRights(c *Comment, author string, anyAuthor, del bool) error {
 	return nil
 }
 
-func loadComment(ctx context.Context, tx CommentTx, id int64) (*Comment, error) {
-	c, found, err := tx.Comment(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
-		return nil, i18n.NotFound("err.nf.log_entry", id)
-	}
-	return c, nil
-}
-
 // AddComment пишет комментарий в журнал задачи; упомянутых будят.
-func AddComment(ctx context.Context, r CommentRepo, task int64, author, text string) (*CommentAdded, error) {
-	if err := r.CheckWrite(ctx, task); err != nil {
-		return nil, err
-	}
+func AddComment(ctx context.Context, u CommentUnits, task int64, author, text string) (*CommentAdded, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, i18n.Invalid("err.comment.empty")
@@ -105,7 +57,7 @@ func AddComment(ctx context.Context, r CommentRepo, task int64, author, text str
 	}
 	author = AuthorOr(author)
 	var out *CommentAdded
-	err := r.Write(ctx, func(tx CommentTx) error {
+	err := u.Write(ctx, func(tx CommentUnit) error {
 		found, err := tx.TouchAt(ctx, task, tx.Stamp())
 		if err != nil {
 			return err
@@ -127,10 +79,7 @@ func AddComment(ctx context.Context, r CommentRepo, task int64, author, text str
 
 // EditComment — новый текст комментария; прежний уходит в историю. Новые @упоминания будят упомянутых.
 // Возвращает запись, прочитанную в той же единице работы.
-func EditComment(ctx context.Context, r CommentRepo, id int64, author, text string, anyAuthor bool) (any, error) {
-	if err := r.CheckWriteEntry(ctx, id); err != nil {
-		return nil, err
-	}
+func EditComment(ctx context.Context, u CommentUnits, id int64, author, text string, anyAuthor bool) (*Entry, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, i18n.Invalid("err.comment.empty_edit")
@@ -139,9 +88,10 @@ func EditComment(ctx context.Context, r CommentRepo, id int64, author, text stri
 		return nil, err
 	}
 	author = AuthorOr(author)
-	var out any
-	err := r.Write(ctx, func(tx CommentTx) error {
-		c, err := loadComment(ctx, tx, id)
+	var out *Entry
+	err := u.Write(ctx, func(tx CommentUnit) error {
+		log := tx.EntryTx()
+		c, err := LoadEntry(ctx, log, id)
 		if err != nil {
 			return err
 		}
@@ -149,14 +99,14 @@ func EditComment(ctx context.Context, r CommentRepo, id int64, author, text stri
 			return err
 		}
 		if c.Text == text {
-			out, err = tx.Entry(ctx, id)
+			out, err = EntryWithRevisions(ctx, log, id)
 			return err
 		}
 		now := tx.Stamp()
-		if err := tx.AddRevision(ctx, id, c.Text, author, now, "edit"); err != nil {
+		if err := log.AddRevision(ctx, id, c.Text, author, now, "edit"); err != nil {
 			return err
 		}
-		if err := tx.SetText(ctx, id, text, now); err != nil {
+		if err := log.SetText(ctx, id, text, now); err != nil {
 			return err
 		}
 		if _, err := tx.TouchAt(ctx, c.Task, now); err != nil {
@@ -165,7 +115,7 @@ func EditComment(ctx context.Context, r CommentRepo, id int64, author, text stri
 		if err := tx.Emit(ctx, &Mentioned{Task: c.Task, Entry: id, Author: author, Text: text, Prev: c.Text}); err != nil {
 			return err
 		}
-		out, err = tx.Entry(ctx, id)
+		out, err = EntryWithRevisions(ctx, log, id)
 		return err
 	})
 	if err != nil {
@@ -175,13 +125,11 @@ func EditComment(ctx context.Context, r CommentRepo, id int64, author, text stri
 }
 
 // DeleteComment — пометка «удалён»; текст уходит в историю, уведомления о нём — тоже (их текст больше нечем показать).
-func DeleteComment(ctx context.Context, r CommentRepo, id int64, author string, anyAuthor bool) error {
-	if err := r.CheckWriteEntry(ctx, id); err != nil {
-		return err
-	}
+func DeleteComment(ctx context.Context, u CommentUnits, id int64, author string, anyAuthor bool) error {
 	author = AuthorOr(author)
-	return r.Write(ctx, func(tx CommentTx) error {
-		c, err := loadComment(ctx, tx, id)
+	return u.Write(ctx, func(tx CommentUnit) error {
+		log := tx.EntryTx()
+		c, err := LoadEntry(ctx, log, id)
 		if err != nil {
 			return err
 		}
@@ -189,10 +137,10 @@ func DeleteComment(ctx context.Context, r CommentRepo, id int64, author string, 
 			return err
 		}
 		now := tx.Stamp()
-		if err := tx.AddRevision(ctx, id, c.Text, author, now, "delete"); err != nil {
+		if err := log.AddRevision(ctx, id, c.Text, author, now, "delete"); err != nil {
 			return err
 		}
-		if err := tx.MarkDeleted(ctx, id, author, now); err != nil {
+		if err := log.MarkDeleted(ctx, id, author, now); err != nil {
 			return err
 		}
 		if err := tx.DropNotifications(ctx, id); err != nil {
@@ -205,20 +153,18 @@ func DeleteComment(ctx context.Context, r CommentRepo, id int64, author string, 
 
 // PurgeCommentHistory стирает прежние тексты комментария навсегда: секрет, попавший в комментарий, иначе
 // жил бы в истории вечно. Только администратор в интерфейсе (по токену — никогда: проверка в обработчике).
-func PurgeCommentHistory(ctx context.Context, r CommentRepo, id int64) (int, error) {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return 0, err
-	}
+func PurgeCommentHistory(ctx context.Context, u CommentUnits, id int64) (int, error) {
 	var n int64
-	err := r.Write(ctx, func(tx CommentTx) error {
-		c, err := loadComment(ctx, tx, id)
+	err := u.Write(ctx, func(tx CommentUnit) error {
+		log := tx.EntryTx()
+		c, err := LoadEntry(ctx, log, id)
 		if err != nil {
 			return err
 		}
 		if c.Kind != "comment" {
 			return i18n.Invalid("err.comment.event_no_history", id)
 		}
-		n, err = tx.PurgeRevisions(ctx, id, tx.Stamp())
+		n, err = log.PurgeRevisions(ctx, id, tx.Stamp())
 		if err != nil {
 			return err
 		}

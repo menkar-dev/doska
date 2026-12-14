@@ -199,6 +199,16 @@ func (t taskTx) Touch(ctx context.Context, id int64) error {
 	return err
 }
 
+// TouchAt сдвигает updated_at задачи на заданный момент; found == false — задачи нет.
+func (t taskTx) TouchAt(ctx context.Context, id int64, at string) (bool, error) {
+	res, err := t.tx.ExecContext(ctx, `UPDATE tasks SET updated_at = ? WHERE id = ?`, at, id)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 func (t taskTx) SetRank(ctx context.Context, id int64, rank string) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET rank = ?, updated_at = ? WHERE id = ?`, rank, t.stamp(), id)
 	return err

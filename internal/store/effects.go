@@ -20,12 +20,11 @@ type effectPorts struct {
 func (s *Store) effects(tx *sql.Tx) *issue.Effects { return issue.NewEffects(effectPorts{s, tx}) }
 
 func (p effectPorts) AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error) {
-	return p.s.logIDTx(ctx, p.tx, task, author, e)
+	return p.s.entryTx(p.tx).AppendEvent(ctx, task, author, e)
 }
 
 func (p effectPorts) AppendComment(ctx context.Context, task int64, author, text string) (int64, error) {
-	return InsertID(ctx, p.tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'comment', ?, ?, ?)`,
-		task, author, text, p.s.Stamp())
+	return p.s.entryTx(p.tx).AppendComment(ctx, task, author, text)
 }
 
 func (p effectPorts) TouchTask(ctx context.Context, task int64) error {

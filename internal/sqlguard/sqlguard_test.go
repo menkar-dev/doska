@@ -41,7 +41,7 @@ var exceptions = map[string]exception{
 	"internal/store/backend_pg_kit.go:PgTemplate":               {"d54bfb2b", "[pg] тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/backend_pg_kit.go:openMemSeeded":            {"eaefd22d", "[pg] тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/backup.go:vacuumSnapshot":                   {"6338a84b", "VACUUM INTO не принимает параметр; путь из конфигурации и констант, sqlQuote удваивает кавычки"},
-	"internal/store/comments.go:Activity":                       {"09ba6fd3", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
+	"internal/store/entry_repo.go:Feed":                         {"245be625", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
 	"internal/store/dialect.go:InsertID":                        {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},
 	"internal/store/filter_repo.go:scanFilters":                 {"ad3a1a32", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/notifications_repo.go:MarkRead":             {"0ddddfd9", "обёртка: запрос собирает markReadQuery, значения клиента — плейсхолдеры"},

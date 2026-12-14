@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/menkar-dev/doska/internal/service"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -213,7 +214,7 @@ func TestRESTJournalDeletedAndArchived(t *testing.T) {
 	d, _ := f.m.st.Detail(ctx, f.id)
 	p := getJournal(t, ts, "/api/tasks/"+f.key+"/comments")
 	var got, want []byte
-	for _, e := range d.Log {
+	for _, e := range service.EntryDTOs(d.Log) {
 		if e.ID == ids[0] {
 			want, _ = json.Marshal(e)
 		}
