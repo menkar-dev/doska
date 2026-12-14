@@ -48,7 +48,7 @@ var exceptions = map[string]exception{
 	"internal/store/backup.go:vacuumSnapshot":                   {"6338a84b", "VACUUM INTO не принимает параметр; путь из конфигурации и констант, sqlQuote удваивает кавычки"},
 	"internal/store/comments.go:Activity":                       {"297331cd", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
 	"internal/store/dialect.go:InsertID":                        {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},
-	"internal/store/filters.go:scanFilters":                     {"ad3a1a32", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/filter_repo.go:scanFilters":                 {"ad3a1a32", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/notifications_repo.go:MarkRead":             {"0ddddfd9", "обёртка: запрос собирает markReadQuery, значения клиента — плейсхолдеры"},
 	"internal/store/notifications_repo.go:markReadQuery":        {"d978b581", "число плейсхолдеров `?` по длине списка"},
 	"internal/store/notify.go:Notifications":                    {"3b9f9f94", "литералы с `?`, VisSQL, op/order — выбор из двух литералов"},
@@ -99,7 +99,7 @@ var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "P
 // sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
 	"cmdQuery": 2, "strings": 1, "intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
-	"scanAttachments": 2, "scanFilters": 2, "scanSprints": 2, "ScanSprintsFor": 2, "scanVersions": 2, "scanWorklogs": 2,
+	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2, "ScanSprintsFor": 2, "scanVersions": 2, "scanWorklogs": 2,
 	"rows": 0, "exec": 0, "column": 0,
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "listOf": 2, "countBy": 2, "taskVia": 1,
 }

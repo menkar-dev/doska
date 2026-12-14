@@ -78,7 +78,7 @@ var adminTableWrites = []struct {
 	files map[string]string
 }{
 	{"versions", writeTableRe("versions"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"saved_filters", writeTableRe("saved_filters"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"saved_filters", writeTableRe("saved_filters"), map[string]string{"filter_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"workflows", writeTableRe("workflows"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
@@ -323,10 +323,14 @@ func resolveSprint() {}
 	if len(sql) != 5 {
 		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
 	}
-	// admin_repo.go пишет таблицы настроек, но не процессов: их пишет workflow_repo.go; чужая таблица tasks не стережётся.
+	// admin_repo.go пишет таблицы настроек, но не процессов и не фильтров: их пишут workflow_repo.go и filter_repo.go;
+	// чужая таблица tasks не стережётся.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
-	if len(sql) != 1 {
-		t.Fatalf("в admin_repo.go ждали 1 нарушение (процессы), нашли %v", sql)
+	if len(sql) != 2 {
+		t.Fatalf("в admin_repo.go ждали 2 нарушения (процессы, фильтры), нашли %v", sql)
+	}
+	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 4 {
+		t.Fatalf("в filter_repo.go ждали 4 нарушения (всё, кроме фильтров), нашли %v", sql)
 	}
 	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
 	const people = `package store

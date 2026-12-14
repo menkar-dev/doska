@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
@@ -126,25 +125,6 @@ func (s *Service) VersionRef(ctx context.Context, project, ref string) (int64, e
 		_, err := s.st.Version(ctx, id)
 		return err
 	}, project, ref)
-}
-
-func (s *Service) CreateFilter(ctx context.Context, in store.FilterInput) (*store.SavedFilter, error) {
-	id, err := issue.CreateFilter(ctx, s.st.AdminRepo(), in)
-	if err != nil {
-		return nil, err
-	}
-	return s.st.FilterByRef(ctx, strconv.FormatInt(id, 10))
-}
-
-func (s *Service) UpdateFilter(ctx context.Context, id int64, in store.FilterInput) (*store.SavedFilter, error) {
-	if err := issue.UpdateFilter(ctx, s.st.AdminRepo(), id, in, ActorOf(ctx).CanAnyAuthor()); err != nil {
-		return nil, err
-	}
-	return s.st.FilterByRef(ctx, strconv.FormatInt(id, 10))
-}
-
-func (s *Service) DeleteFilter(ctx context.Context, id int64, author string) error {
-	return issue.DeleteFilter(ctx, s.st.AdminRepo(), id, author, ActorOf(ctx).CanAnyAuthor())
 }
 
 func (s *Service) CreateUser(ctx context.Context, in store.UserInput) (*store.User, error) {

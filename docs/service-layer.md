@@ -53,6 +53,13 @@
 - **Имена:** порт записи `XTx`, метод единицы работы `XTx()`, реализация `xTx`; файлы домена — `x_ports.go`,
   `x_read.go`, `x_write.go`; число единственное.
 
+Фильтры (DOSKA-230) — вторая копия образца: `store/filter_repo.go`, `issue/filter_{ports,read,write}.go`, `service/filter.go`
+(`svc.Filters()`), `service/filter_dto.go`. Отличия: модель `issue.SavedFilter` живёт в `issue` (отдельного пакета домена нет);
+`ValidateJQL` — метод `FilterRepo`, потому что разбор запроса идёт над тем же `Querier`, что и записи (в `filterRepo` лежит
+`*Store` только ради диалекта и «сейчас»); `Access` получил `CanAnyAuthor` — чужой фильтр правит администратор в интерфейсе.
+Запуск запроса по задачам (`Search`, `FilterCounts` в `store/filters.go`) — поиск задач, не хранение фильтра: остаётся до
+переноса домена задач, фильтр он находит через `issue.LoadFilter`.
+
 Отступления, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`

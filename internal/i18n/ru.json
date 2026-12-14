@@ -1491,7 +1491,6 @@
   "err.filter.empty_query": "пустой запрос",
   "err.nf.filter_existing": "фильтр %q; есть: %s",
   "err.filter.need_name_jql": "нужны name и jql",
-  "err.nf.filter": "фильтр %q",
   "err.filter.empty_query_example": "пустой запрос, например: project = taskboard AND status != done ORDER BY priority",
   "err.filter.owner_token": "фильтр «%s» принадлежит владельцу: по токену его не править и не удалять",
   "err.filter.edit_other": "фильтр «%s» создал %q — править его могут только он сам или владелец в интерфейсе",
