@@ -126,27 +126,6 @@ func refsTx(q Querier, where string, args ...any) ([]Ref, error) {
 	return out, rows.Err()
 }
 
-// StatusCounts — карточек в каждом статусе процесса wid: archived=false — в живых проектах,
-// true — в архивных.
-func StatusCounts(q Querier, wid int64, archived bool) (map[string]int, error) {
-	rows, err := q.Query(`SELECT t.status, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY t.status`, wid, archived)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]int{}
-	for rows.Next() {
-		var k string
-		var n int
-		if err := rows.Scan(&k, &n); err != nil {
-			return nil, err
-		}
-		out[k] = n
-	}
-	return out, rows.Err()
-}
-
 // WorkflowRepo — хранение процессов для сервисного слоя.
 func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{s.DB} }
 

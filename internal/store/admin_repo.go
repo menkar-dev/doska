@@ -322,25 +322,11 @@ func (u adminUnit) ProjectWorkflowID(project string) (int64, bool, error) {
 func (u adminUnit) WorkflowIDs() ([]int64, error) { return workflowRepo{u.q}.WorkflowIDs() }
 
 func (u adminUnit) StatusCounts(wid int64, archived bool) (map[string]int, error) {
-	return StatusCounts(u.q, wid, archived)
+	return workflowRepo{u.q}.StatusCounts(wid, archived)
 }
 
 func (u adminUnit) ProjectStatusCounts(project string) (map[string]int, error) {
-	rows, err := u.q.Query(`SELECT status, COUNT(*) FROM tasks WHERE project = ? GROUP BY status`, project)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	counts := map[string]int{}
-	for rows.Next() {
-		var k string
-		var n int
-		if err := rows.Scan(&k, &n); err != nil {
-			return nil, err
-		}
-		counts[k] = n
-	}
-	return counts, nil
+	return workflowRepo{u.q}.ProjectStatusCounts(project)
 }
 
 func (u adminUnit) WorkflowNameTaken(name string, except int64) (bool, error) {
