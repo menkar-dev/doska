@@ -29,7 +29,7 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,6 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	call(t, srv, "GET", "/api/v1/issues/"+made.Key+"/comments?limit=1&cursor="+*pg.NextCursor, nil, 200)
 }
 
-
 // Охрана по токену и автору одинакова на обоих путях: без токена, bearer с автором-владельцем, admin.
 func TestRoutesV1GuardsMatchLegacy(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -125,7 +124,7 @@ func TestRoutesV1GuardsMatchLegacy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	h, err := NewHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: "sekret"})
+	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: "sekret"})
 	if err != nil {
 		t.Fatal(err)
 	}

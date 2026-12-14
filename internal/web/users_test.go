@@ -33,7 +33,7 @@ func usersServer(t *testing.T, projects ...string) (*httptest.Server, *store.Sto
 	if err := st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
+	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestBootstrapLoginByTokenUntilPasswordSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, _ := NewHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
+	h, _ := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 	defer st.Close()

@@ -11,10 +11,15 @@ import (
 )
 
 // Service — единственная точка записи для REST, UI и MCP.
-type Service struct{ st *store.Store }
+type Service struct {
+	st        *store.Store
+	workflows *WorkflowService
+}
 
-// New собирает сервис над хранилищем.
-func New(st *store.Store) *Service { return &Service{st: st} }
+// New — точка сборки доменных сервисов над портами хранилища.
+func New(st *store.Store) *Service {
+	return &Service{st: st, workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), storeAccess{})}
+}
 
 func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {
 	return s.st.Resolve(ctx, ref)

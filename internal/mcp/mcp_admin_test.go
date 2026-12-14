@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -55,7 +56,7 @@ func TestMCPAdminToolsRequireAdmin(t *testing.T) {
 	if _, err := st.CreateVersion(context.Background(), "infra", store.VersionInput{Name: store.Ptr("1.0"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	s := NewMCPServer(st)
+	s := NewMCPServer(st, service.New(st))
 	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 			return next(context.WithValue(ctx, store.PrincipalKey{}, &store.Principal{UserID: 7, Name: "ed", Roles: map[string]string{"infra": store.RoleEditor}}), method, req)

@@ -31,7 +31,6 @@ type AdminReads interface {
 	VersionReads
 	FilterReads
 	ProjectReads
-	WorkflowReads
 	LabelReads
 	SettingsReads
 	Today() string
@@ -42,10 +41,11 @@ type AdminReads interface {
 type AdminTx interface {
 	AdminReads
 	Sink
+	WorkflowTx() WorkflowTx
 	VersionWrites
 	FilterWrites
 	ProjectWrites
-	WorkflowWrites
+	MoveOps
 	LabelWrites
 	SettingsWrites
 	// Audit — запись журнала настроек: адресат и событие.

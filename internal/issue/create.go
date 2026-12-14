@@ -78,7 +78,7 @@ type Reads interface {
 	Author(a string) string
 	Stamp() string
 	ProjectWritable(project string) error
-	WorkflowRepo
+	WorkflowReader
 	ResolveVersion(project, ref string) (*int64, error)
 	OpenVersion(id *int64) error
 	VersionName(id int64) string

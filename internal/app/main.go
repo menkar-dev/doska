@@ -166,7 +166,7 @@ func Main() {
 	} else {
 		log.Printf("вложения: %s, до %d МБ на файл, всего до %d МБ; убрано осиротевших: %d", attachDir, attachMB, totalMB, n)
 	}
-	h, err := web.NewHandler(st, bk, cfg)
+	h, err := web.NewHandler(st, svc, bk, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

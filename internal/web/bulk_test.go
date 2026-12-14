@@ -16,7 +16,7 @@ import (
 func bulkServer(t *testing.T) (*httptest.Server, *store.Store, map[string]int64) {
 	t.Helper()
 	s, ids := jqlStore(t)
-	h, err := NewHandler(s, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

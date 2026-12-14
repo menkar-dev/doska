@@ -10,13 +10,10 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
-	"github.com/menkar-dev/doska/internal/sqlq"
-	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Репозиторий сценариев настроек доски: версии, фильтры, проекты, процессы, метки, настройки проекта. Читает и
-// пишет строки, решений в нём нет — они в internal/issue (versions.go, filters.go, projects.go, workflows.go,
-// labels.go, settings.go).
+// Репозиторий сценариев настроек доски: версии, фильтры, проекты, метки, настройки проекта. Читает и
+// пишет строки, решений в нём нет — они в internal/issue (versions.go, filters.go, projects.go, labels.go, settings.go).
 
 // AdminRepo — порт сценариев настроек над единицей работы хранилища.
 func (s *Store) AdminRepo() issue.AdminRepo { return adminRepo{s} }
@@ -273,6 +270,11 @@ func (u adminUnit) RetireKeys(project, prefix string) error {
 	return err
 }
 
+func (u adminUnit) SetProjectWorkflow(project string, wid int64) error {
+	_, err := u.tx.Exec(`UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project)
+	return err
+}
+
 func (u adminUnit) SetArchived(key string) error {
 	_, err := u.tx.Exec(`UPDATE projects SET archived_at = ? WHERE key = ?`, u.s.Stamp(), key)
 	return err
@@ -307,59 +309,8 @@ func (u adminUnit) DropChecklistProject(key string) error { return dropChecklist
 
 func (u adminUnit) DropBoardSettings(key string) error { return dropBoardSettings(u.tx, key) }
 
-// Процессы.
-
-func (u adminUnit) Workflow(id int64) (*workflow.Workflow, bool, error) {
-	return workflowRepo{u.q}.Workflow(id)
-}
-
-func (u adminUnit) DefaultWorkflowID() (int64, error) { return workflowRepo{u.q}.DefaultWorkflowID() }
-
-func (u adminUnit) ProjectWorkflowID(project string) (int64, bool, error) {
-	return workflowRepo{u.q}.ProjectWorkflowID(project)
-}
-
-func (u adminUnit) WorkflowIDs() ([]int64, error) { return workflowRepo{u.q}.WorkflowIDs() }
-
-func (u adminUnit) StatusCounts(wid int64, archived bool) (map[string]int, error) {
-	return workflowRepo{u.q}.StatusCounts(wid, archived)
-}
-
-func (u adminUnit) ProjectStatusCounts(project string) (map[string]int, error) {
-	return workflowRepo{u.q}.ProjectStatusCounts(project)
-}
-
-func (u adminUnit) WorkflowNameTaken(name string, except int64) (bool, error) {
-	var n int
-	u.q.QueryRow(`SELECT COUNT(*) FROM workflows WHERE name = ? AND id <> ?`, name, except).Scan(&n)
-	return n > 0, nil
-}
-
-func (u adminUnit) ArchivedIn(wid int64, statuses []string) ([]issue.Ref, error) {
-	w := archivedInWhere(wid, statuses)
-	return refsTx(u.q, w.SQL(), w.Args()...)
-}
-
-func (u adminUnit) MovableTasks(status string, scope issue.MoveScope) ([]issue.MovableTask, error) {
-	q := movableQuery(status, scope)
-	rows, err := u.q.Query(q.SQL(), q.Args()...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []issue.MovableTask
-	for rows.Next() {
-		var r issue.MovableTask
-		var done sql.NullString
-		if err := rows.Scan(&r.ID, &done); err != nil {
-			return nil, err
-		}
-		if done.Valid {
-			r.DoneAt = &done.String
-		}
-		out = append(out, r)
-	}
-	return out, nil
+func (u adminUnit) WorkflowTx() issue.WorkflowTx {
+	return workflowTx{workflowRepo{u.q}, u.tx, u.s.Stamp}
 }
 
 func (u adminUnit) ClosedSprintOf(task int64) (string, bool, error) {
@@ -369,33 +320,6 @@ func (u adminUnit) ClosedSprintOf(task int64) (string, bool, error) {
 		return "", false, nil
 	}
 	return name, err == nil, err
-}
-
-func (u adminUnit) InsertWorkflow(name string) (int64, error) {
-	return InsertID(u.tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, name, u.s.Stamp(), u.s.Stamp())
-}
-
-func (u adminUnit) WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
-	return writeStatuses(u.tx, wid, ss, tr)
-}
-
-func (u adminUnit) UpsertStatuses(wid int64, ss []workflow.WStatus) error {
-	return upsertStatuses(u.tx, wid, ss)
-}
-
-func (u adminUnit) RenameWorkflow(id int64, name string) error {
-	_, err := u.tx.Exec(`UPDATE workflows SET name = ?, updated_at = ? WHERE id = ?`, name, u.s.Stamp(), id)
-	return err
-}
-
-func (u adminUnit) RemoveWorkflow(id int64) error {
-	_, err := u.tx.Exec(`DELETE FROM workflows WHERE id = ?`, id)
-	return err
-}
-
-func (u adminUnit) SetProjectWorkflow(project string, wid int64) error {
-	_, err := u.tx.Exec(`UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project)
-	return err
 }
 
 func (u adminUnit) SetStatus(task int64, status string, doneAt *string) error {
@@ -574,67 +498,4 @@ func (u adminUnit) PutBoardSettings(project string, c issue.BoardCfg) error {
 	}
 	_, err = tx.Exec(`UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings)
 	return err
-}
-
-// writeStatuses переписывает статусы и переходы процесса. Удалённые
-// статусы к этому моменту уже без карточек.
-func writeStatuses(tx *sql.Tx, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
-	if _, err := tx.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
-		return err
-	}
-	keys := make([]string, len(ss))
-	for i, st := range ss {
-		keys[i] = st.Key
-	}
-	del := deleteStatusesQuery(wid, keys)
-	if _, err := tx.Exec(del.SQL(), del.Args()...); err != nil {
-		return err
-	}
-	for i, st := range ss {
-		if _, err := tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
-			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
-				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, queue = excluded.queue, pos = excluded.pos`,
-			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, st.Queue, i); err != nil {
-			return err
-		}
-	}
-	for _, t := range tr {
-		if _, err := tx.Exec(`INSERT INTO workflow_transitions(workflow_id, from_key, to_key) VALUES (?,?,?)`, wid, t.From, t.To); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func upsertStatuses(tx *sql.Tx, wid int64, ss []workflow.WStatus) error {
-	// pos временно уводится за пределы, чтобы новые статусы встали рядом со
-	// старыми без конфликтов; окончательный порядок пишет writeStatuses.
-	for i, st := range ss {
-		if _, err := tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
-			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
-				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, queue = excluded.queue`,
-			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, st.Queue, 1000+i); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func archivedInWhere(wid int64, statuses []string) sqlq.Frag {
-	return sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(wid),
-		sqlq.Const(` AND st.project_archived AND t.status IN (`), sqlq.In(statuses), sqlq.Const(`)`))
-}
-
-func movableQuery(status string, scope issue.MoveScope) sqlq.Frag {
-	cond := sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(scope.Workflow))
-	if scope.Project != "" {
-		cond = sqlq.Cat(sqlq.Const(`t.project = `), sqlq.Arg(scope.Project))
-	}
-	return sqlq.Cat(sqlq.Const(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE t.status = `), sqlq.Arg(status), sqlq.Const(` AND NOT st.project_archived AND `), cond)
-}
-
-func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {
-	return sqlq.Cat(sqlq.Const(`DELETE FROM workflow_statuses WHERE workflow_id = `), sqlq.Arg(wid),
-		sqlq.Const(` AND key NOT IN (`), sqlq.In(keys), sqlq.Const(`)`))
 }

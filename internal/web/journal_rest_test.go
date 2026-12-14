@@ -20,7 +20,7 @@ type journalPage struct {
 func journalFixture(t *testing.T) (*readFixture, *httptest.Server, []int64) {
 	t.Helper()
 	f := newViewFixture(t) // 6 комментариев: dev, review, dev, review(длинный), qa, claude
-	h, err := NewHandler(f.m.st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(f.m.st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

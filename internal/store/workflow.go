@@ -37,10 +37,8 @@ type Project struct {
 
 func (s *Store) Projects(ctx context.Context, includeArchived bool) ([]*Project, error) {
 	q := `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
-			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
-				WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
-			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key)
-		FROM projects p JOIN workflows w ON w.id = p.workflow_id`
+			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
+			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key) FROM projects p JOIN workflows w ON w.id = p.workflow_id`
 	if !includeArchived {
 		q += ` WHERE p.archived_at IS NULL`
 	}
@@ -91,7 +89,6 @@ type (
 	WorkflowInput        = issue.WorkflowInput
 	ProjectWorkflowInput = issue.ProjectWorkflowInput
 	Move                 = issue.Move
-	Plan                 = issue.WorkflowPlan
 	LabelsError          = issue.LabelsError
 	LabelInput           = issue.LabelInput
 	// ConfirmError — действие требует подтверждения.
@@ -125,9 +122,6 @@ func refsTx(q Querier, where string, args ...any) ([]Ref, error) {
 	}
 	return out, rows.Err()
 }
-
-// WorkflowRepo — хранение процессов для сервисного слоя.
-func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{s.DB} }
 
 // migrationHook — точка отказа для тестов: вызывается посреди применения, после переезда карточек, до записи процесса.
 var migrationHook func(step string) error

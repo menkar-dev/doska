@@ -14,7 +14,7 @@ func TestBackupEndpoint(t *testing.T) {
 	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	st, dir := store.FileStore(t, 3)
 	bk := store.NewBackups(st, dir, 14)
-	h, err := NewHandler(st, bk, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(st, bk, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

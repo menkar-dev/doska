@@ -5,13 +5,28 @@ import (
 	"errors"
 
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// workflowRepo — хранение процессов: запросы и сборка модели из строк. Правил здесь нет.
+// workflowRepo — чтения процессов: запросы и сборка модели из строк, правил нет. Записей у него нет по типу:
+// пишет только workflowTx.
 type workflowRepo struct{ q Querier }
 
-var _ issue.WorkflowRepo = workflowRepo{}
+// workflowTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
+type workflowTx struct {
+	workflowRepo
+	tx    *sql.Tx
+	stamp func() string
+}
+
+var (
+	_ issue.WorkflowRepo = workflowRepo{}
+	_ issue.WorkflowTx   = workflowTx{}
+)
+
+// WorkflowRepo — чтения процессов для сервисного слоя.
+func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{q: s.DB} }
 
 func (r workflowRepo) Workflow(id int64) (*workflow.Workflow, bool, error) {
 	w := &workflow.Workflow{ID: id, Statuses: []workflow.WStatus{}, Transitions: []workflow.Transition{}, Projects: []string{}}
@@ -134,4 +149,115 @@ func (r workflowRepo) WorkflowIDs() ([]int64, error) {
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+func (r workflowRepo) WorkflowNameTaken(name string, except int64) (bool, error) {
+	var n int
+	if err := r.q.QueryRow(`SELECT COUNT(*) FROM workflows WHERE name = ? AND id <> ?`, name, except).Scan(&n); err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+func (r workflowRepo) ArchivedIn(wid int64, statuses []string) ([]issue.Ref, error) {
+	w := archivedInWhere(wid, statuses)
+	return refsTx(r.q, w.SQL(), w.Args()...)
+}
+
+func (r workflowRepo) MovableTasks(status string, scope issue.MoveScope) ([]issue.MovableTask, error) {
+	q := movableQuery(status, scope)
+	rows, err := r.q.Query(q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.MovableTask
+	for rows.Next() {
+		var t issue.MovableTask
+		var done sql.NullString
+		if err := rows.Scan(&t.ID, &done); err != nil {
+			return nil, err
+		}
+		if done.Valid {
+			t.DoneAt = &done.String
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (r workflowTx) InsertWorkflow(name string) (int64, error) {
+	return InsertID(r.tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, name, r.stamp(), r.stamp())
+}
+
+// WriteStatuses переписывает статусы и переходы процесса. Удалённые статусы к этому моменту уже без карточек.
+func (r workflowTx) WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
+	if _, err := r.tx.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
+		return err
+	}
+	keys := make([]string, len(ss))
+	for i, st := range ss {
+		keys[i] = st.Key
+	}
+	del := deleteStatusesQuery(wid, keys)
+	if _, err := r.tx.Exec(del.SQL(), del.Args()...); err != nil {
+		return err
+	}
+	for i, st := range ss {
+		if _, err := r.tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
+			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
+				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, queue = excluded.queue, pos = excluded.pos`,
+			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, st.Queue, i); err != nil {
+			return err
+		}
+	}
+	for _, t := range tr {
+		if _, err := r.tx.Exec(`INSERT INTO workflow_transitions(workflow_id, from_key, to_key) VALUES (?,?,?)`, wid, t.From, t.To); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r workflowTx) UpsertStatuses(wid int64, ss []workflow.WStatus) error {
+	// pos временно уводится за пределы, чтобы новые статусы встали рядом со
+	// старыми без конфликтов; окончательный порядок пишет WriteStatuses.
+	for i, st := range ss {
+		if _, err := r.tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
+			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
+				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, queue = excluded.queue`,
+			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, st.Queue, 1000+i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r workflowTx) RenameWorkflow(id int64, name string) error {
+	_, err := r.tx.Exec(`UPDATE workflows SET name = ?, updated_at = ? WHERE id = ?`, name, r.stamp(), id)
+	return err
+}
+
+func (r workflowTx) RemoveWorkflow(id int64) error {
+	_, err := r.tx.Exec(`DELETE FROM workflows WHERE id = ?`, id)
+	return err
+}
+
+func archivedInWhere(wid int64, statuses []string) sqlq.Frag {
+	return sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(wid),
+		sqlq.Const(` AND st.project_archived AND t.status IN (`), sqlq.In(statuses), sqlq.Const(`)`))
+}
+
+func movableQuery(status string, scope issue.MoveScope) sqlq.Frag {
+	cond := sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(scope.Workflow))
+	if scope.Project != "" {
+		cond = sqlq.Cat(sqlq.Const(`t.project = `), sqlq.Arg(scope.Project))
+	}
+	return sqlq.Cat(sqlq.Const(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
+		WHERE t.status = `), sqlq.Arg(status), sqlq.Const(` AND NOT st.project_archived AND `), cond)
+}
+
+func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {
+	return sqlq.Cat(sqlq.Const(`DELETE FROM workflow_statuses WHERE workflow_id = `), sqlq.Arg(wid),
+		sqlq.Const(` AND key NOT IN (`), sqlq.In(keys), sqlq.Const(`)`))
 }

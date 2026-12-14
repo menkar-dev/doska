@@ -131,7 +131,7 @@ func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 	if key == "-" { // задачи без проекта
 		key = ""
 	}
-	wf, err := a.svc.ProjectWorkflow(r.Context(), key)
+	wf, err := a.svc.Workflows().ForProject(r.Context(), key)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -142,17 +142,17 @@ func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 // POST /api/projects/{key}/workflow {"workflow_id", "mapping", "dry_run"} —
 // dry_run: предпросмотр, сколько карточек куда поедет; иначе применить.
 func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
-	var in store.ProjectWorkflowInput
+	var in service.ProjectWorkflowInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	plan, err := a.svc.SetProjectWorkflow(r.Context(), r.PathValue("key"), in)
+	plan, err := a.svc.Workflows().SetProject(r.Context(), r.PathValue("key"), in)
 	replyPlan(w, r, plan, err)
 }
 
 // replyPlan — план и при отказе: клиенту нужен и текст ошибки, и что предлагалось.
-func replyPlan(w http.ResponseWriter, r *http.Request, plan *store.Plan, err error) {
+func replyPlan(w http.ResponseWriter, r *http.Request, plan *service.WorkflowPlanDTO, err error) {
 	if err != nil && plan != nil {
 		writeJSON(w, i18n.ErrCode(err), map[string]any{"error": i18n.ErrText(apiLang(r), err), "code": i18n.ErrKey(err), "plan": plan})
 		return
@@ -166,17 +166,17 @@ func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
 		add("-name", func(x service.WorkflowView) []string { return []string{ksd(ks(x.Name))} }).
 		add("id", func(x service.WorkflowView) []string { return nil })
 	listPage(w, r, ss, func(x service.WorkflowView) string { return itoa(x.ID) }, func() ([]service.WorkflowView, error) {
-		return a.svc.Workflows(r.Context())
+		return a.svc.Workflows().Views(r.Context())
 	}, nil)
 }
 
 func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
-	var in store.WorkflowInput
+	var in service.WorkflowInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	wf, err := a.svc.CreateWorkflow(r.Context(), in)
+	wf, err := a.svc.Workflows().Create(r.Context(), in)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -198,7 +198,7 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.svc.Workflow(r.Context(), id)
+	v, err := a.svc.Workflows().Get(r.Context(), id)
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -210,12 +210,12 @@ func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var in store.WorkflowInput
+	var in service.WorkflowInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	plan, err := a.svc.SaveWorkflow(r.Context(), id, in)
+	plan, err := a.svc.Workflows().Save(r.Context(), id, in)
 	replyPlan(w, r, plan, err)
 }
 
@@ -225,7 +225,7 @@ func (a *app) apiWorkflowDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.svc.DeleteWorkflow(r.Context(), id, r.URL.Query().Get("author"))
+	err = a.svc.Workflows().Delete(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -233,7 +233,7 @@ func (a *app) apiWorkflowDelete(w http.ResponseWriter, r *http.Request) {
 // статусы всех процессов.
 func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 	if p, ok := r.URL.Query()["project"]; ok {
-		wf, err := a.svc.ProjectWorkflow(r.Context(), strings.Join(p, ""))
+		wf, err := a.svc.Workflows().ForProject(r.Context(), strings.Join(p, ""))
 		if err != nil {
 			writeErr(w, r, err)
 			return
@@ -245,7 +245,7 @@ func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 		add("key", func(x service.StatusInfo) []string { return []string{ks(x.Key)} }).
 		add("-key", func(x service.StatusInfo) []string { return []string{ksd(x.Key)} })
 	listPage(w, r, ss, func(x service.StatusInfo) string { return x.Key + "\x1f" + x.Category },
-		func() ([]service.StatusInfo, error) { return a.svc.AllStatuses(r.Context()) }, nil)
+		func() ([]service.StatusInfo, error) { return a.svc.Workflows().AllStatuses(r.Context()) }, nil)
 }
 
 func (a *app) apiLabels(w http.ResponseWriter, r *http.Request) {

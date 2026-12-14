@@ -24,8 +24,14 @@ func (r wfRepo) ProjectWorkflowID(p string) (int64, bool, error) {
 	id, ok := r.projects[p]
 	return id, ok, nil
 }
-func (r wfRepo) WorkflowIDs() ([]int64, error)                    { return []int64{r.def, 2}, nil }
-func (r wfRepo) StatusCounts(int64, bool) (map[string]int, error) { return nil, nil }
+func (r wfRepo) WorkflowIDs() ([]int64, error)                      { return []int64{r.def, 2}, nil }
+func (r wfRepo) StatusCounts(int64, bool) (map[string]int, error)   { return nil, nil }
+func (r wfRepo) ProjectStatusCounts(string) (map[string]int, error) { return nil, nil }
+func (r wfRepo) WorkflowNameTaken(string, int64) (bool, error)      { return false, nil }
+func (r wfRepo) ArchivedIn(int64, []string) ([]Ref, error)          { return nil, nil }
+func (r wfRepo) MovableTasks(string, MoveScope) ([]MovableTask, error) {
+	return nil, nil
+}
 
 func TestWorkflowReadRules(t *testing.T) {
 	std := &workflow.Workflow{ID: 1, Name: "Standard", Projects: []string{"a", "b"}}
@@ -47,8 +53,12 @@ func TestWorkflowReadRules(t *testing.T) {
 	if ws, err := Workflows(r); err != nil || len(ws) != 2 || ws[0] != std {
 		t.Errorf("все процессы: %v, %v", ws, err)
 	}
-	if w := OnlyVisible(&workflow.Workflow{Projects: []string{"a", "b"}}, false, func(k string) bool { return k == "b" }); len(w.Projects) != 1 || w.Projects[0] != "b" {
+	src := &workflow.Workflow{Projects: []string{"a", "b"}}
+	if w := OnlyVisible(src, false, func(k string) bool { return k == "b" }); len(w.Projects) != 1 || w.Projects[0] != "b" {
 		t.Errorf("видимость: %v", w.Projects)
+	}
+	if len(src.Projects) != 2 {
+		t.Errorf("исходная модель не меняется: %v", src.Projects)
 	}
 	if w := OnlyVisible(&workflow.Workflow{Projects: []string{"a", "b"}}, true, func(string) bool { return false }); len(w.Projects) != 2 {
 		t.Errorf("администратор видит все: %v", w.Projects)

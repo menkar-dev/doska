@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -29,10 +28,21 @@ type wstatusIn struct {
 	Queue      bool   `json:"queue,omitempty" jsonschema:"only category active: taken into a sprint, not started yet"`
 }
 
-func wstatuses(in []wstatusIn) []workflow.WStatus {
-	out := make([]workflow.WStatus, len(in))
+func wstatuses(in []wstatusIn) []service.StatusDTO {
+	out := make([]service.StatusDTO, len(in))
 	for i, s := range in {
-		out[i] = workflow.WStatus{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
+		out[i] = service.StatusDTO{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
+	}
+	return out
+}
+
+func wtransitions(in []workflow.Transition) []service.TransitionDTO {
+	if in == nil {
+		return nil
+	}
+	out := make([]service.TransitionDTO, len(in))
+	for i, t := range in {
+		out[i] = service.TransitionDTO{From: t.From, To: t.To}
 	}
 	return out
 }
@@ -184,7 +194,7 @@ type summaryIn struct {
 }
 
 // planResult — план процесса; при отказе вместе с текстом ошибки: агенту нужно и что предлагалось.
-func planResult(ctx context.Context, plan *store.Plan, err error) (*mcp.CallToolResult, any, error) {
+func planResult(ctx context.Context, plan *service.WorkflowPlanDTO, err error) (*mcp.CallToolResult, any, error) {
 	if err != nil && plan != nil {
 		res, _, _ := textResult(map[string]any{"error": i18n.ErrText(i18n.LangOfCtx(ctx), err), "code": i18n.ErrKey(err), "plan": plan})
 		res.IsError = true
@@ -485,13 +495,13 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Description: "Workflows: statuses with categories, transitions, projects on each. With id — one workflow, and for administrators the number of issues in each status (counts, archived_counts).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listWorkflowsIn) (*mcp.CallToolResult, any, error) {
 		if in.ID != 0 {
-			v, err := svc.Workflow(ctx, in.ID)
+			v, err := svc.Workflows().Get(ctx, in.ID)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(v)
 		}
-		out, err := svc.Workflows(ctx)
+		out, err := svc.Workflows().Views(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -506,7 +516,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		wf, err := svc.CreateWorkflow(ctx, store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions,
+		wf, err := svc.Workflows().Create(ctx, service.WorkflowInputDTO{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: wtransitions(in.Transitions),
 			CopyFrom: in.CopyFrom, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -523,10 +533,10 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		wi := store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions, Mapping: in.Mapping, Author: in.Author}
-		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*store.Plan, error) {
+		wi := service.WorkflowInputDTO{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: wtransitions(in.Transitions), Mapping: in.Mapping, Author: in.Author}
+		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*service.WorkflowPlanDTO, error) {
 			wi.DryRun, wi.NoMoves = dry, noMoves
-			return svc.SaveWorkflow(ctx, in.ID, wi)
+			return svc.Workflows().Save(ctx, in.ID, wi)
 		})
 	})
 
@@ -539,10 +549,10 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		pi := store.ProjectWorkflowInput{WorkflowID: in.WorkflowID, Mapping: in.Mapping, Author: in.Author}
-		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*store.Plan, error) {
+		pi := service.ProjectWorkflowInputDTO{WorkflowID: in.WorkflowID, Mapping: in.Mapping, Author: in.Author}
+		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*service.WorkflowPlanDTO, error) {
 			pi.DryRun, pi.NoMoves = dry, noMoves
-			return svc.SetProjectWorkflow(ctx, in.Project, pi)
+			return svc.Workflows().SetProject(ctx, in.Project, pi)
 		})
 	})
 
@@ -616,12 +626,12 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 // runPlan: сначала всегда пробный прогон; применять агенту можно, только если карточки
 // никуда не переезжают — перенос решает владелец по плану. Повторно это проверяет Store
 // внутри транзакции (NoMoves): между планом и записью карточки могли переехать.
-func runPlan(ctx context.Context, dry bool, run func(dry, noMoves bool) (*store.Plan, error)) (*mcp.CallToolResult, any, error) {
+func runPlan(ctx context.Context, dry bool, run func(dry, noMoves bool) (*service.WorkflowPlanDTO, error)) (*mcp.CallToolResult, any, error) {
 	plan, err := run(true, false)
 	if err != nil || dry {
 		return planResult(ctx, plan, err)
 	}
-	if err := issue.NoMovesCheck(plan.Moves); err != nil {
+	if err := plan.NoMovesCheck(); err != nil {
 		return planResult(ctx, plan, err)
 	}
 	p, err := run(false, true)

@@ -5,24 +5,10 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Процесс на чтение. Репозиторий отдаёт модель как она лежит; правила — здесь: процесс задачи
-// без проекта, отказ «нет такого», видимость проектов.
-
-// WorkflowRepo — порт хранения процессов: запросы и сборка модели, без правил.
-type WorkflowRepo interface {
-	// Workflow — процесс по id; found == false — такого нет.
-	Workflow(id int64) (w *workflow.Workflow, found bool, err error)
-	DefaultWorkflowID() (int64, error)
-	// ProjectWorkflowID — процесс проекта; found == false — проекта нет.
-	ProjectWorkflowID(project string) (id int64, found bool, err error)
-	// WorkflowIDs — все процессы: процесс по умолчанию первым, дальше по имени.
-	WorkflowIDs() ([]int64, error)
-	// StatusCounts — карточек в каждом статусе процесса: archived=false — в живых проектах, true — в архивных.
-	StatusCounts(wid int64, archived bool) (map[string]int, error)
-}
+// Правила чтения процессов: процесс задачи без проекта, отказ «нет такого», видимость проектов.
 
 // LoadWorkflow — процесс с проектами; нет такого — NotFound.
-func LoadWorkflow(r WorkflowRepo, id int64) (*workflow.Workflow, error) {
+func LoadWorkflow(r WorkflowReader, id int64) (*workflow.Workflow, error) {
 	w, found, err := r.Workflow(id)
 	if err != nil {
 		return nil, err
@@ -34,7 +20,7 @@ func LoadWorkflow(r WorkflowRepo, id int64) (*workflow.Workflow, error) {
 }
 
 // WorkflowOf — процесс проекта; "" — задача без проекта живёт по процессу по умолчанию.
-func WorkflowOf(r WorkflowRepo, project string) (*workflow.Workflow, error) {
+func WorkflowOf(r WorkflowReader, project string) (*workflow.Workflow, error) {
 	var id int64
 	var err error
 	if project == "" {
@@ -69,17 +55,17 @@ func Workflows(r WorkflowRepo) ([]*workflow.Workflow, error) {
 	return out, nil
 }
 
-// OnlyVisible оставляет в процессе проекты, которые читающий видит; all — видит все.
+// OnlyVisible — копия процесса с проектами, которые читающий видит; all — видит все.
 func OnlyVisible(w *workflow.Workflow, all bool, canSee func(project string) bool) *workflow.Workflow {
 	if w == nil || all {
 		return w
 	}
-	keep := []string{}
+	c := *w
+	c.Projects = []string{}
 	for _, k := range w.Projects {
 		if canSee(k) {
-			keep = append(keep, k)
+			c.Projects = append(c.Projects, k)
 		}
 	}
-	w.Projects = keep
-	return w
+	return &c
 }
