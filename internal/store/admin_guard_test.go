@@ -84,7 +84,7 @@ var adminTableWrites = []struct {
 	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"project_members", writeTableRe("project_members"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "notify.go": "уборка прочитанных", "schema.go": "схема и миграции"}},
+	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_tasks", writeTableRe("sprint_tasks"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции", "sprint_tails_migration.go": "миграция хвостов закрытых спринтов"}},
@@ -266,6 +266,10 @@ func TestTaskRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables
 func TestLinkRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "link_repo.go") }
 func TestAttachmentRepositoryWritesItsTables(t *testing.T) {
 	repositoryWritesItsTables(t, "attachment_repo.go")
+}
+
+func TestNotificationRepositoryWritesItsTables(t *testing.T) {
+	repositoryWritesItsTables(t, "notifications_repo.go")
 }
 
 func repositoryWritesItsTables(t *testing.T, file string) {

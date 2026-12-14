@@ -25,18 +25,6 @@ func IsAdmin(ctx context.Context) bool { return issue.IsAdmin(ctx) }
 
 func visibleProjects(ctx context.Context) []string { return PrincipalOf(ctx).VisibleKeys() }
 
-// taskRights — права по принципалу из контекста (порт ProjectRights) для доменов, ещё не перенесённых в сервисы;
-// дублирует service.principalAccess и уйдёт вместе с ними.
-type taskRights struct{}
-
-func (taskRights) Scoped(ctx context.Context) bool { return PrincipalOf(ctx) != nil }
-
-func (taskRights) CanSee(ctx context.Context, project string) bool { return canSee(ctx, project) }
-
-func (taskRights) CanWrite(ctx context.Context, project string) bool {
-	return PrincipalOf(ctx).CanWrite(project)
-}
-
 // VisSQL — условие «проект в col виден»; пусто, если ограничений нет. Задача без проекта
 // (NULL) не видна никому, кроме администратора.
 func VisSQL(ctx context.Context, col string) (string, []any) {
@@ -81,11 +69,6 @@ func (s *Store) CanSeeTask(ctx context.Context, id int64) error {
 	return nil
 }
 
-// canWriteTask — запись в задачу: невидимая 404, у viewer 403.
-func (s *Store) canWriteTask(ctx context.Context, id int64) error {
-	return issue.CheckTaskWrite(ctx, s.taskRepo(), taskRights{}, id)
-}
-
 func hiddenProject(p string) error { return i18n.NotFound("err.nf.project", p) }
 
 // WhoFor — чьи уведомления и сводку показывать: вошедший пользователь видит только свои
@@ -95,41 +78,6 @@ func WhoFor(ctx context.Context, who string) string {
 		return p.Name
 	}
 	return who
-}
-
-// taskVia — задача, к которой относится запись, вложение или списание; ErrNotFound, если нет.
-// table — только литералы из этого файла.
-func (s *Store) taskVia(ctx context.Context, table string, id int64) (int64, error) {
-	var tid int64
-	if err := s.DB.QueryRowContext(ctx, `SELECT task_id FROM `+table+` WHERE id = ?`, id).Scan(&tid); err != nil {
-		if err == sql.ErrNoRows {
-			return 0, i18n.NotFound("err.nf.ref", id)
-		}
-		return 0, err
-	}
-	return tid, nil
-}
-
-func (s *Store) seeVia(ctx context.Context, table string, id int64) error {
-	if PrincipalOf(ctx) == nil {
-		return nil
-	}
-	tid, err := s.taskVia(ctx, table, id)
-	if err != nil {
-		return err
-	}
-	return s.CanSeeTask(ctx, tid)
-}
-
-func (s *Store) writeVia(ctx context.Context, table string, id int64) error {
-	if PrincipalOf(ctx) == nil {
-		return nil
-	}
-	tid, err := s.taskVia(ctx, table, id)
-	if err != nil {
-		return err
-	}
-	return s.canWriteTask(ctx, tid)
 }
 
 // refTokenRe — ссылки на задачи в тексте события: ключ (в том числе прежний) или «#номер».

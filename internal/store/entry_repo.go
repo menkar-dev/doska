@@ -260,5 +260,5 @@ func (u commentUnit) TouchAt(ctx context.Context, task int64, at string) (bool, 
 }
 
 func (u commentUnit) DropNotifications(ctx context.Context, entry int64) error {
-	return dropEntryNotifications(ctx, u.tx, entry)
+	return u.s.notificationTx(u.tx).DropEntry(ctx, entry)
 }

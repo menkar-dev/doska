@@ -359,7 +359,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 // pageInbox — уведомления владельца: непрочитанные выделены.
 func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	all := r.URL.Query().Get("all") != ""
-	ns, _, err := a.store.Notifications(r.Context(), store.NotifyFilter{Who: store.Owner, UnreadOnly: !all, Limit: store.NotifyMax})
+	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{Who: store.Owner, UnreadOnly: !all, Limit: store.NotifyMax})
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -367,9 +367,9 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	c := a.common(r, "inbox", "title.inbox")
 	a.render(w, a.pg(r).inbox, struct {
 		common
-		Items []*store.Notification
+		Items []*service.NotificationDTO
 		All   bool
-	}{c, ns, all})
+	}{c, p.Items, all})
 }
 
 // pageDashboard — сводка владельца или агента (?assignee=).
@@ -634,7 +634,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	show := truthy(r.URL.Query().Get("archived_projects"))
 	projects, _ := a.svc.Projects().List(r.Context(), show)
 	labels, _ := a.svc.Labels().List(r.Context())
-	unread, _ := a.store.Unread(r.Context(), store.Owner)
+	unread, _ := a.svc.Notifications().Unread(r.Context(), store.Owner)
 	quick, _ := a.svc.Sprints().Quick(r.Context())
 	var versions []*service.VersionDTO
 	if p := r.URL.Query().Get("project"); p != "" {

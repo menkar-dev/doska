@@ -3,7 +3,7 @@ package web
 import (
 	"net/http"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // Наблюдатели и уведомления по REST:
@@ -32,23 +32,20 @@ func (a *app) apiNotifications(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var more bool
-	var last int64
-	total := 0
-	ns, unread, err := a.store.Notifications(r.Context(), store.NotifyFilter{Who: q.Get("who"), UnreadOnly: truthy(q.Get("unread")),
-		Limit: pr.Limit, Page: true, After: after, Asc: !pr.Desc(), More: &more, LastID: &last, Total: &total})
+	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{Who: q.Get("who"), UnreadOnly: truthy(q.Get("unread")),
+		Limit: pr.Limit, Page: true, After: after, Asc: !pr.Desc(), WithTotal: true})
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
 	var tp *int
-	if total >= 0 {
-		tp = &total
+	if p.Total >= 0 {
+		tp = &p.Total
 	}
 	writeJSON(w, http.StatusOK, struct {
 		pageOf
 		Unread int `json:"unread"`
-	}{pr.EnvelopeTotal(ns, more, tp, last), unread})
+	}{pr.EnvelopeTotal(p.Items, p.More, tp, p.LastID), p.Unread})
 }
 
 func (a *app) apiNotifyRead(w http.ResponseWriter, r *http.Request) {
@@ -61,12 +58,12 @@ func (a *app) apiNotifyRead(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	n, err := a.svc.MarkRead(r.Context(), req.Author, req.IDs, req.All)
+	n, err := a.svc.Notifications().MarkRead(r.Context(), req.Author, req.IDs, req.All)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	unread, err := a.store.Unread(r.Context(), req.Author)
+	unread, err := a.svc.Notifications().Unread(r.Context(), req.Author)
 	reply(w, r, http.StatusOK, map[string]any{"marked": n, "unread": unread}, err)
 }
 
@@ -76,15 +73,15 @@ func (a *app) apiWatchers(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	listPage(w, r, watcherSorts(), func(x store.Watcher) string { return x.Who },
-		func() ([]store.Watcher, error) { return a.store.Watchers(r.Context(), id) }, nil)
+	listPage(w, r, watcherSorts(), func(x *service.WatcherDTO) string { return x.Who },
+		func() ([]*service.WatcherDTO, error) { return a.svc.Notifications().Watchers(r.Context(), id) }, nil)
 }
 
-func watcherSorts() *sortSet[store.Watcher] {
-	return newSorts[store.Watcher]("order", nil).
-		add("who", func(x store.Watcher) []string { return []string{ks(x.Who)} }).
-		add("-who", func(x store.Watcher) []string { return []string{ksd(x.Who)} }).
-		add("since", func(x store.Watcher) []string { return []string{x.Since} })
+func watcherSorts() *sortSet[*service.WatcherDTO] {
+	return newSorts[*service.WatcherDTO]("order", nil).
+		add("who", func(x *service.WatcherDTO) []string { return []string{ks(x.Who)} }).
+		add("-who", func(x *service.WatcherDTO) []string { return []string{ksd(x.Who)} }).
+		add("since", func(x *service.WatcherDTO) []string { return []string{x.Since} })
 }
 
 func (a *app) apiWatch(w http.ResponseWriter, r *http.Request) {
@@ -102,6 +99,6 @@ func (a *app) apiWatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	on := req.Watch == nil || *req.Watch
-	ws, err := a.svc.Watch(r.Context(), id, req.Author, on)
+	ws, err := a.svc.Notifications().Watch(r.Context(), id, req.Author, on)
 	reply(w, r, http.StatusOK, map[string]any{"watchers": ws}, err)
 }
