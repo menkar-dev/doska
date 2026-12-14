@@ -78,7 +78,8 @@ func TestBrowserSettingsArchivedDOSKA171(t *testing.T) {
 		}
 		u.click("[data-act=unarchive]")
 		u.waitToast("Project restored", false)
-		u.wait("перечитано", `!document.querySelector("[data-act=unarchive]") && !!document.querySelector("[data-act=archive]")`)
+		// complete: до конца загрузки обработчик select ещё не повешен, и change уходит в пустоту.
+		u.wait("перечитано", `document.readyState === "complete" && !document.querySelector("[data-act=unarchive]") && !!document.querySelector("[data-act=archive]")`)
 		u.nav(func() { u.setValue("select[data-project-pick]", "live") })
 		u.wait("выбор проекта работает", `location.pathname === "/settings/projects/live"`)
 	})
