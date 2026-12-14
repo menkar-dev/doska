@@ -132,19 +132,6 @@ func (s *Store) writeVia(ctx context.Context, table string, id int64) error {
 	return s.canWriteTask(ctx, tid)
 }
 
-// writeIDs — запись во все перечисленные задачи; первая невидимая или read-only отклоняет всё.
-func (s *Store) writeIDs(ctx context.Context, ids ...int64) error {
-	for _, id := range ids {
-		if id == 0 {
-			continue
-		}
-		if err := s.canWriteTask(ctx, id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // refTokenRe — ссылки на задачи в тексте события: ключ (в том числе прежний) или «#номер».
 var refTokenRe = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9]*-\d+\b|#\d+\b`)
 

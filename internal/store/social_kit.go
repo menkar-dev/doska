@@ -13,11 +13,30 @@ import (
 
 // LinkAdded ставит связь; added говорит, была ли она вставлена.
 func (s *Store) LinkAdded(ctx context.Context, from int64, typ string, to int64, author string) (bool, error) {
-	return issue.Link(ctx, s.LinkRepo(), from, typ, to, author)
+	if err := s.writeIDs(ctx, from, to); err != nil {
+		return false, err
+	}
+	return issue.Link(ctx, s.LinkUnits(), from, typ, to, author)
 }
 
 func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, author string) error {
-	return issue.Unlink(ctx, s.LinkRepo(), from, typ, to, author)
+	if err := s.writeIDs(ctx, from, to); err != nil {
+		return err
+	}
+	return issue.Unlink(ctx, s.LinkUnits(), from, typ, to, author)
+}
+
+// writeIDs — запись во все перечисленные задачи; первая невидимая или read-only отклоняет всё.
+func (s *Store) writeIDs(ctx context.Context, ids ...int64) error {
+	for _, id := range ids {
+		if id == 0 {
+			continue
+		}
+		if err := s.canWriteTask(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*Entry, error) {

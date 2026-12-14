@@ -14,7 +14,7 @@ import (
 // writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
 // internal/store их звать нельзя, запись идёт через Service.
 var writeMethods = set(
-	"Write", "TaskUnits", "SprintRepo", "SprintUnits", "AdminRepo", "UserRepo", "UserUnits", "SessionRepo", "NotifyRepo", "PlanReads", "LinkRepo", "CommentUnits", "EntryRepo", "WorklogRepo", "WorklogUnits", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
+	"Write", "TaskUnits", "SprintRepo", "SprintUnits", "AdminRepo", "UserRepo", "UserUnits", "SessionRepo", "NotifyRepo", "PlanReads", "LinkUnits", "CommentUnits", "EntryRepo", "WorklogRepo", "WorklogUnits", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
 	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
 	"MarkRead", "Watch", "LogWork", "DeleteWorklog",

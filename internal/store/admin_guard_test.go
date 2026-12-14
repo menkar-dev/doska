@@ -88,6 +88,7 @@ var adminTableWrites = []struct {
 	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_tasks", writeTableRe("sprint_tasks"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции", "sprint_tails_migration.go": "миграция хвостов закрытых спринтов"}},
+	{"task_links", writeTableRe("task_links"), map[string]string{"link_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"worklogs", writeTableRe("worklogs"), map[string]string{"worklog_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "миграция №5: типы и номера"}},
@@ -315,6 +316,7 @@ func writes() {
 	tx.Exec("insert into sprint_tasks(sprint_id) select 1")
 	tx.Exec("delete from sprint_burndown where sprint_id = ?")
 	tx.Exec("INSERT OR REPLACE INTO worklogs(task_id) VALUES (?)")
+	tx.Exec("DELETE FROM task_links WHERE src = ?")
 	tx.Exec("INSERT INTO task_tags(task_id, tag) VALUES (?, ?)")
 	tx.Exec("insert or ignore into task_keys(key, task_id) values (?, ?)")
 }
@@ -340,33 +342,37 @@ func resolveSprint() {}
 	if len(calls) != 19 {
 		t.Fatalf("ждали 19 вызовов, нашли %d: %v", len(calls), calls)
 	}
-	if len(sql) != 12 {
-		t.Fatalf("ждали 12 записей, нашли %d: %v", len(sql), sql)
+	if len(sql) != 13 {
+		t.Fatalf("ждали 13 записей, нашли %d: %v", len(sql), sql)
 	}
 	// admin_repo.go пишет таблицы настроек, но не процессов, версий, фильтров и меток: их пишут workflow_repo.go, version_repo.go,
 	// filter_repo.go и label_repo.go; задачи (tasks, task_tags, task_keys) пишет только task_tx.go.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
-	if len(sql) != 12 {
-		t.Fatalf("в admin_repo.go ждали 12 нарушений (процессы, фильтры, метки, две записи в versions, три таблицы спринтов, работы, три таблицы задач), нашли %v", sql)
+	if len(sql) != 13 {
+		t.Fatalf("в admin_repo.go ждали 13 нарушений (процессы, фильтры, метки, две записи в versions, три таблицы спринтов, работы, связи, три таблицы задач), нашли %v", sql)
 	}
 	_, sql = adminViolations(t, fset, "version_repo.go", f)
-	if len(sql) != 10 {
-		t.Fatalf("в version_repo.go ждали 10 чужих записей (фильтры, процессы, метки, три таблицы спринтов, работы, три таблицы задач), нашли %v", sql)
+	if len(sql) != 11 {
+		t.Fatalf("в version_repo.go ждали 11 чужих записей (фильтры, процессы, метки, три таблицы спринтов, работы, связи, три таблицы задач), нашли %v", sql)
 	}
 	_, sql = adminViolations(t, fset, "label_repo.go", f)
-	if len(sql) != 11 {
-		t.Fatalf("в label_repo.go ждали 11 чужих записей (две в versions, фильтры, процессы, три таблицы спринтов, работы, три таблицы задач), нашли %v", sql)
+	if len(sql) != 12 {
+		t.Fatalf("в label_repo.go ждали 12 чужих записей (две в versions, фильтры, процессы, три таблицы спринтов, работы, связи, три таблицы задач), нашли %v", sql)
 	}
-	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 11 {
-		t.Fatalf("в filter_repo.go ждали 11 чужих записей (две в versions, процессы, метки, три таблицы спринтов, работы, три таблицы задач), нашли %v", sql)
+	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 12 {
+		t.Fatalf("в filter_repo.go ждали 12 чужих записей (две в versions, процессы, метки, три таблицы спринтов, работы, связи, три таблицы задач), нашли %v", sql)
 	}
 	// sprint_repo.go пишет три таблицы спринтов и ничего больше из стережёных.
-	if _, sql = adminViolations(t, fset, "sprint_repo.go", f); len(sql) != 9 {
-		t.Fatalf("в sprint_repo.go ждали 9 чужих записей (две в versions, фильтры, процессы, метки, работы, три таблицы задач), нашли %v", sql)
+	if _, sql = adminViolations(t, fset, "sprint_repo.go", f); len(sql) != 10 {
+		t.Fatalf("в sprint_repo.go ждали 10 чужих записей (две в versions, фильтры, процессы, метки, работы, связи, три таблицы задач), нашли %v", sql)
 	}
-	// task_tx.go пишет задачи и ничего больше из стережёных: все девять прочих записей — чужие.
-	if _, sql = adminViolations(t, fset, "task_tx.go", f); len(sql) != 9 {
-		t.Fatalf("в task_tx.go ждали 9 чужих записей (всё, кроме трёх таблиц задач), нашли %v", sql)
+	// task_tx.go пишет задачи и ничего больше из стережёных: все десять прочих записей — чужие.
+	if _, sql = adminViolations(t, fset, "task_tx.go", f); len(sql) != 10 {
+		t.Fatalf("в task_tx.go ждали 10 чужих записей (всё, кроме трёх таблиц задач), нашли %v", sql)
+	}
+	// link_repo.go пишет только связи: все двенадцать прочих записей — чужие.
+	if _, sql = adminViolations(t, fset, "link_repo.go", f); len(sql) != 12 {
+		t.Fatalf("в link_repo.go ждали 12 чужих записей (всё, кроме связей), нашли %v", sql)
 	}
 	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
 	const people = `package store

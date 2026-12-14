@@ -27,6 +27,7 @@ type Service struct {
 	tasks     *TaskService
 	comments  *CommentService
 	worklogs  *WorklogService
+	links     *LinkService
 	reports   *ReportService
 	suggest   *jql.Suggester
 }
@@ -52,6 +53,7 @@ func New(st *store.Store) *Service {
 		tasks:     tasks,
 		comments:  NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl),
 		worklogs:  NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
+		links:     NewLinkService(st.LinkUnits(), st.TaskRepo(), acl),
 		suggest:   jql.NewSuggester(st.SuggestRepo(), tasks),
 		reports:   NewReportService(st.ReportRepo(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
 	}
@@ -72,14 +74,6 @@ func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (i
 		err = empty()
 	}
 	return id, err
-}
-
-func (s *Service) Link(ctx context.Context, from int64, typ string, to int64, author string) (added bool, err error) {
-	return issue.Link(ctx, s.st.LinkRepo(), from, typ, to, author)
-}
-
-func (s *Service) Unlink(ctx context.Context, from int64, typ string, to int64, author string) error {
-	return issue.Unlink(ctx, s.st.LinkRepo(), from, typ, to, author)
 }
 
 func (s *Service) Attach(ctx context.Context, taskID int64, name, author string, r io.Reader) (*store.Attachment, error) {

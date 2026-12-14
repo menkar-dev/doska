@@ -39,7 +39,6 @@ var socialWrites = []struct {
 	re    *regexp.Regexp
 	files map[string]bool
 }{
-	{"task_links", writeTable("task_links"), map[string]bool{"links.go": true, "schema.go": true}},
 	{"entry_revisions", writeTable("entry_revisions"), map[string]bool{"entry_repo.go": true, "schema.go": true}},
 	{"attachments", writeTable("attachments"), map[string]bool{"social_repo.go": true, "schema.go": true}},
 	{"entries", writeTable("entries"), map[string]bool{"entry_repo.go": true, "schema.go": true}},
@@ -113,7 +112,7 @@ func TestStoreHasNoSocialDecisions(t *testing.T) {
 		}
 		bad = append(bad, v...)
 	}
-	for _, p := range []string{"social_repo.go", "links.go", "entry_repo.go", "worklog.go", "attachments.go", "social_kit.go"} {
+	for _, p := range []string{"social_repo.go", "link_repo.go", "entry_repo.go", "worklog.go", "attachments.go", "social_kit.go"} {
 		if !seen[p] {
 			t.Fatalf("сторож не нашёл %s", p)
 		}
@@ -147,7 +146,7 @@ func TestSocialRepositoriesWriteTheirTables(t *testing.T) {
 			})
 		}
 	}
-	for _, key := range []string{"task_links@links.go", "entry_revisions@entry_repo.go", "attachments@social_repo.go", "entries@entry_repo.go"} {
+	for _, key := range []string{"entry_revisions@entry_repo.go", "attachments@social_repo.go", "entries@entry_repo.go"} {
 		if !written[key] {
 			t.Fatalf("в %s нет записи, которую сторож разрешает", key)
 		}
@@ -164,8 +163,6 @@ func canonLink() {}
 func parseDuration() {}
 func (s *Store) Method() { is.AddLink(nil, 1, "", 2, ""); is.CommentRights(nil, "", false, false); is.ParseDuration("1h") }
 func writes() {
-	tx.Exec("INSERT INTO task_links(kind) VALUES (?)")
-	tx.Exec("delete from task_links WHERE src = ?")
 	tx.Exec("UPDATE entry_revisions SET text = ''")
 	tx.Exec("REPLACE INTO attachments(task_id) VALUES (?)")
 	tx.Exec("UPDATE entries SET text = ''")
@@ -179,15 +176,15 @@ func calls() { is.Link(nil, nil, 1, "", 2, ""); is.LogWork(nil, nil, 1, nil); is
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := socialViolations(t, fset, "x.go", f); len(got) != 14 {
-		t.Fatalf("ждали 14 нарушений, нашли %d: %v", len(got), got)
+	if got := socialViolations(t, fset, "x.go", f); len(got) != 12 {
+		t.Fatalf("ждали 12 нарушений, нашли %d: %v", len(got), got)
 	}
 	// В social_repo.go разрешены записи во вложения, в entry_repo.go — в ревизии и журнал.
-	if got := socialViolations(t, fset, "social_repo.go", f); len(got) != 12 {
-		t.Fatalf("в social_repo.go ждали 12 нарушений, нашли %d: %v", len(got), got)
+	if got := socialViolations(t, fset, "social_repo.go", f); len(got) != 10 {
+		t.Fatalf("в social_repo.go ждали 10 нарушений, нашли %d: %v", len(got), got)
 	}
-	if got := socialViolations(t, fset, "entry_repo.go", f); len(got) != 12 {
-		t.Fatalf("в entry_repo.go ждали 12 нарушений, нашли %d: %v", len(got), got)
+	if got := socialViolations(t, fset, "entry_repo.go", f); len(got) != 10 {
+		t.Fatalf("в entry_repo.go ждали 10 нарушений, нашли %d: %v", len(got), got)
 	}
 }
 

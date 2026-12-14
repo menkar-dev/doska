@@ -47,6 +47,9 @@ type TaskTx interface {
 	RollbackToSavepoint(ctx context.Context) error
 	ReleaseSavepoint(ctx context.Context) error
 
+	// Чтения для правил связей.
+	LinkTaskReads
+
 	// Записи по просьбе других доменов: процессы, версии, проекты, метки, учёт времени, спринты.
 	MoveOps
 	VersionTaskOps
@@ -97,6 +100,8 @@ type TaskSprints interface {
 // TaskUnit — единица работы записи задач: раздаёт репозитории доменов над одной транзакцией, как EntityManager.
 // Своих запросов и решений у неё нет.
 type TaskUnit interface {
+	// Sink — события записи (журнал, упоминания, блокеры, уведомления) в той же транзакции.
+	Sink
 	Tasks() TaskTx
 	Workflows() WorkflowReader
 	Projects() ProjectNumbers
@@ -169,6 +174,7 @@ type scope struct {
 	TaskTx
 	Rules
 	WorkflowReader
+	Sink
 	LinkTx
 	Lists
 	u TaskUnit
@@ -176,7 +182,7 @@ type scope struct {
 
 // NewScope собирает Tx из единицы работы: ни запросов, ни решений в нём нет, только раздача по репозиториям.
 func NewScope(u TaskUnit) Tx {
-	return scope{TaskTx: u.Tasks(), Rules: UnitRules(u), WorkflowReader: u.Workflows(), LinkTx: u.Links(), Lists: u.Checklists(), u: u}
+	return scope{TaskTx: u.Tasks(), Rules: UnitRules(u), WorkflowReader: u.Workflows(), Sink: u, LinkTx: u.Links(), Lists: u.Checklists(), u: u}
 }
 
 func (s scope) ParentOf(ctx context.Context, id int64) (int64, error) {

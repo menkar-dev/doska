@@ -12,7 +12,7 @@ import (
 
 // memLinks — граф связей в памяти: правила связей проверяются без базы.
 type memLinks struct {
-	LinkTx
+	LinkScope
 	tasks   map[int64]memTask
 	links   map[[3]any]bool // {kind, src, dst}
 	events  []string

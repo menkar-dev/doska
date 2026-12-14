@@ -110,6 +110,7 @@ type Tx interface {
 	NextRank(ctx context.Context) (string, error)
 	Insert(ctx context.Context, r Row) (int64, error)
 	AddTags(ctx context.Context, id int64, tags []string) error
+	LinkTaskReads
 	LinkTx
 	RankOverflow(rank string) bool
 	Rebalance(ctx context.Context) error

@@ -1529,7 +1529,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		added, err := svc.Link(ctx, from, in.Type, to, in.Author)
+		added, err := svc.Links().Link(ctx, from, service.LinkInputDTO{Type: in.Type, To: to, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1555,7 +1555,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := svc.Unlink(ctx, from, in.Type, to, in.Author); err != nil {
+		if err := svc.Links().Unlink(ctx, from, service.LinkInputDTO{Type: in.Type, To: to, Author: in.Author}); err != nil {
 			return nil, nil, err
 		}
 		d, err := svc.Tasks().Detail(ctx, from)
