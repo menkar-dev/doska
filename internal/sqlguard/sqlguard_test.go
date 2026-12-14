@@ -79,10 +79,7 @@ var exceptions = map[string]exception{
 	"internal/store/store.go:List":                              {"660628a3", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), ORDER BY из словаря, LIMIT — int"},
 	"internal/store/store.go:strings":                           {"9361dcd2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/types.go:intList":                           {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/versions.go:AllVersions":                    {"e015c7f4", "where — литералы, VisSQL (плейсхолдеры)"},
-	"internal/store/versions.go:StringList":                     {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/versions.go:Versions":                       {"7fb81573", "where — литералы, VisSQL (плейсхолдеры)"},
-	"internal/store/versions.go:scanVersions":                   {"515b9412", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/dialect.go:StringList":                      {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/workflow.go:AuditPage":                      {"fcc60610", "op/order — выбор из двух литералов"},
 	"internal/store/workflow.go:Projects":                       {"bb06f401", "q — литералы и VisSQL"},
 	"internal/store/admin_repo.go:UsedPrefixes":                 {"3da9b858", "запросы — литералы, позиция разделителя — выражение диалекта"},
@@ -99,7 +96,7 @@ var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "P
 // sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
 	"cmdQuery": 2, "strings": 1, "intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
-	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2, "ScanSprintsFor": 2, "scanVersions": 2, "scanWorklogs": 2,
+	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2, "ScanSprintsFor": 2, "scanWorklogs": 2,
 	"rows": 0, "exec": 0, "column": 0,
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "listOf": 2, "countBy": 2, "taskVia": 1,
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -34,7 +35,7 @@ func TestDashboard(t *testing.T) {
 	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("1.5"), ReleaseDate: store.Ptr("2026-12-10"), Author: "test"})))
 	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "ops", store.VersionInput{Name: store.Ptr("x"), Author: "test"})))
 
-	d, err := DashboardOf(ctx, s, "")
+	d, err := DashboardOf(ctx, s, service.New(s), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,17 +67,17 @@ func TestDashboard(t *testing.T) {
 	}
 
 	// Агент: свои задачи, владельца в «ждут» нет.
-	d, err = DashboardOf(ctx, s, "claude-a")
+	d, err = DashboardOf(ctx, s, service.New(s), "claude-a")
 	if err != nil || d.MineTotal != 2 || len(d.WaitingOnMe) != 0 {
 		t.Fatalf("агент: %v %+v", err, d)
 	}
 	// Закрыл блокер — никто не ждёт и блокеров нет.
 	store.SetStatus(t, s, a, "done")
-	if d, _ := DashboardOf(ctx, s, "me"); len(d.Blockers) != 0 || len(d.WaitingOnMe) != 1 {
+	if d, _ := DashboardOf(ctx, s, service.New(s), "me"); len(d.Blockers) != 0 || len(d.WaitingOnMe) != 1 {
 		t.Fatalf("после закрытия блокера: %+v", d)
 	}
 	for _, bad := range []string{"agents", "none"} {
-		if _, err := DashboardOf(ctx, s, bad); !errors.Is(err, i18n.ErrInvalid) {
+		if _, err := DashboardOf(ctx, s, service.New(s), bad); !errors.Is(err, i18n.ErrInvalid) {
 			t.Fatalf("%s: %v", bad, err)
 		}
 	}

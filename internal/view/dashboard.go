@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -62,24 +63,24 @@ type BlockerTask struct {
 }
 
 type Dashboard struct {
-	Who           string            `json:"who"`
-	Mine          []*store.Task     `json:"mine"`
-	MineTotal     int               `json:"mine_total"`
-	WaitingTotal  int               `json:"waiting_total"`
-	BlockersTotal int               `json:"blockers_total"`
-	WaitingOnMe   []WaitingTask     `json:"waiting_on_me"`
-	Blockers      []BlockerTask     `json:"blockers"`
-	MineCounts    []DashCount       `json:"mine_counts"`  // мои открытые по видам
-	BoardCounts   []DashCount       `json:"board_counts"` // все открытые неархивных проектов
-	Sprints       []*store.Sprint   `json:"active_sprints"`
-	Releases      []*store.Version  `json:"next_releases"`
-	Names         map[string]string `json:"-"` // проект → имя, для интерфейса
+	Who           string                `json:"who"`
+	Mine          []*store.Task         `json:"mine"`
+	MineTotal     int                   `json:"mine_total"`
+	WaitingTotal  int                   `json:"waiting_total"`
+	BlockersTotal int                   `json:"blockers_total"`
+	WaitingOnMe   []WaitingTask         `json:"waiting_on_me"`
+	Blockers      []BlockerTask         `json:"blockers"`
+	MineCounts    []DashCount           `json:"mine_counts"`  // мои открытые по видам
+	BoardCounts   []DashCount           `json:"board_counts"` // все открытые неархивных проектов
+	Sprints       []*store.Sprint       `json:"active_sprints"`
+	Releases      []*service.VersionDTO `json:"next_releases"`
+	Names         map[string]string     `json:"-"` // проект → имя, для интерфейса
 }
 
 const dashLimit = 30
 
 // Dashboard — сводка для who ("" — владелец).
-func DashboardOf(ctx context.Context, s *store.Store, who string) (*Dashboard, error) {
+func DashboardOf(ctx context.Context, s *store.Store, svc *service.Service, who string) (*Dashboard, error) {
 	who = store.NormAssignee(store.WhoFor(ctx, who))
 	switch strings.ToLower(who) {
 	case "", "mine":
@@ -88,7 +89,7 @@ func DashboardOf(ctx context.Context, s *store.Store, who string) (*Dashboard, e
 		return nil, i18n.Invalid("err.dashboard.assignee", who)
 	}
 	d := &Dashboard{Who: who, Mine: []*store.Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*store.Sprint{},
-		Releases: []*store.Version{}, Names: map[string]string{}}
+		Releases: []*service.VersionDTO{}, Names: map[string]string{}}
 	assignee := who
 	if who == store.Owner {
 		assignee = "mine"
@@ -247,11 +248,11 @@ func DashboardOf(ctx context.Context, s *store.Store, who string) (*Dashboard, e
 	}
 	for _, p := range projects {
 		d.Names[p.Key] = p.Name
-		vs, err := s.Versions(ctx, p.Key, false)
+		vs, err := svc.Versions().List(ctx, p.Key, false)
 		if err != nil {
 			return nil, err
 		}
-		var next *store.Version
+		var next *service.VersionDTO
 		for _, v := range vs {
 			if v.Status != "unreleased" {
 				continue

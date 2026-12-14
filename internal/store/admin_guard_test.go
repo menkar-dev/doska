@@ -77,7 +77,7 @@ var adminTableWrites = []struct {
 	re    *regexp.Regexp
 	files map[string]string
 }{
-	{"versions", writeTableRe("versions"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"versions", writeTableRe("versions"), map[string]string{"version_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"saved_filters", writeTableRe("saved_filters"), map[string]string{"filter_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"workflows", writeTableRe("workflows"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
@@ -233,7 +233,7 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 		}
 		bad = append(bad, sql...)
 	}
-	for _, p := range []string{"admin_repo.go", "admin_kit.go", "versions.go", "filters.go", "workflow.go", "boardsettings.go", "checklist.go", "types.go"} {
+	for _, p := range []string{"admin_repo.go", "admin_kit.go", "version_repo.go", "filters.go", "workflow.go", "boardsettings.go", "checklist.go", "types.go"} {
 		if !seen[p] {
 			t.Fatalf("сторож не нашёл %s", p)
 		}
@@ -323,14 +323,18 @@ func resolveSprint() {}
 	if len(sql) != 5 {
 		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
 	}
-	// admin_repo.go пишет таблицы настроек, но не процессов и не фильтров: их пишут workflow_repo.go и filter_repo.go;
-	// чужая таблица tasks не стережётся.
+	// admin_repo.go пишет таблицы настроек, но не процессов, версий и фильтров: их пишут workflow_repo.go, version_repo.go
+	// и filter_repo.go; чужая таблица tasks не стережётся.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
-	if len(sql) != 2 {
-		t.Fatalf("в admin_repo.go ждали 2 нарушения (процессы, фильтры), нашли %v", sql)
+	if len(sql) != 4 {
+		t.Fatalf("в admin_repo.go ждали 4 нарушения (процессы, фильтры, две записи в versions), нашли %v", sql)
+	}
+	_, sql = adminViolations(t, fset, "version_repo.go", f)
+	if len(sql) != 3 {
+		t.Fatalf("в version_repo.go ждали 3 чужие записи (фильтры, процессы, метки), нашли %v", sql)
 	}
 	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 4 {
-		t.Fatalf("в filter_repo.go ждали 4 нарушения (всё, кроме фильтров), нашли %v", sql)
+		t.Fatalf("в filter_repo.go ждали 4 чужие записи (две в versions, процессы, метки), нашли %v", sql)
 	}
 	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
 	const people = `package store

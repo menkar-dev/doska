@@ -12,8 +12,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозиторий сценариев настроек доски: версии, фильтры, проекты, метки, настройки проекта. Читает и
-// пишет строки, решений в нём нет — они в internal/issue (versions.go, filter_write.go, projects.go, labels.go, settings.go).
+// Репозиторий сценариев настроек доски: проекты, метки, настройки проекта. Читает и
+// пишет строки, решений в нём нет — они в internal/issue (projects.go, labels.go, settings.go).
 
 // AdminRepo — порт сценариев настроек над единицей работы хранилища.
 func (s *Store) AdminRepo() issue.AdminRepo { return adminRepo{s} }
@@ -69,90 +69,19 @@ func (u adminUnit) ProjectExists(ctx context.Context, key string) (bool, error) 
 	return err == nil, err
 }
 
-// Версии.
+// Версии: репозиторий — versionRepo/versionTx (version_repo.go); здесь записи домена задач.
 
-func (u adminUnit) VersionByNumber(ctx context.Context, id int64) (string, bool, error) {
-	var project string
-	err := u.q.QueryRowContext(ctx, `SELECT project FROM versions WHERE id = ?`, id).Scan(&project)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
-	}
-	return project, err == nil, err
-}
+func (u adminUnit) Versions() issue.VersionReader { return versionRepo{q: u.q} }
 
-func (u adminUnit) VersionByName(ctx context.Context, project, name string) (int64, bool, error) {
-	var id int64
-	err := u.q.QueryRowContext(ctx, `SELECT id FROM versions WHERE project = ? AND name = ?`, project, name).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
-	}
-	return id, err == nil, err
-}
-
-func (u adminUnit) OpenVersionNames(ctx context.Context, project string) ([]string, error) {
-	return StringList(ctx, u.q, `SELECT name FROM versions WHERE project = ? AND status = 'unreleased' ORDER BY release_date IS NULL, release_date, id`, project)
-}
-
-func (u adminUnit) VersionHead(ctx context.Context, id int64) (name, status string, err error) {
-	err = u.q.QueryRowContext(ctx, `SELECT name, status FROM versions WHERE id = ?`, id).Scan(&name, &status)
-	return name, status, err
-}
-
-func (u adminUnit) Version(ctx context.Context, id int64) (*issue.Version, error) {
-	return versionTx(ctx, u.s, u.q, id)
-}
-
-func (u adminUnit) VersionNameTaken(ctx context.Context, project, name string, except int64) (bool, error) {
-	var n int
-	u.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM versions WHERE project = ? AND name = ? AND id <> ?`, project, name, except).Scan(&n)
-	return n > 0, nil
-}
-
-func (u adminUnit) VersionTasks(ctx context.Context, id int64, openOnly bool) ([]issue.Ref, error) {
-	if openOnly {
-		return refsTx(ctx, u.q, `t.fix_version = ? AND st.category NOT IN ('done', 'cancelled')`, id)
-	}
-	return refsTx(ctx, u.q, `t.fix_version = ?`, id)
-}
-
-func (u adminUnit) UnreleasedVersions(ctx context.Context, project string, except int64) ([]*issue.Version, error) {
-	return u.s.scanVersions(ctx, u.q, `v.project = ? AND v.status = 'unreleased' AND v.id <> ?`, project, except)
-}
-
-func (u adminUnit) InsertVersion(ctx context.Context, project, name, description, start, release string) (int64, error) {
-	return InsertID(ctx, u.tx, `INSERT INTO versions(project, name, description, start_date, release_date, created_at)
-		VALUES (?,?,?,?,?,?)`, project, name, description, nullStr(start), nullStr(release), u.s.Stamp())
-}
-
-func (u adminUnit) SaveVersion(ctx context.Context, id int64, name, description, start, release string) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE versions SET name = ?, description = ?, start_date = ?, release_date = ? WHERE id = ?`,
-		name, description, nullStr(start), nullStr(release), id)
-	return err
-}
+func (u adminUnit) VersionTx() issue.VersionTx { return versionTx{versionRepo{u.q}, u.tx, u.s.Stamp} }
 
 func (u adminUnit) SetTaskVersion(ctx context.Context, task int64, to *int64) error {
 	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET fix_version = ?, updated_at = ? WHERE id = ?`, to, u.s.Stamp(), task)
 	return err
 }
 
-func (u adminUnit) MarkReleased(ctx context.Context, id int64, releaseDate string) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE versions SET status = 'released', released_at = ?, release_date = ? WHERE id = ?`,
-		u.s.Stamp(), releaseDate, id)
-	return err
-}
-
-func (u adminUnit) MarkUnreleased(ctx context.Context, id int64) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE versions SET status = 'unreleased', released_at = NULL WHERE id = ?`, id)
-	return err
-}
-
 func (u adminUnit) ClearVersion(ctx context.Context, id int64) error {
 	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET fix_version = NULL WHERE fix_version = ?`, id)
-	return err
-}
-
-func (u adminUnit) RemoveVersion(ctx context.Context, id int64) error {
-	_, err := u.tx.ExecContext(ctx, `DELETE FROM versions WHERE id = ?`, id)
 	return err
 }
 

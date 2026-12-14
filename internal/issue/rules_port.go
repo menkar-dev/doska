@@ -7,7 +7,7 @@ import "github.com/menkar-dev/doska/internal/i18n"
 // RuleReads — чтения единицы работы, на которых решают правила записи задачи.
 type RuleReads interface {
 	ProjectReader
-	VersionReader
+	Versions() VersionReader
 	RefReads
 	SprintRefReads
 	LabelReads
@@ -24,10 +24,12 @@ func (r Rules) ProjectWritable(ctx context.Context, project string) error {
 }
 
 func (r Rules) ResolveVersion(ctx context.Context, project, ref string) (*int64, error) {
-	return ResolveVersion(ctx, r.R, project, ref)
+	return ResolveVersion(ctx, r.R.Versions(), project, ref)
 }
 
-func (r Rules) OpenVersion(ctx context.Context, id *int64) error { return OpenVersion(ctx, r.R, id) }
+func (r Rules) OpenVersion(ctx context.Context, id *int64) error {
+	return OpenVersion(ctx, r.R.Versions(), id)
+}
 
 func (r Rules) ResolveSprint(ctx context.Context, ref string) (*int64, error) {
 	return ResolveSprint(ctx, r.R, ref)

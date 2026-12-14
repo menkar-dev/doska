@@ -777,7 +777,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Description: "A project's epic roadmap: each has a start and an end (and where they come from: its own start_date/due, subtasks, a version's release date, the creation date), " +
 			"subtask progress (issues and SP), and whether it is overdue. The start is set with the start_date field in create_task/update_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in roadmapIn) (*mcp.CallToolResult, any, error) {
-		rm, err := view.RoadmapOf(ctx, st, in.Project, in.Closed)
+		rm, err := view.RoadmapOf(ctx, st, svc, in.Project, in.Closed)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1044,7 +1044,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Description: "A project's releases (fix versions): name, dates, status (unreleased/released) and progress — issues done/total, SP done/total, unestimated. " +
 			"Unreleased only by default, in release order; released=true — released ones too. A version is set on an issue in create_task/update_task (fix_version).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in versionsIn) (*mcp.CallToolResult, any, error) {
-		vs, err := st.Versions(ctx, in.Project, in.Released)
+		vs, err := svc.Versions().List(ctx, in.Project, in.Released)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1059,7 +1059,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		v, err := svc.CreateVersion(ctx, in.Project, store.VersionInput{Name: &in.Name, Description: &in.Description,
+		v, err := svc.Versions().Create(ctx, in.Project, service.VersionInputDTO{Name: &in.Name, Description: &in.Description,
 			StartDate: &in.StartDate, ReleaseDate: &in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1077,11 +1077,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := svc.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.Versions().ID(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := svc.ReleaseVersion(ctx, id, store.ReleaseInput{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
+		res, err := svc.Versions().Release(ctx, id, service.ReleaseInputDTO{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1335,7 +1335,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			"who waits for him (for the owner — the status \"waiting for the owner\"; for anyone — issues held by his open issue), blockers (open issues " +
 			"holding others), running sprints and each project's nearest unreleased release.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in dashboardIn) (*mcp.CallToolResult, any, error) {
-		d, err := view.DashboardOf(ctx, st, in.Assignee)
+		d, err := view.DashboardOf(ctx, st, svc, in.Assignee)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1381,7 +1381,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			}
 			return textResult(f)
 		case "releases":
-			rs, err := view.ReleaseReport(ctx, st, in.Project)
+			rs, err := view.ReleaseReport(ctx, st, svc, in.Project)
 			if err != nil {
 				return nil, nil, err
 			}

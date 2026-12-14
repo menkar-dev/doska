@@ -53,6 +53,13 @@
 - **Имена:** порт записи `XTx`, метод единицы работы `XTx()`, реализация `xTx`; файлы домена — `x_ports.go`,
   `x_read.go`, `x_write.go`; число единственное.
 
+Версии (DOSKA-229) — вторая копия образца: `store/version_repo.go` (`versionRepo`/`versionTx`), `issue/version_ports.go`,
+`version_read.go`, `version_write.go`, `service/version.go` (`svc.Versions()`), `version_dto.go`. Что отличается:
+модель `issue.Version` лежит в `issue/version.go` (у процессов — свой пакет `workflow`, для одного типа пакет лишний);
+просрочку (`MarkOverdue`) считает сервис на «сегодня» хранилища, репозиторий её не знает; записи в `tasks`
+(`SetTaskVersion`, `ClearVersion`) — записи домена задач, они остались на `AdminTx` (порт `VersionTaskOps`) и уйдут с ним,
+как `MoveOps`; состав версии сервис берёт у домена задач портом `TaskLister` (`*store.Store` его выполняет).
+
 Фильтры (DOSKA-230) — вторая копия образца: `store/filter_repo.go`, `issue/filter_{ports,read,write}.go`, `service/filter.go`
 (`svc.Filters()`), `service/filter_dto.go`. Отличия: модель `issue.SavedFilter` живёт в `issue` (отдельного пакета домена нет);
 `ValidateJQL` — метод `FilterRepo`, потому что разбор запроса идёт над тем же `Querier`, что и записи (в `filterRepo` для этого лежат

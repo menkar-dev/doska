@@ -16,6 +16,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/view"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -314,10 +315,10 @@ func TestPGParityReports(t *testing.T) {
 		"flow-infra": func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, "infra", 10, "tasks") },
 		"flow-web":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, "web", 10, "points") },
 		"velocity":   func(s *store.Store) (any, error) { return view.VelocityOf(ctx, s, 8) },
-		"releases":   func(s *store.Store) (any, error) { return view.ReleaseReport(ctx, s, "infra") },
-		"roadmap":    func(s *store.Store) (any, error) { return view.RoadmapOf(ctx, s, "infra", true) },
+		"releases":   func(s *store.Store) (any, error) { return view.ReleaseReport(ctx, s, service.New(s), "infra") },
+		"roadmap":    func(s *store.Store) (any, error) { return view.RoadmapOf(ctx, s, service.New(s), "infra", true) },
 		"status":     func(s *store.Store) (any, error) { return view.Status(ctx, s, "", "") },
-		"dashboard":  func(s *store.Store) (any, error) { return view.DashboardOf(ctx, s, store.Owner) },
+		"dashboard":  func(s *store.Store) (any, error) { return view.DashboardOf(ctx, s, service.New(s), store.Owner) },
 		"assignees":  func(s *store.Store) (any, error) { return s.Assignees(ctx) },
 	}
 	for name, f := range reports {

@@ -26,7 +26,7 @@ func (a *app) routesReports(mux *router) {
 
 // GET /api/dashboard?assignee= — сводка: пусто — владелец.
 func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := view.DashboardOf(r.Context(), a.store, r.URL.Query().Get("assignee"))
+	d, err := view.DashboardOf(r.Context(), a.store, a.svc, r.URL.Query().Get("assignee"))
 	reply(w, r, http.StatusOK, d, err)
 }
 
@@ -76,7 +76,7 @@ func (a *app) apiReportFlow(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiReportReleases(w http.ResponseWriter, r *http.Request) {
-	rs, err := view.ReleaseReport(r.Context(), a.store, r.URL.Query().Get("project"))
+	rs, err := view.ReleaseReport(r.Context(), a.store, a.svc, r.URL.Query().Get("project"))
 	reply(w, r, http.StatusOK, rs, err)
 }
 

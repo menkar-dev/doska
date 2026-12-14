@@ -322,7 +322,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 	var rm *view.Roadmap
 	if want != "" {
 		var err error
-		if rm, err = view.RoadmapOf(r.Context(), a.store, want, truthy(r.URL.Query().Get("closed"))); err != nil {
+		if rm, err = view.RoadmapOf(r.Context(), a.store, a.svc, want, truthy(r.URL.Query().Get("closed"))); err != nil {
 			uiErr(w, r, err)
 			return
 		}
@@ -374,7 +374,7 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 
 // pageDashboard — сводка владельца или агента (?assignee=).
 func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := view.DashboardOf(r.Context(), a.store, r.URL.Query().Get("assignee"))
+	d, err := view.DashboardOf(r.Context(), a.store, a.svc, r.URL.Query().Get("assignee"))
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -499,7 +499,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		for _, d := range flow.Days {
 			data.FlowApprox = data.FlowApprox || d.Approx
 		}
-		all, err := view.ReleaseReport(ctx, a.store, proj.Key)
+		all, err := view.ReleaseReport(ctx, a.store, a.svc, proj.Key)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -587,15 +587,15 @@ type common struct {
 	Backup       *store.BackupStatus
 	ShowArchived bool // «показать архивные» проекты
 	Scripts      []string
-	Versions     []*store.Version // версии выбранного проекта — для фильтра
-	Sprints      []*store.Sprint  // открытые спринты доски — для фильтра
-	Unread       int              // непрочитанные уведомления владельца — значок «Входящие»
-	Quick        *store.Sprint    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
-	Lang         string           // язык интерфейса (i18n.go)
-	URI          string           // адрес страницы — куда вернуться после смены языка
-	Me           string           // вошедший пользователь; пусто — вход без учёток (токен, loopback)
-	IsAdmin      bool             // видны настройки и пользователи
-	OwnerNoPw    bool             // у owner нет пароля: админу — баннер «задайте пароль»
+	Versions     []*service.VersionDTO // версии выбранного проекта — для фильтра
+	Sprints      []*store.Sprint       // открытые спринты доски — для фильтра
+	Unread       int                   // непрочитанные уведомления владельца — значок «Входящие»
+	Quick        *store.Sprint         // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
+	Lang         string                // язык интерфейса (i18n.go)
+	URI          string                // адрес страницы — куда вернуться после смены языка
+	Me           string                // вошедший пользователь; пусто — вход без учёток (токен, loopback)
+	IsAdmin      bool                  // видны настройки и пользователи
+	OwnerNoPw    bool                  // у owner нет пароля: админу — баннер «задайте пароль»
 	ctx          context.Context
 	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
 	SN           i18n.Names // имена статусов по ролям в процессе страницы (statusnames.go)
@@ -636,9 +636,9 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	labels, _ := a.store.Labels(r.Context())
 	unread, _ := a.store.Unread(r.Context(), store.Owner)
 	quick, _ := a.store.QuickSprint(r.Context())
-	var versions []*store.Version
+	var versions []*service.VersionDTO
 	if p := r.URL.Query().Get("project"); p != "" {
-		versions, _ = a.store.Versions(r.Context(), p, true)
+		versions, _ = a.svc.Versions().List(r.Context(), p, true)
 	}
 	sprints, _ := a.store.Sprints(r.Context(), false)
 	var sn i18n.Names // страница задачи берёт имена процесса задачи сама (forWorkflow)
@@ -1100,9 +1100,9 @@ func (a *app) attachMax() int64 {
 
 // relRow — релиз на странице релизов: прогресс, задачи и куда можно унести хвост.
 type relRow struct {
-	Version *store.Version
+	Version *service.VersionDTO
 	Tasks   []*store.Task
-	Targets []*store.Version // другие невыпущенные; первая — ближайшая
+	Targets []*service.VersionDTO // другие невыпущенные; первая — ближайшая
 }
 
 func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
@@ -1123,29 +1123,19 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 	var rows []relRow
 	if proj != nil {
 		c.Title = c.Tr("title.releases") + " · " + proj.Name
-		vs, err := a.store.Versions(ctx, proj.Key, true)
+		vs, err := a.svc.Versions().List(ctx, proj.Key, true)
 		if err != nil {
 			uiErr(w, r, err)
 			return
 		}
 		for _, v := range vs {
 			row := relRow{Version: v}
-			if row.Tasks, err = a.store.VersionTasks(ctx, v.ID); err != nil {
+			if row.Tasks, err = a.svc.Versions().Tasks(ctx, v.ID); err != nil {
 				uiErr(w, r, err)
 				return
 			}
-			if v.Status == "unreleased" {
-				open, _ := a.store.OpenVersions(ctx, v.Project, v.ID)
-				next := issue.NextVersion(open, v)
-				if next != nil {
-					row.Targets = append(row.Targets, next)
-				}
-				for _, o := range vs {
-					if o.Status == "unreleased" && o.ID != v.ID && (next == nil || o.ID != next.ID) {
-						row.Targets = append(row.Targets, o)
-					}
-				}
-			}
+			// Без списка «куда перенести» страница всё равно нужна: так было до переноса домена.
+			row.Targets, _ = a.svc.Versions().ReleaseTargets(ctx, v.ID)
 			rows = append(rows, row)
 		}
 	}

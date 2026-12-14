@@ -33,7 +33,7 @@ func (a *app) apiRoadmap(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, i18n.Invalid("err.api.need_project"))
 		return
 	}
-	rm, err := view.RoadmapOf(r.Context(), a.store, q.Get("project"), truthy(q.Get("closed")))
+	rm, err := view.RoadmapOf(r.Context(), a.store, a.svc, q.Get("project"), truthy(q.Get("closed")))
 	reply(w, r, http.StatusOK, rm, err)
 }
 
