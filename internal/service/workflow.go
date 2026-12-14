@@ -27,7 +27,7 @@ func (s *WorkflowService) visible(ctx context.Context, w *workflow.Workflow) *wo
 
 // workflows — модели всех процессов с видимыми читающему проектами.
 func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, error) {
-	wfs, err := issue.Workflows(s.repo)
+	wfs, err := issue.Workflows(ctx, s.repo)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (s *WorkflowService) List(ctx context.Context) ([]WorkflowDTO, error) {
 
 // Get — один процесс; администратору — с числом карточек в каждом статусе.
 func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, error) {
-	w, err := issue.LoadWorkflow(s.repo, id)
+	w, err := issue.LoadWorkflow(ctx, s.repo, id)
 	if err != nil {
 		return nil, err
 	}
@@ -82,10 +82,10 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 	if !s.acl.IsAdmin(ctx) {
 		return &v, nil
 	}
-	if v.Counts, err = s.repo.StatusCounts(id, false); err != nil {
+	if v.Counts, err = s.repo.StatusCounts(ctx, id, false); err != nil {
 		return nil, err
 	}
-	if v.ArchivedCounts, err = s.repo.StatusCounts(id, true); err != nil {
+	if v.ArchivedCounts, err = s.repo.StatusCounts(ctx, id, true); err != nil {
 		return nil, err
 	}
 	return &v, nil
@@ -93,7 +93,7 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 
 // ForProject — процесс проекта; "" — процесс задач без проекта.
 func (s *WorkflowService) ForProject(ctx context.Context, project string) (*WorkflowView, error) {
-	w, err := issue.WorkflowOf(s.repo, project)
+	w, err := issue.WorkflowOf(ctx, s.repo, project)
 	if err != nil {
 		return nil, err
 	}
@@ -124,11 +124,11 @@ func (s *WorkflowService) AllStatuses(ctx context.Context) ([]StatusInfo, error)
 }
 
 // StatusNames — имена процесса проекта; "" или неизвестный проект — процесс по умолчанию.
-func (s *WorkflowService) StatusNames(project, lang string) i18n.Names {
+func (s *WorkflowService) StatusNames(ctx context.Context, project, lang string) i18n.Names {
 	r := s.repo
-	w, err := issue.WorkflowOf(r, project)
+	w, err := issue.WorkflowOf(ctx, r, project)
 	if err != nil && project != "" {
-		w, err = issue.WorkflowOf(r, "")
+		w, err = issue.WorkflowOf(ctx, r, "")
 	}
 	if err != nil {
 		return i18n.FallbackNames(lang)
@@ -137,8 +137,8 @@ func (s *WorkflowService) StatusNames(project, lang string) i18n.Names {
 }
 
 // DefaultRoles — имя процесса по умолчанию и роли его статусов.
-func (s *WorkflowService) DefaultRoles() (string, workflow.StatusRoles, error) {
-	w, err := issue.WorkflowOf(s.repo, "")
+func (s *WorkflowService) DefaultRoles(ctx context.Context) (string, workflow.StatusRoles, error) {
+	w, err := issue.WorkflowOf(ctx, s.repo, "")
 	if err != nil {
 		return "", workflow.StatusRoles{}, err
 	}
@@ -149,12 +149,12 @@ func (s *WorkflowService) DefaultRoles() (string, workflow.StatusRoles, error) {
 // остальным адаптерам — DTO.
 
 func (s *WorkflowService) Model(ctx context.Context, id int64) (*workflow.Workflow, error) {
-	w, err := issue.LoadWorkflow(s.repo, id)
+	w, err := issue.LoadWorkflow(ctx, s.repo, id)
 	return s.visible(ctx, w), err
 }
 
 func (s *WorkflowService) ProjectModel(ctx context.Context, project string) (*workflow.Workflow, error) {
-	w, err := issue.WorkflowOf(s.repo, project)
+	w, err := issue.WorkflowOf(ctx, s.repo, project)
 	return s.visible(ctx, w), err
 }
 
@@ -171,7 +171,7 @@ func (s *WorkflowService) Create(ctx context.Context, in WorkflowInputDTO) (*Wor
 	if err != nil {
 		return nil, err
 	}
-	w, err := issue.LoadWorkflow(s.repo, id)
+	w, err := issue.LoadWorkflow(ctx, s.repo, id)
 	if err != nil {
 		return nil, err
 	}

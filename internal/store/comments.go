@@ -24,8 +24,8 @@ type Revision struct {
 	PurgedAt string `json:"purged_at,omitempty"`
 }
 
-func loadComment(q Querier, id int64) (*Entry, int64, error) {
-	e, task, found, err := commentRow(q, id)
+func loadComment(ctx context.Context, q Querier, id int64) (*Entry, int64, error) {
+	e, task, found, err := commentRow(ctx, q, id)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -35,10 +35,10 @@ func loadComment(q Querier, id int64) (*Entry, int64, error) {
 	return e, task, nil
 }
 
-func commentRow(q Querier, id int64) (e *Entry, task int64, found bool, err error) {
+func commentRow(ctx context.Context, q Querier, id int64) (e *Entry, task int64, found bool, err error) {
 	e = &Entry{}
 	var edited, deleted, by sql.NullString
-	err = q.QueryRow(`SELECT id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE id = ?`, id).
+	err = q.QueryRowContext(ctx, `SELECT id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE id = ?`, id).
 		Scan(&e.ID, &task, &e.Kind, &e.Author, &e.Text, &e.At, &edited, &deleted, &by)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, 0, false, nil
@@ -66,11 +66,11 @@ func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revisio
 	if err := s.seeVia(ctx, "entries", id); err != nil {
 		return nil, nil, err
 	}
-	e, _, err := loadComment(s.DB, id)
+	e, _, err := loadComment(ctx, s.DB, id)
 	if err != nil {
 		return nil, nil, err
 	}
-	revs, err := revisionsOf(s.DB, id)
+	revs, err := revisionsOf(ctx, s.DB, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -78,8 +78,8 @@ func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revisio
 	return e, revs, nil
 }
 
-func revisionsOf(q Querier, id int64) ([]Revision, error) {
-	rows, err := q.Query(`SELECT text, author, at, action, purged_at FROM entry_revisions WHERE entry_id = ? ORDER BY id`, id)
+func revisionsOf(ctx context.Context, q Querier, id int64) ([]Revision, error) {
+	rows, err := q.QueryContext(ctx, `SELECT text, author, at, action, purged_at FROM entry_revisions WHERE entry_id = ? ORDER BY id`, id)
 	if err != nil {
 		return nil, err
 	}

@@ -12,14 +12,14 @@ import (
 // Репозиторий уведомлений: единственное место, где пишутся строки notifications и watchers. Кого уведомлять,
 // решает internal/issue; наблюдателей зовут триггеры базы.
 
-func (p effectPorts) NotifyMention(who string, task, entry int64) error {
-	_, err := p.tx.Exec(`INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'mention', ?)
+func (p effectPorts) NotifyMention(ctx context.Context, who string, task, entry int64) error {
+	_, err := p.tx.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'mention', ?)
 		ON CONFLICT(who, entry_id) DO UPDATE SET kind = 'mention'`, who, task, entry, p.s.Stamp())
 	return err
 }
 
-func (p effectPorts) NotifyWatch(who string, task, entry int64) error {
-	_, err := p.tx.Exec(`INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?) ON CONFLICT DO NOTHING`,
+func (p effectPorts) NotifyWatch(ctx context.Context, who string, task, entry int64) error {
+	_, err := p.tx.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?) ON CONFLICT DO NOTHING`,
 		who, task, entry, p.s.Stamp())
 	return err
 }
@@ -41,7 +41,7 @@ func (r notifyRepo) MarkRead(ctx context.Context, who string, ids []int64, all b
 	var n int64
 	err := r.s.Write(ctx, func(tx *sql.Tx) error {
 		q, args := markReadQuery(who, r.s.Stamp(), ids, all)
-		res, err := tx.Exec(q, args...)
+		res, err := tx.ExecContext(ctx, q, args...)
 		if err != nil {
 			return err
 		}
@@ -69,7 +69,7 @@ func (r notifyRepo) SetWatch(ctx context.Context, taskID int64, who string, on b
 	var out []Watcher
 	err := r.s.Write(ctx, func(tx *sql.Tx) error {
 		var x int
-		if err := tx.QueryRow(`SELECT 1 FROM tasks WHERE id = ?`, taskID).Scan(&x); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM tasks WHERE id = ?`, taskID).Scan(&x); err != nil {
 			if err == sql.ErrNoRows {
 				return i18n.NotFound("err.nf.issue_id", taskID)
 			}
@@ -77,14 +77,14 @@ func (r notifyRepo) SetWatch(ctx context.Context, taskID int64, who string, on b
 		}
 		var err error
 		if on {
-			_, err = tx.Exec(`INSERT INTO watchers(task_id, who, since) VALUES (?,?,?) ON CONFLICT DO NOTHING`, taskID, who, r.s.Stamp())
+			_, err = tx.ExecContext(ctx, `INSERT INTO watchers(task_id, who, since) VALUES (?,?,?) ON CONFLICT DO NOTHING`, taskID, who, r.s.Stamp())
 		} else {
-			_, err = tx.Exec(`DELETE FROM watchers WHERE task_id = ? AND who = ?`, taskID, who)
+			_, err = tx.ExecContext(ctx, `DELETE FROM watchers WHERE task_id = ? AND who = ?`, taskID, who)
 		}
 		if err != nil {
 			return err
 		}
-		out, err = watchersOf(tx, taskID)
+		out, err = watchersOf(ctx, tx, taskID)
 		return err
 	})
 	return out, err

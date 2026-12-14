@@ -20,7 +20,7 @@ import (
 type migration struct {
 	sql   string
 	fkOff bool
-	fn    func(tx *sql.Tx) error
+	fn    func(ctx context.Context, tx *sql.Tx) error
 }
 
 // migrations применяются по порядку; номер применённой лежит в user_version.
@@ -720,17 +720,17 @@ var migrations = []migration{
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает
 // ADD COLUMN IF NOT EXISTS, а откат user_version на ручной правке не должен ронять повторный накат.
-func addEventColumns(tx *sql.Tx) error {
+func addEventColumns(ctx context.Context, tx *sql.Tx) error {
 	for _, table := range []string{"entries", "audit"} {
 		for _, col := range []string{"key", "args"} {
 			var n int
-			if err := tx.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, col).Scan(&n); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, col).Scan(&n); err != nil {
 				return err
 			}
 			if n > 0 {
 				continue
 			}
-			if _, err := tx.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + col + ` TEXT`); err != nil {
+			if _, err := tx.ExecContext(ctx, `ALTER TABLE `+table+` ADD COLUMN `+col+` TEXT`); err != nil {
 				return err
 			}
 		}
@@ -740,9 +740,9 @@ func addEventColumns(tx *sql.Tx) error {
 
 // dropBlockedStatus — данные миграции №25: убрать статус с ключом blocked из
 // всех процессов вместе с его переходами, а сидящие в нём задачи перевести.
-func dropBlockedStatus(tx *sql.Tx) error {
+func dropBlockedStatus(ctx context.Context, tx *sql.Tx) error {
 	at := time.Now().UTC().Format(TimeLayout)
-	rows, err := tx.Query(`SELECT workflow_id, label FROM workflow_statuses WHERE key = 'blocked' ORDER BY workflow_id`)
+	rows, err := tx.QueryContext(ctx, `SELECT workflow_id, label FROM workflow_statuses WHERE key = 'blocked' ORDER BY workflow_id`)
 	if err != nil {
 		return err
 	}
@@ -765,7 +765,7 @@ func dropBlockedStatus(tx *sql.Tx) error {
 		if cat == "active" {
 			order = "queue DESC, pos"
 		}
-		err = tx.QueryRow(`SELECT key, label FROM workflow_statuses WHERE workflow_id = ? AND category = ? AND key <> 'blocked'
+		err = tx.QueryRowContext(ctx, `SELECT key, label FROM workflow_statuses WHERE workflow_id = ? AND category = ? AND key <> 'blocked'
 			ORDER BY `+order+` LIMIT 1`, wid, cat).Scan(&key, &label)
 		return
 	}
@@ -774,7 +774,7 @@ func dropBlockedStatus(tx *sql.Tx) error {
 		// (review r6, S6). Миграция падает, только если задаче правда некуда идти.
 		toSprint, sprintLabel, errA := pick(w.id, "active")
 		toBacklog, backlogLabel, errB := pick(w.id, "backlog")
-		trows, err := tx.Query(`SELECT t.id, t.sprint IS NOT NULL, COALESCE(p.prefix || '-' || t.seq, '#' || t.id)
+		trows, err := tx.QueryContext(ctx, `SELECT t.id, t.sprint IS NOT NULL, COALESCE(p.prefix || '-' || t.seq, '#' || t.id)
 			FROM tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN projects p ON p.key = t.project
 			WHERE st.workflow_id = ? AND t.status = 'blocked' ORDER BY t.id`, w.id)
 		if err != nil {
@@ -810,34 +810,34 @@ func dropBlockedStatus(tx *sql.Tx) error {
 				return fmt.Errorf("workflow #%d: no status of category active or backlog to move %s to from blocked", w.id, x.key)
 			}
 			if leave {
-				if _, err := tx.Exec(`UPDATE tasks SET sprint = NULL WHERE id = ?`, x.id); err != nil {
+				if _, err := tx.ExecContext(ctx, `UPDATE tasks SET sprint = NULL WHERE id = ?`, x.id); err != nil {
 					return err
 				}
 			}
-			if _, err := tx.Exec(`UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?`, key, at, x.id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?`, key, at, x.id); err != nil {
 				return err
 			}
 			note := ""
 			if leave {
 				note = "; в процессе нет статуса «в работе», задача вынута из спринта"
 			}
-			if _, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'event', 'taskboard', ?, ?)`,
+			if _, err := tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'event', 'taskboard', ?, ?)`,
 				x.id, fmt.Sprintf("Статус «%s» → «%s»: статус Blocked убран из процессов (DOSKA-60); блокировку показывает маркер по связи blocked_by%s", w.label, label, note), at); err != nil {
 				return err
 			}
 			keys = append(keys, x.key)
 		}
-		if _, err := tx.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = ? AND (from_key = 'blocked' OR to_key = 'blocked')`, w.id); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ? AND (from_key = 'blocked' OR to_key = 'blocked')`, w.id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM workflow_statuses WHERE workflow_id = ? AND key = 'blocked'`, w.id); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM workflow_statuses WHERE workflow_id = ? AND key = 'blocked'`, w.id); err != nil {
 			return err
 		}
 		text := fmt.Sprintf("Статус «%s» убран из процесса по ключу blocked (подпись и категория не важны; статус другого ключа с подписью Blocked остаётся), карточек переведено: %d (DOSKA-60)", w.label, len(ts))
 		if len(keys) > 0 {
 			text += ". Были в нём: " + strings.Join(keys, ", ") + " — блокировку теперь задаёт связь blocked_by, привяжите её заново, если она нужна"
 		}
-		if _, err := tx.Exec(`INSERT INTO audit(at, author, subject, text) VALUES (?, 'миграция', ?, ?)`, at, fmt.Sprintf("workflow:%d", w.id), text); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO audit(at, author, subject, text) VALUES (?, 'миграция', ?, ?)`, at, fmt.Sprintf("workflow:%d", w.id), text); err != nil {
 			return err
 		}
 	}
@@ -857,16 +857,16 @@ var oldSprintName = regexp.MustCompile(`^Спринт (\d+)$`)
 // mergeSprints — данные миграции №24: пересобрать sprints без project и
 // слить одноимённые спринты разных проектов. Группа — все идущие вместе
 // (идущий на доске один) либо совпадающие имя, состояние и даты.
-func mergeSprints(tx *sql.Tx) error {
+func mergeSprints(ctx context.Context, tx *sql.Tx) error {
 	for _, q := range []string{
 		`DROP TRIGGER tasks_sprint_insert`, `DROP TRIGGER tasks_sprint_update`,
 		`DROP VIEW sprint_members`, `DROP INDEX sprints_one_active`,
 	} {
-		if _, err := tx.Exec(q); err != nil {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return err
 		}
 	}
-	rows, err := tx.Query(`SELECT id, project, name, goal, state, start_date, end_date, started_at, completed_at, created_at,
+	rows, err := tx.QueryContext(ctx, `SELECT id, project, name, goal, state, start_date, end_date, started_at, completed_at, created_at,
 		capacity, committed, scope_points FROM sprints ORDER BY id`)
 	if err != nil {
 		return err
@@ -906,7 +906,7 @@ func mergeSprints(tx *sql.Tx) error {
 		g.members = append(g.members, r)
 	}
 
-	if _, err := tx.Exec(`CREATE TABLE sprints_new (
+	if _, err := tx.ExecContext(ctx, `CREATE TABLE sprints_new (
 		id           INTEGER PRIMARY KEY,
 		name         TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
 		goal         TEXT NOT NULL DEFAULT '' CHECK (length(CAST(goal AS BLOB)) <= 2000),
@@ -993,13 +993,13 @@ func mergeSprints(tx *sql.Tx) error {
 			}
 			return v
 		}
-		if _, err := tx.Exec(`INSERT INTO sprints_new(id, name, goal, state, start_date, end_date, capacity, committed, started_at, completed_at, created_at, scope_points)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sprints_new(id, name, goal, state, start_date, end_date, capacity, committed, started_at, completed_at, created_at, scope_points)
 			VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, g.rep.id, name, goal, m.state, m.start, m.end, nn(capSum, capOK), nn(comSum, comOK),
 			m.startedAt, m.completedAt, m.created.String, nn(scopeSum, scopeOK)); err != nil {
 			return fmt.Errorf("спринт «%s»: %w", name, err)
 		}
 		for _, x := range g.members {
-			if _, err := tx.Exec(`INSERT INTO sprint_merge(old, rep) VALUES (?, ?)`, x.id, g.rep.id); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO sprint_merge(old, rep) VALUES (?, ?)`, x.id, g.rep.id); err != nil {
 				return err
 			}
 			if x.id != g.rep.id {
@@ -1031,7 +1031,7 @@ func mergeSprints(tx *sql.Tx) error {
 		UNION ALL
 		SELECT sprint_id, task_id, points, category FROM sprint_tasks`,
 	} {
-		if _, err := tx.Exec(q); err != nil {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return fmt.Errorf("%s: %w", strings.Fields(q)[0], err)
 		}
 	}
@@ -1040,19 +1040,19 @@ func mergeSprints(tx *sql.Tx) error {
 
 // resnapFlowToday — данные миграции №23: сегодняшний срез cumulative flow
 // заново, уже с очередью отдельно от работы.
-func resnapFlowToday(tx *sql.Tx) error {
+func resnapFlowToday(ctx context.Context, tx *sql.Tx) error {
 	day := time.Now().Format(DateLayout)
-	if _, err := tx.Exec(`DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
 		return err
 	}
-	_, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx) `+flowSnapSelect, day)
+	_, err := tx.ExecContext(ctx, `INSERT INTO flow_daily(project, day, category, tasks, points, approx) `+flowSnapSelect, day)
 	return err
 }
 
 // fixHoursAndDetachEvents — данные миграции №11.
-func fixHoursAndDetachEvents(tx *sql.Tx) error {
+func fixHoursAndDetachEvents(ctx context.Context, tx *sql.Tx) error {
 	at := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
-	rows, err := tx.Query(`SELECT id, hours FROM tasks WHERE hours IS NOT NULL AND NOT (hours >= 0 AND hours <= ?)`, maxHours)
+	rows, err := tx.QueryContext(ctx, `SELECT id, hours FROM tasks WHERE hours IS NOT NULL AND NOT (hours >= 0 AND hours <= ?)`, maxHours)
 	if err != nil {
 		return err
 	}
@@ -1071,10 +1071,10 @@ func fixHoursAndDetachEvents(tx *sql.Tx) error {
 	}
 	rows.Close()
 	for _, b := range fix {
-		if _, err := tx.Exec(`UPDATE tasks SET hours = NULL WHERE id = ?`, b.id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET hours = NULL WHERE id = ?`, b.id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'event', 'taskboard', ?, ?)`,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'event', 'taskboard', ?, ?)`,
 			b.id, fmt.Sprintf("Оценка, ч: %v → — (больше %d ч — снята миграцией №11)", b.h, maxHours), at); err != nil {
 			return err
 		}
@@ -1084,7 +1084,7 @@ func fixHoursAndDetachEvents(tx *sql.Tx) error {
 	}
 	// Незакрытые задачи в замороженном составе — ровно те, что миграция №10
 	// вынула: завершение спринта замораживает только сделанные и отменённые.
-	res, err := tx.Exec(`INSERT INTO entries(task_id, kind, author, text, at)
+	res, err := tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at)
 		SELECT m.task_id, 'event', 'taskboard', 'Спринт: вынута из закрытого спринта «' || sp.name || '» (была переоткрыта до миграции №10)', ?
 		FROM sprint_tasks m JOIN sprints sp ON sp.id = m.sprint_id JOIN tasks t ON t.id = m.task_id
 		WHERE m.category NOT IN ('done', 'cancelled') AND t.sprint IS NOT m.sprint_id`, at)
@@ -1222,7 +1222,7 @@ func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (er
 		return err
 	}
 	if m.fn != nil {
-		if err := m.fn(tx); err != nil {
+		if err := m.fn(ctx, tx); err != nil {
 			return err
 		}
 	}
@@ -1257,7 +1257,7 @@ func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 	}
 	defer tx.Rollback()
 	var rev0 int64
-	if err := tx.QueryRow(`SELECT n FROM flow_rev`).Scan(&rev0); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT n FROM flow_rev`).Scan(&rev0); err != nil {
 		return err
 	}
 	if err := fn(tx); err != nil {
@@ -1266,15 +1266,15 @@ func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 	// Точка burndown идущих спринтов — после любой записи; срез cumulative
 	// flow — если запись тронула задачи или процессы (flow_rev сдвинулся).
 	// Всё той же транзакцией.
-	if err := s.snapBurndown(tx); err != nil {
+	if err := s.snapBurndown(ctx, tx); err != nil {
 		return err
 	}
 	var rev1 int64
-	if err := tx.QueryRow(`SELECT n FROM flow_rev`).Scan(&rev1); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT n FROM flow_rev`).Scan(&rev1); err != nil {
 		return err
 	}
 	if rev1 != rev0 {
-		if err := s.snapFlow(tx); err != nil {
+		if err := s.snapFlow(ctx, tx); err != nil {
 			return err
 		}
 	}

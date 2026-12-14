@@ -122,7 +122,7 @@ func (s *Service) DeleteVersion(ctx context.Context, id int64, confirm int, auth
 
 // VersionRef — номер версии по номеру или по имени в проекте: для инструментов MCP.
 func (s *Service) VersionRef(ctx context.Context, project, ref string) (int64, error) {
-	return issue.VersionRef(s.st.AdminRepo().Reads(), func(id int64) error {
+	return issue.VersionRef(ctx, s.st.AdminRepo().Reads(), func(id int64) error {
 		_, err := s.st.Version(ctx, id)
 		return err
 	}, project, ref)

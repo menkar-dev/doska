@@ -53,8 +53,8 @@ type checklistField struct {
 	stale     bool                       // в config остался шаблон пунктов прежней модели
 }
 
-func LoadChecklistFields(q Querier) (map[string]*checklistField, error) {
-	rows, err := q.Query(`SELECT key, name, config FROM fields WHERE type = 'checklist' AND archived_at IS NULL ORDER BY key`)
+func LoadChecklistFields(ctx context.Context, q Querier) (map[string]*checklistField, error) {
+	rows, err := q.QueryContext(ctx, `SELECT key, name, config FROM fields WHERE type = 'checklist' AND archived_at IS NULL ORDER BY key`)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (f *checklistField) set(project string, c ChecklistCfg) error {
 	return nil
 }
 
-func (f *checklistField) save(tx *sql.Tx) error {
+func (f *checklistField) save(ctx context.Context, tx *sql.Tx) error {
 	m := map[string]any{"projects": f.raw}
 	for k, v := range f.rest {
 		m[k] = v
@@ -136,7 +136,7 @@ func (f *checklistField) save(tx *sql.Tx) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`UPDATE fields SET config = ? WHERE key = ?`, string(b), f.key)
+	_, err = tx.ExecContext(ctx, `UPDATE fields SET config = ? WHERE key = ?`, string(b), f.key)
 	return err
 }
 
@@ -154,10 +154,10 @@ func (s *Store) Checklists(ctx context.Context, project string) (map[string]Chec
 	if project != "" && !canSee(ctx, project) {
 		return nil, hiddenProject(project)
 	}
-	if err := projectExists(s.DB, project); err != nil {
+	if err := projectExists(ctx, s.DB, project); err != nil {
 		return nil, err
 	}
-	fs, err := LoadChecklistFields(s.DB)
+	fs, err := LoadChecklistFields(ctx, s.DB)
 	if err != nil {
 		return nil, err
 	}
@@ -172,9 +172,9 @@ func checklistViews(fs map[string]*checklistField, project string) map[string]Ch
 	return out
 }
 
-func projectExists(q Querier, key string) error {
+func projectExists(ctx context.Context, q Querier, key string) error {
 	var one int
-	err := q.QueryRow(`SELECT 1 FROM projects WHERE key = ?`, key).Scan(&one)
+	err := q.QueryRowContext(ctx, `SELECT 1 FROM projects WHERE key = ?`, key).Scan(&one)
 	if err == sql.ErrNoRows {
 		return i18n.NotFound("err.nf.project", key)
 	}
@@ -183,8 +183,8 @@ func projectExists(q Querier, key string) error {
 
 // decorateChecklists добавляет в JSON задач блоки fields.cf_* — только для списков, включённых
 // в проекте задачи. Проект с обоими выключенными JSON не меняет.
-func (s *Store) decorateChecklists(q Querier, tasks []*Task) error {
-	fs, err := LoadChecklistFields(q)
+func (s *Store) decorateChecklists(ctx context.Context, q Querier, tasks []*Task) error {
+	fs, err := LoadChecklistFields(ctx, q)
 	if err != nil {
 		return err
 	}
@@ -236,8 +236,8 @@ func checklistBlock(items []ChecklistItemState) *ChecklistBlock {
 
 // dropChecklistProject убирает настройку проекта из обоих полей: новый проект с тем же ключом
 // не должен унаследовать включённый список.
-func dropChecklistProject(tx *sql.Tx, project string) error {
-	fs, err := LoadChecklistFields(tx)
+func dropChecklistProject(ctx context.Context, tx *sql.Tx, project string) error {
+	fs, err := LoadChecklistFields(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -246,7 +246,7 @@ func dropChecklistProject(tx *sql.Tx, project string) error {
 			continue
 		}
 		delete(f.raw, project)
-		if err := f.save(tx); err != nil {
+		if err := f.save(ctx, tx); err != nil {
 			return err
 		}
 	}
@@ -257,13 +257,13 @@ func dropChecklistProject(tx *sql.Tx, project string) error {
 // модели (они лежали там раньше, в том числе посев TRACKER).
 func (s *Store) DropChecklistTemplates(ctx context.Context) error {
 	return s.Write(ctx, func(tx *sql.Tx) error {
-		fs, err := LoadChecklistFields(tx)
+		fs, err := LoadChecklistFields(ctx, tx)
 		if err != nil {
 			return err
 		}
 		for _, f := range fs {
 			if f.stale {
-				if err := f.save(tx); err != nil {
+				if err := f.save(ctx, tx); err != nil {
 					return err
 				}
 			}

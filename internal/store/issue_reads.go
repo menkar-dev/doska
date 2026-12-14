@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 
@@ -12,29 +13,33 @@ import (
 
 // Правила записи в проект, выбора версии и меток — в internal/issue; порт сценариев создания и правки
 // сводит их с чтениями этой единицы работы.
-func (t issueTx) Workflow(id int64) (*workflow.Workflow, bool, error) {
-	return workflowRepo{q: t.tx}.Workflow(id)
+func (t issueTx) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
+	return workflowRepo{q: t.tx}.Workflow(ctx, id)
 }
 
-func (t issueTx) DefaultWorkflowID() (int64, error) { return workflowRepo{q: t.tx}.DefaultWorkflowID() }
-
-func (t issueTx) ProjectWorkflowID(project string) (int64, bool, error) {
-	return workflowRepo{q: t.tx}.ProjectWorkflowID(project)
+func (t issueTx) DefaultWorkflowID(ctx context.Context) (int64, error) {
+	return workflowRepo{q: t.tx}.DefaultWorkflowID(ctx)
 }
 
-func (t issueTx) DefaultChildType(parent int64) (string, error) {
-	return defaultChildType(t.tx, parent)
+func (t issueTx) ProjectWorkflowID(ctx context.Context, project string) (int64, bool, error) {
+	return workflowRepo{q: t.tx}.ProjectWorkflowID(ctx, project)
 }
 
-func (t issueTx) NextSeq(project string) (*int64, error) { return nextSeq(t.tx, project) }
+func (t issueTx) DefaultChildType(ctx context.Context, parent int64) (string, error) {
+	return defaultChildType(ctx, t.tx, parent)
+}
+
+func (t issueTx) NextSeq(ctx context.Context, project string) (*int64, error) {
+	return nextSeq(ctx, t.tx, project)
+}
 
 func (t issueTx) Author(a string) string { return authorOr(a) }
 
 func (t issueTx) Stamp() string { return t.s.Stamp() }
 
 // Current — задача, какой её видит правка.
-func (t issueTx) Current(id int64) (*issue.State, error) {
-	cur, err := getTx(t.tx, id)
+func (t issueTx) Current(ctx context.Context, id int64) (*issue.State, error) {
+	cur, err := getTx(ctx, t.tx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -42,10 +47,10 @@ func (t issueTx) Current(id int64) (*issue.State, error) {
 }
 
 // Snapshot — задача «до» с вычисляемыми полями, для ответа адаптера.
-func (t issueTx) Snapshot(id int64) (any, error) {
-	b, err := getTx(t.tx, id)
+func (t issueTx) Snapshot(ctx context.Context, id int64) (any, error) {
+	b, err := getTx(ctx, t.tx, id)
 	if err == nil {
-		err = t.s.decorateIn(t.ctx, t.tx, []*Task{b})
+		err = t.s.decorateIn(ctx, t.tx, []*Task{b})
 	}
 	if err != nil {
 		return nil, err
@@ -54,19 +59,19 @@ func (t issueTx) Snapshot(id int64) (any, error) {
 }
 
 // LastAuthor — автор последней записи журнала задачи; пусто, если её нет.
-func (t issueTx) LastAuthor(id int64) string {
+func (t issueTx) LastAuthor(ctx context.Context, id int64) string {
 	var who string
-	t.tx.QueryRow(`SELECT author FROM entries WHERE task_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&who)
+	t.tx.QueryRowContext(ctx, `SELECT author FROM entries WHERE task_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&who)
 	return who
 }
 
-func (t issueTx) Tags(id int64) ([]string, error) { return tagsTx(t.tx, id) }
+func (t issueTx) Tags(ctx context.Context, id int64) ([]string, error) { return tagsTx(ctx, t.tx, id) }
 
 // KeyOf — ключ задачи в проекте по номеру: префикс проекта и номер.
-func (t issueTx) KeyOf(project string, seq *int64) (string, error) {
+func (t issueTx) KeyOf(ctx context.Context, project string, seq *int64) (string, error) {
 	var prefix string
 	if project != "" {
-		if err := t.tx.QueryRow(`SELECT COALESCE(prefix, '') FROM projects WHERE key = ?`, project).Scan(&prefix); err != nil {
+		if err := t.tx.QueryRowContext(ctx, `SELECT COALESCE(prefix, '') FROM projects WHERE key = ?`, project).Scan(&prefix); err != nil {
 			return "", err
 		}
 	}
@@ -74,22 +79,22 @@ func (t issueTx) KeyOf(project string, seq *int64) (string, error) {
 }
 
 // VersionName — имя версии для журнала; «—», если версии не прочитать.
-func (t issueTx) VersionName(id int64) string {
+func (t issueTx) VersionName(ctx context.Context, id int64) string {
 	name := "—"
-	t.tx.QueryRow(`SELECT name FROM versions WHERE id = ?`, id).Scan(&name)
+	t.tx.QueryRowContext(ctx, `SELECT name FROM versions WHERE id = ?`, id).Scan(&name)
 	return name
 }
 
-func (t issueTx) SprintName(id int64) string {
+func (t issueTx) SprintName(ctx context.Context, id int64) string {
 	var n string
-	t.tx.QueryRow(`SELECT name FROM sprints WHERE id = ?`, id).Scan(&n)
+	t.tx.QueryRowContext(ctx, `SELECT name FROM sprints WHERE id = ?`, id).Scan(&n)
 	return n
 }
 
 // ParentOf — родитель по связи subtask_of; 0, если его нет.
-func (t issueTx) ParentOf(id int64) (int64, error) {
+func (t issueTx) ParentOf(ctx context.Context, id int64) (int64, error) {
 	var parent int64
-	err := t.tx.QueryRow(`SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, id).Scan(&parent)
+	err := t.tx.QueryRowContext(ctx, `SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, id).Scan(&parent)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
 	}

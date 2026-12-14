@@ -77,68 +77,68 @@ type Reads interface {
 	Claims
 	Author(a string) string
 	Stamp() string
-	ProjectWritable(project string) error
+	ProjectWritable(ctx context.Context, project string) error
 	WorkflowReader
-	ResolveVersion(project, ref string) (*int64, error)
-	OpenVersion(id *int64) error
-	VersionName(id int64) string
-	ResolveSprint(ref string) (*int64, error)
-	SprintName(id int64) string
-	LastAuthor(id int64) string
-	Tags(id int64) ([]string, error)
-	KeyOf(project string, seq *int64) (string, error)
-	ResolveRef(ref string) (int64, error)
-	ParentOf(id int64) (int64, error)
+	ResolveVersion(ctx context.Context, project, ref string) (*int64, error)
+	OpenVersion(ctx context.Context, id *int64) error
+	VersionName(ctx context.Context, id int64) string
+	ResolveSprint(ctx context.Context, ref string) (*int64, error)
+	SprintName(ctx context.Context, id int64) string
+	LastAuthor(ctx context.Context, id int64) string
+	Tags(ctx context.Context, id int64) ([]string, error)
+	KeyOf(ctx context.Context, project string, seq *int64) (string, error)
+	ResolveRef(ctx context.Context, ref string) (int64, error)
+	ParentOf(ctx context.Context, id int64) (int64, error)
 }
 
 // Claims — единственные записи внутри решения: занимают метки, номер и ключ при переносе в другой проект.
 // Единица работы откатывается целиком, если решение дальше откажет; порядок вызовов определяет порядок отказов.
 type Claims interface {
-	EnsureLabels(tags []string, create bool, author string) error
-	NextSeq(project string) (*int64, error)
-	RememberKey(key string, id int64) error
+	EnsureLabels(ctx context.Context, tags []string, create bool, author string) error
+	NextSeq(ctx context.Context, project string) (*int64, error)
+	RememberKey(ctx context.Context, key string, id int64) error
 }
 
 // Tx — репозиторий задач внутри единицы работы: чтения для решений и записи без решений.
 type Tx interface {
 	Reads
-	DefaultChildType(parent int64) (string, error)
+	DefaultChildType(ctx context.Context, parent int64) (string, error)
 	// Sink — побочные эффекты записи (журнал, упоминания, блокеры, уведомления) событиями той же единицы работы.
 	Sink
 
 	// NextRank — ранг в конец бэклога; Insert пишет строку и теги, RankOverflow говорит, пора ли пересчитать ранги.
-	NextRank() (string, error)
-	Insert(r Row) (int64, error)
-	AddTags(id int64, tags []string) error
+	NextRank(ctx context.Context) (string, error)
+	Insert(ctx context.Context, r Row) (int64, error)
+	AddTags(ctx context.Context, id int64, tags []string) error
 	LinkTx
 	RankOverflow(rank string) bool
-	Rebalance() error
+	Rebalance(ctx context.Context) error
 	// Перенос в бэклоге: ближайший ранг ниже (below) или выше rank среди задач, кроме except, — пусто, если соседа нет;
 	// SetRank пишет ранг и сдвигает updated_at; TaskLabel — «KEY» или «#номер» для сообщений.
-	NeighborRank(rank string, except int64, below bool) (string, error)
-	SetRank(id int64, rank string) error
-	TaskLabel(id int64) string
+	NeighborRank(ctx context.Context, rank string, except int64, below bool) (string, error)
+	SetRank(ctx context.Context, id int64, rank string) error
+	TaskLabel(ctx context.Context, id int64) string
 
 	// Правка: задача для решения, затем записи.
-	Current(id int64) (*State, error)
+	Current(ctx context.Context, id int64) (*State, error)
 
 	// Правка. Записи: решений в них нет.
-	Save(id int64, s State) error
-	Touch(id int64) error
-	ReplaceTags(id int64, tags []string) error
+	Save(ctx context.Context, id int64, s State) error
+	Touch(ctx context.Context, id int64) error
+	ReplaceTags(ctx context.Context, id int64, tags []string) error
 	// Snapshot — задача «до» для ответа адаптера; тип знает адаптер.
-	Snapshot(id int64) (any, error)
+	Snapshot(ctx context.Context, id int64) (any, error)
 
 	// Пакет. Savepoint открывает единственную точку сохранения задачи: RollbackToSavepoint откатывает
 	// к ней, ReleaseSavepoint снимает. SprintLoads и SprintHead — чтения для итогов спринтов, Preview —
 	// задачи «после» пробного прогона для ответа адаптера, SprintOf — спринт задачи (found — задача есть).
-	Savepoint() error
-	RollbackToSavepoint() error
-	ReleaseSavepoint() error
-	SprintLoads() (map[int64]Load, error)
-	SprintHead(id int64) (SprintHead, error)
-	SprintOf(id int64) (sprint *int64, found bool, err error)
-	Preview(ids []int64) (any, error)
+	Savepoint(ctx context.Context) error
+	RollbackToSavepoint(ctx context.Context) error
+	ReleaseSavepoint(ctx context.Context) error
+	SprintLoads(ctx context.Context) (map[int64]Load, error)
+	SprintHead(ctx context.Context, id int64) (SprintHead, error)
+	SprintOf(ctx context.Context, id int64) (sprint *int64, found bool, err error)
+	Preview(ctx context.Context, ids []int64) (any, error)
 }
 
 // Create создаёт задачу одной единицей работы и возвращает номер и предупреждения DoR.
@@ -149,7 +149,7 @@ func Create(ctx context.Context, r Repo, n NewTask) (id int64, warned []string, 
 	}
 	err = r.Write(ctx, func(tx Tx) error {
 		var err error
-		id, err = create(tx, n, &warned)
+		id, err = create(ctx, tx, n, &warned)
 		return err
 	})
 	if err != nil {
@@ -158,7 +158,7 @@ func Create(ctx context.Context, r Repo, n NewTask) (id int64, warned []string, 
 	return id, warned, nil
 }
 
-func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
+func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, error) {
 	n.Title = strings.TrimSpace(n.Title)
 	if err := CheckTitle(n.Title); err != nil {
 		return 0, err
@@ -170,10 +170,10 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 		return 0, err
 	}
 	n.Project = strings.TrimSpace(n.Project)
-	if err := tx.ProjectWritable(n.Project); err != nil {
+	if err := tx.ProjectWritable(ctx, n.Project); err != nil {
 		return 0, err
 	}
-	w, err := WorkflowOf(tx, n.Project)
+	w, err := WorkflowOf(ctx, tx, n.Project)
 	if err != nil {
 		return 0, err
 	}
@@ -234,22 +234,22 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 		return 0, err
 	}
 	if typ == "" {
-		if typ, err = tx.DefaultChildType(n.Parent); err != nil {
+		if typ, err = tx.DefaultChildType(ctx, n.Parent); err != nil {
 			return 0, err
 		}
 	}
-	seq, err := tx.NextSeq(n.Project)
+	seq, err := tx.NextSeq(ctx, n.Project)
 	if err != nil {
 		return 0, err
 	}
-	fixv, err := tx.ResolveVersion(n.Project, n.FixVersion)
+	fixv, err := tx.ResolveVersion(ctx, n.Project, n.FixVersion)
 	if err != nil {
 		return 0, err
 	}
-	if err := tx.OpenVersion(fixv); err != nil {
+	if err := tx.OpenVersion(ctx, fixv); err != nil {
 		return 0, err
 	}
-	spr, err := tx.ResolveSprint(n.Sprint)
+	spr, err := tx.ResolveSprint(ctx, n.Sprint)
 	if err != nil {
 		return 0, err
 	}
@@ -267,16 +267,16 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 	// Создание сразу в спринт — выход из Backlog: у новой задачи нет отметок, DoR проверяется как на переходе.
 	var checkEvents []i18n.M
 	if st.Category != "backlog" {
-		if checkEvents, err = CheckTransition(tx, n.AckWarnings, warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue")); err != nil {
+		if checkEvents, err = CheckTransition(ctx, tx, n.AckWarnings, warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue")); err != nil {
 			return 0, err
 		}
 	}
 
-	rank, err := tx.NextRank()
+	rank, err := tx.NextRank(ctx)
 	if err != nil {
 		return 0, err
 	}
-	id, err := tx.Insert(Row{
+	id, err := tx.Insert(ctx, Row{
 		Title: n.Title, Description: n.Description, Status: n.Status, Project: n.Project, Priority: prio,
 		Assignee: n.Assignee, Refs: n.Refs, Due: n.Due, Start: n.Start, Points: n.Points, Hours: n.Hours, Value: n.Value,
 		Rank: rank, Type: typ, Seq: seq, FixVersion: fixv, Sprint: spr, Done: workflow.IsClosed(st.Category),
@@ -285,39 +285,39 @@ func create(tx Tx, n NewTask, warned *[]string) (int64, error) {
 		return 0, err
 	}
 	tags := NormTags(n.Tags)
-	if err := tx.EnsureLabels(tags, n.CreateLabels, author); err != nil {
+	if err := tx.EnsureLabels(ctx, tags, n.CreateLabels, author); err != nil {
 		return 0, err
 	}
-	if err := tx.AddTags(id, tags); err != nil {
+	if err := tx.AddTags(ctx, id, tags); err != nil {
 		return 0, err
 	}
 	created := &EntryAppended{Task: id, Author: author, Event: createdEvent(Created{Type: typ, Workflow: w, Status: st, ViaSprint: viaSprint, Points: n.Points})}
-	if err := tx.Emit(created); err != nil {
+	if err := tx.Emit(ctx, created); err != nil {
 		return 0, err
 	}
-	if err := tx.Emit(&Mentioned{Task: id, Entry: created.ID, Author: author, Text: n.Description}); err != nil {
+	if err := tx.Emit(ctx, &Mentioned{Task: id, Entry: created.ID, Author: author, Text: n.Description}); err != nil {
 		return 0, err
 	}
 	for _, e := range checkEvents {
-		if err := tx.Emit(&EntryAppended{Task: id, Author: author, Event: e}); err != nil {
+		if err := tx.Emit(ctx, &EntryAppended{Task: id, Author: author, Event: e}); err != nil {
 			return 0, err
 		}
 	}
 	if n.Parent != 0 {
-		if _, err := AddLink(tx, id, "subtask_of", n.Parent, author); err != nil {
+		if _, err := AddLink(ctx, tx, id, "subtask_of", n.Parent, author); err != nil {
 			return 0, err
 		}
 	}
 	for _, b := range n.BlockedBy {
-		if _, err := AddLink(tx, id, "blocked_by", b, author); err != nil {
+		if _, err := AddLink(ctx, tx, id, "blocked_by", b, author); err != nil {
 			return 0, err
 		}
 	}
-	if err := CheckTypes(tx, id); err != nil {
+	if err := CheckTypes(ctx, tx, id); err != nil {
 		return 0, err
 	}
 	if tx.RankOverflow(rank) {
-		if err := tx.Rebalance(); err != nil {
+		if err := tx.Rebalance(ctx); err != nil {
 			return 0, err
 		}
 	}

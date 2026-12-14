@@ -24,9 +24,9 @@ type boardRec struct {
 	CollapseGroups *bool `json:"collapse_groups"`
 }
 
-func loadBoardSettings(q Querier) (map[string]boardRec, error) {
+func loadBoardSettings(ctx context.Context, q Querier) (map[string]boardRec, error) {
 	var cfg string
-	err := q.QueryRow(`SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&cfg)
+	err := q.QueryRowContext(ctx, `SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&cfg)
 	if errors.Is(err, sql.ErrNoRows) {
 		return map[string]boardRec{}, nil
 	}
@@ -48,7 +48,7 @@ func loadBoardSettings(q Querier) (map[string]boardRec, error) {
 // BoardBacklogShown — показывать ли панель на доске: проект один — по его настройке, иначе если
 // включена хотя бы у одного из видимых.
 func (s *Store) BoardBacklogShown(ctx context.Context, project string, visible []*Project) bool {
-	set, err := loadBoardSettings(s.DB)
+	set, err := loadBoardSettings(ctx, s.DB)
 	if err != nil {
 		return true
 	}
@@ -72,10 +72,10 @@ func (s *Store) BoardSettings(ctx context.Context, project string) (BoardCfg, er
 	if project != "" && !canSee(ctx, project) {
 		return BoardCfg{}, hiddenProject(project)
 	}
-	if err := projectExists(s.DB, project); err != nil {
+	if err := projectExists(ctx, s.DB, project); err != nil {
 		return BoardCfg{}, err
 	}
-	set, err := loadBoardSettings(s.DB)
+	set, err := loadBoardSettings(ctx, s.DB)
 	if err != nil {
 		return BoardCfg{}, err
 	}
@@ -88,8 +88,8 @@ func (r boardRec) cfg() BoardCfg {
 
 // GroupsCollapsed — свёрнуты ли группы списков по умолчанию: проект один — по его настройке,
 // иначе только если свёрнуты у всех видимых.
-func (s *Store) GroupsCollapsed(project string, visible []*Project) bool {
-	set, err := loadBoardSettings(s.DB)
+func (s *Store) GroupsCollapsed(ctx context.Context, project string, visible []*Project) bool {
+	set, err := loadBoardSettings(ctx, s.DB)
 	if err != nil {
 		return false
 	}
@@ -106,9 +106,9 @@ func (s *Store) GroupsCollapsed(project string, visible []*Project) bool {
 }
 
 // dropBoardSettings убирает настройку удалённого проекта: новый проект с тем же ключом стартует с панелью.
-func dropBoardSettings(tx *sql.Tx, project string) error {
+func dropBoardSettings(ctx context.Context, tx *sql.Tx, project string) error {
 	var raw string
-	err := tx.QueryRow(`SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&raw)
+	err := tx.QueryRowContext(ctx, `SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -134,6 +134,6 @@ func dropBoardSettings(tx *sql.Tx, project string) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(`UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings)
+	_, err = tx.ExecContext(ctx, `UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings)
 	return err
 }

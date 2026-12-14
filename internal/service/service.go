@@ -73,7 +73,7 @@ func (s *Service) Update(ctx context.Context, id int64, p store.Patch, withBefor
 	var snap func(issue.Tx) error
 	if withBefore {
 		snap = func(tx issue.Tx) error {
-			b, err := tx.Snapshot(id)
+			b, err := tx.Snapshot(ctx, id)
 			if err == nil {
 				before = b.(*store.Task)
 			}

@@ -3,6 +3,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"path/filepath"
 	"testing"
@@ -27,6 +28,7 @@ func FileStore(t *testing.T, tasks int) (*Store, string) {
 }
 
 func CountTasks(t *testing.T, path string) int {
+	ctx := context.Background()
 	t.Helper()
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -34,11 +36,11 @@ func CountTasks(t *testing.T, path string) int {
 	}
 	defer db.Close()
 	var ok string
-	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&ok); err != nil || ok != "ok" {
+	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&ok); err != nil || ok != "ok" {
 		t.Fatalf("integrity_check снимка: %q, %v", ok, err)
 	}
 	var n int
-	if err := db.QueryRow(`SELECT count(*) FROM tasks`).Scan(&n); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM tasks`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

@@ -45,33 +45,33 @@ type LabelRow struct{ Key, Name, Color, Description string }
 // LabelReads — чтения сценариев меток.
 type LabelReads interface {
 	// LabelRow — метка; found == false, если её нет.
-	LabelRow(key string) (row LabelRow, found bool, err error)
+	LabelRow(ctx context.Context, key string) (row LabelRow, found bool, err error)
 	// LabelKeys — ключи всех меток по возрастанию.
-	LabelKeys() ([]string, error)
+	LabelKeys(ctx context.Context) ([]string, error)
 	// LabelNames — ключ и имя каждой метки: имя занято без учёта регистра (в Go: lower() SQLite понимает
 	// только ASCII, а имена у нас русские).
-	LabelNames() ([]LabelRow, error)
+	LabelNames(ctx context.Context) ([]LabelRow, error)
 	// LabelTasks — задачи с меткой: archived=false — живых проектов, true — архивных.
-	LabelTasks(key string, archived bool) ([]int64, error)
+	LabelTasks(ctx context.Context, key string, archived bool) ([]int64, error)
 }
 
 // LabelWrites — записи сценариев меток.
 type LabelWrites interface {
-	InsertLabel(key, name, color, description string) error
+	InsertLabel(ctx context.Context, key, name, color, description string) error
 	// InsertQuickLabel заводит метку «на лету» из правки задачи: имя равно ключу.
-	InsertQuickLabel(key string) error
-	SaveLabel(key, name, color, description string) error
+	InsertQuickLabel(ctx context.Context, key string) error
+	SaveLabel(ctx context.Context, key, name, color, description string) error
 	// Retag заменяет на задаче метку from на into; RemoveTag снимает метку.
-	Retag(task int64, from, into string) error
-	RemoveTag(task int64, tag string) error
-	RemoveLabel(key string) error
+	Retag(ctx context.Context, task int64, from, into string) error
+	RemoveTag(ctx context.Context, task int64, tag string) error
+	RemoveLabel(ctx context.Context, key string) error
 }
 
 // LabelSubject — адресат записи журнала настроек о метке.
 func LabelSubject(key string) string { return "label:" + key }
 
-func labelNameTaken(q LabelReads, name, exceptKey string) (bool, error) {
-	rows, err := q.LabelNames()
+func labelNameTaken(ctx context.Context, q LabelReads, name, exceptKey string) (bool, error) {
+	rows, err := q.LabelNames(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -84,14 +84,14 @@ func labelNameTaken(q LabelReads, name, exceptKey string) (bool, error) {
 }
 
 // EnsureLabels проверяет, что метки есть; create — заводит недостающие.
-func EnsureLabels(tx interface {
+func EnsureLabels(ctx context.Context, tx interface {
 	LabelReads
 	LabelWrites
-	Audit(author, subject string, e i18n.M) error
+	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }, tags []string, create bool, author string) error {
 	var missing []string
 	for _, t := range tags {
-		_, found, err := tx.LabelRow(t)
+		_, found, err := tx.LabelRow(ctx, t)
 		if err != nil {
 			return err
 		}
@@ -103,7 +103,7 @@ func EnsureLabels(tx interface {
 		return nil
 	}
 	if !create {
-		all, err := tx.LabelKeys()
+		all, err := tx.LabelKeys(ctx)
 		if err != nil {
 			return err
 		}
@@ -113,10 +113,10 @@ func EnsureLabels(tx interface {
 		if len([]rune(t)) > 60 {
 			return i18n.Invalid("err.label.name_long", t)
 		}
-		if err := tx.InsertQuickLabel(t); err != nil {
+		if err := tx.InsertQuickLabel(ctx, t); err != nil {
 			return err
 		}
-		if err := tx.Audit(author, LabelSubject(t), Ev("au.label_created_edit")); err != nil {
+		if err := tx.Audit(ctx, author, LabelSubject(t), Ev("au.label_created_edit")); err != nil {
 			return err
 		}
 	}
@@ -153,18 +153,18 @@ func CreateLabel(ctx context.Context, r AdminRepo, in LabelInput) (string, error
 		desc = strings.TrimSpace(*in.Description)
 	}
 	err = r.Write(ctx, func(tx AdminTx) error {
-		if _, found, _ := tx.LabelRow(key); found {
+		if _, found, _ := tx.LabelRow(ctx, key); found {
 			return i18n.Conflict("err.conflict.label_exists", key)
 		}
-		if taken, err := labelNameTaken(tx, name, key); err != nil {
+		if taken, err := labelNameTaken(ctx, tx, name, key); err != nil {
 			return err
 		} else if taken {
 			return i18n.Conflict("err.conflict.label_name_exists", name)
 		}
-		if err := tx.InsertLabel(key, name, color, desc); err != nil {
+		if err := tx.InsertLabel(ctx, key, name, color, desc); err != nil {
 			return err
 		}
-		return tx.Audit(in.Author, LabelSubject(key), Ev("au.label_created", name))
+		return tx.Audit(ctx, in.Author, LabelSubject(key), Ev("au.label_created", name))
 	})
 	return key, err
 }
@@ -175,7 +175,7 @@ func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) er
 		return err
 	}
 	return r.Write(ctx, func(tx AdminTx) error {
-		row, found, err := tx.LabelRow(key)
+		row, found, err := tx.LabelRow(ctx, key)
 		if err != nil {
 			return err
 		}
@@ -190,7 +190,7 @@ func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) er
 				return err
 			}
 			if v != name {
-				if taken, err := labelNameTaken(tx, v, key); err != nil {
+				if taken, err := labelNameTaken(ctx, tx, v, key); err != nil {
 					return err
 				} else if taken {
 					return i18n.Conflict("err.conflict.label_name_exists", v)
@@ -219,10 +219,10 @@ func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) er
 		if len(ch) == 0 {
 			return nil
 		}
-		if err := tx.SaveLabel(key, name, color, desc); err != nil {
+		if err := tx.SaveLabel(ctx, key, name, color, desc); err != nil {
 			return err
 		}
-		return tx.Audit(in.Author, LabelSubject(key), Ev("au.label_changed", Join(ch...)))
+		return tx.Audit(ctx, in.Author, LabelSubject(key), Ev("au.label_changed", Join(ch...)))
 	})
 }
 
@@ -238,14 +238,14 @@ func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (sk
 	}
 	author = AuthorOr(author)
 	err = r.Write(ctx, func(tx AdminTx) error {
-		src, found, err := tx.LabelRow(from)
+		src, found, err := tx.LabelRow(ctx, from)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return i18n.NotFound("err.nf.label", from)
 		}
-		dst, found, err := tx.LabelRow(into)
+		dst, found, err := tx.LabelRow(ctx, into)
 		if err != nil {
 			return err
 		}
@@ -253,32 +253,32 @@ func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (sk
 			return i18n.NotFound("err.nf.label", into)
 		}
 		fn, in := src.Name, dst.Name
-		ids, err := tx.LabelTasks(from, false)
+		ids, err := tx.LabelTasks(ctx, from, false)
 		if err != nil {
 			return err
 		}
-		arch, err := tx.LabelTasks(from, true)
+		arch, err := tx.LabelTasks(ctx, from, true)
 		if err != nil {
 			return err
 		}
 		skipped = len(arch)
 		for _, id := range ids {
-			if err := tx.Retag(id, from, into); err != nil {
+			if err := tx.Retag(ctx, id, from, into); err != nil {
 				return err
 			}
-			if err := tx.Emit(&EntryAppended{Task: id, Author: author, Touch: true, Event: Ev("ev.label_merged", fn, in)}); err != nil {
+			if err := tx.Emit(ctx, &EntryAppended{Task: id, Author: author, Touch: true, Event: Ev("ev.label_merged", fn, in)}); err != nil {
 				return err
 			}
 		}
 		text := Ev("au.label_merged", fn, from, in, len(ids), "")
 		if skipped == 0 {
-			if err := tx.RemoveLabel(from); err != nil {
+			if err := tx.RemoveLabel(ctx, from); err != nil {
 				return err
 			}
 		} else {
 			text = Ev("au.label_merged", fn, from, in, len(ids), Ev("au.label_merged_tail", skipped, fn))
 		}
-		return tx.Audit(author, LabelSubject(into), text)
+		return tx.Audit(ctx, author, LabelSubject(into), text)
 	})
 	return skipped, err
 }
@@ -292,7 +292,7 @@ func DeleteLabel(ctx context.Context, r AdminRepo, key string, confirm int, auth
 	}
 	author = AuthorOr(author)
 	err = r.Write(ctx, func(tx AdminTx) error {
-		row, found, err := tx.LabelRow(key)
+		row, found, err := tx.LabelRow(ctx, key)
 		if err != nil {
 			return err
 		}
@@ -300,11 +300,11 @@ func DeleteLabel(ctx context.Context, r AdminRepo, key string, confirm int, auth
 			return i18n.NotFound("err.nf.label", key)
 		}
 		name := row.Name
-		ids, err := tx.LabelTasks(key, false)
+		ids, err := tx.LabelTasks(ctx, key, false)
 		if err != nil {
 			return err
 		}
-		arch, err := tx.LabelTasks(key, true)
+		arch, err := tx.LabelTasks(ctx, key, true)
 		if err != nil {
 			return err
 		}
@@ -316,20 +316,20 @@ func DeleteLabel(ctx context.Context, r AdminRepo, key string, confirm int, auth
 			return NewConfirmError(nil, len(ids), "err.label.delete_confirm", name, len(ids), len(ids))
 		}
 		for _, id := range ids {
-			if err := tx.RemoveTag(id, key); err != nil {
+			if err := tx.RemoveTag(ctx, id, key); err != nil {
 				return err
 			}
-			if err := tx.Emit(&EntryAppended{Task: id, Author: author, Touch: true, Event: Ev("ev.label_deleted", name)}); err != nil {
+			if err := tx.Emit(ctx, &EntryAppended{Task: id, Author: author, Touch: true, Event: Ev("ev.label_deleted", name)}); err != nil {
 				return err
 			}
 		}
 		if skipped > 0 {
-			return tx.Audit(author, LabelSubject(key), Ev("au.label_unset", name, len(ids), skipped))
+			return tx.Audit(ctx, author, LabelSubject(key), Ev("au.label_unset", name, len(ids), skipped))
 		}
-		if err := tx.RemoveLabel(key); err != nil {
+		if err := tx.RemoveLabel(ctx, key); err != nil {
 			return err
 		}
-		return tx.Audit(author, LabelSubject(key), Ev("au.label_removed", name, len(ids)))
+		return tx.Audit(ctx, author, LabelSubject(key), Ev("au.label_removed", name, len(ids)))
 	})
 	return skipped, err
 }

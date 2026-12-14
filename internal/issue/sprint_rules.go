@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -53,17 +54,17 @@ func CheckSprintName(v string) (string, error) {
 
 // SprintNames — чтения для подбора имени.
 type SprintNames interface {
-	SprintCount() (int, error)
-	SprintNameTaken(name string, except int64) (bool, error)
+	SprintCount(ctx context.Context) (int, error)
+	SprintNameTaken(ctx context.Context, name string, except int64) (bool, error)
 }
 
 // NextSprintName — первое свободное «Sprint N» начиная с числа спринтов + 1:
 // после удаления запланированного счёт мог совпасть с занятым именем.
-func NextSprintName(q SprintNames) string {
-	n, _ := q.SprintCount()
+func NextSprintName(ctx context.Context, q SprintNames) string {
+	n, _ := q.SprintCount(ctx)
 	for n++; ; n++ {
 		name := fmt.Sprintf("Sprint %d", n)
-		if taken, _ := q.SprintNameTaken(name, 0); !taken {
+		if taken, _ := q.SprintNameTaken(ctx, name, 0); !taken {
 			return name
 		}
 	}

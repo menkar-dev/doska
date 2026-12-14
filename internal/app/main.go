@@ -161,7 +161,9 @@ func Main() {
 		bk = store.NewBackups(st, backupDir, keep)
 		st.Files.Oldest = bk.Oldest
 	}
-	if n, err := st.GCFiles(time.Hour); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if n, err := st.GCFiles(ctx, time.Hour); err != nil {
 		log.Printf("уборка вложений: %v", err)
 	} else {
 		log.Printf("вложения: %s, до %d МБ на файл, всего до %d МБ; убрано осиротевших: %d", attachDir, attachMB, totalMB, n)
@@ -176,8 +178,6 @@ func Main() {
 		ReadTimeout: 30 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
 		MaxHeaderBytes: 64 << 10}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 	if bk != nil {
 		log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
 		go bk.Loop(ctx)
@@ -190,12 +190,12 @@ func Main() {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if n, err := st.GCFiles(time.Hour); err != nil {
+				if n, err := st.GCFiles(ctx, time.Hour); err != nil {
 					log.Printf("уборка вложений: %v", err)
 				} else if n > 0 {
 					log.Printf("уборка вложений: удалено файлов %d", n)
 				}
-				if n, err := st.PruneNotifications(90); err != nil {
+				if n, err := st.PruneNotifications(ctx, 90); err != nil {
 					log.Printf("уборка уведомлений: %v", err)
 				} else if n > 0 {
 					log.Printf("уборка уведомлений: удалено прочитанных старше 90 дней: %d", n)

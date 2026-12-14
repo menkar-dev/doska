@@ -45,7 +45,7 @@ func TestMigration25DropsBlockedStatus(t *testing.T) {
 		t.Fatalf("снимок перед миграцией: %v", snaps)
 	}
 	for wid := int64(1); wid <= 2; wid++ {
-		w, err := issue.LoadWorkflow(s.WorkflowRepo(), wid)
+		w, err := issue.LoadWorkflow(context.Background(), s.WorkflowRepo(), wid)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +100,7 @@ func TestMigration25DropsBlockedStatus(t *testing.T) {
 func TestBlockedStatusGoneFromWorkflowAndTransitions(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
-	w, _ := issue.WorkflowOf(s.WorkflowRepo(), "infra")
+	w, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "infra")
 	if w.Status("blocked") != nil {
 		t.Fatal("в стандартном процессе остался blocked")
 	}

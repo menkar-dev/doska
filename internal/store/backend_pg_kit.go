@@ -48,6 +48,7 @@ func PgRandName(prefix string) string {
 }
 
 func PgTemplate(raw string) (string, *sql.DB, error) {
+	ctx := context.Background()
 	PgTpl.once.Do(func() {
 		admin, err := sql.Open("pgx", raw)
 		if err != nil {
@@ -56,7 +57,7 @@ func PgTemplate(raw string) (string, *sql.DB, error) {
 		}
 		PgTpl.Admin = admin
 		name := PgRandName("tb_tpl_")
-		if _, err := admin.Exec(`CREATE DATABASE ` + name); err != nil {
+		if _, err := admin.ExecContext(ctx, `CREATE DATABASE `+name); err != nil {
 			PgTpl.err = fmt.Errorf("CREATE DATABASE: %w", err)
 			return
 		}
@@ -78,6 +79,7 @@ func OpenMem(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 
 // openMemSeeded — то же, но «Standard» остаётся таким, каким его оставили миграции (с переходами).
 func openMemSeeded(t testing.TB, archiveAfter time.Duration) (*Store, error) {
+	ctx := context.Background()
 	t.Helper()
 	raw := PgAdminURL(t)
 	tpl, admin, err := PgTemplate(raw)
@@ -85,18 +87,18 @@ func openMemSeeded(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 		t.Fatalf("шаблон базы: %v", err)
 	}
 	name := PgRandName("tb_t_")
-	if _, err := admin.Exec(`CREATE DATABASE ` + name + ` TEMPLATE ` + tpl); err != nil {
+	if _, err := admin.ExecContext(ctx, `CREATE DATABASE `+name+` TEMPLATE `+tpl); err != nil {
 		t.Fatalf("CREATE DATABASE: %v", err)
 	}
 	st, err := OpenPG(PgDBURL(raw, name), archiveAfter)
 	if err != nil {
-		admin.Exec(`DROP DATABASE ` + name + ` WITH (FORCE)`)
+		admin.ExecContext(ctx, `DROP DATABASE `+name+` WITH (FORCE)`)
 		return nil, err
 	}
 	pgURLs.Store(st, PgDBURL(raw, name))
 	t.Cleanup(func() {
 		st.Close()
-		admin.Exec(`DROP DATABASE ` + name + ` WITH (FORCE)`)
+		admin.ExecContext(ctx, `DROP DATABASE `+name+` WITH (FORCE)`)
 	})
 	return st, nil
 }

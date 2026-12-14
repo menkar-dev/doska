@@ -164,19 +164,19 @@ func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 	}
 	store.Must(t, s.DeleteAttachment(ctx, mine.ID, "claude-a", false))
 	// Файл удалённого живёт срок копий; потом уходит.
-	if n, _ := s.GCFiles(0); n != 0 || filesIn(t, s.Files.Dir) != 2 {
+	if n, _ := s.GCFiles(context.Background(), 0); n != 0 || filesIn(t, s.Files.Dir) != 2 {
 		t.Fatalf("файл удалённого убран раньше срока: %d", n)
 	}
 	s.Files.Keep = 0
-	if n, _ := s.GCFiles(0); n != 1 || filesIn(t, s.Files.Dir) != 1 {
+	if n, _ := s.GCFiles(context.Background(), 0); n != 1 || filesIn(t, s.Files.Dir) != 1 {
 		t.Fatalf("после срока: убрано %d, осталось %d", n, filesIn(t, s.Files.Dir))
 	}
 	// Сирота упавшей загрузки (строки не было) — после grace.
 	os.WriteFile(filepath.Join(s.Files.Dir, strings.Repeat("ab", 32)), []byte("z"), 0o600)
-	if n, _ := s.GCFiles(time.Hour); n != 0 {
+	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 0 {
 		t.Fatal("свежая сирота убрана")
 	}
-	if n, _ := s.GCFiles(0); n != 1 {
+	if n, _ := s.GCFiles(context.Background(), 0); n != 1 {
 		t.Fatal("сирота не убрана")
 	}
 	// Без каталога — понятный отказ.

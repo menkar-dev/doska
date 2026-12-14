@@ -145,7 +145,7 @@ func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notificat
 	if hv != nil {
 		keep := out[:0:0]
 		for i, n := range out {
-			if n.EntryKind != "event" || !hv.hides(raw[i]) {
+			if n.EntryKind != "event" || !hv.hides(ctx, raw[i]) {
 				keep = append(keep, n)
 			}
 		}
@@ -185,11 +185,11 @@ func (s *Store) Watchers(ctx context.Context, taskID int64) ([]Watcher, error) {
 	if _, err := s.Get(ctx, taskID); err != nil {
 		return nil, err
 	}
-	return watchersOf(s.DB, taskID)
+	return watchersOf(ctx, s.DB, taskID)
 }
 
-func watchersOf(q Querier, taskID int64) ([]Watcher, error) {
-	rows, err := q.Query(`SELECT who, since FROM watchers WHERE task_id = ? ORDER BY who <> ?, since, who`, taskID, Owner)
+func watchersOf(ctx context.Context, q Querier, taskID int64) ([]Watcher, error) {
+	rows, err := q.QueryContext(ctx, `SELECT who, since FROM watchers WHERE task_id = ? ORDER BY who <> ?, since, who`, taskID, Owner)
 	if err != nil {
 		return nil, err
 	}
@@ -211,10 +211,10 @@ const unreadAgentDays = 30
 
 // PruneNotifications — прочитанные старше days дней и непрочитанные агентов
 // старше unreadAgentDays уходят (раз в сутки).
-func (s *Store) PruneNotifications(days int) (int, error) {
+func (s *Store) PruneNotifications(ctx context.Context, days int) (int, error) {
 	var n int64
 	err := s.Write(context.Background(), func(tx *sql.Tx) error {
-		res, err := tx.Exec(`DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
+		res, err := tx.ExecContext(ctx, `DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
 			OR (read_at IS NULL AND who <> ? AND at < ?)`,
 			s.Now().UTC().AddDate(0, 0, -days).Format(TimeLayout), Owner,
 			s.Now().UTC().AddDate(0, 0, -unreadAgentDays).Format(TimeLayout))

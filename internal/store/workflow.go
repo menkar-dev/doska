@@ -10,16 +10,10 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// ctxQuerier — *sql.DB или *sql.Tx.
-type ctxQuerier interface {
-	Querier
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
 // Querier — общее у *sql.DB и *sql.Tx для чтения.
 type Querier interface {
-	Query(query string, args ...any) (*sql.Rows, error)
-	QueryRow(query string, args ...any) *sql.Row
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 type Project struct {
@@ -77,8 +71,8 @@ func (s *Store) Project(ctx context.Context, key string) (*Project, error) {
 }
 
 // audit пишет запись журнала настроек: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
-func (s *Store) audit(tx *sql.Tx, author, subject string, e i18n.M) error {
-	_, err := tx.Exec(`INSERT INTO audit(at, author, subject, text, key, args) VALUES (?,?,?,?,?,?)`,
+func (s *Store) audit(ctx context.Context, tx *sql.Tx, author, subject string, e i18n.M) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO audit(at, author, subject, text, key, args) VALUES (?,?,?,?,?,?)`,
 		s.Stamp(), authorOr(author), subject, evPlain(e), e.Key, marshalArgs(e.Args))
 	return err
 }
@@ -96,8 +90,8 @@ type (
 )
 
 // refsTx — короткие ссылки на задачи по условию над t (tasks) и st (task_state).
-func refsTx(q Querier, where string, args ...any) ([]Ref, error) {
-	rows, err := q.Query(`SELECT t.id, t.type, t.seq, st.project_prefix, t.title, t.status, st.label, st.category, st.color, t.priority, t.points
+func refsTx(ctx context.Context, q Querier, where string, args ...any) ([]Ref, error) {
+	rows, err := q.QueryContext(ctx, `SELECT t.id, t.type, t.seq, st.project_prefix, t.title, t.status, st.label, st.category, st.color, t.priority, t.points
 		FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE `+where+` ORDER BY t.id`, args...)
 	if err != nil {
 		return nil, err
@@ -189,11 +183,11 @@ type Label struct {
 }
 
 func (s *Store) Labels(ctx context.Context) ([]*Label, error) {
-	return labelsQ(s.DB)
+	return labelsQ(ctx, s.DB)
 }
 
-func labelsQ(q Querier) ([]*Label, error) {
-	rows, err := q.Query(`SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key)
+func labelsQ(ctx context.Context, q Querier) ([]*Label, error) {
+	rows, err := q.QueryContext(ctx, `SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key)
 		FROM labels l ORDER BY l.key`)
 	if err != nil {
 		return nil, err

@@ -58,9 +58,10 @@ func HasID(rows []*HistRow, id int64) *HistRow {
 }
 
 func MustSprintID(t *testing.T, s *Store, name string) int64 {
+	ctx := context.Background()
 	t.Helper()
 	var id int64
-	if err := s.DB.QueryRow(`SELECT id FROM sprints WHERE name = ?`, name).Scan(&id); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT id FROM sprints WHERE name = ?`, name).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id

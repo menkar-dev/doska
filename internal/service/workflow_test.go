@@ -19,16 +19,16 @@ type fakeWfRepo struct {
 	def      int64
 }
 
-func (r *fakeWfRepo) Workflow(id int64) (*workflow.Workflow, bool, error) {
+func (r *fakeWfRepo) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
 	w := r.byID[id]
 	return w, w != nil, nil
 }
-func (r *fakeWfRepo) DefaultWorkflowID() (int64, error) { return r.def, nil }
-func (r *fakeWfRepo) ProjectWorkflowID(p string) (int64, bool, error) {
+func (r *fakeWfRepo) DefaultWorkflowID(ctx context.Context) (int64, error) { return r.def, nil }
+func (r *fakeWfRepo) ProjectWorkflowID(ctx context.Context, p string) (int64, bool, error) {
 	id, ok := r.projects[p]
 	return id, ok, nil
 }
-func (r *fakeWfRepo) WorkflowIDs() ([]int64, error) {
+func (r *fakeWfRepo) WorkflowIDs(ctx context.Context) ([]int64, error) {
 	ids := []int64{}
 	for id := range r.byID {
 		ids = append(ids, id)
@@ -36,16 +36,22 @@ func (r *fakeWfRepo) WorkflowIDs() ([]int64, error) {
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	return ids, nil
 }
-func (r *fakeWfRepo) StatusCounts(wid int64, archived bool) (map[string]int, error) {
+func (r *fakeWfRepo) StatusCounts(ctx context.Context, wid int64, archived bool) (map[string]int, error) {
 	if archived {
 		return map[string]int{"todo": 1}, nil
 	}
 	return map[string]int{"todo": 3}, nil
 }
-func (r *fakeWfRepo) ProjectStatusCounts(string) (map[string]int, error) { return nil, nil }
-func (r *fakeWfRepo) WorkflowNameTaken(string, int64) (bool, error)      { return false, nil }
-func (r *fakeWfRepo) ArchivedIn(int64, []string) ([]issue.Ref, error)    { return nil, nil }
-func (r *fakeWfRepo) MovableTasks(string, issue.MoveScope) ([]issue.MovableTask, error) {
+func (r *fakeWfRepo) ProjectStatusCounts(context.Context, string) (map[string]int, error) {
+	return nil, nil
+}
+func (r *fakeWfRepo) WorkflowNameTaken(context.Context, string, int64) (bool, error) {
+	return false, nil
+}
+func (r *fakeWfRepo) ArchivedIn(context.Context, int64, []string) ([]issue.Ref, error) {
+	return nil, nil
+}
+func (r *fakeWfRepo) MovableTasks(context.Context, string, issue.MoveScope) ([]issue.MovableTask, error) {
 	return nil, nil
 }
 

@@ -20,8 +20,8 @@ type (
 	FilterInput = issue.FilterInput
 )
 
-func scanFilters(q Querier, where string, args ...any) ([]*SavedFilter, error) {
-	rows, err := q.Query(`SELECT id, name, jql, author, created_at, updated_at FROM saved_filters WHERE `+where+` ORDER BY name_key`, args...)
+func scanFilters(ctx context.Context, q Querier, where string, args ...any) ([]*SavedFilter, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, name, jql, author, created_at, updated_at FROM saved_filters WHERE `+where+` ORDER BY name_key`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -38,28 +38,28 @@ func scanFilters(q Querier, where string, args ...any) ([]*SavedFilter, error) {
 }
 
 func (s *Store) Filters(ctx context.Context) ([]*SavedFilter, error) {
-	return scanFilters(s.DB, "true")
+	return scanFilters(ctx, s.DB, "true")
 }
 
 // FilterByRef — фильтр по номеру или имени (без учёта регистра).
 func (s *Store) FilterByRef(ctx context.Context, ref string) (*SavedFilter, error) {
-	return filterByRef(s.DB, ref)
+	return filterByRef(ctx, s.DB, ref)
 }
 
-func filterByRef(q Querier, ref string) (*SavedFilter, error) {
+func filterByRef(ctx context.Context, q Querier, ref string) (*SavedFilter, error) {
 	ref = strings.TrimSpace(ref)
 	var fs []*SavedFilter
 	var err error
 	if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
-		fs, err = scanFilters(q, "id = ?", n)
+		fs, err = scanFilters(ctx, q, "id = ?", n)
 	} else {
-		fs, err = scanFilters(q, "name_key = ?", strings.ToLower(ref))
+		fs, err = scanFilters(ctx, q, "name_key = ?", strings.ToLower(ref))
 	}
 	if err != nil {
 		return nil, err
 	}
 	if len(fs) == 0 {
-		names, _ := StringList(q, `SELECT name FROM saved_filters ORDER BY name_key`)
+		names, _ := StringList(ctx, q, `SELECT name FROM saved_filters ORDER BY name_key`)
 		return nil, i18n.NotFound("err.nf.filter_existing", ref, OptStr(strings.Join(names, ", ")))
 	}
 	return fs[0], nil
@@ -93,7 +93,7 @@ const SearchMax = 1000
 // FilterByName — фильтр строго по имени (без учёта регистра), не по номеру:
 // имя «12» — это имя, а не фильтр №12.
 func (s *Store) FilterByName(ctx context.Context, name string) (*SavedFilter, error) {
-	fs, err := scanFilters(s.DB, "name_key = ?", strings.ToLower(strings.TrimSpace(name)))
+	fs, err := scanFilters(ctx, s.DB, "name_key = ?", strings.ToLower(strings.TrimSpace(name)))
 	if err != nil {
 		return nil, err
 	}

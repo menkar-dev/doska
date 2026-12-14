@@ -67,8 +67,8 @@ var inlineImages = map[string]bool{"image/png": true, "image/jpeg": true, "image
 
 const attachCols = `id, task_id, name, mime, size, sha256, author, created_at`
 
-func scanAttachments(q Querier, where string, args ...any) ([]*Attachment, error) {
-	rows, err := q.Query(`SELECT `+attachCols+` FROM attachments WHERE `+where+` ORDER BY id`, args...)
+func scanAttachments(ctx context.Context, q Querier, where string, args ...any) ([]*Attachment, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+attachCols+` FROM attachments WHERE `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -93,14 +93,14 @@ func (s *Store) Attachments(ctx context.Context, taskID int64) ([]*Attachment, e
 	if _, err := s.Get(ctx, taskID); err != nil {
 		return nil, err
 	}
-	return scanAttachments(s.DB, "task_id = ?", taskID)
+	return scanAttachments(ctx, s.DB, "task_id = ?", taskID)
 }
 
 func (s *Store) Attachment(ctx context.Context, id int64) (*Attachment, error) {
 	if err := s.seeVia(ctx, "attachments", id); err != nil {
 		return nil, err
 	}
-	as, err := scanAttachments(s.DB, "id = ?", id)
+	as, err := scanAttachments(ctx, s.DB, "id = ?", id)
 	if err != nil {
 		return nil, err
 	}
@@ -192,16 +192,16 @@ func (f *Files) Open(a *Attachment) (*os.File, error) {
 var ErrNoFiles = issue.ErrNoFiles
 
 // usedBytes — сколько занимают вложения: разные файлы по строкам.
-func usedBytes(q Querier) (int64, error) {
+func usedBytes(ctx context.Context, q Querier) (int64, error) {
 	var used int64
-	err := q.QueryRow(`SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM attachments GROUP BY sha256)`).Scan(&used)
+	err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM (SELECT MAX(size) AS size FROM attachments GROUP BY sha256)`).Scan(&used)
 	return used, err
 }
 
 // keptNote — сколько ещё лежит файлов без строк (их держат снимки базы до
 // ротации): в квоту они не входят, но место на диске занимают.
-func (f *Files) keptNote(q Querier) string {
-	rows, err := q.Query(`SELECT sha256 FROM attachment_orphans`)
+func (f *Files) keptNote(ctx context.Context, q Querier) string {
+	rows, err := q.QueryContext(ctx, `SELECT sha256 FROM attachment_orphans`)
 	if err != nil {
 		return ""
 	}
@@ -248,14 +248,14 @@ func (f *Files) keep() time.Duration {
 // GCFiles удаляет файлы без строк старше keep() (от последнего изменения или удаления
 // вложения): база, восстановленная из старого снимка, не сотрёт файлы моложе срока.
 // Недописанные загрузки (.upload-*) уходят через grace.
-func (s *Store) GCFiles(grace time.Duration) (int, error) {
+func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	if s.Files == nil {
 		return 0, nil
 	}
 	s.Files.pub.Lock() // не между появлением файла и строкой на него
 	defer s.Files.pub.Unlock()
 	used := map[string]bool{}
-	rows, err := s.DB.Query(`SELECT DISTINCT sha256 FROM attachments`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT sha256 FROM attachments`)
 	if err != nil {
 		return 0, err
 	}
@@ -272,7 +272,7 @@ func (s *Store) GCFiles(grace time.Duration) (int, error) {
 		return 0, err
 	}
 	orphanSince := map[string]time.Time{}
-	rows, err = s.DB.Query(`SELECT sha256, since FROM attachment_orphans`)
+	rows, err = s.DB.QueryContext(ctx, `SELECT sha256, since FROM attachment_orphans`)
 	if err != nil {
 		return 0, err
 	}
@@ -323,7 +323,7 @@ func (s *Store) GCFiles(grace time.Duration) (int, error) {
 		if os.Remove(filepath.Join(s.Files.Dir, name)) == nil {
 			n++
 			s.mu.Lock()
-			s.DB.Exec(`DELETE FROM attachment_orphans WHERE sha256 = ?`, name)
+			s.DB.ExecContext(ctx, `DELETE FROM attachment_orphans WHERE sha256 = ?`, name)
 			s.mu.Unlock()
 		}
 	}

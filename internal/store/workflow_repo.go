@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 
@@ -28,22 +29,22 @@ var (
 // WorkflowRepo — чтения процессов для сервисного слоя.
 func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{q: s.DB} }
 
-func (r workflowRepo) Workflow(id int64) (*workflow.Workflow, bool, error) {
+func (r workflowRepo) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
 	w := &workflow.Workflow{ID: id, Statuses: []workflow.WStatus{}, Transitions: []workflow.Transition{}, Projects: []string{}}
-	err := r.q.QueryRow(`SELECT name, is_default, updated_at FROM workflows WHERE id = ?`, id).Scan(&w.Name, &w.Default, &w.UpdatedAt)
+	err := r.q.QueryRowContext(ctx, `SELECT name, is_default, updated_at FROM workflows WHERE id = ?`, id).Scan(&w.Name, &w.Default, &w.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, err
 	}
-	if err := r.statuses(w); err != nil {
+	if err := r.statuses(ctx, w); err != nil {
 		return nil, false, err
 	}
-	if err := r.transitions(w); err != nil {
+	if err := r.transitions(ctx, w); err != nil {
 		return nil, false, err
 	}
-	projects, err := StringList(r.q, `SELECT key FROM projects WHERE workflow_id = ? ORDER BY key`, id)
+	projects, err := StringList(ctx, r.q, `SELECT key FROM projects WHERE workflow_id = ? ORDER BY key`, id)
 	if err != nil {
 		return nil, false, err
 	}
@@ -51,8 +52,8 @@ func (r workflowRepo) Workflow(id int64) (*workflow.Workflow, bool, error) {
 	return w, true, nil
 }
 
-func (r workflowRepo) statuses(w *workflow.Workflow) error {
-	rows, err := r.q.Query(`SELECT key, label, color, category, wip, waits_owner, queue FROM workflow_statuses WHERE workflow_id = ? ORDER BY pos`, w.ID)
+func (r workflowRepo) statuses(ctx context.Context, w *workflow.Workflow) error {
+	rows, err := r.q.QueryContext(ctx, `SELECT key, label, color, category, wip, waits_owner, queue FROM workflow_statuses WHERE workflow_id = ? ORDER BY pos`, w.ID)
 	if err != nil {
 		return err
 	}
@@ -73,8 +74,8 @@ func (r workflowRepo) statuses(w *workflow.Workflow) error {
 }
 
 // transitions — в порядке статусов процесса: по исходному, затем по целевому.
-func (r workflowRepo) transitions(w *workflow.Workflow) error {
-	rows, err := r.q.Query(`SELECT t.from_key, t.to_key FROM workflow_transitions t
+func (r workflowRepo) transitions(ctx context.Context, w *workflow.Workflow) error {
+	rows, err := r.q.QueryContext(ctx, `SELECT t.from_key, t.to_key FROM workflow_transitions t
 		JOIN workflow_statuses a ON a.workflow_id = t.workflow_id AND a.key = t.from_key
 		JOIN workflow_statuses b ON b.workflow_id = t.workflow_id AND b.key = t.to_key
 		WHERE t.workflow_id = ? ORDER BY a.pos, b.pos`, w.ID)
@@ -92,29 +93,29 @@ func (r workflowRepo) transitions(w *workflow.Workflow) error {
 	return rows.Err()
 }
 
-func (r workflowRepo) DefaultWorkflowID() (int64, error) {
+func (r workflowRepo) DefaultWorkflowID(ctx context.Context) (int64, error) {
 	var id int64
-	err := r.q.QueryRow(`SELECT id FROM workflows WHERE is_default`).Scan(&id)
+	err := r.q.QueryRowContext(ctx, `SELECT id FROM workflows WHERE is_default`).Scan(&id)
 	return id, err
 }
 
-func (r workflowRepo) ProjectWorkflowID(project string) (int64, bool, error) {
+func (r workflowRepo) ProjectWorkflowID(ctx context.Context, project string) (int64, bool, error) {
 	var id int64
-	err := r.q.QueryRow(`SELECT workflow_id FROM projects WHERE key = ?`, project).Scan(&id)
+	err := r.q.QueryRowContext(ctx, `SELECT workflow_id FROM projects WHERE key = ?`, project).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
 	}
 	return id, err == nil, err
 }
 
-func (r workflowRepo) StatusCounts(wid int64, archived bool) (map[string]int, error) {
-	return countRows(r.q.Query(`SELECT t.status, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
+func (r workflowRepo) StatusCounts(ctx context.Context, wid int64, archived bool) (map[string]int, error) {
+	return countRows(r.q.QueryContext(ctx, `SELECT t.status, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
 		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY t.status`, wid, archived))
 }
 
 // ProjectStatusCounts — карточек проекта в каждом статусе.
-func (r workflowRepo) ProjectStatusCounts(project string) (map[string]int, error) {
-	return countRows(r.q.Query(`SELECT status, COUNT(*) FROM tasks WHERE project = ? GROUP BY status`, project))
+func (r workflowRepo) ProjectStatusCounts(ctx context.Context, project string) (map[string]int, error) {
+	return countRows(r.q.QueryContext(ctx, `SELECT status, COUNT(*) FROM tasks WHERE project = ? GROUP BY status`, project))
 }
 
 func countRows(rows *sql.Rows, err error) (map[string]int, error) {
@@ -134,8 +135,8 @@ func countRows(rows *sql.Rows, err error) (map[string]int, error) {
 	return out, rows.Err()
 }
 
-func (r workflowRepo) WorkflowIDs() ([]int64, error) {
-	rows, err := r.q.Query(`SELECT id FROM workflows ORDER BY is_default DESC, name`)
+func (r workflowRepo) WorkflowIDs(ctx context.Context) ([]int64, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT id FROM workflows ORDER BY is_default DESC, name`)
 	if err != nil {
 		return nil, err
 	}
@@ -151,22 +152,22 @@ func (r workflowRepo) WorkflowIDs() ([]int64, error) {
 	return ids, rows.Err()
 }
 
-func (r workflowRepo) WorkflowNameTaken(name string, except int64) (bool, error) {
+func (r workflowRepo) WorkflowNameTaken(ctx context.Context, name string, except int64) (bool, error) {
 	var n int
-	if err := r.q.QueryRow(`SELECT COUNT(*) FROM workflows WHERE name = ? AND id <> ?`, name, except).Scan(&n); err != nil {
+	if err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM workflows WHERE name = ? AND id <> ?`, name, except).Scan(&n); err != nil {
 		return false, err
 	}
 	return n > 0, nil
 }
 
-func (r workflowRepo) ArchivedIn(wid int64, statuses []string) ([]issue.Ref, error) {
+func (r workflowRepo) ArchivedIn(ctx context.Context, wid int64, statuses []string) ([]issue.Ref, error) {
 	w := archivedInWhere(wid, statuses)
-	return refsTx(r.q, w.SQL(), w.Args()...)
+	return refsTx(ctx, r.q, w.SQL(), w.Args()...)
 }
 
-func (r workflowRepo) MovableTasks(status string, scope issue.MoveScope) ([]issue.MovableTask, error) {
+func (r workflowRepo) MovableTasks(ctx context.Context, status string, scope issue.MoveScope) ([]issue.MovableTask, error) {
 	q := movableQuery(status, scope)
-	rows, err := r.q.Query(q.SQL(), q.Args()...)
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -186,13 +187,13 @@ func (r workflowRepo) MovableTasks(status string, scope issue.MoveScope) ([]issu
 	return out, rows.Err()
 }
 
-func (r workflowTx) InsertWorkflow(name string) (int64, error) {
-	return InsertID(r.tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, name, r.stamp(), r.stamp())
+func (r workflowTx) InsertWorkflow(ctx context.Context, name string) (int64, error) {
+	return InsertID(ctx, r.tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, name, r.stamp(), r.stamp())
 }
 
 // WriteStatuses переписывает статусы и переходы процесса. Удалённые статусы к этому моменту уже без карточек.
-func (r workflowTx) WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
-	if _, err := r.tx.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
+func (r workflowTx) WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
 		return err
 	}
 	keys := make([]string, len(ss))
@@ -200,11 +201,11 @@ func (r workflowTx) WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflo
 		keys[i] = st.Key
 	}
 	del := deleteStatusesQuery(wid, keys)
-	if _, err := r.tx.Exec(del.SQL(), del.Args()...); err != nil {
+	if _, err := r.tx.ExecContext(ctx, del.SQL(), del.Args()...); err != nil {
 		return err
 	}
 	for i, st := range ss {
-		if _, err := r.tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
 				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, queue = excluded.queue, pos = excluded.pos`,
 			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, st.Queue, i); err != nil {
@@ -212,18 +213,18 @@ func (r workflowTx) WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflo
 		}
 	}
 	for _, t := range tr {
-		if _, err := r.tx.Exec(`INSERT INTO workflow_transitions(workflow_id, from_key, to_key) VALUES (?,?,?)`, wid, t.From, t.To); err != nil {
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO workflow_transitions(workflow_id, from_key, to_key) VALUES (?,?,?)`, wid, t.From, t.To); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (r workflowTx) UpsertStatuses(wid int64, ss []workflow.WStatus) error {
+func (r workflowTx) UpsertStatuses(ctx context.Context, wid int64, ss []workflow.WStatus) error {
 	// pos временно уводится за пределы, чтобы новые статусы встали рядом со
 	// старыми без конфликтов; окончательный порядок пишет WriteStatuses.
 	for i, st := range ss {
-		if _, err := r.tx.Exec(`INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
 				category = excluded.category, wip = excluded.wip, waits_owner = excluded.waits_owner, queue = excluded.queue`,
 			wid, st.Key, st.Label, st.Color, st.Category, st.WIP, st.WaitsOwner, st.Queue, 1000+i); err != nil {
@@ -233,13 +234,13 @@ func (r workflowTx) UpsertStatuses(wid int64, ss []workflow.WStatus) error {
 	return nil
 }
 
-func (r workflowTx) RenameWorkflow(id int64, name string) error {
-	_, err := r.tx.Exec(`UPDATE workflows SET name = ?, updated_at = ? WHERE id = ?`, name, r.stamp(), id)
+func (r workflowTx) RenameWorkflow(ctx context.Context, id int64, name string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE workflows SET name = ?, updated_at = ? WHERE id = ?`, name, r.stamp(), id)
 	return err
 }
 
-func (r workflowTx) RemoveWorkflow(id int64) error {
-	_, err := r.tx.Exec(`DELETE FROM workflows WHERE id = ?`, id)
+func (r workflowTx) RemoveWorkflow(ctx context.Context, id int64) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM workflows WHERE id = ?`, id)
 	return err
 }
 

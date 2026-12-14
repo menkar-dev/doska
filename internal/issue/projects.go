@@ -22,37 +22,37 @@ type ProjectInput struct {
 // ProjectReads — чтения сценариев проектов.
 type ProjectReads interface {
 	// ProjectDetail — строка проекта; found == false, если проекта нет.
-	ProjectDetail(key string) (d ProjectDetail, found bool, err error)
+	ProjectDetail(ctx context.Context, key string) (d ProjectDetail, found bool, err error)
 	// UsedPrefixes — префиксы других проектов и прежние префиксы, которые нельзя занимать (история ключей).
-	UsedPrefixes(key string) (others, retired []string, err error)
+	UsedPrefixes(ctx context.Context, key string) (others, retired []string, err error)
 	// PrefixOwner — проект с таким префиксом, кроме except.
-	PrefixOwner(prefix, except string) (key string, found bool)
+	PrefixOwner(ctx context.Context, prefix, except string) (key string, found bool)
 	// ProjectTasks — задачи проекта по номеру; openOnly — только незакрытые.
-	ProjectTasks(project string, openOnly bool) ([]Ref, error)
+	ProjectTasks(ctx context.Context, project string, openOnly bool) ([]Ref, error)
 	// TaskLabels — подписи задач для текста журнала настроек.
-	TaskLabels(ids []int64) string
+	TaskLabels(ctx context.Context, ids []int64) string
 	// OtherLinked — задачи за пределами проекта, связанные с task.
-	OtherLinked(task int64, project string) ([]int64, error)
+	OtherLinked(ctx context.Context, task int64, project string) ([]int64, error)
 	// ProjectTaskCount — сколько задач в проекте; ошибка чтения — 0.
-	ProjectTaskCount(project string) int
+	ProjectTaskCount(ctx context.Context, project string) int
 }
 
 // ProjectWrites — записи сценариев проектов.
 type ProjectWrites interface {
-	InsertProject(key, name, color string, workflow int64, prefix string) error
-	SaveProject(key, name, color, prefix string) error
+	InsertProject(ctx context.Context, key, name, color string, workflow int64, prefix string) error
+	SaveProject(ctx context.Context, key, name, color, prefix string) error
 	// RetireKeys кладёт прежние ключи задач проекта в историю ключей: они остаются искомыми.
-	RetireKeys(project, prefix string) error
-	SetArchived(key string) error
-	SetProjectWorkflow(project string, wid int64) error
+	RetireKeys(ctx context.Context, project, prefix string) error
+	SetArchived(ctx context.Context, key string) error
+	SetProjectWorkflow(ctx context.Context, project string, wid int64) error
 	// Restore достаёт проект из архива; false — он не был в архиве или его нет.
-	Restore(key string) (bool, error)
+	Restore(ctx context.Context, key string) (bool, error)
 	// Удаление проекта по частям, в порядке вызова: задачи, строка проекта, срезы потока, настройки чеклистов и доски.
-	RemoveProjectTasks(key string) error
-	RemoveProject(key string) error
-	RemoveFlowDaily(key string) error
-	DropChecklistProject(key string) error
-	DropBoardSettings(key string) error
+	RemoveProjectTasks(ctx context.Context, key string) error
+	RemoveProject(ctx context.Context, key string) error
+	RemoveFlowDaily(ctx context.Context, key string) error
+	DropChecklistProject(ctx context.Context, key string) error
+	DropBoardSettings(ctx context.Context, key string) error
 }
 
 // ProjectSubject — адресат записи журнала настроек о проекте.
@@ -61,8 +61,8 @@ func ProjectSubject(key string) string { return "project:" + key }
 // pickPrefix — префикс для проекта key: заданный (проверенный и свободный) или выведенный из ключа. Занятым
 // считается и префикс из истории ключей, кроме текущего префикса самого проекта: иначе прежний ключ TSK-3
 // стал бы находить задачу другого проекта.
-func pickPrefix(tx ProjectReads, key string, want *string) (string, error) {
-	others, retired, err := tx.UsedPrefixes(key)
+func pickPrefix(ctx context.Context, tx ProjectReads, key string, want *string) (string, error) {
+	others, retired, err := tx.UsedPrefixes(ctx, key)
 	if err != nil {
 		return "", err
 	}
@@ -81,7 +81,7 @@ func pickPrefix(tx ProjectReads, key string, want *string) (string, error) {
 		return "", err
 	}
 	if taken[v] {
-		if other, ok := tx.PrefixOwner(v, key); ok {
+		if other, ok := tx.PrefixOwner(ctx, v, key); ok {
 			return "", i18n.Conflict("err.conflict.prefix_taken", v, other)
 		}
 		return "", i18n.Conflict("err.conflict.prefix_used", v, v)
@@ -180,25 +180,25 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		wf := tx.WorkflowTx()
 		wid := in.WorkflowID
 		if wid == 0 {
-			if wid, err = wf.DefaultWorkflowID(); err != nil {
+			if wid, err = wf.DefaultWorkflowID(ctx); err != nil {
 				return err
 			}
 		}
-		w, err := LoadWorkflow(wf, wid)
+		w, err := LoadWorkflow(ctx, wf, wid)
 		if err != nil {
 			return err
 		}
-		if _, found, _ := tx.ProjectDetail(key); found {
+		if _, found, _ := tx.ProjectDetail(ctx, key); found {
 			return i18n.Conflict("err.conflict.project_exists", key)
 		}
-		prefix, err := pickPrefix(tx, key, in.Prefix)
+		prefix, err := pickPrefix(ctx, tx, key, in.Prefix)
 		if err != nil {
 			return err
 		}
-		if err := tx.InsertProject(key, name, color, wid, prefix); err != nil {
+		if err := tx.InsertProject(ctx, key, name, color, wid, prefix); err != nil {
 			return err
 		}
-		return tx.Audit(in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name))
+		return tx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name))
 	})
 	return key, err
 }
@@ -209,7 +209,7 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 		return err
 	}
 	return r.Write(ctx, func(tx AdminTx) error {
-		d, found, err := tx.ProjectDetail(key)
+		d, found, err := tx.ProjectDetail(ctx, key)
 		if err != nil {
 			return err
 		}
@@ -245,13 +245,13 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 			if d.Archived {
 				return i18n.Invalid("err.project.prefix_archived", key)
 			}
-			v, err := pickPrefix(tx, key, in.Prefix)
+			v, err := pickPrefix(ctx, tx, key, in.Prefix)
 			if err != nil {
 				return err
 			}
 			// Прежние ключи задач остаются искомыми: TSK-3 после смены на TB всё ещё находит ту же задачу.
 			if prefix != "" {
-				if err := tx.RetireKeys(key, prefix); err != nil {
+				if err := tx.RetireKeys(ctx, key, prefix); err != nil {
 					return err
 				}
 			}
@@ -261,10 +261,10 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 		if len(changes) == 0 {
 			return nil
 		}
-		if err := tx.SaveProject(key, name, color, prefix); err != nil {
+		if err := tx.SaveProject(ctx, key, name, color, prefix); err != nil {
 			return err
 		}
-		return tx.Audit(in.Author, ProjectSubject(key), Ev("au.project_changed", Join(changes...)))
+		return tx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_changed", Join(changes...)))
 	})
 }
 
@@ -275,7 +275,7 @@ func ArchiveProject(ctx context.Context, r AdminRepo, key string, confirm bool, 
 		return err
 	}
 	return r.Write(ctx, func(tx AdminTx) error {
-		d, found, err := tx.ProjectDetail(key)
+		d, found, err := tx.ProjectDetail(ctx, key)
 		if err != nil {
 			return err
 		}
@@ -285,14 +285,14 @@ func ArchiveProject(ctx context.Context, r AdminRepo, key string, confirm bool, 
 		if d.Archived {
 			return nil
 		}
-		open, err := tx.ProjectTasks(key, true)
+		open, err := tx.ProjectTasks(ctx, key, true)
 		if err != nil {
 			return err
 		}
 		if len(open) > 0 && !confirm {
 			return NewConfirmError(open, len(open), "err.project.archive_confirm", key, len(open))
 		}
-		if err := tx.SetArchived(key); err != nil {
+		if err := tx.SetArchived(ctx, key); err != nil {
 			return err
 		}
 		var tail any = ""
@@ -301,9 +301,9 @@ func ArchiveProject(ctx context.Context, r AdminRepo, key string, confirm bool, 
 			for i, t := range open {
 				ids[i] = t.ID
 			}
-			tail = Ev("au.proj_open_tail", tx.TaskLabels(ids))
+			tail = Ev("au.proj_open_tail", tx.TaskLabels(ctx, ids))
 		}
-		return tx.Audit(author, ProjectSubject(key), Ev("au.project_archived", tail))
+		return tx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_archived", tail))
 	})
 }
 
@@ -313,17 +313,17 @@ func UnarchiveProject(ctx context.Context, r AdminRepo, key, author string) erro
 		return err
 	}
 	return r.Write(ctx, func(tx AdminTx) error {
-		restored, err := tx.Restore(key)
+		restored, err := tx.Restore(ctx, key)
 		if err != nil {
 			return err
 		}
 		if !restored {
-			if _, found, _ := tx.ProjectDetail(key); !found {
+			if _, found, _ := tx.ProjectDetail(ctx, key); !found {
 				return i18n.NotFound("err.nf.project", key)
 			}
 			return nil
 		}
-		return tx.Audit(author, ProjectSubject(key), Ev("au.project_restored"))
+		return tx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_restored"))
 	})
 }
 
@@ -334,7 +334,7 @@ func DeleteProject(ctx context.Context, r AdminRepo, key string, confirmTasks in
 		return err
 	}
 	if r.HasBackup() {
-		n := r.Reads().ProjectTaskCount(key)
+		n := r.Reads().ProjectTaskCount(ctx, key)
 		if n > 0 && n == confirmTasks { // без подтверждения откажем ниже — снимок не нужен
 			if err := r.Backup(ctx); err != nil {
 				return i18n.NewMsg(nil, "err.backup.before_delete", []any{i18n.Nested(err)})
@@ -343,14 +343,14 @@ func DeleteProject(ctx context.Context, r AdminRepo, key string, confirmTasks in
 	}
 	author = AuthorOr(author)
 	return r.Write(ctx, func(tx AdminTx) error {
-		d, found, err := tx.ProjectDetail(key)
+		d, found, err := tx.ProjectDetail(ctx, key)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return i18n.NotFound("err.nf.project", key)
 		}
-		tasks, err := tx.ProjectTasks(key, false)
+		tasks, err := tx.ProjectTasks(ctx, key, false)
 		if err != nil {
 			return err
 		}
@@ -358,22 +358,22 @@ func DeleteProject(ctx context.Context, r AdminRepo, key string, confirmTasks in
 			return NewConfirmError(tasks, len(tasks), "err.project.delete_confirm", key, len(tasks), len(tasks))
 		}
 		for _, t := range tasks {
-			others, err := tx.OtherLinked(t.ID, key)
+			others, err := tx.OtherLinked(ctx, t.ID, key)
 			if err != nil {
 				return err
 			}
 			for _, o := range others {
-				if err := tx.Emit(&EntryAppended{Task: o, Author: author, Touch: true,
+				if err := tx.Emit(ctx, &EntryAppended{Task: o, Author: author, Touch: true,
 					Event: Ev("ev.link_removed", Ev("ev.lk.project_deleted", int(t.ID), t.Title, key))}); err != nil {
 					return err
 				}
 			}
 		}
-		for _, rm := range []func(string) error{tx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings} {
-			if err := rm(key); err != nil {
+		for _, rm := range []func(context.Context, string) error{tx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings} {
+			if err := rm(ctx, key); err != nil {
 				return err
 			}
 		}
-		return tx.Audit(author, ProjectSubject(key), Ev("au.project_deleted", d.Name, len(tasks)))
+		return tx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_deleted", d.Name, len(tasks)))
 	})
 }

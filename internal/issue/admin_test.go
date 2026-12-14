@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -10,23 +11,25 @@ import (
 
 type fakeProjects map[string]bool // ключ → в архиве
 
-func (f fakeProjects) ProjectState(key string) (bool, bool, error) {
+func (f fakeProjects) ProjectState(ctx context.Context, key string) (bool, bool, error) {
 	arch, ok := f[key]
 	return arch, ok, nil
 }
 
-func (f fakeProjects) OpenProjectKeys() ([]string, error) { return []string{"a", "b"}, nil }
+func (f fakeProjects) OpenProjectKeys(ctx context.Context) ([]string, error) {
+	return []string{"a", "b"}, nil
+}
 
 func TestCheckProjectWritable(t *testing.T) {
 	f := fakeProjects{"live": false, "old": true}
-	if err := CheckProjectWritable(f, ""); err != nil {
+	if err := CheckProjectWritable(context.Background(), f, ""); err != nil {
 		t.Fatalf("без проекта писать можно: %v", err)
 	}
-	if err := CheckProjectWritable(f, "live"); err != nil {
+	if err := CheckProjectWritable(context.Background(), f, "live"); err != nil {
 		t.Fatalf("живой проект: %v", err)
 	}
 	for key, code := range map[string]string{"old": "err.project.archived", "none": "err.project.unknown"} {
-		err := CheckProjectWritable(f, key)
+		err := CheckProjectWritable(context.Background(), f, key)
 		if !errors.Is(err, i18n.ErrInvalid) || i18n.ErrKey(err) != code {
 			t.Fatalf("%s: %v, ждали %s", key, err, code)
 		}

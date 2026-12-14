@@ -31,14 +31,14 @@ func newMemLinks() *memLinks {
 
 func (m *memLinks) add(id int64, typ string) { m.tasks[id] = memTask{project: "p", typ: typ} }
 
-func (m *memLinks) Emit(e Event) error {
+func (m *memLinks) Emit(ctx context.Context, e Event) error {
 	if a, ok := e.(*EntryAppended); ok {
 		m.events = append(m.events, a.Event.Key)
 	}
 	return nil
 }
-func (m *memLinks) TaskLabel(id int64) string { return "T" + string(rune('0'+id)) }
-func (m *memLinks) ParentOf(id int64) (int64, error) {
+func (m *memLinks) TaskLabel(ctx context.Context, id int64) string { return "T" + string(rune('0'+id)) }
+func (m *memLinks) ParentOf(ctx context.Context, id int64) (int64, error) {
 	for k := range m.links {
 		if k[0] == "parent" && k[2].(int64) == id {
 			return k[1].(int64), nil
@@ -46,17 +46,17 @@ func (m *memLinks) ParentOf(id int64) (int64, error) {
 	}
 	return 0, nil
 }
-func (m *memLinks) LinkTarget(id int64) (LinkTarget, error) {
+func (m *memLinks) LinkTarget(ctx context.Context, id int64) (LinkTarget, error) {
 	t, ok := m.tasks[id]
 	if !ok {
 		return LinkTarget{}, i18n.NotFound("err.nf.issue_id", id)
 	}
 	return LinkTarget{Project: t.project, Archived: t.archived}, nil
 }
-func (m *memLinks) LinkExists(kind string, src, dst int64) (bool, error) {
+func (m *memLinks) LinkExists(ctx context.Context, kind string, src, dst int64) (bool, error) {
 	return m.links[[3]any{kind, src, dst}], nil
 }
-func (m *memLinks) LinkedFrom(kind string, src int64) ([]int64, error) {
+func (m *memLinks) LinkedFrom(ctx context.Context, kind string, src int64) ([]int64, error) {
 	var out []int64
 	for k := range m.links {
 		if k[0] == kind && k[1].(int64) == src {
@@ -65,17 +65,17 @@ func (m *memLinks) LinkedFrom(kind string, src int64) ([]int64, error) {
 	}
 	return out, nil
 }
-func (m *memLinks) InsertLink(kind string, src, dst int64) error {
+func (m *memLinks) InsertLink(ctx context.Context, kind string, src, dst int64) error {
 	m.links[[3]any{kind, src, dst}] = true
 	return nil
 }
-func (m *memLinks) DeleteLink(kind string, src, dst int64) (bool, error) {
+func (m *memLinks) DeleteLink(ctx context.Context, kind string, src, dst int64) (bool, error) {
 	k := [3]any{kind, src, dst}
 	ok := m.links[k]
 	delete(m.links, k)
 	return ok, nil
 }
-func (m *memLinks) TypeFacts(id int64) (TypeFacts, error) {
+func (m *memLinks) TypeFacts(ctx context.Context, id int64) (TypeFacts, error) {
 	f := TypeFacts{Type: m.tasks[id].typ, Kids: map[string][]int64{}}
 	for k := range m.links {
 		if k[0] != "parent" {
@@ -163,7 +163,7 @@ func TestAddLinkRules(t *testing.T) {
 				m.add(id, typ)
 			}
 			for i, s := range c.steps {
-				added, err := AddLink(m, s.from, s.typ, s.to, "a")
+				added, err := AddLink(context.Background(), m, s.from, s.typ, s.to, "a")
 				if s.key == "" {
 					if err != nil || added != s.added {
 						t.Fatalf("шаг %d: added=%v err=%v", i, added, err)
@@ -185,7 +185,7 @@ func TestAddLinkRejectsArchivedAndWritesBothSides(t *testing.T) {
 	m := newMemLinks()
 	m.add(1, "task")
 	m.add(2, "task")
-	if _, err := AddLink(m, 1, "blocks", 2, "a"); err != nil {
+	if _, err := AddLink(context.Background(), m, 1, "blocks", 2, "a"); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(m.events, ","); got != "ev.link_added,ev.link_added" {
@@ -193,7 +193,7 @@ func TestAddLinkRejectsArchivedAndWritesBothSides(t *testing.T) {
 	}
 	m.tasks[2] = memTask{project: "old", typ: "task", archived: true}
 	m.events = nil
-	if _, err := AddLink(m, 1, "relates_to", 2, "a"); i18n.ErrKey(err) != "err.link.archived" || len(m.events) != 0 {
+	if _, err := AddLink(context.Background(), m, 1, "relates_to", 2, "a"); i18n.ErrKey(err) != "err.link.archived" || len(m.events) != 0 {
 		t.Fatalf("архив: %v %v", err, m.events)
 	}
 }
@@ -347,27 +347,29 @@ func (m *memAttach) Discard(*Upload) { m.discarded = true }
 func (m *memAttach) Publish(*Upload) (bool, func(), error) {
 	return true, func() { m.released = true }, nil
 }
-func (m *memAttach) DropUnused(string) { m.dropped = true }
+func (m *memAttach) DropUnused(context.Context, string) { m.dropped = true }
 func (m *memAttach) Write(_ context.Context, fn func(AttachTx) error) error {
 	if m.failWrite != nil {
 		return m.failWrite
 	}
 	return fn(m)
 }
-func (m *memAttach) Emit(Event) error                          { return nil }
-func (m *memAttach) ProjectOfTask(int64) (string, bool, error) { return "p", true, nil }
-func (m *memAttach) ProjectWritable(string) error {
+func (m *memAttach) Emit(context.Context, Event) error { return nil }
+func (m *memAttach) ProjectOfTask(context.Context, int64) (string, bool, error) {
+	return "p", true, nil
+}
+func (m *memAttach) ProjectWritable(context.Context, string) error {
 	if m.archived {
 		return i18n.Invalid("err.project.archived")
 	}
 	return nil
 }
-func (m *memAttach) HasContent(string) (bool, error)     { return m.known, nil }
-func (m *memAttach) UsedBytes() (int64, error)           { return m.used, nil }
-func (m *memAttach) KeptNote() string                    { return "" }
-func (m *memAttach) CountAttachments(int64) (int, error) { return m.count, nil }
-func (m *memAttach) Touch(int64) error                   { return nil }
-func (m *memAttach) InsertAttachment(int64, string, string, int64, string, string) (int64, error) {
+func (m *memAttach) HasContent(context.Context, string) (bool, error)     { return m.known, nil }
+func (m *memAttach) UsedBytes(ctx context.Context) (int64, error)         { return m.used, nil }
+func (m *memAttach) KeptNote(ctx context.Context) string                  { return "" }
+func (m *memAttach) CountAttachments(context.Context, int64) (int, error) { return m.count, nil }
+func (m *memAttach) Touch(context.Context, int64) error                   { return nil }
+func (m *memAttach) InsertAttachment(context.Context, int64, string, string, int64, string, string) (int64, error) {
 	m.inserted = true
 	return 7, nil
 }

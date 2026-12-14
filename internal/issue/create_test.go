@@ -21,17 +21,22 @@ type fakeTx struct {
 	wf    *workflow.Workflow
 }
 
-func (f *fakeTx) ProjectWritable(string) error { f.calls = append(f.calls, "project"); return nil }
-func (f *fakeTx) ProjectWorkflowID(string) (int64, bool, error) {
+func (f *fakeTx) ProjectWritable(context.Context, string) error {
+	f.calls = append(f.calls, "project")
+	return nil
+}
+func (f *fakeTx) ProjectWorkflowID(context.Context, string) (int64, bool, error) {
 	f.calls = append(f.calls, "workflow")
 	return f.wf.ID, true, nil
 }
-func (f *fakeTx) DefaultWorkflowID() (int64, error) {
+func (f *fakeTx) DefaultWorkflowID(ctx context.Context) (int64, error) {
 	f.calls = append(f.calls, "workflow")
 	return f.wf.ID, nil
 }
-func (f *fakeTx) Workflow(int64) (*workflow.Workflow, bool, error) { return f.wf, true, nil }
-func (f *fakeTx) Author(a string) string                           { return a }
+func (f *fakeTx) Workflow(context.Context, int64) (*workflow.Workflow, bool, error) {
+	return f.wf, true, nil
+}
+func (f *fakeTx) Author(a string) string { return a }
 
 type fakeRepo struct {
 	Repo

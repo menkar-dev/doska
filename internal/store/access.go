@@ -165,11 +165,11 @@ func (s *Store) newHiddenView(ctx context.Context) (*hiddenView, error) {
 
 // hides — в тексте события названа задача, которую не удалось сопоставить с видимой (отказ
 // закрытый: неразобранная ссылка тоже скрывает событие), или невидимый проект.
-func (h *hiddenView) hides(text string) bool {
+func (h *hiddenView) hides(ctx context.Context, text string) bool {
 	for _, tok := range refTokenRe.FindAllString(text, -1) {
 		bad, ok := h.seen[tok]
 		if !ok {
-			id, err := ResolveRef(h.s.DB, tok)
+			id, err := ResolveRef(ctx, h.s.DB, tok)
 			bad = err != nil || h.s.CanSeeTask(h.ctx, id) != nil
 			// прежний ключ видимой задачи может нести префикс скрытого проекта
 			if i := strings.LastIndexByte(tok, '-'); !bad && i > 0 && !h.pref[strings.ToUpper(tok[:i])] {
@@ -214,7 +214,7 @@ func (s *Store) RedactLog(ctx context.Context, entries []Entry) []Entry {
 	}
 	out := entries[:0:0]
 	for _, e := range entries {
-		if e.Kind != "event" || !h.hides(e.Text) {
+		if e.Kind != "event" || !h.hides(ctx, e.Text) {
 			out = append(out, e)
 		}
 	}

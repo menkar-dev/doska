@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"regexp"
 	"strings"
 
@@ -14,7 +15,9 @@ import (
 // встанет журнал task_events.
 
 // Sink принимает события внутри единицы работы; отказ обработчика откатывает её целиком.
-type Sink interface{ Emit(Event) error }
+type Sink interface {
+	Emit(ctx context.Context, e Event) error
+}
 
 // Event — событие-эффект.
 type Event interface{ event() }
@@ -67,27 +70,27 @@ type Dependent struct {
 // Ports — записи и чтения, которыми обработчики пользуются; решений в них нет.
 type Ports interface {
 	// Журнал.
-	AppendEvent(task int64, author string, e i18n.M) (int64, error)
-	AppendComment(task int64, author, text string) (int64, error)
-	TouchTask(task int64) error
+	AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error)
+	AppendComment(ctx context.Context, task int64, author, text string) (int64, error)
+	TouchTask(ctx context.Context, task int64) error
 	// Уведомления. Seen — имя известно: действующий пользователь доски или след на ней (наблюдатель, автор, исполнитель).
-	Seen(who string) (bool, error)
-	NotifyMention(who string, task, entry int64) error
-	NotifyWatch(who string, task, entry int64) error
+	Seen(ctx context.Context, who string) (bool, error)
+	NotifyMention(ctx context.Context, who string, task, entry int64) error
+	NotifyWatch(ctx context.Context, who string, task, entry int64) error
 	// WatchTarget — исполнитель задачи и номер её последней записи журнала (0 — записей нет).
-	WatchTarget(task int64) (assignee string, entry int64, err error)
+	WatchTarget(ctx context.Context, task int64) (assignee string, entry int64, err error)
 	// Блокеры.
-	Dependents(blocker int64) ([]Dependent, error)
-	OpenBlockers(task int64) ([]int64, error)
-	BlockerFacts(blocker int64) BlockerFacts
+	Dependents(ctx context.Context, blocker int64) ([]Dependent, error)
+	OpenBlockers(ctx context.Context, task int64) ([]int64, error)
+	BlockerFacts(ctx context.Context, blocker int64) BlockerFacts
 }
 
 // BlockerFacts — то, что событие о блокере говорит о нём: названия читаются, когда они нужны.
 type BlockerFacts interface {
-	State() (St, error)
-	Name() string
-	Label() string
-	Labels(ids []int64) string
+	State(ctx context.Context) (St, error)
+	Name(ctx context.Context) string
+	Label(ctx context.Context) string
+	Labels(ctx context.Context, ids []int64) string
 }
 
 // Effects — обработчики событий над Ports.
@@ -95,38 +98,38 @@ type Effects struct{ p Ports }
 
 func NewEffects(p Ports) *Effects { return &Effects{p} }
 
-func (e *Effects) Emit(ev Event) error {
+func (e *Effects) Emit(ctx context.Context, ev Event) error {
 	switch x := ev.(type) {
 	case *EntryAppended:
-		return e.entry(x)
+		return e.entry(ctx, x)
 	case *Mentioned:
-		return e.mention(x)
+		return e.mention(ctx, x)
 	case *BlockerStateChanged:
-		return e.blocker(x)
+		return e.blocker(ctx, x)
 	case *WatchNotify:
-		return e.watch(x)
+		return e.watch(ctx, x)
 	}
 	panic("issue: неизвестное событие-эффект")
 }
 
-func (e *Effects) entry(a *EntryAppended) error {
+func (e *Effects) entry(ctx context.Context, a *EntryAppended) error {
 	if a.Touch {
-		if err := e.p.TouchTask(a.Task); err != nil {
+		if err := e.p.TouchTask(ctx, a.Task); err != nil {
 			return err
 		}
 	}
 	var err error
 	if a.Comment == "" {
-		a.ID, err = e.p.AppendEvent(a.Task, a.Author, a.Event)
+		a.ID, err = e.p.AppendEvent(ctx, a.Task, a.Author, a.Event)
 		return err
 	}
-	if a.ID, err = e.p.AppendComment(a.Task, a.Author, a.Comment); err != nil {
+	if a.ID, err = e.p.AppendComment(ctx, a.Task, a.Author, a.Comment); err != nil {
 		return err
 	}
-	return e.mention(&Mentioned{Task: a.Task, Entry: a.ID, Author: a.Author, Text: a.Comment})
+	return e.mention(ctx, &Mentioned{Task: a.Task, Entry: a.ID, Author: a.Author, Text: a.Comment})
 }
 
-func (e *Effects) mention(m *Mentioned) error {
+func (e *Effects) mention(ctx context.Context, m *Mentioned) error {
 	was := map[string]bool{}
 	for _, w := range Mentions(m.Prev) {
 		was[w] = true
@@ -138,51 +141,51 @@ func (e *Effects) mention(m *Mentioned) error {
 		known := who == Owner
 		if !known && !IsServiceName(who) {
 			var err error
-			if known, err = e.p.Seen(who); err != nil {
+			if known, err = e.p.Seen(ctx, who); err != nil {
 				return err
 			}
 		}
 		if !known {
 			continue
 		}
-		if err := e.p.NotifyMention(who, m.Task, m.Entry); err != nil {
+		if err := e.p.NotifyMention(ctx, who, m.Task, m.Entry); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (e *Effects) watch(w *WatchNotify) error {
-	assignee, entry, err := e.p.WatchTarget(w.Task)
+func (e *Effects) watch(ctx context.Context, w *WatchNotify) error {
+	assignee, entry, err := e.p.WatchTarget(ctx, w.Task)
 	if err != nil {
 		return err
 	}
 	if !WakesAssignee(assignee, w.Author, entry) {
 		return nil
 	}
-	return e.p.NotifyWatch(assignee, w.Task, entry)
+	return e.p.NotifyWatch(ctx, assignee, w.Task, entry)
 }
 
-func (e *Effects) blocker(b *BlockerStateChanged) error {
-	deps, err := e.p.Dependents(b.Blocker)
+func (e *Effects) blocker(ctx context.Context, b *BlockerStateChanged) error {
+	deps, err := e.p.Dependents(ctx, b.Blocker)
 	if err != nil {
 		return err
 	}
-	facts := e.p.BlockerFacts(b.Blocker)
+	facts := e.p.BlockerFacts(ctx, b.Blocker)
 	for _, id := range BlockedDependents(deps) {
-		open, err := e.p.OpenBlockers(id)
+		open, err := e.p.OpenBlockers(ctx, id)
 		if err != nil {
 			return err
 		}
-		msg, wake, err := BlockerEntry(b.Closed, open, facts)
+		msg, wake, err := BlockerEntry(ctx, b.Closed, open, facts)
 		if err != nil {
 			return err
 		}
-		if err := e.entry(&EntryAppended{Task: id, Author: b.Author, Event: msg, Touch: true}); err != nil {
+		if err := e.entry(ctx, &EntryAppended{Task: id, Author: b.Author, Event: msg, Touch: true}); err != nil {
 			return err
 		}
 		if wake {
-			if err := e.watch(&WatchNotify{Task: id, Author: b.Author}); err != nil {
+			if err := e.watch(ctx, &WatchNotify{Task: id, Author: b.Author}); err != nil {
 				return err
 			}
 		}
@@ -205,18 +208,18 @@ func BlockedDependents(deps []Dependent) []int64 {
 // BlockerEntry — запись зависимой задаче при закрытии или повторном открытии блокера и нужно ли
 // будить её исполнителя: будят, только когда закрыт последний из открытых блокеров (open — открытые
 // блокеры зависимой после изменения).
-func BlockerEntry(closed bool, open []int64, f BlockerFacts) (i18n.M, bool, error) {
+func BlockerEntry(ctx context.Context, closed bool, open []int64, f BlockerFacts) (i18n.M, bool, error) {
 	switch {
 	case closed && len(open) == 0:
-		st, err := f.State()
+		st, err := f.State(ctx)
 		if err != nil {
 			return i18n.M{}, false, err
 		}
-		return Ev("ev.unblocked", f.Name(), st), true, nil
+		return Ev("ev.unblocked", f.Name(ctx), st), true, nil
 	case closed:
-		return Ev("ev.blocker_closed", f.Label(), f.Labels(open)), false, nil
+		return Ev("ev.blocker_closed", f.Label(ctx), f.Labels(ctx, open)), false, nil
 	}
-	return Ev("ev.blocker_reopened", f.Label()), false, nil
+	return Ev("ev.blocker_reopened", f.Label(ctx)), false, nil
 }
 
 // serviceNames — служебные подписи, не адресаты и не наблюдатели.

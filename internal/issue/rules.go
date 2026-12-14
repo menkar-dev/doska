@@ -4,6 +4,7 @@ package issue
 // пакетная правка, план спринта и команды получали её без отдельных путей.
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -13,9 +14,9 @@ import (
 // Lists — настройка и пункты списков: правила читают их через хранилище.
 type Lists interface {
 	// ChecklistFields — оба списка с именем и настройкой в проекте; проект без записи — выключен, режим none.
-	ChecklistFields(project string) (map[string]ChecklistView, error)
+	ChecklistFields(ctx context.Context, project string) (map[string]ChecklistView, error)
 	// ChecklistItems — пункты поля в tasks.custom задачи.
-	ChecklistItems(custom, field string) ([]ChecklistItemState, error)
+	ChecklistItems(ctx context.Context, custom, field string) ([]ChecklistItemState, error)
 }
 
 // checklistComplete возвращает тексты неотмеченных пунктов; requiredOnly — только обязательные.
@@ -90,7 +91,7 @@ func (e *WarnError) Is(target error) bool { return target == i18n.ErrConflict }
 
 // evalTransitionRules читает настройку списков только при смене категории и только для
 // включённых списков с режимом не none: проект с выключенными списками ничего не получает.
-func evalTransitionRules(l Lists, project, custom, from, to string) (block, warn []ruleHit, err error) {
+func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to string) (block, warn []ruleHit, err error) {
 	if from == to {
 		return nil, nil, nil
 	}
@@ -101,7 +102,7 @@ func evalTransitionRules(l Lists, project, custom, from, to string) (block, warn
 		}
 		if fs == nil {
 			var err error
-			if fs, err = l.ChecklistFields(project); err != nil {
+			if fs, err = l.ChecklistFields(ctx, project); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -109,7 +110,7 @@ func evalTransitionRules(l Lists, project, custom, from, to string) (block, warn
 		if !known || !c.Enabled || c.Mode == "none" {
 			continue
 		}
-		items, err := l.ChecklistItems(custom, r.field)
+		items, err := l.ChecklistItems(ctx, custom, r.field)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -129,8 +130,8 @@ func evalTransitionRules(l Lists, project, custom, from, to string) (block, warn
 
 // CheckTransition применяет итог правил к переходу: block — отказ 400, warn без ack
 // — WarnError, с ack — события журнала и список для ответа.
-func CheckTransition(l Lists, ack bool, warned *[]string, project, custom, from, to string, handle any) ([]i18n.M, error) {
-	block, warn, err := evalTransitionRules(l, project, custom, from, to)
+func CheckTransition(ctx context.Context, l Lists, ack bool, warned *[]string, project, custom, from, to string, handle any) ([]i18n.M, error) {
+	block, warn, err := evalTransitionRules(ctx, l, project, custom, from, to)
 	if err != nil {
 		return nil, err
 	}

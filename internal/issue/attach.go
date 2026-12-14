@@ -83,9 +83,9 @@ type AttachRepo interface {
 	// конца единицы работы, чтобы откат чужой загрузки того же содержимого не удалил файл между делом.
 	Publish(u *Upload) (created bool, release func(), err error)
 	// DropUnused удаляет файл, на который нет строки (вызывать между Publish и release).
-	DropUnused(sum string)
+	DropUnused(ctx context.Context, sum string)
 	// Reclaim убирает файлы без строк, срок хранения которых вышел.
-	Reclaim()
+	Reclaim(ctx context.Context)
 	Write(ctx context.Context, fn func(AttachTx) error) error
 }
 
@@ -102,19 +102,19 @@ type AttachTx interface {
 	// Sink — запись журнала о добавленном и удалённом вложении.
 	Sink
 	// ProjectOfTask — проект задачи; found == false — задачи нет.
-	ProjectOfTask(task int64) (project string, found bool, err error)
-	ProjectWritable(project string) error
+	ProjectOfTask(ctx context.Context, task int64) (project string, found bool, err error)
+	ProjectWritable(ctx context.Context, project string) error
 	// HasContent — есть ли строка с таким содержимым.
-	HasContent(sum string) (bool, error)
+	HasContent(ctx context.Context, sum string) (bool, error)
 	// UsedBytes — сколько занимают вложения: разные файлы по строкам.
-	UsedBytes() (int64, error)
+	UsedBytes(ctx context.Context) (int64, error)
 	// KeptNote — пояснение к отказу по квоте: сколько ещё лежит файлов без строк.
-	KeptNote() string
-	CountAttachments(task int64) (int, error)
-	InsertAttachment(task int64, name, mime string, size int64, sum, author string) (int64, error)
-	Touch(task int64) error
-	Attachment(id int64) (a AttachRow, found bool, err error)
-	DeleteAttachment(id int64) error
+	KeptNote(ctx context.Context) string
+	CountAttachments(ctx context.Context, task int64) (int, error)
+	InsertAttachment(ctx context.Context, task int64, name, mime string, size int64, sum, author string) (int64, error)
+	Touch(ctx context.Context, task int64) error
+	Attachment(ctx context.Context, id int64) (a AttachRow, found bool, err error)
+	DeleteAttachment(ctx context.Context, id int64) error
 }
 
 // Attach — новое вложение задачи; возвращает номер строки. Задача архивного проекта — только чтение.
@@ -154,51 +154,51 @@ func Attach(ctx context.Context, r AttachRepo, task int64, name, author string, 
 	defer release()
 	var id int64
 	err = r.Write(ctx, func(tx AttachTx) error {
-		project, found, err := tx.ProjectOfTask(task)
+		project, found, err := tx.ProjectOfTask(ctx, task)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return i18n.NotFound("err.nf.issue_id", task)
 		}
-		if err := tx.ProjectWritable(project); err != nil {
+		if err := tx.ProjectWritable(ctx, project); err != nil {
 			return err
 		}
 		// Новое ли содержимое — по строкам, а не по файлу на диске: файл без строк (его держат старые
 		// снимки) квоту не обходит.
 		if lim.Total > 0 {
-			known, err := tx.HasContent(up.Sum)
+			known, err := tx.HasContent(ctx, up.Sum)
 			if err != nil {
 				return err
 			}
 			if !known {
-				used, err := tx.UsedBytes()
+				used, err := tx.UsedBytes(ctx)
 				if err != nil {
 					return err
 				}
 				if used+up.Size > lim.Total {
-					return i18n.Invalid("err.attach.storage_full", HumanSize(used), HumanSize(lim.Total), tx.KeptNote())
+					return i18n.Invalid("err.attach.storage_full", HumanSize(used), HumanSize(lim.Total), tx.KeptNote(ctx))
 				}
 			}
 		}
-		n, err := tx.CountAttachments(task)
+		n, err := tx.CountAttachments(ctx, task)
 		if err != nil {
 			return err
 		}
 		if n >= AttachPerTask {
 			return i18n.Invalid("err.attach.limit", n)
 		}
-		if id, err = tx.InsertAttachment(task, name, mime, up.Size, up.Sum, author); err != nil {
+		if id, err = tx.InsertAttachment(ctx, task, name, mime, up.Size, up.Sum, author); err != nil {
 			return err
 		}
-		if err := tx.Touch(task); err != nil {
+		if err := tx.Touch(ctx, task); err != nil {
 			return err
 		}
-		return tx.Emit(&EntryAppended{Task: task, Author: author, Event: Ev("ev.attach_added", name, HumanSize(up.Size))})
+		return tx.Emit(ctx, &EntryAppended{Task: task, Author: author, Event: Ev("ev.attach_added", name, HumanSize(up.Size))})
 	})
 	if err != nil {
 		if created {
-			r.DropUnused(up.Sum) // наш новый файл без строки — не ждать уборки
+			r.DropUnused(ctx, up.Sum) // наш новый файл без строки — не ждать уборки
 		}
 		return 0, err
 	}
@@ -226,38 +226,38 @@ func DeleteAttachment(ctx context.Context, r AttachRepo, id int64, author string
 	}
 	author = AuthorOr(author)
 	err := r.Write(ctx, func(tx AttachTx) error {
-		a, found, err := tx.Attachment(id)
+		a, found, err := tx.Attachment(ctx, id)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return i18n.NotFound("err.nf.attachment", id)
 		}
-		project, found, err := tx.ProjectOfTask(a.Task)
+		project, found, err := tx.ProjectOfTask(ctx, a.Task)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return i18n.NotFound("err.nf.issue_id", a.Task)
 		}
-		if err := tx.ProjectWritable(project); err != nil {
+		if err := tx.ProjectWritable(ctx, project); err != nil {
 			return err
 		}
 		if err := CanDeleteAttachment(a, author, anyAuthor); err != nil {
 			return err
 		}
-		if err := tx.DeleteAttachment(id); err != nil {
+		if err := tx.DeleteAttachment(ctx, id); err != nil {
 			return err
 		}
-		if err := tx.Touch(a.Task); err != nil {
+		if err := tx.Touch(ctx, a.Task); err != nil {
 			return err
 		}
-		return tx.Emit(&EntryAppended{Task: a.Task, Author: author, Event: Ev("ev.attach_removed", a.Name)})
+		return tx.Emit(ctx, &EntryAppended{Task: a.Task, Author: author, Event: Ev("ev.attach_removed", a.Name)})
 	})
 	if err != nil {
 		return err
 	}
-	r.Reclaim()
+	r.Reclaim(ctx)
 	return nil
 }
 

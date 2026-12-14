@@ -57,7 +57,7 @@ func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) erro
 				return err
 			}
 		}
-		return Apply(tx, id, p, &warned)
+		return Apply(ctx, tx, id, p, &warned)
 	})
 	if err != nil {
 		return nil, err
@@ -66,16 +66,16 @@ func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) erro
 }
 
 // Apply — правка внутри уже открытой единицы работы: её зовёт и пакетная правка, по задаче за раз.
-func Apply(tx Tx, id int64, p Patch, warned *[]string) error {
-	cur, err := tx.Current(id)
+func Apply(ctx context.Context, tx Tx, id int64, p Patch, warned *[]string) error {
+	cur, err := tx.Current(ctx, id)
 	if err != nil {
 		return err
 	}
-	d, err := decide(tx, cur, p, warned)
+	d, err := decide(ctx, tx, cur, p, warned)
 	if err != nil || d.noop {
 		return err
 	}
-	return d.write(tx, id)
+	return d.write(ctx, tx, id)
 }
 
 // effect — действие после записи, которое решение только называет.
@@ -117,10 +117,10 @@ type upd struct {
 	sprintBare    i18n.M // оно же без пояснения: у составной записи пояснение стоит в конце
 }
 
-func decide(tx Reads, cur *State, p Patch, warned *[]string) (*decision, error) {
+func decide(ctx context.Context, tx Reads, cur *State, p Patch, warned *[]string) (*decision, error) {
 	author := tx.Author(p.Author)
 	if p.IfUpdatedAt != "" && p.IfUpdatedAt != cur.UpdatedAt {
-		return nil, i18n.Conflict("err.conflict.stale", cur.ID, OptStr(tx.LastAuthor(cur.ID)), cur.UpdatedAt)
+		return nil, i18n.Conflict("err.conflict.stale", cur.ID, OptStr(tx.LastAuthor(ctx, cur.ID)), cur.UpdatedAt)
 	}
 	next := *cur
 	u := &upd{tx: tx, p: p, warned: warned, sprintEvent: -1,
@@ -128,8 +128,8 @@ func decide(tx Reads, cur *State, p Patch, warned *[]string) (*decision, error) 
 	if r := strings.TrimSpace(p.Reason); r != "" {
 		u.reason = Paren{r}
 	}
-	for _, step := range []func() error{u.fields, u.place, u.status, u.closedSprint, u.parent, u.checks} {
-		if err := step(); err != nil {
+	for _, step := range []func(context.Context) error{u.fields, u.place, u.status, u.closedSprint, u.parent, u.checks} {
+		if err := step(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -140,7 +140,7 @@ func (u *upd) change(field Fld, from, to any) {
 	u.d.events = append(u.d.events, Ev("ev.chg", field, from, to, u.reason))
 }
 
-func (u *upd) fields() error {
+func (u *upd) fields(ctx context.Context) error {
 	p, d := u.p, u.d
 	cur, next := d.cur, d.next
 	if p.Title != nil {
@@ -285,12 +285,12 @@ func (u *upd) fields() error {
 	}
 	if p.Tags != nil {
 		newTags := NormTags(*p.Tags)
-		old, err := u.tx.Tags(cur.ID)
+		old, err := u.tx.Tags(ctx, cur.ID)
 		if err != nil {
 			return err
 		}
 		if strings.Join(old, ",") != strings.Join(newTags, ",") {
-			if err := u.tx.EnsureLabels(newTags, p.CreateLabels, d.author); err != nil {
+			if err := u.tx.EnsureLabels(ctx, newTags, p.CreateLabels, d.author); err != nil {
 				return err
 			}
 			d.tags, d.tagsChanged = newTags, true
@@ -302,33 +302,33 @@ func (u *upd) fields() error {
 
 // place — проект, версия и спринт. Проект и статус решаются вместе: перенос в проект с другим
 // процессом — это и смена статуса, если такого статуса там нет.
-func (u *upd) place() error {
+func (u *upd) place(ctx context.Context) error {
 	p, d, tx := u.p, u.d, u.tx
 	cur, next := d.cur, d.next
 	var err error
-	if u.curWF, err = LoadWorkflow(tx, cur.WorkflowID); err != nil {
+	if u.curWF, err = LoadWorkflow(ctx, tx, cur.WorkflowID); err != nil {
 		return err
 	}
 	u.nextWF = u.curWF
 
 	if p.Project != nil && strings.TrimSpace(*p.Project) != cur.Project {
 		v := strings.TrimSpace(*p.Project)
-		if err := tx.ProjectWritable(v); err != nil {
+		if err := tx.ProjectWritable(ctx, v); err != nil {
 			return err
 		}
-		if u.nextWF, err = WorkflowOf(tx, v); err != nil {
+		if u.nextWF, err = WorkflowOf(ctx, tx, v); err != nil {
 			return err
 		}
 		u.change("Project", OptStr(cur.Project), OptStr(v))
 		next.Project = v
 		// Новый проект — новый ключ; прежний остаётся искомым (task_keys).
-		if err := tx.RememberKey(cur.Key, cur.ID); err != nil {
+		if err := tx.RememberKey(ctx, cur.Key, cur.ID); err != nil {
 			return err
 		}
-		if next.Seq, err = tx.NextSeq(v); err != nil {
+		if next.Seq, err = tx.NextSeq(ctx, v); err != nil {
 			return err
 		}
-		if next.Key, err = tx.KeyOf(v, next.Seq); err != nil {
+		if next.Key, err = tx.KeyOf(ctx, v, next.Seq); err != nil {
 			return err
 		}
 		if next.Key != cur.Key {
@@ -340,17 +340,17 @@ func (u *upd) place() error {
 	if p.FixVersion != nil || next.Project != cur.Project {
 		var want *int64
 		if p.FixVersion != nil {
-			if want, err = tx.ResolveVersion(next.Project, *p.FixVersion); err != nil {
+			if want, err = tx.ResolveVersion(ctx, next.Project, *p.FixVersion); err != nil {
 				return err
 			}
 		}
 		if OptID(want) != OptID(cur.FixVersionID) {
-			if err := tx.OpenVersion(want); err != nil {
+			if err := tx.OpenVersion(ctx, want); err != nil {
 				return err
 			}
 			name := "—"
 			if want != nil {
-				name = tx.VersionName(*want)
+				name = tx.VersionName(ctx, *want)
 			}
 			u.change("Fix version", OptStr(cur.FixVersion), name)
 			next.FixVersionID = want
@@ -360,13 +360,13 @@ func (u *upd) place() error {
 	// другой проект спринта не меняет.
 	if p.Sprint != nil {
 		var want *int64
-		if want, err = tx.ResolveSprint(*p.Sprint); err != nil {
+		if want, err = tx.ResolveSprint(ctx, *p.Sprint); err != nil {
 			return err
 		}
 		if OptID(want) != OptID(cur.SprintID) {
 			var name, from any = i18n.Key("ev.v.backlog"), i18n.Key("ev.v.backlog")
 			if want != nil {
-				name = tx.SprintName(*want)
+				name = tx.SprintName(ctx, *want)
 			}
 			if cur.SprintName != "" {
 				from = cur.SprintName
@@ -381,7 +381,7 @@ func (u *upd) place() error {
 }
 
 // status — целевой статус: явный, по правилу «спринт ⇔ статус» или по переезду в другой процесс.
-func (u *upd) status() error {
+func (u *upd) status(ctx context.Context) error {
 	p, d, tx := u.p, u.d, u.tx
 	cur, next := d.cur, d.next
 	curWF, nextWF := u.curWF, u.nextWF
@@ -516,7 +516,7 @@ func (u *upd) status() error {
 // closedSprint — закрытый спринт — история: пока задача в нём сделана (или отменена), её из
 // него не переносят и SP не меняют. Переоткрытая вынимается из него и планируется заново;
 // отчёт закрытого читает замороженный sprint_tasks.
-func (u *upd) closedSprint() error {
+func (u *upd) closedSprint(ctx context.Context) error {
 	d := u.d
 	cur, next := d.cur, d.next
 	if cur.SprintState != "closed" || !workflow.IsClosed(cur.Category) {
@@ -541,18 +541,18 @@ func (u *upd) closedSprint() error {
 
 // parent — родитель: связь subtask_of, прежнюю снять, новую поставить теми же проверками,
 // что и POST /links (цикл, эпик без родителя, архив).
-func (u *upd) parent() error {
+func (u *upd) parent(ctx context.Context) error {
 	if u.p.Parent == nil {
 		return nil
 	}
 	var curParent, newParent int64
 	var err error
 	if *u.p.Parent != "" {
-		if newParent, err = u.tx.ResolveRef(*u.p.Parent); err != nil {
+		if newParent, err = u.tx.ResolveRef(ctx, *u.p.Parent); err != nil {
 			return err
 		}
 	}
-	if curParent, err = u.tx.ParentOf(u.d.cur.ID); err != nil {
+	if curParent, err = u.tx.ParentOf(ctx, u.d.cur.ID); err != nil {
 		return err
 	}
 	u.d.parent = parentChange{changed: newParent != curParent, curParent: curParent, new: newParent}
@@ -561,11 +561,11 @@ func (u *upd) parent() error {
 
 // checks — отметки списков запроса, затем единственная проверка DoR/DoD на смене категории:
 // «отметить и закрыть» — один вызов.
-func (u *upd) checks() error {
+func (u *upd) checks(ctx context.Context) error {
 	d := u.d
 	cur, next := d.cur, d.next
 	if len(u.p.Fields) > 0 {
-		custom, evs, err := ApplyChecks(u.tx, next.Project, cur.Custom, u.p.Fields, d.author, u.tx.Stamp())
+		custom, evs, err := ApplyChecks(ctx, u.tx, next.Project, cur.Custom, u.p.Fields, d.author, u.tx.Stamp())
 		if err != nil {
 			return err
 		}
@@ -575,7 +575,7 @@ func (u *upd) checks() error {
 		}
 	}
 	if next.Category != cur.Category {
-		evs, err := CheckTransition(u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle())
+		evs, err := CheckTransition(ctx, u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle())
 		if err != nil {
 			return err
 		}
@@ -603,55 +603,55 @@ func (u *upd) finish() error {
 
 // write применяет решение: строка задачи, теги, события с упоминаниями, связь с родителем,
 // комментарий и последствия. Решений здесь нет.
-func (d *decision) write(tx Tx, id int64) error {
+func (d *decision) write(ctx context.Context, tx Tx, id int64) error {
 	if len(d.events) > 0 {
-		if err := tx.Save(id, *d.next); err != nil {
+		if err := tx.Save(ctx, id, *d.next); err != nil {
 			return err
 		}
 		if d.typeChanged {
-			if err := CheckTypes(tx, id); err != nil {
+			if err := CheckTypes(ctx, tx, id); err != nil {
 				return err
 			}
 		}
 		if d.tagsChanged {
-			if err := tx.ReplaceTags(id, d.tags); err != nil {
+			if err := tx.ReplaceTags(ctx, id, d.tags); err != nil {
 				return err
 			}
 		}
 		for i, e := range d.events {
 			entry := &EntryAppended{Task: id, Author: d.author, Event: e}
-			if err := tx.Emit(entry); err != nil {
+			if err := tx.Emit(ctx, entry); err != nil {
 				return err
 			}
 			if i == d.descEvent {
-				if err := tx.Emit(&Mentioned{Task: id, Entry: entry.ID, Author: d.author, Text: d.next.Description, Prev: d.cur.Description}); err != nil {
+				if err := tx.Emit(ctx, &Mentioned{Task: id, Entry: entry.ID, Author: d.author, Text: d.next.Description, Prev: d.cur.Description}); err != nil {
 					return err
 				}
 			}
 		}
-	} else if err := tx.Touch(id); err != nil {
+	} else if err := tx.Touch(ctx, id); err != nil {
 		return err
 	}
 	if pc := d.parent; pc.changed {
 		if pc.curParent != 0 {
-			if err := RemoveParent(tx, pc.curParent, id, d.author); err != nil {
+			if err := RemoveParent(ctx, tx, pc.curParent, id, d.author); err != nil {
 				return err
 			}
 		}
 		if pc.new != 0 {
-			if _, err := AddLink(tx, id, "subtask_of", pc.new, d.author); err != nil {
+			if _, err := AddLink(ctx, tx, id, "subtask_of", pc.new, d.author); err != nil {
 				return err
 			}
 		}
 	}
 	if d.comment != "" {
-		if err := tx.Emit(&EntryAppended{Task: id, Author: d.author, Comment: d.comment}); err != nil {
+		if err := tx.Emit(ctx, &EntryAppended{Task: id, Author: d.author, Comment: d.comment}); err != nil {
 			return err
 		}
 	}
 	for _, e := range d.effects {
 		if e.blockers != nil {
-			if err := tx.Emit(&BlockerStateChanged{Blocker: id, Closed: *e.blockers, Author: d.author}); err != nil {
+			if err := tx.Emit(ctx, &BlockerStateChanged{Blocker: id, Closed: *e.blockers, Author: d.author}); err != nil {
 				return err
 			}
 		}

@@ -1,6 +1,7 @@
 package jql
 
 import (
+	"context"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/store"
@@ -10,11 +11,11 @@ import (
 // задачи отмечены, пустой список тоже met), unmet (включён и есть неотмеченный
 // обязательный), IS EMPTY (список выключен в проекте задачи или пунктов нет).
 func jqlChecklist(field string) jqlFieldFn {
-	return func(c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	return func(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 		if err := eqOnly(name, op, pos); err != nil {
 			return "", nil, err
 		}
-		fs, err := store.LoadChecklistFields(c.q)
+		fs, err := store.LoadChecklistFields(ctx, c.q)
 		if err != nil {
 			return "", nil, err
 		}

@@ -31,10 +31,10 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, issued, expires
 	id := hex.EncodeToString(b)
 	err := s.Write(ctx, func(tx *sql.Tx) error {
 		// Заодно — уборка истёкших.
-		if _, err := tx.Exec(`DELETE FROM sessions WHERE expires_at < ?`, issued.UTC().Format(TimeLayout)); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at < ?`, issued.UTC().Format(TimeLayout)); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`INSERT INTO sessions(id, user_id, created_at, expires_at) VALUES (?,?,?,?)`,
+		_, err := tx.ExecContext(ctx, `INSERT INTO sessions(id, user_id, created_at, expires_at) VALUES (?,?,?,?)`,
 			id, userID, issued.UTC().Format(TimeLayout), expires.UTC().Format(TimeLayout))
 		return err
 	})
@@ -57,7 +57,7 @@ func (s *Store) SessionUser(ctx context.Context, id string, now time.Time) (*Use
 
 func (s *Store) RevokeSession(ctx context.Context, id string) error {
 	return s.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.Exec(`DELETE FROM sessions WHERE id = ?`, id)
+		_, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
 		return err
 	})
 }

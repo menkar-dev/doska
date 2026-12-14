@@ -19,24 +19,24 @@ func (r issueRepo) CheckIDs(ctx context.Context, ids ...int64) error {
 	return r.s.writeIDs(ctx, ids...)
 }
 
-func (t issueTx) Savepoint() error {
-	_, err := t.tx.Exec(`SAVEPOINT bulk_one`)
+func (t issueTx) Savepoint(ctx context.Context) error {
+	_, err := t.tx.ExecContext(ctx, `SAVEPOINT bulk_one`)
 	return err
 }
 
-func (t issueTx) RollbackToSavepoint() error {
-	_, err := t.tx.Exec(`ROLLBACK TO bulk_one`)
+func (t issueTx) RollbackToSavepoint(ctx context.Context) error {
+	_, err := t.tx.ExecContext(ctx, `ROLLBACK TO bulk_one`)
 	return err
 }
 
-func (t issueTx) ReleaseSavepoint() error {
-	_, err := t.tx.Exec(`RELEASE bulk_one`)
+func (t issueTx) ReleaseSavepoint(ctx context.Context) error {
+	_, err := t.tx.ExecContext(ctx, `RELEASE bulk_one`)
 	return err
 }
 
 // SprintLoads — незакрытые спринты: номер → SP и число задач.
-func (t issueTx) SprintLoads() (map[int64]issue.Load, error) {
-	rows, err := t.tx.Query(`SELECT t.sprint, COALESCE(SUM(t.points), 0), COUNT(*) FROM tasks t JOIN sprints sp ON sp.id = t.sprint
+func (t issueTx) SprintLoads(ctx context.Context) (map[int64]issue.Load, error) {
+	rows, err := t.tx.QueryContext(ctx, `SELECT t.sprint, COALESCE(SUM(t.points), 0), COUNT(*) FROM tasks t JOIN sprints sp ON sp.id = t.sprint
 		WHERE sp.state <> 'closed' GROUP BY t.sprint`)
 	if err != nil {
 		return nil, err
@@ -55,12 +55,12 @@ func (t issueTx) SprintLoads() (map[int64]issue.Load, error) {
 }
 
 // SprintHead — имя, состояние, ёмкость спринта и velocity проекта.
-func (t issueTx) SprintHead(id int64) (issue.SprintHead, error) {
-	sp, err := sprintTx(t.s, t.tx, id)
+func (t issueTx) SprintHead(ctx context.Context, id int64) (issue.SprintHead, error) {
+	sp, err := sprintTx(ctx, t.s, t.tx, id)
 	if err != nil {
 		return issue.SprintHead{}, err
 	}
-	v, err := t.s.VelocityAvg(t.tx, 3)
+	v, err := t.s.VelocityAvg(ctx, t.tx, 3)
 	if err != nil {
 		return issue.SprintHead{}, err
 	}
@@ -68,9 +68,9 @@ func (t issueTx) SprintHead(id int64) (issue.SprintHead, error) {
 }
 
 // SprintOf — спринт задачи; found == false, если задачи нет.
-func (t issueTx) SprintOf(id int64) (*int64, bool, error) {
+func (t issueTx) SprintOf(ctx context.Context, id int64) (*int64, bool, error) {
 	var cur sql.NullInt64
-	err := t.tx.QueryRow(`SELECT sprint FROM tasks WHERE id = ?`, id).Scan(&cur)
+	err := t.tx.QueryRowContext(ctx, `SELECT sprint FROM tasks WHERE id = ?`, id).Scan(&cur)
 	if err == sql.ErrNoRows {
 		return nil, false, nil
 	}
@@ -84,16 +84,16 @@ func (t issueTx) SprintOf(id int64) (*int64, bool, error) {
 }
 
 // Preview — задачи «после» из этой же транзакции, с вычисляемыми полями; []*Task.
-func (t issueTx) Preview(ids []int64) (any, error) {
+func (t issueTx) Preview(ctx context.Context, ids []int64) (any, error) {
 	var tasks []*Task
 	for _, id := range ids {
-		task, err := getTx(t.tx, id)
+		task, err := getTx(ctx, t.tx, id)
 		if err != nil {
 			return nil, err
 		}
 		tasks = append(tasks, task)
 	}
-	if err := t.s.decorateIn(t.ctx, t.tx, tasks); err != nil {
+	if err := t.s.decorateIn(ctx, t.tx, tasks); err != nil {
 		return nil, err
 	}
 	return tasks, nil

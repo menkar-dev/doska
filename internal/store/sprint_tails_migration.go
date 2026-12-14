@@ -25,10 +25,13 @@ type migRunner interface {
 	exec(q string, args ...any) error
 }
 
-type sqlRunner struct{ tx *sql.Tx }
+type sqlRunner struct {
+	ctx context.Context
+	tx  *sql.Tx
+}
 
 func (r sqlRunner) rows(q string, args ...any) ([][]any, error) {
-	rs, err := r.tx.Query(q, args...)
+	rs, err := r.tx.QueryContext(r.ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +53,7 @@ func (r sqlRunner) rows(q string, args ...any) ([][]any, error) {
 }
 
 func (r sqlRunner) exec(q string, args ...any) error {
-	_, err := r.tx.Exec(q, args...)
+	_, err := r.tx.ExecContext(r.ctx, q, args...)
 	return err
 }
 
@@ -313,8 +316,8 @@ func restoreClosedTails(db migRunner) (int, error) {
 	return added, nil
 }
 
-func restoreClosedTailsSQLite(tx *sql.Tx) error {
-	_, err := restoreClosedTails(sqlRunner{tx})
+func restoreClosedTailsSQLite(ctx context.Context, tx *sql.Tx) error {
+	_, err := restoreClosedTails(sqlRunner{ctx, tx})
 	return err
 }
 

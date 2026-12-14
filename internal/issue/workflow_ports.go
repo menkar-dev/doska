@@ -1,42 +1,44 @@
 package issue
 
+import "context"
+
 import "github.com/menkar-dev/doska/internal/workflow"
 
 // WorkflowReader — чтения процессов, на которых решают сценарии задач и спринтов.
 type WorkflowReader interface {
 	// Workflow — процесс по id; found == false — такого нет.
-	Workflow(id int64) (w *workflow.Workflow, found bool, err error)
-	DefaultWorkflowID() (int64, error)
+	Workflow(ctx context.Context, id int64) (w *workflow.Workflow, found bool, err error)
+	DefaultWorkflowID(ctx context.Context) (int64, error)
 	// ProjectWorkflowID — процесс проекта; found == false — проекта нет.
-	ProjectWorkflowID(project string) (id int64, found bool, err error)
+	ProjectWorkflowID(ctx context.Context, project string) (id int64, found bool, err error)
 }
 
 // WorkflowRepo — порт хранения процессов: запросы и сборка модели, без правил.
 type WorkflowRepo interface {
 	WorkflowReader
 	// WorkflowIDs — все процессы: процесс по умолчанию первым, дальше по имени.
-	WorkflowIDs() ([]int64, error)
+	WorkflowIDs(ctx context.Context) ([]int64, error)
 	// StatusCounts — карточек в каждом статусе процесса: archived=false — в живых проектах, true — в архивных.
-	StatusCounts(wid int64, archived bool) (map[string]int, error)
+	StatusCounts(ctx context.Context, wid int64, archived bool) (map[string]int, error)
 	// ProjectStatusCounts — карточек проекта в каждом статусе.
-	ProjectStatusCounts(project string) (map[string]int, error)
-	WorkflowNameTaken(name string, except int64) (bool, error)
+	ProjectStatusCounts(ctx context.Context, project string) (map[string]int, error)
+	WorkflowNameTaken(ctx context.Context, name string, except int64) (bool, error)
 	// ArchivedIn — карточки архивных проектов процесса wid в этих статусах.
-	ArchivedIn(wid int64, statuses []string) ([]Ref, error)
+	ArchivedIn(ctx context.Context, wid int64, statuses []string) ([]Ref, error)
 	// MovableTasks — карточки статуса из живых проектов в области scope.
-	MovableTasks(status string, scope MoveScope) ([]MovableTask, error)
+	MovableTasks(ctx context.Context, status string, scope MoveScope) ([]MovableTask, error)
 }
 
 // WorkflowTx — репозиторий над единицей работы: чтения в ней видят её записи.
 type WorkflowTx interface {
 	WorkflowRepo
-	InsertWorkflow(name string) (int64, error)
+	InsertWorkflow(ctx context.Context, name string) (int64, error)
 	// WriteStatuses переписывает статусы и переходы процесса: удалённые статусы к этому моменту уже без карточек.
-	WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflow.Transition) error
+	WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error
 	// UpsertStatuses ставит новые статусы за пределами порядка, чтобы карточки было куда перевезти.
-	UpsertStatuses(wid int64, ss []workflow.WStatus) error
-	RenameWorkflow(id int64, name string) error
-	RemoveWorkflow(id int64) error
+	UpsertStatuses(ctx context.Context, wid int64, ss []workflow.WStatus) error
+	RenameWorkflow(ctx context.Context, id int64, name string) error
+	RemoveWorkflow(ctx context.Context, id int64) error
 }
 
 // MoveScope — какие карточки переезжают: все процесса или все проекта.

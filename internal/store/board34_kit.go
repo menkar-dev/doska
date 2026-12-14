@@ -18,7 +18,7 @@ import (
 func WithReady(t *testing.T, s *Store, project string, queue bool) *workflow.Workflow {
 	t.Helper()
 	ctx := context.Background()
-	wf, err := issue.WorkflowOf(s.WorkflowRepo(), project)
+	wf, err := issue.WorkflowOf(ctx, s.WorkflowRepo(), project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +35,6 @@ func WithReady(t *testing.T, s *Store, project string, queue bool) *workflow.Wor
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err != nil {
 		t.Fatal(err)
 	}
-	wf, _ = issue.WorkflowOf(s.WorkflowRepo(), project)
+	wf, _ = issue.WorkflowOf(ctx, s.WorkflowRepo(), project)
 	return wf
 }

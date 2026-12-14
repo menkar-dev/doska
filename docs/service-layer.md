@@ -49,6 +49,7 @@
   порядок отказов); в `service` — права читающего и пишущего (`Access`), сборка DTO и граница транзакции.
 - **Наружу только DTO**: и чтения, и вход/план записи (`WorkflowInputDTO`, `WorkflowPlanDTO`); JSON-теги модели
   адаптеры не видят.
+- **`ctx context.Context` — первый параметр** каждого метода портов репозитория и единицы работы; `Querier` — `QueryContext`/`QueryRowContext`, `context.Background()` — только в самой внешней точке (запуск, миграции, `*_kit.go`).
 - **Имена:** порт записи `XTx`, метод единицы работы `XTx()`, реализация `xTx`; файлы домена — `x_ports.go`,
   `x_read.go`, `x_write.go`; число единственное.
 
@@ -56,8 +57,7 @@
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
 — записи домена задач (оба уйдут с их доменами); в `store/workflow.go` лежат проекты, метки и журнал настроек;
-алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов; порты репозитория без
-`context.Context`: `Querier` во всём `store` его не принимает, перевод — отдельная карточка до тиражирования.
+алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
 
 ## Куда что идёт
 

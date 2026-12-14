@@ -43,17 +43,17 @@ type CommentTx interface {
 	Sink
 	Stamp() string
 	// Entry — запись журнала с числом ревизий для ответа адаптера; тип знает адаптер.
-	Entry(id int64) (any, error)
+	Entry(ctx context.Context, id int64) (any, error)
 	// Comment — запись журнала; found == false — такой нет.
-	Comment(id int64) (c *Comment, found bool, err error)
+	Comment(ctx context.Context, id int64) (c *Comment, found bool, err error)
 	// TouchAt сдвигает updated_at задачи; found == false — задачи нет.
-	TouchAt(task int64, at string) (found bool, err error)
-	AddRevision(entry int64, text, author, at, action string) error
-	SetText(entry int64, text, at string) error
-	MarkDeleted(entry int64, by, at string) error
-	DropNotifications(entry int64) error
+	TouchAt(ctx context.Context, task int64, at string) (found bool, err error)
+	AddRevision(ctx context.Context, entry int64, text, author, at, action string) error
+	SetText(ctx context.Context, entry int64, text, at string) error
+	MarkDeleted(ctx context.Context, entry int64, by, at string) error
+	DropNotifications(ctx context.Context, entry int64) error
 	// PurgeRevisions стирает тексты ещё не стёртых ревизий и возвращает их число.
-	PurgeRevisions(entry int64, at string) (int64, error)
+	PurgeRevisions(ctx context.Context, entry int64, at string) (int64, error)
 }
 
 // CommentRights — можно ли автору author трогать комментарий c. anyAuthor — администратор в интерфейсе;
@@ -80,8 +80,8 @@ func CommentRights(c *Comment, author string, anyAuthor, del bool) error {
 	return nil
 }
 
-func loadComment(tx CommentTx, id int64) (*Comment, error) {
-	c, found, err := tx.Comment(id)
+func loadComment(ctx context.Context, tx CommentTx, id int64) (*Comment, error) {
+	c, found, err := tx.Comment(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func AddComment(ctx context.Context, r CommentRepo, task int64, author, text str
 	author = AuthorOr(author)
 	var out *CommentAdded
 	err := r.Write(ctx, func(tx CommentTx) error {
-		found, err := tx.TouchAt(task, tx.Stamp())
+		found, err := tx.TouchAt(ctx, task, tx.Stamp())
 		if err != nil {
 			return err
 		}
@@ -115,7 +115,7 @@ func AddComment(ctx context.Context, r CommentRepo, task int64, author, text str
 		}
 		c := &EntryAppended{Task: task, Author: author, Comment: text}
 		out = &CommentAdded{Author: author, Text: text, At: tx.Stamp()}
-		err = tx.Emit(c)
+		err = tx.Emit(ctx, c)
 		out.ID = c.ID
 		return err
 	})
@@ -141,7 +141,7 @@ func EditComment(ctx context.Context, r CommentRepo, id int64, author, text stri
 	author = AuthorOr(author)
 	var out any
 	err := r.Write(ctx, func(tx CommentTx) error {
-		c, err := loadComment(tx, id)
+		c, err := loadComment(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -149,23 +149,23 @@ func EditComment(ctx context.Context, r CommentRepo, id int64, author, text stri
 			return err
 		}
 		if c.Text == text {
-			out, err = tx.Entry(id)
+			out, err = tx.Entry(ctx, id)
 			return err
 		}
 		now := tx.Stamp()
-		if err := tx.AddRevision(id, c.Text, author, now, "edit"); err != nil {
+		if err := tx.AddRevision(ctx, id, c.Text, author, now, "edit"); err != nil {
 			return err
 		}
-		if err := tx.SetText(id, text, now); err != nil {
+		if err := tx.SetText(ctx, id, text, now); err != nil {
 			return err
 		}
-		if _, err := tx.TouchAt(c.Task, now); err != nil {
+		if _, err := tx.TouchAt(ctx, c.Task, now); err != nil {
 			return err
 		}
-		if err := tx.Emit(&Mentioned{Task: c.Task, Entry: id, Author: author, Text: text, Prev: c.Text}); err != nil {
+		if err := tx.Emit(ctx, &Mentioned{Task: c.Task, Entry: id, Author: author, Text: text, Prev: c.Text}); err != nil {
 			return err
 		}
-		out, err = tx.Entry(id)
+		out, err = tx.Entry(ctx, id)
 		return err
 	})
 	if err != nil {
@@ -181,7 +181,7 @@ func DeleteComment(ctx context.Context, r CommentRepo, id int64, author string, 
 	}
 	author = AuthorOr(author)
 	return r.Write(ctx, func(tx CommentTx) error {
-		c, err := loadComment(tx, id)
+		c, err := loadComment(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -189,16 +189,16 @@ func DeleteComment(ctx context.Context, r CommentRepo, id int64, author string, 
 			return err
 		}
 		now := tx.Stamp()
-		if err := tx.AddRevision(id, c.Text, author, now, "delete"); err != nil {
+		if err := tx.AddRevision(ctx, id, c.Text, author, now, "delete"); err != nil {
 			return err
 		}
-		if err := tx.MarkDeleted(id, author, now); err != nil {
+		if err := tx.MarkDeleted(ctx, id, author, now); err != nil {
 			return err
 		}
-		if err := tx.DropNotifications(id); err != nil {
+		if err := tx.DropNotifications(ctx, id); err != nil {
 			return err
 		}
-		_, err = tx.TouchAt(c.Task, now)
+		_, err = tx.TouchAt(ctx, c.Task, now)
 		return err
 	})
 }
@@ -211,21 +211,21 @@ func PurgeCommentHistory(ctx context.Context, r CommentRepo, id int64) (int, err
 	}
 	var n int64
 	err := r.Write(ctx, func(tx CommentTx) error {
-		c, err := loadComment(tx, id)
+		c, err := loadComment(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		if c.Kind != "comment" {
 			return i18n.Invalid("err.comment.event_no_history", id)
 		}
-		n, err = tx.PurgeRevisions(id, tx.Stamp())
+		n, err = tx.PurgeRevisions(ctx, id, tx.Stamp())
 		if err != nil {
 			return err
 		}
 		if n == 0 {
 			return i18n.Invalid("err.comment.no_history", id)
 		}
-		return tx.Emit(&EntryAppended{Task: c.Task, Author: Owner, Event: Ev("ev.history_erased", id, int(n))})
+		return tx.Emit(ctx, &EntryAppended{Task: c.Task, Author: Owner, Event: Ev("ev.history_erased", id, int(n))})
 	})
 	return int(n), err
 }

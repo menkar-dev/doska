@@ -397,7 +397,7 @@ func TestRedactLogOldKeyOfHiddenPrefix(t *testing.T) {
 	alice, _ := st.UserByName(context.Background(), "alice")
 	p, _ := st.PrincipalFor(context.Background(), alice)
 	ctx := store.WithPrincipal(context.Background(), p)
-	id, err := store.ResolveRef(st.DB, "DSK-1")
+	id, err := store.ResolveRef(context.Background(), st.DB, "DSK-1")
 	if err != nil {
 		t.Fatal(err)
 	}

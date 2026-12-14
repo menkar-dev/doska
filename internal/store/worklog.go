@@ -73,7 +73,7 @@ func (s *Store) Worklog(ctx context.Context, id int64) (*Worklog, error) {
 	if err := s.seeVia(ctx, "worklogs", id); err != nil {
 		return nil, err
 	}
-	ws, err := s.scanWorklogs(s.DB, `id = ?`, id)
+	ws, err := s.scanWorklogs(ctx, s.DB, `id = ?`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -83,8 +83,8 @@ func (s *Store) Worklog(ctx context.Context, id int64) (*Worklog, error) {
 	return ws[0], nil
 }
 
-func (s *Store) scanWorklogs(q Querier, where string, args ...any) ([]*Worklog, error) {
-	rows, err := q.Query(`SELECT id, task_id, author, minutes, day, comment, created_at, delta_min FROM worklogs WHERE `+where+` ORDER BY day DESC, id DESC`, args...)
+func (s *Store) scanWorklogs(ctx context.Context, q Querier, where string, args ...any) ([]*Worklog, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, task_id, author, minutes, day, comment, created_at, delta_min FROM worklogs WHERE `+where+` ORDER BY day DESC, id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -111,8 +111,8 @@ func (s *Store) Worklogs(ctx context.Context, id int64) ([]*Worklog, error) {
 	if err := s.CanSeeTask(ctx, id); err != nil {
 		return nil, err
 	}
-	if _, err := getTx(s.DB, id); err != nil {
+	if _, err := getTx(ctx, s.DB, id); err != nil {
 		return nil, err
 	}
-	return s.scanWorklogs(s.DB, `task_id = ?`, id)
+	return s.scanWorklogs(ctx, s.DB, `task_id = ?`, id)
 }

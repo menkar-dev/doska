@@ -130,12 +130,12 @@ type WorkRepo interface {
 type WorkTx interface {
 	// Sink — запись журнала задачи о списанном и удалённом времени.
 	Sink
-	WorkTask(id int64) (WorkTask, error)
-	InsertWorklog(task int64, author string, minutes int, day, comment string, delta *int) (int64, error)
+	WorkTask(ctx context.Context, id int64) (WorkTask, error)
+	InsertWorklog(ctx context.Context, task int64, author string, minutes int, day, comment string, delta *int) (int64, error)
 	// SetRemaining пишет явный остаток (nil — снять) и сдвигает updated_at.
-	SetRemaining(task int64, minutes *int) error
-	Worklog(id int64) (w WorkRow, found bool, err error)
-	DeleteWorklog(id int64) error
+	SetRemaining(ctx context.Context, task int64, minutes *int) error
+	Worklog(ctx context.Context, id int64) (w WorkRow, found bool, err error)
+	DeleteWorklog(ctx context.Context, id int64) error
 }
 
 // LogWork списывает время на задачу и возвращает номер записи.
@@ -187,7 +187,7 @@ func LogWork(ctx context.Context, r WorkRepo, id int64, in LogWorkInput) (int64,
 	}
 	var wid int64
 	err = r.Write(ctx, func(tx WorkTx) error {
-		t, err := tx.WorkTask(id)
+		t, err := tx.WorkTask(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -205,10 +205,10 @@ func LogWork(ctx context.Context, r WorkRepo, id int64, in LogWorkInput) (int64,
 			d := *before - *after
 			delta = &d
 		}
-		if wid, err = tx.InsertWorklog(id, author, mins, day, comment, delta); err != nil {
+		if wid, err = tx.InsertWorklog(ctx, id, author, mins, day, comment, delta); err != nil {
 			return err
 		}
-		if err := tx.SetRemaining(id, after); err != nil {
+		if err := tx.SetRemaining(ctx, id, after); err != nil {
 			return err
 		}
 		var forDay, left, note any = "", "", ""
@@ -221,7 +221,7 @@ func LogWork(ctx context.Context, r WorkRepo, id int64, in LogWorkInput) (int64,
 		if comment != "" {
 			note = Ev("ev.work_note", comment)
 		}
-		return tx.Emit(&EntryAppended{Task: id, Author: author, Event: Ev(EvWorkLogged, Dur(mins), forDay, left, note)})
+		return tx.Emit(ctx, &EntryAppended{Task: id, Author: author, Event: Ev(EvWorkLogged, Dur(mins), forDay, left, note)})
 	})
 	return wid, err
 }
@@ -245,7 +245,7 @@ func DeleteWorklog(ctx context.Context, r WorkRepo, wid int64, author string, an
 	}
 	author = AuthorOr(author)
 	return r.Write(ctx, func(tx WorkTx) error {
-		w, found, err := tx.Worklog(wid)
+		w, found, err := tx.Worklog(ctx, wid)
 		if err != nil {
 			return err
 		}
@@ -255,7 +255,7 @@ func DeleteWorklog(ctx context.Context, r WorkRepo, wid int64, author string, an
 		if err := CanDeleteWorklog(w, author, anyAuthor); err != nil {
 			return err
 		}
-		t, err := tx.WorkTask(w.Task)
+		t, err := tx.WorkTask(ctx, w.Task)
 		if err != nil {
 			return err
 		}
@@ -267,16 +267,16 @@ func DeleteWorklog(ctx context.Context, r WorkRepo, wid int64, author string, an
 			v := min(600000, max(0, *after+*w.Delta))
 			after = &v
 		}
-		if err := tx.DeleteWorklog(wid); err != nil {
+		if err := tx.DeleteWorklog(ctx, wid); err != nil {
 			return err
 		}
-		if err := tx.SetRemaining(w.Task, after); err != nil {
+		if err := tx.SetRemaining(ctx, w.Task, after); err != nil {
 			return err
 		}
 		var left any = ""
 		if after != nil {
 			left = Ev("ev.work_left", Dur(*after))
 		}
-		return tx.Emit(&EntryAppended{Task: w.Task, Author: author, Event: Ev("ev.work_deleted", Dur(w.Minutes), w.Day, w.Author, left)})
+		return tx.Emit(ctx, &EntryAppended{Task: w.Task, Author: author, Event: Ev("ev.work_deleted", Dur(w.Minutes), w.Day, w.Author, left)})
 	})
 }
