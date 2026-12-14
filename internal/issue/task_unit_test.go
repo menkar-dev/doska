@@ -117,6 +117,10 @@ func (u unitTasks) ParentOf(context.Context, int64) (int64, error) {
 	u.log.add("tasks.ParentOf")
 	return 7, nil
 }
+func (u unitTasks) Category(context.Context, int64) (string, error) {
+	u.log.add("tasks.Category")
+	return "done", nil
+}
 func (u unitTasks) TaskLabel(context.Context, int64) string { u.log.add("tasks.TaskLabel"); return "T" }
 func (u unitTasks) NextRank(context.Context) (string, error) {
 	u.log.add("tasks.NextRank")
@@ -126,16 +130,6 @@ func (u unitTasks) NextRank(context.Context) (string, error) {
 type unitLinks struct {
 	LinkTx
 	log *unitLog
-}
-
-func (u unitLinks) ParentOf(context.Context, int64) (int64, error) {
-	u.log.add("links.ParentOf")
-	return 8, nil
-}
-func (u unitLinks) TaskLabel(context.Context, int64) string { u.log.add("links.TaskLabel"); return "L" }
-func (u unitLinks) Category(context.Context, int64) (string, error) {
-	u.log.add("links.Category")
-	return "done", nil
 }
 
 type unitProjects struct {
@@ -176,15 +170,16 @@ func (u unitSprints) SprintName(context.Context, int64) string {
 
 type fakeUnit struct{ log *unitLog }
 
-func (f fakeUnit) Tasks() TaskTx             { return unitTasks{log: f.log} }
-func (f fakeUnit) Workflows() WorkflowReader { return nil }
-func (f fakeUnit) Projects() ProjectNumbers  { return unitProjects{log: f.log} }
-func (f fakeUnit) Versions() VersionNames    { return unitVersions{log: f.log} }
-func (f fakeUnit) Sprints() TaskSprints      { return unitSprints{log: f.log} }
-func (f fakeUnit) Labels() LabelTx           { return nil }
-func (f fakeUnit) Links() LinkTx             { return unitLinks{log: f.log} }
-func (f fakeUnit) Checklists() Lists         { return nil }
-func (f fakeUnit) Stamp() string             { return "2026-12-01T10:00:00.000Z" }
+func (f fakeUnit) Tasks() TaskTx                     { return unitTasks{log: f.log} }
+func (f fakeUnit) Workflows() WorkflowReader         { return nil }
+func (f fakeUnit) Projects() ProjectNumbers          { return unitProjects{log: f.log} }
+func (f fakeUnit) Versions() VersionNames            { return unitVersions{log: f.log} }
+func (f fakeUnit) Sprints() TaskSprints              { return unitSprints{log: f.log} }
+func (f fakeUnit) Labels() LabelTx                   { return nil }
+func (f fakeUnit) Links() LinkTx                     { return unitLinks{log: f.log} }
+func (f fakeUnit) Checklists() Lists                 { return nil }
+func (f fakeUnit) Emit(context.Context, Event) error { return nil }
+func (f fakeUnit) Stamp() string                     { return "2026-12-01T10:00:00.000Z" }
 func (f fakeUnit) Audit(context.Context, string, string, i18n.M) error {
 	f.log.add("audit")
 	return nil
@@ -203,7 +198,7 @@ func TestScopeRoutesToRepositories(t *testing.T) {
 		t.Errorf("TaskLabel ушёл не в репозиторий задач: %q", l)
 	}
 	if c, _ := tx.Category(ctx, 1); c != "done" {
-		t.Errorf("Category — метод связей: %q", c)
+		t.Errorf("Category — чтение задач: %q", c)
 	}
 	seq, _ := tx.NextSeq(ctx, "p")
 	key, _ := tx.KeyOf(ctx, "p", seq)
@@ -219,7 +214,7 @@ func TestScopeRoutesToRepositories(t *testing.T) {
 	if tx.RankOverflow("abc") || !tx.RankOverflow("0123456789abcdefg") {
 		t.Error("RankOverflow — правило ранга")
 	}
-	want := []string{"tasks.ParentOf", "tasks.TaskLabel", "links.Category", "projects.NextSeq", "projects.KeyOf", "versions.VersionName", "sprints.SprintName"}
+	want := []string{"tasks.ParentOf", "tasks.TaskLabel", "tasks.Category", "projects.NextSeq", "projects.KeyOf", "versions.VersionName", "sprints.SprintName"}
 	if !slices.Equal(log.calls, want) {
 		t.Errorf("вызовы репозиториев: %v, ждали %v", log.calls, want)
 	}

@@ -97,6 +97,25 @@ func (t taskTx) LastAuthor(ctx context.Context, id int64) string {
 
 func (t taskTx) TaskLabel(ctx context.Context, id int64) string { return taskLabel(ctx, t.q, id) }
 
+// LinkTarget — задача есть (иначе NotFound) и в каком она проекте и архиве.
+func (t taskTx) LinkTarget(ctx context.Context, id int64) (issue.LinkTarget, error) {
+	task, err := getTx(ctx, t.q, id)
+	if err != nil {
+		return issue.LinkTarget{}, err
+	}
+	return issue.LinkTarget{Project: task.Project, Archived: task.ProjectArchived}, nil
+}
+
+func (t taskTx) Category(ctx context.Context, id int64) (string, error) {
+	var c string
+	err := t.q.QueryRowContext(ctx, `SELECT category FROM task_state WHERE task_id = ?`, id).Scan(&c)
+	return c, err
+}
+
+func (t taskTx) OpenBlockers(ctx context.Context, id int64) ([]int64, error) {
+	return openBlockersTx(ctx, t.tx, id)
+}
+
 // DefaultChildType — тип новой задачи, заведённой с родителем: в эпике — задача, под задачей — подзадача.
 func (t taskTx) DefaultChildType(ctx context.Context, parent int64) (string, error) {
 	if parent == 0 {

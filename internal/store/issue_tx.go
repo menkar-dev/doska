@@ -10,8 +10,8 @@ import (
 // NewTask — вход создания; правила и сценарий живут в internal/issue.
 type NewTask = issue.NewTask
 
-// issueTx — единица работы доменов, у которых ещё нет своего репозитория: связи, вложения. Задач она
-// не пишет (это taskTx), здесь события журнала, штамп времени и чтения связей. q — запросчик чтений: транзакция,
+// issueTx — единица работы доменов, у которых ещё нет своего репозитория: вложения и списки. Задач она
+// не пишет (это taskTx), здесь события журнала и штамп времени. q — запросчик чтений: транзакция,
 // а вне единицы (tx пуст) — база.
 type issueTx struct {
 	s  *Store
@@ -36,12 +36,4 @@ func (t issueTx) Stamp() string { return t.s.Stamp() }
 
 func (t issueTx) Touch(ctx context.Context, id int64) error {
 	return t.s.taskTx(t.q, t.tx).Touch(ctx, id)
-}
-
-func (t issueTx) TaskLabel(ctx context.Context, id int64) string {
-	return t.s.taskTx(t.q, t.tx).TaskLabel(ctx, id)
-}
-
-func (t issueTx) ParentOf(ctx context.Context, id int64) (int64, error) {
-	return t.s.taskTx(t.q, t.tx).ParentOf(ctx, id)
 }

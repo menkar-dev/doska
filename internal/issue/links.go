@@ -50,50 +50,13 @@ func CanonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 	return "", 0, 0, i18n.Invalid("err.link.type", typ)
 }
 
-// LinkRepo — порт сценариев связей: права записи до единицы работы и сама единица.
-type LinkRepo interface {
-	// CheckWrite — запись во все перечисленные задачи; первая невидимая или read-only отклоняет всё.
-	CheckWrite(ctx context.Context, ids ...int64) error
-	Write(ctx context.Context, fn func(LinkTx) error) error
-}
-
-// LinkTarget — задача глазами правила связей: проект и признак архива.
-type LinkTarget struct {
-	Project  string
-	Archived bool
-}
-
-// TypeFacts — окрестность задачи для правил типов: её тип, родитель и дети по типам (по возрастанию номера).
-type TypeFacts struct {
-	Type       string
-	Parent     int64
-	ParentType string
-	Kids       map[string][]int64
-}
-
-// LinkTx — чтения и записи сценариев связей внутри единицы работы; решений в них нет.
-type LinkTx interface {
-	// Sink — события журнала обеих сторон связи.
-	Sink
-	TaskLabel(ctx context.Context, id int64) string
-	// ParentOf — родитель по связи parent; 0, если его нет.
-	ParentOf(ctx context.Context, id int64) (int64, error)
-	// LinkTarget — задача есть (иначе NotFound) и в каком она проекте.
-	LinkTarget(ctx context.Context, id int64) (LinkTarget, error)
-	LinkExists(ctx context.Context, kind string, src, dst int64) (bool, error)
-	// LinkedFrom — концы рёбер kind, исходящих из src.
-	LinkedFrom(ctx context.Context, kind string, src int64) ([]int64, error)
-	InsertLink(ctx context.Context, kind string, src, dst int64) error
-	// DeleteLink удаляет ребро; false — такого не было.
-	DeleteLink(ctx context.Context, kind string, src, dst int64) (bool, error)
-	TypeFacts(ctx context.Context, id int64) (TypeFacts, error)
-	// Category — категория статуса задачи.
-	Category(ctx context.Context, id int64) (string, error)
-	OpenBlockers(ctx context.Context, id int64) ([]int64, error)
+// LinkUnits — граница транзакции сценариев связей.
+type LinkUnits interface {
+	Write(ctx context.Context, fn func(LinkScope) error) error
 }
 
 // linkPhrases — подписи события на каждой из сторон.
-func linkPhrases(ctx context.Context, tx LinkTx, kind string, src, dst int64) (onSrc, onDst i18n.M) {
+func linkPhrases(ctx context.Context, tx LinkScope, kind string, src, dst int64) (onSrc, onDst i18n.M) {
 	ls, ld := tx.TaskLabel(ctx, src), tx.TaskLabel(ctx, dst)
 	switch kind {
 	case LinkBlocks:
@@ -108,7 +71,7 @@ func linkPhrases(ctx context.Context, tx LinkTx, kind string, src, dst int64) (o
 
 // linkable — задача есть и её проект не в архиве: связь пишет события на обе стороны, а задачи
 // архивного проекта только для чтения.
-func linkable(ctx context.Context, tx LinkTx, id int64) error {
+func linkable(ctx context.Context, tx LinkScope, id int64) error {
 	t, err := tx.LinkTarget(ctx, id)
 	if err != nil {
 		return err
@@ -120,7 +83,7 @@ func linkable(ctx context.Context, tx LinkTx, id int64) error {
 }
 
 // reaches отвечает, достижима ли цель из start по рёбрам kind в направлении src→dst.
-func reaches(ctx context.Context, tx LinkTx, kind string, start, goal int64) (bool, error) {
+func reaches(ctx context.Context, tx LinkScope, kind string, start, goal int64) (bool, error) {
 	seen := map[int64]bool{start: true}
 	queue := []int64{start}
 	for len(queue) > 0 {
@@ -146,7 +109,7 @@ func reaches(ctx context.Context, tx LinkTx, kind string, start, goal int64) (bo
 // CheckTypes — правила типов для задачи id и её ближайших соседей по иерархии: эпик без родителя,
 // у подзадачи нет детей и родитель — не эпик. Вызывается после записи, внутри той же единицы работы:
 // отказ откатывает всё.
-func CheckTypes(ctx context.Context, tx LinkTx, id int64) error {
+func CheckTypes(ctx context.Context, tx LinkScope, id int64) error {
 	f, err := tx.TypeFacts(ctx, id)
 	if err != nil {
 		return err
@@ -174,7 +137,7 @@ func CheckTypes(ctx context.Context, tx LinkTx, id int64) error {
 	return nil
 }
 
-func labelList(ctx context.Context, tx LinkTx, ids []int64) string {
+func labelList(ctx context.Context, tx LinkScope, ids []int64) string {
 	parts := make([]string, len(ids))
 	for i, id := range ids {
 		parts[i] = tx.TaskLabel(ctx, id)
@@ -184,7 +147,7 @@ func labelList(ctx context.Context, tx LinkTx, ids []int64) string {
 
 // AddLink ставит связь «from <typ> to»; added == false — такая уже стояла. Вызывается и из единиц работы
 // создания и правки задачи.
-func AddLink(ctx context.Context, tx LinkTx, from int64, typ string, to int64, author string) (added bool, err error) {
+func AddLink(ctx context.Context, tx LinkScope, from int64, typ string, to int64, author string) (added bool, err error) {
 	kind, src, dst, err := CanonLink(from, typ, to)
 	if err != nil {
 		return false, err
@@ -255,7 +218,7 @@ func AddLink(ctx context.Context, tx LinkTx, from int64, typ string, to int64, a
 
 // RemoveParent снимает связь с родителем при смене родителя правкой: событие пишется и ему, его проект
 // в архиве — отказ, как у Unlink.
-func RemoveParent(ctx context.Context, tx LinkTx, parent, id int64, author string) error {
+func RemoveParent(ctx context.Context, tx LinkScope, parent, id int64, author string) error {
 	if err := linkable(ctx, tx, parent); err != nil {
 		return err
 	}
@@ -270,12 +233,9 @@ func RemoveParent(ctx context.Context, tx LinkTx, parent, id int64, author strin
 }
 
 // Link ставит связь; added говорит, была ли она вставлена (false — такая уже стояла).
-func Link(ctx context.Context, r LinkRepo, from int64, typ string, to int64, author string) (added bool, err error) {
-	if err := r.CheckWrite(ctx, from, to); err != nil {
-		return false, err
-	}
+func Link(ctx context.Context, u LinkUnits, from int64, typ string, to int64, author string) (added bool, err error) {
 	author = AuthorOr(author)
-	err = r.Write(ctx, func(tx LinkTx) error {
+	err = u.Write(ctx, func(tx LinkScope) error {
 		var err error
 		added, err = AddLink(ctx, tx, from, typ, to, author)
 		return err
@@ -285,16 +245,13 @@ func Link(ctx context.Context, r LinkRepo, from int64, typ string, to int64, aut
 
 // Unlink снимает связь. Если сняли последний открытый блокер открытой задачи — пишем ей об этом так же,
 // как при закрытии блокера.
-func Unlink(ctx context.Context, r LinkRepo, from int64, typ string, to int64, author string) error {
-	if err := r.CheckWrite(ctx, from, to); err != nil {
-		return err
-	}
+func Unlink(ctx context.Context, u LinkUnits, from int64, typ string, to int64, author string) error {
 	kind, src, dst, err := CanonLink(from, typ, to)
 	if err != nil {
 		return err
 	}
 	author = AuthorOr(author)
-	return r.Write(ctx, func(tx LinkTx) error {
+	return u.Write(ctx, func(tx LinkScope) error {
 		for _, id := range []int64{src, dst} {
 			if err := linkable(ctx, tx, id); err != nil && !errors.Is(err, i18n.ErrNotFound) {
 				return err

@@ -472,7 +472,7 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	added, err := a.svc.Link(r.Context(), id, req.Type, to, req.Author)
+	added, err := a.svc.Links().Link(r.Context(), id, service.LinkInputDTO{Type: req.Type, To: to, Author: req.Author})
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -502,7 +502,7 @@ func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	if err := a.svc.Unlink(r.Context(), id, q.Get("type"), to, q.Get("author")); err != nil {
+	if err := a.svc.Links().Unlink(r.Context(), id, service.LinkInputDTO{Type: q.Get("type"), To: to, Author: q.Get("author")}); err != nil {
 		writeErr(w, r, err)
 		return
 	}
