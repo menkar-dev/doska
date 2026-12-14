@@ -25,7 +25,8 @@ func IsAdmin(ctx context.Context) bool { return issue.IsAdmin(ctx) }
 
 func visibleProjects(ctx context.Context) []string { return PrincipalOf(ctx).VisibleKeys() }
 
-// taskRights — права читающего и пишущего по принципалу из контекста: порт ProjectRights для правил записи в задачу.
+// taskRights — права по принципалу из контекста (порт ProjectRights) для доменов, ещё не перенесённых в сервисы;
+// дублирует service.principalAccess и уйдёт вместе с ними.
 type taskRights struct{}
 
 func (taskRights) Scoped(ctx context.Context) bool { return PrincipalOf(ctx) != nil }

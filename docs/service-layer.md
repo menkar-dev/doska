@@ -134,7 +134,8 @@ DOSKA-234 `adminUnit` раздаёт репозитории настроек и 
 `task_input_dto_test.go` сверяет их с моделями). `store.requireWrite` и `checkPatchTargets` убраны: `canWriteTask` для ещё не перенесённых
 доменов (связи, комментарии, вложения, уведомления) идёт через то же `issue.CheckTaskWrite`. Остаются у домена задач: итоги `Created`,
 `Updated` и `store.BulkResult` — модели (проекции `view.Short*` и `compactAll` строят их по модели), `TouchAt` комментариев и
-`CheckTypes` (типы по связям) пишут `tasks` вне `taskTx` и записаны в сторожа с причиной.
+`backfillTypesAndKeys` (миграция типов и ключей) пишут `tasks` вне `taskTx` и записаны в сторожа с причиной. Пакет из разбора
+command (`TaskService.bulk`) принимает модель `issue.BulkInput` — единственный вход записи мимо DTO, у команд своя форма входа.
 
 Учёт времени (DOSKA-238): `store/worklog_repo.go` (`worklogRepo` — чтения журнала работ, `worklogTx` — пишет только `worklogs`; единица работы
 `worklogUnit` раздаёт `WorklogTx()`), `issue/worklog{,_ports,_read,_write}.go` (модель `issue.Worklog` без JSON-тегов и с отказным `MarshalJSON`),
