@@ -249,31 +249,31 @@ func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiLabels(w http.ResponseWriter, r *http.Request) {
-	ss := newSorts("key", func(x *store.Label) []string { return []string{ks(x.Key)} }).
-		add("-key", func(x *store.Label) []string { return []string{ksd(x.Key)} }).
-		add("name", func(x *store.Label) []string { return []string{ks(x.Name)} }).
-		add("-usage", func(x *store.Label) []string { return []string{knd(int64(x.Usage))} })
-	listPage(w, r, ss, func(x *store.Label) string { return x.Key },
-		func() ([]*store.Label, error) { return a.store.Labels(r.Context()) }, nil)
+	ss := newSorts("key", func(x *service.LabelDTO) []string { return []string{ks(x.Key)} }).
+		add("-key", func(x *service.LabelDTO) []string { return []string{ksd(x.Key)} }).
+		add("name", func(x *service.LabelDTO) []string { return []string{ks(x.Name)} }).
+		add("-usage", func(x *service.LabelDTO) []string { return []string{knd(int64(x.Usage))} })
+	listPage(w, r, ss, func(x *service.LabelDTO) string { return x.Key },
+		func() ([]*service.LabelDTO, error) { return a.svc.Labels().List(r.Context()) }, nil)
 }
 
 func (a *app) apiLabelCreate(w http.ResponseWriter, r *http.Request) {
-	var in store.LabelInput
+	var in service.LabelInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.svc.CreateLabel(r.Context(), in)
+	l, err := a.svc.Labels().Create(r.Context(), in)
 	reply(w, r, http.StatusCreated, l, err)
 }
 
 func (a *app) apiLabelUpdate(w http.ResponseWriter, r *http.Request) {
-	var in store.LabelInput
+	var in service.LabelInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.svc.UpdateLabel(r.Context(), r.PathValue("key"), in)
+	l, err := a.svc.Labels().Update(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusOK, l, err)
 }
 
@@ -286,7 +286,7 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.svc.MergeLabel(r.Context(), r.PathValue("key"), in.Into, in.Author)
+	l, err := a.svc.Labels().Merge(r.Context(), r.PathValue("key"), in.Into, in.Author)
 	reply(w, r, http.StatusOK, l, err)
 }
 
@@ -295,7 +295,7 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
-	skipped, err := a.svc.DeleteLabel(r.Context(), r.PathValue("key"), n, q.Get("author"))
+	skipped, err := a.svc.Labels().Delete(r.Context(), r.PathValue("key"), n, q.Get("author"))
 	out := map[string]any{"deleted": r.PathValue("key"), "skipped_archived": skipped}
 	if skipped > 0 {
 		out["deleted"], out["kept_for_archived"] = "", true

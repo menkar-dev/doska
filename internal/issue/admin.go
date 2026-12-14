@@ -28,7 +28,6 @@ type AdminRepo interface {
 type AdminReads interface {
 	ProjectReader
 	ProjectReads
-	LabelReads
 	SettingsReads
 	Today() string
 	Stamp() string
@@ -44,7 +43,8 @@ type AdminTx interface {
 	FilterTx() FilterTx
 	ProjectWrites
 	MoveOps
-	LabelWrites
+	LabelTx() LabelTx
+	LabelTaskOps
 	SettingsWrites
 	// Audit — запись журнала настроек: адресат и событие.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error

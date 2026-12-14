@@ -135,37 +135,6 @@ func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWo
 	return issue.SetProjectWorkflow(ctx, s.WorkflowRepo(), s.AdminRepo(), key, in)
 }
 
-func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) {
-	key, err := issue.CreateLabel(ctx, s.AdminRepo(), in)
-	if err != nil {
-		return nil, err
-	}
-	return s.Label(ctx, key)
-}
-
-func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*Label, error) {
-	if err := issue.UpdateLabel(ctx, s.AdminRepo(), key, in); err != nil {
-		return nil, err
-	}
-	return s.Label(ctx, key)
-}
-
-func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Label, error) {
-	skipped, err := issue.MergeLabel(ctx, s.AdminRepo(), from, into, author)
-	if err != nil {
-		return nil, err
-	}
-	l, err := s.Label(ctx, into)
-	if l != nil {
-		l.Skipped = skipped
-	}
-	return l, err
-}
-
-func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author string) (int, error) {
-	return issue.DeleteLabel(ctx, s.AdminRepo(), key, confirm, author)
-}
-
 func (s *Store) SetChecklists(ctx context.Context, project string, in map[string]ChecklistCfg, author string) (map[string]ChecklistView, error) {
 	return issue.SetChecklists(ctx, s.AdminRepo(), project, in, author)
 }

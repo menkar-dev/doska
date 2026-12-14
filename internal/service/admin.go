@@ -43,37 +43,6 @@ func (s *Service) DeleteProject(ctx context.Context, key string, confirmTasks in
 	return issue.DeleteProject(ctx, s.st.AdminRepo(), key, confirmTasks, author)
 }
 
-func (s *Service) CreateLabel(ctx context.Context, in store.LabelInput) (*store.Label, error) {
-	key, err := issue.CreateLabel(ctx, s.st.AdminRepo(), in)
-	if err != nil {
-		return nil, err
-	}
-	return s.st.Label(ctx, key)
-}
-
-func (s *Service) UpdateLabel(ctx context.Context, key string, in store.LabelInput) (*store.Label, error) {
-	if err := issue.UpdateLabel(ctx, s.st.AdminRepo(), key, in); err != nil {
-		return nil, err
-	}
-	return s.st.Label(ctx, key)
-}
-
-func (s *Service) MergeLabel(ctx context.Context, from, into, author string) (*store.Label, error) {
-	skipped, err := issue.MergeLabel(ctx, s.st.AdminRepo(), from, into, author)
-	if err != nil {
-		return nil, err
-	}
-	l, err := s.st.Label(ctx, into)
-	if l != nil {
-		l.Skipped = skipped
-	}
-	return l, err
-}
-
-func (s *Service) DeleteLabel(ctx context.Context, key string, confirm int, author string) (skipped int, err error) {
-	return issue.DeleteLabel(ctx, s.st.AdminRepo(), key, confirm, author)
-}
-
 func (s *Service) SetChecklists(ctx context.Context, project string, in map[string]store.ChecklistCfg, author string) (map[string]store.ChecklistView, error) {
 	return issue.SetChecklists(ctx, s.st.AdminRepo(), project, in, author)
 }

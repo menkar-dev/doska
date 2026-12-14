@@ -452,7 +452,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		l, err := svc.CreateLabel(ctx, store.LabelInput{Key: in.Key, Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
+		l, err := svc.Labels().Create(ctx, service.LabelInputDTO{Key: in.Key, Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -467,7 +467,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		l, err := svc.UpdateLabel(ctx, in.Key, store.LabelInput{Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
+		l, err := svc.Labels().Update(ctx, in.Key, service.LabelInputDTO{Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}

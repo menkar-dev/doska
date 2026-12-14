@@ -1,0 +1,119 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/menkar-dev/doska/internal/issue"
+)
+
+const labelCols = `SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key) FROM labels l`
+
+// labelRepo — чтения меток: запросы и сборка модели, правил нет. Записей у него нет по типу: пишет только labelTx.
+type labelRepo struct{ q Querier }
+
+// labelTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
+type labelTx struct {
+	labelRepo
+	tx    *sql.Tx
+	stamp func() string
+}
+
+var (
+	_ issue.LabelRepo = labelRepo{}
+	_ issue.LabelTx   = labelTx{}
+)
+
+// LabelRepo — чтения меток для сервисного слоя.
+func (s *Store) LabelRepo() issue.LabelRepo { return labelRepo{q: s.DB} }
+
+func (r labelRepo) Labels(ctx context.Context) ([]*issue.Label, error) {
+	rows, err := r.q.QueryContext(ctx, labelCols+` ORDER BY l.key`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*issue.Label{}
+	for rows.Next() {
+		var l issue.Label
+		if err := rows.Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage); err != nil {
+			return nil, err
+		}
+		out = append(out, &l)
+	}
+	return out, rows.Err()
+}
+
+func (r labelRepo) Label(ctx context.Context, key string) (*issue.Label, bool, error) {
+	var l issue.Label
+	err := r.q.QueryRowContext(ctx, labelCols+` WHERE l.key = ?`, key).Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return &l, true, nil
+}
+
+func (r labelRepo) LabelKeys(ctx context.Context) ([]string, error) {
+	return StringList(ctx, r.q, `SELECT key FROM labels ORDER BY key`)
+}
+
+func (r labelRepo) LabelNames(ctx context.Context) ([]issue.Label, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT key, name FROM labels`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.Label
+	for rows.Next() {
+		var l issue.Label
+		if err := rows.Scan(&l.Key, &l.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+// LabelTasks читает task_tags и task_state: чтение соединяет домены, записи в них — у домена задач.
+func (r labelRepo) LabelTasks(ctx context.Context, key string, archived bool) ([]int64, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT tt.task_id FROM task_tags tt JOIN task_state st ON st.task_id = tt.task_id
+		WHERE tt.tag = ? AND st.project_archived = ? ORDER BY tt.task_id`, key, archived)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func (r labelTx) InsertLabel(ctx context.Context, key, name, color, description string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO labels(key, name, color, description, created_at) VALUES (?,?,?,?,?)`,
+		key, name, color, description, r.stamp())
+	return err
+}
+
+func (r labelTx) InsertQuickLabel(ctx context.Context, key string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO labels(key, name, created_at) VALUES (?,?,?)`, key, key, r.stamp())
+	return err
+}
+
+func (r labelTx) SaveLabel(ctx context.Context, key, name, color, description string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE labels SET name = ?, color = ?, description = ? WHERE key = ?`, name, color, description, key)
+	return err
+}
+
+func (r labelTx) RemoveLabel(ctx context.Context, key string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM labels WHERE key = ?`, key)
+	return err
+}

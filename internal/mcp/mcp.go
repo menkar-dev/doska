@@ -764,7 +764,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Annotations: readOnly,
 		Description: "Labels (shared by all projects): key, name, color, description and how many issues carry it. The tags of issues hold the keys from here.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noIn) (*mcp.CallToolResult, any, error) {
-		ls, err := st.Labels(ctx)
+		ls, err := svc.Labels().List(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
