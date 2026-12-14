@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -20,7 +21,7 @@ func TestWorklogAndRemaining(t *testing.T) {
 		t.Fatalf("остаток от оценки: %+v", tk)
 	}
 	w, err := s.LogWork(ctx, id, store.LogWorkInput{Time: "1h 30m", Comment: "разбор", Author: "claude-test"})
-	if err != nil || w.Minutes != 90 || w.Day != "2026-12-03" || w.Hours != 1.5 {
+	if err != nil || w.Minutes != 90 || w.Day != "2026-12-03" {
 		t.Fatalf("списание: %v %+v", err, w)
 	}
 	tk, _ := s.Get(ctx, id)
@@ -108,9 +109,9 @@ func TestWorklogAndRemaining(t *testing.T) {
 func TestWorklogOverRESTAndMCP(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "estimate_hours": 4, "author": "владелец"}, 201)
-	var w store.Worklog
+	var w service.WorklogDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks/INF-1/worklog", map[string]any{"time": "1h", "comment": "старт", "author": "владелец"}, 201), &w)
-	if w.Minutes != 60 || w.Author != "владелец" {
+	if w.Minutes != 60 || w.Hours != 1 || w.Author != "владелец" {
 		t.Fatalf("REST списание: %+v", w)
 	}
 	call(t, srv, "POST", "/api/tasks/INF-1/worklog", map[string]any{"time": "сколько-то", "author": "владелец"}, 400)
@@ -130,7 +131,7 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("get_task с журналом работ: %s", txt)
 	}
 	var got struct {
-		Worklog []store.Worklog `json:"items"`
+		Worklog []service.WorklogDTO `json:"items"`
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/INF-1/worklog", nil, 200), &got)
 	if len(got.Worklog) != 2 {

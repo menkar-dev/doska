@@ -40,13 +40,13 @@ func (a *app) apiWorklogs(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ss := newSorts[*store.Worklog]("order", nil).
-		add("created", func(x *store.Worklog) []string { return []string{x.CreatedAt} }).
-		add("-created", func(x *store.Worklog) []string { return []string{ksd(x.CreatedAt)} }).
-		add("day", func(x *store.Worklog) []string { return []string{x.Day} }).
-		add("-day", func(x *store.Worklog) []string { return []string{ksd(x.Day)} })
-	listPage(w, r, ss, func(x *store.Worklog) string { return itoa(x.ID) },
-		func() ([]*store.Worklog, error) { return a.store.Worklogs(r.Context(), id) }, nil)
+	ss := newSorts[*service.WorklogDTO]("order", nil).
+		add("created", func(x *service.WorklogDTO) []string { return []string{x.CreatedAt} }).
+		add("-created", func(x *service.WorklogDTO) []string { return []string{ksd(x.CreatedAt)} }).
+		add("day", func(x *service.WorklogDTO) []string { return []string{x.Day} }).
+		add("-day", func(x *service.WorklogDTO) []string { return []string{ksd(x.Day)} })
+	listPage(w, r, ss, func(x *service.WorklogDTO) string { return itoa(x.ID) },
+		func() ([]*service.WorklogDTO, error) { return a.svc.Worklogs().List(r.Context(), id) }, nil)
 }
 
 // POST /api/v1/issues/{id}/worklog {"time":"1h 30m" | "hours":1.5, "day", "comment", "remaining_hours", "author"}.
@@ -56,12 +56,12 @@ func (a *app) apiLogWork(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var in store.LogWorkInput
+	var in service.LogWorkInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	wl, err := a.svc.LogWork(r.Context(), id, in)
+	wl, err := a.svc.Worklogs().Log(r.Context(), id, in)
 	reply(w, r, http.StatusCreated, wl, err)
 }
 
@@ -73,7 +73,7 @@ func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// По токену — только свои записи; администратор в интерфейсе (cookie) — любые (Actor.CanAnyAuthor).
-	err = a.svc.DeleteWorklog(r.Context(), id, r.URL.Query().Get("author"))
+	err = a.svc.Worklogs().Delete(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 

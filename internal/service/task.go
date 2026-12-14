@@ -7,7 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// TaskExtras — то, что лежит в карточке сверх задачи и связей: журнал, работы, вложения, наблюдатели.
+// TaskExtras — то, что лежит в карточке сверх задачи и связей: журнал, вложения, наблюдатели.
 // Их домены в хранилище, пока не перенесены.
 type TaskExtras interface {
 	Extras(ctx context.Context, id int64) (*store.TaskExtras, error)
@@ -18,12 +18,13 @@ type TaskExtras interface {
 type TaskService struct {
 	repo   issue.TaskRepo
 	wf     issue.WorkflowReader
+	works  issue.WorklogRepo
 	extras TaskExtras
 	acl    Access
 }
 
-func NewTaskService(repo issue.TaskRepo, wf issue.WorkflowReader, extras TaskExtras, acl Access) *TaskService {
-	return &TaskService{repo: repo, wf: wf, extras: extras, acl: acl}
+func NewTaskService(repo issue.TaskRepo, wf issue.WorkflowReader, works issue.WorklogRepo, extras TaskExtras, acl Access) *TaskService {
+	return &TaskService{repo: repo, wf: wf, works: works, extras: extras, acl: acl}
 }
 
 func (s *TaskService) canSee(ctx context.Context) func(string) bool {
@@ -49,12 +50,16 @@ func (s *TaskService) Detail(ctx context.Context, id int64) (*store.TaskDetail, 
 	if err != nil {
 		return nil, err
 	}
+	ws, err := s.works.TaskWorklogs(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	x, err := s.extras.Extras(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	return &store.TaskDetail{Task: *t, Relations: issue.GroupLinks(links, s.canSee(ctx)), Log: x.Log,
-		Allowed: issue.AllowedFrom(w, t), Worklog: x.Worklog, Attachments: x.Attachments, Watchers: x.Watchers}, nil
+		Allowed: issue.AllowedFrom(w, t), Worklog: ws, Attachments: x.Attachments, Watchers: x.Watchers}, nil
 }
 
 // List — задачи по фильтру; проекты, которых читающий не видит, отсекает SQL.

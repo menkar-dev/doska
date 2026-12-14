@@ -110,7 +110,7 @@ type TaskDetailDTO struct {
 	Relations   RelationsDTO        `json:"relations"`
 	Log         []store.Entry       `json:"log"`
 	Allowed     []workflow.WStatus  `json:"allowed_statuses"`
-	Worklog     []*store.Worklog    `json:"worklog"`
+	Worklog     []*WorklogDTO       `json:"worklog"`
 	Attachments []*store.Attachment `json:"attachments"`
 	Watchers    []store.Watcher     `json:"watchers"`
 }
@@ -184,7 +184,7 @@ func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 		return nil
 	}
 	return &TaskDetailDTO{TaskDTO: *NewTaskDTO(&d.Task), Relations: NewRelationsDTO(d.Relations), Log: d.Log,
-		Allowed: d.Allowed, Worklog: d.Worklog, Attachments: d.Attachments, Watchers: d.Watchers}
+		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: d.Attachments, Watchers: d.Watchers}
 }
 
 // NewSummaryDTO — итоги в JSON-форму.

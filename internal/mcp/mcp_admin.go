@@ -287,7 +287,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := svc.DeleteWorklog(ctx, in.ID, in.Author); err != nil {
+		if err := svc.Worklogs().Delete(ctx, in.ID, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})

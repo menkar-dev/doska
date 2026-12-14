@@ -248,17 +248,17 @@ func TestParseDuration(t *testing.T) {
 }
 
 func TestWorklogRights(t *testing.T) {
-	own := WorkRow{ID: 1, Author: "claude-a"}
+	own := &Worklog{ID: 1, Author: "claude-a"}
 	if err := CanDeleteWorklog(own, "claude-a", false); err != nil {
 		t.Errorf("своя: %v", err)
 	}
 	if err := CanDeleteWorklog(own, "claude-b", false); i18n.ErrKey(err) != "err.forbidden.worklog_other" {
 		t.Errorf("чужая: %v", err)
 	}
-	if err := CanDeleteWorklog(WorkRow{ID: 2, Author: "owner"}, "owner", false); i18n.ErrKey(err) != "err.forbidden.worklog_owner" {
+	if err := CanDeleteWorklog(&Worklog{ID: 2, Author: "owner"}, "owner", false); i18n.ErrKey(err) != "err.forbidden.worklog_owner" {
 		t.Errorf("владельца по токену: %v", err)
 	}
-	if err := CanDeleteWorklog(WorkRow{ID: 2, Author: Owner}, "claude-b", true); err != nil {
+	if err := CanDeleteWorklog(&Worklog{ID: 2, Author: Owner}, "claude-b", true); err != nil {
 		t.Errorf("администратор: %v", err)
 	}
 }

@@ -1,7 +1,7 @@
 package issue
 
 import (
-	"context"
+	"errors"
 	"math"
 	"regexp"
 	"strconv"
@@ -17,14 +17,32 @@ import (
 // EvWorkLogged — ключ записи о списанном времени: лента задачи прячет её, время видно вкладкой Time.
 const EvWorkLogged = "ev.work_logged"
 
-// LogWorkInput — списание времени.
+// LogWorkInput — списание времени; JSON-форма входа — service.LogWorkInputDTO.
 type LogWorkInput struct {
-	Time      string   `json:"time"`  // «1h 30m»; или Hours
-	Hours     float64  `json:"hours"` // часы числом
-	Day       string   `json:"day"`   // YYYY-MM-DD, по умолчанию сегодня
-	Comment   string   `json:"comment"`
-	Remaining *float64 `json:"remaining_hours"` // явный остаток после списания; nil — уменьшить на списанное
-	Author    string   `json:"author"`
+	Time      string  // «1h 30m»; или Hours
+	Hours     float64 // часы числом
+	Day       string  // YYYY-MM-DD, по умолчанию сегодня
+	Comment   string
+	Remaining *float64 // явный остаток после списания; nil — уменьшить на списанное
+	Author    string
+}
+
+// Worklog — запись журнала работ: без JSON-тегов, наружу уходит service.WorklogDTO.
+type Worklog struct {
+	ID        int64
+	TaskID    int64
+	Author    string
+	Minutes   int
+	Day       string
+	Comment   string
+	CreatedAt string
+	// Delta — на сколько минут запись уменьшила остаток; nil — остатка не было.
+	Delta *int
+}
+
+// MarshalJSON не даёт закодировать модель мимо DTO: забытое место падает, а не меняет ответ молча.
+func (Worklog) MarshalJSON() ([]byte, error) {
+	return nil, errors.New("issue.Worklog:not-encodable:use-service.WorklogDTO")
 }
 
 // Единицы — от длинных к коротким: иначе «мин» разобралось бы как «м» и «ин».
@@ -96,139 +114,9 @@ func RemainingMin(explicit *int, hours *float64, spent int) *int {
 	return nil
 }
 
-// WorkTask — задача глазами учёта времени.
-type WorkTask struct {
-	Project  string
-	Handle   string
-	Archived bool
-	// Remaining — остаток, явный или от оценки; Explicit — только явный.
-	Remaining *int
-	Explicit  *int
-}
-
-// WorkRow — запись журнала работ глазами правил удаления.
-type WorkRow struct {
-	ID      int64
-	Task    int64
-	Author  string
-	Minutes int
-	Day     string
-	// Delta — на сколько минут запись уменьшила остаток; nil — остатка не было.
-	Delta *int
-}
-
-// WorkRepo — порт сценариев учёта времени: права до единицы работы и сама единица.
-type WorkRepo interface {
-	Today() string
-	// CheckWrite — запись в задачу; CheckWriteWorklog — то же для задачи записи журнала работ.
-	CheckWrite(ctx context.Context, task int64) error
-	CheckWriteWorklog(ctx context.Context, id int64) error
-	Write(ctx context.Context, fn func(WorkTx) error) error
-}
-
-// WorkTx — чтения и записи сценариев учёта времени внутри единицы работы; решений в них нет.
-type WorkTx interface {
-	// Sink — запись журнала задачи о списанном и удалённом времени.
-	Sink
-	WorkTask(ctx context.Context, id int64) (WorkTask, error)
-	InsertWorklog(ctx context.Context, task int64, author string, minutes int, day, comment string, delta *int) (int64, error)
-	// SetRemaining пишет явный остаток (nil — снять) и сдвигает updated_at.
-	SetRemaining(ctx context.Context, task int64, minutes *int) error
-	Worklog(ctx context.Context, id int64) (w WorkRow, found bool, err error)
-	DeleteWorklog(ctx context.Context, id int64) error
-}
-
-// LogWork списывает время на задачу и возвращает номер записи.
-func LogWork(ctx context.Context, r WorkRepo, id int64, in LogWorkInput) (int64, error) {
-	if err := r.CheckWrite(ctx, id); err != nil {
-		return 0, err
-	}
-	author := AuthorOr(in.Author)
-	var mins int
-	var err error
-	switch {
-	case strings.TrimSpace(in.Time) != "" && in.Hours != 0:
-		return 0, i18n.Invalid("err.worklog.one_of")
-	case strings.TrimSpace(in.Time) != "":
-		mins, err = ParseDuration(in.Time)
-	default:
-		if !(in.Hours > 0 && in.Hours <= 24) {
-			return 0, i18n.Invalid("err.worklog.hours_range_entry", in.Hours)
-		}
-		if mins = HoursToMin(in.Hours); mins < 1 {
-			return 0, i18n.Invalid("err.worklog.hours_min", in.Hours)
-		}
-	}
-	if err != nil {
-		return 0, err
-	}
-	day := strings.TrimSpace(in.Day)
-	today := r.Today()
-	if day == "" {
-		day = today
-	}
-	if err := CheckDue(day); err != nil {
-		return 0, i18n.Invalid("err.worklog.day", day)
-	}
-	if day > today {
-		return 0, i18n.Invalid("err.worklog.day_future", day)
-	}
-	comment := strings.TrimSpace(in.Comment)
-	if len(comment) > 4000 {
-		return 0, i18n.Invalid("err.worklog.comment_long")
-	}
-	var want *int
-	if in.Remaining != nil {
-		if err := CheckHours(i18n.Key("err.w.remaining"), *in.Remaining); err != nil {
-			return 0, err
-		}
-		m := HoursToMin(*in.Remaining)
-		want = &m
-	}
-	var wid int64
-	err = r.Write(ctx, func(tx WorkTx) error {
-		t, err := tx.WorkTask(ctx, id)
-		if err != nil {
-			return err
-		}
-		if t.Archived {
-			return i18n.Invalid("err.worklog.archived", t.Project, t.Handle)
-		}
-		before := t.Remaining // явный или от оценки
-		after := want
-		if after == nil && before != nil {
-			v := max(0, *before-mins)
-			after = &v
-		}
-		var delta *int
-		if before != nil && after != nil {
-			d := *before - *after
-			delta = &d
-		}
-		if wid, err = tx.InsertWorklog(ctx, id, author, mins, day, comment, delta); err != nil {
-			return err
-		}
-		if err := tx.SetRemaining(ctx, id, after); err != nil {
-			return err
-		}
-		var forDay, left, note any = "", "", ""
-		if day != today {
-			forDay = Ev("ev.work_day", day)
-		}
-		if after != nil {
-			left = Ev("ev.work_left", Dur(*after))
-		}
-		if comment != "" {
-			note = Ev("ev.work_note", comment)
-		}
-		return tx.Emit(ctx, &EntryAppended{Task: id, Author: author, Event: Ev(EvWorkLogged, Dur(mins), forDay, left, note)})
-	})
-	return wid, err
-}
-
 // CanDeleteWorklog — по токену (агент, скрипт) удаляются только записи с тем же автором и не владельца;
 // администратор в интерфейсе удаляет любую.
-func CanDeleteWorklog(w WorkRow, author string, anyAuthor bool) error {
+func CanDeleteWorklog(w *Worklog, author string, anyAuthor bool) error {
 	if !anyAuthor && NormAssignee(w.Author) == Owner {
 		return i18n.Forbidden("err.forbidden.worklog_owner", w.ID)
 	}
@@ -236,47 +124,4 @@ func CanDeleteWorklog(w WorkRow, author string, anyAuthor bool) error {
 		return i18n.Forbidden("err.forbidden.worklog_other", w.ID, w.Author)
 	}
 	return nil
-}
-
-// DeleteWorklog удаляет запись и возвращает в явный остаток ровно то, на что она его уменьшила.
-func DeleteWorklog(ctx context.Context, r WorkRepo, wid int64, author string, anyAuthor bool) error {
-	if err := r.CheckWriteWorklog(ctx, wid); err != nil {
-		return err
-	}
-	author = AuthorOr(author)
-	return r.Write(ctx, func(tx WorkTx) error {
-		w, found, err := tx.Worklog(ctx, wid)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return i18n.NotFound("err.nf.worklog", wid)
-		}
-		if err := CanDeleteWorklog(w, author, anyAuthor); err != nil {
-			return err
-		}
-		t, err := tx.WorkTask(ctx, w.Task)
-		if err != nil {
-			return err
-		}
-		if t.Archived {
-			return i18n.Invalid("err.worklog.archived_read", t.Project, t.Handle)
-		}
-		after := t.Explicit
-		if after != nil && w.Delta != nil {
-			v := min(600000, max(0, *after+*w.Delta))
-			after = &v
-		}
-		if err := tx.DeleteWorklog(ctx, wid); err != nil {
-			return err
-		}
-		if err := tx.SetRemaining(ctx, w.Task, after); err != nil {
-			return err
-		}
-		var left any = ""
-		if after != nil {
-			left = Ev("ev.work_left", Dur(*after))
-		}
-		return tx.Emit(ctx, &EntryAppended{Task: w.Task, Author: author, Event: Ev("ev.work_deleted", Dur(w.Minutes), w.Day, w.Author, left)})
-	})
 }
