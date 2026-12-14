@@ -27,8 +27,6 @@ type AdminRepo interface {
 // AdminReads — чтения сценариев настроек; в единице работы они видят её записи.
 type AdminReads interface {
 	ProjectReader
-	VersionReader
-	VersionReads
 	FilterReads
 	ProjectReads
 	LabelReads
@@ -42,7 +40,8 @@ type AdminTx interface {
 	AdminReads
 	Sink
 	WorkflowTx() WorkflowTx
-	VersionWrites
+	VersionTx() VersionTx
+	VersionTaskOps
 	FilterWrites
 	ProjectWrites
 	MoveOps

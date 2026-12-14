@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -335,17 +336,17 @@ type CatCount struct {
 }
 
 type ReleaseProgress struct {
-	Version *store.Version `json:"version"`
-	Cats    []CatCount     `json:"by_category"`
-	Overdue bool           `json:"overdue,omitempty"`
+	Version *service.VersionDTO `json:"version"`
+	Cats    []CatCount          `json:"by_category"`
+	Overdue bool                `json:"overdue,omitempty"`
 }
 
 // ReleaseReport — релизы проекта (с выпущенными) и разбивка их задач по категориям.
-func ReleaseReport(ctx context.Context, s *store.Store, project string) ([]ReleaseProgress, error) {
+func ReleaseReport(ctx context.Context, s *store.Store, svc *service.Service, project string) ([]ReleaseProgress, error) {
 	if project == "" {
 		return nil, i18n.Invalid("err.report.need_project")
 	}
-	vs, err := s.Versions(ctx, project, true)
+	vs, err := svc.Versions().List(ctx, project, true)
 	if err != nil {
 		return nil, err
 	}

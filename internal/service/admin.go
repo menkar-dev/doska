@@ -83,51 +83,6 @@ func (s *Service) SetBoardSettings(ctx context.Context, project string, show, co
 	return issue.SetBoardSettings(ctx, s.st.AdminRepo(), project, show, collapse, author)
 }
 
-func (s *Service) CreateVersion(ctx context.Context, project string, in store.VersionInput) (*store.Version, error) {
-	id, err := issue.CreateVersion(ctx, s.st.AdminRepo(), project, in)
-	if err != nil {
-		return nil, err
-	}
-	return s.st.Version(ctx, id)
-}
-
-func (s *Service) UpdateVersion(ctx context.Context, id int64, in store.VersionInput) (*store.Version, error) {
-	if err := issue.UpdateVersion(ctx, s.st.AdminRepo(), id, in); err != nil {
-		return nil, err
-	}
-	return s.st.Version(ctx, id)
-}
-
-func (s *Service) ReleaseVersion(ctx context.Context, id int64, in store.ReleaseInput) (*store.ReleaseResult, error) {
-	res, err := issue.ReleaseVersion(ctx, s.st.AdminRepo(), id, in)
-	if err != nil {
-		return nil, err
-	}
-	if res.Version, err = s.st.Version(ctx, id); err != nil {
-		return nil, err
-	}
-	return res, nil
-}
-
-func (s *Service) UnreleaseVersion(ctx context.Context, id int64, author string) (*store.Version, error) {
-	if err := issue.UnreleaseVersion(ctx, s.st.AdminRepo(), id, author); err != nil {
-		return nil, err
-	}
-	return s.st.Version(ctx, id)
-}
-
-func (s *Service) DeleteVersion(ctx context.Context, id int64, confirm int, author string) error {
-	return issue.DeleteVersion(ctx, s.st.AdminRepo(), id, confirm, author)
-}
-
-// VersionRef — номер версии по номеру или по имени в проекте: для инструментов MCP.
-func (s *Service) VersionRef(ctx context.Context, project, ref string) (int64, error) {
-	return issue.VersionRef(ctx, s.st.AdminRepo().Reads(), func(id int64) error {
-		_, err := s.st.Version(ctx, id)
-		return err
-	}, project, ref)
-}
-
 func (s *Service) CreateFilter(ctx context.Context, in store.FilterInput) (*store.SavedFilter, error) {
 	id, err := issue.CreateFilter(ctx, s.st.AdminRepo(), in)
 	if err != nil {

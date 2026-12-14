@@ -14,11 +14,16 @@ import (
 type Service struct {
 	st        *store.Store
 	workflows *WorkflowService
+	versions  *VersionService
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
 func New(st *store.Store) *Service {
-	return &Service{st: st, workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), storeAccess{})}
+	acl := storeAccess{}
+	return &Service{st: st,
+		workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
+		versions:  NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today),
+	}
 }
 
 func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {

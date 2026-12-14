@@ -10,6 +10,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/view"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -35,7 +36,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	if tk, _ := s.Get(ctx, r1); !tk.Queue || tk.Category != "active" {
 		t.Fatalf("задача в ready: queue=%v category=%s", tk.Queue, tk.Category)
 	}
-	d, err := view.DashboardOf(ctx, s, "")
+	d, err := view.DashboardOf(ctx, s, service.New(s), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 		t.Fatalf("CFD: %s", svg)
 	}
 	// Прогресс релиза — тоже.
-	rps, err := view.ReleaseReport(ctx, s, "infra")
+	rps, err := view.ReleaseReport(ctx, s, service.New(s), "infra")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	if got := flowAt(t, s, "infra", 1)[0].Values; got["active"] != 3 || got["queue"] != 0 {
 		t.Fatalf("без флага: %+v", got)
 	}
-	if d, _ := view.DashboardOf(ctx, s, ""); counts(d.BoardCounts)["active"] != 3 {
+	if d, _ := view.DashboardOf(ctx, s, service.New(s), ""); counts(d.BoardCounts)["active"] != 3 {
 		t.Fatalf("без флага, доска: %+v", d.BoardCounts)
 	}
 }

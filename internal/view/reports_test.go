@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -56,7 +57,7 @@ func TestVelocityAndReleaseReport(t *testing.T) {
 		t.Fatalf("velocity SVG не экранирует имя: %s", svg)
 	}
 
-	rs, err := ReleaseReport(ctx, s, "infra")
+	rs, err := ReleaseReport(ctx, s, service.New(s), "infra")
 	if err != nil || len(rs) != 1 || len(rs[0].Cats) != 2 || rs[0].Cats[0].Category != "done" || rs[0].Cats[0].Points != 3 ||
 		rs[0].Cats[0].Pct != 37 || rs[0].Cats[1].Category != "backlog" {
 		t.Fatalf("релизы: %v %+v", err, rs)

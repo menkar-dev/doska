@@ -80,9 +80,7 @@ func (t issueTx) KeyOf(ctx context.Context, project string, seq *int64) (string,
 
 // VersionName — имя версии для журнала; «—», если версии не прочитать.
 func (t issueTx) VersionName(ctx context.Context, id int64) string {
-	name := "—"
-	t.tx.QueryRowContext(ctx, `SELECT name FROM versions WHERE id = ?`, id).Scan(&name)
-	return name
+	return versionRepo{q: t.tx}.versionName(ctx, id)
 }
 
 func (t issueTx) SprintName(ctx context.Context, id int64) string {

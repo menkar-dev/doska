@@ -23,12 +23,12 @@ import (
 type issuePage struct {
 	common
 	T            *store.TaskDetail
-	Workflow     string           // имя процесса: подпись над разрешёнными переходами
-	Assignees    []string         // кому можно назначить: владелец и известные имена
-	TaskVersions []*store.Version // невыпущенные версии проекта и текущая задачи
-	TaskSprints  []*store.Sprint  // открытые спринты проекта: идущий, затем запланированные по дате начала
-	Parents      []*store.Task    // кандидаты в родители: эпики проекта или задачи для подзадачи
-	Reporter     string           // кто завёл: автор первой записи журнала
+	Workflow     string                // имя процесса: подпись над разрешёнными переходами
+	Assignees    []string              // кому можно назначить: владелец и известные имена
+	TaskVersions []*service.VersionDTO // невыпущенные версии проекта и текущая задачи
+	TaskSprints  []*store.Sprint       // открытые спринты проекта: идущий, затем запланированные по дате начала
+	Parents      []*store.Task         // кандидаты в родители: эпики проекта или задачи для подзадачи
+	Reporter     string                // кто завёл: автор первой записи журнала
 	ReporterAt   string
 	LastAuthor   string                 // автор последней записи журнала
 	AttachMax    int64                  // 0 — вложения выключены
@@ -57,7 +57,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 	if d.Project == "" {
 		return p
 	}
-	if all, err := a.store.Versions(ctx, d.Project, true); err == nil {
+	if all, err := a.svc.Versions().List(ctx, d.Project, true); err == nil {
 		for _, v := range all {
 			if v.Status == "unreleased" || (d.FixVersionID != nil && v.ID == *d.FixVersionID) {
 				p.TaskVersions = append(p.TaskVersions, v)
