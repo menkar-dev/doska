@@ -10,11 +10,11 @@ import (
 
 // Meta — словари для клиентов; общий для REST и MCP.
 func Meta(ctx context.Context, s *store.Store, svc *service.Service, archived bool, lang string) (map[string]any, error) {
-	projects, err := s.Projects(ctx, archived)
+	projects, err := svc.Projects().List(ctx, archived)
 	if err != nil {
 		return nil, err
 	}
-	labels, err := s.Labels(ctx)
+	labels, err := svc.Labels().List(ctx)
 	if err != nil {
 		return nil, err
 	}

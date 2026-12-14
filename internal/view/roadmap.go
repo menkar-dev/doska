@@ -61,17 +61,16 @@ const roadmapRow = 34
 // Roadmap — эпики проекта на шкале времени. closed — показывать и закрытые
 // (по умолчанию только открытые и закрытые за последние 30 дней).
 func RoadmapOf(ctx context.Context, s *store.Store, svc *service.Service, project string, closed bool) (*Roadmap, error) {
-	p, err := s.Project(ctx, project)
-	if err != nil {
+	if _, err := svc.Projects().Get(ctx, project); err != nil {
 		return nil, err
 	}
-	epics, err := s.List(ctx, store.Filter{Project: p.Key, Type: []string{"epic"}, IncludeArchived: true, ArchivedProject: true})
+	epics, err := s.List(ctx, store.Filter{Project: project, Type: []string{"epic"}, IncludeArchived: true, ArchivedProject: true})
 	if err != nil {
 		return nil, err
 	}
 	today := s.Now().In(time.Local).Format(store.DateLayout)
 	cutoff := s.Now().AddDate(0, 0, -30).UTC().Format(store.TimeLayout)
-	rm := &Roadmap{Project: p.Key, Today: today, Items: []*RoadmapItem{}}
+	rm := &Roadmap{Project: project, Today: today, Items: []*RoadmapItem{}}
 	ids := []int64{}
 	byID := map[int64]*RoadmapItem{}
 	for _, e := range epics {
@@ -122,7 +121,7 @@ func RoadmapOf(ctx context.Context, s *store.Store, svc *service.Service, projec
 		}
 	}
 	releases := map[int64]string{}
-	if vs, err := svc.Versions().List(ctx, p.Key, true); err == nil {
+	if vs, err := svc.Versions().List(ctx, project, true); err == nil {
 		for _, v := range vs {
 			releases[v.ID] = v.ReleaseDate
 		}

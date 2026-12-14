@@ -113,10 +113,10 @@ type unarchiveProjectIn struct {
 }
 
 type checklistsIn struct {
-	Author  string              `json:"author" jsonschema:"your agent name"`
-	Project string              `json:"project" jsonschema:"project key"`
-	CfDor   *store.ChecklistCfg `json:"cf_dor,omitempty" jsonschema:"Definition of Ready: {enabled, mode none|warn|block}"`
-	CfDod   *store.ChecklistCfg `json:"cf_dod,omitempty" jsonschema:"Definition of Done: {enabled, mode none|warn|block}"`
+	Author  string                   `json:"author" jsonschema:"your agent name"`
+	Project string                   `json:"project" jsonschema:"project key"`
+	CfDor   *service.ChecklistCfgDTO `json:"cf_dor,omitempty" jsonschema:"Definition of Ready: {enabled, mode none|warn|block}"`
+	CfDod   *service.ChecklistCfgDTO `json:"cf_dod,omitempty" jsonschema:"Definition of Done: {enabled, mode none|warn|block}"`
 }
 
 type projectKeyIn struct {
@@ -335,14 +335,14 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		pi := store.ProjectInput{Key: in.Key, Name: &in.Name, WorkflowID: in.WorkflowID, Author: in.Author}
+		pi := service.ProjectInputDTO{Key: in.Key, Name: &in.Name, WorkflowID: in.WorkflowID, Author: in.Author}
 		if in.Prefix != "" {
 			pi.Prefix = &in.Prefix
 		}
 		if in.Color != "" {
 			pi.Color = &in.Color
 		}
-		p, err := svc.CreateProject(ctx, pi)
+		p, err := svc.Projects().Create(ctx, pi)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -357,7 +357,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p, err := svc.UpdateProject(ctx, in.Key, store.ProjectInput{Prefix: in.Prefix, Name: in.Name, Color: in.Color, Author: in.Author})
+		p, err := svc.Projects().Update(ctx, in.Key, service.ProjectInputDTO{Prefix: in.Prefix, Name: in.Name, Color: in.Color, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -372,7 +372,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p, err := svc.ArchiveProject(ctx, in.Key, in.Confirm, in.Author)
+		p, err := svc.Projects().Archive(ctx, in.Key, in.Confirm, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -387,7 +387,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p, err := svc.UnarchiveProject(ctx, in.Key, in.Author)
+		p, err := svc.Projects().Unarchive(ctx, in.Key, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -403,14 +403,14 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		cfg := map[string]store.ChecklistCfg{}
+		cfg := map[string]service.ChecklistCfgDTO{}
 		if in.CfDor != nil {
 			cfg["cf_dor"] = *in.CfDor
 		}
 		if in.CfDod != nil {
 			cfg["cf_dod"] = *in.CfDod
 		}
-		v, err := svc.SetChecklists(ctx, in.Project, cfg, in.Author)
+		v, err := svc.Projects().SetChecklists(ctx, in.Project, cfg, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -422,7 +422,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Annotations: readOnly,
 		Description: "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in projectKeyIn) (*mcp.CallToolResult, any, error) {
-		v, err := st.BoardSettings(ctx, in.Project)
+		v, err := svc.Projects().BoardSettings(ctx, in.Project)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -437,7 +437,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		v, err := svc.SetBoardSettings(ctx, in.Project, in.ShowBacklog, in.CollapseGroups, in.Author)
+		v, err := svc.Projects().SetBoardSettings(ctx, in.Project, in.ShowBacklog, in.CollapseGroups, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -452,7 +452,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		l, err := svc.CreateLabel(ctx, store.LabelInput{Key: in.Key, Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
+		l, err := svc.Labels().Create(ctx, service.LabelInputDTO{Key: in.Key, Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -467,7 +467,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		l, err := svc.UpdateLabel(ctx, in.Key, store.LabelInput{Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
+		l, err := svc.Labels().Update(ctx, in.Key, service.LabelInputDTO{Name: in.Name, Color: in.Color, Description: in.Description, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}

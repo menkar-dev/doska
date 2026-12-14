@@ -81,10 +81,10 @@ var adminTableWrites = []struct {
 	{"workflows", writeTableRe("workflows"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
-	{"labels", writeTableRe("labels"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"projects", writeTableRe("projects"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "номер задачи и миграция префиксов", "issues.go": "сквозной номер", "standard_workflow.go": "посев стандартного процесса"}},
+	{"labels", writeTableRe("labels"), map[string]string{"label_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "номер задачи и миграция префиксов", "issues.go": "сквозной номер", "standard_workflow.go": "посев стандартного процесса"}},
 	{"audit", writeTableRe("audit"), map[string]string{"workflow.go": "запись журнала настроек (audit)", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса", "types.go": "миграция №5"}},
-	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"admin_repo.go": "репозиторий", "reports.go": "срез потока по дням", "schema.go": "схема и миграции"}},
+	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "reports.go": "срез потока по дням", "schema.go": "схема и миграции"}},
 	{"users", writeTableRe("users"), map[string]string{"users_repo.go": "репозиторий", "users.go": "посев владельца", "schema.go": "схема и миграции"}},
 	{"sessions", writeTableRe("sessions"), map[string]string{"users_repo.go": "репозиторий", "sessions.go": "входы", "schema.go": "схема и миграции"}},
 	{"project_members", writeTableRe("project_members"), map[string]string{"users_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
@@ -236,7 +236,7 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 		}
 		bad = append(bad, sql...)
 	}
-	for _, p := range []string{"admin_repo.go", "admin_kit.go", "version_repo.go", "filters.go", "workflow.go", "boardsettings.go", "checklist.go", "types.go"} {
+	for _, p := range []string{"admin_repo.go", "admin_kit.go", "version_repo.go", "filters.go", "workflow.go", "project_repo.go", "checklist.go", "types.go"} {
 		if !seen[p] {
 			t.Fatalf("сторож не нашёл %s", p)
 		}
@@ -329,15 +329,19 @@ func resolveSprint() {}
 	if len(sql) != 8 {
 		t.Fatalf("ждали 8 записей, нашли %d: %v", len(sql), sql)
 	}
-	// admin_repo.go пишет таблицы настроек, но не процессов, версий и фильтров: их пишут workflow_repo.go, version_repo.go
-	// и filter_repo.go; чужая таблица tasks не стережётся.
+	// admin_repo.go пишет таблицы настроек, но не процессов, версий, фильтров и меток: их пишут workflow_repo.go, version_repo.go,
+	// filter_repo.go и label_repo.go; чужая таблица tasks не стережётся.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
-	if len(sql) != 7 {
-		t.Fatalf("в admin_repo.go ждали 7 нарушений (процессы, фильтры, две записи в versions, три таблицы спринтов), нашли %v", sql)
+	if len(sql) != 8 {
+		t.Fatalf("в admin_repo.go ждали 8 нарушений (процессы, фильтры, метки, две записи в versions, три таблицы спринтов), нашли %v", sql)
 	}
 	_, sql = adminViolations(t, fset, "version_repo.go", f)
 	if len(sql) != 6 {
 		t.Fatalf("в version_repo.go ждали 6 чужих записей (фильтры, процессы, метки, три таблицы спринтов), нашли %v", sql)
+	}
+	_, sql = adminViolations(t, fset, "label_repo.go", f)
+	if len(sql) != 7 {
+		t.Fatalf("в label_repo.go ждали 7 чужих записей (две в versions, фильтры, процессы, три таблицы спринтов), нашли %v", sql)
 	}
 	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 7 {
 		t.Fatalf("в filter_repo.go ждали 7 чужих записей (две в versions, процессы, метки, три таблицы спринтов), нашли %v", sql)
@@ -364,6 +368,24 @@ func writes() {
 	for file, want := range map[string]int{"x.go": 5, "users_repo.go": 2, "notifications_repo.go": 3} {
 		if _, got := adminViolations(t, fset, file, pf); len(got) != want {
 			t.Fatalf("в %s ждали %d нарушений, нашли %v", file, want, got)
+		}
+	}
+	// Проекты и срезы потока пишет только project_repo.go; в admin_repo.go чужие все три таблицы (версии — у version_repo.go).
+	const projects = `package store
+
+func writes() {
+	tx.Exec("UPDATE projects SET name = ''")
+	tx.Exec("DELETE FROM flow_daily WHERE project = ?")
+	tx.Exec("INSERT INTO versions(project) VALUES (?)")
+}
+`
+	jf, err := parser.ParseFile(fset, "j.go", projects, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]int{"admin_repo.go": 3, "project_repo.go": 1} {
+		if _, got := adminViolations(t, fset, file, jf); len(got) != want {
+			t.Fatalf("в %s ждали %d нарушений (проекты), нашли %v", file, want, got)
 		}
 	}
 	const clean = `package store

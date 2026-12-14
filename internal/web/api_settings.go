@@ -56,39 +56,39 @@ func reply(w http.ResponseWriter, r *http.Request, code int, v any, err error) {
 }
 
 func (a *app) apiProjects(w http.ResponseWriter, r *http.Request) {
-	flag := func(x *store.Project) string {
+	flag := func(x *service.ProjectDTO) string {
 		if x.Archived {
 			return "1"
 		}
 		return "0"
 	}
-	ss := newSorts("key", func(x *store.Project) []string { return []string{flag(x), x.Key} }).
-		add("-key", func(x *store.Project) []string { return []string{flag(x), ksd(x.Key)} }).
-		add("name", func(x *store.Project) []string { return []string{flag(x), ks(x.Name)} }).
-		add("-name", func(x *store.Project) []string { return []string{flag(x), ksd(ks(x.Name))} })
-	listPage(w, r, ss, func(x *store.Project) string { return x.Key },
-		func() ([]*store.Project, error) {
-			return a.store.Projects(r.Context(), truthy(r.URL.Query().Get("include_archived")))
+	ss := newSorts("key", func(x *service.ProjectDTO) []string { return []string{flag(x), x.Key} }).
+		add("-key", func(x *service.ProjectDTO) []string { return []string{flag(x), ksd(x.Key)} }).
+		add("name", func(x *service.ProjectDTO) []string { return []string{flag(x), ks(x.Name)} }).
+		add("-name", func(x *service.ProjectDTO) []string { return []string{flag(x), ksd(ks(x.Name))} })
+	listPage(w, r, ss, func(x *service.ProjectDTO) string { return x.Key },
+		func() ([]*service.ProjectDTO, error) {
+			return a.svc.Projects().List(r.Context(), truthy(r.URL.Query().Get("include_archived")))
 		}, nil)
 }
 
 func (a *app) apiProjectCreate(w http.ResponseWriter, r *http.Request) {
-	var in store.ProjectInput
+	var in service.ProjectInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	p, err := a.svc.CreateProject(r.Context(), in)
+	p, err := a.svc.Projects().Create(r.Context(), in)
 	reply(w, r, http.StatusCreated, p, err)
 }
 
 func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
-	var in store.ProjectInput
+	var in service.ProjectInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	p, err := a.svc.UpdateProject(r.Context(), r.PathValue("key"), in)
+	p, err := a.svc.Projects().Update(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusOK, p, err)
 }
 
@@ -97,7 +97,7 @@ func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiProjectDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("delete_tasks"))
-	err := a.svc.DeleteProject(r.Context(), r.PathValue("key"), n, q.Get("author"))
+	err := a.svc.Projects().Delete(r.Context(), r.PathValue("key"), n, q.Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": r.PathValue("key")}, err)
 }
 
@@ -110,7 +110,7 @@ func (a *app) apiProjectArchive(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	p, err := a.svc.ArchiveProject(r.Context(), r.PathValue("key"), in.Confirm, in.Author)
+	p, err := a.svc.Projects().Archive(r.Context(), r.PathValue("key"), in.Confirm, in.Author)
 	reply(w, r, http.StatusOK, p, err)
 }
 
@@ -122,7 +122,7 @@ func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	p, err := a.svc.UnarchiveProject(r.Context(), r.PathValue("key"), in.Author)
+	p, err := a.svc.Projects().Unarchive(r.Context(), r.PathValue("key"), in.Author)
 	reply(w, r, http.StatusOK, p, err)
 }
 
@@ -249,31 +249,31 @@ func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiLabels(w http.ResponseWriter, r *http.Request) {
-	ss := newSorts("key", func(x *store.Label) []string { return []string{ks(x.Key)} }).
-		add("-key", func(x *store.Label) []string { return []string{ksd(x.Key)} }).
-		add("name", func(x *store.Label) []string { return []string{ks(x.Name)} }).
-		add("-usage", func(x *store.Label) []string { return []string{knd(int64(x.Usage))} })
-	listPage(w, r, ss, func(x *store.Label) string { return x.Key },
-		func() ([]*store.Label, error) { return a.store.Labels(r.Context()) }, nil)
+	ss := newSorts("key", func(x *service.LabelDTO) []string { return []string{ks(x.Key)} }).
+		add("-key", func(x *service.LabelDTO) []string { return []string{ksd(x.Key)} }).
+		add("name", func(x *service.LabelDTO) []string { return []string{ks(x.Name)} }).
+		add("-usage", func(x *service.LabelDTO) []string { return []string{knd(int64(x.Usage))} })
+	listPage(w, r, ss, func(x *service.LabelDTO) string { return x.Key },
+		func() ([]*service.LabelDTO, error) { return a.svc.Labels().List(r.Context()) }, nil)
 }
 
 func (a *app) apiLabelCreate(w http.ResponseWriter, r *http.Request) {
-	var in store.LabelInput
+	var in service.LabelInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.svc.CreateLabel(r.Context(), in)
+	l, err := a.svc.Labels().Create(r.Context(), in)
 	reply(w, r, http.StatusCreated, l, err)
 }
 
 func (a *app) apiLabelUpdate(w http.ResponseWriter, r *http.Request) {
-	var in store.LabelInput
+	var in service.LabelInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.svc.UpdateLabel(r.Context(), r.PathValue("key"), in)
+	l, err := a.svc.Labels().Update(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusOK, l, err)
 }
 
@@ -286,7 +286,7 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	l, err := a.svc.MergeLabel(r.Context(), r.PathValue("key"), in.Into, in.Author)
+	l, err := a.svc.Labels().Merge(r.Context(), r.PathValue("key"), in.Into, in.Author)
 	reply(w, r, http.StatusOK, l, err)
 }
 
@@ -295,7 +295,7 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
-	skipped, err := a.svc.DeleteLabel(r.Context(), r.PathValue("key"), n, q.Get("author"))
+	skipped, err := a.svc.Labels().Delete(r.Context(), r.PathValue("key"), n, q.Get("author"))
 	out := map[string]any{"deleted": r.PathValue("key"), "skipped_archived": skipped}
 	if skipped > 0 {
 		out["deleted"], out["kept_for_archived"] = "", true
@@ -328,7 +328,7 @@ func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/projects/{key}/checklists — настройка DoR/DoD проекта: переключатель и режим. Пункты — в задачах.
 func (a *app) apiChecklists(w http.ResponseWriter, r *http.Request) {
-	v, err := a.store.Checklists(r.Context(), r.PathValue("key"))
+	v, err := a.svc.Projects().Checklists(r.Context(), r.PathValue("key"))
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -348,22 +348,22 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 		}
 		delete(raw, "author")
 	}
-	in := map[string]store.ChecklistCfg{}
+	in := map[string]service.ChecklistCfgDTO{}
 	for k, b := range raw {
-		var c store.ChecklistCfg
+		var c service.ChecklistCfgDTO
 		if err := store.StrictUnmarshal(b, &c); err != nil {
 			writeErr(w, r, i18n.Invalid("err.settings.field", k, i18n.Nested(err)))
 			return
 		}
 		in[k] = c
 	}
-	v, err := a.svc.SetChecklists(r.Context(), r.PathValue("key"), in, author)
+	v, err := a.svc.Projects().SetChecklists(r.Context(), r.PathValue("key"), in, author)
 	reply(w, r, http.StatusOK, v, err)
 }
 
 // GET /api/projects/{key}/board — настройка доски проекта: {"show_backlog": bool, "collapse_groups": bool}; по умолчанию true и false.
 func (a *app) apiBoardSettings(w http.ResponseWriter, r *http.Request) {
-	v, err := a.store.BoardSettings(r.Context(), r.PathValue("key"))
+	v, err := a.svc.Projects().BoardSettings(r.Context(), r.PathValue("key"))
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -378,7 +378,7 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.svc.SetBoardSettings(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups, in.Author)
+	v, err := a.svc.Projects().SetBoardSettings(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }
 

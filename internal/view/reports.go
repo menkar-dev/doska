@@ -155,7 +155,7 @@ type Flow struct {
 // Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню —
 // сколько задач (или SP) в каждой категории. project "" — все проекты, кроме
 // архивных.
-func FlowOf(ctx context.Context, s *store.Store, project string, days int, unit string) (*Flow, error) {
+func FlowOf(ctx context.Context, s *store.Store, svc *service.Service, project string, days int, unit string) (*Flow, error) {
 	if days <= 0 {
 		days = 30
 	}
@@ -172,7 +172,7 @@ func FlowOf(ctx context.Context, s *store.Store, project string, days int, unit 
 		return nil, i18n.Invalid("err.report.unit", unit)
 	}
 	if project != "" {
-		if _, err := s.Project(ctx, project); err != nil {
+		if _, err := svc.Projects().Get(ctx, project); err != nil {
 			return nil, err
 		}
 	}

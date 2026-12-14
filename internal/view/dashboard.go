@@ -242,7 +242,7 @@ func DashboardOf(ctx context.Context, s *store.Store, svc *service.Service, who 
 	} else if sp != nil {
 		d.Sprints = append(d.Sprints, sp)
 	}
-	projects, err := s.Projects(ctx, false)
+	projects, err := svc.Projects().List(ctx, false)
 	if err != nil {
 		return nil, err
 	}

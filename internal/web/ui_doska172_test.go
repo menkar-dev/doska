@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -274,7 +275,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		u.waitToast("Project created", false)
 		u.wait("открыта страница нового проекта", `location.pathname === "/settings/projects/infra-team"`)
 		var pr struct {
-			Projects []store.Project `json:"items"`
+			Projects []service.ProjectDTO `json:"items"`
 		}
 		u.api("GET", "/api/projects", nil, &pr)
 		found := false

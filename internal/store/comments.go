@@ -135,12 +135,11 @@ func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bo
 	var cond []string
 	var args []any
 	if f.Project != "" {
-		p, err := s.Project(ctx, f.Project)
-		if err != nil {
+		if err := s.CheckProject(ctx, f.Project); err != nil {
 			return nil, false, err
 		}
 		cond = append(cond, "t.project = ?")
-		args = append(args, p.Key)
+		args = append(args, f.Project)
 	} else {
 		cond = append(cond, "NOT st.project_archived")
 		if vis, va := VisSQL(ctx, "t.project"); vis != "" {

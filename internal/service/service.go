@@ -16,6 +16,8 @@ type Service struct {
 	workflows *WorkflowService
 	versions  *VersionService
 	filters   *FilterService
+	labels    *LabelService
+	projects  *ProjectService
 	sprints   *SprintService
 }
 
@@ -26,6 +28,8 @@ func New(st *store.Store) *Service {
 		workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:  NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today),
 		filters:   NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
+		labels:    NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
+		projects:  NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl),
 		sprints:   NewSprintService(st.SprintRepo(), st.SprintUnits(), st.Planning(), st, acl, st.Today),
 	}
 }
