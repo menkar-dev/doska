@@ -64,7 +64,7 @@ func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author 
 }
 
 func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanResult, error) {
-	run, err := issue.Plan(ctx, s.Planning(), s.SprintRepo(), sprintID, in)
+	run, err := issue.Plan(ctx, kitPlan{s.kitRepo(), s.PlanReads()}, s.SprintRepo(), sprintID, in)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 	if err != nil {
 		return nil, err
 	}
-	after, velocity, err := run.Summary(ctx, s.Planning())
+	after, velocity, err := run.Summary(ctx, kitPlan{s.kitRepo(), s.PlanReads()})
 	if err != nil {
 		return nil, err
 	}
@@ -82,8 +82,14 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 }
 
 func (s *Store) Move(ctx context.Context, id, before, after int64, author string) (*Task, error) {
-	if err := issue.MoveInBacklog(ctx, s.Issues(), id, before, after, author); err != nil {
+	if err := issue.MoveInBacklog(ctx, s.kitRepo(), id, before, after, author); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, id)
+}
+
+// kitPlan — порт планирования для тестов хранилища: пакет правок с правами плюс чтения.
+type kitPlan struct {
+	issue.Repo
+	issue.PlanReads
 }

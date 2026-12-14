@@ -360,3 +360,30 @@ func (r projectTx) DropChecklistProject(ctx context.Context, project string) err
 	}
 	return nil
 }
+
+// Номер задач проекта: единственный писатель projects.next_seq.
+
+func (r projectTx) NextSeq(ctx context.Context, project string) (*int64, error) {
+	if project == "" {
+		return nil, nil
+	}
+	var n int64
+	if err := r.q.QueryRowContext(ctx, `SELECT next_seq FROM projects WHERE key = ?`, project).Scan(&n); err != nil {
+		return nil, err
+	}
+	if _, err := r.tx.ExecContext(ctx, `UPDATE projects SET next_seq = ? WHERE key = ?`, n+1, project); err != nil {
+		return nil, err
+	}
+	return &n, nil
+}
+
+// KeyOf — ключ задачи в проекте по номеру: префикс проекта и номер.
+func (r projectRepo) KeyOf(ctx context.Context, project string, seq *int64) (string, error) {
+	var prefix string
+	if project != "" {
+		if err := r.q.QueryRowContext(ctx, `SELECT COALESCE(prefix, '') FROM projects WHERE key = ?`, project).Scan(&prefix); err != nil {
+			return "", err
+		}
+	}
+	return taskKey(prefix, seq), nil
+}

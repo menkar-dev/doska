@@ -15,7 +15,7 @@ type (
 
 // ChecklistFields читает настройку обоих списков в проекте.
 func (t issueTx) ChecklistFields(ctx context.Context, project string) (map[string]issue.ChecklistView, error) {
-	fs, err := LoadChecklistFields(ctx, t.tx)
+	fs, err := LoadChecklistFields(ctx, t.q)
 	if err != nil {
 		return nil, err
 	}

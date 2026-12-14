@@ -29,8 +29,7 @@ func (p effectPorts) AppendComment(ctx context.Context, task int64, author, text
 }
 
 func (p effectPorts) TouchTask(ctx context.Context, task int64) error {
-	_, err := p.tx.ExecContext(ctx, `UPDATE tasks SET updated_at = ? WHERE id = ?`, p.s.Stamp(), task)
-	return err
+	return p.s.taskTx(p.tx, p.tx).Touch(ctx, task)
 }
 
 // WatchTarget — исполнитель и последняя запись журнала задачи: уведомление ему идёт о ней.

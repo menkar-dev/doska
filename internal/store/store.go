@@ -179,7 +179,7 @@ func (s *Store) logTx(ctx context.Context, tx *sql.Tx, id int64, author string, 
 
 // touchLog сдвигает updated_at задачи и пишет событие.
 func (s *Store) touchLog(ctx context.Context, tx *sql.Tx, id int64, author string, e i18n.M) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), id); err != nil {
+	if err := s.taskTx(tx, tx).Touch(ctx, id); err != nil {
 		return err
 	}
 	return s.logTx(ctx, tx, id, author, e)
@@ -256,23 +256,6 @@ func textChange(field Fld, old string, reason Paren) i18n.M {
 	return issue.TextChange(field, old, reason)
 }
 
-func tagsTx(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT tag FROM task_tags WHERE task_id = ? ORDER BY tag`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var t string
-		if err := rows.Scan(&t); err != nil {
-			return nil, err
-		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
-}
-
 // Пакетная правка — её решения и ошибки живут в internal/issue; здесь только имена для адаптеров.
 type (
 	BulkFailure  = issue.BulkFailure
@@ -320,40 +303,4 @@ func HashList(ids []int64) string {
 		parts[i] = "#" + strconv.FormatInt(id, 10)
 	}
 	return strings.Join(parts, ", ")
-}
-
-// rebalanceTx раздаёт всем задачам короткие равномерные ранги в прежнем порядке.
-// Сначала всем — временные ключи заведомо выше любых настоящих (иначе UNIQUE(rank)
-// споткнулся бы о ещё не переписанного соседа), потом окончательные. Ранг — служебное поле:
-// в журнал не пишется, updated_at не трогает.
-func rebalanceTx(ctx context.Context, tx *sql.Tx) error {
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM tasks ORDER BY rank`)
-	if err != nil {
-		return err
-	}
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			rows.Close()
-			return err
-		}
-		ids = append(ids, id)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for _, id := range ids {
-		tmp := strings.Repeat("z", issue.RankMaxLen+8) + strconv.FormatInt(id, 36) + "1"
-		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET rank = ? WHERE id = ?`, tmp, id); err != nil {
-			return err
-		}
-	}
-	for i, k := range issue.SpacedRanks(len(ids)) {
-		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET rank = ? WHERE id = ?`, k, ids[i]); err != nil {
-			return err
-		}
-	}
-	return nil
 }

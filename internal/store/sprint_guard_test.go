@@ -33,8 +33,7 @@ var issueRules = map[string]bool{
 // allowedRule — где хранилищу разрешено звать правило ранга: ключ в конец бэклога при создании и
 // ключи пересчёта; выбор ключа переноса — только в issue.MoveInBacklog.
 var allowedRule = map[string]map[string]bool{
-	"issues.go": {"RankAfter": true},
-	"store.go":  {"SpacedRanks": true},
+	"task_tx.go": {"RankAfter": true, "SpacedRanks": true},
 }
 
 var rankRules = map[string]bool{"RankAfter": true, "SpacedRanks": true}
@@ -46,7 +45,7 @@ var writeTables = []struct {
 }{
 	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprints\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true}},
 	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprint_tasks\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true, "sprint_tails_migration.go": true}},
-	{regexp.MustCompile(`(?i)\bset\b[^;]*\brank\s*=`), map[string]bool{"plan_repo.go": true, "store.go": true, "schema.go": true}},
+	{regexp.MustCompile(`(?i)\bset\b[^;]*\brank\s*=`), map[string]bool{"task_tx.go": true, "schema.go": true}},
 }
 
 // issueName — имя, под которым файл импортирует internal/issue; пусто — не импортирует.
@@ -144,7 +143,7 @@ func TestStoreHasNoSprintDecisions(t *testing.T) {
 		}
 		bad = append(bad, v...)
 	}
-	for _, p := range []string{"sprint_repo.go", "plan_repo.go", "store.go", "issues.go"} {
+	for _, p := range []string{"sprint_repo.go", "task_tx.go", "store.go"} {
 		if !seen[p] {
 			t.Fatalf("сторож не нашёл %s", p)
 		}
@@ -179,7 +178,7 @@ func sneaky() {
 	if got := sprintViolations(t, fset, "x.go", f); len(got) != 10 {
 		t.Fatalf("ждали десять нарушений, нашли %d: %v", len(got), got)
 	}
-	if got := sprintViolations(t, fset, "store.go", f); len(got) != 7 {
-		t.Fatalf("в store.go SpacedRanks и «SET rank» разрешены, ждали семь нарушений, нашли %d: %v", len(got), got)
+	if got := sprintViolations(t, fset, "task_tx.go", f); len(got) != 7 {
+		t.Fatalf("в task_tx.go SpacedRanks и «SET rank» разрешены, ждали семь нарушений, нашли %d: %v", len(got), got)
 	}
 }

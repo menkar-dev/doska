@@ -25,9 +25,16 @@ func IsAdmin(ctx context.Context) bool { return issue.IsAdmin(ctx) }
 
 func visibleProjects(ctx context.Context) []string { return PrincipalOf(ctx).VisibleKeys() }
 
-// requireWrite: 404 для невидимого проекта, 403 для viewer.
-func requireWrite(ctx context.Context, project string) error {
-	return PrincipalOf(ctx).RequireWrite(project)
+// taskRights — права по принципалу из контекста (порт ProjectRights) для доменов, ещё не перенесённых в сервисы;
+// дублирует service.principalAccess и уйдёт вместе с ними.
+type taskRights struct{}
+
+func (taskRights) Scoped(ctx context.Context) bool { return PrincipalOf(ctx) != nil }
+
+func (taskRights) CanSee(ctx context.Context, project string) bool { return canSee(ctx, project) }
+
+func (taskRights) CanWrite(ctx context.Context, project string) bool {
+	return PrincipalOf(ctx).CanWrite(project)
 }
 
 // VisSQL — условие «проект в col виден»; пусто, если ограничений нет. Задача без проекта
@@ -76,17 +83,7 @@ func (s *Store) CanSeeTask(ctx context.Context, id int64) error {
 
 // canWriteTask — запись в задачу: невидимая 404, у viewer 403.
 func (s *Store) canWriteTask(ctx context.Context, id int64) error {
-	if PrincipalOf(ctx) == nil {
-		return nil
-	}
-	p, err := s.projectOfTask(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !canSee(ctx, p) {
-		return taskNotFound(id)
-	}
-	return requireWrite(ctx, p)
+	return issue.CheckTaskWrite(ctx, s.taskRepo(), taskRights{}, id)
 }
 
 func hiddenProject(p string) error { return i18n.NotFound("err.nf.project", p) }
@@ -237,29 +234,6 @@ func (s *Store) RedactLog(ctx context.Context, entries []Entry) []Entry {
 		}
 	}
 	return out
-}
-
-// checkPatchTargets — правка не должна дотянуться до того, чего принципал не видит или не может
-// писать: проект назначения и новый родитель. Отказ тот же, что у несуществующего.
-func (s *Store) checkPatchTargets(ctx context.Context, p Patch) error {
-	if PrincipalOf(ctx) == nil {
-		return nil
-	}
-	if p.Project != nil {
-		if v := strings.TrimSpace(*p.Project); v != "" {
-			if err := requireWrite(ctx, v); err != nil {
-				return err
-			}
-		}
-	}
-	if p.Parent != nil && strings.TrimSpace(*p.Parent) != "" {
-		id, err := s.Resolve(ctx, *p.Parent)
-		if err != nil {
-			return err
-		}
-		return s.canWriteTask(ctx, id)
-	}
-	return nil
 }
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)

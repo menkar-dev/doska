@@ -102,8 +102,6 @@ type MoveOps interface {
 	// SetStatus переводит карточку: статус, метка закрытия (nil — снять) и updated_at.
 	SetStatus(ctx context.Context, task int64, status string, doneAt *string) error
 	DetachSprint(ctx context.Context, task int64) error
-	// Step — точка отказа посреди применения: тест роняет её, остальные ничего не делают.
-	Step(name string) error
 }
 
 // WorkflowSubject — адресат записи журнала настроек о процессе.

@@ -318,7 +318,7 @@ func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 // createRequest — NewTask (вместе со связями, которые удобно задать сразу)
 // с терпимым разбором полей из форм.
 type createRequest struct {
-	store.NewTask
+	service.TaskCreateDTO
 	parentKey string // parent ключом (TSK-12): разрешается в apiCreate
 }
 
@@ -357,13 +357,13 @@ func (a *app) apiCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		req.Parent = id
 	}
-	res, err := a.svc.Create(r.Context(), req.NewTask)
+	res, err := a.svc.Tasks().Create(r.Context(), req.TaskCreateDTO)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
 	if wantShort(r) {
-		writeJSON(w, http.StatusCreated, view.ShortNew(res.ID, res.Task, view.RequestedKeys(req.NewTask, true)))
+		writeJSON(w, http.StatusCreated, view.ShortNew(res.ID, res.Task, view.RequestedKeys(req.TaskCreateDTO, true)))
 		return
 	}
 	t, err := res.Full()
@@ -402,13 +402,13 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var p store.Patch
+	var p service.TaskPatchDTO
 	if err := readJSON(r, &p); err != nil {
 		writeErr(w, r, err)
 		return
 	}
 	short := wantShort(r)
-	res, err := a.svc.Update(r.Context(), id, p, short)
+	res, err := a.svc.Tasks().Update(r.Context(), id, p, short)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -529,7 +529,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	t, err := a.svc.Move(r.Context(), id, req.Before, req.After, req.Author)
+	t, err := a.svc.Tasks().Move(r.Context(), id, req.Before, req.After, req.Author)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -541,7 +541,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 // хоть одной задачи не меняется ни одна, ответ (400) перечисляет failures.
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		store.BulkInput
+		service.TaskBulkDTO
 		IDs []any `json:"ids"`
 	}
 	if err := readJSONMax(r, &req, 64<<10); err != nil {
@@ -559,10 +559,10 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, r, err)
 			return
 		}
-		req.BulkInput.IDs = append(req.BulkInput.IDs, id)
+		req.TaskBulkDTO.IDs = append(req.TaskBulkDTO.IDs, id)
 	}
 	if wantShort(r) {
-		out, err := view.ShortBulk(r.Context(), a.store, req.BulkInput, func() (*store.BulkResult, error) { return a.svc.BulkEdit(r.Context(), req.BulkInput) })
+		out, err := view.ShortBulk(r.Context(), a.store, req.TaskBulkDTO, func() (*store.BulkResult, error) { return a.svc.Tasks().BulkEdit(r.Context(), req.TaskBulkDTO) })
 		if err != nil {
 			writeErr(w, r, err)
 			return
@@ -570,7 +570,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
-	out, err := a.svc.BulkEdit(r.Context(), req.BulkInput)
+	out, err := a.svc.Tasks().BulkEdit(r.Context(), req.TaskBulkDTO)
 	if err != nil {
 		writeErr(w, r, err)
 		return

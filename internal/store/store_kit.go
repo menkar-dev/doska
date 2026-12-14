@@ -28,7 +28,7 @@ func NewTestStore(t *testing.T) *Store {
 // Create — создание для тестов хранилища: прод идёт через service.Create, а тесты пакета
 // не могут его импортировать (service зависит от store).
 func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
-	id, warned, err := issue.Create(ctx, s.Issues(), n)
+	id, warned, err := issue.Create(ctx, s.kitRepo(), n)
 	if err != nil {
 		return nil, err
 	}
@@ -48,10 +48,11 @@ func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, auth
 
 // Bulk для тестов: одна правка на список задач; прод идёт через service.BulkEdit.
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
-	if err := s.checkPatchTargets(ctx, p); err != nil {
+	repo := s.kitRepo()
+	if err := repo.CheckTargets(ctx, p); err != nil {
 		return nil, err
 	}
-	out, err := issue.RunBatch(ctx, s.Issues(), issue.Batch{IDs: ids, Category: category, Ack: p.AckWarnings, Patch: func(*issue.State) Patch { return p }})
+	out, err := issue.RunBatch(ctx, repo, issue.Batch{IDs: ids, Category: category, Ack: p.AckWarnings, Patch: func(*issue.State) Patch { return p }})
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +65,7 @@ func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string)
 
 // BulkEdit для тестов: массовая правка полей; прод идёт через service.BulkEdit.
 func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error) {
-	out, err := issue.Bulk(ctx, s.Issues(), in)
+	out, err := issue.Bulk(ctx, s.kitRepo(), in)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +145,7 @@ func FreeStandardWorkflow(t testing.TB, s *Store) {
 
 // Update для тестов: прод идёт через service.Update. Ошибка перечитывания после записи — ошибка вызова.
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
-	warned, err := issue.Update(ctx, s.Issues(), id, p, nil)
+	warned, err := issue.Update(ctx, s.kitRepo(), id, p, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -158,11 +159,9 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 
 // UpdateWithBefore для тестов: правка и задача «до», прочитанная в той же транзакции.
 func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before, after *Task, err error) {
-	warned, err := issue.Update(ctx, s.Issues(), id, p, func(tx issue.Tx) error {
+	warned, err := issue.Update(ctx, s.kitRepo(), id, p, func(tx issue.Tx) error {
 		b, err := tx.Snapshot(ctx, id)
-		if err == nil {
-			before = b.(*Task)
-		}
+		before = b
 		return err
 	})
 	if err != nil {
@@ -174,4 +173,18 @@ func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before
 		after, err = nil, nil
 	}
 	return before, after, nil
+}
+
+// kitRepo — Repo сценариев записи для тестов хранилища: права по принципалу из контекста, как у service.Access.
+func (s *Store) kitRepo() issue.Repo {
+	return issue.NewRepo(s.TaskUnits(), issue.TaskAccess{Tasks: s.taskRepo(), Rights: taskRights{}, Resolve: s.Resolve})
+}
+
+// Batched собирает ответ пакета: задачи «после» пробного прогона пришли из его транзакции, иначе перечитываются.
+func (s *Store) Batched(ctx context.Context, ids []int64, dry bool, out *issue.BatchOut) (*BulkResult, error) {
+	tasks, err := issue.BatchedTasks(ctx, s.taskRepo(), ids, dry, out)
+	if err != nil {
+		return nil, err
+	}
+	return &BulkResult{DryRun: dry, Sprints: out.Sprints, Warnings: out.Warnings, Tasks: tasks, Count: len(tasks)}, nil
 }

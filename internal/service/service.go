@@ -34,9 +34,9 @@ type Service struct {
 func New(st *store.Store) *Service {
 	acl := principalAccess{}
 	hasher := st.Hasher()
-	tasks := NewTaskService(st.TaskRepo(), st.WorkflowRepo(), st.WorklogRepo(), st, acl)
+	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, acl)
 	versions := NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today)
-	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), st.Planning(), st, acl, st.Today)
+	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), tasks.Planning(st.PlanReads()), tasks, acl, st.Today)
 	projects := NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl)
 	return &Service{st: st,
 		workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
@@ -55,6 +55,8 @@ func New(st *store.Store) *Service {
 	}
 }
 
+func (s *Service) Tasks() *TaskService { return s.tasks }
+
 func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {
 	return s.tasks.Resolve(ctx, ref)
 }
@@ -68,74 +70,6 @@ func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (i
 		err = empty()
 	}
 	return id, err
-}
-
-// Created — итог создания: id нужен и тогда, когда перечитать задачу после записи не вышло.
-type Created struct {
-	ID      int64
-	Task    *store.Task
-	ReadErr error
-}
-
-func (c *Created) Full() (*store.Task, error) { return c.Task, c.ReadErr }
-
-// Updated — итог правки; Before заполнен, только если его просили.
-type Updated struct {
-	Before, After *store.Task
-	ReadErr       error
-}
-
-func (u *Updated) Full() (*store.Task, error) { return u.After, u.ReadErr }
-
-func (s *Service) Create(ctx context.Context, n issue.NewTask) (*Created, error) {
-	id, warned, err := issue.Create(ctx, s.st.Issues(), n)
-	if err != nil {
-		return nil, err
-	}
-	t, readErr := s.st.Get(ctx, id)
-	if readErr != nil {
-		return &Created{ID: id, ReadErr: readErr}, nil
-	}
-	t.Warnings = warned
-	return &Created{ID: id, Task: t}, nil
-}
-
-// Update правит задачу; withBefore читает её «до» в той же транзакции, и тогда ошибка
-// перечитывания после записи не ошибка запроса (After == nil).
-func (s *Service) Update(ctx context.Context, id int64, p store.Patch, withBefore bool) (*Updated, error) {
-	var before *store.Task
-	var snap func(issue.Tx) error
-	if withBefore {
-		snap = func(tx issue.Tx) error {
-			b, err := tx.Snapshot(ctx, id)
-			if err == nil {
-				before = b.(*store.Task)
-			}
-			return err
-		}
-	}
-	warned, err := issue.Update(ctx, s.st.Issues(), id, p, snap)
-	if err != nil {
-		return nil, err
-	}
-	after, readErr := s.st.Get(ctx, id)
-	if readErr == nil {
-		after.Warnings = warned
-	} else {
-		after = nil
-	}
-	if withBefore {
-		readErr = nil
-	}
-	return &Updated{Before: before, After: after, ReadErr: readErr}, nil
-}
-
-func (s *Service) BulkEdit(ctx context.Context, in store.BulkInput) (*store.BulkResult, error) {
-	out, err := issue.Bulk(ctx, s.st.Issues(), in)
-	if err != nil {
-		return nil, err
-	}
-	return s.st.Batched(ctx, in.IDs, in.DryRun, out)
 }
 
 func (s *Service) Comment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {
@@ -152,13 +86,6 @@ func (s *Service) Link(ctx context.Context, from int64, typ string, to int64, au
 
 func (s *Service) Unlink(ctx context.Context, from int64, typ string, to int64, author string) error {
 	return issue.Unlink(ctx, s.st.LinkRepo(), from, typ, to, author)
-}
-
-func (s *Service) Move(ctx context.Context, id, before, after int64, author string) (*store.Task, error) {
-	if err := issue.MoveInBacklog(ctx, s.st.Issues(), id, before, after, author); err != nil {
-		return nil, err
-	}
-	return s.st.Get(ctx, id)
 }
 
 func (s *Service) EditComment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {

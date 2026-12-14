@@ -38,7 +38,7 @@ func TestStoreHasNoBulkDecisions(t *testing.T) {
 	}
 }
 
-// Файл пакета (batch.go) пишет точку сохранения и читает итоги: ни проверок процесса и категории,
+// Репозиторий задач (task_tx.go) пишет точку сохранения пакета и читает итоги: ни проверок процесса и категории,
 // ни отказов invalid в нём нет.
 var batchForbidden = map[string]bool{
 	"ValidCategory": true, "AllowedFrom": true, "FirstOf": true, "LoadWorkflow": true,
@@ -47,9 +47,9 @@ var batchForbidden = map[string]bool{
 
 func TestBatchRepositoryHasNoDecisions(t *testing.T) {
 	fset, files := storeSources(t)
-	f, ok := files["batch.go"]
+	f, ok := files["task_tx.go"]
 	if !ok {
-		t.Fatal("нет batch.go: сторож смотрит не на тот файл")
+		t.Fatal("нет task_tx.go: сторож смотрит не на тот файл")
 	}
 	found := false
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -66,6 +66,6 @@ func TestBatchRepositoryHasNoDecisions(t *testing.T) {
 		return true
 	})
 	if !found {
-		t.Fatal("в batch.go нет Savepoint: сторож смотрит не на тот файл")
+		t.Fatal("в task_tx.go нет Savepoint: сторож смотрит не на тот файл")
 	}
 }
