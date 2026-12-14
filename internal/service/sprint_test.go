@@ -17,9 +17,11 @@ type fakeSprintReads struct {
 	issue.SprintRepo
 	list   []*issue.Sprint
 	points int // сколько раз прочитали точки burndown
+	reads  int // сколько раз прочитали спринт
 }
 
 func (r *fakeSprintReads) Sprint(_ context.Context, id int64) (*issue.Sprint, bool, error) {
+	r.reads++
 	for _, sp := range r.list {
 		if sp.ID == id {
 			c := *sp
@@ -81,8 +83,8 @@ func TestSprintWritesRefuseNonAdminBeforeAnyRead(t *testing.T) {
 	_, err = svc.Complete(ctx, 1, CompleteInputDTO{})
 	check("complete", err)
 	check("delete", svc.Delete(ctx, 2, 0, ""))
-	if u.writes != 0 || r.points != 0 {
-		t.Errorf("при отказе трогали единицу работы %d раз, точки %d", u.writes, r.points)
+	if u.writes != 0 || r.points != 0 || r.reads != 0 {
+		t.Errorf("при отказе трогали единицу работы %d раз, точки %d, спринт %d", u.writes, r.points, r.reads)
 	}
 }
 
