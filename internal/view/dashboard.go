@@ -72,7 +72,7 @@ type Dashboard struct {
 	Blockers      []BlockerTask         `json:"blockers"`
 	MineCounts    []DashCount           `json:"mine_counts"`  // мои открытые по видам
 	BoardCounts   []DashCount           `json:"board_counts"` // все открытые неархивных проектов
-	Sprints       []*store.Sprint       `json:"active_sprints"`
+	Sprints       []*service.SprintDTO  `json:"active_sprints"`
 	Releases      []*service.VersionDTO `json:"next_releases"`
 	Names         map[string]string     `json:"-"` // проект → имя, для интерфейса
 }
@@ -88,7 +88,7 @@ func DashboardOf(ctx context.Context, s *store.Store, svc *service.Service, who 
 	case "agents", "none":
 		return nil, i18n.Invalid("err.dashboard.assignee", who)
 	}
-	d := &Dashboard{Who: who, Mine: []*store.Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*store.Sprint{},
+	d := &Dashboard{Who: who, Mine: []*store.Task{}, WaitingOnMe: []WaitingTask{}, Blockers: []BlockerTask{}, Sprints: []*service.SprintDTO{},
 		Releases: []*service.VersionDTO{}, Names: map[string]string{}}
 	assignee := who
 	if who == store.Owner {
@@ -237,7 +237,7 @@ func DashboardOf(ctx context.Context, s *store.Store, svc *service.Service, who 
 	}
 
 	// Идущий спринт (он один на доску) и ближайший невыпущенный релиз по каждому проекту.
-	if sp, err := s.ActiveSprint(ctx); err != nil {
+	if sp, err := svc.Sprints().Active(ctx); err != nil {
 		return nil, err
 	} else if sp != nil {
 		d.Sprints = append(d.Sprints, sp)

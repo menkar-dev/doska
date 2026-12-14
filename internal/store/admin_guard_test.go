@@ -64,7 +64,6 @@ var leftovers = map[string]string{
 	"users_repo.go:RequireAdmin":    "порт userRepo: принципал из ctx → issue.RequireAdmin",
 	"admin_repo.go:RequireAdmin":    "порт adminRepo: принципал из ctx → issue.RequireAdmin",
 	"social_repo.go:RequireAdmin":   "порт commentRepo: принципал из ctx → issue.RequireAdmin",
-	"sprint_repo.go:RequireAdmin":   "порт sprintRepo: принципал из ctx → issue.RequireAdmin",
 }
 
 func writeTableRe(table string) *regexp.Regexp {
@@ -91,11 +90,15 @@ var adminTableWrites = []struct {
 	{"project_members", writeTableRe("project_members"), map[string]string{"users_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "social_repo.go": "репозиторий комментариев: уведомления удалённой записи", "notify.go": "уборка прочитанных", "schema.go": "схема и миграции"}},
 	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"sprint_tasks", writeTableRe("sprint_tasks"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции", "sprint_tails_migration.go": "миграция хвостов закрытых спринтов"}},
+	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 }
 
 // kitAdminWrites — тестовые помощники, которым разрешено писать эти таблицы напрямую.
 var kitAdminWrites = map[string]string{
-	"store_kit.go": "FreeStandardWorkflow: фикстура процесса без переходов",
+	"store_kit.go":        "FreeStandardWorkflow: фикстура процесса без переходов",
+	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
 }
 
 const adminSQLMsg = "вне репозитория настроек"
@@ -299,6 +302,9 @@ func writes() {
 	tx.Exec("REPLACE INTO labels(key) VALUES (?)")
 	tx.Exec("insert or ignore into versions(project) values (?)")
 	tx.Exec("UPDATE tasks SET updated_at = ?")
+	tx.Exec("UPDATE sprints SET state = 'closed'")
+	tx.Exec("insert into sprint_tasks(sprint_id) select 1")
+	tx.Exec("delete from sprint_burndown where sprint_id = ?")
 }
 func ev2() error { return i18n.Conflict("err.y") }
 func evs() { ev("k"); confirmErr(nil, 0, "k") }
@@ -320,21 +326,25 @@ func resolveSprint() {}
 	if len(calls) != 17 {
 		t.Fatalf("ждали 17 вызовов, нашли %d: %v", len(calls), calls)
 	}
-	if len(sql) != 5 {
-		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
+	if len(sql) != 8 {
+		t.Fatalf("ждали 8 записей, нашли %d: %v", len(sql), sql)
 	}
 	// admin_repo.go пишет таблицы настроек, но не процессов, версий и фильтров: их пишут workflow_repo.go, version_repo.go
 	// и filter_repo.go; чужая таблица tasks не стережётся.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
-	if len(sql) != 4 {
-		t.Fatalf("в admin_repo.go ждали 4 нарушения (процессы, фильтры, две записи в versions), нашли %v", sql)
+	if len(sql) != 7 {
+		t.Fatalf("в admin_repo.go ждали 7 нарушений (процессы, фильтры, две записи в versions, три таблицы спринтов), нашли %v", sql)
 	}
 	_, sql = adminViolations(t, fset, "version_repo.go", f)
-	if len(sql) != 3 {
-		t.Fatalf("в version_repo.go ждали 3 чужие записи (фильтры, процессы, метки), нашли %v", sql)
+	if len(sql) != 6 {
+		t.Fatalf("в version_repo.go ждали 6 чужих записей (фильтры, процессы, метки, три таблицы спринтов), нашли %v", sql)
 	}
-	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 4 {
-		t.Fatalf("в filter_repo.go ждали 4 чужие записи (две в versions, процессы, метки), нашли %v", sql)
+	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 7 {
+		t.Fatalf("в filter_repo.go ждали 7 чужих записей (две в versions, процессы, метки, три таблицы спринтов), нашли %v", sql)
+	}
+	// sprint_repo.go пишет три таблицы спринтов и ничего больше из стережёных.
+	if _, sql = adminViolations(t, fset, "sprint_repo.go", f); len(sql) != 5 {
+		t.Fatalf("в sprint_repo.go ждали 5 чужих записей (две в versions, фильтры, процессы, метки), нашли %v", sql)
 	}
 	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
 	const people = `package store

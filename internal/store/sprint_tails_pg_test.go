@@ -74,8 +74,8 @@ func TestPGClosedTailsMigrationListed(t *testing.T) {
 	if err := MigratePG(context.Background(), u.(string)); err != nil {
 		t.Fatal(err)
 	}
-	h, err := w.S.SprintHistory(context.Background(), w.Sp.ID, HistFilter{})
-	if err != nil || h.Sprint.Points != 334 || h.Sprint.DonePoints != 243 || h.Sprint.Done != 121 {
-		t.Fatalf("после шага: %v %+v", err, h.Sprint)
+	hs, err := w.S.HistSummary(context.Background(), w.Sp.ID)
+	if err != nil || hs.Points != 334 || hs.DonePoints != 243 || hs.Done != 121 {
+		t.Fatalf("после шага: %v %+v", err, hs)
 	}
 }

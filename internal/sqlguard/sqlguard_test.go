@@ -65,13 +65,10 @@ var exceptions = map[string]exception{
 	"internal/store/schema.go:dropBlockedStatus":                {"2602a238", "order — один из двух литералов"},
 	"internal/store/schema.go:mergeSprints":                     {"b40b79cc", "миграция: операторы — литералы цикла"},
 	"internal/store/schema.go:preflight":                        {"eee3d9a6", "миграция: операторы — литералы"},
-	"internal/store/sprint_history.go:histMembers":              {"931e7c33", "where — литерал с `?`, AndTaskVis — слаги VisLit"},
+	"internal/store/sprint_repo.go:ClosedMembers":               {"931e7c33", "where — литерал с `?`, AndTaskVis — слаги VisLit"},
 	"internal/store/sprint_tails_migration.go:exec":             {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/sprint_tails_migration.go:rows":             {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/sprints.go:ScanSprintsFor":                  {"f171deff", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintColsFor/sprintOrder — литералы"},
-	"internal/store/sprints.go:SprintRef":                       {"ec2d3caa", "q — литерал, выбранный по виду ссылки; значения аргументами"},
-	"internal/store/sprints.go:Sprints":                         {"d2d17838", "where — литералы"},
-	"internal/store/sprints.go:scanSprints":                     {"d2d17838", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/sprint_repo.go:scanSprints":                 {"f171deff", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintColsFor/sprintOrder — литералы"},
 	"internal/store/standard_workflow.go:applyStandardWorkflow": {"48e12369", "d.nowExpr — литерал диалекта"},
 	"internal/store/standard_workflow.go:column":                {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/standard_workflow.go:exec":                  {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
@@ -96,7 +93,7 @@ var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "P
 // sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
 	"cmdQuery": 2, "strings": 1, "intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
-	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2, "ScanSprintsFor": 2, "scanWorklogs": 2,
+	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2, "scanWorklogs": 2,
 	"rows": 0, "exec": 0, "column": 0,
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "listOf": 2, "countBy": 2, "taskVia": 1,
 }

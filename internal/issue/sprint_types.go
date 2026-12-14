@@ -2,28 +2,30 @@ package issue
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 // Sprint — спринт доски с числами по составу; Tasks…Unestimated считаются «сейчас»: отменённые не в счёте.
+// Модель домена: без JSON-тегов, форма наружу — service.SprintDTO.
 type Sprint struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Goal        string `json:"goal"`
-	State       string `json:"state"` // planned | active | closed
-	StartDate   string `json:"start_date,omitempty"`
-	EndDate     string `json:"end_date,omitempty"`
-	Capacity    *int   `json:"capacity,omitempty"` // ёмкость, SP
-	StartedAt   string `json:"started_at,omitempty"`
-	CompletedAt string `json:"completed_at,omitempty"`
-	Committed   *int   `json:"committed,omitempty"` // SP на момент старта
-	Tasks       int    `json:"tasks"`
-	Done        int    `json:"done"`
-	Points      int    `json:"points"`
-	DonePoints  int    `json:"done_points"`
-	Unestimated int    `json:"unestimated"`
-	DaysLeft    *int   `json:"days_left,omitempty"`
+	ID          int64
+	Name        string
+	Goal        string
+	State       string // planned | active | closed
+	StartDate   string
+	EndDate     string
+	Capacity    *int // ёмкость, SP
+	StartedAt   string
+	CompletedAt string
+	Committed   *int // SP на момент старта
+	Tasks       int
+	Done        int
+	Points      int
+	DonePoints  int
+	Unestimated int
+	DaysLeft    *int
 }
 
 // Over — запланировано больше ёмкости.
@@ -36,45 +38,58 @@ func (sp *Sprint) Percent() int {
 	return sp.DonePoints * 100 / sp.Points
 }
 
+// MarkDaysLeft ставит дни до конца идущего спринта на день today: репозиторий «сегодня» не знает.
+func (sp *Sprint) MarkDaysLeft(today string) {
+	if sp.State != "active" || sp.EndDate == "" {
+		return
+	}
+	d := daysBetween(today, sp.EndDate)
+	sp.DaysLeft = &d
+}
+
+func daysBetween(a, b string) int {
+	ta, _ := time.Parse(DateLayout, a)
+	tb, _ := time.Parse(DateLayout, b)
+	return int(tb.Sub(ta).Hours() / 24)
+}
+
 // SprintInput — создание и правка; nil — не трогать. Capacity 0 — снять.
 type SprintInput struct {
-	Name      *string `json:"name"`
-	Goal      *string `json:"goal"`
-	StartDate *string `json:"start_date"`
-	EndDate   *string `json:"end_date"`
-	Capacity  *int    `json:"capacity"`
-	Author    string  `json:"author"`
+	Name      *string
+	Goal      *string
+	StartDate *string
+	EndDate   *string
+	Capacity  *int
+	Author    string
 }
 
 // CompleteInput — куда незакрытые: "next" — ближайший запланированный, "new" —
 // новый спринт, "backlog" — вне спринта, или номер/имя запланированного спринта.
 type CompleteInput struct {
-	MoveTo string `json:"move_to"`
-	Author string `json:"author"`
+	MoveTo string
+	Author string
 	// NewSprint — при move_to=new: имя, цель, даты и ёмкость нового спринта вместо «<имя> (continued)».
-	NewSprint *SprintInput `json:"new_sprint,omitempty"`
+	NewSprint *SprintInput
 }
 
 // CompleteResult — итог завершения; Sprint перечитывает вызывающий: числа зависят от принципала.
 type CompleteResult struct {
-	Sprint  *Sprint `json:"sprint"`
-	Moved   []Ref   `json:"moved"`
-	MovedTo string  `json:"moved_to,omitempty"` // имя спринта или пусто — бэклог
+	Moved   []Ref
+	MovedTo string // имя спринта или пусто — бэклог
 }
 
 // PlanInput — состав спринта одним пакетом.
 type PlanInput struct {
-	Add    []int64 `json:"-"`
-	Remove []int64 `json:"-"`
-	DryRun bool    `json:"dry_run"`
-	Author string  `json:"author"`
-	// IfUpdatedAt — updated_at, которые видел клиент, по номеру задачи.
-	IfUpdatedAt map[string]string `json:"if_updated_at"`
+	Add         []int64
+	Remove      []int64
+	DryRun      bool
+	Author      string
+	IfUpdatedAt map[string]string // updated_at, которые видел клиент, по номеру задачи
 	// Undo — это отмена прошлого действия: начатая задача выходит из спринта без
 	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
 	// из remove — сервер убеждается, что с момента добавления её не трогали.
-	Undo        bool `json:"undo"`
-	AckWarnings bool `json:"ack_warnings"`
+	Undo        bool
+	AckWarnings bool
 }
 
 // Ref — короткая ссылка на задачу: связи, списки подтверждений, перенесённый хвост.

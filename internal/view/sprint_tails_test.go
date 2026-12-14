@@ -4,20 +4,30 @@ import (
 	"context"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
+
+func hasHistRow(rows []*service.HistRow, id int64) *service.HistRow {
+	for _, r := range rows {
+		if r.ID == id {
+			return r
+		}
+	}
+	return nil
+}
 
 func TestRestoreClosedTailsFirstBlin(t *testing.T) {
 	w := store.LegacyFirstBlin(t, false)
 	ctx := context.Background()
-	h, _ := w.S.SprintHistory(ctx, w.Sp.ID, store.HistFilter{})
+	h, _ := service.New(w.S).Sprints().History(ctx, w.Sp.ID, service.HistFilter{})
 	if h.Sprint.Points != 243 || h.Sprint.Done != 121 {
 		t.Fatalf("до миграции: %d/%d SP, %d сделано", h.Sprint.DonePoints, h.Sprint.Points, h.Sprint.Done)
 	}
 	if n := w.Run(t); n != 7 {
 		t.Fatalf("добавлено %d, ждали 7", n)
 	}
-	h, err := w.S.SprintHistory(ctx, w.Sp.ID, store.HistFilter{})
+	h, err := service.New(w.S).Sprints().History(ctx, w.Sp.ID, service.HistFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +49,7 @@ func TestRestoreClosedTailsFirstBlin(t *testing.T) {
 		t.Fatalf("scope_points %d", scope)
 	}
 	// Отчёты: скорость команды и сводка по REST — те же числа.
-	v, _ := VelocityOf(ctx, w.S, 5)
+	v, _ := VelocityOf(ctx, service.New(w.S).Sprints(), 5)
 	if len(v.Sprints) != 1 || v.Sprints[0].Done != 243 || v.Sprints[0].Scope != 334 {
 		t.Fatalf("скорость: %+v", v.Sprints)
 	}
@@ -83,8 +93,8 @@ func TestClosedSprintFreezeIncludesTailAtClose(t *testing.T) {
 	if _, err := w.S.Update(ctx, w.C, store.Patch{Points: store.PtrInt(13), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := w.S.SprintHistory(ctx, w.Sp.ID, store.HistFilter{})
-	if r := store.HasID(h.Undone, w.C); r == nil || *r.Points != 8 || h.Sprint.Points != 17 {
+	h, _ := service.New(w.S).Sprints().History(ctx, w.Sp.ID, service.HistFilter{})
+	if r := hasHistRow(h.Undone, w.C); r == nil || *r.Points != 8 || h.Sprint.Points != 17 {
 		t.Fatalf("SP хвоста поплыли: %+v %d", r, h.Sprint.Points)
 	}
 	// JQL: закрытый спринт находит и перенесённую задачу.

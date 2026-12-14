@@ -79,25 +79,25 @@ func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/sprints?closed=1 — спринты доски: идущий, запланированные, (закрытые).
 func (a *app) apiSprints(w http.ResponseWriter, r *http.Request) {
-	ss := newSorts[*store.Sprint]("order", nil).
-		add("name", func(x *store.Sprint) []string { return []string{ks(x.Name)} }).
-		add("-name", func(x *store.Sprint) []string { return []string{ksd(ks(x.Name))} }).
-		add("start", func(x *store.Sprint) []string { return []string{kz(x.StartDate)} }).
-		add("-start", func(x *store.Sprint) []string { return []string{ksd(x.StartDate)} }).
-		add("id", func(x *store.Sprint) []string { return nil })
-	listPage(w, r, ss, func(x *store.Sprint) string { return itoa(x.ID) },
-		func() ([]*store.Sprint, error) {
-			return a.store.Sprints(r.Context(), truthy(r.URL.Query().Get("closed")))
+	ss := newSorts[*service.SprintDTO]("order", nil).
+		add("name", func(x *service.SprintDTO) []string { return []string{ks(x.Name)} }).
+		add("-name", func(x *service.SprintDTO) []string { return []string{ksd(ks(x.Name))} }).
+		add("start", func(x *service.SprintDTO) []string { return []string{kz(x.StartDate)} }).
+		add("-start", func(x *service.SprintDTO) []string { return []string{ksd(x.StartDate)} }).
+		add("id", func(x *service.SprintDTO) []string { return nil })
+	listPage(w, r, ss, func(x *service.SprintDTO) string { return itoa(x.ID) },
+		func() ([]*service.SprintDTO, error) {
+			return a.svc.Sprints().List(r.Context(), truthy(r.URL.Query().Get("closed")))
 		}, nil)
 }
 
 func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
-	var in store.SprintInput
+	var in service.SprintInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	sp, err := a.svc.CreateSprint(r.Context(), in)
+	sp, err := a.svc.Sprints().Create(r.Context(), in)
 	reply(w, r, http.StatusCreated, sp, err)
 }
 
@@ -108,17 +108,17 @@ func (a *app) apiSprintGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	sp, err := a.store.Sprint(r.Context(), id)
+	sp, err := a.svc.Sprints().Get(r.Context(), id)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	tasks, err := a.store.SprintTasks(r.Context(), id)
+	tasks, err := a.svc.Sprints().Tasks(r.Context(), id)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	burn, err := a.store.Burndown(r.Context(), id)
+	burn, err := a.svc.Sprints().Burndown(r.Context(), id)
 	reply(w, r, http.StatusOK, map[string]any{"sprint": sp, "tasks": tasks, "burndown": burn}, err)
 }
 
@@ -128,12 +128,12 @@ func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var in store.SprintInput
+	var in service.SprintInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	sp, err := a.svc.UpdateSprint(r.Context(), id, in)
+	sp, err := a.svc.Sprints().Update(r.Context(), id, in)
 	reply(w, r, http.StatusOK, sp, err)
 }
 
@@ -146,7 +146,7 @@ func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
-	err = a.svc.DeleteSprint(r.Context(), id, n, q.Get("author"))
+	err = a.svc.Sprints().Delete(r.Context(), id, n, q.Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -157,12 +157,12 @@ func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var in store.SprintInput
+	var in service.SprintInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	sp, err := a.svc.StartSprint(r.Context(), id, in)
+	sp, err := a.svc.Sprints().Start(r.Context(), id, in)
 	reply(w, r, http.StatusOK, sp, err)
 }
 
@@ -175,15 +175,15 @@ func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		MoveTo    any                `json:"move_to"`
-		Author    string             `json:"author"`
-		NewSprint *store.SprintInput `json:"new_sprint"`
+		MoveTo    any                     `json:"move_to"`
+		Author    string                  `json:"author"`
+		NewSprint *service.SprintInputDTO `json:"new_sprint"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	ci := store.CompleteInput{Author: in.Author, NewSprint: in.NewSprint}
+	ci := service.CompleteInputDTO{Author: in.Author, NewSprint: in.NewSprint}
 	switch v := in.MoveTo.(type) {
 	case nil:
 	case string:
@@ -194,7 +194,7 @@ func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, i18n.Invalid("err.plan.move_to_sprint"))
 		return
 	}
-	res, err := a.svc.CompleteSprint(r.Context(), id, ci)
+	res, err := a.svc.Sprints().Complete(r.Context(), id, ci)
 	reply(w, r, http.StatusOK, res, err)
 }
 
@@ -333,7 +333,7 @@ func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		store.PlanInput
+		service.PlanInputDTO
 		Add    []any `json:"add"`
 		Remove []any `json:"remove"`
 	}
@@ -341,7 +341,7 @@ func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	in := req.PlanInput
+	in := req.PlanInputDTO
 	if len(req.Add)+len(req.Remove) > store.BulkMax {
 		writeErr(w, r, i18n.Invalid("err.bulk.too_many", len(req.Add)+len(req.Remove), store.BulkMax))
 		return
@@ -362,6 +362,6 @@ func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 		}
 		in.Remove = append(in.Remove, tid)
 	}
-	res, err := a.svc.Plan(r.Context(), id, in)
+	res, err := a.svc.Sprints().Plan(r.Context(), id, in)
 	reply(w, r, http.StatusOK, res, err)
 }

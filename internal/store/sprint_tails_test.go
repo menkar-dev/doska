@@ -46,9 +46,9 @@ func TestRestoreClosedTailsRunsAsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s2.Close()
-	h, err := s2.SprintHistory(context.Background(), w.Sp.ID, HistFilter{})
-	if err != nil || h.Sprint.Points != 334 || h.Sprint.DonePoints != 243 || h.Sprint.Done != 121 {
-		t.Fatalf("после открытия: %v %+v", err, h.Sprint)
+	hs, err := s2.HistSummary(context.Background(), w.Sp.ID)
+	if err != nil || hs.Points != 334 || hs.DonePoints != 243 || hs.Done != 121 {
+		t.Fatalf("после открытия: %v %+v", err, hs)
 	}
 	var v int
 	if err := s2.DB.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil || v != len(migrations) {

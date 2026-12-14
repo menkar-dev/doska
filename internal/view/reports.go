@@ -33,13 +33,18 @@ type Velocity struct {
 	Average float64          `json:"average"` // среднее сделанное за спринт
 }
 
+// ClosedSprints — закрытые спринты доски; их отдаёт service.SprintService.
+type ClosedSprints interface {
+	Closed(ctx context.Context) ([]*service.SprintDTO, error)
+}
+
 // Velocity — сделанное и обещанное (SP) по последним n закрытым спринтам доски
 // (спринт общий).
-func VelocityOf(ctx context.Context, s *store.Store, n int) (*Velocity, error) {
+func VelocityOf(ctx context.Context, sp ClosedSprints, n int) (*Velocity, error) {
 	if n <= 0 || n > 50 {
 		n = 8
 	}
-	all, err := s.ScanSprintsFor(ctx, s.DB, "s.state = 'closed'")
+	all, err := sp.Closed(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -418,14 +423,14 @@ func RelBarSVGLang(lang string, rp ReleaseProgress, names i18n.Names) template.H
 
 // ReportSprint — спринт отчёта: номер, имя или active (пусто — тоже идущий
 // спринт доски).
-func ReportSprint(ctx context.Context, s *store.Store, ref string) (*store.Sprint, error) {
+func ReportSprint(ctx context.Context, sp *service.SprintService, ref string) (*service.SprintDTO, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		ref = "active"
 	}
-	id, err := s.SprintRef(ctx, ref)
+	id, err := sp.ID(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
-	return s.Sprint(ctx, id)
+	return sp.Get(ctx, id)
 }

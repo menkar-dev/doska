@@ -1094,7 +1094,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Description: "Board sprints (shared by all projects): the running one, planned ones (and closed ones with closed=true) — goal, dates, capacity, commitment at start, " +
 			"issues and SP done/total, days to the end. An issue goes into a sprint via sprint in create_task/update_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintsIn) (*mcp.CallToolResult, any, error) {
-		ss, err := st.Sprints(ctx, in.Closed)
+		ss, err := svc.Sprints().List(ctx, in.Closed)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1106,28 +1106,28 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Annotations: readOnly,
 		Description: "The whole sprint: goal, dates, capacity, its issues (short) and a daily burndown (scope and remaining SP, ideal).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintIn) (*mcp.CallToolResult, any, error) {
-		id, err := st.SprintRef(ctx, in.Sprint)
+		id, err := svc.Sprints().ID(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		sp, err := st.Sprint(ctx, id)
+		sp, err := svc.Sprints().Get(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
-		tasks, err := st.SprintTasks(ctx, id)
+		tasks, err := svc.Sprints().Tasks(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
-		burn, err := st.Burndown(ctx, id)
+		burn, err := svc.Sprints().Burndown(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
-		vel, err := st.VelocityAvg(ctx, st.DB, 3)
+		vel, err := view.VelocityOf(ctx, svc.Sprints(), 3)
 		if err != nil {
 			return nil, nil, err
 		}
 		// Ёмкость уже в sprint.capacity; velocity — среднее «сделано» трёх последних закрытых.
-		return textResult(map[string]any{"sprint": sp, "capacity": sp.Capacity, "velocity": vel, "tasks": compactAll(tasks), "burndown": burn})
+		return textResult(map[string]any{"sprint": sp, "capacity": sp.Capacity, "velocity": vel.Average, "tasks": compactAll(tasks), "burndown": burn})
 	})
 
 	addTool(s, &mcp.Tool{
@@ -1139,11 +1139,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.SprintRef(ctx, in.Sprint)
+		id, err := svc.Sprints().ID(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		pi := store.PlanInput{DryRun: in.DryRun, Author: in.Author, IfUpdatedAt: in.IfUpdatedAt, AckWarnings: in.AckWarnings}
+		pi := service.PlanInputDTO{DryRun: in.DryRun, Author: in.Author, IfUpdatedAt: in.IfUpdatedAt, AckWarnings: in.AckWarnings}
 		if len(in.Add)+len(in.Remove) > store.BulkMax {
 			return nil, nil, i18n.Invalid("err.bulk.too_many", len(in.Add)+len(in.Remove), store.BulkMax)
 		}
@@ -1161,7 +1161,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			}
 			pi.Remove = append(pi.Remove, tid)
 		}
-		res, err := svc.Plan(ctx, id, pi)
+		res, err := svc.Sprints().Plan(ctx, id, pi)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1182,7 +1182,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			return nil, nil, err
 		}
 		capa := in.Capacity
-		sp, err := svc.CreateSprint(ctx, store.SprintInput{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
+		sp, err := svc.Sprints().Create(ctx, service.SprintInputDTO{Name: &in.Name, Goal: &in.Goal, StartDate: &in.StartDate,
 			EndDate: &in.EndDate, Capacity: &capa, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1199,11 +1199,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.SprintRef(ctx, in.Sprint)
+		id, err := svc.Sprints().ID(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		sp, err := svc.UpdateSprint(ctx, id, store.SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author})
+		sp, err := svc.Sprints().Update(ctx, id, service.SprintInputDTO{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1224,19 +1224,19 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		case "active", "current", "next":
 			return nil, nil, i18n.Invalid("err.mcp.delete_sprint", in.Sprint)
 		}
-		id, err := st.SprintRef(ctx, in.Sprint)
+		id, err := svc.Sprints().ID(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		sp, err := st.Sprint(ctx, id)
+		sp, err := svc.Sprints().Get(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
-		tasks, err := st.SprintTasks(ctx, id)
+		tasks, err := svc.Sprints().Tasks(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := svc.DeleteSprint(ctx, id, in.Confirm, in.Author); err != nil {
+		if err := svc.Sprints().Delete(ctx, id, in.Confirm, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": id, "name": sp.Name, "tasks_to_backlog": len(tasks)})
@@ -1250,18 +1250,18 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.SprintRef(ctx, in.Sprint)
+		id, err := svc.Sprints().ID(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		si := store.SprintInput{Author: in.Author}
+		si := service.SprintInputDTO{Author: in.Author}
 		if in.Goal != "" {
 			si.Goal = &in.Goal
 		}
 		if in.EndDate != "" {
 			si.EndDate = &in.EndDate
 		}
-		sp, err := svc.StartSprint(ctx, id, si)
+		sp, err := svc.Sprints().Start(ctx, id, si)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1277,11 +1277,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := st.SprintRef(ctx, in.Sprint)
+		id, err := svc.Sprints().ID(ctx, in.Sprint)
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := svc.CompleteSprint(ctx, id, store.CompleteInput{MoveTo: in.MoveTo, Author: in.Author})
+		res, err := svc.Sprints().Complete(ctx, id, service.CompleteInputDTO{MoveTo: in.MoveTo, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1359,17 +1359,17 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in reportIn) (*mcp.CallToolResult, any, error) {
 		switch in.Kind {
 		case "burndown":
-			sp, err := view.ReportSprint(ctx, st, in.Sprint)
+			sp, err := view.ReportSprint(ctx, svc.Sprints(), in.Sprint)
 			if err != nil {
 				return nil, nil, err
 			}
-			days, err := st.Burndown(ctx, sp.ID)
+			days, err := svc.Sprints().Burndown(ctx, sp.ID)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(map[string]any{"sprint": sp, "burndown": days})
 		case "velocity":
-			v, err := view.VelocityOf(ctx, st, in.N)
+			v, err := view.VelocityOf(ctx, svc.Sprints(), in.N)
 			if err != nil {
 				return nil, nil, err
 			}

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -236,7 +237,7 @@ type boardPage struct {
 	Workflow    *workflow.Workflow
 	ShowPanel   bool // настройка проекта «Show the Backlog on the board»
 	Archived    bool
-	Sprint      *store.Sprint
+	Sprint      *service.SprintDTO
 	SprintNote  string
 	ProjectName string
 }
@@ -268,8 +269,8 @@ func (p boardPage) ClearJQL() string {
 }
 
 // NextSprint — ближайший запланированный спринт: цель «Move to Sprint N» панели выбора.
-func (p boardPage) NextSprint() *store.Sprint {
-	var best *store.Sprint
+func (p boardPage) NextSprint() *service.SprintDTO {
+	var best *service.SprintDTO
 	for _, sp := range p.Sprints {
 		if sp.State != "planned" {
 			continue

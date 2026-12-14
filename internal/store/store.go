@@ -25,7 +25,7 @@ var PointScale = issue.PointScale
 
 const (
 	Owner      = issue.Owner
-	TimeLayout = "2006-01-02T15:04:05.000Z"
+	TimeLayout = issue.TimeLayout
 	DateLayout = issue.DateLayout
 
 	maxTitle = issue.MaxTitle
@@ -272,6 +272,8 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 func (s *Store) Close() error { return s.DB.Close() }
 
 func (s *Store) Stamp() string { return s.Now().UTC().Format(TimeLayout) }
+
+func (s *Store) Today() string { return s.Now().Format(DateLayout) }
 
 func PriorityLabel(p int) string { return issue.PriorityLabel(p) }
 
