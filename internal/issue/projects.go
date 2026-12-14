@@ -44,6 +44,7 @@ type ProjectWrites interface {
 	// RetireKeys кладёт прежние ключи задач проекта в историю ключей: они остаются искомыми.
 	RetireKeys(project, prefix string) error
 	SetArchived(key string) error
+	SetProjectWorkflow(project string, wid int64) error
 	// Restore достаёт проект из архива; false — он не был в архиве или его нет.
 	Restore(key string) (bool, error)
 	// Удаление проекта по частям, в порядке вызова: задачи, строка проекта, срезы потока, настройки чеклистов и доски.

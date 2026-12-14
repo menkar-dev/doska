@@ -243,11 +243,6 @@ func (r workflowTx) RemoveWorkflow(id int64) error {
 	return err
 }
 
-func (r workflowTx) SetProjectWorkflow(project string, wid int64) error {
-	_, err := r.tx.Exec(`UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project)
-	return err
-}
-
 func archivedInWhere(wid int64, statuses []string) sqlq.Frag {
 	return sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(wid),
 		sqlq.Const(` AND st.project_archived AND t.status IN (`), sqlq.In(statuses), sqlq.Const(`)`))

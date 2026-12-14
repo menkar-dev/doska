@@ -27,9 +27,10 @@
 - `store/workflow_repo.go` — **весь** SQL процессов и сборка `*workflow.Workflow`; остальные файлы `store` таблиц
   процессов не пишут (сторож `admin_guard_test.go`). Два типа: `workflowRepo` — чтения над `Querier`
   (`Store.WorkflowRepo()`, `adminUnit.Workflows()`), `workflowTx` — встраивает его и добавляет `tx` и запись
-  (`WriteStatuses`, `RenameWorkflow`, `SetProjectWorkflow`, …). Записи есть только у `workflowTx`: репозиторий над
-  базой не удовлетворяет `WorkflowWrites` по типу, а не паникой на nil `tx`. Копируется ровно пара «`XRepo` —
-  чтения, `XWrites` — запись в единице работы»;
+  (`WriteStatuses`, `RenameWorkflow`, …). Записи есть только у `workflowTx`: репозиторий над базой не удовлетворяет
+  `WorkflowWrites` по типу. Пишет репозиторий только в таблицы своего домена: привязка проекта к процессу
+  (`UPDATE projects`) — запись домена проектов. Копируется ровно пара «`XRepo` — чтения, `XWrites` — запись в
+  единице работы»;
 - `issue/workflow_read.go` — порты: `WorkflowReader` (узкие чтения для сценариев задач и спринтов), `WorkflowRepo`
   (чтения домена) и `WorkflowWrites` (записи); правила: `LoadWorkflow` (NotFound), `WorkflowOf` (задача без проекта —
   процесс по умолчанию), `Workflows`, `OnlyVisible`; сценарии записи — `issue/workflows.go`; тест правил без базы —

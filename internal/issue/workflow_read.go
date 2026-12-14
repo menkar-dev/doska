@@ -43,7 +43,6 @@ type WorkflowWrites interface {
 	UpsertStatuses(wid int64, ss []workflow.WStatus) error
 	RenameWorkflow(id int64, name string) error
 	RemoveWorkflow(id int64) error
-	SetProjectWorkflow(project string, wid int64) error
 }
 
 // MoveScope — какие карточки переезжают: все процесса или все проекта.

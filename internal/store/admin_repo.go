@@ -270,6 +270,11 @@ func (u adminUnit) RetireKeys(project, prefix string) error {
 	return err
 }
 
+func (u adminUnit) SetProjectWorkflow(project string, wid int64) error {
+	_, err := u.tx.Exec(`UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project)
+	return err
+}
+
 func (u adminUnit) SetArchived(key string) error {
 	_, err := u.tx.Exec(`UPDATE projects SET archived_at = ? WHERE key = ?`, u.s.Stamp(), key)
 	return err
