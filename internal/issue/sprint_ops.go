@@ -24,7 +24,7 @@ type SprintTx interface {
 	SprintNames
 	Author(a string) string
 	Today() string
-	WorkflowRepo
+	WorkflowReader
 	ResolveSprint(ref string) (*int64, error)
 	ProjectOf(task int64) (string, error)
 

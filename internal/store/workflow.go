@@ -126,9 +126,6 @@ func refsTx(q Querier, where string, args ...any) ([]Ref, error) {
 	return out, rows.Err()
 }
 
-// WorkflowRepo — хранение процессов для сервисного слоя.
-func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{s.DB} }
-
 // migrationHook — точка отказа для тестов: вызывается посреди применения, после переезда карточек, до записи процесса.
 var migrationHook func(step string) error
 

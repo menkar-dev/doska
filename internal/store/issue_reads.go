@@ -13,19 +13,19 @@ import (
 // Правила записи в проект, выбора версии и меток — в internal/issue; порт сценариев создания и правки
 // сводит их с чтениями этой единицы работы.
 func (t issueTx) Workflow(id int64) (*workflow.Workflow, bool, error) {
-	return workflowRepo{t.tx}.Workflow(id)
+	return workflowRepo{q: t.tx}.Workflow(id)
 }
 
-func (t issueTx) DefaultWorkflowID() (int64, error) { return workflowRepo{t.tx}.DefaultWorkflowID() }
+func (t issueTx) DefaultWorkflowID() (int64, error) { return workflowRepo{q: t.tx}.DefaultWorkflowID() }
 
 func (t issueTx) ProjectWorkflowID(project string) (int64, bool, error) {
-	return workflowRepo{t.tx}.ProjectWorkflowID(project)
+	return workflowRepo{q: t.tx}.ProjectWorkflowID(project)
 }
 
-func (t issueTx) WorkflowIDs() ([]int64, error) { return workflowRepo{t.tx}.WorkflowIDs() }
+func (t issueTx) WorkflowIDs() ([]int64, error) { return workflowRepo{q: t.tx}.WorkflowIDs() }
 
 func (t issueTx) StatusCounts(wid int64, archived bool) (map[string]int, error) {
-	return workflowRepo{t.tx}.StatusCounts(wid, archived)
+	return workflowRepo{q: t.tx}.StatusCounts(wid, archived)
 }
 
 func (t issueTx) DefaultChildType(parent int64) (string, error) {

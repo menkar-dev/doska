@@ -42,10 +42,12 @@ type AdminReads interface {
 type AdminTx interface {
 	AdminReads
 	Sink
+	// WorkflowTx — репозиторий процессов над транзакцией этой единицы работы.
+	WorkflowTx() WorkflowWrites
 	VersionWrites
 	FilterWrites
 	ProjectWrites
-	WorkflowWrites
+	WorkflowStepper
 	LabelWrites
 	SettingsWrites
 	// Audit — запись журнала настроек: адресат и событие.

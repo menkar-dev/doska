@@ -44,31 +44,6 @@ func (s *Service) DeleteProject(ctx context.Context, key string, confirmTasks in
 	return issue.DeleteProject(ctx, s.st.AdminRepo(), key, confirmTasks, author)
 }
 
-func (s *Service) CreateWorkflow(ctx context.Context, in store.WorkflowInput) (*WorkflowView, error) {
-	id, err := issue.CreateWorkflow(ctx, s.st.AdminRepo(), in)
-	if err != nil {
-		return nil, err
-	}
-	w, err := issue.LoadWorkflow(s.st.WorkflowRepo(), id)
-	if err != nil {
-		return nil, err
-	}
-	v := workflowView(w)
-	return &v, nil
-}
-
-func (s *Service) SaveWorkflow(ctx context.Context, id int64, in store.WorkflowInput) (*store.Plan, error) {
-	return issue.SaveWorkflow(ctx, s.st.AdminRepo(), id, in)
-}
-
-func (s *Service) DeleteWorkflow(ctx context.Context, id int64, author string) error {
-	return issue.DeleteWorkflow(ctx, s.st.AdminRepo(), id, author)
-}
-
-func (s *Service) SetProjectWorkflow(ctx context.Context, key string, in store.ProjectWorkflowInput) (*store.Plan, error) {
-	return issue.SetProjectWorkflow(ctx, s.st.AdminRepo(), key, in)
-}
-
 func (s *Service) CreateLabel(ctx context.Context, in store.LabelInput) (*store.Label, error) {
 	key, err := issue.CreateLabel(ctx, s.st.AdminRepo(), in)
 	if err != nil {

@@ -22,15 +22,29 @@
 Общий для всех доменов `adminUnit`/`issueTx` с методами чужих таблиц — то, от чего уходим: каждый домен получает
 свой репозиторий, а единица работы раздаёт их (как `EntityManager` раздаёт репозитории одной транзакции).
 
-Образец — процессы (DOSKA-225; доведение до формы выше — первая карточка эпика):
+Образец — процессы (DOSKA-225 и 226); любой следующий домен копирует эту раскладку:
 
-- `store/workflow_repo.go` — `workflowRepo`: запросы, сборка `*workflow.Workflow`, счётчики по статусам;
-- `issue/workflow_read.go` — порт `WorkflowRepo` и правила: `LoadWorkflow` (NotFound), `WorkflowOf` (задача без
-  проекта — процесс по умолчанию), `Workflows`, `OnlyVisible`; тест правил без базы — `workflow_read_test.go`;
-- `service/workflows.go` — `WorkflowDTO`/`WorkflowView`/`StatusInfo` и чтения для REST, MCP и настроек.
+- `store/workflow_repo.go` — `workflowRepo`: **весь** SQL процессов, чтения и записи (`WriteStatuses`, `RenameWorkflow`,
+  `SetProjectWorkflow`, счётчики, `ArchivedIn`, `MovableTasks`), сборка `*workflow.Workflow`; остальные файлы
+  `store` таблиц процессов не пишут (сторож `admin_guard_test.go`). Над чем он работает, решает конструктор:
+  `Store.WorkflowRepo()` — над базой (чтения), единица работы — над своей `tx` (чтения видят её записи);
+- `issue/workflow_read.go` — порты: `WorkflowReader` (узкие чтения для сценариев задач и спринтов), `WorkflowRepo`
+  (чтения домена) и `WorkflowWrites` (записи); правила: `LoadWorkflow` (NotFound), `WorkflowOf` (задача без проекта —
+  процесс по умолчанию), `Workflows`, `OnlyVisible`; сценарии записи — `issue/workflows.go`; тест правил без базы —
+  `workflow_read_test.go`;
+- единица работы **раздаёт** репозиторий, а не держит его методы: `AdminReads.Workflows()` и `AdminTx.WorkflowTx()`;
+  сценарий пишет `tx.WorkflowTx().RenameWorkflow(…)`, читает `tx.Workflows().StatusCounts(…)`;
+- `service/workflow.go` — `WorkflowService`: чтения с видимостью проектов и записи (`Create`, `Save`, `Delete`,
+  `SetProject`), граница транзакции — сценарий `issue.*` над `AdminRepo`. Достаётся как `Service.Workflows()` —
+  сервис без состояния сверх хранилища, поэтому не поле: `service.New(st)` не меняется, а у каждого домена будет
+  свой геттер (`svc.Versions()`, `svc.Projects()`, …) вместо разрастающегося `Service`;
+- `service/workflow_dto.go` — `WorkflowDTO`, `WorkflowView`, `StatusInfo` и мапперы `workflowDTO`/`workflowView`.
 
-Отступление, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают модель
-(`Service.WorkflowModel`, `ProjectWorkflowModel`) — правила процесса ещё живут в их обработчиках.
+Отступление, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
+модель (`Workflows().Model`, `ProjectModel`) — правила процесса ещё живут в их обработчиках, а страницы кодируют
+`workflow.Workflow` напрямую, поэтому JSON-теги на модели пока остаются. Вне образца осталось: `issueTx` отдаёт узкие
+чтения `WorkflowReader` сценариям задач и спринтов (уйдут с их доменами), в `store/workflow.go` лежат проекты, метки и
+журнал настроек (переезжают своими карточками, файл переименуют тогда же).
 
 ## Куда что идёт
 

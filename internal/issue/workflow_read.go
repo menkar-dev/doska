@@ -8,8 +8,8 @@ import (
 // Процесс на чтение. Репозиторий отдаёт модель как она лежит; правила — здесь: процесс задачи
 // без проекта, отказ «нет такого», видимость проектов.
 
-// WorkflowRepo — порт хранения процессов: запросы и сборка модели, без правил.
-type WorkflowRepo interface {
+// WorkflowReader — чтения процессов, на которых решают сценарии задач и спринтов.
+type WorkflowReader interface {
 	// Workflow — процесс по id; found == false — такого нет.
 	Workflow(id int64) (w *workflow.Workflow, found bool, err error)
 	DefaultWorkflowID() (int64, error)
@@ -21,8 +21,45 @@ type WorkflowRepo interface {
 	StatusCounts(wid int64, archived bool) (map[string]int, error)
 }
 
+// WorkflowRepo — порт хранения процессов: запросы и сборка модели, без правил.
+type WorkflowRepo interface {
+	WorkflowReader
+	// ProjectStatusCounts — карточек проекта в каждом статусе.
+	ProjectStatusCounts(project string) (map[string]int, error)
+	WorkflowNameTaken(name string, except int64) (bool, error)
+	// ArchivedIn — карточки архивных проектов процесса wid в этих статусах.
+	ArchivedIn(wid int64, statuses []string) ([]Ref, error)
+	// MovableTasks — карточки статуса из живых проектов в области scope.
+	MovableTasks(status string, scope MoveScope) ([]MovableTask, error)
+}
+
+// WorkflowWrites — записи процессов: репозиторий над единицей работы, чтения в ней видят эти записи.
+type WorkflowWrites interface {
+	WorkflowRepo
+	InsertWorkflow(name string) (int64, error)
+	// WriteStatuses переписывает статусы и переходы процесса: удалённые статусы к этому моменту уже без карточек.
+	WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflow.Transition) error
+	// UpsertStatuses ставит новые статусы за пределами порядка, чтобы карточки было куда перевезти.
+	UpsertStatuses(wid int64, ss []workflow.WStatus) error
+	RenameWorkflow(id int64, name string) error
+	RemoveWorkflow(id int64) error
+	SetProjectWorkflow(project string, wid int64) error
+}
+
+// MoveScope — какие карточки переезжают: все процесса или все проекта.
+type MoveScope struct {
+	Workflow int64
+	Project  string
+}
+
+// MovableTask — карточка к переезду и её прежняя метка закрытия (nil — не стояла).
+type MovableTask struct {
+	ID     int64
+	DoneAt *string
+}
+
 // LoadWorkflow — процесс с проектами; нет такого — NotFound.
-func LoadWorkflow(r WorkflowRepo, id int64) (*workflow.Workflow, error) {
+func LoadWorkflow(r WorkflowReader, id int64) (*workflow.Workflow, error) {
 	w, found, err := r.Workflow(id)
 	if err != nil {
 		return nil, err
@@ -34,7 +71,7 @@ func LoadWorkflow(r WorkflowRepo, id int64) (*workflow.Workflow, error) {
 }
 
 // WorkflowOf — процесс проекта; "" — задача без проекта живёт по процессу по умолчанию.
-func WorkflowOf(r WorkflowRepo, project string) (*workflow.Workflow, error) {
+func WorkflowOf(r WorkflowReader, project string) (*workflow.Workflow, error) {
 	var id int64
 	var err error
 	if project == "" {
@@ -53,7 +90,7 @@ func WorkflowOf(r WorkflowRepo, project string) (*workflow.Workflow, error) {
 }
 
 // Workflows — все процессы в порядке WorkflowIDs.
-func Workflows(r WorkflowRepo) ([]*workflow.Workflow, error) {
+func Workflows(r WorkflowReader) ([]*workflow.Workflow, error) {
 	ids, err := r.WorkflowIDs()
 	if err != nil {
 		return nil, err

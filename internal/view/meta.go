@@ -18,7 +18,7 @@ func Meta(ctx context.Context, s *store.Store, svc *service.Service, archived bo
 	if err != nil {
 		return nil, err
 	}
-	wfs, err := svc.WorkflowList(ctx)
+	wfs, err := svc.Workflows().List(ctx)
 	if err != nil {
 		return nil, err
 	}

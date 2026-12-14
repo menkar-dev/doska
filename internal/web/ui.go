@@ -639,7 +639,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	sprints, _ := a.store.Sprints(r.Context(), false)
 	var sn i18n.Names // страница задачи берёт имена процесса задачи сама (forWorkflow)
 	if nav != "task" {
-		sn = a.svc.StatusNames(r.URL.Query().Get("project"), langOf(r))
+		sn = a.svc.Workflows().StatusNames(r.URL.Query().Get("project"), langOf(r))
 	}
 	me, ro := "", false
 	ownerName := store.Owner
@@ -770,7 +770,7 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 		}
 		w := wfs[t.WorkflowID]
 		if w == nil {
-			w, _ = a.svc.WorkflowModel(r.Context(), t.WorkflowID)
+			w, _ = a.svc.Workflows().Model(r.Context(), t.WorkflowID)
 			wfs[t.WorkflowID] = w
 		}
 		if w != nil {
@@ -833,7 +833,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	byKey := map[string]*column{}
 	if f.Project != "" {
 		// Один проект — колонки его процесса.
-		if wf, err = a.svc.ProjectWorkflowModel(r.Context(), f.Project); err != nil {
+		if wf, err = a.svc.Workflows().ProjectModel(r.Context(), f.Project); err != nil {
 			uiErr(w, r, err)
 			return
 		}
@@ -849,7 +849,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		// Все проекты — колонки по статусам, цвета статусов. Процессы
 		// делят ключи статусов, поэтому колонка одна на ключ: порядок первого
 		// процесса, чужие ключи встают после предыдущего своего соседа.
-		wfs, err := a.svc.Workflows(r.Context())
+		wfs, err := a.svc.Workflows().Views(r.Context())
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -944,7 +944,7 @@ type bulkOption struct{ Value, Label string }
 func (a *app) bulkOptions(ctx context.Context, project, lang string) []bulkOption {
 	var bulk []bulkOption
 	if project != "" {
-		if wf, err := a.svc.ProjectWorkflow(ctx, project); err == nil {
+		if wf, err := a.svc.Workflows().ForProject(ctx, project); err == nil {
 			for _, st := range wf.Statuses {
 				bulk = append(bulk, bulkOption{"status:" + st.Key, st.Label})
 			}
@@ -1058,7 +1058,7 @@ func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDetail) {
 	c := a.common(r, "task", "")
-	if wf, err := a.svc.WorkflowModel(r.Context(), d.WorkflowID); err == nil {
+	if wf, err := a.svc.Workflows().Model(r.Context(), d.WorkflowID); err == nil {
 		c.forWorkflow(wf)
 		if d.SprintID != nil {
 			_, lerr := issue.SprintMoveStatus(wf, d.Task.Placed(), nil)
@@ -1445,7 +1445,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, i18n.NotFound("err.nf.project", r.PathValue("key")))
 		return
 	}
-	wfs, err := a.svc.Workflows(ctx)
+	wfs, err := a.svc.Workflows().Views(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1484,7 +1484,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	wfs, err := a.svc.Workflows(ctx)
+	wfs, err := a.svc.Workflows().Views(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return

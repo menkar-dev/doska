@@ -725,7 +725,7 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 			"free=true — transitions are unrestricted. Without project — the workflow of issues without a project. " +
 			"checklists — the project's DoR/DoD switches (cf_dor, cf_dod): enabled and mode (none/warn/block). The items are written per issue: update_task checklist.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in workflowIn) (*mcp.CallToolResult, any, error) {
-		w, err := svc.ProjectWorkflow(ctx, in.Project)
+		w, err := svc.Workflows().ForProject(ctx, in.Project)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -747,13 +747,13 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 		Description: "Statuses: with project — the project workflow's statuses and where each can go; without — all statuses of all workflows with categories.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in statusesIn) (*mcp.CallToolResult, any, error) {
 		if in.Project != "" {
-			w, err := svc.ProjectWorkflow(ctx, in.Project)
+			w, err := svc.Workflows().ForProject(ctx, in.Project)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(map[string]any{"workflow": w.Name, "statuses": w.Statuses, "allowed": w.Allowed})
 		}
-		all, err := svc.AllStatuses(ctx)
+		all, err := svc.Workflows().AllStatuses(ctx)
 		if err != nil {
 			return nil, nil, err
 		}

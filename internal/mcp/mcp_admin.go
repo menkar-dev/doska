@@ -485,13 +485,13 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Description: "Workflows: statuses with categories, transitions, projects on each. With id — one workflow, and for administrators the number of issues in each status (counts, archived_counts).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listWorkflowsIn) (*mcp.CallToolResult, any, error) {
 		if in.ID != 0 {
-			v, err := svc.Workflow(ctx, in.ID)
+			v, err := svc.Workflows().Get(ctx, in.ID)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(v)
 		}
-		out, err := svc.Workflows(ctx)
+		out, err := svc.Workflows().Views(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -506,7 +506,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		wf, err := svc.CreateWorkflow(ctx, store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions,
+		wf, err := svc.Workflows().Create(ctx, store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions,
 			CopyFrom: in.CopyFrom, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -526,7 +526,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		wi := store.WorkflowInput{Name: in.Name, Statuses: wstatuses(in.Statuses), Transitions: in.Transitions, Mapping: in.Mapping, Author: in.Author}
 		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*store.Plan, error) {
 			wi.DryRun, wi.NoMoves = dry, noMoves
-			return svc.SaveWorkflow(ctx, in.ID, wi)
+			return svc.Workflows().Save(ctx, in.ID, wi)
 		})
 	})
 
@@ -542,7 +542,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		pi := store.ProjectWorkflowInput{WorkflowID: in.WorkflowID, Mapping: in.Mapping, Author: in.Author}
 		return runPlan(ctx, wantDry(in.DryRun), func(dry, noMoves bool) (*store.Plan, error) {
 			pi.DryRun, pi.NoMoves = dry, noMoves
-			return svc.SetProjectWorkflow(ctx, in.Project, pi)
+			return svc.Workflows().SetProject(ctx, in.Project, pi)
 		})
 	})
 
