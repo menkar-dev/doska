@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -85,7 +86,9 @@ func (a *app) apiSprints(w http.ResponseWriter, r *http.Request) {
 		add("-start", func(x *store.Sprint) []string { return []string{ksd(x.StartDate)} }).
 		add("id", func(x *store.Sprint) []string { return nil })
 	listPage(w, r, ss, func(x *store.Sprint) string { return itoa(x.ID) },
-		func() ([]*store.Sprint, error) { return a.store.Sprints(r.Context(), truthy(r.URL.Query().Get("closed"))) }, nil)
+		func() ([]*store.Sprint, error) {
+			return a.store.Sprints(r.Context(), truthy(r.URL.Query().Get("closed")))
+		}, nil)
 }
 
 func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
@@ -205,25 +208,25 @@ func numID(r *http.Request, what i18n.K) (int64, error) {
 
 // GET /api/projects/{key}/versions?released=1 — версии проекта по порядку выпуска.
 func (a *app) apiVersions(w http.ResponseWriter, r *http.Request) {
-	ss := newSorts[*store.Version]("order", nil).
-		add("name", func(x *store.Version) []string { return []string{ks(x.Name)} }).
-		add("-name", func(x *store.Version) []string { return []string{ksd(ks(x.Name))} }).
-		add("release", func(x *store.Version) []string { return []string{kz(x.ReleaseDate)} }).
-		add("-release", func(x *store.Version) []string { return []string{ksd(x.ReleaseDate)} }).
-		add("id", func(x *store.Version) []string { return nil })
-	listPage(w, r, ss, func(x *store.Version) string { return itoa(x.ID) },
-		func() ([]*store.Version, error) {
-			return a.store.Versions(r.Context(), r.PathValue("key"), truthy(r.URL.Query().Get("released")))
+	ss := newSorts[*service.VersionDTO]("order", nil).
+		add("name", func(x *service.VersionDTO) []string { return []string{ks(x.Name)} }).
+		add("-name", func(x *service.VersionDTO) []string { return []string{ksd(ks(x.Name))} }).
+		add("release", func(x *service.VersionDTO) []string { return []string{kz(x.ReleaseDate)} }).
+		add("-release", func(x *service.VersionDTO) []string { return []string{ksd(x.ReleaseDate)} }).
+		add("id", func(x *service.VersionDTO) []string { return nil })
+	listPage(w, r, ss, func(x *service.VersionDTO) string { return itoa(x.ID) },
+		func() ([]*service.VersionDTO, error) {
+			return a.svc.Versions().List(r.Context(), r.PathValue("key"), truthy(r.URL.Query().Get("released")))
 		}, nil)
 }
 
 func (a *app) apiVersionCreate(w http.ResponseWriter, r *http.Request) {
-	var in store.VersionInput
+	var in service.VersionInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.svc.CreateVersion(r.Context(), r.PathValue("key"), in)
+	v, err := a.svc.Versions().Create(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusCreated, v, err)
 }
 
@@ -234,12 +237,12 @@ func (a *app) apiVersionGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.store.Version(r.Context(), id)
+	v, err := a.svc.Versions().Get(r.Context(), id)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	tasks, err := a.store.VersionTasks(r.Context(), id)
+	tasks, err := a.svc.Versions().Tasks(r.Context(), id)
 	reply(w, r, http.StatusOK, map[string]any{"version": v, "tasks": tasks}, err)
 }
 
@@ -249,12 +252,12 @@ func (a *app) apiVersionUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var in store.VersionInput
+	var in service.VersionInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.svc.UpdateVersion(r.Context(), id, in)
+	v, err := a.svc.Versions().Update(r.Context(), id, in)
 	reply(w, r, http.StatusOK, v, err)
 }
 
@@ -267,7 +270,7 @@ func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
-	err = a.svc.DeleteVersion(r.Context(), id, n, q.Get("author"))
+	err = a.svc.Versions().Delete(r.Context(), id, n, q.Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
@@ -288,7 +291,7 @@ func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ri := store.ReleaseInput{ReleaseDate: in.ReleaseDate, Author: in.Author}
+	ri := service.ReleaseInputDTO{ReleaseDate: in.ReleaseDate, Author: in.Author}
 	switch v := in.MoveTo.(type) {
 	case nil:
 	case string:
@@ -299,7 +302,7 @@ func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, i18n.Invalid("err.plan.move_to_version"))
 		return
 	}
-	res, err := a.svc.ReleaseVersion(r.Context(), id, ri)
+	res, err := a.svc.Versions().Release(r.Context(), id, ri)
 	reply(w, r, http.StatusOK, res, err)
 }
 
@@ -316,7 +319,7 @@ func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.svc.UnreleaseVersion(r.Context(), id, in.Author)
+	v, err := a.svc.Versions().Unrelease(r.Context(), id, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }
 

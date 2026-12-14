@@ -77,8 +77,8 @@ var adminTableWrites = []struct {
 	re    *regexp.Regexp
 	files map[string]string
 }{
-	{"versions", writeTableRe("versions"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"saved_filters", writeTableRe("saved_filters"), map[string]string{"admin_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"versions", writeTableRe("versions"), map[string]string{"version_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"saved_filters", writeTableRe("saved_filters"), map[string]string{"filter_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"workflows", writeTableRe("workflows"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
@@ -233,7 +233,7 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 		}
 		bad = append(bad, sql...)
 	}
-	for _, p := range []string{"admin_repo.go", "admin_kit.go", "versions.go", "filters.go", "workflow.go", "project_repo.go", "checklist.go", "types.go"} {
+	for _, p := range []string{"admin_repo.go", "admin_kit.go", "version_repo.go", "filters.go", "workflow.go", "project_repo.go", "checklist.go", "types.go"} {
 		if !seen[p] {
 			t.Fatalf("сторож не нашёл %s", p)
 		}
@@ -323,10 +323,18 @@ func resolveSprint() {}
 	if len(sql) != 5 {
 		t.Fatalf("ждали 5 записей, нашли %d: %v", len(sql), sql)
 	}
-	// admin_repo.go пишет таблицы настроек, но не процессов: их пишет workflow_repo.go; чужая таблица tasks не стережётся.
+	// admin_repo.go пишет таблицы настроек, но не процессов, версий и фильтров: их пишут workflow_repo.go, version_repo.go
+	// и filter_repo.go; чужая таблица tasks не стережётся.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
-	if len(sql) != 1 {
-		t.Fatalf("в admin_repo.go ждали 1 нарушение (процессы), нашли %v", sql)
+	if len(sql) != 4 {
+		t.Fatalf("в admin_repo.go ждали 4 нарушения (процессы, фильтры, две записи в versions), нашли %v", sql)
+	}
+	_, sql = adminViolations(t, fset, "version_repo.go", f)
+	if len(sql) != 3 {
+		t.Fatalf("в version_repo.go ждали 3 чужие записи (фильтры, процессы, метки), нашли %v", sql)
+	}
+	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 4 {
+		t.Fatalf("в filter_repo.go ждали 4 чужие записи (две в versions, процессы, метки), нашли %v", sql)
 	}
 	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
 	const people = `package store
@@ -348,7 +356,7 @@ func writes() {
 			t.Fatalf("в %s ждали %d нарушений, нашли %v", file, want, got)
 		}
 	}
-	// Проекты и срезы потока пишет только project_repo.go; остальное там — нарушение.
+	// Проекты и срезы потока пишет только project_repo.go; в admin_repo.go чужие все три таблицы (версии — у version_repo.go).
 	const projects = `package store
 
 func writes() {
@@ -361,7 +369,7 @@ func writes() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for file, want := range map[string]int{"admin_repo.go": 2, "project_repo.go": 1} {
+	for file, want := range map[string]int{"admin_repo.go": 3, "project_repo.go": 1} {
 		if _, got := adminViolations(t, fset, file, jf); len(got) != want {
 			t.Fatalf("в %s ждали %d нарушений (проекты), нашли %v", file, want, got)
 		}

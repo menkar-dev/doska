@@ -58,7 +58,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	}
 
 	// Cumulative flow: очередь — своей полосой, «в работе» — только начатое.
-	f, err := view.FlowOf(ctx, s, "infra", 1, "")
+	f, err := view.FlowOf(ctx, s, service.New(s), "infra", 1, "")
 	if err != nil || len(f.Days) != 1 {
 		t.Fatalf("flow: %v %+v", err, f)
 	}
@@ -70,7 +70,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 		t.Fatalf("CFD: %s", svg)
 	}
 	// Прогресс релиза — тоже.
-	rps, err := view.ReleaseReport(ctx, s, "infra")
+	rps, err := view.ReleaseReport(ctx, s, service.New(s), "infra")
 	if err != nil {
 		t.Fatal(err)
 	}

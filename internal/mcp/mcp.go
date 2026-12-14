@@ -777,7 +777,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Description: "A project's epic roadmap: each has a start and an end (and where they come from: its own start_date/due, subtasks, a version's release date, the creation date), " +
 			"subtask progress (issues and SP), and whether it is overdue. The start is set with the start_date field in create_task/update_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in roadmapIn) (*mcp.CallToolResult, any, error) {
-		rm, err := view.RoadmapOf(ctx, st, in.Project, in.Closed)
+		rm, err := view.RoadmapOf(ctx, st, svc, in.Project, in.Closed)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -991,7 +991,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if in.Limit <= 0 {
 			in.Limit = 200
 		}
-		res, err := st.Search(ctx, store.SearchInput{JQL: in.JQL, Filter: in.Filter, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
+		saved, err := svc.Filters().Resolve(ctx, in.Filter)
+		if err != nil {
+			return nil, nil, err
+		}
+		res, err := st.Search(ctx, store.SearchInput{JQL: in.JQL, Filter: saved, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1012,7 +1016,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Annotations: readOnly,
 		Description: "Saved filters: name, JQL query, author. To run one — search_tasks with filter.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
-		fs, err := st.Filters(ctx)
+		fs, err := svc.Filters().List(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1027,13 +1031,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		var f *store.SavedFilter
-		cur, err := st.FilterByName(ctx, in.Name)
-		if err == nil {
-			f, err = svc.UpdateFilter(ctx, cur.ID, store.FilterInput{JQL: &in.JQL, Author: in.Author})
-		} else {
-			f, err = svc.CreateFilter(ctx, store.FilterInput{Name: &in.Name, JQL: &in.JQL, Author: in.Author})
-		}
+		f, err := svc.Filters().Save(ctx, in.Name, in.JQL, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1046,7 +1044,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Description: "A project's releases (fix versions): name, dates, status (unreleased/released) and progress — issues done/total, SP done/total, unestimated. " +
 			"Unreleased only by default, in release order; released=true — released ones too. A version is set on an issue in create_task/update_task (fix_version).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in versionsIn) (*mcp.CallToolResult, any, error) {
-		vs, err := st.Versions(ctx, in.Project, in.Released)
+		vs, err := svc.Versions().List(ctx, in.Project, in.Released)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1061,7 +1059,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		v, err := svc.CreateVersion(ctx, in.Project, store.VersionInput{Name: &in.Name, Description: &in.Description,
+		v, err := svc.Versions().Create(ctx, in.Project, service.VersionInputDTO{Name: &in.Name, Description: &in.Description,
 			StartDate: &in.StartDate, ReleaseDate: &in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -1079,11 +1077,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := svc.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.Versions().ID(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := svc.ReleaseVersion(ctx, id, store.ReleaseInput{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
+		res, err := svc.Versions().Release(ctx, id, service.ReleaseInputDTO{MoveTo: in.MoveTo, ReleaseDate: in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1377,13 +1375,13 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			}
 			return textResult(v)
 		case "flow", "cfd":
-			f, err := view.FlowOf(ctx, st, in.Project, in.Days, in.Unit)
+			f, err := view.FlowOf(ctx, st, svc, in.Project, in.Days, in.Unit)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(f)
 		case "releases":
-			rs, err := view.ReleaseReport(ctx, st, in.Project)
+			rs, err := view.ReleaseReport(ctx, st, svc, in.Project)
 			if err != nil {
 				return nil, nil, err
 			}

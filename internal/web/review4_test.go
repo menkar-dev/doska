@@ -118,12 +118,12 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 	srv, _ := newSecureServer(t)
 	js := header("Content-Type", "application/json")
 	tok := bearer(testToken)
-	mkF := func(body string, opts ...reqOpt) store.SavedFilter {
+	mkF := func(body string, opts ...reqOpt) service.FilterDTO {
 		resp, out := do(t, "POST", srv.URL+"/api/filters", body, append(opts, js)...)
 		if resp.StatusCode != 201 {
 			t.Fatalf("создать %s: %d %s", body, resp.StatusCode, out)
 		}
-		var f store.SavedFilter
+		var f service.FilterDTO
 		json.Unmarshal([]byte(out), &f)
 		return f
 	}
@@ -131,7 +131,7 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
 	own := mkF(`{"name":"владельца","jql":"type = bug","author":"владелец"}`, withCk(ck), org)
-	path := func(f store.SavedFilter) string { return fmt.Sprintf("%s/api/filters/%d", srv.URL, f.ID) }
+	path := func(f service.FilterDTO) string { return fmt.Sprintf("%s/api/filters/%d", srv.URL, f.ID) }
 	for _, c := range []struct {
 		name, method, url, body string
 		opts                    []reqOpt
@@ -164,14 +164,14 @@ func TestSaveFilterByNameNotID(t *testing.T) {
 	if !isErr || !strings.Contains(txt, "digits only") {
 		t.Fatalf("save_filter с именем-числом: %s", txt)
 	}
-	if f, _ := s.FilterByName(ctx, "первый"); f.JQL != "type = bug" {
+	if f, _ := s.FilterByRef(ctx, "первый"); f.JQL != "type = bug" {
 		t.Fatalf("перезаписан чужой по номеру: %+v", f)
 	}
 }
 
 func flowAt(t *testing.T, s *store.Store, project string, days int) []view.FlowDay {
 	t.Helper()
-	f, err := view.FlowOf(context.Background(), s, project, days, "")
+	f, err := view.FlowOf(context.Background(), s, service.New(s), project, days, "")
 	if err != nil {
 		t.Fatal(err)
 	}

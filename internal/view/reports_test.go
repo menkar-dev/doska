@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -56,7 +57,7 @@ func TestVelocityAndReleaseReport(t *testing.T) {
 		t.Fatalf("velocity SVG не экранирует имя: %s", svg)
 	}
 
-	rs, err := ReleaseReport(ctx, s, "infra")
+	rs, err := ReleaseReport(ctx, s, service.New(s), "infra")
 	if err != nil || len(rs) != 1 || len(rs[0].Cats) != 2 || rs[0].Cats[0].Category != "done" || rs[0].Cats[0].Points != 3 ||
 		rs[0].Cats[0].Pct != 37 || rs[0].Cats[1].Category != "backlog" {
 		t.Fatalf("релизы: %v %+v", err, rs)
@@ -77,7 +78,7 @@ func TestCumulativeFlow(t *testing.T) {
 	store.SetStatus(t, s, b, "cancelled")
 	day = day.AddDate(0, 0, 2) // день без записей наследует предыдущий
 
-	f, err := FlowOf(ctx, s, "infra", 6, "")
+	f, err := FlowOf(ctx, s, service.New(s), "infra", 6, "")
 	if err != nil || len(f.Days) != 5 { // шестой день назад — данных ещё нет
 		t.Fatalf("flow: %v %+v", err, f)
 	}
@@ -91,12 +92,12 @@ func TestCumulativeFlow(t *testing.T) {
 			}
 		}
 	}
-	if f, _ := FlowOf(ctx, s, "infra", 2, "points"); f.Days[1].Values["done"] != 2 || f.Days[1].Values["cancelled"] != 3 {
+	if f, _ := FlowOf(ctx, s, service.New(s), "infra", 2, "points"); f.Days[1].Values["done"] != 2 || f.Days[1].Values["cancelled"] != 3 {
 		t.Fatalf("flow в SP: %+v", f)
 	}
 	// Окно позже всех срезов — заполняется последним срезом до окна.
 	day = day.AddDate(0, 0, 10)
-	if f, _ := FlowOf(ctx, s, "infra", 3, ""); len(f.Days) != 3 || f.Days[0].Values["done"] != 1 {
+	if f, _ := FlowOf(ctx, s, service.New(s), "infra", 3, ""); len(f.Days) != 3 || f.Days[0].Values["done"] != 1 {
 		t.Fatalf("наследование до окна: %+v", f)
 	}
 	if !strings.Contains(string(FlowSVG(f)), `class="c-done"`) {
@@ -106,11 +107,11 @@ func TestCumulativeFlow(t *testing.T) {
 		days int
 		unit string
 	}{{400, ""}, {5, "hours"}} {
-		if _, err := FlowOf(ctx, s, "infra", bad.days, bad.unit); !errors.Is(err, i18n.ErrInvalid) {
+		if _, err := FlowOf(ctx, s, service.New(s), "infra", bad.days, bad.unit); !errors.Is(err, i18n.ErrInvalid) {
 			t.Fatalf("%+v: %v", bad, err)
 		}
 	}
-	if _, err := FlowOf(ctx, s, "nope", 5, ""); !errors.Is(err, i18n.ErrNotFound) {
+	if _, err := FlowOf(ctx, s, service.New(s), "nope", 5, ""); !errors.Is(err, i18n.ErrNotFound) {
 		t.Fatalf("нет проекта: %v", err)
 	}
 }
@@ -136,7 +137,7 @@ func TestMigration13BackfillsFlow(t *testing.T) {
 	if len(snaps) != 1 {
 		t.Fatalf("снимок: %v", snaps)
 	}
-	f, err := FlowOf(context.Background(), s, "p", 6, "")
+	f, err := FlowOf(context.Background(), s, service.New(s), "p", 6, "")
 	if err != nil || len(f.Days) != 6 {
 		t.Fatalf("flow: %v %+v", err, f)
 	}

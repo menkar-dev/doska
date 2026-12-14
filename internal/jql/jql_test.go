@@ -239,7 +239,9 @@ func TestSavedFilters(t *testing.T) {
 	if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("плохой"), JQL: store.Ptr("colour = red"), Author: "claude-a"}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("плохой запрос сохранён: %v", err)
 	}
-	res, err := s.Search(ctx, store.SearchInput{Filter: "мои баги"})
+	saved, err := s.FilterByRef(ctx, "мои баги")
+	store.Must(t, err)
+	res, err := s.Search(ctx, store.SearchInput{Filter: saved})
 	if err != nil || res.Count != 1 || res.Tasks[0].ID != id["bug"] || res.Filter.ID != f.ID {
 		t.Fatalf("поиск по фильтру: %v %+v", err, res)
 	}

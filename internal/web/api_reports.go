@@ -71,12 +71,12 @@ func (a *app) apiReportFlow(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	f, err := view.FlowOf(r.Context(), a.store, q.Get("project"), days, q.Get("unit"))
+	f, err := view.FlowOf(r.Context(), a.store, a.svc, q.Get("project"), days, q.Get("unit"))
 	reply(w, r, http.StatusOK, f, err)
 }
 
 func (a *app) apiReportReleases(w http.ResponseWriter, r *http.Request) {
-	rs, err := view.ReleaseReport(r.Context(), a.store, r.URL.Query().Get("project"))
+	rs, err := view.ReleaseReport(r.Context(), a.store, a.svc, r.URL.Query().Get("project"))
 	reply(w, r, http.StatusOK, rs, err)
 }
 

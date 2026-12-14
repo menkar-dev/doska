@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -149,7 +150,7 @@ type Flow struct {
 // Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню —
 // сколько задач (или SP) в каждой категории. project "" — все проекты, кроме
 // архивных.
-func FlowOf(ctx context.Context, s *store.Store, project string, days int, unit string) (*Flow, error) {
+func FlowOf(ctx context.Context, s *store.Store, svc *service.Service, project string, days int, unit string) (*Flow, error) {
 	if days <= 0 {
 		days = 30
 	}
@@ -166,7 +167,7 @@ func FlowOf(ctx context.Context, s *store.Store, project string, days int, unit 
 		return nil, i18n.Invalid("err.report.unit", unit)
 	}
 	if project != "" {
-		if err := s.CheckProject(ctx, project); err != nil {
+		if _, err := svc.Projects().Get(ctx, project); err != nil {
 			return nil, err
 		}
 	}
@@ -335,17 +336,17 @@ type CatCount struct {
 }
 
 type ReleaseProgress struct {
-	Version *store.Version `json:"version"`
-	Cats    []CatCount     `json:"by_category"`
-	Overdue bool           `json:"overdue,omitempty"`
+	Version *service.VersionDTO `json:"version"`
+	Cats    []CatCount          `json:"by_category"`
+	Overdue bool                `json:"overdue,omitempty"`
 }
 
 // ReleaseReport — релизы проекта (с выпущенными) и разбивка их задач по категориям.
-func ReleaseReport(ctx context.Context, s *store.Store, project string) ([]ReleaseProgress, error) {
+func ReleaseReport(ctx context.Context, s *store.Store, svc *service.Service, project string) ([]ReleaseProgress, error) {
 	if project == "" {
 		return nil, i18n.Invalid("err.report.need_project")
 	}
-	vs, err := s.Versions(ctx, project, true)
+	vs, err := svc.Versions().List(ctx, project, true)
 	if err != nil {
 		return nil, err
 	}

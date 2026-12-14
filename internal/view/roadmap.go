@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -59,8 +60,8 @@ const roadmapRow = 34
 
 // Roadmap — эпики проекта на шкале времени. closed — показывать и закрытые
 // (по умолчанию только открытые и закрытые за последние 30 дней).
-func RoadmapOf(ctx context.Context, s *store.Store, project string, closed bool) (*Roadmap, error) {
-	if err := s.CheckProject(ctx, project); err != nil {
+func RoadmapOf(ctx context.Context, s *store.Store, svc *service.Service, project string, closed bool) (*Roadmap, error) {
+	if _, err := svc.Projects().Get(ctx, project); err != nil {
 		return nil, err
 	}
 	epics, err := s.List(ctx, store.Filter{Project: project, Type: []string{"epic"}, IncludeArchived: true, ArchivedProject: true})
@@ -120,7 +121,7 @@ func RoadmapOf(ctx context.Context, s *store.Store, project string, closed bool)
 		}
 	}
 	releases := map[int64]string{}
-	if vs, err := s.Versions(ctx, project, true); err == nil {
+	if vs, err := svc.Versions().List(ctx, project, true); err == nil {
 		for _, v := range vs {
 			releases[v.ID] = v.ReleaseDate
 		}

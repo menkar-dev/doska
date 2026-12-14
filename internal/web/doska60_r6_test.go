@@ -39,7 +39,7 @@ func TestJQLStatusBlockedQuotedR6(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res, err := s.Search(ctx, store.SearchInput{Filter: store.Itoa(f.ID)}); err != nil || res.Count != 1 {
+	if res, err := s.Search(ctx, store.SearchInput{Filter: f}); err != nil || res.Count != 1 {
 		t.Errorf("фильтр: %+v %v", res, err)
 	}
 	// REST/MCP status=blocked: ошибка подсказывает, чем заменить.

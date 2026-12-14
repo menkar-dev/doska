@@ -32,10 +32,11 @@ func (s *Store) ReleaseVersion(ctx context.Context, id int64, in ReleaseInput) (
 	if err != nil {
 		return nil, err
 	}
-	if res.Version, err = s.Version(ctx, id); err != nil {
+	v, err := s.Version(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	return res, nil
+	return &ReleaseResult{ReleaseResult: *res, Version: v}, nil
 }
 
 func (s *Store) UnreleaseVersion(ctx context.Context, id int64, author string) (*Version, error) {
@@ -130,19 +131,4 @@ func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Lab
 
 func (s *Store) DeleteLabel(ctx context.Context, key string, confirm int, author string) (int, error) {
 	return issue.DeleteLabel(ctx, s.AdminRepo(), key, confirm, author)
-}
-
-// VersionRef — номер версии по номеру или по имени в проекте.
-func (s *Store) VersionRef(ctx context.Context, project, ref string) (int64, error) {
-	return issue.VersionRef(ctx, s.AdminRepo().Reads(), func(id int64) error {
-		_, err := s.Version(ctx, id)
-		return err
-	}, project, ref)
-}
-
-// NextVersion — ближайшая невыпущенная версия проекта после v.
-func (s *Store) NextVersion(_ Querier, v *Version) (*Version, error) {
-	ctx := context.Background()
-	open, err := s.OpenVersions(ctx, v.Project, v.ID)
-	return issue.NextVersion(open, v), err
 }

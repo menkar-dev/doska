@@ -13,7 +13,7 @@ import (
 // настроек — через Audit.
 
 // AdminRepo — порт сценариев настроек. Права: настройками распоряжается только администратор
-// (сохранённые фильтры — исключение, их правила — в filters.go).
+// (сохранённые фильтры — исключение, их правила — в filter_write.go).
 type AdminRepo interface {
 	RequireAdmin(ctx context.Context) error
 	// Reads — чтения вне единицы работы: план до записи, подготовка отказов.
@@ -27,9 +27,6 @@ type AdminRepo interface {
 // AdminReads — чтения сценариев настроек; в единице работы они видят её записи.
 type AdminReads interface {
 	ProjectReader
-	VersionReader
-	VersionReads
-	FilterReads
 	LabelReads
 	Today() string
 	Stamp() string
@@ -40,8 +37,9 @@ type AdminTx interface {
 	AdminReads
 	Sink
 	WorkflowTx() WorkflowTx
-	VersionWrites
-	FilterWrites
+	VersionTx() VersionTx
+	VersionTaskOps
+	FilterTx() FilterTx
 	ProjectTx() ProjectTx
 	ProjectTaskOps
 	MoveOps

@@ -48,7 +48,7 @@ var exceptions = map[string]exception{
 	"internal/store/backup.go:vacuumSnapshot":                   {"6338a84b", "VACUUM INTO не принимает параметр; путь из конфигурации и констант, sqlQuote удваивает кавычки"},
 	"internal/store/comments.go:Activity":                       {"09ba6fd3", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
 	"internal/store/dialect.go:InsertID":                        {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},
-	"internal/store/filters.go:scanFilters":                     {"ad3a1a32", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/filter_repo.go:scanFilters":                 {"ad3a1a32", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/notifications_repo.go:MarkRead":             {"0ddddfd9", "обёртка: запрос собирает markReadQuery, значения клиента — плейсхолдеры"},
 	"internal/store/notifications_repo.go:markReadQuery":        {"d978b581", "число плейсхолдеров `?` по длине списка"},
 	"internal/store/notify.go:Notifications":                    {"3b9f9f94", "литералы с `?`, VisSQL, op/order — выбор из двух литералов"},
@@ -79,10 +79,7 @@ var exceptions = map[string]exception{
 	"internal/store/store.go:List":                              {"660628a3", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), ORDER BY из словаря, LIMIT — int"},
 	"internal/store/store.go:strings":                           {"9361dcd2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/types.go:intList":                           {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/versions.go:AllVersions":                    {"e015c7f4", "where — литералы, VisSQL (плейсхолдеры)"},
-	"internal/store/versions.go:StringList":                     {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/versions.go:Versions":                       {"7fb81573", "where — литералы, VisSQL (плейсхолдеры)"},
-	"internal/store/versions.go:scanVersions":                   {"515b9412", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/dialect.go:StringList":                      {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/workflow.go:AuditPage":                      {"fcc60610", "op/order — выбор из двух литералов"},
 	"internal/store/project_repo.go:UsedPrefixes":               {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
 	"internal/store/workflow.go:refsTx":                         {"ecc9454f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
@@ -98,7 +95,7 @@ var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "P
 // sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
 	"cmdQuery": 2, "strings": 1, "intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
-	"scanAttachments": 2, "scanFilters": 2, "scanSprints": 2, "ScanSprintsFor": 2, "scanVersions": 2, "scanWorklogs": 2,
+	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2, "ScanSprintsFor": 2, "scanWorklogs": 2,
 	"rows": 0, "exec": 0, "column": 0,
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "listOf": 2, "countBy": 2, "taskVia": 1,
 }

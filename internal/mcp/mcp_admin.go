@@ -225,15 +225,15 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Annotations: readOnly,
 		Description: "A release: dates, status, progress and all its issues (closed ones too, short form).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in versionRefIn) (*mcp.CallToolResult, any, error) {
-		id, err := svc.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.Versions().ID(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
-		v, err := st.Version(ctx, id)
+		v, err := svc.Versions().Get(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
-		ts, err := st.VersionTasks(ctx, id)
+		ts, err := svc.Versions().Tasks(ctx, id)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -248,11 +248,11 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := svc.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.Versions().ID(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
-		v, err := svc.UpdateVersion(ctx, id, store.VersionInput{Name: in.Name, Description: in.Description,
+		v, err := svc.Versions().Update(ctx, id, service.VersionInputDTO{Name: in.Name, Description: in.Description,
 			StartDate: in.StartDate, ReleaseDate: in.ReleaseDate, Author: in.Author})
 		if err != nil {
 			return nil, nil, err
@@ -268,11 +268,11 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		id, err := svc.VersionRef(ctx, in.Project, in.Version)
+		id, err := svc.Versions().ID(ctx, in.Project, in.Version)
 		if err != nil {
 			return nil, nil, err
 		}
-		v, err := svc.UnreleaseVersion(ctx, id, in.Author)
+		v, err := svc.Versions().Unrelease(ctx, id, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -301,11 +301,8 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		f, err := st.FilterByRef(ctx, in.Filter)
+		f, err := svc.Filters().DeleteByRef(ctx, in.Filter, in.Author)
 		if err != nil {
-			return nil, nil, err
-		}
-		if err := svc.DeleteFilter(ctx, f.ID, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": f.ID, "name": f.Name})

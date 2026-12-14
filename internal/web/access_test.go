@@ -417,7 +417,7 @@ func TestRedactLogOldKeyOfHiddenPrefix(t *testing.T) {
 
 func TestFilterCountsRespectVisibility(t *testing.T) {
 	w, _ := accessSetup(t)
-	var f store.SavedFilter
+	var f service.FilterDTO
 	if err := json.Unmarshal(w.adm.want(t, "POST", "/api/filters", map[string]any{"name": "Hidden", "jql": "project = tracker"}, 201), &f); err != nil {
 		t.Fatal(err)
 	}
