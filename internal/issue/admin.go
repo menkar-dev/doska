@@ -42,6 +42,8 @@ type AdminTx interface {
 	ProjectTx() ProjectTx
 	ProjectTaskOps
 	MoveOps
+	// Step — точка отказа посреди применения: тест роняет её, остальные ничего не делают.
+	Step(name string) error
 	LabelTx() LabelTx
 	LabelTaskOps
 	// Audit — запись журнала настроек: адресат и событие.

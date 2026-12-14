@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// Репозиторий задач (issues.go) только пишет: решений процесса и спринта, проверок полей
-// и отказов invalid в нём нет — они в internal/issue. Чтения для решений лежат отдельно, в issue_reads.go.
+// Репозиторий задач над транзакцией (task_tx.go) только читает и пишет строки: решений процесса и спринта, проверок
+// полей и отказов invalid в нём нет — они в internal/issue.
 var issueRepoForbidden = map[string]bool{
 	"workflowOf": true, "SprintMoveStatus": true, "resolveSprint": true, "resolveVersion": true,
 	"openVersion": true, "InitialStatus": true, "InitialStatuses": true, "SprintEnterStatus": true,
@@ -23,7 +23,7 @@ var issueRepoForbidden = map[string]bool{
 
 func TestIssueRepositoryHasNoDecisions(t *testing.T) {
 	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "issues.go", nil, 0)
+	f, err := parser.ParseFile(fset, "task_tx.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestIssueRepositoryHasNoDecisions(t *testing.T) {
 		return true
 	})
 	if !found {
-		t.Fatal("в issues.go нет Insert: сторож смотрит не на тот файл")
+		t.Fatal("в task_tx.go нет Insert: сторож смотрит не на тот файл")
 	}
 }
 

@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"html/template"
 	"sort"
@@ -133,50 +132,6 @@ func NormKeyRef(ref string) string { return issue.NormKeyRef(ref) }
 // ResolveAny — номер из значения JSON: число или строка (номер или ключ); nil и пустая строка — 0.
 func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {
 	return issue.ResolveAny(v, func(ref string) (int64, error) { return s.Resolve(ctx, ref) })
-}
-
-// nextSeq выдаёт следующий номер задачи в проекте. Пустой проект — без номера.
-func nextSeq(ctx context.Context, tx *sql.Tx, project string) (*int64, error) {
-	if project == "" {
-		return nil, nil
-	}
-	var n int64
-	if err := tx.QueryRowContext(ctx, `SELECT next_seq FROM projects WHERE key = ?`, project).Scan(&n); err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE projects SET next_seq = ? WHERE key = ?`, n+1, project); err != nil {
-		return nil, err
-	}
-	return &n, nil
-}
-
-// rememberKey кладёт ключ в task_keys, чтобы он находил задачу и после смены.
-func rememberKey(ctx context.Context, tx *sql.Tx, key string, id int64) error {
-	if key == "" {
-		return nil
-	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, key, id)
-	return err
-}
-
-// defaultChildType — тип новой задачи, заведённой с родителем: в эпике —
-// задача, под задачей — подзадача.
-func defaultChildType(ctx context.Context, tx *sql.Tx, parent int64) (string, error) {
-	if parent == 0 {
-		return "task", nil
-	}
-	var pt string
-	err := tx.QueryRowContext(ctx, `SELECT type FROM tasks WHERE id = ?`, parent).Scan(&pt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", taskNotFound(parent)
-	}
-	if err != nil {
-		return "", err
-	}
-	if pt == "epic" {
-		return "task", nil
-	}
-	return "subtask", nil
 }
 
 // backfillTypesAndKeys — данные к миграции №5: эпик — задача с подзадачами, названная эпиком

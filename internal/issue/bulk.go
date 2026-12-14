@@ -178,11 +178,11 @@ type Batch struct {
 	Patch func(cur *State) Patch
 }
 
-// BatchOut — итог пакета без задач: их тип знает адаптер. Preview — задачи «после» пробного прогона.
+// BatchOut — итог пакета без задач: Preview — задачи «после» пробного прогона.
 type BatchOut struct {
 	Warnings []TaskWarnings
 	Sprints  []SprintDelta
-	Preview  any
+	Preview  []*Task
 }
 
 // errDryRun — откат пробного прогона: единица работы откатывает всё, что сделала.

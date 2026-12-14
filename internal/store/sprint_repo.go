@@ -272,7 +272,7 @@ type sprintUnit struct {
 var _ issue.SprintUnit = sprintUnit{}
 
 func newSprintUnit(s *Store, tx *sql.Tx) sprintUnit {
-	return sprintUnit{s: s, tx: tx, rules: issue.Rules{R: adminUnit{issueTx{s: s, tx: tx}, tx}}}
+	return sprintUnit{s: s, tx: tx, rules: issue.UnitRules(newTaskUnit(s, tx))}
 }
 
 func (u sprintUnit) SprintTx() issue.SprintTx {
@@ -297,25 +297,22 @@ func (u sprintUnit) Audit(ctx context.Context, author, subject string, e i18n.M)
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
-// Записи домена задач: статус и спринт задачи при завершении и удалении спринта.
+// Записи в задачах при завершении и удалении спринта — taskTx.
+
+func (u sprintUnit) tasks() taskTx { return u.s.taskTx(u.tx, u.tx) }
 
 func (u sprintUnit) ProjectOf(ctx context.Context, task int64) (string, error) {
-	var project string
-	err := u.tx.QueryRowContext(ctx, `SELECT COALESCE(project, '') FROM tasks WHERE id = ?`, task).Scan(&project)
-	return project, err
+	return u.tasks().TaskProject(ctx, task)
 }
 
 func (u sprintUnit) MoveTask(ctx context.Context, task int64, to *int64) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET sprint = ?, updated_at = ? WHERE id = ?`, to, u.s.Stamp(), task)
-	return err
+	return u.tasks().MoveTask(ctx, task, to)
 }
 
 func (u sprintUnit) SetStatus(ctx context.Context, task int64, status string) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET status = ? WHERE id = ?`, status, task)
-	return err
+	return u.tasks().SetSprintStatus(ctx, task, status)
 }
 
 func (u sprintUnit) DetachAll(ctx context.Context, sprint int64) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET sprint = NULL WHERE sprint = ?`, sprint)
-	return err
+	return u.tasks().DetachAll(ctx, sprint)
 }

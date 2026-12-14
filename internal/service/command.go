@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Service) ApplyCommand(ctx context.Context, in jql.CommandInput) (*jql.CommandResult, error) {
-	return s.suggest.ApplyCommand(ctx, in, s.BulkEdit)
+	return s.suggest.ApplyCommand(ctx, in, s.tasks.bulk)
 }
 
 // Suggest — подсказки JQL и команд, разбор команд.

@@ -101,17 +101,12 @@ func (u worklogUnit) Emit(ctx context.Context, e issue.Event) error {
 	return u.s.effects(u.tx).Emit(ctx, e)
 }
 
-// Чтение и запись домена задач: остаток в минутах.
+// Чтение и запись остатка задачи (минуты) — taskTx.
 
 func (u worklogUnit) WorkTask(ctx context.Context, id int64) (issue.WorkTask, error) {
-	t, err := getTx(ctx, u.tx, id)
-	if err != nil {
-		return issue.WorkTask{}, err
-	}
-	return issue.WorkTask{Project: t.Project, Handle: t.Handle(), Archived: t.ProjectArchived, Remaining: t.RemainingMin, Explicit: t.ExplicitMin}, nil
+	return u.s.taskTx(u.tx, u.tx).WorkTask(ctx, id)
 }
 
 func (u worklogUnit) SetRemaining(ctx context.Context, task int64, minutes *int) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET remaining_min = ?, updated_at = ? WHERE id = ?`, minutes, u.s.Stamp(), task)
-	return err
+	return u.s.taskTx(u.tx, u.tx).SetRemaining(ctx, task, minutes)
 }

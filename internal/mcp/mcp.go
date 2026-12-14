@@ -331,24 +331,24 @@ type commandIn struct {
 }
 
 type bulkIn struct {
-	Author       string        `json:"author" jsonschema:"your agent name"`
-	Verbose      bool          `json:"verbose,omitempty" jsonschema:"the former response with the compact card of each issue (default — short: per issue key, status, updated_at, changed, ignored; sprint totals and warnings stay)"`
-	IDs          []any         `json:"ids" jsonschema:"issues: numbers (12) or keys (TSK-12), up to 500"`
-	Status       string        `json:"status,omitempty" jsonschema:"new status — following each issue's workflow transitions"`
-	Category     string        `json:"category,omitempty" jsonschema:"instead of status: a category ({categories}) — each issue gets its first allowed status"`
-	Assignee     *string       `json:"assignee,omitempty" jsonschema:"assignee; an empty string clears it"`
-	Priority     string        `json:"priority,omitempty" jsonschema:"P0–P3"`
-	Sprint       string        `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (nearest planned); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog"`
-	FixVersion   string        `json:"fix_version,omitempty" jsonschema:"release: number or name; none clears it"`
-	AddLabels    []string      `json:"add_labels,omitempty" jsonschema:"labels to add"`
-	RemoveLabels []string      `json:"remove_labels,omitempty" jsonschema:"labels to remove"`
-	CreateLabels bool          `json:"create_labels,omitempty" jsonschema:"create labels from add_labels that do not exist yet"`
-	Type         string        `json:"type,omitempty" jsonschema:"type: {types} — the same change rules as update_task (an epic has no parent, a subtask has no children)"`
-	Estimate     *int          `json:"estimate,omitempty" jsonschema:"estimate in SP ({points}); 0 clears the estimate"`
-	Parent       store.FlexRef `json:"parent,omitempty" jsonschema:"parent: number or key (TSK-12); none clears the parent"`
-	Comment      string        `json:"comment,omitempty" jsonschema:"a comment on each issue (e.g. the reason)"`
-	DryRun       bool          `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity"`
-	AckWarnings  bool          `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
+	Author       string             `json:"author" jsonschema:"your agent name"`
+	Verbose      bool               `json:"verbose,omitempty" jsonschema:"the former response with the compact card of each issue (default — short: per issue key, status, updated_at, changed, ignored; sprint totals and warnings stay)"`
+	IDs          []any              `json:"ids" jsonschema:"issues: numbers (12) or keys (TSK-12), up to 500"`
+	Status       string             `json:"status,omitempty" jsonschema:"new status — following each issue's workflow transitions"`
+	Category     string             `json:"category,omitempty" jsonschema:"instead of status: a category ({categories}) — each issue gets its first allowed status"`
+	Assignee     *string            `json:"assignee,omitempty" jsonschema:"assignee; an empty string clears it"`
+	Priority     string             `json:"priority,omitempty" jsonschema:"P0–P3"`
+	Sprint       string             `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (nearest planned); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog"`
+	FixVersion   string             `json:"fix_version,omitempty" jsonschema:"release: number or name; none clears it"`
+	AddLabels    []string           `json:"add_labels,omitempty" jsonschema:"labels to add"`
+	RemoveLabels []string           `json:"remove_labels,omitempty" jsonschema:"labels to remove"`
+	CreateLabels bool               `json:"create_labels,omitempty" jsonschema:"create labels from add_labels that do not exist yet"`
+	Type         string             `json:"type,omitempty" jsonschema:"type: {types} — the same change rules as update_task (an epic has no parent, a subtask has no children)"`
+	Estimate     *int               `json:"estimate,omitempty" jsonschema:"estimate in SP ({points}); 0 clears the estimate"`
+	Parent       service.FlexRefDTO `json:"parent,omitempty" jsonschema:"parent: number or key (TSK-12); none clears the parent"`
+	Comment      string             `json:"comment,omitempty" jsonschema:"a comment on each issue (e.g. the reason)"`
+	DryRun       bool               `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity"`
+	AckWarnings  bool               `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
 }
 
 type projectsIn struct {
@@ -599,7 +599,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		n := store.NewTask{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
+		n := service.TaskCreateDTO{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
 			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Start: in.StartDate, Author: in.Author, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings}
 		var err error
 		if n.Parent, err = svc.Ref(ctx, in.Parent); err != nil {
@@ -621,7 +621,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if in.Value != 0 {
 			n.Value = &in.Value
 		}
-		res, err := svc.Create(ctx, n) // задача и её связи — одной транзакцией
+		res, err := svc.Tasks().Create(ctx, n) // задача и её связи — одной транзакцией
 		if err != nil {
 			return nil, nil, err
 		}
@@ -647,7 +647,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		p := store.Patch{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
+		p := service.TaskPatchDTO{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
 			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining, AckWarnings: in.AckWarnings,
 			IfUpdatedAt: in.IfUpdatedAt, Reason: in.Reason}
@@ -700,7 +700,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		res, err := svc.Update(ctx, id, p, !in.Verbose)
+		res, err := svc.Tasks().Update(ctx, id, p, !in.Verbose)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1411,7 +1411,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		bi := store.BulkInput{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
+		bi := service.TaskBulkDTO{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
 			Type: in.Type, Estimate: in.Estimate, Parent: in.Parent, FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
 			Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, AckWarnings: in.AckWarnings}
 		if len(in.IDs) > store.BulkMax {
@@ -1425,13 +1425,13 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			bi.IDs = append(bi.IDs, id)
 		}
 		if !in.Verbose {
-			out, err := view.ShortBulk(ctx, st, bi, func() (*store.BulkResult, error) { return svc.BulkEdit(ctx, bi) })
+			out, err := view.ShortBulk(ctx, st, bi, func() (*store.BulkResult, error) { return svc.Tasks().BulkEdit(ctx, bi) })
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(out)
 		}
-		res, err := svc.BulkEdit(ctx, bi)
+		res, err := svc.Tasks().BulkEdit(ctx, bi)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1586,7 +1586,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		t, err := svc.Move(ctx, id, before, after, in.Author)
+		t, err := svc.Tasks().Move(ctx, id, before, after, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}

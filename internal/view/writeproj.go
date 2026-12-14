@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -173,7 +174,7 @@ func ShortUpdate(before, after *store.Task, req []string) shortOut {
 }
 
 // PatchKeys — заданные поля REST-правки; Parent разбирается отдельно (json:"-").
-func PatchKeys(p store.Patch) []string {
+func PatchKeys(p service.TaskPatchDTO) []string {
 	keys := RequestedKeys(p, false)
 	if p.Parent != nil && !HasKey(keys, "parent") {
 		keys = append(keys, "parent")
@@ -198,7 +199,7 @@ func ShortTouch(ctx context.Context, s *store.Store, id int64, what string, appl
 }
 
 // ShortBulk — ответ пакетной правки: по записи на задачу, сводки спринтов и предупреждения как в полном.
-func ShortBulk(ctx context.Context, s *store.Store, bi store.BulkInput, run func() (*store.BulkResult, error)) (map[string]any, error) {
+func ShortBulk(ctx context.Context, s *store.Store, bi service.TaskBulkDTO, run func() (*store.BulkResult, error)) (map[string]any, error) {
 	was, err := s.List(ctx, store.Filter{IDs: bi.IDs})
 	if err != nil {
 		return nil, err

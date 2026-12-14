@@ -14,10 +14,7 @@ type SprintLoad struct{ Points, Tasks int }
 // PlanRepo — порт планирования: пакет правок спринта плюс чтения вне единицы работы.
 type PlanRepo interface {
 	Repo
-	// TaskRef — номер задачи по номеру или ключу из запроса.
-	TaskRef(ctx context.Context, ref string) (int64, error)
-	// Velocity — среднее «сделано» трёх последних закрытых спринтов.
-	Velocity(ctx context.Context) (float64, error)
+	PlanReads
 }
 
 // PlanRun — прогон планирования: спринт до правки, номера задач пакета и итог пакета.

@@ -60,7 +60,6 @@ var leftovers = map[string]string{
 	"comments.go:Activity":          "чтение: вид записей журнала",
 	"attachments.go:put":            "ввод-вывод: отказ чтения тела вложения",
 	"types.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
-	"access.go:requireWrite":        "видимость и запись принципала → модель Principal.RequireWrite, правило в issue",
 	"admin_repo.go:RequireAdmin":    "порт adminRepo: принципал из ctx → issue.RequireAdmin",
 	"social_repo.go:RequireAdmin":   "порт commentRepo: принципал из ctx → issue.RequireAdmin",
 }
@@ -81,7 +80,7 @@ var adminTableWrites = []struct {
 	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"labels", writeTableRe("labels"), map[string]string{"label_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "номер задачи и миграция префиксов", "issues.go": "сквозной номер", "standard_workflow.go": "посев стандартного процесса"}},
+	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "миграция префиксов", "standard_workflow.go": "посев стандартного процесса"}},
 	{"audit", writeTableRe("audit"), map[string]string{"audit_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса", "types.go": "миграция №5"}},
 	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "reports.go": "срез потока по дням", "schema.go": "схема и миграции"}},
 	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
@@ -93,12 +92,17 @@ var adminTableWrites = []struct {
 	{"sprint_tasks", writeTableRe("sprint_tasks"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции", "sprint_tails_migration.go": "миграция хвостов закрытых спринтов"}},
 	{"worklogs", writeTableRe("worklogs"), map[string]string{"worklog_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "миграция №5: типы и номера",
+		"social_repo.go": "репозиторий комментариев: TouchAt (уйдёт с доменом комментариев)"}},
+	{"task_tags", writeTableRe("task_tags"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"task_keys", writeTableRe("task_keys"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 }
 
 // kitAdminWrites — тестовые помощники, которым разрешено писать эти таблицы напрямую.
 var kitAdminWrites = map[string]string{
 	"store_kit.go":        "FreeStandardWorkflow: фикстура процесса без переходов",
 	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
+	"rules_kit.go":        "фикстура: отметки списков в custom задачи",
 }
 
 const adminSQLMsg = "вне репозитория настроек"
@@ -239,7 +243,7 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 		}
 		bad = append(bad, sql...)
 	}
-	for _, p := range []string{"admin_repo.go", "admin_kit.go", "version_repo.go", "filters.go", "workflow.go", "audit_repo.go", "project_repo.go", "checklist.go", "types.go"} {
+	for _, p := range []string{"admin_repo.go", "admin_kit.go", "version_repo.go", "filters.go", "workflow.go", "audit_repo.go", "project_repo.go", "checklist.go", "types.go", "task_tx.go"} {
 		if !seen[p] {
 			t.Fatalf("сторож не нашёл %s", p)
 		}
@@ -256,10 +260,15 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 }
 
 // Каждая таблица настроек действительно пишется из репозитория: иначе сторож смотрел бы не на тот файл.
-func TestAdminRepositoryWritesItsTables(t *testing.T) {
-	f, err := parser.ParseFile(token.NewFileSet(), "admin_repo.go", nil, 0)
+func TestAdminRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "admin_repo.go") }
+
+// То же для задач: tasks, task_tags и task_keys пишет task_tx.go.
+func TestTaskRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "task_tx.go") }
+
+func repositoryWritesItsTables(t *testing.T, file string) {
+	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
 	if err != nil {
-		t.Fatalf("сторож не нашёл admin_repo.go: %v", err)
+		t.Fatalf("сторож не нашёл %s: %v", file, err)
 	}
 	written := map[string]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -275,8 +284,8 @@ func TestAdminRepositoryWritesItsTables(t *testing.T) {
 		return true
 	})
 	for _, w := range adminTableWrites {
-		if _, ok := w.files["admin_repo.go"]; ok && !written[w.table] {
-			t.Errorf("admin_repo.go не пишет %s, а сторож это разрешает", w.table)
+		if _, ok := w.files[file]; ok && !written[w.table] {
+			t.Errorf("%s не пишет %s, а сторож это разрешает", file, w.table)
 		}
 	}
 }
@@ -309,6 +318,8 @@ func writes() {
 	tx.Exec("insert into sprint_tasks(sprint_id) select 1")
 	tx.Exec("delete from sprint_burndown where sprint_id = ?")
 	tx.Exec("INSERT OR REPLACE INTO worklogs(task_id) VALUES (?)")
+	tx.Exec("INSERT INTO task_tags(task_id, tag) VALUES (?, ?)")
+	tx.Exec("insert or ignore into task_keys(key, task_id) values (?, ?)")
 }
 func rw() error { return PrincipalOf(nil).RequireWrite("p") }
 func rw2() error { p := PrincipalOf(nil); return p.RequireWrite("p") }
@@ -332,29 +343,33 @@ func resolveSprint() {}
 	if len(calls) != 19 {
 		t.Fatalf("ждали 19 вызовов, нашли %d: %v", len(calls), calls)
 	}
-	if len(sql) != 9 {
-		t.Fatalf("ждали 9 записей, нашли %d: %v", len(sql), sql)
+	if len(sql) != 12 {
+		t.Fatalf("ждали 12 записей, нашли %d: %v", len(sql), sql)
 	}
 	// admin_repo.go пишет таблицы настроек, но не процессов, версий, фильтров и меток: их пишут workflow_repo.go, version_repo.go,
-	// filter_repo.go и label_repo.go; чужая таблица tasks не стережётся.
+	// filter_repo.go и label_repo.go; задачи (tasks, task_tags, task_keys) пишет только task_tx.go.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
-	if len(sql) != 9 {
-		t.Fatalf("в admin_repo.go ждали 9 нарушений (процессы, фильтры, метки, две записи в versions, три таблицы спринтов, работы), нашли %v", sql)
+	if len(sql) != 12 {
+		t.Fatalf("в admin_repo.go ждали 12 нарушений (процессы, фильтры, метки, две записи в versions, три таблицы спринтов, работы, три таблицы задач), нашли %v", sql)
 	}
 	_, sql = adminViolations(t, fset, "version_repo.go", f)
-	if len(sql) != 7 {
-		t.Fatalf("в version_repo.go ждали 7 чужих записей (фильтры, процессы, метки, три таблицы спринтов, работы), нашли %v", sql)
+	if len(sql) != 10 {
+		t.Fatalf("в version_repo.go ждали 10 чужих записей (фильтры, процессы, метки, три таблицы спринтов, работы, три таблицы задач), нашли %v", sql)
 	}
 	_, sql = adminViolations(t, fset, "label_repo.go", f)
-	if len(sql) != 8 {
-		t.Fatalf("в label_repo.go ждали 8 чужих записей (две в versions, фильтры, процессы, три таблицы спринтов, работы), нашли %v", sql)
+	if len(sql) != 11 {
+		t.Fatalf("в label_repo.go ждали 11 чужих записей (две в versions, фильтры, процессы, три таблицы спринтов, работы, три таблицы задач), нашли %v", sql)
 	}
-	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 8 {
-		t.Fatalf("в filter_repo.go ждали 8 чужих записей (две в versions, процессы, метки, три таблицы спринтов, работы), нашли %v", sql)
+	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 11 {
+		t.Fatalf("в filter_repo.go ждали 11 чужих записей (две в versions, процессы, метки, три таблицы спринтов, работы, три таблицы задач), нашли %v", sql)
 	}
 	// sprint_repo.go пишет три таблицы спринтов и ничего больше из стережёных.
-	if _, sql = adminViolations(t, fset, "sprint_repo.go", f); len(sql) != 6 {
-		t.Fatalf("в sprint_repo.go ждали 6 чужих записей (две в versions, фильтры, процессы, метки, работы), нашли %v", sql)
+	if _, sql = adminViolations(t, fset, "sprint_repo.go", f); len(sql) != 9 {
+		t.Fatalf("в sprint_repo.go ждали 9 чужих записей (две в versions, фильтры, процессы, метки, работы, три таблицы задач), нашли %v", sql)
+	}
+	// task_tx.go пишет задачи и ничего больше из стережёных: все девять прочих записей — чужие.
+	if _, sql = adminViolations(t, fset, "task_tx.go", f); len(sql) != 9 {
+		t.Fatalf("в task_tx.go ждали 9 чужих записей (всё, кроме трёх таблиц задач), нашли %v", sql)
 	}
 	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
 	const people = `package store

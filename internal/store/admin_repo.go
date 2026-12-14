@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -21,7 +20,7 @@ type adminRepo struct{ s *Store }
 func (r adminRepo) RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
 func (r adminRepo) Reads() issue.AdminReads {
-	return adminUnit{newIssueTx(r.s, nil), r.s.DB}
+	return adminUnit{s: r.s, q: r.s.DB}
 }
 
 func (r adminRepo) HasBackup() bool { return r.s.Snapshot != nil }
@@ -29,14 +28,23 @@ func (r adminRepo) HasBackup() bool { return r.s.Snapshot != nil }
 func (r adminRepo) Backup(ctx context.Context) error { return r.s.Snapshot(ctx) }
 
 func (r adminRepo) Write(ctx context.Context, fn func(issue.AdminTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(adminUnit{newIssueTx(r.s, tx), tx}) })
+	return r.s.Write(ctx, func(tx Tx) error { return fn(adminUnit{s: r.s, tx: tx, q: tx}) })
 }
 
-// adminUnit — единица работы настроек; Emit и Stamp берёт у issueTx. Чтение вне единицы — тот же тип над
-// базой (tx пуст), поэтому чтения идут через q, записи — через tx.
+// adminUnit — единица работы настроек: раздаёт репозитории доменов над одной транзакцией. Чтение вне единицы — тот же
+// тип над базой (tx пуст), поэтому чтения идут через q, записи — через tx. Записи в задачах — taskTx.
 type adminUnit struct {
-	issueTx
-	q Querier
+	s  *Store
+	tx *sql.Tx
+	q  Querier
+}
+
+func (u adminUnit) tasks() taskTx { return u.s.taskTx(u.q, u.tx) }
+
+func (u adminUnit) Stamp() string { return u.s.Stamp() }
+
+func (u adminUnit) Emit(ctx context.Context, e issue.Event) error {
+	return u.s.effects(u.tx).Emit(ctx, e)
 }
 
 func (u adminUnit) Today() string { return u.s.Today() }
@@ -59,20 +67,18 @@ func (u adminUnit) projectRepo() projectRepo { return projectRepo{q: u.q, d: u.s
 // ProjectTx — репозиторий проектов над транзакцией единицы работы.
 func (u adminUnit) ProjectTx() issue.ProjectTx { return projectTx{u.projectRepo(), u.tx, u.s.Stamp} }
 
-// Версии: репозиторий — versionRepo/versionTx (version_repo.go); здесь записи домена задач.
+// Версии: репозиторий — versionRepo/versionTx (version_repo.go); записи в задачах — taskTx.
 
 func (u adminUnit) Versions() issue.VersionReader { return versionRepo{q: u.q} }
 
 func (u adminUnit) VersionTx() issue.VersionTx { return versionTx{versionRepo{u.q}, u.tx, u.s.Stamp} }
 
 func (u adminUnit) SetTaskVersion(ctx context.Context, task int64, to *int64) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET fix_version = ?, updated_at = ? WHERE id = ?`, to, u.s.Stamp(), task)
-	return err
+	return u.tasks().SetTaskVersion(ctx, task, to)
 }
 
 func (u adminUnit) ClearVersion(ctx context.Context, id int64) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET fix_version = NULL WHERE fix_version = ?`, id)
-	return err
+	return u.tasks().ClearVersion(ctx, id)
 }
 
 // FilterTx — репозиторий фильтров над транзакцией единицы работы.
@@ -85,26 +91,15 @@ func (u adminUnit) WorkflowTx() issue.WorkflowTx {
 }
 
 func (u adminUnit) ClosedSprintOf(ctx context.Context, task int64) (string, bool, error) {
-	var name string
-	err := u.q.QueryRowContext(ctx, `SELECT sp.name FROM tasks t JOIN sprints sp ON sp.id = t.sprint WHERE t.id = ? AND sp.state = 'closed'`, task).Scan(&name)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
-	}
-	return name, err == nil, err
+	return u.tasks().ClosedSprintOf(ctx, task)
 }
 
 func (u adminUnit) SetStatus(ctx context.Context, task int64, status string, doneAt *string) error {
-	var done any
-	if doneAt != nil {
-		done = *doneAt
-	}
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET status = ?, done_at = ?, updated_at = ? WHERE id = ?`, status, done, u.s.Stamp(), task)
-	return err
+	return u.tasks().SetStatus(ctx, task, status, doneAt)
 }
 
 func (u adminUnit) DetachSprint(ctx context.Context, task int64) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE tasks SET sprint = NULL WHERE id = ?`, task)
-	return err
+	return u.tasks().DetachSprint(ctx, task)
 }
 
 func (u adminUnit) Step(name string) error {
@@ -114,33 +109,25 @@ func (u adminUnit) Step(name string) error {
 	return nil
 }
 
-// Метки: репозиторий — labelRepo/labelTx (label_repo.go); здесь записи домена задач.
+// Метки: репозиторий — labelRepo/labelTx (label_repo.go); записи в задачах — taskTx.
 
 func (u adminUnit) LabelTx() issue.LabelTx { return labelTx{labelRepo{u.q}, u.tx, u.s.Stamp} }
 
 func (u adminUnit) Retag(ctx context.Context, task int64, from, into string) error {
-	if _, err := u.tx.ExecContext(ctx, `INSERT INTO task_tags(task_id, tag) VALUES (?, ?) ON CONFLICT DO NOTHING`, task, into); err != nil {
-		return err
-	}
-	_, err := u.tx.ExecContext(ctx, `DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, task, from)
-	return err
+	return u.tasks().Retag(ctx, task, from, into)
 }
 
 func (u adminUnit) RemoveTag(ctx context.Context, task int64, tag string) error {
-	_, err := u.tx.ExecContext(ctx, `DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, task, tag)
-	return err
+	return u.tasks().RemoveTag(ctx, task, tag)
 }
 
 // Задачи проекта: история ключей и каскад удаления (ProjectTaskOps).
 
 func (u adminUnit) RetireKeys(ctx context.Context, project, prefix string) error {
-	_, err := u.tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id)
-		SELECT ? || '-' || seq, id FROM tasks WHERE project = ? AND seq IS NOT NULL ON CONFLICT DO NOTHING`, prefix, project)
-	return err
+	return u.tasks().RetireKeys(ctx, project, prefix)
 }
 
 // RemoveProjectTasks — каскад удаления проекта: его задачи уходят с ним одной транзакцией.
 func (u adminUnit) RemoveProjectTasks(ctx context.Context, key string) error {
-	_, err := u.tx.ExecContext(ctx, `DELETE FROM tasks WHERE project = ?`, key)
-	return err
+	return u.tasks().RemoveProjectTasks(ctx, key)
 }

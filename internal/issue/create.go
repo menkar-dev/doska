@@ -126,8 +126,8 @@ type Tx interface {
 	Save(ctx context.Context, id int64, s State) error
 	Touch(ctx context.Context, id int64) error
 	ReplaceTags(ctx context.Context, id int64, tags []string) error
-	// Snapshot — задача «до» для ответа адаптера; тип знает адаптер.
-	Snapshot(ctx context.Context, id int64) (any, error)
+	// Snapshot — задача «до» с вычисляемыми полями, для ответа адаптера.
+	Snapshot(ctx context.Context, id int64) (*Task, error)
 
 	// Пакет. Savepoint открывает единственную точку сохранения задачи: RollbackToSavepoint откатывает
 	// к ней, ReleaseSavepoint снимает. SprintLoads и SprintHead — чтения для итогов спринтов, Preview —
@@ -138,7 +138,7 @@ type Tx interface {
 	SprintLoads(ctx context.Context) (map[int64]Load, error)
 	SprintHead(ctx context.Context, id int64) (SprintHead, error)
 	SprintOf(ctx context.Context, id int64) (sprint *int64, found bool, err error)
-	Preview(ctx context.Context, ids []int64) (any, error)
+	Preview(ctx context.Context, ids []int64) ([]*Task, error)
 }
 
 // Create создаёт задачу одной единицей работы и возвращает номер и предупреждения DoR.

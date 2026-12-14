@@ -14,7 +14,7 @@ import (
 // writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
 // internal/store их звать нельзя, запись идёт через Service.
 var writeMethods = set(
-	"Write", "Issues", "SprintRepo", "SprintUnits", "AdminRepo", "UserRepo", "UserUnits", "SessionRepo", "NotifyRepo", "Planning", "LinkRepo", "CommentRepo", "WorklogRepo", "WorklogUnits", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
+	"Write", "TaskUnits", "SprintRepo", "SprintUnits", "AdminRepo", "UserRepo", "UserUnits", "SessionRepo", "NotifyRepo", "PlanReads", "LinkRepo", "CommentRepo", "WorklogRepo", "WorklogUnits", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
 	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
 	"MarkRead", "Watch", "LogWork", "DeleteWorklog",
@@ -303,7 +303,7 @@ func (a *app) apiUpdate(p store.Patch) {
 
 func viaParam(st *store.Store) { st.Comment(nil, 1, "a", "b") }
 
-func repo(a *app) { issue.Bulk(nil, a.store.Issues(), in) }
+func repo(a *app) { issue.Bulk(nil, a.store.TaskUnits(), in) }
 
 func asValue(a *app) { jql.ApplyCommand(nil, a.store, in, a.store.BulkEdit) }
 `
