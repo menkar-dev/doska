@@ -29,12 +29,12 @@ type LogWorkInput struct {
 
 // Worklog — запись журнала работ: без JSON-тегов, наружу уходит service.WorklogDTO.
 type Worklog struct {
-	ID      int64
-	TaskID  int64
-	Author  string
-	Minutes int
-	Day     string
-	Comment string
+	ID        int64
+	TaskID    int64
+	Author    string
+	Minutes   int
+	Day       string
+	Comment   string
 	CreatedAt string
 	// Delta — на сколько минут запись уменьшила остаток; nil — остатка не было.
 	Delta *int
