@@ -69,39 +69,6 @@ func (s *Store) DeleteFilter(ctx context.Context, id int64, author string, anyAu
 	return issue.DeleteFilter(ctx, s.AdminRepo(), id, author, anyAuthor)
 }
 
-func (s *Store) CreateProject(ctx context.Context, in ProjectInput) (*Project, error) {
-	key, err := issue.CreateProject(ctx, s.AdminRepo(), in)
-	if err != nil {
-		return nil, err
-	}
-	return s.Project(ctx, key)
-}
-
-func (s *Store) UpdateProject(ctx context.Context, key string, in ProjectInput) (*Project, error) {
-	if err := issue.UpdateProject(ctx, s.AdminRepo(), key, in); err != nil {
-		return nil, err
-	}
-	return s.Project(ctx, key)
-}
-
-func (s *Store) ArchiveProject(ctx context.Context, key string, confirm bool, author string) (*Project, error) {
-	if err := issue.ArchiveProject(ctx, s.AdminRepo(), key, confirm, author); err != nil {
-		return nil, err
-	}
-	return s.Project(ctx, key)
-}
-
-func (s *Store) UnarchiveProject(ctx context.Context, key, author string) (*Project, error) {
-	if err := issue.UnarchiveProject(ctx, s.AdminRepo(), key, author); err != nil {
-		return nil, err
-	}
-	return s.Project(ctx, key)
-}
-
-func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int, author string) error {
-	return issue.DeleteProject(ctx, s.AdminRepo(), key, confirmTasks, author)
-}
-
 // Обёртки процессов — набор тестов: права проверяет сервис, здесь тот же отказ, что у него.
 func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*workflow.Workflow, error) {
 	if err := RequireAdmin(ctx); err != nil {
@@ -133,12 +100,4 @@ func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWo
 		return nil, err
 	}
 	return issue.SetProjectWorkflow(ctx, s.WorkflowRepo(), s.AdminRepo(), key, in)
-}
-
-func (s *Store) SetChecklists(ctx context.Context, project string, in map[string]ChecklistCfg, author string) (map[string]ChecklistView, error) {
-	return issue.SetChecklists(ctx, s.AdminRepo(), project, in, author)
-}
-
-func (s *Store) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, author string) (BoardCfg, error) {
-	return issue.SetBoardSettings(ctx, s.AdminRepo(), project, show, collapse, author)
 }

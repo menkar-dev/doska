@@ -86,8 +86,14 @@ func TestLabelServiceWritesReachUnitOfWork(t *testing.T) {
 	if _, err := s.Create(ctx, LabelInputDTO{Key: "x"}); !errors.Is(err, errWrote) {
 		t.Errorf("создание идёт в транзакцию: %v", err)
 	}
+	if _, err := s.Update(ctx, "ui", LabelInputDTO{}); !errors.Is(err, errWrote) {
+		t.Errorf("правка идёт в транзакцию: %v", err)
+	}
 	if _, err := s.Merge(ctx, "api", "ui", "t"); !errors.Is(err, errWrote) {
 		t.Errorf("слияние идёт в транзакцию: %v", err)
+	}
+	if _, err := s.Delete(ctx, "ui", 0, "t"); !errors.Is(err, errWrote) {
+		t.Errorf("удаление идёт в транзакцию: %v", err)
 	}
 	// Отказ валидации приходит до транзакции.
 	if _, err := s.Create(ctx, LabelInputDTO{Key: "a,b"}); !errors.Is(err, i18n.ErrInvalid) {
@@ -96,7 +102,7 @@ func TestLabelServiceWritesReachUnitOfWork(t *testing.T) {
 	if _, err := s.Merge(ctx, "ui", "ui", "t"); !errors.Is(err, i18n.ErrInvalid) {
 		t.Errorf("слияние в себя: %v", err)
 	}
-	if u.writes != 2 {
+	if u.writes != 4 {
 		t.Errorf("записей: %d", u.writes)
 	}
 }

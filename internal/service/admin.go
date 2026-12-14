@@ -10,47 +10,6 @@ import (
 // Настройки доски: сценарии — в internal/issue, здесь они гонятся над хранилищем и после записи читается
 // то, что увидит вызывающий.
 
-func (s *Service) CreateProject(ctx context.Context, in store.ProjectInput) (*store.Project, error) {
-	key, err := issue.CreateProject(ctx, s.st.AdminRepo(), in)
-	if err != nil {
-		return nil, err
-	}
-	return s.st.Project(ctx, key)
-}
-
-func (s *Service) UpdateProject(ctx context.Context, key string, in store.ProjectInput) (*store.Project, error) {
-	if err := issue.UpdateProject(ctx, s.st.AdminRepo(), key, in); err != nil {
-		return nil, err
-	}
-	return s.st.Project(ctx, key)
-}
-
-func (s *Service) ArchiveProject(ctx context.Context, key string, confirm bool, author string) (*store.Project, error) {
-	if err := issue.ArchiveProject(ctx, s.st.AdminRepo(), key, confirm, author); err != nil {
-		return nil, err
-	}
-	return s.st.Project(ctx, key)
-}
-
-func (s *Service) UnarchiveProject(ctx context.Context, key, author string) (*store.Project, error) {
-	if err := issue.UnarchiveProject(ctx, s.st.AdminRepo(), key, author); err != nil {
-		return nil, err
-	}
-	return s.st.Project(ctx, key)
-}
-
-func (s *Service) DeleteProject(ctx context.Context, key string, confirmTasks int, author string) error {
-	return issue.DeleteProject(ctx, s.st.AdminRepo(), key, confirmTasks, author)
-}
-
-func (s *Service) SetChecklists(ctx context.Context, project string, in map[string]store.ChecklistCfg, author string) (map[string]store.ChecklistView, error) {
-	return issue.SetChecklists(ctx, s.st.AdminRepo(), project, in, author)
-}
-
-func (s *Service) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, author string) (store.BoardCfg, error) {
-	return issue.SetBoardSettings(ctx, s.st.AdminRepo(), project, show, collapse, author)
-}
-
 func (s *Service) CreateUser(ctx context.Context, in store.UserInput) (*store.User, error) {
 	id, err := issue.CreateUser(ctx, s.st.UserRepo(), in)
 	if err != nil {

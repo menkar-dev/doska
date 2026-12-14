@@ -162,7 +162,7 @@ func (s *Store) Memberships(ctx context.Context, userID int64) (map[string]strin
 
 // Members — участники проекта; кому их показывать, решает сервис.
 func (s *Store) Members(ctx context.Context, project string) ([]*Member, error) {
-	if _, err := s.Project(ctx, project); err != nil {
+	if err := s.CheckProject(ctx, project); err != nil {
 		return nil, err
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT m.project, m.user_id, u.username, u.name, m.role

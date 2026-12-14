@@ -145,7 +145,7 @@ func TestVisibilityEverywhere(t *testing.T) {
 	}
 	// Проекты.
 	var pr struct {
-		Projects []store.Project `json:"items"`
+		Projects []service.ProjectDTO `json:"items"`
 	}
 	json.Unmarshal(w.b.want(t, "GET", "/api/projects", nil, 200), &pr)
 	if len(pr.Projects) != 1 || pr.Projects[0].Key != "tracker" {

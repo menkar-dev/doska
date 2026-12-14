@@ -17,6 +17,7 @@ type Service struct {
 	versions  *VersionService
 	filters   *FilterService
 	labels    *LabelService
+	projects  *ProjectService
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
@@ -27,6 +28,7 @@ func New(st *store.Store) *Service {
 		versions:  NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today),
 		filters:   NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
 		labels:    NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
+		projects:  NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl),
 	}
 }
 

@@ -310,10 +310,10 @@ func TestPGParityReports(t *testing.T) {
 	ctx := context.Background()
 	reports := map[string]func(*store.Store) (any, error){
 		"burndown-1": func(s *store.Store) (any, error) { return s.Burndown(ctx, 1) },
-		"flow-30":    func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, "", 30, "tasks") },
-		"flow-pts":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, "", 14, "points") },
-		"flow-infra": func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, "infra", 10, "tasks") },
-		"flow-web":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, "web", 10, "points") },
+		"flow-30":    func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "", 30, "tasks") },
+		"flow-pts":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "", 14, "points") },
+		"flow-infra": func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "infra", 10, "tasks") },
+		"flow-web":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "web", 10, "points") },
 		"velocity":   func(s *store.Store) (any, error) { return view.VelocityOf(ctx, s, 8) },
 		"releases":   func(s *store.Store) (any, error) { return view.ReleaseReport(ctx, s, service.New(s), "infra") },
 		"roadmap":    func(s *store.Store) (any, error) { return view.RoadmapOf(ctx, s, service.New(s), "infra", true) },

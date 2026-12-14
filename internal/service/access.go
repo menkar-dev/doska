@@ -19,6 +19,8 @@ type storeAccess struct{}
 
 func (storeAccess) IsAdmin(ctx context.Context) bool { return store.IsAdmin(ctx) }
 
-func (storeAccess) CanSee(ctx context.Context, project string) bool { return store.CanSee(ctx, project) }
+func (storeAccess) CanSee(ctx context.Context, project string) bool {
+	return store.CanSee(ctx, project)
+}
 
 func (storeAccess) CanAnyAuthor(ctx context.Context) bool { return ActorOf(ctx).CanAnyAuthor() }

@@ -710,7 +710,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Description: "Projects: key, name, workflow, number of open issues. Archived projects are hidden (include_archived=true shows them, marked archived): " +
 			"their issues are read-only, no new ones are created in them.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in projectsIn) (*mcp.CallToolResult, any, error) {
-		ps, err := st.Projects(ctx, in.IncludeArchived)
+		ps, err := svc.Projects().List(ctx, in.IncludeArchived)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -730,10 +730,10 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		}
 		out := struct {
 			service.WorkflowView
-			Checklists map[string]store.ChecklistView `json:"checklists,omitempty"`
+			Checklists map[string]service.ChecklistViewDTO `json:"checklists,omitempty"`
 		}{WorkflowView: *w}
 		if in.Project != "" {
-			if out.Checklists, err = st.Checklists(ctx, in.Project); err != nil {
+			if out.Checklists, err = svc.Projects().Checklists(ctx, in.Project); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -1375,7 +1375,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			}
 			return textResult(v)
 		case "flow", "cfd":
-			f, err := view.FlowOf(ctx, st, in.Project, in.Days, in.Unit)
+			f, err := view.FlowOf(ctx, st, svc, in.Project, in.Days, in.Unit)
 			if err != nil {
 				return nil, nil, err
 			}
