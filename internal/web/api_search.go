@@ -134,7 +134,7 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 		}
 		pos = n
 	}
-	res, err := jql.JQLSuggest(r.Context(), a.store, q.Get("q"), pos)
+	res, err := a.svc.Suggest().JQLSuggest(r.Context(), q.Get("q"), pos)
 	res.Localize(apiLang(r))
 	reply(w, r, http.StatusOK, res, err)
 }
@@ -187,7 +187,7 @@ func (a *app) apiCommandSuggest(w http.ResponseWriter, r *http.Request) {
 		}
 		pos = n
 	}
-	res, err := jql.CommandSuggest(r.Context(), a.store, q.Get("q"), pos)
+	res, err := a.svc.Suggest().CommandSuggest(r.Context(), q.Get("q"), pos)
 	res.Localize(apiLang(r))
 	reply(w, r, http.StatusOK, res, err)
 }

@@ -24,7 +24,7 @@ func sg(t *testing.T, s *store.Store, q string) *Suggestion {
 			break
 		}
 	}
-	res, err := JQLSuggest(context.Background(), s, string(rs), pos)
+	res, err := suggester(s).JQLSuggest(context.Background(), string(rs), pos)
 	if err != nil {
 		t.Fatalf("%q: %v", q, err)
 	}
@@ -231,11 +231,11 @@ func TestSuggestPositions(t *testing.T) {
 		t.Errorf("юникод: %s %+v", r.Context, it)
 	}
 	// pos вне запроса — в конец; pos 0 — до всего.
-	res, err := JQLSuggest(context.Background(), s, "status = ", 999)
+	res, err := suggester(s).JQLSuggest(context.Background(), "status = ", 999)
 	if err != nil || res.Context != "value" || res.Pos != 9 {
 		t.Errorf("pos за краем: %+v %v", res, err)
 	}
-	res, _ = JQLSuggest(context.Background(), s, "status = ", 0)
+	res, _ = suggester(s).JQLSuggest(context.Background(), "status = ", 0)
 	if res.Context != "field" {
 		t.Errorf("pos 0: %s", res.Context)
 	}
@@ -376,7 +376,7 @@ func TestSuggestError(t *testing.T) {
 		}
 	}
 	// Слишком длинный запрос — отказ, а не подсказка.
-	if _, err := JQLSuggest(context.Background(), s, strings.Repeat("a", JqlMaxLen+1), -1); i18n.ErrCode(err) != 400 {
+	if _, err := suggester(s).JQLSuggest(context.Background(), strings.Repeat("a", JqlMaxLen+1), -1); i18n.ErrCode(err) != 400 {
 		t.Errorf("длинный запрос: %v", err)
 	}
 }

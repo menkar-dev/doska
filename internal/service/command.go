@@ -7,8 +7,11 @@ import (
 )
 
 func (s *Service) ApplyCommand(ctx context.Context, in jql.CommandInput) (*jql.CommandResult, error) {
-	return jql.ApplyCommand(ctx, s.st, in, s.BulkEdit)
+	return s.suggest.ApplyCommand(ctx, in, s.BulkEdit)
 }
+
+// Suggest — подсказки JQL и команд, разбор команд.
+func (s *Service) Suggest() *jql.Suggester { return s.suggest }
 
 // CommandResultDTO — итог команды: пакет и разобранные шаги.
 type CommandResultDTO struct {

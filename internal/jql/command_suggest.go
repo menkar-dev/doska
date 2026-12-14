@@ -7,14 +7,13 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
-	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Подсказка команды: GET /api/command/suggest?q=&pos= той же формы, что подсказка JQL. Новую
 // метку предлагает только явным пунктом «+ create label»: слово молча в метку не превращается.
 
 // CommandSuggest — подсказки к команде q на позиции pos (в символах; <0 — в конце).
-func CommandSuggest(ctx context.Context, s *store.Store, q string, pos int) (*Suggestion, error) {
+func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > CmdMax {
 		return nil, i18n.Invalid("err.cmd.too_long", CmdMax)
 	}
@@ -23,12 +22,12 @@ func CommandSuggest(ctx context.Context, s *store.Store, q string, pos int) (*Su
 		pos = len(rs)
 	}
 	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
-	refs, err := loadCmdRefs(ctx, s)
+	refs, err := g.loadCmdRefs(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(q) != "" {
-		if _, err := parseCommandWith(ctx, s, refs, q, ""); err != nil {
+		if _, err := g.parseCommandWith(ctx, refs, q, ""); err != nil {
 			ce, ok := err.(*CommandError)
 			if !ok {
 				if i18n.ErrCode(err) == 500 {
