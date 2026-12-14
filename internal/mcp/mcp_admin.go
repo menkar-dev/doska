@@ -479,7 +479,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Annotations: readOnly,
 		Description: "The settings log (projects, workflows, labels, releases, sprints), newest first. Administrators only.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in auditIn) (*mcp.CallToolResult, any, error) {
-		es, err := svc.Audit(ctx, in.Limit)
+		es, err := svc.Audit().Recent(ctx, in.Limit)
 		if err != nil {
 			return nil, nil, err
 		}

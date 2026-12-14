@@ -102,11 +102,16 @@
 (строится в `store/access.go` из `Principal.VisibleKeys()`): его зовут чтения задач, отчётов и поиска, и решение «кто что
 видит» там принимает модель, но звать сервис из этих запросов нечем, пока их домен не перенесён.
 
+Журнал настроек (DOSKA-240) — копия образца: `store/audit_repo.go` (`auditRepo` — страницы по id, `auditTx` — запись в `audit`; только
+этот файл пишет таблицу, кроме посева стандартного процесса в `standard_workflow.go` и миграций схемы), `issue/audit{,_ports,_read}.go`, `service/audit.go` (`svc.Audit()`) и `audit_dto.go`.
+Отличия: порт записи `AuditTx.Audit` не отдельный сценарий, а метод единиц работы всех доменов (`AdminTx`, `SprintUnit`, `UserUnit`),
+каждая отдаёт запись через `Store.auditTx(tx)`; текст записи собирается на языке читателя в репозитории; «лишняя запись сверх limit» —
+правило `issue.ReadAudit`, читает журнал только администратор (`AuditService`, `Access`).
+
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`, `sprint_dto.go`) — до переноса домена задач (DOSKA-233). Ещё, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
-— записи домена задач (оба уйдут с их доменами); `store.requireWrite` (обёртка над `Principal.RequireWrite` для записей задач) остаётся в `leftovers` до переноса домена задач; `Store.CheckProject` (существование и видимость проекта) остался у ленты (`Activity`), пока её домен не перенесён (участники проверяют проект через `ProjectRepo` и `Access`); в `store/workflow.go` остался журнал настроек;
-алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
+— записи домена задач (оба уйдут с их доменами); `store.requireWrite` (обёртка над `Principal.RequireWrite` для записей задач) остаётся в `leftovers` до переноса домена задач; `Store.CheckProject` (существование и видимость проекта) остался у ленты (`Activity`), пока её домен не перенесён (участники проверяют проект через `ProjectRepo` и `Access`); алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
 
 ## Куда что идёт
 

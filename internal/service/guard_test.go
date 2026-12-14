@@ -18,7 +18,7 @@ var writeMethods = set(
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
 	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
 	"MarkRead", "Watch", "LogWork", "DeleteWorklog",
-	"Audit", "AuditPage", "Users", "Members", // журнал и пользователи: право проверяет Service
+	"Audit", "AuditRepo", "Users", "Members", // журнал и пользователи: право проверяет Service
 	"CreateFilter", "UpdateFilter", "DeleteFilter",
 	"CreateSprint", "UpdateSprint", "StartSprint", "CompleteSprint", "DeleteSprint",
 	"CreateVersion", "UpdateVersion", "ReleaseVersion", "UnreleaseVersion", "DeleteVersion",

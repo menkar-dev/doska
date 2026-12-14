@@ -313,17 +313,16 @@ func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	total := 0
-	es, more, err := a.svc.AuditPage(r.Context(), after, !pr.Desc(), pr.Limit, &total)
+	p, err := a.svc.Audit().Page(r.Context(), after, !pr.Desc(), pr.Limit)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
 	var last int64
-	if len(es) > 0 {
-		last = es[len(es)-1].ID
+	if len(p.Entries) > 0 {
+		last = p.Entries[len(p.Entries)-1].ID
 	}
-	writeJSON(w, http.StatusOK, pr.EnvelopeTotal(es, more, &total, last))
+	writeJSON(w, http.StatusOK, pr.EnvelopeTotal(p.Entries, p.More, &p.Total, last))
 }
 
 // GET /api/projects/{key}/checklists — настройка DoR/DoD проекта: переключатель и режим. Пункты — в задачах.

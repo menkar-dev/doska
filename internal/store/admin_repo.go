@@ -42,7 +42,7 @@ type adminUnit struct {
 func (u adminUnit) Today() string { return u.s.Today() }
 
 func (u adminUnit) Audit(ctx context.Context, author, subject string, e i18n.M) error {
-	return u.s.audit(ctx, u.tx, author, subject, e)
+	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
 // ProjectState и OpenProjectKeys — чтения проектов для правил записи задачи; остальное — projectRepo.

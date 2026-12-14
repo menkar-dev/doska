@@ -1,12 +1,11 @@
 package store
 
-// Метки, журнал настроек. Хранение процессов — workflow_repo.go, правила над ними — internal/issue.
+// Общее хранилище настроек. Хранение процессов — workflow_repo.go, правила над ними — internal/issue.
 
 import (
 	"context"
 	"database/sql"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -14,13 +13,6 @@ import (
 type Querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
-
-// audit пишет запись журнала настроек: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
-func (s *Store) audit(ctx context.Context, tx *sql.Tx, author, subject string, e i18n.M) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO audit(at, author, subject, text, key, args) VALUES (?,?,?,?,?,?)`,
-		s.Stamp(), authorOr(author), subject, evPlain(e), e.Key, marshalArgs(e.Args))
-	return err
 }
 
 // Типы сценариев настроек живут в internal/issue; здесь — те же имена для адаптеров и тестов.
@@ -63,55 +55,3 @@ func refsTx(ctx context.Context, q Querier, where string, args ...any) ([]Ref, e
 
 // migrationHook — точка отказа для тестов: вызывается посреди применения, после переезда карточек, до записи процесса.
 var migrationHook func(step string) error
-
-// AuditEntry — запись журнала настроек.
-type AuditEntry struct {
-	ID      int64  `json:"-"`
-	At      string `json:"at"`
-	Author  string `json:"author"`
-	Subject string `json:"subject"`
-	Text    string `json:"text"`
-}
-
-func (s *Store) Audit(ctx context.Context, limit int) ([]AuditEntry, error) {
-	if limit <= 0 {
-		limit = 50
-	}
-	es, _, err := s.AuditPage(ctx, 0, false, limit, nil)
-	return es, err
-}
-
-// AuditPage — keyset по id (читать журнал настроек вправе администратор: проверка — в service): after — id последней выданной записи (0 — с начала), asc — от старых;
-// второй результат — есть ли ещё. total, если задан, получает число записей.
-func (s *Store) AuditPage(ctx context.Context, after int64, asc bool, limit int, total *int) ([]AuditEntry, bool, error) {
-	if total != nil {
-		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit`).Scan(total); err != nil {
-			return nil, false, err
-		}
-	}
-	op, order := "<", "DESC"
-	if asc {
-		op, order = ">", "ASC"
-	}
-	rd := s.renderer(ctx)
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, at, author, subject, text, key, args FROM audit WHERE (? = 0 OR id `+op+` ?) ORDER BY id `+order+` LIMIT ?`, after, after, limit+1)
-	if err != nil {
-		return nil, false, err
-	}
-	defer rows.Close()
-	out := []AuditEntry{}
-	for rows.Next() {
-		var e AuditEntry
-		var key, args sql.NullString
-		if err := rows.Scan(&e.ID, &e.At, &e.Author, &e.Subject, &e.Text, &key, &args); err != nil {
-			return nil, false, err
-		}
-		e.Text = rd.text(key.String, args.String, e.Text)
-		out = append(out, e)
-	}
-	more := len(out) > limit
-	if more {
-		out = out[:limit]
-	}
-	return out, more, rows.Err()
-}
