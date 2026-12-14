@@ -45,7 +45,7 @@ func stdVerify(t testing.TB, s *Store) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	if err := verifyStandardWorkflow(sqlStdTx{tx}); err != nil {
+	if err := verifyStandardWorkflow(sqlStdTx{context.Background(), tx}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -124,7 +124,7 @@ func TestBrowseInboxAndActivityLinks(t *testing.T) {
 // newTestRefs — справочник ссылок на базе хранилища, как у шаблонов.
 func newTestRefs(st *store.Store) *mdRefs {
 	return &mdRefs{
-		key: func(id int64) (string, string, bool) { return store.TaskInfo(st.DB, id) },
+		key: func(id int64) (string, string, bool) { return store.TaskInfo(context.Background(), st.DB, id) },
 		prefix: func(p string) bool {
 			var n int
 			st.DB.QueryRow(`SELECT COUNT(*) FROM projects WHERE prefix = ?`, p).Scan(&n)

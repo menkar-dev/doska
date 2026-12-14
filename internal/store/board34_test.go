@@ -16,7 +16,7 @@ import (
 func TestQueueFlagOnlyForActive(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
-	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "infra")
+	wf, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "infra")
 	in := WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
 		if in.Statuses[i].Key == "waiting_owner" {
@@ -61,7 +61,7 @@ func TestMigration23FlagsReadyAsQueue(t *testing.T) {
 	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v22-*.db")); len(snaps) != 1 {
 		t.Fatalf("снимок: %v", snaps)
 	}
-	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "p")
+	wf, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "p")
 	for _, st := range wf.Statuses {
 		if st.Queue != (st.Key == "ready") {
 			t.Fatalf("флаг очереди: %+v", st)

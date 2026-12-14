@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -31,42 +32,46 @@ func (f *fakePorts) rec(s string) error {
 	return nil
 }
 
-func (f *fakePorts) AppendEvent(task int64, author string, e i18n.M) (int64, error) {
+func (f *fakePorts) AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error) {
 	f.nextID++
 	return f.nextID, f.rec(fmt.Sprintf("event %d %s %s", task, author, e.Key))
 }
 
-func (f *fakePorts) AppendComment(task int64, author, text string) (int64, error) {
+func (f *fakePorts) AppendComment(ctx context.Context, task int64, author, text string) (int64, error) {
 	f.nextID++
 	return f.nextID, f.rec(fmt.Sprintf("comment %d %s", task, author))
 }
 
-func (f *fakePorts) TouchTask(task int64) error { return f.rec(fmt.Sprintf("touch %d", task)) }
+func (f *fakePorts) TouchTask(ctx context.Context, task int64) error {
+	return f.rec(fmt.Sprintf("touch %d", task))
+}
 
-func (f *fakePorts) Seen(who string) (bool, error) { return f.seen[who], nil }
+func (f *fakePorts) Seen(ctx context.Context, who string) (bool, error) { return f.seen[who], nil }
 
-func (f *fakePorts) NotifyMention(who string, task, entry int64) error {
+func (f *fakePorts) NotifyMention(ctx context.Context, who string, task, entry int64) error {
 	return f.rec(fmt.Sprintf("mention %s %d %d", who, task, entry))
 }
 
-func (f *fakePorts) NotifyWatch(who string, task, entry int64) error {
+func (f *fakePorts) NotifyWatch(ctx context.Context, who string, task, entry int64) error {
 	return f.rec(fmt.Sprintf("watch %s %d %d", who, task, entry))
 }
 
-func (f *fakePorts) WatchTarget(task int64) (string, int64, error) {
+func (f *fakePorts) WatchTarget(ctx context.Context, task int64) (string, int64, error) {
 	return f.assignee[task], f.lastEntry[task], nil
 }
 
-func (f *fakePorts) Dependents(int64) ([]Dependent, error)    { return f.deps, nil }
-func (f *fakePorts) OpenBlockers(task int64) ([]int64, error) { return f.open[task], nil }
-func (f *fakePorts) BlockerFacts(int64) BlockerFacts          { return fakeFacts{} }
+func (f *fakePorts) Dependents(context.Context, int64) ([]Dependent, error) { return f.deps, nil }
+func (f *fakePorts) OpenBlockers(ctx context.Context, task int64) ([]int64, error) {
+	return f.open[task], nil
+}
+func (f *fakePorts) BlockerFacts(context.Context, int64) BlockerFacts { return fakeFacts{} }
 
 type fakeFacts struct{}
 
-func (fakeFacts) State() (St, error)        { return St{WF: 1, Key: "done", Lab: "Done"}, nil }
-func (fakeFacts) Name() string              { return "T-1 Блокер" }
-func (fakeFacts) Label() string             { return "T-1 «Блокер»" }
-func (fakeFacts) Labels(ids []int64) string { return fmt.Sprint(ids) }
+func (fakeFacts) State(context.Context) (St, error)            { return St{WF: 1, Key: "done", Lab: "Done"}, nil }
+func (fakeFacts) Name(context.Context) string                  { return "T-1 Блокер" }
+func (fakeFacts) Label(context.Context) string                 { return "T-1 «Блокер»" }
+func (fakeFacts) Labels(_ context.Context, ids []int64) string { return fmt.Sprint(ids) }
 
 func wantLog(t *testing.T, f *fakePorts, want ...string) {
 	t.Helper()
@@ -77,7 +82,7 @@ func wantLog(t *testing.T, f *fakePorts, want ...string) {
 
 func TestBlockerLastClosedUnblocksAndWakes(t *testing.T) {
 	f := &fakePorts{deps: []Dependent{{ID: 5, Category: "active"}}, assignee: map[int64]string{5: "claude-qa"}, lastEntry: map[int64]int64{5: 9}}
-	if err := NewEffects(f).Emit(&BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
+	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, f, "touch 5", "event 5 claude-dev ev.unblocked", "watch claude-qa 5 9")
@@ -85,7 +90,7 @@ func TestBlockerLastClosedUnblocksAndWakes(t *testing.T) {
 
 func TestBlockerOneOfTwoClosedOnlyLogs(t *testing.T) {
 	f := &fakePorts{deps: []Dependent{{ID: 5, Category: "backlog"}}, open: map[int64][]int64{5: {7}}, assignee: map[int64]string{5: "claude-qa"}, lastEntry: map[int64]int64{5: 9}}
-	if err := NewEffects(f).Emit(&BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
+	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, f, "touch 5", "event 5 claude-dev ev.blocker_closed")
@@ -93,7 +98,7 @@ func TestBlockerOneOfTwoClosedOnlyLogs(t *testing.T) {
 
 func TestBlockerReopenedNeverWakes(t *testing.T) {
 	f := &fakePorts{deps: []Dependent{{ID: 5, Category: "active"}}, open: map[int64][]int64{5: {1}}, assignee: map[int64]string{5: "claude-qa"}, lastEntry: map[int64]int64{5: 9}}
-	if err := NewEffects(f).Emit(&BlockerStateChanged{Blocker: 1, Closed: false, Author: "claude-dev"}); err != nil {
+	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: false, Author: "claude-dev"}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, f, "touch 5", "event 5 claude-dev ev.blocker_reopened")
@@ -103,13 +108,13 @@ func TestBlockerSkipsArchivedAndClosedDependents(t *testing.T) {
 	f := &fakePorts{deps: []Dependent{
 		{ID: 2, Category: "active", Archived: true}, {ID: 3, Category: "done"}, {ID: 4, Category: "cancelled"}, {ID: 6, Category: "waiting"},
 	}}
-	if err := NewEffects(f).Emit(&BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
+	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, f, "touch 6", "event 6 claude-dev ev.unblocked")
 
 	f = &fakePorts{deps: []Dependent{{ID: 2, Category: "active", Archived: true}}}
-	if err := NewEffects(f).Emit(&BlockerStateChanged{Blocker: 1, Closed: false, Author: "a"}); err != nil {
+	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: false, Author: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, f)
@@ -117,7 +122,7 @@ func TestBlockerSkipsArchivedAndClosedDependents(t *testing.T) {
 
 func TestBlockerFailureStopsFurtherWrites(t *testing.T) {
 	f := &fakePorts{deps: []Dependent{{ID: 5, Category: "active"}, {ID: 6, Category: "active"}}, failOn: "event 5"}
-	if err := NewEffects(f).Emit(&BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err == nil {
+	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err == nil {
 		t.Fatal("отказ записи не дошёл до вызывающего: единица работы не откатится")
 	}
 	wantLog(t, f, "touch 5", "event 5 claude-dev ev.unblocked")
@@ -145,7 +150,7 @@ func TestWakesAssignee(t *testing.T) {
 
 func TestMentionedSkipsAuthorPrevAndUnknown(t *testing.T) {
 	f := &fakePorts{seen: map[string]bool{"claude-qa": true, "claude-ba": true, "claude-dev": true, "api": true}}
-	err := NewEffects(f).Emit(&Mentioned{Task: 4, Entry: 8, Author: "claude-dev",
+	err := NewEffects(f).Emit(context.Background(), &Mentioned{Task: 4, Entry: 8, Author: "claude-dev",
 		Text: "@claude-qa @claude-ba @claude-dev @ghost @api @owner", Prev: "@claude-ba"})
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +161,7 @@ func TestMentionedSkipsAuthorPrevAndUnknown(t *testing.T) {
 func TestCommentAppendedWakesMentionedWithItsEntry(t *testing.T) {
 	f := &fakePorts{seen: map[string]bool{"claude-qa": true}}
 	c := &EntryAppended{Task: 3, Author: "claude-dev", Comment: "см. @claude-qa"}
-	if err := NewEffects(f).Emit(c); err != nil {
+	if err := NewEffects(f).Emit(context.Background(), c); err != nil {
 		t.Fatal(err)
 	}
 	if c.ID == 0 {
@@ -167,7 +172,7 @@ func TestCommentAppendedWakesMentionedWithItsEntry(t *testing.T) {
 
 func TestEntryTouchComesBeforeWrite(t *testing.T) {
 	f := &fakePorts{}
-	if err := NewEffects(f).Emit(&EntryAppended{Task: 3, Author: "a", Event: Ev("ev.x"), Touch: true}); err != nil {
+	if err := NewEffects(f).Emit(context.Background(), &EntryAppended{Task: 3, Author: "a", Event: Ev("ev.x"), Touch: true}); err != nil {
 		t.Fatal(err)
 	}
 	wantLog(t, f, "touch 3", "event 3 a ev.x")

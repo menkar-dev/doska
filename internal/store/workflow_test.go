@@ -81,7 +81,7 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	if LogHas(t, s, a, "изменён процесс проекта") {
 		t.Fatal("событие на карточке, которая никуда не ехала")
 	}
-	w, _ := issue.LoadWorkflow(s.WorkflowRepo(), wf.ID)
+	w, _ := issue.LoadWorkflow(context.Background(), s.WorkflowRepo(), wf.ID)
 	if w.Status("review") != nil || !w.CanMove("doing", "shipped") {
 		t.Fatalf("процесс после сохранения: %+v", w)
 	}
@@ -130,7 +130,7 @@ func TestRenameKeepsCards(t *testing.T) {
 func TestSwitchProjectWorkflow(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
-	std, _ := s.WorkflowRepo().DefaultWorkflowID()
+	std, _ := s.WorkflowRepo().DefaultWorkflowID(context.Background())
 	a := Mk(t, s, "a", func(n *NewTask) { n.Project = "infra" })
 	b := Mk(t, s, "b", func(n *NewTask) { n.Project = "infra" })
 	SetStatus(t, s, b, "done")
@@ -205,7 +205,7 @@ func TestMigrationRollbackMidway(t *testing.T) {
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err == nil {
 		t.Fatal("ждали ошибку")
 	}
-	w, _ := issue.LoadWorkflow(s.WorkflowRepo(), wf.ID)
+	w, _ := issue.LoadWorkflow(context.Background(), s.WorkflowRepo(), wf.ID)
 	if w.Status("doing") == nil || Status(t, s, b) != "doing" || len(w.Transitions) == 0 {
 		t.Fatalf("процесс или карточка изменились: %+v, %s", w, Status(t, s, b))
 	}

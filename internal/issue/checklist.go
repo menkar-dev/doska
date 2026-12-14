@@ -3,6 +3,7 @@ package issue
 // Списки DoR/DoD: типы, которыми правка и правила переходов говорят с хранилищем, и правка пунктов.
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -107,12 +108,12 @@ func checkItemText(k, text string) (string, error) {
 
 // ApplyChecks применяет правки списков к tasks.custom и возвращает новое значение и события журнала.
 // Поля идут по возрастанию ключа; at — метка отметки пункта.
-func ApplyChecks(l Lists, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []i18n.M, error) {
+func ApplyChecks(ctx context.Context, l Lists, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []i18n.M, error) {
 	custom, err := ParseCustom(customRaw)
 	if err != nil {
 		return "", nil, err
 	}
-	fs, err := l.ChecklistFields(project)
+	fs, err := l.ChecklistFields(ctx, project)
 	if err != nil {
 		return "", nil, err
 	}

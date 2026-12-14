@@ -193,15 +193,18 @@ func verifyStandardWorkflow(tx stdTx) error {
 }
 
 // sqlStdTx — stdTx поверх *sql.Tx (SQLite).
-type sqlStdTx struct{ tx *sql.Tx }
+type sqlStdTx struct {
+	ctx context.Context
+	tx  *sql.Tx
+}
 
 func (t sqlStdTx) exec(q string, args ...any) error {
-	_, err := t.tx.Exec(q, args...)
+	_, err := t.tx.ExecContext(t.ctx, q, args...)
 	return err
 }
 
 func (t sqlStdTx) column(q string, args ...any) ([]string, error) {
-	rows, err := t.tx.Query(q, args...)
+	rows, err := t.tx.QueryContext(t.ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -218,8 +221,8 @@ func (t sqlStdTx) column(q string, args ...any) ([]string, error) {
 }
 
 // standardWorkflowSQLite — миграция №26: данные, схемы не трогает.
-func standardWorkflowSQLite(tx *sql.Tx) error {
-	return applyStandardWorkflow(sqlStdTx{tx}, stdDialect{nowExpr: `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`})
+func standardWorkflowSQLite(ctx context.Context, tx *sql.Tx) error {
+	return applyStandardWorkflow(sqlStdTx{ctx, tx}, stdDialect{nowExpr: `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`})
 }
 
 // pgStdTx — stdTx поверх pgx.Tx (Postgres).

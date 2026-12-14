@@ -71,37 +71,37 @@ type ReleaseResult struct {
 // VersionReader — чтения, на которых версию находят по номеру или имени.
 type VersionReader interface {
 	// VersionByNumber — проект версии с номером id; found == false, если такой версии нет.
-	VersionByNumber(id int64) (project string, found bool, err error)
+	VersionByNumber(ctx context.Context, id int64) (project string, found bool, err error)
 	// VersionByName — номер версии проекта с таким именем.
-	VersionByName(project, name string) (id int64, found bool, err error)
+	VersionByName(ctx context.Context, project, name string) (id int64, found bool, err error)
 	// OpenVersionNames — имена невыпущенных версий проекта в порядке выпуска.
-	OpenVersionNames(project string) ([]string, error)
+	OpenVersionNames(ctx context.Context, project string) ([]string, error)
 	// VersionHead — имя и статус версии; нет такой — sql.ErrNoRows.
-	VersionHead(id int64) (name, status string, err error)
+	VersionHead(ctx context.Context, id int64) (name, status string, err error)
 }
 
 // VersionReads — чтения сценариев версий.
 type VersionReads interface {
 	// Version — версия с прогрессом; нет такой — NotFound.
-	Version(id int64) (*Version, error)
-	VersionNameTaken(project, name string, except int64) (bool, error)
+	Version(ctx context.Context, id int64) (*Version, error)
+	VersionNameTaken(ctx context.Context, project, name string, except int64) (bool, error)
 	// VersionTasks — задачи версии по номеру; openOnly — только незакрытые.
-	VersionTasks(id int64, openOnly bool) ([]Ref, error)
+	VersionTasks(ctx context.Context, id int64, openOnly bool) ([]Ref, error)
 	// UnreleasedVersions — невыпущенные версии проекта, кроме except, в порядке выпуска.
-	UnreleasedVersions(project string, except int64) ([]*Version, error)
+	UnreleasedVersions(ctx context.Context, project string, except int64) ([]*Version, error)
 }
 
 // VersionWrites — записи сценариев версий; пустая дата — NULL.
 type VersionWrites interface {
-	InsertVersion(project, name, description, start, release string) (int64, error)
-	SaveVersion(id int64, name, description, start, release string) error
+	InsertVersion(ctx context.Context, project, name, description, start, release string) (int64, error)
+	SaveVersion(ctx context.Context, id int64, name, description, start, release string) error
 	// SetTaskVersion ставит задаче версию (nil — снимает) и сдвигает updated_at.
-	SetTaskVersion(task int64, to *int64) error
-	MarkReleased(id int64, releaseDate string) error
-	MarkUnreleased(id int64) error
+	SetTaskVersion(ctx context.Context, task int64, to *int64) error
+	MarkReleased(ctx context.Context, id int64, releaseDate string) error
+	MarkUnreleased(ctx context.Context, id int64) error
 	// ClearVersion снимает версию со всех задач; RemoveVersion удаляет её строку.
-	ClearVersion(id int64) error
-	RemoveVersion(id int64) error
+	ClearVersion(ctx context.Context, id int64) error
+	RemoveVersion(ctx context.Context, id int64) error
 }
 
 // VersionSubject — адресат записи журнала настроек о версии.
@@ -142,7 +142,7 @@ func datesNote(rel string) any {
 }
 
 // ResolveVersion — версия проекта по номеру или имени. "", "0", "none" — без версии.
-func ResolveVersion(q VersionReader, project, ref string) (*int64, error) {
+func ResolveVersion(ctx context.Context, q VersionReader, project, ref string) (*int64, error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {
 	case "", "0", "none", "-":
@@ -157,13 +157,13 @@ func ResolveVersion(q VersionReader, project, ref string) (*int64, error) {
 	var err error
 	if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
 		id = n
-		vp, found, err = q.VersionByNumber(n)
+		vp, found, err = q.VersionByNumber(ctx, n)
 	} else {
 		vp = project
-		id, found, err = q.VersionByName(project, ref)
+		id, found, err = q.VersionByName(ctx, project, ref)
 	}
 	if err == nil && !found {
-		names, _ := q.OpenVersionNames(project)
+		names, _ := q.OpenVersionNames(ctx, project)
 		return nil, i18n.Invalid("err.version.not_found_list",
 			ref, project, OptStr(strings.Join(names, ", ")), project)
 	}
@@ -178,11 +178,11 @@ func ResolveVersion(q VersionReader, project, ref string) (*int64, error) {
 
 // OpenVersion — в выпущенную версию задачи не добавляют: её состав — история выпуска. Проверяется на
 // каждом пути, где версия задаче ставится.
-func OpenVersion(q VersionReader, id *int64) error {
+func OpenVersion(ctx context.Context, q VersionReader, id *int64) error {
 	if id == nil {
 		return nil
 	}
-	name, status, err := q.VersionHead(*id)
+	name, status, err := q.VersionHead(ctx, *id)
 	if err != nil {
 		return err
 	}
@@ -193,7 +193,7 @@ func OpenVersion(q VersionReader, id *int64) error {
 }
 
 // VersionRef — номер версии по номеру или по имени в проекте (для MCP). visible проверяет, что номер виден читающему.
-func VersionRef(q VersionReader, visible func(id int64) error, project, ref string) (int64, error) {
+func VersionRef(ctx context.Context, q VersionReader, visible func(id int64) error, project, ref string) (int64, error) {
 	if _, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(ref), "#"), 10, 64); err != nil && project == "" {
 		return 0, i18n.Invalid("err.version.need_project_for_name", ref)
 	}
@@ -204,7 +204,7 @@ func VersionRef(q VersionReader, visible func(id int64) error, project, ref stri
 		}
 		return n, nil
 	}
-	id, err := ResolveVersion(q, project, ref)
+	id, err := ResolveVersion(ctx, q, project, ref)
 	if err != nil {
 		return 0, err
 	}
@@ -228,8 +228,8 @@ func NextVersion(open []*Version, v *Version) *Version {
 	return open[0]
 }
 
-func nextVersion(q VersionReads, v *Version) (*Version, error) {
-	open, err := q.UnreleasedVersions(v.Project, v.ID)
+func nextVersion(ctx context.Context, q VersionReads, v *Version) (*Version, error) {
+	open, err := q.UnreleasedVersions(ctx, v.Project, v.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -237,12 +237,12 @@ func nextVersion(q VersionReads, v *Version) (*Version, error) {
 }
 
 // versionWritable — версию id можно менять: она есть и её проект не в архиве.
-func versionWritable(tx AdminTx, id int64) (*Version, error) {
-	v, err := tx.Version(id)
+func versionWritable(ctx context.Context, tx AdminTx, id int64) (*Version, error) {
+	v, err := tx.Version(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if err := CheckProjectWritable(tx, v.Project); err != nil {
+	if err := CheckProjectWritable(ctx, tx, v.Project); err != nil {
 		return nil, err
 	}
 	return v, nil
@@ -283,20 +283,20 @@ func CreateVersion(ctx context.Context, r AdminRepo, project string, in VersionI
 	}
 	var id int64
 	err = r.Write(ctx, func(tx AdminTx) error {
-		if err := CheckProjectWritable(tx, project); err != nil {
+		if err := CheckProjectWritable(ctx, tx, project); err != nil {
 			return err
 		}
 		if project == "" {
 			return i18n.Invalid("err.version.need_project")
 		}
-		taken, _ := tx.VersionNameTaken(project, name, 0)
+		taken, _ := tx.VersionNameTaken(ctx, project, name, 0)
 		if taken {
 			return i18n.Conflict("err.conflict.version_exists", name, project)
 		}
-		if id, err = tx.InsertVersion(project, name, desc, start, rel); err != nil {
+		if id, err = tx.InsertVersion(ctx, project, name, desc, start, rel); err != nil {
 			return err
 		}
-		return tx.Audit(in.Author, VersionSubject(id), Ev("au.version_created", name, project, datesNote(rel)))
+		return tx.Audit(ctx, in.Author, VersionSubject(id), Ev("au.version_created", name, project, datesNote(rel)))
 	})
 	return id, err
 }
@@ -307,7 +307,7 @@ func UpdateVersion(ctx context.Context, r AdminRepo, id int64, in VersionInput) 
 		return err
 	}
 	return r.Write(ctx, func(tx AdminTx) error {
-		v, err := versionWritable(tx, id)
+		v, err := versionWritable(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -319,7 +319,7 @@ func UpdateVersion(ctx context.Context, r AdminRepo, id int64, in VersionInput) 
 				return err
 			}
 			if n != name {
-				dup, _ := tx.VersionNameTaken(v.Project, n, id)
+				dup, _ := tx.VersionNameTaken(ctx, v.Project, n, id)
 				if dup {
 					return i18n.Conflict("err.conflict.version_exists", n, v.Project)
 				}
@@ -360,10 +360,10 @@ func UpdateVersion(ctx context.Context, r AdminRepo, id int64, in VersionInput) 
 		if len(changes) == 0 {
 			return nil
 		}
-		if err := tx.SaveVersion(id, name, desc, start, rel); err != nil {
+		if err := tx.SaveVersion(ctx, id, name, desc, start, rel); err != nil {
 			return err
 		}
-		return tx.Audit(in.Author, VersionSubject(id), Ev("au.version_changed", v.Name, Join(changes...)))
+		return tx.Audit(ctx, in.Author, VersionSubject(id), Ev("au.version_changed", v.Name, Join(changes...)))
 	})
 }
 
@@ -375,14 +375,14 @@ func ReleaseVersion(ctx context.Context, r AdminRepo, id int64, in ReleaseInput)
 	author := AuthorOr(in.Author)
 	res := &ReleaseResult{Moved: []Ref{}}
 	err := r.Write(ctx, func(tx AdminTx) error {
-		v, err := versionWritable(tx, id)
+		v, err := versionWritable(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		if v.Status == "released" {
 			return i18n.Invalid("err.version.already_released", v.Name, v.ReleasedAt)
 		}
-		open, err := tx.VersionTasks(id, true)
+		open, err := tx.VersionTasks(ctx, id, true)
 		if err != nil {
 			return err
 		}
@@ -392,27 +392,27 @@ func ReleaseVersion(ctx context.Context, r AdminRepo, id int64, in ReleaseInput)
 			switch strings.ToLower(choice) {
 			case "":
 				var hint any = i18n.Key("err.version.hint_base")
-				if nv, _ := nextVersion(tx, v); nv != nil {
+				if nv, _ := nextVersion(ctx, tx, v); nv != nil {
 					hint = i18n.M{Key: "err.version.hint_next", Args: []any{nv.Name, hint}}
 				}
 				return NewConfirmError(open, len(open), "err.version.unfinished_choose", v.Name, len(open), hint)
 			case "none", "-":
 			case "next":
-				if target, err = nextVersion(tx, v); err != nil {
+				if target, err = nextVersion(ctx, tx, v); err != nil {
 					return err
 				}
 				if target == nil {
 					return i18n.Invalid("err.version.no_other", v.Project)
 				}
 			default:
-				vid, err := ResolveVersion(tx, v.Project, choice)
+				vid, err := ResolveVersion(ctx, tx, v.Project, choice)
 				if err != nil {
 					return err
 				}
 				if vid == nil {
 					return i18n.Invalid("err.version.move_to", choice)
 				}
-				if target, err = tx.Version(*vid); err != nil {
+				if target, err = tx.Version(ctx, *vid); err != nil {
 					return err
 				}
 				if target.ID == id {
@@ -430,10 +430,10 @@ func ReleaseVersion(ctx context.Context, r AdminRepo, id int64, in ReleaseInput)
 			if target != nil {
 				to, name = &target.ID, target.Name
 			}
-			if err := tx.SetTaskVersion(t.ID, to); err != nil {
+			if err := tx.SetTaskVersion(ctx, t.ID, to); err != nil {
 				return err
 			}
-			if err := tx.Emit(&EntryAppended{Task: t.ID, Author: author, Event: Ev("ev.chg", Fld("Fix version"), v.Name, name, why)}); err != nil {
+			if err := tx.Emit(ctx, &EntryAppended{Task: t.ID, Author: author, Event: Ev("ev.chg", Fld("Fix version"), v.Name, name, why)}); err != nil {
 				return err
 			}
 		}
@@ -451,7 +451,7 @@ func ReleaseVersion(ctx context.Context, r AdminRepo, id int64, in ReleaseInput)
 		if rel == "" {
 			rel = tx.Today()
 		}
-		if err := tx.MarkReleased(id, rel); err != nil {
+		if err := tx.MarkReleased(ctx, id, rel); err != nil {
 			return err
 		}
 		var tail any = ""
@@ -462,7 +462,7 @@ func ReleaseVersion(ctx context.Context, r AdminRepo, id int64, in ReleaseInput)
 			}
 			tail = Ev("au.ver_tail", len(open), dest)
 		}
-		return tx.Audit(author, VersionSubject(id), Ev("au.version_released", v.Name, rel, tail))
+		return tx.Audit(ctx, author, VersionSubject(id), Ev("au.version_released", v.Name, rel, tail))
 	})
 	if err != nil {
 		return nil, err
@@ -476,17 +476,17 @@ func UnreleaseVersion(ctx context.Context, r AdminRepo, id int64, author string)
 		return err
 	}
 	return r.Write(ctx, func(tx AdminTx) error {
-		v, err := versionWritable(tx, id)
+		v, err := versionWritable(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		if v.Status != "released" {
 			return i18n.Invalid("err.version.not_released", v.Name)
 		}
-		if err := tx.MarkUnreleased(id); err != nil {
+		if err := tx.MarkUnreleased(ctx, id); err != nil {
 			return err
 		}
-		return tx.Audit(author, VersionSubject(id), Ev("au.version_unreleased", v.Name))
+		return tx.Audit(ctx, author, VersionSubject(id), Ev("au.version_unreleased", v.Name))
 	})
 }
 
@@ -497,11 +497,11 @@ func DeleteVersion(ctx context.Context, r AdminRepo, id int64, confirm int, auth
 	}
 	author = AuthorOr(author)
 	return r.Write(ctx, func(tx AdminTx) error {
-		v, err := versionWritable(tx, id)
+		v, err := versionWritable(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		tasks, err := tx.VersionTasks(id, false)
+		tasks, err := tx.VersionTasks(ctx, id, false)
 		if err != nil {
 			return err
 		}
@@ -509,17 +509,17 @@ func DeleteVersion(ctx context.Context, r AdminRepo, id int64, confirm int, auth
 			return NewConfirmError(tasks, len(tasks), "err.version.delete_confirm", v.Name, len(tasks), len(tasks))
 		}
 		for _, t := range tasks {
-			if err := tx.Emit(&EntryAppended{Task: t.ID, Author: author, Touch: true,
+			if err := tx.Emit(ctx, &EntryAppended{Task: t.ID, Author: author, Touch: true,
 				Event: Ev("ev.chg", Fld("Fix version"), v.Name, "—", Paren{i18n.Key("ev.why_version_deleted")})}); err != nil {
 				return err
 			}
 		}
-		if err := tx.ClearVersion(id); err != nil {
+		if err := tx.ClearVersion(ctx, id); err != nil {
 			return err
 		}
-		if err := tx.RemoveVersion(id); err != nil {
+		if err := tx.RemoveVersion(ctx, id); err != nil {
 			return err
 		}
-		return tx.Audit(author, VersionSubject(id), Ev("au.version_deleted", v.Name, v.Project, len(tasks)))
+		return tx.Audit(ctx, author, VersionSubject(id), Ev("au.version_deleted", v.Name, v.Project, len(tasks)))
 	})
 }

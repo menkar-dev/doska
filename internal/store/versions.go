@@ -31,8 +31,8 @@ const versionCols = `v.id, v.project, v.name, v.description, v.start_date, v.rel
 // versionOrder — порядок версий: по дате выпуска (без даты — в конце), затем по заведению.
 const versionOrder = ` ORDER BY v.release_date IS NULL, v.release_date, v.id`
 
-func (s *Store) scanVersions(q Querier, where string, args ...any) ([]*Version, error) {
-	rows, err := q.Query(`SELECT `+versionCols+` FROM versions v WHERE `+where+versionOrder, args...)
+func (s *Store) scanVersions(ctx context.Context, q Querier, where string, args ...any) ([]*Version, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+versionCols+` FROM versions v WHERE `+where+versionOrder, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (s *Store) Versions(ctx context.Context, project string, released bool) ([]
 	if !released {
 		where += ` AND v.status = 'unreleased'`
 	}
-	return s.scanVersions(s.DB, where, project)
+	return s.scanVersions(ctx, s.DB, where, project)
 }
 
 // AllVersions — версии всех проектов (для фильтров), без архивных проектов.
@@ -76,11 +76,11 @@ func (s *Store) AllVersions(ctx context.Context, released bool) ([]*Version, err
 	if vis != "" {
 		where += ` AND ` + vis
 	}
-	return s.scanVersions(s.DB, where, vargs...)
+	return s.scanVersions(ctx, s.DB, where, vargs...)
 }
 
-func versionTx(s *Store, q Querier, id int64) (*Version, error) {
-	vs, err := s.scanVersions(q, `v.id = ?`, id)
+func versionTx(ctx context.Context, s *Store, q Querier, id int64) (*Version, error) {
+	vs, err := s.scanVersions(ctx, q, `v.id = ?`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func versionTx(s *Store, q Querier, id int64) (*Version, error) {
 }
 
 func (s *Store) Version(ctx context.Context, id int64) (*Version, error) {
-	v, err := versionTx(s, s.DB, id)
+	v, err := versionTx(ctx, s, s.DB, id)
 	if err == nil && !canSee(ctx, v.Project) {
 		return nil, i18n.NotFound("err.nf.version_id", id)
 	}
@@ -105,8 +105,8 @@ func nullStr(v string) any {
 	return v
 }
 
-func StringList(q Querier, query string, args ...any) ([]string, error) {
-	rows, err := q.Query(query, args...)
+func StringList(ctx context.Context, q Querier, query string, args ...any) ([]string, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -123,8 +123,8 @@ func StringList(q Querier, query string, args ...any) ([]string, error) {
 }
 
 // OpenVersions — невыпущенные версии проекта, кроме except, в порядке выпуска.
-func (s *Store) OpenVersions(project string, except int64) ([]*Version, error) {
-	return s.scanVersions(s.DB, `v.project = ? AND v.status = 'unreleased' AND v.id <> ?`, project, except)
+func (s *Store) OpenVersions(ctx context.Context, project string, except int64) ([]*Version, error) {
+	return s.scanVersions(ctx, s.DB, `v.project = ? AND v.status = 'unreleased' AND v.id <> ?`, project, except)
 }
 
 // VersionTasks — задачи версии по рангу, вместе с закрытыми.

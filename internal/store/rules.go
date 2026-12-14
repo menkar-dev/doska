@@ -4,6 +4,7 @@ package store
 // типы отказов для адаптеров и чтение настройки списков, на котором правила держатся.
 
 import (
+	"context"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -13,8 +14,8 @@ type (
 )
 
 // ChecklistFields читает настройку обоих списков в проекте.
-func (t issueTx) ChecklistFields(project string) (map[string]issue.ChecklistView, error) {
-	fs, err := LoadChecklistFields(t.tx)
+func (t issueTx) ChecklistFields(ctx context.Context, project string) (map[string]issue.ChecklistView, error) {
+	fs, err := LoadChecklistFields(ctx, t.tx)
 	if err != nil {
 		return nil, err
 	}
@@ -22,7 +23,7 @@ func (t issueTx) ChecklistFields(project string) (map[string]issue.ChecklistView
 }
 
 // ChecklistItems читает пункты поля из custom задачи.
-func (t issueTx) ChecklistItems(custom, field string) ([]issue.ChecklistItemState, error) {
+func (t issueTx) ChecklistItems(ctx context.Context, custom, field string) ([]issue.ChecklistItemState, error) {
 	cm, err := issue.ParseCustom(custom)
 	if err != nil {
 		return nil, err

@@ -21,6 +21,7 @@ var RuleItems = []struct {
 // seedRuleItems пишет ruleItems в оба списка задачи прямо в tasks.custom (id =
 // короткое имя), отмечая tick.
 func seedRuleItems(t *testing.T, st *Store, id int64, tick map[string][]string) {
+	ctx := context.Background()
 	t.Helper()
 	custom := map[string][]ChecklistItemState{}
 	for _, f := range []string{FieldDoR, FieldDoD} {
@@ -33,7 +34,7 @@ func seedRuleItems(t *testing.T, st *Store, id int64, tick map[string][]string) 
 		}
 	}
 	b, _ := json.Marshal(custom)
-	if _, err := st.DB.Exec(`UPDATE tasks SET custom = ? WHERE id = ?`, string(b), id); err != nil {
+	if _, err := st.DB.ExecContext(ctx, `UPDATE tasks SET custom = ? WHERE id = ?`, string(b), id); err != nil {
 		t.Fatal(err)
 	}
 }

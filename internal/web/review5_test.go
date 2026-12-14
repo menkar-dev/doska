@@ -111,7 +111,7 @@ func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 	write(hexName("a"), old)        // давняя сирота — уходит
 	write(hexName("b"), time.Now()) // свежий файл без строки: как после восстановления старой базы
 	write(".upload-123", old)       // недописанная загрузка
-	if n, err := s.GCFiles(time.Hour); err != nil || n != 2 {
+	if n, err := s.GCFiles(context.Background(), time.Hour); err != nil || n != 2 {
 		t.Fatalf("уборка: %d %v", n, err)
 	}
 	for _, keep := range []string{"notes.txt", strings.Repeat("g", 64), "sub", hexName("b")} {
@@ -122,11 +122,11 @@ func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 	// Срок — не меньше возраста самого старого снимка.
 	write(hexName("c"), time.Now().Add(-5*24*time.Hour))
 	s.Files.Oldest = func() time.Time { return time.Now().Add(-10 * 24 * time.Hour) }
-	if n, _ := s.GCFiles(time.Hour); n != 0 {
+	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 0 {
 		t.Fatal("файл моложе самого старого снимка убран")
 	}
 	s.Files.Oldest = nil
-	if n, _ := s.GCFiles(time.Hour); n != 1 {
+	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 1 {
 		t.Fatal("без снимков файл старше Keep не убран")
 	}
 }

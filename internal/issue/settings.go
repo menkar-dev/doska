@@ -25,24 +25,24 @@ type ChecklistView struct {
 // SettingsReads — чтения сценариев настроек проекта.
 type SettingsReads interface {
 	// ProjectExists — проект есть.
-	ProjectExists(key string) (bool, error)
+	ProjectExists(ctx context.Context, key string) (bool, error)
 	// ChecklistFieldKeys — ключи полей-чеклистов по возрастанию.
-	ChecklistFieldKeys() ([]string, error)
+	ChecklistFieldKeys(ctx context.Context) ([]string, error)
 	// ChecklistViews — настройка обоих списков проекта.
-	ChecklistViews(project string) (map[string]ChecklistView, error)
+	ChecklistViews(ctx context.Context, project string) (map[string]ChecklistView, error)
 	// BoardCfg — текущая настройка доски проекта (умолчания, если записи нет).
-	BoardCfg(project string) (BoardCfg, error)
+	BoardCfg(ctx context.Context, project string) (BoardCfg, error)
 }
 
 // SettingsWrites — записи сценариев настроек проекта.
 type SettingsWrites interface {
-	PutBoardSettings(project string, c BoardCfg) error
+	PutBoardSettings(ctx context.Context, project string, c BoardCfg) error
 	// PutChecklist пишет настройку списка field в проекте; остальные поля проекта остаются как были.
-	PutChecklist(field, project string, c ChecklistCfg) error
+	PutChecklist(ctx context.Context, field, project string, c ChecklistCfg) error
 }
 
-func requireProject(q SettingsReads, key string) error {
-	ok, err := q.ProjectExists(key)
+func requireProject(ctx context.Context, q SettingsReads, key string) error {
+	ok, err := q.ProjectExists(ctx, key)
 	if err != nil {
 		return err
 	}
@@ -75,13 +75,13 @@ func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, co
 	}
 	var out BoardCfg
 	err := r.Write(ctx, func(tx AdminTx) error {
-		if err := requireProject(tx, project); err != nil {
+		if err := requireProject(ctx, tx, project); err != nil {
 			return err
 		}
-		if err := CheckProjectWritable(tx, project); err != nil {
+		if err := CheckProjectWritable(ctx, tx, project); err != nil {
 			return err
 		}
-		cur, err := tx.BoardCfg(project)
+		cur, err := tx.BoardCfg(ctx, project)
 		if err != nil {
 			return err
 		}
@@ -92,16 +92,16 @@ func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, co
 		if collapse != nil {
 			out.CollapseGroups = *collapse
 		}
-		if err := tx.PutBoardSettings(project, out); err != nil {
+		if err := tx.PutBoardSettings(ctx, project, out); err != nil {
 			return err
 		}
 		if out.ShowBacklog != cur.ShowBacklog || (show != nil && collapse == nil) {
-			if err := tx.Audit(author, "board settings", Ev("au.board_settings", project, out.ShowBacklog)); err != nil {
+			if err := tx.Audit(ctx, author, "board settings", Ev("au.board_settings", project, out.ShowBacklog)); err != nil {
 				return err
 			}
 		}
 		if out.CollapseGroups != cur.CollapseGroups {
-			return tx.Audit(author, "board settings", Ev("au.board_groups", project, out.CollapseGroups))
+			return tx.Audit(ctx, author, "board settings", Ev("au.board_groups", project, out.CollapseGroups))
 		}
 		return nil
 	})
@@ -118,13 +118,13 @@ func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[stri
 		if project == "" {
 			return i18n.Invalid("err.checklist.need_project")
 		}
-		if err := requireProject(tx, project); err != nil {
+		if err := requireProject(ctx, tx, project); err != nil {
 			return err
 		}
-		if err := CheckProjectWritable(tx, project); err != nil {
+		if err := CheckProjectWritable(ctx, tx, project); err != nil {
 			return err
 		}
-		fields, err := tx.ChecklistFieldKeys()
+		fields, err := tx.ChecklistFieldKeys(ctx)
 		if err != nil {
 			return err
 		}
@@ -145,14 +145,14 @@ func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[stri
 			if err := validateChecklist(k, &c); err != nil {
 				return err
 			}
-			if err := tx.PutChecklist(k, project, c); err != nil {
+			if err := tx.PutChecklist(ctx, k, project, c); err != nil {
 				return err
 			}
-			if err := tx.Audit(author, "checklist "+k, Ev("au.checklist_settings", project, c.Enabled, c.Mode)); err != nil {
+			if err := tx.Audit(ctx, author, "checklist "+k, Ev("au.checklist_settings", project, c.Enabled, c.Mode)); err != nil {
 				return err
 			}
 		}
-		out, err = tx.ChecklistViews(project)
+		out, err = tx.ChecklistViews(ctx, project)
 		return err
 	})
 	return out, err

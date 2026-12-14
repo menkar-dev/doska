@@ -34,7 +34,7 @@ func TestMigration14CleansFlowAndFlagsWaitingOwner(t *testing.T) {
 	if orphans != 0 || kept != 1 {
 		t.Fatalf("сироты %d, свои %d", orphans, kept)
 	}
-	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "infra")
+	wf, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "infra")
 	for _, st := range wf.Statuses {
 		if st.WaitsOwner != (st.Key == "waiting_owner") {
 			t.Fatalf("флаг «ждёт владельца»: %+v", st)
@@ -48,7 +48,7 @@ func TestWorkflowEditCannotReopenArchived(t *testing.T) {
 	Must(t, ErrOnly(s.CreateProject(ctx, ProjectInput{Key: "old", Author: "test"})))
 	done := Mk(t, s, "сделана в архиве", func(n *NewTask) { n.Project = "old" }, WithStatus("done"))
 	Must(t, ErrOnly(s.ArchiveProject(ctx, "old", true, "test")))
-	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "old")
+	wf, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "old")
 	in := WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
 		if in.Statuses[i].Key == "done" {

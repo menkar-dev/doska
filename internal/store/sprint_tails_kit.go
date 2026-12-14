@@ -66,7 +66,7 @@ func legacyFirstBlinOn(t *testing.T, s *Store, withDeleted bool) *firstBlin {
 		}
 	}
 	if withDeleted {
-		if _, err := s.DB.Exec(`DELETE FROM tasks WHERE id = ?`, w.deleted); err != nil {
+		if _, err := s.DB.ExecContext(ctx, `DELETE FROM tasks WHERE id = ?`, w.deleted); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -80,6 +80,7 @@ func legacyFirstBlinOn(t *testing.T, s *Store, withDeleted bool) *firstBlin {
 // legacyEvents переписывает события переноса и изменения оценки в прежний вид — без ключа, русским
 // текстом; журнал не даёт менять записи, поэтому они пересоздаются в том же порядке.
 func legacyEvents(t *testing.T, s *Store, textEstimate int64) {
+	ctx := context.Background()
 	t.Helper()
 	type ent struct {
 		id, task     int64
@@ -88,7 +89,7 @@ func legacyEvents(t *testing.T, s *Store, textEstimate int64) {
 		tail, est    bool
 		isEstimateOf int64
 	}
-	rows, err := s.DB.Query(`SELECT id, task_id, author, at, text, COALESCE(args, '') FROM entries
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, task_id, author, at, text, COALESCE(args, '') FROM entries
 		WHERE kind = 'event' AND (args LIKE '%why_sprint_done%' OR args LIKE '%Estimation%') ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
@@ -123,12 +124,13 @@ func legacyEvents(t *testing.T, s *Store, textEstimate int64) {
 }
 
 func (w *firstBlin) Run(t *testing.T) int {
+	ctx := context.Background()
 	t.Helper()
 	tx, err := w.S.DB.Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, err := restoreClosedTails(sqlRunner{tx})
+	n, err := restoreClosedTails(sqlRunner{ctx, tx})
 	if err != nil {
 		tx.Rollback()
 		t.Fatal(err)
@@ -140,8 +142,9 @@ func (w *firstBlin) Run(t *testing.T) int {
 }
 
 func (w *firstBlin) Members(t *testing.T) map[int64]string {
+	ctx := context.Background()
 	t.Helper()
-	rows, err := w.S.DB.Query(`SELECT task_id, COALESCE(CAST(points AS TEXT), '-') || '/' || category FROM sprint_tasks WHERE sprint_id = ?`, w.Sp.ID)
+	rows, err := w.S.DB.QueryContext(ctx, `SELECT task_id, COALESCE(CAST(points AS TEXT), '-') || '/' || category FROM sprint_tasks WHERE sprint_id = ?`, w.Sp.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

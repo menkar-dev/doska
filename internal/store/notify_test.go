@@ -122,7 +122,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	}
 	// Прочитанные старше 90 дней уходят.
 	MustExec(t, s.DB, `UPDATE notifications SET read_at = '2020-01-01T00:00:00.000Z' WHERE who = 'claude-b'`)
-	if n, err := s.PruneNotifications(90); err != nil || n == 0 {
+	if n, err := s.PruneNotifications(context.Background(), 90); err != nil || n == 0 {
 		t.Fatalf("уборка: %d %v", n, err)
 	}
 }

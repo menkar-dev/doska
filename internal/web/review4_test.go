@@ -215,7 +215,7 @@ func TestFlowEdges(t *testing.T) {
 		t.Fatalf("комментарий пересчитал срез: %d → %d", n0, n1)
 	}
 	// Смена категории статуса в процессе — срез пересчитан: todo теперь «в работе».
-	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "b")
+	wf, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "b")
 	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
 		if in.Statuses[i].Key == "todo" {
@@ -243,7 +243,7 @@ func TestFlowEdges(t *testing.T) {
 func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
-	wf, _ := issue.WorkflowOf(s.WorkflowRepo(), "infra")
+	wf, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "infra")
 	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
 		switch in.Statuses[i].Key {
@@ -279,7 +279,7 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 	ctx := context.Background()
 	var ids []int64
 	for i := 0; i < store.BulkMax; i++ {
-		n, err := store.InsertID(s.DB, `INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES (?, 'todo', 'infra', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+		n, err := store.InsertID(context.Background(), s.DB, `INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES (?, 'todo', 'infra', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
 			fmt.Sprintf("пакет %d", i), fmt.Sprintf("z%04da", i))
 		if err != nil {
 			t.Fatal(err)

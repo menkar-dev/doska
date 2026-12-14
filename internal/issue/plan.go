@@ -101,7 +101,7 @@ func Plan(ctx context.Context, r PlanRepo, sprintID int64, in PlanInput) (*PlanR
 	check := func(tx Tx) ([]BulkFailure, error) {
 		var fails []BulkFailure
 		for _, id := range in.Remove {
-			cur, found, err := tx.SprintOf(id)
+			cur, found, err := tx.SprintOf(ctx, id)
 			if err != nil {
 				return nil, err
 			}

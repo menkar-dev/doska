@@ -16,7 +16,7 @@ type rankTx struct {
 	events []*EntryAppended
 }
 
-func (f *rankTx) Current(id int64) (*State, error) {
+func (f *rankTx) Current(ctx context.Context, id int64) (*State, error) {
 	if t := f.tasks[id]; t != nil {
 		c := *t
 		c.Rank = f.ranks[id]
@@ -27,18 +27,24 @@ func (f *rankTx) Current(id int64) (*State, error) {
 
 var errNoTask = fmt.Errorf("нет задачи")
 
-func (f *rankTx) TaskLabel(id int64) string { return fmt.Sprintf("T-%d", id) }
-func (f *rankTx) Author(a string) string    { return a }
-func (f *rankTx) Emit(e Event) error        { f.events = append(f.events, e.(*EntryAppended)); return nil }
-func (f *rankTx) Rebalance() error          { f.calls = append(f.calls, "rebalance"); return nil }
-func (f *rankTx) SetRank(id int64, r string) error {
+func (f *rankTx) TaskLabel(ctx context.Context, id int64) string { return fmt.Sprintf("T-%d", id) }
+func (f *rankTx) Author(a string) string                         { return a }
+func (f *rankTx) Emit(ctx context.Context, e Event) error {
+	f.events = append(f.events, e.(*EntryAppended))
+	return nil
+}
+func (f *rankTx) Rebalance(ctx context.Context) error {
+	f.calls = append(f.calls, "rebalance")
+	return nil
+}
+func (f *rankTx) SetRank(ctx context.Context, id int64, r string) error {
 	f.ranks[id] = r
 	f.calls = append(f.calls, fmt.Sprintf("rank %d %s", id, r))
 	return nil
 }
 
 // NeighborRank — как у хранилища: ближайший ранг ниже или выше среди остальных задач.
-func (f *rankTx) NeighborRank(rank string, except int64, below bool) (string, error) {
+func (f *rankTx) NeighborRank(ctx context.Context, rank string, except int64, below bool) (string, error) {
 	best := ""
 	for id, r := range f.ranks {
 		if id == except {

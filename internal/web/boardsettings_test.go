@@ -85,10 +85,10 @@ func TestBoardSettingsCollapseGroups(t *testing.T) {
 			beta = append(beta, p)
 		}
 	}
-	if !st.GroupsCollapsed("alpha", nil) || st.GroupsCollapsed("beta", nil) {
+	if !st.GroupsCollapsed(context.Background(), "alpha", nil) || st.GroupsCollapsed(context.Background(), "beta", nil) {
 		t.Fatal("по проекту")
 	}
-	if !st.GroupsCollapsed("", alpha) || st.GroupsCollapsed("", append(alpha, beta...)) {
+	if !st.GroupsCollapsed(context.Background(), "", alpha) || st.GroupsCollapsed(context.Background(), "", append(alpha, beta...)) {
 		t.Fatal("All projects: свёрнуты только если у всех видимых")
 	}
 }

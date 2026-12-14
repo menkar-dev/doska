@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"encoding/json"
 	"regexp"
 	"strconv"
@@ -18,9 +19,9 @@ var KeyRe = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+)$`)
 // RefReads — чтения разбора ссылки на задачу.
 type RefReads interface {
 	// TaskBySeq — задача по префиксу проекта и номеру в нём.
-	TaskBySeq(prefix string, seq int64) (id int64, found bool, err error)
+	TaskBySeq(ctx context.Context, prefix string, seq int64) (id int64, found bool, err error)
 	// TaskByOldKey — задача по прежнему ключу (до переноса или смены префикса).
-	TaskByOldKey(key string) (id int64, found bool, err error)
+	TaskByOldKey(ctx context.Context, key string) (id int64, found bool, err error)
 }
 
 // TrimRef — ссылка без пробелов и «#» в начале.
@@ -40,7 +41,7 @@ func NormKeyRef(ref string) string {
 }
 
 // ResolveRef — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе прежнему).
-func ResolveRef(q RefReads, ref string) (int64, error) {
+func ResolveRef(ctx context.Context, q RefReads, ref string) (int64, error) {
 	ref = TrimRef(ref)
 	if ref == "" {
 		return 0, i18n.Invalid("err.ref.empty")
@@ -61,11 +62,11 @@ func ResolveRef(q RefReads, ref string) (int64, error) {
 		return 0, i18n.Invalid("err.ref.key_number", ref)
 	}
 	key := strings.ToUpper(m[1]) + "-" + strconv.FormatInt(seq, 10)
-	id, found, err := q.TaskBySeq(strings.ToUpper(m[1]), seq)
+	id, found, err := q.TaskBySeq(ctx, strings.ToUpper(m[1]), seq)
 	if err != nil || found {
 		return id, err
 	}
-	id, found, err = q.TaskByOldKey(key)
+	id, found, err = q.TaskByOldKey(ctx, key)
 	if err != nil {
 		return 0, err
 	}
@@ -104,43 +105,43 @@ func ResolveAny(v any, resolve func(ref string) (int64, error)) (int64, error) {
 // SprintRefReads — чтения разбора ссылки на спринт.
 type SprintRefReads interface {
 	// ActiveSprint — идущий спринт.
-	ActiveSprint() (id int64, state string, found bool, err error)
+	ActiveSprint(ctx context.Context) (id int64, state string, found bool, err error)
 	// NextSprint — ближайший запланированный: по дате начала, без даты — в конце, затем по номеру.
-	NextSprint() (id int64, state string, found bool, err error)
-	SprintByID(id int64) (state string, found bool, err error)
-	SprintByName(name string) (id int64, state string, found bool, err error)
+	NextSprint(ctx context.Context) (id int64, state string, found bool, err error)
+	SprintByID(ctx context.Context, id int64) (state string, found bool, err error)
+	SprintByName(ctx context.Context, name string) (id int64, state string, found bool, err error)
 	// OpenSprintNames — имена спринтов, кроме закрытых, по возрастанию номера.
-	OpenSprintNames() []string
+	OpenSprintNames(ctx context.Context) []string
 }
 
 // ResolveSprint — спринт по номеру, имени или слову: "current" ("active") — идущий, "next" — ближайший
 // запланированный. "", "0", "none", "-", "backlog" — вне спринта (nil).
-func ResolveSprint(q SprintRefReads, ref string) (*int64, error) {
+func ResolveSprint(ctx context.Context, q SprintRefReads, ref string) (*int64, error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {
 	case "", "0", "none", "-", "backlog":
 		return nil, nil
 	}
-	openNames := func() string { return OptStr(strings.Join(q.OpenSprintNames(), ", ")) }
+	openNames := func() string { return OptStr(strings.Join(q.OpenSprintNames(ctx), ", ")) }
 	var id int64
 	var state string
 	var found bool
 	var err error
 	switch {
 	case strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current"):
-		if id, state, found, err = q.ActiveSprint(); err == nil && !found {
+		if id, state, found, err = q.ActiveSprint(ctx); err == nil && !found {
 			return nil, i18n.Invalid("err.sprint.no_active", openNames())
 		}
 	case strings.EqualFold(ref, "next"):
-		if id, state, found, err = q.NextSprint(); err == nil && !found {
+		if id, state, found, err = q.NextSprint(ctx); err == nil && !found {
 			return nil, i18n.Invalid("err.sprint.no_planned_list", openNames())
 		}
 	default:
 		if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
 			id = n
-			state, found, err = q.SprintByID(n)
+			state, found, err = q.SprintByID(ctx, n)
 		} else {
-			id, state, found, err = q.SprintByName(ref)
+			id, state, found, err = q.SprintByName(ctx, ref)
 		}
 		if err == nil && !found {
 			return nil, i18n.Invalid("err.sprint.not_found_list", ref, openNames())

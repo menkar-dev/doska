@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"html/template"
 	"math"
@@ -11,8 +12,8 @@ import (
 )
 
 // VelocityAvg — среднее «сделано» n последних закрытых спринтов проекта (0 — закрытых нет).
-func (s *Store) VelocityAvg(q Querier, n int) (float64, error) {
-	all, err := s.scanSprints(q, "s.state = 'closed'")
+func (s *Store) VelocityAvg(ctx context.Context, q Querier, n int) (float64, error) {
+	all, err := s.scanSprints(ctx, q, "s.state = 'closed'")
 	if err != nil {
 		return 0, err
 	}
@@ -45,24 +46,24 @@ const flowSnapSelect = `SELECT COALESCE(t.project, ''), ?, ` + FlowCatSQL + `, C
 	FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), ` + FlowCatSQL
 
 // snapFlow — сегодняшний срез по проектам и категориям; вызывается в Write().
-func (s *Store) snapFlow(tx *sql.Tx) error {
+func (s *Store) snapFlow(ctx context.Context, tx *sql.Tx) error {
 	day := s.Today()
-	if _, err := tx.Exec(`DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
 		return err
 	}
-	_, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx) `+flowSnapSelect, day)
+	_, err := tx.ExecContext(ctx, `INSERT INTO flow_daily(project, day, category, tasks, points, approx) `+flowSnapSelect, day)
 	return err
 }
 
 // backfillFlow — срезы за прошлые дни для миграции: по датам создания и закрытия.
 // Помечается approx: точной истории категорий до этого дня нет.
-func backfillFlow(tx *sql.Tx) error {
+func backfillFlow(ctx context.Context, tx *sql.Tx) error {
 	type tk struct {
 		project, cat  string
 		created, done string
 		points        int
 	}
-	rows, err := tx.Query(`SELECT COALESCE(t.project, ''), st.category, t.created_at, t.done_at, COALESCE(t.points, 0)
+	rows, err := tx.QueryContext(ctx, `SELECT COALESCE(t.project, ''), st.category, t.created_at, t.done_at, COALESCE(t.points, 0)
 		FROM tasks t JOIN task_state st ON st.task_id = t.id`)
 	if err != nil {
 		return err
@@ -99,7 +100,7 @@ func backfillFlow(tx *sql.Tx) error {
 	rows.Close()
 	today := time.Now()
 	// Сегодня — точный срез: нынешнее состояние известно.
-	if _, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO flow_daily(project, day, category, tasks, points, approx)
 		SELECT COALESCE(t.project, ''), ?, st.category, COUNT(*), COALESCE(SUM(t.points), 0), false
 		FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), st.category`, today.Format(DateLayout)); err != nil {
 		return err
@@ -132,7 +133,7 @@ func backfillFlow(tx *sql.Tx) error {
 			agg[key{x.project, c}] = [2]int{v[0] + 1, v[1] + x.points}
 		}
 		for k, v := range agg {
-			if _, err := tx.Exec(`INSERT INTO flow_daily(project, day, category, tasks, points, approx) VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING`,
+			if _, err := tx.ExecContext(ctx, `INSERT INTO flow_daily(project, day, category, tasks, points, approx) VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING`,
 				k.p, day, k.c, v[0], v[1]); err != nil {
 				return err
 			}

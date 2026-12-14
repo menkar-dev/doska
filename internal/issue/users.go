@@ -71,23 +71,23 @@ type UserRepo interface {
 
 // UserTx — единица работы сценариев пользователей: чтения и записи строк, решений в них нет.
 type UserTx interface {
-	UsernameTaken(name string) (bool, error)
+	UsernameTaken(ctx context.Context, name string) (bool, error)
 	// AuthorTaken — под этим именем уже пишет агент.
-	AuthorTaken(name string) (bool, error)
-	InsertUser(username, name, hash, role string) (int64, error)
+	AuthorTaken(ctx context.Context, name string) (bool, error)
+	InsertUser(ctx context.Context, username, name, hash, role string) (int64, error)
 	// UserState — роль и признак отключения; found == false, если пользователя нет.
-	UserState(id int64) (role string, disabled, found bool, err error)
+	UserState(ctx context.Context, id int64) (role string, disabled, found bool, err error)
 	// OtherAdmins — действующие администраторы, кроме except.
-	OtherAdmins(except int64) (int, error)
-	SetUserName(id int64, name string) error
-	SetUserRole(id int64, role string) error
-	SetUserDisabled(id int64, disabled bool) error
-	RevokeSessions(id int64) error
+	OtherAdmins(ctx context.Context, except int64) (int, error)
+	SetUserName(ctx context.Context, id int64, name string) error
+	SetUserRole(ctx context.Context, id int64, role string) error
+	SetUserDisabled(ctx context.Context, id int64, disabled bool) error
+	RevokeSessions(ctx context.Context, id int64) error
 	// SetPasswordHash — новый хэш пользователю по имени и отзыв всех его входов; found == false, если его нет.
-	SetPasswordHash(username, hash string) (found bool, err error)
+	SetPasswordHash(ctx context.Context, username, hash string) (found bool, err error)
 	// ReplaceMember задаёт роль в проекте; пустая снимает доступ.
-	ReplaceMember(project string, user int64, role string) error
-	Audit(author, subject string, e i18n.M) error
+	ReplaceMember(ctx context.Context, project string, user int64, role string) error
+	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 
 // CreateUser заводит пользователя и возвращает его номер; перечитывает вызывающий.
@@ -115,7 +115,7 @@ func CreateUser(ctx context.Context, r UserRepo, in UserInput) (int64, error) {
 	}
 	var id int64
 	err = r.Write(ctx, func(tx UserTx) error {
-		taken, err := tx.UsernameTaken(name)
+		taken, err := tx.UsernameTaken(ctx, name)
 		if err != nil {
 			return err
 		}
@@ -124,16 +124,16 @@ func CreateUser(ctx context.Context, r UserRepo, in UserInput) (int64, error) {
 		}
 		// Имя, под которым уже пишет агент, занимать нельзя: оно запёрлось бы для токена и
 		// отдало бы пользователю чужие записи.
-		if taken, err = tx.AuthorTaken(name); err != nil {
+		if taken, err = tx.AuthorTaken(ctx, name); err != nil {
 			return err
 		}
 		if taken {
 			return i18n.Conflict("err.conflict.name_is_author", name)
 		}
-		if id, err = tx.InsertUser(name, strings.TrimSpace(in.Name), hash, role); err != nil {
+		if id, err = tx.InsertUser(ctx, name, strings.TrimSpace(in.Name), hash, role); err != nil {
 			return err
 		}
-		return tx.Audit(r.Who(ctx), "user:"+name, Ev("au.user_created", name, role))
+		return tx.Audit(ctx, r.Who(ctx), "user:"+name, Ev("au.user_created", name, role))
 	})
 	return id, err
 }
@@ -150,14 +150,14 @@ func SetPassword(ctx context.Context, r UserRepo, username, pw string) error {
 	}
 	name := NormUsername(username)
 	return r.Write(ctx, func(tx UserTx) error {
-		found, err := tx.SetPasswordHash(name, hash)
+		found, err := tx.SetPasswordHash(ctx, name, hash)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return i18n.NotFound("err.nf.user", username)
 		}
-		return tx.Audit(r.Who(ctx), "user:"+name, Ev("au.user_password", name))
+		return tx.Audit(ctx, r.Who(ctx), "user:"+name, Ev("au.user_password", name))
 	})
 }
 
@@ -180,7 +180,7 @@ func UpdateUser(ctx context.Context, r UserRepo, id int64, p UserPatch) error {
 		return i18n.Invalid("err.users.role")
 	}
 	return r.Write(ctx, func(tx UserTx) error {
-		role, disabled, found, err := tx.UserState(id)
+		role, disabled, found, err := tx.UserState(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -195,7 +195,7 @@ func UpdateUser(ctx context.Context, r UserRepo, id int64, p UserPatch) error {
 			newDis = *p.Disabled
 		}
 		if role == RoleAdmin && !disabled && (newRole != RoleAdmin || newDis) {
-			others, err := tx.OtherAdmins(id)
+			others, err := tx.OtherAdmins(ctx, id)
 			if err != nil {
 				return err
 			}
@@ -204,26 +204,26 @@ func UpdateUser(ctx context.Context, r UserRepo, id int64, p UserPatch) error {
 			}
 		}
 		if p.Name != nil {
-			if err := tx.SetUserName(id, strings.TrimSpace(*p.Name)); err != nil {
+			if err := tx.SetUserName(ctx, id, strings.TrimSpace(*p.Name)); err != nil {
 				return err
 			}
 		}
 		if p.Role != nil {
-			if err := tx.SetUserRole(id, newRole); err != nil {
+			if err := tx.SetUserRole(ctx, id, newRole); err != nil {
 				return err
 			}
 		}
 		if p.Disabled != nil {
-			if err := tx.SetUserDisabled(id, newDis); err != nil {
+			if err := tx.SetUserDisabled(ctx, id, newDis); err != nil {
 				return err
 			}
 			if newDis {
-				if err := tx.RevokeSessions(id); err != nil {
+				if err := tx.RevokeSessions(ctx, id); err != nil {
 					return err
 				}
 			}
 		}
-		return tx.Audit(r.Who(ctx), fmt.Sprintf("user:%d", id), Ev("au.user_changed", int(id), newRole, newDis))
+		return tx.Audit(ctx, r.Who(ctx), fmt.Sprintf("user:%d", id), Ev("au.user_changed", int(id), newRole, newDis))
 	})
 }
 
@@ -242,9 +242,9 @@ func SetMember(ctx context.Context, r UserRepo, project string, userID int64, ro
 		return err
 	}
 	return r.Write(ctx, func(tx UserTx) error {
-		if err := tx.ReplaceMember(project, userID, role); err != nil {
+		if err := tx.ReplaceMember(ctx, project, userID, role); err != nil {
 			return err
 		}
-		return tx.Audit(r.Who(ctx), "project:"+project, Ev("au.user_access", int(userID), role))
+		return tx.Audit(ctx, r.Who(ctx), "project:"+project, Ev("au.user_access", int(userID), role))
 	})
 }

@@ -123,7 +123,8 @@ func mcpLang(req *mcp.CallToolRequest) string {
 // DefaultRoles — роли статусов процесса по умолчанию; нет процесса или базы — пусто,
 // и оговорки со статусами в инструкции просто опускаются.
 func DefaultRoles(svc *service.Service) (string, workflow.StatusRoles) {
-	name, roles, err := svc.Workflows().DefaultRoles()
+	ctx := context.Background()
+	name, roles, err := svc.Workflows().DefaultRoles(ctx)
 	if err != nil {
 		log.Printf("MCP: процесс по умолчанию не прочитан, инструкция без ключей статусов: %v", err)
 		return "", workflow.StatusRoles{}

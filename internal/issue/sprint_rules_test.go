@@ -198,17 +198,17 @@ type fakeNames struct {
 	taken map[string]bool
 }
 
-func (f fakeNames) SprintCount() (int, error) { return f.count, nil }
-func (f fakeNames) SprintNameTaken(n string, _ int64) (bool, error) {
+func (f fakeNames) SprintCount(ctx context.Context) (int, error) { return f.count, nil }
+func (f fakeNames) SprintNameTaken(ctx context.Context, n string, _ int64) (bool, error) {
 	return f.taken[n], nil
 }
 
 func TestNextSprintName(t *testing.T) {
-	if got := NextSprintName(fakeNames{count: 2}); got != "Sprint 3" {
+	if got := NextSprintName(context.Background(), fakeNames{count: 2}); got != "Sprint 3" {
 		t.Errorf("%q", got)
 	}
 	// После удаления запланированного счёт совпал бы с занятым именем.
-	if got := NextSprintName(fakeNames{count: 2, taken: map[string]bool{"Sprint 3": true, "Sprint 4": true}}); got != "Sprint 5" {
+	if got := NextSprintName(context.Background(), fakeNames{count: 2, taken: map[string]bool{"Sprint 3": true, "Sprint 4": true}}); got != "Sprint 5" {
 		t.Errorf("%q", got)
 	}
 }
@@ -239,14 +239,14 @@ func (f *fakeSprintTx) call(format string, a ...any) {
 }
 func (f *fakeSprintTx) Author(a string) string { return a }
 func (f *fakeSprintTx) Today() string          { return "2026-12-05" }
-func (f *fakeSprintTx) Sprint(id int64) (*Sprint, error) {
+func (f *fakeSprintTx) Sprint(ctx context.Context, id int64) (*Sprint, error) {
 	if s := f.sprints[id]; s != nil {
 		c := *s
 		return &c, nil
 	}
 	return nil, i18n.NotFound("err.nf.sprint_id", id)
 }
-func (f *fakeSprintTx) SprintTasks(id int64, open bool) ([]Ref, error) {
+func (f *fakeSprintTx) SprintTasks(ctx context.Context, id int64, open bool) ([]Ref, error) {
 	var out []Ref
 	for _, r := range f.tasks[id] {
 		if !open || r.Category != "done" {
@@ -258,10 +258,13 @@ func (f *fakeSprintTx) SprintTasks(id int64, open bool) ([]Ref, error) {
 	}
 	return out, nil
 }
-func (f *fakeSprintTx) NextPlanned(int64) (*Sprint, error) { return f.planned, nil }
-func (f *fakeSprintTx) SnapBurndown() error                { f.call("snap"); return nil }
-func (f *fakeSprintTx) Freeze(id int64) error              { f.call("freeze %d", id); return nil }
-func (f *fakeSprintTx) MoveTask(t int64, to *int64) error {
+func (f *fakeSprintTx) NextPlanned(context.Context, int64) (*Sprint, error) { return f.planned, nil }
+func (f *fakeSprintTx) SnapBurndown(ctx context.Context) error              { f.call("snap"); return nil }
+func (f *fakeSprintTx) Freeze(ctx context.Context, id int64) error {
+	f.call("freeze %d", id)
+	return nil
+}
+func (f *fakeSprintTx) MoveTask(ctx context.Context, t int64, to *int64) error {
 	if to == nil {
 		f.call("move %d backlog", t)
 	} else {
@@ -269,23 +272,39 @@ func (f *fakeSprintTx) MoveTask(t int64, to *int64) error {
 	}
 	return nil
 }
-func (f *fakeSprintTx) SetStatus(t int64, st string) error { f.call("status %d %s", t, st); return nil }
-func (f *fakeSprintTx) Close(id int64, scope int) error    { f.call("close %d %d", id, scope); return nil }
-func (f *fakeSprintTx) Audit(_, subject string, e i18n.M) error {
+func (f *fakeSprintTx) SetStatus(ctx context.Context, t int64, st string) error {
+	f.call("status %d %s", t, st)
+	return nil
+}
+func (f *fakeSprintTx) Close(ctx context.Context, id int64, scope int) error {
+	f.call("close %d %d", id, scope)
+	return nil
+}
+func (f *fakeSprintTx) Audit(ctx context.Context, _, subject string, e i18n.M) error {
 	f.call("audit %s %s", subject, e.Key)
 	return nil
 }
-func (f *fakeSprintTx) ProjectOf(int64) (string, error)                  { return "p", nil }
-func (f *fakeSprintTx) ProjectWorkflowID(string) (int64, bool, error)    { return f.wf.ID, true, nil }
-func (f *fakeSprintTx) DefaultWorkflowID() (int64, error)                { return f.wf.ID, nil }
-func (f *fakeSprintTx) Workflow(int64) (*workflow.Workflow, bool, error) { return f.wf, true, nil }
-func (f *fakeSprintTx) Emit(e Event) error {
+func (f *fakeSprintTx) ProjectOf(context.Context, int64) (string, error) { return "p", nil }
+func (f *fakeSprintTx) ProjectWorkflowID(context.Context, string) (int64, bool, error) {
+	return f.wf.ID, true, nil
+}
+func (f *fakeSprintTx) DefaultWorkflowID(ctx context.Context) (int64, error) { return f.wf.ID, nil }
+func (f *fakeSprintTx) Workflow(context.Context, int64) (*workflow.Workflow, bool, error) {
+	return f.wf, true, nil
+}
+func (f *fakeSprintTx) Emit(ctx context.Context, e Event) error {
 	f.events = append(f.events, e.(*EntryAppended))
 	return nil
 }
-func (f *fakeSprintTx) DetachAll(id int64) error             { f.call("detach %d", id); return nil }
-func (f *fakeSprintTx) Remove(id int64) error                { f.call("remove %d", id); return nil }
-func (f *fakeSprintTx) ResolveSprint(string) (*int64, error) { return nil, nil }
+func (f *fakeSprintTx) DetachAll(ctx context.Context, id int64) error {
+	f.call("detach %d", id)
+	return nil
+}
+func (f *fakeSprintTx) Remove(ctx context.Context, id int64) error {
+	f.call("remove %d", id)
+	return nil
+}
+func (f *fakeSprintTx) ResolveSprint(context.Context, string) (*int64, error) { return nil, nil }
 
 type fakeSprintRepo struct {
 	tx    *fakeSprintTx

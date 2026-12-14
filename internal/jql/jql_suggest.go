@@ -410,7 +410,7 @@ func JQLSuggest(ctx context.Context, s *store.Store, q string, pos int) (*Sugges
 	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
 
 	if strings.TrimSpace(q) != "" {
-		if _, err := CompileJQL(s.DB, s.Dialect, q, s.Now()); err != nil {
+		if _, err := CompileJQL(ctx, s.DB, s.Dialect, q, s.Now()); err != nil {
 			if i18n.ErrCode(err) == 500 {
 				return nil, err
 			}

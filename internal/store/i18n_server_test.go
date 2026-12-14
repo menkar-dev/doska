@@ -21,7 +21,7 @@ func TestFreshSeedAndErrorsAreEnglish(t *testing.T) {
 	if _, err := st.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	wfs, err := issue.Workflows(st.WorkflowRepo())
+	wfs, err := issue.Workflows(context.Background(), st.WorkflowRepo())
 	if err != nil || len(wfs) == 0 {
 		t.Fatalf("процессы: %v %v", wfs, err)
 	}

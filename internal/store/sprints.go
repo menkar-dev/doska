@@ -36,8 +36,8 @@ func sprintColsFor(vis string) string {
 const sprintOrder = ` ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,
 	CASE WHEN s.state = 'closed' THEN s.completed_at END DESC, s.start_date IS NULL, s.start_date, s.id`
 
-func (s *Store) scanSprints(q Querier, where string, args ...any) ([]*Sprint, error) {
-	return s.ScanSprintsFor(context.Background(), q, where, args...)
+func (s *Store) scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*Sprint, error) {
+	return s.ScanSprintsFor(ctx, q, where, args...)
 }
 
 // ScanSprintsFor — спринты, где числа считаются только по задачам, видимым принципалу контекста.
@@ -50,7 +50,7 @@ func (s *Store) ScanSprintsFor(ctx context.Context, q Querier, where string, arg
 	for i := 0; i < 5; i++ {
 		all = append(all, vargs...)
 	}
-	rows, err := q.Query(`SELECT `+sprintColsFor(vis)+` FROM sprints s WHERE `+where+sprintOrder, append(all, args...)...)
+	rows, err := q.QueryContext(ctx, `SELECT `+sprintColsFor(vis)+` FROM sprints s WHERE `+where+sprintOrder, append(all, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -114,8 +114,8 @@ func (s *Store) QuickSprint(ctx context.Context) (*Sprint, error) {
 	return all[0], nil
 }
 
-func sprintTx(s *Store, q Querier, id int64) (*Sprint, error) {
-	return sprintTxFor(context.Background(), s, q, id)
+func sprintTx(ctx context.Context, s *Store, q Querier, id int64) (*Sprint, error) {
+	return sprintTxFor(ctx, s, q, id)
 }
 
 func sprintTxFor(ctx context.Context, s *Store, q Querier, id int64) (*Sprint, error) {
@@ -155,18 +155,18 @@ const sprintNameMax = issue.SprintNameMax
 
 type rowNames struct {
 	q interface {
-		QueryRow(string, ...any) *sql.Row
+		QueryRowContext(context.Context, string, ...any) *sql.Row
 	}
 }
 
-func (r rowNames) SprintCount() (n int, err error) {
-	err = r.q.QueryRow(`SELECT COUNT(*) FROM sprints`).Scan(&n)
+func (r rowNames) SprintCount(ctx context.Context) (n int, err error) {
+	err = r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM sprints`).Scan(&n)
 	return n, err
 }
 
-func (r rowNames) SprintNameTaken(name string, except int64) (bool, error) {
+func (r rowNames) SprintNameTaken(ctx context.Context, name string, except int64) (bool, error) {
 	var n int
-	err := r.q.QueryRow(`SELECT COUNT(*) FROM sprints WHERE name = ? AND id <> ?`, name, except).Scan(&n)
+	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM sprints WHERE name = ? AND id <> ?`, name, except).Scan(&n)
 	return n > 0, err
 }
 
@@ -201,8 +201,8 @@ func (s *Store) SprintTasks(ctx context.Context, id int64) ([]*Task, error) {
 }
 
 // snapBurndown пересчитывает сегодняшнюю точку всех активных спринтов.
-func (s *Store) snapBurndown(tx *sql.Tx) error {
-	_, err := tx.Exec(`INSERT INTO sprint_burndown(sprint_id, day, scope, remaining)
+func (s *Store) snapBurndown(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO sprint_burndown(sprint_id, day, scope, remaining)
 		SELECT sp.id, ?,
 			COALESCE(SUM(CASE WHEN st.category <> 'cancelled' THEN t.points END), 0),
 			COALESCE(SUM(CASE WHEN st.category NOT IN ('done', 'cancelled') THEN t.points END), 0)

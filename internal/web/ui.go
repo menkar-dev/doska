@@ -163,7 +163,7 @@ func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
 			if st.CanSeeTask(ctx, id) != nil {
 				return "", "", false
 			}
-			k, t, ok := store.TaskInfo(st.DB, id)
+			k, t, ok := store.TaskInfo(ctx, st.DB, id)
 			return k, t, ok
 		},
 		prefix: func(p string) bool {
@@ -177,7 +177,7 @@ func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
 		"md": func(s string) template.HTML { return renderMarkdownRefs(s, refs) },
 		// taskRef — ссылка «KEY Название» с полным названием в подсказке.
 		"taskRef": func(id int64) template.HTML {
-			key, title, ok := store.TaskInfo(st.DB, id)
+			key, title, ok := store.TaskInfo(ctx, st.DB, id)
 			if !ok || st.CanSeeTask(ctx, id) != nil {
 				return template.HTML("#" + strconv.FormatInt(id, 10))
 			}
@@ -639,7 +639,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	sprints, _ := a.store.Sprints(r.Context(), false)
 	var sn i18n.Names // страница задачи берёт имена процесса задачи сама (forWorkflow)
 	if nav != "task" {
-		sn = a.svc.Workflows().StatusNames(r.URL.Query().Get("project"), langOf(r))
+		sn = a.svc.Workflows().StatusNames(r.Context(), r.URL.Query().Get("project"), langOf(r))
 	}
 	me, ro := "", false
 	ownerName := store.Owner
@@ -655,13 +655,13 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	noPw := false
 	if store.IsAdmin(r.Context()) && store.PrincipalOf(r.Context()) != nil {
-		if o, err := a.store.UserByName(context.Background(), store.OwnerUser); err == nil && !o.HasPassword {
+		if o, err := a.store.UserByName(r.Context(), store.OwnerUser); err == nil && !o.HasPassword {
 			noPw = true
 		}
 	}
 	collapsed := false
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
-		collapsed = a.store.GroupsCollapsed(r.URL.Query().Get("project"), projects)
+		collapsed = a.store.GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
 	return common{GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		Me: me, IsAdmin: store.IsAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
@@ -1131,7 +1131,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if v.Status == "unreleased" {
-				open, _ := a.store.OpenVersions(v.Project, v.ID)
+				open, _ := a.store.OpenVersions(ctx, v.Project, v.ID)
 				next := issue.NextVersion(open, v)
 				if next != nil {
 					row.Targets = append(row.Targets, next)

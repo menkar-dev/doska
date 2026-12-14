@@ -34,7 +34,7 @@ const (
 
 // Разбор JQL, правка полей REST и текст отказа пакетной правки подставляет пакет jql (init): реестр полей живёт выше хранилища.
 var (
-	CompileJQL = func(Querier, Dialect, string, time.Time) (*JQLQuery, error) {
+	CompileJQL = func(context.Context, Querier, Dialect, string, time.Time) (*JQLQuery, error) {
 		panic(hookUnset("CompileJQL", "jql.go"))
 	}
 	CoercePatch = func(map[string]json.RawMessage) *string { panic(hookUnset("CoercePatch", "fields.go")) }
@@ -286,22 +286,22 @@ func authorOr(a string) string {
 }
 
 // logTx пишет событие в журнал задачи: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
-func (s *Store) logTx(tx *sql.Tx, id int64, author string, e i18n.M) error {
-	_, err := s.logIDTx(tx, id, author, e)
+func (s *Store) logTx(ctx context.Context, tx *sql.Tx, id int64, author string, e i18n.M) error {
+	_, err := s.logIDTx(ctx, tx, id, author, e)
 	return err
 }
 
 // touchLog сдвигает updated_at задачи и пишет событие.
-func (s *Store) touchLog(tx *sql.Tx, id int64, author string, e i18n.M) error {
-	if _, err := tx.Exec(`UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), id); err != nil {
+func (s *Store) touchLog(ctx context.Context, tx *sql.Tx, id int64, author string, e i18n.M) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET updated_at = ? WHERE id = ?`, s.Stamp(), id); err != nil {
 		return err
 	}
-	return s.logTx(tx, id, author, e)
+	return s.logTx(ctx, tx, id, author, e)
 }
 
 // logIDTx — то же, с номером записи.
-func (s *Store) logIDTx(tx *sql.Tx, id int64, author string, e i18n.M) (int64, error) {
-	return InsertID(tx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (?, 'event', ?, ?, ?, ?, ?)`,
+func (s *Store) logIDTx(ctx context.Context, tx *sql.Tx, id int64, author string, e i18n.M) (int64, error) {
+	return InsertID(ctx, tx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (?, 'event', ?, ?, ?, ?, ?)`,
 		id, author, evPlain(e), s.Stamp(), e.Key, marshalArgs(e.Args))
 }
 
@@ -368,8 +368,8 @@ func scanTask(r scanner) (*Task, error) {
 	return &t, nil
 }
 
-func getTx(q Querier, id int64) (*Task, error) {
-	t, err := scanTask(q.QueryRow(`SELECT `+taskCols+` FROM `+taskFrom+` WHERE t.id = ?`, id))
+func getTx(ctx context.Context, q Querier, id int64) (*Task, error) {
+	t, err := scanTask(q.QueryRowContext(ctx, `SELECT `+taskCols+` FROM `+taskFrom+` WHERE t.id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, taskNotFound(id)
 	}
@@ -385,11 +385,11 @@ func (s *Store) decorate(ctx context.Context, tasks []*Task) error {
 // decorateIn — decorate поверх заданного соединения: в dry-run это транзакция,
 // иначе при единственном соединении в пуле запрос завис бы, а сделанные шагами
 // правки не были бы видны.
-func (s *Store) decorateIn(ctx context.Context, q ctxQuerier, tasks []*Task) error {
+func (s *Store) decorateIn(ctx context.Context, q Querier, tasks []*Task) error {
 	if len(tasks) == 0 {
 		return nil
 	}
-	if err := s.decorateChecklists(q, tasks); err != nil {
+	if err := s.decorateChecklists(ctx, q, tasks); err != nil {
 		return err
 	}
 	byID := map[int64]*Task{}
@@ -489,7 +489,7 @@ func (s *Store) Get(ctx context.Context, id int64) (*Task, error) {
 	if err := s.CanSeeTask(ctx, id); err != nil {
 		return nil, err
 	}
-	t, err := getTx(s.DB, id)
+	t, err := getTx(ctx, s.DB, id)
 	if err != nil {
 		return nil, err
 	}
@@ -507,7 +507,7 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	d := &TaskDetail{Task: *t, Relations: Relations{
 		Blocks: []Ref{}, BlockedBy: []Ref{}, RelatesTo: []Ref{}, Subtasks: []Ref{}, Duplicates: []Ref{}, DuplicatedBy: []Ref{},
 	}, Log: []Entry{}, Allowed: []workflow.WStatus{}}
-	w, found, err := workflowRepo{q: s.DB}.Workflow(t.WorkflowID)
+	w, found, err := workflowRepo{q: s.DB}.Workflow(ctx, t.WorkflowID)
 	if err == nil && !found {
 		err = i18n.NotFound("err.nf.workflow", t.WorkflowID)
 	}
@@ -570,13 +570,13 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if d.Worklog, err = s.scanWorklogs(s.DB, `task_id = ?`, id); err != nil {
+	if d.Worklog, err = s.scanWorklogs(ctx, s.DB, `task_id = ?`, id); err != nil {
 		return nil, err
 	}
-	if d.Attachments, err = scanAttachments(s.DB, `task_id = ?`, id); err != nil {
+	if d.Attachments, err = scanAttachments(ctx, s.DB, `task_id = ?`, id); err != nil {
 		return nil, err
 	}
-	if d.Watchers, err = watchersOf(s.DB, id); err != nil {
+	if d.Watchers, err = watchersOf(ctx, s.DB, id); err != nil {
 		return nil, err
 	}
 	rd := s.renderer(ctx)
@@ -604,7 +604,7 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		return nil, err
 	}
 	for _, i := range touched {
-		if d.Log[i].History, err = revisionsOf(s.DB, d.Log[i].ID); err != nil {
+		if d.Log[i].History, err = revisionsOf(ctx, s.DB, d.Log[i].ID); err != nil {
 			return nil, err
 		}
 		d.Log[i].Revisions = len(d.Log[i].History)
@@ -761,7 +761,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var jq *JQLQuery
 	if strings.TrimSpace(f.JQL) != "" {
 		var err error
-		if jq, err = CompileJQL(s.DB, s.Dialect, f.JQL, s.Now()); err != nil {
+		if jq, err = CompileJQL(ctx, s.DB, s.Dialect, f.JQL, s.Now()); err != nil {
 			return nil, err
 		}
 		if jq.Where != "" {
@@ -795,7 +795,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 			cond += " OR t.id = ?"
 			args = append(args, n)
 		} else if reKey.MatchString(q) {
-			if id, err := ResolveRef(s.DB, q); err == nil {
+			if id, err := ResolveRef(ctx, s.DB, q); err == nil {
 				cond += " OR t.id = ?"
 				args = append(args, id)
 			}
@@ -827,7 +827,7 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, OpenBlockerSQL)
 	}
 	if f.ParentRef != "" {
-		id, err := ResolveRef(s.DB, f.ParentRef)
+		id, err := ResolveRef(ctx, s.DB, f.ParentRef)
 		if err != nil {
 			return nil, err
 		}
@@ -960,8 +960,8 @@ func textChange(field Fld, old string, reason Paren) i18n.M {
 	return issue.TextChange(field, old, reason)
 }
 
-func tagsTx(tx *sql.Tx, id int64) ([]string, error) {
-	rows, err := tx.Query(`SELECT tag FROM task_tags WHERE task_id = ? ORDER BY tag`, id)
+func tagsTx(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT tag FROM task_tags WHERE task_id = ? ORDER BY tag`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1000,8 +1000,8 @@ type BulkResult struct {
 	Warnings []TaskWarnings `json:"warnings,omitempty"`
 }
 
-func openBlockersTx(tx *sql.Tx, id int64) ([]int64, error) {
-	rows, err := tx.Query(`SELECT l.src FROM task_links l JOIN task_state bs ON bs.task_id = l.src
+func openBlockersTx(ctx context.Context, tx *sql.Tx, id int64) ([]int64, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT l.src FROM task_links l JOIN task_state bs ON bs.task_id = l.src
 		WHERE l.kind = '`+linkBlocks+`' AND l.dst = ? AND bs.category NOT IN (`+closedCategoriesSQL+`) ORDER BY l.src`, id)
 	if err != nil {
 		return nil, err
@@ -1030,8 +1030,8 @@ func HashList(ids []int64) string {
 // Сначала всем — временные ключи заведомо выше любых настоящих (иначе UNIQUE(rank)
 // споткнулся бы о ещё не переписанного соседа), потом окончательные. Ранг — служебное поле:
 // в журнал не пишется, updated_at не трогает.
-func rebalanceTx(tx *sql.Tx) error {
-	rows, err := tx.Query(`SELECT id FROM tasks ORDER BY rank`)
+func rebalanceTx(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM tasks ORDER BY rank`)
 	if err != nil {
 		return err
 	}
@@ -1050,12 +1050,12 @@ func rebalanceTx(tx *sql.Tx) error {
 	}
 	for _, id := range ids {
 		tmp := strings.Repeat("z", issue.RankMaxLen+8) + strconv.FormatInt(id, 36) + "1"
-		if _, err := tx.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, tmp, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET rank = ? WHERE id = ?`, tmp, id); err != nil {
 			return err
 		}
 	}
 	for i, k := range issue.SpacedRanks(len(ids)) {
-		if _, err := tx.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, k, ids[i]); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE tasks SET rank = ? WHERE id = ?`, k, ids[i]); err != nil {
 			return err
 		}
 	}

@@ -22,43 +22,43 @@ func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, author 
 	return r.Write(ctx, func(tx Tx) error {
 		var tr string
 		for _, x := range []int64{id, target} {
-			t, err := tx.Current(x)
+			t, err := tx.Current(ctx, x)
 			if err != nil {
 				return err
 			}
 			if t.Category != "backlog" {
-				return i18n.Invalid("err.rank.not_backlog", tx.TaskLabel(x), t.StatusLabel)
+				return i18n.Invalid("err.rank.not_backlog", tx.TaskLabel(ctx, x), t.StatusLabel)
 			}
 			if x == id && t.ProjectArchived {
-				return i18n.Invalid("err.rank.archived", t.Project, tx.TaskLabel(x))
+				return i18n.Invalid("err.rank.archived", t.Project, tx.TaskLabel(ctx, x))
 			}
 			tr = t.Rank
 		}
 		var rank string
 		var msg i18n.M
 		if before != 0 {
-			nb, err := tx.NeighborRank(tr, id, true)
+			nb, err := tx.NeighborRank(ctx, tr, id, true)
 			if err != nil {
 				return err
 			}
 			rank = RankBetween(nb, tr)
-			msg = Ev("ev.backlog_before", tx.TaskLabel(target))
+			msg = Ev("ev.backlog_before", tx.TaskLabel(ctx, target))
 		} else {
-			nb, err := tx.NeighborRank(tr, id, false)
+			nb, err := tx.NeighborRank(ctx, tr, id, false)
 			if err != nil {
 				return err
 			}
 			rank = RankBetween(tr, nb)
-			msg = Ev("ev.backlog_after", tx.TaskLabel(target))
+			msg = Ev("ev.backlog_after", tx.TaskLabel(ctx, target))
 		}
-		if err := tx.SetRank(id, rank); err != nil {
+		if err := tx.SetRank(ctx, id, rank); err != nil {
 			return err
 		}
-		if err := tx.Emit(&EntryAppended{Task: id, Author: tx.Author(author), Event: msg}); err != nil {
+		if err := tx.Emit(ctx, &EntryAppended{Task: id, Author: tx.Author(author), Event: msg}); err != nil {
 			return err
 		}
 		if RankOverflow(rank) {
-			return tx.Rebalance()
+			return tx.Rebalance(ctx)
 		}
 		return nil
 	})

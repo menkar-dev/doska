@@ -54,7 +54,7 @@ func (f *fakeUsers) Write(_ context.Context, fn func(UserTx) error) error {
 	return fn(f)
 }
 
-func (f *fakeUsers) UsernameTaken(name string) (bool, error) {
+func (f *fakeUsers) UsernameTaken(ctx context.Context, name string) (bool, error) {
 	for _, u := range f.rows {
 		if u.name == name {
 			return true, nil
@@ -62,21 +62,23 @@ func (f *fakeUsers) UsernameTaken(name string) (bool, error) {
 	}
 	return false, nil
 }
-func (f *fakeUsers) AuthorTaken(name string) (bool, error) { return f.authors[name], nil }
-func (f *fakeUsers) InsertUser(name, _, _, role string) (int64, error) {
+func (f *fakeUsers) AuthorTaken(ctx context.Context, name string) (bool, error) {
+	return f.authors[name], nil
+}
+func (f *fakeUsers) InsertUser(ctx context.Context, name, _, _, role string) (int64, error) {
 	id := int64(len(f.rows) + 1)
 	f.rows[id] = &fakeUser{name: name, role: role}
 	f.call("insert:" + name)
 	return id, nil
 }
-func (f *fakeUsers) UserState(id int64) (string, bool, bool, error) {
+func (f *fakeUsers) UserState(ctx context.Context, id int64) (string, bool, bool, error) {
 	u := f.rows[id]
 	if u == nil {
 		return "", false, false, nil
 	}
 	return u.role, u.disabled, true, nil
 }
-func (f *fakeUsers) OtherAdmins(except int64) (int, error) {
+func (f *fakeUsers) OtherAdmins(ctx context.Context, except int64) (int, error) {
 	n := 0
 	for id, u := range f.rows {
 		if id != except && u.role == RoleAdmin && !u.disabled {
@@ -85,23 +87,23 @@ func (f *fakeUsers) OtherAdmins(except int64) (int, error) {
 	}
 	return n, nil
 }
-func (f *fakeUsers) SetUserName(id int64, n string) error {
+func (f *fakeUsers) SetUserName(ctx context.Context, id int64, n string) error {
 	f.rows[id].name = n
 	f.call("name")
 	return nil
 }
-func (f *fakeUsers) SetUserRole(id int64, r string) error {
+func (f *fakeUsers) SetUserRole(ctx context.Context, id int64, r string) error {
 	f.rows[id].role = r
 	f.call("role")
 	return nil
 }
-func (f *fakeUsers) SetUserDisabled(id int64, d bool) error {
+func (f *fakeUsers) SetUserDisabled(ctx context.Context, id int64, d bool) error {
 	f.rows[id].disabled = d
 	f.call("disabled")
 	return nil
 }
-func (f *fakeUsers) RevokeSessions(int64) error { f.call("revoke"); return nil }
-func (f *fakeUsers) SetPasswordHash(name, _ string) (bool, error) {
+func (f *fakeUsers) RevokeSessions(context.Context, int64) error { f.call("revoke"); return nil }
+func (f *fakeUsers) SetPasswordHash(ctx context.Context, name, _ string) (bool, error) {
 	for _, u := range f.rows {
 		if u.name == name {
 			f.call("password")
@@ -110,11 +112,11 @@ func (f *fakeUsers) SetPasswordHash(name, _ string) (bool, error) {
 	}
 	return false, nil
 }
-func (f *fakeUsers) ReplaceMember(p string, _ int64, role string) error {
+func (f *fakeUsers) ReplaceMember(ctx context.Context, p string, _ int64, role string) error {
 	f.call("member:" + p + ":" + role)
 	return nil
 }
-func (f *fakeUsers) Audit(_, subject string, e i18n.M) error {
+func (f *fakeUsers) Audit(ctx context.Context, _, subject string, e i18n.M) error {
 	f.call("audit:" + subject + ":" + e.Key)
 	return nil
 }
@@ -293,29 +295,29 @@ type fakeRefs struct {
 	next    int64
 }
 
-func (f *fakeRefs) TaskBySeq(prefix string, seq int64) (int64, bool, error) {
+func (f *fakeRefs) TaskBySeq(ctx context.Context, prefix string, seq int64) (int64, bool, error) {
 	id, ok := f.bySeq[prefix+"-"+itoa(seq)]
 	return id, ok, nil
 }
-func (f *fakeRefs) TaskByOldKey(key string) (int64, bool, error) {
+func (f *fakeRefs) TaskByOldKey(ctx context.Context, key string) (int64, bool, error) {
 	id, ok := f.old[key]
 	return id, ok, nil
 }
-func (f *fakeRefs) ActiveSprint() (int64, string, bool, error) {
+func (f *fakeRefs) ActiveSprint(ctx context.Context) (int64, string, bool, error) {
 	return f.active, "active", f.active != 0, nil
 }
-func (f *fakeRefs) NextSprint() (int64, string, bool, error) {
+func (f *fakeRefs) NextSprint(ctx context.Context) (int64, string, bool, error) {
 	return f.next, "planned", f.next != 0, nil
 }
-func (f *fakeRefs) SprintByID(id int64) (string, bool, error) {
+func (f *fakeRefs) SprintByID(ctx context.Context, id int64) (string, bool, error) {
 	s, ok := f.sprints["#"+itoa(id)]
 	return s, ok, nil
 }
-func (f *fakeRefs) SprintByName(name string) (int64, string, bool, error) {
+func (f *fakeRefs) SprintByName(ctx context.Context, name string) (int64, string, bool, error) {
 	s, ok := f.sprints[name]
 	return 7, s, ok, nil
 }
-func (f *fakeRefs) OpenSprintNames() []string { return []string{"S1", "S2"} }
+func (f *fakeRefs) OpenSprintNames(ctx context.Context) []string { return []string{"S1", "S2"} }
 
 func itoa(n int64) string {
 	if n == 0 {
@@ -331,13 +333,13 @@ func itoa(n int64) string {
 func TestResolveRef(t *testing.T) {
 	f := &fakeRefs{bySeq: map[string]int64{"DX-1": 11}, old: map[string]int64{"DV-2": 22}}
 	for ref, want := range map[string]int64{"5": 5, "#5": 5, " #5 ": 5, "DX-1": 11, "dx-1": 11, "DX-001": 11, "DV-2": 22} {
-		if got, err := ResolveRef(f, ref); err != nil || got != want {
+		if got, err := ResolveRef(context.Background(), f, ref); err != nil || got != want {
 			t.Errorf("%q → %d %v, ждали %d", ref, got, err, want)
 		}
 	}
 	for ref, kind := range map[string]error{"": i18n.ErrInvalid, "0": i18n.ErrInvalid, "-5": i18n.ErrInvalid, "abc": i18n.ErrInvalid,
 		"DX-0": i18n.ErrInvalid, "DX1": i18n.ErrInvalid, "ZZ-9": i18n.ErrNotFound, "99999999999999999999": i18n.ErrInvalid} {
-		if _, err := ResolveRef(f, ref); !errors.Is(err, kind) {
+		if _, err := ResolveRef(context.Background(), f, ref); !errors.Is(err, kind) {
 			t.Errorf("%q: %v, ждали %v", ref, err, kind)
 		}
 	}
@@ -363,18 +365,18 @@ func TestResolveAny(t *testing.T) {
 func TestResolveSprint(t *testing.T) {
 	f := &fakeRefs{sprints: map[string]string{"S1": "planned", "Old": "closed", "#3": "planned", "#4": "closed"}}
 	for _, none := range []string{"", " 0 ", "NONE", "-", "Backlog"} {
-		if got, err := ResolveSprint(f, none); err != nil || got != nil {
+		if got, err := ResolveSprint(context.Background(), f, none); err != nil || got != nil {
 			t.Errorf("%q: %v %v", none, got, err)
 		}
 	}
 	for _, bad := range []string{"active", "current", "next", "ghost", "#9", "9", "Old", "#4"} {
-		if _, err := ResolveSprint(f, bad); !errors.Is(err, i18n.ErrInvalid) {
+		if _, err := ResolveSprint(context.Background(), f, bad); !errors.Is(err, i18n.ErrInvalid) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
 	f.active, f.next = 5, 6
 	for ref, want := range map[string]int64{"Active": 5, "current": 5, "NEXT": 6, "S1": 7, "#3": 3, "3": 3} {
-		if got, err := ResolveSprint(f, ref); err != nil || got == nil || *got != want {
+		if got, err := ResolveSprint(context.Background(), f, ref); err != nil || got == nil || *got != want {
 			t.Errorf("%q: %v %v, ждали %d", ref, got, err, want)
 		}
 	}

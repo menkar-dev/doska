@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"strings"
@@ -61,14 +62,14 @@ func TestFieldRegistryFakeDescriptor(t *testing.T) {
 	jql.RebuildFieldTables()
 
 	s, _ := jqlStore(t)
-	q, err := jql.CompileJQL(s.DB, s.Dialect, "zk >= 3 ORDER BY zork DESC", time.Now())
+	q, err := jql.CompileJQL(context.Background(), s.DB, s.Dialect, "zk >= 3 ORDER BY zork DESC", time.Now())
 	if err != nil {
 		t.Fatalf("разбор: %v", err)
 	}
 	if !strings.Contains(q.Where, "t.points") || !strings.Contains(q.Order, "t.points") {
 		t.Errorf("SQL: where %q order %q", q.Where, q.Order)
 	}
-	if _, err := jql.CompileJQL(s.DB, s.Dialect, "nosuch = 1", time.Now()); err == nil || !strings.Contains(err.Error(), "dod, zork") {
+	if _, err := jql.CompileJQL(context.Background(), s.DB, s.Dialect, "nosuch = 1", time.Now()); err == nil || !strings.Contains(err.Error(), "dod, zork") {
 		t.Errorf("перечень полей в ошибке: %v", err)
 	}
 	if r := sg(t, s, "zo|"); find(r, "zork") == nil {

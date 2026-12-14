@@ -49,29 +49,29 @@ type AdminTx interface {
 	LabelWrites
 	SettingsWrites
 	// Audit — запись журнала настроек: адресат и событие.
-	Audit(author, subject string, e i18n.M) error
+	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 
 // ProjectReader — чтения, на которых решается, можно ли писать в проект.
 type ProjectReader interface {
 	// ProjectState — проект в архиве; found == false, если проекта нет.
-	ProjectState(key string) (archived, found bool, err error)
+	ProjectState(ctx context.Context, key string) (archived, found bool, err error)
 	// OpenProjectKeys — ключи проектов не в архиве по возрастанию.
-	OpenProjectKeys() ([]string, error)
+	OpenProjectKeys(ctx context.Context) ([]string, error)
 }
 
 // CheckProjectWritable — в проект можно писать (заводить задачи, переносить в него, править его задачи).
 // Пустой проект — всегда.
-func CheckProjectWritable(q ProjectReader, key string) error {
+func CheckProjectWritable(ctx context.Context, q ProjectReader, key string) error {
 	if key == "" {
 		return nil
 	}
-	archived, found, err := q.ProjectState(key)
+	archived, found, err := q.ProjectState(ctx, key)
 	if err != nil {
 		return err
 	}
 	if !found {
-		keys, err := q.OpenProjectKeys()
+		keys, err := q.OpenProjectKeys(ctx)
 		if err != nil {
 			return err
 		}

@@ -110,7 +110,7 @@ func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*workflow
 	if err != nil {
 		return nil, err
 	}
-	return issue.LoadWorkflow(s.WorkflowRepo(), id)
+	return issue.LoadWorkflow(ctx, s.WorkflowRepo(), id)
 }
 
 func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*issue.WorkflowPlan, error) {
@@ -175,7 +175,7 @@ func (s *Store) SetBoardSettings(ctx context.Context, project string, show, coll
 
 // VersionRef — номер версии по номеру или по имени в проекте.
 func (s *Store) VersionRef(ctx context.Context, project, ref string) (int64, error) {
-	return issue.VersionRef(s.AdminRepo().Reads(), func(id int64) error {
+	return issue.VersionRef(ctx, s.AdminRepo().Reads(), func(id int64) error {
 		_, err := s.Version(ctx, id)
 		return err
 	}, project, ref)
@@ -183,6 +183,7 @@ func (s *Store) VersionRef(ctx context.Context, project, ref string) (int64, err
 
 // NextVersion — ближайшая невыпущенная версия проекта после v.
 func (s *Store) NextVersion(_ Querier, v *Version) (*Version, error) {
-	open, err := s.OpenVersions(v.Project, v.ID)
+	ctx := context.Background()
+	open, err := s.OpenVersions(ctx, v.Project, v.ID)
 	return issue.NextVersion(open, v), err
 }

@@ -101,13 +101,13 @@ func (pgDialect) noProject(p string) any {
 
 // execer — то, чем выполняют вставку: транзакция или база.
 type execer interface {
-	QueryRow(query string, args ...any) *sql.Row
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 // InsertID вставляет строку и возвращает её id. RETURNING есть и в SQLite (3.35+), и в Postgres,
 // а LastInsertId у pgx нет.
-func InsertID(x execer, query string, args ...any) (int64, error) {
+func InsertID(ctx context.Context, x execer, query string, args ...any) (int64, error) {
 	var id int64
-	err := x.QueryRow(strings.TrimRight(query, "; \n\t")+" RETURNING id", args...).Scan(&id)
+	err := x.QueryRowContext(ctx, strings.TrimRight(query, "; \n\t")+" RETURNING id", args...).Scan(&id)
 	return id, err
 }

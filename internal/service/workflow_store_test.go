@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -21,16 +22,16 @@ func TestStatusNamesProjectAndDefaultWorkflow(t *testing.T) {
 	}})
 	store.Must(t, err)
 	store.Must(t, store.ErrOnly(st.CreateProject(ctx, store.ProjectInput{Key: "alt", WorkflowID: w.ID, Author: "test"})))
-	if got := svc.Workflows().StatusNames("alt", i18n.LangEN)["backlog"]; got != "Icebox" {
+	if got := svc.Workflows().StatusNames(context.Background(), "alt", i18n.LangEN)["backlog"]; got != "Icebox" {
 		t.Errorf("проект: %q", got)
 	}
 	def, err := svc.Workflows().ProjectModel(ctx, "")
 	store.Must(t, err)
-	if got := svc.Workflows().StatusNames("", i18n.LangEN)["backlog"]; got != def.FirstOf("backlog").Label {
+	if got := svc.Workflows().StatusNames(context.Background(), "", i18n.LangEN)["backlog"]; got != def.FirstOf("backlog").Label {
 		t.Errorf("процесс по умолчанию: %q", got)
 	}
 	// Неизвестный проект — процесс по умолчанию, а не падение.
-	if got := svc.Workflows().StatusNames("nope", i18n.LangEN)["backlog"]; got != def.FirstOf("backlog").Label {
+	if got := svc.Workflows().StatusNames(context.Background(), "nope", i18n.LangEN)["backlog"]; got != def.FirstOf("backlog").Label {
 		t.Errorf("неизвестный проект: %q", got)
 	}
 }

@@ -31,26 +31,26 @@ func (f *updTx) call(n string) { f.calls = append(f.calls, n) }
 
 func (f *updTx) Author(a string) string { return a }
 func (f *updTx) Stamp() string          { return "2026-12-01T10:00:00.000Z" }
-func (f *updTx) LastAuthor(int64) string {
+func (f *updTx) LastAuthor(context.Context, int64) string {
 	f.call("last_author")
 	return f.lastBy
 }
-func (f *updTx) Workflow(id int64) (*workflow.Workflow, bool, error) {
+func (f *updTx) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
 	w := f.wfs[id]
 	return w, w != nil, nil
 }
-func (f *updTx) ProjectWorkflowID(p string) (int64, bool, error) {
+func (f *updTx) ProjectWorkflowID(ctx context.Context, p string) (int64, bool, error) {
 	f.call("workflow")
 	if w := f.projects[p]; w != nil {
 		return w.ID, true, nil
 	}
 	return 0, false, nil
 }
-func (f *updTx) DefaultWorkflowID() (int64, error) {
+func (f *updTx) DefaultWorkflowID(ctx context.Context) (int64, error) {
 	f.call("workflow")
 	return 1, nil
 }
-func (f *updTx) ProjectWritable(p string) error {
+func (f *updTx) ProjectWritable(ctx context.Context, p string) error {
 	f.call("project")
 	if p != "" && f.projects[p] == nil {
 		return i18n.Invalid("err.project.unknown", p)
@@ -60,14 +60,18 @@ func (f *updTx) ProjectWritable(p string) error {
 	}
 	return nil
 }
-func (f *updTx) NextSeq(string) (*int64, error)                { f.call("claim:seq"); n := int64(7); return &n, nil }
-func (f *updTx) KeyOf(p string, _ *int64) (string, error)      { return "X-7", nil }
-func (f *updTx) RememberKey(string, int64) error               { f.call("claim:key"); return nil }
-func (f *updTx) ResolveVersion(string, string) (*int64, error) { return nil, nil }
-func (f *updTx) OpenVersion(*int64) error                      { return nil }
-func (f *updTx) VersionName(int64) string                      { return "1.0" }
-func (f *updTx) SprintName(id int64) string                    { return "Sprint" }
-func (f *updTx) ResolveSprint(ref string) (*int64, error) {
+func (f *updTx) NextSeq(context.Context, string) (*int64, error) {
+	f.call("claim:seq")
+	n := int64(7)
+	return &n, nil
+}
+func (f *updTx) KeyOf(ctx context.Context, p string, _ *int64) (string, error)  { return "X-7", nil }
+func (f *updTx) RememberKey(context.Context, string, int64) error               { f.call("claim:key"); return nil }
+func (f *updTx) ResolveVersion(context.Context, string, string) (*int64, error) { return nil, nil }
+func (f *updTx) OpenVersion(context.Context, *int64) error                      { return nil }
+func (f *updTx) VersionName(context.Context, int64) string                      { return "1.0" }
+func (f *updTx) SprintName(ctx context.Context, id int64) string                { return "Sprint" }
+func (f *updTx) ResolveSprint(ctx context.Context, ref string) (*int64, error) {
 	f.call("sprint")
 	switch ref {
 	case "", "backlog":
@@ -82,11 +86,14 @@ func (f *updTx) ResolveSprint(ref string) (*int64, error) {
 	}
 	return &id, nil
 }
-func (f *updTx) Tags(int64) ([]string, error)              { return nil, nil }
-func (f *updTx) EnsureLabels([]string, bool, string) error { f.call("claim:labels"); return nil }
-func (f *updTx) ResolveRef(string) (int64, error)          { return 99, nil }
-func (f *updTx) ParentOf(int64) (int64, error)             { return f.parentOf, nil }
-func (f *updTx) ChecklistFields(string) (map[string]ChecklistView, error) {
+func (f *updTx) Tags(context.Context, int64) ([]string, error) { return nil, nil }
+func (f *updTx) EnsureLabels(context.Context, []string, bool, string) error {
+	f.call("claim:labels")
+	return nil
+}
+func (f *updTx) ResolveRef(context.Context, string) (int64, error) { return 99, nil }
+func (f *updTx) ParentOf(context.Context, int64) (int64, error)    { return f.parentOf, nil }
+func (f *updTx) ChecklistFields(context.Context, string) (map[string]ChecklistView, error) {
 	f.call("checklists")
 	out := map[string]ChecklistView{}
 	for _, k := range []string{FieldDoR, FieldDoD} {
@@ -97,7 +104,7 @@ func (f *updTx) ChecklistFields(string) (map[string]ChecklistView, error) {
 	}
 	return out, nil
 }
-func (f *updTx) ChecklistItems(_, field string) ([]ChecklistItemState, error) {
+func (f *updTx) ChecklistItems(ctx context.Context, _, field string) ([]ChecklistItemState, error) {
 	return f.items[field], nil
 }
 
@@ -215,7 +222,7 @@ func TestDecideRefusals(t *testing.T) {
 	for _, c := range cases {
 		tx := newUpdTx()
 		cur := c.cur
-		if _, err := decide(tx, &cur, c.p, nil); err == nil || i18n.ErrKey(err) != c.key {
+		if _, err := decide(context.Background(), tx, &cur, c.p, nil); err == nil || i18n.ErrKey(err) != c.key {
 			t.Errorf("%s: ключ %q (%v), ждали %q", c.name, i18n.ErrKey(err), err, c.key)
 		}
 	}
@@ -243,7 +250,7 @@ func TestDecideChecklistRules(t *testing.T) {
 		tx.items = map[string][]ChecklistItemState{FieldDoR: unmet, FieldDoD: unmet}
 		var warned []string
 		cur := c.cur
-		_, err := decide(tx, &cur, c.p, &warned)
+		_, err := decide(context.Background(), tx, &cur, c.p, &warned)
 		var we *WarnError
 		switch {
 		case c.warn && !errors.As(err, &we):
@@ -263,7 +270,7 @@ func TestDecideChecklistRules(t *testing.T) {
 func TestDecideOutcome(t *testing.T) {
 	tx := newUpdTx()
 	cur := taskIn("todo", "backlog")
-	d, err := decide(tx, &cur, Patch{Sprint: str("A")}, nil)
+	d, err := decide(context.Background(), tx, &cur, Patch{Sprint: str("A")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,27 +280,27 @@ func TestDecideOutcome(t *testing.T) {
 
 	tx = newUpdTx()
 	cur = taskIn("doing", "active")
-	d, err = decide(tx, &cur, Patch{Status: str("done")}, nil)
+	d, err = decide(context.Background(), tx, &cur, Patch{Status: str("done")}, nil)
 	if err != nil || d.next.DoneAt == "" || len(d.effects) != 1 || d.effects[0].blockers == nil || !*d.effects[0].blockers {
 		t.Fatalf("закрытие ставит done_at и сдвигает блокеры: %+v %v", d, err)
 	}
 
 	tx = newUpdTx()
 	cur = taskIn("doing", "active")
-	if d, err = decide(tx, &cur, Patch{Title: str("t")}, nil); err != nil || !d.noop {
+	if d, err = decide(context.Background(), tx, &cur, Patch{Title: str("t")}, nil); err != nil || !d.noop {
 		t.Fatalf("то же значение — ничего не поменялось: %+v %v", d, err)
 	}
 
 	tx = newUpdTx()
 	cur = taskIn("doing", "active")
-	d, err = decide(tx, &cur, Patch{Project: str("kan")}, nil)
+	d, err = decide(context.Background(), tx, &cur, Patch{Project: str("kan")}, nil)
 	if err != nil || d.next.Status != "work" || d.next.Key != "X-7" || d.next.Project != "kan" {
 		t.Fatalf("переезд ставит статус нового процесса и новый ключ: %+v %v", d, err)
 	}
 
 	tx = newUpdTx()
 	cur = inClosed(taskIn("done", "done"))
-	d, err = decide(tx, &cur, Patch{Status: str("ready")}, nil)
+	d, err = decide(context.Background(), tx, &cur, Patch{Status: str("ready")}, nil)
 	if err != nil || d.next.SprintID != nil || len(d.events) != 2 {
 		t.Fatalf("переоткрытая задача выходит из закрытого спринта: %+v %v", d, err)
 	}
@@ -335,7 +342,7 @@ func TestDecideReadsInOrder(t *testing.T) {
 		tx := newUpdTx()
 		tx.cfg = c.cfg
 		cur := c.cur
-		decide(tx, &cur, c.p, nil)
+		decide(context.Background(), tx, &cur, c.p, nil)
 		if !slices.Equal(tx.calls, c.calls) {
 			t.Errorf("%s: обращения %v, ждали %v", c.name, tx.calls, c.calls)
 		}
@@ -347,7 +354,7 @@ func TestApplyChecks(t *testing.T) {
 	tx := newUpdTx()
 	tx.cfg = map[string]ChecklistCfg{FieldDoR: {Enabled: true, Mode: "warn"}}
 	const at = "2026-12-01T10:00:00.000Z"
-	custom, evs, err := ApplyChecks(tx, "infra", "", map[string]ChecklistOps{
+	custom, evs, err := ApplyChecks(context.Background(), tx, "infra", "", map[string]ChecklistOps{
 		FieldDoR: {Add: []ChecklistNew{{Text: " Спека ", Required: true}, {Text: "Макет"}}},
 	}, "dev", at)
 	if err != nil || len(evs) != 2 {
@@ -357,7 +364,7 @@ func TestApplyChecks(t *testing.T) {
 	if len(items) != 2 || items[0].Text != "Спека" || !items[0].Required || items[0].ID == "" {
 		t.Fatalf("пункты: %+v", items)
 	}
-	custom, evs, err = ApplyChecks(tx, "infra", custom, map[string]ChecklistOps{
+	custom, evs, err = ApplyChecks(context.Background(), tx, "infra", custom, map[string]ChecklistOps{
 		FieldDoR: {Check: []string{items[0].ID}, Move: []ChecklistMove{{ID: items[1].ID, To: 0}}},
 	}, "dev", at)
 	if err != nil || len(evs) != 2 {
@@ -366,7 +373,7 @@ func TestApplyChecks(t *testing.T) {
 	if got := mustItems(t, custom, FieldDoR); got[0].ID != items[1].ID || !got[1].Done || got[1].By != "dev" || got[1].At != at {
 		t.Fatalf("отметка и перенос: %+v", got)
 	}
-	custom, _, err = ApplyChecks(tx, "infra", custom, map[string]ChecklistOps{FieldDoR: {Remove: []string{items[0].ID, items[1].ID}}}, "dev", at)
+	custom, _, err = ApplyChecks(context.Background(), tx, "infra", custom, map[string]ChecklistOps{FieldDoR: {Remove: []string{items[0].ID, items[1].ID}}}, "dev", at)
 	if err != nil || custom != "{}" {
 		t.Fatalf("пустой список убирает поле: %q %v", custom, err)
 	}
@@ -382,7 +389,7 @@ func TestApplyChecks(t *testing.T) {
 		{"no item", map[string]ChecklistOps{FieldDoR: {Check: []string{"zz"}}}, "err.checklist.no_item"},
 		{"both", map[string]ChecklistOps{FieldDoR: {Check: []string{"a"}, Uncheck: []string{"a"}}}, "err.checklist.both"},
 	} {
-		if _, _, err := ApplyChecks(tx, "infra", "", c.ops, "dev", at); i18n.ErrKey(err) != c.key {
+		if _, _, err := ApplyChecks(context.Background(), tx, "infra", "", c.ops, "dev", at); i18n.ErrKey(err) != c.key {
 			t.Errorf("%s: ключ %q (%v), ждали %q", c.name, i18n.ErrKey(err), err, c.key)
 		}
 	}

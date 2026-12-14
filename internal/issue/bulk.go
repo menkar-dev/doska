@@ -248,7 +248,7 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun}
 	if len(add) > 0 {
 		b.Before = func(tx Tx) ([]BulkFailure, error) {
-			return nil, tx.EnsureLabels(add, in.CreateLabels, in.Author)
+			return nil, tx.EnsureLabels(ctx, add, in.CreateLabels, in.Author)
 		}
 	}
 	b.Patch = func(cur *State) Patch {
@@ -297,7 +297,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 				return &BulkError{Failures: fails}
 			}
 		}
-		before, err := tx.SprintLoads()
+		before, err := tx.SprintLoads(ctx)
 		if err != nil {
 			return err
 		}
@@ -308,13 +308,13 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 				continue
 			}
 			seen[id] = true
-			if err := tx.Savepoint(); err != nil {
+			if err := tx.Savepoint(ctx); err != nil {
 				return err
 			}
-			cur, err := tx.Current(id)
+			cur, err := tx.Current(ctx, id)
 			if errors.Is(err, i18n.ErrNotFound) {
 				fails = append(fails, FailureOf(id, err))
-				if err := tx.ReleaseSavepoint(); err != nil {
+				if err := tx.ReleaseSavepoint(ctx); err != nil {
 					return err
 				}
 				continue
@@ -323,12 +323,12 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 				return err
 			}
 			// Current отдаёт задачу без меток: пакету нужен их текущий набор из этой же транзакции.
-			if cur.Tags, err = tx.Tags(id); err != nil {
+			if cur.Tags, err = tx.Tags(ctx, id); err != nil {
 				return err
 			}
 			one := b.Patch(cur)
 			if b.Category != "" {
-				st, err := statusForCategory(tx, cur, b.Category)
+				st, err := statusForCategory(ctx, tx, cur, b.Category)
 				if err != nil {
 					return err
 				}
@@ -336,7 +336,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 			}
 			var warned []string
 			one.AckWarnings = one.AckWarnings || b.Ack
-			if err := Apply(tx, id, one, &warned); err != nil {
+			if err := Apply(ctx, tx, id, one, &warned); err != nil {
 				if !errors.Is(err, i18n.ErrInvalid) && !errors.Is(err, i18n.ErrNotFound) && !errors.Is(err, i18n.ErrConflict) {
 					return err
 				}
@@ -344,20 +344,20 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 				f := FailureOf(id, err)
 				f.Conflict, f.Warnings, f.Unmet = errors.Is(err, i18n.ErrConflict) && w == nil, w, UnmetOf(err)
 				fails = append(fails, f)
-				if err := tx.RollbackToSavepoint(); err != nil {
+				if err := tx.RollbackToSavepoint(ctx); err != nil {
 					return err
 				}
 			} else if len(warned) > 0 {
 				out.Warnings = append(out.Warnings, TaskWarnings{ID: id, Warnings: warned})
 			}
-			if err := tx.ReleaseSavepoint(); err != nil {
+			if err := tx.ReleaseSavepoint(ctx); err != nil {
 				return err
 			}
 		}
 		if len(fails) > 0 {
 			return &BulkError{Failures: fails}
 		}
-		if out.Sprints, err = sprintDeltas(tx, before); err != nil {
+		if out.Sprints, err = sprintDeltas(ctx, tx, before); err != nil {
 			return err
 		}
 		if b.Dry {
@@ -370,7 +370,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 				}
 			}
 			// Задачи «после» — из этой же транзакции: она откатится.
-			if out.Preview, err = tx.Preview(uniq); err != nil {
+			if out.Preview, err = tx.Preview(ctx, uniq); err != nil {
 				return err
 			}
 			return errDryRun
@@ -387,8 +387,8 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 }
 
 // sprintDeltas — спринты, чей состав изменился после правки, с ёмкостью и velocity.
-func sprintDeltas(tx Tx, before map[int64]Load) ([]SprintDelta, error) {
-	after, err := tx.SprintLoads()
+func sprintDeltas(ctx context.Context, tx Tx, before map[int64]Load) ([]SprintDelta, error) {
+	after, err := tx.SprintLoads(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -405,7 +405,7 @@ func sprintDeltas(tx Tx, before map[int64]Load) ([]SprintDelta, error) {
 	}
 	var out []SprintDelta
 	for id := range ids {
-		h, err := tx.SprintHead(id)
+		h, err := tx.SprintHead(ctx, id)
 		if err != nil {
 			return nil, err
 		}
@@ -419,11 +419,11 @@ func sprintDeltas(tx Tx, before map[int64]Load) ([]SprintDelta, error) {
 // statusForCategory — первый статус категории, куда задачу можно перевести из текущего (или текущий,
 // если он уже этой категории); если из текущего туда не дойти — первый статус категории: правка откажет
 // с перечнем разрешённого.
-func statusForCategory(tx Tx, cur *State, cat string) (string, error) {
+func statusForCategory(ctx context.Context, tx Tx, cur *State, cat string) (string, error) {
 	if cur.Category == cat {
 		return cur.Status, nil
 	}
-	w, err := LoadWorkflow(tx, cur.WorkflowID)
+	w, err := LoadWorkflow(ctx, tx, cur.WorkflowID)
 	if err != nil {
 		return "", err
 	}

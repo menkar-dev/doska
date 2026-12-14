@@ -81,10 +81,10 @@ func ShortTitle(t string) string {
 }
 
 // TaskInfo — ключ и полное название задачи; ok=false, если задачи нет.
-func TaskInfo(q Querier, id int64) (key, title string, ok bool) {
+func TaskInfo(ctx context.Context, q Querier, id int64) (key, title string, ok bool) {
 	var prefix sql.NullString
 	var seq sql.NullInt64
-	if err := q.QueryRow(`SELECT COALESCE(p.prefix, ''), t.seq, t.title FROM tasks t
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(p.prefix, ''), t.seq, t.title FROM tasks t
 		LEFT JOIN projects p ON p.key = t.project WHERE t.id = ?`, id).Scan(&prefix, &seq, &title); err != nil {
 		return "", "", false
 	}
@@ -96,8 +96,8 @@ func TaskInfo(q Querier, id int64) (key, title string, ok bool) {
 
 // taskLabel — как задача называется людям: «DOSKA-123 «Название»» (название
 // обрезано). Номер голым остаётся, только если задачи уже нет.
-func taskLabel(q Querier, id int64) string {
-	key, title, ok := TaskInfo(q, id)
+func taskLabel(ctx context.Context, q Querier, id int64) string {
+	key, title, ok := TaskInfo(ctx, q, id)
 	if !ok {
 		return "#" + strconv.FormatInt(id, 10)
 	}
@@ -108,21 +108,23 @@ func taskLabel(q Querier, id int64) string {
 }
 
 // labelList — taskLabel через запятую.
-func labelList(q Querier, ids []int64) string {
+func labelList(ctx context.Context, q Querier, ids []int64) string {
 	parts := make([]string, len(ids))
 	for i, id := range ids {
-		parts[i] = taskLabel(q, id)
+		parts[i] = taskLabel(ctx, q, id)
 	}
 	return strings.Join(parts, ", ")
 }
 
 // ResolveRef — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе
 // прежнему, до переноса или смены префикса).
-func ResolveRef(q Querier, ref string) (int64, error) { return issue.ResolveRef(refReads(q), ref) }
+func ResolveRef(ctx context.Context, q Querier, ref string) (int64, error) {
+	return issue.ResolveRef(ctx, refReads(q), ref)
+}
 
 // Resolve — то же для REST и MCP.
 func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
-	id, err := ResolveRef(s.DB, ref)
+	id, err := ResolveRef(ctx, s.DB, ref)
 	if err != nil || PrincipalOf(ctx) == nil {
 		return id, err
 	}
@@ -144,37 +146,37 @@ func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {
 }
 
 // nextSeq выдаёт следующий номер задачи в проекте. Пустой проект — без номера.
-func nextSeq(tx *sql.Tx, project string) (*int64, error) {
+func nextSeq(ctx context.Context, tx *sql.Tx, project string) (*int64, error) {
 	if project == "" {
 		return nil, nil
 	}
 	var n int64
-	if err := tx.QueryRow(`SELECT next_seq FROM projects WHERE key = ?`, project).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT next_seq FROM projects WHERE key = ?`, project).Scan(&n); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(`UPDATE projects SET next_seq = ? WHERE key = ?`, n+1, project); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE projects SET next_seq = ? WHERE key = ?`, n+1, project); err != nil {
 		return nil, err
 	}
 	return &n, nil
 }
 
 // rememberKey кладёт ключ в task_keys, чтобы он находил задачу и после смены.
-func rememberKey(tx *sql.Tx, key string, id int64) error {
+func rememberKey(ctx context.Context, tx *sql.Tx, key string, id int64) error {
 	if key == "" {
 		return nil
 	}
-	_, err := tx.Exec(`INSERT INTO task_keys(key, task_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, key, id)
+	_, err := tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id) VALUES (?, ?) ON CONFLICT DO NOTHING`, key, id)
 	return err
 }
 
 // defaultChildType — тип новой задачи, заведённой с родителем: в эпике —
 // задача, под задачей — подзадача.
-func defaultChildType(tx *sql.Tx, parent int64) (string, error) {
+func defaultChildType(ctx context.Context, tx *sql.Tx, parent int64) (string, error) {
 	if parent == 0 {
 		return "task", nil
 	}
 	var pt string
-	err := tx.QueryRow(`SELECT type FROM tasks WHERE id = ?`, parent).Scan(&pt)
+	err := tx.QueryRowContext(ctx, `SELECT type FROM tasks WHERE id = ?`, parent).Scan(&pt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", taskNotFound(parent)
 	}
@@ -189,21 +191,21 @@ func defaultChildType(tx *sql.Tx, parent int64) (string, error) {
 
 // backfillTypesAndKeys — данные к миграции №5: эпик — задача с подзадачами, названная эпиком
 // (метка или заголовок «Эпик…»/«Э<цифра>…»).
-func backfillTypesAndKeys(tx *sql.Tx) error {
+func backfillTypesAndKeys(ctx context.Context, tx *sql.Tx) error {
 	const hasKids = `EXISTS (SELECT 1 FROM task_links k WHERE k.kind = 'parent' AND k.src = tasks.id)`
 	const hasParent = `EXISTS (SELECT 1 FROM task_links k WHERE k.kind = 'parent' AND k.dst = tasks.id)`
-	if _, err := tx.Exec(`UPDATE tasks SET type = 'epic' WHERE ` + hasKids + ` AND NOT ` + hasParent + `
+	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET type = 'epic' WHERE `+hasKids+` AND NOT `+hasParent+`
 		AND (EXISTS (SELECT 1 FROM task_tags g WHERE g.task_id = tasks.id AND g.tag IN ('epic', 'эпик'))
 			OR title LIKE 'Эпик%' OR title GLOB 'Э[0-9]*')`); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE tasks SET type = 'subtask' WHERE NOT ` + hasKids + `
+	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET type = 'subtask' WHERE NOT `+hasKids+`
 		AND EXISTS (SELECT 1 FROM task_links k JOIN tasks p ON p.id = k.src
 			WHERE k.kind = 'parent' AND k.dst = tasks.id AND p.type <> 'epic')`); err != nil {
 		return err
 	}
 
-	rows, err := tx.Query(`SELECT key FROM projects ORDER BY created_at, key`)
+	rows, err := tx.QueryContext(ctx, `SELECT key FROM projects ORDER BY created_at, key`)
 	if err != nil {
 		return err
 	}
@@ -223,25 +225,25 @@ func backfillTypesAndKeys(tx *sql.Tx) error {
 	for _, k := range keys {
 		p := issue.DerivePrefix(k, taken)
 		prefixes = append(prefixes, k+"="+p)
-		if _, err := tx.Exec(`UPDATE projects SET prefix = ? WHERE key = ?`, p, k); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE projects SET prefix = ? WHERE key = ?`, p, k); err != nil {
 			return err
 		}
-		ids, err := intList(tx, `SELECT id FROM tasks WHERE project = ? ORDER BY id`, k)
+		ids, err := intList(ctx, tx, `SELECT id FROM tasks WHERE project = ? ORDER BY id`, k)
 		if err != nil {
 			return err
 		}
 		for i, id := range ids {
-			if _, err := tx.Exec(`UPDATE tasks SET seq = ? WHERE id = ?`, i+1, id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE tasks SET seq = ? WHERE id = ?`, i+1, id); err != nil {
 				return err
 			}
 		}
-		if _, err := tx.Exec(`UPDATE projects SET next_seq = ? WHERE key = ?`, len(ids)+1, k); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE projects SET next_seq = ? WHERE key = ?`, len(ids)+1, k); err != nil {
 			return err
 		}
 	}
 
 	count := map[string]int{}
-	rows, err = tx.Query(`SELECT type, COUNT(*) FROM tasks GROUP BY type`)
+	rows, err = tx.QueryContext(ctx, `SELECT type, COUNT(*) FROM tasks GROUP BY type`)
 	if err != nil {
 		return err
 	}
@@ -257,13 +259,13 @@ func backfillTypesAndKeys(tx *sql.Tx) error {
 	rows.Close()
 	text := fmt.Sprintf("Типы задач: эпиков %d, подзадач %d, задач %d (историй и багов при переносе нет). Префиксы ключей: %s",
 		count["epic"], count["subtask"], count["task"], strings.Join(prefixes, ", "))
-	_, err = tx.Exec(`INSERT INTO audit (at, author, subject, text)
+	_, err = tx.ExecContext(ctx, `INSERT INTO audit (at, author, subject, text)
 		VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'миграция', 'schema:5', ?)`, text)
 	return err
 }
 
-func intList(q Querier, query string, args ...any) ([]int64, error) {
-	rows, err := q.Query(query, args...)
+func intList(ctx context.Context, q Querier, query string, args ...any) ([]int64, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

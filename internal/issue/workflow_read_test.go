@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -15,21 +16,21 @@ type wfRepo struct {
 	def      int64
 }
 
-func (r wfRepo) Workflow(id int64) (*workflow.Workflow, bool, error) {
+func (r wfRepo) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
 	w := r.byID[id]
 	return w, w != nil, nil
 }
-func (r wfRepo) DefaultWorkflowID() (int64, error) { return r.def, nil }
-func (r wfRepo) ProjectWorkflowID(p string) (int64, bool, error) {
+func (r wfRepo) DefaultWorkflowID(ctx context.Context) (int64, error) { return r.def, nil }
+func (r wfRepo) ProjectWorkflowID(ctx context.Context, p string) (int64, bool, error) {
 	id, ok := r.projects[p]
 	return id, ok, nil
 }
-func (r wfRepo) WorkflowIDs() ([]int64, error)                      { return []int64{r.def, 2}, nil }
-func (r wfRepo) StatusCounts(int64, bool) (map[string]int, error)   { return nil, nil }
-func (r wfRepo) ProjectStatusCounts(string) (map[string]int, error) { return nil, nil }
-func (r wfRepo) WorkflowNameTaken(string, int64) (bool, error)      { return false, nil }
-func (r wfRepo) ArchivedIn(int64, []string) ([]Ref, error)          { return nil, nil }
-func (r wfRepo) MovableTasks(string, MoveScope) ([]MovableTask, error) {
+func (r wfRepo) WorkflowIDs(ctx context.Context) ([]int64, error)                    { return []int64{r.def, 2}, nil }
+func (r wfRepo) StatusCounts(context.Context, int64, bool) (map[string]int, error)   { return nil, nil }
+func (r wfRepo) ProjectStatusCounts(context.Context, string) (map[string]int, error) { return nil, nil }
+func (r wfRepo) WorkflowNameTaken(context.Context, string, int64) (bool, error)      { return false, nil }
+func (r wfRepo) ArchivedIn(context.Context, int64, []string) ([]Ref, error)          { return nil, nil }
+func (r wfRepo) MovableTasks(context.Context, string, MoveScope) ([]MovableTask, error) {
 	return nil, nil
 }
 
@@ -38,19 +39,19 @@ func TestWorkflowReadRules(t *testing.T) {
 	alt := &workflow.Workflow{ID: 2, Name: "Alt"}
 	r := wfRepo{byID: map[int64]*workflow.Workflow{1: std, 2: alt}, projects: map[string]int64{"alt": 2}, def: 1}
 
-	if w, err := WorkflowOf(r, ""); err != nil || w != std {
+	if w, err := WorkflowOf(context.Background(), r, ""); err != nil || w != std {
 		t.Errorf("без проекта — процесс по умолчанию: %v, %v", w, err)
 	}
-	if w, err := WorkflowOf(r, "alt"); err != nil || w != alt {
+	if w, err := WorkflowOf(context.Background(), r, "alt"); err != nil || w != alt {
 		t.Errorf("процесс проекта: %v, %v", w, err)
 	}
-	if _, err := WorkflowOf(r, "nope"); !errors.Is(err, i18n.ErrNotFound) {
+	if _, err := WorkflowOf(context.Background(), r, "nope"); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("неизвестный проект — NotFound: %v", err)
 	}
-	if _, err := LoadWorkflow(r, 9); !errors.Is(err, i18n.ErrNotFound) {
+	if _, err := LoadWorkflow(context.Background(), r, 9); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("нет процесса — NotFound: %v", err)
 	}
-	if ws, err := Workflows(r); err != nil || len(ws) != 2 || ws[0] != std {
+	if ws, err := Workflows(context.Background(), r); err != nil || len(ws) != 2 || ws[0] != std {
 		t.Errorf("все процессы: %v, %v", ws, err)
 	}
 	src := &workflow.Workflow{Projects: []string{"a", "b"}}

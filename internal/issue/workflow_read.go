@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"context"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -8,8 +9,8 @@ import (
 // Правила чтения процессов: процесс задачи без проекта, отказ «нет такого», видимость проектов.
 
 // LoadWorkflow — процесс с проектами; нет такого — NotFound.
-func LoadWorkflow(r WorkflowReader, id int64) (*workflow.Workflow, error) {
-	w, found, err := r.Workflow(id)
+func LoadWorkflow(ctx context.Context, r WorkflowReader, id int64) (*workflow.Workflow, error) {
+	w, found, err := r.Workflow(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -20,14 +21,14 @@ func LoadWorkflow(r WorkflowReader, id int64) (*workflow.Workflow, error) {
 }
 
 // WorkflowOf — процесс проекта; "" — задача без проекта живёт по процессу по умолчанию.
-func WorkflowOf(r WorkflowReader, project string) (*workflow.Workflow, error) {
+func WorkflowOf(ctx context.Context, r WorkflowReader, project string) (*workflow.Workflow, error) {
 	var id int64
 	var err error
 	if project == "" {
-		id, err = r.DefaultWorkflowID()
+		id, err = r.DefaultWorkflowID(ctx)
 	} else {
 		var found bool
-		id, found, err = r.ProjectWorkflowID(project)
+		id, found, err = r.ProjectWorkflowID(ctx, project)
 		if err == nil && !found {
 			return nil, i18n.NotFound("err.nf.project", project)
 		}
@@ -35,18 +36,18 @@ func WorkflowOf(r WorkflowReader, project string) (*workflow.Workflow, error) {
 	if err != nil {
 		return nil, err
 	}
-	return LoadWorkflow(r, id)
+	return LoadWorkflow(ctx, r, id)
 }
 
 // Workflows — все процессы в порядке WorkflowIDs.
-func Workflows(r WorkflowRepo) ([]*workflow.Workflow, error) {
-	ids, err := r.WorkflowIDs()
+func Workflows(ctx context.Context, r WorkflowRepo) ([]*workflow.Workflow, error) {
+	ids, err := r.WorkflowIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := []*workflow.Workflow{}
 	for _, id := range ids {
-		w, err := LoadWorkflow(r, id)
+		w, err := LoadWorkflow(ctx, r, id)
 		if err != nil {
 			return nil, err
 		}

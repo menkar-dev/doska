@@ -1124,7 +1124,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		vel, err := st.VelocityAvg(st.DB, 3)
+		vel, err := st.VelocityAvg(ctx, st.DB, 3)
 		if err != nil {
 			return nil, nil, err
 		}

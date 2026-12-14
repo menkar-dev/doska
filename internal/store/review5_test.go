@@ -39,7 +39,7 @@ func TestUnknownMentionAndPrune(t *testing.T) {
 	// Непрочитанные агента старше 30 дней уходят, владельца — нет.
 	s.Comment(ctx, id, Owner, "агенту")
 	MustExec(t, s.DB, `UPDATE notifications SET at = '2020-01-01T00:00:00.000Z'`)
-	if n, err := s.PruneNotifications(90); err != nil || n != 1 {
+	if n, err := s.PruneNotifications(context.Background(), 90); err != nil || n != 1 {
 		t.Fatalf("уборка непрочитанных агента: %d %v", n, err)
 	}
 	if u, _ := s.Unread(ctx, Owner); u != 1 {

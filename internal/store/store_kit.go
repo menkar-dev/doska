@@ -135,8 +135,9 @@ func Must(t *testing.T, err error) {
 
 // FreeStandardWorkflow — фикстура: «Standard» без переходов; тесты графа берут openMemSeeded.
 func FreeStandardWorkflow(t testing.TB, s *Store) {
+	ctx := context.Background()
 	t.Helper()
-	if _, err := s.DB.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = 1`); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = 1`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -158,7 +159,7 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 // UpdateWithBefore для тестов: правка и задача «до», прочитанная в той же транзакции.
 func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before, after *Task, err error) {
 	warned, err := issue.Update(ctx, s.Issues(), id, p, func(tx issue.Tx) error {
-		b, err := tx.Snapshot(id)
+		b, err := tx.Snapshot(ctx, id)
 		if err == nil {
 			before = b.(*Task)
 		}
