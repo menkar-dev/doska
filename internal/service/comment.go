@@ -35,7 +35,7 @@ func (s *CommentService) Add(ctx context.Context, task int64, author, text strin
 	return entryDTO(c.Entry()), nil
 }
 
-// Edit — новый текст своего комментария; чужой правит только администратор в интерфейсе, и то лишь свой.
+// Edit — новый текст комментария; править можно только свой.
 func (s *CommentService) Edit(ctx context.Context, id int64, author, text string) (*EntryDTO, error) {
 	if err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id); err != nil {
 		return nil, err

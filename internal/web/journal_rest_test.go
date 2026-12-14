@@ -5,10 +5,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/menkar-dev/doska/internal/service"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 type journalPage struct {
