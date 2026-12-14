@@ -1,7 +1,7 @@
 package web
 
 // Защита сервиса, доступного не только на 127.0.0.1. Агенты ходят по общему токену,
-// люди — по логину и паролю (users.go). Слои снаружи внутрь — в newHandler: securityHeaders (CSP), hostGuard (Host
+// люди — по логину и паролю (service/user.go). Слои снаружи внутрь — в newHandler: securityHeaders (CSP), hostGuard (Host
 // из ALLOWED_HOSTS — от DNS rebinding), CrossOrigin (CSRF), requireJSON, requireAuth,
 // userAuthor, oneAuthor, ownerGuard (по токену нельзя подписаться владельцем или пользователем); неудачные попытки входа
 // ограничивает Limiter. /healthz открыт всем слоям: его дёргает HEALTHCHECK контейнера с
@@ -29,7 +29,6 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/service"
-	"github.com/menkar-dev/doska/internal/store"
 )
 
 // Config — то, что задаётся окружением и касается доступа.
@@ -40,10 +39,9 @@ type Config struct {
 	// AllowedHosts — допустимые значения заголовка Host (ALLOWED_HOSTS).
 	// "host:port" — точно, "host" — с любым портом, "*" — без проверки.
 	AllowedHosts []string
-	// Sessions — где помнятся выданные входы (база).
-	Sessions store.SessionStore
-	// accounts — пользователи и их доступ; newHandler ставит хранилище.
-	accounts *store.Store
+	// auth и users — вход, входы по cookie и пользователи; NewHandler ставит их из сервиса.
+	auth  *service.AuthService
+	users *service.UserService
 	// Limiter — неудачные попытки входа и неверные Bearer; nil — без лимита.
 	Limiter *Limiter
 	// TrustForwardedProto — верить X-Forwarded-Proto (TRUST_FORWARDED_PROTO=true),
@@ -142,7 +140,7 @@ func crossOrigin(next http.Handler) http.Handler {
 
 // Cookie: «v2.<сессия>.<выдана>.<истекает>.<подпись>». Подпись — HMAC от
 // токена, поэтому смена токена гасит все входы; срок — в самой cookie и в
-// строке сессии; выход удаляет строку (SessionStore), и cookie мертва, даже
+// строке сессии; выход удаляет строку (AuthService.CloseSession), и cookie мертва, даже
 // если её унесли из браузера.
 const cookieVersion = "v2"
 
@@ -179,7 +177,7 @@ func parseSession(token, v string, now time.Time) (string, bool) {
 	}
 	issued, err1 := strconv.ParseInt(parts[2], 10, 64)
 	exp, err2 := strconv.ParseInt(parts[3], 10, 64)
-	if err1 != nil || err2 != nil || issued > now.Unix()+60 || exp <= now.Unix() || exp-issued > int64(store.SessionTTL/time.Second) {
+	if err1 != nil || err2 != nil || issued > now.Unix()+60 || exp <= now.Unix() || exp-issued > int64(service.SessionTTL/time.Second) {
 		return "", false
 	}
 	return parts[1], true
@@ -213,7 +211,7 @@ func authOf(r *http.Request) authVia {
 // authorize — как запрос доказал право. bearerBad — заголовок был, но токен не тот (неудачная
 // попытка). cookie принимается только для страниц и /api: /mcp для
 // агентов, ему нужен заголовок. По cookie возвращается и пользователь сессии.
-func (c Config) authorize(r *http.Request) (via authVia, u *store.User, bearerBad bool) {
+func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, bearerBad bool) {
 	if c.Token == "" {
 		return viaOpen, nil, false
 	}
@@ -229,7 +227,7 @@ func (c Config) authorize(r *http.Request) (via authVia, u *store.User, bearerBa
 	if ck, err := r.Cookie(authCookie); err == nil {
 		id, ok := parseSession(c.Token, ck.Value, time.Now())
 		if ok {
-			if u, ok := c.Sessions.SessionUser(r.Context(), id, time.Now()); ok {
+			if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
 				return viaCookie, u, false
 			}
 		}
@@ -256,13 +254,13 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 		if via != viaNone || open(r.URL.Path) {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
 			if u != nil {
-				p, err := c.accounts.PrincipalFor(ctx, u)
+				p, err := c.auth.PrincipalFor(ctx, u)
 				if err != nil {
 					log.Printf("доступ пользователя %s: %v", u.Username, err)
 					writeKey(w, r, http.StatusInternalServerError, "err.auth.internal")
 					return
 				}
-				ctx = store.WithPrincipal(ctx, p)
+				ctx = service.WithPrincipal(ctx, p)
 			}
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
@@ -287,16 +285,12 @@ func tooMany(w http.ResponseWriter, r *http.Request) {
 
 // isUserName — имя занято учётной записью (owner — тоже она): по токену под ним не подписаться.
 func (c Config) isUserName(ctx context.Context, name string) bool {
-	if c.accounts == nil {
-		return false
-	}
-	_, err := c.accounts.UserByName(ctx, name)
-	return err == nil
+	return c.users != nil && c.users.Exists(ctx, name)
 }
 
 // actor — кто пишет этим запросом: канал и права, по которым сервис решает про подпись и чужие записи.
 func (c Config) actor(r *http.Request) service.Actor {
-	a := service.Actor{Via: service.ViaUI, Admin: store.IsAdmin(r.Context()), Principal: store.PrincipalOf(r.Context()), OwnerBearer: c.OwnerBearer}
+	a := service.Actor{Via: service.ViaUI, Admin: service.IsAdmin(r.Context()), Principal: service.PrincipalOf(r.Context()), OwnerBearer: c.OwnerBearer}
 	if a.Principal != nil {
 		a.Name = a.Principal.Name
 	}
@@ -384,7 +378,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 // Владелец (owner) остаётся «владельцем» — прежняя история и права не меняются.
 func userAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if p := store.PrincipalOf(r.Context()); p != nil && p.Name != store.OwnerUser && authOf(r) == viaCookie &&
+		if p := service.PrincipalOf(r.Context()); p != nil && p.Name != service.OwnerUser && authOf(r) == viaCookie &&
 			r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/") {
 			q := r.URL.Query()
 			q.Set("author", p.Name)
@@ -484,26 +478,12 @@ func (c Config) secure(r *http.Request) bool {
 
 // login проверяет форму: логин и пароль. Пока у owner нет пароля (до DOSKA_ADMIN_PASSWORD или
 // -set-password), его пускает и токен сервиса в поле пароля при пустом логине.
-func (c Config) login(r *http.Request) *store.User {
-	ctx := r.Context()
-	name, pw := store.NormUsername(r.PostFormValue("username")), r.PostFormValue("password")
+func (c Config) login(r *http.Request) *service.UserDTO {
+	pw := r.PostFormValue("password")
 	if pw == "" {
 		pw = r.PostFormValue("token")
 	}
-	if name == "" || name == store.OwnerUser {
-		if o, err := c.accounts.UserByName(ctx, store.OwnerUser); err == nil && !o.HasPassword && !o.Disabled &&
-			name == "" && equalSecret(pw, c.Token) {
-			return o
-		}
-		if name == "" {
-			return nil
-		}
-	}
-	u, err := c.accounts.Authenticate(ctx, name, pw)
-	if err != nil {
-		return nil
-	}
-	return u
+	return c.auth.Login(r.Context(), r.PostFormValue("username"), pw, func(p string) bool { return equalSecret(p, c.Token) })
 }
 
 func (c Config) routesLogin(mux *http.ServeMux) {
@@ -530,7 +510,7 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 		}
 		ip := clientIP(r)
 		// ведро логина — на пару (логин, адрес): посторонний не запирает чужой вход
-		keys := []string{ip, "login:" + store.NormUsername(r.PostFormValue("username")) + "@" + ip}
+		keys := []string{ip, "login:" + service.NormUsername(r.PostFormValue("username")) + "@" + ip}
 		if c.Limiter != nil {
 			for i, k := range keys {
 				if !c.Limiter.Acquire(k) {
@@ -554,24 +534,24 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			}
 		}
 		now := time.Now()
-		exp := now.Add(store.SessionTTL)
-		id, err := c.Sessions.CreateSession(r.Context(), u.ID, now, exp)
+		exp := now.Add(service.SessionTTL)
+		id, err := c.auth.OpenSession(r.Context(), u.ID, now, exp)
 		if err != nil {
 			http.Error(w, i18n.Tr(langOf(r), "login.session_error", err.Error()), http.StatusInternalServerError)
 			return
 		}
 		http.SetCookie(w, &http.Cookie{
 			Name: authCookie, Value: sessionCookie(c.Token, id, now, exp), Path: "/",
-			Expires: exp, MaxAge: int(store.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteStrictMode,
+			Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteStrictMode,
 			Secure: c.secure(r),
 		})
 		http.Redirect(w, r, next, http.StatusSeeOther)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// Отзыв на сервере: та же cookie, унесённая из браузера, больше не пускает.
-		if ck, err := r.Cookie(authCookie); err == nil && c.Sessions != nil {
+		if ck, err := r.Cookie(authCookie); err == nil {
 			if id, ok := parseSession(c.Token, ck.Value, time.Now()); ok {
-				c.Sessions.RevokeSession(r.Context(), id)
+				c.auth.CloseSession(r.Context(), id)
 			}
 		}
 		http.SetCookie(w, &http.Cookie{Name: authCookie, Value: "", Path: "/", MaxAge: -1,

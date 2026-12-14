@@ -14,7 +14,7 @@ import (
 // writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
 // internal/store их звать нельзя, запись идёт через Service.
 var writeMethods = set(
-	"Write", "Issues", "SprintRepo", "AdminRepo", "UserRepo", "NotifyRepo", "Planning", "LinkRepo", "CommentRepo", "WorkRepo", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
+	"Write", "Issues", "SprintRepo", "AdminRepo", "UserRepo", "UserUnits", "SessionRepo", "NotifyRepo", "Planning", "LinkRepo", "CommentRepo", "WorkRepo", "AttachRepo", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
 	"EditComment", "DeleteComment", "PurgeCommentHistory", "Attach", "DeleteAttachment",
 	"MarkRead", "Watch", "LogWork", "DeleteWorklog",
@@ -30,11 +30,9 @@ var writeMethods = set(
 	"SeedOwnerPassword", "DropChecklistTemplates", "PruneNotifications", "GCFiles",
 )
 
-// allowed — что пакеты вне сервиса делают с хранилищем напрямую: запуск и уборка до того,
-// как поднят обработчик, и вход (сессии), которому сервис не нужен.
+// allowed — что пакеты вне сервиса делают с хранилищем напрямую: запуск и уборка до того, как поднят обработчик.
 var allowed = map[string]map[string]bool{
 	"app": set("DropChecklistTemplates", "PruneNotifications", "GCFiles"),
-	"web": set("CreateSession", "RevokeSession"),
 }
 
 func set(names ...string) map[string]bool {
@@ -234,7 +232,7 @@ var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch",
 	"CreateProject", "UpdateProject", "ArchiveProject", "UnarchiveProject", "DeleteProject",
 	"CreateWorkflow", "SaveWorkflow", "DeleteWorkflow", "SetProjectWorkflow",
 	"CreateLabel", "UpdateLabel", "MergeLabel", "DeleteLabel", "SetChecklists", "SetBoardSettings",
-	"CreateUser", "UpdateUser", "SetPassword", "SeedOwnerPassword", "SetMember", "MarkRead", "Watch")
+	"CreateUser", "UpdateUser", "SetPassword", "SeedOwnerPassword", "SetMember", "OpenSession", "CloseSession", "Authenticate", "MarkRead", "Watch")
 
 func TestOnlyServiceRunsIssueScenarios(t *testing.T) {
 	dirs, err := filepath.Glob("../*")

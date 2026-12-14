@@ -15,6 +15,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/jql"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/view"
 )
@@ -592,7 +593,7 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 // POST /api/v1/admin/backup — снимок базы сейчас, не дожидаясь суточного.
 // Отвечает статусом снимка: 200 — записан и проверен, 500 — нет (причина в error).
 func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
-	if err := store.RequireAdmin(r.Context()); err != nil {
+	if err := service.RequireAdmin(r.Context()); err != nil {
 		writeErr(w, r, err)
 		return
 	}

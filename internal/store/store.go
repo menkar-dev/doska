@@ -398,7 +398,7 @@ func (s *Store) decorateIn(ctx context.Context, q Querier, tasks []*Task) error 
 		t.Tags = []string{}
 		t.BlockedByOpen = []string{}
 		t.PriorityLabel = PriorityLabel(t.Priority)
-		t.ReadOnly = !PrincipalOf(ctx).canWrite(t.Project)
+		t.ReadOnly = !PrincipalOf(ctx).CanWrite(t.Project)
 		if t.Value != nil && t.Points != nil && *t.Points > 0 {
 			sc := scoreOf(*t.Value, *t.Points)
 			t.Score = &sc

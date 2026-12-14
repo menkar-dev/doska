@@ -22,7 +22,7 @@ type Actor struct {
 	Name      string
 	Via       Via
 	Admin     bool
-	Principal *store.Principal
+	Principal *Principal
 	// OwnerBearer — TASKBOARD_OWNER_BEARER: токен REST/MCP вправе подписываться пользователем.
 	OwnerBearer bool
 }
@@ -67,7 +67,7 @@ func CheckAuthor(a Actor, author string, isUser func(string) bool) AuthorVerdict
 		if owner {
 			return AuthorOwner
 		}
-		if !a.OwnerBearer && isUser != nil && store.NormUsername(t) != store.OwnerUser && isUser(t) {
+		if !a.OwnerBearer && isUser != nil && NormUsername(t) != OwnerUser && isUser(t) {
 			return AuthorUser
 		}
 	case ViaREST:

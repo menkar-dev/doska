@@ -256,7 +256,7 @@ var migrations = []migration{
 	LEFT JOIN workflow_statuses ws ON ws.workflow_id = w.id AND ws.key = t.status;`},
 
 	// №4: сессии интерфейса — чтобы выход отзывал cookie, а не только стирал её
-	// в одном браузере (sessions.go).
+	// в одном браузере (session_repo.go).
 	{sql: `CREATE TABLE sessions (
 		id         TEXT PRIMARY KEY CHECK (length(id) = 32),
 		created_at TEXT NOT NULL,

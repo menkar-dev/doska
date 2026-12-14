@@ -647,28 +647,26 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	me, ro := "", false
 	ownerName := store.Owner
-	if p := store.PrincipalOf(r.Context()); p != nil {
+	if p := service.PrincipalOf(r.Context()); p != nil {
 		me = p.Name
-		if p.Name != store.OwnerUser {
+		if p.Name != service.OwnerUser {
 			ownerName = p.Name // подпись записей из интерфейса: данные самого пользователя (userAuthor)
 		}
 		ro = !p.Admin
 		for _, role := range p.Roles {
-			ro = ro && role != store.RoleEditor
+			ro = ro && role != service.RoleEditor
 		}
 	}
 	noPw := false
-	if store.IsAdmin(r.Context()) && store.PrincipalOf(r.Context()) != nil {
-		if o, err := a.store.UserByName(r.Context(), store.OwnerUser); err == nil && !o.HasPassword {
-			noPw = true
-		}
+	if service.IsAdmin(r.Context()) && service.PrincipalOf(r.Context()) != nil {
+		noPw = a.svc.Users().OwnerWithoutPassword(r.Context())
 	}
 	collapsed := false
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
 	return common{GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		Me: me, IsAdmin: store.IsAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
+		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
@@ -1370,7 +1368,7 @@ const settingsProjectCookie = "tb_settings_project"
 // pageSettings — старый адрес: переводит на страницу проекта (последнего, иначе первого неархивного).
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := store.RequireAdmin(ctx); err != nil {
+	if err := service.RequireAdmin(ctx); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -1420,7 +1418,7 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 // pageSettingsProject — всё про один проект: общее, процесс, доска, DoR/DoD, ссылки.
 func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := store.RequireAdmin(ctx); err != nil {
+	if err := service.RequireAdmin(ctx); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -1474,7 +1472,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 // pageSettingsWorkspace — то, что общее для всех проектов: процессы, метки, журнал настроек.
 func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := store.RequireAdmin(ctx); err != nil {
+	if err := service.RequireAdmin(ctx); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -1508,24 +1506,24 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 // pageUsers — пользователи и участники проектов (только администратор).
 func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	users, err := a.svc.Users(ctx)
+	users, err := a.svc.Users().List(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	c := a.common(r, "settings", "title.users")
 	c.Scripts = []string{"/static/users.js"}
-	members := map[string][]*store.Member{}
+	members := map[string][]*service.MemberDTO{}
 	for _, p := range c.Projects {
-		if members[p.Key], err = a.svc.Members(ctx, p.Key); err != nil {
+		if members[p.Key], err = a.svc.Users().Members(ctx, p.Key); err != nil {
 			uiErr(w, r, err)
 			return
 		}
 	}
 	a.render(w, a.pg(r).users, struct {
 		common
-		Users   []*store.User
-		Members map[string][]*store.Member
+		Users   []*service.UserDTO
+		Members map[string][]*service.MemberDTO
 	}{c, users, members})
 }
 
