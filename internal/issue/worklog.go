@@ -35,7 +35,6 @@ type Worklog struct {
 	Minutes int
 	Day     string
 	Comment string
-	// CreatedAt — метка времени записи.
 	CreatedAt string
 	// Delta — на сколько минут запись уменьшила остаток; nil — остатка не было.
 	Delta *int
