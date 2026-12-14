@@ -21,20 +21,25 @@ var sqlCalls = map[string]bool{
 
 // registry — места вне internal/store, где ещё ходят в базу или сканируют строки: "файл:функция"
 // (метод — Тип.Метод) от корня internal. Реестр только убывает: перенёс домен в репозиторий —
-// удали его строки; новое место сюда не добавляют, а пишут в store.
+// удали его строки; новое место сюда не добавляют, а пишут в store. Точность — до функции: новый
+// запрос внутри уже записанной функции сторож не заметит.
 var registry = set(
 	"jql/command.go:cmdQuery",
 	"jql/command.go:loadCmdRefs",
 	"jql/jql.go:jqlProject",
+	"jql/jql_suggest.go:JQLSuggest",
 	"jql/jql_suggest.go:countBy",
 	"jql/jql_suggest.go:suggestStatuses",
 	"jql/jql_suggest.go:suggestValues",
+	"mcp/mcp.go:NewMCPServer",
 	"view/dashboard.go:DashboardOf",
 	"view/reports.go:FlowOf",
 	"view/reports.go:ReleaseReport",
+	"view/reports.go:VelocityOf",
 	"view/roadmap.go:RoadmapOf",
 	"view/status.go:Status",
 	"view/status.go:statusSince",
+	"web/handler.go:NewHandler",
 	"web/ui.go:storeFuncsCtx",
 )
 
@@ -54,7 +59,10 @@ func funcName(fn *ast.FuncDecl) string {
 	if s, ok := t.(*ast.StarExpr); ok {
 		t = s.X
 	}
-	if ix, ok := t.(*ast.IndexExpr); ok {
+	switch ix := t.(type) {
+	case *ast.IndexExpr:
+		t = ix.X
+	case *ast.IndexListExpr:
 		t = ix.X
 	}
 	if id, ok := t.(*ast.Ident); ok {
@@ -98,7 +106,11 @@ func places(t *testing.T, name string, src any) map[string]bool {
 	return out
 }
 
+// isSQLCall — запрос/Scan или обращение к полю DB (так адаптер отдаёт базу хелперам store с Querier).
 func isSQLCall(n ast.Node) bool {
+	if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "DB" {
+		return true
+	}
 	c, ok := n.(*ast.CallExpr)
 	if !ok || len(c.Args) == 0 {
 		return false
@@ -164,20 +176,26 @@ func Bad(db *sql.DB) { db.QueryRowContext(ctx, "select 1").Scan(&v) }
 type T struct{}
 
 func (t *T) M(rows *sql.Rows) { rows.Scan(&a) }
+
+func Pass(st *Store) { scanFor(st.DB, "x") }
+
+var v = func() { db.Exec("x") }
 `
 
 func TestGuardSelf(t *testing.T) {
 	got := places(t, "x/f.go", fixture)
-	if len(got) != 2 || !got["x/f.go:Bad"] || !got["x/f.go:T.M"] {
+	if len(got) != 4 || !got["x/f.go:Bad"] || !got["x/f.go:T.M"] || !got["x/f.go:Pass"] || !got["x/f.go:<пакет>"] {
 		t.Fatalf("ловит не то: %v", got)
 	}
-	if msgs := check(got, set("x/f.go:Bad", "x/f.go:T.M")); len(msgs) != 0 {
+	all := set("x/f.go:Bad", "x/f.go:T.M", "x/f.go:Pass", "x/f.go:<пакет>")
+	if msgs := check(got, all); len(msgs) != 0 {
 		t.Fatalf("лишние сообщения: %v", msgs)
 	}
-	if msgs := check(got, set("x/f.go:Bad")); len(msgs) != 1 || !strings.Contains(msgs[0], "новый") {
+	if msgs := check(got, set("x/f.go:Bad", "x/f.go:Pass", "x/f.go:<пакет>")); len(msgs) != 1 || !strings.Contains(msgs[0], "новый") {
 		t.Fatalf("новое место не поймано: %v", msgs)
 	}
-	if msgs := check(got, set("x/f.go:Bad", "x/f.go:T.M", "x/f.go:Gone")); len(msgs) != 1 || !strings.Contains(msgs[0], "удали из реестра") {
+	all["x/f.go:Gone"] = true
+	if msgs := check(got, all); len(msgs) != 1 || !strings.Contains(msgs[0], "удали из реестра") {
 		t.Fatalf("устаревшая запись не поймана: %v", msgs)
 	}
 }
