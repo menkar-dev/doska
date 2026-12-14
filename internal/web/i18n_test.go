@@ -85,7 +85,7 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 		t.Fatal(err)
 	}
 	tok := strings.Repeat("t", 24)
-	h, err := NewHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: tok})
+	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: tok})
 	if err != nil {
 		t.Fatal(err)
 	}

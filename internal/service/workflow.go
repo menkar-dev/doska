@@ -8,22 +8,17 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Процессы. Репозиторий (store) отдаёт модель workflow.Workflow, правила над ней — в issue и здесь,
-// адаптерам (REST, MCP, страницы) уходит только DTO (workflow_dto.go).
-
-// WorkflowService — сценарии процессов. Держит только порты, собирает их service.New (constructor injection).
+// WorkflowService — сценарии процессов над портами.
 type WorkflowService struct {
-	repo  issue.WorkflowRepo // чтения
-	units issue.AdminRepo    // единица работы для записей (граница транзакции)
+	repo  issue.WorkflowRepo // чтения вне транзакции
+	units issue.AdminRepo    // граница транзакции записей
 	acl   Access
 }
 
-// NewWorkflowService — сервис над портами: репозиторий чтений, единица работы записей, права.
 func NewWorkflowService(repo issue.WorkflowRepo, units issue.AdminRepo, acl Access) *WorkflowService {
 	return &WorkflowService{repo: repo, units: units, acl: acl}
 }
 
-// Workflows — сервис процессов.
 func (s *Service) Workflows() *WorkflowService { return s.workflows }
 
 func (s *WorkflowService) visible(ctx context.Context, w *workflow.Workflow) *workflow.Workflow {
@@ -36,8 +31,8 @@ func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, 
 	if err != nil {
 		return nil, err
 	}
-	for _, w := range wfs {
-		s.visible(ctx, w)
+	for i, w := range wfs {
+		wfs[i] = s.visible(ctx, w)
 	}
 	return wfs, nil
 }
@@ -53,6 +48,15 @@ func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 		out[i] = workflowView(w)
 	}
 	return out, nil
+}
+
+// AdminViews — процессы для редактора на странице задачи: только администратору, остальным nil.
+func (s *WorkflowService) AdminViews(ctx context.Context) []WorkflowView {
+	if !s.acl.IsAdmin(ctx) {
+		return nil
+	}
+	v, _ := s.Views(ctx)
+	return v
 }
 
 // List — процессы без справочников (словари клиентов).
@@ -154,9 +158,16 @@ func (s *WorkflowService) ProjectModel(ctx context.Context, project string) (*wo
 	return s.visible(ctx, w), err
 }
 
+func (s *WorkflowService) requireAdmin(ctx context.Context) error {
+	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
+}
+
 // Create — новый процесс; наружу — перечитанный DTO.
-func (s *WorkflowService) Create(ctx context.Context, in issue.WorkflowInput) (*WorkflowView, error) {
-	id, err := issue.CreateWorkflow(ctx, s.units, in)
+func (s *WorkflowService) Create(ctx context.Context, in WorkflowInputDTO) (*WorkflowView, error) {
+	if err := s.requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	id, err := issue.CreateWorkflow(ctx, s.repo, s.units, in.model())
 	if err != nil {
 		return nil, err
 	}
@@ -168,15 +179,27 @@ func (s *WorkflowService) Create(ctx context.Context, in issue.WorkflowInput) (*
 	return &v, nil
 }
 
-func (s *WorkflowService) Save(ctx context.Context, id int64, in issue.WorkflowInput) (*issue.WorkflowPlan, error) {
-	return issue.SaveWorkflow(ctx, s.units, id, in)
+// Save — правка процесса целиком; план отдаётся и вместе с отказом.
+func (s *WorkflowService) Save(ctx context.Context, id int64, in WorkflowInputDTO) (*WorkflowPlanDTO, error) {
+	if err := s.requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	p, err := issue.SaveWorkflow(ctx, s.repo, s.units, id, in.model())
+	return planDTO(p), err
 }
 
 func (s *WorkflowService) Delete(ctx context.Context, id int64, author string) error {
+	if err := s.requireAdmin(ctx); err != nil {
+		return err
+	}
 	return issue.DeleteWorkflow(ctx, s.units, id, author)
 }
 
 // SetProject — смена процесса проекта (с предпросмотром и переездом карточек).
-func (s *WorkflowService) SetProject(ctx context.Context, key string, in issue.ProjectWorkflowInput) (*issue.WorkflowPlan, error) {
-	return issue.SetProjectWorkflow(ctx, s.units, key, in)
+func (s *WorkflowService) SetProject(ctx context.Context, key string, in ProjectWorkflowInputDTO) (*WorkflowPlanDTO, error) {
+	if err := s.requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	p, err := issue.SetProjectWorkflow(ctx, s.repo, s.units, key, in.model())
+	return planDTO(p), err
 }

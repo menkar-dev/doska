@@ -53,9 +53,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 			p.Assignees = append(p.Assignees, n)
 		}
 	}
-	if store.IsAdmin(ctx) {
-		p.Workflows, _ = a.svc.Workflows().Views(ctx)
-	}
+	p.Workflows = a.svc.Workflows().AdminViews(ctx)
 	if d.Project == "" {
 		return p
 	}

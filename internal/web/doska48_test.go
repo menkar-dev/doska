@@ -12,7 +12,7 @@ import (
 
 func d48Server(t *testing.T, s *store.Store) *httptest.Server {
 	t.Helper()
-	h, err := NewHandler(s, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	store.Must(t, err)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)

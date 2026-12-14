@@ -15,7 +15,7 @@ import (
 
 func histServer(t *testing.T, w *store.HistWorld) *httptest.Server {
 	t.Helper()
-	h, err := NewHandler(w.S, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(w.S, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

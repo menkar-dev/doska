@@ -53,7 +53,7 @@ func TestBulkCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h, err := NewHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

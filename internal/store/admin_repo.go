@@ -309,11 +309,7 @@ func (u adminUnit) DropChecklistProject(key string) error { return dropChecklist
 
 func (u adminUnit) DropBoardSettings(key string) error { return dropBoardSettings(u.tx, key) }
 
-// Процессы: репозиторий над чтениями или записью этой единицы работы.
-
-func (u adminUnit) Workflows() issue.WorkflowRepo { return workflowRepo{u.q} }
-
-func (u adminUnit) WorkflowTx() issue.WorkflowWrites {
+func (u adminUnit) WorkflowTx() issue.WorkflowTx {
 	return workflowTx{workflowRepo{u.q}, u.tx, u.s.Stamp}
 }
 

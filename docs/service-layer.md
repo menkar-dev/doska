@@ -22,35 +22,42 @@
 Общий для всех доменов `adminUnit`/`issueTx` с методами чужих таблиц — то, от чего уходим: каждый домен получает
 свой репозиторий, а единица работы раздаёт их (как `EntityManager` раздаёт репозитории одной транзакции).
 
-Образец — процессы (DOSKA-225 и 226); любой следующий домен копирует эту раскладку:
+Образец — процессы (DOSKA-225 и 226); любой следующий домен копирует эту раскладку.
 
-- `store/workflow_repo.go` — **весь** SQL процессов и сборка `*workflow.Workflow`; остальные файлы `store` таблиц
-  процессов не пишут (сторож `admin_guard_test.go`). Два типа: `workflowRepo` — чтения над `Querier`
-  (`Store.WorkflowRepo()`, `adminUnit.Workflows()`), `workflowTx` — встраивает его и добавляет `tx` и запись
-  (`WriteStatuses`, `RenameWorkflow`, …). Записи есть только у `workflowTx`: репозиторий над базой не удовлетворяет
-  `WorkflowWrites` по типу. Пишет репозиторий только в таблицы своего домена: привязка проекта к процессу
-  (`UPDATE projects`) — запись домена проектов. Копируется ровно пара «`XRepo` — чтения, `XWrites` — запись в
-  единице работы»;
-- `issue/workflow_read.go` — порты: `WorkflowReader` (узкие чтения для сценариев задач и спринтов), `WorkflowRepo`
-  (чтения домена) и `WorkflowWrites` (записи); правила: `LoadWorkflow` (NotFound), `WorkflowOf` (задача без проекта —
-  процесс по умолчанию), `Workflows`, `OnlyVisible`; сценарии записи — `issue/workflows.go`; тест правил без базы —
-  `workflow_read_test.go`;
-- единица работы **раздаёт** репозиторий, а не держит его методы: `AdminReads.Workflows()` и `AdminTx.WorkflowTx()`;
-  сценарий пишет `wf.RenameWorkflow(…)`. **Правило:** вне транзакции — `r.Reads().Workflows()`, внутри — только
-  репозиторий единицы работы, взятый один раз (`wf := tx.WorkflowTx()`), для чтений и записей; не вперемешку;
-- `service/workflow.go` — `WorkflowService`: чтения с видимостью проектов и записи (`Create`, `Save`, `Delete`,
-  `SetProject`), граница транзакции — сценарий `issue.*` над `AdminRepo`. **Внедрение через конструктор:**
-  `NewWorkflowService(repo issue.WorkflowRepo, units issue.AdminRepo, acl Access)` — сервис хранит только порты и не
-  импортирует `store` (порт прав `service.Access` объявлен в `service`, адаптер над `store.IsAdmin/CanSee` — пока
-  там же). **Точка сборки** — `service.New(st)`: строит доменные сервисы один раз и держит в полях, `svc.Workflows()`
-  отдаёт поле; зовут её app, web и mcp, store о service не знает. Тест сервиса без базы — `workflow_service_test.go`;
-- `service/workflow_dto.go` — `WorkflowDTO`, `WorkflowView`, `StatusInfo` и мапперы `workflowDTO`/`workflowView`.
+| Файл | Что лежит |
+|---|---|
+| `store/workflow_repo.go` | весь SQL процессов и сборка модели: `workflowRepo` — чтения над `Querier`, `workflowTx` — встраивает его и пишет в `tx` |
+| `issue/workflow_ports.go` | порты: `WorkflowReader` (узкие чтения для задач и спринтов), `WorkflowRepo` (чтения домена), `WorkflowTx` (записи единицы работы) |
+| `issue/workflow_read.go` | правила чтения: `LoadWorkflow` (NotFound), `WorkflowOf`, `Workflows`, `OnlyVisible`; тест без базы — `workflow_read_test.go` |
+| `issue/workflow_write.go` | сценарии записи и типы входа/плана; права не проверяют |
+| `service/workflow.go` | `WorkflowService`: видимость, права на запись (`Access`), граница транзакции |
+| `service/workflow_dto.go` | DTO чтения, входа и плана; мапперы в обе стороны |
+| `service/workflow_test.go` / `workflow_store_test.go` | на фейках портов / на настоящей базе |
 
-Отступление, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
-модель (`Workflows().Model`, `ProjectModel`) — правила процесса ещё живут в их обработчиках, а страницы кодируют
-`workflow.Workflow` напрямую, поэтому JSON-теги на модели пока остаются. Вне образца осталось: `issueTx` отдаёт узкие
-чтения `WorkflowReader` сценариям задач и спринтов (уйдут с их доменами), в `store/workflow.go` лежат проекты, метки и
-журнал настроек (переезжают своими карточками, файл переименуют тогда же).
+Правила:
+
+- **Репозиторий пишет только свои таблицы**, правил в нём нет; сторож — `admin_guard_test.go`. Запись есть только у
+  `XTx`: репозиторий над базой её по типу не имеет. Привязка проекта к процессу (`UPDATE projects`) — запись домена
+  проектов.
+- **Один путь к репозиторию.** Вне транзакции сценарий получает `XRepo` параметром (его держит сервис), внутри —
+  `tx.XTx()`, взятый один раз, для чтений и записей. Единица работы раздаёт репозитории и чтений их не отдаёт.
+- **Внедрение через конструктор.** `NewWorkflowService(repo, units, acl)` хранит только порты, `store` не
+  импортирует. Порт прав `service.Access` объявлен в `service`; адаптер `storeAccess` над `store.IsAdmin/CanSee`
+  уйдёт с доменом пользователей. Точка сборки — `service.New(st)`, зовёт её один раз `app`; `web` и `mcp` получают
+  готовый `*service.Service`.
+- **Куда класть правило:** в `issue` — правила над моделью и портами хранения (NotFound, умолчания, валидация,
+  порядок отказов); в `service` — права читающего и пишущего (`Access`), сборка DTO и граница транзакции.
+- **Наружу только DTO**: и чтения, и вход/план записи (`WorkflowInputDTO`, `WorkflowPlanDTO`); JSON-теги модели
+  адаптеры не видят.
+- **Имена:** порт записи `XTx`, метод единицы работы `XTx()`, реализация `xTx`; файлы домена — `x_ports.go`,
+  `x_read.go`, `x_write.go`; число единственное.
+
+Отступления, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
+модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
+остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
+— записи домена задач (оба уйдут с их доменами); в `store/workflow.go` лежат проекты, метки и журнал настроек;
+алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов; порты репозитория без
+`context.Context`: `Querier` во всём `store` его не принимает, перевод — отдельная карточка до тиражирования.
 
 ## Куда что идёт
 

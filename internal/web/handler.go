@@ -21,12 +21,12 @@ type app struct {
 	limiter *Limiter
 }
 
-func NewHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, error) {
+func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Config) (http.Handler, error) {
 	p, err := loadPages(st)
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, svc: service.New(st), pages: p, backups: bk, limiter: cfg.Limiter}
+	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter}
 	if bk != nil && st.Snapshot == nil {
 		// Переезд карточек при смене процесса и удаление проекта с задачами —
 		// только после свежей резервной копии.
@@ -48,7 +48,7 @@ func NewHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, e
 	if st.Files != nil {
 		mcpMax = st.Files.Max*4/3 + 1<<20
 	}
-	mcpH := http.MaxBytesHandler(cfg.mcpGuard(mcp.McpHandler(st)), mcpMax)
+	mcpH := http.MaxBytesHandler(cfg.mcpGuard(mcp.McpHandler(st, svc)), mcpMax)
 	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
 		// attach_file несёт файл в теле: срок чтения — как у загрузки по REST,
 		// а не общие 30 с сервера, рассчитанные на JSON.

@@ -16,8 +16,7 @@ type Service struct {
 	workflows *WorkflowService
 }
 
-// New — точка сборки (аналог контекста Spring): строит доменные сервисы один раз, подставляя им порты
-// хранилища. Её зовут app, web и mcp; store о service не знает.
+// New — точка сборки доменных сервисов над портами хранилища.
 func New(st *store.Store) *Service {
 	return &Service{st: st, workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), storeAccess{})}
 }

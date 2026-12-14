@@ -9,8 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// workflowRepo — чтения процессов: запросы и сборка модели из строк. Правил здесь нет. Пишет только workflowTx,
-// поэтому репозиторий, взятый над базой, записей не имеет и по типу.
+// workflowRepo — чтения процессов: запросы и сборка модели из строк, правил нет. Записей у него нет по типу:
+// пишет только workflowTx.
 type workflowRepo struct{ q Querier }
 
 // workflowTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
@@ -21,8 +21,8 @@ type workflowTx struct {
 }
 
 var (
-	_ issue.WorkflowRepo   = workflowRepo{}
-	_ issue.WorkflowWrites = workflowTx{}
+	_ issue.WorkflowRepo = workflowRepo{}
+	_ issue.WorkflowTx   = workflowTx{}
 )
 
 // WorkflowRepo — чтения процессов для сервисного слоя.

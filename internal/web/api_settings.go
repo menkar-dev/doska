@@ -142,7 +142,7 @@ func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 // POST /api/projects/{key}/workflow {"workflow_id", "mapping", "dry_run"} —
 // dry_run: предпросмотр, сколько карточек куда поедет; иначе применить.
 func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
-	var in store.ProjectWorkflowInput
+	var in service.ProjectWorkflowInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -152,7 +152,7 @@ func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 }
 
 // replyPlan — план и при отказе: клиенту нужен и текст ошибки, и что предлагалось.
-func replyPlan(w http.ResponseWriter, r *http.Request, plan *store.Plan, err error) {
+func replyPlan(w http.ResponseWriter, r *http.Request, plan *service.WorkflowPlanDTO, err error) {
 	if err != nil && plan != nil {
 		writeJSON(w, i18n.ErrCode(err), map[string]any{"error": i18n.ErrText(apiLang(r), err), "code": i18n.ErrKey(err), "plan": plan})
 		return
@@ -171,7 +171,7 @@ func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiWorkflowCreate(w http.ResponseWriter, r *http.Request) {
-	var in store.WorkflowInput
+	var in service.WorkflowInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
@@ -210,7 +210,7 @@ func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var in store.WorkflowInput
+	var in service.WorkflowInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return

@@ -485,8 +485,7 @@ func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 	}
 }
 
-func NewMCPServer(st *store.Store) *mcp.Server {
-	svc := service.New(st)
+func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: view.Version}, &mcp.ServerOptions{Instructions: McpInstructions(DefaultRoles(svc))})
 	s.AddReceivingMiddleware(recoverMCP)
 
@@ -1590,8 +1589,8 @@ func NewMCPServer(st *store.Store) *mcp.Server {
 	return s
 }
 
-func McpHandler(st *store.Store) http.Handler {
-	srv := NewMCPServer(st)
+func McpHandler(st *store.Store, svc *service.Service) http.Handler {
+	srv := NewMCPServer(st, svc)
 	// Защита SDK от DNS rebinding срабатывает, только когда соединение пришло
 	// на localhost, — за пробросом порта Docker оно приходит с моста, и защита
 	// молчит. Host проверяет hostGuard для всего сервиса, Origin —

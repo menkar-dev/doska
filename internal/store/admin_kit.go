@@ -101,24 +101,37 @@ func (s *Store) DeleteProject(ctx context.Context, key string, confirmTasks int,
 	return issue.DeleteProject(ctx, s.AdminRepo(), key, confirmTasks, author)
 }
 
+// Обёртки процессов — набор тестов: права проверяет сервис, здесь тот же отказ, что у него.
 func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*workflow.Workflow, error) {
-	id, err := issue.CreateWorkflow(ctx, s.AdminRepo(), in)
+	if err := RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	id, err := issue.CreateWorkflow(ctx, s.WorkflowRepo(), s.AdminRepo(), in)
 	if err != nil {
 		return nil, err
 	}
 	return issue.LoadWorkflow(s.WorkflowRepo(), id)
 }
 
-func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*Plan, error) {
-	return issue.SaveWorkflow(ctx, s.AdminRepo(), id, in)
+func (s *Store) SaveWorkflow(ctx context.Context, id int64, in WorkflowInput) (*issue.WorkflowPlan, error) {
+	if err := RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	return issue.SaveWorkflow(ctx, s.WorkflowRepo(), s.AdminRepo(), id, in)
 }
 
 func (s *Store) DeleteWorkflow(ctx context.Context, id int64, author string) error {
+	if err := RequireAdmin(ctx); err != nil {
+		return err
+	}
 	return issue.DeleteWorkflow(ctx, s.AdminRepo(), id, author)
 }
 
-func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWorkflowInput) (*Plan, error) {
-	return issue.SetProjectWorkflow(ctx, s.AdminRepo(), key, in)
+func (s *Store) SetProjectWorkflow(ctx context.Context, key string, in ProjectWorkflowInput) (*issue.WorkflowPlan, error) {
+	if err := RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	return issue.SetProjectWorkflow(ctx, s.WorkflowRepo(), s.AdminRepo(), key, in)
 }
 
 func (s *Store) CreateLabel(ctx context.Context, in LabelInput) (*Label, error) {

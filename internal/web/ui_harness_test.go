@@ -193,7 +193,7 @@ func newU(t *testing.T, b *browser) *U {
 	rand.Read(tok)
 	token := hex.EncodeToString(tok)
 	host := ln.Addr().String()
-	h, err := NewHandler(st, nil, Config{Token: token, AllowedHosts: []string{host}})
+	h, err := newTestHandler(st, nil, Config{Token: token, AllowedHosts: []string{host}})
 	if err != nil {
 		ln.Close()
 		st.Close()

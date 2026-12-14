@@ -89,7 +89,6 @@ type (
 	WorkflowInput        = issue.WorkflowInput
 	ProjectWorkflowInput = issue.ProjectWorkflowInput
 	Move                 = issue.Move
-	Plan                 = issue.WorkflowPlan
 	LabelsError          = issue.LabelsError
 	LabelInput           = issue.LabelInput
 	// ConfirmError — действие требует подтверждения.

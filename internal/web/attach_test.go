@@ -32,7 +32,7 @@ func filesStore(t *testing.T, max int64) (*store.Store, *httptest.Server) {
 		t.Fatal(err)
 	}
 	s.Files = f
-	h, err := NewHandler(s, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

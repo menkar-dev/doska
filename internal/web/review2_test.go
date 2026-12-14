@@ -153,7 +153,7 @@ func TestLoginAndBearerRateLimit(t *testing.T) {
 	}
 	srv := httptest.NewUnstartedServer(nil)
 	lim := NewLimiter(3, time.Hour)
-	h, err := NewHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}, Limiter: lim})
+	h, err := newTestHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}, Limiter: lim})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestHealthzDoesNotLeak(t *testing.T) {
 	// Копия не удалась: каталог снимков — файл.
 	os.WriteFile(filepath.Join(dir, "backups"), []byte("x"), 0o600)
 	bk.Run(context.Background())
-	h, _ := NewHandler(st, bk, Config{AllowedHosts: []string{"*"}})
+	h, _ := newTestHandler(st, bk, Config{AllowedHosts: []string{"*"}})
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); body != "degraded\n" {

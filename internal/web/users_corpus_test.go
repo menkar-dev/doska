@@ -82,7 +82,7 @@ func TestUsersCorpus(t *testing.T) {
 	}
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
 	fixOwnerStamp(t, st)
-	h0, err := NewHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h0, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

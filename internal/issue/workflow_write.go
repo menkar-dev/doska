@@ -94,7 +94,8 @@ func (p *WorkflowPlan) Render(lang string) *WorkflowPlan {
 	return p
 }
 
-// MoveOps — то, чем переезд карточек при смене процесса трогает задачи, а не таблицы процессов.
+// MoveOps — то, чем переезд карточек при смене процесса трогает задачи, а не таблицы процессов:
+// уйдёт вместе с переводом домена задач.
 type MoveOps interface {
 	// ClosedSprintOf — имя закрытого спринта, в котором лежит задача; found == false — не лежит.
 	ClosedSprintOf(task int64) (name string, found bool, err error)
@@ -194,7 +195,7 @@ func planMoves(from []workflow.WStatus, counts map[string]int, to *workflow.Work
 
 // applyMoves переводит карточки по плану: статус, done_at по категории, updated_at и событие на каждой.
 // Намеренно без проверки DoR/DoD: смена процесса — административная операция.
-func applyMoves(tx AdminTx, wf WorkflowWrites, moves []Move, to *workflow.Workflow, scope MoveScope, author string, why i18n.M) (int, error) {
+func applyMoves(tx AdminTx, wf WorkflowTx, moves []Move, to *workflow.Workflow, scope MoveScope, author string, why i18n.M) (int, error) {
 	moved := 0
 	for _, m := range moves {
 		if !m.Moves() {
@@ -464,13 +465,13 @@ func planProject(wf WorkflowRepo, key string, in *ProjectWorkflowInput) (*Workfl
 	return plan, ws, nil
 }
 
+// Сценарии записи получают репозиторий чтений параметром (repo — над базой, вне транзакции), а внутри
+// единицы работы читают и пишут через tx.WorkflowTx(). Права проверяет вызывающий сервис.
+
 // CreateWorkflow — новый процесс: копия существующего (copy_from) или переданный целиком; возвращает его номер.
-func CreateWorkflow(ctx context.Context, r AdminRepo, in WorkflowInput) (int64, error) {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return 0, err
-	}
+func CreateWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, in WorkflowInput) (int64, error) {
 	if in.CopyFrom != 0 {
-		src, err := LoadWorkflow(r.Reads().Workflows(), in.CopyFrom)
+		src, err := LoadWorkflow(repo, in.CopyFrom)
 		if err != nil {
 			return 0, err
 		}
@@ -501,25 +502,22 @@ func CreateWorkflow(ctx context.Context, r AdminRepo, in WorkflowInput) (int64, 
 }
 
 // SaveWorkflow — правка процесса целиком. Применение — после резервной копии, одной транзакцией.
-func SaveWorkflow(ctx context.Context, r AdminRepo, id int64, in WorkflowInput) (*WorkflowPlan, error) {
-	p, err := saveWorkflow(ctx, r, id, in)
+func SaveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64, in WorkflowInput) (*WorkflowPlan, error) {
+	p, err := saveWorkflow(ctx, repo, r, id, in)
 	return p.Render(i18n.LangOfCtx(ctx)), err
 }
 
-func saveWorkflow(ctx context.Context, r AdminRepo, id int64, in WorkflowInput) (*WorkflowPlan, error) {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
+func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64, in WorkflowInput) (*WorkflowPlan, error) {
 	if err := validateWorkflow(&in); err != nil {
 		return nil, err
 	}
 	in.Author = AuthorOr(in.Author)
-	cur, err := LoadWorkflow(r.Reads().Workflows(), id)
+	cur, err := LoadWorkflow(repo, id)
 	if err != nil {
 		return nil, err
 	}
 	next := &workflow.Workflow{ID: id, Name: in.Name, Statuses: in.Statuses, Transitions: in.Transitions}
-	plan, err := planWorkflow(r.Reads().Workflows(), cur, next, &in)
+	plan, err := planWorkflow(repo, cur, next, &in)
 	if err != nil {
 		return nil, err
 	}
@@ -602,9 +600,6 @@ func saveWorkflow(ctx context.Context, r AdminRepo, id int64, in WorkflowInput) 
 
 // DeleteWorkflow — только неиспользуемый и не процесс по умолчанию.
 func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) error {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return err
-	}
 	return r.Write(ctx, func(tx AdminTx) error {
 		wf := tx.WorkflowTx()
 		w, err := LoadWorkflow(wf, id)
@@ -625,17 +620,14 @@ func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) e
 }
 
 // SetProjectWorkflow переводит проект на другой процесс. Применение — после резервной копии, одной транзакцией.
-func SetProjectWorkflow(ctx context.Context, r AdminRepo, key string, in ProjectWorkflowInput) (*WorkflowPlan, error) {
-	p, err := setProjectWorkflow(ctx, r, key, in)
+func SetProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key string, in ProjectWorkflowInput) (*WorkflowPlan, error) {
+	p, err := setProjectWorkflow(ctx, repo, r, key, in)
 	return p.Render(i18n.LangOfCtx(ctx)), err
 }
 
-func setProjectWorkflow(ctx context.Context, r AdminRepo, key string, in ProjectWorkflowInput) (*WorkflowPlan, error) {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
+func setProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key string, in ProjectWorkflowInput) (*WorkflowPlan, error) {
 	in.Author = AuthorOr(in.Author)
-	plan, ws, err := planProject(r.Reads().Workflows(), key, &in)
+	plan, ws, err := planProject(repo, key, &in)
 	if err != nil {
 		return nil, err
 	}

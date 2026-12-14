@@ -24,7 +24,7 @@ func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 		t.Fatal(err)
 	}
 	srv := httptest.NewUnstartedServer(nil)
-	h, err := NewHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}})
+	h, err := newTestHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}})
 	if err != nil {
 		t.Fatal(err)
 	}

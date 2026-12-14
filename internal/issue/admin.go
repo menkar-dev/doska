@@ -31,8 +31,6 @@ type AdminReads interface {
 	VersionReads
 	FilterReads
 	ProjectReads
-	// Workflows — чтения процессов вне единицы работы; внутри неё сценарий берёт WorkflowTx.
-	Workflows() WorkflowRepo
 	LabelReads
 	SettingsReads
 	Today() string
@@ -43,8 +41,7 @@ type AdminReads interface {
 type AdminTx interface {
 	AdminReads
 	Sink
-	// WorkflowTx — репозиторий процессов над транзакцией этой единицы работы.
-	WorkflowTx() WorkflowWrites
+	WorkflowTx() WorkflowTx
 	VersionWrites
 	FilterWrites
 	ProjectWrites

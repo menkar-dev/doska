@@ -17,7 +17,7 @@ import (
 func flowServer(t *testing.T) (*httptest.Server, *store.Store, *workflow.Workflow) {
 	t.Helper()
 	s, wf := store.FlowStore(t)
-	h, err := NewHandler(s, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newTestHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
