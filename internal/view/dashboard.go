@@ -16,10 +16,10 @@ import (
 
 // WaitingTask — задача, которая ждёт меня, и почему.
 type WaitingTask struct {
-	Task   *store.Task `json:"task"`
-	Reason string      `json:"reason"`
+	Task   *store.Task
+	Reason string
 	// Blocks — ключи моих задач, которых ждёт эта; интерфейс строит подпись сам, по языку.
-	Blocks []string `json:"-"`
+	Blocks []string
 }
 
 // DashCount — счётчик дашборда: сколько открытых задач в работе, в очереди (To Do),
@@ -58,23 +58,23 @@ func dashCounts(n map[string]int) []DashCount {
 
 // BlockerTask — открытая задача, которая держит другие открытые.
 type BlockerTask struct {
-	Task    *store.Task `json:"task"`
-	Blocked []int64     `json:"blocked"` // кого держит
+	Task    *store.Task
+	Blocked []int64 // кого держит
 }
 
 type Dashboard struct {
-	Who           string                `json:"who"`
-	Mine          []*store.Task         `json:"mine"`
-	MineTotal     int                   `json:"mine_total"`
-	WaitingTotal  int                   `json:"waiting_total"`
-	BlockersTotal int                   `json:"blockers_total"`
-	WaitingOnMe   []WaitingTask         `json:"waiting_on_me"`
-	Blockers      []BlockerTask         `json:"blockers"`
-	MineCounts    []DashCount           `json:"mine_counts"`  // мои открытые по видам
-	BoardCounts   []DashCount           `json:"board_counts"` // все открытые неархивных проектов
-	Sprints       []*service.SprintDTO  `json:"active_sprints"`
-	Releases      []*service.VersionDTO `json:"next_releases"`
-	Names         map[string]string     `json:"-"` // проект → имя, для интерфейса
+	Who           string
+	Mine          []*store.Task
+	MineTotal     int
+	WaitingTotal  int
+	BlockersTotal int
+	WaitingOnMe   []WaitingTask
+	Blockers      []BlockerTask
+	MineCounts    []DashCount // мои открытые по видам
+	BoardCounts   []DashCount // все открытые неархивных проектов
+	Sprints       []*service.SprintDTO
+	Releases      []*service.VersionDTO
+	Names         map[string]string // проект → имя, для интерфейса
 }
 
 const dashLimit = 30

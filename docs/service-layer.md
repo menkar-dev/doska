@@ -110,7 +110,7 @@
 (`svc.Tasks()`: `Get`, `Detail`, `List`, `Summary`, `Assignees`, `Resolve`), `service/task_dto.go` — `TaskDTO`, `TaskDetailDTO`, `SummaryDTO`,
 `BulkResultDTO`, мапперы. Карточку собирает сервис: журнал, работы, вложения и наблюдатели — чужие, ещё не перенесённые домены, их отдаёт
 `Store.Extras`. Отчёты `view` (дашборд, роадмап) держат модель и кодируют её зеркалами в `view/task_json.go`. `Store.Get/List/Assignees` — тонкие
-обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). Не перенесено: запись задач (DOSKA-234), разбор параметров списка
+обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). `Store.Extras` — чтения чужих доменов в карточке (журнал, работы, вложения, наблюдатели), уйдёт с ними. Не перенесено: запись задач (DOSKA-234), разбор параметров списка
 остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `ResolveSprint`, подсказки меток в JQL, `Search`.
 
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`) — шаблонам страницы нужна модель, в JSON она не идёт; `PlanResultDTO` уже отдаёт `TaskDTO`. Ещё, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают
