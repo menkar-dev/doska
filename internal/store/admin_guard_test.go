@@ -22,7 +22,7 @@ import (
 var bannedCalls = map[string]string{
 	"i18n.Invalid": "отказ валидации", "i18n.Forbidden": "отказ в праве", "i18n.Conflict": "отказ-конфликт",
 	"issue.NewConfirmError": "запрос подтверждения", "issue.Ev": "событие журнала", "issue.Join": "событие журнала",
-	"RequireAdmin": "проверка права", "ev": "событие журнала",
+	"RequireAdmin": "проверка права", "RequireWrite": "проверка права записи", "ev": "событие журнала",
 	"confirmErr": "запрос подтверждения",
 }
 
@@ -37,6 +37,7 @@ var bannedIssue = map[string]bool{
 	"CreateLabel": true, "UpdateLabel": true, "MergeLabel": true, "DeleteLabel": true, "EnsureLabels": true,
 	"SetChecklists": true, "SetBoardSettings": true, "ApplyChecks": true,
 	"CreateUser": true, "UpdateUser": true, "SetPassword": true, "SeedOwnerPassword": true, "SetMember": true, "CheckPassword": true,
+	"OpenSession": true, "CloseSession": true, "Authenticate": true, "PrincipalFor": true, "SessionUser": true, "LoadUser": true, "LoadUserByName": true,
 	"MarkRead": true, "Watch": true, "ResolveSprint": true, "RequireAdmin": true, "RequireWrite": true,
 }
 
@@ -59,9 +60,7 @@ var leftovers = map[string]string{
 	"comments.go:Activity":          "чтение: вид записей журнала",
 	"attachments.go:put":            "ввод-вывод: отказ чтения тела вложения",
 	"types.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
-	"users.go:RequireAdmin":         "порт: принципал из ctx → issue.RequireAdmin, правило в issue",
-	"users.go:requireWrite":         "порт: видимость и запись принципала → issue.RequireWrite, правило в issue",
-	"users_repo.go:RequireAdmin":    "порт userRepo: принципал из ctx → issue.RequireAdmin",
+	"access.go:requireWrite":        "видимость и запись принципала → модель Principal.RequireWrite, правило в issue",
 	"admin_repo.go:RequireAdmin":    "порт adminRepo: принципал из ctx → issue.RequireAdmin",
 	"social_repo.go:RequireAdmin":   "порт commentRepo: принципал из ctx → issue.RequireAdmin",
 }
@@ -85,9 +84,9 @@ var adminTableWrites = []struct {
 	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "номер задачи и миграция префиксов", "issues.go": "сквозной номер", "standard_workflow.go": "посев стандартного процесса"}},
 	{"audit", writeTableRe("audit"), map[string]string{"workflow.go": "запись журнала настроек (audit)", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса", "types.go": "миграция №5"}},
 	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "reports.go": "срез потока по дням", "schema.go": "схема и миграции"}},
-	{"users", writeTableRe("users"), map[string]string{"users_repo.go": "репозиторий", "users.go": "посев владельца", "schema.go": "схема и миграции"}},
-	{"sessions", writeTableRe("sessions"), map[string]string{"users_repo.go": "репозиторий", "sessions.go": "входы", "schema.go": "схема и миграции"}},
-	{"project_members", writeTableRe("project_members"), map[string]string{"users_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"project_members", writeTableRe("project_members"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "social_repo.go": "репозиторий комментариев: уведомления удалённой записи", "notify.go": "уборка прочитанных", "schema.go": "схема и миграции"}},
 	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
@@ -158,6 +157,9 @@ func adminViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File
 				case *ast.Ident:
 					key = c.Name
 				case *ast.SelectorExpr:
+					if _, isIdent := c.X.(*ast.Ident); !isIdent && c.Sel.Name == "RequireWrite" {
+						key = "RequireWrite" // метод правила на модели: PrincipalOf(ctx).RequireWrite(...), p.RequireWrite(...)
+					}
 					if id, ok := c.X.(*ast.Ident); ok {
 						switch {
 						case i18 != "" && id.Name == i18:
@@ -168,8 +170,8 @@ func adminViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File
 							}
 							key = "issue." + c.Sel.Name
 						default:
-							if c.Sel.Name == "RequireAdmin" {
-								key = "RequireAdmin"
+							if c.Sel.Name == "RequireAdmin" || c.Sel.Name == "RequireWrite" {
+								key = c.Sel.Name
 							}
 						}
 					}
@@ -306,6 +308,8 @@ func writes() {
 	tx.Exec("insert into sprint_tasks(sprint_id) select 1")
 	tx.Exec("delete from sprint_burndown where sprint_id = ?")
 }
+func rw() error { return PrincipalOf(nil).RequireWrite("p") }
+func rw2() error { p := PrincipalOf(nil); return p.RequireWrite("p") }
 func ev2() error { return i18n.Conflict("err.y") }
 func evs() { ev("k"); confirmErr(nil, 0, "k") }
 func applyChecks() { is.ApplyChecks(nil, "", "", nil, "", "") }
@@ -322,9 +326,9 @@ func resolveSprint() {}
 	calls, sql := adminViolations(t, fset, "x.go", f)
 	// checkName (функцией и методом), ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr,
 	// applyChecks (функция и вызов issue.ApplyChecks), метод checkItemText, CreateUser, MarkRead, ResolveSprint
-	// и функции checkPasswordRules и resolveSprint.
-	if len(calls) != 17 {
-		t.Fatalf("ждали 17 вызовов, нашли %d: %v", len(calls), calls)
+	// метод RequireWrite на модели (вызовом и через переменную) и функции checkPasswordRules и resolveSprint.
+	if len(calls) != 19 {
+		t.Fatalf("ждали 19 вызовов, нашли %d: %v", len(calls), calls)
 	}
 	if len(sql) != 8 {
 		t.Fatalf("ждали 8 записей, нашли %d: %v", len(sql), sql)
@@ -365,7 +369,7 @@ func writes() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for file, want := range map[string]int{"x.go": 5, "users_repo.go": 2, "notifications_repo.go": 3} {
+	for file, want := range map[string]int{"x.go": 5, "user_repo.go": 3, "session_repo.go": 4, "notifications_repo.go": 3} {
 		if _, got := adminViolations(t, fset, file, pf); len(got) != want {
 			t.Fatalf("в %s ждали %d нарушений, нашли %v", file, want, got)
 		}

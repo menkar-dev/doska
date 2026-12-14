@@ -80,7 +80,6 @@ func TestCanAnyAuthor(t *testing.T) {
 // записи: показ, вход и сессии, личные сводки. Ключ — «файл:функция» (для переменных пакета —
 // имя переменной); значение — причина. Правило подписи (CheckAuthor) вне этого списка.
 var allowedOwnerUse = map[string]string{
-	"auth.go:login":           "вход: имя owner без пароля и нормализация логина",
 	"auth.go:routesLogin":     "вход: лимит попыток по нормализованному логину",
 	"auth.go:userAuthor":      "сессия: владелец не подменяет ?author=, пользователь — подменяет",
 	"issue_view.go:avaColor":  "показ: цвет аватара владельца",
@@ -93,7 +92,8 @@ var allowedOwnerUse = map[string]string{
 }
 
 // Сравнение имени автора с владельцем и пользователями живёт только в internal/service: любое
-// обращение к store.Owner/OwnerUser/NormAssignee/NormUsername в web и mcp вне списка падает.
+// обращение к store.Owner/OwnerUser/NormAssignee/NormUsername (и к service.OwnerUser/NormUsername, их зеркалу)
+// в web и mcp вне списка падает.
 func TestAuthorRuleOnlyInService(t *testing.T) {
 	banned := map[string]bool{"Owner": true, "OwnerUser": true, "NormAssignee": true, "NormUsername": true}
 	used := map[string]bool{}
@@ -136,13 +136,13 @@ func TestAuthorRuleOnlyInService(t *testing.T) {
 				key := filepath.Base(p) + ":" + name
 				ast.Inspect(d, func(n ast.Node) bool {
 					sel, ok := n.(*ast.SelectorExpr)
-					if !ok || !isIdent(sel.X, "store") || !banned[sel.Sel.Name] {
+					if !ok || !(isIdent(sel.X, "store") || isIdent(sel.X, "service")) || !banned[sel.Sel.Name] {
 						return true
 					}
 					if _, ok := allowedOwnerUse[key]; ok {
 						used[key] = true
 					} else {
-						bad = append(bad, fset.Position(sel.Pos()).String()+" "+key+" store."+sel.Sel.Name)
+						bad = append(bad, fset.Position(sel.Pos()).String()+" "+key+" "+sel.X.(*ast.Ident).Name+"."+sel.Sel.Name)
 					}
 					return true
 				})

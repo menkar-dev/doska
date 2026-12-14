@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Access — порт прав читающего: сервисы спрашивают его, а не store.
@@ -14,13 +14,14 @@ type Access interface {
 	CanAnyAuthor(ctx context.Context) bool
 }
 
-// storeAccess — адаптер над правами из контекста; уйдёт вместе с переводом домена пользователей.
-type storeAccess struct{}
+// principalAccess — права читающего по принципалу из контекста (issue.Principal): его кладёт адаптер аутентификации,
+// без него (токен, loopback, внутренний вызов) видно всё.
+type principalAccess struct{}
 
-func (storeAccess) IsAdmin(ctx context.Context) bool { return store.IsAdmin(ctx) }
+func (principalAccess) IsAdmin(ctx context.Context) bool { return issue.IsAdmin(ctx) }
 
-func (storeAccess) CanSee(ctx context.Context, project string) bool {
-	return store.CanSee(ctx, project)
+func (principalAccess) CanSee(ctx context.Context, project string) bool {
+	return issue.CanSee(ctx, project)
 }
 
-func (storeAccess) CanAnyAuthor(ctx context.Context) bool { return ActorOf(ctx).CanAnyAuthor() }
+func (principalAccess) CanAnyAuthor(ctx context.Context) bool { return ActorOf(ctx).CanAnyAuthor() }

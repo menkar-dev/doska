@@ -1,7 +1,7 @@
 package store
 
 // Применение доступа (DOSKA-174) к запросам хранилища: принципал лежит в контексте
-// (users.go), токен и внутренние вызовы без него видят всё.
+// (issue/principal.go), токен и внутренние вызовы без него видят всё.
 
 import (
 	"context"
@@ -10,7 +10,25 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
+
+// Принципал — модель прав в internal/issue (principal.go); здесь короткие имена для запросов хранилища. Решение,
+// кто что видит, принадлежит модели; хранилище лишь строит из него условие SQL.
+
+func PrincipalOf(ctx context.Context) *issue.Principal { return issue.PrincipalOf(ctx) }
+
+func canSee(ctx context.Context, project string) bool { return issue.CanSee(ctx, project) }
+
+// IsAdmin — настройки, пользователи, спринты, релизы.
+func IsAdmin(ctx context.Context) bool { return issue.IsAdmin(ctx) }
+
+func visibleProjects(ctx context.Context) []string { return PrincipalOf(ctx).VisibleKeys() }
+
+// requireWrite: 404 для невидимого проекта, 403 для viewer.
+func requireWrite(ctx context.Context, project string) error {
+	return PrincipalOf(ctx).RequireWrite(project)
+}
 
 // VisSQL — условие «проект в col виден»; пусто, если ограничений нет. Задача без проекта
 // (NULL) не видна никому, кроме администратора.
@@ -76,7 +94,7 @@ func hiddenProject(p string) error { return i18n.NotFound("err.nf.project", p) }
 // WhoFor — чьи уведомления и сводку показывать: вошедший пользователь видит только свои
 // (владелец — под прежним именем «владелец»).
 func WhoFor(ctx context.Context, who string) string {
-	if p := PrincipalOf(ctx); p != nil && p.Name != OwnerUser {
+	if p := PrincipalOf(ctx); p != nil && p.Name != issue.OwnerUser {
 		return p.Name
 	}
 	return who
@@ -302,8 +320,8 @@ func AndTaskVis(ctx context.Context) string {
 	return ""
 }
 
-// CheckProject — проект есть и виден читающему; иначе NotFound. Остаток для чтений версий, участников, ленты и
-// отчётов, пока их домены не перенесены.
+// CheckProject — проект есть и виден читающему; иначе NotFound. Остаток для чтений ленты и отчётов, пока их домены
+// не перенесены.
 func (s *Store) CheckProject(ctx context.Context, key string) error {
 	if !canSee(ctx, key) {
 		return hiddenProject(key)

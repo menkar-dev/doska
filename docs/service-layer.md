@@ -42,8 +42,8 @@
 - **Один путь к репозиторию.** Вне транзакции сценарий получает `XRepo` параметром (его держит сервис), внутри —
   `tx.XTx()`, взятый один раз, для чтений и записей. Единица работы раздаёт репозитории и чтений их не отдаёт.
 - **Внедрение через конструктор.** `NewWorkflowService(repo, units, acl)` хранит только порты, `store` не
-  импортирует. Порт прав `service.Access` объявлен в `service`; адаптер `storeAccess` над `store.IsAdmin/CanSee`
-  уйдёт с доменом пользователей. Точка сборки — `service.New(st)`, зовёт её один раз `app`; `web` и `mcp` получают
+  импортирует. Порт прав `service.Access` объявлен в `service`; его реализует `principalAccess` над принципалом
+  из контекста (`issue.Principal`). Точка сборки — `service.New(st)`, зовёт её один раз `app`; `web` и `mcp` получают
   готовый `*service.Service`.
 - **Куда класть правило:** в `issue` — правила над моделью и портами хранения (NotFound, умолчания, валидация,
   порядок отказов); в `service` — права читающего и пишущего (`Access`), сборка DTO и граница транзакции.
@@ -90,10 +90,22 @@
 отсутствующий. Записи в таблицы задач, которые тянут сценарии проектов (`RetireKeys`, `RemoveProjectTasks`), лежат в порту `ProjectTaskOps`
 на `AdminTx` и уйдут с доменом задач; чтения `tasks` в `ProjectRepo` (счётчики, `ProjectTasks`, `OtherLinked`) — тоже.
 
+Пользователи и доступ (DOSKA-232) — копия образца: `store/user_repo.go` (`userRepo`/`userTx`: `users`, `project_members`),
+`store/session_repo.go` (`sessionRepo`/`sessionTx`: `sessions`), `issue/user.go` (модели `User`, `Member`, `Session`),
+`user_ports.go`, `user_read.go`, `user_write.go`, `principal.go`, `service/user.go` (`svc.Users()` — пользователи, участники,
+пароли; `svc.Auth()` — вход, входы по cookie, принципал), `user_dto.go`. Что отличается: единица работы своя
+(`UserUnits` → `UserUnit.UserTx()/SessionTx()/Audit`), чтобы не делить `AdminTx` с другими доменами; хэш пароля лежит в
+репозитории как есть, считает и сравнивает его порт `PasswordHasher` (`store/password.go`, bcrypt), а «нет такого» и «пароль
+не тот» неотличимы и по времени — правило `issue.Authenticate`. **Права — модель принципала:** `issue.Principal` с
+`CanSee/CanWrite/IsAdmin/VisibleKeys`, кладёт его в контекст адаптер аутентификации (`service.WithPrincipal`);
+`service.Access` читает его, администратора проверяет сервис до сценария. В SQL видимость остаётся предикатом `VisSQL`
+(строится в `store/access.go` из `Principal.VisibleKeys()`): его зовут чтения задач, отчётов и поиска, и решение «кто что
+видит» там принимает модель, но звать сервис из этих запросов нечем, пока их домен не перенесён.
+
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`, `sprint_dto.go`) — до переноса домена задач (DOSKA-233). Ещё, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
-— записи домена задач (оба уйдут с их доменами); `Store.CheckProject` (существование и видимость проекта) остался у чтений участников и ленты (`Members`, `Activity`) и у `userRepo.CheckProject`, пока их домены не перенесены; в `store/workflow.go` остался журнал настроек;
+— записи домена задач (оба уйдут с их доменами); `store.requireWrite` (обёртка над `Principal.RequireWrite` для записей задач) остаётся в `leftovers` до переноса домена задач; `Store.CheckProject` (существование и видимость проекта) остался у ленты (`Activity`), пока её домен не перенесён (участники проверяют проект через `ProjectRepo` и `Access`); в `store/workflow.go` остался журнал настроек;
 алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
 
 ## Куда что идёт

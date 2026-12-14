@@ -1,6 +1,6 @@
 // Doska — маленькая доска задач владельца и агентов: веб-интерфейс, REST под /api и
 // MCP на /mcp. Данные — Postgres (DATABASE_URL) или файл SQLite. Люди входят логином и
-// паролем, агенты — общим токеном (auth.go, users.go); проверяются Host и Origin. Без токена сервис
+// паролем, агенты — общим токеном (auth.go, issue/user_*.go); проверяются Host и Origin. Без токена сервис
 // стартует только на loopback.
 package app
 
@@ -123,7 +123,7 @@ func Main() {
 	if *setPassword != "" {
 		pw, err := readPassword(os.Stdin)
 		if err == nil {
-			err = svc.SetPassword(context.Background(), *setPassword, pw)
+			err = svc.Users().SetPassword(context.Background(), *setPassword, pw)
 		}
 		if err != nil {
 			log.Fatalf("-set-password: %v", err)
@@ -131,12 +131,12 @@ func Main() {
 		log.Printf("пароль пользователя %s задан, его входы отозваны", *setPassword)
 		return
 	}
-	if set, err := svc.SeedOwnerPassword(context.Background(), os.Getenv("DOSKA_ADMIN_PASSWORD")); err != nil {
+	if set, err := svc.Users().SeedOwnerPassword(context.Background(), os.Getenv("DOSKA_ADMIN_PASSWORD")); err != nil {
 		log.Fatalf("DOSKA_ADMIN_PASSWORD: %v", err)
 	} else if set {
 		log.Print("пароль пользователя owner задан из DOSKA_ADMIN_PASSWORD")
 	}
-	if o, err := st.UserByName(context.Background(), store.OwnerUser); err == nil && !o.HasPassword && cfg.Token != "" {
+	if svc.Users().OwnerWithoutPassword(context.Background()) && cfg.Token != "" {
 		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля — в браузер пускает токен сервиса при пустом логине; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
 	}
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))

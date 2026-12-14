@@ -32,10 +32,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 		// только после свежей резервной копии.
 		st.Snapshot = bk.Snapshot
 	}
-	if cfg.Sessions == nil {
-		cfg.Sessions = st
-	}
-	cfg.accounts = st
+	cfg.auth, cfg.users = svc.Auth(), svc.Users()
 	mux := http.NewServeMux()
 	rt := &router{ServeMux: mux}
 	a.routesAPI(rt)

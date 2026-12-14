@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // cookieAdmin — управление пользователями только администратору в интерфейсе: общий токен
@@ -14,7 +14,7 @@ func cookieAdmin(r *http.Request) error {
 	if authOf(r) == viaBearer {
 		return i18n.Forbidden("err.users.admin_only_ui")
 	}
-	return store.RequireAdmin(r.Context())
+	return service.RequireAdmin(r.Context())
 }
 
 // REST пользователей и участников проектов (DOSKA-174). Всё, кроме смены своего пароля,
@@ -34,12 +34,12 @@ func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ss := newSorts("username", func(x *store.User) []string { return []string{ks(x.Username)} }).
-		add("-username", func(x *store.User) []string { return []string{ksd(ks(x.Username))} }).
-		add("name", func(x *store.User) []string { return []string{ks(x.Name)} }).
-		add("id", func(x *store.User) []string { return nil })
-	listPage(w, r, ss, func(x *store.User) string { return itoa(x.ID) },
-		func() ([]*store.User, error) { return a.svc.Users(r.Context()) }, nil)
+	ss := newSorts("username", func(x *service.UserDTO) []string { return []string{ks(x.Username)} }).
+		add("-username", func(x *service.UserDTO) []string { return []string{ksd(ks(x.Username))} }).
+		add("name", func(x *service.UserDTO) []string { return []string{ks(x.Name)} }).
+		add("id", func(x *service.UserDTO) []string { return nil })
+	listPage(w, r, ss, func(x *service.UserDTO) string { return itoa(x.ID) },
+		func() ([]*service.UserDTO, error) { return a.svc.Users().List(r.Context()) }, nil)
 }
 
 type userReq struct {
@@ -59,7 +59,7 @@ func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	u, err := a.svc.CreateUser(r.Context(), store.UserInput{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role})
+	u, err := a.svc.Users().Create(r.Context(), service.UserInputDTO{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role})
 	reply(w, r, http.StatusCreated, u, err)
 }
 
@@ -82,7 +82,7 @@ func (a *app) apiUserUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	u, err := a.svc.UpdateUser(r.Context(), id, store.UserPatch{Name: in.Name, Role: in.Role, Disabled: in.Disabled})
+	u, err := a.svc.Users().Update(r.Context(), id, service.UserPatchDTO{Name: in.Name, Role: in.Role, Disabled: in.Disabled})
 	reply(w, r, http.StatusOK, u, err)
 }
 
@@ -103,9 +103,9 @@ func (a *app) apiUserPassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	u, err := a.store.UserByID(r.Context(), id)
+	u, err := a.svc.Users().ByID(r.Context(), id)
 	if err == nil {
-		err = a.svc.SetPassword(r.Context(), u.Username, in.Password)
+		err = a.svc.Users().SetPassword(r.Context(), u.Username, in.Password)
 	}
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
@@ -115,11 +115,11 @@ func (a *app) apiMembers(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	ss := newSorts("username", func(x *store.Member) []string { return []string{ks(x.Username)} }).
-		add("-username", func(x *store.Member) []string { return []string{ksd(ks(x.Username))} }).
-		add("role", func(x *store.Member) []string { return []string{x.Role} })
-	listPage(w, r, ss, func(x *store.Member) string { return itoa(x.UserID) },
-		func() ([]*store.Member, error) { return a.svc.Members(r.Context(), r.PathValue("key")) }, nil)
+	ss := newSorts("username", func(x *service.MemberDTO) []string { return []string{ks(x.Username)} }).
+		add("-username", func(x *service.MemberDTO) []string { return []string{ksd(ks(x.Username))} }).
+		add("role", func(x *service.MemberDTO) []string { return []string{x.Role} })
+	listPage(w, r, ss, func(x *service.MemberDTO) string { return itoa(x.UserID) },
+		func() ([]*service.MemberDTO, error) { return a.svc.Users().Members(r.Context(), r.PathValue("key")) }, nil)
 }
 
 // PUT /api/projects/{key}/members {"user_id", "role": "editor"|"viewer"|""} — пустая роль снимает доступ.
@@ -136,13 +136,13 @@ func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err := a.svc.SetMember(r.Context(), r.PathValue("key"), in.UserID, in.Role)
+	err := a.svc.Users().SetMember(r.Context(), r.PathValue("key"), in.UserID, in.Role)
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
 // POST /api/account/password {"current","password"} — свой пароль; входы пользователя отзываются.
 func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
-	p := store.PrincipalOf(r.Context())
+	p := service.PrincipalOf(r.Context())
 	if p == nil {
 		writeErr(w, r, i18n.Invalid("err.users.password_signed_in"))
 		return
@@ -160,13 +160,13 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 		tooMany(w, r)
 		return
 	}
-	if _, err := a.store.Authenticate(r.Context(), p.Name, in.Current); err != nil {
+	if _, err := a.svc.Auth().Authenticate(r.Context(), p.Name, in.Current); err != nil {
 		writeErr(w, r, i18n.Invalid("err.users.password_wrong"))
 		return
 	}
 	if a.limiter != nil {
 		a.limiter.Refund(key)
 	}
-	err := a.svc.SetPassword(r.Context(), p.Name, in.Password)
+	err := a.svc.Users().SetPassword(r.Context(), p.Name, in.Password)
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }

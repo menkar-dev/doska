@@ -19,11 +19,14 @@ type Service struct {
 	labels    *LabelService
 	projects  *ProjectService
 	sprints   *SprintService
+	users     *UserService
+	auth      *AuthService
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
 func New(st *store.Store) *Service {
-	acl := storeAccess{}
+	acl := principalAccess{}
+	hasher := st.Hasher()
 	return &Service{st: st,
 		workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:  NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today),
@@ -31,6 +34,8 @@ func New(st *store.Store) *Service {
 		labels:    NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
 		projects:  NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl),
 		sprints:   NewSprintService(st.SprintRepo(), st.SprintUnits(), st.Planning(), st, acl, st.Today),
+		users:     NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
+		auth:      NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
 	}
 }
 
