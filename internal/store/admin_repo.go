@@ -69,8 +69,6 @@ func (u adminUnit) ProjectTx() issue.ProjectTx { return projectTx{u.projectRepo(
 
 // Версии: репозиторий — versionRepo/versionTx (version_repo.go); записи в задачах — taskTx.
 
-func (u adminUnit) Versions() issue.VersionReader { return versionRepo{q: u.q} }
-
 func (u adminUnit) VersionTx() issue.VersionTx { return versionTx{versionRepo{u.q}, u.tx, u.s.Stamp} }
 
 func (u adminUnit) SetTaskVersion(ctx context.Context, task int64, to *int64) error {

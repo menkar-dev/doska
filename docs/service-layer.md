@@ -20,7 +20,9 @@
 **Сторож** (`internal/archtest`): запросы и `Scan` вне `internal/store` запрещены, оставшиеся места лежат в реестре `файл:функция`. Перенёс домен в репозиторий — удали его строки из реестра: сторож падает и на новом месте, и на записи, которой в коде уже нет.
 
 Общий для всех доменов `adminUnit`/`issueTx` с методами чужих таблиц — то, от чего уходим: каждый домен получает
-свой репозиторий, а единица работы раздаёт их (как `EntityManager` раздаёт репозитории одной транзакции).
+свой репозиторий, а единица работы раздаёт их (как `EntityManager` раздаёт репозитории одной транзакции). После
+DOSKA-234 `adminUnit` раздаёт репозитории настроек и делегирует записи в задачах в `taskTx`, а `issueTx` осталась тонкой
+единицей только для связей, комментариев и вложений (их домены ещё не перенесены).
 
 Образец — процессы (DOSKA-225 и 226); любой следующий домен копирует эту раскладку.
 
@@ -57,8 +59,7 @@
 `version_read.go`, `version_write.go`, `service/version.go` (`svc.Versions()`), `version_dto.go`. Что отличается:
 модель `issue.Version` лежит в `issue/version.go` (у процессов — свой пакет `workflow`, для одного типа пакет лишний);
 просрочку (`MarkOverdue`) считает сервис на «сегодня» хранилища, репозиторий её не знает; записи в `tasks`
-(`SetTaskVersion`, `ClearVersion`) — записи домена задач, они остались на `AdminTx` (порт `VersionTaskOps`) и уйдут с ним,
-как `MoveOps`; состав версии сервис берёт у домена задач портом `TaskLister` (`*store.Store` его выполняет).
+(`SetTaskVersion`, `ClearVersion`) — записи домена задач, их делает `taskTx` (порт `VersionTaskOps`, `adminUnit` делегирует), как и `MoveOps`; состав версии сервис берёт у домена задач портом `TaskLister` (`*store.Store` его выполняет).
 
 Фильтры (DOSKA-230) — вторая копия образца: `store/filter_repo.go`, `issue/filter_{ports,read,write}.go`, `service/filter.go`
 (`svc.Filters()`), `service/filter_dto.go`. Отличия: модель `issue.SavedFilter` живёт в `issue` (отдельного пакета домена нет);
@@ -75,7 +76,7 @@
 «сегодня» (`DaysLeft`) ставит сервис, репозиторий его не знает; burndown — правило `issue.Burndown` над точками репозитория,
 читает его только администратор (точки сняты по всей доске); история закрытого спринта и поиск по закрытым собираются в
 сервисе из состава репозитория и задач домена задач (`SprintTasks` — тот же `*store.Store`, пока домен не перенесён); итог
-планирования — `PlanResultDTO`, пакет правок задач остаётся за `issue.Plan`. Рисует burndown `view.BurndownSVGLang`, а не store. Разбор ссылки `ResolveSprint` идёт через `Rules` над `adminUnit{issueTx}` (`newSprintUnit`) и уйдёт с доменом задач.
+планирования — `PlanResultDTO`, пакет правок задач остаётся за `issue.Plan`. Рисует burndown `view.BurndownSVGLang`, а не store. Разбор ссылки `ResolveSprint` идёт через `issue.UnitRules` над единицей задач (`newSprintUnit`).
 
 Метки (DOSKA-228) — ещё одна копия: `store/label_repo.go` (`labelRepo`/`labelTx`, пишет только `labels`), `issue/label{,_ports,_read,_write}.go`,
 `service/label.go` (`svc.Labels()`), `service/label_dto.go`. Отличия: модель `issue.Label` несёт `Usage` — число задач считается подзапросом по
@@ -115,8 +116,25 @@
 (`svc.Tasks()`: `Get`, `Detail`, `List`, `Summary`, `Assignees`, `Resolve`), `service/task_dto.go` — `TaskDTO`, `TaskDetailDTO`, `SummaryDTO`,
 `BulkResultDTO`, мапперы. Карточку собирает сервис: журнал, работы, вложения и наблюдатели — чужие, ещё не перенесённые домены, их отдаёт
 `Store.Extras`. Экраны отчётов (дашборд, роадмап, статус) держат модель задачи и кодируют её зеркалами `MarshalJSON` в `service/reports_dto.go`. `Store.Get/List/Assignees` — тонкие
-обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). `Store.Extras` — чтения чужих доменов в карточке (журнал, работы, вложения, наблюдатели), уйдёт с ними. Не перенесено: запись задач (DOSKA-234), разбор параметров списка
-остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `ResolveSprint`, `Search`.
+обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). `Store.Extras` — чтения чужих доменов в карточке (журнал, работы, вложения, наблюдатели), уйдёт с ними. Запись задач — в абзаце ниже (DOSKA-234). Не перенесено: разбор параметров списка
+остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `Search`.
+
+Задачи, запись (DOSKA-234): `store/task_tx.go` — `taskTx` (встраивает `taskRepo`, пишет только `tasks`, `task_tags`, `task_keys`; сторож
+`admin_guard_test.go`: эти таблицы пишет `task_tx.go` и миграции). Записи, которые другие домены делают в задачах, лежат там же и
+названы по доменам: `MoveOps` (процессы), `VersionTaskOps`, `ProjectTaskOps`, `LabelTaskOps`, `WorklogTaskOps`, `SprintTaskTx` (спринты);
+`adminUnit`, `sprintUnit` и `worklogUnit` держат их однострочными делегированиями, SQL — только в `taskTx`. Единица работы
+записи — `taskUnit` (`store/task_unit.go`): раздаёт `Tasks()`, `Workflows()`, `Projects()` (`ProjectNumbers` — сквозной номер и ключ),
+`Versions()`, `Sprints()` (`TaskSprints` — разбор ссылки на спринт, имя, объём), `Labels()`, `Links()`, `Checklists()`; своих запросов у неё нет.
+В `issue` её порт — `TaskUnit` (`issue/task_unit.go`), а `NewScope` собирает из неё прежний `Tx` сценариев: создание, правка, переходы,
+пакет и перенос в бэклоге (`create.go`, `update.go`, `bulk.go`, `rank_move.go`) остались как были, решения и порядок отказов те же.
+Права записи — правила `issue.TaskAccess` над `ProjectRights` и `TaskProjects` (порядок прежний: проект, родитель, блокеры; в правке —
+задача, затем цели); `issue.NewRepo(units, access)` складывает их с единицами работы в `Repo`, который берёт сценарий. `TaskService`
+(`service/task.go`) — граница записи: `Create`, `Update` (в том числе переходы по процессу), `BulkEdit`, `Move`, `Batched`; права даёт `Access`,
+перечитывание результата — `Get`. Входы — `TaskCreateDTO`, `TaskPatchDTO`, `TaskBulkDTO` (`service/task_input_dto.go`, JSON прежний,
+`task_input_dto_test.go` сверяет их с моделями). `store.requireWrite` и `checkPatchTargets` убраны: `canWriteTask` для ещё не перенесённых
+доменов (связи, комментарии, вложения, уведомления) идёт через то же `issue.CheckTaskWrite`. Остаются у домена задач: итоги `Created`,
+`Updated` и `store.BulkResult` — модели (проекции `view.Short*` и `compactAll` строят их по модели), `TouchAt` комментариев и
+`CheckTypes` (типы по связям) пишут `tasks` вне `taskTx` и записаны в сторожа с причиной.
 
 Учёт времени (DOSKA-238): `store/worklog_repo.go` (`worklogRepo` — чтения журнала работ, `worklogTx` — пишет только `worklogs`; единица работы
 `worklogUnit` раздаёт `WorklogTx()`), `issue/worklog{,_ports,_read,_write}.go` (модель `issue.Worklog` без JSON-тегов и с отказным `MarshalJSON`),
@@ -136,8 +154,7 @@
 
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`) — шаблонам страницы нужна модель, в JSON она не идёт; `PlanResultDTO` уже отдаёт `TaskDTO`. Ещё, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
-остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
-— записи домена задач (оба уйдут с их доменами); `store.requireWrite` (обёртка над `Principal.RequireWrite` для записей задач) остаётся в `leftovers` до переноса домена задач; `Store.CheckProject` (существование и видимость проекта) остался у ленты (`Activity`), пока её домен не перенесён (участники проверяют проект через `ProjectRepo` и `Access`); алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
+остаются. Вне образца: сценарии задач и спринтов берут узкие чтения `WorkflowReader` у единицы работы, а не у `WorkflowService`; `Store.CheckProject` (существование и видимость проекта) остался у ленты (`Activity`), пока её домен не перенесён (участники проверяют проект через `ProjectRepo` и `Access`); алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
 
 ## Куда что идёт
 
@@ -159,7 +176,7 @@ store.<Repo>() → Write    репозиторий: открывает един�
                           транзакции; запись в журнал настроек — unit.Audit
 ```
 
-Порты по предметам: `issue.Repo`/`Tx` (задачи), `SprintRepo` (спринты), `PlanRepo`, `LinkRepo`, `CommentRepo`,
+Порты по предметам: `issue.Repo`/`Tx` (сценарии задач; единица работы — `TaskUnit`), `SprintRepo` (спринты), `PlanRepo`, `LinkRepo`, `CommentRepo`,
 `WorklogRepo`, `AttachRepo` и `AdminRepo`/`AdminTx` (версии, фильтры, проекты, процессы, метки, настройки проекта).
 
 ## Где лежит новое правило
