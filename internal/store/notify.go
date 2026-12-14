@@ -213,7 +213,7 @@ const unreadAgentDays = 30
 // старше unreadAgentDays уходят (раз в сутки).
 func (s *Store) PruneNotifications(ctx context.Context, days int) (int, error) {
 	var n int64
-	err := s.Write(context.Background(), func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
 			OR (read_at IS NULL AND who <> ? AND at < ?)`,
 			s.Now().UTC().AddDate(0, 0, -days).Format(TimeLayout), Owner,

@@ -655,7 +655,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	noPw := false
 	if store.IsAdmin(r.Context()) && store.PrincipalOf(r.Context()) != nil {
-		if o, err := a.store.UserByName(context.Background(), store.OwnerUser); err == nil && !o.HasPassword {
+		if o, err := a.store.UserByName(r.Context(), store.OwnerUser); err == nil && !o.HasPassword {
 			noPw = true
 		}
 	}

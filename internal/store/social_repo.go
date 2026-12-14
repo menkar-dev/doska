@@ -101,9 +101,12 @@ func (r attachRepo) Publish(u *issue.Upload) (bool, func(), error) {
 	return created, r.s.Files.pub.Unlock, nil
 }
 
-func (r attachRepo) DropUnused(ctx context.Context, sum string) { r.s.dropUnusedLocked(ctx, sum) }
+// Уборка файлов идёт и после отмены запроса: клиент мог закрыть вкладку, а файл остался бы до суточной.
+func (r attachRepo) DropUnused(ctx context.Context, sum string) {
+	r.s.dropUnusedLocked(context.WithoutCancel(ctx), sum)
+}
 
-func (r attachRepo) Reclaim(ctx context.Context) { r.s.GCFiles(ctx, time.Hour) }
+func (r attachRepo) Reclaim(ctx context.Context) { r.s.GCFiles(context.WithoutCancel(ctx), time.Hour) }
 
 func (r attachRepo) Write(ctx context.Context, fn func(issue.AttachTx) error) error {
 	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx)}) })
