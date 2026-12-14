@@ -67,6 +67,16 @@
 Запуск запроса по задачам (`Search`, `FilterCounts` в `store/filters.go`) — поиск задач, не хранение фильтра: остаётся до
 переноса домена задач; ссылку на фильтр разрешает `FilterService.Resolve`, в `Search` приходит готовая модель.
 
+Спринты (DOSKA-231) — копия образца: `store/sprint_repo.go` (`sprintRepo` — чтения со сводкой по видимому составу, `sprintTx` —
+записи только в `sprints`, `sprint_tasks`, `sprint_burndown`; `sprintUnit` не встраивает `issueTx`, а раздаёт `SprintTx()`),
+`issue/sprint_{ports,read,ops,rules}.go` и `plan.go`, `service/sprint.go` (`svc.Sprints()`), `sprint_history.go`, `sprint_dto.go`.
+Отличия: записи в `tasks` (спринт и статус задачи при завершении и удалении спринта) — порт `SprintTaskOps` на единице
+работы, как `MoveOps` и `VersionTaskOps`; права (администратор) проверяет `SprintService`, сценарии `issue` их не знают;
+«сегодня» (`DaysLeft`) ставит сервис, репозиторий его не знает; burndown — правило `issue.Burndown` над точками репозитория,
+читает его только администратор (точки сняты по всей доске); история закрытого спринта и поиск по закрытым собираются в
+сервисе из состава репозитория и задач домена задач (`SprintTasks` — тот же `*store.Store`, пока домен не перенесён); итог
+планирования — `PlanResultDTO`, пакет правок задач остаётся за `issue.Plan`. Рисует burndown `view.BurndownSVGLang`, а не store. Разбор ссылки `ResolveSprint` идёт через `Rules` над `adminUnit{issueTx}` (`newSprintUnit`) и уйдёт с доменом задач.
+
 Метки (DOSKA-228) — ещё одна копия: `store/label_repo.go` (`labelRepo`/`labelTx`, пишет только `labels`), `issue/label{,_ports,_read,_write}.go`,
 `service/label.go` (`svc.Labels()`), `service/label_dto.go`. Отличия: модель `issue.Label` несёт `Usage` — число задач считается подзапросом по
 `task_tags` в самом чтении; записи в `task_tags` (`Retag`, `RemoveTag` при слиянии и удалении) — запись домена задач, остались на `AdminTx`
@@ -80,7 +90,7 @@
 отсутствующий. Записи в таблицы задач, которые тянут сценарии проектов (`RetireKeys`, `RemoveProjectTasks`), лежат в порту `ProjectTaskOps`
 на `AdminTx` и уйдут с доменом задач; чтения `tasks` в `ProjectRepo` (счётчики, `ProjectTasks`, `OtherLinked`) — тоже.
 
-Отступления, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
+Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`, `sprint_dto.go`) — до переноса домена задач (DOSKA-233). Ещё, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
 — записи домена задач (оба уйдут с их доменами); `Store.CheckProject` (существование и видимость проекта) остался у чтений участников и ленты (`Members`, `Activity`) и у `userRepo.CheckProject`, пока их домены не перенесены; в `store/workflow.go` остался журнал настроек;

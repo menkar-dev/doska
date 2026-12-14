@@ -26,7 +26,7 @@ type issuePage struct {
 	Workflow     string                // имя процесса: подпись над разрешёнными переходами
 	Assignees    []string              // кому можно назначить: владелец и известные имена
 	TaskVersions []*service.VersionDTO // невыпущенные версии проекта и текущая задачи
-	TaskSprints  []*store.Sprint       // открытые спринты проекта: идущий, затем запланированные по дате начала
+	TaskSprints  []*service.SprintDTO  // открытые спринты проекта: идущий, затем запланированные по дате начала
 	Parents      []*store.Task         // кандидаты в родители: эпики проекта или задачи для подзадачи
 	Reporter     string                // кто завёл: автор первой записи журнала
 	ReporterAt   string
@@ -66,7 +66,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 	}
 	// Закрытых нет: в закрытый спринт задачу не кладут. Порядок — sprintOrder:
 	// идущий, затем запланированные по дате начала (без даты — в конце).
-	p.TaskSprints, _ = a.store.Sprints(ctx, false)
+	p.TaskSprints, _ = a.svc.Sprints().List(ctx, false)
 	p.Parents = a.parentCandidates(ctx, d)
 	return p
 }

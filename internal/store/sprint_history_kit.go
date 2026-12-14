@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // HistWorld — закрытый «Спринт 1»: a и b сделаны, c не закончена и уехала в «Спринт 1 (continued)»,
@@ -48,15 +50,6 @@ func HistSetup(t *testing.T) *HistWorld {
 	return w
 }
 
-func HasID(rows []*HistRow, id int64) *HistRow {
-	for _, r := range rows {
-		if r.ID == id {
-			return r
-		}
-	}
-	return nil
-}
-
 func MustSprintID(t *testing.T, s *Store, name string) int64 {
 	ctx := context.Background()
 	t.Helper()
@@ -65,4 +58,18 @@ func MustSprintID(t *testing.T, s *Store, name string) int64 {
 		t.Fatal(err)
 	}
 	return id
+}
+
+// HistSummary — сводка закрытого спринта по замороженному составу.
+func (s *Store) HistSummary(ctx context.Context, id int64) (*Sprint, error) {
+	sp, err := issue.LoadSprint(ctx, s.SprintRepo(), id)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := s.SprintRepo().ClosedMembers(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	issue.ApplyHist(sp, ms[id])
+	return sp, nil
 }

@@ -9,54 +9,14 @@ import (
 )
 
 // Сценарии спринта: создание, правка, старт, завершение, удаление. Решения — здесь, хранилище
-// за SprintTx только читает и пишет строки; события журнала задач идут через Sink, журнал настроек — через Audit.
-
-// SprintRepo — порт сценариев спринта. Права: спринтами распоряжается только администратор.
-type SprintRepo interface {
-	RequireAdmin(ctx context.Context) error
-	Write(ctx context.Context, fn func(SprintTx) error) error
-}
-
-// SprintTx — чтения и записи сценариев спринта внутри единицы работы; решений в них нет.
-type SprintTx interface {
-	// Sink — события журнала задач, перенесённых из спринта.
-	Sink
-	SprintNames
-	Author(a string) string
-	Today() string
-	WorkflowReader
-	ResolveSprint(ctx context.Context, ref string) (*int64, error)
-	ProjectOf(ctx context.Context, task int64) (string, error)
-
-	// Sprint — спринт с числами по составу; нет такого — NotFound.
-	Sprint(ctx context.Context, id int64) (*Sprint, error)
-	// ActiveSprintName — имя идущего спринта; found == false, если идущего нет.
-	ActiveSprintName(ctx context.Context) (name string, found bool, err error)
-	// NextPlanned — ближайший запланированный спринт, кроме except; nil — его нет.
-	NextPlanned(ctx context.Context, except int64) (*Sprint, error)
-	// SprintTasks — задачи спринта по номеру; openOnly — только незакрытые.
-	SprintTasks(ctx context.Context, id int64, openOnly bool) ([]Ref, error)
-
-	InsertSprint(ctx context.Context, name string, sp Sprint) (int64, error)
-	SaveSprint(ctx context.Context, id int64, sp *Sprint) error
-	// Activate запускает спринт: даты, цель, ёмкость и обещанные SP берутся из sp.
-	Activate(ctx context.Context, id int64, sp *Sprint) error
-	// Freeze замораживает состав спринта (задача, SP и категория на этот момент).
-	Freeze(ctx context.Context, id int64) error
-	MoveTask(ctx context.Context, task int64, to *int64) error
-	SetStatus(ctx context.Context, task int64, status string) error
-	DetachAll(ctx context.Context, sprint int64) error
-	Close(ctx context.Context, id int64, scope int) error
-	Remove(ctx context.Context, id int64) error
-	// SnapBurndown снимает точку burndown активных спринтов, пока спринт ещё идёт.
-	SnapBurndown(ctx context.Context) error
-	Audit(ctx context.Context, author, subject string, e i18n.M) error
-}
+// за SprintUnit только читает и пишет строки; события журнала задач идут через Sink, журнал настроек — через Audit.
+// Права (администратор) проверяет вызывающий — service.SprintService.
 
 // SprintSubject — адресат записи журнала настроек о спринте.
 func SprintSubject(id int64) string { return "sprint:" + strconv.FormatInt(id, 10) }
 
-func insertSprint(ctx context.Context, tx SprintTx, in SprintInput, author string) (int64, error) {
+func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author string) (int64, error) {
+	tx := u.SprintTx()
 	name := ""
 	if in.Name != nil {
 		name = *in.Name
@@ -83,24 +43,21 @@ func insertSprint(ctx context.Context, tx SprintTx, in SprintInput, author strin
 	if err != nil {
 		return 0, err
 	}
-	return id, tx.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_created", name))
+	return id, u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_created", name))
 }
 
 // CreateSprint заводит запланированный спринт; id перечитывает вызывающий.
-func CreateSprint(ctx context.Context, r SprintRepo, in SprintInput) (id int64, err error) {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return 0, err
-	}
-	err = r.Write(ctx, func(tx SprintTx) error {
-		id, err = insertSprint(ctx, tx, in, in.Author)
+func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64, err error) {
+	err = r.Write(ctx, func(u SprintUnit) error {
+		id, err = insertSprint(ctx, u, in, in.Author)
 		return err
 	})
 	return id, err
 }
 
 // writableSprint — спринт есть и не закрыт.
-func writableSprint(ctx context.Context, tx SprintTx, id int64) (*Sprint, error) {
-	sp, err := tx.Sprint(ctx, id)
+func writableSprint(ctx context.Context, tx SprintRepo, id int64) (*Sprint, error) {
+	sp, err := LoadSprint(ctx, tx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -108,11 +65,9 @@ func writableSprint(ctx context.Context, tx SprintTx, id int64) (*Sprint, error)
 }
 
 // UpdateSprint правит имя, цель, даты и ёмкость запланированного или идущего спринта.
-func UpdateSprint(ctx context.Context, r SprintRepo, id int64, in SprintInput) error {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return err
-	}
-	return r.Write(ctx, func(tx SprintTx) error {
+func UpdateSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) error {
+	return r.Write(ctx, func(u SprintUnit) error {
+		tx := u.SprintTx()
 		sp, err := writableSprint(ctx, tx, id)
 		if err != nil {
 			return err
@@ -148,17 +103,15 @@ func UpdateSprint(ctx context.Context, r SprintRepo, id int64, in SprintInput) e
 		if err := tx.SaveSprint(ctx, id, sp); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, in.Author, SprintSubject(id), Ev("au.sprint_changed", old, Join(ch...)))
+		return u.Audit(ctx, in.Author, SprintSubject(id), Ev("au.sprint_changed", old, Join(ch...)))
 	})
 }
 
 // StartSprint запускает запланированный спринт: один идущий на всю доску, даты подставляются, обещание — SP состава.
-func StartSprint(ctx context.Context, r SprintRepo, id int64, in SprintInput) error {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return err
-	}
-	return r.Write(ctx, func(tx SprintTx) error {
-		author := tx.Author(in.Author)
+func StartSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) error {
+	return r.Write(ctx, func(u SprintUnit) error {
+		tx := u.SprintTx()
+		author := u.Author(in.Author)
 		sp, err := writableSprint(ctx, tx, id)
 		if err != nil {
 			return err
@@ -166,18 +119,18 @@ func StartSprint(ctx context.Context, r SprintRepo, id int64, in SprintInput) er
 		if sp.State != "planned" {
 			return i18n.Invalid("err.sprint.already_running", sp.Name)
 		}
-		other, found, err := tx.ActiveSprintName(ctx)
+		running, found, err := tx.ActiveSprint(ctx)
 		if err != nil {
 			return err
 		}
 		if found {
-			return i18n.Conflict("err.conflict.sprint_running", other)
+			return i18n.Conflict("err.conflict.sprint_running", running.Name)
 		}
 		in.Name = nil
 		if _, err := SprintChanges(sp, in); err != nil {
 			return err
 		}
-		if err := StartDates(sp, tx.Today()); err != nil {
+		if err := StartDates(sp, u.Today()); err != nil {
 			return err
 		}
 		if err := tx.Activate(ctx, id, sp); err != nil {
@@ -190,34 +143,35 @@ func StartSprint(ctx context.Context, r SprintRepo, id int64, in SprintInput) er
 		if sp.Unestimated > 0 {
 			unest = Ev("au.sp_unest_note", sp.Unestimated)
 		}
-		return tx.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_started", sp.Name, sp.StartDate, sp.EndDate, sp.Points, capNote, unest))
+		return u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_started", sp.Name, sp.StartDate, sp.EndDate, sp.Points, capNote, unest))
 	})
 }
 
 // tailTarget выбирает спринт для незакрытых задач по move_to; nil — в бэклог.
-func tailTarget(ctx context.Context, tx SprintTx, sp *Sprint, open []Ref, in CompleteInput, author string) (*Sprint, error) {
+func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in CompleteInput, author string) (*Sprint, error) {
+	tx := u.SprintTx()
 	switch ParseTailChoice(in.MoveTo) {
 	case TailAsk:
-		next, _ := tx.NextPlanned(ctx, sp.ID)
+		next, _, _ := tx.NextPlanned(ctx, sp.ID)
 		return nil, AskTail(sp, open, next)
 	case TailBacklog:
 		return nil, nil
 	case TailNext:
-		target, err := tx.NextPlanned(ctx, sp.ID)
+		target, found, err := tx.NextPlanned(ctx, sp.ID)
 		if err != nil {
 			return nil, err
 		}
-		if target == nil {
+		if !found {
 			return nil, i18n.Invalid("err.sprint.no_planned")
 		}
 		return target, nil
 	case TailNew:
 		if in.NewSprint != nil && in.NewSprint.Name != nil && strings.TrimSpace(*in.NewSprint.Name) != "" {
-			nid, err := insertSprint(ctx, tx, *in.NewSprint, author)
+			nid, err := insertSprint(ctx, u, *in.NewSprint, author)
 			if err != nil {
 				return nil, err
 			}
-			return tx.Sprint(ctx, nid)
+			return LoadSprint(ctx, tx, nid)
 		}
 		name, err := ContinuedName(sp.Name, func(n string) (bool, error) { return tx.SprintNameTaken(ctx, n, 0) })
 		if err != nil {
@@ -230,20 +184,20 @@ func tailTarget(ctx context.Context, tx SprintTx, sp *Sprint, open []Ref, in Com
 		if err != nil {
 			return nil, err
 		}
-		target, err := tx.Sprint(ctx, nid)
+		target, err := LoadSprint(ctx, tx, nid)
 		if err != nil {
 			return nil, err
 		}
-		return target, tx.Audit(ctx, author, SprintSubject(nid), Ev("au.sprint_tail_created", name, sp.Name))
+		return target, u.Audit(ctx, author, SprintSubject(nid), Ev("au.sprint_tail_created", name, sp.Name))
 	}
-	tid, err := tx.ResolveSprint(ctx, strings.TrimSpace(in.MoveTo))
+	tid, err := u.ResolveSprint(ctx, strings.TrimSpace(in.MoveTo))
 	if err != nil {
 		return nil, err
 	}
 	if tid == nil || *tid == sp.ID {
 		return nil, i18n.Invalid("err.sprint.unfinished_stay")
 	}
-	target, err := tx.Sprint(ctx, *tid)
+	target, err := LoadSprint(ctx, tx, *tid)
 	if err != nil {
 		return nil, err
 	}
@@ -252,12 +206,12 @@ func tailTarget(ctx context.Context, tx SprintTx, sp *Sprint, open []Ref, in Com
 
 // leaveToBacklog дописывает к событию смену статуса по правилу «спринт ⇔ статус», где процесс пускает
 // (To Do → Backlog); начатая работа статус сохраняет: завершение и удаление спринта из-за неё не отказывают.
-func leaveToBacklog(ctx context.Context, tx SprintTx, t Ref, msg i18n.M) (i18n.M, error) {
-	project, err := tx.ProjectOf(ctx, t.ID)
+func leaveToBacklog(ctx context.Context, u SprintUnit, t Ref, msg i18n.M) (i18n.M, error) {
+	project, err := u.ProjectOf(ctx, t.ID)
 	if err != nil {
 		return msg, err
 	}
-	wf, err := WorkflowOf(ctx, tx, project)
+	wf, err := WorkflowOf(ctx, u.Workflows(), project)
 	if err != nil {
 		return msg, err
 	}
@@ -265,7 +219,7 @@ func leaveToBacklog(ctx context.Context, tx SprintTx, t Ref, msg i18n.M) (i18n.M
 	if err != nil || st == "" {
 		return msg, nil
 	}
-	if err := tx.SetStatus(ctx, t.ID, st); err != nil {
+	if err := u.SetStatus(ctx, t.ID, st); err != nil {
 		return msg, err
 	}
 	return Join(msg, Ev("ev.chg", Fld("State"), St{WF: wf.ID, Key: t.Status, Lab: t.StatusLabel}, StOf(wf, wf.Status(st)), Paren(nil))), nil
@@ -273,13 +227,11 @@ func leaveToBacklog(ctx context.Context, tx SprintTx, t Ref, msg i18n.M) (i18n.M
 
 // CompleteSprint завершает идущий спринт: замораживает состав, переносит незакрытое по выбору, пишет итоги.
 // Sprint в ответе заполняет вызывающий: числа зависят от принципала.
-func CompleteSprint(ctx context.Context, r SprintRepo, id int64, in CompleteInput) (*CompleteResult, error) {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
+func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInput) (*CompleteResult, error) {
 	res := &CompleteResult{Moved: []Ref{}}
-	err := r.Write(ctx, func(tx SprintTx) error {
-		author := tx.Author(in.Author)
+	err := r.Write(ctx, func(u SprintUnit) error {
+		tx := u.SprintTx()
+		author := u.Author(in.Author)
 		sp, err := writableSprint(ctx, tx, id)
 		if err != nil {
 			return err
@@ -297,7 +249,7 @@ func CompleteSprint(ctx context.Context, r SprintRepo, id int64, in CompleteInpu
 		}
 		var target *Sprint
 		if len(open) > 0 {
-			if target, err = tailTarget(ctx, tx, sp, open, in, author); err != nil {
+			if target, err = tailTarget(ctx, u, sp, open, in, author); err != nil {
 				return err
 			}
 		}
@@ -311,16 +263,16 @@ func CompleteSprint(ctx context.Context, r SprintRepo, id int64, in CompleteInpu
 			if target != nil {
 				to, toName = &target.ID, target.Name
 			}
-			if err := tx.MoveTask(ctx, t.ID, to); err != nil {
+			if err := u.MoveTask(ctx, t.ID, to); err != nil {
 				return err
 			}
 			msg := Ev("ev.chg", Fld("Sprint"), sp.Name, toName, Paren{Ev("ev.why_sprint_done", sp.Name)})
 			if to == nil {
-				if msg, err = leaveToBacklog(ctx, tx, t, msg); err != nil {
+				if msg, err = leaveToBacklog(ctx, u, t, msg); err != nil {
 					return err
 				}
 			}
-			if err := tx.Emit(ctx, &EntryAppended{Task: t.ID, Author: author, Event: msg}); err != nil {
+			if err := u.Emit(ctx, &EntryAppended{Task: t.ID, Author: author, Event: msg}); err != nil {
 				return err
 			}
 		}
@@ -343,7 +295,7 @@ func CompleteSprint(ctx context.Context, r SprintRepo, id int64, in CompleteInpu
 			}
 			tail = Ev("au.sp_tail", len(open), dest)
 		}
-		return tx.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_done", sp.Name, sp.DonePoints, sp.Points, committed, tail))
+		return u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_done", sp.Name, sp.DonePoints, sp.Points, committed, tail))
 	})
 	if err != nil {
 		return nil, err
@@ -353,12 +305,10 @@ func CompleteSprint(ctx context.Context, r SprintRepo, id int64, in CompleteInpu
 
 // DeleteSprint удаляет запланированный спринт; его задачи уходят в бэклог — с подтверждением числа
 // и событием на каждой. Идущий и закрытый не удаляют.
-func DeleteSprint(ctx context.Context, r SprintRepo, id int64, confirm int, author string) error {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return err
-	}
-	return r.Write(ctx, func(tx SprintTx) error {
-		author := tx.Author(author)
+func DeleteSprint(ctx context.Context, r SprintUnits, id int64, confirm int, author string) error {
+	return r.Write(ctx, func(u SprintUnit) error {
+		tx := u.SprintTx()
+		author := u.Author(author)
 		sp, err := writableSprint(ctx, tx, id)
 		if err != nil {
 			return err
@@ -375,19 +325,19 @@ func DeleteSprint(ctx context.Context, r SprintRepo, id int64, confirm int, auth
 		}
 		for _, t := range tasks {
 			msg := Ev("ev.chg", Fld("Sprint"), sp.Name, i18n.Key("ev.v.backlog"), Paren{i18n.Key("ev.why_sprint_deleted")})
-			if msg, err = leaveToBacklog(ctx, tx, t, msg); err != nil {
+			if msg, err = leaveToBacklog(ctx, u, t, msg); err != nil {
 				return err
 			}
-			if err := tx.Emit(ctx, &EntryAppended{Task: t.ID, Author: author, Event: msg, Touch: true}); err != nil {
+			if err := u.Emit(ctx, &EntryAppended{Task: t.ID, Author: author, Event: msg, Touch: true}); err != nil {
 				return err
 			}
 		}
-		if err := tx.DetachAll(ctx, id); err != nil {
+		if err := u.DetachAll(ctx, id); err != nil {
 			return err
 		}
 		if err := tx.Remove(ctx, id); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_deleted", sp.Name, len(tasks)))
+		return u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_deleted", sp.Name, len(tasks)))
 	})
 }

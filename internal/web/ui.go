@@ -121,7 +121,7 @@ var funcs = template.FuncMap{
 		n, p := groupSummary(gs)
 		return []int{n, p}
 	},
-	"pick": func(t *store.Task, quick *store.Sprint, chip bool) sprintPick {
+	"pick": func(t *store.Task, quick *service.SprintDTO, chip bool) sprintPick {
 		return sprintPick{T: t, Quick: quick, Chip: chip}
 	},
 	"dict": func(kv ...any) map[string]any {
@@ -436,8 +436,8 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		common
 		Project    *service.ProjectDTO
-		Sprints    []*store.Sprint
-		Sprint     *store.Sprint
+		Sprints    []*service.SprintDTO
+		Sprint     *service.SprintDTO
 		Burn       template.HTML
 		Velocity   *view.Velocity
 		VelChart   template.HTML
@@ -456,7 +456,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		data.Title = c.Tr("title.reports") + " · " + proj.Name
 	}
 	// Спринты общие для всех проектов: burndown и velocity не зависят от проекта.
-	if data.Sprints, err = a.store.Sprints(ctx, true); err != nil {
+	if data.Sprints, err = a.svc.Sprints().List(ctx, true); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -477,14 +477,14 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if data.Sprint != nil {
-		bd, err := a.store.Burndown(ctx, data.Sprint.ID)
+		bd, err := a.svc.Sprints().Burndown(ctx, data.Sprint.ID)
 		if err != nil {
 			uiErr(w, r, err)
 			return
 		}
-		data.Burn = store.BurndownSVGLang(c.Lang, bd)
+		data.Burn = view.BurndownSVGLang(c.Lang, bd)
 	}
-	if data.Velocity, err = view.VelocityOf(ctx, a.store, 8); err != nil {
+	if data.Velocity, err = view.VelocityOf(ctx, a.svc.Sprints(), 8); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -588,9 +588,9 @@ type common struct {
 	ShowArchived bool // «показать архивные» проекты
 	Scripts      []string
 	Versions     []*service.VersionDTO // версии выбранного проекта — для фильтра
-	Sprints      []*store.Sprint       // открытые спринты доски — для фильтра
+	Sprints      []*service.SprintDTO  // открытые спринты доски — для фильтра
 	Unread       int                   // непрочитанные уведомления владельца — значок «Входящие»
-	Quick        *store.Sprint         // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
+	Quick        *service.SprintDTO    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
 	Lang         string                // язык интерфейса (i18n.go)
 	URI          string                // адрес страницы — куда вернуться после смены языка
 	Me           string                // вошедший пользователь; пусто — вход без учёток (токен, loopback)
@@ -626,7 +626,7 @@ func (c *common) forWorkflow(w *workflow.Workflow) { c.SN = workflow.NamesOfWork
 // sprintPick — данные шаблона "sprint-pick": задача и её спринт «в один щелчок».
 type sprintPick struct {
 	T     *store.Task
-	Quick *store.Sprint
+	Quick *service.SprintDTO
 	Chip  bool // показать текущий спринт задачи с «×» (страница задачи)
 }
 
@@ -635,12 +635,12 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	projects, _ := a.svc.Projects().List(r.Context(), show)
 	labels, _ := a.svc.Labels().List(r.Context())
 	unread, _ := a.store.Unread(r.Context(), store.Owner)
-	quick, _ := a.store.QuickSprint(r.Context())
+	quick, _ := a.svc.Sprints().Quick(r.Context())
 	var versions []*service.VersionDTO
 	if p := r.URL.Query().Get("project"); p != "" {
 		versions, _ = a.svc.Versions().List(r.Context(), p, true)
 	}
-	sprints, _ := a.store.Sprints(r.Context(), false)
+	sprints, _ := a.svc.Sprints().List(r.Context(), false)
 	var sn i18n.Names // страница задачи берёт имена процесса задачи сама (forWorkflow)
 	if nav != "task" {
 		sn = a.svc.Workflows().StatusNames(r.Context(), r.URL.Query().Get("project"), langOf(r))
@@ -796,18 +796,18 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	// Спринт общий для всех проектов: доска по умолчанию открывается на идущем
 	// спринте (без параметра sprint), а sprint= пустой — вся доска.
-	var sprint *store.Sprint
+	var sprint *service.SprintDTO
 	sprintNote := ""
 	if !q.Has("sprint") {
-		if sp, _ := a.store.ActiveSprint(r.Context()); sp != nil {
+		if sp, _ := a.svc.Sprints().Active(r.Context()); sp != nil {
 			f.Sprint = "active"
 		}
 	}
 	if f.Sprint != "" && !strings.EqualFold(f.Sprint, "none") {
 		if strings.EqualFold(f.Sprint, "active") {
-			sprint, _ = a.store.ActiveSprint(r.Context())
+			sprint, _ = a.svc.Sprints().Active(r.Context())
 		} else if id, err := strconv.ParseInt(f.Sprint, 10, 64); err == nil {
-			sprint, _ = a.store.Sprint(r.Context(), id)
+			sprint, _ = a.svc.Sprints().Get(r.Context(), id)
 		}
 		if sprint == nil {
 			sprintNote = i18n.Tr(langOf(r), "brd.note.no_sprint")
@@ -1148,7 +1148,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 
 // sprintBlock — спринт на странице спринтов с задачами (и графиком у идущего).
 type sprintBlock struct {
-	Sprint *store.Sprint
+	Sprint *service.SprintDTO
 	Tasks  []*store.Task
 	All    int // задач в спринте без фильтра проекта — для подтверждения удаления
 	Open   int
@@ -1157,7 +1157,7 @@ type sprintBlock struct {
 }
 
 // sprintOfProject — копия спринта со сводкой только по задачам проекта; ёмкость и обязательство остаются общими.
-func sprintOfProject(sp *store.Sprint, tasks []*store.Task, project string) *store.Sprint {
+func sprintOfProject(sp *service.SprintDTO, tasks []*store.Task, project string) *service.SprintDTO {
 	c := *sp
 	c.Tasks, c.Done, c.Points, c.DonePoints, c.Unestimated = 0, 0, 0, 0, 0
 	for _, t := range tasks {
@@ -1181,7 +1181,7 @@ func sprintOfProject(sp *store.Sprint, tasks []*store.Task, project string) *sto
 }
 
 // neighbour — адрес соседнего спринта с тем же отбором; пустой, если соседа нет.
-func neighbour(sp *store.Sprint, q url.Values) template.URL {
+func neighbour(sp *service.SprintDTO, q url.Values) template.URL {
 	if sp == nil {
 		return ""
 	}
@@ -1217,19 +1217,19 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		Project     *service.ProjectDTO
 		Active      *sprintBlock
 		Planned     []*sprintBlock
-		Closed      []*store.ClosedSprint
+		Closed      []*service.ClosedSprintDTO
 		ClosedQ     string // поиск по закрытым
 		ClosedReset string // адрес без поиска, с прежними project/group/archived_projects
 		ClosedN     int    // всего закрытых — для ссылки в верхней панели
 		ClosedOpen  bool   // блок раскрыт: closed=1 или идёт поиск
 		Backlog     []*store.Task
-		Targets     []*store.Sprint // куда можно добавить задачу: идущий и запланированные
+		Targets     []*service.SprintDTO // куда можно добавить задачу: идущий и запланированные
 		Group       string
 	}{common: c, Project: proj, Group: listGroupMode(r.URL.Query().Get("group")), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
 	data.ClosedReset = closedResetURL(r.URL.Query())
 	data.ClosedOpen = r.URL.Query().Get("closed") != "" || data.ClosedQ != ""
 	{
-		all, err := a.store.Sprints(ctx, true)
+		all, err := a.svc.Sprints().List(ctx, true)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -1240,7 +1240,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			b := &sprintBlock{Sprint: sp}
-			if b.Tasks, err = a.store.SprintTasks(ctx, sp.ID); err != nil {
+			if b.Tasks, err = a.svc.Sprints().Tasks(ctx, sp.ID); err != nil {
 				uiErr(w, r, err)
 				return
 			}
@@ -1266,12 +1266,12 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			data.Targets = append(data.Targets, sp)
 			b.Groups = a.groupTasks(ctx, b.Tasks, data.Group)
 			if sp.State == "active" {
-				days, err := a.store.Burndown(ctx, sp.ID)
+				days, err := a.svc.Sprints().Burndown(ctx, sp.ID)
 				if err != nil {
 					uiErr(w, r, err)
 					return
 				}
-				b.Chart = store.BurndownSVGLang(langOf(r), days)
+				b.Chart = view.BurndownSVGLang(langOf(r), days)
 				data.Active = b
 			} else {
 				data.Planned = append(data.Planned, b)
@@ -1287,7 +1287,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		}
-		if data.Closed, err = a.store.ClosedSprints(ctx, data.ClosedQ); err != nil {
+		if data.Closed, err = a.svc.Sprints().ClosedList(ctx, data.ClosedQ); err != nil {
 			uiErr(w, r, err)
 			return
 		}
@@ -1315,7 +1315,7 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
-	sp, err := a.store.Sprint(ctx, id)
+	sp, err := a.svc.Sprints().Get(ctx, id)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1324,8 +1324,8 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/sprints", http.StatusSeeOther)
 		return
 	}
-	f := store.HistFilter{Q: strings.TrimSpace(q.Get("iq")), Project: q.Get("project"), Assignee: q.Get("assignee"), Type: q.Get("type")}
-	h, err := a.store.SprintHistory(ctx, id, f)
+	f := service.HistFilter{Q: strings.TrimSpace(q.Get("iq")), Project: q.Get("project"), Assignee: q.Get("assignee"), Type: q.Get("type")}
+	h, err := a.svc.Sprints().History(ctx, id, f)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1340,22 +1340,22 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	days, err := a.store.Burndown(ctx, id)
+	days, err := a.svc.Sprints().Burndown(ctx, id)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	var chart template.HTML
 	if len(days) > 0 {
-		chart = store.BurndownSVGLang(langOf(r), days)
+		chart = view.BurndownSVGLang(langOf(r), days)
 	}
 	c := a.common(r, "sprints", "title.sprints")
 	c.Scripts = []string{"/static/sprint_closed.js"}
 	c.Title = c.Tr("title.sprint_closed", h.Sprint.Name)
 	a.render(w, a.pg(r).sprintHist, struct {
 		common
-		H           *store.SprintHistory
-		F           store.HistFilter
+		H           *service.SprintHistoryDTO
+		F           service.HistFilter
 		Assignees   []string
 		Chart       template.HTML
 		PrevHref    template.URL // соседние спринты с тем же отбором

@@ -13,7 +13,7 @@ import (
 
 // VelocityAvg — среднее «сделано» n последних закрытых спринтов проекта (0 — закрытых нет).
 func (s *Store) VelocityAvg(ctx context.Context, q Querier, n int) (float64, error) {
-	all, err := s.scanSprints(ctx, q, "s.state = 'closed'")
+	all, err := sprintRepo{q: q}.ClosedSprints(ctx)
 	if err != nil {
 		return 0, err
 	}

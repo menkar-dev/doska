@@ -44,12 +44,12 @@ func intParam(v, name string) (int, error) {
 
 func (a *app) apiReportBurndown(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	sp, err := view.ReportSprint(r.Context(), a.store, q.Get("sprint"))
+	sp, err := view.ReportSprint(r.Context(), a.svc.Sprints(), q.Get("sprint"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	days, err := a.store.Burndown(r.Context(), sp.ID)
+	days, err := a.svc.Sprints().Burndown(r.Context(), sp.ID)
 	reply(w, r, http.StatusOK, map[string]any{"sprint": sp, "burndown": days}, err)
 }
 
@@ -60,7 +60,7 @@ func (a *app) apiReportVelocity(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := view.VelocityOf(r.Context(), a.store, n)
+	v, err := view.VelocityOf(r.Context(), a.svc.Sprints(), n)
 	reply(w, r, http.StatusOK, v, err)
 }
 

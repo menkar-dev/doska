@@ -239,12 +239,12 @@ func (f *fakeSprintTx) call(format string, a ...any) {
 }
 func (f *fakeSprintTx) Author(a string) string { return a }
 func (f *fakeSprintTx) Today() string          { return "2026-12-05" }
-func (f *fakeSprintTx) Sprint(ctx context.Context, id int64) (*Sprint, error) {
+func (f *fakeSprintTx) Sprint(ctx context.Context, id int64) (*Sprint, bool, error) {
 	if s := f.sprints[id]; s != nil {
 		c := *s
-		return &c, nil
+		return &c, true, nil
 	}
-	return nil, i18n.NotFound("err.nf.sprint_id", id)
+	return nil, false, nil
 }
 func (f *fakeSprintTx) SprintTasks(ctx context.Context, id int64, open bool) ([]Ref, error) {
 	var out []Ref
@@ -258,8 +258,10 @@ func (f *fakeSprintTx) SprintTasks(ctx context.Context, id int64, open bool) ([]
 	}
 	return out, nil
 }
-func (f *fakeSprintTx) NextPlanned(context.Context, int64) (*Sprint, error) { return f.planned, nil }
-func (f *fakeSprintTx) SnapBurndown(ctx context.Context) error              { f.call("snap"); return nil }
+func (f *fakeSprintTx) NextPlanned(context.Context, int64) (*Sprint, bool, error) {
+	return f.planned, f.planned != nil, nil
+}
+func (f *fakeSprintTx) SnapBurndown(ctx context.Context) error { f.call("snap"); return nil }
 func (f *fakeSprintTx) Freeze(ctx context.Context, id int64) error {
 	f.call("freeze %d", id)
 	return nil
@@ -306,45 +308,21 @@ func (f *fakeSprintTx) Remove(ctx context.Context, id int64) error {
 }
 func (f *fakeSprintTx) ResolveSprint(context.Context, string) (*int64, error) { return nil, nil }
 
-type fakeSprintRepo struct {
-	tx    *fakeSprintTx
-	admin bool
-}
+// fakeSprintUnit — единица работы над теми же записями: репозиторий спринтов отдаёт тот же fakeSprintTx.
+type fakeSprintUnit struct{ *fakeSprintTx }
 
-func (r fakeSprintRepo) RequireAdmin(context.Context) error {
-	if !r.admin {
-		return i18n.Forbidden("err.forbidden.admins_only")
-	}
-	return nil
+func (u fakeSprintUnit) SprintTx() SprintTx { return u.fakeSprintTx }
+
+func (u fakeSprintUnit) Workflows() WorkflowReader { return u.fakeSprintTx }
+
+type fakeSprintRepo struct{ tx *fakeSprintTx }
+
+func (r fakeSprintRepo) Write(_ context.Context, fn func(SprintUnit) error) error {
+	return fn(fakeSprintUnit{r.tx})
 }
-func (r fakeSprintRepo) Write(_ context.Context, fn func(SprintTx) error) error { return fn(r.tx) }
 
 func newFakeSprintTx() *fakeSprintTx {
 	return &fakeSprintTx{sprints: map[int64]*Sprint{}, tasks: map[int64][]Ref{}}
-}
-
-func TestSprintScenariosRefuseNonAdminBeforeAnyRead(t *testing.T) {
-	tx := newFakeSprintTx()
-	r := fakeSprintRepo{tx: tx}
-	ctx := context.Background()
-	if _, err := CreateSprint(ctx, r, SprintInput{}); errKey(err) != "err.forbidden.admins_only" {
-		t.Errorf("create: %v", err)
-	}
-	if err := UpdateSprint(ctx, r, 1, SprintInput{}); errKey(err) != "err.forbidden.admins_only" {
-		t.Errorf("update: %v", err)
-	}
-	if err := StartSprint(ctx, r, 1, SprintInput{}); errKey(err) != "err.forbidden.admins_only" {
-		t.Errorf("start: %v", err)
-	}
-	if _, err := CompleteSprint(ctx, r, 1, CompleteInput{}); errKey(err) != "err.forbidden.admins_only" {
-		t.Errorf("complete: %v", err)
-	}
-	if err := DeleteSprint(ctx, r, 1, 0, ""); errKey(err) != "err.forbidden.admins_only" {
-		t.Errorf("delete: %v", err)
-	}
-	if len(tx.calls) != 0 {
-		t.Errorf("записи при отказе: %v", tx.calls)
-	}
 }
 
 func TestCompleteSprintOrder(t *testing.T) {
@@ -356,7 +334,7 @@ func TestCompleteSprintOrder(t *testing.T) {
 		tx.sprints[1], tx.sprints[2] = active, next
 		tx.planned = next
 		tx.tasks[1] = []Ref{{ID: 10, Category: "done"}, {ID: 11, Category: "active", Status: "ready"}}
-		return tx, fakeSprintRepo{tx: tx, admin: true}
+		return tx, fakeSprintRepo{tx}
 	}
 
 	tx, r := mk()
@@ -403,7 +381,7 @@ func TestDeleteSprintDecisions(t *testing.T) {
 	tx.sprints[1] = &Sprint{ID: 1, Name: "P", State: "planned"}
 	tx.sprints[2] = &Sprint{ID: 2, Name: "A", State: "active"}
 	tx.tasks[1] = []Ref{{ID: 10, Category: "backlog"}, {ID: 11, Category: "backlog"}}
-	r := fakeSprintRepo{tx: tx, admin: true}
+	r := fakeSprintRepo{tx}
 
 	err := DeleteSprint(ctx, r, 1, 1, "a")
 	var ce *ConfirmError

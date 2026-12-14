@@ -314,7 +314,7 @@ func TestPGParityReports(t *testing.T) {
 		"flow-pts":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "", 14, "points") },
 		"flow-infra": func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "infra", 10, "tasks") },
 		"flow-web":   func(s *store.Store) (any, error) { return view.FlowOf(ctx, s, service.New(s), "web", 10, "points") },
-		"velocity":   func(s *store.Store) (any, error) { return view.VelocityOf(ctx, s, 8) },
+		"velocity":   func(s *store.Store) (any, error) { return view.VelocityOf(ctx, service.New(s).Sprints(), 8) },
 		"releases":   func(s *store.Store) (any, error) { return view.ReleaseReport(ctx, s, service.New(s), "infra") },
 		"roadmap":    func(s *store.Store) (any, error) { return view.RoadmapOf(ctx, s, service.New(s), "infra", true) },
 		"status":     func(s *store.Store) (any, error) { return view.Status(ctx, s, "", "") },

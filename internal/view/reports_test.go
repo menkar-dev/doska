@@ -44,12 +44,12 @@ func TestVelocityAndReleaseReport(t *testing.T) {
 	day = day.AddDate(0, 0, 14)
 	store.Must(t, store.ErrOnly(s.CompleteSprint(ctx, b.ID, store.CompleteInput{Author: "test"})))
 
-	v, err := VelocityOf(ctx, s, 0)
+	v, err := VelocityOf(ctx, service.New(s).Sprints(), 0)
 	if err != nil || len(v.Sprints) != 2 || v.Sprints[0].Name != "<b>A</b>" || v.Sprints[0].Committed != 8 || v.Sprints[0].Done != 3 ||
 		v.Sprints[1].Done != 5 || v.Average != 4 {
 		t.Fatalf("velocity: %v %+v", err, v)
 	}
-	if v, _ := VelocityOf(ctx, s, 1); len(v.Sprints) != 1 || v.Sprints[0].Name != "B" {
+	if v, _ := VelocityOf(ctx, service.New(s).Sprints(), 1); len(v.Sprints) != 1 || v.Sprints[0].Name != "B" {
 		t.Fatalf("velocity n=1: %+v", v)
 	}
 	svg := string(VelocitySVG(v))

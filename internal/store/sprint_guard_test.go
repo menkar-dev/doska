@@ -46,7 +46,7 @@ var writeTables = []struct {
 }{
 	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprints\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true}},
 	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprint_tasks\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true, "sprint_tails_migration.go": true}},
-	{regexp.MustCompile(`(?i)\bset\b[^;]*\brank\s*=`), map[string]bool{"sprint_repo.go": true, "store.go": true, "schema.go": true}},
+	{regexp.MustCompile(`(?i)\bset\b[^;]*\brank\s*=`), map[string]bool{"plan_repo.go": true, "store.go": true, "schema.go": true}},
 }
 
 // issueName — имя, под которым файл импортирует internal/issue; пусто — не импортирует.
@@ -144,7 +144,7 @@ func TestStoreHasNoSprintDecisions(t *testing.T) {
 		}
 		bad = append(bad, v...)
 	}
-	for _, p := range []string{"sprint_repo.go", "sprints.go", "store.go", "issues.go"} {
+	for _, p := range []string{"sprint_repo.go", "plan_repo.go", "store.go", "issues.go"} {
 		if !seen[p] {
 			t.Fatalf("сторож не нашёл %s", p)
 		}

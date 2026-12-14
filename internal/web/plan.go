@@ -13,6 +13,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -60,15 +61,15 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	c := a.common(r, "sprints", "title.plan")
 	c.Scripts = []string{"/static/plan.js"}
-	open, err := a.store.Sprints(ctx, false) // идущий, затем запланированные по дате
+	open, err := a.svc.Sprints().List(ctx, false) // идущий, затем запланированные по дате
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	data := struct {
 		common
-		Tabs         []*store.Sprint
-		Sel          *store.Sprint
+		Tabs         []*service.SprintDTO
+		Sel          *service.SprintDTO
 		Rows         []planRow
 		Backlog      []*store.Task
 		BacklogTotal int
@@ -89,7 +90,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		data.Sel = open[0]
 	}
 	if data.Sel != nil {
-		tasks, err := a.store.SprintTasks(ctx, data.Sel.ID)
+		tasks, err := a.svc.Sprints().Tasks(ctx, data.Sel.ID)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -120,7 +121,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			}
 			data.Rows = append(data.Rows, row)
 		}
-		vel, err := view.VelocityOf(ctx, a.store, 3)
+		vel, err := view.VelocityOf(ctx, a.svc.Sprints(), 3)
 		if err != nil {
 			uiErr(w, r, err)
 			return

@@ -9,16 +9,11 @@ import (
 )
 
 // SprintLoad — объём спринта: SP и число задач.
-type SprintLoad struct {
-	Points int `json:"points"`
-	Tasks  int `json:"tasks"`
-}
+type SprintLoad struct{ Points, Tasks int }
 
 // PlanRepo — порт планирования: пакет правок спринта плюс чтения вне единицы работы.
 type PlanRepo interface {
 	Repo
-	// SprintFor — спринт с числами, видимыми принципалу запроса.
-	SprintFor(ctx context.Context, id int64) (*Sprint, error)
 	// TaskRef — номер задачи по номеру или ключу из запроса.
 	TaskRef(ctx context.Context, ref string) (int64, error)
 	// Velocity — среднее «сделано» трёх последних закрытых спринтов.
@@ -34,11 +29,11 @@ type PlanRun struct {
 
 // Plan — добавить и вынуть задачи спринта одним пакетом: всё или ничего. Правка каждой задачи — та же,
 // что у одиночной (правило «спринт ⇔ статус» не копируется). Пробный прогон откатывается.
-func Plan(ctx context.Context, r PlanRepo, sprintID int64, in PlanInput) (*PlanRun, error) {
+func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, in PlanInput) (*PlanRun, error) {
 	if err := r.CheckIDs(ctx, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
 		return nil, err
 	}
-	before, err := r.SprintFor(ctx, sprintID)
+	before, err := LoadSprint(ctx, sprints, sprintID)
 	if err != nil {
 		return nil, err
 	}

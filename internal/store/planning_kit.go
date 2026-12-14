@@ -11,7 +11,10 @@ import (
 // Сценарии спринта и ранга для тестов хранилища: прод идёт через service.
 
 func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, error) {
-	id, err := issue.CreateSprint(ctx, s.SprintRepo(), in)
+	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
+		return nil, err
+	}
+	id, err := issue.CreateSprint(ctx, s.SprintUnits(), in)
 	if err != nil {
 		return nil, err
 	}
@@ -19,40 +22,63 @@ func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, erro
 }
 
 func (s *Store) UpdateSprint(ctx context.Context, id int64, in SprintInput) (*Sprint, error) {
-	if err := issue.UpdateSprint(ctx, s.SprintRepo(), id, in); err != nil {
+	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
+		return nil, err
+	}
+	if err := issue.UpdateSprint(ctx, s.SprintUnits(), id, in); err != nil {
 		return nil, err
 	}
 	return s.Sprint(ctx, id)
 }
 
 func (s *Store) StartSprint(ctx context.Context, id int64, in SprintInput) (*Sprint, error) {
-	if err := issue.StartSprint(ctx, s.SprintRepo(), id, in); err != nil {
+	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
+		return nil, err
+	}
+	if err := issue.StartSprint(ctx, s.SprintUnits(), id, in); err != nil {
 		return nil, err
 	}
 	return s.Sprint(ctx, id)
 }
 
 func (s *Store) CompleteSprint(ctx context.Context, id int64, in CompleteInput) (*CompleteResult, error) {
-	res, err := issue.CompleteSprint(ctx, s.SprintRepo(), id, in)
+	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
+		return nil, err
+	}
+	res, err := issue.CompleteSprint(ctx, s.SprintUnits(), id, in)
 	if err != nil {
 		return nil, err
 	}
-	if res.Sprint, err = s.Sprint(ctx, id); err != nil {
+	sp, err := s.Sprint(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	return res, nil
+	return &CompleteResult{CompleteResult: *res, Sprint: sp}, nil
 }
 
 func (s *Store) DeleteSprint(ctx context.Context, id int64, confirm int, author string) error {
-	return issue.DeleteSprint(ctx, s.SprintRepo(), id, confirm, author)
+	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
+		return err
+	}
+	return issue.DeleteSprint(ctx, s.SprintUnits(), id, confirm, author)
 }
 
 func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanResult, error) {
-	run, err := issue.Plan(ctx, s.Planning(), sprintID, in)
+	run, err := issue.Plan(ctx, s.Planning(), s.SprintRepo(), sprintID, in)
 	if err != nil {
 		return nil, err
 	}
-	return s.PlanReply(ctx, run, in.DryRun)
+	res, err := s.Batched(ctx, run.IDs, in.DryRun, run.Out)
+	if err != nil {
+		return nil, err
+	}
+	after, velocity, err := run.Summary(ctx, s.Planning())
+	if err != nil {
+		return nil, err
+	}
+	run.Sprint.MarkDaysLeft(s.Today())
+	return &PlanResult{Sprint: run.Sprint, DryRun: in.DryRun, Count: res.Count, Tasks: res.Tasks, Failures: []BulkFailure{},
+		Warnings: res.Warnings, After: after, Velocity: velocity}, nil
 }
 
 func (s *Store) Move(ctx context.Context, id, before, after int64, author string) (*Task, error) {

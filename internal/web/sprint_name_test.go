@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -26,7 +27,7 @@ func TestSprintNameAndSingleEndField(t *testing.T) {
 		}
 		return out
 	}
-	var sp store.Sprint
+	var sp service.SprintDTO
 	json.Unmarshal([]byte(send("POST", "/api/sprints",
 		`{"name":"Альфа","goal":"","start_date":"","end_date":"2099-01-10","capacity":0,"author":"владелец"}`, 201)), &sp)
 	if sp.Name != "Альфа" {

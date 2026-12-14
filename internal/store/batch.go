@@ -56,7 +56,7 @@ func (t issueTx) SprintLoads(ctx context.Context) (map[int64]issue.Load, error) 
 
 // SprintHead — имя, состояние, ёмкость спринта и velocity проекта.
 func (t issueTx) SprintHead(ctx context.Context, id int64) (issue.SprintHead, error) {
-	sp, err := sprintTx(ctx, t.s, t.tx, id)
+	sp, err := sprintRepo{q: t.tx}.sprintOrNotFound(ctx, id)
 	if err != nil {
 		return issue.SprintHead{}, err
 	}
