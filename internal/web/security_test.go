@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -286,7 +287,7 @@ func TestBulkAllOrNothing(t *testing.T) {
 
 func TestPatchConflictAndOldText(t *testing.T) {
 	srv := newTestServer(t)
-	var tk store.Task
+	var tk service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "т", "description": "первая версия", "refs": "ветка a"}, 201), &tk)
 	seen := tk.UpdatedAt
 	time.Sleep(2 * time.Millisecond)
@@ -295,7 +296,7 @@ func TestPatchConflictAndOldText(t *testing.T) {
 	if !strings.Contains(string(out), "claude") || !strings.Contains(string(out), "reload") {
 		t.Fatalf("конфликт без внятного текста: %s", out)
 	}
-	var d store.TaskDetail
+	var d service.TaskDetailDTO
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/1", nil, 200), &d)
 	if d.Description != "агент переписал" {
 		t.Fatalf("устаревшая форма затёрла правку агента: %q", d.Description)

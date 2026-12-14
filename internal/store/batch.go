@@ -93,7 +93,7 @@ func (t issueTx) Preview(ctx context.Context, ids []int64) (any, error) {
 		}
 		tasks = append(tasks, task)
 	}
-	if err := t.s.decorateIn(ctx, t.tx, tasks); err != nil {
+	if err := t.s.taskRepo().decorateIn(ctx, t.tx, tasks); err != nil {
 		return nil, err
 	}
 	return tasks, nil

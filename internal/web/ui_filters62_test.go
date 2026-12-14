@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -24,10 +25,10 @@ func TestBrowserBoardMoreFiltersNarrowDOSKA62(t *testing.T) {
 		mine := u.task("fl", "Mine", map[string]any{"status": "in_progress", "assignee": store.Owner})
 		u.login()
 		u.viewport(1440, 900)
-		all := []*store.Task{plain, bug, rel, tag, mine}
+		all := []*service.TaskDTO{plain, bug, rel, tag, mine}
 		cases := []struct {
 			sel, val, param, want string
-			only                  *store.Task
+			only                  *service.TaskDTO
 		}{
 			{`select[aria-label="Type"]`, "bug", "type", "bug", bug},
 			{`select[aria-label="Release"]`, fmt.Sprint(v.ID), "fix_version", fmt.Sprint(v.ID), rel},

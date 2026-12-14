@@ -124,17 +124,7 @@ func ResolveRef(ctx context.Context, q Querier, ref string) (int64, error) {
 
 // Resolve — то же для REST и MCP.
 func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
-	id, err := ResolveRef(ctx, s.DB, ref)
-	if err != nil || PrincipalOf(ctx) == nil {
-		return id, err
-	}
-	if s.CanSeeTask(ctx, id) != nil { // тот же отказ, что у несуществующего: существование не выдаётся
-		if n, perr := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#")), 10, 64); perr == nil && n == id {
-			return id, nil // номер: дальше «issue #N», как у несуществующего
-		}
-		return 0, i18n.NotFound("err.nf.issue_key", NormKeyRef(ref))
-	}
-	return id, nil
+	return issue.ResolveVisible(ctx, s.taskRepo(), ref, func(p string) bool { return canSee(ctx, p) })
 }
 
 // NormKeyRef — ключ в том же виде, что в отказе resolveRef для несуществующей задачи (TSK-012 → TSK-12).

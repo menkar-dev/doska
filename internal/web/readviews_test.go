@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -113,7 +114,7 @@ func TestRESTViewAndDefault(t *testing.T) {
 	ts := httptest.NewServer(h)
 	t.Cleanup(ts.Close)
 	d, _ := f.m.st.Detail(context.Background(), f.id)
-	want, _ := json.Marshal(d)
+	want, _ := json.Marshal(service.NewTaskDetailDTO(d))
 	if got := call(t, ts, "GET", "/api/tasks/"+f.key, nil, 200); strings.TrimSpace(string(got)) != string(want) {
 		t.Fatal("REST без view изменился")
 	}

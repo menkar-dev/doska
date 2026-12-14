@@ -15,24 +15,24 @@ import (
 // выпуска версии. StartFrom/EndFrom говорят, откуда взята дата.
 
 type RoadmapItem struct {
-	Epic       *store.Task `json:"epic"`
-	Start      string      `json:"start"`
-	End        string      `json:"end,omitempty"`
-	StartFrom  string      `json:"start_from"` // start_date | subtasks | created
-	EndFrom    string      `json:"end_from"`   // due | subtasks | version | none
-	Children   int         `json:"children"`   // подзадачи без отменённых
-	Done       int         `json:"done"`
-	Points     int         `json:"points"`
-	DonePoints int         `json:"done_points"`
-	Overdue    bool        `json:"overdue"` // срок прошёл, эпик не закрыт
+	Epic       *store.Task
+	Start      string
+	End        string
+	StartFrom  string // start_date | subtasks | created
+	EndFrom    string // due | subtasks | version | none
+	Children   int    // подзадачи без отменённых
+	Done       int
+	Points     int
+	DonePoints int
+	Overdue    bool // срок прошёл, эпик не закрыт
 	// Геометрия для страницы, проценты ширины шкалы.
-	X     float64 `json:"-"`
-	W     float64 `json:"-"`
-	Pct   float64 `json:"-"` // доля готового (по задачам)
-	DoneW float64 `json:"-"` // ширина готовой части
-	Open  bool    `json:"-"` // без срока
-	Y     int     `json:"-"`
-	TextY int     `json:"-"`
+	X     float64
+	W     float64
+	Pct   float64 // доля готового (по задачам)
+	DoneW float64 // ширина готовой части
+	Open  bool    // без срока
+	Y     int
+	TextY int
 }
 
 type RoadmapTick struct {

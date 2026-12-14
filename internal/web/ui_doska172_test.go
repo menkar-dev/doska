@@ -150,7 +150,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		epic := u.task("alpha", "Эпик", map[string]any{"type": "epic"})
 		count := func() int {
 			var r struct {
-				Tasks []store.Task `json:"items"`
+				Tasks []service.TaskDTO `json:"items"`
 			}
 			u.api("GET", "/api/tasks?project=alpha", nil, &r)
 			return len(r.Tasks)
@@ -189,7 +189,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		u.key("Enter")
 		u.waitToast("Subtask created", false)
 		var r struct {
-			Tasks []store.Task `json:"items"`
+			Tasks []service.TaskDTO `json:"items"`
 		}
 		u.api("GET", "/api/tasks?parent="+id(epic.ID), nil, &r)
 		if len(r.Tasks) != 1 || r.Tasks[0].Title != "В эпик" {

@@ -201,7 +201,7 @@ func (s *SprintService) Plan(ctx context.Context, id int64, in PlanInputDTO) (*P
 		return nil, err
 	}
 	s.mark(run.Sprint)
-	return &PlanResultDTO{Sprint: sprintDTO(run.Sprint), DryRun: in.DryRun, Count: res.Count, Tasks: res.Tasks,
+	return &PlanResultDTO{Sprint: sprintDTO(run.Sprint), DryRun: in.DryRun, Count: res.Count, Tasks: NewTaskDTOs(res.Tasks),
 		Failures: []store.BulkFailure{}, Warnings: res.Warnings, After: SprintLoadDTO{Points: after.Points, Tasks: after.Tasks},
 		Velocity: velocity}, nil
 }

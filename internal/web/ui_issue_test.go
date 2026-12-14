@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -94,7 +95,7 @@ func mustJSON(v any) string {
 // issueFixture — задача со всем, что показывает страница: эпик, связи,
 // подзадачи, вложение, спринты, релиз, метки, время, комментарии.
 type issueFixture struct {
-	Epic, Task, Dep, Blocks1, Blocks2, Sub1, Sub2 *store.Task
+	Epic, Task, Dep, Blocks1, Blocks2, Sub1, Sub2 *service.TaskDTO
 	Active, Planned, Later                        *store.Sprint
 }
 
@@ -563,7 +564,7 @@ func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 		u.patch(wip.ID, map[string]any{"status": "in_progress", "sprint": id(cur.ID)})
 		u.login()
 		row := ".fr[data-field=sprint]"
-		open := func(tk *store.Task) {
+		open := func(tk *service.TaskDTO) {
 			u.open("/t/" + id(tk.ID))
 			u.click(row)
 			u.wait("выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)

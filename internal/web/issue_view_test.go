@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -132,7 +133,7 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 func TestIssueParentCandidates(t *testing.T) {
 	srv := newTestServer(t)
 	mkT := func(body map[string]any) int64 {
-		var task store.Task
+		var task service.TaskDTO
 		store.Must(t, json.Unmarshal(call(t, srv, "POST", "/api/tasks", body, 201), &task))
 		return task.ID
 	}

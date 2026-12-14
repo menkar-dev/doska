@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -72,7 +73,7 @@ func TestGetTaskVerboseIsFormerResponse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, _ := json.MarshalIndent(d, "", "  ")
+	want, _ := json.MarshalIndent(service.NewTaskDetailDTO(d), "", "  ")
 	got := f.m.ok("get_task", map[string]any{"id": f.key, "verbose": true})
 	if got != string(want) {
 		t.Fatalf("verbose отличается от прежнего ответа:\n%s\n---\n%s", got, want)
@@ -192,7 +193,7 @@ func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	ts := httptest.NewServer(h)
 	t.Cleanup(ts.Close)
 	d, _ := f.m.st.Detail(context.Background(), f.id)
-	want, _ := json.Marshal(d)
+	want, _ := json.Marshal(service.NewTaskDetailDTO(d))
 	got := call(t, ts, "GET", "/api/tasks/"+f.key, nil, 200)
 	if strings.TrimSpace(string(got)) != string(want) {
 		t.Fatalf("REST get изменился:\n%s\n%s", got, want)

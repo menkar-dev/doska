@@ -141,7 +141,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	// Бэклог — открытые задачи вне спринтов в порядке ранга; проект — фильтр.
 	bf := store.Filter{Sprint: "none", Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Project: data.Project}
-	all, err := a.store.List(ctx, bf)
+	all, err := a.svc.Tasks().List(ctx, bf)
 	if err != nil {
 		uiErr(w, r, err)
 		return

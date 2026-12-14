@@ -156,7 +156,7 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 			writeErr(w, r, err)
 			return
 		}
-		d, err := a.store.Detail(r.Context(), id)
+		d, err := a.svc.Tasks().Detail(r.Context(), id)
 		if err != nil {
 			writeErr(w, r, err)
 			return

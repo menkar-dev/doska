@@ -81,7 +81,7 @@ type PlanResultDTO struct {
 	After    SprintLoadDTO        `json:"after"`
 	DryRun   bool                 `json:"dry_run,omitempty"`
 	Count    int                  `json:"count"`
-	Tasks    []*store.Task        `json:"tasks"`
+	Tasks    []*TaskDTO           `json:"tasks"`
 	Failures []store.BulkFailure  `json:"failures"`
 	Warnings []store.TaskWarnings `json:"warnings,omitempty"`
 }

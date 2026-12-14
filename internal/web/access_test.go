@@ -103,7 +103,7 @@ func TestVisibilityEverywhere(t *testing.T) {
 	}
 	// Список — только своё.
 	var list struct {
-		Tasks []store.Task `json:"items"`
+		Tasks []service.TaskDTO `json:"items"`
 	}
 	json.Unmarshal(w.a.want(t, "GET", "/api/tasks", nil, 200), &list)
 	if len(list.Tasks) != 1 || list.Tasks[0].ID != w.dID {
@@ -114,7 +114,7 @@ func TestVisibilityEverywhere(t *testing.T) {
 	if strings.Contains(string(out), "secret-t") {
 		t.Errorf("заголовок скрытой задачи в связях: %s", out)
 	}
-	var det store.TaskDetail
+	var det service.TaskDetailDTO
 	json.Unmarshal(out, &det)
 	if len(det.Relations.Blocks) != 1 || !det.Relations.Blocks[0].Hidden || det.Relations.Blocks[0].ID != 0 {
 		t.Errorf("связь не скрыта: %+v", det.Relations.Blocks)

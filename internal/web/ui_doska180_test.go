@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
-func (u *U) epicFixture() (e1, e2 *store.Task, kids []*store.Task) {
+func (u *U) epicFixture() (e1, e2 *service.TaskDTO, kids []*service.TaskDTO) {
 	u.project("grp", "Группы")
 	e1 = u.task("grp", "Первый эпик", map[string]any{"type": "epic"})
 	e2 = u.task("grp", "Второй эпик", map[string]any{"type": "epic"})

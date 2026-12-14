@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // Проекции чтения: fields — какие поля вернуть, comments/log_kinds — сколько записей
@@ -227,7 +227,7 @@ func keepFields(m map[string]any, fields []string) {
 
 // ReadDetail собирает ответ по карточке. lean — экономные умолчания MCP (без журнала).
 // Без lean и без параметров возвращается сама карточка: ответ прежний байт-в-байт.
-func ReadDetail(d *store.TaskDetail, o ReadOpts, lean bool) (any, error) {
+func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
 	}

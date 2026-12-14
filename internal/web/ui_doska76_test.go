@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // planContrastJS — AA по тексту экрана: 4.5, для крупного (от 24 px или от 18.66 px жирным) 3;
@@ -73,7 +73,7 @@ func TestBrowserPlanBulkAllOrNothingDOSKA76(t *testing.T) {
 		u.patch(w.b2.ID, map[string]any{"priority": 0})
 		u.click("[data-plan-bulk-add]")
 		u.waitToast("Nothing changed. ", true)
-		for _, tk := range []*store.Task{w.b1, w.b2} {
+		for _, tk := range []*service.TaskDTO{w.b1, w.b2} {
 			if got := u.get(tk.ID); got.SprintID != nil {
 				u.Errorf("%s ушла в спринт при отказе пакета", tk.Title)
 			}
@@ -100,7 +100,7 @@ func TestBrowserPlanKeyboardOnlyDOSKA76(t *testing.T) {
 		u.key("a")
 		u.waitToast("2 tasks added to Sprint 4", false)
 		added := 0
-		for _, tk := range []*store.Task{w.b1, w.b2, w.b3} {
+		for _, tk := range []*service.TaskDTO{w.b1, w.b2, w.b3} {
 			if got := u.get(tk.ID); got.SprintID != nil && *got.SprintID == w.cur.ID {
 				added++
 			}
@@ -110,7 +110,7 @@ func TestBrowserPlanKeyboardOnlyDOSKA76(t *testing.T) {
 		}
 		u.key("Ctrl+Z")
 		u.waitToast("Undone", false)
-		for _, tk := range []*store.Task{w.b1, w.b2, w.b3} {
+		for _, tk := range []*service.TaskDTO{w.b1, w.b2, w.b3} {
 			if got := u.get(tk.ID); got.SprintID != nil {
 				u.Errorf("%s осталась в спринте после отмены", tk.Title)
 			}

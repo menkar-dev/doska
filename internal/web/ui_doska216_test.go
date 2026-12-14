@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 const foldBtn = `button[data-group-fold]`
@@ -102,7 +102,7 @@ func TestBrowserGroupDefaultsDOSKA216(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
 		sp := u.sprint("grp", "Спринт", nil)
-		for _, tk := range []*store.Task{kids[0], kids[1], kids[3]} { // «во втором» остаётся в бэклоге: там тоже две группы
+		for _, tk := range []*service.TaskDTO{kids[0], kids[1], kids[3]} { // «во втором» остаётся в бэклоге: там тоже две группы
 			u.patch(tk.ID, map[string]any{"sprint": sp.Name})
 		}
 		u.login()

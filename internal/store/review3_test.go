@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"path/filepath"
 	"sort"
@@ -396,8 +395,5 @@ func TestMigration11HoursAndDetachEvents(t *testing.T) {
 	}
 	if !LogHas(t, s, 4, "Спринт: вынута из закрытого спринта «Старый» (была переоткрыта до миграции №10)") {
 		t.Fatal("#4: нет события о выемке")
-	}
-	if _, err := json.Marshal(MustList(t, s, Filter{IncludeArchived: true})); err != nil {
-		t.Fatalf("JSON после миграции: %v", err)
 	}
 }

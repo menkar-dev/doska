@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // дорожки по эпику и исполнителю.
@@ -68,7 +68,7 @@ func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 		u.click("#dlg-issue button.primary")
 		u.waitToast("Created", false)
 		var list struct {
-			Tasks []store.Task `json:"items"`
+			Tasks []service.TaskDTO `json:"items"`
 		}
 		u.api("GET", "/api/tasks?parent="+id(epic.ID), nil, &list)
 		found := false

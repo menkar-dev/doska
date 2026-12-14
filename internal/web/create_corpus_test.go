@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -78,7 +79,7 @@ func TestCreateCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var first store.Task
+	var first service.TaskDTO
 	json.Unmarshal(rest("/api/tasks", map[string]any{"title": "Родитель", "project": "infra", "type": "epic", "tags": []string{"a"}, "create_labels": true}, 201), &first)
 
 	cases := []struct {

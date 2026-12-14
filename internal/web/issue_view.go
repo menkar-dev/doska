@@ -46,7 +46,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 		first, last := d.Log[0], d.Log[len(d.Log)-1]
 		p.Reporter, p.ReporterAt, p.LastAuthor = first.Author, first.At, last.Author
 	}
-	names, _ := a.store.Assignees(ctx)
+	names, _ := a.svc.Tasks().Assignees(ctx)
 	p.Assignees = append(p.Assignees, store.Owner)
 	for _, n := range names {
 		if n != store.Owner {
@@ -81,7 +81,7 @@ func (a *app) parentCandidates(ctx context.Context, d *store.TaskDetail) []*stor
 	if d.Type == "subtask" {
 		types = []string{"task", "story", "bug"}
 	}
-	list, err := a.store.List(ctx, store.Filter{Project: d.Project, Type: types,
+	list, err := a.svc.Tasks().List(ctx, store.Filter{Project: d.Project, Type: types,
 		Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Limit: 200, ArchivedProject: true})
 	if err != nil {
 		return nil

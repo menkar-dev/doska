@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -95,7 +96,7 @@ func TestBrowserCreateTask(t *testing.T) {
 		u.wait("диалог закрыт", `!document.querySelector("#dlg-issue").open`)
 
 		var list struct {
-			Tasks []store.Task `json:"items"`
+			Tasks []service.TaskDTO `json:"items"`
 		}
 		u.api("GET", "/api/tasks?backlog=1&project=alpha", nil, &list)
 		if len(list.Tasks) != 1 {
@@ -208,10 +209,10 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		u.click("#dlg-issue button.primary")
 		u.waitToast("Subtask created", false)
 		var list struct {
-			Tasks []store.Task `json:"items"`
+			Tasks []service.TaskDTO `json:"items"`
 		}
 		u.api("GET", "/api/tasks?project=alpha", nil, &list)
-		var sub *store.Task
+		var sub *service.TaskDTO
 		for i := range list.Tasks {
 			if list.Tasks[i].Title == "Подзадача из интерфейса" {
 				sub = &list.Tasks[i]
@@ -756,26 +757,26 @@ func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
 	type pageCase struct {
 		name, path string
 		// change меняет данные через API; возвращает условие JS «изменение видно».
-		change func(u *U, base *store.Task) string
+		change func(u *U, base *service.TaskDTO) string
 	}
 	cases := []pageCase{
-		{"board", "/?project=alpha", func(u *U, _ *store.Task) string {
+		{"board", "/?project=alpha", func(u *U, _ *service.TaskDTO) string {
 			tk := u.task("alpha", "Появилась на доске", map[string]any{"status": "in_progress"})
 			return `!!document.querySelector('` + cardSel(tk.ID) + `')`
 		}},
-		{"backlog", "/backlog?project=alpha", func(u *U, _ *store.Task) string {
+		{"backlog", "/backlog?project=alpha", func(u *U, _ *service.TaskDTO) string {
 			tk := u.task("alpha", "Появилась в бэклоге", nil)
 			return `!!document.querySelector('li.row[data-id="` + id(tk.ID) + `"]')`
 		}},
-		{"task", "/browse/{id}", func(u *U, base *store.Task) string {
+		{"task", "/browse/{id}", func(u *U, base *service.TaskDTO) string {
 			u.api("POST", "/api/tasks/"+id(base.ID)+"/comments", map[string]any{"text": "Комментарий агента"}, nil)
 			return `document.querySelector("ol.entries").textContent.includes("Комментарий агента")`
 		}},
-		{"search", "/search?jql=" + url.QueryEscape("project = alpha"), func(u *U, _ *store.Task) string {
+		{"search", "/search?jql=" + url.QueryEscape("project = alpha"), func(u *U, _ *service.TaskDTO) string {
 			tk := u.task("alpha", "Появилась в поиске", nil)
 			return `!!document.querySelector('tr.yt-row[data-id="` + id(tk.ID) + `"]')`
 		}},
-		{"sprints", "/sprints?project=alpha", func(u *U, _ *store.Task) string {
+		{"sprints", "/sprints?project=alpha", func(u *U, _ *service.TaskDTO) string {
 			u.sprint("alpha", "Спринт из API", nil)
 			return `document.querySelector("#main").textContent.includes("Спринт из API")`
 		}},
@@ -982,7 +983,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 		u.fill("form[data-bulk-fields] input[name=add_labels]", "bulk-qa")
 		u.click("form[data-bulk-fields] button")
 		u.waitToast("Changed: 2", false)
-		for _, x := range []*store.Task{t1, t2} {
+		for _, x := range []*service.TaskDTO{t1, t2} {
 			g := u.get(x.ID)
 			if g.Priority != 1 || len(g.Tags) != 1 || g.Tags[0] != "bulk-qa" {
 				u.Errorf("#%d после массовой правки: P%d %v", x.ID, g.Priority, g.Tags)
@@ -1003,7 +1004,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 		u.setValue("[data-bulk-select]", "status:in_progress")
 		u.click("[data-bulk-apply]")
 		u.waitToast("Changed: 2", false)
-		for _, x := range []*store.Task{t1, t3} {
+		for _, x := range []*service.TaskDTO{t1, t3} {
 			if st := u.get(x.ID).Status; st != "in_progress" {
 				u.Errorf("#%d после пакетной смены статуса: %q", x.ID, st)
 			}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -101,7 +102,7 @@ func TestTransitionRulesWarnREST(t *testing.T) {
 	if len(bulk.Failures) != 1 {
 		t.Fatalf("command 409: %+v", bulk)
 	}
-	var got store.Task
+	var got service.TaskDTO
 	json.Unmarshal(call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"status": "done", "ack_warnings": true}, 200), &got)
 	if got.Status != "done" || len(got.Warnings) != 1 {
 		t.Fatalf("200 с ack: %+v", got)
