@@ -16,7 +16,7 @@ import (
 // bufio.Scanner.Scan()) — не SQL: у запроса и у Scan аргументы есть всегда.
 var sqlCalls = map[string]bool{
 	"Query": true, "QueryContext": true, "QueryRow": true, "QueryRowContext": true,
-	"Exec": true, "ExecContext": true, "Scan": true,
+	"Exec": true, "ExecContext": true, "Scan": true, "Prepare": true, "PrepareContext": true,
 }
 
 // registry — места вне internal/store, где ещё ходят в базу или сканируют строки: "файл:функция" (метод — Тип.Метод)

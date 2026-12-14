@@ -2,6 +2,7 @@ package archtest
 
 import (
 	"go/ast"
+	"go/build/constraint"
 	"go/parser"
 	"go/token"
 	"path/filepath"
@@ -32,10 +33,34 @@ func storeSQLCalls(n ast.Node) bool {
 	return ok && sqlCalls[sel.Sel.Name]
 }
 
-// storeFileOK — файл репозитория (*_repo.go, *_tx.go), тестовый помощник или запись списка инфраструктуры.
-func storeFileOK(name string) bool {
+// storeFileOK — файл репозитория (*_repo.go, *_tx.go), тестовый помощник вне прод-сборки или запись списка
+// инфраструктуры.
+func storeFileOK(name string, f *ast.File) bool {
+	if strings.HasSuffix(name, "_kit.go") {
+		return notInProd(f)
+	}
 	return strings.HasSuffix(name, "_repo.go") || strings.HasSuffix(name, "_tx.go") ||
-		strings.HasSuffix(name, "_kit.go") || strings.HasSuffix(name, "_test.go") || storeInfra[name] != ""
+		strings.HasSuffix(name, "_test.go") || storeInfra[name] != ""
+}
+
+// notInProd — файл исключён из сборки с тегом prod (//go:build ... !prod ...).
+func notInProd(f *ast.File) bool {
+	for _, g := range f.Comments {
+		if g.Pos() > f.Package {
+			break
+		}
+		for _, c := range g.List {
+			if !constraint.IsGoBuild(c.Text) {
+				continue
+			}
+			x, err := constraint.Parse(c.Text)
+			if err != nil {
+				return false
+			}
+			return !x.Eval(func(tag string) bool { return tag == "prod" })
+		}
+	}
+	return false
 }
 
 // isUnitType — тип единицы работы: она раздаёт репозитории над своей tx и сама SQL не пишет.
@@ -60,7 +85,7 @@ func recvTypeName(fn *ast.FuncDecl) string {
 // storeFindings — нарушения в одном файле store: запрос вне файла репозитория и метод единицы работы с запросом.
 func storeFindings(t *testing.T, name string, src any) []string {
 	t.Helper()
-	f, err := parser.ParseFile(token.NewFileSet(), name, src, 0)
+	f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.ParseComments)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +109,7 @@ func storeFindings(t *testing.T, name string, src any) []string {
 		switch {
 		case isUnitType(recvTypeName(fn)):
 			out = append(out, "метод единицы работы с запросом: "+name+":"+fname+" — единица только раздаёт репозитории")
-		case !storeFileOK(name):
+		case !storeFileOK(name, f):
 			out = append(out, "запрос вне репозитория: "+name+":"+fname+" — перенеси в *_repo.go")
 		}
 	}
@@ -144,5 +169,12 @@ func TestStoreGuardSelf(t *testing.T) {
 	}
 	if got = storeFindings(t, "schema.go", storeFixture); len(got) != 1 {
 		t.Fatalf("инфраструктура: %v", got)
+	}
+	// помощник *_kit.go допустим только вне прод-сборки
+	if got = storeFindings(t, "foo_kit.go", storeFixture); len(got) != 2 {
+		t.Fatalf("kit без !prod пропущен: %v", got)
+	}
+	if got = storeFindings(t, "foo_kit.go", "//go:build !prod\n\n"+storeFixture); len(got) != 1 {
+		t.Fatalf("kit под !prod: %v", got)
 	}
 }
