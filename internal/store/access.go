@@ -5,7 +5,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"regexp"
 	"strings"
 
@@ -40,18 +39,6 @@ func VisSQL(ctx context.Context, col string) (string, []any) {
 		args[i] = k
 	}
 	return col + " IN (" + strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",") + ")", args
-}
-
-// projectOfTask — проект задачи для проверки доступа; ErrNotFound, если задачи нет.
-func (s *Store) projectOfTask(ctx context.Context, id int64) (string, error) {
-	var p sql.NullString
-	if err := s.DB.QueryRowContext(ctx, `SELECT project FROM tasks WHERE id = ?`, id).Scan(&p); err != nil {
-		if err == sql.ErrNoRows {
-			return "", taskNotFound(id)
-		}
-		return "", err
-	}
-	return p.String, nil
 }
 
 // CanSeeTask — задача существует и видна; для невидимой — тот же 404, что для несуществующей.
@@ -90,27 +77,6 @@ type hiddenView struct {
 	hidden []string        // ключи невидимых проектов (нижний регистр)
 	pref   map[string]bool // префиксы видимых проектов (верхний регистр)
 	seen   map[string]bool
-}
-
-func (s *Store) newHiddenView(ctx context.Context) (*hiddenView, error) {
-	h := &hiddenView{s: s, ctx: ctx, pref: map[string]bool{}, seen: map[string]bool{}}
-	rows, err := s.DB.QueryContext(ctx, `SELECT key, prefix FROM projects`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var k, pfx string
-		if err := rows.Scan(&k, &pfx); err != nil {
-			return nil, err
-		}
-		if canSee(ctx, k) {
-			h.pref[strings.ToUpper(pfx)] = true
-		} else {
-			h.hidden = append(h.hidden, strings.ToLower(k))
-		}
-	}
-	return h, rows.Err()
 }
 
 // hides — в тексте события названа задача, которую не удалось сопоставить с видимой (отказ

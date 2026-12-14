@@ -139,17 +139,7 @@ func (s *Store) renderer(ctx context.Context) *evRender { return newRenderer(ctx
 
 func newRenderer(ctx context.Context, q Querier) *evRender {
 	r := &evRender{lang: i18n.LangOfCtx(ctx), wfs: map[int64]*workflow.Workflow{}}
-	var ids []int64
-	if rows, err := q.QueryContext(ctx, `SELECT id FROM workflows`); err == nil {
-		for rows.Next() {
-			var id int64
-			if rows.Scan(&id) == nil {
-				ids = append(ids, id)
-			}
-		}
-		rows.Close()
-	}
-	for _, id := range ids {
+	for _, id := range workflowIDs(ctx, q) {
 		if w, found, err := (workflowRepo{q: q}).Workflow(ctx, id); err == nil && found {
 			r.wfs[id] = w
 		}

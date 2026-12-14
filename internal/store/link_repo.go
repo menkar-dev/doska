@@ -120,3 +120,21 @@ func (r linkRepo) TypeFacts(ctx context.Context, id int64) (issue.TypeFacts, err
 	}
 	return f, rows.Err()
 }
+
+func openBlockersTx(ctx context.Context, tx *sql.Tx, id int64) ([]int64, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT l.src FROM task_links l JOIN task_state bs ON bs.task_id = l.src
+		WHERE l.kind = '`+linkBlocks+`' AND l.dst = ? AND bs.category NOT IN (`+closedCategoriesSQL+`) ORDER BY l.src`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var v int64
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}

@@ -55,11 +55,11 @@ var adminRuleFuncs = map[string]bool{
 // leftovers — что в хранилище остаётся от правил вне карточки: файл:функция → почему не перенесено. Запись, которой
 // больше нет, — ошибка: уберите её. Остаются чтения с отказом разбора на входе списка и ввод-вывод.
 var leftovers = map[string]string{
-	"task_repo.go:List":             "чтение: разбор фильтра списка (отказ по неверному параметру)",
-	"filters.go:Search":             "чтение: пустой запрос поиска",
-	"attachments.go:put":            "ввод-вывод: отказ чтения тела вложения",
-	"types.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
-	"admin_repo.go:RequireAdmin":    "порт adminRepo: принципал из ctx → issue.RequireAdmin",
+	"task_repo.go:List":              "чтение: разбор фильтра списка (отказ по неверному параметру)",
+	"filters.go:Search":              "чтение: пустой запрос поиска",
+	"attachments.go:put":             "ввод-вывод: отказ чтения тела вложения",
+	"schema.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
+	"admin_repo.go:RequireAdmin":     "порт adminRepo: принципал из ctx → issue.RequireAdmin",
 }
 
 func writeTableRe(table string) *regexp.Regexp {
@@ -78,9 +78,9 @@ var adminTableWrites = []struct {
 	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"labels", writeTableRe("labels"), map[string]string{"label_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "миграция префиксов", "standard_workflow.go": "посев стандартного процесса"}},
-	{"audit", writeTableRe("audit"), map[string]string{"audit_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса", "types.go": "миграция №5"}},
-	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "reports.go": "срез потока по дням", "schema.go": "схема и миграции"}},
+	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
+	{"audit", writeTableRe("audit"), map[string]string{"audit_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
+	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "report_repo.go": "срез потока по дням", "schema.go": "схема и миграции"}},
 	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"project_members", writeTableRe("project_members"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
@@ -92,7 +92,7 @@ var adminTableWrites = []struct {
 	{"attachments", writeTableRe("attachments"), map[string]string{"attachment_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"worklogs", writeTableRe("worklogs"), map[string]string{"worklog_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "миграция №5: типы и номера"}},
+	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"task_tags", writeTableRe("task_tags"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"task_keys", writeTableRe("task_keys"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 }

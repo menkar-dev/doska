@@ -8,7 +8,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"sort"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -36,101 +35,6 @@ type ChecklistProgress = issue.ChecklistProgress
 
 // ChecklistBlock — значение поля checklist в задаче; модель в issue.
 type ChecklistBlock = issue.ChecklistBlock
-
-type checklistField struct {
-	key, name string
-	rest      map[string]json.RawMessage // всё в config, кроме projects
-	Projects  map[string]ChecklistCfg
-	raw       map[string]json.RawMessage // записи проектов как лежат: незнакомые ключи не теряем
-	stale     bool                       // в config остался шаблон пунктов прежней модели
-}
-
-func LoadChecklistFields(ctx context.Context, q Querier) (map[string]*checklistField, error) {
-	rows, err := q.QueryContext(ctx, `SELECT key, name, config FROM fields WHERE type = 'checklist' AND archived_at IS NULL ORDER BY key`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]*checklistField{}
-	for rows.Next() {
-		f := &checklistField{Projects: map[string]ChecklistCfg{}}
-		var cfg string
-		if err := rows.Scan(&f.key, &f.name, &cfg); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal([]byte(cfg), &f.rest); err != nil {
-			return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
-		}
-		if raw, ok := f.rest["projects"]; ok {
-			if err := json.Unmarshal(raw, &f.Projects); err != nil {
-				return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
-			}
-			if err := json.Unmarshal(raw, &f.raw); err != nil {
-				return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
-			}
-			for p, r := range f.raw {
-				var e map[string]json.RawMessage
-				if json.Unmarshal(r, &e) == nil {
-					if _, ok := e["items"]; ok {
-						delete(e, "items")
-						f.raw[p], _ = json.Marshal(e)
-						f.stale = true
-					}
-				}
-			}
-			delete(f.rest, "projects")
-		}
-		if f.raw == nil {
-			f.raw = map[string]json.RawMessage{}
-		}
-		out[f.key] = f
-	}
-	return out, rows.Err()
-}
-
-func (f *checklistField) cfg(project string) ChecklistCfg {
-	c, ok := f.Projects[project]
-	if !ok || c.Mode == "" {
-		c.Mode = "none"
-	}
-	return c
-}
-
-func (f *checklistField) set(project string, c ChecklistCfg) error {
-	entry := map[string]json.RawMessage{}
-	if old, ok := f.raw[project]; ok {
-		if err := json.Unmarshal(old, &entry); err != nil {
-			return err
-		}
-	}
-	for k, v := range map[string]any{"enabled": c.Enabled, "mode": c.Mode} {
-		b, err := json.Marshal(v)
-		if err != nil {
-			return err
-		}
-		entry[k] = b
-	}
-	b, err := json.Marshal(entry)
-	if err != nil {
-		return err
-	}
-	f.raw[project] = b
-	f.Projects[project] = c
-	return nil
-}
-
-func (f *checklistField) save(ctx context.Context, tx *sql.Tx) error {
-	m := map[string]any{"projects": f.raw}
-	for k, v := range f.rest {
-		m[k] = v
-	}
-	b, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `UPDATE fields SET config = ? WHERE key = ?`, string(b), f.key)
-	return err
-}
 
 func SortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/sqlq"
@@ -261,4 +262,31 @@ func movableQuery(status string, scope issue.MoveScope) sqlq.Frag {
 func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {
 	return sqlq.Cat(sqlq.Const(`DELETE FROM workflow_statuses WHERE workflow_id = `), sqlq.Arg(wid),
 		sqlq.Const(` AND key NOT IN (`), sqlq.In(keys), sqlq.Const(`)`))
+}
+
+// workflowIDs — номера всех процессов; ошибка чтения или строки даёт пустой или неполный список.
+func workflowIDs(ctx context.Context, q Querier) []int64 {
+	var ids []int64
+	if rows, err := q.QueryContext(ctx, `SELECT id FROM workflows`); err == nil {
+		for rows.Next() {
+			var id int64
+			if rows.Scan(&id) == nil {
+				ids = append(ids, id)
+			}
+		}
+		rows.Close()
+	}
+	return ids
+}
+
+// StatusKeysByName — ключи статусов, названных ключом или подписью (без учёта регистра), без повторов.
+func StatusKeysByName(ctx context.Context, q Querier, name string) []string {
+	keys, _ := StringList(ctx, q, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ? OR ulower(label) = ulower(?)`, name, name)
+	return keys
+}
+
+// StatusKeysHint — ключи статусов всех процессов через запятую для подсказки отказа JQL.
+func StatusKeysHint(ctx context.Context, q Querier, d Dialect) string {
+	vs, _ := StringList(ctx, q, `SELECT key FROM workflow_statuses GROUP BY key ORDER BY `+d.ByteOrder("key"))
+	return OptStr(strings.Join(vs, ", "))
 }

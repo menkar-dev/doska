@@ -137,6 +137,9 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 
 func (s *Store) Close() error { return s.DB.Close() }
 
+// Ping — база отвечает.
+func (s *Store) Ping(ctx context.Context) error { return s.DB.PingContext(ctx) }
+
 func (s *Store) Stamp() string { return s.Now().UTC().Format(TimeLayout) }
 
 func (s *Store) Today() string { return s.Now().Format(DateLayout) }
@@ -190,23 +193,6 @@ func likeEscape(s string) string {
 	return r.Replace(s)
 }
 
-func (s *Store) strings(ctx context.Context, q string) ([]string, error) {
-	rows, err := s.DB.QueryContext(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []string{}
-	for rows.Next() {
-		var v string
-		if err := rows.Scan(&v); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, rows.Err()
-}
-
 // Patch — частичное изменение задачи; правила его применения — в internal/issue.
 type Patch = issue.Patch
 
@@ -239,24 +225,6 @@ type BulkResult struct {
 	Sprints []SprintDelta `json:"sprints,omitempty"`
 	// Warnings — принятые (ack_warnings) предупреждения режима warn по задачам.
 	Warnings []TaskWarnings `json:"warnings,omitempty"`
-}
-
-func openBlockersTx(ctx context.Context, tx *sql.Tx, id int64) ([]int64, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT l.src FROM task_links l JOIN task_state bs ON bs.task_id = l.src
-		WHERE l.kind = '`+linkBlocks+`' AND l.dst = ? AND bs.category NOT IN (`+closedCategoriesSQL+`) ORDER BY l.src`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []int64
-	for rows.Next() {
-		var v int64
-		if err := rows.Scan(&v); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, rows.Err()
 }
 
 func HashList(ids []int64) string {

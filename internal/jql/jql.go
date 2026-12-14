@@ -485,11 +485,6 @@ func emptyCond(op, isEmpty string) string {
 	return jqlNot(isEmpty)
 }
 
-func listOf(ctx context.Context, q store.Querier, query string, args ...any) string {
-	vs, _ := store.StringList(ctx, q, query, args...)
-	return store.OptStr(strings.Join(vs, ", "))
-}
-
 func jqlProject(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if err := eqOnly(name, op, pos); err != nil {
 		return "", nil, err
@@ -501,10 +496,9 @@ func jqlProject(ctx context.Context, c *jqlCompiler, name, op string, vals []jql
 		return emptyCond(op, "COALESCE(t.project, '') = ''"), nil, nil
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
-		var key string
-		err := c.q.QueryRowContext(ctx, `SELECT key FROM projects WHERE key = ulower(?1) OR prefix = upper(?1) OR ulower(name) = ulower(?1)`, v.s).Scan(&key)
+		key, err := store.ProjectKeyByRef(ctx, c.q, v.s)
 		if err != nil {
-			return "", nil, jqlErr(v.pos, "err.jql.no_project", v.s, listOf(ctx, c.q, `SELECT key FROM projects ORDER BY `+c.d.ByteOrder("key")))
+			return "", nil, jqlErr(v.pos, "err.jql.no_project", v.s, store.ProjectKeysHint(ctx, c.q, c.d))
 		}
 		return "t.project = ?", []any{key}, nil
 	})
@@ -518,7 +512,7 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		return "", nil, jqlErr(pos, "err.jql.status_empty")
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
-		keys, _ := store.StringList(ctx, c.q, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ? OR ulower(label) = ulower(?)`, v.s, v.s)
+		keys := store.StatusKeysByName(ctx, c.q, v.s)
 		// Статуса blocked больше нет: старые запросы и сохранённые фильтры читаются
 		// как «есть открытые блокеры», а не падают — и в кавычках тоже. Статус с таким именем,
 		// заведённый владельцем позже, имеет приоритет.
@@ -527,7 +521,7 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		}
 		if len(keys) == 0 {
 			return "", nil, jqlErr(v.pos, "err.jql.status_unknown", v.s,
-				listOf(ctx, c.q, `SELECT key FROM workflow_statuses GROUP BY key ORDER BY `+c.d.ByteOrder("key")))
+				store.StatusKeysHint(ctx, c.q, c.d))
 		}
 		ph := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
 		args := make([]any, len(keys))

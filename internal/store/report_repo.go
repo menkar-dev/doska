@@ -255,3 +255,13 @@ func (r reportRepo) StatusChangedAt(ctx context.Context, ids []int64) (map[int64
 	}
 	return out, rows.Err()
 }
+
+// snapFlow — сегодняшний срез по проектам и категориям; вызывается в Write().
+func (s *Store) snapFlow(ctx context.Context, tx *sql.Tx) error {
+	day := s.Today()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO flow_daily(project, day, category, tasks, points, approx) `+flowSnapSelect, day)
+	return err
+}

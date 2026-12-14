@@ -29,12 +29,9 @@ type exception struct {
 }
 
 var exceptions = map[string]exception{
-	"internal/jql/jql.go:jqlProject":                            {"5b69ec43", "запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
-	"internal/jql/jql.go:jqlStatus":                             {"c7cb7525", "запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
 	"internal/store/access_kit.go:seeVia":                       {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
 	"internal/store/access_kit.go:writeVia":                     {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
 	"internal/jql/jql.go:anyOf":                                 {"1f2c1974", "conds — условия компилятора JQL: колонки из словаря, значения `?`"},
-	"internal/jql/jql.go:listOf":                                {"c69b3e35", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (литерал плюс ByteOrder диалекта)"},
 	"internal/store/access.go:VisLit":                           {"9e91c4bf", "ключ проекта вписан литералом только после slugRe (кавычка невозможна)"},
 	"internal/store/access_kit.go:taskVia":                      {"45713800", "table — литерал из этого файла"},
 	"internal/store/attachment_repo.go:scanAttachments":         {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
@@ -67,27 +64,28 @@ var exceptions = map[string]exception{
 	"internal/store/standard_workflow.go:applyStandardWorkflow": {"48e12369", "d.nowExpr — литерал диалекта"},
 	"internal/store/standard_workflow.go:column":                {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/standard_workflow.go:exec":                  {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
+	"internal/store/workflow_repo.go:StatusKeysHint":            {"3ed8180a", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
 	"internal/store/task_repo.go:Assignees":                     {"1f256829", "AndVis — слаги VisLit, ByteOrder — литерал диалекта"},
 	"internal/store/task_repo.go:List":                          {"bed376c8", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), ORDER BY из словаря, LIMIT — int"},
-	"internal/store/store.go:strings":                           {"9361dcd2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/types.go:intList":                           {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/schema.go:intList":                          {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/dialect.go:StringList":                      {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/project_repo.go:ProjectKeysHint":            {"3712bda5", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
 	"internal/store/project_repo.go:UsedPrefixes":               {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
 	"internal/store/report_repo.go:OpenCounts":                  {"700f1bbb", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
 	"internal/store/report_repo.go:FlowSums":                    {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
 	"internal/store/report_repo.go:EpicTotals":                  {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
 	"internal/store/report_repo.go:StatusChangedAt":             {"495262f0", "число плейсхолдеров `?` по длине списка"},
-	"internal/store/workflow.go:refsTx":                         {"ecc9454f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/task_repo.go:refsTx":                        {"ecc9454f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}
 
 // sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
-	"strings": 1, "intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
+	"intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
 	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2,
 	"rows": 0, "exec": 0, "column": 0,
-	"seeVia": 1, "writeVia": 1, "MustExec": 2, "listOf": 2, "taskVia": 1,
+	"seeVia": 1, "writeVia": 1, "MustExec": 2, "taskVia": 1,
 }
 
 // sqlArg — SQL-аргумент вызова: Query/QueryRow/Exec/Prepare (и их Context-варианты) любого получателя,
