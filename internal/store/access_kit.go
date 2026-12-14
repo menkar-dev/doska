@@ -12,8 +12,7 @@ import (
 
 // Права на задачу для тестовых помощников хранилища: прод проверяет их в service.
 
-// taskRights — права по принципалу из контекста (порт ProjectRights) для доменов, ещё не перенесённых в сервисы;
-// дублирует service.principalAccess и уйдёт вместе с ними.
+// taskRights — права по принципалу из контекста (порт ProjectRights) для тестовых помощников.
 type taskRights struct{}
 
 func (taskRights) Scoped(ctx context.Context) bool { return PrincipalOf(ctx) != nil }
