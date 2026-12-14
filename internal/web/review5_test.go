@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -42,7 +43,7 @@ func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	if resp.StatusCode != 201 {
 		t.Fatalf("большой JSON-файл: %d %.200s", resp.StatusCode, out)
 	}
-	var a store.Attachment
+	var a service.AttachmentDTO
 	json.Unmarshal([]byte(out), &a)
 	if a.Size != int64(len(big)) || a.Author != "claude-a" {
 		t.Fatalf("файл обрезан или автор подменён: %d из %d, %s", a.Size, len(big), a.Author)

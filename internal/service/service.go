@@ -4,7 +4,6 @@ package service
 
 import (
 	"context"
-	"io"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -14,22 +13,23 @@ import (
 
 // Service — единственная точка записи для REST, UI и MCP.
 type Service struct {
-	st        *store.Store
-	workflows *WorkflowService
-	versions  *VersionService
-	filters   *FilterService
-	labels    *LabelService
-	projects  *ProjectService
-	sprints   *SprintService
-	users     *UserService
-	auth      *AuthService
-	audit     *AuditService
-	tasks     *TaskService
-	comments  *CommentService
-	worklogs  *WorklogService
-	links     *LinkService
-	reports   *ReportService
-	suggest   *jql.Suggester
+	st          *store.Store
+	workflows   *WorkflowService
+	versions    *VersionService
+	filters     *FilterService
+	labels      *LabelService
+	projects    *ProjectService
+	sprints     *SprintService
+	users       *UserService
+	auth        *AuthService
+	audit       *AuditService
+	tasks       *TaskService
+	comments    *CommentService
+	worklogs    *WorklogService
+	links       *LinkService
+	attachments *AttachmentService
+	reports     *ReportService
+	suggest     *jql.Suggester
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
@@ -41,21 +41,22 @@ func New(st *store.Store) *Service {
 	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), tasks.Planning(st.PlanReads()), tasks, acl, st.Today)
 	projects := NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl)
 	return &Service{st: st,
-		workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
-		versions:  versions,
-		filters:   NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
-		labels:    NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
-		projects:  projects,
-		sprints:   sprints,
-		users:     NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
-		auth:      NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
-		audit:     NewAuditService(st.AuditRepo(), acl),
-		tasks:     tasks,
-		comments:  NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl),
-		worklogs:  NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
-		links:     NewLinkService(st.LinkUnits(), st.TaskRepo(), acl),
-		suggest:   jql.NewSuggester(st.SuggestRepo(), tasks),
-		reports:   NewReportService(st.ReportRepo(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
+		workflows:   NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
+		versions:    versions,
+		filters:     NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
+		labels:      NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
+		projects:    projects,
+		sprints:     sprints,
+		users:       NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
+		auth:        NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
+		audit:       NewAuditService(st.AuditRepo(), acl),
+		tasks:       tasks,
+		comments:    NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl),
+		worklogs:    NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
+		links:       NewLinkService(st.LinkUnits(), st.TaskRepo(), acl),
+		attachments: NewAttachmentService(st.AttachRepo(), st.AttachUnits(), st.AttachFiles(), st.TaskRepo(), acl),
+		suggest:     jql.NewSuggester(st.SuggestRepo(), tasks),
+		reports:     NewReportService(st.ReportRepo(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
 	}
 }
 
@@ -74,18 +75,6 @@ func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (i
 		err = empty()
 	}
 	return id, err
-}
-
-func (s *Service) Attach(ctx context.Context, taskID int64, name, author string, r io.Reader) (*store.Attachment, error) {
-	id, err := issue.Attach(ctx, s.st.AttachRepo(), taskID, name, author, r)
-	if err != nil {
-		return nil, err
-	}
-	return s.st.Attachment(ctx, id)
-}
-
-func (s *Service) DeleteAttachment(ctx context.Context, id int64, author string) error {
-	return issue.DeleteAttachment(ctx, s.st.AttachRepo(), id, author, ActorOf(ctx).CanAnyAuthor())
 }
 
 func (s *Service) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {

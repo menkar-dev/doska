@@ -107,12 +107,12 @@ type RelationsDTO struct {
 // TaskDetailDTO — карточка: задача, связи, журнал, переходы, работы, вложения, наблюдатели.
 type TaskDetailDTO struct {
 	TaskDTO
-	Relations   RelationsDTO        `json:"relations"`
-	Log         []EntryDTO          `json:"log"`
-	Allowed     []workflow.WStatus  `json:"allowed_statuses"`
-	Worklog     []*WorklogDTO       `json:"worklog"`
-	Attachments []*store.Attachment `json:"attachments"`
-	Watchers    []store.Watcher     `json:"watchers"`
+	Relations   RelationsDTO       `json:"relations"`
+	Log         []EntryDTO         `json:"log"`
+	Allowed     []workflow.WStatus `json:"allowed_statuses"`
+	Worklog     []*WorklogDTO      `json:"worklog"`
+	Attachments []*AttachmentDTO   `json:"attachments"`
+	Watchers    []store.Watcher    `json:"watchers"`
 }
 
 // SummaryDTO — итоги для шапки бэклога.
@@ -184,7 +184,7 @@ func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 		return nil
 	}
 	return &TaskDetailDTO{TaskDTO: *NewTaskDTO(&d.Task), Relations: NewRelationsDTO(d.Relations), Log: EntryDTOs(d.Log),
-		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: d.Attachments, Watchers: d.Watchers}
+		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: attachmentDTOs(d.Attachments), Watchers: d.Watchers}
 }
 
 // NewSummaryDTO — итоги в JSON-форму.

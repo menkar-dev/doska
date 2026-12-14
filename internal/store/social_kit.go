@@ -72,7 +72,10 @@ func (s *Store) PurgeCommentHistory(ctx context.Context, id int64) (int, error) 
 }
 
 func (s *Store) Attach(ctx context.Context, task int64, name, author string, r io.Reader) (*Attachment, error) {
-	id, err := issue.Attach(ctx, s.AttachRepo(), task, name, author, r)
+	if err := s.canWriteTask(ctx, task); err != nil {
+		return nil, err
+	}
+	id, err := issue.Attach(ctx, s.AttachUnits(), s.AttachFiles(), task, name, author, r)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +83,18 @@ func (s *Store) Attach(ctx context.Context, task int64, name, author string, r i
 }
 
 func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	return issue.DeleteAttachment(ctx, s.AttachRepo(), id, author, anyAuthor)
+	if err := issue.CheckAttachmentWrite(ctx, s.AttachRepo(), s.taskRepo(), taskRights{}, id); err != nil {
+		return err
+	}
+	return issue.DeleteAttachment(ctx, s.AttachUnits(), s.AttachFiles(), id, author, anyAuthor)
+}
+
+func (s *Store) Attachment(ctx context.Context, id int64) (*Attachment, error) {
+	return issue.LoadAttachment(ctx, s.AttachRepo(), s.taskRepo(), taskRights{}, id)
+}
+
+func (s *Store) Attachments(ctx context.Context, task int64) ([]*Attachment, error) {
+	return issue.TaskAttachmentList(ctx, s.AttachRepo(), s.taskRepo(), taskRights{}, task)
 }
 
 // CommentEntry — запись журнала с числом ревизий: для проверки видимости комментария.

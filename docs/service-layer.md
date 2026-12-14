@@ -22,9 +22,16 @@
 Общий для всех доменов `adminUnit`/`issueTx` с методами чужих таблиц — то, от чего уходим: каждый домен получает
 свой репозиторий, а единица работы раздаёт их (как `EntityManager` раздаёт репозитории одной транзакции). После
 DOSKA-234 `adminUnit` раздаёт репозитории настроек и делегирует записи в задачах в `taskTx`, а `issueTx` осталась тонкой
-единицей только для вложений и списков (их домены ещё не перенесены); комментарии ушли в DOSKA-235, связи — в DOSKA-236
-(`store/link_repo.go`: `linkRepo`/`linkTx` пишут только `task_links`; чтения задач для правил связей — `taskTx`; право записи в
-обе задачи проверяет `LinkService`, правила — `issue/links.go`, вход — `LinkInputDTO`).
+единицей только для списков DoR/DoD (чтение их настройки для правил переходов; домен списков не перенесён); комментарии
+ушли в DOSKA-235, связи — в DOSKA-236 (`store/link_repo.go`: `linkRepo`/`linkTx` пишут только `task_links`; чтения задач для
+правил связей — `taskTx`; право записи в обе задачи проверяет `LinkService`, правила — `issue/links.go`, вход —
+`LinkInputDTO`), вложения — в DOSKA-237: `store/attachment_repo.go` (`attachmentRepo`/`attachmentTx` пишут только
+`attachments`; единица работы `attachUnit` берёт события у обработчиков эффектов, `Touch` и проект задачи — у `taskTx`),
+порты и модель `issue.Attachment` (без тегов, кодируется только `AttachmentDTO`) — `issue/attach_ports.go`, правила и
+сценарии — `issue/attach.go`, права и видимость — `AttachmentService` (`service/attachment.go`, вход — `AttachInputDTO`).
+Содержимое файлов — не SQL: каталог `Files` отдаёт порт `issue.AttachFiles` (`store/attachments.go`), он же собирает
+мусор. Отступления: в `store` остаются `Files`, `GCFiles` и миграции схемы с записью в `attachments`; шаблон страницы
+задачи читает модель `issue.Attachment` через методы `Image` и `URL`.
 
 Образец — процессы (DOSKA-225 и 226); любой следующий домен копирует эту раскладку.
 

@@ -928,7 +928,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		default:
 			return nil, nil, i18n.Invalid("err.mcp.empty_file")
 		}
-		a, err := svc.Attach(ctx, id, in.Name, in.Author, body)
+		a, err := svc.Attachments().Attach(ctx, id, service.AttachInputDTO{Name: in.Name, Author: in.Author, Body: body})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -940,7 +940,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Annotations: readOnly,
 		Description: "An attachment: name, type, size, author; with include_content — the content too (text as is up to 256 KB, anything else base64 up to 1 MB).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in attachmentIn) (*mcp.CallToolResult, any, error) {
-		a, err := st.Attachment(ctx, in.ID)
+		a, err := svc.Attachments().Get(ctx, in.ID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -954,10 +954,10 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			if a.Size > lim {
 				return nil, nil, i18n.Invalid("err.mcp.attachment_big", a.Name, store.HumanSize(a.Size), store.HumanSize(lim), a.URL)
 			}
-			if st.Files == nil {
+			if _, ok := svc.Attachments().Limits(); !ok {
 				return nil, nil, store.ErrNoFiles
 			}
-			f, err := st.Files.Open(a)
+			f, err := svc.Attachments().Open(a)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -983,7 +983,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := svc.DeleteAttachment(ctx, in.ID, in.Author); err != nil {
+		if err := svc.Attachments().Delete(ctx, in.ID, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})

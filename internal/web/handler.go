@@ -42,8 +42,8 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	routesLang(mux, cfg.secure)
 	// Тело /mcp — с потолком: attach_file несёт файл в base64 (×4/3) плюс конверт.
 	mcpMax := int64(10<<20)*4/3 + 1<<20
-	if st.Files != nil {
-		mcpMax = st.Files.Max*4/3 + 1<<20
+	if max, ok := svc.Attachments().Limits(); ok {
+		mcpMax = max*4/3 + 1<<20
 	}
 	mcpH := http.MaxBytesHandler(cfg.mcpGuard(mcp.McpHandler(st, svc)), mcpMax)
 	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {

@@ -1090,10 +1090,8 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDe
 
 // attachMax — предел файла для подсказки на странице задачи.
 func (a *app) attachMax() int64 {
-	if a.store.Files == nil {
-		return 0
-	}
-	return a.store.Files.Max
+	max, _ := a.svc.Attachments().Limits()
+	return max
 }
 
 // relRow — релиз на странице релизов: прогресс, задачи и куда можно унести хвост.

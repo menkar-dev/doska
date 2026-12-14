@@ -37,7 +37,7 @@ var exceptions = map[string]exception{
 	"internal/jql/jql.go:listOf":                                {"c69b3e35", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (литерал плюс ByteOrder диалекта)"},
 	"internal/store/access.go:VisLit":                           {"9e91c4bf", "ключ проекта вписан литералом только после slugRe (кавычка невозможна)"},
 	"internal/store/access.go:taskVia":                          {"45713800", "table — литерал из этого файла"},
-	"internal/store/attachments.go:scanAttachments":             {"e4463e07", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/attachment_repo.go:scanAttachments":         {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/backend_pg_kit.go:PgTemplate":               {"d54bfb2b", "[pg] тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/backend_pg_kit.go:openMemSeeded":            {"eaefd22d", "[pg] тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/backup.go:vacuumSnapshot":                   {"6338a84b", "VACUUM INTO не принимает параметр; путь из конфигурации и констант, sqlQuote удваивает кавычки"},
