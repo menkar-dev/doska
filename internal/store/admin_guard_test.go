@@ -262,6 +262,7 @@ func TestAdminRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTable
 
 // То же для задач: tasks, task_tags и task_keys пишет task_tx.go.
 func TestTaskRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "task_tx.go") }
+func TestLinkRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "link_repo.go") }
 
 func repositoryWritesItsTables(t *testing.T, file string) {
 	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
