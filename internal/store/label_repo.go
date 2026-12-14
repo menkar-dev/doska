@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-const labelCols = `SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key) FROM labels l`
+const labelSelect = `SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key) FROM labels l`
 
 // labelRepo — чтения меток: запросы и сборка модели, правил нет. Записей у него нет по типу: пишет только labelTx.
 type labelRepo struct{ q Querier }
@@ -29,7 +29,7 @@ var (
 func (s *Store) LabelRepo() issue.LabelRepo { return labelRepo{q: s.DB} }
 
 func (r labelRepo) Labels(ctx context.Context) ([]*issue.Label, error) {
-	rows, err := r.q.QueryContext(ctx, labelCols+` ORDER BY l.key`)
+	rows, err := r.q.QueryContext(ctx, labelSelect+` ORDER BY l.key`)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +47,7 @@ func (r labelRepo) Labels(ctx context.Context) ([]*issue.Label, error) {
 
 func (r labelRepo) Label(ctx context.Context, key string) (*issue.Label, bool, error) {
 	var l issue.Label
-	err := r.q.QueryRowContext(ctx, labelCols+` WHERE l.key = ?`, key).Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage)
+	err := r.q.QueryRowContext(ctx, labelSelect+` WHERE l.key = ?`, key).Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
