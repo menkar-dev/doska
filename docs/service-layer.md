@@ -67,10 +67,16 @@
 Запуск запроса по задачам (`Search`, `FilterCounts` в `store/filters.go`) — поиск задач, не хранение фильтра: остаётся до
 переноса домена задач; ссылку на фильтр разрешает `FilterService.Resolve`, в `Search` приходит готовая модель.
 
+Проекты (DOSKA-227) устроены так же: `store/project_repo.go` (`projectRepo`/`projectTx`, пишет `projects`, `flow_daily` и
+настройки доски и чеклистов проекта в `fields.config`), `issue/project_{ports,read,write}.go`, `service/project.go` +
+`project_dto.go` (`svc.Projects()`). Видимость проектов — правило сервиса (`Access.CanSee`), скрытый проект отвечает как
+отсутствующий. Записи в таблицы задач, которые тянут сценарии проектов (`RetireKeys`, `RemoveProjectTasks`), лежат в порту `ProjectTaskOps`
+на `AdminTx` и уйдут с доменом задач; чтения `tasks` в `ProjectRepo` (счётчики, `ProjectTasks`, `OtherLinked`) — тоже.
+
 Отступления, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
-— записи домена задач (оба уйдут с их доменами); в `store/workflow.go` лежат проекты, метки и журнал настроек;
+— записи домена задач (оба уйдут с их доменами); `Store.CheckProject` (существование и видимость проекта) остался у чтений участников и ленты (`Members`, `Activity`) и у `userRepo.CheckProject`, пока их домены не перенесены; в `store/workflow.go` лежат метки и журнал настроек;
 алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
 
 ## Куда что идёт

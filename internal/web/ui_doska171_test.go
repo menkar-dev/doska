@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -18,9 +19,9 @@ var settingsWF2 = []workflow.WStatus{
 	{Key: "done", Label: "Finished", Category: "done", Color: "#2b8a3e"},
 }
 
-func settingsProject(u *U, key string) store.Project {
+func settingsProject(u *U, key string) service.ProjectDTO {
 	var r struct {
-		Projects []store.Project `json:"items"`
+		Projects []service.ProjectDTO `json:"items"`
 	}
 	u.api("GET", "/api/projects", nil, &r)
 	for _, p := range r.Projects {
@@ -29,7 +30,7 @@ func settingsProject(u *U, key string) store.Project {
 		}
 	}
 	u.Fatalf("проекта %s нет", key)
-	return store.Project{}
+	return service.ProjectDTO{}
 }
 
 // settingsState — подпись состояния секции.

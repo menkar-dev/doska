@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -149,36 +148,12 @@ func SortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// Checklists — настройка обоих списков проекта.
-func (s *Store) Checklists(ctx context.Context, project string) (map[string]ChecklistView, error) {
-	if project != "" && !canSee(ctx, project) {
-		return nil, hiddenProject(project)
-	}
-	if err := projectExists(ctx, s.DB, project); err != nil {
-		return nil, err
-	}
-	fs, err := LoadChecklistFields(ctx, s.DB)
-	if err != nil {
-		return nil, err
-	}
-	return checklistViews(fs, project), nil
-}
-
 func checklistViews(fs map[string]*checklistField, project string) map[string]ChecklistView {
 	out := map[string]ChecklistView{}
 	for k, f := range fs {
 		out[k] = ChecklistView{Name: f.name, ChecklistCfg: f.cfg(project)}
 	}
 	return out
-}
-
-func projectExists(ctx context.Context, q Querier, key string) error {
-	var one int
-	err := q.QueryRowContext(ctx, `SELECT 1 FROM projects WHERE key = ?`, key).Scan(&one)
-	if err == sql.ErrNoRows {
-		return i18n.NotFound("err.nf.project", key)
-	}
-	return err
 }
 
 // decorateChecklists добавляет в JSON задач блоки fields.cf_* — только для списков, включённых
@@ -232,25 +207,6 @@ func checklistBlock(items []ChecklistItemState) *ChecklistBlock {
 		}
 	}
 	return b
-}
-
-// dropChecklistProject убирает настройку проекта из обоих полей: новый проект с тем же ключом
-// не должен унаследовать включённый список.
-func dropChecklistProject(ctx context.Context, tx *sql.Tx, project string) error {
-	fs, err := LoadChecklistFields(ctx, tx)
-	if err != nil {
-		return err
-	}
-	for _, f := range fs {
-		if _, ok := f.raw[project]; !ok {
-			continue
-		}
-		delete(f.raw, project)
-		if err := f.save(ctx, tx); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // DropChecklistTemplates убирает из настроек проектов шаблоны пунктов прежней

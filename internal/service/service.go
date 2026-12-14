@@ -16,6 +16,7 @@ type Service struct {
 	workflows *WorkflowService
 	versions  *VersionService
 	filters   *FilterService
+	projects  *ProjectService
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
@@ -25,6 +26,7 @@ func New(st *store.Store) *Service {
 		workflows: NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:  NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today),
 		filters:   NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
+		projects:  NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl),
 	}
 }
 

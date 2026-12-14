@@ -58,7 +58,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	}
 
 	// Cumulative flow: очередь — своей полосой, «в работе» — только начатое.
-	f, err := view.FlowOf(ctx, s, "infra", 1, "")
+	f, err := view.FlowOf(ctx, s, service.New(s), "infra", 1, "")
 	if err != nil || len(f.Days) != 1 {
 		t.Fatalf("flow: %v %+v", err, f)
 	}

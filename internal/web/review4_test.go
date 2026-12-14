@@ -171,7 +171,7 @@ func TestSaveFilterByNameNotID(t *testing.T) {
 
 func flowAt(t *testing.T, s *store.Store, project string, days int) []view.FlowDay {
 	t.Helper()
-	f, err := view.FlowOf(context.Background(), s, project, days, "")
+	f, err := view.FlowOf(context.Background(), s, service.New(s), project, days, "")
 	if err != nil {
 		t.Fatal(err)
 	}

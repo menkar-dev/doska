@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -213,7 +214,7 @@ func runSeed(file, base string, dry bool) error {
 		byTitle[t.Title] = t.ID
 	}
 	// Проекты теперь сущности: недостающие заводятся (с процессом по умолчанию).
-	var projs []store.Project
+	var projs []service.ProjectDTO
 	if err := seedAll(cl, "/api/v1/projects?include_archived=1", &projs); err != nil {
 		return err
 	}

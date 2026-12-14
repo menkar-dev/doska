@@ -409,7 +409,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
 	c := a.common(r, "reports", "title.reports")
-	var proj *store.Project
+	var proj *service.ProjectDTO
 	want := q.Get("project")
 	for _, p := range c.Projects {
 		if p.Key == want || (want == "" && proj == nil) {
@@ -417,7 +417,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if proj == nil && want != "" {
-		if p, err := a.store.Project(ctx, want); err == nil {
+		if p, err := a.svc.Projects().Get(ctx, want); err == nil {
 			proj = p
 		}
 	}
@@ -435,7 +435,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	}
 	data := struct {
 		common
-		Project    *store.Project
+		Project    *service.ProjectDTO
 		Sprints    []*store.Sprint
 		Sprint     *store.Sprint
 		Burn       template.HTML
@@ -490,7 +490,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	}
 	data.VelChart = view.VelocitySVGLang(c.Lang, data.Velocity)
 	if proj != nil {
-		flow, err := view.FlowOf(ctx, a.store, proj.Key, days, unit)
+		flow, err := view.FlowOf(ctx, a.store, a.svc, proj.Key, days, unit)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -578,7 +578,7 @@ type common struct {
 	Title        string // готовый заголовок страницы; пусто — берётся TitleKey
 	TitleKey     string // ключ каталога заголовка
 	Query        url.Values
-	Projects     []*store.Project // для фильтров и выбора: без архивных, если их не показывают
+	Projects     []*service.ProjectDTO // для фильтров и выбора: без архивных, если их не показывают
 	Labels       []*store.Label
 	PointScale   []int
 	LinkTypes    any
@@ -632,7 +632,7 @@ type sprintPick struct {
 
 func (a *app) common(r *http.Request, nav, title string) common {
 	show := truthy(r.URL.Query().Get("archived_projects"))
-	projects, _ := a.store.Projects(r.Context(), show)
+	projects, _ := a.svc.Projects().List(r.Context(), show)
 	labels, _ := a.store.Labels(r.Context())
 	unread, _ := a.store.Unread(r.Context(), store.Owner)
 	quick, _ := a.store.QuickSprint(r.Context())
@@ -665,7 +665,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	collapsed := false
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
-		collapsed = a.store.GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
+		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
 	return common{GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		Me: me, IsAdmin: store.IsAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
@@ -911,7 +911,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	cols = kept
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	c := a.common(r, "board", "title.board")
-	showPanel := a.store.BoardBacklogShown(r.Context(), f.Project, c.Projects)
+	showPanel := a.svc.Projects().BoardBacklogShown(r.Context(), f.Project, c.Projects)
 	var panel backlogPanel
 	if showPanel {
 		panel = a.boardBacklog(r, f, q.Get("bq"))
@@ -1072,7 +1072,7 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDe
 	c.Title = d.Handle() + " " + d.Title
 	c.Scripts = []string{"/static/issue.js"}
 	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).
-	open, _ := a.store.Projects(r.Context(), false)
+	open, _ := a.svc.Projects().List(r.Context(), false)
 	c.Projects = open
 	if d.Project != "" {
 		found := false
@@ -1080,7 +1080,7 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDe
 			found = found || p.Key == d.Project
 		}
 		if !found {
-			if p, err := a.store.Project(r.Context(), d.Project); err == nil {
+			if p, err := a.svc.Projects().Get(r.Context(), d.Project); err == nil {
 				c.Projects = append(c.Projects, p)
 			}
 		}
@@ -1108,7 +1108,7 @@ type relRow struct {
 func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "releases", "title.releases")
-	var proj *store.Project
+	var proj *service.ProjectDTO
 	want := r.URL.Query().Get("project")
 	for _, p := range c.Projects {
 		if p.Key == want || (want == "" && proj == nil) {
@@ -1116,7 +1116,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if proj == nil && want != "" {
-		if p, err := a.store.Project(ctx, want); err == nil {
+		if p, err := a.svc.Projects().Get(ctx, want); err == nil {
 			proj = p
 		}
 	}
@@ -1141,7 +1141,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, a.pg(r).releases, struct {
 		common
-		Project *store.Project
+		Project *service.ProjectDTO
 		Rows    []relRow
 	}{c, proj, rows})
 }
@@ -1208,13 +1208,13 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	c := a.common(r, "sprints", "title.sprints")
 	c.Scripts = []string{"/static/groups.js"}
 	// Спринты общие; проект в адресе фильтрует их задачи и бэклог.
-	var proj *store.Project
+	var proj *service.ProjectDTO
 	if want := r.URL.Query().Get("project"); want != "" {
-		proj, _ = a.store.Project(ctx, want)
+		proj, _ = a.svc.Projects().Get(ctx, want)
 	}
 	data := struct {
 		common
-		Project     *store.Project
+		Project     *service.ProjectDTO
 		Active      *sprintBlock
 		Planned     []*sprintBlock
 		Closed      []*store.ClosedSprint
@@ -1335,7 +1335,7 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	projects, err := a.store.Projects(ctx, true)
+	projects, err := a.svc.Projects().List(ctx, true)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1360,7 +1360,7 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 		Chart       template.HTML
 		PrevHref    template.URL // соседние спринты с тем же отбором
 		NextHref    template.URL
-		AllProjects []*store.Project
+		AllProjects []*service.ProjectDTO
 	}{c, h, f, assignees, chart, neighbour(h.Prev, q), neighbour(h.Next, q), projects})
 }
 
@@ -1378,7 +1378,7 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/settings/workspace?wf="+url.QueryEscape(wf), http.StatusFound)
 		return
 	}
-	projects, err := a.store.Projects(ctx, true)
+	projects, err := a.svc.Projects().List(ctx, true)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1424,12 +1424,12 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	projects, err := a.store.Projects(ctx, true)
+	projects, err := a.svc.Projects().List(ctx, true)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	var proj *store.Project
+	var proj *service.ProjectDTO
 	for _, p := range projects {
 		if p.Key == r.PathValue("key") {
 			proj = p
@@ -1450,7 +1450,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 			cur = &wfs[i]
 		}
 	}
-	board, err := a.store.BoardSettings(ctx, proj.Key)
+	board, err := a.svc.Projects().BoardSettings(ctx, proj.Key)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1461,8 +1461,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	c.Scripts = []string{"/static/settings.js"}
 	a.render(w, a.pg(r).settings, struct {
 		common
-		AllProjects    []*store.Project
-		Project        *store.Project
+		AllProjects    []*service.ProjectDTO
+		Project        *service.ProjectDTO
 		Workflows      []service.WorkflowView
 		Current        *service.WorkflowView
 		ShowBacklog    bool
