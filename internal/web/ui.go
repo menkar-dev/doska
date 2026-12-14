@@ -1481,7 +1481,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	audit, _ := a.svc.Audit(ctx, 40)
+	audit, _ := a.svc.Audit().Recent(ctx, 40)
 	var cur *service.WorkflowView
 	if v, err := strconv.ParseInt(r.URL.Query().Get("wf"), 10, 64); err == nil {
 		for i := range wfs {
@@ -1499,7 +1499,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		common
 		Workflows []service.WorkflowView
 		Current   *service.WorkflowView
-		Audit     []store.AuditEntry
+		Audit     []service.AuditEntryDTO
 	}{c, wfs, cur, audit})
 }
 

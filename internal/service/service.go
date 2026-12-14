@@ -21,6 +21,7 @@ type Service struct {
 	sprints   *SprintService
 	users     *UserService
 	auth      *AuthService
+	audit     *AuditService
 }
 
 // New — точка сборки доменных сервисов над портами хранилища.
@@ -36,6 +37,7 @@ func New(st *store.Store) *Service {
 		sprints:   NewSprintService(st.SprintRepo(), st.SprintUnits(), st.Planning(), st, acl, st.Today),
 		users:     NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
 		auth:      NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
+		audit:     NewAuditService(st.AuditRepo(), acl),
 	}
 }
 

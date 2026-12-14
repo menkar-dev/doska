@@ -82,7 +82,7 @@ var adminTableWrites = []struct {
 	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"labels", writeTableRe("labels"), map[string]string{"label_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "types.go": "номер задачи и миграция префиксов", "issues.go": "сквозной номер", "standard_workflow.go": "посев стандартного процесса"}},
-	{"audit", writeTableRe("audit"), map[string]string{"workflow.go": "запись журнала настроек (audit)", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса", "types.go": "миграция №5"}},
+	{"audit", writeTableRe("audit"), map[string]string{"audit_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса", "types.go": "миграция №5"}},
 	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "reports.go": "срез потока по дням", "schema.go": "схема и миграции"}},
 	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
@@ -238,7 +238,7 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 		}
 		bad = append(bad, sql...)
 	}
-	for _, p := range []string{"admin_repo.go", "admin_kit.go", "version_repo.go", "filters.go", "workflow.go", "project_repo.go", "checklist.go", "types.go"} {
+	for _, p := range []string{"admin_repo.go", "admin_kit.go", "version_repo.go", "filters.go", "workflow.go", "audit_repo.go", "project_repo.go", "checklist.go", "types.go"} {
 		if !seen[p] {
 			t.Fatalf("сторож не нашёл %s", p)
 		}
@@ -390,6 +390,20 @@ func writes() {
 	for file, want := range map[string]int{"admin_repo.go": 3, "project_repo.go": 1} {
 		if _, got := adminViolations(t, fset, file, jf); len(got) != want {
 			t.Fatalf("в %s ждали %d нарушений (проекты), нашли %v", file, want, got)
+		}
+	}
+	// Журнал настроек пишет только audit_repo.go.
+	const journal = `package store
+
+func writes() { tx.Exec("INSERT INTO audit(at, author) VALUES (?, ?)") }
+`
+	af, err := parser.ParseFile(fset, "a.go", journal, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]int{"audit_repo.go": 0, "workflow.go": 1, "user_repo.go": 1} {
+		if _, got := adminViolations(t, fset, file, af); len(got) != want {
+			t.Fatalf("в %s ждали %d нарушений (журнал), нашли %v", file, want, got)
 		}
 	}
 	const clean = `package store

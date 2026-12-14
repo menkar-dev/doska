@@ -77,7 +77,6 @@ var exceptions = map[string]exception{
 	"internal/store/store.go:strings":                           {"9361dcd2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/types.go:intList":                           {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/dialect.go:StringList":                      {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/workflow.go:AuditPage":                      {"fcc60610", "op/order — выбор из двух литералов"},
 	"internal/store/project_repo.go:UsedPrefixes":               {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
 	"internal/store/workflow.go:refsTx":                         {"ecc9454f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/worklog.go:scanWorklogs":                    {"fdbd066b", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},

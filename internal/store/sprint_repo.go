@@ -294,7 +294,7 @@ func (u sprintUnit) ResolveSprint(ctx context.Context, ref string) (*int64, erro
 }
 
 func (u sprintUnit) Audit(ctx context.Context, author, subject string, e i18n.M) error {
-	return u.s.audit(ctx, u.tx, author, subject, e)
+	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
 // Записи домена задач: статус и спринт задачи при завершении и удалении спринта.

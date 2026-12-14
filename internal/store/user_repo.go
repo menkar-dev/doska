@@ -192,7 +192,7 @@ func (u userUnit) UserTx() issue.UserTx { return userTx{userRepo{u.tx}, u.tx, u.
 func (u userUnit) SessionTx() issue.SessionTx { return sessionTx{sessionRepo{u.tx}, u.tx} }
 
 func (u userUnit) Audit(ctx context.Context, author, subject string, e i18n.M) error {
-	return u.s.audit(ctx, u.tx, author, subject, e)
+	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
 // EnsureOwner — посев владельца при открытии базы.
