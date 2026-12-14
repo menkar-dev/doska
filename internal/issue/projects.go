@@ -176,13 +176,14 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		}
 	}
 	err = r.Write(ctx, func(tx AdminTx) error {
+		wf := tx.WorkflowTx()
 		wid := in.WorkflowID
 		if wid == 0 {
-			if wid, err = tx.Workflows().DefaultWorkflowID(); err != nil {
+			if wid, err = wf.DefaultWorkflowID(); err != nil {
 				return err
 			}
 		}
-		w, err := LoadWorkflow(tx.Workflows(), wid)
+		w, err := LoadWorkflow(wf, wid)
 		if err != nil {
 			return err
 		}

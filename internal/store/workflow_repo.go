@@ -9,21 +9,24 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// workflowRepo — хранение процессов: запросы и сборка модели из строк. Правил здесь нет. tx задан только у
-// репозитория единицы работы: записи идут в неё, чтения q видят её изменения.
-type workflowRepo struct {
-	q     Querier
+// workflowRepo — чтения процессов: запросы и сборка модели из строк. Правил здесь нет. Пишет только workflowTx,
+// поэтому репозиторий, взятый над базой, записей не имеет и по типу.
+type workflowRepo struct{ q Querier }
+
+// workflowTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
+type workflowTx struct {
+	workflowRepo
 	tx    *sql.Tx
 	stamp func() string
 }
 
 var (
 	_ issue.WorkflowRepo   = workflowRepo{}
-	_ issue.WorkflowWrites = workflowRepo{}
+	_ issue.WorkflowWrites = workflowTx{}
 )
 
 // WorkflowRepo — чтения процессов для сервисного слоя.
-func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{q: s.DB, stamp: s.Stamp} }
+func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{q: s.DB} }
 
 func (r workflowRepo) Workflow(id int64) (*workflow.Workflow, bool, error) {
 	w := &workflow.Workflow{ID: id, Statuses: []workflow.WStatus{}, Transitions: []workflow.Transition{}, Projects: []string{}}
@@ -183,12 +186,12 @@ func (r workflowRepo) MovableTasks(status string, scope issue.MoveScope) ([]issu
 	return out, rows.Err()
 }
 
-func (r workflowRepo) InsertWorkflow(name string) (int64, error) {
+func (r workflowTx) InsertWorkflow(name string) (int64, error) {
 	return InsertID(r.tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, name, r.stamp(), r.stamp())
 }
 
 // WriteStatuses переписывает статусы и переходы процесса. Удалённые статусы к этому моменту уже без карточек.
-func (r workflowRepo) WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
+func (r workflowTx) WriteStatuses(wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
 	if _, err := r.tx.Exec(`DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
 		return err
 	}
@@ -216,7 +219,7 @@ func (r workflowRepo) WriteStatuses(wid int64, ss []workflow.WStatus, tr []workf
 	return nil
 }
 
-func (r workflowRepo) UpsertStatuses(wid int64, ss []workflow.WStatus) error {
+func (r workflowTx) UpsertStatuses(wid int64, ss []workflow.WStatus) error {
 	// pos временно уводится за пределы, чтобы новые статусы встали рядом со
 	// старыми без конфликтов; окончательный порядок пишет WriteStatuses.
 	for i, st := range ss {
@@ -230,17 +233,17 @@ func (r workflowRepo) UpsertStatuses(wid int64, ss []workflow.WStatus) error {
 	return nil
 }
 
-func (r workflowRepo) RenameWorkflow(id int64, name string) error {
+func (r workflowTx) RenameWorkflow(id int64, name string) error {
 	_, err := r.tx.Exec(`UPDATE workflows SET name = ?, updated_at = ? WHERE id = ?`, name, r.stamp(), id)
 	return err
 }
 
-func (r workflowRepo) RemoveWorkflow(id int64) error {
+func (r workflowTx) RemoveWorkflow(id int64) error {
 	_, err := r.tx.Exec(`DELETE FROM workflows WHERE id = ?`, id)
 	return err
 }
 
-func (r workflowRepo) SetProjectWorkflow(project string, wid int64) error {
+func (r workflowTx) SetProjectWorkflow(project string, wid int64) error {
 	_, err := r.tx.Exec(`UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project)
 	return err
 }

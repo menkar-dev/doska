@@ -24,16 +24,19 @@
 
 Образец — процессы (DOSKA-225 и 226); любой следующий домен копирует эту раскладку:
 
-- `store/workflow_repo.go` — `workflowRepo`: **весь** SQL процессов, чтения и записи (`WriteStatuses`, `RenameWorkflow`,
-  `SetProjectWorkflow`, счётчики, `ArchivedIn`, `MovableTasks`), сборка `*workflow.Workflow`; остальные файлы
-  `store` таблиц процессов не пишут (сторож `admin_guard_test.go`). Над чем он работает, решает конструктор:
-  `Store.WorkflowRepo()` — над базой (чтения), единица работы — над своей `tx` (чтения видят её записи);
+- `store/workflow_repo.go` — **весь** SQL процессов и сборка `*workflow.Workflow`; остальные файлы `store` таблиц
+  процессов не пишут (сторож `admin_guard_test.go`). Два типа: `workflowRepo` — чтения над `Querier`
+  (`Store.WorkflowRepo()`, `adminUnit.Workflows()`), `workflowTx` — встраивает его и добавляет `tx` и запись
+  (`WriteStatuses`, `RenameWorkflow`, `SetProjectWorkflow`, …). Записи есть только у `workflowTx`: репозиторий над
+  базой не удовлетворяет `WorkflowWrites` по типу, а не паникой на nil `tx`. Копируется ровно пара «`XRepo` —
+  чтения, `XWrites` — запись в единице работы»;
 - `issue/workflow_read.go` — порты: `WorkflowReader` (узкие чтения для сценариев задач и спринтов), `WorkflowRepo`
   (чтения домена) и `WorkflowWrites` (записи); правила: `LoadWorkflow` (NotFound), `WorkflowOf` (задача без проекта —
   процесс по умолчанию), `Workflows`, `OnlyVisible`; сценарии записи — `issue/workflows.go`; тест правил без базы —
   `workflow_read_test.go`;
 - единица работы **раздаёт** репозиторий, а не держит его методы: `AdminReads.Workflows()` и `AdminTx.WorkflowTx()`;
-  сценарий пишет `tx.WorkflowTx().RenameWorkflow(…)`, читает `tx.Workflows().StatusCounts(…)`;
+  сценарий пишет `wf.RenameWorkflow(…)`. **Правило:** вне транзакции — `r.Reads().Workflows()`, внутри — только
+  репозиторий единицы работы, взятый один раз (`wf := tx.WorkflowTx()`), для чтений и записей; не вперемешку;
 - `service/workflow.go` — `WorkflowService`: чтения с видимостью проектов и записи (`Create`, `Save`, `Delete`,
   `SetProject`), граница транзакции — сценарий `issue.*` над `AdminRepo`. Достаётся как `Service.Workflows()` —
   сервис без состояния сверх хранилища, поэтому не поле: `service.New(st)` не меняется, а у каждого домена будет

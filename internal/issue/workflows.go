@@ -94,15 +94,10 @@ func (p *WorkflowPlan) Render(lang string) *WorkflowPlan {
 	return p
 }
 
-// WorkflowReads — чтения сценариев процессов: репозиторий процессов и то, что к ним не относится.
-type WorkflowReads interface {
-	Workflows() WorkflowRepo
+// MoveOps — то, чем переезд карточек при смене процесса трогает задачи, а не таблицы процессов.
+type MoveOps interface {
 	// ClosedSprintOf — имя закрытого спринта, в котором лежит задача; found == false — не лежит.
 	ClosedSprintOf(task int64) (name string, found bool, err error)
-}
-
-// WorkflowStepper — записи сценариев процессов, не относящиеся к таблицам процессов.
-type WorkflowStepper interface {
 	// SetStatus переводит карточку: статус, метка закрытия (nil — снять) и updated_at.
 	SetStatus(task int64, status string, doneAt *string) error
 	DetachSprint(task int64) error
@@ -199,7 +194,7 @@ func planMoves(from []workflow.WStatus, counts map[string]int, to *workflow.Work
 
 // applyMoves переводит карточки по плану: статус, done_at по категории, updated_at и событие на каждой.
 // Намеренно без проверки DoR/DoD: смена процесса — административная операция.
-func applyMoves(tx AdminTx, moves []Move, to *workflow.Workflow, scope MoveScope, author string, why i18n.M) (int, error) {
+func applyMoves(tx AdminTx, wf WorkflowWrites, moves []Move, to *workflow.Workflow, scope MoveScope, author string, why i18n.M) (int, error) {
 	moved := 0
 	for _, m := range moves {
 		if !m.Moves() {
@@ -208,7 +203,7 @@ func applyMoves(tx AdminTx, moves []Move, to *workflow.Workflow, scope MoveScope
 		ts := to.Status(m.To)
 		// Задачи архивных проектов только для чтения: их не трогаем (план считает их в Skipped, а удалить
 		// статус с ними не даёт).
-		rows, err := tx.WorkflowTx().MovableTasks(m.From, scope)
+		rows, err := wf.MovableTasks(m.From, scope)
 		if err != nil {
 			return 0, err
 		}
@@ -262,7 +257,7 @@ func detachFromClosedSprint(tx AdminTx, id int64, author string, why i18n.M) err
 
 // archivedReopen — правка процесса не должна переоткрыть задачи архивных проектов: они только для
 // чтения, а сделанная задача стала бы открытой внутри закрытого спринта.
-func archivedReopen(tx WorkflowReads, cur, next *workflow.Workflow) error {
+func archivedReopen(wf WorkflowRepo, cur, next *workflow.Workflow) error {
 	var keys, names []string
 	for _, st := range cur.Statuses {
 		ns := next.Status(st.Key)
@@ -275,7 +270,7 @@ func archivedReopen(tx WorkflowReads, cur, next *workflow.Workflow) error {
 	if len(keys) == 0 {
 		return nil
 	}
-	refs, err := tx.Workflows().ArchivedIn(cur.ID, keys)
+	refs, err := wf.ArchivedIn(cur.ID, keys)
 	if err != nil || len(refs) == 0 {
 		return err
 	}
@@ -398,12 +393,12 @@ func yesNo(b bool) i18n.K {
 	return i18n.Key("ev.v.no")
 }
 
-func planWorkflow(q WorkflowReads, cur, next *workflow.Workflow, in *WorkflowInput) (*WorkflowPlan, error) {
-	counts, err := q.Workflows().StatusCounts(cur.ID, false)
+func planWorkflow(wf WorkflowRepo, cur, next *workflow.Workflow, in *WorkflowInput) (*WorkflowPlan, error) {
+	counts, err := wf.StatusCounts(cur.ID, false)
 	if err != nil {
 		return nil, err
 	}
-	archived, err := q.Workflows().StatusCounts(cur.ID, true)
+	archived, err := wf.StatusCounts(cur.ID, true)
 	if err != nil {
 		return nil, err
 	}
@@ -440,18 +435,18 @@ func planWorkflow(q WorkflowReads, cur, next *workflow.Workflow, in *WorkflowInp
 	return &WorkflowPlan{Ev: diffWorkflow(cur, in), Moves: append(moves, re...), Skipped: skipped}, nil
 }
 
-func planProject(q WorkflowReads, key string, in *ProjectWorkflowInput) (*WorkflowPlan, [2]*workflow.Workflow, error) {
+func planProject(wf WorkflowRepo, key string, in *ProjectWorkflowInput) (*WorkflowPlan, [2]*workflow.Workflow, error) {
 	var ws [2]*workflow.Workflow
-	cur, err := WorkflowOf(q.Workflows(), key)
+	cur, err := WorkflowOf(wf, key)
 	if err != nil {
 		return nil, ws, err
 	}
-	next, err := LoadWorkflow(q.Workflows(), in.WorkflowID)
+	next, err := LoadWorkflow(wf, in.WorkflowID)
 	if err != nil {
 		return nil, ws, err
 	}
 	ws = [2]*workflow.Workflow{cur, next}
-	counts, err := q.Workflows().ProjectStatusCounts(key)
+	counts, err := wf.ProjectStatusCounts(key)
 	if err != nil {
 		return nil, ws, err
 	}
@@ -486,15 +481,18 @@ func CreateWorkflow(ctx context.Context, r AdminRepo, in WorkflowInput) (int64, 
 	}
 	var id int64
 	err := r.Write(ctx, func(tx AdminTx) error {
-		taken, _ := tx.WorkflowTx().WorkflowNameTaken(in.Name, 0)
+		wf := tx.WorkflowTx()
+		taken, err := wf.WorkflowNameTaken(in.Name, 0)
+		if err != nil {
+			return err
+		}
 		if taken {
 			return i18n.Conflict("err.conflict.workflow_exists", in.Name)
 		}
-		var err error
-		if id, err = tx.WorkflowTx().InsertWorkflow(in.Name); err != nil {
+		if id, err = wf.InsertWorkflow(in.Name); err != nil {
 			return err
 		}
-		if err := tx.WorkflowTx().WriteStatuses(id, in.Statuses, in.Transitions); err != nil {
+		if err := wf.WriteStatuses(id, in.Statuses, in.Transitions); err != nil {
 			return err
 		}
 		return tx.Audit(in.Author, WorkflowSubject(id), Ev("au.wf_created", in.Name, describeStatuses(in.Statuses)))
@@ -521,7 +519,7 @@ func saveWorkflow(ctx context.Context, r AdminRepo, id int64, in WorkflowInput) 
 		return nil, err
 	}
 	next := &workflow.Workflow{ID: id, Name: in.Name, Statuses: in.Statuses, Transitions: in.Transitions}
-	plan, err := planWorkflow(r.Reads(), cur, next, &in)
+	plan, err := planWorkflow(r.Reads().Workflows(), cur, next, &in)
 	if err != nil {
 		return nil, err
 	}
@@ -537,12 +535,13 @@ func saveWorkflow(ctx context.Context, r AdminRepo, id int64, in WorkflowInput) 
 		return nil, err
 	}
 	err = r.Write(ctx, func(tx AdminTx) error {
+		wf := tx.WorkflowTx()
 		// Перечитываем внутри транзакции: между предпросмотром и записью кто-то мог перевести карточки.
-		cur, err := LoadWorkflow(tx.Workflows(), id)
+		cur, err := LoadWorkflow(wf, id)
 		if err != nil {
 			return err
 		}
-		p, err := planWorkflow(tx, cur, next, &in)
+		p, err := planWorkflow(wf, cur, next, &in)
 		if err != nil {
 			return err
 		}
@@ -556,27 +555,31 @@ func saveWorkflow(ctx context.Context, r AdminRepo, id int64, in WorkflowInput) 
 				return err
 			}
 		}
-		if err := archivedReopen(tx, cur, next); err != nil {
+		if err := archivedReopen(wf, cur, next); err != nil {
 			return err
 		}
-		if taken, _ := tx.WorkflowTx().WorkflowNameTaken(in.Name, id); taken {
+		taken, err := wf.WorkflowNameTaken(in.Name, id)
+		if err != nil {
+			return err
+		}
+		if taken {
 			return i18n.Conflict("err.conflict.workflow_exists", in.Name)
 		}
 		// Сначала новые статусы (куда поедут карточки), потом переезд, потом удаление старых.
-		if err := tx.WorkflowTx().UpsertStatuses(id, in.Statuses); err != nil {
+		if err := wf.UpsertStatuses(id, in.Statuses); err != nil {
 			return err
 		}
-		moved, err := applyMoves(tx, p.Moves, next, MoveScope{Workflow: id}, in.Author, Ev("ev.why_wf_edit", in.Name))
+		moved, err := applyMoves(tx, wf, p.Moves, next, MoveScope{Workflow: id}, in.Author, Ev("ev.why_wf_edit", in.Name))
 		if err != nil {
 			return err
 		}
 		if err := tx.Step("workflow"); err != nil {
 			return err
 		}
-		if err := tx.WorkflowTx().WriteStatuses(id, in.Statuses, in.Transitions); err != nil {
+		if err := wf.WriteStatuses(id, in.Statuses, in.Transitions); err != nil {
 			return err
 		}
-		if err := tx.WorkflowTx().RenameWorkflow(id, in.Name); err != nil {
+		if err := wf.RenameWorkflow(id, in.Name); err != nil {
 			return err
 		}
 		p.Moved, p.Applied, p.Backup = moved, true, plan.Backup
@@ -603,7 +606,8 @@ func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) e
 		return err
 	}
 	return r.Write(ctx, func(tx AdminTx) error {
-		w, err := LoadWorkflow(tx.Workflows(), id)
+		wf := tx.WorkflowTx()
+		w, err := LoadWorkflow(wf, id)
 		if err != nil {
 			return err
 		}
@@ -613,7 +617,7 @@ func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) e
 		if len(w.Projects) > 0 {
 			return i18n.Invalid("err.wf.in_use", w.Name, strings.Join(w.Projects, ", "))
 		}
-		if err := tx.WorkflowTx().RemoveWorkflow(id); err != nil {
+		if err := wf.RemoveWorkflow(id); err != nil {
 			return err
 		}
 		return tx.Audit(author, WorkflowSubject(id), Ev("au.wf_deleted", w.Name))
@@ -631,7 +635,7 @@ func setProjectWorkflow(ctx context.Context, r AdminRepo, key string, in Project
 		return nil, err
 	}
 	in.Author = AuthorOr(in.Author)
-	plan, ws, err := planProject(r.Reads(), key, &in)
+	plan, ws, err := planProject(r.Reads().Workflows(), key, &in)
 	if err != nil {
 		return nil, err
 	}
@@ -647,10 +651,11 @@ func setProjectWorkflow(ctx context.Context, r AdminRepo, key string, in Project
 		return nil, err
 	}
 	err = r.Write(ctx, func(tx AdminTx) error {
+		wf := tx.WorkflowTx()
 		if err := CheckProjectWritable(tx, key); err != nil {
 			return err
 		}
-		p, ws, err := planProject(tx, key, &in)
+		p, ws, err := planProject(wf, key, &in)
 		if err != nil {
 			return err
 		}
@@ -664,13 +669,13 @@ func setProjectWorkflow(ctx context.Context, r AdminRepo, key string, in Project
 				return err
 			}
 		}
-		if err := tx.WorkflowTx().SetProjectWorkflow(key, in.WorkflowID); err != nil {
+		if err := wf.SetProjectWorkflow(key, in.WorkflowID); err != nil {
 			return err
 		}
 		if err := tx.Step("project"); err != nil {
 			return err
 		}
-		moved, err := applyMoves(tx, p.Moves, ws[1], MoveScope{Project: key}, in.Author, Ev("ev.why_project_wf", ws[0].Name, ws[1].Name))
+		moved, err := applyMoves(tx, wf, p.Moves, ws[1], MoveScope{Project: key}, in.Author, Ev("ev.why_project_wf", ws[0].Name, ws[1].Name))
 		if err != nil {
 			return err
 		}

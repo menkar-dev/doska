@@ -12,9 +12,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозиторий сценариев настроек доски: версии, фильтры, проекты, процессы, метки, настройки проекта. Читает и
-// пишет строки, решений в нём нет — они в internal/issue (versions.go, filters.go, projects.go, workflows.go,
-// labels.go, settings.go).
+// Репозиторий сценариев настроек доски: версии, фильтры, проекты, метки, настройки проекта. Читает и
+// пишет строки, решений в нём нет — они в internal/issue (versions.go, filters.go, projects.go, labels.go, settings.go).
 
 // AdminRepo — порт сценариев настроек над единицей работы хранилища.
 func (s *Store) AdminRepo() issue.AdminRepo { return adminRepo{s} }
@@ -307,10 +306,10 @@ func (u adminUnit) DropBoardSettings(key string) error { return dropBoardSetting
 
 // Процессы: репозиторий над чтениями или записью этой единицы работы.
 
-func (u adminUnit) Workflows() issue.WorkflowRepo { return workflowRepo{q: u.q, stamp: u.s.Stamp} }
+func (u adminUnit) Workflows() issue.WorkflowRepo { return workflowRepo{u.q} }
 
 func (u adminUnit) WorkflowTx() issue.WorkflowWrites {
-	return workflowRepo{q: u.q, tx: u.tx, stamp: u.s.Stamp}
+	return workflowTx{workflowRepo{u.q}, u.tx, u.s.Stamp}
 }
 
 func (u adminUnit) ClosedSprintOf(task int64) (string, bool, error) {

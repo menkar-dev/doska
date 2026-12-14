@@ -31,7 +31,8 @@ type AdminReads interface {
 	VersionReads
 	FilterReads
 	ProjectReads
-	WorkflowReads
+	// Workflows — чтения процессов вне единицы работы; внутри неё сценарий берёт WorkflowTx.
+	Workflows() WorkflowRepo
 	LabelReads
 	SettingsReads
 	Today() string
@@ -47,7 +48,7 @@ type AdminTx interface {
 	VersionWrites
 	FilterWrites
 	ProjectWrites
-	WorkflowStepper
+	MoveOps
 	LabelWrites
 	SettingsWrites
 	// Audit — запись журнала настроек: адресат и событие.
