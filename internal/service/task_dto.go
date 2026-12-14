@@ -112,7 +112,7 @@ type TaskDetailDTO struct {
 	Allowed     []workflow.WStatus `json:"allowed_statuses"`
 	Worklog     []*WorklogDTO      `json:"worklog"`
 	Attachments []*AttachmentDTO   `json:"attachments"`
-	Watchers    []store.Watcher    `json:"watchers"`
+	Watchers    []*WatcherDTO      `json:"watchers"`
 }
 
 // SummaryDTO — итоги для шапки бэклога.
@@ -183,8 +183,12 @@ func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 	if d == nil {
 		return nil
 	}
+	var ws []*WatcherDTO
+	if d.Watchers != nil {
+		ws = watcherDTOs(d.Watchers)
+	}
 	return &TaskDetailDTO{TaskDTO: *NewTaskDTO(&d.Task), Relations: NewRelationsDTO(d.Relations), Log: EntryDTOs(d.Log),
-		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: attachmentDTOs(d.Attachments), Watchers: d.Watchers}
+		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: attachmentDTOs(d.Attachments), Watchers: ws}
 }
 
 // NewSummaryDTO — итоги в JSON-форму.

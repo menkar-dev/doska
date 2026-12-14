@@ -861,17 +861,18 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		ns, unread, err := st.Notifications(ctx, store.NotifyFilter{Who: in.Author, UnreadOnly: !in.All, Limit: in.Limit})
+		p, err := svc.Notifications().List(ctx, service.NotifyFilterDTO{Who: in.Author, UnreadOnly: !in.All, Limit: in.Limit})
 		if err != nil {
 			return nil, nil, err
 		}
+		ns, unread := p.Items, p.Unread
 		out := map[string]any{"notifications": ns, "unread": unread}
 		if in.MarkRead && len(ns) > 0 {
 			ids := make([]int64, 0, len(ns))
 			for _, n := range ns {
 				ids = append(ids, n.ID)
 			}
-			n, err := svc.MarkRead(ctx, in.Author, ids, false)
+			n, err := svc.Notifications().MarkRead(ctx, in.Author, ids, false)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -893,7 +894,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		ws, err := svc.Watch(ctx, id, in.Author, in.Watch == nil || *in.Watch)
+		ws, err := svc.Notifications().Watch(ctx, id, in.Author, in.Watch == nil || *in.Watch)
 		if err != nil {
 			return nil, nil, err
 		}

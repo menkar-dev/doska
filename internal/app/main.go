@@ -195,7 +195,7 @@ func Main() {
 				} else if n > 0 {
 					log.Printf("уборка вложений: удалено файлов %d", n)
 				}
-				if n, err := st.PruneNotifications(ctx, 90); err != nil {
+				if n, err := svc.Notifications().Prune(ctx, 90); err != nil {
 					log.Printf("уборка уведомлений: %v", err)
 				} else if n > 0 {
 					log.Printf("уборка уведомлений: удалено прочитанных старше 90 дней: %d", n)

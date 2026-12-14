@@ -316,11 +316,11 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		n, err := svc.MarkRead(ctx, in.Author, in.IDs, in.All)
+		n, err := svc.Notifications().MarkRead(ctx, in.Author, in.IDs, in.All)
 		if err != nil {
 			return nil, nil, err
 		}
-		unread, err := st.Unread(ctx, in.Author)
+		unread, err := svc.Notifications().Unread(ctx, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}

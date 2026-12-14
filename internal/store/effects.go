@@ -27,6 +27,14 @@ func (p effectPorts) AppendComment(ctx context.Context, task int64, author, text
 	return p.s.entryTx(p.tx).AppendComment(ctx, task, author, text)
 }
 
+func (p effectPorts) NotifyMention(ctx context.Context, who string, task, entry int64) error {
+	return p.s.notificationTx(p.tx).Mention(ctx, who, task, entry)
+}
+
+func (p effectPorts) NotifyWatch(ctx context.Context, who string, task, entry int64) error {
+	return p.s.notificationTx(p.tx).Watch(ctx, who, task, entry)
+}
+
 func (p effectPorts) TouchTask(ctx context.Context, task int64) error {
 	return p.s.taskTx(p.tx, p.tx).Touch(ctx, task)
 }

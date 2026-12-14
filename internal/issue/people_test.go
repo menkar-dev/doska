@@ -29,45 +29,54 @@ func TestCheckPassword(t *testing.T) {
 type fakeNotify struct {
 	checked string
 	marked  int
-	err     error
+	items   []*Notification
+	lastQ   NotifyQuery
 }
 
 func (f *fakeNotify) Addressee(_ context.Context, who string) string { return who }
-func (f *fakeNotify) CheckWrite(context.Context, int64) error        { return f.err }
+func (f *fakeNotify) Unread(context.Context, string) (int, error)    { return 7, nil }
+func (f *fakeNotify) Notifications(_ context.Context, q NotifyQuery) ([]*Notification, int, error) {
+	f.lastQ = q
+	n := min(len(f.items), q.Limit)
+	return f.items[:n], -1, nil
+}
+func (f *fakeNotify) Watchers(_ context.Context, _ int64, _ string) ([]Watcher, error) {
+	return []Watcher{{Who: f.checked}}, nil
+}
+func (f *fakeNotify) Write(_ context.Context, fn func(NotificationTx) error) error { return fn(f) }
+func (f *fakeNotify) TaskExists(context.Context, int64) (bool, error)              { return true, nil }
 func (f *fakeNotify) MarkRead(_ context.Context, who string, ids []int64, all bool) (int, error) {
 	f.checked = who
 	f.marked = len(ids)
 	return f.marked, nil
 }
-func (f *fakeNotify) SetWatch(_ context.Context, _ int64, who string, _ bool) ([]Watcher, error) {
+func (f *fakeNotify) AddWatcher(_ context.Context, _ int64, who string) error {
 	f.checked = who
-	return []Watcher{{Who: who}}, nil
+	return nil
 }
+func (f *fakeNotify) RemoveWatcher(context.Context, int64, string) error   { return nil }
+func (f *fakeNotify) Prune(context.Context, int, int, string) (int, error) { return 0, nil }
 
 func TestMarkReadRules(t *testing.T) {
 	ctx := context.Background()
 	f := &fakeNotify{}
-	_, err := MarkRead(ctx, f, " ", []int64{1}, false)
+	_, err := MarkRead(ctx, f, f, " ", []int64{1}, false)
 	wantErr(t, err, i18n.ErrInvalid, "нет адресата")
-	_, err = MarkRead(ctx, f, "claude-ba", nil, false)
+	_, err = MarkRead(ctx, f, f, "claude-ba", nil, false)
 	wantErr(t, err, i18n.ErrInvalid, "ни номеров, ни all")
-	_, err = MarkRead(ctx, f, "claude-ba", make([]int64, NotifyMax*5+1), false)
+	_, err = MarkRead(ctx, f, f, "claude-ba", make([]int64, NotifyMax*5+1), false)
 	wantErr(t, err, i18n.ErrInvalid, "слишком много")
-	if n, err := MarkRead(ctx, f, "me", []int64{1, 2}, false); err != nil || n != 2 || f.checked != Owner {
+	if n, err := MarkRead(ctx, f, f, "me", []int64{1, 2}, false); err != nil || n != 2 || f.checked != Owner {
 		t.Fatalf("me — владелец: %d %v %q", n, err, f.checked)
 	}
-	if _, err := MarkRead(ctx, f, "claude-ba", nil, true); err != nil {
+	if _, err := MarkRead(ctx, f, f, "claude-ba", nil, true); err != nil {
 		t.Fatalf("all без номеров: %v", err)
 	}
 }
 
 func TestWatchRules(t *testing.T) {
 	ctx := context.Background()
-	f := &fakeNotify{err: i18n.Forbidden("err.forbidden.read_only", "infra")}
-	if _, err := Watch(ctx, f, 1, "claude-ba", true); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("права проверяются первыми: %v", err)
-	}
-	f.err = nil
+	f := &fakeNotify{}
 	for _, who := range []string{"", "  ", "api", "неизвестно", strings.Repeat("я", 65)} {
 		_, err := Watch(ctx, f, 1, who, true)
 		wantErr(t, err, i18n.ErrInvalid, who)
@@ -78,6 +87,34 @@ func TestWatchRules(t *testing.T) {
 	}
 	if _, err := Watch(ctx, f, 1, strings.Repeat("я", 64), true); err != nil {
 		t.Fatalf("64 символа допустимы: %v", err)
+	}
+}
+
+func TestReadNotificationsRules(t *testing.T) {
+	ctx := context.Background()
+	long := strings.Repeat("я", 300)
+	f := &fakeNotify{items: []*Notification{
+		{ID: 4, EntryKind: "event", Text: "a"}, {ID: 3, EntryKind: "comment", Text: " b   " + long}, {ID: 2, EntryKind: "event", Text: "c"},
+	}}
+	free := feedRightsFake{}
+
+	p, err := ReadNotifications(ctx, f, free, redactOdd{}, NotifyFilter{Who: "  ", Limit: 999})
+	if err != nil || f.lastQ.Who != Owner || f.lastQ.Limit != 50 || len(p.Items) != 3 || p.Unread != 7 || p.Total != -1 || p.More {
+		t.Fatalf("умолчания: %+v %+v %v", p, f.lastQ, err)
+	}
+	if got := p.Items[1].Text; len([]rune(got)) != 241 || !strings.HasPrefix(got, "b я") {
+		t.Fatalf("начало записи: %q", got)
+	}
+
+	p, err = ReadNotifications(ctx, f, free, redactOdd{}, NotifyFilter{Limit: 2, Page: true, WithTotal: true})
+	if err != nil || f.lastQ.Limit != 3 || !f.lastQ.Total || len(p.Items) != 2 || !p.More || p.LastID != 3 {
+		t.Fatalf("страница: %+v %+v %v", p, f.lastQ, err)
+	}
+
+	scoped := feedRightsFake{fakeRights: fakeRights{scoped: true}}
+	p, _ = ReadNotifications(ctx, f, scoped, redactOdd{}, NotifyFilter{Limit: 5, Page: true, WithTotal: true})
+	if f.lastQ.Total || len(p.Items) != 2 || p.Items[0].ID != 4 {
+		t.Fatalf("у не-админа без числа, скрытые события убраны: %+v %+v", p, f.lastQ)
 	}
 }
 

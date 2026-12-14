@@ -3,58 +3,159 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозиторий уведомлений: единственное место, где пишутся строки notifications и watchers. Кого уведомлять,
-// решает internal/issue; наблюдателей зовут триггеры базы.
+// Уведомления и подписчики: весь SQL таблиц notifications и watchers и сборка модели. Кого уведомлять, решает
+// internal/issue; подписчиков автора, исполнителя и комментаторов добавляют триггеры базы.
 
-func (p effectPorts) NotifyMention(ctx context.Context, who string, task, entry int64) error {
-	_, err := p.tx.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'mention', ?)
-		ON CONFLICT(who, entry_id) DO UPDATE SET kind = 'mention'`, who, task, entry, p.s.Stamp())
-	return err
+type (
+	Notification = issue.Notification
+	Watcher      = issue.Watcher
+)
+
+const NotifyMax = issue.NotifyMax
+
+// notificationRepo — чтения уведомлений и подписчиков. Записей у него нет по типу: пишет только notificationTx.
+type notificationRepo struct{ q Querier }
+
+// notificationTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
+type notificationTx struct {
+	notificationRepo
+	tx    *sql.Tx
+	s     *Store
+	stamp func() string
 }
 
-func (p effectPorts) NotifyWatch(ctx context.Context, who string, task, entry int64) error {
-	_, err := p.tx.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?) ON CONFLICT DO NOTHING`,
-		who, task, entry, p.s.Stamp())
-	return err
+var (
+	_ issue.NotificationRepo = notificationRepo{}
+	_ issue.NotificationTx   = notificationTx{}
+)
+
+// NotificationRepo — чтения уведомлений для сервисного слоя.
+func (s *Store) NotificationRepo() issue.NotificationRepo { return notificationRepo{s.DB} }
+
+func (s *Store) notificationTx(tx *sql.Tx) notificationTx {
+	return notificationTx{notificationRepo{tx}, tx, s, s.Stamp}
 }
 
-// dropEntryNotifications удаляет уведомления об удалённой записи журнала: их текст больше нечем показать.
-func dropEntryNotifications(ctx context.Context, tx *sql.Tx, entry int64) error {
-	_, err := tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id = ?`, entry)
-	return err
+// NotificationUnits — граница транзакции сценариев уведомлений.
+func (s *Store) NotificationUnits() issue.NotificationUnits { return notificationUnits{s} }
+
+type notificationUnits struct{ s *Store }
+
+func (u notificationUnits) Write(ctx context.Context, fn func(issue.NotificationTx) error) error {
+	return u.s.Write(ctx, func(tx Tx) error { return fn(u.s.notificationTx(tx)) })
 }
 
-// NotifyRepo — порт сценариев уведомлений.
-func (s *Store) NotifyRepo() issue.NotifyRepo { return notifyRepo{s} }
+func (notificationRepo) Addressee(ctx context.Context, who string) string { return WhoFor(ctx, who) }
 
-type notifyRepo struct{ s *Store }
-
-func (r notifyRepo) Addressee(ctx context.Context, who string) string { return WhoFor(ctx, who) }
-
-func (r notifyRepo) CheckWrite(ctx context.Context, task int64) error {
-	return r.s.canWriteTask(ctx, task)
+func (r notificationRepo) Unread(ctx context.Context, who string) (int, error) {
+	var n int
+	q, args := `SELECT COUNT(*) FROM notifications n JOIN tasks t ON t.id = n.task_id WHERE n.who = ? AND n.read_at IS NULL`, []any{who}
+	if vis, va := VisSQL(ctx, "t.project"); vis != "" {
+		q += ` AND ` + vis
+		args = append(args, va...)
+	}
+	err := r.q.QueryRowContext(ctx, q, args...).Scan(&n)
+	return n, err
 }
 
-// MarkRead отмечает прочитанными уведомления адресата: перечисленные или все. Чужие номера молча не
-// трогаются — адресат в условии.
-func (r notifyRepo) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
-	var n int64
-	err := r.s.Write(ctx, func(tx *sql.Tx) error {
-		q, args := markReadQuery(who, r.s.Stamp(), ids, all)
-		res, err := tx.ExecContext(ctx, q, args...)
-		if err != nil {
-			return err
+func (r notificationRepo) Notifications(ctx context.Context, f issue.NotifyQuery) ([]*issue.Notification, int, error) {
+	from := ` FROM notifications n JOIN tasks t ON t.id = n.task_id JOIN task_state st ON st.task_id = t.id JOIN entries e ON e.id = n.entry_id
+		WHERE n.who = ?`
+	qargs := []any{f.Who}
+	if vis, va := VisSQL(ctx, "t.project"); vis != "" {
+		from += ` AND ` + vis
+		qargs = append(qargs, va...)
+	}
+	if f.UnreadOnly {
+		from += ` AND n.read_at IS NULL`
+	}
+	total := -1
+	if f.Total {
+		if err := r.q.QueryRowContext(ctx, `SELECT COUNT(*)`+from, qargs...).Scan(&total); err != nil {
+			return nil, 0, err
 		}
-		n, _ = res.RowsAffected()
-		return nil
-	})
-	return int(n), err
+	}
+	q := `SELECT n.id, n.kind, n.task_id, t.seq, st.project_prefix, t.title, n.entry_id, e.kind, e.author, e.text, e.key, e.args, n.at, n.read_at IS NOT NULL` + from
+	order := "DESC"
+	if f.Asc {
+		order = "ASC"
+	}
+	if f.After > 0 {
+		op := "<"
+		if f.Asc {
+			op = ">"
+		}
+		q += ` AND n.id ` + op + ` ?`
+		qargs = append(qargs, f.After)
+	}
+	q += ` ORDER BY n.id ` + order + ` LIMIT ?`
+	rd := newRenderer(ctx, r.q) // до запроса: на одном соединении чтение процессов под открытыми строками зависло бы
+	rows, err := r.q.QueryContext(ctx, q, append(qargs, f.Limit)...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []*issue.Notification{}
+	for rows.Next() {
+		var n issue.Notification
+		var seq sql.NullInt64
+		var prefix string
+		var key, args sql.NullString
+		if err := rows.Scan(&n.ID, &n.Kind, &n.TaskID, &seq, &prefix, &n.TaskTitle, &n.EntryID, &n.EntryKind, &n.Author, &n.Text, &key, &args, &n.At, &n.Read); err != nil {
+			return nil, 0, err
+		}
+		if n.EntryKind == "event" {
+			n.Text = rd.text(key.String, args.String, n.Text)
+		}
+		if seq.Valid {
+			n.TaskKey = taskKey(prefix, &seq.Int64)
+		}
+		out = append(out, &n)
+	}
+	return out, total, rows.Err()
+}
+
+func (r notificationRepo) Watchers(ctx context.Context, task int64, first string) ([]issue.Watcher, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT who, since FROM watchers WHERE task_id = ? ORDER BY who <> ?, since, who`, task, first)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []issue.Watcher{}
+	for rows.Next() {
+		var w issue.Watcher
+		if err := rows.Scan(&w.Who, &w.Since); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
+func (t notificationTx) TaskExists(ctx context.Context, task int64) (bool, error) {
+	var x int
+	err := t.tx.QueryRowContext(ctx, `SELECT 1 FROM tasks WHERE id = ?`, task).Scan(&x)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// MarkRead не трогает чужие номера: адресат стоит в условии.
+func (t notificationTx) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
+	q, args := markReadQuery(who, t.stamp(), ids, all)
+	res, err := t.tx.ExecContext(ctx, q, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
 }
 
 func markReadQuery(who, stamp string, ids []int64, all bool) (string, []any) {
@@ -70,28 +171,43 @@ func markReadQuery(who, stamp string, ids []int64, all bool) (string, []any) {
 	return q, args
 }
 
-// SetWatch подписывает или отписывает who и отдаёт наблюдателей.
-func (r notifyRepo) SetWatch(ctx context.Context, taskID int64, who string, on bool) ([]Watcher, error) {
-	var out []Watcher
-	err := r.s.Write(ctx, func(tx *sql.Tx) error {
-		var x int
-		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM tasks WHERE id = ?`, taskID).Scan(&x); err != nil {
-			if err == sql.ErrNoRows {
-				return i18n.NotFound("err.nf.issue_id", taskID)
-			}
-			return err
-		}
-		var err error
-		if on {
-			_, err = tx.ExecContext(ctx, `INSERT INTO watchers(task_id, who, since) VALUES (?,?,?) ON CONFLICT DO NOTHING`, taskID, who, r.s.Stamp())
-		} else {
-			_, err = tx.ExecContext(ctx, `DELETE FROM watchers WHERE task_id = ? AND who = ?`, taskID, who)
-		}
-		if err != nil {
-			return err
-		}
-		out, err = watchersOf(ctx, tx, taskID)
-		return err
-	})
-	return out, err
+func (t notificationTx) AddWatcher(ctx context.Context, task int64, who string) error {
+	_, err := t.tx.ExecContext(ctx, `INSERT INTO watchers(task_id, who, since) VALUES (?,?,?) ON CONFLICT DO NOTHING`, task, who, t.stamp())
+	return err
+}
+
+func (t notificationTx) RemoveWatcher(ctx context.Context, task int64, who string) error {
+	_, err := t.tx.ExecContext(ctx, `DELETE FROM watchers WHERE task_id = ? AND who = ?`, task, who)
+	return err
+}
+
+func (t notificationTx) Prune(ctx context.Context, readDays, unreadDays int, owner string) (int, error) {
+	res, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
+		OR (read_at IS NULL AND who <> ? AND at < ?)`,
+		t.s.Now().UTC().AddDate(0, 0, -readDays).Format(TimeLayout), owner,
+		t.s.Now().UTC().AddDate(0, 0, -unreadDays).Format(TimeLayout))
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
+// Mention и Watch — уведомления по записи журнала; их зовут обработчики эффектов в транзакции любого домена.
+func (t notificationTx) Mention(ctx context.Context, who string, task, entry int64) error {
+	_, err := t.tx.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'mention', ?)
+		ON CONFLICT(who, entry_id) DO UPDATE SET kind = 'mention'`, who, task, entry, t.stamp())
+	return err
+}
+
+func (t notificationTx) Watch(ctx context.Context, who string, task, entry int64) error {
+	_, err := t.tx.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'watch', ?) ON CONFLICT DO NOTHING`,
+		who, task, entry, t.stamp())
+	return err
+}
+
+// DropEntry удаляет уведомления об удалённой записи журнала: их текст больше нечем показать.
+func (t notificationTx) DropEntry(ctx context.Context, entry int64) error {
+	_, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id = ?`, entry)
+	return err
 }

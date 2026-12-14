@@ -33,6 +33,14 @@ DOSKA-234 `adminUnit` раздаёт репозитории настроек и 
 мусор. Отступления: в `store` остаются `Files`, `GCFiles` и миграции схемы с записью в `attachments`; шаблон страницы
 задачи читает модель `issue.Attachment` через методы `Image` и `URL`.
 
+уведомления — в DOSKA-239: `store/notifications_repo.go` (`notificationRepo`/`notificationTx` пишут только
+`notifications` и `watchers`; уведомления по записям журнала создают `effectPorts.NotifyMention/NotifyWatch` и
+`commentUnit.DropNotifications` через `notificationTx` в той же транзакции), модели `issue.Notification` и `issue.Watcher`
+без тегов — `issue/notify.go` (там же правила: адресат, предел, прочтение, кто подписывается), права и видимость —
+`NotificationService` (`service/notification.go`, наружу `NotificationDTO`/`WatcherDTO`). Права на задачу
+(`canWriteTask`, `seeVia`, `writeVia`, `taskRights`) остались только у тестовых помощников `*_kit.go` и лежат в
+`access_kit.go` (`!prod`); `RedactLog` нужен карточке задачи и лентам.
+
 Образец — процессы (DOSKA-225 и 226); любой следующий домен копирует эту раскладку.
 
 | Файл | Что лежит |

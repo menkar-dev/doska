@@ -10,7 +10,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Сценарии пользователей и уведомлений для тестов хранилища: прод идёт через service, а тесты пакета не могут
+// Сценарии пользователей для тестов хранилища: прод идёт через service, а тесты пакета не могут
 // его импортировать (service зависит от store). Права проверяет сервис, поэтому обёртки зовут RequireAdmin сами.
 
 const (
@@ -119,12 +119,4 @@ func (s *Store) SessionUser(ctx context.Context, id string, now time.Time) (*Use
 
 func (s *Store) RevokeSession(ctx context.Context, id string) error {
 	return issue.CloseSession(ctx, s.UserUnits(), id)
-}
-
-func (s *Store) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
-	return issue.MarkRead(ctx, s.NotifyRepo(), who, ids, all)
-}
-
-func (s *Store) Watch(ctx context.Context, taskID int64, who string, on bool) ([]Watcher, error) {
-	return issue.Watch(ctx, s.NotifyRepo(), taskID, who, on)
 }
