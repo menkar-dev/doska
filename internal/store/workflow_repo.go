@@ -93,17 +93,16 @@ func (r workflowRepo) ProjectWorkflowID(project string) (int64, bool, error) {
 }
 
 func (r workflowRepo) StatusCounts(wid int64, archived bool) (map[string]int, error) {
-	return r.counts(`SELECT t.status, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY t.status`, wid, archived)
+	return countRows(r.q.Query(`SELECT t.status, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
+		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY t.status`, wid, archived))
 }
 
 // ProjectStatusCounts — карточек проекта в каждом статусе.
 func (r workflowRepo) ProjectStatusCounts(project string) (map[string]int, error) {
-	return r.counts(`SELECT status, COUNT(*) FROM tasks WHERE project = ? GROUP BY status`, project)
+	return countRows(r.q.Query(`SELECT status, COUNT(*) FROM tasks WHERE project = ? GROUP BY status`, project))
 }
 
-func (r workflowRepo) counts(query string, args ...any) (map[string]int, error) {
-	rows, err := r.q.Query(query, args...)
+func countRows(rows *sql.Rows, err error) (map[string]int, error) {
 	if err != nil {
 		return nil, err
 	}
