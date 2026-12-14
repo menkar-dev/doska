@@ -1130,10 +1130,8 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 				uiErr(w, r, err)
 				return
 			}
-			if row.Targets, err = a.svc.Versions().ReleaseTargets(ctx, v.ID); err != nil {
-				uiErr(w, r, err)
-				return
-			}
+			// Без списка «куда перенести» страница всё равно нужна: так было до переноса домена.
+			row.Targets, _ = a.svc.Versions().ReleaseTargets(ctx, v.ID)
 			rows = append(rows, row)
 		}
 	}
