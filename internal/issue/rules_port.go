@@ -10,8 +10,7 @@ type RuleReads interface {
 	Versions() VersionReader
 	RefReads
 	SprintRefReads
-	LabelReads
-	LabelWrites
+	LabelTx() LabelTx
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 

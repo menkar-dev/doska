@@ -579,7 +579,7 @@ type common struct {
 	TitleKey     string // ключ каталога заголовка
 	Query        url.Values
 	Projects     []*service.ProjectDTO // для фильтров и выбора: без архивных, если их не показывают
-	Labels       []*store.Label
+	Labels       []*service.LabelDTO
 	PointScale   []int
 	LinkTypes    any
 	Types        []store.TaskType
@@ -633,7 +633,7 @@ type sprintPick struct {
 func (a *app) common(r *http.Request, nav, title string) common {
 	show := truthy(r.URL.Query().Get("archived_projects"))
 	projects, _ := a.svc.Projects().List(r.Context(), show)
-	labels, _ := a.store.Labels(r.Context())
+	labels, _ := a.svc.Labels().List(r.Context())
 	unread, _ := a.store.Unread(r.Context(), store.Owner)
 	quick, _ := a.store.QuickSprint(r.Context())
 	var versions []*service.VersionDTO
@@ -1455,7 +1455,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	labels, _ := a.store.Labels(ctx)
+	labels, _ := a.svc.Labels().List(ctx)
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js"}

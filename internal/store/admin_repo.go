@@ -114,71 +114,9 @@ func (u adminUnit) Step(name string) error {
 	return nil
 }
 
-// Метки.
+// Метки: репозиторий — labelRepo/labelTx (label_repo.go); здесь записи домена задач.
 
-func (u adminUnit) LabelRow(ctx context.Context, key string) (issue.LabelRow, bool, error) {
-	row := issue.LabelRow{Key: key}
-	err := u.q.QueryRowContext(ctx, `SELECT name, color, description FROM labels WHERE key = ?`, key).Scan(&row.Name, &row.Color, &row.Description)
-	if errors.Is(err, sql.ErrNoRows) {
-		return row, false, nil
-	}
-	return row, err == nil, err
-}
-
-func (u adminUnit) LabelKeys(ctx context.Context) ([]string, error) {
-	return StringList(ctx, u.q, `SELECT key FROM labels ORDER BY key`)
-}
-
-func (u adminUnit) LabelNames(ctx context.Context) ([]issue.LabelRow, error) {
-	rows, err := u.q.QueryContext(ctx, `SELECT key, name FROM labels`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []issue.LabelRow
-	for rows.Next() {
-		var l issue.LabelRow
-		if err := rows.Scan(&l.Key, &l.Name); err != nil {
-			return nil, err
-		}
-		out = append(out, l)
-	}
-	return out, rows.Err()
-}
-
-func (u adminUnit) LabelTasks(ctx context.Context, key string, archived bool) ([]int64, error) {
-	rows, err := u.q.QueryContext(ctx, `SELECT tt.task_id FROM task_tags tt JOIN task_state st ON st.task_id = tt.task_id
-		WHERE tt.tag = ? AND st.project_archived = ? ORDER BY tt.task_id`, key, archived)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
-}
-
-func (u adminUnit) InsertLabel(ctx context.Context, key, name, color, description string) error {
-	_, err := u.tx.ExecContext(ctx, `INSERT INTO labels(key, name, color, description, created_at) VALUES (?,?,?,?,?)`,
-		key, name, color, description, u.s.Stamp())
-	return err
-}
-
-func (u adminUnit) InsertQuickLabel(ctx context.Context, key string) error {
-	_, err := u.tx.ExecContext(ctx, `INSERT INTO labels(key, name, created_at) VALUES (?,?,?)`, key, key, u.s.Stamp())
-	return err
-}
-
-func (u adminUnit) SaveLabel(ctx context.Context, key, name, color, description string) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE labels SET name = ?, color = ?, description = ? WHERE key = ?`, name, color, description, key)
-	return err
-}
+func (u adminUnit) LabelTx() issue.LabelTx { return labelTx{labelRepo{u.q}, u.tx, u.s.Stamp} }
 
 func (u adminUnit) Retag(ctx context.Context, task int64, from, into string) error {
 	if _, err := u.tx.ExecContext(ctx, `INSERT INTO task_tags(task_id, tag) VALUES (?, ?) ON CONFLICT DO NOTHING`, task, into); err != nil {
@@ -190,11 +128,6 @@ func (u adminUnit) Retag(ctx context.Context, task int64, from, into string) err
 
 func (u adminUnit) RemoveTag(ctx context.Context, task int64, tag string) error {
 	_, err := u.tx.ExecContext(ctx, `DELETE FROM task_tags WHERE task_id = ? AND tag = ?`, task, tag)
-	return err
-}
-
-func (u adminUnit) RemoveLabel(ctx context.Context, key string) error {
-	_, err := u.tx.ExecContext(ctx, `DELETE FROM labels WHERE key = ?`, key)
 	return err
 }
 
