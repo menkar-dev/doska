@@ -991,7 +991,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if in.Limit <= 0 {
 			in.Limit = 200
 		}
-		res, err := st.Search(ctx, store.SearchInput{JQL: in.JQL, Filter: in.Filter, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
+		saved, err := svc.Filters().Resolve(ctx, in.Filter)
+		if err != nil {
+			return nil, nil, err
+		}
+		res, err := st.Search(ctx, store.SearchInput{JQL: in.JQL, Filter: saved, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
 		if err != nil {
 			return nil, nil, err
 		}

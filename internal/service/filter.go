@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -47,6 +48,14 @@ func (s *FilterService) Get(ctx context.Context, ref string) (*FilterDTO, error)
 		return nil, err
 	}
 	return FilterOf(f), nil
+}
+
+// Resolve — модель фильтра по номеру или имени для запуска поиска; пустая ссылка — nil (искать по своему запросу).
+func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFilter, error) {
+	if strings.TrimSpace(ref) == "" {
+		return nil, nil
+	}
+	return issue.LoadFilter(ctx, s.repo, ref)
 }
 
 // Counts — сколько задач находит каждый фильтр; не выполнившийся в карту не попадает.

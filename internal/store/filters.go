@@ -14,7 +14,7 @@ import (
 // SearchInput — поиск: запрос или сохранённый фильтр.
 type SearchInput struct {
 	JQL              string
-	Filter           string // номер или имя сохранённого фильтра
+	Filter           *issue.SavedFilter // сохранённый фильтр: ссылку разрешает FilterService; его запрос заменяет JQL
 	ArchivedProjects bool
 	Limit            int
 	// All — отдать всё найденное без потолка SearchMax: постраничный REST листает сам.
@@ -24,7 +24,7 @@ type SearchInput struct {
 // SearchResult — найденное и сам выполненный запрос.
 type SearchResult struct {
 	JQL    string             `json:"jql"`
-	Filter *issue.SavedFilter `json:"filter,omitempty"`
+	Filter *issue.SavedFilter `json:"-"`
 	Tasks  []*Task            `json:"tasks"`
 	Count  int                `json:"count"`  // сколько вернулось
 	Points int                `json:"points"` // SP вернувшихся
@@ -41,12 +41,8 @@ const SearchMax = 1000
 // если запрос называет проект.
 func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, error) {
 	res := &SearchResult{JQL: strings.TrimSpace(in.JQL)}
-	if strings.TrimSpace(in.Filter) != "" {
-		f, err := issue.LoadFilter(ctx, s.FilterRepo(), in.Filter)
-		if err != nil {
-			return nil, err
-		}
-		res.Filter, res.JQL = f, f.JQL
+	if in.Filter != nil {
+		res.Filter, res.JQL = in.Filter, in.Filter.JQL
 	}
 	if res.JQL == "" {
 		return nil, i18n.Invalid("err.filter.empty_query_example")

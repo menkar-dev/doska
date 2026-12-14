@@ -4,21 +4,24 @@ import (
 	"context"
 	"database/sql"
 	"strings"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // filterRepo — чтения сохранённых фильтров: запросы и сборка модели из строк, правил нет. Записей у него нет по
-// типу: пишет только filterTx. s нужен лишь для разбора JQL (диалект и «сейчас»).
+// типу: пишет только filterTx. dialect и now нужны лишь для разбора JQL.
 type filterRepo struct {
-	q Querier
-	s *Store
+	q       Querier
+	dialect Dialect
+	now     func() time.Time
 }
 
 // filterTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type filterTx struct {
 	filterRepo
-	tx *sql.Tx
+	tx    *sql.Tx
+	stamp func() string
 }
 
 var (
@@ -27,7 +30,9 @@ var (
 )
 
 // FilterRepo — чтения фильтров для сервисного слоя.
-func (s *Store) FilterRepo() issue.FilterRepo { return filterRepo{q: s.DB, s: s} }
+func (s *Store) FilterRepo() issue.FilterRepo {
+	return filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }}
+}
 
 func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) ([]*issue.SavedFilter, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT id, name, jql, author, created_at, updated_at FROM saved_filters WHERE `+where+` ORDER BY name_key`, args...)
@@ -70,18 +75,18 @@ func (r filterRepo) FilterNames(ctx context.Context) ([]string, error) {
 }
 
 func (r filterRepo) ValidateJQL(ctx context.Context, jql string) error {
-	_, err := CompileJQL(ctx, r.q, r.s.Dialect, jql, r.s.Now())
+	_, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now())
 	return err
 }
 
 func (r filterTx) InsertFilter(ctx context.Context, name, jql, author string) (int64, error) {
 	return InsertID(ctx, r.tx, `INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
-		name, strings.ToLower(name), jql, author, r.s.Stamp(), r.s.Stamp())
+		name, strings.ToLower(name), jql, author, r.stamp(), r.stamp())
 }
 
 func (r filterTx) SaveFilter(ctx context.Context, id int64, name, jql string) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE saved_filters SET name = ?, name_key = ?, jql = ?, updated_at = ? WHERE id = ?`,
-		name, strings.ToLower(name), jql, r.s.Stamp(), id)
+		name, strings.ToLower(name), jql, r.stamp(), id)
 	return err
 }
 

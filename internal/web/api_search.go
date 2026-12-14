@@ -31,8 +31,11 @@ func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var res *store.SearchResult
 	taskPage(w, r, q, true, func() ([]*store.Task, error) {
-		var err error
-		res, err = a.store.Search(r.Context(), store.SearchInput{JQL: q.Get("jql"), Filter: q.Get("filter"),
+		saved, err := a.svc.Filters().Resolve(r.Context(), q.Get("filter"))
+		if err != nil {
+			return nil, err
+		}
+		res, err = a.store.Search(r.Context(), store.SearchInput{JQL: q.Get("jql"), Filter: saved,
 			ArchivedProjects: truthy(q.Get("archived_projects")), All: true})
 		if err != nil {
 			return nil, err

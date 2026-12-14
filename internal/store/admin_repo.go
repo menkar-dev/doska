@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -157,7 +158,7 @@ func (u adminUnit) RemoveVersion(ctx context.Context, id int64) error {
 
 // FilterTx — репозиторий фильтров над транзакцией единицы работы.
 func (u adminUnit) FilterTx() issue.FilterTx {
-	return filterTx{filterRepo{q: u.q, s: u.s}, u.tx}
+	return filterTx{filterRepo{q: u.q, dialect: u.s.Dialect, now: func() time.Time { return u.s.Now() }}, u.tx, u.s.Stamp}
 }
 
 // Проекты.

@@ -549,7 +549,11 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		data.Counts[id] = strconv.Itoa(n)
 	}
 	if data.JQL != "" || q.Get("filter") != "" {
-		res, err := a.store.Search(ctx, store.SearchInput{JQL: data.JQL, Filter: q.Get("filter"), ArchivedProjects: c.ShowArchived})
+		saved, err := a.svc.Filters().Resolve(ctx, q.Get("filter"))
+		var res *store.SearchResult
+		if err == nil {
+			res, err = a.store.Search(ctx, store.SearchInput{JQL: data.JQL, Filter: saved, ArchivedProjects: c.ShowArchived})
+		}
 		switch {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, service.FilterOf(res.Filter), res.JQL
