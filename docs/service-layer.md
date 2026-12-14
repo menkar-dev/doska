@@ -53,6 +53,13 @@
 - **Имена:** порт записи `XTx`, метод единицы работы `XTx()`, реализация `xTx`; файлы домена — `x_ports.go`,
   `x_read.go`, `x_write.go`; число единственное.
 
+Версии (DOSKA-229) — вторая копия образца: `store/version_repo.go` (`versionRepo`/`versionTx`), `issue/version_ports.go`,
+`version_read.go`, `version_write.go`, `service/version.go` (`svc.Versions()`), `version_dto.go`. Что отличается:
+модель `issue.Version` лежит в `issue/version.go` (у процессов — свой пакет `workflow`, для одного типа пакет лишний);
+просрочку (`MarkOverdue`) считает сервис на «сегодня» хранилища, репозиторий её не знает; записи в `tasks`
+(`SetTaskVersion`, `ClearVersion`) — записи домена задач, они остались на `AdminTx` (порт `VersionTaskOps`) и уйдут с ним,
+как `MoveOps`; состав версии сервис берёт у домена задач портом `TaskLister` (`*store.Store` его выполняет).
+
 Отступления, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`

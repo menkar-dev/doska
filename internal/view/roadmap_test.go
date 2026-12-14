@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -31,7 +32,7 @@ func TestRoadmapDerivesDates(t *testing.T) {
 	gone := epic("отменён")
 	store.SetStatus(t, s, gone, "cancelled")
 
-	rm, err := RoadmapOf(ctx, s, "infra", false)
+	rm, err := RoadmapOf(ctx, s, service.New(s), "infra", false)
 	store.Must(t, err)
 	got := map[int64]*RoadmapItem{}
 	for _, it := range rm.Items {
@@ -55,7 +56,7 @@ func TestRoadmapDerivesDates(t *testing.T) {
 	if rm.From > "2026-04-25" || rm.To < "2026-07-01" || rm.TodayX <= 0 || rm.TodayX >= 100 || len(rm.Ticks) < 2 {
 		t.Fatalf("шкала: %s—%s today=%v ticks=%d", rm.From, rm.To, rm.TodayX, len(rm.Ticks))
 	}
-	if _, err := RoadmapOf(ctx, s, "nope", false); !errors.Is(err, i18n.ErrNotFound) {
+	if _, err := RoadmapOf(ctx, s, service.New(s), "nope", false); !errors.Is(err, i18n.ErrNotFound) {
 		t.Fatalf("неизвестный проект: %v", err)
 	}
 }

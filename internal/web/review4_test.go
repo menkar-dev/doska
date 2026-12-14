@@ -14,6 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -268,7 +269,7 @@ func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 	}
 	a := store.Mk(t, s, "ждёт устройства", store.WithStatus("waiting_device"))
 	store.Mk(t, s, "ждёт владельца по ключу", store.WithStatus("waiting_owner"))
-	d, err := view.DashboardOf(ctx, s, "")
+	d, err := view.DashboardOf(ctx, s, service.New(s), "")
 	if err != nil || d.WaitingTotal != 1 || d.WaitingOnMe[0].Task.ID != a {
 		t.Fatalf("ждут меня по флагу: %v %+v", err, d.WaitingOnMe)
 	}
