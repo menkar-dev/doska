@@ -991,7 +991,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if in.Limit <= 0 {
 			in.Limit = 200
 		}
-		res, err := st.Search(ctx, store.SearchInput{JQL: in.JQL, Filter: in.Filter, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
+		saved, err := svc.Filters().Resolve(ctx, in.Filter)
+		if err != nil {
+			return nil, nil, err
+		}
+		res, err := st.Search(ctx, store.SearchInput{JQL: in.JQL, Filter: saved, ArchivedProjects: in.ArchivedProjects, Limit: in.Limit})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1012,7 +1016,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Annotations: readOnly,
 		Description: "Saved filters: name, JQL query, author. To run one — search_tasks with filter.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
-		fs, err := st.Filters(ctx)
+		fs, err := svc.Filters().List(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1027,13 +1031,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		var f *store.SavedFilter
-		cur, err := st.FilterByName(ctx, in.Name)
-		if err == nil {
-			f, err = svc.UpdateFilter(ctx, cur.ID, store.FilterInput{JQL: &in.JQL, Author: in.Author})
-		} else {
-			f, err = svc.CreateFilter(ctx, store.FilterInput{Name: &in.Name, JQL: &in.JQL, Author: in.Author})
-		}
+		f, err := svc.Filters().Save(ctx, in.Name, in.JQL, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}

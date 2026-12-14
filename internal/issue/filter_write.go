@@ -11,37 +11,7 @@ import (
 
 // Сохранённые фильтры — именованные запросы JQL. Правят и удаляют: владелец в интерфейсе — любой фильтр;
 // по токену — только свой (тот же author) и никогда — фильтр владельца. Имена агентов под одним токеном
-// не проверяются: это защита от ошибки, не от умысла.
-
-type SavedFilter struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	JQL       string `json:"jql"`
-	Author    string `json:"author"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
-}
-
-type FilterInput struct {
-	Name   *string `json:"name"`
-	JQL    *string `json:"jql"`
-	Author string  `json:"author"`
-}
-
-// FilterReads — чтения сценариев фильтров.
-type FilterReads interface {
-	// FilterByRef — фильтр по номеру или имени (без учёта регистра); нет такого — NotFound.
-	FilterByRef(ctx context.Context, ref string) (*SavedFilter, error)
-	// ValidateJQL — запрос разбирается и собирается в SQL; иначе отказ с разбором.
-	ValidateJQL(ctx context.Context, jql string) error
-}
-
-// FilterWrites — записи сценариев фильтров.
-type FilterWrites interface {
-	InsertFilter(ctx context.Context, name, jql, author string) (int64, error)
-	SaveFilter(ctx context.Context, id int64, name, jql string) error
-	RemoveFilter(ctx context.Context, id int64) error
-}
+// не проверяются: это защита от ошибки, не от умысла. Сами права сценарии не проверяют: anyAuthor приходит параметром.
 
 // FilterSubject — адресат записи журнала настроек о фильтре.
 func FilterSubject(id int64) string { return "filter:" + strconv.FormatInt(id, 10) }
@@ -60,7 +30,7 @@ func CheckFilterName(v string) (string, error) {
 	return v, nil
 }
 
-func checkJQL(ctx context.Context, q FilterReads, jql string) (string, error) {
+func checkJQL(ctx context.Context, q FilterRepo, jql string) (string, error) {
 	jql = strings.TrimSpace(jql)
 	if jql == "" {
 		return "", i18n.Invalid("err.filter.empty_query")
@@ -96,14 +66,19 @@ func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, erro
 	}
 	var id int64
 	err = r.Write(ctx, func(tx AdminTx) error {
-		jql, err := checkJQL(ctx, tx, *in.JQL)
+		ft := tx.FilterTx()
+		jql, err := checkJQL(ctx, ft, *in.JQL)
 		if err != nil {
 			return err
 		}
-		if f, _ := tx.FilterByRef(ctx, name); f != nil {
+		f, found, err := ft.FilterByName(ctx, name)
+		if err != nil {
+			return err
+		}
+		if found {
 			return i18n.Conflict("err.filter.exists", f.Name, f.ID)
 		}
-		if id, err = tx.InsertFilter(ctx, name, jql, AuthorOr(in.Author)); err != nil {
+		if id, err = ft.InsertFilter(ctx, name, jql, AuthorOr(in.Author)); err != nil {
 			return err
 		}
 		return tx.Audit(ctx, in.Author, FilterSubject(id), Ev("au.filter_saved", name, jql))
@@ -114,7 +89,8 @@ func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, erro
 // UpdateFilter правит имя и запрос; anyAuthor — вправе ли правящий трогать чужой фильтр.
 func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, anyAuthor bool) error {
 	return r.Write(ctx, func(tx AdminTx) error {
-		f, err := tx.FilterByRef(ctx, strconv.FormatInt(id, 10))
+		ft := tx.FilterTx()
+		f, err := LoadFilter(ctx, ft, strconv.FormatInt(id, 10))
 		if err != nil {
 			return err
 		}
@@ -128,7 +104,11 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 				return err
 			}
 			if name != f.Name {
-				if o, _ := tx.FilterByRef(ctx, name); o != nil && o.ID != id {
+				o, found, err := ft.FilterByName(ctx, name)
+				if err != nil {
+					return err
+				}
+				if found && o.ID != id {
 					return i18n.Conflict("err.filter.exists", o.Name, o.ID)
 				}
 				ch = append(ch, Ev("ev.name_change", f.Name, name))
@@ -136,7 +116,7 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 			}
 		}
 		if in.JQL != nil {
-			jql, err := checkJQL(ctx, tx, *in.JQL)
+			jql, err := checkJQL(ctx, ft, *in.JQL)
 			if err != nil {
 				return err
 			}
@@ -148,7 +128,7 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 		if len(ch) == 0 {
 			return nil
 		}
-		if err := tx.SaveFilter(ctx, id, f.Name, f.JQL); err != nil {
+		if err := ft.SaveFilter(ctx, id, f.Name, f.JQL); err != nil {
 			return err
 		}
 		return tx.Audit(ctx, in.Author, FilterSubject(id), Ev("au.filter_changed", Join(ch...)))
@@ -158,14 +138,15 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 // DeleteFilter удаляет фильтр.
 func DeleteFilter(ctx context.Context, r AdminRepo, id int64, author string, anyAuthor bool) error {
 	return r.Write(ctx, func(tx AdminTx) error {
-		f, err := tx.FilterByRef(ctx, strconv.FormatInt(id, 10))
+		ft := tx.FilterTx()
+		f, err := LoadFilter(ctx, ft, strconv.FormatInt(id, 10))
 		if err != nil {
 			return err
 		}
 		if err := FilterWritable(f, author, anyAuthor); err != nil {
 			return err
 		}
-		if err := tx.RemoveFilter(ctx, id); err != nil {
+		if err := ft.RemoveFilter(ctx, id); err != nil {
 			return err
 		}
 		return tx.Audit(ctx, author, FilterSubject(id), Ev("au.filter_deleted", f.Name, f.JQL))

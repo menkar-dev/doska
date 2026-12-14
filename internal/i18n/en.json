@@ -1475,7 +1475,6 @@
   "err.filter.empty_query": "empty query",
   "err.nf.filter_existing": "filter %q; existing: %s",
   "err.filter.need_name_jql": "name and jql are required",
-  "err.nf.filter": "filter %q",
   "err.filter.empty_query_example": "empty query: e.g. project = taskboard AND status != done ORDER BY priority",
   "err.filter.owner_token": "filter \"%s\" belongs to the owner; it cannot be edited or deleted by token",
   "err.filter.edit_other": "filter \"%s\" was created by %q — only they or the owner in the UI can edit it",

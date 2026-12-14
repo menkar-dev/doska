@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -25,7 +26,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	if !strings.Contains(string(body), "type") {
 		t.Fatalf("REST ошибка запроса: %s", body)
 	}
-	var f store.SavedFilter
+	var f service.FilterDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/filters", map[string]any{"name": "истории", "jql": "type = story", "author": "владелец"}, 201), &f)
 	call(t, srv, "GET", "/api/search?filter="+url.QueryEscape("Истории"), nil, 200)
 	call(t, srv, "PATCH", "/api/filters/"+store.Itoa(f.ID), map[string]any{"jql": "type = bug", "author": "владелец"}, 200)

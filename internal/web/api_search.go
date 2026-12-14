@@ -7,6 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/jql"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -30,8 +31,11 @@ func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var res *store.SearchResult
 	taskPage(w, r, q, true, func() ([]*store.Task, error) {
-		var err error
-		res, err = a.store.Search(r.Context(), store.SearchInput{JQL: q.Get("jql"), Filter: q.Get("filter"),
+		saved, err := a.svc.Filters().Resolve(r.Context(), q.Get("filter"))
+		if err != nil {
+			return nil, err
+		}
+		res, err = a.store.Search(r.Context(), store.SearchInput{JQL: q.Get("jql"), Filter: saved,
 			ArchivedProjects: truthy(q.Get("archived_projects")), All: true})
 		if err != nil {
 			return nil, err
@@ -41,52 +45,52 @@ func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 		return struct {
 			pageOf
 			JQL    string             `json:"jql"`
-			Filter *store.SavedFilter `json:"filter,omitempty"`
+			Filter *service.FilterDTO `json:"filter,omitempty"`
 			Points int                `json:"points"`
-		}{env, res.JQL, res.Filter, res.Points}
+		}{env, res.JQL, service.FilterOf(res.Filter), res.Points}
 	})
 }
 
-func filterSorts() *sortSet[*store.SavedFilter] {
-	return newSorts[*store.SavedFilter]("order", nil).
-	add("name", func(f *store.SavedFilter) []string { return []string{ks(f.Name)} }).
-	add("-name", func(f *store.SavedFilter) []string { return []string{ksd(ks(f.Name))} }).
-	add("-updated", func(f *store.SavedFilter) []string { return []string{ksd(f.UpdatedAt)} }).
-	add("id", func(f *store.SavedFilter) []string { return nil })
+func filterSorts() *sortSet[service.FilterDTO] {
+	return newSorts[service.FilterDTO]("order", nil).
+		add("name", func(f service.FilterDTO) []string { return []string{ks(f.Name)} }).
+		add("-name", func(f service.FilterDTO) []string { return []string{ksd(ks(f.Name))} }).
+		add("-updated", func(f service.FilterDTO) []string { return []string{ksd(f.UpdatedAt)} }).
+		add("id", func(f service.FilterDTO) []string { return nil })
 }
 
 // GET /api/v1/filters?counts=1&archived_projects=1 — counts (по умолчанию нет): сколько задач
 // находит каждый фильтр страницы, ключ — id фильтра.
 func (a *app) apiFilters(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	var page []*store.SavedFilter
-	listPage(w, r, filterSorts(), func(f *store.SavedFilter) string { return itoa(f.ID) },
-		func() ([]*store.SavedFilter, error) { return a.store.Filters(r.Context()) },
+	var page []service.FilterDTO
+	listPage(w, r, filterSorts(), func(f service.FilterDTO) string { return itoa(f.ID) },
+		func() ([]service.FilterDTO, error) { return a.svc.Filters().List(r.Context()) },
 		func(env pageOf) any {
-			page, _ = env.Items.([]*store.SavedFilter)
+			page, _ = env.Items.([]service.FilterDTO)
 			if !truthy(q.Get("counts")) {
 				return env
 			}
 			return struct {
 				pageOf
 				Counts map[int64]int `json:"counts"`
-			}{env, a.store.FilterCounts(r.Context(), page, truthy(q.Get("archived_projects")))}
+			}{env, a.svc.Filters().Counts(r.Context(), page, truthy(q.Get("archived_projects")))}
 		})
 }
 
 func (a *app) apiFilterGet(w http.ResponseWriter, r *http.Request) {
-	f, err := a.store.FilterByRef(r.Context(), r.PathValue("id"))
+	f, err := a.svc.Filters().Get(r.Context(), r.PathValue("id"))
 	reply(w, r, http.StatusOK, f, err)
 }
 
 // POST /api/filters {"name","jql","author"}
 func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
-	var in store.FilterInput
+	var in service.FilterInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	f, err := a.svc.CreateFilter(r.Context(), in)
+	f, err := a.svc.Filters().Create(r.Context(), in)
 	reply(w, r, http.StatusCreated, f, err)
 }
 
@@ -97,12 +101,12 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	var in store.FilterInput
+	var in service.FilterInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	f, err := a.svc.UpdateFilter(r.Context(), id, in)
+	f, err := a.svc.Filters().Update(r.Context(), id, in)
 	reply(w, r, http.StatusOK, f, err)
 }
 
@@ -113,7 +117,7 @@ func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	err = a.svc.DeleteFilter(r.Context(), id, r.URL.Query().Get("author"))
+	err = a.svc.Filters().Delete(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 

@@ -529,8 +529,8 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		common
 		JQL, Err               string
-		Filter                 *store.SavedFilter
-		Filters                []*store.SavedFilter
+		Filter                 *service.FilterDTO
+		Filters                []service.FilterDTO
 		Counts                 map[int64]string // счётчики сохранённых фильтров
 		Result                 *store.SearchResult
 		FieldNames, OrderNames string
@@ -540,19 +540,23 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		Groups                 []*listGroup
 	}{common: c, Group: listGroupMode(q.Get("group")), JQL: q.Get("jql"), FieldNames: jql.JqlFieldNames, OrderNames: jql.JqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
 	var err error
-	if data.Filters, err = a.store.Filters(ctx); err != nil {
+	if data.Filters, err = a.svc.Filters().List(ctx); err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	data.Counts = map[int64]string{} // пусто = фильтр не посчитался: панель покажет его без числа
-	for id, n := range a.store.FilterCounts(ctx, data.Filters, c.ShowArchived) {
+	for id, n := range a.svc.Filters().Counts(ctx, data.Filters, c.ShowArchived) {
 		data.Counts[id] = strconv.Itoa(n)
 	}
 	if data.JQL != "" || q.Get("filter") != "" {
-		res, err := a.store.Search(ctx, store.SearchInput{JQL: data.JQL, Filter: q.Get("filter"), ArchivedProjects: c.ShowArchived})
+		saved, err := a.svc.Filters().Resolve(ctx, q.Get("filter"))
+		var res *store.SearchResult
+		if err == nil {
+			res, err = a.store.Search(ctx, store.SearchInput{JQL: data.JQL, Filter: saved, ArchivedProjects: c.ShowArchived})
+		}
 		switch {
 		case err == nil:
-			data.Result, data.Filter, data.JQL = res, res.Filter, res.JQL
+			data.Result, data.Filter, data.JQL = res, service.FilterOf(res.Filter), res.JQL
 			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived)
 			data.Groups = a.groupTasks(ctx, res.Tasks, data.Group)
 			if res.Filter != nil {

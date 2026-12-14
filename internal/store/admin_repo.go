@@ -6,14 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозиторий сценариев настроек доски: фильтры, проекты, метки, настройки проекта. Читает и
-// пишет строки, решений в нём нет — они в internal/issue (versions.go, filters.go, projects.go, labels.go, settings.go).
+// Репозиторий сценариев настроек доски: проекты, метки, настройки проекта. Читает и
+// пишет строки, решений в нём нет — они в internal/issue (projects.go, labels.go, settings.go).
 
 // AdminRepo — порт сценариев настроек над единицей работы хранилища.
 func (s *Store) AdminRepo() issue.AdminRepo { return adminRepo{s} }
@@ -85,31 +85,9 @@ func (u adminUnit) ClearVersion(ctx context.Context, id int64) error {
 	return err
 }
 
-// Фильтры.
-
-func (u adminUnit) FilterByRef(ctx context.Context, ref string) (*issue.SavedFilter, error) {
-	return filterByRef(ctx, u.q, ref)
-}
-
-func (u adminUnit) ValidateJQL(ctx context.Context, jql string) error {
-	_, err := CompileJQL(ctx, u.q, u.s.Dialect, jql, u.s.Now())
-	return err
-}
-
-func (u adminUnit) InsertFilter(ctx context.Context, name, jql, author string) (int64, error) {
-	return InsertID(ctx, u.tx, `INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
-		name, strings.ToLower(name), jql, author, u.s.Stamp(), u.s.Stamp())
-}
-
-func (u adminUnit) SaveFilter(ctx context.Context, id int64, name, jql string) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE saved_filters SET name = ?, name_key = ?, jql = ?, updated_at = ? WHERE id = ?`,
-		name, strings.ToLower(name), jql, u.s.Stamp(), id)
-	return err
-}
-
-func (u adminUnit) RemoveFilter(ctx context.Context, id int64) error {
-	_, err := u.tx.ExecContext(ctx, `DELETE FROM saved_filters WHERE id = ?`, id)
-	return err
+// FilterTx — репозиторий фильтров над транзакцией единицы работы.
+func (u adminUnit) FilterTx() issue.FilterTx {
+	return filterTx{filterRepo{q: u.q, dialect: u.s.Dialect, now: func() time.Time { return u.s.Now() }}, u.tx, u.s.Stamp}
 }
 
 // Проекты.
