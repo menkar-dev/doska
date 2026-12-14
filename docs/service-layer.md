@@ -53,10 +53,15 @@
 - **Имена:** порт записи `XTx`, метод единицы работы `XTx()`, реализация `xTx`; файлы домена — `x_ports.go`,
   `x_read.go`, `x_write.go`; число единственное.
 
+Проекты (DOSKA-227) устроены так же: `store/project_repo.go` (`projectRepo`/`projectTx`, пишет `projects` и `flow_daily`; настройки
+доски и чеклистов проекта лежат в `fields.config`), `issue/project_{ports,read,write}.go`, `service/project.go` +
+`project_dto.go` (`svc.Projects()`). Видимость проектов — правило сервиса (`Access.CanSee`), скрытый проект отвечает как
+отсутствующий. Чтения других доменов, которым нужен только «проект есть и виден», зовут `Store.CheckProject`.
+
 Отступления, пока не перенесены правила из адаптеров (DOSKA-233): страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
 остаются. Вне образца: `issueTx` отдаёт узкие чтения `WorkflowReader` сценариям задач и спринтов, `MoveOps` на `AdminTx`
-— записи домена задач (оба уйдут с их доменами); в `store/workflow.go` лежат проекты, метки и журнал настроек;
+— записи домена задач (оба уйдут с их доменами); в `store/workflow.go` лежат метки и журнал настроек;
 алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
 
 ## Куда что идёт

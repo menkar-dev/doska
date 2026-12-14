@@ -34,8 +34,7 @@ func (r userRepo) Who(ctx context.Context) string {
 }
 
 func (r userRepo) CheckProject(ctx context.Context, key string) error {
-	_, err := r.s.Project(ctx, key)
-	return err
+	return r.s.CheckProject(ctx, key)
 }
 
 func (r userRepo) CheckUser(ctx context.Context, id int64) error {

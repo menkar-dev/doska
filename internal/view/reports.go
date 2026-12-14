@@ -166,7 +166,7 @@ func FlowOf(ctx context.Context, s *store.Store, project string, days int, unit 
 		return nil, i18n.Invalid("err.report.unit", unit)
 	}
 	if project != "" {
-		if _, err := s.Project(ctx, project); err != nil {
+		if err := s.CheckProject(ctx, project); err != nil {
 			return nil, err
 		}
 	}

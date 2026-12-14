@@ -56,7 +56,7 @@ func (s *Store) scanVersions(ctx context.Context, q Querier, where string, args 
 
 // Versions — версии проекта; released — и выпущенные.
 func (s *Store) Versions(ctx context.Context, project string, released bool) ([]*Version, error) {
-	if _, err := s.Project(ctx, project); err != nil {
+	if err := s.CheckProject(ctx, project); err != nil {
 		return nil, err
 	}
 	where := `v.project = ?`

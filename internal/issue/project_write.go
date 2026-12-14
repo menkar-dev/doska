@@ -3,57 +3,12 @@ package issue
 import (
 	"context"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 )
-
-// ProjectInput — создание и правка проекта; nil-поля не трогаются.
-type ProjectInput struct {
-	Key        string  `json:"key"`
-	Prefix     *string `json:"prefix"` // пусто при создании — выводится из ключа
-	Name       *string `json:"name"`
-	Color      *string `json:"color"`
-	WorkflowID int64   `json:"workflow_id"`
-	Author     string  `json:"author"`
-}
-
-// ProjectReads — чтения сценариев проектов.
-type ProjectReads interface {
-	// ProjectDetail — строка проекта; found == false, если проекта нет.
-	ProjectDetail(ctx context.Context, key string) (d ProjectDetail, found bool, err error)
-	// UsedPrefixes — префиксы других проектов и прежние префиксы, которые нельзя занимать (история ключей).
-	UsedPrefixes(ctx context.Context, key string) (others, retired []string, err error)
-	// PrefixOwner — проект с таким префиксом, кроме except.
-	PrefixOwner(ctx context.Context, prefix, except string) (key string, found bool)
-	// ProjectTasks — задачи проекта по номеру; openOnly — только незакрытые.
-	ProjectTasks(ctx context.Context, project string, openOnly bool) ([]Ref, error)
-	// TaskLabels — подписи задач для текста журнала настроек.
-	TaskLabels(ctx context.Context, ids []int64) string
-	// OtherLinked — задачи за пределами проекта, связанные с task.
-	OtherLinked(ctx context.Context, task int64, project string) ([]int64, error)
-	// ProjectTaskCount — сколько задач в проекте; ошибка чтения — 0.
-	ProjectTaskCount(ctx context.Context, project string) int
-}
-
-// ProjectWrites — записи сценариев проектов.
-type ProjectWrites interface {
-	InsertProject(ctx context.Context, key, name, color string, workflow int64, prefix string) error
-	SaveProject(ctx context.Context, key, name, color, prefix string) error
-	// RetireKeys кладёт прежние ключи задач проекта в историю ключей: они остаются искомыми.
-	RetireKeys(ctx context.Context, project, prefix string) error
-	SetArchived(ctx context.Context, key string) error
-	SetProjectWorkflow(ctx context.Context, project string, wid int64) error
-	// Restore достаёт проект из архива; false — он не был в архиве или его нет.
-	Restore(ctx context.Context, key string) (bool, error)
-	// Удаление проекта по частям, в порядке вызова: задачи, строка проекта, срезы потока, настройки чеклистов и доски.
-	RemoveProjectTasks(ctx context.Context, key string) error
-	RemoveProject(ctx context.Context, key string) error
-	RemoveFlowDaily(ctx context.Context, key string) error
-	DropChecklistProject(ctx context.Context, key string) error
-	DropBoardSettings(ctx context.Context, key string) error
-}
 
 // ProjectSubject — адресат записи журнала настроек о проекте.
 func ProjectSubject(key string) string { return "project:" + key }
@@ -61,7 +16,7 @@ func ProjectSubject(key string) string { return "project:" + key }
 // pickPrefix — префикс для проекта key: заданный (проверенный и свободный) или выведенный из ключа. Занятым
 // считается и префикс из истории ключей, кроме текущего префикса самого проекта: иначе прежний ключ TSK-3
 // стал бы находить задачу другого проекта.
-func pickPrefix(ctx context.Context, tx ProjectReads, key string, want *string) (string, error) {
+func pickPrefix(ctx context.Context, tx ProjectRepo, key string, want *string) (string, error) {
 	others, retired, err := tx.UsedPrefixes(ctx, key)
 	if err != nil {
 		return "", err
@@ -155,9 +110,6 @@ func NormPrefix(v string) (string, error) {
 
 // CreateProject заводит проект и возвращает его ключ; проект перечитывает вызывающий.
 func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, error) {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return "", err
-	}
 	key := strings.TrimSpace(in.Key)
 	if !reProjectKey.MatchString(key) {
 		return "", i18n.Invalid("err.project.key", key)
@@ -176,8 +128,8 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 			return "", err
 		}
 	}
-	err = r.Write(ctx, func(tx AdminTx) error {
-		wf := tx.WorkflowTx()
+	err = r.Write(ctx, func(atx AdminTx) error {
+		wf, tx := atx.WorkflowTx(), atx.ProjectTx()
 		wid := in.WorkflowID
 		if wid == 0 {
 			if wid, err = wf.DefaultWorkflowID(ctx); err != nil {
@@ -198,17 +150,15 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		if err := tx.InsertProject(ctx, key, name, color, wid, prefix); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name))
+		return atx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name))
 	})
 	return key, err
 }
 
 // UpdateProject правит имя, цвет и префикс ключей проекта.
 func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput) error {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return err
-	}
-	return r.Write(ctx, func(tx AdminTx) error {
+	return r.Write(ctx, func(atx AdminTx) error {
+		tx := atx.ProjectTx()
 		d, found, err := tx.ProjectDetail(ctx, key)
 		if err != nil {
 			return err
@@ -264,17 +214,15 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 		if err := tx.SaveProject(ctx, key, name, color, prefix); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_changed", Join(changes...)))
+		return atx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_changed", Join(changes...)))
 	})
 }
 
 // ArchiveProject прячет проект. Открытые задачи — только с подтверждением: их статусы не меняются, но с
 // доски и из бэклога они уйдут.
 func ArchiveProject(ctx context.Context, r AdminRepo, key string, confirm bool, author string) error {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return err
-	}
-	return r.Write(ctx, func(tx AdminTx) error {
+	return r.Write(ctx, func(atx AdminTx) error {
+		tx := atx.ProjectTx()
 		d, found, err := tx.ProjectDetail(ctx, key)
 		if err != nil {
 			return err
@@ -303,16 +251,14 @@ func ArchiveProject(ctx context.Context, r AdminRepo, key string, confirm bool, 
 			}
 			tail = Ev("au.proj_open_tail", tx.TaskLabels(ctx, ids))
 		}
-		return tx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_archived", tail))
+		return atx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_archived", tail))
 	})
 }
 
 // UnarchiveProject возвращает проект из архива.
 func UnarchiveProject(ctx context.Context, r AdminRepo, key, author string) error {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return err
-	}
-	return r.Write(ctx, func(tx AdminTx) error {
+	return r.Write(ctx, func(atx AdminTx) error {
+		tx := atx.ProjectTx()
 		restored, err := tx.Restore(ctx, key)
 		if err != nil {
 			return err
@@ -323,18 +269,15 @@ func UnarchiveProject(ctx context.Context, r AdminRepo, key, author string) erro
 			}
 			return nil
 		}
-		return tx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_restored"))
+		return atx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_restored"))
 	})
 }
 
 // DeleteProject удаляет проект. С задачами — только если confirmTasks совпадает с их числом: задачи
 // удаляются вместе с журналом, связи с другими задачами снимаются, и тем пишется событие.
-func DeleteProject(ctx context.Context, r AdminRepo, key string, confirmTasks int, author string) error {
-	if err := r.RequireAdmin(ctx); err != nil {
-		return err
-	}
+func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key string, confirmTasks int, author string) error {
 	if r.HasBackup() {
-		n := r.Reads().ProjectTaskCount(ctx, key)
+		n := repo.ProjectTaskCount(ctx, key)
 		if n > 0 && n == confirmTasks { // без подтверждения откажем ниже — снимок не нужен
 			if err := r.Backup(ctx); err != nil {
 				return i18n.NewMsg(nil, "err.backup.before_delete", []any{i18n.Nested(err)})
@@ -342,7 +285,8 @@ func DeleteProject(ctx context.Context, r AdminRepo, key string, confirmTasks in
 		}
 	}
 	author = AuthorOr(author)
-	return r.Write(ctx, func(tx AdminTx) error {
+	return r.Write(ctx, func(atx AdminTx) error {
+		tx := atx.ProjectTx()
 		d, found, err := tx.ProjectDetail(ctx, key)
 		if err != nil {
 			return err
@@ -363,7 +307,7 @@ func DeleteProject(ctx context.Context, r AdminRepo, key string, confirmTasks in
 				return err
 			}
 			for _, o := range others {
-				if err := tx.Emit(ctx, &EntryAppended{Task: o, Author: author, Touch: true,
+				if err := atx.Emit(ctx, &EntryAppended{Task: o, Author: author, Touch: true,
 					Event: Ev("ev.link_removed", Ev("ev.lk.project_deleted", int(t.ID), t.Title, key))}); err != nil {
 					return err
 				}
@@ -374,6 +318,122 @@ func DeleteProject(ctx context.Context, r AdminRepo, key string, confirmTasks in
 				return err
 			}
 		}
-		return tx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_deleted", d.Name, len(tasks)))
+		return atx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_deleted", d.Name, len(tasks)))
 	})
+}
+
+// Настройки проекта: панель Backlog на доске и списки DoR/DoD. Права проверяет сервис.
+
+func requireProject(ctx context.Context, q ProjectRepo, key string) error {
+	ok, err := q.ProjectExists(ctx, key)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return i18n.NotFound("err.nf.project", key)
+	}
+	return nil
+}
+
+func validateChecklist(key string, c *ChecklistCfg) error {
+	c.Mode = strings.TrimSpace(c.Mode)
+	if c.Mode == "" {
+		c.Mode = "none"
+	}
+	if c.Mode != "none" && c.Mode != "warn" && c.Mode != "block" {
+		return i18n.Invalid("err.checklist.mode", key, c.Mode)
+	}
+	return nil
+}
+
+// SetBoardSettings меняет присланные поля настройки доски проекта, остальные остаются как были.
+// Чтение и запись — в одной транзакции: параллельные частичные PUT не затирают друг друга.
+// Аудит — по каждому реально изменившемуся полю; нет присланных полей — отказ.
+func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, collapse *bool, author string) (BoardCfg, error) {
+	if show == nil && collapse == nil {
+		return BoardCfg{}, i18n.Invalid("err.settings.show_backlog")
+	}
+	var out BoardCfg
+	err := r.Write(ctx, func(atx AdminTx) error {
+		tx := atx.ProjectTx()
+		if err := requireProject(ctx, tx, project); err != nil {
+			return err
+		}
+		if err := CheckProjectWritable(ctx, tx, project); err != nil {
+			return err
+		}
+		recs, err := tx.BoardRecs(ctx)
+		if err != nil {
+			return err
+		}
+		cur := recs[project].CfgOf()
+		out = cur
+		if show != nil {
+			out.ShowBacklog = *show
+		}
+		if collapse != nil {
+			out.CollapseGroups = *collapse
+		}
+		if err := tx.PutBoardSettings(ctx, project, out); err != nil {
+			return err
+		}
+		if out.ShowBacklog != cur.ShowBacklog || (show != nil && collapse == nil) {
+			if err := atx.Audit(ctx, author, "board settings", Ev("au.board_settings", project, out.ShowBacklog)); err != nil {
+				return err
+			}
+		}
+		if out.CollapseGroups != cur.CollapseGroups {
+			return atx.Audit(ctx, author, "board settings", Ev("au.board_groups", project, out.CollapseGroups))
+		}
+		return nil
+	})
+	return out, err
+}
+
+// SetChecklists заменяет настройку перечисленных полей проекта; неупомянутые остаются как были.
+func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[string]ChecklistCfg, author string) (map[string]ChecklistView, error) {
+	var out map[string]ChecklistView
+	err := r.Write(ctx, func(atx AdminTx) error {
+		tx := atx.ProjectTx()
+		if project == "" {
+			return i18n.Invalid("err.checklist.need_project")
+		}
+		if err := requireProject(ctx, tx, project); err != nil {
+			return err
+		}
+		if err := CheckProjectWritable(ctx, tx, project); err != nil {
+			return err
+		}
+		fields, err := tx.ChecklistFieldKeys(ctx)
+		if err != nil {
+			return err
+		}
+		known := map[string]bool{}
+		for _, k := range fields {
+			known[k] = true
+		}
+		keys := make([]string, 0, len(in))
+		for k := range in {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if !known[k] {
+				return i18n.Invalid("err.checklist.unknown_field", k, strings.Join(fields, ", "))
+			}
+			c := in[k]
+			if err := validateChecklist(k, &c); err != nil {
+				return err
+			}
+			if err := tx.PutChecklist(ctx, k, project, c); err != nil {
+				return err
+			}
+			if err := atx.Audit(ctx, author, "checklist "+k, Ev("au.checklist_settings", project, c.Enabled, c.Mode)); err != nil {
+				return err
+			}
+		}
+		out, err = tx.ChecklistViews(ctx, project)
+		return err
+	})
+	return out, err
 }

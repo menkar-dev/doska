@@ -10,6 +10,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/view"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -53,7 +54,7 @@ func TestStatusRolesSnapshot(t *testing.T) {
 		}
 		out["status:"+sc[0]] = map[string]any{"total": rep.Total, "counters": rep.Counters, "projects": rep.Projects, "epics": rep.Epics, "lists": lists}
 	}
-	d, err := view.DashboardOf(ctx, s, "claude-dev")
+	d, err := view.DashboardOf(ctx, s, service.New(s), "claude-dev")
 	if err != nil {
 		t.Fatal(err)
 	}

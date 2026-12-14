@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -79,7 +80,7 @@ type Dashboard struct {
 const dashLimit = 30
 
 // Dashboard — сводка для who ("" — владелец).
-func DashboardOf(ctx context.Context, s *store.Store, who string) (*Dashboard, error) {
+func DashboardOf(ctx context.Context, s *store.Store, svc *service.Service, who string) (*Dashboard, error) {
 	who = store.NormAssignee(store.WhoFor(ctx, who))
 	switch strings.ToLower(who) {
 	case "", "mine":
@@ -241,7 +242,7 @@ func DashboardOf(ctx context.Context, s *store.Store, who string) (*Dashboard, e
 	} else if sp != nil {
 		d.Sprints = append(d.Sprints, sp)
 	}
-	projects, err := s.Projects(ctx, false)
+	projects, err := svc.Projects().List(ctx, false)
 	if err != nil {
 		return nil, err
 	}

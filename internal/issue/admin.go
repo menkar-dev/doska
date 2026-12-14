@@ -30,9 +30,7 @@ type AdminReads interface {
 	VersionReader
 	VersionReads
 	FilterReads
-	ProjectReads
 	LabelReads
-	SettingsReads
 	Today() string
 	Stamp() string
 }
@@ -44,20 +42,11 @@ type AdminTx interface {
 	WorkflowTx() WorkflowTx
 	VersionWrites
 	FilterWrites
-	ProjectWrites
+	ProjectTx() ProjectTx
 	MoveOps
 	LabelWrites
-	SettingsWrites
 	// Audit — запись журнала настроек: адресат и событие.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
-}
-
-// ProjectReader — чтения, на которых решается, можно ли писать в проект.
-type ProjectReader interface {
-	// ProjectState — проект в архиве; found == false, если проекта нет.
-	ProjectState(ctx context.Context, key string) (archived, found bool, err error)
-	// OpenProjectKeys — ключи проектов не в архиве по возрастанию.
-	OpenProjectKeys(ctx context.Context) ([]string, error)
 }
 
 // CheckProjectWritable — в проект можно писать (заводить задачи, переносить в него, править его задачи).
@@ -108,10 +97,4 @@ func CheckName(what i18n.Texter, v string, max int) (string, error) {
 		return "", i18n.Invalid("err.wf.name_long", what, n, max)
 	}
 	return v, nil
-}
-
-// ProjectDetail — строка проекта, нужная правке.
-type ProjectDetail struct {
-	Name, Color, Prefix string
-	Archived            bool
 }

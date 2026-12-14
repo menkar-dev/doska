@@ -661,7 +661,7 @@ func setProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key
 				return err
 			}
 		}
-		if err := tx.SetProjectWorkflow(ctx, key, in.WorkflowID); err != nil {
+		if err := tx.ProjectTx().SetProjectWorkflow(ctx, key, in.WorkflowID); err != nil {
 			return err
 		}
 		if err := tx.Step("project"); err != nil {

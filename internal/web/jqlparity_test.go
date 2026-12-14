@@ -16,6 +16,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/view"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -317,7 +318,7 @@ func TestPGParityReports(t *testing.T) {
 		"releases":   func(s *store.Store) (any, error) { return view.ReleaseReport(ctx, s, "infra") },
 		"roadmap":    func(s *store.Store) (any, error) { return view.RoadmapOf(ctx, s, "infra", true) },
 		"status":     func(s *store.Store) (any, error) { return view.Status(ctx, s, "", "") },
-		"dashboard":  func(s *store.Store) (any, error) { return view.DashboardOf(ctx, s, store.Owner) },
+		"dashboard":  func(s *store.Store) (any, error) { return view.DashboardOf(ctx, s, service.New(s), store.Owner) },
 		"assignees":  func(s *store.Store) (any, error) { return s.Assignees(ctx) },
 	}
 	for name, f := range reports {

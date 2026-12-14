@@ -1,0 +1,387 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
+)
+
+// projectRepo — чтения проектов и их настроек: запросы и сборка модели из строк, правил и прав нет.
+// Записей у него нет по типу: пишет только projectTx.
+type projectRepo struct {
+	q Querier
+	d Dialect
+}
+
+// projectTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
+type projectTx struct {
+	projectRepo
+	tx    *sql.Tx
+	stamp func() string
+}
+
+var (
+	_ issue.ProjectRepo = projectRepo{}
+	_ issue.ProjectTx   = projectTx{}
+)
+
+// ProjectRepo — чтения проектов для сервисного слоя.
+func (s *Store) ProjectRepo() issue.ProjectRepo { return projectRepo{q: s.DB, d: s.Dialect} }
+
+// CheckProject — проект есть и виден читающему; иначе NotFound. Для чтений других доменов, которым нужен только он.
+func (s *Store) CheckProject(ctx context.Context, key string) error {
+	_, found, err := s.ProjectRepo().Project(ctx, key)
+	if err != nil {
+		return err
+	}
+	if !found || !canSee(ctx, key) {
+		return i18n.NotFound("err.nf.project", key)
+	}
+	return nil
+}
+
+const projectSelect = `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
+			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
+			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key) FROM projects p JOIN workflows w ON w.id = p.workflow_id`
+
+func (r projectRepo) Projects(ctx context.Context, includeArchived bool) ([]*issue.Project, error) {
+	q := sqlq.Cat(sqlq.Const(projectSelect))
+	if !includeArchived {
+		q = sqlq.Cat(q, sqlq.Const(` WHERE p.archived_at IS NULL`))
+	}
+	q = sqlq.Cat(q, sqlq.Const(` ORDER BY p.archived_at IS NOT NULL, p.key`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*issue.Project{}
+	for rows.Next() {
+		var p issue.Project
+		var arch sql.NullString
+		if err := rows.Scan(&p.Key, &p.Prefix, &p.Name, &p.Color, &p.WorkflowID, &p.Workflow, &arch, &p.Open, &p.Total); err != nil {
+			return nil, err
+		}
+		p.Archived, p.ArchivedAt = arch.Valid, arch.String
+		out = append(out, &p)
+	}
+	return out, rows.Err()
+}
+
+func (r projectRepo) Project(ctx context.Context, key string) (*issue.Project, bool, error) {
+	all, err := r.Projects(ctx, true)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, p := range all {
+		if p.Key == key {
+			return p, true, nil
+		}
+	}
+	return nil, false, nil
+}
+
+func (r projectRepo) ProjectState(ctx context.Context, key string) (archived, found bool, err error) {
+	var arch sql.NullString
+	err = r.q.QueryRowContext(ctx, `SELECT archived_at FROM projects WHERE key = ?`, key).Scan(&arch)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	return arch.Valid, err == nil, err
+}
+
+func (r projectRepo) OpenProjectKeys(ctx context.Context) ([]string, error) {
+	return StringList(ctx, r.q, `SELECT key FROM projects WHERE archived_at IS NULL ORDER BY key`)
+}
+
+func (r projectRepo) ProjectExists(ctx context.Context, key string) (bool, error) {
+	var one int
+	err := r.q.QueryRowContext(ctx, `SELECT 1 FROM projects WHERE key = ?`, key).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (r projectRepo) ProjectDetail(ctx context.Context, key string) (issue.ProjectDetail, bool, error) {
+	var d issue.ProjectDetail
+	var archived sql.NullString
+	err := r.q.QueryRowContext(ctx, `SELECT name, color, COALESCE(prefix, ''), archived_at FROM projects WHERE key = ?`, key).
+		Scan(&d.Name, &d.Color, &d.Prefix, &archived)
+	if errors.Is(err, sql.ErrNoRows) {
+		return d, false, nil
+	}
+	d.Archived = archived.Valid
+	return d, err == nil, err
+}
+
+func (r projectRepo) UsedPrefixes(ctx context.Context, key string) (others, retired []string, err error) {
+	if others, err = StringList(ctx, r.q, `SELECT prefix FROM projects WHERE prefix IS NOT NULL AND key <> ?`, key); err != nil {
+		return nil, nil, err
+	}
+	// Свой прежний префикс проект может вернуть, если все прежние ключи с ним — задачи этого же проекта:
+	// номера в проекте не переиспользуются, так что старый ключ найдёт ту же задачу.
+	retired, err = StringList(ctx, r.q, `SELECT pfx FROM (SELECT substr(k.key, 1, `+r.d.pos("'-'", "k.key")+` - 1) AS pfx, t.project AS p
+			FROM task_keys k JOIN tasks t ON t.id = k.task_id) x
+		GROUP BY pfx HAVING pfx IS DISTINCT FROM (SELECT prefix FROM projects WHERE key = ?1)
+			AND COUNT(CASE WHEN p IS DISTINCT FROM ?1 THEN 1 END) > 0`, key)
+	return others, retired, err
+}
+
+func (r projectRepo) PrefixOwner(ctx context.Context, prefix, except string) (string, bool) {
+	var other string
+	err := r.q.QueryRowContext(ctx, `SELECT key FROM projects WHERE prefix = ? AND key <> ?`, prefix, except).Scan(&other)
+	return other, err == nil
+}
+
+func (r projectRepo) ProjectTasks(ctx context.Context, project string, openOnly bool) ([]issue.Ref, error) {
+	if openOnly {
+		return refsTx(ctx, r.q, `t.project = ? AND st.category NOT IN ('done', 'cancelled')`, project)
+	}
+	return refsTx(ctx, r.q, `t.project = ?`, project)
+}
+
+func (r projectRepo) TaskLabels(ctx context.Context, ids []int64) string {
+	return labelList(ctx, r.q, ids)
+}
+
+func (r projectRepo) OtherLinked(ctx context.Context, task int64, project string) ([]int64, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT CASE WHEN src = ? THEN dst ELSE src END FROM task_links WHERE src = ? OR dst = ?`, task, task, task)
+	if err != nil {
+		return nil, err
+	}
+	var linked []int64
+	for rows.Next() {
+		var o int64
+		if err := rows.Scan(&o); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		linked = append(linked, o)
+	}
+	rows.Close()
+	var out []int64
+	for _, o := range linked {
+		var op string
+		r.q.QueryRowContext(ctx, `SELECT project FROM tasks WHERE id = ?`, o).Scan(&op)
+		if op != project {
+			out = append(out, o)
+		}
+	}
+	return out, nil
+}
+
+func (r projectRepo) ProjectTaskCount(ctx context.Context, project string) int {
+	var n int
+	r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks WHERE project = ?`, project).Scan(&n)
+	return n
+}
+
+func (r projectTx) InsertProject(ctx context.Context, key, name, color string, wid int64, prefix string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO projects(key, name, color, workflow_id, created_at, prefix) VALUES (?,?,?,?,?,?)`,
+		key, name, color, wid, r.stamp(), prefix)
+	return err
+}
+
+func (r projectTx) SaveProject(ctx context.Context, key, name, color, prefix string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET name = ?, color = ?, prefix = ? WHERE key = ?`, name, color, prefix, key)
+	return err
+}
+
+func (r projectTx) RetireKeys(ctx context.Context, project, prefix string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id)
+		SELECT ? || '-' || seq, id FROM tasks WHERE project = ? AND seq IS NOT NULL ON CONFLICT DO NOTHING`, prefix, project)
+	return err
+}
+
+func (r projectTx) SetProjectWorkflow(ctx context.Context, project string, wid int64) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project)
+	return err
+}
+
+func (r projectTx) SetArchived(ctx context.Context, key string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET archived_at = ? WHERE key = ?`, r.stamp(), key)
+	return err
+}
+
+func (r projectTx) Restore(ctx context.Context, key string) (bool, error) {
+	res, err := r.tx.ExecContext(ctx, `UPDATE projects SET archived_at = NULL WHERE key = ? AND archived_at IS NOT NULL`, key)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// RemoveProjectTasks — каскад удаления проекта: его задачи уходят с ним одной транзакцией.
+func (r projectTx) RemoveProjectTasks(ctx context.Context, key string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM tasks WHERE project = ?`, key)
+	return err
+}
+
+func (r projectTx) RemoveProject(ctx context.Context, key string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM projects WHERE key = ?`, key)
+	return err
+}
+
+// RemoveFlowDaily — срезы cumulative flow уходят вместе с проектом.
+func (r projectTx) RemoveFlowDaily(ctx context.Context, key string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM flow_daily WHERE project = ?`, key)
+	return err
+}
+
+// Настройка доски лежит в fields.config строкой типа settings: {"projects": {"<KEY>": {"show_backlog": false}}}.
+// Нет записи — панель включена, группы развёрнуты.
+
+const fieldBoardSettings = "ui_board"
+
+// boardRec — запись проекта в fields.config.
+type boardRec struct {
+	ShowBacklog    *bool `json:"show_backlog"`
+	CollapseGroups *bool `json:"collapse_groups"`
+}
+
+func (r projectRepo) BoardRecs(ctx context.Context) (map[string]issue.BoardRec, error) {
+	var cfg string
+	err := r.q.QueryRowContext(ctx, `SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&cfg)
+	if errors.Is(err, sql.ErrNoRows) {
+		return map[string]issue.BoardRec{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var c struct {
+		Projects map[string]boardRec `json:"projects"`
+	}
+	if err := json.Unmarshal([]byte(cfg), &c); err != nil {
+		return nil, fmt.Errorf("fields.config of %s: %w", fieldBoardSettings, err)
+	}
+	out := make(map[string]issue.BoardRec, len(c.Projects))
+	for k, v := range c.Projects {
+		out[k] = issue.BoardRec{ShowBacklog: v.ShowBacklog, CollapseGroups: v.CollapseGroups}
+	}
+	return out, nil
+}
+
+// DropBoardSettings убирает настройку удалённого проекта: новый проект с тем же ключом стартует с панелью.
+func (r projectTx) DropBoardSettings(ctx context.Context, project string) error {
+	var raw string
+	err := r.tx.QueryRowContext(ctx, `SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return err
+	}
+	projects := map[string]json.RawMessage{}
+	if p, ok := m["projects"]; ok {
+		if err := json.Unmarshal(p, &projects); err != nil {
+			return err
+		}
+	}
+	if _, ok := projects[project]; !ok {
+		return nil
+	}
+	delete(projects, project)
+	m["projects"], _ = json.Marshal(projects)
+	out, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	_, err = r.tx.ExecContext(ctx, `UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings)
+	return err
+}
+
+// PutBoardSettings кладёт настройку проекта в fields.config строкой типа settings.
+func (r projectTx) PutBoardSettings(ctx context.Context, project string, c issue.BoardCfg) error {
+	tx := r.tx
+	if _, err := tx.ExecContext(ctx, `INSERT INTO fields(key, name, type, config) VALUES ('`+fieldBoardSettings+`', 'Board', 'settings', '{"projects":{}}') ON CONFLICT (key) DO NOTHING`); err != nil {
+		return err
+	}
+	var raw string
+	if err := tx.QueryRowContext(ctx, `SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&raw); err != nil {
+		return err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return err
+	}
+	projects := map[string]json.RawMessage{}
+	if p, ok := m["projects"]; ok {
+		if err := json.Unmarshal(p, &projects); err != nil {
+			return err
+		}
+	}
+	b, _ := json.Marshal(boardRec{ShowBacklog: &c.ShowBacklog, CollapseGroups: &c.CollapseGroups})
+	projects[project] = b
+	m["projects"], _ = json.Marshal(projects)
+	out, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings)
+	return err
+}
+
+// Списки DoR/DoD: проект только включает список и задаёт режим (fields.config по проектам); сам разбор
+// поля и пункты задач — в checklist.go.
+
+func (r projectRepo) ChecklistFieldKeys(ctx context.Context) ([]string, error) {
+	fs, err := LoadChecklistFields(ctx, r.q)
+	if err != nil {
+		return nil, err
+	}
+	return SortedKeys(fs), nil
+}
+
+func (r projectRepo) ChecklistViews(ctx context.Context, project string) (map[string]issue.ChecklistView, error) {
+	fs, err := LoadChecklistFields(ctx, r.q)
+	if err != nil {
+		return nil, err
+	}
+	return checklistViews(fs, project), nil
+}
+
+func (r projectTx) PutChecklist(ctx context.Context, field, project string, c issue.ChecklistCfg) error {
+	fs, err := LoadChecklistFields(ctx, r.tx)
+	if err != nil {
+		return err
+	}
+	f := fs[field]
+	if f == nil {
+		return fmt.Errorf("checklist field %q not found: the scenario must have checked it", field)
+	}
+	if err := f.set(project, c); err != nil {
+		return err
+	}
+	return f.save(ctx, r.tx)
+}
+
+// DropChecklistProject убирает настройку проекта из обоих полей: новый проект с тем же ключом
+// не должен унаследовать включённый список.
+func (r projectTx) DropChecklistProject(ctx context.Context, project string) error {
+	fs, err := LoadChecklistFields(ctx, r.tx)
+	if err != nil {
+		return err
+	}
+	for _, f := range fs {
+		if _, ok := f.raw[project]; !ok {
+			continue
+		}
+		delete(f.raw, project)
+		if err := f.save(ctx, r.tx); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -1,6 +1,6 @@
 package store
 
-// Проекты, метки, журнал настроек. Хранение процессов — workflow_repo.go, правила над ними — internal/issue.
+// Метки, журнал настроек. Хранение процессов — workflow_repo.go, правила над ними — internal/issue.
 
 import (
 	"context"
@@ -16,60 +16,6 @@ type Querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-type Project struct {
-	Key        string `json:"key"`
-	Prefix     string `json:"prefix"` // префикс ключей задач: TSK → TSK-12
-	Name       string `json:"name"`
-	Color      string `json:"color"`
-	WorkflowID int64  `json:"workflow_id"`
-	Workflow   string `json:"workflow"`
-	Archived   bool   `json:"archived"`
-	ArchivedAt string `json:"archived_at,omitempty"`
-	Open       int    `json:"open_tasks"`
-	Total      int    `json:"tasks"`
-}
-
-func (s *Store) Projects(ctx context.Context, includeArchived bool) ([]*Project, error) {
-	q := `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
-			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
-			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key) FROM projects p JOIN workflows w ON w.id = p.workflow_id`
-	if !includeArchived {
-		q += ` WHERE p.archived_at IS NULL`
-	}
-	q += ` ORDER BY p.archived_at IS NOT NULL, p.key`
-	rows, err := s.DB.QueryContext(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []*Project{}
-	for rows.Next() {
-		var p Project
-		var arch sql.NullString
-		if err := rows.Scan(&p.Key, &p.Prefix, &p.Name, &p.Color, &p.WorkflowID, &p.Workflow, &arch, &p.Open, &p.Total); err != nil {
-			return nil, err
-		}
-		p.Archived, p.ArchivedAt = arch.Valid, arch.String
-		if canSee(ctx, p.Key) {
-			out = append(out, &p)
-		}
-	}
-	return out, rows.Err()
-}
-
-func (s *Store) Project(ctx context.Context, key string) (*Project, error) {
-	all, err := s.Projects(ctx, true)
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range all {
-		if p.Key == key {
-			return p, nil
-		}
-	}
-	return nil, i18n.NotFound("err.nf.project", key)
-}
-
 // audit пишет запись журнала настроек: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
 func (s *Store) audit(ctx context.Context, tx *sql.Tx, author, subject string, e i18n.M) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO audit(at, author, subject, text, key, args) VALUES (?,?,?,?,?,?)`,
@@ -79,7 +25,6 @@ func (s *Store) audit(ctx context.Context, tx *sql.Tx, author, subject string, e
 
 // Типы сценариев настроек живут в internal/issue; здесь — те же имена для адаптеров и тестов.
 type (
-	ProjectInput         = issue.ProjectInput
 	WorkflowInput        = issue.WorkflowInput
 	ProjectWorkflowInput = issue.ProjectWorkflowInput
 	Move                 = issue.Move
