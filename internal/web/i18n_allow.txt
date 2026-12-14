@@ -13,8 +13,8 @@ go | store/activity.go | * | разбор старых записей журна
 go | app/main.go | * | ключи командной строки и вывод оператора в консоль: язык оператора — русский
 go | handler.go | шаблоны: %w | ошибка запуска в журнал оператора, язык оператора — русский
 go | auth.go | taskboard ui session v2 | метка подписи cookie, не текст
-go | view/status.go | No project | имя группы в данных отчёта (JSON, MCP); страница подменяет его через grpName
-go | view/status.go | No epic | то же
+go | service/reports_status.go | No project | имя группы в данных отчёта (JSON, MCP); страница подменяет его через grpName
+go | service/reports_status.go | No epic | то же
 go | issue/helpers.go | владелец | имя владельца — данные: так он записан в базе
 go | issue/worklog.go | (?i)(\d+(?:[.,]\d+)?)\s*(часов|часа|час|ч|дн|д|мин|м|min|h|m|d)?  | разбор введённого времени: русские единицы на входе
 tpl | layout.html | · taskboard | имя сервиса в заголовке вкладки

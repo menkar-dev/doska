@@ -115,7 +115,7 @@
 невидимых проектов, `AllowedFrom`, `ResolveVisible`), `issue/task_summary.go` — `Summarize`; `service/task.go` — `TaskService`
 (`svc.Tasks()`: `Get`, `Detail`, `List`, `Summary`, `Assignees`, `Resolve`), `service/task_dto.go` — `TaskDTO`, `TaskDetailDTO`, `SummaryDTO`,
 `BulkResultDTO`, мапперы. Карточку собирает сервис: журнал, работы, вложения и наблюдатели — чужие, ещё не перенесённые домены, их отдаёт
-`Store.Extras`. Отчёты `view` (дашборд, роадмап) держат модель и кодируют её зеркалами в `view/task_json.go`. `Store.Get/List/Assignees` — тонкие
+`Store.Extras`. Экраны отчётов (дашборд, роадмап, статус) держат модель задачи и кодируют её зеркалами `MarshalJSON` в `service/reports_dto.go`. `Store.Get/List/Assignees` — тонкие
 обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). `Store.Extras` — чтения чужих доменов в карточке (журнал, работы, вложения, наблюдатели), уйдёт с ними. Не перенесено: запись задач (DOSKA-234), разбор параметров списка
 остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `ResolveSprint`, подсказки меток в JQL, `Search`.
 
@@ -127,6 +127,8 @@
 `Access` (в него добавлены `Scoped` — запрос под принципалом, и `CanWrite`); без принципала проект задачи не ищут, как и прежде. Проверки до сценария,
 «сегодня» передаёт сервис. Журнал работ карточки `TaskService` берёт у `WorklogRepo`. Запись работы, остаток и событие журнала — одна транзакция.
 Методы `Store.LogWork/DeleteWorklog/Worklog/Worklogs` остались только тестовыми помощниками (`worklog_kit.go`).
+
+Отчёты и экраны (DOSKA-220): `store/report_repo.go` (`reportRepo` — агрегирующие чтения: счётчики доски, срезы потока, итоги версий и эпиков, статусы процессов, давность статуса; SQL только там, чтения соединяют таблицы; срезы потока по-прежнему пишет `Store.snapFlow`), порт `issue/report_ports.go` (`ReportRepo` и строки-модели), `service/reports*.go` (`svc.Reports()`: `Dashboard`, `Status`, `Roadmap`, `Velocity`, `Flow`, `Releases`, `Sprint`), `service/reports_dto.go` (`DashboardDTO`, `StatusReportDTO`, `RoadmapDTO`, `FlowDTO`, `ReleaseProgressDTO`, `VelocityDTO` и части; JSON прежний). Сервис берёт задачи у `TaskService`, спринты, проекты и версии у их сервисов, «сегодня» — часы сборки. Отличия: экран и есть DTO, отдельной модели экрана нет — правила (роли статусов, «ждёт владельца», подсказки поиска, шкала роадмапа) считаются в сервисе и проверяются на фейках портов (`reports_test.go`); DTO держат `*issue.Task` ради шаблонов страниц, в JSON он идёт зеркалами. Пакет `view` отчётов больше не строит: в нём остались проекции ответов (`readproj`, `writeproj`, `journal`, `meta`) и SVG-графики (`charts.go`, `burndown.go`) над DTO.
 
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`) — шаблонам страницы нужна модель, в JSON она не идёт; `PlanResultDTO` уже отдаёт `TaskDTO`. Ещё, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели

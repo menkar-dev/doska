@@ -319,10 +319,10 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 	if want == "" && len(c.Projects) > 0 {
 		want = c.Projects[0].Key
 	}
-	var rm *view.Roadmap
+	var rm *service.RoadmapDTO
 	if want != "" {
 		var err error
-		if rm, err = view.RoadmapOf(r.Context(), a.store, a.svc, want, truthy(r.URL.Query().Get("closed"))); err != nil {
+		if rm, err = a.svc.Reports().Roadmap(r.Context(), want, truthy(r.URL.Query().Get("closed"))); err != nil {
 			uiErr(w, r, err)
 			return
 		}
@@ -330,7 +330,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, a.pg(r).roadmap, struct {
 		common
-		RM *view.Roadmap
+		RM *service.RoadmapDTO
 	}{c, rm})
 }
 
@@ -374,7 +374,7 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 
 // pageDashboard — сводка владельца или агента (?assignee=).
 func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := view.DashboardOf(r.Context(), a.store, a.svc, r.URL.Query().Get("assignee"))
+	d, err := a.svc.Reports().Dashboard(r.Context(), r.URL.Query().Get("assignee"))
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -385,21 +385,21 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, a.pg(r).dashboard, struct {
 		common
-		Dash *view.Dashboard
+		Dash *service.DashboardDTO
 	}{c, d})
 }
 
 // pageStatus — экран статуса.
 func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	rep, err := view.Status(r.Context(), a.store, q.Get("project"), q.Get("label"))
+	rep, err := a.svc.Reports().Status(r.Context(), q.Get("project"), q.Get("label"))
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	a.render(w, a.pg(r).status, struct {
 		common
-		R *view.StatusReport
+		R *service.StatusReportDTO
 	}{a.common(r, "status", "title.status"), rep})
 }
 
@@ -439,7 +439,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		Sprints    []*service.SprintDTO
 		Sprint     *service.SprintDTO
 		Burn       template.HTML
-		Velocity   *view.Velocity
+		Velocity   *service.VelocityDTO
 		VelChart   template.HTML
 		FlowChart  template.HTML
 		FlowApprox bool
@@ -447,9 +447,9 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		Days       int
 		DayOptions []int
 		Unit       string
-		Releases   []view.ReleaseProgress
+		Releases   []service.ReleaseProgressDTO
 	}{common: c, Project: proj, Days: days, DayOptions: []int{14, 30, 90, 180}, Unit: unit}
-	for _, k := range view.FlowCats {
+	for _, k := range service.FlowCats {
 		data.FlowCats = append([]struct{ Key, Label string }{{k, view.FlowLabelUI(c.Lang, c.names(), k)}}, data.FlowCats...)
 	}
 	if proj != nil {
@@ -484,13 +484,13 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		}
 		data.Burn = view.BurndownSVGLang(c.Lang, bd)
 	}
-	if data.Velocity, err = view.VelocityOf(ctx, a.svc.Sprints(), 8); err != nil {
+	if data.Velocity, err = a.svc.Reports().Velocity(ctx, 8); err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	data.VelChart = view.VelocitySVGLang(c.Lang, data.Velocity)
 	if proj != nil {
-		flow, err := view.FlowOf(ctx, a.store, a.svc, proj.Key, days, unit)
+		flow, err := a.svc.Reports().Flow(ctx, proj.Key, days, unit)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -499,7 +499,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		for _, d := range flow.Days {
 			data.FlowApprox = data.FlowApprox || d.Approx
 		}
-		all, err := view.ReleaseReport(ctx, a.store, a.svc, proj.Key)
+		all, err := a.svc.Reports().Releases(ctx, proj.Key)
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -513,7 +513,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 				}
 				released++
 			}
-			data.Releases = append([]view.ReleaseProgress{all[i]}, data.Releases...)
+			data.Releases = append([]service.ReleaseProgressDTO{all[i]}, data.Releases...)
 		}
 	}
 	a.render(w, a.pg(r).reports, data)

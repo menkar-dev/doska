@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/menkar-dev/doska/internal/view"
-
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
@@ -169,9 +167,9 @@ func TestSaveFilterByNameNotID(t *testing.T) {
 	}
 }
 
-func flowAt(t *testing.T, s *store.Store, project string, days int) []view.FlowDay {
+func flowAt(t *testing.T, s *store.Store, project string, days int) []service.FlowDayDTO {
 	t.Helper()
-	f, err := view.FlowOf(context.Background(), s, service.New(s), project, days, "")
+	f, err := service.New(s).Reports().Flow(context.Background(), project, days, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +267,7 @@ func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 	}
 	a := store.Mk(t, s, "ждёт устройства", store.WithStatus("waiting_device"))
 	store.Mk(t, s, "ждёт владельца по ключу", store.WithStatus("waiting_owner"))
-	d, err := view.DashboardOf(ctx, s, service.New(s), "")
+	d, err := service.New(s).Reports().Dashboard(ctx, "")
 	if err != nil || d.WaitingTotal != 1 || d.WaitingOnMe[0].Task.ID != a {
 		t.Fatalf("ждут меня по флагу: %v %+v", err, d.WaitingOnMe)
 	}

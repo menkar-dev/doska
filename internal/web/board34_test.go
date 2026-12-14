@@ -36,11 +36,11 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	if tk, _ := s.Get(ctx, r1); !tk.Queue || tk.Category != "active" {
 		t.Fatalf("задача в ready: queue=%v category=%s", tk.Queue, tk.Category)
 	}
-	d, err := view.DashboardOf(ctx, s, service.New(s), "")
+	d, err := service.New(s).Reports().Dashboard(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	counts := func(cs []view.DashCount) map[string]int {
+	counts := func(cs []service.DashCountDTO) map[string]int {
 		m := map[string]int{}
 		for _, c := range cs {
 			m[c.Key] = c.N
@@ -58,7 +58,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	}
 
 	// Cumulative flow: очередь — своей полосой, «в работе» — только начатое.
-	f, err := view.FlowOf(ctx, s, service.New(s), "infra", 1, "")
+	f, err := service.New(s).Reports().Flow(ctx, "infra", 1, "")
 	if err != nil || len(f.Days) != 1 {
 		t.Fatalf("flow: %v %+v", err, f)
 	}
@@ -70,7 +70,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 		t.Fatalf("CFD: %s", svg)
 	}
 	// Прогресс релиза — тоже.
-	rps, err := view.ReleaseReport(ctx, s, service.New(s), "infra")
+	rps, err := service.New(s).Reports().Releases(ctx, "infra")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	if got := flowAt(t, s, "infra", 1)[0].Values; got["active"] != 3 || got["queue"] != 0 {
 		t.Fatalf("без флага: %+v", got)
 	}
-	if d, _ := view.DashboardOf(ctx, s, service.New(s), ""); counts(d.BoardCounts)["active"] != 3 {
+	if d, _ := service.New(s).Reports().Dashboard(ctx, ""); counts(d.BoardCounts)["active"] != 3 {
 		t.Fatalf("без флага, доска: %+v", d.BoardCounts)
 	}
 }

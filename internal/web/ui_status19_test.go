@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/view"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // экран статуса — счётчики, матрица со ссылкой в поиск, списки, фильтры.
@@ -37,7 +37,7 @@ func TestBrowserStatusScreenDOSKA19(t *testing.T) {
 		if !strings.Contains(u.text(".yt-qrow"), "1 issue ") {
 			u.Errorf("метка не сузила: %q", u.text(".yt-qrow"))
 		}
-		var rep view.StatusReport
+		var rep service.StatusReportDTO
 		u.api("GET", "/api/status?project=st", nil, &rep)
 		if rep.Total != 4 || len(rep.Lists) != 5 || len(rep.Matrix.Rows) != 2 {
 			u.Errorf("REST: total %d lists %d rows %d", rep.Total, len(rep.Lists), len(rep.Matrix.Rows))

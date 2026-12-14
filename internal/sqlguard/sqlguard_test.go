@@ -78,11 +78,11 @@ var exceptions = map[string]exception{
 	"internal/store/types.go:intList":                           {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/dialect.go:StringList":                      {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/project_repo.go:UsedPrefixes":               {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
+	"internal/store/report_repo.go:OpenCounts":                  {"700f1bbb", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
+	"internal/store/report_repo.go:FlowSums":                    {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
+	"internal/store/report_repo.go:EpicTotals":                  {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
+	"internal/store/report_repo.go:StatusChangedAt":             {"495262f0", "число плейсхолдеров `?` по длине списка"},
 	"internal/store/workflow.go:refsTx":                         {"ecc9454f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/view/dashboard.go:DashboardOf":                    {"25482fdd", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
-	"internal/view/reports.go:FlowOf":                           {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
-	"internal/view/roadmap.go:RoadmapOf":                        {"321d79be", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
-	"internal/view/status.go:statusSince":                       {"495262f0", "число плейсхолдеров `?` по длине списка"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}

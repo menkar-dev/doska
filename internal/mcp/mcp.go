@@ -787,7 +787,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Description: "A project's epic roadmap: each has a start and an end (and where they come from: its own start_date/due, subtasks, a version's release date, the creation date), " +
 			"subtask progress (issues and SP), and whether it is overdue. The start is set with the start_date field in create_task/update_task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in roadmapIn) (*mcp.CallToolResult, any, error) {
-		rm, err := view.RoadmapOf(ctx, st, svc, in.Project, in.Closed)
+		rm, err := svc.Reports().Roadmap(ctx, in.Project, in.Closed)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1132,7 +1132,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		vel, err := view.VelocityOf(ctx, svc.Sprints(), 3)
+		vel, err := svc.Reports().Velocity(ctx, 3)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1331,7 +1331,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			"a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for the owner, waiting for a device, in review, " +
 			"blocked, in progress — with the age in status. Filters: project, label.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in statusIn) (*mcp.CallToolResult, any, error) {
-		rep, err := view.Status(ctx, st, in.Project, in.Label)
+		rep, err := svc.Reports().Status(ctx, in.Project, in.Label)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1345,7 +1345,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			"who waits for him (for the owner — the status \"waiting for the owner\"; for anyone — issues held by his open issue), blockers (open issues " +
 			"holding others), running sprints and each project's nearest unreleased release.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in dashboardIn) (*mcp.CallToolResult, any, error) {
-		d, err := view.DashboardOf(ctx, st, svc, in.Assignee)
+		d, err := svc.Reports().Dashboard(ctx, in.Assignee)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1369,7 +1369,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in reportIn) (*mcp.CallToolResult, any, error) {
 		switch in.Kind {
 		case "burndown":
-			sp, err := view.ReportSprint(ctx, svc.Sprints(), in.Sprint)
+			sp, err := svc.Reports().Sprint(ctx, in.Sprint)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -1379,19 +1379,19 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			}
 			return textResult(map[string]any{"sprint": sp, "burndown": days})
 		case "velocity":
-			v, err := view.VelocityOf(ctx, svc.Sprints(), in.N)
+			v, err := svc.Reports().Velocity(ctx, in.N)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(v)
 		case "flow", "cfd":
-			f, err := view.FlowOf(ctx, st, svc, in.Project, in.Days, in.Unit)
+			f, err := svc.Reports().Flow(ctx, in.Project, in.Days, in.Unit)
 			if err != nil {
 				return nil, nil, err
 			}
 			return textResult(f)
 		case "releases":
-			rs, err := view.ReleaseReport(ctx, st, svc, in.Project)
+			rs, err := svc.Reports().Releases(ctx, in.Project)
 			if err != nil {
 				return nil, nil, err
 			}

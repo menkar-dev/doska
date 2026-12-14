@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/mcp"
-	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
@@ -72,7 +71,7 @@ func TestStatusSharedKeyAcrossWorkflows(t *testing.T) {
 		}
 	}
 	store.Mk(t, s, "во втором", func(n *store.NewTask) { n.Project = "pb" }, store.WithStatus("shared"))
-	rep, err := view.Status(ctx, s, "", "")
+	rep, err := service.New(s).Reports().Status(ctx, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,13 +150,13 @@ func TestMCPInstructionsDefaultWorkflow(t *testing.T) {
 // подписи счётчиков — ключи каталога, не английские литералы.
 func TestCounterLabelsAreCatalogKeys(t *testing.T) {
 	var keys []string
-	for _, k := range view.DashCountKeys {
+	for _, k := range service.DashCountKeys {
 		keys = append(keys, k.I18n)
 	}
-	for _, k := range view.StatusCatLabels {
+	for _, k := range service.StatusCatLabels {
 		keys = append(keys, k.I18n)
 	}
-	for _, sp := range view.StatusSections {
+	for _, sp := range service.StatusSections {
 		keys = append(keys, sp.TitleKey)
 	}
 	for _, k := range keys {
