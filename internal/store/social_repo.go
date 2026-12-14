@@ -12,30 +12,11 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозитории комментариев и вложений: читают и пишут строки, решений в них нет — они в
-// internal/issue (comments.go, attach.go). Репозитории связей и учёта времени — в links.go и worklog_repo.go.
-
-// CommentRepo — порт сценариев комментариев над единицей работы хранилища.
-func (s *Store) CommentRepo() issue.CommentRepo { return commentRepo{s} }
+// Репозиторий вложений: читает и пишет строки, решений в нём нет — они в internal/issue (attach.go).
+// Репозитории связей, журнала и учёта времени — в links.go, entry_repo.go и worklog_repo.go.
 
 // AttachRepo — порт сценариев вложений.
 func (s *Store) AttachRepo() issue.AttachRepo { return attachRepo{s} }
-
-type commentRepo struct{ s *Store }
-
-func (r commentRepo) CheckWrite(ctx context.Context, task int64) error {
-	return r.s.canWriteTask(ctx, task)
-}
-
-func (r commentRepo) CheckWriteEntry(ctx context.Context, entry int64) error {
-	return r.s.writeVia(ctx, "entries", entry)
-}
-
-func (r commentRepo) RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
-
-func (r commentRepo) Write(ctx context.Context, fn func(issue.CommentTx) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx)}) })
-}
 
 type attachRepo struct{ s *Store }
 
@@ -93,64 +74,8 @@ func (r attachRepo) Write(ctx context.Context, fn func(issue.AttachTx) error) er
 	return r.s.Write(ctx, func(tx Tx) error { return fn(socialUnit{newIssueTx(r.s, tx)}) })
 }
 
-// socialUnit — единица работы комментариев и вложений; Emit, Stamp, Touch и
-// ProjectWritable берёт у issueTx.
+// socialUnit — единица работы вложений; Emit, Stamp, Touch и ProjectWritable берёт у issueTx.
 type socialUnit struct{ issueTx }
-
-func (u socialUnit) Comment(ctx context.Context, id int64) (*issue.Comment, bool, error) {
-	e, task, found, err := commentRow(ctx, u.tx, id)
-	if err != nil || !found {
-		return nil, found, err
-	}
-	return &issue.Comment{ID: e.ID, Task: task, Kind: e.Kind, Author: e.Author, Text: e.Text, DeletedAt: e.DeletedAt}, true, nil
-}
-
-func (u socialUnit) Entry(ctx context.Context, id int64) (any, error) {
-	e, _, err := loadComment(ctx, u.tx, id)
-	if err != nil {
-		return nil, err
-	}
-	err = u.tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM entry_revisions WHERE entry_id = ?`, id).Scan(&e.Revisions)
-	return e, err
-}
-
-func (u socialUnit) TouchAt(ctx context.Context, task int64, at string) (bool, error) {
-	res, err := u.tx.ExecContext(ctx, `UPDATE tasks SET updated_at = ? WHERE id = ?`, at, task)
-	if err != nil {
-		return false, err
-	}
-	n, _ := res.RowsAffected()
-	return n > 0, nil
-}
-
-func (u socialUnit) AddRevision(ctx context.Context, entry int64, text, author, at, action string) error {
-	_, err := u.tx.ExecContext(ctx, `INSERT INTO entry_revisions(entry_id, text, author, at, action) VALUES (?,?,?,?,?)`, entry, text, author, at, action)
-	return err
-}
-
-func (u socialUnit) SetText(ctx context.Context, entry int64, text, at string) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE entries SET text = ?, edited_at = ? WHERE id = ?`, text, at, entry)
-	return err
-}
-
-func (u socialUnit) MarkDeleted(ctx context.Context, entry int64, by, at string) error {
-	_, err := u.tx.ExecContext(ctx, `UPDATE entries SET text = '', deleted_at = ?, deleted_by = ? WHERE id = ?`, at, by, entry)
-	return err
-}
-
-func (u socialUnit) DropNotifications(ctx context.Context, entry int64) error {
-	_, err := u.tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id = ?`, entry)
-	return err
-}
-
-func (u socialUnit) PurgeRevisions(ctx context.Context, entry int64, at string) (int64, error) {
-	res, err := u.tx.ExecContext(ctx, `UPDATE entry_revisions SET text = '', purged_at = ?, purged_by = ? WHERE entry_id = ? AND purged_at IS NULL`, at, Owner, entry)
-	if err != nil {
-		return 0, err
-	}
-	n, _ := res.RowsAffected()
-	return n, nil
-}
 
 func (u socialUnit) ProjectOfTask(ctx context.Context, task int64) (string, bool, error) {
 	var p string

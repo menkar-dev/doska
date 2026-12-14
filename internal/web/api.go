@@ -436,7 +436,7 @@ func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	e, err := a.svc.Comment(r.Context(), id, req.Author, req.Text)
+	e, err := a.svc.Comments().Add(r.Context(), id, req.Author, req.Text)
 	if err != nil {
 		writeErr(w, r, err)
 		return

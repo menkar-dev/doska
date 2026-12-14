@@ -24,6 +24,12 @@ func (p effectPorts) NotifyWatch(ctx context.Context, who string, task, entry in
 	return err
 }
 
+// dropEntryNotifications удаляет уведомления об удалённой записи журнала: их текст больше нечем показать.
+func dropEntryNotifications(ctx context.Context, tx *sql.Tx, entry int64) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id = ?`, entry)
+	return err
+}
+
 // NotifyRepo — порт сценариев уведомлений.
 func (s *Store) NotifyRepo() issue.NotifyRepo { return notifyRepo{s} }
 

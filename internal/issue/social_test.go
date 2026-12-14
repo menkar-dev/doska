@@ -199,10 +199,10 @@ func TestAddLinkRejectsArchivedAndWritesBothSides(t *testing.T) {
 }
 
 func TestCommentRights(t *testing.T) {
-	own := &Comment{ID: 1, Kind: "comment", Author: "claude-a"}
+	own := &Entry{ID: 1, Kind: "comment", Author: "claude-a"}
 	cases := []struct {
 		name      string
-		c         *Comment
+		c         *Entry
 		author    string
 		anyAuthor bool
 		del       bool
@@ -212,9 +212,9 @@ func TestCommentRights(t *testing.T) {
 		{"own delete", own, "claude-a", false, true, ""},
 		{"other edit", own, "claude-b", false, false, "err.comment.edit_delete_other"},
 		{"other delete", own, "claude-b", false, true, "err.comment.edit_delete_other"},
-		{"owners by token", &Comment{ID: 2, Kind: "comment", Author: Owner}, Owner, false, false, "err.comment.owner_token"},
-		{"event", &Comment{ID: 3, Kind: "event"}, "claude-a", true, false, "err.comment.is_event"},
-		{"deleted", &Comment{ID: 4, Kind: "comment", Author: "claude-a", DeletedAt: "x"}, "claude-a", false, false, "err.comment.already_deleted"},
+		{"owners by token", &Entry{ID: 2, Kind: "comment", Author: Owner}, Owner, false, false, "err.comment.owner_token"},
+		{"event", &Entry{ID: 3, Kind: "event"}, "claude-a", true, false, "err.comment.is_event"},
+		{"deleted", &Entry{ID: 4, Kind: "comment", Author: "claude-a", DeletedAt: "x"}, "claude-a", false, false, "err.comment.already_deleted"},
 		{"admin edits own", own, "claude-a", true, false, ""},
 		{"admin edits other", own, "owner", true, false, "err.comment.edit_other"},
 		{"admin deletes other", own, "owner", true, true, ""},

@@ -338,7 +338,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
-	items, more, err := a.store.Activity(r.Context(), store.ActivityFilter{Project: q.Get("project"), Author: q.Get("author"),
+	p, err := a.svc.Comments().Activity(r.Context(), service.ActivityQueryDTO{Project: q.Get("project"), Author: q.Get("author"),
 		Kind: q.Get("kind"), Before: before, Limit: 100})
 	if err != nil {
 		uiErr(w, r, err)
@@ -346,14 +346,14 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	c := a.common(r, "activity", "title.activity")
 	var next int64
-	if more && len(items) > 0 {
-		next = items[len(items)-1].ID
+	if p.More && len(p.Items) > 0 {
+		next = p.Items[len(p.Items)-1].ID
 	}
 	a.render(w, a.pg(r).activity, struct {
 		common
-		Items []*store.Activity
+		Items []*service.ActivityDTO
 		Next  int64
-	}{c, items, next})
+	}{c, p.Items, next})
 }
 
 // pageInbox — уведомления владельца: непрочитанные выделены.

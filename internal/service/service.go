@@ -25,6 +25,7 @@ type Service struct {
 	auth      *AuthService
 	audit     *AuditService
 	tasks     *TaskService
+	comments  *CommentService
 	worklogs  *WorklogService
 	reports   *ReportService
 	suggest   *jql.Suggester
@@ -49,6 +50,7 @@ func New(st *store.Store) *Service {
 		auth:      NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
 		audit:     NewAuditService(st.AuditRepo(), acl),
 		tasks:     tasks,
+		comments:  NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl),
 		worklogs:  NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
 		suggest:   jql.NewSuggester(st.SuggestRepo(), tasks),
 		reports:   NewReportService(st.ReportRepo(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
@@ -72,36 +74,12 @@ func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (i
 	return id, err
 }
 
-func (s *Service) Comment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {
-	c, err := issue.AddComment(ctx, s.st.CommentRepo(), id, author, text)
-	if err != nil {
-		return nil, err
-	}
-	return store.NewEntry(c), nil
-}
-
 func (s *Service) Link(ctx context.Context, from int64, typ string, to int64, author string) (added bool, err error) {
 	return issue.Link(ctx, s.st.LinkRepo(), from, typ, to, author)
 }
 
 func (s *Service) Unlink(ctx context.Context, from int64, typ string, to int64, author string) error {
 	return issue.Unlink(ctx, s.st.LinkRepo(), from, typ, to, author)
-}
-
-func (s *Service) EditComment(ctx context.Context, id int64, author, text string) (*store.Entry, error) {
-	e, err := issue.EditComment(ctx, s.st.CommentRepo(), id, author, text, ActorOf(ctx).CanAnyAuthor())
-	if err != nil {
-		return nil, err
-	}
-	return e.(*store.Entry), nil
-}
-
-func (s *Service) DeleteComment(ctx context.Context, id int64, author string) error {
-	return issue.DeleteComment(ctx, s.st.CommentRepo(), id, author, ActorOf(ctx).CanAnyAuthor())
-}
-
-func (s *Service) PurgeCommentHistory(ctx context.Context, id int64) (int, error) {
-	return issue.PurgeCommentHistory(ctx, s.st.CommentRepo(), id)
 }
 
 func (s *Service) Attach(ctx context.Context, taskID int64, name, author string, r io.Reader) (*store.Attachment, error) {

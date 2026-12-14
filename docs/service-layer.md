@@ -22,7 +22,7 @@
 Общий для всех доменов `adminUnit`/`issueTx` с методами чужих таблиц — то, от чего уходим: каждый домен получает
 свой репозиторий, а единица работы раздаёт их (как `EntityManager` раздаёт репозитории одной транзакции). После
 DOSKA-234 `adminUnit` раздаёт репозитории настроек и делегирует записи в задачах в `taskTx`, а `issueTx` осталась тонкой
-единицей только для связей, комментариев и вложений (их домены ещё не перенесены).
+единицей только для связей и вложений (их домены ещё не перенесены); комментарии ушли в DOSKA-235.
 
 Образец — процессы (DOSKA-225 и 226); любой следующий домен копирует эту раскладку.
 
@@ -116,7 +116,7 @@ DOSKA-234 `adminUnit` раздаёт репозитории настроек и 
 (`svc.Tasks()`: `Get`, `Detail`, `List`, `Summary`, `Assignees`, `Resolve`), `service/task_dto.go` — `TaskDTO`, `TaskDetailDTO`, `SummaryDTO`,
 `BulkResultDTO`, мапперы. Карточку собирает сервис: журнал, работы, вложения и наблюдатели — чужие, ещё не перенесённые домены, их отдаёт
 `Store.Extras`. Экраны отчётов (дашборд, роадмап, статус) держат модель задачи и кодируют её зеркалами `MarshalJSON` в `service/reports_dto.go`. `Store.Get/List/Assignees` — тонкие
-обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). `Store.Extras` — чтения чужих доменов в карточке (журнал, работы, вложения, наблюдатели), уйдёт с ними. Запись задач — в абзаце ниже (DOSKA-234). Не перенесено: разбор параметров списка
+обёртки для хранилища и записей, `Detail/Summary` — для тестов (`task_kit.go`). `Store.Extras` — чтения чужих доменов в карточке (вложения, наблюдатели; журнал берёт у `entryRepo`), уйдёт с ними. Запись задач — в абзаце ниже (DOSKA-234). Не перенесено: разбор параметров списка
 остался в `taskRepo.List` (запись в `leftovers`), чтения `tasks` в `ProjectRepo`, `Search`.
 
 Задачи, запись (DOSKA-234): `store/task_tx.go` — `taskTx` (встраивает `taskRepo`, пишет только `tasks`, `task_tags`, `task_keys`; сторож
@@ -132,9 +132,8 @@ DOSKA-234 `adminUnit` раздаёт репозитории настроек и 
 (`service/task.go`) — граница записи: `Create`, `Update` (в том числе переходы по процессу), `BulkEdit`, `Move`, `Batched`; права даёт `Access`,
 перечитывание результата — `Get`. Входы — `TaskCreateDTO`, `TaskPatchDTO`, `TaskBulkDTO` (`service/task_input_dto.go`, JSON прежний,
 `task_input_dto_test.go` сверяет их с моделями). `store.requireWrite` и `checkPatchTargets` убраны: `canWriteTask` для ещё не перенесённых
-доменов (связи, комментарии, вложения, уведомления) идёт через то же `issue.CheckTaskWrite`. Остаются у домена задач: итоги `Created`,
-`Updated` и `store.BulkResult` — модели (проекции `view.Short*` и `compactAll` строят их по модели), `TouchAt` комментариев и
-`backfillTypesAndKeys` (миграция типов и ключей) пишут `tasks` вне `taskTx` и записаны в сторожа с причиной. Пакет из разбора
+доменов (связи, вложения, уведомления) идёт через то же `issue.CheckTaskWrite`. Остаются у домена задач: итоги `Created`,
+`Updated` и `store.BulkResult` — модели (проекции `view.Short*` и `compactAll` строят их по модели), `backfillTypesAndKeys` (миграция типов и ключей) пишет `tasks` вне `taskTx` и записан в сторожа с причиной. Пакет из разбора
 command (`TaskService.bulk`) принимает модель `issue.BulkInput` — единственный вход записи мимо DTO, у команд своя форма входа.
 
 Учёт времени (DOSKA-238): `store/worklog_repo.go` (`worklogRepo` — чтения журнала работ, `worklogTx` — пишет только `worklogs`; единица работы
@@ -146,6 +145,19 @@ command (`TaskService.bulk`) принимает модель `issue.BulkInput` �
 «сегодня» передаёт сервис. Журнал работ карточки `TaskService` берёт у `WorklogRepo`. Запись работы, остаток и событие журнала — одна транзакция.
 Методы `Store.LogWork/DeleteWorklog/Worklog/Worklogs` остались только тестовыми помощниками (`worklog_kit.go`).
 
+Комментарии и журнал задачи (DOSKA-235): `store/entry_repo.go` — `entryRepo` (чтения: запись, ревизии, журнал задачи с событиями на языке читателя,
+лента с видимостью предикатом `VisSQL`) и `entryTx` (пишет только `entries` и `entry_revisions`: `AppendEvent`/`AppendComment` зовут обработчики эффектов
+в транзакции любого домена, `AddRevision`/`SetText`/`MarkDeleted`/`PurgeRevisions` — сценарии комментариев); `commentUnit` раздаёт `EntryTx()`, `Emit`, `TouchAt`
+и `DropNotifications`. Модели `issue.Entry`/`Revision`/`Activity` (`issue/entry.go`) без JSON-тегов, `Entry` отказывает при кодировании мимо DTO; `store.Entry` — алиас.
+`issue/entry_ports.go` — порты, `entry_read.go` — правила чтения (`LoadEntry`, `CheckEntryWrite`, `CommentHistory`, `ReadActivity`: лимит, порядок отказов — проект,
+вид; итог только администратору и токену; скрытие событий о невидимом через `LogRedactor`), `comments.go` — сценарии `AddComment`/`EditComment`/`DeleteComment`/
+`PurgeCommentHistory` над единицей работы. `service/comment.go` — `CommentService` (`svc.Comments()`: `Add`, `Edit`, `Delete`, `PurgeHistory`, `History`, `Activity`), права —
+`issue.CheckTaskWrite`/`CheckEntryWrite` над `Access`, `service/comment_dto.go` — `EntryDTO`, `RevisionDTO`, `CommentHistoryDTO`, `ActivityDTO`, вход ленты `ActivityQueryDTO`.
+Отличия: `updated_at` задачи при комментарии пишет `taskTx.TouchAt` (порт `CommentTaskOps`); удаление уведомлений об удалённой записи — функция
+`notifications_repo.go` (порт `DropNotifications`, домен уведомлений — DOSKA-239); `RedactLog` остался в `store/access.go` (домен доступа), его зовёт `Store.Extras`
+и лента через порт `LogRedactor`; шаблоны страниц читают модель `issue.Entry` (в `TaskDetail.Log`, `ActItem`), в JSON её заменяет DTO (`EntryDTOs`); `Store.Activity`,
+`CommentHistory` и `Comment/EditComment/DeleteComment` — тестовые помощники (`social_kit.go`). `Store.CheckProject` удалён: лента проверяет проект через `ProjectRepo` и `Access`.
+
 Отчёты и экраны (DOSKA-220): `store/report_repo.go` (`reportRepo` — агрегирующие чтения: счётчики доски, срезы потока, итоги версий и эпиков, статусы процессов, давность статуса; SQL только там, чтения соединяют таблицы; срезы потока по-прежнему пишет `Store.snapFlow`), порт `issue/report_ports.go` (`ReportRepo` и строки-модели), `service/reports*.go` (`svc.Reports()`: `Dashboard`, `Status`, `Roadmap`, `Velocity`, `Flow`, `Releases`, `Sprint`), `service/reports_dto.go` (`DashboardDTO`, `StatusReportDTO`, `RoadmapDTO`, `FlowDTO`, `ReleaseProgressDTO`, `VelocityDTO` и части; JSON прежний). Сервис берёт задачи у `TaskService`, спринты, проекты и версии у их сервисов, «сегодня» — часы сборки. Отличия: экран и есть DTO, отдельной модели экрана нет — правила (роли статусов, «ждёт владельца», подсказки поиска, шкала роадмапа) считаются в сервисе и проверяются на фейках портов (`reports_test.go`); DTO держат `*issue.Task` ради шаблонов страниц, в JSON он идёт зеркалами. Пакет `view` отчётов больше не строит: в нём остались проекции ответов (`readproj`, `writeproj`, `journal`, `meta`) и SVG-графики (`charts.go`, `burndown.go`) над DTO.
 
 Ещё отступление отчётов: имена и категории статусов процессов (`StatusLabels`, `ProcessStatuses`, `StatusWaitsOwner`) читает
@@ -153,9 +165,11 @@ command (`TaskService.bulk`) принимает модель `issue.BulkInput` �
 
 Подсказки JQL и команд (DOSKA-221): пакет `jql` больше не знает `*store.Store` и SQL. `issue/suggest_ports.go` — порт `SuggestRepo` (разбор запроса, счётчики задач, справочники статусов, проектов, меток, исполнителей, спринтов, релизов, эпиков и последних задач; строки-модели `Suggest*`), `store/suggest_repo.go` — его реализация: чтения соединяют несколько доменов, видимость — предикат из принципала, собранный типом `sqlq.Frag` (записей в реестре сторожа нет), равные по счёту сортируются в Go побайтово, а не `ByteOrder` диалекта. `jql.Suggester` (`jql/suggester.go`: `JQLSuggest`, `CommandSuggest`, `ParseCommand`, `ApplyCommand`) получает порт и `TaskRefs` (разбор ссылки родителя — `TaskService.ResolveAny`) через конструктор; точка сборки — `service.New`, доступ у адаптеров — `svc.Suggest()`. Отступления: запись пакетной правки команды идёт через `Service.BulkEdit` (домен задач, DOSKA-234); компилятор JQL в SQL (`jql.go`, `jqlProject` в реестре сторожа) остаётся частью DAO задач.
 
+Ещё отступление журнала: текст событий рендерит `newRenderer` в store над `workflowRepo`, а не через `WorkflowService`.
+
 Отступления: DTO истории и плана спринта отдают `*store.Task`, `BulkFailure` и `TaskWarnings` (`sprint_history.go`) — шаблонам страницы нужна модель, в JSON она не идёт; `PlanResultDTO` уже отдаёт `TaskDTO`. Ещё, пока не перенесены правила из адаптеров: страницы доски, задачи и планирования получают
 модель (`Workflows().Model`, `ProjectModel`) и кодируют `workflow.Workflow` напрямую, поэтому JSON-теги на модели
-остаются. Вне образца: сценарии задач и спринтов берут узкие чтения `WorkflowReader` у единицы работы, а не у `WorkflowService`; `Store.CheckProject` (существование и видимость проекта) остался у ленты (`Activity`), пока её домен не перенесён (участники проверяют проект через `ProjectRepo` и `Access`); алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
+остаются. Вне образца: сценарии задач и спринтов берут узкие чтения `WorkflowReader` у единицы работы, а не у `WorkflowService`; алиасы `store.WorkflowInput`/`ProjectWorkflowInput` остались ради набора тестов.
 
 ## Куда что идёт
 
@@ -177,7 +191,7 @@ store.<Repo>() → Write    репозиторий: открывает един�
                           транзакции; запись в журнал настроек — unit.Audit
 ```
 
-Порты по предметам: `issue.Repo`/`Tx` (сценарии задач; единица работы — `TaskUnit`), `SprintRepo` (спринты), `PlanRepo`, `LinkRepo`, `CommentRepo`,
+Порты по предметам: `issue.Repo`/`Tx` (сценарии задач; единица работы — `TaskUnit`), `SprintRepo` (спринты), `PlanRepo`, `LinkRepo`, `EntryRepo`/`CommentUnits` (журнал и комментарии),
 `WorklogRepo`, `AttachRepo` и `AdminRepo`/`AdminTx` (версии, фильтры, проекты, процессы, метки, настройки проекта).
 
 ## Где лежит новое правило

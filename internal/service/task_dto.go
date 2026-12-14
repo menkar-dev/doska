@@ -108,7 +108,7 @@ type RelationsDTO struct {
 type TaskDetailDTO struct {
 	TaskDTO
 	Relations   RelationsDTO        `json:"relations"`
-	Log         []store.Entry       `json:"log"`
+	Log         []EntryDTO          `json:"log"`
 	Allowed     []workflow.WStatus  `json:"allowed_statuses"`
 	Worklog     []*WorklogDTO       `json:"worklog"`
 	Attachments []*store.Attachment `json:"attachments"`
@@ -183,7 +183,7 @@ func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 	if d == nil {
 		return nil
 	}
-	return &TaskDetailDTO{TaskDTO: *NewTaskDTO(&d.Task), Relations: NewRelationsDTO(d.Relations), Log: d.Log,
+	return &TaskDetailDTO{TaskDTO: *NewTaskDTO(&d.Task), Relations: NewRelationsDTO(d.Relations), Log: EntryDTOs(d.Log),
 		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: d.Attachments, Watchers: d.Watchers}
 }
 

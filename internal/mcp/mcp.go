@@ -802,7 +802,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		e, err := svc.EditComment(ctx, in.ID, in.Author, in.Text)
+		e, err := svc.Comments().Edit(ctx, in.ID, in.Author, in.Text)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -817,7 +817,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		if err := svc.DeleteComment(ctx, in.ID, in.Author); err != nil {
+		if err := svc.Comments().Delete(ctx, in.ID, in.Author); err != nil {
 			return nil, nil, err
 		}
 		return textResult(map[string]any{"deleted": in.ID})
@@ -828,11 +828,11 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Annotations: readOnly,
 		Description: "Comment history: the current text and all earlier ones (who edited or deleted it, and when).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in entryIDIn) (*mcp.CallToolResult, any, error) {
-		e, revs, err := st.CommentHistory(ctx, in.ID)
+		h, err := svc.Comments().History(ctx, in.ID)
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(map[string]any{"entry": e, "revisions": revs})
+		return textResult(h)
 	})
 
 	addTool(s, &mcp.Tool{
@@ -841,13 +841,13 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Description: "Activity feed: entries from the issue logs of a project (or of all non-archived ones), newest first — comments and events. Filters author and kind; " +
 			"next page — before = next_before. An archived project — only if named explicitly.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in activityIn) (*mcp.CallToolResult, any, error) {
-		items, more, err := st.Activity(ctx, store.ActivityFilter{Project: in.Project, Author: in.Author, Kind: in.Kind, Before: in.Before, Limit: in.Limit})
+		p, err := svc.Comments().Activity(ctx, service.ActivityQueryDTO{Project: in.Project, Author: in.Author, Kind: in.Kind, Before: in.Before, Limit: in.Limit})
 		if err != nil {
 			return nil, nil, err
 		}
-		out := map[string]any{"activity": items}
-		if more && len(items) > 0 {
-			out["next_before"] = items[len(items)-1].ID
+		out := map[string]any{"activity": p.Items}
+		if p.More && len(p.Items) > 0 {
+			out["next_before"] = p.Items[len(p.Items)-1].ID
 		}
 		return textResult(out)
 	})
@@ -1503,7 +1503,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		e, err := svc.Comment(ctx, id, in.Author, in.Text)
+		e, err := svc.Comments().Add(ctx, id, in.Author, in.Text)
 		if err != nil {
 			return nil, nil, err
 		}

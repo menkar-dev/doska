@@ -59,24 +59,6 @@ type (
 	Ref        = issue.Ref
 )
 
-// Entry — запись журнала: комментарий автора или событие (статус, поля, связи).
-type Entry struct {
-	ID     int64   `json:"id"`
-	Kind   string  `json:"kind"` // comment | event
-	Author string  `json:"author"`
-	Text   string  `json:"text"`
-	At     string  `json:"at"`
-	Ev     *i18n.M `json:"-"` // событие с ключом: ключ и аргументы; у прежних записей и комментариев nil
-	// Changes — события с ключом, разобранные на изменения полей для ленты задачи.
-	Changes []actChange `json:"-"`
-	// Правка и удаление комментариев.
-	EditedAt  string     `json:"edited_at,omitempty"`
-	DeletedAt string     `json:"deleted_at,omitempty"`
-	DeletedBy string     `json:"deleted_by,omitempty"`
-	Revisions int        `json:"revisions,omitempty"` // сколько прежних текстов в истории
-	History   []Revision `json:"-"`                   // для страницы задачи
-}
-
 // TaskDetail — карточка задачи, собранная сервисом; наружу уходит service.TaskDetailDTO.
 type TaskDetail struct {
 	Task
@@ -169,26 +151,6 @@ func searchText(title, desc, refs, project string) string {
 
 func authorOr(a string) string {
 	return issue.AuthorOr(a)
-}
-
-// logTx пишет событие в журнал задачи: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
-func (s *Store) logTx(ctx context.Context, tx *sql.Tx, id int64, author string, e i18n.M) error {
-	_, err := s.logIDTx(ctx, tx, id, author, e)
-	return err
-}
-
-// touchLog сдвигает updated_at задачи и пишет событие.
-func (s *Store) touchLog(ctx context.Context, tx *sql.Tx, id int64, author string, e i18n.M) error {
-	if err := s.taskTx(tx, tx).Touch(ctx, id); err != nil {
-		return err
-	}
-	return s.logTx(ctx, tx, id, author, e)
-}
-
-// logIDTx — то же, с номером записи.
-func (s *Store) logIDTx(ctx context.Context, tx *sql.Tx, id int64, author string, e i18n.M) (int64, error) {
-	return InsertID(ctx, tx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (?, 'event', ?, ?, ?, ?, ?)`,
-		id, author, evPlain(e), s.Stamp(), e.Key, marshalArgs(e.Args))
 }
 
 // Маркер «Blocked» — одно определение: связь вида linkBlocks, чей блокер (src) ещё

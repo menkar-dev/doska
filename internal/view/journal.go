@@ -3,7 +3,7 @@ package view
 import (
 	"strings"
 
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // Чтение журнала карточки: один путь и для REST-ресурсов comments/events,
@@ -19,7 +19,7 @@ type EntryFilter struct {
 }
 
 // SelectEntries возвращает индексы подходящих записей по возрастанию.
-func SelectEntries(log []store.Entry, f EntryFilter) []int {
+func SelectEntries(log []service.EntryDTO, f EntryFilter) []int {
 	var idx []int
 	for i, e := range log {
 		if len(f.Kinds) > 0 && !f.Kinds[e.Kind] {
@@ -43,7 +43,7 @@ func SelectEntries(log []store.Entry, f EntryFilter) []int {
 }
 
 // EntryMap — запись журнала для ответа; текст комментария режется до max (0 — не режется).
-func EntryMap(e store.Entry, max int) (map[string]any, error) {
+func EntryMap(e service.EntryDTO, max int) (map[string]any, error) {
 	em, err := ToMap(e)
 	if err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ type JournalReq struct {
 
 // ReadJournal собирает страницу журнала одного вида (comment или event).
 // Продолжение по id последней выданной записи: дописанное между страницами не даёт ни пропусков, ни дублей.
-func ReadJournal(log []store.Entry, kind string, f EntryFilter, r JournalReq) (*JournalPage, error) {
+func ReadJournal(log []service.EntryDTO, kind string, f EntryFilter, r JournalReq) (*JournalPage, error) {
 	f.Kinds, f.Limit = map[string]bool{kind: true}, -1
 	all := SelectEntries(log, f)
 	rest := make([]int, 0, len(all))

@@ -50,18 +50,6 @@ var reActField = func() *regexp.Regexp {
 	return regexp.MustCompile(`(?:^|, )(` + strings.Join(names, "|") + `): `)
 }()
 
-// actChange — одно изменение поля. Text — событие, которое не разобралось
-// (связи, вложения, наблюдатели…): показывается как есть.
-type actChange struct {
-	Field string
-	From  string
-	To    string
-	Note  string // «(причина)» после значения
-	Old   string // прежний текст описания или ссылок
-	Text  string
-	Added bool // описание или ссылки появились впервые
-}
-
 // ActItem — запись ленты: комментарий, группа изменений или списанное время.
 type ActItem struct {
 	Kind    string // comment | history | time
