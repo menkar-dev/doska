@@ -291,28 +291,6 @@ func AndVis(ctx context.Context, col string) string {
 	return ""
 }
 
-func AndVisTags(ctx context.Context) string {
-	if c := VisLit(ctx, "project"); c != "" {
-		return " AND g.task_id IN (SELECT id FROM tasks WHERE " + c + ")"
-	}
-	return ""
-}
-
-// VersionVis — фильтр версий по видимым проектам в запросе, где версии — v с задачами t.
-func VersionVis(ctx context.Context) string {
-	if c := VisLit(ctx, "v.project"); c != "" {
-		return " WHERE " + c
-	}
-	return ""
-}
-
-func VersionVis2(ctx context.Context) string {
-	if c := VisLit(ctx, "project"); c != "" {
-		return " WHERE " + c
-	}
-	return ""
-}
-
 func AndTaskVis(ctx context.Context) string {
 	if c := VisLit(ctx, "project"); c != "" {
 		return " AND m.task_id IN (SELECT id FROM tasks WHERE " + c + ")"

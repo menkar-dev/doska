@@ -18,8 +18,6 @@ import (
 
 type Dialect interface {
 	name() string
-	// ConcatDistinct — строка из различных значений выражения через запятую.
-	ConcatDistinct(expr string) string
 	// pos — позиция (с 1, 0 — нет) подстроки sub в строке str.
 	pos(sub, str string) string
 	// noProject — значение колонки tasks.project: «нет проекта» в SQLite — пустая
@@ -52,10 +50,6 @@ func (sqliteDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error
 	return db.BeginTx(ctx, nil)
 }
 
-func (sqliteDialect) ConcatDistinct(expr string) string {
-	return "group_concat(DISTINCT " + expr + ")"
-}
-
 func (sqliteDialect) pos(sub, str string) string { return "instr(" + str + ", " + sub + ")" }
 
 func (sqliteDialect) noProject(p string) any { return p }
@@ -74,10 +68,6 @@ func (sqliteDialect) ChecklistAny(field string) string {
 type pgDialect struct{}
 
 func (pgDialect) name() string { return "postgres" }
-
-func (pgDialect) ConcatDistinct(expr string) string {
-	return "string_agg(DISTINCT " + expr + ", ',')"
-}
 
 func (pgDialect) pos(sub, str string) string { return "strpos(" + str + ", " + sub + ")" }
 
