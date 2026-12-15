@@ -51,11 +51,8 @@ type AdminTx interface {
 }
 
 // CheckProjectWritable — в проект можно писать (заводить задачи, переносить в него, править его задачи).
-// Пустой проект — всегда.
+// Задача без проекта не бывает: пустой ключ — неизвестный проект.
 func CheckProjectWritable(ctx context.Context, q ProjectReader, key string) error {
-	if key == "" {
-		return nil
-	}
 	archived, found, err := q.ProjectState(ctx, key)
 	if err != nil {
 		return err

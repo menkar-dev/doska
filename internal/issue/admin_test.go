@@ -22,8 +22,8 @@ func (f fakeProjects) OpenProjectKeys(ctx context.Context) ([]string, error) {
 
 func TestCheckProjectWritable(t *testing.T) {
 	f := fakeProjects{"live": false, "old": true}
-	if err := CheckProjectWritable(context.Background(), f, ""); err != nil {
-		t.Fatalf("без проекта писать можно: %v", err)
+	if err := CheckProjectWritable(context.Background(), f, ""); err == nil {
+		t.Fatal("задача без проекта не бывает, а запись принята")
 	}
 	if err := CheckProjectWritable(context.Background(), f, "live"); err != nil {
 		t.Fatalf("живой проект: %v", err)

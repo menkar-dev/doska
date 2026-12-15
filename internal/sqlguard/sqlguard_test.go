@@ -75,7 +75,7 @@ var exceptions = map[string]exception{
 	"internal/store/report_repo.go:FlowSums":                    {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
 	"internal/store/report_repo.go:EpicTotals":                  {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
 	"internal/store/report_repo.go:StatusChangedAt":             {"495262f0", "число плейсхолдеров `?` по длине списка"},
-	"internal/store/task_repo.go:refsTx":                        {"ecc9454f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/task_repo.go:refsTx":                        {"f7068ed2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}

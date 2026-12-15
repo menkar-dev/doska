@@ -64,11 +64,16 @@ func TestPGClosedTailsStepUnderAppRole(t *testing.T) {
 func TestPGClosedTailsMigrationListed(t *testing.T) {
 	w := LegacyFirstBlin(t, false)
 	u, _ := pgURLs.Load(w.S)
-	last := len(PgMigrations)
-	if PgMigrations[last-1] != pgGoStep+"closed-sprint-tails" {
-		t.Fatalf("последняя миграция: %s", PgMigrations[last-1])
+	last := 0
+	for i, m := range PgMigrations {
+		if m == pgGoStep+"closed-sprint-tails" {
+			last = i + 1
+		}
 	}
-	if _, err := w.S.DB.Exec(`DELETE FROM schema_version WHERE version = ?`, last); err != nil {
+	if last == 0 {
+		t.Fatal("шага closed-sprint-tails нет в списке миграций")
+	}
+	if _, err := w.S.DB.Exec(`DELETE FROM schema_version WHERE version >= ?`, last); err != nil {
 		t.Fatal(err)
 	}
 	if err := MigratePG(context.Background(), u.(string)); err != nil {

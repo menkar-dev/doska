@@ -38,12 +38,20 @@ func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	cols, _ := rows.Columns()
+	all, _ := rows.Columns()
+	// Номера статусов (status_id, workflow_statuses.id) — служебная связь, выводимая из ключей: эталон хранит то, что пишет код.
+	var cols []string
+	var keep []int
+	for i, c := range all {
+		if c != "status_id" && (c != "id" || name != "workflow_statuses") {
+			cols, keep = append(cols, c), append(keep, i)
+		}
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "== %s (%s)\n", name, strings.Join(cols, ", "))
 	for rows.Next() {
-		vals := make([]any, len(cols))
-		ptrs := make([]any, len(cols))
+		vals := make([]any, len(all))
+		ptrs := make([]any, len(all))
 		for i := range vals {
 			ptrs[i] = &vals[i]
 		}
@@ -51,11 +59,12 @@ func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 			t.Fatal(err)
 		}
 		parts := make([]string, len(cols))
-		for i, v := range vals {
+		for j, i := range keep {
+			v := vals[i]
 			if bs, ok := v.([]byte); ok {
 				v = string(bs)
 			}
-			parts[i] = fmt.Sprintf("%v", v)
+			parts[j] = fmt.Sprintf("%v", v)
 		}
 		b.WriteString(strings.Join(parts, " | ") + "\n")
 	}

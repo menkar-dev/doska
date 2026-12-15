@@ -49,7 +49,7 @@ func (r suggestRepo) TaskCounts(ctx context.Context, by string) (map[string]int,
 	var q sqlq.Frag
 	switch by {
 	case issue.CountByStatus:
-		q = sqlq.Cat(sqlq.Const(`SELECT status, COUNT(*) FROM tasks`), vis, sqlq.Const(` GROUP BY status`))
+		q = sqlq.Cat(sqlq.Const(`SELECT st.status_key, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id`), vis, sqlq.Const(` GROUP BY st.status_key`))
 	case issue.CountByPriority:
 		q = sqlq.Cat(sqlq.Const(`SELECT priority, COUNT(*) FROM tasks`), vis, sqlq.Const(` GROUP BY priority`))
 	case issue.CountByType:

@@ -20,7 +20,8 @@
 | title | TEXT | NOT NULL, 1–200 символов | 1 |
 | description | TEXT | NOT NULL, ≤ 64 КБ | 1 |
 | status | TEXT | NOT NULL, DEFAULT `'todo'`, не пусто; набор не проверяется — дело процесса | 1 |
-| project | TEXT | NOT NULL DEFAULT `''`; триггеры: проект существует | 1, 3 |
+| project | TEXT | NOT NULL; триггеры: проект существует, пустого нет (№31) | 1, 3, 31 |
+| status_id | INTEGER | FK → workflow_statuses(id); выводится из `status` и `project` триггерами, не NULL после записи (№31) | 31 |
 | priority | INTEGER | NOT NULL DEFAULT 2, **CHECK 0–3** | 1 |
 | assignee | TEXT | NOT NULL DEFAULT `''` | 1 |
 | refs | TEXT | ≤ 64 КБ | 1 |
@@ -55,7 +56,7 @@ created_at; UNIQUE (kind, src, dst); `src <> dst`; у `relates_to` `src < dst`).
 | Таблица | Колонки | Ключи и ограничения |
 |---|---|---|
 | `workflows` | id, name, is_default, created_at, updated_at | PK id; UNIQUE name; частичный уникальный индекс «один по умолчанию» |
-| `workflow_statuses` | workflow_id, key, label, color, category, wip, pos, waits_owner (№14), queue (№23) | PK (workflow_id, key); FK → workflows CASCADE; **category CHECK IN (backlog, active, waiting, done, cancelled)** |
+| `workflow_statuses` | id (№31), workflow_id, key, label, color, category, wip, pos, waits_owner (№14), queue (№23) | PK (workflow_id, key); UNIQUE id — номер статуса, не переиспользуется (счётчик `workflow_status_ids`); FK → workflows CASCADE; **category CHECK IN (backlog, active, waiting, done, cancelled)** |
 | `workflow_transitions` | workflow_id, from_key, to_key | PK все три; составные FK → workflow_statuses CASCADE; `from <> to` |
 | `projects` | key, name, color, workflow_id, archived_at, created_at, prefix (№5), next_seq (№5) | PK key; FK → workflows; UNIQUE prefix; триггер: нельзя удалить проект с задачами |
 | `labels` | key, name, color, description, created_at | PK key |
@@ -91,8 +92,8 @@ created_at; UNIQUE (kind, src, dst); `src <> dst`; у `relates_to` `src < dst`).
 | `flow_daily` | project, day, category, tasks, points, approx | PK (project, day, category); ежедневные срезы для cumulative flow |
 | `flow_rev` | id = 1, n | счётчик правок, сдвигаемый триггерами на tasks / workflow_statuses / projects |
 
-Представления: **`task_state`** — статус задачи глазами процесса её проекта (категория, подпись, цвет, позиция,
-флаг очереди, имя, цвет, архив и префикс проекта); **`sprint_members`** — состав спринта: живые задачи незакрытых
+Представления: **`task_state`** — статус задачи глазами процесса её проекта: процесс — `projects.workflow_id`, статус — по `tasks.status_id` (категория, подпись, цвет, позиция,
+флаг очереди, ключ и номер статуса, имя, цвет, архив и префикс проекта); **`sprint_members`** — состав спринта: живые задачи незакрытых
 спринтов ∪ `sprint_tasks`.
 
 ### 1.6. ER-диаграмма (сейчас)

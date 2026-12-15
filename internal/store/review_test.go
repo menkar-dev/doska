@@ -204,7 +204,7 @@ func TestMigrationFromFirstSchema(t *testing.T) {
 	Must(t, err)
 	_, err = db.Exec(migrations[0].sql + `;
 		INSERT INTO tasks (id, title, status, project, priority, rank, created_at, updated_at, points)
-			VALUES (1, 'старая', 'todo', 'infra', 1, 'i', 'x', 'x', 5), (2, 'вторая', 'done', '', 2, 'j', 'x', 'x', NULL);
+			VALUES (1, 'старая', 'todo', 'infra', 1, 'i', 'x', 'x', 5), (2, 'вторая', 'done', 'infra', 2, 'j', 'x', 'x', NULL);
 		INSERT INTO task_tags VALUES (1, 'push');
 		INSERT INTO task_links (kind, src, dst, created_at) VALUES ('blocks', 2, 1, 'x');
 		INSERT INTO entries (task_id, kind, author, text, at) VALUES (1, 'event', 'a', 'создана', 'x');

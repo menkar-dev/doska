@@ -49,7 +49,8 @@ func TestMigration22PurgeTriggerOnV20DB(t *testing.T) {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "v.db")
 		db := MigrateTo(t, path, n)
-		MustExec(t, db, `INSERT INTO tasks(id, title, status, rank, created_at, updated_at) VALUES (1, 'x', 'todo', 'ia', 'x', 'x')`)
+		MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x')`)
+		MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at) VALUES (1, 'x', 'todo', 'p', 'ia', 'x', 'x')`)
 		MustExec(t, db, `INSERT INTO entries(id, task_id, kind, author, text, at) VALUES (1, 1, 'comment', 'a', 'новый', 'x')`)
 		MustExec(t, db, `INSERT INTO entry_revisions(id, entry_id, text, author, at, action) VALUES (1, 1, 'секрет', 'a', 'x', 'edit')`)
 		return path, db

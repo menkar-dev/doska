@@ -267,7 +267,7 @@ func TestMigrationPreflightFixesV1Data(t *testing.T) {
 	long := strings.Repeat("я", 300)
 	ins := `INSERT INTO tasks(id, title, description, status, project, priority, refs, due, points, hours, value, rank, created_at, updated_at)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')`
-	MustExec(t, db, ins, 1, long, strings.Repeat("ж", 40000), "", "  ", 9, "", "31.12.2026", 4, -1.0, 7, "a0")
+	MustExec(t, db, ins, 1, long, strings.Repeat("ж", 40000), "", " infra ", 9, "", "31.12.2026", 4, -1.0, 7, "a0")
 	MustExec(t, db, ins, 2, "   ", "", "todo", strings.Repeat("p", 70), 2, "", nil, 3, nil, nil, "b")
 	MustExec(t, db, ins, 3, "норм", "", "todo", "ok", 2, "", nil, nil, nil, nil, "C!")
 	MustExec(t, db, `INSERT INTO task_links(kind, src, dst, created_at) VALUES ('relates_to', 3, 1, 'x'), ('weird', 1, 2, 'x')`)
@@ -282,7 +282,7 @@ func TestMigrationPreflightFixesV1Data(t *testing.T) {
 	defer s.Close()
 	ctx := context.Background()
 	t1, _ := s.Get(ctx, 1)
-	if len([]rune(t1.Title)) != 200 || t1.Status != "todo" || t1.Project != "" || t1.Priority != 2 || t1.Due != "" ||
+	if len([]rune(t1.Title)) != 200 || t1.Status != "todo" || t1.Project != "infra" || t1.Priority != 2 || t1.Due != "" ||
 		t1.Points != nil || t1.Hours != nil || t1.Value != nil || len(t1.Description) > 65536 {
 		t.Fatalf("#1 после подготовки: %+v", t1)
 	}

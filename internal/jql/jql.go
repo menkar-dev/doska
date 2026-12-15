@@ -528,7 +528,7 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		for i, k := range keys {
 			args[i] = k
 		}
-		return "t.status IN (" + ph + ")", args, nil
+		return "st.status_key IN (" + ph + ")", args, nil
 	})
 }
 

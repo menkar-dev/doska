@@ -179,13 +179,16 @@ func TestLoginAndBearerRateLimit(t *testing.T) {
 
 func TestBearerCannotSignAsOwner(t *testing.T) {
 	srv, st := newSecureServer(t)
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
 	js := header("Content-Type", "application/json")
 	for _, body := range []string{`{"title":"x"}`, `{"title":"x","author":"владелец"}`, `{"title":"x","author":" Owner "}`} {
 		if resp, out := do(t, "POST", srv.URL+"/api/tasks", body, bearer(testToken), js); resp.StatusCode != 403 {
 			t.Fatalf("%s по токену: %d %s", body, resp.StatusCode, out)
 		}
 	}
-	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"x","author":"скрипт"}`, bearer(testToken), js); resp.StatusCode != 201 {
+	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"x","project":"infra","author":"скрипт"}`, bearer(testToken), js); resp.StatusCode != 201 {
 		t.Fatalf("своим именем: %d", resp.StatusCode)
 	}
 	if resp, _ := do(t, "DELETE", srv.URL+"/api/labels/nope?confirm=0", "", bearer(testToken)); resp.StatusCode != 403 {
@@ -193,7 +196,7 @@ func TestBearerCannotSignAsOwner(t *testing.T) {
 	}
 	// Из интерфейса (cookie) владелец подписывается как обычно.
 	ck := login(t, srv)
-	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"y","author":"владелец"}`, withCk(ck), js); resp.StatusCode != 201 {
+	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"y","project":"infra","author":"владелец"}`, withCk(ck), js); resp.StatusCode != 201 {
 		t.Fatalf("владелец из интерфейса: %d", resp.StatusCode)
 	}
 	if l := store.MustList(t, st, store.Filter{}); len(l) != 2 {

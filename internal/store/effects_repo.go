@@ -49,7 +49,7 @@ func (p effectPorts) Dependents(ctx context.Context, blocker int64) ([]issue.Dep
 func (f blockerFacts) State(ctx context.Context) (issue.St, error) {
 	var wf int64
 	var key, label string
-	if err := f.q.QueryRowContext(ctx, `SELECT st.workflow_id, t.status, st.label FROM task_state st JOIN tasks t ON t.id = st.task_id WHERE st.task_id = ?`, f.id).Scan(&wf, &key, &label); err != nil {
+	if err := f.q.QueryRowContext(ctx, `SELECT st.workflow_id, st.status_key, st.label FROM task_state st WHERE st.task_id = ?`, f.id).Scan(&wf, &key, &label); err != nil {
 		return issue.St{}, err
 	}
 	return issue.St{WF: wf, Key: key, Lab: label}, nil
