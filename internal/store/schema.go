@@ -1904,7 +1904,7 @@ func journalStatusIDs(db migRunner) (journalIDStats, error) {
 	}
 	for _, r := range rows {
 		taskWF := ix.wfOf[projectOf[migInt(r[1])]]
-		if err := convertRow(db, ix, &st, `UPDATE entries SET args = ? WHERE id = ?`, migInt(r[0]), migStr(r[2]), 0, taskWF); err != nil {
+		if err := convertRow(db, ix, &st, false, migInt(r[0]), migStr(r[2]), 0, taskWF); err != nil {
 			return st, err
 		}
 	}
@@ -1917,14 +1917,14 @@ func journalStatusIDs(db migRunner) (journalIDStats, error) {
 		if rest, ok := strings.CutPrefix(migStr(r[1]), "workflow:"); ok {
 			wf, _ = strconv.ParseInt(rest, 10, 64)
 		}
-		if err := convertRow(db, ix, &st, `UPDATE audit SET args = ? WHERE id = ?`, migInt(r[0]), migStr(r[2]), wf, 0); err != nil {
+		if err := convertRow(db, ix, &st, true, migInt(r[0]), migStr(r[2]), wf, 0); err != nil {
 			return st, err
 		}
 	}
 	return st, nil
 }
 
-func convertRow(db migRunner, ix *statusIndex, st *journalIDStats, upd string, id int64, raw string, subjectWF, taskWF int64) error {
+func convertRow(db migRunner, ix *statusIndex, st *journalIDStats, audit bool, id int64, raw string, subjectWF, taskWF int64) error {
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.UseNumber()
 	var args []any
@@ -1944,7 +1944,11 @@ func convertRow(db migRunner, ix *statusIndex, st *journalIDStats, upd string, i
 		return err
 	}
 	st.Changed++
-	return db.exec(upd, strings.TrimRight(b.String(), "\n"), id)
+	out := strings.TrimRight(b.String(), "\n")
+	if audit {
+		return db.exec(`UPDATE audit SET args = ? WHERE id = ?`, out, id)
+	}
+	return db.exec(`UPDATE entries SET args = ? WHERE id = ?`, out, id)
 }
 
 func logJournalIDs(st journalIDStats) {

@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -71,5 +72,32 @@ func TestFilterServiceLifecycle(t *testing.T) {
 	}
 	if _, err := fs.Get(ctx, "баги"); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("после удаления — NotFound: %v", err)
+	}
+}
+
+// Фильтр хранит статус номером, а наружу отдаёт запрос с текущим ключом, как его набрали.
+func TestFilterServiceShowsStatusKeys(t *testing.T) {
+	st, err := store.OpenMem(t, 0)
+	store.Must(t, err)
+	ctx := t.Context()
+	fs := New(st).Filters()
+
+	f, err := fs.Create(ctx, FilterInputDTO{Name: store.Ptr("Готовое"), JQL: store.Ptr(`status in (done, "In Progress") ORDER BY priority`), Author: "claude-a"})
+	store.Must(t, err)
+	if want := `status in (done, in_progress) ORDER BY priority`; f.JQL != want {
+		t.Errorf("запрос наружу: %q; ждали %q", f.JQL, want)
+	}
+	var raw string
+	store.Must(t, st.DB.QueryRow(`SELECT jql FROM saved_filters WHERE id = ?`, f.ID).Scan(&raw))
+	if !strings.Contains(raw, "#") || strings.Contains(raw, "done") {
+		t.Errorf("в базе статусы не номером: %q", raw)
+	}
+	list, err := fs.List(ctx)
+	if err != nil || len(list) != 1 || list[0].JQL != f.JQL {
+		t.Errorf("список: %+v %v", list, err)
+	}
+	// Тот же запрос, набранный по-другому, ничего не меняет: правки нет.
+	if g, err := fs.Update(ctx, f.ID, FilterInputDTO{JQL: &f.JQL, Author: "claude-a"}); err != nil || g.JQL != f.JQL {
+		t.Errorf("повторное сохранение показанного запроса: %v %v", g, err)
 	}
 }
