@@ -2,7 +2,8 @@ package issue
 
 import (
 	"context"
-	"errors"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 // Status — статус процесса со своим номером. Номер не меняется при правке ключа, подписи и порядка; ключ —
@@ -32,12 +33,6 @@ type Statuses interface {
 	All(ctx context.Context) ([]Status, error)
 }
 
-// Отказы записи статуса: проекта нет или ключа нет в процессе проекта.
-var (
-	ErrNoProject       = errors.New("нет такого проекта")
-	ErrNoProjectStatus = errors.New("нет такого статуса в процессе проекта")
-)
-
 // StatusInProject — статус процесса проекта по ключу: ключ из входа переводится в номер здесь, по процессу
 // проекта задачи; чужого процесса у записи быть не может.
 func StatusInProject(ctx context.Context, st Statuses, project, key string) (Status, error) {
@@ -46,12 +41,12 @@ func StatusInProject(ctx context.Context, st Statuses, project, key string) (Sta
 		return Status{}, err
 	}
 	if len(all) == 0 {
-		return Status{}, ErrNoProject
+		return Status{}, i18n.NotFound("err.status.no_project", project)
 	}
 	for _, s := range all {
 		if s.Key == key {
 			return s, nil
 		}
 	}
-	return Status{}, ErrNoProjectStatus
+	return Status{}, i18n.Invalid("err.status.not_in_project", key, project)
 }

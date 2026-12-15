@@ -164,7 +164,7 @@ func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
 	}
 	for i, st := range keys {
 		var got string
-		s.DB.QueryRow(`SELECT status FROM tasks WHERE id = ?`, ids[i]).Scan(&got)
+		s.DB.QueryRow(`SELECT status_key FROM task_state WHERE task_id = ?`, ids[i]).Scan(&got)
 		if got != st {
 			t.Errorf("задача %d: статус %q, был %q", ids[i], got, st)
 		}

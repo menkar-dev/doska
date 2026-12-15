@@ -302,11 +302,11 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
-	pgApplyStandardStep(t, pg)                         // шаг №4 миграций: та же форма «Standard», что у SQLite №26
-	pgApplyFile(t, pg, "schema_pg_005_fields.sql")     // №5: fields, как SQLite №27
-	pgApplyFile(t, pg, "schema_pg_006_users.sql")      // №6: users, как SQLite №28
-	pgApplyFile(t, pg, "schema_pg_007_events.sql")     // №7: key/args журнала, как SQLite №29
-	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql") // №8: номера статусов, как SQLite №31
+	pgApplyStandardStep(t, pg)                          // шаг №4 миграций: та же форма «Standard», что у SQLite №26
+	pgApplyFile(t, pg, "schema_pg_005_fields.sql")      // №5: fields, как SQLite №27
+	pgApplyFile(t, pg, "schema_pg_006_users.sql")       // №6: users, как SQLite №28
+	pgApplyFile(t, pg, "schema_pg_007_events.sql")      // №7: key/args журнала, как SQLite №29
+	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql")  // №8: номера статусов, как SQLite №31
 	pgApplyFile(t, pg, "schema_pg_009_drop_status.sql") // №9: без текстового статуса, как SQLite №32
 
 	// Свежая SQLite-база: все миграции до v25.

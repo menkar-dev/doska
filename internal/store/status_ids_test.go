@@ -3,9 +3,12 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 func taskStatusID(t *testing.T, s *Store, task int64) int64 {
@@ -141,7 +144,7 @@ func TestTaskNeedsProjectAndKnownStatus(t *testing.T) {
 	for _, st := range []string{"todo", "нет_такого"} {
 		if err := s.Write(ctx, func(tx Tx) error {
 			return s.taskTx(tx, tx).SetStatus(ctx, id, st, nil)
-		}); err == nil || !strings.Contains(err.Error(), "нет такого статуса в процессе проекта") {
+		}); !errors.Is(err, i18n.ErrInvalid) {
 			t.Errorf("статус %q в проекте strict: %v", st, err)
 		}
 	}

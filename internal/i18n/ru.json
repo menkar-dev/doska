@@ -1617,6 +1617,8 @@
   "err.task.create_backlog": "новая задача создаётся в статусе бэклога (%s), а «%s» относится к категории «%s»; переведите её после создания",
   "err.task.value": "ценность %d: ожидается 1–5",
   "err.task.blocked_gone": "статуса blocked больше нет (DOSKA-60): заблокированные задачи ищутся JQL is: blocked или blocked=true и фильтром Blocked на доске",
+  "err.status.no_project": "проекта %q нет",
+  "err.status.not_in_project": "статуса %q нет в процессе проекта %q",
   "err.task.status_unknown": "статуса %q нет ни в одном процессе (см. list_statuses / GET /api/statuses)",
   "err.task.sort": "sort %q: rank, priority, updated, created, score, due",
   "err.task.hours_nan": "оценка в часах: не число",
