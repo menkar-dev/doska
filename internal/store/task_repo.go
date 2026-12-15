@@ -310,12 +310,16 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, col+" IN ("+strings.Join(ph, ",")+")")
 	}
 	if len(f.Status) > 0 {
+		known := map[string]bool{}
+		all, err := statusRepo{q: r.q}.All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range all {
+			known[s.Key] = true
+		}
 		for _, st := range f.Status {
-			var n int
-			if err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM workflow_statuses WHERE key = ?`, st).Scan(&n); err != nil {
-				return nil, err
-			}
-			if n == 0 {
+			if !known[st] {
 				if strings.EqualFold(st, LegacyBlockedKey) {
 					return nil, i18n.Invalid("err.task.blocked_gone")
 				}

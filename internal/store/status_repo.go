@@ -68,6 +68,10 @@ func (r statusRepo) OfProject(ctx context.Context, project string) ([]issue.Stat
 	return statusRows(r.q.QueryContext(ctx, statusSelect+` JOIN projects p ON p.workflow_id = ws.workflow_id WHERE p.key = ? ORDER BY ws.pos`, project))
 }
 
+func (r statusRepo) OfWorkflow(ctx context.Context, workflowID int64) ([]issue.Status, error) {
+	return statusRows(r.q.QueryContext(ctx, statusSelect+` WHERE ws.workflow_id = ? ORDER BY ws.pos`, workflowID))
+}
+
 func (r statusRepo) OfLiveProjects(ctx context.Context) ([]issue.Status, error) {
 	return statusRows(r.q.QueryContext(ctx, statusSelect+` WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE archived_at IS NULL) ORDER BY ws.workflow_id, ws.pos`))
 }

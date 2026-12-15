@@ -21,6 +21,8 @@ type Statuses interface {
 	ByKey(ctx context.Context, workflowID int64, key string) (s Status, found bool, err error)
 	// OfProject — статусы процесса проекта в порядке процесса; нет проекта — пусто.
 	OfProject(ctx context.Context, project string) ([]Status, error)
+	// OfWorkflow — статусы процесса в его порядке.
+	OfWorkflow(ctx context.Context, workflowID int64) ([]Status, error)
 	// OfLiveProjects — статусы процессов неархивных проектов: по процессам, внутри — в порядке процесса.
 	OfLiveProjects(ctx context.Context) ([]Status, error)
 	// All — статусы всех процессов: по процессам, внутри — в порядке процесса.

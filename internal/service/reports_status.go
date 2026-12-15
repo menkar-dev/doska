@@ -114,8 +114,8 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		add(statusInfo{StatusCounterDTO: StatusCounterDTO{Key: d.Key, Label: d.Label, Color: d.Color, Category: d.Category},
 			queue: d.Queue, waitsOwner: d.WaitsOwner})
 	}
-	// Задача со статусом вне собранных процессов (без проекта, проект в архиве без ?project=) не пропадает: запись
-	// заводим из самой задачи.
+	// Задача со статусом вне собранных процессов (проект в архиве без ?project=) не пропадает: запись заводим из
+	// самой задачи.
 	for _, t := range tasks {
 		if infos[t.Status] != nil {
 			continue

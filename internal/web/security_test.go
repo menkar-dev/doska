@@ -329,7 +329,7 @@ func TestMCPAuthorAndList(t *testing.T) {
 	srv := newTestServer(t)
 	for _, a := range []string{"", "owner", "Владелец", " me "} {
 		txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
-			"author": a, "title": "x"}}))
+			"author": a, "title": "x", "project": "infra"}}))
 		if !isErr || !strings.Contains(txt, "author") {
 			t.Fatalf("author %q должен быть отклонён: %s", a, txt)
 		}

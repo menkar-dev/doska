@@ -20,7 +20,7 @@
 | title | TEXT | NOT NULL, 1–200 символов | 1 |
 | description | TEXT | NOT NULL, ≤ 64 КБ | 1 |
 | status | TEXT | NOT NULL, DEFAULT `'todo'`, не пусто; набор не проверяется — дело процесса | 1 |
-| project | TEXT | NOT NULL; триггеры: проект существует, пустого нет (№31) | 1, 3, 31 |
+| project | TEXT | NOT NULL DEFAULT `''`; обязательность — временно триггерами №31 (`tasks_project_insert/update`, `tasks_status_id_ins/upd`, `projects_status_ids`), не FK; до DOSKA-246 (там триггеры удаляются, а `tasks` пересобирается с настоящим FK на проект): проект существует, пустого нет (№31); `DEFAULT ''` остался, пустое триггер отвергает. В Postgres — FK и NOT NULL без пустого | 1, 3, 31 |
 | status_id | INTEGER | FK → workflow_statuses(id); выводится из `status` и `project` триггерами, не NULL после записи (№31) | 31 |
 | priority | INTEGER | NOT NULL DEFAULT 2, **CHECK 0–3** | 1 |
 | assignee | TEXT | NOT NULL DEFAULT `''` | 1 |
@@ -56,7 +56,7 @@ created_at; UNIQUE (kind, src, dst); `src <> dst`; у `relates_to` `src < dst`).
 | Таблица | Колонки | Ключи и ограничения |
 |---|---|---|
 | `workflows` | id, name, is_default, created_at, updated_at | PK id; UNIQUE name; частичный уникальный индекс «один по умолчанию» |
-| `workflow_statuses` | id (№31), workflow_id, key, label, color, category, wip, pos, waits_owner (№14), queue (№23) | PK (workflow_id, key); UNIQUE id — номер статуса, не переиспользуется (счётчик `workflow_status_ids`); FK → workflows CASCADE; **category CHECK IN (backlog, active, waiting, done, cancelled)** |
+| `workflow_statuses` | id (№31), workflow_id, key, label, color, category, wip, pos, waits_owner (№14), queue (№23) | PK id (AUTOINCREMENT — номер статуса не переиспользуется); UNIQUE (workflow_id, key); FK → workflows CASCADE; **category CHECK IN (backlog, active, waiting, done, cancelled)** |
 | `workflow_transitions` | workflow_id, from_key, to_key | PK все три; составные FK → workflow_statuses CASCADE; `from <> to` |
 | `projects` | key, name, color, workflow_id, archived_at, created_at, prefix (№5), next_seq (№5) | PK key; FK → workflows; UNIQUE prefix; триггер: нельзя удалить проект с задачами |
 | `labels` | key, name, color, description, created_at | PK key |

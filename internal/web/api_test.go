@@ -239,3 +239,12 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("get_task: %s", txt)
 	}
 }
+
+// Задача без проекта отвергается текстом сервиса, а не сырым отказом триггера.
+func TestRESTCreateRequiresProject(t *testing.T) {
+	srv := newTestServer(t)
+	out := call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": "a", "project": ""}, 400)
+	if !strings.Contains(string(out), "does not exist") {
+		t.Fatalf("ждали отказ про проект: %s", out)
+	}
+}

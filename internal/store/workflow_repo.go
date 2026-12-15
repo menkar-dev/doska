@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sort"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -54,44 +55,50 @@ func (r workflowRepo) Workflow(ctx context.Context, id int64) (*workflow.Workflo
 }
 
 func (r workflowRepo) statuses(ctx context.Context, w *workflow.Workflow) error {
-	rows, err := r.q.QueryContext(ctx, `SELECT key, label, color, category, wip, waits_owner, queue FROM workflow_statuses WHERE workflow_id = ? ORDER BY pos`, w.ID)
+	sts, err := statusRepo{q: r.q}.OfWorkflow(ctx, w.ID)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var s workflow.WStatus
-		var wip sql.NullInt64
-		if err := rows.Scan(&s.Key, &s.Label, &s.Color, &s.Category, &wip, &s.WaitsOwner, &s.Queue); err != nil {
-			return err
-		}
-		if wip.Valid {
-			v := int(wip.Int64)
-			s.WIP = &v
-		}
-		w.Statuses = append(w.Statuses, s)
+	for _, s := range sts {
+		w.Statuses = append(w.Statuses, workflow.WStatus{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category,
+			WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue})
 	}
-	return rows.Err()
+	return nil
 }
 
-// transitions — в порядке статусов процесса: по исходному, затем по целевому.
+// transitions — в порядке статусов процесса: по исходному, затем по целевому; порядок даёт слой статусов.
 func (r workflowRepo) transitions(ctx context.Context, w *workflow.Workflow) error {
-	rows, err := r.q.QueryContext(ctx, `SELECT t.from_key, t.to_key FROM workflow_transitions t
-		JOIN workflow_statuses a ON a.workflow_id = t.workflow_id AND a.key = t.from_key
-		JOIN workflow_statuses b ON b.workflow_id = t.workflow_id AND b.key = t.to_key
-		WHERE t.workflow_id = ? ORDER BY a.pos, b.pos`, w.ID)
+	rows, err := r.q.QueryContext(ctx, `SELECT from_key, to_key FROM workflow_transitions WHERE workflow_id = ?`, w.ID)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
+	pos := make(map[string]int, len(w.Statuses))
+	for i, s := range w.Statuses {
+		pos[s.Key] = i
+	}
 	for rows.Next() {
 		var t workflow.Transition
 		if err := rows.Scan(&t.From, &t.To); err != nil {
 			return err
 		}
-		w.Transitions = append(w.Transitions, t)
+		_, a := pos[t.From]
+		_, b := pos[t.To]
+		if a && b {
+			w.Transitions = append(w.Transitions, t)
+		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	sort.Slice(w.Transitions, func(i, j int) bool {
+		x, y := w.Transitions[i], w.Transitions[j]
+		if pos[x.From] != pos[y.From] {
+			return pos[x.From] < pos[y.From]
+		}
+		return pos[x.To] < pos[y.To]
+	})
+	return nil
 }
 
 func (r workflowRepo) DefaultWorkflowID(ctx context.Context) (int64, error) {
@@ -281,12 +288,29 @@ func workflowIDs(ctx context.Context, q Querier) []int64 {
 
 // StatusKeysByName — ключи статусов, названных ключом или подписью (без учёта регистра), без повторов.
 func StatusKeysByName(ctx context.Context, q Querier, name string) []string {
-	keys, _ := StringList(ctx, q, `SELECT DISTINCT key FROM workflow_statuses WHERE key = ? OR ulower(label) = ulower(?)`, name, name)
+	all, _ := statusRepo{q: q}.All(ctx)
+	seen := map[string]bool{}
+	var keys []string
+	for _, s := range all {
+		if (s.Key == name || strings.EqualFold(s.Label, name)) && !seen[s.Key] {
+			seen[s.Key] = true
+			keys = append(keys, s.Key)
+		}
+	}
 	return keys
 }
 
 // StatusKeysHint — ключи статусов всех процессов через запятую для подсказки отказа JQL.
-func StatusKeysHint(ctx context.Context, q Querier, d Dialect) string {
-	vs, _ := StringList(ctx, q, `SELECT key FROM workflow_statuses GROUP BY key ORDER BY `+d.ByteOrder("key"))
+func StatusKeysHint(ctx context.Context, q Querier) string {
+	all, _ := statusRepo{q: q}.All(ctx)
+	seen := map[string]bool{}
+	var vs []string
+	for _, s := range all {
+		if !seen[s.Key] {
+			seen[s.Key] = true
+			vs = append(vs, s.Key)
+		}
+	}
+	sort.Strings(vs)
 	return OptStr(strings.Join(vs, ", "))
 }

@@ -521,7 +521,7 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		}
 		if len(keys) == 0 {
 			return "", nil, jqlErr(v.pos, "err.jql.status_unknown", v.s,
-				store.StatusKeysHint(ctx, c.q, c.d))
+				store.StatusKeysHint(ctx, c.q))
 		}
 		ph := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
 		args := make([]any, len(keys))

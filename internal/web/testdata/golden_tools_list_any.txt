@@ -664,7 +664,7 @@
       "type": "string"
      },
      "project": {
-      "description": "project key — see list_projects; not an archived one",
+      "description": "required: project key — see list_projects; not an archived one",
       "type": "string"
      },
      "refs": {
@@ -712,7 +712,8 @@
     },
     "required": [
      "author",
-     "title"
+     "title",
+     "project"
     ],
     "type": "object"
    },
@@ -1550,7 +1551,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "A project's workflow: statuses in order (key, label, category, wip) and allowed transitions — allowed[from] = [to]. free=true — transitions are unrestricted. Without project — the workflow of issues without a project. checklists — the project's DoR/DoD switches (cf_dor, cf_dod): enabled and mode (none/warn/block). The items are written per issue: update_task checklist.",
+   "description": "A project's workflow: statuses in order (key, label, category, wip) and allowed transitions — allowed[from] = [to]. free=true — transitions are unrestricted. Without project — the default workflow. checklists — the project's DoR/DoD switches (cf_dor, cf_dod): enabled and mode (none/warn/block). The items are written per issue: update_task checklist.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1563,7 +1564,7 @@
       "type": "string"
      },
      "project": {
-      "description": "project key; empty — the workflow of issues without a project",
+      "description": "project key; empty — the default workflow",
       "type": "string"
      }
     },
