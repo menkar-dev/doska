@@ -36,7 +36,7 @@ func (s *FilterService) List(ctx context.Context) ([]FilterDTO, error) {
 	}
 	out := make([]FilterDTO, len(fs))
 	for i, f := range fs {
-		out[i] = *FilterOf(f)
+		out[i] = *s.dto(ctx, f)
 	}
 	return out, nil
 }
@@ -47,7 +47,14 @@ func (s *FilterService) Get(ctx context.Context, ref string) (*FilterDTO, error)
 	if err != nil {
 		return nil, err
 	}
-	return FilterOf(f), nil
+	return s.dto(ctx, f), nil
+}
+
+// dto — фильтр наружу: статусы в запросе названы текущими ключами.
+func (s *FilterService) dto(ctx context.Context, f *issue.SavedFilter) *FilterDTO {
+	shown := *f
+	shown.JQL = s.repo.ShowJQL(ctx, f.JQL)
+	return FilterOf(&shown)
 }
 
 // Resolve — модель фильтра по номеру или имени для запуска поиска; пустая ссылка — nil (искать по своему запросу).

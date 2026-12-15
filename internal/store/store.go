@@ -35,6 +35,9 @@ var (
 	CompileJQL = func(context.Context, Querier, Dialect, string, time.Time) (*JQLQuery, error) {
 		panic(hookUnset("CompileJQL", "jql.go"))
 	}
+	RewriteJQLStatuses = func(context.Context, Querier, Dialect, string, time.Time, bool) (string, error) {
+		panic(hookUnset("RewriteJQLStatuses", "status_rewrite.go"))
+	}
 	CoercePatch = func(map[string]json.RawMessage) *string { panic(hookUnset("CoercePatch", "fields.go")) }
 	BulkNothing = func() error { panic(hookUnset("BulkNothing", "fields.go")) }
 )

@@ -200,7 +200,7 @@ func (r entryRepo) Feed(ctx context.Context, f issue.FeedQuery) ([]*issue.Activi
 // AppendEvent — событие журнала: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
 func (t entryTx) AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error) {
 	return InsertID(ctx, t.tx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (?, 'event', ?, ?, ?, ?, ?)`,
-		task, author, evPlain(e), t.stamp(), e.Key, marshalArgs(e.Args))
+		task, author, evPlain(e), t.stamp(), e.Key, marshalArgs(ctx, t.tx, e.Args))
 }
 
 func (t entryTx) AppendComment(ctx context.Context, task int64, author, text string) (int64, error) {

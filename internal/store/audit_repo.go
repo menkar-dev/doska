@@ -73,6 +73,6 @@ func (r auditRepo) AuditEntries(ctx context.Context, after int64, asc bool, limi
 // Audit пишет запись: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
 func (w auditTx) Audit(ctx context.Context, author, subject string, e i18n.M) error {
 	_, err := w.tx.ExecContext(ctx, `INSERT INTO audit(at, author, subject, text, key, args) VALUES (?,?,?,?,?,?)`,
-		w.stamp(), authorOr(author), subject, evPlain(e), e.Key, marshalArgs(e.Args))
+		w.stamp(), authorOr(author), subject, evPlain(e), e.Key, marshalArgs(ctx, w.tx, e.Args))
 	return err
 }

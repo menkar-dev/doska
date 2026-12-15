@@ -301,6 +301,32 @@ func StatusKeysByName(ctx context.Context, q Querier, name string) []string {
 	return keys
 }
 
+// StatusesByName — статусы всех процессов, которые называет имя; как StatusKeysByName, но номерами: ключ имени —
+// это и каждый статус с этим ключом в других процессах.
+func StatusesByName(ctx context.Context, q Querier, name string) []issue.Status {
+	all, _ := statusRepo{q: q}.All(ctx)
+	keys := map[string]bool{}
+	for _, s := range all {
+		if s.Key == name || strings.EqualFold(s.Label, name) {
+			keys[s.Key] = true
+		}
+	}
+	var out []issue.Status
+	for _, s := range all {
+		if keys[s.Key] {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+// StatusByID — статус по номеру для чтений, у которых нет слоя statuses под рукой.
+func StatusByID(ctx context.Context, q Querier, id int64) (issue.Status, bool) {
+	s, found, err := statusRepo{q: q}.ByID(ctx, id)
+	return s, found && err == nil
+}
+
 // StatusKeysHint — ключи статусов всех процессов через запятую для подсказки отказа JQL.
 func StatusKeysHint(ctx context.Context, q Querier) string {
 	all, _ := statusRepo{q: q}.All(ctx)

@@ -726,6 +726,8 @@ var migrations = []migration{
 	// №32 (DOSKA-246): текстовый tasks.status и триггеры статуса и проекта уходят; status_id NOT NULL и FK на проект —
 	// настоящие, как в Postgres. Статус пишет слой статусов (issue.StatusInProject).
 	{fkOff: true, sql: dropTaskStatusSQL, fn: checkTasksStatusPlaced},
+	// №33 (DOSKA-247): статусы в аргументах журнала задач и журнала настроек — номером; только данные.
+	{sql: `SELECT 1;`, fn: journalStatusIDsSQLite},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

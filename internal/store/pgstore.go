@@ -21,13 +21,14 @@ var pgSchemaFS embed.FS
 // PgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Применённая миграция не
 // правится: новая схема — новый файл в конец. Имя с префиксом pgGoStep — шаг на Go
 // (pgGoSteps), а не файл.
-var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql"}
+var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids"}
 
 const pgGoStep = "go:"
 
 var pgGoSteps = map[string]func(context.Context, pgx.Tx) error{
 	pgGoStep + "standard-workflow":   standardWorkflowPG,
 	pgGoStep + "closed-sprint-tails": restoreClosedTailsPG,
+	pgGoStep + "journal-status-ids":  journalStatusIDsPG,
 }
 
 // pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись Write() (транзакция) —

@@ -50,6 +50,8 @@ type Move struct {
 	// категории (статус остался, а смысл его другой).
 	FromCategory string `json:"from_category"`
 	ToCategory   string `json:"to_category"`
+	// FromWF — процесс статуса From: событие записывает статус номером.
+	FromWF int64 `json:"-"`
 }
 
 // Moves — переезд что-то меняет: другой статус или другая категория.
@@ -173,7 +175,7 @@ func validateWorkflow(in *WorkflowInput) error {
 
 // planMoves — куда поедут карточки из статусов from (с их числом) в процесс to. mapping задаёт явно; без
 // него — то же имя или та же категория. required — статусы, для которых явный выбор обязателен при применении.
-func planMoves(from []workflow.WStatus, counts map[string]int, to *workflow.Workflow, mapping map[string]string, required func(workflow.WStatus) bool) ([]Move, error) {
+func planMoves(fromWF int64, from []workflow.WStatus, counts map[string]int, to *workflow.Workflow, mapping map[string]string, required func(workflow.WStatus) bool) ([]Move, error) {
 	var moves []Move
 	for _, st := range from {
 		n := counts[st.Key]
@@ -189,7 +191,7 @@ func planMoves(from []workflow.WStatus, counts map[string]int, to *workflow.Work
 			return nil, to.UnknownStatusErr(target)
 		}
 		moves = append(moves, Move{From: st.Key, FromLabel: st.Label, To: target, ToLabel: ts.Label, Count: n,
-			Required: required(st) && !explicit, Options: to.Statuses, FromCategory: st.Category, ToCategory: ts.Category})
+			Required: required(st) && !explicit, Options: to.Statuses, FromCategory: st.Category, ToCategory: ts.Category, FromWF: fromWF})
 	}
 	return moves, nil
 }
@@ -221,7 +223,7 @@ func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to
 			if err := tx.SetStatus(ctx, r.ID, m.To, doneAt); err != nil {
 				return 0, err
 			}
-			text := Ev("ev.status_remap", St{Key: m.From, Lab: m.FromLabel}, StOf(to, ts), why)
+			text := Ev("ev.status_remap", St{WF: m.FromWF, Key: m.From, Lab: m.FromLabel}, StOf(to, ts), why)
 			if m.From == m.To {
 				text = Ev("ev.status_cat", StOf(to, ts), Cat(m.FromCategory), Cat(m.ToCategory), why)
 			}
@@ -327,28 +329,28 @@ func diffWorkflow(cur *workflow.Workflow, in *WorkflowInput) []i18n.M {
 		newKeys[st.Key] = true
 		old := cur.Status(st.Key)
 		if old == nil {
-			ch = append(ch, Ev("au.wf_status_added", st.Key, st.Label, Cat(st.Category)))
+			ch = append(ch, Ev("au.wf_status_added", StKey{WF: cur.ID, Key: st.Key}, st.Label, Cat(st.Category)))
 			continue
 		}
 		if old.Label != st.Label {
-			ch = append(ch, Ev("au.wf_status_renamed", st.Key, old.Label, st.Label))
+			ch = append(ch, Ev("au.wf_status_renamed", StKey{WF: cur.ID, Key: st.Key}, old.Label, st.Label))
 		}
 		if old.Category != st.Category {
-			ch = append(ch, Ev("au.wf_status_cat", st.Key, Cat(old.Category), Cat(st.Category)))
+			ch = append(ch, Ev("au.wf_status_cat", StKey{WF: cur.ID, Key: st.Key}, Cat(old.Category), Cat(st.Category)))
 		}
 		if old.Color != st.Color {
-			ch = append(ch, Ev("au.wf_status_color", st.Key, OptStr(old.Color), OptStr(st.Color)))
+			ch = append(ch, Ev("au.wf_status_color", StKey{WF: cur.ID, Key: st.Key}, OptStr(old.Color), OptStr(st.Color)))
 		}
 		if OptInt(old.WIP) != OptInt(st.WIP) {
-			ch = append(ch, Ev("au.wf_status_wip", st.Key, OptInt(old.WIP), OptInt(st.WIP)))
+			ch = append(ch, Ev("au.wf_status_wip", StKey{WF: cur.ID, Key: st.Key}, OptInt(old.WIP), OptInt(st.WIP)))
 		}
 		if old.Queue != st.Queue {
-			ch = append(ch, Ev("au.wf_status_queue", st.Key, yesNo(old.Queue), yesNo(st.Queue)))
+			ch = append(ch, Ev("au.wf_status_queue", StKey{WF: cur.ID, Key: st.Key}, yesNo(old.Queue), yesNo(st.Queue)))
 		}
 	}
 	for _, st := range cur.Statuses {
 		if !newKeys[st.Key] {
-			ch = append(ch, Ev("au.wf_status_removed", st.Key, st.Label))
+			ch = append(ch, Ev("au.wf_status_removed", StKey{WF: cur.ID, Key: st.Key}, st.Label))
 		}
 	}
 	var curOrder, newOrder []string
@@ -426,11 +428,11 @@ func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Work
 			delete(in.Mapping, k) // статус остаётся — его карточки никуда не едут
 		}
 	}
-	moves, err := planMoves(removed, counts, next, in.Mapping, func(workflow.WStatus) bool { return true })
+	moves, err := planMoves(cur.ID, removed, counts, next, in.Mapping, func(workflow.WStatus) bool { return true })
 	if err != nil {
 		return nil, err
 	}
-	re, err := planMoves(recat, counts, next, nil, func(workflow.WStatus) bool { return false })
+	re, err := planMoves(cur.ID, recat, counts, next, nil, func(workflow.WStatus) bool { return false })
 	if err != nil {
 		return nil, err
 	}
@@ -452,7 +454,7 @@ func planProject(ctx context.Context, wf WorkflowRepo, key string, in *ProjectWo
 	if err != nil {
 		return nil, ws, err
 	}
-	moves, err := planMoves(cur.Statuses, counts, next, in.Mapping, func(st workflow.WStatus) bool { return next.Status(st.Key) == nil })
+	moves, err := planMoves(cur.ID, cur.Statuses, counts, next, in.Mapping, func(st workflow.WStatus) bool { return next.Status(st.Key) == nil })
 	if err != nil {
 		return nil, ws, err
 	}

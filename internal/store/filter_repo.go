@@ -74,9 +74,19 @@ func (r filterRepo) FilterNames(ctx context.Context) ([]string, error) {
 	return StringList(ctx, r.q, `SELECT name FROM saved_filters ORDER BY name_key`)
 }
 
-func (r filterRepo) ValidateJQL(ctx context.Context, jql string) error {
-	_, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now())
-	return err
+func (r filterRepo) StoreJQL(ctx context.Context, jql string) (string, error) {
+	if _, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now()); err != nil {
+		return "", err
+	}
+	return RewriteJQLStatuses(ctx, r.q, r.dialect, jql, r.now(), true)
+}
+
+// ShowJQL — запрос с текущими ключами вместо номеров статусов; не разобралось — как лежит.
+func (r filterRepo) ShowJQL(ctx context.Context, jql string) string {
+	if out, err := RewriteJQLStatuses(ctx, r.q, r.dialect, jql, r.now(), false); err == nil {
+		return out
+	}
+	return jql
 }
 
 func (r filterTx) InsertFilter(ctx context.Context, name, jql, author string) (int64, error) {
