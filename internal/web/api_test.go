@@ -244,7 +244,7 @@ func TestMCP(t *testing.T) {
 func TestRESTCreateRequiresProject(t *testing.T) {
 	srv := newTestServer(t)
 	out := call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": "a", "project": ""}, 400)
-	if !strings.Contains(string(out), "does not exist") {
+	if !strings.Contains(string(out), `project \"\" does not exist`) {
 		t.Fatalf("ждали отказ про проект: %s", out)
 	}
 }

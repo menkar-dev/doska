@@ -33,9 +33,14 @@ func TestMCPCreateTaskRequiresProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cs.Close()
+	// Без ключа project вызов отбивает схема инструмента (required).
+	if res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "create_task", Arguments: map[string]any{"title": "x", "author": "a"}}); err == nil && !res.IsError {
+		t.Fatal("create_task без project принят")
+	}
+	// Пустой project проходит схему и отбивается сервисом.
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "create_task", Arguments: map[string]any{"title": "x", "author": "a", "project": ""}})
 	if err != nil {
-		return // отказ схемы инструмента (required) — тоже отказ
+		t.Fatal(err)
 	}
 	var txt string
 	for _, c := range res.Content {
@@ -43,7 +48,7 @@ func TestMCPCreateTaskRequiresProject(t *testing.T) {
 			txt += tc.Text
 		}
 	}
-	if !res.IsError || !strings.Contains(txt, "does not exist") {
+	if !res.IsError || !strings.Contains(txt, `project "" does not exist`) {
 		t.Fatalf("ждали отказ про проект, получили isError=%v %q", res.IsError, txt)
 	}
 }
