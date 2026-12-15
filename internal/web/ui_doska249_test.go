@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// DOSKA-249: на экране спринтов группировка по эпикам действует на спринт, но не на панель бэклога —
-// там задачи идут плоским списком, без заголовков эпиков.
+// Группировка по эпикам на /sprints делит и панель бэклога: заголовки эпиков и «без эпика».
 func TestBrowserSprintsGroupingCoversBacklogDOSKA249(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
@@ -26,7 +25,7 @@ func TestBrowserSprintsGroupingCoversBacklogDOSKA249(t *testing.T) {
 		if n := u.count(bl + `li.srow`); n != 4 {
 			u.Fatalf("строк в бэклоге %d, ждали 4 (два эпика, «в первом Б», «вне эпиков»)", n)
 		}
-		g := bl + `section.grp[data-group="e` + fmt.Sprint(e1.ID) + `"], ` + bl + `section.grp[data-group="s0:e` + fmt.Sprint(e1.ID) + `"]`
+		g := bl + `section.grp[data-group="s0:e` + fmt.Sprint(e1.ID) + `"]`
 		if n := u.count(bl + `section.grp[data-group]`); n != 2 {
 			u.Errorf("в панели бэклога групп %d, ждали 2 (эпик и «без эпика»); при group=epic бэклог плоский", n)
 		}

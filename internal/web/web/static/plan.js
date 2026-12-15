@@ -102,7 +102,7 @@
     if (!c) return;
     // Shift+щелчок — диапазон от прошлой отметки в том же списке.
     if (e.shiftKey && lastBox && lastBox !== c && lastBox.isConnected && lastBox.closest("[data-plan-list]") === c.closest("[data-plan-list]")) {
-      const all = [...c.closest("[data-plan-list]").querySelectorAll("input.pick:not(:disabled)")];
+      const all = [...c.closest("[data-plan-list]").querySelectorAll("input.pick:not(:disabled)")].filter((x) => !x.closest(".grp.collapsed"));
       const a = all.indexOf(lastBox), b = all.indexOf(c);
       for (const x of all.slice(Math.min(a, b), Math.max(a, b) + 1)) x.checked = c.checked;
     }
