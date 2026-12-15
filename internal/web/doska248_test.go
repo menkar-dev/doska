@@ -3,7 +3,6 @@ package web
 import (
 	"encoding/json"
 	"fmt"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -23,18 +22,18 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	call(t, srv, "POST", "/api/filters", map[string]any{"name": "Working", "jql": "project = r2 AND status = in_progress"}, 201)
 	path := fmt.Sprintf("/api/workflows/%d", wf.ID)
 
-	put := func(mut func(ss []map[string]any), dry bool, code int) []byte {
+	put := func(mut func(ss []map[string]any) []map[string]any, dry bool, code int) []byte {
 		t.Helper()
 		var cur struct {
 			Statuses    []map[string]any `json:"statuses"`
 			Transitions []map[string]any `json:"transitions"`
 		}
 		json.Unmarshal(call(t, srv, "GET", path, nil, 200), &cur)
-		mut(cur.Statuses)
-		return call(t, srv, "PUT", path, map[string]any{"name": "Flow248", "statuses": cur.Statuses, "transitions": cur.Transitions, "dry_run": dry, "author": "claude-dev"}, code)
+		ss := mut(cur.Statuses)
+		return call(t, srv, "PUT", path, map[string]any{"name": "Flow248", "statuses": ss, "transitions": cur.Transitions, "dry_run": dry, "author": "claude-dev"}, code)
 	}
-	rekey := func(from, to string, withID bool) func([]map[string]any) {
-		return func(ss []map[string]any) {
+	rekey := func(from, to string, withID bool) func([]map[string]any) []map[string]any {
+		return func(ss []map[string]any) []map[string]any {
 			for _, s := range ss {
 				if s["key"] == from {
 					s["key"] = to
@@ -43,6 +42,7 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 					}
 				}
 			}
+			return ss
 		}
 	}
 
@@ -82,7 +82,7 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	}
 
 	// Перестановка ключей местами идёт одним сохранением.
-	put(func(ss []map[string]any) {
+	put(func(ss []map[string]any) []map[string]any {
 		var a, b map[string]any
 		for _, s := range ss {
 			switch s["key"] {
@@ -93,11 +93,12 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 			}
 		}
 		a["key"], b["key"] = "done", "doing"
+		return ss
 	}, false, 200)
 	if got := string(call(t, srv, "GET", fmt.Sprintf("/api/tasks/%d", task.ID), nil, 200)); !strings.Contains(got, `"status":"done"`) {
 		t.Fatalf("после обмена ключей карточка осталась в том же статусе, ключ другой: %s", got)
 	}
-	put(func(ss []map[string]any) {
+	put(func(ss []map[string]any) []map[string]any {
 		for _, s := range ss {
 			switch s["key"] {
 			case "doing":
@@ -106,23 +107,29 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 				s["key"] = "doing"
 			}
 		}
+		return ss
 	}, false, 200)
 
 	// Чужой номер и ключ, занятый удаляемым статусом, отказывают.
-	call2 := func(mut func([]map[string]any), want string) {
+	call2 := func(mut func([]map[string]any) []map[string]any, want string) {
 		t.Helper()
 		if got := string(put(mut, true, 400)); !strings.Contains(got, want) {
 			t.Fatalf("отказ %q: %s", want, got)
 		}
 	}
-	call2(func(ss []map[string]any) { ss[0]["id"] = 999999 }, "999999")
-	call2(func(ss []map[string]any) {
-		for i, s := range ss {
-			if s["key"] == "cancelled" {
-				ss[i]["key"] = "todo"
-				ss[0]["key"] = "was_todo"
+	call2(func(ss []map[string]any) []map[string]any { ss[0]["id"] = 999999; return ss }, "999999")
+	call2(func(ss []map[string]any) []map[string]any {
+		var out []map[string]any
+		for _, s := range ss {
+			switch s["key"] {
+			case "todo":
+				continue
+			case "cancelled":
+				s["key"] = "todo"
 			}
+			out = append(out, s)
 		}
+		return out
 	}, "todo")
 	call2(rekey("doing", "Bad Key", true), "Bad Key")
 
@@ -132,5 +139,4 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	if len(np.Moves) != 1 || !np.Moves[0].Required || np.Moves[0].Count != 1 {
 		t.Fatalf("без номера ожидался обязательный переезд: %+v", np)
 	}
-	_ = httptest.NewServer
 }
