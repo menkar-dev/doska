@@ -23,6 +23,9 @@ import (
 
 var reWallClock = regexp.MustCompile(`"updated_at":"[^"]*"`)
 
+// reStatusID — номера статусов расходятся у SQLite и Postgres (порядок вставки и последовательности), в «any»-эталон не идут.
+var reStatusID = regexp.MustCompile(`\{"id":\d+,"key"`)
+
 var scenarioTables = []struct{ name, order string }{
 	{"tasks", "id"},
 	{"entries", "id"},
@@ -165,7 +168,7 @@ func TestScenarioDump(t *testing.T) {
 	tools := mcpCall(t, srv, "tools/list", map[string]any{})
 	tl, _ := json.MarshalIndent(tools, "", " ")
 	// updated_at процесса ставится настоящими часами, а не st.Now.
-	meta := reWallClock.ReplaceAll(call(t, srv, "GET", "/api/meta", nil, 200), []byte(`"updated_at":"-"`))
+	meta := reStatusID.ReplaceAll(reWallClock.ReplaceAll(call(t, srv, "GET", "/api/meta", nil, 200), []byte(`"updated_at":"-"`)), []byte(`{"id":0,"key"`))
 
 	for name, got := range map[string]string{
 		"scenario": out.String(), "tools_list": string(tl), "meta": string(meta),
