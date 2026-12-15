@@ -68,7 +68,7 @@ func IsClosed(cat string) bool { return cat == "done" || cat == "cancelled" }
 // WStatus — статус процесса.
 type WStatus struct {
 	// ID — номер статуса: по нему во входе правки процесса смена ключа отличается от «удалить и добавить».
-	ID int64 `json:"id,omitempty"`
+	ID int64 `json:"-"`
 	Key      string `json:"key"`
 	Label    string `json:"label"`
 	Color    string `json:"color"`
