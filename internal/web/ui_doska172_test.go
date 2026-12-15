@@ -25,21 +25,19 @@ func TestBrowserAskDialogDOSKA172(t *testing.T) {
 		u.manualDialogs()
 		btn := `button[data-act="delete-project"]`
 
-		u.click(btn)
-		u.wait("диалог открыт", `document.querySelector("[data-ask]").open`)
+		u.clickUntil(btn, "диалог открыт", `document.querySelector("[data-ask]").open`)
 		u.wait("фокус в поле", `document.activeElement === document.querySelector("[data-ask] input")`)
 		if v := u.jsStr(`document.querySelector("[data-ask] input").value`); v != "" {
 			t.Fatalf("поле предзаполнено %q", v)
 		}
 		u.key("Escape")
 		u.wait("диалог закрыт", `!document.querySelector("[data-ask]").open`)
-		u.never("запрос после Esc", `document.getElementById("toast").classList.contains("show")`, 600*time.Millisecond)
+		u.neverToast("запрос после Esc", 600*time.Millisecond)
 		if !u.jsBool(`location.pathname === "/settings/projects/beta"`) {
 			t.Fatal("Esc удалил проект")
 		}
 
-		u.click(btn)
-		u.wait("диалог открыт", `document.querySelector("[data-ask]").open`)
+		u.clickUntil(btn, "диалог открыт", `document.querySelector("[data-ask]").open`)
 		u.fill("[data-ask] input", "1")
 		u.key("Enter")
 		u.waitToast("Project deleted", false)
@@ -71,8 +69,7 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 
 		// Бэклог без спринтов: подсказка открывает диалог, имя предзаполнено и обязательно.
 		u.open("/backlog?project=alpha")
-		u.click("[data-no-sprint-hint] [data-new=sprint]")
-		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil("[data-no-sprint-hint] [data-new=sprint]", "диалог", `document.querySelector("#dlg-sprint").open`)
 		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-sprint input[name=name]")`)
 		if v := u.jsStr(`document.querySelector("#dlg-sprint input[name=name]").value`); v != "Sprint 1" {
 			t.Fatalf("имя по умолчанию %q", v)
@@ -82,11 +79,10 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 		if n := len(sprintNames(u)); n != 0 {
 			t.Fatalf("Esc создал спринт: %d", n)
 		}
-		u.click("[data-no-sprint-hint] [data-new=sprint]")
-		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil("[data-no-sprint-hint] [data-new=sprint]", "диалог", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "")
 		u.key("Enter")
-		u.never("создание с пустым именем", `document.getElementById("toast").classList.contains("show")`, 500*time.Millisecond)
+		u.neverToast("создание с пустым именем", 500*time.Millisecond)
 		if n := len(sprintNames(u)); n != 0 {
 			t.Fatalf("пустое имя создало спринт: %d", n)
 		}
@@ -100,8 +96,7 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 		// Пикер: «+ New sprint…» создаёт спринт и кладёт в него задачу.
 		u.open("/backlog?project=alpha")
 		u.click(`button[data-sprint-pick="` + id(tk.ID) + `"]`)
-		u.click(".combo .combo-new")
-		u.wait("диалог из пикера", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil(".combo .combo-new", "диалог из пикера", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "Из пикера")
 		u.key("Enter")
 		u.wait("задача в новом спринте", `!!document.querySelector('[data-id="`+id(tk.ID)+`"] .sprint-chip, [data-id="`+id(tk.ID)+`"] .sprint-pick')`)
@@ -121,8 +116,7 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 		u.open("/sprints?project=alpha")
 		cf := `form[data-sprint-complete="` + id(sp.ID) + `"] `
 		u.setValue(cf+"select[name=move_to]", "new")
-		u.click(cf + "button")
-		u.wait("диалог продолжения", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil(cf + "button", "диалог продолжения", `document.querySelector("#dlg-sprint").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-sprint input[name=name]").value`); v != "Первый (continued)" {
 			t.Fatalf("имя продолжения %q", v)
 		}
@@ -131,8 +125,7 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 		if len(sprintNames(u)) != before || u.getSprint(sp.ID).State != "active" {
 			t.Fatal("Esc создал спринт или завершил текущий")
 		}
-		u.click(cf + "button")
-		u.wait("диалог продолжения", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil(cf + "button", "диалог продолжения", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "Хвост-2")
 		u.key("Enter")
 		u.waitToast("Sprint completed", false)
@@ -157,8 +150,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		}
 		u.login()
 		u.open("/?project=alpha")
-		u.click("#main [data-new=issue]:not([data-parent])")
-		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог", `document.querySelector("#dlg-issue").open`)
 		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-issue input[name=title]")`)
 		u.fill("#dlg-issue input[name=title]", "Не создастся")
 		u.key("Escape")
@@ -166,8 +158,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		if n := count(); n != 1 {
 			t.Fatalf("Esc создал задачу: %d", n)
 		}
-		u.click("#main [data-new=issue]:not([data-parent])")
-		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог", `document.querySelector("#dlg-issue").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-issue input[name=title]").value`); v != "" {
 			t.Fatalf("форма не очищена: %q", v)
 		}
@@ -180,8 +171,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		}
 
 		u.open("/browse/" + epic.Handle())
-		u.click("#main [data-new=issue][data-parent]")
-		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue][data-parent]", "диалог", `document.querySelector("#dlg-issue").open`)
 		if !u.jsBool(`!document.querySelector("#dlg-issue .f-type").hidden && document.querySelector("#dlg-issue .f-project").hidden && document.querySelector("#dlg-issue option[value=epic]").disabled`) {
 			t.Fatal("в эпике тип выбирается (без epic/subtask), проект скрыт")
 		}
@@ -205,8 +195,7 @@ func TestBrowserReleaseDialogDOSKA172(t *testing.T) {
 		u.project("beta", "Бета")
 		u.login()
 		u.open("/releases?project=alpha")
-		u.click("[data-new=release]")
-		u.wait("диалог", `document.querySelector("#dlg-release").open`)
+		u.clickUntil("[data-new=release]", "диалог", `document.querySelector("#dlg-release").open`)
 		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-release input[name=name]")`)
 		u.key("Escape")
 		u.wait("закрыт", `!document.querySelector("#dlg-release").open`)
@@ -231,8 +220,7 @@ func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/backlog?project=alpha")
-		u.click("[data-new=filter]")
-		u.wait("диалог", `document.querySelector("#dlg-filter").open`)
+		u.clickUntil("[data-new=filter]", "диалог", `document.querySelector("#dlg-filter").open`)
 		u.key("Escape")
 		u.wait("закрыт", `!document.querySelector("#dlg-filter").open`)
 		u.click("[data-new=filter]")
@@ -261,8 +249,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		u.open("/settings/projects/alpha")
 
 		// Проект.
-		u.click("[data-new=project]")
-		u.wait("диалог проекта", `document.querySelector("#dlg-project").open`)
+		u.clickUntil("[data-new=project]", "диалог проекта", `document.querySelector("#dlg-project").open`)
 		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-project input[name=name]")`)
 		u.key("Escape")
 		u.wait("закрыт", `!document.querySelector("#dlg-project").open`)
@@ -288,18 +275,16 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 
 		// Метка: имя обязательно.
 		u.open("/settings/workspace")
-		u.click("[data-new=label]")
-		u.wait("диалог метки", `document.querySelector("#dlg-label").open`)
+		u.clickUntil("[data-new=label]", "диалог метки", `document.querySelector("#dlg-label").open`)
 		u.key("Enter")
-		u.never("метка без имени", `document.getElementById("toast").classList.contains("show")`, 500*time.Millisecond)
+		u.neverToast("метка без имени", 500*time.Millisecond)
 		u.fill("#dlg-label input[name=name]", "Bug fix")
 		u.key("Enter")
 		u.waitToast("Label created", false)
 
 		// Процесс.
 		u.open("/settings/workspace")
-		u.click("[data-new=workflow]")
-		u.wait("диалог процесса", `document.querySelector("#dlg-workflow").open`)
+		u.clickUntil("[data-new=workflow]", "диалог процесса", `document.querySelector("#dlg-workflow").open`)
 		u.key("Escape")
 		u.wait("закрыт", `!document.querySelector("#dlg-workflow").open`)
 		u.click("[data-new=workflow]")
@@ -310,8 +295,7 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		// Статус: мини-форма, строка с ключом из названия, пустых строк нет.
 		u.wait("редактор", `document.querySelectorAll("[data-statuses] tr").length > 0`)
 		n := u.jsInt(`document.querySelectorAll("[data-statuses] tr").length`)
-		u.click("[data-new=status]")
-		u.wait("диалог статуса", `document.querySelector("#dlg-status").open`)
+		u.clickUntil("[data-new=status]", "диалог статуса", `document.querySelector("#dlg-status").open`)
 		u.key("Escape")
 		u.wait("закрыт", `!document.querySelector("#dlg-status").open`)
 		if m := u.jsInt(`document.querySelectorAll("[data-statuses] tr").length`); m != n {
@@ -333,8 +317,7 @@ func TestBrowserAckOverIssueDialogDOSKA172(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/?project=alpha")
-		u.click("#main [data-new=issue]:not([data-parent])")
-		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог", `document.querySelector("#dlg-issue").open`)
 		u.js(`window.__ack = "";
 TB.ack((x) => x.ack_warnings ? Promise.resolve("ok") : Promise.reject(Object.assign(new Error("w"), {status: 409, data: {unmet: [{label: "DoR", items: ["AC written"]}]}})))
   .then((v) => { window.__ack = v; }, () => { window.__ack = "cancelled"; }); 0`, nil)
@@ -351,8 +334,7 @@ func TestBrowserSaveFilterFromBoardDOSKA172(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/?project=alpha&type=bug&jql=priority+%3D+P1")
-		u.click("[data-new=filter]")
-		u.wait("диалог", `document.querySelector("#dlg-filter").open`)
+		u.clickUntil("[data-new=filter]", "диалог", `document.querySelector("#dlg-filter").open`)
 		u.fill("#dlg-filter input[name=name]", "Баги P1")
 		u.key("Enter")
 		u.waitToast("Filter saved", false)
@@ -376,8 +358,7 @@ func TestBrowserDialogSurvivesRefreshDOSKA172(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/sprints?project=alpha")
-		u.click("[data-new=sprint]")
-		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil("[data-new=sprint]", "диалог", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "Набрано")
 		u.task("alpha", "Появилась", nil)
 		u.refreshMark()
@@ -393,8 +374,7 @@ func TestBrowserDialogRejectsBlankNameDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
 		u.open("/sprints")
-		u.click("[data-new=sprint]")
-		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil("[data-new=sprint]", "диалог", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "   ")
 		u.key("Enter")
 		u.wait("ошибка в диалоге", `!document.querySelector("#dlg-sprint [data-dialog-err]").hidden`)

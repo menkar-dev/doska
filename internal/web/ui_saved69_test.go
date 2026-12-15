@@ -97,11 +97,9 @@ func TestBrowserSavedSearchSidebarDOSKA69(t *testing.T) {
 		if u.count(`[data-new=filter]`) != 1 || u.count(`form[data-ss-save]`) != 0 {
 			u.Errorf("способов сохранить поиск должно быть один")
 		}
-		u.click(`form.yt-qrow [data-new=filter]`)
-		u.wait("диалог", `document.querySelector("#dlg-filter").open`)
+		u.clickUntil(`form.yt-qrow [data-new=filter]`, "диалог", `document.querySelector("#dlg-filter").open`)
 		u.fill(`#dlg-filter input[name=name]`, "bugs") // имя занято (без учёта регистра)
-		u.click(`#dlg-filter button.primary`)
-		u.wait("ошибка имени", `document.querySelector("#dlg-filter").open && !document.querySelector("#dlg-filter [data-dialog-err]").hidden`)
+		u.clickUntil(`#dlg-filter button.primary`, "ошибка имени", `document.querySelector("#dlg-filter").open && !document.querySelector("#dlg-filter [data-dialog-err]").hidden`)
 		u.fill(`#dlg-filter input[name=name]`, "Plain tasks")
 		u.click(`#dlg-filter button.primary`)
 		u.waitToast("Filter saved", false)

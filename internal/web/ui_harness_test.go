@@ -107,6 +107,34 @@ const dialogScript = `(() => {
   });
 })();`
 
+// toastScript — журнал показов #toast: say() гасит тост через 2,5 с, и опрос текущего
+// состояния под нагрузкой его не застаёт. Запись на каждый показ; журнал — на документ.
+const toastScript = `(() => {
+  window.__toasts = []; window.__toastDoc = Math.random().toString(36).slice(2);
+  document.addEventListener("DOMContentLoaded", () => {
+    const t = document.getElementById("toast");
+    if (t) new MutationObserver(() => {
+      if (t.classList.contains("show")) window.__toasts.push({bad: t.classList.contains("bad"), text: t.textContent, at: Date.now()});
+    }).observe(t, {attributes: true, childList: true, characterData: true, subtree: true});
+  });
+})();`
+
+type toastRec struct {
+	Bad  bool   `json:"bad"`
+	Text string `json:"text"`
+	At   int64  `json:"at"`
+}
+
+// toastLog — документ и журнал тостов его страницы.
+func (u *U) toastLog() (string, []toastRec, error) {
+	var r struct {
+		Doc  string     `json:"doc"`
+		Recs []toastRec `json:"recs"`
+	}
+	err := u.evalErr(`({doc: window.__toastDoc || "", recs: window.__toasts || []})`, &r)
+	return r.Doc, r.Recs, err
+}
+
 // refreshScript — подмена периода автообновления: app.js ставит setInterval
 // на 15 с; всё, что не короче 10 с, в тесте тикает быстрее.
 func refreshScript() string {
@@ -132,6 +160,10 @@ type U struct {
 	token string
 	st    *store.Store
 	p     *page
+
+	toastDoc string // документ, на котором toastIdx действителен
+	toastIdx int    // записи журнала тостов до этого номера уже «съедены» ожиданиями
+	actAt    int64  // мс Unix последнего щелчка/клавиши: never ищет тосты не раньше
 
 	mu     sync.Mutex
 	failed bool
@@ -206,7 +238,7 @@ func newU(t *testing.T, b *browser) *U {
 	srv.Start()
 	t.Cleanup(func() { srv.Close(); st.Close() })
 
-	p, err := b.newPage(ctx, refreshScript()+dialogScript)
+	p, err := b.newPage(ctx, refreshScript()+dialogScript+toastScript)
 	if err != nil {
 		t.Fatalf("вкладка Chrome: %v", err)
 	}
@@ -494,14 +526,51 @@ func (u *U) toast() string {
 	return s
 }
 
-// waitToast ждёт тост с подстрокой; bad — красный (ошибка).
+// waitToast ждёт тост с подстрокой; bad — красный (ошибка). Ищет по журналу показов,
+// а не по текущему состоянию, и каждая запись засчитывается одному ожиданию.
 func (u *U) waitToast(sub string, bad bool) {
-	cls := `!t.classList.contains("bad")`
-	if bad {
-		cls = `t.classList.contains("bad")`
+	deadline := time.Now().Add(waitTimeout())
+	var recs []toastRec
+	var err error
+	for {
+		var doc string
+		doc, recs, err = u.toastLog()
+		if err == nil {
+			if doc != u.toastDoc {
+				u.toastDoc, u.toastIdx = doc, 0
+			}
+			for i := u.toastIdx; i < len(recs); i++ {
+				if recs[i].Bad == bad && strings.Contains(recs[i].Text, sub) {
+					u.toastIdx = i + 1
+					return
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			u.Fatalf("не дождались за %v: тост %q (ошибка: %v)\nжурнал тостов: %+v %v\nадрес: %s",
+				waitTimeout(), sub, bad, recs, err, u.url())
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
-	u.wait(fmt.Sprintf("тост %q (ошибка: %v)", sub, bad),
-		fmt.Sprintf(`(() => { const t = document.getElementById("toast"); return t && t.classList.contains("show") && %s && t.textContent.includes(%s); })()`, cls, jsq(sub)))
+}
+
+// neverToast — после последнего щелчка или клавиши за d не показано ни одного тоста.
+func (u *U) neverToast(desc string, d time.Duration) {
+	deadline := time.Now().Add(d)
+	for {
+		_, recs, err := u.toastLog()
+		if err == nil {
+			for _, r := range recs {
+				if r.At >= u.actAt-50 {
+					u.Fatalf("случилось то, чего не должно: %s\nтост: %q", desc, r.Text)
+				}
+			}
+		}
+		if !time.Now().Before(deadline) {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // markNav помечает текущий документ: после перехода метки не будет.
@@ -597,6 +666,7 @@ func (u *U) point(sel string) (float64, float64) {
 // click — настоящий щелчок мышью по центру элемента.
 func (u *U) click(sel string) {
 	x, y := u.point(sel)
+	u.actAt = time.Now().UnixMilli()
 	for _, typ := range []string{"mouseMoved", "mousePressed", "mouseReleased"} {
 		params := map[string]any{"type": typ, "x": x, "y": y}
 		if typ != "mouseMoved" {
@@ -608,6 +678,32 @@ func (u *U) click(sel string) {
 		}
 	}
 }
+
+// clickUntil — щелчок, после которого ждём expr (открылся редактор, диалог, список).
+// Под нагрузкой щелчок изредка теряется; если за lostClickGrace ожидаемого нет, щелчок
+// повторяется. Только для открытий, которые повтор не отменяет: перед повтором expr и
+// перекрытие элемента перепроверяются, так что открывшееся поздно не закрывается вторым щелчком.
+func (u *U) clickUntil(sel, desc, expr string) {
+	const attempts = 3
+	for i := 0; i < attempts; i++ {
+		u.click(sel)
+		var ok bool
+		deadline := time.Now().Add(lostClickGrace)
+		for time.Now().Before(deadline) {
+			if u.evalErr("!!("+expr+")", &ok) == nil && ok {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		var pt struct{ Err string }
+		if u.evalErr(fmt.Sprintf(pointJS, jsq(sel)), &pt) == nil && pt.Err != "" {
+			break // элемент перекрыт или исчез: открылось что-то своё, дальше решает ожидание
+		}
+	}
+	u.wait(desc, expr)
+}
+
+const lostClickGrace = 1500 * time.Millisecond
 
 // fill — щелчок в поле, выделить всё и набрать текст (настоящие события ввода).
 func (u *U) fill(sel, text string) {
@@ -664,6 +760,7 @@ func (u *U) key(name string) {
 		up := strings.ToUpper(name)
 		d.key, d.code, d.text, d.vk = name, "Key"+up, name, int(up[0])
 	}
+	u.actAt = time.Now().UnixMilli()
 	down := map[string]any{"type": "keyDown", "key": d.key, "code": d.code, "windowsVirtualKeyCode": d.vk, "modifiers": d.mod}
 	if d.text != "" {
 		down["text"] = d.text

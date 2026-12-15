@@ -22,8 +22,7 @@ func TestBrowserNewProjectFromPickerDOSKA173(t *testing.T) {
 		u.open("/browse/" + a.Handle())
 		u.manualDialogs()
 		u.click(`.yt-fields .fr[data-field=project]`)
-		u.click(strings.Replace(popOpt, "%s", "project", 1))
-		u.wait("диалог проекта", `document.querySelector("#dlg-project").open`)
+		u.clickUntil(strings.Replace(popOpt, "%s", "project", 1), "диалог проекта", `document.querySelector("#dlg-project").open`)
 		u.key("Escape")
 		u.wait("закрыт", `!document.querySelector("#dlg-project").open`)
 		if u.get(a.ID).Project != "alpha" {
@@ -31,11 +30,9 @@ func TestBrowserNewProjectFromPickerDOSKA173(t *testing.T) {
 		}
 
 		u.click(`.yt-fields .fr[data-field=project]`)
-		u.click(strings.Replace(popOpt, "%s", "project", 1))
-		u.wait("диалог проекта", `document.querySelector("#dlg-project").open`)
+		u.clickUntil(strings.Replace(popOpt, "%s", "project", 1), "диалог проекта", `document.querySelector("#dlg-project").open`)
 		u.fill("#dlg-project input[name=name]", "Gamma")
-		u.click("#dlg-project button.primary")
-		u.wait("подтверждение переноса", `document.querySelector("[data-ask]").open`)
+		u.clickUntil("#dlg-project button.primary", "подтверждение переноса", `document.querySelector("[data-ask]").open`)
 		u.click("[data-ask-ok]")
 		u.wait("задача в новом проекте", `document.querySelector(".yt-fields .fr[data-field=project] .v").textContent.includes("Gamma")`)
 		if p := u.get(a.ID).Project; p != "gamma" {
@@ -53,8 +50,7 @@ func TestBrowserNewReleaseFromPickerDOSKA173(t *testing.T) {
 		u.login()
 		u.open("/browse/" + b.Handle())
 		u.click(`.yt-fields .fr[data-field=fix_version]`)
-		u.click(strings.Replace(popOpt, "%s", "release", 1))
-		u.wait("диалог релиза", `document.querySelector("#dlg-release").open`)
+		u.clickUntil(strings.Replace(popOpt, "%s", "release", 1), "диалог релиза", `document.querySelector("#dlg-release").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-release select[name=project]").value`); v != "beta" {
 			t.Fatalf("проект диалога %q, ждали проект задачи beta", v)
 		}
@@ -166,8 +162,7 @@ func TestBrowserNewSprintFromIssueAcksDOSKA173(t *testing.T) {
 		u.login()
 		u.openIssue(a.ID)
 		u.click(`.yt-fields .fr[data-field=sprint]`)
-		u.click(`.yt-pop [data-new=sprint]`)
-		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil(`.yt-pop [data-new=sprint]`, "диалог спринта", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "С ack")
 		u.key("Enter")
 		if txt := u.ackDialog(); !strings.Contains(txt, "AC written") {
@@ -188,8 +183,7 @@ func TestBrowserCreateIntoSprintDoRWarnDOSKA173(t *testing.T) {
 		u.sprint("dor", "Спринт", nil)
 		u.login()
 		u.open("/?project=dor")
-		u.click("#main [data-new=issue]:not([data-parent])")
-		u.wait("диалог", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог", `document.querySelector("#dlg-issue").open`)
 		u.fill("#dlg-issue input[name=title]", "Прямо в спринт")
 		u.setValue("#dlg-issue select[name=sprint]", "next")
 		u.click("#dlg-issue button.primary")
@@ -207,8 +201,7 @@ func TestBrowserSaveFilterAgentsDOSKA173(t *testing.T) {
 		u.task("alpha", "Ничья", nil)
 		u.login()
 		u.open("/?project=alpha&assignee=agents")
-		u.click("[data-new=filter]")
-		u.wait("диалог", `document.querySelector("#dlg-filter").open`)
+		u.clickUntil("[data-new=filter]", "диалог", `document.querySelector("#dlg-filter").open`)
 		u.fill("#dlg-filter input[name=name]", "Агенты")
 		u.key("Enter")
 		u.waitToast("Filter saved", false)
@@ -244,8 +237,7 @@ func TestBrowserSprintNameFreshDOSKA173(t *testing.T) {
 			u.startSprint(sp.ID)
 			u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", sp.ID), map[string]any{"move_to": "backlog"}, nil)
 		}
-		u.click("[data-new=sprint]")
-		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil("[data-new=sprint]", "диалог", `document.querySelector("#dlg-sprint").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-sprint input[name=name]").value`); v != "Sprint 3" {
 			t.Fatalf("имя по умолчанию %q, ждали Sprint 3", v)
 		}

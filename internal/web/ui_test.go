@@ -80,8 +80,7 @@ func TestBrowserCreateTask(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/?project=alpha")
-		u.click("#main [data-new=issue]:not([data-parent])")
-		u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог открыт", `document.querySelector("#dlg-issue").open`)
 		f := `#dlg-issue `
 		u.fill(f+"input[name=title]", "Новая из интерфейса")
 		u.fill(f+"textarea[name=description]", "Описание из диалога")
@@ -121,33 +120,28 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		u.open("/browse/" + id(tk.ID))
 		// Форма «Изменить» ушла: поля правятся в панели справа,
 		// заголовок, описание и ссылки — на месте.
-		u.click("h1.yt-summary")
-		u.wait("заголовок в правке", `document.querySelector("[data-inline-input=title]")`)
+		u.clickUntil("h1.yt-summary", "заголовок в правке", `document.querySelector("[data-inline-input=title]")`)
 		u.js(`document.querySelector("[data-inline-input=title]").select()`, nil)
 		u.typeText("Новое имя")
 		u.key("Enter")
 		u.waitToast("Summary saved", false)
-		u.click(".yt-desc")
-		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.clickUntil(".yt-desc", "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.typeText("Описание **жирное**")
 		u.ctrlEnter()
 		u.waitToast("Description saved", false)
-		u.click("[data-add-refs]")
-		u.wait("ссылки в правке", `document.querySelector("textarea[data-inline-input=refs]")`)
+		u.clickUntil("[data-add-refs]", "ссылки в правке", `document.querySelector("textarea[data-inline-input=refs]")`)
 		u.typeText("qa/ui-suite")
 		u.ctrlEnter()
 		u.waitToast("References saved", false)
 		pick := func(field, value, toast string) {
 			row := ".fr[data-field=" + field + "]"
-			u.click(row)
-			u.wait("выбор "+field, `document.querySelector(`+jsq(row+` .yt-pop .opt[data-value="`+value+`"]`)+`)`)
+			u.clickUntil(row, "выбор "+field, `document.querySelector(`+jsq(row+` .yt-pop .opt[data-value="`+value+`"]`)+`)`)
 			u.click(row + ` .yt-pop .opt[data-value="` + value + `"]`)
 			u.waitToast(toast, false)
 		}
 		input := func(field, value, toast string) {
 			row := ".fr[data-field=" + field + "]"
-			u.click(row)
-			u.wait("поле "+field, `document.querySelector(`+jsq(row+" .yt-pop input")+`)`)
+			u.clickUntil(row, "поле "+field, `document.querySelector(`+jsq(row+" .yt-pop input")+`)`)
 			u.setValue(row+" .yt-pop input", value)
 			u.click(row + " .yt-pop button.primary")
 			u.waitToast(toast, false)
@@ -202,8 +196,7 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		}
 
 		// Подзадача из страницы задачи: родитель — эта задача.
-		u.click("#main [data-new=issue][data-parent]")
-		u.wait("диалог подзадачи", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue][data-parent]", "диалог подзадачи", `document.querySelector("#dlg-issue").open`)
 		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-issue input[name=title]")`)
 		u.fill("#dlg-issue input[name=title]", "Подзадача из интерфейса")
 		u.click("#dlg-issue button.primary")
@@ -387,8 +380,7 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		tk := u.task("alpha", "В спринт", map[string]any{"estimate": 3})
 		u.login()
 		u.open("/sprints?project=alpha")
-		u.click("[data-new=sprint]")
-		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil("[data-new=sprint]", "диалог спринта", `document.querySelector("#dlg-sprint").open`)
 		cf := "#dlg-sprint "
 		u.fill(cf+"input[name=name]", "Альфа-1")
 		u.fill(cf+"textarea[name=goal]", "Цель спринта")
@@ -454,8 +446,7 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 			u.Errorf("у запланированного спринта с концом полей «конец»: %d, ждали одно (в «Изменить»)", n)
 		}
 
-		u.click("[data-new=sprint]")
-		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil("[data-new=sprint]", "диалог спринта", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "Мой спринт")
 		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint planned", false)
@@ -625,8 +616,7 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		u.open("/sprints?project=alpha")
 		cf := `form[data-sprint-complete="` + id(sp.ID) + `"] `
 		u.setValue(cf+"select[name=move_to]", "new")
-		u.click(cf + "button")
-		u.wait("диалог продолжения", `document.querySelector("#dlg-sprint").open`)
+		u.clickUntil(cf + "button", "диалог продолжения", `document.querySelector("#dlg-sprint").open`)
 		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint completed", false)
 		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("continued"))`)
@@ -907,8 +897,7 @@ func TestBrowserPriorityChipBOARD32(t *testing.T) {
 		if v := u.text(row + " .prio"); v != "P2" {
 			u.Fatalf("приоритет в панели: %q", v)
 		}
-		u.click(row)
-		u.wait("выбор приоритета", `document.querySelector(`+jsq(row+" .yt-pop .opt[data-value=P0]")+`)`)
+		u.clickUntil(row, "выбор приоритета", `document.querySelector(`+jsq(row+" .yt-pop .opt[data-value=P0]")+`)`)
 		u.click(row + " .yt-pop .opt[data-value=P0]")
 		u.waitToast("Priority: P0", false)
 		u.wait("после перечитывания P0", `document.querySelector(`+jsq(row+" .prio")+`).textContent.trim() === "P0"`)
@@ -1028,8 +1017,7 @@ func TestBrowserSearchJQL(t *testing.T) {
 			u.Errorf("в результатах лишняя задача")
 		}
 
-		u.click(`[data-new=filter]`)
-		u.wait("диалог фильтра", `document.querySelector("#dlg-filter").open`)
+		u.clickUntil(`[data-new=filter]`, "диалог фильтра", `document.querySelector("#dlg-filter").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-filter textarea[name=jql]").value`); v != "project = alpha AND type = bug" {
 			u.Errorf("запрос в диалоге %q", v)
 		}
@@ -1371,8 +1359,7 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 		u.login()
 		row := ".fr[data-field=sprint]"
 		openSprint := func() {
-			u.click(row)
-			u.wait("выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)
+			u.clickUntil(row, "выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)
 		}
 		for _, st := range []string{"in_progress", "review", "qa"} {
 			tk := u.task("alpha", "Started "+st, map[string]any{"sprint": cur.ID, "status": "in_progress"})
@@ -1399,8 +1386,7 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 		if u.count(row+` .yt-pop .opt[data-value=""]`) != 1 || u.count(row+" .yt-pop .note[data-blocked]") != 0 {
 			u.Errorf("у To Do «убрать из спринта» должно работать")
 		}
-		u.click(row + ` .yt-pop .opt[data-value=""]`)
-		u.wait("снят со спринта", `document.querySelector(`+jsq(row+" .v")+`).textContent.trim() === "—"`)
+		u.clickUntil(row + ` .yt-pop .opt[data-value=""]`, "снят со спринта", `document.querySelector(`+jsq(row+" .v")+`).textContent.trim() === "—"`)
 		if got := u.get(ready.ID); got.SprintID != nil || got.Status != "backlog" {
 			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
 		}
