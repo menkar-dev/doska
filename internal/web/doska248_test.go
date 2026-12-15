@@ -19,6 +19,7 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 			{"key": "todo", "label": "Backlog", "category": "backlog", "color": "#868e96"},
 			{"key": "working248", "label": "Working", "category": "active", "color": "#3b5bdb"},
 			{"key": "done", "label": "Done", "category": "done", "color": "#2b8a3e"},
+			{"key": "dropped", "label": "Dropped", "category": "cancelled", "color": "#adb5bd"},
 		}}, 201), &wf)
 	call(t, srv, "POST", "/api/projects", map[string]any{"key": "r2", "name": "R2", "prefix": "RTWO", "workflow_id": wf.ID}, 201)
 	var task service.TaskDTO
@@ -152,15 +153,15 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 		var out []map[string]any
 		for _, s := range ss {
 			switch s["key"] {
-			case "todo":
+			case "dropped":
 				continue
 			case "done":
-				s["key"] = "todo"
+				s["key"] = "dropped"
 			}
 			out = append(out, s)
 		}
 		return out
-	}, "todo")
+	}, "dropped")
 	refuse(rekey("doing", "Bad Key", true), "Bad Key")
 
 	// Без номера — прежнее поведение: старый ключ уходит со своими карточками, новый добавляется, нужен mapping.
