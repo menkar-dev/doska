@@ -19,9 +19,8 @@
 | id | INTEGER | PK | 1 |
 | title | TEXT | NOT NULL, 1–200 символов | 1 |
 | description | TEXT | NOT NULL, ≤ 64 КБ | 1 |
-| status | TEXT | NOT NULL, DEFAULT `'todo'`, не пусто; набор не проверяется — дело процесса | 1 |
-| project | TEXT | NOT NULL DEFAULT `''`; обязательность — временно триггерами №31 (`tasks_project_insert/update`, `tasks_status_id_ins/upd`, `projects_status_ids`), не FK; до DOSKA-246 (там триггеры удаляются, а `tasks` пересобирается с настоящим FK на проект): проект существует, пустого нет (№31); `DEFAULT ''` остался, пустое триггер отвергает. В Postgres — FK и NOT NULL без пустого | 1, 3, 31 |
-| status_id | INTEGER | FK → workflow_statuses(id); выводится из `status` и `project` триггерами, не NULL после записи (№31) | 31 |
+| status_id | INTEGER | NOT NULL, FK → workflow_statuses(id); статус из процесса проекта задачи — проверка слоя статусов при записи (`issue.StatusInProject`), не триггер; текстового `status` больше нет (№32; был до №31 включительно) | 31, 32 |
+| project | TEXT | NOT NULL, FK → projects(key) ON DELETE RESTRICT (№32; до неё — триггеры №31); пустого проекта нет, как и в Postgres | 1, 3, 32 |
 | priority | INTEGER | NOT NULL DEFAULT 2, **CHECK 0–3** | 1 |
 | assignee | TEXT | NOT NULL DEFAULT `''` | 1 |
 | refs | TEXT | ≤ 64 КБ | 1 |
@@ -40,7 +39,7 @@
 | remaining_min | INTEGER | 0–600000 | 9 |
 | start_date | TEXT | дата; триггер: не позже `due` | 18 |
 
-Индексы: `tasks_status(status)`, `tasks_project(project)`, `tasks_type(type)`, `tasks_fix_version`, `tasks_sprint`,
+Индексы: `tasks_status_id(status_id)`, `tasks_project(project)`, `tasks_type(type)`, `tasks_fix_version`, `tasks_sprint`,
 уникальный `tasks_project_seq(project, seq) WHERE seq IS NOT NULL`.
 
 **`task_tags`** (task_id FK → tasks CASCADE, tag FK → labels(key) CASCADE; PK (task_id, tag); индекс по tag).

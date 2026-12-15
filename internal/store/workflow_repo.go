@@ -117,13 +117,14 @@ func (r workflowRepo) ProjectWorkflowID(ctx context.Context, project string) (in
 }
 
 func (r workflowRepo) StatusCounts(ctx context.Context, wid int64, archived bool) (map[string]int, error) {
-	return countRows(r.q.QueryContext(ctx, `SELECT t.status, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY t.status`, wid, archived))
+	return countRows(r.q.QueryContext(ctx, `SELECT st.status_key, COUNT(*) FROM task_state st
+		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY st.status_key`, wid, archived))
 }
 
 // ProjectStatusCounts — карточек проекта в каждом статусе.
 func (r workflowRepo) ProjectStatusCounts(ctx context.Context, project string) (map[string]int, error) {
-	return countRows(r.q.QueryContext(ctx, `SELECT status, COUNT(*) FROM tasks WHERE project = ? GROUP BY status`, project))
+	return countRows(r.q.QueryContext(ctx, `SELECT st.status_key, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
+		WHERE t.project = ? GROUP BY st.status_key`, project))
 }
 
 func countRows(rows *sql.Rows, err error) (map[string]int, error) {
@@ -254,7 +255,7 @@ func (r workflowTx) RemoveWorkflow(ctx context.Context, id int64) error {
 
 func archivedInWhere(wid int64, statuses []string) sqlq.Frag {
 	return sqlq.Cat(sqlq.Const(`st.workflow_id = `), sqlq.Arg(wid),
-		sqlq.Const(` AND st.project_archived AND t.status IN (`), sqlq.In(statuses), sqlq.Const(`)`))
+		sqlq.Const(` AND st.project_archived AND st.status_key IN (`), sqlq.In(statuses), sqlq.Const(`)`))
 }
 
 func movableQuery(status string, scope issue.MoveScope) sqlq.Frag {
@@ -263,7 +264,7 @@ func movableQuery(status string, scope issue.MoveScope) sqlq.Frag {
 		cond = sqlq.Cat(sqlq.Const(`t.project = `), sqlq.Arg(scope.Project))
 	}
 	return sqlq.Cat(sqlq.Const(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE t.status = `), sqlq.Arg(status), sqlq.Const(` AND NOT st.project_archived AND `), cond)
+		WHERE st.status_key = `), sqlq.Arg(status), sqlq.Const(` AND NOT st.project_archived AND `), cond)
 }
 
 func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {

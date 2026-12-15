@@ -182,9 +182,37 @@ func (r projectTx) SaveProject(ctx context.Context, key, name, color, prefix str
 	return err
 }
 
+// SetProjectWorkflow переводит проект на процесс wid: статусы задач, чей ключ есть и в новом процессе, переезжают
+// сразу (номер того же ключа), остальные доедут записью переезда в той же транзакции.
 func (r projectTx) SetProjectWorkflow(ctx context.Context, project string, wid int64) error {
-	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project)
-	return err
+	var cur int64
+	if err := r.tx.QueryRowContext(ctx, `SELECT workflow_id FROM projects WHERE key = ?`, project).Scan(&cur); err != nil {
+		return err
+	}
+	if _, err := r.tx.ExecContext(ctx, `UPDATE projects SET workflow_id = ? WHERE key = ?`, wid, project); err != nil || cur == wid {
+		return err
+	}
+	layer := statusRepo{q: r.tx}
+	from, err := layer.OfWorkflow(ctx, cur)
+	if err != nil {
+		return err
+	}
+	to, err := layer.OfWorkflow(ctx, wid)
+	if err != nil {
+		return err
+	}
+	ids := make(map[string]int64, len(to))
+	for _, s := range to {
+		ids[s.Key] = s.ID
+	}
+	for _, s := range from {
+		if id, ok := ids[s.Key]; ok {
+			if _, err := r.tx.ExecContext(ctx, `UPDATE tasks SET status_id = ? WHERE project = ? AND status_id = ?`, id, project, s.ID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (r projectTx) SetArchived(ctx context.Context, key string) error {

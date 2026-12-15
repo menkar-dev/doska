@@ -1,6 +1,9 @@
 package issue
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // Status — статус процесса со своим номером. Номер не меняется при правке ключа, подписи и порядка; ключ —
 // то, что видят снаружи (JSON, JQL).
@@ -27,4 +30,28 @@ type Statuses interface {
 	OfLiveProjects(ctx context.Context) ([]Status, error)
 	// All — статусы всех процессов: по процессам, внутри — в порядке процесса.
 	All(ctx context.Context) ([]Status, error)
+}
+
+// Отказы записи статуса: проекта нет или ключа нет в процессе проекта.
+var (
+	ErrNoProject       = errors.New("нет такого проекта")
+	ErrNoProjectStatus = errors.New("нет такого статуса в процессе проекта")
+)
+
+// StatusInProject — статус процесса проекта по ключу: ключ из входа переводится в номер здесь, по процессу
+// проекта задачи; чужого процесса у записи быть не может.
+func StatusInProject(ctx context.Context, st Statuses, project, key string) (Status, error) {
+	all, err := st.OfProject(ctx, project)
+	if err != nil {
+		return Status{}, err
+	}
+	if len(all) == 0 {
+		return Status{}, ErrNoProject
+	}
+	for _, s := range all {
+		if s.Key == key {
+			return s, nil
+		}
+	}
+	return Status{}, ErrNoProjectStatus
 }
