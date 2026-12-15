@@ -67,10 +67,6 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	if got := string(call(t, srv, "GET", "/api/search?jql="+strings.ReplaceAll("project = r2 AND status = doing", " ", "%20"), nil, 200)); !strings.Contains(got, "Moves nowhere") {
 		t.Fatalf("JQL с новым ключом не нашёл карточку: %s", got)
 	}
-	old := call(t, srv, "GET", "/api/search?jql="+strings.ReplaceAll("project = r2 AND status = in_progress", " ", "%20"), nil, 400)
-	if !strings.Contains(string(old), "doing") || !strings.Contains(string(old), "in_progress") && !strings.Contains(string(old), "unknown") {
-		t.Fatalf("отказ старому ключу без списка допустимых: %s", old)
-	}
 	if got := string(call(t, srv, "GET", "/api/filters", nil, 200)); !strings.Contains(got, "status = doing") || strings.Contains(got, "in_progress") {
 		t.Fatalf("фильтр не показывает новый ключ: %s", got)
 	}
@@ -133,9 +129,19 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	}, "todo")
 	call2(rekey("doing", "Bad Key", true), "Bad Key")
 
+	// Ключ, которого нет ни в одном процессе, отказывает списком допустимых.
+	put(rekey("doing", "labor248", true), false, 200)
+	old := call(t, srv, "GET", "/api/search?jql="+strings.ReplaceAll("project = r2 AND status = doing", " ", "%20"), nil, 400)
+	if !strings.Contains(string(old), "labor248") {
+		t.Fatalf("отказ старому ключу без списка допустимых: %s", old)
+	}
+	if got := string(call(t, srv, "GET", "/api/filters", nil, 200)); !strings.Contains(got, "status = labor248") {
+		t.Fatalf("фильтр не пошёл за вторым переименованием: %s", got)
+	}
+
 	// Без номера — прежнее поведение: старый ключ уходит со своими карточками, новый добавляется, нужен mapping.
 	var np service.WorkflowPlanDTO
-	json.Unmarshal(put(rekey("doing", "doing_two", false), true, 200), &np)
+	json.Unmarshal(put(rekey("labor248", "doing_two", false), true, 200), &np)
 	if len(np.Moves) != 1 || !np.Moves[0].Required || np.Moves[0].Count != 1 {
 		t.Fatalf("без номера ожидался обязательный переезд: %+v", np)
 	}
