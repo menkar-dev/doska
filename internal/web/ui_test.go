@@ -123,12 +123,17 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		tk := u.task("alpha", "Старое имя", map[string]any{"priority": "P2"})
 		u.login()
 		if fastRefresh {
+			if refreshMS() == 0 {
+				u.t.Skip("UI_REFRESH_MS=0: автообновление выключено, гонку DOSKA-252 не воспроизвести")
+			}
 			// Ответ автообновления запаздывает: его снимок старше сохранений, что идут за это время.
 			u.refreshEvery(100)
-			u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `(() => { const f = window.fetch.bind(window);
+			if err := u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `(() => { const f = window.fetch.bind(window);
   window.fetch = async (url, o) => { const r = await f(url, o);
     if (o && o.cache === "no-store") await new Promise((ok) => setTimeout(ok, 700));
-    return r; }; })();`}, nil)
+    return r; }; })();`}, nil); err != nil {
+				u.t.Fatalf("задержка автообновления: %v", err)
+			}
 		} else {
 			u.slowRefresh()
 		}
@@ -463,7 +468,6 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 		}
 
 		u.click("[data-new=sprint]")
-
 		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "Мой спринт")
 		u.click("#dlg-sprint button.primary")
