@@ -1857,7 +1857,7 @@ func (ix *statusIndex) convert(v any, subjectWF, taskWF int64, st *journalIDStat
 		case "m":
 			key, _ := x["k"].(string)
 			args, _ := x["a"].([]any)
-			if strings.HasPrefix(key, "au.wf_status_") && len(args) > 0 && subjectWF != 0 {
+			if strings.HasPrefix(key, "au.wf_status") && len(args) > 0 && subjectWF != 0 {
 				if k, ok := args[0].(string); ok {
 					args[0] = ix.statusKeyArg(k, subjectWF, st)
 					*changed = true
