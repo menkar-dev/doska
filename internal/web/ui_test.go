@@ -117,6 +117,7 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Старое имя", map[string]any{"priority": "P2"})
 		u.login()
+		u.slowRefresh()
 		u.open("/browse/" + id(tk.ID))
 		// Форма «Изменить» ушла: поля правятся в панели справа,
 		// заголовок, описание и ссылки — на месте.

@@ -143,8 +143,13 @@ func refreshScript() string {
 		return ""
 	}
 	return fmt.Sprintf(`(() => { const si = window.setInterval.bind(window);
-  window.setInterval = (f, d, ...a) => si(f, d >= 10000 ? %d : d, ...a); })();`, ms)
+  const fast = sessionStorage.getItem("__qaNoRefresh") !== "1";
+  window.setInterval = (f, d, ...a) => si(f, fast && d >= 10000 ? %d : d, ...a); })();`, ms)
 }
+
+// slowRefresh — вернуть реальные 15 с автообновления на следующих страницах: ускоренный
+// тик между двумя подряд идущими сохранениями даёт ложный 409 «кто-то поменял».
+func (u *U) slowRefresh() { u.js(`sessionStorage.setItem("__qaNoRefresh", "1")`, nil) }
 
 // knownBugs — тесты на ещё не исправленные баги: провал — пропуск с ключом карточки, а
 // прохождение — провал с просьбой убрать строку отсюда.
