@@ -154,8 +154,7 @@ func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 		u.login()
 		for _, page := range []string{"/", "/backlog"} {
 			u.open(page)
-			u.click("#main [data-new=issue]:not([data-parent])")
-			u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+			u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог открыт", `document.querySelector("#dlg-issue").open`)
 			f := `#dlg-issue `
 			if v := u.jsStr(`document.querySelector(` + jsq(f+"select[name=sprint]") + `).value`); v != "" {
 				u.Errorf("%s: спринт по умолчанию %q, ждали Backlog", page, v)
@@ -188,8 +187,7 @@ func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 			}
 		}
 		// Явный выбор спринта работает, тост называет его.
-		u.click("#main [data-new=issue]:not([data-parent])")
-		u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог открыт", `document.querySelector("#dlg-issue").open`)
 		f := `#dlg-issue `
 		u.fill(f+"input[name=title]", "Straight into the sprint")
 		u.setValue(f+"select[name=project]", "alpha")

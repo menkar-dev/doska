@@ -219,8 +219,7 @@ func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
 		f := u.seedIssue()
 		u.login()
 		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
-		u.click(`.yt-fields .fr[data-field=status]`)
-		u.wait("выбор статуса", `document.querySelector(".yt-fields .fr[data-field=status] .yt-pop")`)
+		u.clickUntil(`.yt-fields .fr[data-field=status]`, "выбор статуса", `document.querySelector(".yt-fields .fr[data-field=status] .yt-pop")`)
 		var got []string
 		u.js(`[...document.querySelectorAll(".yt-fields .fr[data-field=status] .yt-pop .opt")].map((o) => o.dataset.value)`, &got)
 		want := "ready,review,qa,blocked,cancelled" // порядок процесса, без текущего и без запрещённых
@@ -256,8 +255,7 @@ func TestBrowserIssueFieldsConflict409(t *testing.T) {
 		u.login()
 		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 		u.patch(f.Task.ID, map[string]any{"priority": "P3", "author": "claude-a"}) // агент успел раньше
-		u.click(`.yt-fields .fr[data-field=priority]`)
-		u.wait("выбор приоритета", `document.querySelector(".fr[data-field=priority] .yt-pop")`)
+		u.clickUntil(`.yt-fields .fr[data-field=priority]`, "выбор приоритета", `document.querySelector(".fr[data-field=priority] .yt-pop")`)
 		u.click(`.fr[data-field=priority] .yt-pop .opt[data-value=P0]`)
 		u.waitToast("Not saved", true)
 		if p := u.get(f.Task.ID).PriorityLabel; p != "P3" {
@@ -306,8 +304,7 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 		u.key("Enter")
 		u.waitToast("Assignee: claude-review", false)
 
-		u.click(`.fr[data-field=tags]`)
-		u.wait("метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt[data-value=ux]")`)
+		u.clickUntil(`.fr[data-field=tags]`, "метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt[data-value=ux]")`)
 		u.click(`.fr[data-field=tags] .yt-pop .opt[data-value=ux]`)
 		u.fill(`.fr[data-field=tags] .yt-pop .q`, "board")
 		u.key("Enter")         // «+ create label «board»»
@@ -366,6 +363,7 @@ func TestBrowserIssuePopupSurvivesAutoRefresh(t *testing.T) {
 
 // ctrlEnter — Ctrl+Enter в поле с фокусом.
 func (u *U) ctrlEnter() {
+	u.actAt = time.Now().UnixMilli()
 	for _, typ := range []string{"rawKeyDown", "keyUp"} {
 		if err := u.p.call(u.ctx, "Input.dispatchKeyEvent", map[string]any{"type": typ, "key": "Enter", "code": "Enter",
 			"windowsVirtualKeyCode": 13, "modifiers": 2}, nil); err != nil {
@@ -421,8 +419,7 @@ func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 
 		// Esc — отмена без записи.
 		before := u.get(f.Task.ID).UpdatedAt
-		u.click(`.yt-desc`)
-		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.typeText("throw away")
 		u.key("Escape")
 		u.wait("правка закрыта", `!document.querySelector("[data-editing]")`)
@@ -431,8 +428,7 @@ func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 		}
 
 		// 409: агент поменял описание, пока владелец набирал.
-		u.click(`.yt-desc`)
-		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.js(`(() => { const t = document.querySelector("textarea[data-inline-input=description]"); t.focus(); t.select(); })()`, nil)
 		u.typeText("Owner's version")
 		u.patch(f.Task.ID, map[string]any{"description": "Agent's version", "author": "claude-a"})
@@ -457,8 +453,7 @@ func TestBrowserIssueInlineEditSurvivesRefresh(t *testing.T) {
 		f := u.seedIssue()
 		u.login()
 		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
-		u.click(`.yt-desc`)
-		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.typeText("half-typed ")
 		u.refreshMark()
 		u.patch(f.Task.ID, map[string]any{"priority": "P0", "author": "claude-a"})
@@ -617,8 +612,7 @@ func TestBrowserIssueOwnWritesNoFalse409R4S7(t *testing.T) {
 		f := u.seedIssue()
 		u.login()
 		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
-		u.click(`.yt-desc`)
-		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.typeText(" plus text")
 		u.js(`(() => { window.__up = false;
   const b = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));

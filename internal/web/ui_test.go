@@ -80,8 +80,7 @@ func TestBrowserCreateTask(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/?project=alpha")
-		u.click("#main [data-new=issue]:not([data-parent])")
-		u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог открыт", `document.querySelector("#dlg-issue").open`)
 		f := `#dlg-issue `
 		u.fill(f+"input[name=title]", "Новая из интерфейса")
 		u.fill(f+"textarea[name=description]", "Описание из диалога")
@@ -113,41 +112,56 @@ func TestBrowserCreateTask(t *testing.T) {
 }
 
 // Правка всех полей формы задачи: незнакомое или потерянное поле не должно молча не сохраниться.
-func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
+func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) { editTaskAllFields(t, false) }
+
+// То же при частом автообновлении: тик между подряд идущими сохранениями даёт ложный 409.
+func TestBrowserEditTaskAllFieldsFastRefreshDOSKA252(t *testing.T) { editTaskAllFields(t, true) }
+
+func editTaskAllFields(t *testing.T, fastRefresh bool) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Старое имя", map[string]any{"priority": "P2"})
 		u.login()
+		if fastRefresh {
+			if refreshMS() == 0 {
+				u.t.Skip("UI_REFRESH_MS=0: автообновление выключено, гонку DOSKA-252 не воспроизвести")
+			}
+			// Ответ автообновления запаздывает: его снимок старше сохранений, что идут за это время.
+			u.refreshEvery(100)
+			if err := u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `(() => { const f = window.fetch.bind(window);
+  window.fetch = async (url, o) => { const r = await f(url, o);
+    if (o && o.cache === "no-store") await new Promise((ok) => setTimeout(ok, 700));
+    return r; }; })();`}, nil); err != nil {
+				u.t.Fatalf("задержка автообновления: %v", err)
+			}
+		} else {
+			u.slowRefresh()
+		}
 		u.open("/browse/" + id(tk.ID))
 		// Форма «Изменить» ушла: поля правятся в панели справа,
 		// заголовок, описание и ссылки — на месте.
-		u.click("h1.yt-summary")
-		u.wait("заголовок в правке", `document.querySelector("[data-inline-input=title]")`)
+		u.clickUntil("h1.yt-summary", "заголовок в правке", `document.querySelector("[data-inline-input=title]")`)
 		u.js(`document.querySelector("[data-inline-input=title]").select()`, nil)
 		u.typeText("Новое имя")
 		u.key("Enter")
 		u.waitToast("Summary saved", false)
-		u.click(".yt-desc")
-		u.wait("описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
+		u.clickUntil(".yt-desc", "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.typeText("Описание **жирное**")
 		u.ctrlEnter()
 		u.waitToast("Description saved", false)
-		u.click("[data-add-refs]")
-		u.wait("ссылки в правке", `document.querySelector("textarea[data-inline-input=refs]")`)
+		u.clickUntil("[data-add-refs]", "ссылки в правке", `document.querySelector("textarea[data-inline-input=refs]")`)
 		u.typeText("qa/ui-suite")
 		u.ctrlEnter()
 		u.waitToast("References saved", false)
 		pick := func(field, value, toast string) {
 			row := ".fr[data-field=" + field + "]"
-			u.click(row)
-			u.wait("выбор "+field, `document.querySelector(`+jsq(row+` .yt-pop .opt[data-value="`+value+`"]`)+`)`)
+			u.clickUntil(row, "выбор "+field, `document.querySelector(`+jsq(row+` .yt-pop .opt[data-value="`+value+`"]`)+`)`)
 			u.click(row + ` .yt-pop .opt[data-value="` + value + `"]`)
 			u.waitToast(toast, false)
 		}
 		input := func(field, value, toast string) {
 			row := ".fr[data-field=" + field + "]"
-			u.click(row)
-			u.wait("поле "+field, `document.querySelector(`+jsq(row+" .yt-pop input")+`)`)
+			u.clickUntil(row, "поле "+field, `document.querySelector(`+jsq(row+" .yt-pop input")+`)`)
 			u.setValue(row+" .yt-pop input", value)
 			u.click(row + " .yt-pop button.primary")
 			u.waitToast(toast, false)
@@ -202,8 +216,7 @@ func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
 		}
 
 		// Подзадача из страницы задачи: родитель — эта задача.
-		u.click("#main [data-new=issue][data-parent]")
-		u.wait("диалог подзадачи", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("#main [data-new=issue][data-parent]", "диалог подзадачи", `document.querySelector("#dlg-issue").open`)
 		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-issue input[name=title]")`)
 		u.fill("#dlg-issue input[name=title]", "Подзадача из интерфейса")
 		u.click("#dlg-issue button.primary")
@@ -907,8 +920,7 @@ func TestBrowserPriorityChipBOARD32(t *testing.T) {
 		if v := u.text(row + " .prio"); v != "P2" {
 			u.Fatalf("приоритет в панели: %q", v)
 		}
-		u.click(row)
-		u.wait("выбор приоритета", `document.querySelector(`+jsq(row+" .yt-pop .opt[data-value=P0]")+`)`)
+		u.clickUntil(row, "выбор приоритета", `document.querySelector(`+jsq(row+" .yt-pop .opt[data-value=P0]")+`)`)
 		u.click(row + " .yt-pop .opt[data-value=P0]")
 		u.waitToast("Priority: P0", false)
 		u.wait("после перечитывания P0", `document.querySelector(`+jsq(row+" .prio")+`).textContent.trim() === "P0"`)
@@ -1028,8 +1040,7 @@ func TestBrowserSearchJQL(t *testing.T) {
 			u.Errorf("в результатах лишняя задача")
 		}
 
-		u.click(`[data-new=filter]`)
-		u.wait("диалог фильтра", `document.querySelector("#dlg-filter").open`)
+		u.clickUntil(`[data-new=filter]`, "диалог фильтра", `document.querySelector("#dlg-filter").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-filter textarea[name=jql]").value`); v != "project = alpha AND type = bug" {
 			u.Errorf("запрос в диалоге %q", v)
 		}
