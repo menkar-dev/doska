@@ -140,7 +140,7 @@ func TestBrowserSettingsWIPEditDOSKA76(t *testing.T) {
 		u.open(fmt.Sprintf("/settings/workspace?wf=%d", wf))
 		u.wait("редактор", `document.querySelectorAll("[data-statuses] tr").length > 0`)
 		wipSel := func(key string) string {
-			return `[data-statuses] tr[data-i="` + fmt.Sprint(u.jsInt(`[...document.querySelectorAll("[data-statuses] tr")].findIndex((r) => r.querySelector("code").textContent === `+jsq(key)+`)`)) + `"] input[data-f=wip]`
+			return `[data-statuses] tr[data-i="` + fmt.Sprint(u.jsInt(`[...document.querySelectorAll("[data-statuses] tr")].findIndex((r) => r.querySelector("input[data-f=key]").value === `+jsq(key)+`)`)) + `"] input[data-f=wip]`
 		}
 		wipOf := func(key string) *int {
 			var w struct {

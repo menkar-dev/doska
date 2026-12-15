@@ -37,6 +37,9 @@ type WorkflowTx interface {
 	WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error
 	// UpsertStatuses ставит новые статусы за пределами порядка, чтобы карточки было куда перевезти.
 	UpsertStatuses(ctx context.Context, wid int64, ss []workflow.WStatus) error
+	// RenameStatuses меняет ключи статусов по номерам (карточки, журнал и фильтры держат номер) и снимает переходы
+	// процесса: ссылаются на ключ, их перепишет WriteStatuses.
+	RenameStatuses(ctx context.Context, wid int64, ren []StatusRename) error
 	RenameWorkflow(ctx context.Context, id int64, name string) error
 	RemoveWorkflow(ctx context.Context, id int64) error
 }

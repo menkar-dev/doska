@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -60,7 +61,7 @@ func (r workflowRepo) statuses(ctx context.Context, w *workflow.Workflow) error 
 		return err
 	}
 	for _, s := range sts {
-		w.Statuses = append(w.Statuses, workflow.WStatus{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category,
+		w.Statuses = append(w.Statuses, workflow.WStatus{ID: s.ID, Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category,
 			WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue})
 	}
 	return nil
@@ -340,4 +341,23 @@ func StatusKeysHint(ctx context.Context, q Querier) string {
 	}
 	sort.Strings(vs)
 	return OptStr(strings.Join(vs, ", "))
+}
+
+// RenameStatuses меняет ключи в два шага через временные: перестановка ключей местами не упирается в уникальность.
+func (r workflowTx) RenameStatuses(ctx context.Context, wid int64, ren []issue.StatusRename) error {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
+		return err
+	}
+	for _, x := range ren {
+		if _, err := r.tx.ExecContext(ctx, `UPDATE workflow_statuses SET key = ? WHERE id = ? AND workflow_id = ?`,
+			"_rename_"+strconv.FormatInt(x.ID, 10), x.ID, wid); err != nil {
+			return err
+		}
+	}
+	for _, x := range ren {
+		if _, err := r.tx.ExecContext(ctx, `UPDATE workflow_statuses SET key = ? WHERE id = ? AND workflow_id = ?`, x.To, x.ID, wid); err != nil {
+			return err
+		}
+	}
+	return nil
 }

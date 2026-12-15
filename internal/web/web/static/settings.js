@@ -244,11 +244,11 @@
     wf.statuses.forEach((s, i) => {
       const cat = el("select", { "data-f": "category", "aria-label": T("js.settings.category") });
       CATS.forEach(([k, l]) => cat.add(new Option(l, k, false, k === s.category)));
-      const n = counts[s.key] || 0;
+      const n = counts[s.was || s.key] || 0;
       tb.append(el("tr", { "data-i": i },
         el("td", {}, el("button", { type: "button", "data-mv": "-1", "aria-label": T("js.settings.up"), text: "↑" }),
           el("button", { type: "button", "data-mv": "1", "aria-label": T("js.settings.down"), text: "↓" })),
-        el("td", {}, s.isNew ? el("input", { "data-f": "key", value: s.key, size: 14, placeholder: T("js.settings.key_ph"), "aria-label": T("js.settings.key") }) : el("code", { text: s.key })),
+        el("td", {}, el("input", { "data-f": "key", value: s.key, size: 14, placeholder: T("js.settings.key_ph"), "aria-label": T("js.settings.key") })),
         el("td", {}, el("input", { "data-f": "label", value: s.label, maxlength: 40, "aria-label": T("js.settings.label") })),
         el("td", {}, el("input", { type: "color", "data-f": "color", value: s.color || "#868e96", "aria-label": T("js.settings.color") })),
         el("td", {}, cat),
@@ -291,6 +291,7 @@
   function collect() {
     const statuses = wf.statuses.map((s) => {
       const out = { key: s.key.trim(), label: s.label.trim(), color: s.color, category: s.category };
+      if (s.id) out.id = s.id;
       if (s.waits_owner && s.category === "waiting") out.waits_owner = true;
       if (s.queue && s.category === "active") out.queue = true;
       const w = String(s.wip == null ? "" : s.wip).trim();
@@ -305,7 +306,7 @@
   function loadWF() {
     return Promise.all([api("GET", "/api/v1/meta"), api("GET", "/api/v1/workflows/" + ed.dataset.wf)]).then(([meta, w]) => {
       CATS = meta.categories.map((c) => [c.key, c.label]);
-      wf = { statuses: w.statuses.map((s) => Object.assign({}, s)), transitions: new Set(w.transitions.map((t) => t.from + ">" + t.to)) };
+      wf = { statuses: w.statuses.map((s) => Object.assign({}, s, { was: s.key })), transitions: new Set(w.transitions.map((t) => t.from + ">" + t.to)) };
       counts = w.counts || {};
       ed.querySelector("[name=wf-name]").defaultValue = w.name;
       ed.querySelector("[name=wf-name]").value = w.name;
@@ -374,7 +375,7 @@
         const s = wf.statuses.splice(Number(b.dataset.del), 1)[0];
         wf.transitions = new Set([...wf.transitions].filter((p) => !p.split(">").includes(s.key)));
         drawStatuses();
-        if (counts[s.key]) say(T("js.settings.status_has_cards", s.label, counts[s.key]));
+        if (counts[s.was || s.key]) say(T("js.settings.status_has_cards", s.label, counts[s.was || s.key]));
       } else if (b.dataset.act === "preview-wf") {
         saveWF(true).catch(fail);
       } else if (b.dataset.act === "save-wf") {

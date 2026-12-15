@@ -397,15 +397,19 @@ func yesNo(b bool) i18n.K {
 	return i18n.Key("ev.v.no")
 }
 
-func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Workflow, in *WorkflowInput) (*WorkflowPlan, error) {
+// planWorkflow считает план по cur с уже новыми ключами; pending — переименования, которых в базе ещё нет (предпросмотр):
+// счётчики карточек читаются по прежним ключам.
+func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Workflow, in *WorkflowInput, pending []StatusRename) (*WorkflowPlan, error) {
 	counts, err := wf.StatusCounts(ctx, cur.ID, false)
 	if err != nil {
 		return nil, err
 	}
+	counts = rekey(counts, pending)
 	archived, err := wf.StatusCounts(ctx, cur.ID, true)
 	if err != nil {
 		return nil, err
 	}
+	archived = rekey(archived, pending)
 	var removed, recat []workflow.WStatus
 	skipped := 0
 	for _, st := range cur.Statuses {
@@ -479,6 +483,10 @@ func CreateWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, in Work
 			return 0, err
 		}
 		in.Statuses, in.Transitions = src.Statuses, src.Transitions
+		in.Statuses = append([]workflow.WStatus(nil), in.Statuses...)
+		for i := range in.Statuses {
+			in.Statuses[i].ID = 0
+		}
 	}
 	if err := validateWorkflow(&in); err != nil {
 		return 0, err
@@ -519,11 +527,16 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 	if err != nil {
 		return nil, err
 	}
-	next := &workflow.Workflow{ID: id, Name: in.Name, Statuses: in.Statuses, Transitions: in.Transitions}
-	plan, err := planWorkflow(ctx, repo, cur, next, &in)
+	ren, err := renamesOf(cur, in.Statuses)
 	if err != nil {
 		return nil, err
 	}
+	next := &workflow.Workflow{ID: id, Name: in.Name, Statuses: in.Statuses, Transitions: in.Transitions}
+	plan, err := planWorkflow(ctx, repo, withRenames(cur, ren), next, &in, ren)
+	if err != nil {
+		return nil, err
+	}
+	plan.Ev = append(renameEvents(id, ren), plan.Ev...)
 	if in.DryRun {
 		return plan, nil
 	}
@@ -542,10 +555,21 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 		if err != nil {
 			return err
 		}
-		p, err := planWorkflow(ctx, wf, cur, next, &in)
+		ren, err := renamesOf(cur, in.Statuses)
 		if err != nil {
 			return err
 		}
+		if len(ren) > 0 {
+			if err := wf.RenameStatuses(ctx, id, ren); err != nil {
+				return err
+			}
+			cur = withRenames(cur, ren)
+		}
+		p, err := planWorkflow(ctx, wf, cur, next, &in, nil)
+		if err != nil {
+			return err
+		}
+		p.Ev = append(renameEvents(id, ren), p.Ev...)
 		for _, m := range p.Moves {
 			if m.Required {
 				return i18n.Invalid("err.wf.delete_mapping", m.FromLabel, m.Count)
@@ -685,4 +709,94 @@ func setProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key
 		return nil, err
 	}
 	return plan, nil
+}
+
+// StatusRename — смена ключа статуса: номер, прежний и новый ключ.
+type StatusRename struct {
+	ID       int64
+	From, To string
+}
+
+// renamesOf — смены ключей по номерам во входе. Статус без номера идёт по ключу, как раньше: прежний ключ
+// уходит, новый добавляется.
+func renamesOf(cur *workflow.Workflow, in []workflow.WStatus) ([]StatusRename, error) {
+	byID := map[int64]*workflow.WStatus{}
+	for i := range cur.Statuses {
+		byID[cur.Statuses[i].ID] = &cur.Statuses[i]
+	}
+	seen := map[int64]bool{}
+	moving := map[string]bool{}
+	var out []StatusRename
+	for _, st := range in {
+		if st.ID == 0 {
+			continue
+		}
+		old := byID[st.ID]
+		if old == nil || seen[st.ID] {
+			return nil, i18n.Invalid("err.wf.status_id", st.ID)
+		}
+		seen[st.ID] = true
+		if old.Key != st.Key {
+			out = append(out, StatusRename{ID: st.ID, From: old.Key, To: st.Key})
+			moving[old.Key] = true
+		}
+	}
+	for _, r := range out {
+		// Ключ, который занимает статус, уходящий без номера: он ещё в базе, и его удаление идёт позже.
+		if cur.Status(r.To) != nil && !moving[r.To] {
+			return nil, i18n.Invalid("err.wf.rename_taken", r.From, r.To)
+		}
+	}
+	return out, nil
+}
+
+// withRenames — процесс с уже переименованными ключами: по нему считается остальной план, а в базе
+// переименование к этому моменту либо сделано, либо только предстоит.
+func withRenames(cur *workflow.Workflow, ren []StatusRename) *workflow.Workflow {
+	if len(ren) == 0 {
+		return cur
+	}
+	to := map[string]string{}
+	for _, r := range ren {
+		to[r.From] = r.To
+	}
+	key := func(k string) string {
+		if n, ok := to[k]; ok {
+			return n
+		}
+		return k
+	}
+	c := *cur
+	c.Statuses = append([]workflow.WStatus(nil), cur.Statuses...)
+	for i := range c.Statuses {
+		c.Statuses[i].Key = key(c.Statuses[i].Key)
+	}
+	c.Transitions = make([]workflow.Transition, len(cur.Transitions))
+	for i, t := range cur.Transitions {
+		c.Transitions[i] = workflow.Transition{From: key(t.From), To: key(t.To)}
+	}
+	return &c
+}
+
+// rekey — счётчики карточек по прежним ключам, перекладенные на новые.
+func rekey(counts map[string]int, ren []StatusRename) map[string]int {
+	out := make(map[string]int, len(counts))
+	for k, n := range counts {
+		out[k] = n
+	}
+	for _, r := range ren {
+		if n, ok := counts[r.From]; ok {
+			delete(out, r.From)
+			out[r.To] = n
+		}
+	}
+	return out
+}
+
+func renameEvents(wf int64, ren []StatusRename) []i18n.M {
+	out := make([]i18n.M, len(ren))
+	for i, r := range ren {
+		out[i] = Ev("au.wf_status_rekeyed", r.From, StKey{WF: wf, Key: r.To})
+	}
+	return out
 }
