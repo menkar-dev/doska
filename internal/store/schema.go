@@ -1762,11 +1762,15 @@ func checkTasksStatusPlaced(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-
 // Миграция журнала задач и журнала настроек: статус в аргументах записи — номером. Процесс берётся из записи, а если
-// в нём такого ключа уже нет (или процесса в записи не было) — из проекта задачи на момент миграции. Статус, которого
+// процесса в записи не было — из проекта задачи на момент миграции. Статус, которого
 // нигде нет, остаётся прежним (ключ и подпись в записи целы) с пометкой "u":1. Повторный запуск ничего не меняет:
 // записанное номером пропускается.
+
+// wfStatusAudit — записи настроек, чей первый аргумент — ключ статуса процесса; у removed статуса уже нет,
+// заново заведённый с тем же ключом не его.
+var wfStatusAudit = []string{"au.wf_status_added", "au.wf_status_renamed", "au.wf_status_cat", "au.wf_status_color",
+	"au.wf_status_wip", "au.wf_status_queue"}
 
 type journalIDStats struct {
 	Rows, Changed int // записей с аргументами-статусами и из них изменённых
@@ -1805,12 +1809,16 @@ func loadStatusIndex(db migRunner) (*statusIndex, error) {
 	return ix, nil
 }
 
-// resolve — номер статуса и процесс, в котором он найден. Записанный процесс — точное указание. Иначе (процесса в
-// записи нет или в нём нет такого ключа) берётся процесс проекта задачи, но только если записанная подпись совпала
+// resolve — номер статуса и процесс, в котором он найден. Записанный процесс — точное указание: нет в нём ключа —
+// статус не найден. Без процесса в записи берётся процесс проекта задачи, но только если записанная подпись совпала
 // с нынешней: иначе рендер записи изменился бы, а ключ мог принадлежать другому процессу.
 func (ix *statusIndex) resolve(wf int64, key, label string, fallback int64) (id, in int64) {
-	if id, ok := ix.id[wfKey{wf, key}]; ok && wf != 0 {
-		return id, wf
+	if wf != 0 {
+		id, ok := ix.id[wfKey{wf, key}]
+		if ok {
+			return id, wf
+		}
+		return 0, 0
 	}
 	if id, ok := ix.id[wfKey{fallback, key}]; ok && fallback != 0 && ix.label[id] == label {
 		return id, fallback
@@ -1857,7 +1865,7 @@ func (ix *statusIndex) convert(v any, subjectWF, taskWF int64, st *journalIDStat
 		case "m":
 			key, _ := x["k"].(string)
 			args, _ := x["a"].([]any)
-			if strings.HasPrefix(key, "au"+".wf_status") && len(args) > 0 && subjectWF != 0 {
+			if slices.Contains(wfStatusAudit, key) && len(args) > 0 && subjectWF != 0 {
 				if k, ok := args[0].(string); ok {
 					args[0] = ix.statusKeyArg(k, subjectWF, st)
 					*changed = true

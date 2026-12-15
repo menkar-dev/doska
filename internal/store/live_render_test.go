@@ -66,6 +66,7 @@ func TestLiveJournalRenderBeforeAfterMigration33(t *testing.T) {
 	backups := filepath.Join(filepath.Dir(path), "backups")
 
 	full := migrations
+	t.Cleanup(func() { migrations = full })
 	migrations = full[:32]
 	s, err := OpenFile(t, path, 0, backups)
 	migrations = full

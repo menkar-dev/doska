@@ -96,6 +96,9 @@ func TestFilterServiceShowsStatusKeys(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].JQL != f.JQL {
 		t.Errorf("список: %+v %v", list, err)
 	}
+	if c, ok := fs.Counts(ctx, list, false)[f.ID]; !ok || c != 0 {
+		t.Errorf("счётчик по хранимому запросу: %d %v", c, ok)
+	}
 	// Тот же запрос, набранный по-другому, ничего не меняет: правки нет.
 	if g, err := fs.Update(ctx, f.ID, FilterInputDTO{JQL: &f.JQL, Author: "claude-a"}); err != nil || g.JQL != f.JQL {
 		t.Errorf("повторное сохранение показанного запроса: %v %v", g, err)

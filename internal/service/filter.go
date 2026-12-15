@@ -67,9 +67,12 @@ func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFi
 
 // Counts — сколько задач находит каждый фильтр; не выполнившийся в карту не попадает.
 func (s *FilterService) Counts(ctx context.Context, fs []FilterDTO, archivedProjects bool) map[int64]int {
-	ms := make([]*issue.SavedFilter, len(fs))
-	for i, f := range fs {
-		ms[i] = &issue.SavedFilter{ID: f.ID, JQL: f.JQL}
+	// Считаем по хранимому запросу, как и выдача фильтра: в DTO он показан ключами.
+	ms := make([]*issue.SavedFilter, 0, len(fs))
+	for _, f := range fs {
+		if m, found, err := s.repo.Filter(ctx, f.ID); err == nil && found {
+			ms = append(ms, m)
+		}
 	}
 	return s.counts.FilterCounts(ctx, ms, archivedProjects)
 }

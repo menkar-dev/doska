@@ -75,9 +75,6 @@ func (r filterRepo) FilterNames(ctx context.Context) ([]string, error) {
 }
 
 func (r filterRepo) StoreJQL(ctx context.Context, jql string) (string, error) {
-	if _, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now()); err != nil {
-		return "", err
-	}
 	return RewriteJQLStatuses(ctx, r.q, r.dialect, jql, r.now(), true)
 }
 

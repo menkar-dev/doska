@@ -573,12 +573,19 @@ func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (stri
 			c.noteStatus(op, v, nil, keys)
 		}
 	}
-	ph := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
-	args := make([]any, len(ids))
+	// Номер — якорь переименования, ищется по-прежнему по ключу во всех процессах: новый процесс с тем же ключом
+	// попадает в выдачу. Ни одного живого номера — по номерам (ничего не найдётся, но запрос не падает).
+	col, vals := "st.status_id", make([]any, len(ids))
 	for i, id := range ids {
-		args[i] = id
+		vals[i] = id
 	}
-	return "st.status_id IN (" + ph + ")", args, nil
+	if len(keys) > 0 {
+		col, vals = "st.status_key", make([]any, len(keys))
+		for i, k := range keys {
+			vals[i] = k
+		}
+	}
+	return col + " IN (" + strings.TrimSuffix(strings.Repeat("?,", len(vals)), ",") + ")", vals, nil
 }
 
 func jqlCategory(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 func statusIDsOfKey(t *testing.T, s *store.Store, key string) string {
@@ -120,4 +121,37 @@ func TestShowJQLSeveralKeys(t *testing.T) {
 			t.Errorf("ShowJQL(%q) = %q; want %q", c.stored, got, c.want)
 		}
 	}
+}
+
+// Фильтр идёт по ключам своих номеров: статус с тем же ключом в новом процессе попадает в выдачу, а счётчик
+// на панели считает то же, что открытый фильтр.
+func TestSavedFilterCoversNewWorkflowWithSameKey(t *testing.T) {
+	s, ids := jqlStore(t)
+	ctx := context.Background()
+	f, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("Готово"), JQL: store.Ptr("status = done"), Author: "claude-a"})
+	store.Must(t, err)
+	saved, err := s.FilterByRef(ctx, "Готово")
+	store.Must(t, err)
+
+	in := store.StrictFlow()
+	in.Name = "Свой"
+	in.Statuses = append(in.Statuses[:1:1], workflowStatus("done", "Сделано", "done"))
+	in.Transitions = nil
+	wf, err := s.CreateWorkflow(ctx, in)
+	store.Must(t, err)
+	store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: "own", WorkflowID: wf.ID, Author: "test"})))
+	extra := store.Mk(t, s, "В своём процессе", func(n *store.NewTask) { n.Project = "own" }, store.WithStatus("done"))
+
+	res, err := s.Search(ctx, store.SearchInput{Filter: saved})
+	store.Must(t, err)
+	if res.Count != 2 || res.Tasks[0].ID != ids["done"] && res.Tasks[1].ID != ids["done"] {
+		t.Fatalf("выдача фильтра: %d", res.Count)
+	}
+	if n := s.FilterCounts(ctx, []*store.SavedFilter{saved}, false)[f.ID]; n != res.Count {
+		t.Fatalf("счётчик %d, выдача %d (задача %d)", n, res.Count, extra)
+	}
+}
+
+func workflowStatus(key, label, category string) workflow.WStatus {
+	return workflow.WStatus{Key: key, Label: label, Category: category}
 }
