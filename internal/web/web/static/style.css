@@ -381,6 +381,8 @@ form.filters.yt-bform { display: contents; }
 .colh.collapsed { padding: 6px 0; justify-content: center; }
 .colh.collapsed .colh-t, .colh.collapsed .n { display: none; }
 .colh.collapsed .vt { display: block; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); writing-mode: vertical-rl; white-space: nowrap; z-index: 2; font-weight: 700; }
+/* С дорожками подпись остаётся в потоке шапки: строка шапок вырастает под неё, и она не ложится на заголовки дорожек. */
+.board:not([data-lanes="none"]) .colh.collapsed .vt { position: static; transform: none; }
 .col { background: var(--sunk); border-radius: 0 0 var(--r-ctl) var(--r-ctl); padding: 6px; min-height: 64px; min-width: 0; box-shadow: inset 0 0 0 1px var(--line-2); }
 .col.collapsed { padding: 0; }
 .col.collapsed > *, .col.lane-off { display: none; }
