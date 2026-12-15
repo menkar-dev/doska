@@ -112,12 +112,26 @@ func TestBrowserCreateTask(t *testing.T) {
 }
 
 // Правка всех полей формы задачи: незнакомое или потерянное поле не должно молча не сохраниться.
-func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) {
+func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) { editTaskAllFields(t, false) }
+
+// То же при частом автообновлении: тик между подряд идущими сохранениями даёт ложный 409.
+func TestBrowserEditTaskAllFieldsFastRefreshDOSKA252(t *testing.T) { editTaskAllFields(t, true) }
+
+func editTaskAllFields(t *testing.T, fastRefresh bool) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Старое имя", map[string]any{"priority": "P2"})
 		u.login()
-		u.slowRefresh()
+		if fastRefresh {
+			// Ответ автообновления запаздывает: его снимок старше сохранений, что идут за это время.
+			u.refreshEvery(100)
+			u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `(() => { const f = window.fetch.bind(window);
+  window.fetch = async (url, o) => { const r = await f(url, o);
+    if (o && o.cache === "no-store") await new Promise((ok) => setTimeout(ok, 700));
+    return r; }; })();`}, nil)
+		} else {
+			u.slowRefresh()
+		}
 		u.open("/browse/" + id(tk.ID))
 		// Форма «Изменить» ушла: поля правятся в панели справа,
 		// заголовок, описание и ссылки — на месте.

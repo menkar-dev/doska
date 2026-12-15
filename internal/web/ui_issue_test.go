@@ -362,6 +362,7 @@ func TestBrowserIssuePopupSurvivesAutoRefresh(t *testing.T) {
 
 // ctrlEnter — Ctrl+Enter в поле с фокусом.
 func (u *U) ctrlEnter() {
+	u.actAt = time.Now().UnixMilli()
 	for _, typ := range []string{"rawKeyDown", "keyUp"} {
 		if err := u.p.call(u.ctx, "Input.dispatchKeyEvent", map[string]any{"type": typ, "key": "Enter", "code": "Enter",
 			"windowsVirtualKeyCode": 13, "modifiers": 2}, nil); err != nil {

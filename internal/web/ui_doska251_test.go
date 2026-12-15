@@ -36,18 +36,35 @@ func TestToastSeenAfterExpiryDOSKA251(t *testing.T) {
 	})
 }
 
-// Потерянный щелчок (первый глотается до обработчиков страницы) повторяется,
-// пока диалог не откроется; лишнего третьего щелчка нет.
+// Потерянный щелчок (первый не доходит до документа) повторяется; лишнего третьего нет.
 func TestClickUntilRetriesLostClickDOSKA251(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
 		u.open("/settings/workspace")
-		u.js(`window.__clicks = 0; document.addEventListener("click", (e) => {
-  if (e.target.closest("[data-new=label]") && ++window.__clicks === 1) e.stopImmediatePropagation();
+		u.js(`window.__clicks = 0; window.addEventListener("click", (e) => {
+  if (e.target.closest("[data-new=label]") && ++window.__clicks === 1) e.stopPropagation();
 }, true)`, nil)
 		u.clickUntil("[data-new=label]", "диалог метки", `document.querySelector("#dlg-label").open`)
 		if n := u.jsInt(`window.__clicks`); n != 2 {
 			t.Fatalf("щелчков по кнопке %d, ждали 2", n)
+		}
+	})
+}
+
+// Щелчок дошёл, а диалог открывается позже паузы повтора (как у кнопки спринта, что сначала
+// спрашивает имя у сервера): повторного щелчка нет, иначе вышли бы два обработчика.
+func TestClickUntilNoRetryWhenClickLandedDOSKA251(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.login()
+		u.open("/settings/workspace")
+		u.js(`window.__clicks = 0; document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-new=label]")) return;
+  window.__clicks++; e.stopImmediatePropagation();
+  setTimeout(() => document.querySelector("#dlg-label").showModal(), 2500);
+}, true)`, nil)
+		u.clickUntil("[data-new=label]", "диалог метки", `document.querySelector("#dlg-label").open`)
+		if n := u.jsInt(`window.__clicks`); n != 1 {
+			t.Fatalf("щелчков по кнопке %d, ждали 1", n)
 		}
 	})
 }

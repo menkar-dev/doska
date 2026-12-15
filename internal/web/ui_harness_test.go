@@ -119,6 +119,10 @@ const toastScript = `(() => {
   });
 })();`
 
+// clickScript — счёт щелчков, дошедших до документа: по нему clickUntil отличает потерянный
+// щелчок от обработчика, который просто открывает диалог не сразу.
+const clickScript = `(() => { window.__qaClicks = 0; document.addEventListener("click", () => { window.__qaClicks++; }, true); })();`
+
 type toastRec struct {
 	Bad  bool   `json:"bad"`
 	Text string `json:"text"`
@@ -143,17 +147,22 @@ func refreshScript() string {
 		return ""
 	}
 	return fmt.Sprintf(`(() => { const si = window.setInterval.bind(window);
-  const fast = sessionStorage.getItem("__qaNoRefresh") !== "1";
-  window.setInterval = (f, d, ...a) => si(f, fast && d >= 10000 ? %d : d, ...a); })();`, ms)
+  const own = Number(sessionStorage.getItem("__qaRefresh")) || %d;
+  window.setInterval = (f, d, ...a) => si(f, d >= 10000 ? own : d, ...a); })();`, ms)
 }
 
-// slowRefresh — вернуть реальные 15 с автообновления на следующих страницах: ускоренный
-// тик между двумя подряд идущими сохранениями даёт ложный 409 «кто-то поменял».
-func (u *U) slowRefresh() { u.js(`sessionStorage.setItem("__qaNoRefresh", "1")`, nil) }
+// refreshEvery — период автообновления на следующих страницах этого теста.
+func (u *U) refreshEvery(ms int) { u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil) }
+
+// slowRefresh — реальные 15 с: ускоренный тик между двумя подряд идущими сохранениями
+// даёт ложный 409 «кто-то поменял» (DOSKA-252).
+func (u *U) slowRefresh() { u.refreshEvery(15000) }
 
 // knownBugs — тесты на ещё не исправленные баги: провал — пропуск с ключом карточки, а
 // прохождение — провал с просьбой убрать строку отсюда.
-var knownBugs = map[string]string{}
+var knownBugs = map[string]string{
+	"TestBrowserEditTaskAllFieldsFastRefreshDOSKA252": "DOSKA-252: тик автообновления между сохранениями даёт ложный 409",
+}
 
 // U — один UI-тест: свой сервер, своя база, своя вкладка. Fatalf/Errorf
 // копят сообщения: uiTest решает, провал это или ожидаемый отказ.
@@ -243,7 +252,7 @@ func newU(t *testing.T, b *browser) *U {
 	srv.Start()
 	t.Cleanup(func() { srv.Close(); st.Close() })
 
-	p, err := b.newPage(ctx, refreshScript()+dialogScript+toastScript)
+	p, err := b.newPage(ctx, refreshScript()+dialogScript+toastScript+clickScript)
 	if err != nil {
 		t.Fatalf("вкладка Chrome: %v", err)
 	}
@@ -545,7 +554,7 @@ func (u *U) waitToast(sub string, bad bool) {
 				u.toastDoc, u.toastIdx = doc, 0
 			}
 			for i := u.toastIdx; i < len(recs); i++ {
-				if recs[i].Bad == bad && strings.Contains(recs[i].Text, sub) {
+				if recs[i].At >= u.actAt-50 && recs[i].Bad == bad && strings.Contains(recs[i].Text, sub) {
 					u.toastIdx = i + 1
 					return
 				}
@@ -685,24 +694,25 @@ func (u *U) click(sel string) {
 }
 
 // clickUntil — щелчок, после которого ждём expr (открылся редактор, диалог, список).
-// Под нагрузкой щелчок изредка теряется; если за lostClickGrace ожидаемого нет, щелчок
-// повторяется. Только для открытий, которые повтор не отменяет: перед повтором expr и
-// перекрытие элемента перепроверяются, так что открывшееся поздно не закрывается вторым щелчком.
+// Под нагрузкой щелчок изредка теряется до документа; повтор — только если ни один щелчок
+// до документа не дошёл. Дошедший щелчок с отложенным открытием (запрос перед диалогом)
+// не повторяется: второй обработчик дал бы дубль.
 func (u *U) clickUntil(sel, desc, expr string) {
-	const attempts = 3
-	for i := 0; i < attempts; i++ {
+	for i := 0; i < 3; i++ {
+		before := u.jsInt(`window.__qaClicks || 0`)
 		u.click(sel)
-		var ok bool
 		deadline := time.Now().Add(lostClickGrace)
 		for time.Now().Before(deadline) {
+			var ok bool
 			if u.evalErr("!!("+expr+")", &ok) == nil && ok {
 				return
 			}
+			var n float64
+			if u.evalErr(`window.__qaClicks || 0`, &n) == nil && int(n) != before {
+				u.wait(desc, expr)
+				return
+			}
 			time.Sleep(50 * time.Millisecond)
-		}
-		var pt struct{ Err string }
-		if u.evalErr(fmt.Sprintf(pointJS, jsq(sel)), &pt) == nil && pt.Err != "" {
-			break // элемент перекрыт или исчез: открылось что-то своё, дальше решает ожидание
 		}
 	}
 	u.wait(desc, expr)
