@@ -74,6 +74,15 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 		}
 	}
 
+	put(func(ss []map[string]any) []map[string]any {
+		for _, s := range ss {
+			if s["key"] == "working248" {
+				s["label"] = "Working hard"
+			}
+		}
+		return ss
+	}, false, 200)
+
 	// Предпросмотр: переименование видно, ничего не переезжает, ничего не записано.
 	var plan service.WorkflowPlanDTO
 	json.Unmarshal(put(rekey("working248", "doing", true), true, 200), &plan)
@@ -102,10 +111,14 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	if got := string(call(t, srv, "GET", "/api/filters", nil, 200)); !strings.Contains(got, "status = doing") || strings.Contains(got, "working248") {
 		t.Fatalf("фильтр не показывает новый ключ: %s", got)
 	}
-	if got := string(call(t, srv, "GET", taskPath+"/events", nil, 200)); !strings.Contains(got, "doing") || strings.Contains(got, "working248") {
-		t.Fatalf("журнал карточки: %s", got)
+	if got := string(call(t, srv, "GET", taskPath+"/events", nil, 200)); !strings.Contains(got, "Backlog → Working") {
+		t.Fatalf("запись журнала карточки пропала: %s", got)
 	}
-	if got := string(call(t, srv, "GET", "/api/audit?limit=5", nil, 200)); !strings.Contains(got, "key «working248» renamed to «doing»") {
+	// Старая запись настроек, написанная под прежним ключом, читается под новым.
+	if got := string(call(t, srv, "GET", "/api/audit?limit=10", nil, 200)); !strings.Contains(got, "status doing renamed: «Working» → «Working hard»") || strings.Contains(got, "status working248") {
+		t.Fatalf("старая запись настроек: %s", got)
+	}
+	if got := string(call(t, srv, "GET", "/api/audit?limit=10", nil, 200)); !strings.Contains(got, "key «working248» renamed to «doing»") {
 		t.Fatalf("журнал настроек: %s", got)
 	}
 
