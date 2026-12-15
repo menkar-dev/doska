@@ -401,15 +401,15 @@ func yesNo(b bool) i18n.K {
 // счётчики карточек читаются по прежним ключам.
 func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Workflow, in *WorkflowInput, pending []StatusRename) (*WorkflowPlan, error) {
 	counts, err := wf.StatusCounts(ctx, cur.ID, false)
+	if err != nil {
+		return nil, err
+	}
 	counts = rekey(counts, pending)
-	if err != nil {
-		return nil, err
-	}
 	archived, err := wf.StatusCounts(ctx, cur.ID, true)
-	archived = rekey(archived, pending)
 	if err != nil {
 		return nil, err
 	}
+	archived = rekey(archived, pending)
 	var removed, recat []workflow.WStatus
 	skipped := 0
 	for _, st := range cur.Statuses {

@@ -815,7 +815,7 @@
          "type": "string"
         },
         "id": {
-         "description": "status number from get_workflow: with it a changed key renames the status (issues stay); without it the old key is removed and the new one added",
+         "description": "status number from get_workflow: with it a changed key renames the status (issues stay); without it the old key is removed and the new one added; create_workflow ignores it",
          "type": "integer"
         },
         "key": {
@@ -2390,7 +2390,7 @@
          "type": "string"
         },
         "id": {
-         "description": "status number from get_workflow: with it a changed key renames the status (issues stay); without it the old key is removed and the new one added",
+         "description": "status number from get_workflow: with it a changed key renames the status (issues stay); without it the old key is removed and the new one added; create_workflow ignores it",
          "type": "integer"
         },
         "key": {

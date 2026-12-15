@@ -19,7 +19,7 @@ import (
 
 // wstatusIn — WStatus для схемы входа: цвет необязателен (его подбирает сервер).
 type wstatusIn struct {
-	ID         int64  `json:"id,omitempty" jsonschema:"status number from get_workflow: with it a changed key renames the status (issues stay); without it the old key is removed and the new one added"`
+	ID         int64  `json:"id,omitempty" jsonschema:"status number from get_workflow: with it a changed key renames the status (issues stay); without it the old key is removed and the new one added; create_workflow ignores it"`
 	Key        string `json:"key"`
 	Label      string `json:"label"`
 	Color      string `json:"color,omitempty" jsonschema:"#rrggbb"`

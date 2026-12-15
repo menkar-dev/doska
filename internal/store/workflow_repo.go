@@ -350,7 +350,7 @@ func (r workflowTx) RenameStatuses(ctx context.Context, wid int64, ren []issue.S
 	}
 	for _, x := range ren {
 		if _, err := r.tx.ExecContext(ctx, `UPDATE workflow_statuses SET key = ? WHERE id = ? AND workflow_id = ?`,
-			"zz_rename_"+strconv.FormatInt(x.ID, 10), x.ID, wid); err != nil {
+			"#rename-"+strconv.FormatInt(x.ID, 10), x.ID, wid); err != nil {
 			return err
 		}
 	}
