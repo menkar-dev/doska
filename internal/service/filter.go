@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log"
 	"strconv"
 	"strings"
 
@@ -68,9 +69,18 @@ func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFi
 // Counts — сколько задач находит каждый фильтр; не выполнившийся в карту не попадает.
 func (s *FilterService) Counts(ctx context.Context, fs []FilterDTO, archivedProjects bool) map[int64]int {
 	// Считаем по хранимому запросу, как и выдача фильтра: в DTO он показан ключами.
+	all, err := s.repo.Filters(ctx)
+	if err != nil {
+		log.Printf("счётчики фильтров: %v", err)
+		return map[int64]int{}
+	}
+	byID := make(map[int64]*issue.SavedFilter, len(all))
+	for _, m := range all {
+		byID[m.ID] = m
+	}
 	ms := make([]*issue.SavedFilter, 0, len(fs))
 	for _, f := range fs {
-		if m, found, err := s.repo.Filter(ctx, f.ID); err == nil && found {
+		if m := byID[f.ID]; m != nil {
 			ms = append(ms, m)
 		}
 	}
