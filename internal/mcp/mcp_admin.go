@@ -19,6 +19,7 @@ import (
 
 // wstatusIn — WStatus для схемы входа: цвет необязателен (его подбирает сервер).
 type wstatusIn struct {
+	ID         int64  `json:"id,omitempty" jsonschema:"status number from get_workflow: with it a changed key renames the status (issues stay); without it the old key is removed and the new one added"`
 	Key        string `json:"key"`
 	Label      string `json:"label"`
 	Color      string `json:"color,omitempty" jsonschema:"#rrggbb"`
@@ -31,7 +32,7 @@ type wstatusIn struct {
 func wstatuses(in []wstatusIn) []service.StatusDTO {
 	out := make([]service.StatusDTO, len(in))
 	for i, s := range in {
-		out[i] = service.StatusDTO{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
+		out[i] = service.StatusDTO{ID: s.ID, Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
 	}
 	return out
 }
@@ -525,7 +526,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Name:        "save_workflow",
 		Annotations: closedW,
 		Description: "Save a workflow whole: name, statuses, transitions (administrators only). Without dry_run=false it is only a plan (changes, moves: how many issues go from where to where), nothing is written. " +
-			"A status with issues cannot be removed without mapping. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
+			"A status with issues cannot be removed without mapping. To rename a status key pass the status with its id (get_workflow): it is renamed in place, issues stay; without id the old key is removed and the new one added. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in saveWorkflowIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err

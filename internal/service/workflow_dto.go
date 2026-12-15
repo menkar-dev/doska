@@ -10,6 +10,7 @@ import (
 
 // StatusDTO — статус процесса наружу.
 type StatusDTO struct {
+	ID         int64  `json:"id,omitempty"` // номер статуса: во входе правки процесса признак переименования ключа
 	Key        string `json:"key"`
 	Label      string `json:"label"`
 	Color      string `json:"color"`
@@ -62,7 +63,7 @@ func workflowDTO(w *workflow.Workflow) WorkflowDTO {
 		Statuses: make([]StatusDTO, len(w.Statuses)), Transitions: make([]TransitionDTO, len(w.Transitions)),
 		Projects: append([]string{}, w.Projects...)}
 	for i, s := range w.Statuses {
-		d.Statuses[i] = StatusDTO{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
+		d.Statuses[i] = StatusDTO{ID: s.ID, Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
 	}
 	for i, t := range w.Transitions {
 		d.Transitions[i] = TransitionDTO{From: t.From, To: t.To}
@@ -167,7 +168,7 @@ func statusModels(ss []StatusDTO) []workflow.WStatus {
 	}
 	out := make([]workflow.WStatus, len(ss))
 	for i, s := range ss {
-		out[i] = workflow.WStatus{Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
+		out[i] = workflow.WStatus{ID: s.ID, Key: s.Key, Label: s.Label, Color: s.Color, Category: s.Category, WIP: s.WIP, WaitsOwner: s.WaitsOwner, Queue: s.Queue}
 	}
 	return out
 }
