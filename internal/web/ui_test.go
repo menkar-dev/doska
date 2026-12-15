@@ -395,7 +395,8 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		tk := u.task("alpha", "В спринт", map[string]any{"estimate": 3})
 		u.login()
 		u.open("/sprints?project=alpha")
-		u.clickUntil("[data-new=sprint]", "диалог спринта", `document.querySelector("#dlg-sprint").open`)
+		u.click("[data-new=sprint]")
+		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
 		cf := "#dlg-sprint "
 		u.fill(cf+"input[name=name]", "Альфа-1")
 		u.fill(cf+"textarea[name=goal]", "Цель спринта")
@@ -461,7 +462,9 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 			u.Errorf("у запланированного спринта с концом полей «конец»: %d, ждали одно (в «Изменить»)", n)
 		}
 
-		u.clickUntil("[data-new=sprint]", "диалог спринта", `document.querySelector("#dlg-sprint").open`)
+		u.click("[data-new=sprint]")
+
+		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "Мой спринт")
 		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint planned", false)
@@ -631,7 +634,8 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 		u.open("/sprints?project=alpha")
 		cf := `form[data-sprint-complete="` + id(sp.ID) + `"] `
 		u.setValue(cf+"select[name=move_to]", "new")
-		u.clickUntil(cf + "button", "диалог продолжения", `document.querySelector("#dlg-sprint").open`)
+		u.click(cf + "button")
+		u.wait("диалог продолжения", `document.querySelector("#dlg-sprint").open`)
 		u.click("#dlg-sprint button.primary")
 		u.waitToast("Sprint completed", false)
 		u.wait("спринт-продолжение", `[...document.querySelectorAll("article.sprint h2")].some((h) => h.textContent.includes("continued"))`)
@@ -1374,7 +1378,8 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 		u.login()
 		row := ".fr[data-field=sprint]"
 		openSprint := func() {
-			u.clickUntil(row, "выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)
+			u.click(row)
+			u.wait("выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)
 		}
 		for _, st := range []string{"in_progress", "review", "qa"} {
 			tk := u.task("alpha", "Started "+st, map[string]any{"sprint": cur.ID, "status": "in_progress"})
@@ -1401,7 +1406,8 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 		if u.count(row+` .yt-pop .opt[data-value=""]`) != 1 || u.count(row+" .yt-pop .note[data-blocked]") != 0 {
 			u.Errorf("у To Do «убрать из спринта» должно работать")
 		}
-		u.clickUntil(row + ` .yt-pop .opt[data-value=""]`, "снят со спринта", `document.querySelector(`+jsq(row+" .v")+`).textContent.trim() === "—"`)
+		u.click(row + ` .yt-pop .opt[data-value=""]`)
+		u.wait("снят со спринта", `document.querySelector(`+jsq(row+" .v")+`).textContent.trim() === "—"`)
 		if got := u.get(ready.ID); got.SprintID != nil || got.Status != "backlog" {
 			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
 		}

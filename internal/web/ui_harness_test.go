@@ -119,10 +119,6 @@ const toastScript = `(() => {
   });
 })();`
 
-// clickScript — счёт щелчков, дошедших до документа: по нему clickUntil отличает потерянный
-// щелчок от обработчика, который просто открывает диалог не сразу.
-const clickScript = `(() => { window.__qaClicks = 0; document.addEventListener("click", () => { window.__qaClicks++; }, true); })();`
-
 type toastRec struct {
 	Bad  bool   `json:"bad"`
 	Text string `json:"text"`
@@ -252,7 +248,7 @@ func newU(t *testing.T, b *browser) *U {
 	srv.Start()
 	t.Cleanup(func() { srv.Close(); st.Close() })
 
-	p, err := b.newPage(ctx, refreshScript()+dialogScript+toastScript+clickScript)
+	p, err := b.newPage(ctx, refreshScript()+dialogScript+toastScript)
 	if err != nil {
 		t.Fatalf("вкладка Chrome: %v", err)
 	}
@@ -694,22 +690,17 @@ func (u *U) click(sel string) {
 }
 
 // clickUntil — щелчок, после которого ждём expr (открылся редактор, диалог, список).
-// Под нагрузкой щелчок изредка теряется до документа; повтор — только если ни один щелчок
-// до документа не дошёл. Дошедший щелчок с отложенным открытием (запрос перед диалогом)
-// не повторяется: второй обработчик дал бы дубль.
+// Под нагрузкой щелчок изредка пропадает (раньше привязки обработчиков, сдвиг вёрстки);
+// если за lostClickGrace ожидаемого нет, щелчок повторяется. Только для открытий, что
+// происходят в самом обработчике: открытие после запроса (спринт — nextSprintName, пикеры
+// спринтов) запаздывает на нагрузке, и повтор дал бы второй обработчик и дубль — там click+wait.
 func (u *U) clickUntil(sel, desc, expr string) {
 	for i := 0; i < 3; i++ {
-		before := u.jsInt(`window.__qaClicks || 0`)
 		u.click(sel)
 		deadline := time.Now().Add(lostClickGrace)
 		for time.Now().Before(deadline) {
 			var ok bool
 			if u.evalErr("!!("+expr+")", &ok) == nil && ok {
-				return
-			}
-			var n float64
-			if u.evalErr(`window.__qaClicks || 0`, &n) == nil && int(n) != before {
-				u.wait(desc, expr)
 				return
 			}
 			time.Sleep(50 * time.Millisecond)

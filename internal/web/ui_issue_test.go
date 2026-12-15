@@ -273,7 +273,8 @@ func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 		u.sprint("doska", "Sprint 3", nil) // без дат — после датированных
 		u.login()
 		u.open(fmt.Sprintf("/browse/%d", f.Blocks1.ID))
-		u.clickUntil(`.yt-fields .fr[data-field=sprint]`, "выбор спринта", `document.querySelector(".fr[data-field=sprint] .yt-pop .q")`)
+		u.click(`.yt-fields .fr[data-field=sprint]`)
+		u.wait("выбор спринта", `document.querySelector(".fr[data-field=sprint] .yt-pop .q")`)
 		var names []string
 		u.js(`[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt")].map((o) => o.dataset.label)`, &names)
 		if strings.Join(names, ",") != "Sprint 4,Sprint 5,Sprint 6,Sprint 3" {

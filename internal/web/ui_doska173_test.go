@@ -162,7 +162,8 @@ func TestBrowserNewSprintFromIssueAcksDOSKA173(t *testing.T) {
 		u.login()
 		u.openIssue(a.ID)
 		u.click(`.yt-fields .fr[data-field=sprint]`)
-		u.clickUntil(`.yt-pop [data-new=sprint]`, "диалог спринта", `document.querySelector("#dlg-sprint").open`)
+		u.click(`.yt-pop [data-new=sprint]`)
+		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
 		u.fill("#dlg-sprint input[name=name]", "С ack")
 		u.key("Enter")
 		if txt := u.ackDialog(); !strings.Contains(txt, "AC written") {
@@ -237,7 +238,8 @@ func TestBrowserSprintNameFreshDOSKA173(t *testing.T) {
 			u.startSprint(sp.ID)
 			u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", sp.ID), map[string]any{"move_to": "backlog"}, nil)
 		}
-		u.clickUntil("[data-new=sprint]", "диалог", `document.querySelector("#dlg-sprint").open`)
+		u.click("[data-new=sprint]")
+		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-sprint input[name=name]").value`); v != "Sprint 3" {
 			t.Fatalf("имя по умолчанию %q, ждали Sprint 3", v)
 		}
