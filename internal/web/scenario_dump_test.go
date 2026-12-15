@@ -54,7 +54,9 @@ func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 		switch {
 		case c == "id" && name == "workflow_statuses":
 		case c == "status_id" && name == "tasks":
-			cols, keep = append(cols, "status"), append(keep, len(all))
+		case c == "description" && name == "tasks":
+			// Положение статуса в дампе — как у прежнего текстового столбца: порядок status_id в SQLite и Postgres разный.
+			cols, keep = append(cols, c, "status"), append(keep, i, len(all))
 		default:
 			cols, keep = append(cols, c), append(keep, i)
 		}
