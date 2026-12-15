@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log"
 	"strconv"
 	"strings"
 
@@ -36,7 +37,7 @@ func (s *FilterService) List(ctx context.Context) ([]FilterDTO, error) {
 	}
 	out := make([]FilterDTO, len(fs))
 	for i, f := range fs {
-		out[i] = *FilterOf(f)
+		out[i] = *s.dto(ctx, f)
 	}
 	return out, nil
 }
@@ -47,7 +48,14 @@ func (s *FilterService) Get(ctx context.Context, ref string) (*FilterDTO, error)
 	if err != nil {
 		return nil, err
 	}
-	return FilterOf(f), nil
+	return s.dto(ctx, f), nil
+}
+
+// dto — фильтр наружу: статусы в запросе названы текущими ключами.
+func (s *FilterService) dto(ctx context.Context, f *issue.SavedFilter) *FilterDTO {
+	shown := *f
+	shown.JQL = s.repo.ShowJQL(ctx, f.JQL)
+	return FilterOf(&shown)
 }
 
 // Resolve — модель фильтра по номеру или имени для запуска поиска; пустая ссылка — nil (искать по своему запросу).
@@ -60,9 +68,21 @@ func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFi
 
 // Counts — сколько задач находит каждый фильтр; не выполнившийся в карту не попадает.
 func (s *FilterService) Counts(ctx context.Context, fs []FilterDTO, archivedProjects bool) map[int64]int {
-	ms := make([]*issue.SavedFilter, len(fs))
-	for i, f := range fs {
-		ms[i] = &issue.SavedFilter{ID: f.ID, JQL: f.JQL}
+	// Считаем по хранимому запросу, как и выдача фильтра: в DTO он показан ключами.
+	all, err := s.repo.Filters(ctx)
+	if err != nil {
+		log.Printf("счётчики фильтров: %v", err)
+		return map[int64]int{}
+	}
+	byID := make(map[int64]*issue.SavedFilter, len(all))
+	for _, m := range all {
+		byID[m.ID] = m
+	}
+	ms := make([]*issue.SavedFilter, 0, len(fs))
+	for _, f := range fs {
+		if m := byID[f.ID]; m != nil {
+			ms = append(ms, m)
+		}
 	}
 	return s.counts.FilterCounts(ctx, ms, archivedProjects)
 }

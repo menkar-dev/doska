@@ -24,6 +24,7 @@ type (
 	Cat   = issue.Cat
 	Paren = issue.Paren
 	Dur   = issue.Dur
+	StKey = issue.StKey
 )
 
 // evPlain — текст события на языке по умолчанию: запасной в колонке text.
@@ -44,7 +45,17 @@ func encodeArg(a any) any {
 	case Dur:
 		return map[string]any{"$": "d", "v": int(x)}
 	case St:
-		return map[string]any{"$": "s", "wf": x.WF, "k": x.Key, "l": x.Lab}
+		m := map[string]any{"$": "s", "wf": x.WF, "k": x.Key, "l": x.Lab}
+		if x.ID != 0 {
+			m["id"] = x.ID
+		}
+		return m
+	case StKey:
+		m := map[string]any{"$": "sk", "wf": x.WF, "k": x.Key}
+		if x.ID != 0 {
+			m["id"] = x.ID
+		}
+		return m
 	case Paren:
 		return map[string]any{"$": "p", "a": encodeArgs(x)}
 	case nil:
@@ -63,10 +74,45 @@ func encodeArgs(args []any) []any {
 	return out
 }
 
-// marshalArgs — аргументы события как JSON для колонки args.
-func marshalArgs(args []any) string {
-	b, _ := json.Marshal(encodeArgs(args))
+// marshalArgs — аргументы события как JSON для колонки args. Статусы записываются номером: он переживает
+// переименование ключа; q читает статусы в той же транзакции, где пишется событие.
+func marshalArgs(ctx context.Context, q Querier, args []any) string {
+	b, _ := json.Marshal(encodeArgs(withStatusIDs(ctx, q, args)))
 	return string(b)
+}
+
+// withStatusIDs ставит номера статусам (WF, Key) из аргументов; не нашлось — номера нет, запись читается по ключу.
+func withStatusIDs(ctx context.Context, q Querier, args []any) []any {
+	out := make([]any, len(args))
+	find := func(wf int64, key string) int64 {
+		if wf == 0 || key == "" {
+			return 0
+		}
+		if s, found, err := (statusRepo{q: q}).ByKey(ctx, wf, key); err == nil && found {
+			return s.ID
+		}
+		return 0
+	}
+	for i, a := range args {
+		switch x := a.(type) {
+		case St:
+			if x.ID == 0 {
+				x.ID = find(x.WF, x.Key)
+			}
+			a = x
+		case StKey:
+			if x.ID == 0 {
+				x.ID = find(x.WF, x.Key)
+			}
+			a = x
+		case i18n.M:
+			a = i18n.M{Key: x.Key, Args: withStatusIDs(ctx, q, x.Args)}
+		case Paren:
+			a = Paren(withStatusIDs(ctx, q, x))
+		}
+		out[i] = a
+	}
+	return out
 }
 
 func decodeArg(v any) any {
@@ -105,7 +151,15 @@ func decodeArg(v any) any {
 		case "s":
 			num, _ := x["wf"].(json.Number)
 			wf, _ := num.Int64()
-			return St{WF: wf, Key: str("k"), Lab: str("l")}
+			id, _ := x["id"].(json.Number)
+			sid, _ := id.Int64()
+			return St{WF: wf, ID: sid, Key: str("k"), Lab: str("l")}
+		case "sk":
+			num, _ := x["wf"].(json.Number)
+			wf, _ := num.Int64()
+			id, _ := x["id"].(json.Number)
+			sid, _ := id.Int64()
+			return StKey{WF: wf, ID: sid, Key: str("k")}
 		case "p":
 			return Paren(list())
 		}
@@ -133,12 +187,18 @@ func unmarshalArgs(raw string) ([]any, error) {
 type evRender struct {
 	lang string
 	wfs  map[int64]*workflow.Workflow
+	sts  map[int64]issue.Status // текущие статусы по номеру: по ним читаются записанные номером
 }
 
 func (s *Store) renderer(ctx context.Context) *evRender { return newRenderer(ctx, s.DB) }
 
 func newRenderer(ctx context.Context, q Querier) *evRender {
-	r := &evRender{lang: i18n.LangOfCtx(ctx), wfs: map[int64]*workflow.Workflow{}}
+	r := &evRender{lang: i18n.LangOfCtx(ctx), wfs: map[int64]*workflow.Workflow{}, sts: map[int64]issue.Status{}}
+	if all, err := (statusRepo{q: q}).All(ctx); err == nil {
+		for _, s := range all {
+			r.sts[s.ID] = s
+		}
+	}
 	for _, id := range workflowIDs(ctx, q) {
 		if w, found, err := (workflowRepo{q: q}).Workflow(ctx, id); err == nil && found {
 			r.wfs[id] = w
@@ -153,10 +213,17 @@ func (r *evRender) live(args []any) []any {
 	for i, a := range args {
 		switch x := a.(type) {
 		case St:
-			if w := r.workflow(x.WF); w != nil {
+			if cur, ok := r.sts[x.ID]; ok && x.ID != 0 {
+				x.WF, x.Key, x.Lab = cur.WorkflowID, cur.Key, cur.Label
+			} else if w := r.workflow(x.WF); w != nil {
 				if st := w.Status(x.Key); st != nil {
 					x.Lab = st.Label
 				}
+			}
+			a = x
+		case StKey:
+			if cur, ok := r.sts[x.ID]; ok && x.ID != 0 {
+				x.WF, x.Key = cur.WorkflowID, cur.Key
 			}
 			a = x
 		case i18n.M:

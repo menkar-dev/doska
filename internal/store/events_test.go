@@ -94,7 +94,12 @@ func TestLegacyEntriesRenderAsStored(t *testing.T) {
 // Аргументы событий переживают JSON: вложенные сообщения, статусы, типы, числа.
 func TestEventArgsRoundTrip(t *testing.T) {
 	in := ev("ev.chg", Fld("State"), St{WF: 3, Key: "k", Lab: "L"}, Typ("bug"), Paren{ev("ev.why_release", "1.0"), "r"})
-	out, err := unmarshalArgs(marshalArgs(in.Args))
+	s, err := OpenMem(t, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	out, err := unmarshalArgs(marshalArgs(context.Background(), s.DB, in.Args))
 	if err != nil {
 		t.Fatal(err)
 	}

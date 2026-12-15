@@ -21,14 +21,23 @@ type Typ string
 
 func (t Typ) Text(lang string) string { return TypeName(lang, string(t)) }
 
-// St — статус процесса: подпись при чтении берётся из процесса, а записанная — запасная
-// (процесс или статус могли исчезнуть).
+// St — статус процесса: ключ и подпись при чтении берутся у статуса по ID, а записанные — запасные (статус мог
+// исчезнуть). ID заполняет хранилище при записи события по (WF, Key); у прежних записей его нет (0), и они читаются
+// по ключу в процессе WF.
 type St struct {
-	WF       int64
+	WF, ID   int64
 	Key, Lab string
 }
 
 func (s St) Text(string) string { return s.Lab }
+
+// StKey — ключ статуса в записи журнала настроек: при чтении берётся текущий ключ статуса по ID.
+type StKey struct {
+	WF, ID int64
+	Key    string
+}
+
+func (s StKey) Text(string) string { return s.Key }
 
 // Cat — ключ категории статуса; текст по языку читателя.
 type Cat string

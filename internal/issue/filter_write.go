@@ -30,15 +30,16 @@ func CheckFilterName(v string) (string, error) {
 	return v, nil
 }
 
-func checkJQL(ctx context.Context, q FilterRepo, jql string) (string, error) {
-	jql = strings.TrimSpace(jql)
-	if jql == "" {
-		return "", i18n.Invalid("err.filter.empty_query")
+// checkJQL — запрос как набран (для журнала) и как он хранится (статусы номерами).
+func checkJQL(ctx context.Context, q FilterRepo, jql string) (typed, stored string, err error) {
+	typed = strings.TrimSpace(jql)
+	if typed == "" {
+		return "", "", i18n.Invalid("err.filter.empty_query")
 	}
-	if err := q.ValidateJQL(ctx, jql); err != nil {
-		return "", err
+	if stored, err = q.StoreJQL(ctx, typed); err != nil {
+		return "", "", err
 	}
-	return jql, nil
+	return typed, stored, nil
 }
 
 // FilterWritable — может ли author (по токену, если !anyAuthor) править фильтр f.
@@ -67,7 +68,7 @@ func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, erro
 	var id int64
 	err = r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FilterTx()
-		jql, err := checkJQL(ctx, ft, *in.JQL)
+		typed, jql, err := checkJQL(ctx, ft, *in.JQL)
 		if err != nil {
 			return err
 		}
@@ -81,7 +82,7 @@ func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, erro
 		if id, err = ft.InsertFilter(ctx, name, jql, AuthorOr(in.Author)); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, in.Author, FilterSubject(id), Ev("au.filter_saved", name, jql))
+		return tx.Audit(ctx, in.Author, FilterSubject(id), Ev("au.filter_saved", name, typed))
 	})
 	return id, err
 }
@@ -116,12 +117,12 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 			}
 		}
 		if in.JQL != nil {
-			jql, err := checkJQL(ctx, ft, *in.JQL)
+			typed, jql, err := checkJQL(ctx, ft, *in.JQL)
 			if err != nil {
 				return err
 			}
 			if jql != f.JQL {
-				ch = append(ch, Ev("au.filter_query", jql))
+				ch = append(ch, Ev("au.filter_query", typed))
 				f.JQL = jql
 			}
 		}
@@ -149,6 +150,6 @@ func DeleteFilter(ctx context.Context, r AdminRepo, id int64, author string, any
 		if err := ft.RemoveFilter(ctx, id); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, author, FilterSubject(id), Ev("au.filter_deleted", f.Name, f.JQL))
+		return tx.Audit(ctx, author, FilterSubject(id), Ev("au.filter_deleted", f.Name, ft.ShowJQL(ctx, f.JQL)))
 	})
 }

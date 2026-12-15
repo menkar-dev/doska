@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -41,14 +42,18 @@ const SearchMax = 1000
 // если запрос называет проект.
 func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, error) {
 	res := &SearchResult{JQL: strings.TrimSpace(in.JQL)}
+	run := res.JQL // что исполнять: у сохранённого фильтра — его запрос с номерами статусов
 	if in.Filter != nil {
-		res.Filter, res.JQL = in.Filter, in.Filter.JQL
+		run = in.Filter.JQL
+		shown := *in.Filter
+		shown.JQL = filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }}.ShowJQL(ctx, run)
+		res.Filter, res.JQL = &shown, shown.JQL
 	}
-	if res.JQL == "" {
+	if run == "" {
 		return nil, i18n.Invalid("err.filter.empty_query_example")
 	}
 	if in.All {
-		ts, err := s.List(ctx, Filter{JQL: res.JQL, IncludeArchived: true, ArchivedProject: in.ArchivedProjects})
+		ts, err := s.List(ctx, Filter{JQL: run, IncludeArchived: true, ArchivedProject: in.ArchivedProjects})
 		if err != nil {
 			return nil, err
 		}
@@ -63,7 +68,7 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	if in.Limit <= 0 || in.Limit > SearchMax {
 		in.Limit = SearchMax
 	}
-	f := Filter{JQL: res.JQL, IncludeArchived: true, ArchivedProject: in.ArchivedProjects, Limit: in.Limit + 1}
+	f := Filter{JQL: run, IncludeArchived: true, ArchivedProject: in.ArchivedProjects, Limit: in.Limit + 1}
 	ts, err := s.List(ctx, f)
 	if err != nil {
 		return nil, err

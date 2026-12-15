@@ -36,7 +36,8 @@ func (r fltRepo) FilterNames(context.Context) ([]string, error) {
 	}
 	return out, nil
 }
-func (r fltRepo) ValidateJQL(context.Context, string) error { return nil }
+func (r fltRepo) StoreJQL(_ context.Context, jql string) (string, error) { return jql, nil }
+func (r fltRepo) ShowJQL(_ context.Context, jql string) string          { return jql }
 
 func TestFilterReadRules(t *testing.T) {
 	bugs := &SavedFilter{ID: 7, Name: "Баги", JQL: "type = bug"}

@@ -29,8 +29,10 @@ type FilterRepo interface {
 	FilterByName(ctx context.Context, name string) (f *SavedFilter, found bool, err error)
 	// FilterNames — имена всех фильтров: подсказка в отказе «нет такого».
 	FilterNames(ctx context.Context) ([]string, error)
-	// ValidateJQL — запрос разбирается и собирается в SQL; иначе отказ с разбором.
-	ValidateJQL(ctx context.Context, jql string) error
+	// StoreJQL — запрос разбирается и собирается в SQL (иначе отказ с разбором); статусы в нём переписаны номерами.
+	StoreJQL(ctx context.Context, jql string) (string, error)
+	// ShowJQL — запрос как его читает человек: номера статусов заменены их текущими ключами.
+	ShowJQL(ctx context.Context, jql string) string
 }
 
 // FilterTx — репозиторий над единицей работы: чтения в ней видят её записи.

@@ -46,6 +46,7 @@ type jqlTok struct {
 	kind jqlKind
 	S    string `json:"-"`
 	pos  int    // позиция в символах, с 1
+	end  int    // индекс символа после токена, с 0 (срез исходника — rs[pos-1:end])
 }
 
 func (t jqlTok) is(kw string) bool { return t.kind == jWord && strings.EqualFold(t.S, kw) }
@@ -74,13 +75,13 @@ func LexJQL(src string) ([]jqlTok, error) {
 		case unicode.IsSpace(r):
 			i++
 		case r == '(':
-			out = append(out, jqlTok{jLP, "(", pos})
+			out = append(out, jqlTok{jLP, "(", pos, i + 1})
 			i++
 		case r == ')':
-			out = append(out, jqlTok{jRP, ")", pos})
+			out = append(out, jqlTok{jRP, ")", pos, i + 1})
 			i++
 		case r == ',':
-			out = append(out, jqlTok{jComma, ",", pos})
+			out = append(out, jqlTok{jComma, ",", pos, i + 1})
 			i++
 		case r == '"' || r == '\'':
 			var b strings.Builder
@@ -94,7 +95,7 @@ func LexJQL(src string) ([]jqlTok, error) {
 			if j >= len(rs) {
 				return nil, jqlErr(pos, "err.jql.string_unclosed", r)
 			}
-			out = append(out, jqlTok{jStr, b.String(), pos})
+			out = append(out, jqlTok{jStr, b.String(), pos, j + 1})
 			i = j + 1
 		case strings.ContainsRune("=!~<>", r):
 			op := string(r)
@@ -106,18 +107,18 @@ func LexJQL(src string) ([]jqlTok, error) {
 			default:
 				return nil, jqlErr(pos, "err.jql.operator", op)
 			}
-			out = append(out, jqlTok{jOp, op, pos})
+			out = append(out, jqlTok{jOp, op, pos, i + utf8.RuneCountInString(op)})
 			i += utf8.RuneCountInString(op)
 		default:
 			j := i
 			for j < len(rs) && !unicode.IsSpace(rs[j]) && !strings.ContainsRune(`()=!~<>,"'`, rs[j]) {
 				j++
 			}
-			out = append(out, jqlTok{jWord, string(rs[i:j]), pos})
+			out = append(out, jqlTok{jWord, string(rs[i:j]), pos, j})
 			i = j
 		}
 	}
-	return append(out, jqlTok{jEOF, "", len(rs) + 1}), nil
+	return append(out, jqlTok{jEOF, "", len(rs) + 1, len(rs)}), nil
 }
 
 // jqlVal — значение в условии: слово, строка в кавычках или функция.
@@ -126,6 +127,7 @@ type jqlVal struct {
 	quoted bool
 	fn     bool
 	pos    int
+	end    int // как у jqlTok.end
 }
 
 type jqlParser struct {
@@ -153,6 +155,10 @@ func init() { store.CompileJQL = CompileJQL }
 
 // CompileJQL — запрос в условие и порядок SQL.
 func CompileJQL(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time) (*store.JQLQuery, error) {
+	return compileJQL(ctx, q, d, src, now, nil)
+}
+
+func compileJQL(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time, rw *statusRewrite) (*store.JQLQuery, error) {
 	src = strings.TrimSpace(src)
 	if len(src) > JqlMaxLen {
 		return nil, i18n.Invalid("err.jql.too_long", JqlMaxLen)
@@ -161,7 +167,7 @@ func CompileJQL(ctx context.Context, q store.Querier, d store.Dialect, src strin
 	if err != nil {
 		return nil, err
 	}
-	c := &jqlCompiler{q: q, d: d, now: now}
+	c := &jqlCompiler{q: q, d: d, now: now, rw: rw}
 	p := &jqlParser{toks: toks, c: c}
 	out := &store.JQLQuery{}
 	if !p.peek().is("order") && p.peek().kind != jEOF {
@@ -390,6 +396,7 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 			vals = []jqlVal{v}
 		}
 	}
+	p.c.op = t
 	return field(ctx, p.c, ft.S, op, vals, ft.pos)
 }
 
@@ -397,19 +404,19 @@ func (p *jqlParser) value() (jqlVal, error) {
 	t := p.next()
 	switch t.kind {
 	case jStr:
-		return jqlVal{s: t.S, quoted: true, pos: t.pos}, nil
+		return jqlVal{s: t.S, quoted: true, pos: t.pos, end: t.end}, nil
 	case jWord:
 		if p.peek().kind == jLP {
 			p.next()
 			if n := p.next(); n.kind != jRP {
 				return jqlVal{}, jqlErr(n.pos, "err.jql.func_no_args", t.S, n.show())
 			}
-			return jqlVal{s: strings.ToLower(t.S), fn: true, pos: t.pos}, nil
+			return jqlVal{s: strings.ToLower(t.S), fn: true, pos: t.pos, end: t.end}, nil
 		}
 		if strings.EqualFold(t.S, "and") || strings.EqualFold(t.S, "or") || strings.EqualFold(t.S, "order") {
 			return jqlVal{}, jqlErr(t.pos, "err.jql.expected_value_quoted", t.show())
 		}
-		return jqlVal{s: t.S, pos: t.pos}, nil
+		return jqlVal{s: t.S, pos: t.pos, end: t.end}, nil
 	}
 	return jqlVal{}, jqlErr(t.pos, "err.jql.expected_value", t.show())
 }
@@ -420,6 +427,10 @@ type jqlCompiler struct {
 	now      time.Time
 	projects bool
 	neg      int // сколько NOT над текущим условием
+	// rw собирает замены статусов, когда запрос разбирается ради перезаписи (RewriteStatuses); op — оператор
+	// текущего условия: =/!= с несколькими значениями при показе превращается в in/not in.
+	rw *statusRewrite
+	op jqlTok
 }
 
 type jqlFieldFn func(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error)
@@ -512,6 +523,9 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		return "", nil, jqlErr(pos, "err.jql.status_empty")
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		if !v.quoted && !v.fn && statusIDLit.MatchString(v.s) {
+			return c.statusByID(ctx, op, v)
+		}
 		keys := store.StatusKeysByName(ctx, c.q, v.s)
 		// Статуса blocked больше нет: старые запросы и сохранённые фильтры читаются
 		// как «есть открытые блокеры», а не падают — и в кавычках тоже. Статус с таким именем,
@@ -523,6 +537,13 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 			return "", nil, jqlErr(v.pos, "err.jql.status_unknown", v.s,
 				store.StatusKeysHint(ctx, c.q))
 		}
+		if c.rw != nil && c.rw.toID {
+			var ids []int64
+			for _, st := range store.StatusesByName(ctx, c.q, v.s) {
+				ids = append(ids, st.ID)
+			}
+			c.noteStatus(op, v, ids, nil)
+		}
 		ph := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
 		args := make([]any, len(keys))
 		for i, k := range keys {
@@ -530,6 +551,41 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		}
 		return "st.status_key IN (" + ph + ")", args, nil
 	})
+}
+
+// statusByID — литерал #12/15: статусы по номеру. Исчезнувший статус не ломает запрос (задач в нём быть не может);
+// отказ только при сохранении, когда ни одного из названных номеров нет.
+func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (string, []any, error) {
+	ids := statusLitIDs(v.s)
+	var keys []string
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if st, ok := store.StatusByID(ctx, c.q, id); ok && !seen[st.Key] {
+			seen[st.Key] = true
+			keys = append(keys, st.Key)
+		}
+	}
+	if c.rw != nil {
+		if c.rw.toID && len(keys) == 0 {
+			return "", nil, jqlErr(v.pos, "err.jql.status_unknown", v.s, store.StatusKeysHint(ctx, c.q))
+		}
+		if !c.rw.toID {
+			c.noteStatus(op, v, nil, keys)
+		}
+	}
+	// Номер — якорь переименования, ищется по-прежнему по ключу во всех процессах: новый процесс с тем же ключом
+	// попадает в выдачу. Ни одного живого номера — по номерам (ничего не найдётся, но запрос не падает).
+	col, vals := "st.status_id", make([]any, len(ids))
+	for i, id := range ids {
+		vals[i] = id
+	}
+	if len(keys) > 0 {
+		col, vals = "st.status_key", make([]any, len(keys))
+		for i, k := range keys {
+			vals[i] = k
+		}
+	}
+	return col + " IN (" + strings.TrimSuffix(strings.Repeat("?,", len(vals)), ",") + ")", vals, nil
 }
 
 func jqlCategory(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {

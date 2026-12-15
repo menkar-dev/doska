@@ -22,13 +22,14 @@ var pgSchemaFS embed.FS
 // правится: новая схема — новый файл в конец. Исключение — защиты повторного наката (тесты откатывают
 // schema_version), не меняющие результат первого. Имя с префиксом pgGoStep — шаг на Go
 // (pgGoSteps), а не файл.
-var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql"}
+var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids"}
 
 const pgGoStep = "go:"
 
 var pgGoSteps = map[string]func(context.Context, pgx.Tx) error{
 	pgGoStep + "standard-workflow":   standardWorkflowPG,
 	pgGoStep + "closed-sprint-tails": restoreClosedTailsPG,
+	pgGoStep + "journal-status-ids":  journalStatusIDsPG,
 }
 
 // pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись Write() (транзакция) —
@@ -197,4 +198,13 @@ func (pgDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 		return nil, err
 	}
 	return tx, nil
+}
+
+func journalStatusIDsPG(ctx context.Context, tx pgx.Tx) error {
+	st, err := journalStatusIDs(pgxRunner{ctx, tx})
+	if err != nil {
+		return err
+	}
+	logJournalIDs(st)
+	return nil
 }
