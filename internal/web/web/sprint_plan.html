@@ -1,4 +1,30 @@
-{{define "plan-qs"}}{{with .Project}}&project={{.}}{{end}}{{end}}
+{{define "plan-qs"}}{{with .Project}}&project={{.}}{{end}}{{if ne .Group "none"}}&group={{.Group}}{{end}}{{end}}
+
+{{define "plan-brow"}}{{$t := .T}}
+    <li class="sp-row" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}" draggable="true">
+      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}">
+      <span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}">⋮⋮</span>
+      {{template "tid" $t}}
+      <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
+      {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
+      <span class="prio p{{$t.Priority}}" title="{{tr "pl.prio"}}">{{$t.PriorityLabel}}</span>
+      {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
+      <span class="acts">{{if .Sel}}<button type="button" class="add" data-plan-add="{{$t.ID}}" title="{{tr "pl.add_hint" $t.Handle .Sel.Name}}">→ {{.Sel.Name}}</button><button type="button" class="more" data-sprint-pick="plan" data-plan-of="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="{{tr "pl.add_sprint_hint" $t.Handle}}" aria-label="{{tr "pl.add_sprint_aria" $t.Handle}}">▾</button>{{end}}</span>
+    </li>
+{{end}}
+
+{{define "plan-srow"}}{{$t := .R.T}}
+    <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}"{{if not .R.NoLeave}} draggable="true"{{end}}>
+      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"{{if .R.NoLeave}} disabled{{end}}>
+      {{template "tid" $t}}
+      <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
+      {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
+      {{template "status-pill" $t}}
+      {{if $t.Assignee}}<span class="yt-ava{{if isAgent $t.Assignee}} agent{{end}}" title="{{$t.Assignee}}{{if isAgent $t.Assignee}}{{tr "pl.agent"}}{{end}}">{{initials $t.Assignee}}</span>{{else}}<span class="yt-ava" title="{{tr "pl.unassigned"}}">–</span>{{end}}
+      {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
+      <span class="acts"><button type="button" class="rm" data-plan-remove="{{$t.ID}}"{{if .R.NoLeave}} disabled aria-disabled="true" title="{{.R.Why}}"{{else}} title="{{tr "pl.rm_hint" $t.Handle}}"{{end}} aria-label="{{tr "pl.rm_aria" $t.Handle .Sel.Name}}">{{tr "pl.rm"}}</button></span>
+    </li>
+{{end}}
 
 {{define "main"}}
 <section class="yt-bhead sp-head">
@@ -13,12 +39,15 @@
   </div>
 </section>
 
+<div data-groups="plan">{{template "group-switch" (dict "Path" "/sprints/plan" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}</div>
+
 <div class="sp-grid" data-plan data-sprint-id="{{with .Sel}}{{.ID}}{{end}}" data-sprint-name="{{with .Sel}}{{.Name}}{{end}}">
 <section class="sp-panel" aria-label="{{tr "pl.backlog"}}" data-plan-side="backlog">
   <header>
     <h2>{{tr "pl.backlog"}} <span>{{trn "pl.bl_stats" .BacklogTotal .BacklogSP}}{{if .BacklogNoEst}}{{tr "pl.no_est_n" .BacklogNoEst}}{{end}}{{tr "pl.ranked"}}</span></h2>
     <form class="filters" method="get" action="/sprints/plan" data-autosubmit>
       {{with .Sel}}<input type="hidden" name="sprint" value="{{.ID}}">{{end}}
+      {{if ne .Group "none"}}<input type="hidden" name="group" value="{{.Group}}">{{end}}
       <select name="project" aria-label="{{tr "pl.proj_filter"}}" title="{{tr "pl.proj_filter_hint"}}">
         <option value="">{{tr "pl.all_projects"}}</option>
         {{range .Projects}}<option value="{{.Key}}" {{if eq .Key $.Project}}selected{{end}}>{{.Name}}</option>{{end}}
@@ -26,20 +55,14 @@
       <noscript><button>{{tr "pl.show"}}</button></noscript>
     </form>
   </header>
-  <ol class="sp-list" data-plan-list="backlog">
-  {{range $i, $t := .Backlog}}
-    <li class="sp-row" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}" draggable="true">
-      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}">
-      <span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}">⋮⋮</span>
-      {{template "tid" $t}}
-      <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
-      {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
-      <span class="prio p{{$t.Priority}}" title="{{tr "pl.prio"}}">{{$t.PriorityLabel}}</span>
-      {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
-      <span class="acts">{{if $.Sel}}<button type="button" class="add" data-plan-add="{{$t.ID}}" title="{{tr "pl.add_hint" $t.Handle $.Sel.Name}}">→ {{$.Sel.Name}}</button><button type="button" class="more" data-sprint-pick="plan" data-plan-of="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="{{tr "pl.add_sprint_hint" $t.Handle}}" aria-label="{{tr "pl.add_sprint_aria" $t.Handle}}">▾</button>{{end}}</span>
-    </li>
+  {{if .BacklogGroups}}<div class="sp-groups" data-plan-list="backlog">{{range .BacklogGroups}}<section class="grp" data-group="b:{{.Key}}">
+    {{template "group-head" (dict "G" . "Mode" $.Group)}}
+    <ol class="sp-list grp-body">{{range .Tasks}}{{template "plan-brow" (dict "T" . "Sel" $.Sel)}}{{end}}</ol>
+  </section>{{end}}</div>
+  {{else}}<ol class="sp-list" data-plan-list="backlog">
+  {{range .Backlog}}{{template "plan-brow" (dict "T" . "Sel" $.Sel)}}
   {{else}}<li class="empty">{{tr "pl.bl_empty"}}</li>{{end}}
-  </ol>
+  </ol>{{end}}
   {{if gt .BacklogTotal (len .Backlog)}}<p class="sp-more">{{tr "pl.showing" (len .Backlog) .BacklogTotal}} · <a href="/sprints/plan?all=1{{with .Sel}}&sprint={{.ID}}{{end}}{{template "plan-qs" $}}">{{tr "pl.show_all"}}</a></p>{{end}}
 </section>
 
@@ -55,20 +78,14 @@
     </div>
   </header>
   <div class="sp-drop" data-plan-drop hidden>{{tr "pl.drop" .Name}}</div>
-  <ol class="sp-list" data-plan-list="sprint">
-  {{range $.Rows}}{{$t := .T}}
-    <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}"{{if not .NoLeave}} draggable="true"{{end}}>
-      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"{{if .NoLeave}} disabled{{end}}>
-      {{template "tid" $t}}
-      <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
-      {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
-      {{template "status-pill" $t}}
-      {{if $t.Assignee}}<span class="yt-ava{{if isAgent $t.Assignee}} agent{{end}}" title="{{$t.Assignee}}{{if isAgent $t.Assignee}}{{tr "pl.agent"}}{{end}}">{{initials $t.Assignee}}</span>{{else}}<span class="yt-ava" title="{{tr "pl.unassigned"}}">–</span>{{end}}
-      {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
-      <span class="acts"><button type="button" class="rm" data-plan-remove="{{$t.ID}}"{{if .NoLeave}} disabled aria-disabled="true" title="{{.Why}}"{{else}} title="{{tr "pl.rm_hint" $t.Handle}}"{{end}} aria-label="{{tr "pl.rm_aria" $t.Handle $.Sel.Name}}">{{tr "pl.rm"}}</button></span>
-    </li>
+  {{if $.RowGroups}}<div class="sp-groups" data-plan-list="sprint">{{range $.RowGroups}}<section class="grp" data-group="s:{{.G.Key}}">
+    {{template "group-head" (dict "G" .G "Mode" $.Group)}}
+    <ol class="sp-list grp-body">{{range .Rows}}{{template "plan-srow" (dict "R" . "Sel" $.Sel)}}{{end}}</ol>
+  </section>{{end}}</div>
+  {{else}}<ol class="sp-list" data-plan-list="sprint">
+  {{range $.Rows}}{{template "plan-srow" (dict "R" . "Sel" $.Sel)}}
   {{else}}<li class="empty">{{tr "pl.sprint_empty"}}</li>{{end}}
-  </ol>
+  </ol>{{end}}
   <p class="sp-rule">{{tr "pl.rule"}}</p>
 </section>
 {{else}}

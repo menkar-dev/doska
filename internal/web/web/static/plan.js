@@ -10,7 +10,7 @@
   const root = () => main.querySelector("[data-plan]");
   const sprintID = () => root().dataset.sprintId;
   const sprintName = () => root().dataset.sprintName;
-  const rows = (side) => [...main.querySelectorAll('[data-plan-list="' + side + '"] > li.sp-row')];
+  const rows = (side) => [...main.querySelectorAll('[data-plan-list="' + side + '"] li.sp-row')];
   const sideOf = (row) => row.closest("[data-plan-side]").dataset.planSide;
   const boxOf = (row) => row.querySelector("input.pick");
   const checked = () => [...main.querySelectorAll("input.pick:checked")];
@@ -101,8 +101,8 @@
     const c = e.target.closest("input.pick");
     if (!c) return;
     // Shift+щелчок — диапазон от прошлой отметки в том же списке.
-    if (e.shiftKey && lastBox && lastBox !== c && lastBox.isConnected && lastBox.closest("ol") === c.closest("ol")) {
-      const all = [...c.closest("ol").querySelectorAll("input.pick:not(:disabled)")];
+    if (e.shiftKey && lastBox && lastBox !== c && lastBox.isConnected && lastBox.closest("[data-plan-list]") === c.closest("[data-plan-list]")) {
+      const all = [...c.closest("[data-plan-list]").querySelectorAll("input.pick:not(:disabled)")].filter((x) => !x.closest(".grp.collapsed"));
       const a = all.indexOf(lastBox), b = all.indexOf(c);
       for (const x of all.slice(Math.min(a, b), Math.max(a, b) + 1)) x.checked = c.checked;
     }
@@ -257,7 +257,7 @@
   main.addEventListener("dragend", dragEnd);
   const target = (e) => {
     if (!drag) return null;
-    const row = e.target.closest("[data-plan-list=backlog] > li.sp-row");
+    const row = e.target.closest("[data-plan-list=backlog] li.sp-row");
     if (drag.side === "backlog") {
       if (e.target.closest("[data-plan-side=sprint]") && sprintID()) return { kind: "add" };
       if (row && !drag.ids.includes(Number(row.dataset.id))) return { kind: "rank", row };

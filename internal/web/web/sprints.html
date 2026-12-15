@@ -7,6 +7,14 @@
 </li>
 {{end}}
 
+{{define "sprint-bl-row"}}
+    <li class="srow">
+      {{template "tid" .T}} {{template "status-pill" .T}} <span class="rel-title">{{.T.Title}}</span>
+      {{if .T.Points}}<span class="sp">{{pts .T.Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
+      {{template "sprint-pick" (pick .T .Quick false)}}
+    </li>
+{{end}}
+
 {{define "sprint-tasks"}}{{$b := .B}}{{if $b.Groups}}{{range $b.Groups}}<section class="grp" data-group="s{{$b.Sprint.ID}}:{{.Key}}">
   {{template "group-head" (dict "G" . "Mode" $.Mode)}}
   <ul class="grp-body{{with $.Cls}} {{.}}{{end}}">{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" $.Edit)}}{{end}}</ul>
@@ -108,15 +116,14 @@
 {{if not $ro}}<section class="sprint-backlog">
   <h2>{{tr "spr.backlog"}} <small class="muted">{{tr "spr.backlog_sub"}}</small></h2>
   {{if and .Backlog (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "spr.no_open"}}</p>{{end}}
-  <ul>
-  {{range .Backlog}}
-    <li class="srow">
-      {{template "tid" .}} {{template "status-pill" .}} <span class="rel-title">{{.Title}}</span>
-      {{if .Points}}<span class="sp">{{pts .Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
-      {{template "sprint-pick" (pick . $.Quick false)}}
-    </li>
+  {{if .BacklogGroups}}{{range .BacklogGroups}}<section class="grp" data-group="s0:{{.Key}}">
+    {{template "group-head" (dict "G" . "Mode" $.Group)}}
+    <ul class="grp-body">{{range .Tasks}}{{template "sprint-bl-row" (dict "T" . "Quick" $.Quick)}}{{end}}</ul>
+  </section>{{else}}<p class="muted">{{tr "spr.all_in"}}</p>{{end}}
+  {{else}}<ul>
+  {{range .Backlog}}{{template "sprint-bl-row" (dict "T" . "Quick" $.Quick)}}
   {{else}}<li class="muted">{{tr "spr.all_in"}}</li>{{end}}
-  </ul>
+  </ul>{{end}}
 </section>{{end}}
 
 {{if or .Closed .ClosedQ}}<details class="closed-sprints" id="closed" {{if .ClosedOpen}}open{{end}}>
