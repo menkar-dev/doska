@@ -139,9 +139,7 @@ func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.DB.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, st, tk.ID); err != nil {
-			t.Fatal(err)
-		}
+		RawSetStatus(t, s.DB, tk.ID, st)
 		ids = append(ids, tk.ID)
 	}
 	if stdDump(t, s.DB) == want {

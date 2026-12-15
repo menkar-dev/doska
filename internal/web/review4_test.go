@@ -278,7 +278,7 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 	ctx := context.Background()
 	var ids []int64
 	for i := 0; i < store.BulkMax; i++ {
-		n, err := store.InsertID(context.Background(), s.DB, `INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES (?, 'todo', 'infra', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+		n, err := store.InsertID(context.Background(), s.DB, `INSERT INTO tasks(title, status_id, project, rank, created_at, updated_at) VALUES (?, (SELECT ws.id FROM projects p JOIN workflow_statuses ws ON ws.workflow_id = p.workflow_id AND ws.key = 'todo' WHERE p.key = 'infra'), 'infra', ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
 			fmt.Sprintf("пакет %d", i), fmt.Sprintf("z%04da", i))
 		if err != nil {
 			t.Fatal(err)

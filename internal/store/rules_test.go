@@ -195,9 +195,7 @@ func mkIn(t *testing.T, st *Store, project, sprint string) int64 {
 
 func setStatusUnchecked(t *testing.T, st *Store, id int64, status string) {
 	t.Helper()
-	if _, err := st.DB.Exec(`UPDATE tasks SET status = ? WHERE id = ?`, status, id); err != nil {
-		t.Fatal(err)
-	}
+	RawSetStatus(t, st.DB, id, status)
 }
 
 // Возврат из cancelled в работу — не выход из Backlog: DoR на нём не срабатывает (rules.go).

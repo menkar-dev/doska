@@ -102,6 +102,9 @@ type MoveOps interface {
 	// SetStatus переводит карточку: статус, метка закрытия (nil — снять) и updated_at.
 	SetStatus(ctx context.Context, task int64, status string, doneAt *string) error
 	DetachSprint(ctx context.Context, task int64) error
+	// RemapStatuses после смены процесса проекта переназначает номера статусов его задач: статус с тем же ключом в
+	// новом процессе (from → to) занимает его место, остальные доедут переездом.
+	RemapStatuses(ctx context.Context, project string, from, to int64) error
 }
 
 // WorkflowSubject — адресат записи журнала настроек о процессе.
@@ -660,6 +663,9 @@ func setProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key
 			}
 		}
 		if err := tx.ProjectTx().SetProjectWorkflow(ctx, key, in.WorkflowID); err != nil {
+			return err
+		}
+		if err := tx.RemapStatuses(ctx, key, ws[0].ID, ws[1].ID); err != nil {
 			return err
 		}
 		if err := tx.Step("project"); err != nil {

@@ -357,6 +357,35 @@ func (t taskTx) SetStatus(ctx context.Context, task int64, status string, doneAt
 	return err
 }
 
+// RemapStatuses — задачи проекта, чей статус стоит в процессе from, переходят на статус с тем же ключом в процессе to
+// (там, где такой есть).
+func (t taskTx) RemapStatuses(ctx context.Context, project string, from, to int64) error {
+	if from == to {
+		return nil
+	}
+	layer := statusRepo{q: t.tx}
+	old, err := layer.OfWorkflow(ctx, from)
+	if err != nil {
+		return err
+	}
+	next, err := layer.OfWorkflow(ctx, to)
+	if err != nil {
+		return err
+	}
+	ids := make(map[string]int64, len(next))
+	for _, s := range next {
+		ids[s.Key] = s.ID
+	}
+	for _, s := range old {
+		if id, ok := ids[s.Key]; ok {
+			if _, err := t.tx.ExecContext(ctx, `UPDATE tasks SET status_id = ? WHERE project = ? AND status_id = ?`, id, project, s.ID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (t taskTx) DetachSprint(ctx context.Context, task int64) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = NULL WHERE id = ?`, task)
 	return err

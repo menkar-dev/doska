@@ -725,7 +725,7 @@ var migrations = []migration{
 	{fkOff: true, sql: `SELECT 1;`, fn: addStatusIDs},
 	// №32 (DOSKA-246): текстовый tasks.status и триггеры статуса и проекта уходят; status_id NOT NULL и FK на проект —
 	// настоящие, как в Postgres. Статус пишет слой статусов (issue.StatusInProject).
-	{fkOff: true, sql: `SELECT 1;`, fn: dropTaskStatus},
+	{fkOff: true, sql: dropTaskStatusSQL, fn: checkTasksStatusPlaced},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает
@@ -1515,6 +1515,9 @@ func addStatusIDs(ctx context.Context, tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, col).Scan(&n)
 		return n > 0, err
 	}
+	if ok, err := has("tasks", "status"); err != nil || !ok {
+		return err // текстового статуса уже нет (после №32): откат user_version на ручной правке перезапускает только вид
+	}
 	// Номер статуса — суррогатный PK с AUTOINCREMENT: номер удалённого не достаётся новому. Таблица пересобирается
 	// (миграция идёт с выключенными внешними ключами: иначе DROP снёс бы переходы каскадом); представления и триггеры
 	// на ней пересоздаются.
@@ -1720,18 +1723,29 @@ var taskTails = []string{
 const taskCopyCols = `id, title, description, project, priority, assignee, refs, due, points, hours, value, rank, search,
 	created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom`
 
-// dropTaskStatus — миграция №32: пересборка tasks без текстового статуса (create new → copy → drop → rename),
-// представления и триггеры, ссылающиеся на tasks, пересоздаются. Идемпотентна: без колонки status делать нечего.
-// Задача без статуса из процесса проекта не теряется и не чинится молча — миграция отказывает и откатывается.
-func dropTaskStatus(ctx context.Context, tx *sql.Tx) error {
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name = 'status'`).Scan(&n); err != nil {
-		return err
-	}
-	if n == 0 {
-		return nil
-	}
-	bad, err := intList(ctx, tx, `SELECT t.id FROM tasks t WHERE t.status_id IS NULL OR NOT EXISTS (SELECT 1 FROM projects p
+// dropTaskStatusSQL — миграция №32: пересборка tasks без текстового статуса (create new → copy → drop → rename).
+// Представления и триггеры, ссылающиеся на tasks, мешают переименованию (SQLite разбирает всю схему), поэтому снимаются
+// и пересоздаются. Повторный накат безвреден: копируются только столбцы новой таблицы.
+var dropTaskStatusSQL = strings.Join(append(append([]string{
+	`DROP VIEW IF EXISTS sprint_members`,
+	`DROP VIEW IF EXISTS task_state`,
+	`DROP TRIGGER IF EXISTS projects_delete`,
+	`DROP TRIGGER IF EXISTS projects_status_ids`,
+	`DROP TRIGGER IF EXISTS tasks_project_insert`,
+	`DROP TRIGGER IF EXISTS tasks_project_update`,
+	`DROP TRIGGER IF EXISTS tasks_status_id_ins`,
+	`DROP TRIGGER IF EXISTS tasks_status_id_upd`,
+	`DROP TABLE IF EXISTS tasks_new`,
+	tasksTable,
+	`INSERT INTO tasks_new(status_id, ` + taskCopyCols + `) SELECT status_id, ` + taskCopyCols + ` FROM tasks ORDER BY id`,
+	`DROP TABLE tasks`,
+	`ALTER TABLE tasks_new RENAME TO tasks`,
+}, taskTails...), taskStateView, sprintMembersView), ";\n")
+
+// checkTasksStatusPlaced — после пересборки каждая задача в статусе процесса своего проекта, иначе отказ со списком
+// (транзакция откатывается, база остаётся на v31).
+func checkTasksStatusPlaced(ctx context.Context, tx *sql.Tx) error {
+	bad, err := intList(ctx, tx, `SELECT t.id FROM tasks t WHERE NOT EXISTS (SELECT 1 FROM projects p
 		JOIN workflow_statuses ws ON ws.workflow_id = p.workflow_id AND ws.id = t.status_id WHERE p.key = t.project) ORDER BY t.id LIMIT 20`)
 	if err != nil {
 		return err
@@ -1739,26 +1753,6 @@ func dropTaskStatus(ctx context.Context, tx *sql.Tx) error {
 	if len(bad) > 0 {
 		return fmt.Errorf("миграция №32 отказана: есть задачи без статуса из процесса их проекта (первые id: %v) — "+
 			"исправьте их вручную и повторите; база не тронута", bad)
-	}
-	steps := []string{
-		// Триггеры и представления, ссылающиеся на tasks, мешают переименованию: SQLite разбирает всю схему.
-		`DROP VIEW IF EXISTS sprint_members`,
-		`DROP VIEW IF EXISTS task_state`,
-		`DROP TRIGGER IF EXISTS projects_delete`,
-		`DROP TRIGGER IF EXISTS projects_status_ids`,
-		`DROP TRIGGER IF EXISTS tasks_project_insert`,
-		`DROP TRIGGER IF EXISTS tasks_project_update`,
-		`DROP TRIGGER IF EXISTS tasks_status_id_ins`,
-		`DROP TRIGGER IF EXISTS tasks_status_id_upd`,
-		tasksTable,
-		`INSERT INTO tasks_new(status_id, ` + taskCopyCols + `) SELECT status_id, ` + taskCopyCols + ` FROM tasks ORDER BY id`,
-		`DROP TABLE tasks`,
-		`ALTER TABLE tasks_new RENAME TO tasks`,
-	}
-	for _, q := range append(steps, append(taskTails, taskStateView, sprintMembersView)...) {
-		if _, err := tx.ExecContext(ctx, q); err != nil {
-			return fmt.Errorf("%s: %w", strings.SplitN(q, "\n", 2)[0], err)
-		}
 	}
 	return nil
 }
