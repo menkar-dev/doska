@@ -116,7 +116,7 @@ func TestLabelsLifecycle(t *testing.T) {
 
 	// MCP без create_labels — отказ со списком существующих.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task",
-		"arguments": map[string]any{"title": "m", "tags": []string{"nope"}, "author": "claude-test"}}))
+		"arguments": map[string]any{"title": "m", "tags": []string{"nope"}, "project": "infra", "author": "claude-test"}}))
 	if !isErr || !strings.Contains(txt, "nope") || !strings.Contains(txt, "frontend") || !strings.Contains(txt, "create_labels") {
 		t.Fatalf("MCP неизвестная метка: %s", txt)
 	}

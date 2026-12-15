@@ -141,8 +141,9 @@ func TestMigration16SeedsWatchers(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v15.db")
 	db := MigrateTo(t, path, 15)
-	MustExec(t, db, `INSERT INTO tasks(id, title, status, priority, assignee, rank, created_at, updated_at, search)
-		VALUES (1, 't', 'backlog', 2, 'claude-a', 'm', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 't')`)
+	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x')`)
+	MustExec(t, db, `INSERT INTO tasks(id, title, status, project, priority, assignee, rank, created_at, updated_at, search)
+		VALUES (1, 't', 'todo', 'p', 2, 'claude-a', 'm', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 't')`)
 	MustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'event', 'владелец', 'Создана', '2026-01-01T00:00:00.000Z'),
 		(1, 'comment', 'claude-b', 'x', '2026-01-02T00:00:00.000Z'), (1, 'event', 'claude-c', 'Статус', '2026-01-03T00:00:00.000Z')`)
 	db.Close()

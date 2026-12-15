@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -119,7 +120,10 @@ func TestSecurityLayers(t *testing.T) {
 }
 
 func TestLoginCookie(t *testing.T) {
-	srv, _ := newSecureServer(t)
+	srv, st := newSecureServer(t)
+	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
 	form := header("Content-Type", "application/x-www-form-urlencoded")
 	resp, _ := do(t, "POST", srv.URL+"/login", "token=wrong&next=%2Fbacklog", form)
 	if resp.StatusCode != 401 || len(resp.Cookies()) != 0 {
@@ -146,7 +150,7 @@ func TestLoginCookie(t *testing.T) {
 		t.Fatalf("REST с cookie интерфейса: %d", resp.StatusCode)
 	}
 	// Запись из интерфейса: тот же сайт, cookie, JSON.
-	resp, body := do(t, "POST", srv.URL+"/api/tasks", `{"title":"из интерфейса"}`, withCookie,
+	resp, body := do(t, "POST", srv.URL+"/api/tasks", `{"title":"из интерфейса","project":"infra"}`, withCookie,
 		header("Content-Type", "application/json"), header("Origin", srv.URL), header("Sec-Fetch-Site", "same-origin"))
 	if resp.StatusCode != 201 {
 		t.Fatalf("запись из интерфейса: %d %s", resp.StatusCode, body)
@@ -325,7 +329,7 @@ func TestMCPAuthorAndList(t *testing.T) {
 	srv := newTestServer(t)
 	for _, a := range []string{"", "owner", "Владелец", " me "} {
 		txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
-			"author": a, "title": "x"}}))
+			"author": a, "title": "x", "project": "infra"}}))
 		if !isErr || !strings.Contains(txt, "author") {
 			t.Fatalf("author %q должен быть отклонён: %s", a, txt)
 		}
@@ -337,7 +341,7 @@ func TestMCPAuthorAndList(t *testing.T) {
 	}
 	for i := 0; i < 3; i++ {
 		toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
-			"author": "claude-test", "title": "t"}}))
+			"author": "claude-test", "title": "t", "project": "infra"}}))
 	}
 	txt, _ = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "list_tasks", "arguments": map[string]any{"limit": 2}}))
 	if !strings.Contains(txt, `"truncated": true`) || !strings.Contains(txt, `"count": 2`) {
@@ -383,7 +387,7 @@ func TestJSONContentTypeRequired(t *testing.T) {
 	if c := callRaw(t, srv, "POST", "/api/tasks", []byte(`{"title":"x"}`), "text/plain"); c != 415 {
 		t.Fatalf("text/plain: %d", c)
 	}
-	if c := callRaw(t, srv, "POST", "/api/tasks", []byte(`{"title":"x"}`), "application/json; charset=utf-8"); c != 201 {
+	if c := callRaw(t, srv, "POST", "/api/tasks", []byte(`{"title":"x","project":"infra"}`), "application/json; charset=utf-8"); c != 201 {
 		t.Fatalf("application/json; charset: %d", c)
 	}
 }

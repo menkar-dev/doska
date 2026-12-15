@@ -92,7 +92,7 @@ type createIn struct {
 	Sprint        string   `json:"sprint,omitempty" jsonschema:"sprint (shared by all projects): id, name, current (= active) or next (list_sprints); a task created in a sprint starts in To Do"`
 	Title         string   `json:"title" jsonschema:"short title"`
 	Description   string   `json:"description,omitempty" jsonschema:"description, markdown: what to do and how to verify"`
-	Project       string   `json:"project,omitempty" jsonschema:"project key — see list_projects; not an archived one"`
+	Project       string   `json:"project" jsonschema:"required: project key — see list_projects; not an archived one"`
 	Priority      string   `json:"priority,omitempty" jsonschema:"{prioritynames}; default P2"`
 	Estimate      int      `json:"estimate,omitempty" jsonschema:"estimate in story points: {points} — always set it"`
 	EstimateHours float64  `json:"estimate_hours,omitempty" jsonschema:"optional estimate in hours"`
@@ -356,7 +356,7 @@ type projectsIn struct {
 }
 
 type workflowIn struct {
-	Project string `json:"project,omitempty" jsonschema:"project key; empty — the workflow of issues without a project"`
+	Project string `json:"project,omitempty" jsonschema:"project key; empty — the default workflow"`
 }
 
 type statusesIn struct {
@@ -731,7 +731,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		Name:        "get_workflow",
 		Annotations: readOnly,
 		Description: "A project's workflow: statuses in order (key, label, category, wip) and allowed transitions — allowed[from] = [to]. " +
-			"free=true — transitions are unrestricted. Without project — the workflow of issues without a project. " +
+			"free=true — transitions are unrestricted. Without project — the default workflow. " +
 			"checklists — the project's DoR/DoD switches (cf_dor, cf_dod): enabled and mode (none/warn/block). The items are written per issue: update_task checklist.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in workflowIn) (*mcp.CallToolResult, any, error) {
 		w, err := svc.Workflows().ForProject(ctx, in.Project)

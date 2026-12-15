@@ -64,7 +64,6 @@ var exceptions = map[string]exception{
 	"internal/store/standard_workflow.go:applyStandardWorkflow": {"48e12369", "d.nowExpr — литерал диалекта"},
 	"internal/store/standard_workflow.go:column":                {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/standard_workflow.go:exec":                  {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/workflow_repo.go:StatusKeysHint":            {"3ed8180a", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
 	"internal/store/task_repo.go:Assignees":                     {"1f256829", "AndVis — слаги VisLit, ByteOrder — литерал диалекта"},
 	"internal/store/task_repo.go:List":                          {"bed376c8", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), ORDER BY из словаря, LIMIT — int"},
 	"internal/store/schema.go:intList":                          {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
@@ -75,7 +74,7 @@ var exceptions = map[string]exception{
 	"internal/store/report_repo.go:FlowSums":                    {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
 	"internal/store/report_repo.go:EpicTotals":                  {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
 	"internal/store/report_repo.go:StatusChangedAt":             {"495262f0", "число плейсхолдеров `?` по длине списка"},
-	"internal/store/task_repo.go:refsTx":                        {"ecc9454f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/task_repo.go:refsTx":                        {"f7068ed2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}

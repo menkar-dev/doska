@@ -29,7 +29,6 @@ func TestMigrationV4TypesAndKeys(t *testing.T) {
 		{10, "Э1 с детьми", "taskboard"},       // заголовок «Э1…» и дети → epic
 		{11, "Ребёнок Э1", "taskboard"},        // → task
 		{12, "Внучка", "taskboard"},            // родитель #11 (task) → subtask
-		{13, "Без проекта", ""},                // ключа нет
 	} {
 		MustExec(t, db, ins, r.id, r.title, r.project, "r"+Itoa(int64(r.id))+"a")
 	}
@@ -47,7 +46,7 @@ func TestMigrationV4TypesAndKeys(t *testing.T) {
 	ctx := context.Background()
 	want := map[int64][2]string{
 		2: {"epic", "RLS-1"}, 5: {"task", "RLS-2"}, 7: {"task", "RLS-3"}, 8: {"subtask", "RLS-4"},
-		9: {"task", "TSK-1"}, 10: {"epic", "TSK-2"}, 11: {"task", "TSK-3"}, 12: {"subtask", "TSK-4"}, 13: {"task", ""},
+		9: {"task", "TSK-1"}, 10: {"epic", "TSK-2"}, 11: {"task", "TSK-3"}, 12: {"subtask", "TSK-4"},
 	}
 	for id, w := range want {
 		tk, err := s.Get(ctx, id)
@@ -66,7 +65,7 @@ func TestMigrationV4TypesAndKeys(t *testing.T) {
 	a, _ := s.Audit(ctx, 10)
 	found := false
 	for _, e := range a {
-		found = found || (e.Subject == "schema:5" && strings.Contains(e.Text, "эпиков 2, подзадач 2, задач 5"))
+		found = found || (e.Subject == "schema:5" && strings.Contains(e.Text, "эпиков 2, подзадач 2, задач 4"))
 	}
 	if !found {
 		t.Fatalf("в журнале настроек нет итога миграции: %+v", a)

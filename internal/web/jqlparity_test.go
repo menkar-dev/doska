@@ -275,6 +275,7 @@ func TestJQLParityTable(t *testing.T) {
 	wantEmpty := map[string]bool{
 		`text ~ "аби" ORDER BY key`:           true, // «_» и «%» экранируются, а не работают шаблоном
 		`title ~ "x' OR 1=1 --" ORDER BY key`: true, // значение — параметр, не SQL
+		"project IS EMPTY ORDER BY key":       true, // задачи без проекта не бывает
 	}
 	errQuery := map[string]bool{"nofield = 1": true, "created >= вчера": true, "priority ~ x": true}
 	if len(queries) < 25 {

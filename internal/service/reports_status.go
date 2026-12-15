@@ -102,7 +102,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 	}
 	// Статусы процессов проектов, из которых пришли задачи, — в порядке процесса. Один ключ в двух процессах
 	// сливается в запись первого.
-	defs, err := s.repo.ProcessStatuses(ctx, project)
+	defs, err := s.processStatuses(ctx, project)
 	if err != nil {
 		return nil, err
 	}
@@ -114,14 +114,14 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		add(statusInfo{StatusCounterDTO: StatusCounterDTO{Key: d.Key, Label: d.Label, Color: d.Color, Category: d.Category},
 			queue: d.Queue, waitsOwner: d.WaitsOwner})
 	}
-	// Задача со статусом вне собранных процессов (без проекта, проект в архиве без ?project=) не пропадает: запись
-	// заводим из самой задачи.
+	// Задача со статусом вне собранных процессов (проект в архиве без ?project=) не пропадает: запись заводим из
+	// самой задачи.
 	for _, t := range tasks {
 		if infos[t.Status] != nil {
 			continue
 		}
 		// Флаг «ждёт владельца» у задачи не хранится: берём его у статуса процесса её проекта.
-		waits, err := s.repo.StatusWaitsOwner(ctx, t.Status, t.Project)
+		waits, err := s.statusWaitsOwner(ctx, t.Status, t.Project)
 		if err != nil {
 			return nil, err
 		}
@@ -145,7 +145,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 	// Ссылка ищет по подписи, а jqlStatus берёт все ключи с той же подписью: число складывается из тех же ключей,
 	// иначе оно расходится с результатом поиска.
 	feeds := map[string][]string{}
-	labels, err := s.repo.StatusLabels(ctx)
+	labels, err := s.statuses.All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -546,4 +546,26 @@ func statusGroups(tasks []*issue.Task, of func(*issue.Task) (key, name, color, h
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	})
 	return out
+}
+
+// processStatuses — статусы процессов проекта (project "" — всех неархивных) в порядке процесса.
+func (s *ReportService) processStatuses(ctx context.Context, project string) ([]issue.Status, error) {
+	if project == "" {
+		return s.statuses.OfLiveProjects(ctx)
+	}
+	return s.statuses.OfProject(ctx, project)
+}
+
+// statusWaitsOwner — флаг «ждёт владельца» у статуса с ключом key в процессе проекта.
+func (s *ReportService) statusWaitsOwner(ctx context.Context, key, project string) (bool, error) {
+	sts, err := s.statuses.OfProject(ctx, project)
+	if err != nil {
+		return false, err
+	}
+	for _, st := range sts {
+		if st.Key == key {
+			return st.WaitsOwner, nil
+		}
+	}
+	return false, nil
 }

@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -52,7 +51,7 @@ func (r reportRepo) OpenCounts(ctx context.Context) (map[string]int, int, error)
 
 func (r reportRepo) WaitsOwnerTasks(ctx context.Context) (map[int64]bool, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT t.id FROM tasks t JOIN task_state st ON st.task_id = t.id
-		JOIN workflow_statuses ws ON ws.workflow_id = st.workflow_id AND ws.key = t.status WHERE ws.waits_owner`)
+		JOIN workflow_statuses ws ON ws.id = st.status_id WHERE ws.waits_owner`)
 	if err != nil {
 		return nil, err
 	}
@@ -172,54 +171,6 @@ func (r reportRepo) EpicTotals(ctx context.Context, ids []int64) ([]issue.EpicTo
 			return nil, err
 		}
 		out = append(out, e)
-	}
-	return out, rows.Err()
-}
-
-func (r reportRepo) ProcessStatuses(ctx context.Context, project string) ([]issue.StatusDef, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT ws.key, ws.label, ws.color, ws.category, ws.queue, ws.waits_owner
-		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id
-		WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE (?1 = '' AND archived_at IS NULL) OR key = ?1)
-		ORDER BY w.id, ws.pos`, project)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []issue.StatusDef
-	for rows.Next() {
-		var d issue.StatusDef
-		if err := rows.Scan(&d.Key, &d.Label, &d.Color, &d.Category, &d.Queue, &d.WaitsOwner); err != nil {
-			return nil, err
-		}
-		out = append(out, d)
-	}
-	return out, rows.Err()
-}
-
-func (r reportRepo) StatusWaitsOwner(ctx context.Context, status, project string) (bool, error) {
-	var waits bool
-	err := r.q.QueryRowContext(ctx, `SELECT ws.waits_owner FROM workflow_statuses ws
-		WHERE ws.key = ? AND ws.workflow_id = COALESCE((SELECT workflow_id FROM projects WHERE key = ?), (SELECT id FROM workflows WHERE is_default))`,
-		status, project).Scan(&waits)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return false, err
-	}
-	return waits, nil
-}
-
-func (r reportRepo) StatusLabels(ctx context.Context) ([]issue.StatusLabel, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT key, label FROM workflow_statuses`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []issue.StatusLabel
-	for rows.Next() {
-		var l issue.StatusLabel
-		if err := rows.Scan(&l.Key, &l.Label); err != nil {
-			return nil, err
-		}
-		out = append(out, l)
 	}
 	return out, rows.Err()
 }

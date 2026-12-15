@@ -58,7 +58,7 @@ func TestKeysOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("list_tasks type+parent: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
-		"title": "в эпик подзадачей", "type": "subtask", "parent": "INF-1", "author": "claude-test"}}))
+		"title": "в эпик подзадачей", "type": "subtask", "parent": "INF-1", "project": "infra", "author": "claude-test"}}))
 	if !isErr || !strings.Contains(txt, "эпик") {
 		t.Fatalf("подзадача в эпике должна отклоняться: %s", txt)
 	}

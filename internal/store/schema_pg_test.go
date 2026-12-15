@@ -190,12 +190,10 @@ var (
 	// пишет. Колонки Postgres, которых нет в SQLite.
 	pgAddedColumns = map[string]string{}
 	// Колонки, у которых nullability другая: SQLite NOT NULL, Postgres NULL.
-	pgNullableColumns = map[string]string{
-		"tasks.project": "'' (нет проекта) заменено на NULL, иначе внешнему ключу на projects нечего указывать",
-	}
+	pgNullableColumns = map[string]string{}
 	// Колонки, у которых DEFAULT другой.
 	pgDefaultDiffs = map[string]string{
-		"tasks.project": "'' заменено на NULL (см. pgNullableColumns): значения по умолчанию больше нет",
+		"tasks.project": "SQLite держит '' по умолчанию (колонку не пересобрать), Postgres — без значения; пустой проект отвергают оба",
 	}
 	// Внешние ключи SQLite, которых нет в таком виде (они заменены, см. pgAddedFKs).
 	pgReplacedFKs = map[string]string{
@@ -224,7 +222,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "is_default", "waits_owner", "queue", "approx":
 			return "boolean"
-		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id":
+		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id":
 			return "bigint"
 		}
 		return "integer"
@@ -307,10 +305,11 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
-	pgApplyStandardStep(t, pg)                     // шаг №4 миграций: та же форма «Standard», что у SQLite №26
-	pgApplyFile(t, pg, "schema_pg_005_fields.sql") // №5: fields, как SQLite №27
-	pgApplyFile(t, pg, "schema_pg_006_users.sql")  // №6: users, как SQLite №28
-	pgApplyFile(t, pg, "schema_pg_007_events.sql") // №7: key/args журнала, как SQLite №29
+	pgApplyStandardStep(t, pg)                         // шаг №4 миграций: та же форма «Standard», что у SQLite №26
+	pgApplyFile(t, pg, "schema_pg_005_fields.sql")     // №5: fields, как SQLite №27
+	pgApplyFile(t, pg, "schema_pg_006_users.sql")      // №6: users, как SQLite №28
+	pgApplyFile(t, pg, "schema_pg_007_events.sql")     // №7: key/args журнала, как SQLite №29
+	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql") // №8: номера статусов, как SQLite №31
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -978,4 +977,7 @@ var pgTriggerFate = map[string]string{
 	"flow_rev_st_del":        "то же (DOSKA-125)",
 	"flow_rev_proj_upd":      "то же (DOSKA-125)",
 	"flow_rev_proj_del":      "то же (DOSKA-125)",
+	"tasks_status_id_ins":    "plpgsql BEFORE INSERT OR UPDATE tasks_status_id_sync (DOSKA-224)",
+	"tasks_status_id_upd":    "тот же триггер tasks_status_id_sync (DOSKA-224)",
+	"projects_status_ids":    "plpgsql AFTER UPDATE OF workflow_id (DOSKA-224)",
 }

@@ -31,7 +31,7 @@ func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
-const taskCols = `t.id, t.title, t.description, t.status, COALESCE(t.project, ''), t.priority, t.assignee, t.refs,
+const taskCols = `t.id, t.title, t.description, st.status_key, COALESCE(t.project, ''), t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
@@ -210,7 +210,7 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 
 // Links — связи задачи с обеих сторон, в порядке ранга соседей; видимость соседей решает сервис.
 func (r taskRepo) Links(ctx context.Context, id int64) ([]issue.TaskLink, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.type, o.seq, ost.project_prefix, o.title, o.status, ost.label, ost.category, ost.color, o.priority, o.points, o.project
+	rows, err := r.q.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.type, o.seq, ost.project_prefix, o.title, ost.status_key, ost.label, ost.category, ost.color, o.priority, o.points, o.project
 		FROM task_links l JOIN tasks o ON o.id = CASE WHEN l.src = ? THEN l.dst ELSE l.src END
 		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.src = ? OR l.dst = ? ORDER BY o.rank`, id, id, id, id)
@@ -310,19 +310,23 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, col+" IN ("+strings.Join(ph, ",")+")")
 	}
 	if len(f.Status) > 0 {
+		known := map[string]bool{}
+		all, err := statusRepo{q: r.q}.All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range all {
+			known[s.Key] = true
+		}
 		for _, st := range f.Status {
-			var n int
-			if err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM workflow_statuses WHERE key = ?`, st).Scan(&n); err != nil {
-				return nil, err
-			}
-			if n == 0 {
+			if !known[st] {
 				if strings.EqualFold(st, LegacyBlockedKey) {
 					return nil, i18n.Invalid("err.task.blocked_gone")
 				}
 				return nil, i18n.Invalid("err.task.status_unknown", st)
 			}
 		}
-		in("t.status", f.Status)
+		in("st.status_key", f.Status)
 	}
 	if len(f.Category) > 0 {
 		for _, c := range f.Category {
@@ -561,7 +565,7 @@ func (s *Store) projectOfTask(ctx context.Context, id int64) (string, error) {
 
 // refsTx — короткие ссылки на задачи по условию над t (tasks) и st (task_state).
 func refsTx(ctx context.Context, q Querier, where string, args ...any) ([]Ref, error) {
-	rows, err := q.QueryContext(ctx, `SELECT t.id, t.type, t.seq, st.project_prefix, t.title, t.status, st.label, st.category, st.color, t.priority, t.points
+	rows, err := q.QueryContext(ctx, `SELECT t.id, t.type, t.seq, st.project_prefix, t.title, st.status_key, st.label, st.category, st.color, t.priority, t.points
 		FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE `+where+` ORDER BY t.id`, args...)
 	if err != nil {
 		return nil, err

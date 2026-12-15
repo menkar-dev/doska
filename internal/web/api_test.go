@@ -36,6 +36,16 @@ func newTestServer(t *testing.T) *httptest.Server {
 func call(t *testing.T, srv *httptest.Server, method, path string, body any, wantCode int) []byte {
 	t.Helper()
 	var rd io.Reader
+	// Задачи без проекта не бывает: тестам, которым проект безразличен, подставляется «infra».
+	if m, ok := body.(map[string]any); ok && method == "POST" && strings.HasPrefix(path, "/api/tasks") && !strings.Contains(path[len("/api/tasks"):], "/") {
+		if _, has := m["project"]; !has {
+			c := map[string]any{"project": "infra"}
+			for k, v := range m {
+				c[k] = v
+			}
+			body = c
+		}
+	}
 	if body != nil {
 		b, _ := json.Marshal(body)
 		rd = bytes.NewReader(b)
@@ -209,7 +219,7 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("без author должна быть ошибка инструмента: %s", txt)
 	}
 	toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
-		"author": "claude-test", "title": "Вторая", "blocked_by": []int{1}, "estimate": 1}}))
+		"author": "claude-test", "title": "Вторая", "blocked_by": []int{1}, "estimate": 1, "project": "infra"}}))
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "link_tasks", "arguments": map[string]any{
 		"author": "claude-test", "from": 1, "type": "blocked_by", "to": 2}}))
 	if !isErr || !strings.Contains(txt, "cycle") {
@@ -227,5 +237,14 @@ func TestMCP(t *testing.T) {
 	txt, _ = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": 2, "verbose": true}}))
 	if !strings.Contains(txt, "Unblocked: ") || !strings.Contains(txt, `"blocked_by"`) {
 		t.Fatalf("get_task: %s", txt)
+	}
+}
+
+// Задача без проекта отвергается текстом сервиса, а не сырым отказом триггера.
+func TestRESTCreateRequiresProject(t *testing.T) {
+	srv := newTestServer(t)
+	out := call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": "a", "project": ""}, 400)
+	if !strings.Contains(string(out), `project \"\" does not exist`) {
+		t.Fatalf("ждали отказ про проект: %s", out)
 	}
 }

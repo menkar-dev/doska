@@ -20,7 +20,7 @@ func LoadWorkflow(ctx context.Context, r WorkflowReader, id int64) (*workflow.Wo
 	return w, nil
 }
 
-// WorkflowOf — процесс проекта; "" — задача без проекта живёт по процессу по умолчанию.
+// WorkflowOf — процесс проекта; "" — процесс по умолчанию (запрос без проекта); у задачи проект есть всегда.
 func WorkflowOf(ctx context.Context, r WorkflowReader, project string) (*workflow.Workflow, error) {
 	var id int64
 	var err error

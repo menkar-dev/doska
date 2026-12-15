@@ -2,15 +2,6 @@ package issue
 
 import "context"
 
-// StatusDef — статус процесса проекта для экрана статуса.
-type StatusDef struct {
-	Key, Label, Color, Category string
-	Queue, WaitsOwner           bool
-}
-
-// StatusLabel — ключ статуса и его подпись: ссылка экрана ищет по подписи.
-type StatusLabel struct{ Key, Label string }
-
 // CatTotals — число задач и очков одной категории потока.
 type CatTotals struct {
 	Category      string
@@ -42,12 +33,6 @@ type ReportRepo interface {
 	VersionCategories(ctx context.Context, version int64) ([]CatTotals, error)
 	// EpicTotals — своды подзадач эпиков из ids (видимых проектов).
 	EpicTotals(ctx context.Context, ids []int64) ([]EpicTotals, error)
-	// ProcessStatuses — статусы процессов проекта (project "" — всех неархивных) в порядке процесса.
-	ProcessStatuses(ctx context.Context, project string) ([]StatusDef, error)
-	// StatusWaitsOwner — флаг «ждёт владельца» у статуса в процессе проекта (без проекта — процесс по умолчанию).
-	StatusWaitsOwner(ctx context.Context, status, project string) (bool, error)
-	// StatusLabels — все статусы всех процессов.
-	StatusLabels(ctx context.Context) ([]StatusLabel, error)
 	// StatusChangedAt — когда задачи в последний раз сменили статус, по журналу событий.
 	StatusChangedAt(ctx context.Context, ids []int64) (map[int64]string, error)
 }

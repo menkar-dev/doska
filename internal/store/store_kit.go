@@ -28,6 +28,14 @@ func NewTestStore(t *testing.T) *Store {
 // Create — создание для тестов хранилища: прод идёт через service.Create, а тесты пакета
 // не могут его импортировать (service зависит от store).
 func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
+	// Задачи без проекта не бывает: тесты, которым проект безразличен, получают проект без префикса — ключа у такой
+	// задачи нет, она называется #N, как прежняя задача без проекта.
+	if n.Project == "" {
+		n.Project = "plain"
+		if _, err := s.CreateProject(ctx, ProjectInput{Key: "plain", Author: "test"}); err == nil {
+			s.DB.ExecContext(ctx, `UPDATE projects SET prefix = NULL WHERE key = 'plain'`)
+		}
+	}
 	id, warned, err := issue.Create(ctx, s.kitRepo(), n)
 	if err != nil {
 		return nil, err

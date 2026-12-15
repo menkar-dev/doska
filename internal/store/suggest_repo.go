@@ -49,7 +49,7 @@ func (r suggestRepo) TaskCounts(ctx context.Context, by string) (map[string]int,
 	var q sqlq.Frag
 	switch by {
 	case issue.CountByStatus:
-		q = sqlq.Cat(sqlq.Const(`SELECT status, COUNT(*) FROM tasks`), vis, sqlq.Const(` GROUP BY status`))
+		q = sqlq.Cat(sqlq.Const(`SELECT st.status_key, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id`), vis, sqlq.Const(` GROUP BY st.status_key`))
 	case issue.CountByPriority:
 		q = sqlq.Cat(sqlq.Const(`SELECT priority, COUNT(*) FROM tasks`), vis, sqlq.Const(` GROUP BY priority`))
 	case issue.CountByType:
@@ -91,22 +91,36 @@ func (r suggestRepo) Statuses(ctx context.Context, projects []string) ([]issue.S
 		where = sqlq.Cat(sqlq.Const(` WHERE w.id IN (SELECT workflow_id FROM projects WHERE key IN (`), sqlq.In(lower),
 			sqlq.Const(`) OR prefix IN (`), sqlq.In(upper), sqlq.Const(`) OR ulower(name) IN (`), sqlq.In(lower), sqlq.Const(`))`))
 	}
-	q := sqlq.Cat(sqlq.Const(`SELECT ws.key, ws.label, ws.category, ws.color, w.name
-		FROM workflow_statuses ws JOIN workflows w ON w.id = ws.workflow_id`), where, sqlq.Const(` ORDER BY w.id, ws.pos`))
+	q := sqlq.Cat(sqlq.Const(`SELECT w.id, w.name FROM workflows w`), where, sqlq.Const(` ORDER BY w.id`))
 	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []issue.SuggestStatus
+	names := map[int64]string{}
 	for rows.Next() {
-		var s issue.SuggestStatus
-		if err := rows.Scan(&s.Key, &s.Label, &s.Category, &s.Color, &s.Workflow); err != nil {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		out = append(out, s)
+		names[id] = name
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	all, err := statusRepo{q: r.q}.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []issue.SuggestStatus
+	for _, s := range all {
+		if name, ok := names[s.WorkflowID]; ok {
+			out = append(out, issue.SuggestStatus{Key: s.Key, Label: s.Label, Category: s.Category, Color: s.Color, Workflow: name})
+		}
+	}
+	return out, nil
 }
 
 func (r suggestRepo) Projects(ctx context.Context) ([]issue.SuggestProject, error) {

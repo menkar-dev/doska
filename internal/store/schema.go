@@ -720,6 +720,9 @@ var migrations = []migration{
 	// №30 (DOSKA-191): состав закрытых спринтов дополняется хвостом, уехавшим при завершении
 	// (раньше он не замораживался); только данные.
 	{sql: `SELECT 1;`, fn: restoreClosedTailsSQLite},
+	// №31 (DOSKA-224): статус задачи — по номеру (tasks.status_id → workflow_statuses.id), проект обязателен.
+	// Текстовый tasks.status остаётся зеркалом для записи; status_id из него выводят триггеры.
+	{fkOff: true, sql: `SELECT 1;`, fn: addStatusIDs},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает
@@ -1460,6 +1463,184 @@ func backfillFlow(ctx context.Context, tx *sql.Tx) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// taskStateView — task_state над номером статуса: процесс задачи — процесс её проекта, статус — по tasks.status_id.
+const taskStateView = `CREATE VIEW task_state AS
+	SELECT t.id AS task_id,
+		p.workflow_id AS workflow_id,
+		ws.category AS category,
+		ws.label AS label,
+		ws.color AS color,
+		ws.pos AS pos,
+		p.name AS project_name,
+		p.color AS project_color,
+		p.archived_at IS NOT NULL AS project_archived,
+		COALESCE(p.prefix, '') AS project_prefix,
+		ws.queue AS queue,
+		ws.id AS status_id,
+		ws.key AS status_key
+	FROM tasks t
+	JOIN projects p ON p.key = t.project
+	JOIN workflow_statuses ws ON ws.id = t.status_id`
+
+const sprintMembersView = `CREATE VIEW sprint_members AS
+	SELECT t.sprint AS sprint_id, t.id AS task_id, t.points AS points, st.category AS category
+	FROM tasks t JOIN task_state st ON st.task_id = t.id JOIN sprints s ON s.id = t.sprint
+	WHERE s.state <> 'closed'
+	UNION ALL
+	SELECT sprint_id, task_id, points, category FROM sprint_tasks`
+
+// Номер статуса по ключу в процессе проекта (NULL — такого нет): для строки tasks.
+const statusIDOfTask = `SELECT ws.id FROM projects p JOIN workflow_statuses ws ON ws.workflow_id = p.workflow_id AND ws.key = tasks.status
+	WHERE p.key = tasks.project`
+
+// syncStatusID — тело триггеров: status_id выводится из status и project; нет такого — отказ записи.
+const syncStatusID = `UPDATE tasks SET status_id = (SELECT ws.id FROM projects p JOIN workflow_statuses ws ON ws.workflow_id = p.workflow_id AND ws.key = NEW.status
+		WHERE p.key = NEW.project) WHERE id = NEW.id;
+	SELECT RAISE(ABORT, 'нет такого статуса в процессе проекта') WHERE (SELECT status_id FROM tasks WHERE id = NEW.id) IS NULL;`
+
+// addStatusIDs — миграция №31: номера статусов, tasks.status_id, обязательный проект. Идемпотентна (откат
+// user_version не должен ронять повторный накат). Задачи без проекта или со статусом, которого нет в процессе
+// проекта, не теряются и не чинятся молча: миграция отказывает и откатывается, база остаётся прежней.
+func addStatusIDs(ctx context.Context, tx *sql.Tx) error {
+	errOf := func(_ sql.Result, err error) error { return err }
+	has := func(table, col string) (bool, error) {
+		var n int
+		err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, col).Scan(&n)
+		return n > 0, err
+	}
+	// Номер статуса — суррогатный PK с AUTOINCREMENT: номер удалённого не достаётся новому. Таблица пересобирается
+	// (миграция идёт с выключенными внешними ключами: иначе DROP снёс бы переходы каскадом); представления и триггеры
+	// на ней пересоздаются.
+	var pk int
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(pk), 0) FROM pragma_table_info('workflow_statuses') WHERE name = 'id'`).Scan(&pk); err != nil {
+		return err
+	}
+	if pk == 0 {
+		for _, drop := range []func() error{
+			func() error { return errOf(tx.ExecContext(ctx, `DROP VIEW IF EXISTS sprint_members`)) },
+			func() error { return errOf(tx.ExecContext(ctx, `DROP VIEW IF EXISTS task_state`)) },
+			func() error {
+				return errOf(tx.ExecContext(ctx, `CREATE TABLE workflow_statuses_new (
+		id          INTEGER PRIMARY KEY AUTOINCREMENT,
+		workflow_id INTEGER NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+		key         TEXT NOT NULL CHECK (length(key) BETWEEN 1 AND 40 AND key NOT GLOB '*[^a-z0-9_]*'),
+		label       TEXT NOT NULL CHECK (length(trim(label)) BETWEEN 1 AND 60),
+		color       TEXT NOT NULL DEFAULT '' CHECK (color = '' OR (length(color) = 7 AND color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]')),
+		category    TEXT NOT NULL CHECK (category IN ('backlog', 'active', 'waiting', 'done', 'cancelled')),
+		wip         INTEGER CHECK (wip IS NULL OR wip > 0),
+		pos         INTEGER NOT NULL,
+		waits_owner INTEGER NOT NULL DEFAULT 0 CHECK (waits_owner IN (0, 1)),
+		queue       INTEGER NOT NULL DEFAULT 0 CHECK (queue IN (0, 1)),
+		UNIQUE (workflow_id, key)
+	)`))
+			},
+			func() error {
+				return errOf(tx.ExecContext(ctx, `INSERT INTO workflow_statuses_new(workflow_id, key, label, color, category, wip, pos, waits_owner, queue)
+		SELECT workflow_id, key, label, color, category, wip, pos, waits_owner, queue FROM workflow_statuses ORDER BY rowid`))
+			},
+			func() error { return errOf(tx.ExecContext(ctx, `DROP TABLE workflow_statuses`)) },
+			func() error {
+				return errOf(tx.ExecContext(ctx, `ALTER TABLE workflow_statuses_new RENAME TO workflow_statuses`))
+			},
+			func() error {
+				return errOf(tx.ExecContext(ctx, `CREATE TRIGGER flow_rev_st_ins AFTER INSERT ON workflow_statuses BEGIN UPDATE flow_rev SET n = n + 1; END`))
+			},
+			func() error {
+				return errOf(tx.ExecContext(ctx, `CREATE TRIGGER flow_rev_st_del AFTER DELETE ON workflow_statuses BEGIN UPDATE flow_rev SET n = n + 1; END`))
+			},
+			func() error {
+				return errOf(tx.ExecContext(ctx, `CREATE TRIGGER flow_rev_st_upd AFTER UPDATE OF category, queue ON workflow_statuses
+		WHEN NEW.category IS NOT OLD.category OR NEW.queue IS NOT OLD.queue BEGIN
+		UPDATE flow_rev SET n = n + 1;
+	END`))
+			},
+		} {
+			if err := drop(); err != nil {
+				return err
+			}
+		}
+	}
+	if ok, err := has("tasks", "status_id"); err != nil {
+		return err
+	} else if !ok {
+		if err := errOf(tx.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN status_id INTEGER REFERENCES workflow_statuses(id)`)); err != nil {
+			return err
+		}
+	}
+	if err := checkTasksPlaced(ctx, tx); err != nil {
+		return err
+	}
+	if err := errOf(tx.ExecContext(ctx, `UPDATE tasks SET status_id = (`+statusIDOfTask+`)`)); err != nil {
+		return err
+	}
+	if err := errOf(tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS tasks_status_id ON tasks(status_id)`)); err != nil {
+		return err
+	}
+	for _, drop := range []func() error{
+		func() error { return errOf(tx.ExecContext(ctx, `DROP TRIGGER IF EXISTS tasks_project_insert`)) },
+		func() error { return errOf(tx.ExecContext(ctx, `DROP TRIGGER IF EXISTS tasks_project_update`)) },
+		func() error { return errOf(tx.ExecContext(ctx, `DROP TRIGGER IF EXISTS tasks_status_id_ins`)) },
+		func() error { return errOf(tx.ExecContext(ctx, `DROP TRIGGER IF EXISTS tasks_status_id_upd`)) },
+		func() error { return errOf(tx.ExecContext(ctx, `DROP TRIGGER IF EXISTS projects_status_ids`)) },
+		func() error { return errOf(tx.ExecContext(ctx, `DROP VIEW IF EXISTS sprint_members`)) },
+		func() error { return errOf(tx.ExecContext(ctx, `DROP VIEW IF EXISTS task_state`)) },
+	} {
+		if err := drop(); err != nil {
+			return err
+		}
+	}
+	if err := errOf(tx.ExecContext(ctx, `CREATE TRIGGER tasks_project_insert BEFORE INSERT ON tasks
+		WHEN NOT EXISTS (SELECT 1 FROM projects WHERE key = NEW.project)
+		BEGIN SELECT RAISE(ABORT, 'нет такого проекта'); END`)); err != nil {
+		return err
+	}
+	if err := errOf(tx.ExecContext(ctx, `CREATE TRIGGER tasks_project_update BEFORE UPDATE OF project ON tasks
+		WHEN NOT EXISTS (SELECT 1 FROM projects WHERE key = NEW.project)
+		BEGIN SELECT RAISE(ABORT, 'нет такого проекта'); END`)); err != nil {
+		return err
+	}
+	if err := errOf(tx.ExecContext(ctx, `CREATE TRIGGER tasks_status_id_ins AFTER INSERT ON tasks BEGIN `+syncStatusID+` END`)); err != nil {
+		return err
+	}
+	if err := errOf(tx.ExecContext(ctx, `CREATE TRIGGER tasks_status_id_upd AFTER UPDATE OF status, project ON tasks BEGIN `+syncStatusID+` END`)); err != nil {
+		return err
+	}
+	// Смена процесса проекта: статусы, чей ключ есть и в новом процессе, переезжают сами; остальные доедут записью
+	// переноса в той же транзакции.
+	if err := errOf(tx.ExecContext(ctx, `CREATE TRIGGER projects_status_ids AFTER UPDATE OF workflow_id ON projects BEGIN
+		UPDATE tasks SET status_id = (SELECT ws.id FROM workflow_statuses ws WHERE ws.workflow_id = NEW.workflow_id AND ws.key = tasks.status)
+		WHERE project = NEW.key AND EXISTS (SELECT 1 FROM workflow_statuses ws WHERE ws.workflow_id = NEW.workflow_id AND ws.key = tasks.status);
+	END`)); err != nil {
+		return err
+	}
+	if err := errOf(tx.ExecContext(ctx, taskStateView)); err != nil {
+		return err
+	}
+	return errOf(tx.ExecContext(ctx, sprintMembersView))
+}
+
+// checkTasksPlaced — каждая задача в существующем проекте и в статусе его процесса, иначе отказ со списком.
+func checkTasksPlaced(ctx context.Context, tx *sql.Tx) error {
+	noProject, err := intList(ctx, tx, `SELECT t.id FROM tasks t WHERE NOT EXISTS (SELECT 1 FROM projects p WHERE p.key = t.project) ORDER BY t.id LIMIT 20`)
+	if err != nil {
+		return err
+	}
+	if len(noProject) > 0 {
+		return fmt.Errorf("миграция №31 отказана: есть задачи без проекта или в несуществующем проекте (первые id: %v) — "+
+			"исправьте их вручную и повторите; база не тронута", noProject)
+	}
+	noStatus, err := intList(ctx, tx, `SELECT t.id FROM tasks t WHERE NOT EXISTS (SELECT 1 FROM projects p
+		JOIN workflow_statuses ws ON ws.workflow_id = p.workflow_id AND ws.key = t.status WHERE p.key = t.project) ORDER BY t.id LIMIT 20`)
+	if err != nil {
+		return err
+	}
+	if len(noStatus) > 0 {
+		return fmt.Errorf("миграция №31 отказана: есть задачи в статусе, которого нет в процессе их проекта (первые id: %v) — "+
+			"исправьте их вручную и повторите; база не тронута", noStatus)
 	}
 	return nil
 }

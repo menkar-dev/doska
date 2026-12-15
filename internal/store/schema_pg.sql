@@ -37,6 +37,8 @@
 --       -> внешний ключ tasks.project -> projects(key) ON DELETE RESTRICT (СДЕЛАНО здесь);
 --   tasks_version_insert, tasks_version_update («версия — из другого проекта»)
 --       -> составной внешний ключ tasks(fix_version, project) -> versions(id, project) (СДЕЛАНО здесь);
+--   tasks_status_id_ins, tasks_status_id_upd, projects_status_ids (status_id задачи из status и project, DOSKA-224)
+--       -> plpgsql tasks_status_id_sync и projects_status_ids (schema_pg_008_status_ids.sql);
 --   tasks_start_due_ins, tasks_start_due_upd («начало позже срока»)
 --       -> CHECK tasks_start_le_due (СДЕЛАНО здесь);
 --   entries_events_frozen (события журнала, автор, задача, время не меняются)

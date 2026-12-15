@@ -1,0 +1,222 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func taskStatusID(t *testing.T, s *Store, task int64) int64 {
+	t.Helper()
+	var id int64
+	if err := s.DB.QueryRow(`SELECT status_id FROM tasks WHERE id = ?`, task).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// Слой статусов отдаёт статус по номеру, по (процесс, ключ) и статусы процесса проекта в порядке процесса.
+func TestStatusesLayer(t *testing.T) {
+	s, _ := FlowStore(t)
+	ctx := context.Background()
+	sts := s.Statuses()
+
+	all, err := sts.All(ctx)
+	Must(t, err)
+	if len(all) == 0 {
+		t.Fatal("нет статусов")
+	}
+	seen := map[int64]bool{}
+	for _, st := range all {
+		if st.ID == 0 || seen[st.ID] {
+			t.Fatalf("номер статуса пуст или повторён: %+v", st)
+		}
+		seen[st.ID] = true
+		byID, ok, err := sts.ByID(ctx, st.ID)
+		if err != nil || !ok || byID.Key != st.Key || byID.WorkflowID != st.WorkflowID {
+			t.Fatalf("ByID(%d): %+v %v %v", st.ID, byID, ok, err)
+		}
+		byKey, ok, err := sts.ByKey(ctx, st.WorkflowID, st.Key)
+		if err != nil || !ok || byKey.ID != st.ID {
+			t.Fatalf("ByKey(%d, %s): %+v %v %v", st.WorkflowID, st.Key, byKey, ok, err)
+		}
+	}
+	if _, ok, err := sts.ByID(ctx, 1<<40); ok || err != nil {
+		t.Fatalf("несуществующий номер: %v %v", ok, err)
+	}
+	if _, ok, err := sts.ByKey(ctx, 1, "нет_такого"); ok || err != nil {
+		t.Fatalf("несуществующий ключ: %v %v", ok, err)
+	}
+
+	of, err := sts.OfProject(ctx, "strict")
+	Must(t, err)
+	if len(of) == 0 {
+		t.Fatal("у проекта strict нет статусов")
+	}
+	for i, st := range of {
+		if st.WorkflowID != of[0].WorkflowID || (i > 0 && st.Pos < of[i-1].Pos) {
+			t.Fatalf("статусы проекта вразнобой: %+v", of)
+		}
+	}
+	if none, err := sts.OfProject(ctx, "нет-проекта"); err != nil || len(none) != 0 {
+		t.Fatalf("статусы несуществующего проекта: %v %v", none, err)
+	}
+	live, err := sts.OfLiveProjects(ctx)
+	Must(t, err)
+	if len(live) == 0 || len(live) > len(all) {
+		t.Fatalf("статусы живых проектов: %d из %d", len(live), len(all))
+	}
+}
+
+// status_id следует за status и project: правка статуса, перенос в проект другого процесса и смена процесса проекта.
+func TestStatusIDFollowsStatusAndProject(t *testing.T) {
+	s, _ := FlowStore(t)
+	ctx := context.Background()
+	sts := s.Statuses()
+	id := Mk(t, s, "задача", func(n *NewTask) { n.Project = "infra" })
+
+	want := func(project, key string) {
+		t.Helper()
+		of, err := sts.OfProject(ctx, project)
+		Must(t, err)
+		for _, st := range of {
+			if st.Key == key {
+				if got := taskStatusID(t, s, id); got != st.ID {
+					t.Fatalf("status_id = %d, ждали %d (%s в %s)", got, st.ID, key, project)
+				}
+				return
+			}
+		}
+		t.Fatalf("в проекте %s нет статуса %s", project, key)
+	}
+	want("infra", "todo")
+	SetStatus(t, s, id, "in_progress")
+	want("infra", "in_progress")
+
+	p := "strict"
+	if _, err := s.Update(ctx, id, Patch{Project: &p, Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	var key string
+	Must(t, s.DB.QueryRow(`SELECT status FROM tasks WHERE id = ?`, id).Scan(&key))
+	want("strict", key)
+
+	var n int
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state WHERE task_id = ? AND status_key = ?`, id, key).Scan(&n))
+	if n != 1 {
+		t.Fatalf("task_state не видит статус по номеру: %d", n)
+	}
+}
+
+// Мимо кода задача не ложится без проекта и в статус, которого нет в процессе проекта.
+func TestTaskNeedsProjectAndKnownStatus(t *testing.T) {
+	s := NewTestStore(t)
+	const ins = `INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES ('x', ?, ?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
+	for i, c := range []struct{ status, project string }{{"todo", ""}, {"todo", "нет-такого"}, {"нет_такого", "infra"}} {
+		if _, err := s.DB.Exec(ins, c.status, c.project, "r"+string(rune('a'+i))); err == nil {
+			t.Errorf("принята задача status=%q project=%q", c.status, c.project)
+		}
+	}
+	if _, err := s.DB.Exec(ins, "todo", "infra", "rz"); err != nil {
+		t.Fatalf("законная задача: %v", err)
+	}
+	if _, err := s.DB.Exec(`UPDATE tasks SET status = 'нет_такого'`); err == nil {
+		t.Error("статус вне процесса принят правкой")
+	}
+}
+
+// Номер удалённого статуса не достаётся новому: на него могут ссылаться записи, которые хранят номер.
+func TestStatusIDNotReused(t *testing.T) {
+	s := NewTestStore(t)
+	ctx := context.Background()
+	const add = `INSERT INTO workflow_statuses(workflow_id, key, label, category, pos) VALUES (1, ?, ?, 'active', 99)`
+	Must(t, func() error { _, err := s.DB.Exec(add, "tmp_a", "A"); return err }())
+	a, ok, err := s.Statuses().ByKey(ctx, 1, "tmp_a")
+	Must(t, err)
+	if !ok {
+		t.Fatal("статус не создан")
+	}
+	if _, err := s.DB.Exec(`DELETE FROM workflow_statuses WHERE id = ?`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	Must(t, func() error { _, err := s.DB.Exec(add, "tmp_b", "B"); return err }())
+	b, _, err := s.Statuses().ByKey(ctx, 1, "tmp_b")
+	Must(t, err)
+	if b.ID == a.ID {
+		t.Fatalf("номер %d выдан повторно", a.ID)
+	}
+}
+
+func openV30(t *testing.T, setup func(db *sql.DB)) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "v30.db")
+	db := MigrateTo(t, path, 30)
+	setup(db)
+	db.Close()
+	return path, filepath.Join(dir, "backups")
+}
+
+// Миграция №31 на базе v30: номера выданы, status_id заполнен, task_state читает по номеру; повторный накат безвреден.
+func TestMigration31FillsStatusIDs(t *testing.T) {
+	SkipPG(t, "миграции схемы SQLite и файл базы")
+	path, backups := openV30(t, func(db *sql.DB) {
+		MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x'), ('q', 'q', 1, 'x')`)
+		MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at) VALUES
+			(1, 'a', 'todo', 'p', 'a', 'x', 'x'), (2, 'b', 'done', 'p', 'b', 'x', 'x'), (3, 'c', 'in_progress', 'q', 'c', 'x', 'x')`)
+	})
+	s, err := OpenFile(t, path, 0, backups)
+	Must(t, err)
+	var nulls, rows, mismatch int
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM tasks WHERE status_id IS NULL`).Scan(&nulls))
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state`).Scan(&rows))
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state st JOIN tasks t ON t.id = st.task_id WHERE st.status_key <> t.status`).Scan(&mismatch))
+	if nulls != 0 || rows != 3 || mismatch != 0 {
+		t.Fatalf("после №31: без номера %d, строк в task_state %d, расхождений %d", nulls, rows, mismatch)
+	}
+	Must(t, s.Close())
+
+	// Откат user_version на ручной правке не должен ронять повторный накат.
+	s2, err := OpenFile(t, path, 0, backups)
+	Must(t, err)
+	MustExec(t, s2.DB, `PRAGMA user_version = 30`)
+	Must(t, s2.Close())
+	s3, err := OpenFile(t, path, 0, backups)
+	if err != nil {
+		t.Fatalf("повторный накат №31: %v", err)
+	}
+	defer s3.Close()
+	Must(t, s3.DB.QueryRow(`SELECT COUNT(*) FROM task_state`).Scan(&rows))
+	if rows != 3 {
+		t.Fatalf("после повторного наката в task_state %d строк", rows)
+	}
+}
+
+// Задача без проекта или в статусе вне процесса проекта — отказ миграции с понятным текстом; база остаётся на v30.
+func TestMigration31RefusesUnplacedTasks(t *testing.T) {
+	SkipPG(t, "миграции схемы SQLite и файл базы")
+	for name, ins := range map[string]string{
+		"без проекта":         `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at) VALUES (7, 'a', 'todo', '', 'a', 'x', 'x')`,
+		"статус вне процесса": `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at) VALUES (7, 'a', 'нет_такого', 'p', 'a', 'x', 'x')`,
+	} {
+		path, backups := openV30(t, func(db *sql.DB) {
+			MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x')`)
+			MustExec(t, db, ins)
+		})
+		_, err := OpenFile(t, path, 0, backups)
+		if err == nil || !strings.Contains(err.Error(), "миграция №31 отказана") || !strings.Contains(err.Error(), "[7]") {
+			t.Fatalf("%s: ждали отказ с id задачи, получили %v", name, err)
+		}
+		raw, err := sql.Open("sqlite", "file:"+path)
+		Must(t, err)
+		var v, n int
+		Must(t, raw.QueryRow(`PRAGMA user_version`).Scan(&v))
+		Must(t, raw.QueryRow(`SELECT COUNT(*) FROM tasks`).Scan(&n))
+		raw.Close()
+		if v != 30 || n != 1 {
+			t.Fatalf("%s: база после отказа: v%d, задач %d — ждали v30 и 1", name, v, n)
+		}
+	}
+}

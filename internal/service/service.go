@@ -57,7 +57,7 @@ func New(st *store.Store) *Service {
 		attachments:   NewAttachmentService(st.AttachRepo(), st.AttachUnits(), st.AttachFiles(), st.TaskRepo(), acl),
 		notifications: NewNotificationService(st.NotificationRepo(), st.NotificationUnits(), st.TaskRepo(), st, acl),
 		suggest:       jql.NewSuggester(st.SuggestRepo(), tasks),
-		reports:       NewReportService(st.ReportRepo(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
+		reports:       NewReportService(st.ReportRepo(), st.Statuses(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
 	}
 }
 

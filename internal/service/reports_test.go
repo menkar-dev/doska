@@ -113,7 +113,7 @@ func (fakeReportSprints) ID(context.Context, string) (int64, error)      { retur
 func (fakeReportSprints) Get(context.Context, int64) (*SprintDTO, error) { return nil, nil }
 
 func reportsOn(repo *fakeReportRepo, ts []*issue.Task, vs []*VersionDTO, day time.Time) *ReportService {
-	return NewReportService(repo, fakeReportTasks{ts}, fakeReportSprints{}, fakeReportProjects{}, fakeReportVersions{vs},
+	return NewReportService(repo, nil, fakeReportTasks{ts}, fakeReportSprints{}, fakeReportProjects{}, fakeReportVersions{vs},
 		func() time.Time { return day })
 }
 

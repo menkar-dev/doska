@@ -38,6 +38,7 @@ type (
 // ProjectService. Часы передаёт сборка: «сегодня» отчётов — календарный день сервиса.
 type ReportService struct {
 	repo     issue.ReportRepo
+	statuses issue.Statuses
 	tasks    reportTasks
 	sprints  reportSprints
 	projects reportProjects
@@ -45,9 +46,9 @@ type ReportService struct {
 	now      func() time.Time
 }
 
-func NewReportService(repo issue.ReportRepo, tasks reportTasks, sprints reportSprints, projects reportProjects,
+func NewReportService(repo issue.ReportRepo, statuses issue.Statuses, tasks reportTasks, sprints reportSprints, projects reportProjects,
 	versions reportVersions, now func() time.Time) *ReportService {
-	return &ReportService{repo: repo, tasks: tasks, sprints: sprints, projects: projects, versions: versions, now: now}
+	return &ReportService{repo: repo, statuses: statuses, tasks: tasks, sprints: sprints, projects: projects, versions: versions, now: now}
 }
 
 func (s *ReportService) today() string { return s.now().Format(store.DateLayout) }
