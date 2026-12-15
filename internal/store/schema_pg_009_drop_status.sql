@@ -25,10 +25,16 @@ DROP TRIGGER IF EXISTS projects_status_ids ON projects;
 DROP FUNCTION IF EXISTS projects_status_ids();
 
 -- Триггер движения потока читал status: пересоздаётся на status_id до удаления колонки.
-DROP TRIGGER IF EXISTS flow_rev_task_upd ON tasks;
-CREATE TRIGGER flow_rev_task_upd AFTER UPDATE OF status_id, project, points ON tasks FOR EACH ROW
-	WHEN (NEW.status_id IS DISTINCT FROM OLD.status_id OR NEW.project IS DISTINCT FROM OLD.project OR NEW.points IS DISTINCT FROM OLD.points)
-	EXECUTE FUNCTION flow_rev_bump();
+DO $$
+BEGIN
+	IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'flow_rev_task_upd' AND tgrelid = 'tasks'::regclass) THEN
+		DROP TRIGGER flow_rev_task_upd ON tasks;
+		CREATE TRIGGER flow_rev_task_upd AFTER UPDATE OF status_id, project, points ON tasks FOR EACH ROW
+			WHEN (NEW.status_id IS DISTINCT FROM OLD.status_id OR NEW.project IS DISTINCT FROM OLD.project OR NEW.points IS DISTINCT FROM OLD.points)
+			EXECUTE FUNCTION flow_rev_bump();
+	END IF;
+END
+$$;
 
 ALTER TABLE tasks ALTER COLUMN status_id SET NOT NULL;
 DROP INDEX IF EXISTS tasks_status;
