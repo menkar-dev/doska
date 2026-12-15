@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
 	"time"
@@ -105,6 +106,13 @@ func WithPoints(p int) func(*NewTask) { return func(n *NewTask) { n.Points = &p 
 // WithStatus — задача в статусе st: заводится в бэклог (иначе нельзя) и
 // переводится обычным переходом (см. mk).
 func WithStatus(st string) func(*NewTask) { return func(n *NewTask) { n.Status = st } }
+
+// RawSetStatus ставит статус мимо сервиса (без правил переходов): номер ключа берётся из процесса проекта задачи.
+func RawSetStatus(t *testing.T, db *sql.DB, id int64, key string) {
+	t.Helper()
+	MustExec(t, db, `UPDATE tasks SET status_id = (SELECT ws.id FROM projects p JOIN workflow_statuses ws
+		ON ws.workflow_id = p.workflow_id AND ws.key = ? WHERE p.key = tasks.project) WHERE id = ?`, key, id)
+}
 
 func SetStatus(t *testing.T, s *Store, id int64, st string) {
 	t.Helper()

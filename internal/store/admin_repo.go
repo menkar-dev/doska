@@ -92,6 +92,10 @@ func (u adminUnit) ClosedSprintOf(ctx context.Context, task int64) (string, bool
 	return u.tasks().ClosedSprintOf(ctx, task)
 }
 
+func (u adminUnit) RemapStatuses(ctx context.Context, project string, from, to int64) error {
+	return u.tasks().RemapStatuses(ctx, project, from, to)
+}
+
 func (u adminUnit) SetStatus(ctx context.Context, task int64, status string, doneAt *string) error {
 	return u.tasks().SetStatus(ctx, task, status, doneAt)
 }

@@ -210,7 +210,7 @@ func TestBacklogFilterSkipsOpenSprintTasks(t *testing.T) {
 	tail := Mk(t, s, "хвост", func(n *NewTask) { n.Project = "infra"; n.Sprint = "Акт" })
 	// В процессе владельца статус «в спринте, не начато» — категории backlog; воспроизводим это напрямую.
 	for _, id := range []int64{inAct, inPlan, tail} {
-		MustExec(t, s.DB, `UPDATE tasks SET status = 'todo' WHERE id = ?`, id)
+		RawSetStatus(t, s.DB, id, "todo")
 	}
 	if tk, _ := s.Get(ctx, inAct); tk.Category != "backlog" || tk.SprintName != "Акт" {
 		t.Fatalf("предпосылка: %+v", tk)
@@ -238,7 +238,8 @@ func TestBacklogFilterSkipsOpenSprintTasks(t *testing.T) {
 	}
 	// Задача с неснятой ссылкой на закрытый спринт (вернулась в бэклог, sprint не обнулён) — в бэклоге.
 	stuck := Mk(t, s, "осталась в закрытом", func(n *NewTask) { n.Project = "infra" })
-	MustExec(t, s.DB, `UPDATE tasks SET sprint = ?, status = 'todo' WHERE id = ?`, act.ID, stuck)
+	MustExec(t, s.DB, `UPDATE tasks SET sprint = ? WHERE id = ?`, act.ID, stuck)
+	RawSetStatus(t, s.DB, stuck, "todo")
 	if tk, _ := s.Get(ctx, stuck); tk.SprintState != "closed" {
 		t.Fatalf("предпосылка: %+v", tk)
 	}

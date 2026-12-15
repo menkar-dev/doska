@@ -171,8 +171,27 @@ func (t taskTx) NeighborRank(ctx context.Context, rank string, except int64, bel
 
 // Записи.
 
+// statusID — номер статуса по ключу в процессе проекта; нет проекта или ключа — отказ записи.
+func (t taskTx) statusID(ctx context.Context, project, key string) (int64, error) {
+	s, err := issue.StatusInProject(ctx, statusRepo{q: t.tx}, project, key)
+	return s.ID, err
+}
+
+// statusIDOfTask — то же для проекта, в котором задача лежит сейчас.
+func (t taskTx) statusIDOfTask(ctx context.Context, task int64, key string) (int64, error) {
+	var project string
+	if err := t.tx.QueryRowContext(ctx, `SELECT project FROM tasks WHERE id = ?`, task).Scan(&project); err != nil {
+		return 0, err
+	}
+	return t.statusID(ctx, project, key)
+}
+
 // Insert пишет строку задачи; поиск и «нет проекта» выводятся из полей.
 func (t taskTx) Insert(ctx context.Context, r issue.Row) (int64, error) {
+	sid, err := t.statusID(ctx, r.Project, r.Status)
+	if err != nil {
+		return 0, err
+	}
 	now := t.stamp()
 	var doneAt, due, start any
 	if r.Done {
@@ -185,15 +204,19 @@ func (t taskTx) Insert(ctx context.Context, r issue.Row) (int64, error) {
 		start = r.Start
 	}
 	return InsertID(ctx, t.tx, `INSERT INTO tasks
-		(title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date)
+		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		r.Title, r.Description, r.Status, t.d.noProject(r.Project), r.Priority, NormAssignee(r.Assignee),
+		r.Title, r.Description, sid, t.d.noProject(r.Project), r.Priority, NormAssignee(r.Assignee),
 		r.Refs, due, r.Points, r.Hours, r.Value, r.Rank,
 		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, r.Sprint, start)
 }
 
 // Save пишет строку задачи целиком; поиск и «нет проекта» выводятся из полей.
 func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
+	sid, err := t.statusID(ctx, n.Project, n.Status)
+	if err != nil {
+		return err
+	}
 	var due, doneAt, start any
 	if n.Due != "" {
 		due = n.Due
@@ -204,9 +227,9 @@ func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 	if n.DoneAt != "" {
 		doneAt = n.DoneAt
 	}
-	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET title=?, description=?, status=?, project=?, priority=?, assignee=?, refs=?,
+	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET title=?, description=?, status_id=?, project=?, priority=?, assignee=?, refs=?,
 		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=? WHERE id=?`,
-		n.Title, n.Description, n.Status, t.d.noProject(n.Project), n.Priority, n.Assignee, n.Refs,
+		n.Title, n.Description, sid, t.d.noProject(n.Project), n.Priority, n.Assignee, n.Refs,
 		due, n.Points, n.Hours, n.Value, searchText(n.Title, n.Description, n.Refs, n.Project),
 		t.stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, n.SprintID, n.ExplicitMin, start, n.Custom, id)
 	return err
@@ -322,12 +345,45 @@ func (t taskTx) ClosedSprintOf(ctx context.Context, task int64) (string, bool, e
 }
 
 func (t taskTx) SetStatus(ctx context.Context, task int64, status string, doneAt *string) error {
+	sid, err := t.statusIDOfTask(ctx, task, status)
+	if err != nil {
+		return err
+	}
 	var done any
 	if doneAt != nil {
 		done = *doneAt
 	}
-	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET status = ?, done_at = ?, updated_at = ? WHERE id = ?`, status, done, t.stamp(), task)
+	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET status_id = ?, done_at = ?, updated_at = ? WHERE id = ?`, sid, done, t.stamp(), task)
 	return err
+}
+
+// RemapStatuses — задачи проекта, чей статус стоит в процессе from, переходят на статус с тем же ключом в процессе to
+// (там, где такой есть).
+func (t taskTx) RemapStatuses(ctx context.Context, project string, from, to int64) error {
+	if from == to {
+		return nil
+	}
+	layer := statusRepo{q: t.tx}
+	old, err := layer.OfWorkflow(ctx, from)
+	if err != nil {
+		return err
+	}
+	next, err := layer.OfWorkflow(ctx, to)
+	if err != nil {
+		return err
+	}
+	ids := make(map[string]int64, len(next))
+	for _, s := range next {
+		ids[s.Key] = s.ID
+	}
+	for _, s := range old {
+		if id, ok := ids[s.Key]; ok {
+			if _, err := t.tx.ExecContext(ctx, `UPDATE tasks SET status_id = ? WHERE project = ? AND status_id = ?`, id, project, s.ID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (t taskTx) DetachSprint(ctx context.Context, task int64) error {
@@ -405,7 +461,11 @@ func (t taskTx) MoveTask(ctx context.Context, task int64, to *int64) error {
 }
 
 func (t taskTx) SetSprintStatus(ctx context.Context, task int64, status string) error {
-	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET status = ? WHERE id = ?`, status, task)
+	sid, err := t.statusIDOfTask(ctx, task, status)
+	if err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET status_id = ? WHERE id = ?`, sid, task)
 	return err
 }
 

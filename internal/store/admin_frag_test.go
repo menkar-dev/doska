@@ -13,11 +13,11 @@ func TestAdminFragsMatchOldConcat(t *testing.T) {
 	ph := func(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
 	keys := []string{"a", "b", "c"}
 
-	oldArchived := `st.workflow_id = ? AND st.project_archived AND t.status IN (` + ph(len(keys)) + `)`
+	oldArchived := `st.workflow_id = ? AND st.project_archived AND st.status_key IN (` + ph(len(keys)) + `)`
 	oldDelete := `DELETE FROM workflow_statuses WHERE workflow_id = ? AND key NOT IN (` + ph(len(keys)) + `)`
 	oldMovable := func(where string) string {
 		return `SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE t.status = ? AND NOT st.project_archived AND ` + where
+		WHERE st.status_key = ? AND NOT st.project_archived AND ` + where
 	}
 
 	check := func(name, want string, wantArgs []any, got interface {

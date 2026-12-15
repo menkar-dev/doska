@@ -721,8 +721,11 @@ var migrations = []migration{
 	// (раньше он не замораживался); только данные.
 	{sql: `SELECT 1;`, fn: restoreClosedTailsSQLite},
 	// №31 (DOSKA-224): статус задачи — по номеру (tasks.status_id → workflow_statuses.id), проект обязателен.
-	// Текстовый tasks.status остаётся зеркалом для записи; status_id из него выводят триггеры.
+	// Текстовый tasks.status остаётся зеркалом для записи; status_id из него выводят триггеры (до №32).
 	{fkOff: true, sql: `SELECT 1;`, fn: addStatusIDs},
+	// №32 (DOSKA-246): текстовый tasks.status и триггеры статуса и проекта уходят; status_id NOT NULL и FK на проект —
+	// настоящие, как в Postgres. Статус пишет слой статусов (issue.StatusInProject).
+	{fkOff: true, sql: dropTaskStatusSQL, fn: checkTasksStatusPlaced},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает
@@ -1512,6 +1515,9 @@ func addStatusIDs(ctx context.Context, tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, table, col).Scan(&n)
 		return n > 0, err
 	}
+	if ok, err := has("tasks", "status"); err != nil || !ok {
+		return err // текстового статуса уже нет (после №32): при откате user_version шаг пуст
+	}
 	// Номер статуса — суррогатный PK с AUTOINCREMENT: номер удалённого не достаётся новому. Таблица пересобирается
 	// (миграция идёт с выключенными внешними ключами: иначе DROP снёс бы переходы каскадом); представления и триггеры
 	// на ней пересоздаются.
@@ -1641,6 +1647,112 @@ func checkTasksPlaced(ctx context.Context, tx *sql.Tx) error {
 	if len(noStatus) > 0 {
 		return fmt.Errorf("миграция №31 отказана: есть задачи в статусе, которого нет в процессе их проекта (первые id: %v) — "+
 			"исправьте их вручную и повторите; база не тронута", noStatus)
+	}
+	return nil
+}
+
+// tasksTable — tasks без текстового статуса: status_id NOT NULL с внешним ключом, project NOT NULL → projects(key).
+const tasksTable = `CREATE TABLE tasks_new (
+		id          INTEGER PRIMARY KEY,
+		title       TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
+		description TEXT NOT NULL DEFAULT '' CHECK (length(CAST(description AS BLOB)) <= 65536),
+		status_id   INTEGER NOT NULL REFERENCES workflow_statuses(id),
+		project     TEXT NOT NULL REFERENCES projects(key) ON DELETE RESTRICT,
+		priority    INTEGER NOT NULL DEFAULT 2 CHECK (priority BETWEEN 0 AND 3),
+		assignee    TEXT NOT NULL DEFAULT '',
+		refs        TEXT NOT NULL DEFAULT '' CHECK (length(CAST(refs AS BLOB)) <= 65536),
+		due         TEXT CHECK (due IS NULL OR date(due) IS due),
+		points      INTEGER CHECK (points IS NULL OR points IN (1, 2, 3, 5, 8, 13)),
+		hours       REAL CHECK (hours IS NULL OR hours > 0),
+		value       INTEGER CHECK (value IS NULL OR value BETWEEN 1 AND 5),
+		rank        TEXT NOT NULL UNIQUE CHECK (rank <> '' AND rank NOT GLOB '*0' AND rank NOT GLOB '*[^0-9a-z]*'),
+		search      TEXT NOT NULL DEFAULT '',
+		created_at  TEXT NOT NULL,
+		updated_at  TEXT NOT NULL,
+		done_at     TEXT,
+		type        TEXT NOT NULL DEFAULT 'task' CHECK (type IN ('task', 'bug', 'story', 'epic', 'subtask')),
+		seq         INTEGER CHECK (seq IS NULL OR seq > 0),
+		fix_version INTEGER REFERENCES versions(id) ON DELETE SET NULL,
+		sprint      INTEGER REFERENCES sprints(id) ON DELETE SET NULL,
+		remaining_min INTEGER CHECK (remaining_min IS NULL OR remaining_min BETWEEN 0 AND 600000),
+		start_date  TEXT CHECK (start_date IS NULL OR date(start_date) IS start_date),
+		custom      TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(custom))
+	)`
+
+// taskTails — индексы и триггеры, которые теряются вместе со старой таблицей (кроме пяти временных триггеров статуса и
+// проекта, ради которых пересборка и делалась).
+var taskTails = []string{
+	`CREATE INDEX tasks_fix_version ON tasks(fix_version)`,
+	`CREATE INDEX tasks_project ON tasks(project)`,
+	`CREATE UNIQUE INDEX tasks_project_seq ON tasks(project, seq) WHERE seq IS NOT NULL`,
+	`CREATE INDEX tasks_sprint ON tasks(sprint)`,
+	`CREATE INDEX tasks_status_id ON tasks(status_id)`,
+	`CREATE INDEX tasks_type ON tasks(type)`,
+	`CREATE TRIGGER flow_rev_task_ins AFTER INSERT ON tasks BEGIN UPDATE flow_rev SET n = n + 1; END`,
+	`CREATE TRIGGER flow_rev_task_del AFTER DELETE ON tasks BEGIN UPDATE flow_rev SET n = n + 1; END`,
+	`CREATE TRIGGER flow_rev_task_upd AFTER UPDATE OF status_id, project, points ON tasks
+		WHEN NEW.status_id IS NOT OLD.status_id OR NEW.project IS NOT OLD.project OR NEW.points IS NOT OLD.points BEGIN
+		UPDATE flow_rev SET n = n + 1;
+	END`,
+	`CREATE TRIGGER tasks_start_due_ins BEFORE INSERT ON tasks
+		WHEN NEW.start_date IS NOT NULL AND NEW.due IS NOT NULL AND NEW.start_date > NEW.due BEGIN
+		SELECT RAISE(ABORT, 'начало позже срока');
+	END`,
+	`CREATE TRIGGER tasks_start_due_upd BEFORE UPDATE OF start_date, due ON tasks
+		WHEN NEW.start_date IS NOT NULL AND NEW.due IS NOT NULL AND NEW.start_date > NEW.due BEGIN
+		SELECT RAISE(ABORT, 'начало позже срока');
+	END`,
+	`CREATE TRIGGER tasks_version_insert BEFORE INSERT ON tasks
+		WHEN NEW.fix_version IS NOT NULL AND NOT EXISTS (SELECT 1 FROM versions WHERE id = NEW.fix_version AND project = NEW.project)
+		BEGIN SELECT RAISE(ABORT, 'версия задачи — из другого проекта'); END`,
+	`CREATE TRIGGER tasks_version_update BEFORE UPDATE OF fix_version, project ON tasks
+		WHEN NEW.fix_version IS NOT NULL AND NOT EXISTS (SELECT 1 FROM versions WHERE id = NEW.fix_version AND project = NEW.project)
+		BEGIN SELECT RAISE(ABORT, 'версия задачи — из другого проекта'); END`,
+	`CREATE TRIGGER watch_assignee_ins AFTER INSERT ON tasks WHEN NEW.assignee <> '' BEGIN
+		INSERT OR IGNORE INTO watchers(task_id, who, since) VALUES (NEW.id, NEW.assignee, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+	END`,
+	`CREATE TRIGGER watch_assignee_upd AFTER UPDATE OF assignee ON tasks
+		WHEN NEW.assignee <> '' AND NEW.assignee IS NOT OLD.assignee BEGIN
+		INSERT OR IGNORE INTO watchers(task_id, who, since) VALUES (NEW.id, NEW.assignee, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+	END`,
+	`CREATE TRIGGER projects_delete BEFORE DELETE ON projects
+		WHEN EXISTS (SELECT 1 FROM tasks WHERE project = OLD.key)
+		BEGIN SELECT RAISE(ABORT, 'в проекте есть задачи'); END`,
+}
+
+const taskCopyCols = `id, title, description, project, priority, assignee, refs, due, points, hours, value, rank, search,
+	created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom`
+
+// dropTaskStatusSQL — миграция №32: пересборка tasks без текстового статуса (create new → copy → drop → rename).
+// Представления и триггеры, ссылающиеся на tasks, мешают переименованию (SQLite разбирает всю схему), поэтому снимаются
+// и пересоздаются. Повторный накат безвреден: копируются только столбцы новой таблицы.
+var dropTaskStatusSQL = strings.Join(append(append([]string{
+	`DROP VIEW IF EXISTS sprint_members`,
+	`DROP VIEW IF EXISTS task_state`,
+	`DROP TRIGGER IF EXISTS projects_delete`,
+	`DROP TRIGGER IF EXISTS projects_status_ids`,
+	`DROP TRIGGER IF EXISTS tasks_project_insert`,
+	`DROP TRIGGER IF EXISTS tasks_project_update`,
+	`DROP TRIGGER IF EXISTS tasks_status_id_ins`,
+	`DROP TRIGGER IF EXISTS tasks_status_id_upd`,
+	`DROP TABLE IF EXISTS tasks_new`,
+	tasksTable,
+	`INSERT INTO tasks_new(status_id, ` + taskCopyCols + `) SELECT status_id, ` + taskCopyCols + ` FROM tasks ORDER BY id`,
+	`DROP TABLE tasks`,
+	`ALTER TABLE tasks_new RENAME TO tasks`,
+}, taskTails...), taskStateView, sprintMembersView), ";\n")
+
+// checkTasksStatusPlaced — после пересборки каждая задача в статусе процесса своего проекта, иначе отказ со списком
+// (транзакция откатывается, база остаётся на v31).
+func checkTasksStatusPlaced(ctx context.Context, tx *sql.Tx) error {
+	bad, err := intList(ctx, tx, `SELECT t.id FROM tasks t WHERE NOT EXISTS (SELECT 1 FROM projects p
+		JOIN workflow_statuses ws ON ws.workflow_id = p.workflow_id AND ws.id = t.status_id WHERE p.key = t.project) ORDER BY t.id LIMIT 20`)
+	if err != nil {
+		return err
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("миграция №32 отказана: есть задачи без статуса из процесса их проекта (первые id: %v) — "+
+			"исправьте их вручную и повторите; база не тронута", bad)
 	}
 	return nil
 }

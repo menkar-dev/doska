@@ -3,9 +3,12 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 func taskStatusID(t *testing.T, s *Store, task int64) int64 {
@@ -70,7 +73,7 @@ func TestStatusesLayer(t *testing.T) {
 	}
 }
 
-// status_id следует за status и project: правка статуса, перенос в проект другого процесса и смена процесса проекта.
+// status_id следует за статусом и проектом: правка статуса, перенос в проект другого процесса и смена процесса проекта.
 func TestStatusIDFollowsStatusAndProject(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -100,7 +103,7 @@ func TestStatusIDFollowsStatusAndProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	var key string
-	Must(t, s.DB.QueryRow(`SELECT status FROM tasks WHERE id = ?`, id).Scan(&key))
+	Must(t, s.DB.QueryRow(`SELECT status_key FROM task_state WHERE task_id = ?`, id).Scan(&key))
 	want("strict", key)
 
 	var n int
@@ -110,20 +113,79 @@ func TestStatusIDFollowsStatusAndProject(t *testing.T) {
 	}
 }
 
-// Мимо кода задача не ложится без проекта и в статус, которого нет в процессе проекта.
+// Мимо кода задача не ложится без проекта, без статуса и в статус чужого процесса; через код — только в статус из
+// процесса её проекта.
 func TestTaskNeedsProjectAndKnownStatus(t *testing.T) {
-	s := NewTestStore(t)
-	const ins = `INSERT INTO tasks(title, status, project, rank, created_at, updated_at) VALUES ('x', ?, ?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
-	for i, c := range []struct{ status, project string }{{"todo", ""}, {"todo", "нет-такого"}, {"нет_такого", "infra"}} {
+	s, _ := FlowStore(t)
+	ctx := context.Background()
+	const ins = `INSERT INTO tasks(title, status_id, project, rank, created_at, updated_at) VALUES ('x', ?, ?, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`
+	ok, _, err := s.Statuses().ByKey(ctx, 1, "todo")
+	Must(t, err)
+	if _, found, _ := s.Statuses().ByKey(ctx, 1, "нет_такого"); found {
+		t.Fatal("статус «нет_такого» не должен существовать")
+	}
+	for i, c := range []struct {
+		status  any
+		project string
+	}{{ok.ID, ""}, {ok.ID, "нет-такого"}, {nil, "infra"}, {int64(1 << 40), "infra"}} {
 		if _, err := s.DB.Exec(ins, c.status, c.project, "r"+string(rune('a'+i))); err == nil {
-			t.Errorf("принята задача status=%q project=%q", c.status, c.project)
+			t.Errorf("принята задача status_id=%v project=%q", c.status, c.project)
 		}
 	}
-	if _, err := s.DB.Exec(ins, "todo", "infra", "rz"); err != nil {
+	if _, err := s.DB.Exec(ins, ok.ID, "infra", "rz"); err != nil {
 		t.Fatalf("законная задача: %v", err)
 	}
-	if _, err := s.DB.Exec(`UPDATE tasks SET status = 'нет_такого'`); err == nil {
-		t.Error("статус вне процесса принят правкой")
+	if _, err := s.DB.Exec(`UPDATE tasks SET status_id = NULL`); err == nil {
+		t.Error("задача без статуса принята правкой")
+	}
+
+	// Слой статусов проекта: ключ чужого процесса и несуществующий отказываются записью.
+	id := Mk(t, s, "задача", func(n *NewTask) { n.Project = "strict" })
+	for _, st := range []string{"todo", "нет_такого"} {
+		if err := s.Write(ctx, func(tx Tx) error {
+			return s.taskTx(tx, tx).SetStatus(ctx, id, st, nil)
+		}); !errors.Is(err, i18n.ErrInvalid) {
+			t.Errorf("статус %q в проекте strict: %v", st, err)
+		}
+	}
+	if Status(t, s, id) != "new" {
+		t.Fatalf("отказ записи изменил статус: %s", Status(t, s, id))
+	}
+}
+
+// Смена процесса проекта: статус с тем же ключом переезжает на номер нового процесса сразу, остальные — переездом
+// с картой; у задачи не остаётся статуса прежнего процесса.
+func TestProjectWorkflowChangeRemapsStatusIDs(t *testing.T) {
+	s, wf := FlowStore(t)
+	ctx := context.Background()
+	a := Mk(t, s, "a", func(n *NewTask) { n.Project = "infra" })
+	b := Mk(t, s, "b", func(n *NewTask) { n.Project = "infra" })
+	SetStatus(t, s, b, "in_progress")
+	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: wf.ID,
+		Mapping: map[string]string{"todo": "new", "in_progress": "doing"}, Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int64]string{a: "new", b: "doing"} {
+		var key string
+		var wid int64
+		Must(t, s.DB.QueryRow(`SELECT st.status_key, ws.workflow_id FROM task_state st JOIN workflow_statuses ws ON ws.id = st.status_id
+			WHERE st.task_id = ?`, id).Scan(&key, &wid))
+		if key != want || wid != wf.ID {
+			t.Fatalf("задача %d: статус %s в процессе %d, ждали %s в %d", id, key, wid, want, wf.ID)
+		}
+	}
+	// Назад: «Строгий» → стандартный; общих ключей нет, всё едет картой, номера прежнего процесса не остаются.
+	def, err := s.WorkflowRepo().DefaultWorkflowID(ctx)
+	Must(t, err)
+	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: def,
+		Mapping: map[string]string{"new": "todo", "doing": "in_progress"}, Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	var stray int
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM tasks t JOIN projects p ON p.key = t.project JOIN workflow_statuses ws ON ws.id = t.status_id
+		WHERE ws.workflow_id <> p.workflow_id`).Scan(&stray))
+	if stray != 0 {
+		t.Fatalf("задач в статусе чужого процесса: %d", stray)
 	}
 }
 
@@ -172,7 +234,7 @@ func TestMigration31FillsStatusIDs(t *testing.T) {
 	var nulls, rows, mismatch int
 	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM tasks WHERE status_id IS NULL`).Scan(&nulls))
 	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state`).Scan(&rows))
-	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state st JOIN tasks t ON t.id = st.task_id WHERE st.status_key <> t.status`).Scan(&mismatch))
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state WHERE (task_id = 1 AND status_key <> 'todo') OR (task_id = 2 AND status_key <> 'done') OR (task_id = 3 AND status_key <> 'in_progress')`).Scan(&mismatch))
 	if nulls != 0 || rows != 3 || mismatch != 0 {
 		t.Fatalf("после №31: без номера %d, строк в task_state %d, расхождений %d", nulls, rows, mismatch)
 	}

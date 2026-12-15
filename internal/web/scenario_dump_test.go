@@ -33,19 +33,36 @@ var scenarioTables = []struct{ name, order string }{
 
 func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 	t.Helper()
-	rows, err := db.Query(`SELECT * FROM ` + name + ` ORDER BY ` + order)
+	// Номера статусов (status_id, workflow_statuses.id) — служебная связь: в дампе задачи статус показан ключом, как был
+	// текстовый столбец, номер процесса не нужен; эталон хранит то, что пишет код.
+	q := `SELECT * FROM ` + name + ` ORDER BY ` + order
+	if name == "tasks" {
+		q = `SELECT t.*, ws.key FROM tasks t JOIN workflow_statuses ws ON ws.id = t.status_id ORDER BY t.` + order
+	}
+	rows, err := db.Query(q)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
 	all, _ := rows.Columns()
-	// Номера статусов (status_id, workflow_statuses.id) — служебная связь, выводимая из ключей: эталон хранит то, что пишет код.
+	if name == "tasks" {
+		all = all[:len(all)-1]
+	}
 	var cols []string
 	var keep []int
 	for i, c := range all {
-		if c != "status_id" && (c != "id" || name != "workflow_statuses") {
+		switch {
+		case c == "id" && name == "workflow_statuses":
+		case c == "status_id" && name == "tasks":
+		case c == "description" && name == "tasks":
+			// Положение статуса в дампе — как у прежнего текстового столбца: порядок status_id в SQLite и Postgres разный.
+			cols, keep = append(cols, c, "status"), append(keep, i, len(all))
+		default:
 			cols, keep = append(cols, c), append(keep, i)
 		}
+	}
+	if name == "tasks" {
+		all = append(all, "")
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "== %s (%s)\n", name, strings.Join(cols, ", "))

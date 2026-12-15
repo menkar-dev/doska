@@ -27,10 +27,12 @@ $$;
 
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS status_id bigint REFERENCES workflow_statuses(id);
 
+-- После №10 текстового status уже нет: проверки, заполнение и триггер ниже тогда пропускаются (повторный накат).
 DO $$
 DECLARE
 	ids text;
 BEGIN
+	IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tasks' AND column_name = 'status') THEN RETURN; END IF;
 	SELECT string_agg(id::text, ', ' ORDER BY id) INTO ids FROM (SELECT t.id FROM tasks t WHERE t.project IS NULL ORDER BY t.id LIMIT 20) x;
 	IF ids IS NOT NULL THEN
 		RAISE EXCEPTION 'миграция №9 отказана: есть задачи без проекта (первые id: %) — исправьте их вручную и повторите; база не тронута', ids;
@@ -44,8 +46,14 @@ BEGIN
 END
 $$;
 
-UPDATE tasks t SET status_id = ws.id FROM projects p, workflow_statuses ws
-	WHERE p.key = t.project AND ws.workflow_id = p.workflow_id AND ws.key = t.status AND t.status_id IS DISTINCT FROM ws.id;
+DO $$
+BEGIN
+	IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tasks' AND column_name = 'status') THEN
+		UPDATE tasks t SET status_id = ws.id FROM projects p, workflow_statuses ws
+			WHERE p.key = t.project AND ws.workflow_id = p.workflow_id AND ws.key = t.status AND t.status_id IS DISTINCT FROM ws.id;
+	END IF;
+END
+$$;
 
 ALTER TABLE tasks ALTER COLUMN project SET NOT NULL;
 CREATE INDEX IF NOT EXISTS tasks_status_id ON tasks (status_id);
@@ -61,7 +69,13 @@ BEGIN
 END
 $$;
 DROP TRIGGER IF EXISTS tasks_status_id_sync ON tasks;
-CREATE TRIGGER tasks_status_id_sync BEFORE INSERT OR UPDATE OF status, project ON tasks FOR EACH ROW EXECUTE FUNCTION tasks_status_id_sync();
+DO $$
+BEGIN
+	IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'tasks' AND column_name = 'status') THEN
+		CREATE TRIGGER tasks_status_id_sync BEFORE INSERT OR UPDATE OF status, project ON tasks FOR EACH ROW EXECUTE FUNCTION tasks_status_id_sync();
+	END IF;
+END
+$$;
 
 -- Смена процесса проекта: статусы, чей ключ есть и в новом процессе, переезжают сами; остальные доедут записью
 -- переноса в той же транзакции.

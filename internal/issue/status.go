@@ -1,6 +1,10 @@
 package issue
 
-import "context"
+import (
+	"context"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+)
 
 // Status — статус процесса со своим номером. Номер не меняется при правке ключа, подписи и порядка; ключ —
 // то, что видят снаружи (JSON, JQL).
@@ -27,4 +31,22 @@ type Statuses interface {
 	OfLiveProjects(ctx context.Context) ([]Status, error)
 	// All — статусы всех процессов: по процессам, внутри — в порядке процесса.
 	All(ctx context.Context) ([]Status, error)
+}
+
+// StatusInProject — статус процесса проекта по ключу: ключ из входа переводится в номер здесь, по процессу
+// проекта задачи; чужого процесса у записи быть не может.
+func StatusInProject(ctx context.Context, st Statuses, project, key string) (Status, error) {
+	all, err := st.OfProject(ctx, project)
+	if err != nil {
+		return Status{}, err
+	}
+	if len(all) == 0 {
+		return Status{}, i18n.NotFound("err.status.no_project", project)
+	}
+	for _, s := range all {
+		if s.Key == key {
+			return s, nil
+		}
+	}
+	return Status{}, i18n.Invalid("err.status.not_in_project", key, project)
 }
