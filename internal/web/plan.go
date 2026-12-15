@@ -23,6 +23,12 @@ type planRow struct {
 	Why     string // почему; подсказка кнопки
 }
 
+// planRowGroup — группа строк спринта при группировке; G.Tasks — те же задачи, что в Rows.
+type planRowGroup struct {
+	G    *listGroup
+	Rows []planRow
+}
+
 // planCap — полоса ёмкости; проценты — доля шкалы (см. capScale).
 type planCap struct {
 	Done, Open       int     // SP: сделано и открыто в спринте
@@ -58,7 +64,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
 	c := a.common(r, "sprints", "title.plan")
-	c.Scripts = []string{"/static/plan.js"}
+	c.Scripts = []string{"/static/groups.js", "/static/plan.js"}
 	open, err := a.svc.Sprints().List(ctx, false) // идущий, затем запланированные по дате
 	if err != nil {
 		uiErr(w, r, err)
@@ -66,17 +72,20 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	data := struct {
 		common
-		Tabs         []*service.SprintDTO
-		Sel          *service.SprintDTO
-		Rows         []planRow
-		Backlog      []*store.Task
-		BacklogTotal int
-		BacklogSP    int
-		BacklogNoEst int
-		ShowAll      bool
-		Project      string
-		Cap          planCap
-	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all"))}
+		Tabs          []*service.SprintDTO
+		Sel           *service.SprintDTO
+		Rows          []planRow
+		Backlog       []*store.Task
+		Group         string
+		BacklogGroups []*listGroup
+		RowGroups     []planRowGroup
+		BacklogTotal  int
+		BacklogSP     int
+		BacklogNoEst  int
+		ShowAll       bool
+		Project       string
+		Cap           planCap
+	}{common: c, Tabs: open, Project: q.Get("project"), Group: listGroupMode(q.Get("group")), ShowAll: truthy(q.Get("all"))}
 	// Без параметра — идущий, если его нет — ближайший запланированный (первый в порядке).
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
 	for _, sp := range open {
@@ -119,6 +128,19 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			}
 			data.Rows = append(data.Rows, row)
 		}
+		if data.Group != "none" {
+			byID := map[int64]planRow{}
+			for _, row := range data.Rows {
+				byID[row.T.ID] = row
+			}
+			for _, g := range a.groupTasks(ctx, tasks, data.Group) {
+				rg := planRowGroup{G: g}
+				for _, t := range g.Tasks {
+					rg.Rows = append(rg.Rows, byID[t.ID])
+				}
+				data.RowGroups = append(data.RowGroups, rg)
+			}
+		}
 		vel, err := a.svc.Reports().Velocity(ctx, 3)
 		if err != nil {
 			uiErr(w, r, err)
@@ -156,6 +178,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		all = all[:planBacklogLimit]
 	}
 	data.Backlog = all
+	data.BacklogGroups = a.groupTasks(ctx, all, data.Group)
 	a.render(w, a.pg(r).plan, data)
 }
 

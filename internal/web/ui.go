@@ -1207,17 +1207,18 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	}
 	data := struct {
 		common
-		Project     *service.ProjectDTO
-		Active      *sprintBlock
-		Planned     []*sprintBlock
-		Closed      []*service.ClosedSprintDTO
-		ClosedQ     string // поиск по закрытым
-		ClosedReset string // адрес без поиска, с прежними project/group/archived_projects
-		ClosedN     int    // всего закрытых — для ссылки в верхней панели
-		ClosedOpen  bool   // блок раскрыт: closed=1 или идёт поиск
-		Backlog     []*store.Task
-		Targets     []*service.SprintDTO // куда можно добавить задачу: идущий и запланированные
-		Group       string
+		Project       *service.ProjectDTO
+		Active        *sprintBlock
+		Planned       []*sprintBlock
+		Closed        []*service.ClosedSprintDTO
+		ClosedQ       string // поиск по закрытым
+		ClosedReset   string // адрес без поиска, с прежними project/group/archived_projects
+		ClosedN       int    // всего закрытых — для ссылки в верхней панели
+		ClosedOpen    bool   // блок раскрыт: closed=1 или идёт поиск
+		Backlog       []*store.Task
+		BacklogGroups []*listGroup
+		Targets       []*service.SprintDTO // куда можно добавить задачу: идущий и запланированные
+		Group         string
 	}{common: c, Project: proj, Group: listGroupMode(r.URL.Query().Get("group")), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
 	data.ClosedReset = closedResetURL(r.URL.Query())
 	data.ClosedOpen = r.URL.Query().Get("closed") != "" || data.ClosedQ != ""
@@ -1280,6 +1281,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		}
+		data.BacklogGroups = a.groupTasks(ctx, data.Backlog, data.Group)
 		if data.Closed, err = a.svc.Sprints().ClosedList(ctx, data.ClosedQ); err != nil {
 			uiErr(w, r, err)
 			return
