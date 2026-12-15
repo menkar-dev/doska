@@ -469,11 +469,11 @@ tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1
 ops | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
 == task_links (id, kind, src, dst, created_at)
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
-1 | 1 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
-2 | 2 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
-3 | 3 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
-4 | 4 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
-5 | 5 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+1 | 1 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+2 | 2 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+3 | 3 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+4 | 4 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+5 | 5 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 6 | 1 | comment | alice |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | владелец | <nil> | <nil>
 7 | 1 | comment | владелец | владелец правит своё | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil>
 8 | 4 | comment | bob | tracker | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>

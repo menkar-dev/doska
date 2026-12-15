@@ -188,18 +188,18 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 |
 
 infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {}
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
-1 | 1 | event | claude-dev | Created (Epic), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"epic"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
-3 | 4 | event | claude-dev | Created (Task), status: To Do (in a sprint), estimate 5 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]},5]
-4 | 5 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+1 | 1 | event | claude-dev | Created (Epic), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"epic"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+3 | 4 | event | claude-dev | Created (Task), status: To Do (in a sprint), estimate 5 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":2,"k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]},5]
+4 | 5 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 5 | 1 | event | claude-dev | Link added: subtask INF-3 «Ребёнок» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Ребёнок»"],"k":"ev.lk.subtask"}]
 6 | 5 | event | claude-dev | Link added: subtask of epic INF-1 «Родитель» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Родитель»"],"k":"ev.lk.subtask_of"}]
 7 | 1 | event | claude-dev | Link added: blocks INF-3 «Ребёнок» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-3 «Ребёнок»"],"k":"ev.lk.blocks"}]
 8 | 5 | event | claude-dev | Link added: blocked by INF-1 «Родитель» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-1 «Родитель»"],"k":"ev.lk.blocked_by"}]
-9 | 6 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
-10 | 7 | event | claude-dev | Created (Task), status: To Do (in a sprint) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]}]
-11 | 8 | event | claude-dev | Created (Task), status: To Do (in a sprint) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]}]
-12 | 9 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
-13 | 11 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},2]
+9 | 6 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+10 | 7 | event | claude-dev | Created (Task), status: To Do (in a sprint) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":2,"k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]}]
+11 | 8 | event | claude-dev | Created (Task), status: To Do (in a sprint) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":2,"k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]}]
+12 | 9 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
+13 | 11 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},2]
 == notifications (id, who, task_id, entry_id, kind, at, read_at)
 1 | владелец | 4 | 3 | watch | 2026-12-01T10:00:00.000Z | <nil>
 == sprint_burndown (sprint_id, day, scope, remaining)
