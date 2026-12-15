@@ -39,7 +39,7 @@ func TestBrowserSettingsStatusKeyRenameDOSKA248(t *testing.T) {
 		if u.jsBool(`[...document.querySelectorAll("[data-statuses] input[data-f=key]")].some((i) => i.value === "doing")`) {
 			t.Fatal("прежний ключ остался в редакторе")
 		}
-		if n := u.jsInt(`[...document.querySelectorAll("[data-statuses] tr")].find((r) => r.querySelector("input[data-f=key]").value === "in_work").children[7].textContent`); n != 1 {
+		if n := u.jsInt(`Number([...document.querySelectorAll("[data-statuses] tr")].find((r) => r.querySelector("input[data-f=key]").value === "in_work").children[7].textContent)`); n != 1 {
 			t.Fatalf("карточек в переименованном статусе %d", n)
 		}
 	})
