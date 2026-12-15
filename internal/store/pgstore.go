@@ -198,3 +198,12 @@ func (pgDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 	}
 	return tx, nil
 }
+
+func journalStatusIDsPG(ctx context.Context, tx pgx.Tx) error {
+	st, err := journalStatusIDs(pgxRunner{ctx, tx})
+	if err != nil {
+		return fmt.Errorf("journal status ids: %w", err)
+	}
+	logJournalIDs(st)
+	return nil
+}

@@ -47,7 +47,8 @@ func TestMigration33JournalStatusIDs(t *testing.T) {
 	MustExec(t, db, `INSERT INTO tasks(id, title, status_id, project, rank, created_at, updated_at, assignee) VALUES
 		(1, 'a', (SELECT id FROM workflow_statuses WHERE workflow_id = 1 AND key = 'todo'), 'p', 'a', 'x', 'x', '')`)
 	chg := `[{"$":"f","v":"State"},{"$":"s","wf":1,"k":"todo","l":"To Do"},{"$":"s","wf":1,"k":"in_progress","l":"In Progress"},{"$":"p","a":[]}]`
-	remap := `[{"$":"s","wf":0,"k":"todo","l":"To Do"},{"$":"s","wf":1,"k":"done","l":"Done"},{"$":"k","k":"why.x"}]`
+	remap := `[{"$":"s","wf":0,"k":"todo","l":"Backlog"},{"$":"s","wf":1,"k":"done","l":"Done"},{"$":"k","k":"why.x"}]`
+	stale := `[{"$":"s","wf":0,"k":"todo","l":"To Do"},{"$":"s","wf":1,"k":"done","l":"Done"},{"$":"k","k":"why.x"}]` // подпись прежняя: рендер сохранить нельзя
 	ghost := `[{"$":"f","v":"State"},{"$":"s","wf":1,"k":"ghost","l":"Призрак"},{"$":"s","wf":1,"k":"done","l":"Done"},{"$":"p","a":[]}]`
 	ins := func(key, args string) int64 {
 		res, err := db.Exec(`INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (1, 'event', 'a', 'запас', 'x', ?, ?)`, key, args)
@@ -56,6 +57,7 @@ func TestMigration33JournalStatusIDs(t *testing.T) {
 		return id
 	}
 	eChg, eRemap, eGhost := ins("ev.chg", chg), ins("ev.status_remap", remap), ins("ev.chg", ghost)
+	eStale := ins("ev.status_remap", stale)
 	ins("ev.chg", `[{"$":"f","v":"Title"},"a","b",{"$":"p","a":[]}]`) // без статусов — не трогается
 	MustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'event', 'a', 'Статус: A → B', 'x')`)
 	audit := `[{"$":"m","k":"au.wf_changed","a":["n",{"$":"m","k":"au.wf_status_renamed","a":["todo","a","b"]}]},""]`
@@ -91,6 +93,10 @@ func TestMigration33JournalStatusIDs(t *testing.T) {
 	if st := got[0].(map[string]any); int64(st["id"].(float64)) != todoID || int64(st["wf"].(float64)) != 1 {
 		t.Errorf("статус без процесса не найден по проекту задачи: %v", st)
 	}
+	Must(t, json.Unmarshal([]byte(journalArgs(t, s.DB, "entries", eStale)), &got))
+	if st := got[0].(map[string]any); st["id"] != nil || st["u"] == nil || st["l"] != "To Do" {
+		t.Errorf("статус с прежней подписью без процесса переведён: %v", st)
+	}
 	Must(t, json.Unmarshal([]byte(journalArgs(t, s.DB, "entries", eGhost)), &got))
 	if st := got[1].(map[string]any); st["id"] != nil || st["u"] == nil || st["k"] != "ghost" || st["l"] != "Призрак" {
 		t.Errorf("ненайденный статус: %v", st)
@@ -105,7 +111,7 @@ func TestMigration33JournalStatusIDs(t *testing.T) {
 	st, err := journalStatusIDs(sqlRunner{context.Background(), tx})
 	Must(t, err)
 	Must(t, tx.Rollback())
-	if st.Changed != 0 || st.Rows != 4 || st.Left != 1 {
+	if st.Changed != 0 || st.Rows != 4 || st.Done != 6 || st.Left != 2 {
 		t.Errorf("повторный запуск: %+v", st)
 	}
 
