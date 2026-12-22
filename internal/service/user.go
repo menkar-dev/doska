@@ -174,21 +174,23 @@ func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*U
 	return userDTO(u), err
 }
 
-// Login — вход из формы. Пока у owner нет пароля (до DOSKA_ADMIN_PASSWORD или -set-password), его пускает и
-// токен сервиса в поле пароля при пустом логине: tokenOK сверяет введённое с токеном. nil — вход не удался.
-func (s *AuthService) Login(ctx context.Context, username, pw string, tokenOK func(string) bool) *UserDTO {
-	name := issue.NormUsername(username)
-	if name == "" {
-		if o, err := issue.LoadOwner(ctx, s.users); err == nil && !o.HasPassword && !o.Disabled && tokenOK(pw) {
-			return userDTO(o)
-		}
-		return nil
+// LegacyOwner — вход общим токеном: пока у owner нет пароля (до DOSKA_ADMIN_PASSWORD или -set-password), его
+// пускает токен сервиса; tokenOK сверяет введённое с токеном. nil — вход не удался.
+func (s *AuthService) LegacyOwner(ctx context.Context, secret string, tokenOK func(string) bool) *UserDTO {
+	if o, err := issue.LoadOwner(ctx, s.users); err == nil && !o.HasPassword && !o.Disabled && tokenOK(secret) {
+		return userDTO(o)
 	}
-	u, err := s.Authenticate(ctx, name, pw)
-	if err != nil {
-		return nil
+	return nil
+}
+
+// UserForIdentity — учётная запись, которую назвал провайдер входа: subject — логин в справочнике. Отключённый,
+// агент и неизвестный не входят.
+func (s *AuthService) UserForIdentity(ctx context.Context, subject string) (*UserDTO, bool) {
+	u, err := issue.LoadUserByName(ctx, s.users, subject)
+	if err != nil || u.Disabled || u.Kind == issue.KindAgent {
+		return nil, false
 	}
-	return u
+	return userDTO(u), true
 }
 
 // PrincipalFor собирает принципала пользователя входа: администратор или роли по проектам.

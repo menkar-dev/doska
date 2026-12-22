@@ -79,7 +79,7 @@
     const t = ++dryToken;
     let res;
     try {
-      res = await TB.api("POST", "/api/v1/sprints/" + sprintID() + "/plan", { add: ids, dry_run: true, ack_warnings: true, author: TB.owner });
+      res = await TB.api("POST", "/api/v1/sprints/" + sprintID() + "/plan", { add: ids, dry_run: true, ack_warnings: true });
     } catch (e) {
       if (t !== dryToken) return;
       // Сервер отказал бы: покажем причину сразу, до щелчка.
@@ -112,7 +112,7 @@
     sync();
   });
 
-  function planBody(extra) { return Object.assign({ author: TB.owner }, extra); }
+  function planBody(extra) { return Object.assign({}, extra); }
   function planFail(e) {
     const f = e.data && e.data.failures;
     if (f && f.length) e.message = T("js.app.nothing_changed") + failText(e);
@@ -177,7 +177,7 @@
       for (const it of rec.prev) {
         const t = res.tasks.find((x) => x.id === it.id);
         if (!it.status || !t || t.status === it.status) continue;
-        try { await TB.api("PATCH", "/api/v1/issues/" + it.id, { status: it.status, if_updated_at: t.updated_at, author: TB.owner }); } catch (e) { /* процесс не пускает обратно — остаётся статус правила */ }
+        try { await TB.api("PATCH", "/api/v1/issues/" + it.id, { status: it.status, if_updated_at: t.updated_at }); } catch (e) { /* процесс не пускает обратно — остаётся статус правила */ }
       }
       return res;
     };
@@ -294,7 +294,7 @@
     let chain = Promise.resolve();
     let prev = anchor, first = true;
     for (const id of ids) {
-      const body = { author: TB.owner };
+      const body = {};
       body[first ? (after ? "after" : "before") : "after"] = prev;
       chain = chain.then(() => TB.api("POST", "/api/v1/issues/" + id + "/move", body));
       prev = id; first = false;

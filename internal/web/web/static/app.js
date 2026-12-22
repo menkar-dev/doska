@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const T = window.t; // сообщения каталога (i18n.js); имя t в замыканиях занято задачей
-  const OWNER = document.body.dataset.owner || "";
+  const ME = document.body.dataset.me || "";
   const main = document.getElementById("main");
   const toast = document.getElementById("toast");
   let dragging = null;
@@ -107,7 +107,7 @@
         ok.textContent = o.ok || ok.dataset.default;
       },
       submit(f) {
-        const b = { author: OWNER };
+        const b = {};
         new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
         b.capacity = b.capacity === "" ? 0 : Number(b.capacity);
         return o.collect ? b : api("POST", "/api/v1/sprints", b);
@@ -136,7 +136,6 @@
       },
       submit(f) {
         const data = formJSON(f);
-        data.author = OWNER;
         if (data.parent === "") delete data.parent; else data.parent = Number(data.parent);
         for (const k of ["estimate", "value", "assignee", "due", "description"]) if (!data[k]) delete data[k];
         return withLabels((b) => ack((x) => api("POST", "/api/v1/issues", { ...b, ...x })), data);
@@ -154,7 +153,7 @@
         if (p && f.elements.project.querySelector('[value="' + CSS.escape(p) + '"]')) f.elements.project.value = p;
       },
       submit(f) {
-        const b = { author: OWNER };
+        const b = {};
         new FormData(f).forEach((x, k) => { b[k] = String(x).trim(); });
         const key = b.project;
         delete b.project;
@@ -183,7 +182,6 @@
     submit: (f) => {
       const d = {};
       new FormData(f).forEach((v, k) => { d[k] = String(v).trim(); });
-      d.author = OWNER;
       return o.submit(d);
     },
   });
@@ -197,7 +195,7 @@
       focus: "input[name=name]",
       prepare(f) { f.elements.jql.value = jql; },
       submit(f) {
-        const b = { author: OWNER };
+        const b = {};
         new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
         return api("POST", "/api/v1/filters", b);
       },
@@ -208,7 +206,7 @@
     const sp = await newSprint();
     if (!sp) return;
     if (btn && btn.dataset.task) {
-      await ack((x) => api("PATCH", "/api/v1/issues/" + btn.dataset.task, { sprint: String(sp.id), author: OWNER, ...x })).catch((e) => { if (!e.cancelled) say(e.message, true); });
+      await ack((x) => api("PATCH", "/api/v1/issues/" + btn.dataset.task, { sprint: String(sp.id), ...x })).catch((e) => { if (!e.cancelled) say(e.message, true); });
       refresh();
       return;
     }
@@ -644,7 +642,6 @@
   function plainForm(form) {
     const d = {};
     new FormData(form).forEach((v, k) => { d[k] = String(v).trim(); });
-    d.author = OWNER;
     return d;
   }
   // Правка и удаление комментариев.
@@ -695,9 +692,9 @@
     const del = e.target.closest("button[data-comment-delete]");
     if (del) {
       e.preventDefault();
-      const whose = del.dataset.author === OWNER ? T("js.app.own_comment") : T("js.app.comment_of", del.dataset.author);
+      const whose = del.dataset.author === ME ? T("js.app.own_comment") : T("js.app.comment_of", del.dataset.author);
       if (!await yes(T("js.app.delete_confirm", whose))) return;
-      run(api("DELETE", "/api/v1/comments/" + del.dataset.commentDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.comment_deleted"));
+      run(api("DELETE", "/api/v1/comments/" + del.dataset.commentDelete), T("js.app.comment_deleted"));
     }
   }, true);
 
@@ -707,19 +704,19 @@
     if (w) {
       e.preventDefault();
       const on = w.dataset.on === "1";
-      run(api("POST", "/api/v1/issues/" + w.dataset.watch + "/watch", { author: OWNER, watch: on }), on ? T("js.app.watching") : T("js.app.unwatched"));
+      run(api("POST", "/api/v1/issues/" + w.dataset.watch + "/watch", { watch: on }), on ? T("js.app.watching") : T("js.app.unwatched"));
       return;
     }
     const all = e.target.closest("button[data-read-all]");
     if (all) {
       e.preventDefault();
-      run(api("POST", "/api/v1/notifications/read", { author: OWNER, all: true }), T("js.app.read_all"));
+      run(api("POST", "/api/v1/notifications/read", { all: true }), T("js.app.read_all"));
       return;
     }
     const one = e.target.closest("button[data-read]");
     if (one) {
       e.preventDefault();
-      run(api("POST", "/api/v1/notifications/read", { author: OWNER, ids: [Number(one.dataset.read)] }), T("js.app.read"));
+      run(api("POST", "/api/v1/notifications/read", { ids: [Number(one.dataset.read)] }), T("js.app.read"));
       return;
     }
     // Переход из входящих к задаче отмечает уведомление прочитанным.
@@ -728,7 +725,7 @@
       fetch("/api/v1/notifications/read", {
         method: "POST", keepalive: true, credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ author: OWNER, ids: [Number(go.dataset.notif)] }),
+        body: JSON.stringify({ ids: [Number(go.dataset.notif)] }),
       });
     }
   }, true);
@@ -743,7 +740,7 @@
     let ok = 0;
     try {
       for (const f of files) {
-        const res = await fetch("/api/v1/issues/" + inp.dataset.attach + "/attachments?" + new URLSearchParams({ author: OWNER }), {
+        const res = await fetch("/api/v1/issues/" + inp.dataset.attach + "/attachments", {
           method: "POST", body: f, credentials: "same-origin",
           headers: { "X-Filename": encodeURIComponent(f.name), "Content-Type": f.type || "application/octet-stream" },
         });
@@ -768,7 +765,7 @@
     if (!b) return;
     e.preventDefault();
     if (!await yes(T("js.app.att_delete", b.dataset.name))) return;
-    run(api("DELETE", "/api/v1/attachments/" + b.dataset.attachDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.att_deleted"));
+    run(api("DELETE", "/api/v1/attachments/" + b.dataset.attachDelete), T("js.app.att_deleted"));
   }, true);
 
   // Массовая правка полей выбранных: всё или ничего.
@@ -780,7 +777,7 @@
     const ids = [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value));
     if (!ids.length) return;
     const d = plainForm(f);
-    const body = { ids, author: OWNER };
+    const body = { ids };
     const what = [];
     // Поля панели рисуются из реестра (fields.go): подпись и вид значения — в data-атрибутах.
     for (const el of f.elements) {
@@ -809,7 +806,7 @@
     if (!b) return;
     e.preventDefault();
     if (!await yes(T("js.app.filter_delete", b.dataset.name))) return;
-    run(api("DELETE", "/api/v1/filters/" + b.dataset.filterDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.filter_deleted"));
+    run(api("DELETE", "/api/v1/filters/" + b.dataset.filterDelete), T("js.app.filter_deleted"));
   }, true);
   main.addEventListener("submit", async (e) => {
     const f = e.target.closest("form[data-release], form[data-version-edit]");
@@ -830,12 +827,12 @@
     if (!b) return;
     e.preventDefault();
     if (b.dataset.unrelease) {
-      run(api("POST", "/api/v1/versions/" + b.dataset.unrelease + "/unrelease", { author: OWNER }), T("js.app.unreleased"));
+      run(api("POST", "/api/v1/versions/" + b.dataset.unrelease + "/unrelease", {}), T("js.app.unreleased"));
       return;
     }
     const n = Number(b.dataset.count || 0);
     if (!await yes(n ? T("js.app.release_in_use", n) : T("js.app.release_delete"))) return;
-    const q = new URLSearchParams({ confirm: n, author: OWNER });
+    const q = new URLSearchParams({ confirm: n });
     run(api("DELETE", "/api/v1/versions/" + b.dataset.versionDelete + "?" + q), T("js.app.release_deleted"));
   }, true);
 
@@ -868,19 +865,19 @@
     if (wl) {
       e.preventDefault();
       if (!await yes(T("js.app.wl_confirm"))) return;
-      run(api("DELETE", "/api/v1/worklog/" + wl.dataset.worklogDelete + "?" + new URLSearchParams({ author: OWNER })), T("js.app.wl_deleted"));
+      run(api("DELETE", "/api/v1/worklog/" + wl.dataset.worklogDelete), T("js.app.wl_deleted"));
       return;
     }
     const b = e.target.closest("button[data-sprint-task], button[data-sprint-delete]");
     if (!b) return;
     e.preventDefault();
     if (b.dataset.sprintTask) {
-      run(api("PATCH", "/api/v1/issues/" + b.dataset.sprintTask, { sprint: "", author: OWNER }), T("js.app.in_backlog"));
+      run(api("PATCH", "/api/v1/issues/" + b.dataset.sprintTask, { sprint: "" }), T("js.app.in_backlog"));
       return;
     }
     const n = Number(b.dataset.count || 0);
     if (!await yes(n ? T("js.app.sprint_in_use", n) : T("js.app.sprint_delete"))) return;
-    const q = new URLSearchParams({ confirm: n, author: OWNER });
+    const q = new URLSearchParams({ confirm: n });
     run(api("DELETE", "/api/v1/sprints/" + b.dataset.sprintDelete + "?" + q), T("js.app.sprint_deleted"));
   }, true);
   // Один путь на сервере (PATCH sprint): правило «спринт ⇔ статус» там же —
@@ -917,17 +914,17 @@
     const d = pick.dataset, id = d.pickOf;
     const done = busy(el || trigger);
     trigger = null;
-    return ack((x) => api("PATCH", "/api/v1/issues/" + id, { sprint: sprint, author: OWNER, ...x })).then((t) => {
+    return ack((x) => api("PATCH", "/api/v1/issues/" + id, { sprint: sprint, ...x })).then((t) => {
       const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
       const msg = sprint === "" ? T("js.app.left_sprint", d.pickHandle, d.pickSprintName) + st
         : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
       return refresh().then(() => sayUndo(msg, () => {
         // Обратный переход статуса матрица может не разрешать (Blocked → Backlog → Blocked
         // нет): тогда возвращается только спринт, а статус ставит правило «спринт ⇔ статус».
-        const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at, author: OWNER };
+        const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at };
         run(api("PATCH", "/api/v1/issues/" + id, back).catch((e) => {
           if (e.status !== 400) throw e;
-          return api("PATCH", "/api/v1/issues/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at, author: OWNER });
+          return api("PATCH", "/api/v1/issues/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at });
         }), T("js.app.undone"));
       }));
     }).catch((e) => {
@@ -950,7 +947,7 @@
     if (!ids.length) return;
     const done = busy(el);
     try {
-      const body = { ids, sprint, author: OWNER };
+      const body = { ids, sprint };
       let acked = {};
       // Пробный прогон тоже проверяет DoR: подтверждение берём здесь и переносим на настоящий.
       const dry = await ack((x) => { acked = x; return api("POST", "/api/v1/issues/bulk", { ...body, ...x, dry_run: true }); }).catch(bulkFail);
@@ -1239,7 +1236,6 @@
     if (!form) return;
     e.preventDefault();
     const data = formJSON(form);
-    data.author = OWNER;
     const id = taskID();
     switch (form.dataset.form) {
       case "edit": {
@@ -1247,7 +1243,6 @@
         // затрёт то, что агент записал, пока форма была открыта.
         const changed = changedFields(form);
         if (!Object.keys(changed).length) { say(T("js.app.nothing_to_save")); break; }
-        changed.author = OWNER;
         changed.if_updated_at = form.dataset.updated;
         if ("tags" in changed) changed.tags = changed.tags ? [changed.tags] : [];
         if (changed.status === "") delete changed.status;
@@ -1289,12 +1284,12 @@
     if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
     const pr = e.target.closest("select[data-priority-of]");
     if (pr) {
-      run(api("PATCH", "/api/v1/issues/" + pr.dataset.priorityOf, { priority: pr.value, author: OWNER }), T("js.app.priority_set", pr.value));
+      run(api("PATCH", "/api/v1/issues/" + pr.dataset.priorityOf, { priority: pr.value }), T("js.app.priority_set", pr.value));
       return;
     }
     const sel = e.target.closest("select[data-status-of]");
     if (sel) {
-      run(ack((x) => api("PATCH", "/api/v1/issues/" + sel.dataset.statusOf, { status: sel.value, author: OWNER, ...x })), T("js.app.status_changed"));
+      run(ack((x) => api("PATCH", "/api/v1/issues/" + sel.dataset.statusOf, { status: sel.value, ...x })), T("js.app.status_changed"));
       return;
     }
     if (e.target.matches("input.pick")) updateBulk();
@@ -1328,7 +1323,7 @@
     if (!b) return;
     if (b.dataset.setStatus) {
       const st = b.dataset.setStatus;
-      const body = { status: st, author: OWNER };
+      const body = { status: st };
       const cat = b.dataset.category;
       if (cat === "waiting" || cat === "cancelled") {
         const why = await askText(cat === "waiting" ? T("js.app.why_waiting", b.textContent.trim()) : T("js.app.why_cancelled"));
@@ -1337,13 +1332,13 @@
       }
       run(ack((x) => api("PATCH", "/api/v1/issues/" + taskID(), { ...body, ...x })), T("js.app.status_changed"));
     } else if (b.dataset.unlink) {
-      const q = new URLSearchParams({ type: b.dataset.unlink, to: b.dataset.to, author: OWNER });
+      const q = new URLSearchParams({ type: b.dataset.unlink, to: b.dataset.to });
       run(api("DELETE", "/api/v1/issues/" + taskID() + "/links?" + q), T("js.app.link_removed"));
     } else if (b.dataset.move) {
       const row = b.closest("li.row");
       const sib = b.dataset.move === "up" ? prevRow(row) : nextRow(row);
       if (!sib) return;
-      const body = { author: OWNER };
+      const body = {};
       body[b.dataset.move === "up" ? "before" : "after"] = Number(sib.dataset.id);
       run(api("POST", "/api/v1/issues/" + row.dataset.id + "/move", body));
     } else if (b.dataset.bulkStatus || b.hasAttribute("data-bulk-apply")) {
@@ -1351,7 +1346,7 @@
       const ids = [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value));
       if (!ids.length) return;
       const [kind, key] = v.split(":");
-      const body = { ids, author: OWNER };
+      const body = { ids };
       body[kind === "category" ? "category" : "status"] = key;
       run(ack((x) => api("POST", "/api/v1/issues/bulk", { ...body, ...x })).catch((e) => {
         const f = e.data && e.data.failures;
@@ -1363,7 +1358,7 @@
 
   // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
   // индикатор и перечитывание, то же правило про несохранённый ввод.
-  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, say, sayUndo, withLabels, ack, owner: OWNER, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }
@@ -1436,10 +1431,10 @@
     const row = e.target.closest("ol.ranked li.row");
     if (col && dragging.matches(".card")) {
       const st = dropTarget(dragging, col);
-      if (st) run(ack((x) => api("PATCH", "/api/v1/issues/" + id, { status: st, author: OWNER, ...x })), T("js.app.status_changed"));
+      if (st) run(ack((x) => api("PATCH", "/api/v1/issues/" + id, { status: st, ...x })), T("js.app.status_changed"));
     } else if (row && row !== dragging && sameGroup(row, dragging)) {
       const after = row.classList.contains("drop-after");
-      const body = { author: OWNER };
+      const body = {};
       body[after ? "after" : "before"] = Number(row.dataset.id);
       run(api("POST", "/api/v1/issues/" + id + "/move", body));
     }

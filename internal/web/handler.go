@@ -74,6 +74,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	})
 	var h http.Handler = cfg.withActor(mux)
 	h = cfg.ownerGuard(h)
+	h = ownerAuthor(h)
 	h = oneAuthor(h)
 	h = userAuthor(h)
 	h = reqLang(h)

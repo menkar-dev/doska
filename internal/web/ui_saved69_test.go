@@ -87,7 +87,7 @@ func TestBrowserSavedSearchSidebarDOSKA69(t *testing.T) {
 			}
 			seen[p] = true
 		}
-		if n := u.jsInt(`JSON.parse(localStorage.getItem("tb.saved.recent." + (document.body.dataset.owner || ""))).length`); n != 5 {
+		if n := u.jsInt(`JSON.parse(localStorage.getItem("tb.saved.recent." + (document.body.dataset.me || ""))).length`); n != 5 {
 			u.Errorf("в localStorage %d запросов", n)
 		}
 

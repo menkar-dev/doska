@@ -230,7 +230,7 @@
 
   function payload(d, cmd, dry, create) {
     // Предпросмотр ничего не пишет, поэтому предупреждения DoR/DoD в нём приняты: спросим при Apply.
-    return { ids: idRefs(d), command: cmd, comment: d.cmt.value.trim(), author: TB.owner, dry_run: dry, create_labels: create, ...(dry ? { ack_warnings: true } : {}) };
+    return { ids: idRefs(d), command: cmd, comment: d.cmt.value.trim(), dry_run: dry, create_labels: create, ...(dry ? { ack_warnings: true } : {}) };
   }
 
   function preview(d, ms) {

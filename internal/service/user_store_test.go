@@ -129,21 +129,30 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	store.Must(t, err)
 
 	token := func(p string) bool { return p == "fake-service-token" }
-	if got := auth.Login(ctx, " Dana ", fakePW, token); got == nil || got.ID != u.ID {
-		t.Errorf("вход по паролю: %+v", got)
+	if got, err := auth.Authenticate(ctx, " Dana ", fakePW); err != nil || got.ID != u.ID {
+		t.Errorf("вход по паролю: %+v %v", got, err)
 	}
-	if auth.Login(ctx, "dana", "wrong-pass-1234", token) != nil || auth.Login(ctx, "ghost", fakePW, token) != nil {
-		t.Error("неверный пароль и чужой логин не входят")
+	if _, err := auth.Authenticate(ctx, "dana", "wrong-pass-1234"); err == nil {
+		t.Error("неверный пароль вошёл")
 	}
-	// Пока у owner нет пароля, пустой логин с токеном — вход владельца; с паролем — нет.
-	if o := auth.Login(ctx, "", "fake-service-token", token); o == nil || o.Username != OwnerUser {
-		t.Errorf("токен при пустом логине: %+v", o)
+	if _, err := auth.Authenticate(ctx, "ghost", fakePW); err == nil {
+		t.Error("чужой логин вошёл")
 	}
-	if auth.Login(ctx, "", "other", token) != nil || auth.Login(ctx, "owner", "fake-service-token", token) != nil {
-		t.Error("токен пускает только при пустом логине")
+	if got, ok := auth.UserForIdentity(ctx, "DANA"); !ok || got.ID != u.ID {
+		t.Errorf("учётка провайдера: %+v", got)
+	}
+	if _, ok := auth.UserForIdentity(ctx, "ghost"); ok {
+		t.Error("неизвестный логин провайдера")
+	}
+	// Пока у owner нет пароля, общий токен — вход владельца; с паролем — нет.
+	if o := auth.LegacyOwner(ctx, "fake-service-token", token); o == nil || o.Username != OwnerUser {
+		t.Errorf("общий токен: %+v", o)
+	}
+	if auth.LegacyOwner(ctx, "other", token) != nil {
+		t.Error("чужой токен пустил")
 	}
 	store.Must(t, us.SetPassword(ctx, OwnerUser, fakePW))
-	if auth.Login(ctx, "", "fake-service-token", token) != nil {
+	if auth.LegacyOwner(ctx, "fake-service-token", token) != nil {
 		t.Error("с паролем у owner токен не пускает")
 	}
 

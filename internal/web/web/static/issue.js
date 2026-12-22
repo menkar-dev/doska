@@ -17,7 +17,6 @@
   // страница её показала) — сообщение и перечитывание: в выборе поля нечего
   // терять, а без свежей страницы следующий выбор упрётся в тот же 409.
   function patch(body, ok, field) {
-    body.author = TB.owner;
     body.if_updated_at = updatedAt();
     const row = field && fieldRow(field);
     if (row) row.classList.add("saving");
@@ -363,7 +362,7 @@
   // upload прикладывает файл к задаче; имя — в X-Filename (чужой сайт без
   // разрешения такой заголовок не пошлёт). Возвращает описание вложения.
   async function upload(file, name) {
-    const res = await fetch("/api/v1/issues/" + taskID() + "/attachments?" + new URLSearchParams({ author: TB.owner }), {
+    const res = await fetch("/api/v1/issues/" + taskID() + "/attachments", {
       method: "POST", body: file, credentials: "same-origin",
       headers: { "X-Filename": encodeURIComponent(name), "Content-Type": file.type || "application/octet-stream" },
     });
@@ -566,7 +565,7 @@
     if (field === "title" && !v) { TB.say(T("js.issue.empty_summary"), true); box.focus(); return; }
     if (v === ed.start && !ed.conflict) { editors.delete(field); TB.refresh(); return; }
     ed.value = box.value;
-    const body = { author: TB.owner, if_updated_at: ed.base };
+    const body = { if_updated_at: ed.base };
     body[field] = v;
     const btn = el.querySelector("[data-inline-save]");
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
@@ -720,7 +719,7 @@
       const ta = main.querySelector("form[data-form=comment] textarea");
       if (!ta) return;
       const quote = text.split("\n").slice(0, 6).map((l) => "> " + l).join("\n");
-      const who = rep.dataset.author === TB.owner ? "" : "@" + rep.dataset.author + " ";
+      const who = rep.dataset.author === TB.me ? "" : "@" + rep.dataset.author + " ";
       ta.value = (ta.value ? ta.value.replace(/\s*$/, "\n\n") : "") + quote + "\n\n" + who;
       ta.focus();
       ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -748,7 +747,7 @@
 
   // Каждая правка — PATCH с fields.cf_*: {add|edit|remove|move|check|uncheck}, без if_updated_at: сервер
   // сливает правки списка сам. Свёрнутость блока клиентская: перечитывание #main её не теряет.
-  const clSend = (key, ops, refocus) => TB.run(TB.api("PATCH", "/api/v1/issues/" + taskID(), { fields: { [key]: ops }, author: TB.owner })
+  const clSend = (key, ops, refocus) => TB.run(TB.api("PATCH", "/api/v1/issues/" + taskID(), { fields: { [key]: ops } })
     .then((res) => { resync(); return res; })).then(() => {
     if (!refocus) return;
     const f = main.querySelector('[data-checklist="' + key + '"] ' + refocus);

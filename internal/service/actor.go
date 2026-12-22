@@ -42,6 +42,14 @@ func (a Actor) TokenAuthor(author string) (string, error) {
 	return a.Name, nil
 }
 
+// UISignature — подпись записи из интерфейса: имя вошедшего; у владельца и без входа — подпись владельца.
+func UISignature(p *Principal) string {
+	if p == nil || p.Owner {
+		return store.Owner()
+	}
+	return p.Name
+}
+
 type actorKey struct{}
 
 func WithActor(ctx context.Context, a Actor) context.Context {

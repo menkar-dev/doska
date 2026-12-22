@@ -631,7 +631,6 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	show := truthy(r.URL.Query().Get("archived_projects"))
 	projects, _ := a.svc.Projects().List(r.Context(), show)
 	labels, _ := a.svc.Labels().List(r.Context())
-	unread, _ := a.svc.Notifications().Unread(r.Context(), store.Owner())
 	quick, _ := a.svc.Sprints().Quick(r.Context())
 	var versions []*service.VersionDTO
 	if p := r.URL.Query().Get("project"); p != "" {
@@ -658,6 +657,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if service.IsAdmin(r.Context()) && service.PrincipalOf(r.Context()) != nil {
 		noPw = a.svc.Users().OwnerWithoutPassword(r.Context())
 	}
+	unread, _ := a.svc.Notifications().Unread(r.Context(), ownerName)
 	collapsed := false
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)

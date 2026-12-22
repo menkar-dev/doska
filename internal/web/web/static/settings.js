@@ -9,7 +9,6 @@
   const root = document.querySelector("[data-settings]");
   if (!root) return;
   const PROJECT = root.dataset.project || "";
-  const OWNER = document.body.dataset.owner || "";
   const toast = document.getElementById("toast");
   let CATS = []; // [ключ, подпись] из /api/v1/meta (categories): порядок, подписи и цвета — на сервере
 
@@ -145,9 +144,9 @@
       const wid = Number(wfNew.value);
       box.innerHTML = "";
       if (wid === Number(root.dataset.workflow)) return;
-      api("POST", url, { workflow_id: wid, dry_run: true, author: OWNER })
+      api("POST", url, { workflow_id: wid, dry_run: true })
         .then((plan) => renderPlan(box, plan, (mapping) => {
-          api("POST", url, { workflow_id: wid, mapping, author: OWNER })
+          api("POST", url, { workflow_id: wid, mapping })
             .then((p) => done(T("js.settings.wf_changed", p.moved))()).catch(fail);
         }, T("js.settings.change_wf"))).catch(fail);
     });
@@ -158,7 +157,7 @@
     const url = "/api/v1/projects/" + encodeURIComponent(key);
     const sec = root.querySelector("#general");
     if (act === "save-project") {
-      const body = { author: OWNER };
+      const body = {};
       const name = sec.querySelector("[name=name]"), color = sec.querySelector("[name=color]"), prefix = sec.querySelector("[name=prefix]");
       if (changed(name)) body.name = name.value.trim();
       if (changed(color)) body.color = color.value;
@@ -178,22 +177,22 @@
     }
     if (act === "archive") {
       try {
-        return await api("POST", url + "/archive", { author: OWNER }).then(done(T("js.settings.project_archived")));
+        return await api("POST", url + "/archive", {}).then(done(T("js.settings.project_archived")));
       } catch (e) {
         if (!(e.data && e.data.confirm_required)) throw e;
         const list = (e.data.tasks || []).map((t) => "#" + t.id + " " + t.title + " — " + (t.status_label || t.status)).join("\n");
         if (!await yes(T("js.settings.archive_confirm", e.data.count, list))) return;
-        return api("POST", url + "/archive", { author: OWNER, confirm: true }).then(done(T("js.settings.project_archived")));
+        return api("POST", url + "/archive", { confirm: true }).then(done(T("js.settings.project_archived")));
       }
     }
-    if (act === "unarchive") return api("POST", url + "/unarchive", { author: OWNER }).then(done(T("js.settings.project_restored")));
+    if (act === "unarchive") return api("POST", url + "/unarchive", {}).then(done(T("js.settings.project_restored")));
     if (act === "delete-project") {
       const total = Number(root.dataset.total);
-      let q = "?author=" + encodeURIComponent(OWNER);
+      let q = "";
       if (total > 0) {
         const typed = await askText(T("js.settings.delete_prompt", total));
         if (typed === null) return;
-        q += "&delete_tasks=" + encodeURIComponent(typed.trim());
+        q = "?delete_tasks=" + encodeURIComponent(typed.trim());
       } else if (!await yes(T("js.settings.delete_empty", key))) return;
       return api("DELETE", url + q).then(() => { say(T("js.settings.project_deleted")); setTimeout(() => { location.href = "/settings"; }, 600); });
     }
@@ -203,12 +202,12 @@
     const key = tr.dataset.label;
     const url = "/api/v1/labels/" + encodeURIComponent(key);
     if (act === "save-label") {
-      const body = { author: OWNER };
+      const body = {};
       for (const f of ["name", "color", "description"]) {
         const inp = tr.querySelector("[name=" + f + "]");
         if (changed(inp)) body[f] = inp.value.trim();
       }
-      if (Object.keys(body).length === 1) return say(T("js.settings.nothing_to_save"));
+      if (Object.keys(body).length === 0) return say(T("js.settings.nothing_to_save"));
       return api("PATCH", url, body).then(() => {
         say(T("js.settings.label_saved"));
         tr.querySelectorAll("[data-track]").forEach((i) => { i.dataset.orig = valOf(i); });
@@ -222,13 +221,13 @@
       const into = tr.querySelector("[name=into]").value;
       if (!into) return say(T("js.settings.pick_merge"), true);
       if (!await yes(T("js.settings.merge_confirm", key, into, tr.dataset.usage, key, into, key))) return;
-      return api("POST", url + "/merge", { into, author: OWNER }).then((l) => done(l.skipped_archived
+      return api("POST", url + "/merge", { into }).then((l) => done(l.skipped_archived
         ? T("js.settings.merged_archived", l.skipped_archived, key) : T("js.settings.merged"))());
     }
     if (act === "delete-label") {
       const n = Number(tr.dataset.usage);
       if (!await yes(n ? T("js.settings.label_delete_used", key, n) : T("js.settings.label_delete", key))) return;
-      return api("DELETE", url + "?confirm=" + n + "&author=" + encodeURIComponent(OWNER)).then((r) => done(r.skipped_archived
+      return api("DELETE", url + "?confirm=" + n).then((r) => done(r.skipped_archived
         ? T("js.settings.label_removed_archived", r.skipped_archived) : T("js.settings.label_deleted"))());
     }
   }
@@ -300,7 +299,7 @@
     });
     const keys = new Set(statuses.map((s) => s.key));
     const transitions = [...wf.transitions].map((p) => p.split(">")).filter(([a, b]) => keys.has(a) && keys.has(b)).map(([from, to]) => ({ from, to }));
-    return { name: ed.querySelector("[name=wf-name]").value.trim(), statuses, transitions, author: OWNER };
+    return { name: ed.querySelector("[name=wf-name]").value.trim(), statuses, transitions };
   }
 
   function loadWF() {
@@ -388,7 +387,7 @@
         }).catch(failIn(wfSec));
       } else if (b.dataset.act === "delete-wf") {
         if (!await yes(T("js.settings.wf_delete_confirm"))) return;
-        api("DELETE", "/api/v1/workflows/" + ed.dataset.wf + "?author=" + encodeURIComponent(OWNER))
+        api("DELETE", "/api/v1/workflows/" + ed.dataset.wf)
           .then(() => { location.href = "/settings/workspace"; }).catch(fail);
       }
     });
@@ -399,7 +398,7 @@
   const saveBoard = root.querySelector("[data-board-save]");
   if (saveBoard) {
     saveBoard.addEventListener("click", () => {
-      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, collapse_groups: selGroups.value === "shut", author: OWNER })
+      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, collapse_groups: selGroups.value === "shut" })
         .then(() => { say(T("js.settings.board_saved")); saved(boxBL.closest("[data-sec]")); }).catch(failIn(boxBL.closest("[data-sec]")));
     });
   }
@@ -447,7 +446,7 @@
     });
     const clSave = root.querySelector("[data-cl-save]");
     if (clSave) clSave.addEventListener("click", () => {
-      const body = { author: OWNER };
+      const body = {};
       for (const k of CL_FIELDS) if (clDraft[k]) body[k] = { enabled: clDraft[k].enabled, mode: clDraft[k].mode };
       api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/checklists", body)
         .then(() => { say(T("js.settings.cl_saved")); return clLoad(); })
@@ -490,7 +489,7 @@
     if (l) done(T("js.settings.label_created"))();
   };
   C.workflow = async () => {
-    const w = await dlgOf("dlg-workflow", { submit: (d) => api("POST", "/api/v1/workflows", { name: d.name, copy_from: Number(d.copy_from), author: OWNER }) });
+    const w = await dlgOf("dlg-workflow", { submit: (d) => api("POST", "/api/v1/workflows", { name: d.name, copy_from: Number(d.copy_from) }) });
     if (w) location.href = "/settings/workspace?wf=" + w.id + "#workflows";
   };
   C.status = async () => {

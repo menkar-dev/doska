@@ -7,7 +7,7 @@
   if (!TB || !main.querySelector("[data-ss-side]")) return;
   const MAX = 5;
   // Ключ по пользователю: на общем браузере чужие запросы (и имена скрытых проектов) не показываем.
-  const KEY = "tb.saved.recent." + (document.body.dataset.owner || "");
+  const KEY = "tb.saved.recent." + (document.body.dataset.me || "");
   // #main подменяется целиком при автообновлении: ссылки на узлы не держим, слушатели — на main.
   const side = () => main.querySelector("[data-ss-side]");
 
