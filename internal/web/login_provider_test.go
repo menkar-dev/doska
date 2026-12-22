@@ -22,9 +22,6 @@ func (fakeTicket) Name() string { return "ticket" }
 
 func (fakeTicket) Authenticate(r *http.Request) (*Identity, error) {
 	t := r.PostFormValue("ticket")
-	if t == "" {
-		return nil, nil
-	}
 	sub, ok := strings.CutPrefix(t, "ticket-")
 	if !ok {
 		return nil, errBadLogin
@@ -135,7 +132,7 @@ func TestLoginRotatesSession(t *testing.T) {
 	if ck == nil || ck.Value == first.cookie.Value {
 		t.Fatalf("новой cookie нет или она та же: %v", ck)
 	}
-	if !ck.HttpOnly || ck.SameSite != http.SameSiteStrictMode {
+	if !ck.HttpOnly || ck.SameSite != http.SameSiteLaxMode {
 		t.Errorf("флаги cookie: %+v", ck)
 	}
 	first.want(t, "GET", "/api/meta", nil, 401)
@@ -208,7 +205,7 @@ func TestLoginCSRFUnchanged(t *testing.T) {
 // Второй провайдер подключается конфигурацией: обработчики не меняются, сессию открывает доска.
 func TestFakeProvidersPlugIn(t *testing.T) {
 	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeTicket{}, fakeRedirect{}}})
-	resp, err := noRedirect().PostForm(srv.URL+"/login", url.Values{"ticket": {"ticket-erin"}})
+	resp, err := noRedirect().PostForm(srv.URL+"/login", url.Values{"provider": {"ticket"}, "ticket": {"ticket-erin"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +220,7 @@ func TestFakeProvidersPlugIn(t *testing.T) {
 	if len(det.Log) == 0 || det.Log[0].Author != "erin" {
 		t.Errorf("подпись записи по пропуску: %+v", det.Log)
 	}
-	if resp, _ := noRedirect().PostForm(srv.URL+"/login", url.Values{"ticket": {"forged"}}); resp.StatusCode != 401 {
+	if resp, _ := noRedirect().PostForm(srv.URL+"/login", url.Values{"provider": {"ticket"}, "ticket": {"forged"}}); resp.StatusCode != 401 {
 		t.Errorf("поддельный пропуск: %d", resp.StatusCode)
 	}
 
@@ -248,6 +245,17 @@ func TestFakeProvidersPlugIn(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
 		t.Errorf("отключённый вошёл через провайдер: %d", resp.StatusCode)
+	}
+	// Чужой провайдер не называет владельца, ни возвратом, ни формой.
+	resp, _ = noRedirect().Get(srv.URL + "/login/fake/callback?sub=owner")
+	resp.Body.Close()
+	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
+		t.Errorf("владелец через чужой провайдер: %d", resp.StatusCode)
+	}
+	resp, _ = noRedirect().PostForm(srv.URL+"/login", url.Values{"provider": {"ticket"}, "ticket": {"ticket-owner"}})
+	resp.Body.Close()
+	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
+		t.Errorf("владелец через пропуск: %d", resp.StatusCode)
 	}
 	// Логина нет в справочнике — входа нет.
 	resp, _ = noRedirect().Get(srv.URL + "/login/fake/callback?sub=nobody")
@@ -289,5 +297,99 @@ func TestOpenModeBrowserWriteSignedByOwner(t *testing.T) {
 		if err != nil || len(det.Log) == 0 || det.Log[0].Author != c.want {
 			t.Errorf("Sec-Fetch-Site=%q: %d, журнал %+v, ждали %q", c.site, resp.StatusCode, det.Log, c.want)
 		}
+	}
+}
+
+// fakeLDAP — второй провайдер логина и пароля: свои пароли, логины из справочника доски.
+type fakeLDAP struct{}
+
+func (fakeLDAP) Name() string { return "ldap" }
+
+func (fakeLDAP) Authenticate(r *http.Request) (*Identity, error) {
+	u, pw := r.PostFormValue("username"), r.PostFormValue("password")
+	if pw != "ldap-"+u {
+		return nil, errBadLogin
+	}
+	return &Identity{Subject: u}, nil
+}
+
+// Два провайдера логина и пароля: форма называет провайдера, без имени — встроенный.
+func TestTwoPasswordProviders(t *testing.T) {
+	srv, _ := providerServer(t, Config{Providers: []IdentityProvider{fakeLDAP{}}})
+	try := func(v url.Values) bool {
+		resp, err := noRedirect().PostForm(srv.URL+"/login", v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return authCookieOf(resp) != nil
+	}
+	if !try(url.Values{"provider": {"ldap"}, "username": {"alice"}, "password": {"ldap-alice"}}) {
+		t.Error("вход через ldap")
+	}
+	if try(url.Values{"username": {"alice"}, "password": {"ldap-alice"}}) {
+		t.Error("пароль ldap принят встроенным провайдером")
+	}
+	if !try(url.Values{"username": {"alice"}, "password": {"alice-password-1"}}) {
+		t.Error("встроенный вход без имени провайдера")
+	}
+	if try(url.Values{"provider": {"ldap"}, "username": {"alice"}, "password": {"alice-password-1"}}) {
+		t.Error("встроенный пароль принят ldap")
+	}
+	if try(url.Values{"provider": {"ldap"}, "username": {"owner"}, "password": {"ldap-owner"}}) {
+		t.Error("ldap назвал владельца")
+	}
+	if try(url.Values{"provider": {"nope"}, "username": {"alice"}, "password": {"alice-password-1"}}) {
+		t.Error("неизвестный провайдер впустил")
+	}
+}
+
+func TestProviderNamesChecked(t *testing.T) {
+	st, err := store.OpenMem(t, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for _, ps := range [][]IdentityProvider{{namedProvider("builtin")}, {namedProvider("legacy")}, {namedProvider("")}, {fakeLDAP{}, fakeLDAP{}}} {
+		if _, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Providers: ps}); err == nil {
+			t.Errorf("провайдеры %v приняты", ps)
+		}
+	}
+}
+
+type namedProvider string
+
+func (n namedProvider) Name() string                                { return string(n) }
+func (namedProvider) Authenticate(*http.Request) (*Identity, error) { return nil, errBadLogin }
+
+// Перебор одного логина с многих адресов упирается в ведро логина, хотя ведро каждого адреса полно.
+func TestLoginLimitAcrossAddresses(t *testing.T) {
+	st, err := store.OpenMem(t, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, err := st.CreateUser(context.Background(), store.UserInput{Username: "alice", Password: "alice-password-1"}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Limiter: NewLimiter(2, time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(ip, pw string) int {
+		r := httptest.NewRequest("POST", "/login", strings.NewReader(url.Values{"username": {"alice"}, "password": {pw}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.RemoteAddr = ip + ":1234"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for i := 0; i < 2*loginBurstFactor; i++ {
+		if c := post("10.0.0."+jsonID(int64(i+1)), "wrong-password"); c != 401 {
+			t.Fatalf("попытка %d: %d", i, c)
+		}
+	}
+	if c := post("10.0.1.1", "alice-password-1"); c != http.StatusTooManyRequests {
+		t.Errorf("после перебора с многих адресов: %d, ждали 429", c)
 	}
 }

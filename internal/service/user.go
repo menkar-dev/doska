@@ -183,11 +183,20 @@ func (s *AuthService) LegacyOwner(ctx context.Context, secret string, tokenOK fu
 	return nil
 }
 
+// Провайдеры входа, с которыми заведена учётка владельца: только они вправе назвать его.
+const (
+	ProviderBuiltin = "builtin"
+	ProviderLegacy  = "legacy"
+)
+
 // UserForIdentity — учётная запись, которую назвал провайдер входа: subject — логин в справочнике. Отключённый,
-// агент и неизвестный не входят.
-func (s *AuthService) UserForIdentity(ctx context.Context, subject string) (*UserDTO, bool) {
+// агент и неизвестный не входят; владельца называют только встроенные провайдеры.
+func (s *AuthService) UserForIdentity(ctx context.Context, provider, subject string) (*UserDTO, bool) {
 	u, err := issue.LoadUserByName(ctx, s.users, subject)
 	if err != nil || u.Disabled || u.Kind == issue.KindAgent {
+		return nil, false
+	}
+	if u.Kind == issue.KindOwner && provider != ProviderBuiltin && provider != ProviderLegacy {
 		return nil, false
 	}
 	return userDTO(u), true

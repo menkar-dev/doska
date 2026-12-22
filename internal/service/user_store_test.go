@@ -138,11 +138,18 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if _, err := auth.Authenticate(ctx, "ghost", fakePW); err == nil {
 		t.Error("чужой логин вошёл")
 	}
-	if got, ok := auth.UserForIdentity(ctx, "DANA"); !ok || got.ID != u.ID {
+	if got, ok := auth.UserForIdentity(ctx, "ldap", "DANA"); !ok || got.ID != u.ID {
 		t.Errorf("учётка провайдера: %+v", got)
 	}
-	if _, ok := auth.UserForIdentity(ctx, "ghost"); ok {
+	if _, ok := auth.UserForIdentity(ctx, ProviderBuiltin, "ghost"); ok {
 		t.Error("неизвестный логин провайдера")
+	}
+	// Владельца называют только встроенные провайдеры.
+	if _, ok := auth.UserForIdentity(ctx, "ldap", OwnerUser); ok {
+		t.Error("чужой провайдер назвал владельца")
+	}
+	if _, ok := auth.UserForIdentity(ctx, ProviderBuiltin, OwnerUser); !ok {
+		t.Error("встроенный провайдер не назвал владельца")
 	}
 	// Пока у owner нет пароля, общий токен — вход владельца; с паролем — нет.
 	if o := auth.LegacyOwner(ctx, "fake-service-token", token); o == nil || o.Username != OwnerUser {

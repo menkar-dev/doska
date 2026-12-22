@@ -33,6 +33,12 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 		st.Snapshot = bk.Snapshot
 	}
 	cfg.auth, cfg.users, cfg.tokens = svc.Auth(), svc.Users(), svc.Tokens()
+	if err := checkProviders(cfg.Providers); err != nil {
+		return nil, err
+	}
+	if l := cfg.Limiter; l != nil && cfg.loginLimiter == nil {
+		cfg.loginLimiter = NewLimiter(int(l.burst)*loginBurstFactor, l.refill)
+	}
 	mux := http.NewServeMux()
 	rt := &router{ServeMux: mux}
 	a.routesAPI(rt)

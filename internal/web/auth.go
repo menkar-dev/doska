@@ -53,11 +53,16 @@ type Config struct {
 	// OwnerBearer — разрешить запись от имени владельца по токену
 	// (TASKBOARD_OWNER_BEARER=true). По умолчанию владелец — только интерфейс.
 	OwnerBearer bool
+	// loginLimiter — неудачные входы на логин со всех адресов; NewHandler ставит его рядом с Limiter.
+	loginLimiter *Limiter
 	// Providers — провайдеры входа сверх встроенных (логин и пароль, общий токен); опрашиваются после них.
 	Providers []IdentityProvider
 }
 
 const authCookie = "taskboard_auth"
+
+// loginBurstFactor — во сколько раз ведро логина со всех адресов шире ведра одного адреса.
+const loginBurstFactor = 4
 
 func ParseHosts(v string) []string {
 	var out []string
@@ -623,7 +628,7 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: authCookie, Value: sessionCookie(c.Token, id, now, exp), Path: "/",
-		Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteStrictMode,
+		Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: c.secure(r),
 	})
 	http.Redirect(w, r, next, http.StatusSeeOther)
@@ -633,8 +638,8 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 	for _, p := range c.Providers {
 		if rp, ok := p.(RedirectProvider); ok {
 			rp.Routes(mux, func(w http.ResponseWriter, r *http.Request, id *Identity) {
-				u, ok := c.auth.UserForIdentity(r.Context(), id.Subject)
-				if !ok || c.Token == "" {
+				u := c.resolve(r, rp, id)
+				if u == nil || c.Token == "" {
 					w.Header().Set("Content-Type", "text/html; charset=utf-8")
 					w.WriteHeader(http.StatusUnauthorized)
 					if err := loginPage.Execute(w, loginData(r, "/", i18n.Tr(langOf(r), "login.bad"))); err != nil {
@@ -668,13 +673,23 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			loginPage.Execute(w, loginData(r, next, msg))
 		}
 		ip := clientIP(r)
-		// ведро логина — на пару (логин, адрес): посторонний не запирает чужой вход
-		keys := []string{ip, "login:" + service.NormUsername(r.PostFormValue("username")) + "@" + ip}
+		login := service.NormUsername(r.PostFormValue("username"))
+		// Вёдра: адрес; пара (логин, адрес) — посторонний не запирает чужой вход; логин целиком — перебор одного
+		// логина с многих адресов (ведро шире, чтобы запереть его чужими попытками было дорого).
+		type spend struct {
+			l   *Limiter
+			key string
+		}
+		var spent []spend
 		if c.Limiter != nil {
-			for i, k := range keys {
-				if !c.Limiter.Acquire(k) {
-					for _, got := range keys[:i] {
-						c.Limiter.Refund(got)
+			spent = []spend{{c.Limiter, ip}, {c.Limiter, "login:" + login + "@" + ip}}
+			if c.loginLimiter != nil && login != "" {
+				spent = append(spent, spend{c.loginLimiter, login})
+			}
+			for i, s := range spent {
+				if !s.l.Acquire(s.key) {
+					for _, got := range spent[:i] {
+						got.l.Refund(got.key)
 					}
 					w.Header().Set("Retry-After", "30")
 					page(http.StatusTooManyRequests, i18n.Tr(langOf(r), "login.too_many"))
@@ -687,10 +702,8 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
-		if c.Limiter != nil {
-			for _, k := range keys {
-				c.Limiter.Refund(k)
-			}
+		for _, s := range spent {
+			s.l.Refund(s.key)
 		}
 		c.startSession(w, r, u, next)
 	})
@@ -702,7 +715,7 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			}
 		}
 		http.SetCookie(w, &http.Cookie{Name: authCookie, Value: "", Path: "/", MaxAge: -1,
-			HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: c.secure(r)})
+			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: c.secure(r)})
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 	})
 }

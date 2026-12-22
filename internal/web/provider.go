@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -15,8 +16,9 @@ type Identity struct {
 	Name     string
 }
 
-// IdentityProvider — источник входа в интерфейс. Форма входа опрашивает провайдеры по порядку: (nil, nil) —
-// форма не для этого провайдера, ошибка — вход не удался (ответ один на все причины).
+// IdentityProvider — источник входа в интерфейс. Форма входа называет провайдера полем provider; без него —
+// встроенный (логин и пароль, при пустом логине — общий токен). Ошибка или nil — вход не удался (ответ один на
+// все причины). Identity.Provider ставит доска по Name(), а не провайдер.
 type IdentityProvider interface {
 	Name() string
 	Authenticate(r *http.Request) (*Identity, error)
@@ -34,13 +36,10 @@ var errBadLogin = errors.New("bad login")
 // builtinProvider — логин и пароль из справочника доски.
 type builtinProvider struct{ auth *service.AuthService }
 
-func (builtinProvider) Name() string { return "builtin" }
+func (builtinProvider) Name() string { return service.ProviderBuiltin }
 
 func (p builtinProvider) Authenticate(r *http.Request) (*Identity, error) {
 	name := strings.TrimSpace(r.PostFormValue("username"))
-	if name == "" {
-		return nil, nil
-	}
 	u, err := p.auth.Authenticate(r.Context(), name, r.PostFormValue("password"))
 	if err != nil {
 		return nil, errBadLogin
@@ -54,7 +53,7 @@ type legacyProvider struct {
 	token string
 }
 
-func (legacyProvider) Name() string { return "legacy" }
+func (legacyProvider) Name() string { return service.ProviderLegacy }
 
 func (p legacyProvider) Authenticate(r *http.Request) (*Identity, error) {
 	pw := r.PostFormValue("password")
@@ -62,7 +61,7 @@ func (p legacyProvider) Authenticate(r *http.Request) (*Identity, error) {
 		pw = r.PostFormValue("token")
 	}
 	if strings.TrimSpace(r.PostFormValue("username")) != "" || pw == "" {
-		return nil, nil
+		return nil, errBadLogin
 	}
 	u := p.auth.LegacyOwner(r.Context(), pw, func(s string) bool { return equalSecret(s, p.token) })
 	if u == nil {
@@ -71,25 +70,57 @@ func (p legacyProvider) Authenticate(r *http.Request) (*Identity, error) {
 	return &Identity{Provider: "legacy", Subject: u.Username, Name: u.Name}, nil
 }
 
-// providers — встроенные провайдеры и добавленные в Config.
-func (c Config) providers() []IdentityProvider {
-	return append([]IdentityProvider{builtinProvider{c.auth}, legacyProvider{c.auth, c.Token}}, c.Providers...)
-}
-
-// identify — первый провайдер, узнавший форму; nil — вход не удался.
-func (c Config) identify(r *http.Request) *service.UserDTO {
-	for _, p := range c.providers() {
-		id, err := p.Authenticate(r)
-		if err != nil {
-			return nil
+// checkProviders — у дополнительных провайдеров имена свои: не встроенные и без повторов.
+func checkProviders(ps []IdentityProvider) error {
+	seen := map[string]bool{service.ProviderBuiltin: true, service.ProviderLegacy: true}
+	for _, p := range ps {
+		if n := p.Name(); n == "" || seen[n] {
+			return fmt.Errorf("провайдер входа %q: имя пустое, встроенное или повторяется", n)
 		}
-		if id != nil {
-			u, ok := c.auth.UserForIdentity(r.Context(), id.Subject)
-			if !ok {
-				return nil
-			}
-			return u
-		}
+		seen[p.Name()] = true
 	}
 	return nil
+}
+
+// provider — кого спрашивать о форме: названного полем provider, иначе встроенный.
+func (c Config) provider(r *http.Request) IdentityProvider {
+	switch name := r.PostFormValue("provider"); name {
+	case "", service.ProviderBuiltin, service.ProviderLegacy:
+		if strings.TrimSpace(r.PostFormValue("username")) == "" {
+			return legacyProvider{c.auth, c.Token}
+		}
+		return builtinProvider{c.auth}
+	default:
+		for _, p := range c.Providers {
+			if p.Name() == name {
+				return p
+			}
+		}
+		return nil
+	}
+}
+
+// resolve — учётная запись по ответу провайдера; провайдера подписывает доска.
+func (c Config) resolve(r *http.Request, p IdentityProvider, id *Identity) *service.UserDTO {
+	if id == nil {
+		return nil
+	}
+	u, ok := c.auth.UserForIdentity(r.Context(), p.Name(), id.Subject)
+	if !ok {
+		return nil
+	}
+	return u
+}
+
+// identify — вход по форме; nil — не удался.
+func (c Config) identify(r *http.Request) *service.UserDTO {
+	p := c.provider(r)
+	if p == nil {
+		return nil
+	}
+	id, err := p.Authenticate(r)
+	if err != nil {
+		return nil
+	}
+	return c.resolve(r, p, id)
 }
