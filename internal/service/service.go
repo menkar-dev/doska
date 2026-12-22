@@ -22,6 +22,7 @@ type Service struct {
 	users         *UserService
 	auth          *AuthService
 	tokens        *TokenService
+	permissions   *PermissionService
 	audit         *AuditService
 	tasks         *TaskService
 	comments      *CommentService
@@ -51,6 +52,7 @@ func New(st *store.Store) *Service {
 		users:         NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
 		auth:          NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
 		tokens:        NewTokenService(st.UserRepo(), st.TokenRepo(), st.UserUnits()),
+		permissions:   NewPermissionService(st.PermissionRepo(), st.PermissionUnits(), acl),
 		audit:         NewAuditService(st.AuditRepo(), acl),
 		tasks:         tasks,
 		comments:      NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl),

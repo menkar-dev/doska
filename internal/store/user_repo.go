@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -189,15 +190,25 @@ func (r userTx) SetPasswordHash(ctx context.Context, id int64, hash string) erro
 	return err
 }
 
+// ReplaceMember — правка прежнего пути (editor|viewer): пишет источник правды project_role_members
+// (editor → Developer, viewer → Viewer) и выводит из него project_members в той же транзакции.
 func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, role string) error {
-	if _, err := r.tx.ExecContext(ctx, `DELETE FROM project_members WHERE project = ? AND user_id = ?`, project, user); err != nil {
+	subject := strconv.FormatInt(user, 10)
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND subject_kind = 'user' AND subject = ?`,
+		project, subject); err != nil {
 		return err
 	}
-	if role == "" {
-		return nil
+	if role != "" {
+		key := issue.RoleKeyViewer
+		if role == issue.RoleEditor {
+			key = issue.RoleKeyDeveloper
+		}
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role) VALUES (?, 'user', ?, ?)`,
+			project, subject, key); err != nil {
+			return err
+		}
 	}
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO project_members(project, user_id, role) VALUES (?,?,?)`, project, user, role)
-	return err
+	return syncLegacyMembers(ctx, r.tx)
 }
 
 // UserUnits — граница транзакции записей пользователей и входов.

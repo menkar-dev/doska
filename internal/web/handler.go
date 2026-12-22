@@ -43,6 +43,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	rt := &router{ServeMux: mux}
 	a.routesAPI(rt)
 	a.routesUsers(rt)
+	a.routesPermissions(rt)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
 	routesLang(mux, cfg.secure)

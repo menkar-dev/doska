@@ -2227,10 +2227,10 @@ dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.
 INF-1 | 1
 INF-2 | 2
 INF-3 | 3
-== projects (key, name, color, workflow_id, archived_at, created_at, prefix, next_seq)
-dev | dev |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | DV | 6
-infra | Инфраструктура | #d9443a | 3 | <nil> | 2026-12-01T10:00:00.000Z | IFR | 4
-old | old |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OLD | 1
+== projects (key, name, color, workflow_id, archived_at, created_at, prefix, next_seq, permission_scheme)
+dev | dev |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | DV | 6 | <nil>
+infra | Инфраструктура | #d9443a | 3 | <nil> | 2026-12-01T10:00:00.000Z | IFR | 4 | <nil>
+old | old |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OLD | 1 | <nil>
 == versions (id, project, name, description, start_date, release_date, status, released_at, created_at)
 2 | infra | 2.0 |  | <nil> | 2026-12-06 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
 3 | infra | 3.1 | третий | <nil> | 2026-12-29 | unreleased | <nil> | 2026-12-01T10:00:00.000Z

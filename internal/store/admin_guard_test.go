@@ -78,14 +78,21 @@ var adminTableWrites = []struct {
 	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"labels", writeTableRe("labels"), map[string]string{"label_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
+	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса",
+		"permission_repo.go": "схема прав проекта", "roles_migration.go": "миграция ролей: схема по умолчанию"}},
 	{"audit", writeTableRe("audit"), map[string]string{"audit_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
 	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "report_repo.go": "срез потока по дням", "schema.go": "схема и миграции"}},
 	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции", "directory_migration.go": "миграция справочника: посев агентов"}},
 	{"api_tokens", writeTableRe("api_tokens"), map[string]string{"token_repo.go": "репозиторий"}},
 	{"legacy_token_usage", writeTableRe("legacy_token_usage"), map[string]string{"token_repo.go": "репозиторий"}},
 	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"project_members", writeTableRe("project_members"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"project_members", writeTableRe("project_members"), map[string]string{"schema.go": "схема и миграции", "permission_repo.go": "репозиторий"}},
+	{"roles", writeTableRe("roles"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
+	{"user_groups", writeTableRe("user_groups"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
+	{"group_members", writeTableRe("group_members"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
+	{"permission_schemes", writeTableRe("permission_schemes"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
+	{"scheme_grants", writeTableRe("scheme_grants"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
+	{"project_role_members", writeTableRe("project_role_members"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев", "user_repo.go": "зеркало прежних участников"}},
 	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
@@ -414,7 +421,7 @@ func writes() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for file, want := range map[string]int{"x.go": 5, "user_repo.go": 3, "session_repo.go": 4, "notifications_repo.go": 3} {
+	for file, want := range map[string]int{"x.go": 5, "user_repo.go": 4, "session_repo.go": 4, "notifications_repo.go": 3} {
 		if _, got := adminViolations(t, fset, file, pf); len(got) != want {
 			t.Fatalf("в %s ждали %d нарушений, нашли %v", file, want, got)
 		}

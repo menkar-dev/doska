@@ -539,10 +539,10 @@ tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1
 == task_links (id, kind, src, dst, created_at)
 == task_tags (task_id, tag)
 == task_keys (key, task_id)
-== projects (key, name, color, workflow_id, archived_at, created_at, prefix, next_seq)
-doska | doska |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | DSK | 2
-ops | Ops |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OPS | 1
-tracker | tracker |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | TRC | 2
+== projects (key, name, color, workflow_id, archived_at, created_at, prefix, next_seq, permission_scheme)
+doska | doska |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | DSK | 2 | <nil>
+ops | Ops |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OPS | 1 | <nil>
+tracker | tracker |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | TRC | 2 | <nil>
 == versions (id, project, name, description, start_date, release_date, status, released_at, created_at)
 1 | doska | 1.0 |  | <nil> | 2026-12-01 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
 == saved_filters (id, name, name_key, jql, author, created_at, updated_at)

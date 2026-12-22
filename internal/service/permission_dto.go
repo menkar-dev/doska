@@ -1,0 +1,132 @@
+package service
+
+import "github.com/menkar-dev/doska/internal/issue"
+
+type RoleDTO struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+type RoleInputDTO struct {
+	Key  string
+	Name string
+}
+
+type GroupDTO struct {
+	Key     string  `json:"key"`
+	Name    string  `json:"name"`
+	Members []int64 `json:"members"`
+}
+
+type GroupInputDTO struct {
+	Key     string
+	Name    string
+	Members []int64
+}
+
+// GroupPatchDTO — nil — поле не меняется; Members — состав целиком.
+type GroupPatchDTO struct {
+	Name    *string
+	Members *[]int64
+}
+
+// SchemeDTO — схема прав: право -> роли; права без ролей в Grants не попадают.
+type SchemeDTO struct {
+	ID      int64               `json:"id"`
+	Name    string              `json:"name"`
+	Default bool                `json:"is_default"`
+	Grants  map[string][]string `json:"grants"`
+}
+
+type SchemeInputDTO struct {
+	Name   string
+	Grants map[string][]string
+}
+
+// SchemePatchDTO — nil — не меняется; Grants — выдача целиком.
+type SchemePatchDTO struct {
+	Name    *string
+	Default *bool
+	Grants  map[string][]string
+}
+
+type ProjectMemberDTO struct {
+	SubjectKind string `json:"subject_kind"`
+	Subject     string `json:"subject"`
+	Role        string `json:"role"`
+}
+
+// ProjectAccessDTO — схема проекта (0 — по умолчанию) и участники.
+type ProjectAccessDTO struct {
+	Project string              `json:"project"`
+	Scheme  int64               `json:"permission_scheme"`
+	Members []*ProjectMemberDTO `json:"members"`
+}
+
+// ProjectMemberInputDTO — пустая роль снимает участие.
+type ProjectMemberInputDTO struct {
+	SubjectKind string
+	Subject     string
+	Role        string
+}
+
+func roleDTO(r *issue.Role) *RoleDTO {
+	if r == nil {
+		return nil
+	}
+	return &RoleDTO{Key: r.Key, Name: r.Name}
+}
+
+func roleDTOs(rs []*issue.Role) []*RoleDTO {
+	out := make([]*RoleDTO, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, roleDTO(r))
+	}
+	return out
+}
+
+func groupDTO(g *issue.Group) *GroupDTO {
+	if g == nil {
+		return nil
+	}
+	m := g.Members
+	if m == nil {
+		m = []int64{}
+	}
+	return &GroupDTO{Key: g.Key, Name: g.Name, Members: m}
+}
+
+func groupDTOs(gs []*issue.Group) []*GroupDTO {
+	out := make([]*GroupDTO, 0, len(gs))
+	for _, g := range gs {
+		out = append(out, groupDTO(g))
+	}
+	return out
+}
+
+func schemeDTO(s *issue.PermissionScheme) *SchemeDTO {
+	if s == nil {
+		return nil
+	}
+	g := s.Grants
+	if g == nil {
+		g = map[string][]string{}
+	}
+	return &SchemeDTO{ID: s.ID, Name: s.Name, Default: s.Default, Grants: g}
+}
+
+func schemeDTOs(xs []*issue.PermissionScheme) []*SchemeDTO {
+	out := make([]*SchemeDTO, 0, len(xs))
+	for _, x := range xs {
+		out = append(out, schemeDTO(x))
+	}
+	return out
+}
+
+func projectMemberDTOs(ms []*issue.ProjectMember) []*ProjectMemberDTO {
+	out := make([]*ProjectMemberDTO, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, &ProjectMemberDTO{SubjectKind: m.SubjectKind, Subject: m.Subject, Role: m.Role})
+	}
+	return out
+}

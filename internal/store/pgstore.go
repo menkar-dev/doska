@@ -15,14 +15,14 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql
+//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql
 var pgSchemaFS embed.FS
 
 // PgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Применённая миграция не
 // правится: новая схема — новый файл в конец. Исключение — защиты повторного наката (тесты откатывают
 // schema_version), не меняющие результат первого. Имя с префиксом pgGoStep — шаг на Go
 // (pgGoSteps), а не файл.
-var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents"}
+var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles"}
 
 const pgGoStep = "go:"
 
@@ -31,6 +31,7 @@ var pgGoSteps = map[string]func(context.Context, pgx.Tx) error{
 	pgGoStep + "closed-sprint-tails": restoreClosedTailsPG,
 	pgGoStep + "journal-status-ids":  journalStatusIDsPG,
 	pgGoStep + "directory-agents":    seedAgentsPG,
+	pgGoStep + "project-roles":       seedRolesPG,
 }
 
 // pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись Write() (транзакция) —

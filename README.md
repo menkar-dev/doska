@@ -186,6 +186,23 @@ REST и MCP отдают один и тот же отказ: один ключ �
 - **Переходный режим.** Общий `TASKBOARD_TOKEN` работает как раньше; каждая запись по нему считается по `author`
   — только удавшаяся (у MCP — пишущим инструментом): `GET /api/v1/admin/legacy-usage` (администратор в
   интерфейсе) — записи, первая и последняя; в памяти до 1000 авторов, строки без записей 90 дней убираются.
+- **Роли и схемы прав (данные доски, от провайдера входа не зависят).** Словарь прав фиксирован: `browse`, `create`,
+  `edit`, `transition`, `comment`, `delete`, `manage_sprints`, `administer`; какая роль что может — строки схемы
+  (`permission_schemes`, `scheme_grants`). Посев: Viewer — browse; Developer — browse, create, edit, transition,
+  comment; Administrator — всё. Участник проекта — пользователь или группа с ролью (`project_role_members`), у
+  проекта своя схема или схема по умолчанию. Решатель — `Permissions().Can(ctx, user, perm, project)` и
+  `VisibleProjects`, на запрос с `WithRightsCache` считается один раз: глобальный admin и владелец — всё,
+  отключённый — ничего, без `browse` прочие права в проекте не действуют, задачи без проекта видны всем.
+  Миграция переносит сегодняшнее: владелец — Administrator везде, агенты — Developer везде, участники
+  `project_members` — editor → Developer, viewer → Viewer. Источник правды — `project_role_members`; прежняя
+  `project_members` (по ней пока работают проверки) выводится из неё в той же транзакции при любой правке обоими
+  путями (люди и владелец, без агентов: есть `edit` — editor, только `browse` — viewer); миграция её не трогает; убрать после
+  DOSKA-115/116. Роли посева не удаляются. REST (только из интерфейса, токеном — 403): `GET|POST /api/v1/roles`, `PATCH|DELETE /api/v1/roles/{key}`,
+  то же для `/groups` (`members` — состав целиком) и `/permission-schemes` (`grants` — выдача целиком,
+  `is_default`); `GET /api/v1/projects/{key}/access`, `PUT …/access/scheme` (`{"scheme"}`, 0 — по умолчанию),
+  `PUT …/access/members` (`{"subject_kind","subject","role"}`, пустая роль снимает). Роли, группы, схемы —
+  администратору, участники проекта — ещё и тому, у кого там `administer`. Занятые роль, группа и схема (и схема
+  по умолчанию) не удаляются (409); каждая правка — в журнале настроек «было → стало».
 
 Вне объёма: SSO/OAuth, права на уровне полей, приглашения по почте, интерфейс токенов.
 
