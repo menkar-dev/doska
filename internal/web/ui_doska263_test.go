@@ -38,7 +38,7 @@ func TestBrowserLabelNoMatchDOSKA263(t *testing.T) {
 			u.open("/browse/" + d.Handle())
 			u.clickUntil(row, "список", `!!document.querySelector("`+row+` .yt-pop .q")`)
 		}
-		const tags, parent = `.fr[data-field=tags]`, `.fr[data-field=parent]`
+		const tags, project = `.fr[data-field=tags]`, `.fr[data-field=project]`
 		openPop(tags)
 		u.fill(tags+` .yt-pop .q`, "faraway")
 		u.wait("метка закрытого проекта", `!!document.querySelector("`+tags+` .yt-pop .opt[data-value=faraway]:not([hidden]):not(.free)")`)
@@ -46,9 +46,9 @@ func TestBrowserLabelNoMatchDOSKA263(t *testing.T) {
 		u.wait("пункт создания", `!!document.querySelector("`+tags+` .yt-pop .opt.free")`)
 		for lang, want := range map[string]string{"en": "Nothing found", "ru": "Ничего не найдено"} {
 			u.lang(lang)
-			openPop(parent)
-			u.fill(parent+` .yt-pop .q`, "nosuchxx")
-			u.wait("пояснение", `document.querySelector("`+parent+` .yt-pop .note").textContent === `+jsq(want))
+			openPop(project)
+			u.fill(project+` .yt-pop .q`, "nosuchxx")
+			u.wait("пояснение", `document.querySelector("`+project+` .yt-pop .note[role=status]").textContent === `+jsq(want))
 		}
 	})
 }
