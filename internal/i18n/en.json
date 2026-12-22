@@ -1319,6 +1319,8 @@
   "js.issue.filter_new": "Filter or type a new value",
   "js.issue.filter": "Filter",
   "js.issue.filter_aria": "Filter %s",
+  "js.issue.no_match": "Nothing found",
+  "js.issue.no_labels_fixed": "Nothing found. New labels are created by someone who sees all projects.",
   "js.issue.h_choose": "↑↓ choose",
   "js.issue.h_toggle": "Enter toggle",
   "js.issue.h_outside": "click outside to apply",

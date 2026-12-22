@@ -1337,6 +1337,8 @@
   "js.issue.filter_new": "Фильтр или новое значение",
   "js.issue.filter": "Фильтр",
   "js.issue.filter_aria": "Фильтр: %s",
+  "js.issue.no_match": "Ничего не найдено",
+  "js.issue.no_labels_fixed": "Ничего не найдено. Новые метки создаёт тот, кто видит все проекты.",
   "js.issue.h_choose": "↑↓ выбор",
   "js.issue.h_toggle": "Enter — отметить",
   "js.issue.h_outside": "щелчок снаружи — применить",
