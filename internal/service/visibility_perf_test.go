@@ -41,7 +41,7 @@ func TestVisibilityFilterCost(t *testing.T) {
 	for ; n < 50_000; n *= 2 {
 		store.Must(t, store.ErrOnly(s.DB.ExecContext(ctx, `INSERT INTO tasks (`+strings.Join(cols, ", ")+`) SELECT `+strings.Join(vals, ", ")+` FROM tasks`)))
 	}
-	store.Mk(t, s, "rarity", func(n *store.NewTask) { n.Project = "infra" })
+	store.Must(t, store.ErrOnly(s.DB.ExecContext(ctx, `UPDATE tasks SET title = 'rarity', search = 'rarity' WHERE id = (SELECT MAX(id) FROM tasks)`)))
 	store.Must(t, store.ErrOnly(s.DB.ExecContext(ctx, `ANALYZE`)))
 	some := issue.WithPrincipal(ctx, &issue.Principal{Name: "alice", Roles: roles})
 	svc := New(s)
@@ -53,13 +53,13 @@ func TestVisibilityFilterCost(t *testing.T) {
 		}
 	}
 	for name, run := range map[string]func(context.Context) int{
-		"доска":         read(store.Filter{Limit: 500, Sort: "rank"}),
-		"поиск":         read(store.Filter{Limit: 50, JQL: "text ~ word AND priority = P2 ORDER BY created DESC"}),
+		"доска": read(store.Filter{Limit: 500, Sort: "rank"}),
+		"поиск": read(store.Filter{Limit: 50, JQL: "text ~ word AND priority = P2 ORDER BY created DESC"}),
 		// совпадение одно — просматриваются все задачи
 		"поиск редкого": read(store.Filter{Limit: 50, JQL: "text ~ rarity"}),
 		"проект":        read(store.Filter{Limit: 500, JQL: "project = p1"}),
 	} {
-		run(ctx) // прогрев
+		run(ctx)         // прогрев
 		const batch = 10 // одно чтение короче шага часов и шума соседей
 		var all, vis []time.Duration
 		for range 15 {
