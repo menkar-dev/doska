@@ -129,7 +129,7 @@ docker run -d --name doska --restart unless-stopped -p 127.0.0.1:8095:8080   -v 
    комментарии; спринты требуют `manage_sprints` во всех проектах спринта, релизы и настройки проекта —
    `administer`; создать проект, метку или процесс может только администратор доски.
 4. Переключить клиентов: положить токен в хранилище секретов клиента или в файл вне репозитория и передавать в том же
-   заголовке `Authorization`. Claude Code — `DOSKA_TOKEN=<токен> scripts/claude-setup.sh`. Один клиент — одно имя: `author`
+   заголовке `Authorization`. Claude Code — `DOSKA_TOKEN="$(cat <файл с токеном>)" scripts/claude-setup.sh` (так токен не останется в истории оболочки). Один клиент — одно имя: `author`
    с другим именем по личному токену отклоняется, поэтому ролям, которым нужны разные подписи, нужны отдельные подключения.
 5. `TASKBOARD_SHARED_TOKEN_MODE=warn` в `.env`, `docker compose up -d doska`. Искать отставших по логу и учёту.
 6. Семь дней подряд строка «все запросы» не растёт — `TASKBOARD_SHARED_TOKEN_MODE=off`, `docker compose up -d doska`.
@@ -956,9 +956,9 @@ curl -s -H "Authorization: Bearer $DOSKA_TOKEN" \
 
 - **Когда:** при старте, если последнему удачному снимку больше суток (или снимков нет), и дальше
   та же проверка раз в час — то есть раз в сутки, даже если ноутбук ночью выключен.
-- **По кнопке:** `curl -s -X POST -H "Authorization: Bearer $TASKBOARD_TOKEN" -H 'Content-Type:
-  application/json' http://127.0.0.1:8095/api/v1/admin/backup` — ответ со статусом снимка (`file`,
-  `ok`, `tasks`, `size`, `kept`, `error`).
+- **Вручную:** `docker exec doska /doska -snapshot` (SQLite) — токен не нужен, работает при любом
+  `TASKBOARD_SHARED_TOKEN_MODE`. Через API — `POST /api/v1/admin/backup` с токеном администратора: ответ со
+  статусом снимка (`file`, `ok`, `tasks`, `size`, `kept`, `error`).
 - **Где видно:** поле `backup` в `/api/v1/summary` и подвал каждой страницы; `/healthz` говорит
   только `degraded`, если копия не удалась (код ответа от этого не зависит).
 - **Перед миграциями** — отдельные снимки `premigration-*.db` в том же каталоге: `cards-…` перед
