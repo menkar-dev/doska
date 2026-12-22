@@ -345,3 +345,146 @@ func TestNewProjectAndAgentKeepRights(t *testing.T) {
 		t.Errorf("участники нового проекта: %+v", acc.Members)
 	}
 }
+
+// setRole — роль пользователя в проекте ("" — снять участие).
+func setRole(t *testing.T, admin *sess, project string, id int64, role string) {
+	t.Helper()
+	admin.want(t, "PUT", "/api/v1/projects/"+project+"/access/members",
+		map[string]any{"subject_kind": "user", "subject": fmt.Sprint(id), "role": role}, 200)
+}
+
+// writtenID — номер из ответа записи.
+func writtenID(t *testing.T, out []byte) int64 {
+	t.Helper()
+	var v struct{ ID int64 }
+	if err := json.Unmarshal(out, &v); err != nil || v.ID == 0 {
+		t.Fatalf("нет номера: %s", out)
+	}
+	return v.ID
+}
+
+// Спринты, пакет, связи и перенос между проектами, удаление чужого — по правам всех затронутых проектов.
+func TestCrossProjectWrites(t *testing.T) {
+	srv, st := usersServer(t, "infra", "docs", "hidden")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	ctx := context.Background()
+	mk := func(p string) int64 {
+		tk, err := st.Create(ctx, store.NewTask{Title: "t", Project: p, Author: "claude-a"})
+		store.Must(t, err)
+		return tk.ID
+	}
+	// lead — Administrator в infra, Developer в docs, в hidden не участник; dev — Developer везде, кроме hidden.
+	lead, leadID := agentWithRole(t, srv, admin, "bot-lead", "administrator")
+	dev, devID := agentWithRole(t, srv, admin, "bot-dev", "developer")
+	setRole(t, admin, "hidden", leadID, "")
+	setRole(t, admin, "hidden", devID, "")
+	in, doc, hid := mk("infra"), mk("docs"), mk("hidden")
+
+	expect := func(what string, code, want int, out []byte) {
+		t.Helper()
+		if code != want {
+			t.Errorf("%s: %d, ждали %d: %s", what, code, want, out)
+		}
+	}
+	// Спринт: новый — manage_sprints хоть где-то; с задачами — во всех их проектах.
+	c, out := withToken(t, srv, dev, "POST", "/api/sprints", map[string]any{"name": "S-dev"})
+	expect("спринт без manage_sprints", c, 403, out)
+	c, out = withToken(t, srv, lead, "POST", "/api/sprints", map[string]any{"name": "S1"})
+	expect("спринт администратором infra", c, 201, out)
+	sp := writtenID(t, out)
+	if c, out := withToken(t, srv, lead, "PATCH", fmt.Sprintf("/api/sprints/%d", sp), map[string]any{"goal": "g"}); c != 200 {
+		t.Errorf("пустой спринт: %d %s", c, out)
+	}
+	asAgent(t, srv, "PATCH", fmt.Sprintf("/api/tasks/%d", in), map[string]any{"sprint": fmt.Sprint(sp), "author": "lead"})
+	asAgent(t, srv, "PATCH", fmt.Sprintf("/api/tasks/%d", doc), map[string]any{"sprint": fmt.Sprint(sp), "author": "lead"})
+	c, out = withToken(t, srv, lead, "PATCH", fmt.Sprintf("/api/sprints/%d", sp), map[string]any{"goal": "g2"})
+	expect("спринт с задачами docs без manage_sprints там", c, 403, out)
+	if !strings.Contains(string(out), "err.forbidden.perm_all") || strings.Contains(string(out), "docs") {
+		t.Errorf("отказ не называет проекты: %s", out)
+	}
+
+	// Пакет — всё или ничего: невидимая — 404, видимая без права — 403, ничего не записано.
+	before := boardState(t, st)
+	c, out = withToken(t, srv, dev, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{doc, hid}, "priority": "P1"})
+	expect("пакет с невидимой", c, 404, out)
+	setRole(t, admin, "docs", devID, "viewer")
+	c, out = withToken(t, srv, dev, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{in, doc}, "priority": "P1"})
+	expect("пакет с задачей читателя", c, 403, out)
+	if !strings.Contains(string(out), fmt.Sprintf("#%d", doc)) {
+		t.Errorf("отказ пакета не называет задачу: %s", out)
+	}
+	if after := boardState(t, st); after != before {
+		t.Errorf("пакет записал часть: %s → %s", before, after)
+	}
+
+	// Связь — правка на обоих концах; перенос — create в проекте назначения.
+	c, out = withToken(t, srv, dev, "POST", fmt.Sprintf("/api/tasks/%d/links", in), map[string]any{"type": "blocked_by", "to": doc})
+	expect("связь с задачей читателя", c, 403, out)
+	c, out = withToken(t, srv, dev, "POST", fmt.Sprintf("/api/tasks/%d/links", in), map[string]any{"type": "blocked_by", "to": hid})
+	expect("связь с невидимой", c, 404, out)
+	c, out = withToken(t, srv, dev, "PATCH", fmt.Sprintf("/api/tasks/%d", in), map[string]any{"project": "docs"})
+	expect("перенос к читателю", c, 403, out)
+	c, out = withToken(t, srv, dev, "PATCH", fmt.Sprintf("/api/tasks/%d", in), map[string]any{"project": "hidden"})
+	expect("перенос в невидимый", c, 404, out)
+	c, out = withToken(t, srv, lead, "PATCH", fmt.Sprintf("/api/tasks/%d", mk("infra")), map[string]any{"project": "docs"})
+	expect("перенос разработчиком в docs", c, 200, out)
+}
+
+// Человек, администратор проекта без глобального admin: настройки и чужие комментарии своего проекта — да,
+// чужого проекта — нет; разработчик чужой комментарий не удаляет.
+func TestProjectAdministratorByCookie(t *testing.T) {
+	srv, st := usersServer(t, "infra", "docs")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	mkUser := func(name string) int64 {
+		var u service.UserDTO
+		json.Unmarshal(admin.want(t, "POST", "/api/v1/users", map[string]any{"username": name, "password": name + "-password-1", "role": "member"}, 201), &u)
+		return u.ID
+	}
+	pa, dv := mkUser("pam"), mkUser("dov")
+	setRole(t, admin, "infra", pa, "administrator")
+	setRole(t, admin, "infra", dv, "developer")
+	setRole(t, admin, "docs", dv, "developer")
+	tk, err := st.Create(context.Background(), store.NewTask{Title: "t", Project: "infra", Author: "claude-a"})
+	store.Must(t, err)
+	comment := func() int64 {
+		_, out := asAgent(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", tk.ID), map[string]any{"text": "x", "author": "bot-x"})
+		return writtenID(t, out)
+	}
+	p, d := mustLogin(t, srv, "pam", "pam-password-1"), mustLogin(t, srv, "dov", "dov-password-1")
+	p.want(t, "PATCH", "/api/projects/infra", map[string]any{"name": "Infra"}, 200)
+	p.want(t, "PATCH", "/api/projects/docs", map[string]any{"name": "Docs"}, 404)
+	d.want(t, "PATCH", "/api/projects/infra", map[string]any{"name": "Infra"}, 403)
+	d.want(t, "DELETE", fmt.Sprintf("/api/comments/%d", comment()), nil, 403)
+	p.want(t, "DELETE", fmt.Sprintf("/api/comments/%d", comment()), nil, 200)
+	p.want(t, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0"}, 201)
+	d.want(t, "POST", "/api/projects/infra/versions", map[string]any{"name": "2.0"}, 403)
+}
+
+// Схема, где у роли есть смена статуса, но нет правки: пакет со статусом и метками — отказ по edit.
+func TestBulkLabelsNeedEdit(t *testing.T) {
+	srv, st := usersServer(t, "infra")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	admin.want(t, "POST", "/api/v1/roles", map[string]any{"key": "mover", "name": "Mover"}, 201)
+	var sc service.SchemeDTO
+	json.Unmarshal(admin.want(t, "POST", "/api/v1/permission-schemes", map[string]any{"name": "Movers",
+		"grants": map[string][]string{"browse": {"mover", "administrator"}, "transition": {"mover", "administrator"}}}, 201), &sc)
+	admin.want(t, "PUT", "/api/v1/projects/infra/access/scheme", map[string]any{"scheme": sc.ID}, 200)
+	tok, _ := agentWithRole(t, srv, admin, "bot-mover", "mover")
+	tk, err := st.Create(context.Background(), store.NewTask{Title: "t", Project: "infra", Author: "claude-a"})
+	store.Must(t, err)
+	if c, out := withToken(t, srv, tok, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{tk.ID}, "status": "in_progress"}); c != 200 {
+		t.Errorf("только статус: %d %s", c, out)
+	}
+	for _, body := range []map[string]any{
+		{"ids": []int64{tk.ID}, "status": "backlog", "add_labels": []string{"x"}, "create_labels": true},
+		{"ids": []int64{tk.ID}, "status": "backlog", "remove_labels": []string{"x"}},
+	} {
+		c, out := withToken(t, srv, tok, "POST", "/api/tasks/bulk", body)
+		if c != 403 || !strings.Contains(string(out), `\"edit\"`) {
+			t.Errorf("статус с метками без edit: %d %s", c, out)
+		}
+	}
+	if ok, text := mcpTool(t, srv, tok, "apply_command", map[string]any{"ids": []int64{tk.ID}, "command": "state backlog tag x", "create_labels": true}); ok || !strings.HasPrefix(text, "forbidden") {
+		t.Errorf("команда с меткой без edit: %v %s", ok, text)
+	}
+}

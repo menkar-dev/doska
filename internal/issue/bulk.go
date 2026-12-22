@@ -252,6 +252,10 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	if in.Category != "" && !slices.Contains(b.Perms, PermTransition) {
 		b.Perms = append(b.Perms, PermTransition)
 	}
+	// Метки ложатся в правку задачи по одной (b.Patch), в p их нет.
+	if (len(add) > 0 || len(remove) > 0) && !slices.Contains(b.Perms, PermEdit) {
+		b.Perms = append(b.Perms, PermEdit)
+	}
 	if len(add) > 0 {
 		b.Before = func(tx Tx) ([]BulkFailure, error) {
 			return nil, tx.EnsureLabels(ctx, add, in.CreateLabels, in.Author)

@@ -17,7 +17,7 @@ func (s *Store) AdminRepo() issue.AdminRepo { return adminRepo{s} }
 
 type adminRepo struct{ s *Store }
 
-func (r adminRepo) RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
+func (r adminRepo) RequireAdmin(ctx context.Context) error { return issue.RequireWriterAdmin(ctx) }
 
 func (r adminRepo) Reads() issue.AdminReads {
 	return adminUnit{s: r.s, q: r.s.DB}

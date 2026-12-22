@@ -226,7 +226,14 @@ func writeScope(svc *service.Service) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 			call, ok := req.(*mcp.CallToolRequest)
-			if !ok || call.Extra == nil || call.Extra.Header == nil || call.Extra.Header.Get(WriterHeader) == "" {
+			if !ok || call.Extra == nil || call.Extra.Header == nil {
+				return next(ctx, method, req)
+			}
+			if call.Extra.Header.Get(WriterHeader) == "" {
+				// Личный токен без пишущего — вызов без проверок прав: отказ, а не запись.
+				if call.Extra.Header.Get(PersonalHeader) != "" {
+					return nil, errors.New("personal token without a user")
+				}
 				return next(ctx, method, req)
 			}
 			id, err := strconv.ParseInt(call.Extra.Header.Get(WriterHeader), 10, 64)
