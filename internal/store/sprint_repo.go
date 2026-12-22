@@ -55,12 +55,12 @@ func sprintColsFor(vis string) string {
 	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled' AND m.points IS NULL)`
 }
 
-// sprintPartial — есть ли в составе задачи вне условия видимости cond.
+// sprintPartial — есть ли в составе задачи вне условия видимости cond; удалённые не в счёт.
 func sprintPartial(cond string) string {
 	if cond == "" {
 		return `, false`
 	}
-	return `, EXISTS (SELECT 1 FROM sprint_members m WHERE m.sprint_id = s.id AND m.task_id NOT IN (SELECT t.id FROM tasks t WHERE ` + cond + `))`
+	return `, EXISTS (SELECT 1 FROM sprint_members m JOIN tasks d ON d.id = m.task_id WHERE m.sprint_id = s.id AND m.task_id NOT IN (SELECT t.id FROM tasks t WHERE ` + cond + `))`
 }
 
 // Порядок: активный, запланированные по дате начала и заведению, закрытые — свежие сверху.
