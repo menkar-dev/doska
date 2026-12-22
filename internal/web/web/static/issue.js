@@ -32,7 +32,7 @@
     });
     return TB.run(p, ok).then(() => {
       const again = field && fieldRow(field); // строка уже новая: #main перечитан
-      if (again && wantFocus) again.focus({ preventScroll: true });
+      if (again && wantFocus && !pop) again.focus({ preventScroll: true });
       wantFocus = false;
     });
   }
@@ -609,6 +609,7 @@
       return { list: out, focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.inlineInput : "" };
     },
     restore(st) {
+      if (pop && !pop.el.isConnected) pop = null; // поля на странице больше нет: щелчок мимо не должен его сохранить
       editors.clear();
       for (const ed of st.list) startEdit(ed.field, ed);
       const f = st.focus && inlineEl(st.focus);
@@ -782,6 +783,7 @@
     const finish = (save) => {
       if (done) return;
       done = true;
+      inp.blur(); // правка закончена: иначе перечитывание сберегло бы её как открытую
       const text = inp.value.trim();
       if (save && text && text !== old) clSend(key, { edit: [{ id: li.dataset.clId, text }] });
       else TB.refresh();

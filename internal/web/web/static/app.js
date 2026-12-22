@@ -274,8 +274,46 @@
   // updated_at задачи (ложный 409 на следующей правке): такой перечитываем заново.
   let writes = 0;
 
-  // refresh перечитывает текущую страницу и подменяет #main.
-  async function refresh() {
+  // Автообновление ждёт, пока человек занят (typing), но не вечно: через IDLE_MS без щелчков и клавиш
+  // страница обновляется вокруг открытого. owed — обновление отложено, его ждут сразу после закрытия.
+  const IDLE_MS = 5 * 60 * 1000;
+  let owed = false, lastInput = Date.now();
+  for (const ev of ["pointerdown", "keydown", "input", "wheel"]) document.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+  const quiet = (ms) => Date.now() - lastInput >= ms;
+  const inDrag = () => dragging || main.querySelector(".dragging");
+  const selectOpen = () => { try { return !!main.querySelector("select:open"); } catch (_) { return false; } }; // :open знают не все браузеры
+  // Отмеченные строки и редактор процесса подмена стёрла бы: их ждём без срока, под пометкой «не обновляется».
+  const pinned = () => main.querySelector("[data-settings], input.pick:checked");
+  const held = () => inDrag() || (typing() && (pinned() || !quiet(IDLE_MS)));
+
+  // openPlace — открытый выбор поля или правка пункта списка и селектор того же места в свежей разметке.
+  function openPlace() {
+    const pop = main.querySelector(".yt-fields .fr > .yt-pop");
+    if (pop) return [pop.parentElement, '.yt-fields .fr[data-field="' + pop.parentElement.dataset.field + '"]'];
+    const at = main.querySelector(".cl-edit-in:focus"), li = at && at.closest("li[data-cl-id]");
+    return li ? [li, 'li[data-cl-id="' + CSS.escape(li.dataset.clId) + '"]'] : null;
+  }
+  // swapMain подменяет содержимое #main. Открытое место и его предки остаются теми же узлами, меняется всё
+  // вокруг: выбор не закрывается и не теряет фокус. Версия задачи (data-updated на предке) остаётся прежней,
+  // поэтому чужую правку этого поля выбор не затрёт молча. Места в свежей странице нет — подмена целиком.
+  function swapMain(fresh) {
+    const place = openPlace();
+    const pairs = [];
+    let a = place && place[0], b = place && fresh.querySelector(place[1]);
+    for (; a && b && a !== main && b !== fresh && a.tagName === b.tagName; a = a.parentElement, b = b.parentElement) pairs.push([a, b]);
+    if (!place || a !== main || b !== fresh) { main.innerHTML = fresh.innerHTML; return; }
+    for (const [cur, next] of pairs) {
+      while (cur.previousSibling) cur.previousSibling.remove();
+      while (cur.nextSibling) cur.nextSibling.remove();
+      while (next.previousSibling) cur.parentNode.insertBefore(next.parentNode.firstChild, cur);
+      while (next.nextSibling) cur.parentNode.append(next.nextSibling);
+    }
+    owed = true; // само открытое место осталось прежним
+  }
+
+  // refresh перечитывает текущую страницу и подменяет #main. auto — не по действию человека: если он за время
+  // запроса что-то открыл или начал набирать, ответ выбрасываем и перечитаем, когда закончит.
+  async function refresh(auto) {
     let r, html;
     for (;;) {
       const seen = writes;
@@ -287,6 +325,8 @@
     const doc = new DOMParser().parseFromString(html, "text/html");
     const fresh = doc.getElementById("main");
     if (!fresh) return;
+    if (auto === true ? held() : inDrag() || (selectOpen() && !quiet(IDLE_MS))) { owed = true; return; }
+    owed = false;
     stale(false);
     const open = [...main.querySelectorAll("details[open]")].map(detailsKey);
     const typed = dirtyFields();
@@ -295,7 +335,8 @@
     // Страница может держать то, что живёт поверх отрисованного сервером
     // (правка на месте на странице задачи): снять до подмены, вернуть после.
     const kept = hooks.map((h) => h.save());
-    main.innerHTML = fresh.innerHTML;
+    const focus = document.activeElement, at = focusedField(focus);
+    swapMain(fresh);
     snapshot(main);
     hooks.forEach((h, i) => h.restore(kept[i]));
     // Доска — свой контейнер прокрутки (вбок и вниз): без этого обновление
@@ -304,6 +345,8 @@
     if (nb) { nb.scrollLeft = left; nb.scrollTop = top; }
     for (const d of main.querySelectorAll("details")) if (open.includes(detailsKey(d))) d.open = true;
     restoreFields(typed);
+    if (focus.isConnected && focus !== document.body) focus.focus({ preventScroll: true });
+    else if (at && document.activeElement === document.body) refocusField(at);
     document.title = doc.title;
     // Шапка: значок непрочитанных входящих мог измениться.
     const nav = document.querySelector("header.top nav"), freshNav = doc.querySelector("header.top nav");
@@ -358,6 +401,18 @@
     if (el.multiple) return [...el.options].some((o) => o.selected !== o.defaultSelected);
     const def = [...el.options].findIndex((o) => o.defaultSelected);
     return el.selectedIndex !== (def < 0 ? 0 : def);
+  }
+  // focusedField, refocusField — текстовое поле формы, где стоял курсор: подмена заменила его новым узлом.
+  function focusedField(el) {
+    if (!main.contains(el) || !el.name || !el.form || !el.matches("textarea, input[type=text], input:not([type])")) return null;
+    return { form: el.form.cloneNode(false).outerHTML, name: el.name, sel: [el.selectionStart, el.selectionEnd] };
+  }
+  function refocusField(f) {
+    const form = [...main.querySelectorAll("form")].find((x) => x.cloneNode(false).outerHTML === f.form);
+    const el = form && form.elements[f.name];
+    if (!el || !el.setSelectionRange) return;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(f.sel[0], f.sel[1]);
   }
   function restoreFields(list) {
     for (const f of list) {
@@ -543,7 +598,11 @@
     submitted = null;
     return p.then((res) => {
       if (ok) say(ok);
-      if (form && form.isConnected) form.reset();
+      if (form && form.isConnected) {
+        form.reset();
+        if (form.contains(document.activeElement)) document.activeElement.blur(); // отправлено: курсор обновление не держит
+        if (form.closest(".yt-pop") && window.TBIssue) TBIssue.closePop(false);
+      }
       return refresh().then(() => res);
     }).catch((e) => {
       // Ничего не менялось: перечитываем только ради селекта, иначе он показывал бы выбранное, а не серверное.
@@ -590,6 +649,7 @@
   // не тащит карточку и ничего не выбрал: иначе обновление съело бы ввод.
   // Пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется».
   function typing() {
+    if (selectOpen()) return true;
     if (document.querySelector(".combo, .yt-cmd")) return true; // открыт выбор спринта или окно команды
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
     if (main.querySelector("details.rel-edit[open]")) return true; // правка релиза или спринта
@@ -605,13 +665,20 @@
     return dirtyFields().length > 0; // в какой-то форме набрано и не сохранено
   }
   setInterval(() => {
-    if (document.hidden || dragging) return;
-    if (typing()) {
+    if (document.hidden || inDrag()) return;
+    if (held()) {
+      owed = true;
       if (++skipped >= 2) stale(true);
       return;
     }
-    refresh();
+    refresh(true);
   }, 15000);
+  // Отложенное — вскоре после того, как человек закончил; секунда тишины, чтобы не подменить страницу посреди щелчка.
+  setInterval(() => {
+    if (!owed || document.hidden || !quiet(1000) || inDrag() || typing()) return;
+    owed = false;
+    refresh(true);
+  }, 1000);
 
   function taskID() {
     const el = main.querySelector("[data-task]");
@@ -865,6 +932,7 @@
     if (wl) {
       e.preventDefault();
       if (!await yes(T("js.app.wl_confirm"))) return;
+      if (wl.isConnected && window.TBIssue) TBIssue.closePop(false); // иначе обновление сбережёт выбор со старым списком
       run(api("DELETE", "/api/v1/worklog/" + wl.dataset.worklogDelete), T("js.app.wl_deleted"));
       return;
     }
