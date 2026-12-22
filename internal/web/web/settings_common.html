@@ -1,4 +1,30 @@
-{{define "set-tabs"}}<div class="ps-seg" role="group" aria-label="{{tr "set.tabs"}}"><a href="/settings" {{if eq . "project"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_project"}}</a><a href="/settings/workspace" {{if eq . "workspace"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_workspace"}}</a></div>{{end}}
+{{define "set-tabs"}}<div class="ps-seg" role="group" aria-label="{{tr "set.tabs"}}"><a href="/settings" {{if eq . "project"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_project"}}</a>{{if isGlobalAdmin}}<a href="/settings/workspace" {{if eq . "workspace"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_workspace"}}</a><a href="/settings/users" {{if eq . "users"}}class="on" aria-current="page"{{end}}>{{tr "users.title"}}</a><a href="/settings/permissions" {{if eq . "permissions"}}class="on" aria-current="page"{{end}}>{{tr "prm.title"}}</a>{{end}}</div>{{end}}
+
+{{/* Токены: список рисует tokens.js; сам токен виден один раз, в dlg-token-once. */}}
+{{define "tokens-box"}}<div data-tokens{{with .}} data-user="{{.}}"{{end}}>
+  <div data-tokens-list aria-live="polite"></div>
+  <p><button type="button" data-token-new>{{tr "tok.new"}}</button></p>
+</div>{{end}}
+
+{{define "tokens-dialogs"}}
+<dialog class="modal" id="dlg-token-new" aria-labelledby="dlg-token-new-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-token-new-h">{{tr "tok.new_title"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "tok.name"}}</span><input name="name" required maxlength="64" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{tr "tok.expires_l"}}</span><input type="date" name="expires"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "tok.create"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-token-once" aria-labelledby="dlg-token-once-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-token-once-h">{{tr "tok.once_title"}}</h2>
+    <p class="ask-text">{{tr "tok.once"}}</p>
+    <code class="token-once f-wide" data-token-once tabindex="0"></code>
+    <div class="modal-acts"><button type="button" data-token-copy>{{tr "tok.copy"}}</button> <button class="primary">{{tr "dlg.close"}}</button></div>
+  </form>
+</dialog>
+{{end}}
 
 {{define "set-save"}}<footer><button type="button" class="primary" data-save{{if eq . "general"}} data-act="save-project"{{else if eq . "board"}} data-board-save{{else if eq . "checklists"}} data-cl-save{{end}} disabled>{{tr "set.save_changes"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
 

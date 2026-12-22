@@ -124,6 +124,11 @@ func (s *SprintService) Burndown(ctx context.Context, id int64) ([]BurnDayDTO, e
 	return burnDayDTOs(issue.Burndown(sp, pts, s.today())), nil
 }
 
+// CanManage — управляет ли пользователь спринтом id (0 — вправе ли завести новый); интерфейс по нему прячет кнопки.
+func (s *SprintService) CanManage(ctx context.Context, id int64) bool {
+	return s.requireManage(ctx, id) == nil
+}
+
 // requireManage — спринт общий для проектов: manage_sprints нужно в каждом проекте его задач, а у пустого
 // (и нового) — хотя бы в одном.
 func (s *SprintService) requireManage(ctx context.Context, id int64) error {

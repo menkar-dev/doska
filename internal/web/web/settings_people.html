@@ -1,0 +1,35 @@
+{{/* Участники проекта. Секцию перерисовывает people.js, перечитав страницу. */}}
+{{define "people"}}{{$p := .People}}
+  <header><h2 id="h-people">{{tr "ppl.title"}}</h2><p>{{tr "ppl.hint"}}</p></header>
+  <div class="body">
+    {{if $p.Members}}<table class="set-table people-table">
+      <thead><tr><th>{{tr "ppl.who"}}</th><th>{{tr "users.kind"}}</th><th>{{tr "ppl.role"}}</th><th></th></tr></thead>
+      <tbody>{{range $p.Members}}{{$m := .}}
+        <tr data-kind="{{.SubjectKind}}" data-subject="{{.Subject}}" data-label="{{.Label}}"{{if .Disabled}} class="archived"{{end}}>
+          <td><b>{{.Label}}</b>{{if and .Name (ne .Name .Label)}} <span class="muted">{{.Name}}</span>{{end}}{{if .Disabled}} <span class="pill">{{tr "users.disabled"}}</span>{{end}}</td>
+          <td>{{trk "users.kind." .Kind}}{{if eq .Kind "group"}} <span class="muted">{{trn "prm.n_members" .Size}}</span>{{end}}</td>
+          <td><select data-member-role aria-label="{{tr "users.role_aria" .Label}}">{{range $p.Roles}}<option value="{{.Key}}" {{if eq .Key $m.Role}}selected{{end}}>{{.Name}}</option>{{end}}</select></td>
+          <td class="acts"><button type="button" data-member-remove aria-label="{{tr "ppl.remove_aria" .Label}}">{{tr "ppl.remove"}}</button></td>
+        </tr>{{end}}
+      </tbody>
+    </table>{{else}}<p class="muted">{{tr "ppl.none"}}</p>{{end}}
+    <form class="ps-wfline" data-member-add>
+      <select name="subject" required aria-label="{{tr "ppl.pick"}}">
+        <option value="">{{tr "ppl.pick"}}</option>
+        {{range $kind := (list "group" "human" "owner" "agent")}}{{range $p.Candidates}}{{if eq .Kind $kind}}<option value="{{.SubjectKind}}:{{.Subject}}">{{.Label}}{{if and .Name (ne .Name .Label)}} ({{.Name}}){{end}} · {{trk "users.kind." .Kind}}</option>{{end}}{{end}}{{end}}
+      </select>
+      <select name="role" required aria-label="{{tr "ppl.role"}}"><option value="">{{tr "ppl.pick_role"}}</option>{{range $p.Roles}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select>
+      <button class="primary">{{tr "ppl.add"}}</button>
+    </form>
+
+    <div class="ps-zone neutral"><div><b>{{tr "ppl.scheme"}}</b><span>{{if .IsAdmin}}{{tr "ppl.scheme_hint"}}{{else}}{{tr "ppl.scheme_admin_only"}}{{end}}</span></div>
+      {{if .IsAdmin}}<select data-project-scheme aria-label="{{tr "ppl.scheme"}}"><option value="0" {{if eq $p.Scheme 0}}selected{{end}}>{{range $p.Schemes}}{{if .Default}}{{tr "ppl.scheme_default" .Name}}{{end}}{{end}}</option>
+        {{range $p.Schemes}}<option value="{{.ID}}" {{if eq .ID $p.Scheme}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+      <a class="small" href="/settings/permissions#schemes">{{tr "ppl.schemes_link"}}</a>{{else}}<b data-scheme-name>{{$p.SchemeName}}</b>{{end}}</div>
+
+    <details class="people-see" open><summary>{{tr "ppl.see" (len $p.Viewers)}}</summary>
+      <ul data-viewers>{{range $p.Viewers}}<li><b>{{.Label}}</b> <span class="muted">{{if .Admin}}{{tr "ppl.see_admin"}}{{else}}{{join .Roles ", "}}{{end}}</span></li>{{end}}</ul>
+      <p class="muted small ps-flat">{{tr "ppl.see_hint"}}</p>
+    </details>
+  </div>
+{{end}}

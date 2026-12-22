@@ -21,7 +21,7 @@
     <a href="/reports{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "reports"}}class="on"{{end}}>{{.Tr "nav.reports"}}</a>
     <a href="/roadmap{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "roadmap"}}class="on"{{end}}>{{.Tr "nav.roadmap"}}</a>
     <a href="/activity{{with .Query.Get "project"}}?project={{.}}{{end}}" {{if eq .Nav "activity"}}class="on"{{end}}>{{.Tr "nav.activity"}}</a>
-    {{if .IsAdmin}}<a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}} title="{{.Tr "nav.settings.hint"}}">{{.Tr "nav.settings"}}</a>{{end}}
+    {{if canAny "administer"}}<a href="/settings" {{if eq .Nav "settings"}}class="on"{{end}} title="{{.Tr "nav.settings.hint"}}">{{.Tr "nav.settings"}}</a>{{end}}
     <a href="/inbox" {{if eq .Nav "inbox"}}class="on"{{end}} title="{{.Tr "nav.inbox.hint"}}">{{.Tr "nav.inbox"}}{{if .Unread}} <span class="badge" aria-label="{{.Tr "nav.unread" .Unread}}">{{.Unread}}</span>{{end}}</a>
   </nav>
   <button class="yt-btn cmd-open" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}">{{.Tr "cmd.open"}}</button>
@@ -59,7 +59,7 @@
   <form class="modal-form" method="dialog" data-release-create>
     <h2 id="dlg-release-h">{{.Tr "rel.new_title"}}</h2>
     <label class="f-name"><span class="f-l">{{.Tr "rel.name_l"}}</span><input name="name" required maxlength="60" autocomplete="off"></label>
-    {{$cur := .Query.Get "project"}}<label class="f-wide"><span class="f-l">{{.Tr "f.project"}}</span><select name="project" required>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
+    {{$cur := .Query.Get "project"}}<label class="f-wide"><span class="f-l">{{.Tr "f.project"}}</span><select name="project" required>{{range .Projects}}{{if and (not .Archived) (can "administer" .Key)}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
     <label><span class="f-l">{{.Tr "rel.start_l"}}</span><input type="date" name="start_date"></label>
     <label><span class="f-l">{{.Tr "rel.release_l"}}</span><input type="date" name="release_date"></label>
     <label class="f-wide"><span class="f-l">{{.Tr "rel.desc_l"}}</span><input name="description" autocomplete="off"></label>
@@ -245,7 +245,7 @@
 {{define "issue-create-fields"}}<label class="f-name"><span class="f-l">{{tr "ic.summary"}}</span><input name="title" required maxlength="200" autocomplete="off"></label>
   <label class="f-wide"><span class="f-l">{{tr "ic.description"}}</span><textarea name="description" rows="3"></textarea></label>
   <label class="f-type"><span class="f-l">{{tr "f.type"}}</span><select name="type">{{template "type-options" .}}</select></label>
-  {{$cur := .Query.Get "project"}}<label class="f-project"><span class="f-l">{{tr "f.project"}}</span><select name="project"><option value="">{{tr "ic.no_project"}}</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
+  {{$cur := .Query.Get "project"}}<label class="f-project"><span class="f-l">{{tr "f.project"}}</span><select name="project">{{if can "create" ""}}<option value="">{{tr "ic.no_project"}}</option>{{end}}{{range .Projects}}{{if and (not .Archived) (can "create" .Key)}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
   <label><span class="f-l">{{tr "ic.assignee"}}</span><input name="assignee" autocomplete="off"></label>
   <label><span class="f-l">{{tr "ic.due"}}</span><input type="date" name="due"></label>
   <label><span class="f-l">{{tr "ic.priority"}}</span><select name="priority"><option>P0</option><option>P1</option><option selected>P2</option><option>P3</option></select></label>
@@ -256,7 +256,7 @@
   <input type="hidden" name="parent" value="">
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>{{end}}
 
-{{define "sprint-pick"}}{{$t := .T}}{{if not $t.ProjectArchived}}{{$locked := and (or (eq $t.Category "done") (eq $t.Category "cancelled")) (or (eq $t.SprintState "active") (eq $t.SprintState "closed"))}}<span class="sprint-pick" data-pick-of="{{$t.ID}}" data-pick-project="{{$t.Project}}" data-pick-status="{{$t.Status}}" data-pick-status-label="{{$t.StatusLabel}}" data-pick-sprint="{{with $t.SprintID}}{{.}}{{end}}" data-pick-sprint-name="{{$t.SprintName}}" data-pick-handle="{{$t.Handle}}">
+{{define "sprint-pick"}}{{$t := .T}}{{if and (not $t.ProjectArchived) (can "edit" $t.Project)}}{{$locked := and (or (eq $t.Category "done") (eq $t.Category "cancelled")) (or (eq $t.SprintState "active") (eq $t.SprintState "closed"))}}<span class="sprint-pick" data-pick-of="{{$t.ID}}" data-pick-project="{{$t.Project}}" data-pick-status="{{$t.Status}}" data-pick-status-label="{{$t.StatusLabel}}" data-pick-sprint="{{with $t.SprintID}}{{.}}{{end}}" data-pick-sprint-name="{{$t.SprintName}}" data-pick-handle="{{$t.Handle}}">
   {{- if $t.SprintID}}{{if .Chip}}<span class="chip sprint-chip">{{$t.SprintName}}{{if and (not $locked) (ne $t.SprintState "closed")}}{{if $t.NoLeave}}<button type="button" class="x" disabled aria-disabled="true" data-sprint-remove-blocked="{{$t.ID}}" aria-label="{{tr "pick.cannot_remove" $t.Handle $t.SprintName}}" title="{{tr "pick.todo_first"}}">×</button>{{else}}<button type="button" class="x" data-sprint-remove="{{$t.ID}}" aria-label="{{tr "pick.remove_aria" $t.Handle $t.SprintName}}" title="{{tr "pick.remove"}}">×</button>{{end}}{{end}}</span>{{end}}
   {{- else}}{{with .Quick}}<button type="button" class="quick-sprint" data-sprint-quick="{{$t.ID}}" data-sprint-id="{{.ID}}" title="{{tr "pick.quick" $t.Handle .Name}}">→ {{.Name}}{{if eq .State "planned"}} {{tr "pick.planned"}}{{end}}</button>{{end}}{{end}}
   {{- if and (or .Quick .Chip) (not $locked)}} <button type="button" class="sprint-open" data-sprint-pick="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="Shift+S">{{if $t.SprintID}}{{tr "pick.change"}}{{else}}{{tr "pick.add"}}{{end}}</button>{{end -}}

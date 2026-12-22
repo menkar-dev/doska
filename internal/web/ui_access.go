@@ -1,0 +1,167 @@
+package web
+
+import (
+	"context"
+	"html/template"
+	"net/http"
+	"slices"
+
+	"github.com/menkar-dev/doska/internal/service"
+)
+
+// rightFuncs — права смотрящего для шаблонов: по ним прячутся кнопки. Решает всё равно сервер.
+func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
+	p := service.PrincipalOf(ctx)
+	return template.FuncMap{
+		"can":    p.Can,
+		"canAny": p.CanAnywhere,
+		// canSprint — управляет ли смотрящий спринтом; 0 — вправе ли завести новый.
+		"canSprint":     func(id int64) bool { return a.svc.Sprints().CanManage(ctx, id) },
+		"isGlobalAdmin": func() bool { return service.IsAdmin(ctx) },
+		"isBuiltin":     service.BuiltinRole,
+		"has":           func(xs []string, x string) bool { return slices.Contains(xs, x) },
+	}
+}
+
+// writePerms — права, без единого из которых интерфейс работает только на чтение.
+var writePerms = []string{service.PermCreate, service.PermEdit, service.PermTransition, service.PermComment,
+	service.PermDelete, service.PermManageSprints, service.PermAdminister}
+
+func readOnly(ctx context.Context) bool {
+	return !slices.ContainsFunc(writePerms, service.PrincipalOf(ctx).CanAnywhere)
+}
+
+// settingsProjects — проекты, настройки которых открыты смотрящему; ни одного — отказ как не администратору.
+func (a *app) settingsProjects(ctx context.Context) ([]*service.ProjectDTO, error) {
+	all, err := a.svc.Projects().List(ctx, true)
+	if err != nil || service.IsAdmin(ctx) {
+		return all, err
+	}
+	p := service.PrincipalOf(ctx)
+	var out []*service.ProjectDTO
+	for _, x := range all {
+		if p.Can(service.PermAdminister, x.Key) {
+			out = append(out, x)
+		}
+	}
+	if len(out) == 0 {
+		return nil, service.RequireAdmin(ctx)
+	}
+	return out, nil
+}
+
+type userRow struct {
+	*service.UserDTO
+	Seen string
+}
+
+// Tokens — у владельца токенов не бывает.
+func (u userRow) Tokens() bool { return u.Kind != service.KindOwner }
+
+// pageUsers — справочник: люди и агенты (только администратор).
+func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	all, err := a.svc.Users().List(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	seen, err := a.svc.Users().LastSeen(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	var people, agents []userRow
+	for _, u := range all {
+		row := userRow{UserDTO: u, Seen: seen[u.ID]}
+		if u.Kind == service.KindAgent {
+			agents = append(agents, row)
+		} else {
+			people = append(people, row)
+		}
+	}
+	c := a.common(r, "settings", "title.users")
+	c.Scripts = []string{"/static/tokens.js", "/static/users.js"}
+	a.render(w, a.pg(r).users, struct {
+		common
+		People []userRow
+		Agents []userRow
+	}{c, people, agents})
+}
+
+type schemeRow struct {
+	*service.SchemeDTO
+	Projects []*service.ProjectDTO // с этой схемой; у схемы по умолчанию — и проекты без своей
+}
+
+// pagePermissions — роли, группы и схемы прав (только администратор).
+func (a *app) pagePermissions(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	users, err := a.svc.Users().List(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	perms := a.svc.Permissions()
+	roles, err := perms.Roles(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	groups, err := perms.Groups(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	schemes, err := perms.Schemes(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	projects, err := a.svc.Projects().List(ctx, true)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	used := map[int64][]*service.ProjectDTO{}
+	for _, p := range projects {
+		x, err := perms.ProjectAccess(ctx, p.Key)
+		if err != nil {
+			uiErr(w, r, err)
+			return
+		}
+		used[x.Scheme] = append(used[x.Scheme], p)
+	}
+	rows := make([]schemeRow, len(schemes))
+	for i, s := range schemes {
+		rows[i] = schemeRow{SchemeDTO: s, Projects: used[s.ID]}
+		if s.Default {
+			rows[i].Projects = append(rows[i].Projects, used[0]...)
+		}
+	}
+	c := a.common(r, "settings", "title.permissions")
+	c.Scripts = []string{"/static/permissions.js"}
+	a.render(w, a.pg(r).permissions, struct {
+		common
+		Roles   []*service.RoleDTO
+		Groups  []*service.GroupDTO
+		Schemes []schemeRow
+		Perms   []string
+		Users   []*service.UserDTO
+	}{c, roles, groups, rows, service.Permissions(), users})
+}
+
+// pageAccount — свой пароль, токены и язык.
+func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
+	c := a.common(r, "account", "title.account")
+	c.Scripts = []string{"/static/tokens.js", "/static/users.js"}
+	data := struct {
+		common
+		UserID int64
+		Tokens bool
+	}{common: c}
+	if p := service.PrincipalOf(r.Context()); p != nil {
+		data.UserID, data.Tokens = p.UserID, !p.Owner && p.UserID != 0
+	}
+	a.render(w, a.pg(r).account, data)
+}

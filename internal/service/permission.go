@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"log"
+	"slices"
+	"strconv"
 	"sync"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -14,11 +16,30 @@ import (
 type PermissionService struct {
 	repo  issue.PermissionRepo
 	units issue.PermissionUnits
+	users issue.UserRepo
 	acl   Access
 }
 
-func NewPermissionService(repo issue.PermissionRepo, units issue.PermissionUnits, acl Access) *PermissionService {
-	return &PermissionService{repo: repo, units: units, acl: acl}
+// Права, по которым интерфейс показывает действия.
+const (
+	PermBrowse        = issue.PermBrowse
+	PermCreate        = issue.PermCreate
+	PermEdit          = issue.PermEdit
+	PermTransition    = issue.PermTransition
+	PermComment       = issue.PermComment
+	PermDelete        = issue.PermDelete
+	PermManageSprints = issue.PermManageSprints
+	PermAdminister    = issue.PermAdminister
+)
+
+// Permissions — словарь прав по порядку показа.
+func Permissions() []string { return slices.Clone(issue.Permissions) }
+
+// BuiltinRole — роль посева: её можно переименовать, но не удалить.
+func BuiltinRole(key string) bool { return slices.Contains(issue.BuiltinRoles, key) }
+
+func NewPermissionService(repo issue.PermissionRepo, units issue.PermissionUnits, users issue.UserRepo, acl Access) *PermissionService {
+	return &PermissionService{repo: repo, units: units, users: users, acl: acl}
 }
 
 func (s *Service) Permissions() *PermissionService { return s.permissions }
@@ -214,6 +235,72 @@ func (s *PermissionService) ProjectAccess(ctx context.Context, project string) (
 		return nil, err
 	}
 	return &ProjectAccessDTO{Project: project, Scheme: id, Members: projectMemberDTOs(ms)}, nil
+}
+
+// ProjectPeople — всё для страницы участников: они сами, роли и кандидаты по именам, схема и кто видит проект.
+// Администратору проекта из справочника достаются только имена и вид записи.
+func (s *PermissionService) ProjectPeople(ctx context.Context, project string) (*ProjectPeopleDTO, error) {
+	acc, err := s.ProjectAccess(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	roles, err := s.repo.Roles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := s.repo.Groups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	schemes, err := s.repo.Schemes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	users, err := s.users.Users(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &ProjectPeopleDTO{Scheme: acc.Scheme, Roles: roleDTOs(roles)}
+	var grants map[string][]string
+	for _, x := range schemes {
+		if x.ID == acc.Scheme || (acc.Scheme == 0 && x.Default) {
+			out.SchemeName, grants = x.Name, x.Grants
+		}
+		out.Schemes = append(out.Schemes, SchemeRefDTO{ID: x.ID, Name: x.Name, Default: x.Default})
+	}
+	member := map[string]string{}
+	var ms []*issue.ProjectMember
+	for _, m := range acc.Members {
+		member[m.SubjectKind+":"+m.Subject] = m.Role
+		ms = append(ms, &issue.ProjectMember{Project: project, SubjectKind: m.SubjectKind, Subject: m.Subject, Role: m.Role})
+	}
+	put := func(p PersonDTO, disabled bool) {
+		if role, ok := member[p.SubjectKind+":"+p.Subject]; ok {
+			p.Role = role
+			out.Members = append(out.Members, p)
+		} else if !disabled {
+			out.Candidates = append(out.Candidates, p)
+		}
+	}
+	for _, g := range groups {
+		put(PersonDTO{SubjectKind: issue.SubjectGroup, Subject: g.Key, Label: g.Name, Kind: issue.SubjectGroup, Size: len(g.Members)}, false)
+	}
+	for _, u := range users {
+		d := userDTO(u)
+		put(PersonDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(u.ID, 10), Label: d.Login(), Name: d.Name, Kind: u.Kind, Disabled: u.Disabled}, u.Disabled)
+	}
+	names := map[string]string{}
+	for _, r := range roles {
+		names[r.Key] = r.Name
+	}
+	for _, v := range issue.ProjectViewers(users, ms, groups, grants) {
+		x := ViewerDTO{Label: userDTO(v.User).Login(), Admin: v.Admin}
+		for _, k := range v.Roles {
+			x.Roles = append(x.Roles, names[k])
+		}
+		out.Viewers = append(out.Viewers, x)
+	}
+	return out, nil
 }
 
 func (s *PermissionService) SetProjectMember(ctx context.Context, project string, in ProjectMemberInputDTO) error {

@@ -646,6 +646,7 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.isComposing || e.defaultPrevented || !e.ctrlKey || !e.altKey || e.metaKey || e.shiftKey) return;
+    if (document.body.classList.contains("ro")) return; // без права писать команд нет
     // На раскладках, где Ctrl+Alt — это AltGr, сочетание набирает символ: не перехватываем.
     if (e.getModifierState && e.getModifierState("AltGraph")) return;
     if (e.code === "KeyJ") { e.preventDefault(); open(""); }

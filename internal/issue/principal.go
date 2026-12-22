@@ -60,6 +60,22 @@ func (p *Principal) Can(perm, project string) bool {
 	return p.Rights.Can(perm, project)
 }
 
+// CanAnywhere — право perm есть хотя бы в одном проекте.
+func (p *Principal) CanAnywhere(perm string) bool {
+	if p.IsAdmin() {
+		return true
+	}
+	if p.Rights != nil {
+		return p.Rights.Anywhere(perm)
+	}
+	for project := range p.Roles {
+		if p.Can(perm, project) {
+			return true
+		}
+	}
+	return false
+}
+
 // Sees — видна ли запись в проект: по browse и, пока чтения фильтруются по Roles, ещё и по ним, иначе отказ записи
 // выдал бы то, что чтение прячет.
 func (p *Principal) Sees(project string) bool {

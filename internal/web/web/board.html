@@ -70,10 +70,10 @@
       <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_m"}}">M</button>
       <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_l"}}">L</button>
     </span></span>
-    <button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button>
+    {{if canAny "create"}}<button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button>{{end}}
   </div>
 </div>
-{{with .SprintNote}}<p class="hint small">{{.}} <button type="button" class="link" data-new="sprint">{{tr "pl.new"}}</button></p>{{end}}
+{{with .SprintNote}}<p class="hint small">{{.}}{{if canSprint 0}} <button type="button" class="link" data-new="sprint">{{tr "pl.new"}}</button>{{end}}</p>{{end}}
 
 {{$mode := .LanesMode}}
 <div class="yt-wrap{{if not .ShowPanel}} nobacklog{{end}}" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
@@ -90,12 +90,12 @@
   </label>
   {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
   <div class="yt-bl-list" id="bl-body" data-backlog-list>
-  {{range .Panel.Tasks}}
-    <div class="yt-bl-row" draggable="true" data-id="{{.ID}}" data-handle="{{.Handle}}" data-backlog-row>
+  {{range .Panel.Tasks}}{{$ed := can "edit" .Project}}
+    <div class="yt-bl-row"{{if $ed}} draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-backlog-row>
       {{template "tid" .}}
       <span class="t" title="{{.Title}}">{{.Title}}</span>
       <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
-      {{if $.Sprint}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="{{tr "brd.bl_add_hint" .Handle $.Sprint.Name}}" aria-label="{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}">→</button>{{end}}
+      {{if and $.Sprint $ed}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="{{tr "brd.bl_add_hint" .Handle $.Sprint.Name}}" aria-label="{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}">→</button>{{end}}
     </div>
   {{else}}<p class="empty">{{tr "brd.bl_empty"}}</p>{{end}}
   </div>
@@ -119,17 +119,17 @@
     {{else}}<b>{{if eq $mode "assignee"}}{{tr "brd.unassigned_lane"}}{{else}}{{tr "brd.uncategorized_cards"}}{{end}}</b>{{end}}
     <span class="meta-l">{{trn "brd.lane_stats" $l.Cards $l.Points}}</span>
     <span class="bar-mini" title="{{tr "brd.done_pct" $l.Pct}}"><i style="width:{{$l.Pct}}%"></i></span>
-    <button type="button" class="add" data-add-card data-new="issue" data-parent="{{$l.Parent}}" data-assignee="{{$l.Assignee}}"{{with $l.Epic}}{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>{{tr "brd.add_card"}}</button>
+    {{if and (canAny "create") (or (not $l.Epic) (can "create" $l.Epic.Project))}}<button type="button" class="add" data-add-card data-new="issue" data-parent="{{$l.Parent}}" data-assignee="{{$l.Assignee}}"{{with $l.Epic}}{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>{{tr "brd.add_card"}}</button>{{end}}
   </div>
   {{end}}
   {{range $i, $c := $.Columns}}
   <div class="col yt-cell" data-col="{{$c.Key}}" data-lane="{{$l.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}} {{if $c.ByStatus}}data-drop-status="{{$c.Key}}"{{else}}data-drop-cat="{{$c.Key}}"{{end}}>
-    {{range index $l.Cells $i}}
-    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if not .ProjectArchived}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
+    {{range index $l.Cells $i}}{{$tr := and (not .ProjectArchived) (can "transition" .Project)}}
+    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if $tr}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
       <div class="card-head">
         {{template "tid" .Task}}
         <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
-        <input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="{{tr "brd.select" .Handle .Title}}">
+        {{if or $tr (can "edit" .Project)}}<input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="{{tr "brd.select" .Handle .Title}}">{{end}}
       </div>
       <a class="title" href="{{taskURL .}}">{{.Title}}</a>
       <div class="bot">
@@ -141,7 +141,7 @@
         {{if .Assignee}}{{ava .Assignee false}}{{end}}
       </div>
       {{template "blocker-mark" .Task}}
-      {{if .Targets}}<select class="move" data-status-of="{{.ID}}" aria-label="{{tr "brd.status_of" .Handle}}">
+      {{if and .Targets $tr}}<select class="move" data-status-of="{{.ID}}" aria-label="{{tr "brd.status_of" .Handle}}">
         <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
         {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}
       </select>{{end}}

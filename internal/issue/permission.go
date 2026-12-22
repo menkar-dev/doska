@@ -3,6 +3,7 @@ package issue
 import (
 	"regexp"
 	"slices"
+	"strconv"
 )
 
 // Права в проектах — данные доски, а не провайдера входа: роли, группы, схемы прав и участники проектов.
@@ -163,3 +164,43 @@ func (r *Rights) Anywhere(perm string) bool {
 
 // Admin — глобальный администратор: проходит любую проверку.
 func (r *Rights) Admin() bool { return r != nil && r.admin }
+
+// ProjectViewer — кто видит проект и чем это дано: глобальный администратор или роли с browse.
+type ProjectViewer struct {
+	User  *User
+	Admin bool
+	Roles []string
+}
+
+// ProjectViewers — действующие пользователи с browse в проекте: свои роли и роли групп; grants — выдача схемы проекта.
+func ProjectViewers(users []*User, members []*ProjectMember, groups []*Group, grants map[string][]string) []ProjectViewer {
+	byUser := map[int64][]string{}
+	add := func(id int64, role string) {
+		if slices.Contains(grants[PermBrowse], role) && !slices.Contains(byUser[id], role) {
+			byUser[id] = append(byUser[id], role)
+		}
+	}
+	for _, m := range members {
+		if m.SubjectKind == SubjectUser {
+			if id, err := strconv.ParseInt(m.Subject, 10, 64); err == nil {
+				add(id, m.Role)
+			}
+			continue
+		}
+		for _, g := range groups {
+			if g.Key == m.Subject {
+				for _, id := range g.Members {
+					add(id, m.Role)
+				}
+			}
+		}
+	}
+	var out []ProjectViewer
+	for _, u := range users {
+		admin := u.Role == RoleAdmin || u.Kind == KindOwner
+		if !u.Disabled && (admin || len(byUser[u.ID]) > 0) {
+			out = append(out, ProjectViewer{User: u, Admin: admin, Roles: byUser[u.ID]})
+		}
+	}
+	return out
+}

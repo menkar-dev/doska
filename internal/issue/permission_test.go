@@ -1,6 +1,10 @@
 package issue
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
 
 // Решатель прав на фактах: прямая выдача, выдача через группу, нет выдачи, отключённый, глобальный администратор,
 // проект без участников, область без проекта. Имена выдуманные.
@@ -75,5 +79,23 @@ func TestVisibleProjects(t *testing.T) {
 	f.Disabled = true
 	if v := ComputeRights(f).VisibleProjects(); len(v) != 0 {
 		t.Fatalf("отключённому не видно ничего: %v", v)
+	}
+}
+
+func TestProjectViewers(t *testing.T) {
+	users := []*User{{ID: 1, Kind: KindOwner, Role: RoleAdmin}, {ID: 2, Role: RoleMember}, {ID: 3, Role: RoleMember},
+		{ID: 4, Role: RoleMember, Disabled: true}, {ID: 5, Role: RoleMember}, {ID: 6, Role: RoleMember}}
+	members := []*ProjectMember{
+		{SubjectKind: SubjectUser, Subject: "2", Role: "lead"}, {SubjectKind: SubjectGroup, Subject: "ops", Role: "viewer"},
+		{SubjectKind: SubjectUser, Subject: "4", Role: "viewer"}, {SubjectKind: SubjectUser, Subject: "5", Role: "blind"},
+		{SubjectKind: SubjectGroup, Subject: "gone", Role: "viewer"},
+	}
+	groups := []*Group{{Key: "ops", Members: []int64{2, 3, 4}}, {Key: "other", Members: []int64{6}}}
+	got := ""
+	for _, v := range ProjectViewers(users, members, groups, map[string][]string{PermBrowse: {"lead", "viewer"}, PermEdit: {"blind"}}) {
+		got += fmt.Sprintf("%d:%v:%s ", v.User.ID, v.Admin, strings.Join(v.Roles, "+"))
+	}
+	if want := "1:true: 2:false:lead+viewer 3:false:viewer "; got != want {
+		t.Fatalf("видят %q, ждали %q", got, want)
 	}
 }

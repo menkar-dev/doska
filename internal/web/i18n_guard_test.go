@@ -357,6 +357,7 @@ func visibleText(body string) string {
 // (данные, их не переводит каталог), данные тестового стенда, клавиши и поля JQL.
 var ruPageData = strings.Fields(`Doska Backlog Code review Device Owner Progress Review Testing Waiting Won't for Standard
 	Child Hello Seeded Epic Done Blocked old cur next test work infra INF claude epic
+	Default Administrator Developer Viewer administrator developer viewer
 	Del dod dor estimate fixVersion key migration type schema`)
 
 // На русской странице нет английского текста интерфейса: любое латинское слово — из каталога

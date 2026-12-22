@@ -154,6 +154,35 @@ func EnsureAgent(ctx context.Context, units UserUnits, r UserRepo, author string
 	return u, err
 }
 
+// CreateAgent заводит сервисную учётку агента и возвращает её номер. Входа и пароля у неё нет: агент пишет по личному
+// токену. Проектов она не получает — роль выдаётся в каждом отдельно.
+func CreateAgent(ctx context.Context, units UserUnits, author string) (int64, error) {
+	author = strings.TrimSpace(author)
+	if author == "" || len(author) > maxAuthor {
+		return 0, i18n.Invalid("err.users.agent_name")
+	}
+	var id int64
+	err := units.Write(ctx, func(u UserUnit) error {
+		users := u.UserTx()
+		// Имя человека в другом регистре — тоже занято: подписи агента и человека не должны путаться.
+		_, taken, err := users.UserByName(ctx, NormUsername(author))
+		if err != nil {
+			return err
+		}
+		created := false
+		if !taken && NormAssignee(author) != Owner() {
+			if id, created, err = users.InsertAgent(ctx, author); err != nil {
+				return err
+			}
+		}
+		if !created {
+			return i18n.Conflict("err.conflict.user_exists", author)
+		}
+		return u.Audit(ctx, AuditWho(ctx), fmt.Sprintf("user:%d", id), Ev("au.agent_created", author))
+	})
+	return id, err
+}
+
 // UpdateUser меняет имя, роль, блокировку. Блокировка отзывает сессии; последнего действующего администратора
 // не отключить и не понизить.
 func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) error {

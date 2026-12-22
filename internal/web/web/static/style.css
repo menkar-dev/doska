@@ -1541,3 +1541,26 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
   .ps-pick select { flex: 1; min-width: 0; }
   .ps-sec > footer { flex-wrap: wrap; }
 }
+
+/* Пользователи, токены, участники, роли и права */
+.users-table .acts button + button { margin-left: 4px; }
+.token-once { display: block; padding: var(--s3); border: 1px dashed var(--line); border-radius: var(--r-ctl); background: var(--sunk); overflow-wrap: anywhere; user-select: all; }
+dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; }
+[data-tokens-list] { overflow-x: auto; }
+[data-tokens-list] td { white-space: nowrap; }
+[data-tokens-list] td:first-child { white-space: normal; overflow-wrap: anywhere; }
+.account-pw { padding: 0; max-width: 640px; }
+.people-see { margin-top: var(--s4); }
+.people-see summary { font-weight: 600; }
+.people-see ul { columns: 2 260px; list-style: none; margin: var(--s2) 0; padding: 0; }
+.perm-item { border-top: 1px solid var(--line-2); padding: var(--s3) 0; }
+.perm-item:first-child { border-top: 0; padding-top: 0; }
+.perm-item form { display: grid; gap: var(--s3); margin-top: var(--s3); }
+.perm-people { border: 1px solid var(--line-2); border-radius: var(--r-ctl); display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px var(--s3); max-height: 260px; overflow: auto; }
+.perm-people label { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.perm-acts { display: flex; gap: var(--s2); }
+.perm-scroll { overflow-x: auto; }
+.perm-matrix thead th { writing-mode: horizontal-tb; transform: none; padding: 6px 10px; }
+.perm-matrix td { min-width: 84px; }
+.perm-matrix input { margin: 0 auto; }
+@media (max-width: 760px) { .set-table.users-table { display: block; overflow-x: auto; } }
