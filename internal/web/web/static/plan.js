@@ -3,7 +3,7 @@
 // перечитывается с сервера. Пока стоит галка input.pick, автообновление не идёт.
 (function () {
   "use strict";
-  const T = window.t; // сообщения каталога (i18n.js)
+  const T = window.t, Tn = window.tn; // сообщения каталога (i18n.js)
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-plan]")) return;
@@ -157,7 +157,7 @@
     if (one) {
       const st = prev[0].label && prev[0].label !== one.status_label ? " (" + prev[0].label + " → " + one.status_label + ")" : "";
       msg = kind === "add" ? T("js.app.joined_sprint", prev[0].handle, name) + st : T("js.plan.left", prev[0].handle, name) + st;
-    } else msg = kind === "add" ? T("js.plan.n_added", res.tasks.length, name) : T("js.plan.n_back", res.tasks.length);
+    } else msg = kind === "add" ? Tn("js.plan.n_added", res.tasks.length, name) : Tn("js.plan.n_back", res.tasks.length);
     const rec = { res, prev, kind, sid };
     TB.sayUndo(msg, () => undo(rec));
     refocus(near, side);
@@ -299,7 +299,7 @@
       chain = chain.then(() => TB.api("POST", "/api/v1/issues/" + id + "/move", body));
       prev = id; first = false;
     }
-    TB.run(chain, ids.length === 1 ? T("js.plan.reranked") : T("js.plan.n_reranked", ids.length));
+    TB.run(chain, ids.length === 1 ? T("js.plan.reranked") : Tn("js.plan.n_reranked", ids.length));
   }
 
   window.TBPlan = { addIDs, removeIDs, perform, layout, sync, rowOf, rows, checked };

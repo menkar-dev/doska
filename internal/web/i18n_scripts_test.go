@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"os"
 	"regexp"
 	"strings"
@@ -91,7 +92,7 @@ func TestStripJSComments(t *testing.T) {
 	}
 }
 
-var jsKeyUse = regexp.MustCompile(`\b[Tt]\("(js\.[A-Za-z0-9_.]+)"\s*[,)]`)
+var jsKeyUse = regexp.MustCompile(`\b([Tt]n?)\("(js\.[A-Za-z0-9_.]+)"\s*[,)]`)
 
 // Каждый ключ, который зовёт скрипт, есть в каталоге и едет на страницу со скриптом:
 // общие js.app.* и js.<имя скрипта>.*; иначе t() вернул бы голый ключ.
@@ -99,9 +100,9 @@ func TestI18nScriptKeysExistAndShip(t *testing.T) {
 	for f, src := range staticScripts(t) {
 		name := strings.TrimSuffix(f, ".js")
 		for _, m := range jsKeyUse.FindAllStringSubmatch(stripJSComments(src), -1) {
-			k := m[1]
-			if _, ok := i18n.Catalogs[i18n.LangEN][k]; !ok {
-				t.Errorf("%s: ключа %q нет в каталоге", f, k)
+			k := m[2]
+			if why := keyUseErr(k, strings.HasSuffix(m[1], "n")); why != "" {
+				t.Errorf("%s: %s", f, why)
 			}
 			ok := false
 			for _, g := range jsGroups([]string{"/static/" + f}) {
@@ -116,6 +117,48 @@ func TestI18nScriptKeysExistAndShip(t *testing.T) {
 	}
 }
 
+// jsCountNoun — число вплотную к существительному: без форм вышло бы «1 issues» и «1 задач».
+var (
+	jsCountNoun = regexp.MustCompile(`(?i)%[sd] (issues?|tasks?|items?|cards?|entries|files?|задач|карточ|пункт|запис|файл)`)
+	pluralKey   = regexp.MustCompile(`\.(one|few|many|other)$`)
+)
+
+func TestI18nScriptCountsHaveForms(t *testing.T) {
+	for lang, m := range i18n.Catalogs {
+		for k, v := range m {
+			if strings.HasPrefix(k, jsPrefix) && !pluralKey.MatchString(k) && jsCountNoun.MatchString(v) {
+				t.Errorf("%s: %q — число с существительным без форм, нужен tn: %s", lang, k, v)
+			}
+		}
+	}
+}
+
+// keyUseErr — что не так с вызовом ключа k: его нет, или форма числа выбирается (plural) не у того ключа.
+func keyUseErr(k string, plural bool) string {
+	_, ok := i18n.Catalogs[i18n.LangEN][k]
+	_, forms := i18n.Catalogs[i18n.LangEN][k+".one"]
+	switch {
+	case !ok && !forms:
+		return fmt.Sprintf("ключа %q нет в каталоге", k)
+	case !plural && !ok:
+		return fmt.Sprintf("%q — ключ только с формами, нужен вызов с числом (trn, tn)", k)
+	case plural && !forms:
+		return fmt.Sprintf("форма числа у ключа %q без форм", k)
+	}
+	return ""
+}
+
+func TestKeyUseErr(t *testing.T) {
+	for _, c := range []struct {
+		key        string
+		plural, ok bool
+	}{{"js.app.ack_title", true, true}, {"js.app.ack_title", false, false}, {"js.app.changed", false, true}, {"js.app.changed", true, false}, {"js.app.zz", true, false}} {
+		if got := keyUseErr(c.key, c.plural); (got == "") != c.ok {
+			t.Errorf("%s, plural=%v: %q", c.key, c.plural, got)
+		}
+	}
+}
+
 var (
 	tplKeyUse = regexp.MustCompile(`(?:\{\{|\()\s*(trn?|trh|\$?\.Tr) "([A-Za-z0-9_.]+)"`)
 	goKeyUse  = regexp.MustCompile(`\btr\((?:lang|c\.Lang|langOf\(r\)|defaultLng), "([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"|\.Tr\("([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"`)
@@ -124,15 +167,8 @@ var (
 // Ключи шаблонов и Go-кода есть в каталоге: опечатка в ключе показала бы пользователю «nav.boad».
 func TestI18nTemplateAndGoKeysExist(t *testing.T) {
 	check := func(file, k string, plain bool) {
-		_, ok := i18n.Catalogs[i18n.LangEN][k]
-		_, plural := i18n.Catalogs[i18n.LangEN][k+".one"]
-		switch {
-		case !ok && !plural:
-			t.Errorf("%s: ключа %q нет в каталоге", file, k)
-		case plain && !ok:
-			t.Errorf("%s: %q — ключ только с формами, нужен trn", file, k)
-		case !plain && !plural:
-			t.Errorf("%s: trn на ключе %q без форм", file, k)
+		if why := keyUseErr(k, !plain); why != "" {
+			t.Errorf("%s: %s", file, why)
 		}
 	}
 	entries, _ := webFS.ReadDir("web")

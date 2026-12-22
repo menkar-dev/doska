@@ -4,7 +4,7 @@
 // textContent.
 (function () {
   "use strict";
-  const T = window.t;
+  const T = window.t, Tn = window.tn;
   const TB = window.TB;
   if (!TB) return;
   const PREVIEW_MS = 250;
@@ -220,7 +220,7 @@
     const d = dlg;
     const labels = d.targets.map((t) => t.label || (t.id != null ? "#" + t.id : t.ref));
     const shown = labels.slice(0, 6).join(", ") + (labels.length > 6 ? ", " + T("js.command.more", labels.length - 6) : "");
-    d.to.textContent = labels.length === 1 ? T("js.command.to_one", shown) : T("js.command.to_many", labels.length, shown);
+    d.to.textContent = Tn("js.command.to", labels.length, shown);
   }
 
   // ref — номер или ключ (задача под курсором известна только по ключу): сервер принимает и то и другое.

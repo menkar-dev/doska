@@ -3,7 +3,7 @@
 // своего состояния у страницы нет, поэтому и рассинхрона нет.
 (function () {
   "use strict";
-  const T = window.t; // сообщения каталога (i18n.js); имя t в замыканиях занято задачей
+  const T = window.t, Tn = window.tn; // сообщения каталога (i18n.js); имя t в замыканиях занято задачей
   const ME = document.body.dataset.me || "";
   const main = document.getElementById("main");
   const toast = document.getElementById("toast");
@@ -587,7 +587,7 @@
       const prev = document.activeElement;
       const n = rows.reduce((a, r) => a + r.items.length, 0);
       const mk = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
-      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", (n === 1 ? T("js.app.ack_title_one") : T("js.app.ack_title", n)));
+      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", Tn("js.app.ack_title", n));
       wrap.id = "ack-dialog";
       wrap.setAttribute("role", "dialog");
       wrap.setAttribute("aria-modal", "true");
@@ -986,7 +986,7 @@
       what.push(T("js.app." + el.dataset.what, body[el.name] || T("js.app.bf_clear")));
     }
     if (!what.length) { say(T("js.app.fill_one"), true); return; }
-    if (!await yes(T("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
+    if (!await yes(Tn("js.app.bulk_confirm", ids.length, what.join("; ")))) return;
     run(ack((x) => api("POST", "/api/v1/issues/bulk", { ...body, ...x })).catch((err) => {
       const fl = err.data && err.data.failures;
       if (fl && fl.length) err.message = T("js.app.nothing_changed") + fl.map((x) => "#" + x.id + ": " + x.error).join("; ");
@@ -1029,7 +1029,7 @@
       return;
     }
     const n = Number(b.dataset.count || 0);
-    if (!await yes(n ? T("js.app.release_in_use", n) : T("js.app.release_delete"))) return;
+    if (!await yes(n ? Tn("js.app.release_in_use", n) : T("js.app.release_delete"))) return;
     const q = new URLSearchParams({ confirm: n });
     run(api("DELETE", "/api/v1/versions/" + b.dataset.versionDelete + "?" + q), T("js.app.release_deleted"));
   }, true);
@@ -1079,7 +1079,7 @@
       return;
     }
     const n = Number(b.dataset.count || 0);
-    if (!await yes(n ? T("js.app.sprint_in_use", n) : T("js.app.sprint_delete"))) return;
+    if (!await yes(n ? Tn("js.app.sprint_in_use", n) : T("js.app.sprint_delete"))) return;
     const q = new URLSearchParams({ confirm: n });
     run(api("DELETE", "/api/v1/sprints/" + b.dataset.sprintDelete + "?" + q), T("js.app.sprint_deleted"));
   }, true);
@@ -1152,7 +1152,7 @@
       const lines = (dry.sprints || []).map((s) => T("js.app.dry_line", s.name, s.points_before, s.points_after) +
         (s.capacity != null ? T("js.app.dry_capacity", s.capacity) : "") + (s.velocity ? T("js.app.dry_velocity", s.velocity) : "") +
         T("js.app.dry_tasks", s.tasks_before, s.tasks_after));
-      const what = sprint === "backlog" ? T("js.app.bs_remove_q", ids.length) : T("js.app.bs_add_q", ids.length, sprint);
+      const what = sprint === "backlog" ? Tn("js.app.bs_remove_q", ids.length) : Tn("js.app.bs_add_q", ids.length, sprint);
       if (!await yes(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
       await api("POST", "/api/v1/issues/bulk", { ...body, ...acked }).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });

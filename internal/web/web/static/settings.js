@@ -4,7 +4,7 @@
 // переезда карточек, архива, удаления и структурных правок меток.
 (function () {
   "use strict";
-  const T = window.t; // сообщения каталога (i18n.js)
+  const T = window.t, Tn = window.tn; // сообщения каталога (i18n.js)
   const { yes, askText, openDialog } = window.TB;
   const root = document.querySelector("[data-settings]");
   if (!root) return;
@@ -190,7 +190,7 @@
       const total = Number(root.dataset.total);
       let q = "";
       if (total > 0) {
-        const typed = await askText(T("js.settings.delete_prompt", total));
+        const typed = await askText(Tn("js.settings.delete_prompt", total));
         if (typed === null) return;
         q = "?delete_tasks=" + encodeURIComponent(typed.trim());
       } else if (!await yes(T("js.settings.delete_empty", key))) return;
