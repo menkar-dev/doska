@@ -154,11 +154,19 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.typeText("qa/ui-suite")
 		u.ctrlEnter()
 		u.waitToast("References saved", false)
+		// Перечитанная страница короче, прокрутка сдвигает строки: щелчок, нацеленный до подмены, попадал в соседнее
+		// поле. Открытие поля до подмены проверяет TestBrowserRefreshKeepsOpenPickerDOSKA261.
+		settled := func() {
+			if !fastRefresh {
+				u.wait("сохранённое на странице", `!document.querySelector(".fr.saving")`)
+			}
+		}
 		pick := func(field, value, toast string) {
 			row := ".fr[data-field=" + field + "]"
 			u.clickUntil(row, "выбор "+field, `document.querySelector(`+jsq(row+` .yt-pop .opt[data-value="`+value+`"]`)+`)`)
 			u.click(row + ` .yt-pop .opt[data-value="` + value + `"]`)
 			u.waitToast(toast, false)
+			settled()
 		}
 		input := func(field, value, toast string) {
 			row := ".fr[data-field=" + field + "]"
@@ -166,6 +174,7 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 			u.setValue(row+" .yt-pop input", value)
 			u.click(row + " .yt-pop button.primary")
 			u.waitToast(toast, false)
+			settled()
 		}
 		pick("type", "bug", "Type: ")
 		pick("priority", "P0", "Priority: P0")
@@ -174,6 +183,7 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.wait("пункт нового имени", `document.querySelector(".fr[data-field=assignee] .yt-pop .opt.free")`)
 		u.key("Enter")
 		u.waitToast("Assignee: claude-dev", false)
+		settled()
 		// Новая метка — только явным «+ create label»: набранное имя без выбора не заводится.
 		u.click(".fr[data-field=tags]")
 		u.fill(".fr[data-field=tags] .yt-pop .q", "ui-qa")
@@ -181,6 +191,7 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.key("Enter")
 		u.click(".yt-created")
 		u.waitToast("Labels: ", false)
+		settled()
 		input("start_date", "2026-12-01", "Start date: 2026-12-01")
 		input("due", "2026-12-31", "Due date: 2026-12-31")
 		pick("estimate", "5", "Estimation: ")
