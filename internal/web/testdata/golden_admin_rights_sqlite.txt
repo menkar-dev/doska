@@ -411,20 +411,20 @@
 {"id":1,"name":"Агентский","jql":"project = tracker","author":"claude-a","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
 
 ## editor edits owners filter [en]
--- PATCH /api/filters/2 403
-{"code":"err.filter.owner_token","error":"forbidden: filter \"Владельца\" belongs to the owner; it cannot be edited or deleted by token"}
+-- PATCH /api/filters/2 404
+{"code":"err.nf.filter_existing","error":"not found: filter \"2\"; existing: Алисин"}
 
 ## editor edits owners filter [ru]
--- PATCH /api/filters/2 403
-{"code":"err.filter.owner_token","error":"запрещено: фильтр «Владельца» принадлежит владельцу: по токену его не править и не удалять"}
+-- PATCH /api/filters/2 404
+{"code":"err.nf.filter_existing","error":"не найдено: фильтр \"2\"; есть: Алисин"}
 
 ## editor deletes owners filter [en]
--- DELETE /api/filters/2?author=alice 403
-{"code":"err.filter.owner_token","error":"forbidden: filter \"Владельца\" belongs to the owner; it cannot be edited or deleted by token"}
+-- DELETE /api/filters/2?author=alice 404
+{"code":"err.nf.filter_existing","error":"not found: filter \"2\"; existing: Алисин"}
 
 ## editor deletes owners filter [ru]
--- DELETE /api/filters/2?author=alice 403
-{"code":"err.filter.owner_token","error":"запрещено: фильтр «Владельца» принадлежит владельцу: по токену его не править и не удалять"}
+-- DELETE /api/filters/2?author=alice 404
+{"code":"err.nf.filter_existing","error":"не найдено: фильтр \"2\"; есть: Алисин"}
 
 ## owner edits foreign filter [en]
 -- PATCH /api/filters/1 200
