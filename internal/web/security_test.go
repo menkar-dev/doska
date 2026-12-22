@@ -139,8 +139,8 @@ func TestLoginCookie(t *testing.T) {
 			ck = c
 		}
 	}
-	if ck == nil || !ck.HttpOnly || ck.SameSite != http.SameSiteStrictMode || ck.Value == testToken || strings.Contains(ck.Value, testToken) {
-		t.Fatalf("cookie входа %+v: нужна HttpOnly, SameSite=Strict и не сам токен", ck)
+	if ck == nil || !ck.HttpOnly || ck.SameSite != http.SameSiteLaxMode || ck.Value == testToken || strings.Contains(ck.Value, testToken) {
+		t.Fatalf("cookie входа %+v: нужна HttpOnly, SameSite=Lax (CSRF держит CrossOriginProtection) и не сам токен", ck)
 	}
 	withCookie := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: authCookie, Value: ck.Value}) }
 	if resp, body := do(t, "GET", srv.URL+"/", "", withCookie); resp.StatusCode != 200 || !strings.Contains(body, "Board") {

@@ -364,7 +364,7 @@
 
 ## owner saves filter [en]
 -- POST /api/filters 201
-{"id":2,"name":"Владельца","jql":"project = tracker","author":"api","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+{"id":2,"name":"Владельца","jql":"project = tracker","author":"владелец","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
 
 ## editor saves filter [en]
 -- POST /api/filters 201
@@ -380,19 +380,19 @@
 
 ## agent edits owners filter [en]
 -- PATCH /api/filters/2?author=claude-a 403
-{"code":"err.filter.edit_other","error":"forbidden: filter \"Владельца\" was created by \"api\" — only they or the owner in the UI can edit it"}
+{"code":"err.filter.owner_token","error":"forbidden: filter \"Владельца\" belongs to the owner; it cannot be edited or deleted by token"}
 
 ## agent edits owners filter [ru]
 -- PATCH /api/filters/2?author=claude-a 403
-{"code":"err.filter.edit_other","error":"запрещено: фильтр «Владельца» создал \"api\" — править его могут только он сам или владелец в интерфейсе"}
+{"code":"err.filter.owner_token","error":"запрещено: фильтр «Владельца» принадлежит владельцу: по токену его не править и не удалять"}
 
 ## agent deletes owners filter [en]
 -- DELETE /api/filters/2?author=claude-a 403
-{"code":"err.filter.edit_other","error":"forbidden: filter \"Владельца\" was created by \"api\" — only they or the owner in the UI can edit it"}
+{"code":"err.filter.owner_token","error":"forbidden: filter \"Владельца\" belongs to the owner; it cannot be edited or deleted by token"}
 
 ## agent deletes owners filter [ru]
 -- DELETE /api/filters/2?author=claude-a 403
-{"code":"err.filter.edit_other","error":"запрещено: фильтр «Владельца» создал \"api\" — править его могут только он сам или владелец в интерфейсе"}
+{"code":"err.filter.owner_token","error":"запрещено: фильтр «Владельца» принадлежит владельцу: по токену его не править и не удалять"}
 
 ## other agent deletes filter [en]
 -- DELETE /api/filters/1?author=claude-b 403
@@ -412,19 +412,19 @@
 
 ## editor edits owners filter [en]
 -- PATCH /api/filters/2 403
-{"code":"err.filter.edit_other","error":"forbidden: filter \"Владельца\" was created by \"api\" — only they or the owner in the UI can edit it"}
+{"code":"err.filter.owner_token","error":"forbidden: filter \"Владельца\" belongs to the owner; it cannot be edited or deleted by token"}
 
 ## editor edits owners filter [ru]
 -- PATCH /api/filters/2 403
-{"code":"err.filter.edit_other","error":"запрещено: фильтр «Владельца» создал \"api\" — править его могут только он сам или владелец в интерфейсе"}
+{"code":"err.filter.owner_token","error":"запрещено: фильтр «Владельца» принадлежит владельцу: по токену его не править и не удалять"}
 
 ## editor deletes owners filter [en]
 -- DELETE /api/filters/2?author=alice 403
-{"code":"err.filter.edit_other","error":"forbidden: filter \"Владельца\" was created by \"api\" — only they or the owner in the UI can edit it"}
+{"code":"err.filter.owner_token","error":"forbidden: filter \"Владельца\" belongs to the owner; it cannot be edited or deleted by token"}
 
 ## editor deletes owners filter [ru]
 -- DELETE /api/filters/2?author=alice 403
-{"code":"err.filter.edit_other","error":"запрещено: фильтр «Владельца» создал \"api\" — править его могут только он сам или владелец в интерфейсе"}
+{"code":"err.filter.owner_token","error":"запрещено: фильтр «Владельца» принадлежит владельцу: по токену его не править и не удалять"}
 
 ## owner edits foreign filter [en]
 -- PATCH /api/filters/1 200
@@ -468,10 +468,10 @@ forbidden: filter "Агент mcp" was created by "claude-a" — only they or th
 запрещено: фильтр «Агент mcp» создал "claude-a" — править его могут только он сам или владелец в интерфейсе
 ## mcp mcp agent replaces owners [en]
 -- mcp save_filter err=true
-forbidden: filter "Владельца" was created by "api" — only they or the owner in the UI can edit it
+forbidden: filter "Владельца" belongs to the owner; it cannot be edited or deleted by token
 ## mcp mcp agent replaces owners [ru]
 -- mcp save_filter err=true
-запрещено: фильтр «Владельца» создал "api" — править его могут только он сам или владелец в интерфейсе
+запрещено: фильтр «Владельца» принадлежит владельцу: по токену его не править и не удалять
 ## mcp mcp other agent deletes [en]
 -- mcp delete_filter err=true
 forbidden: filter "Агент mcp" was created by "claude-a" — only they or the owner in the UI can edit it
@@ -522,16 +522,16 @@ tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1
 9 | 2026-12-01T10:00:00.000Z | api | user:bob | User created: bob, role member | au.user_created | ["bob","member"]
 10 | 2026-12-01T10:00:00.000Z | api | project:doska | Access of user #2: "editor" | au.user_access | [2,"editor"]
 11 | 2026-12-01T10:00:00.000Z | api | project:doska | Access of user #3: "viewer" | au.user_access | [3,"viewer"]
-12 | 2026-12-01T10:00:00.000Z | api | project:ops | Project created: «Ops», keys OPS-…, workflow «Standard» | au.project_created | ["Ops","OPS","Standard"]
-13 | 2026-12-01T10:00:00.000Z | api | version:1 | Version «1.0» created in project doska | au.version_created | ["1.0","doska",""]
-14 | 2026-12-01T10:00:00.000Z | api | version:1 | Version «1.0» released 2026-12-01 | au.version_released | ["1.0","2026-12-01",""]
-15 | 2026-12-01T10:00:00.000Z | api | version:1 | Version «1.0» is unreleased again | au.version_unreleased | ["1.0"]
+12 | 2026-12-01T10:00:00.000Z | владелец | project:ops | Project created: «Ops», keys OPS-…, workflow «Standard» | au.project_created | ["Ops","OPS","Standard"]
+13 | 2026-12-01T10:00:00.000Z | владелец | version:1 | Version «1.0» created in project doska | au.version_created | ["1.0","doska",""]
+14 | 2026-12-01T10:00:00.000Z | владелец | version:1 | Version «1.0» released 2026-12-01 | au.version_released | ["1.0","2026-12-01",""]
+15 | 2026-12-01T10:00:00.000Z | владелец | version:1 | Version «1.0» is unreleased again | au.version_unreleased | ["1.0"]
 16 | 2026-12-01T10:00:00.000Z | claude-a | filter:1 | Filter «Агентский» saved: project = doska | au.filter_saved | ["Агентский","project = doska"]
-17 | 2026-12-01T10:00:00.000Z | api | filter:2 | Filter «Владельца» saved: project = tracker | au.filter_saved | ["Владельца","project = tracker"]
+17 | 2026-12-01T10:00:00.000Z | владелец | filter:2 | Filter «Владельца» saved: project = tracker | au.filter_saved | ["Владельца","project = tracker"]
 18 | 2026-12-01T10:00:00.000Z | alice | filter:3 | Filter «Алисин» saved: project = doska | au.filter_saved | ["Алисин","project = doska"]
 19 | 2026-12-01T10:00:00.000Z | claude-a | filter:1 | Filter: query: project = tracker | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["project = tracker"],"k":"au.filter_query"}],"k":"ev.join"}]
-20 | 2026-12-01T10:00:00.000Z | api | filter:1 | Filter: name «Агентский» → «Правка владельца» | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["Агентский","Правка владельца"],"k":"ev.name_change"}],"k":"ev.join"}]
-21 | 2026-12-01T10:00:00.000Z | api | filter:1 | Filter «Правка владельца» deleted (was: project = tracker) | au.filter_deleted | ["Правка владельца","project = tracker"]
+20 | 2026-12-01T10:00:00.000Z | владелец | filter:1 | Filter: name «Агентский» → «Правка владельца» | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["Агентский","Правка владельца"],"k":"ev.name_change"}],"k":"ev.join"}]
+21 | 2026-12-01T10:00:00.000Z | владелец | filter:1 | Filter «Правка владельца» deleted (was: project = tracker) | au.filter_deleted | ["Правка владельца","project = tracker"]
 22 | 2026-12-01T10:00:00.000Z | claude-a | filter:4 | Filter «Агент mcp» saved: project = doska | au.filter_saved | ["Агент mcp","project = doska"]
 23 | 2026-12-01T10:00:00.000Z | claude-a | filter:4 | Filter «Агент mcp» deleted (was: project = doska) | au.filter_deleted | ["Агент mcp","project = doska"]
 24 | 2026-12-01T10:00:00.000Z | claude-a | label:mcp-l | Label created: «mcp-l» | au.label_created | ["mcp-l"]
@@ -546,7 +546,7 @@ tracker | tracker |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | TRC | 2
 == versions (id, project, name, description, start_date, release_date, status, released_at, created_at)
 1 | doska | 1.0 |  | <nil> | 2026-12-01 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
 == saved_filters (id, name, name_key, jql, author, created_at, updated_at)
-2 | Владельца | владельца | project = tracker | api | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+2 | Владельца | владельца | project = tracker | владелец | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
 3 | Алисин | алисин | project = doska | alice | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
 == workflows (id, name, is_default, created_at, updated_at)
 1 | Standard | 1 | <wall> | <wall>

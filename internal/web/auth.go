@@ -53,9 +53,16 @@ type Config struct {
 	// OwnerBearer — разрешить запись от имени владельца по токену
 	// (TASKBOARD_OWNER_BEARER=true). По умолчанию владелец — только интерфейс.
 	OwnerBearer bool
+	// loginLimiter — неудачные входы на логин со всех адресов; NewHandler ставит его рядом с Limiter.
+	loginLimiter *Limiter
+	// Providers — провайдеры входа сверх встроенных (логин и пароль, общий токен); опрашиваются после них.
+	Providers []IdentityProvider
 }
 
 const authCookie = "taskboard_auth"
+
+// loginBurstFactor — во сколько раз ведро логина со всех адресов шире ведра одного адреса.
+const loginBurstFactor = 4
 
 func ParseHosts(v string) []string {
 	var out []string
@@ -258,7 +265,8 @@ func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, per
 
 // open — пути без токена: живость, статика (для страницы входа) и сам вход.
 func open(path string) bool {
-	return path == "/healthz" || path == "/login" || path == "/lang" || strings.HasPrefix(path, "/static/")
+	return path == "/healthz" || path == "/login" || path == "/lang" || strings.HasPrefix(path, "/static/") ||
+		strings.HasPrefix(path, "/login/")
 }
 
 func (c Config) requireAuth(next http.Handler) http.Handler {
@@ -495,6 +503,24 @@ func userAuthor(next http.Handler) http.Handler {
 	})
 }
 
+// ownerAuthor — запись из интерфейса владельца без подписи подписывается владельцем: интерфейс автора не шлёт,
+// подпись — от сессии. Стоит после oneAuthor, когда author из тела уже в адресе. Без токена (только loopback)
+// интерфейс отличается от скрипта по Sec-Fetch-Site: его ставит браузер, а пустой author скрипта остаётся «api».
+func ownerAuthor(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		write := r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/")
+		p := service.PrincipalOf(r.Context())
+		ui := (authOf(r) == viaCookie && p != nil && p.Owner) ||
+			(authOf(r) == viaOpen && p == nil && r.Header.Get("Sec-Fetch-Site") == "same-origin")
+		if write && ui && strings.TrimSpace(r.URL.Query().Get("author")) == "" {
+			q := r.URL.Query()
+			q.Set("author", service.UISignature(p))
+			r.URL.RawQuery = q.Encode()
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // oneAuthor — у записи один автор: author из тела переносится в адрес, расхождение — 400. Иначе
 // {"author":"bot"} + ?author=владелец обошли бы ownerGuard. Тело загрузки — файл, а не JSON:
 // автор только из ?author=.
@@ -583,17 +609,48 @@ func (c Config) secure(r *http.Request) bool {
 	return r.TLS != nil || (c.TrustForwardedProto && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"))
 }
 
-// login проверяет форму: логин и пароль. Пока у owner нет пароля (до DOSKA_ADMIN_PASSWORD или
-// -set-password), его пускает и токен сервиса в поле пароля при пустом логине.
-func (c Config) login(r *http.Request) *service.UserDTO {
-	pw := r.PostFormValue("password")
-	if pw == "" {
-		pw = r.PostFormValue("token")
+// startSession открывает вход пользователю и ставит cookie. Прежняя сессия этого браузера закрывается:
+// номер входа всегда новый (от фиксации сессии).
+func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string) {
+	if ck, err := r.Cookie(authCookie); err == nil {
+		if old, ok := parseSession(c.Token, ck.Value, time.Now()); ok {
+			if err := c.auth.CloseSession(r.Context(), old); err != nil {
+				log.Printf("вход: прежняя сессия не закрыта: %v", err)
+			}
+		}
 	}
-	return c.auth.Login(r.Context(), r.PostFormValue("username"), pw, func(p string) bool { return equalSecret(p, c.Token) })
+	now := time.Now()
+	exp := now.Add(service.SessionTTL)
+	id, err := c.auth.OpenSession(r.Context(), u.ID, now, exp)
+	if err != nil {
+		http.Error(w, i18n.Tr(langOf(r), "login.session_error", err.Error()), http.StatusInternalServerError)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: authCookie, Value: sessionCookie(c.Token, id, now, exp), Path: "/",
+		Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Secure: c.secure(r),
+	})
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 func (c Config) routesLogin(mux *http.ServeMux) {
+	for _, p := range c.Providers {
+		if rp, ok := p.(RedirectProvider); ok {
+			rp.Routes(mux, func(w http.ResponseWriter, r *http.Request, id *Identity) {
+				u := c.resolve(r, rp, id)
+				if u == nil || c.Token == "" {
+					w.Header().Set("Content-Type", "text/html; charset=utf-8")
+					w.WriteHeader(http.StatusUnauthorized)
+					if err := loginPage.Execute(w, loginData(r, "/", i18n.Tr(langOf(r), "login.bad"))); err != nil {
+						log.Printf("страница входа: %v", err)
+					}
+					return
+				}
+				c.startSession(w, r, u, "/")
+			})
+		}
+	}
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
 		if via, _, _, _ := c.authorize(r); via != viaNone {
 			http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
@@ -616,13 +673,23 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			loginPage.Execute(w, loginData(r, next, msg))
 		}
 		ip := clientIP(r)
-		// ведро логина — на пару (логин, адрес): посторонний не запирает чужой вход
-		keys := []string{ip, "login:" + service.NormUsername(r.PostFormValue("username")) + "@" + ip}
+		login := service.NormUsername(r.PostFormValue("username"))
+		// Вёдра: адрес; пара (логин, адрес) — посторонний не запирает чужой вход; логин целиком — перебор одного
+		// логина с многих адресов (ведро шире, чтобы запереть его чужими попытками было дорого).
+		type spend struct {
+			l   *Limiter
+			key string
+		}
+		var spent []spend
 		if c.Limiter != nil {
-			for i, k := range keys {
-				if !c.Limiter.Acquire(k) {
-					for _, got := range keys[:i] {
-						c.Limiter.Refund(got)
+			spent = []spend{{c.Limiter, ip}, {c.Limiter, "login:" + login + "@" + ip}}
+			if c.loginLimiter != nil && login != "" {
+				spent = append(spent, spend{c.loginLimiter, login})
+			}
+			for i, s := range spent {
+				if !s.l.Acquire(s.key) {
+					for _, got := range spent[:i] {
+						got.l.Refund(got.key)
 					}
 					w.Header().Set("Retry-After", "30")
 					page(http.StatusTooManyRequests, i18n.Tr(langOf(r), "login.too_many"))
@@ -630,29 +697,15 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 				}
 			}
 		}
-		u := c.login(r)
+		u := c.identify(r)
 		if u == nil {
 			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
-		if c.Limiter != nil {
-			for _, k := range keys {
-				c.Limiter.Refund(k)
-			}
+		for _, s := range spent {
+			s.l.Refund(s.key)
 		}
-		now := time.Now()
-		exp := now.Add(service.SessionTTL)
-		id, err := c.auth.OpenSession(r.Context(), u.ID, now, exp)
-		if err != nil {
-			http.Error(w, i18n.Tr(langOf(r), "login.session_error", err.Error()), http.StatusInternalServerError)
-			return
-		}
-		http.SetCookie(w, &http.Cookie{
-			Name: authCookie, Value: sessionCookie(c.Token, id, now, exp), Path: "/",
-			Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteStrictMode,
-			Secure: c.secure(r),
-		})
-		http.Redirect(w, r, next, http.StatusSeeOther)
+		c.startSession(w, r, u, next)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// Отзыв на сервере: та же cookie, унесённая из браузера, больше не пускает.
@@ -662,7 +715,7 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			}
 		}
 		http.SetCookie(w, &http.Cookie{Name: authCookie, Value: "", Path: "/", MaxAge: -1,
-			HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: c.secure(r)})
+			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: c.secure(r)})
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 	})
 }
