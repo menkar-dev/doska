@@ -236,7 +236,7 @@ func TestRoleRefusalKeys(t *testing.T) {
 		name, method, path, code string
 		body                     any
 	}{
-		{"viewer", "POST", fmt.Sprintf("/api/tasks/%d/comments", task.ID), "err.forbidden.read_only", map[string]any{"text": "x"}},
+		{"viewer", "POST", fmt.Sprintf("/api/tasks/%d/comments", task.ID), "err.forbidden.task_perm", map[string]any{"text": "x"}},
 		{"не участник", "POST", "/api/tasks", "err.nf.project", map[string]any{"title": "x", "project": "closed"}},
 		{"не админ", "POST", "/api/projects", "err.forbidden.admins_only", map[string]any{"key": "zzz"}},
 	} {

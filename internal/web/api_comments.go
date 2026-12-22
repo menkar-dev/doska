@@ -84,16 +84,12 @@ func (a *app) apiCommentHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 // apiCommentPurge — DELETE /api/comments/{id}/history: стереть прежние
-// тексты навсегда. Только владелец в интерфейсе: по токену — никогда, даже
+// тексты навсегда. Только в интерфейсе и по праву administer (сервис): по токену — никогда, даже
 // с TASKBOARD_OWNER_BEARER.
 func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
 	id, err := entryID(r)
 	if err != nil {
 		writeErr(w, r, err)
-		return
-	}
-	if authOf(r) == viaBearer {
-		writeErr(w, r, i18n.Forbidden("err.comment.erase_owner_only"))
 		return
 	}
 	n, err := a.svc.Comments().PurgeHistory(r.Context(), id)

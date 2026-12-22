@@ -137,8 +137,12 @@ func EnsureAgent(ctx context.Context, units UserUnits, r UserRepo, author string
 		return u, err
 	}
 	err := units.Write(ctx, func(u UserUnit) error {
-		_, _, err := u.UserTx().InsertAgent(ctx, author)
-		return err
+		id, created, err := u.UserTx().InsertAgent(ctx, author)
+		if err != nil || !created {
+			return err
+		}
+		// Агент пишет во все проекты, как при переносе прав: разработчик везде.
+		return u.UserTx().AddMemberEverywhere(ctx, id, RoleKeyDeveloper)
 	})
 	if err != nil {
 		return nil, err

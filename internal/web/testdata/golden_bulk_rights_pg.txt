@@ -8,11 +8,11 @@
 
 ## editor reaches viewer project [en]
 -- POST /api/tasks/bulk 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #3 (project tracker)"}
 
 ## editor reaches viewer project [ru]
 -- POST /api/tasks/bulk 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #3 (проект tracker)"}
 
 ## editor reaches invisible project [en]
 -- POST /api/tasks/bulk 404
@@ -24,11 +24,11 @@
 
 ## editor moves out to viewer project [en]
 -- POST /api/tasks/bulk 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #3 (project tracker)"}
 
 ## editor moves out to viewer project [ru]
 -- POST /api/tasks/bulk 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #3 (проект tracker)"}
 
 ## editor parent invisible [en]
 -- POST /api/tasks/bulk 404
@@ -48,11 +48,11 @@
 
 ## editor dry run on foreign [en]
 -- POST /api/tasks/bulk 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #3 (project tracker)"}
 
 ## editor dry run on foreign [ru]
 -- POST /api/tasks/bulk 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #3 (проект tracker)"}
 
 ## viewer-only member [en]
 -- POST /api/tasks/bulk 404
@@ -72,11 +72,11 @@
 
 ## command editor foreign [en]
 -- POST /api/command 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #3 (project tracker)"}
 
 ## command editor foreign [ru]
 -- POST /api/command 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #3 (проект tracker)"}
 
 ## command editor invisible [en]
 -- POST /api/command 404

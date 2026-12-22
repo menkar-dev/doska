@@ -37,9 +37,14 @@ type fakeRights struct {
 	see, write map[string]bool
 }
 
-func (r fakeRights) Scoped(context.Context) bool               { return r.scoped }
-func (r fakeRights) CanSee(_ context.Context, p string) bool   { return r.see[p] }
-func (r fakeRights) CanWrite(_ context.Context, p string) bool { return r.write[p] }
+func (r fakeRights) Scoped(context.Context) bool             { return r.scoped }
+func (r fakeRights) CanSee(_ context.Context, p string) bool { return r.see[p] }
+func (r fakeRights) Writer(context.Context) *Principal {
+	if !r.scoped {
+		return nil
+	}
+	return legacyPrincipal(r.see, r.write)
+}
 
 func TestWorklogRightsFollowTaskProject(t *testing.T) {
 	ctx := context.Background()
@@ -52,14 +57,14 @@ func TestWorklogRightsFollowTaskProject(t *testing.T) {
 		got  error
 		want string
 	}{
-		"запись в свою": {CheckTaskWrite(ctx, tasks, rights, 1), ""},
-		"читатель":      {CheckTaskWrite(ctx, tasks, rights, 2), "err.forbidden.read_only"},
-		"невидимая":     {CheckTaskWrite(ctx, tasks, rights, 3), "err.nf.issue_id"},
-		"нет задачи":    {CheckTaskWrite(ctx, tasks, rights, 99), "err.nf.issue_id"},
-		"без принципала задачу не ищут": {CheckTaskWrite(ctx, tasks, free, 99), ""},
-		"запись работы читателя":        {CheckWorklogWrite(ctx, repo, tasks, rights, 8), "err.forbidden.read_only"},
-		"нет записи — отказ по номеру":  {CheckWorklogWrite(ctx, repo, tasks, rights, 99), "err.nf.ref"},
-		"без принципала записи не ищут": {CheckWorklogWrite(ctx, repo, tasks, free, 99), ""},
+		"запись в свою": {CheckTask(ctx, tasks, rights, 1, PermEdit), ""},
+		"читатель":      {CheckTask(ctx, tasks, rights, 2, PermEdit), "err.forbidden.task_perm"},
+		"невидимая":     {CheckTask(ctx, tasks, rights, 3, PermEdit), "err.nf.issue_id"},
+		"нет задачи":    {CheckTask(ctx, tasks, rights, 99, PermEdit), "err.nf.issue_id"},
+		"без принципала задачу не ищут": {CheckTask(ctx, tasks, free, 99, PermEdit), ""},
+		"запись работы читателя":        {second(CheckWorklogDelete(ctx, repo, tasks, rights, 8, "", false)), "err.forbidden.task_perm"},
+		"нет записи — отказ по номеру":  {second(CheckWorklogDelete(ctx, repo, tasks, rights, 99, "", false)), "err.nf.ref"},
+		"без принципала записи не ищут": {second(CheckWorklogDelete(ctx, repo, tasks, free, 99, "", false)), ""},
 	} {
 		got := ""
 		if c.got != nil {
@@ -164,3 +169,6 @@ func TestDeleteWorklogReturnsDelta(t *testing.T) {
 		t.Fatalf("своя запись: ошибка %v, остаток %v", err, got)
 	}
 }
+
+// second — ошибка из пары (bool, error).
+func second(_ bool, err error) error { return err }

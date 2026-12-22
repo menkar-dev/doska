@@ -20,13 +20,11 @@ func (taskRights) Scoped(ctx context.Context) bool { return PrincipalOf(ctx) != 
 
 func (taskRights) CanSee(ctx context.Context, project string) bool { return canSee(ctx, project) }
 
-func (taskRights) CanWrite(ctx context.Context, project string) bool {
-	return PrincipalOf(ctx).CanWrite(project)
-}
+func (taskRights) Writer(ctx context.Context) *issue.Principal { return issue.WriterOf(ctx) }
 
-// canWriteTask — запись в задачу: невидимая 404, у viewer 403.
+// canWriteTask — правка задачи: невидимая 404, без права edit 403.
 func (s *Store) canWriteTask(ctx context.Context, id int64) error {
-	return issue.CheckTaskWrite(ctx, s.taskRepo(), taskRights{}, id)
+	return issue.CheckTask(ctx, s.taskRepo(), taskRights{}, id, issue.PermEdit)
 }
 
 // taskVia — задача, к которой относится запись, вложение или списание; ErrNotFound, если нет.

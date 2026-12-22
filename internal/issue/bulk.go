@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -176,6 +177,8 @@ type Batch struct {
 	Before func(Tx) ([]BulkFailure, error)
 	// Patch — правка для задачи по её текущему состоянию.
 	Patch func(cur *State) Patch
+	// Perms — права, нужные на каждую задачу пакета; пусто — edit.
+	Perms []string
 }
 
 // BatchOut — итог пакета без задач: Preview — задачи «после» пробного прогона.
@@ -245,7 +248,14 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {
 		return nil, BulkNothing()
 	}
-	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun}
+	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(p)}
+	if in.Category != "" && !slices.Contains(b.Perms, PermTransition) {
+		b.Perms = append(b.Perms, PermTransition)
+	}
+	// Метки ложатся в правку задачи по одной (b.Patch), в p их нет.
+	if (len(add) > 0 || len(remove) > 0) && !slices.Contains(b.Perms, PermEdit) {
+		b.Perms = append(b.Perms, PermEdit)
+	}
 	if len(add) > 0 {
 		b.Before = func(tx Tx) ([]BulkFailure, error) {
 			return nil, tx.EnsureLabels(ctx, add, in.CreateLabels, in.Author)
@@ -277,7 +287,11 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 	if len(b.IDs) == 0 {
 		return nil, i18n.Invalid("err.bulk.empty_list")
 	}
-	if err := r.CheckIDs(ctx, b.IDs...); err != nil {
+	perms := b.Perms
+	if len(perms) == 0 {
+		perms = []string{PermEdit}
+	}
+	if err := r.CheckIDs(ctx, perms, b.IDs...); err != nil {
 		return nil, err
 	}
 	if len(b.IDs) > BulkMax {

@@ -48,6 +48,8 @@ type UserTx interface {
 	InsertOwnerRow(ctx context.Context, username, author, name string) (int64, error)
 	// InsertAgent заводит агента по имени подписи; created == false — такое имя уже есть.
 	InsertAgent(ctx context.Context, author string) (id int64, created bool, err error)
+	// AddMemberEverywhere даёт пользователю роль во всех проектах, где у него её нет.
+	AddMemberEverywhere(ctx context.Context, userID int64, role string) error
 	SetUserName(ctx context.Context, id int64, name string) error
 	SetUserRole(ctx context.Context, id int64, role string) error
 	SetUserDisabled(ctx context.Context, id int64, disabled bool) error

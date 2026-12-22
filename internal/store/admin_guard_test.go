@@ -59,7 +59,6 @@ var leftovers = map[string]string{
 	"filters.go:Search":              "чтение: пустой запрос поиска",
 	"attachments.go:put":             "ввод-вывод: отказ чтения тела вложения",
 	"schema.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
-	"admin_repo.go:RequireAdmin":     "порт adminRepo: принципал из ctx → issue.RequireAdmin",
 }
 
 func writeTableRe(table string) *regexp.Regexp {

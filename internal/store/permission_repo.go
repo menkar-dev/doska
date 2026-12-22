@@ -439,6 +439,24 @@ const (
 		) x GROUP BY project, user_id`
 )
 
+// addKindMembers — роль в проекте каждому пользователю вида kind.
+func addKindMembers(ctx context.Context, tx *sql.Tx, project, kind, role string) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role)
+		SELECT ?, 'user', CAST(id AS TEXT), ? FROM users WHERE kind = ? ON CONFLICT DO NOTHING`, project, role, kind); err != nil {
+		return err
+	}
+	return syncLegacyMembers(ctx, tx)
+}
+
+// addMemberEverywhere — роль пользователю во всех проектах, где его ещё нет.
+func addMemberEverywhere(ctx context.Context, tx *sql.Tx, userID int64, role string) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role)
+		SELECT key, 'user', ?, ? FROM projects WHERE true ON CONFLICT DO NOTHING`, strconv.FormatInt(userID, 10), role); err != nil {
+		return err
+	}
+	return syncLegacyMembers(ctx, tx)
+}
+
 func syncLegacyMembers(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, legacyMembersClear); err != nil {
 		return err

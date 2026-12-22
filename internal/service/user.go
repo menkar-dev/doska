@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/menkar-dev/doska/internal/i18n"
 	"sync"
 	"time"
 
@@ -32,6 +33,9 @@ func WithPrincipal(ctx context.Context, p *Principal) context.Context {
 }
 
 func PrincipalOf(ctx context.Context) *Principal { return issue.PrincipalOf(ctx) }
+
+// WithWriter — пишущий без фильтра чтений (агент по личному токену).
+func WithWriter(ctx context.Context, p *Principal) context.Context { return issue.WithWriter(ctx, p) }
 
 func NormUsername(v string) string { return issue.NormUsername(v) }
 
@@ -159,10 +163,11 @@ type AuthService struct {
 	sessions issue.SessionRepo
 	units    issue.UserUnits
 	hasher   issue.PasswordHasher
+	perms    issue.PermissionRepo
 }
 
-func NewAuthService(users issue.UserRepo, sessions issue.SessionRepo, units issue.UserUnits, hasher issue.PasswordHasher) *AuthService {
-	return &AuthService{users: users, sessions: sessions, units: units, hasher: hasher}
+func NewAuthService(users issue.UserRepo, sessions issue.SessionRepo, units issue.UserUnits, hasher issue.PasswordHasher, perms issue.PermissionRepo) *AuthService {
+	return &AuthService{users: users, sessions: sessions, units: units, hasher: hasher, perms: perms}
 }
 
 func (s *Service) Auth() *AuthService { return s.auth }
@@ -204,7 +209,24 @@ func (s *AuthService) UserForIdentity(ctx context.Context, provider, subject str
 
 // PrincipalFor собирает принципала пользователя входа: администратор или роли по проектам.
 func (s *AuthService) PrincipalFor(ctx context.Context, u *UserDTO) (*Principal, error) {
-	return issue.PrincipalFor(ctx, s.users, &issue.User{ID: u.ID, Username: u.Username, Kind: u.Kind, Role: u.Role})
+	return issue.PrincipalFor(ctx, s.users, s.perms, &issue.User{ID: u.ID, Username: u.Username, Kind: u.Kind, Role: u.Role})
+}
+
+// WriterFor — пишущий агента по личному токену: его записи проверяются по правам, чтения — нет.
+func (s *AuthService) WriterFor(ctx context.Context, u *UserDTO) (*Principal, error) {
+	return issue.WriterFor(ctx, s.perms, &issue.User{ID: u.ID, Username: u.Username, Kind: u.Kind, Role: u.Role, Disabled: u.Disabled})
+}
+
+// WriterByID — то же по номеру пользователя (MCP: личность доходит до инструментов заголовком).
+func (s *AuthService) WriterByID(ctx context.Context, id int64) (*Principal, error) {
+	u, found, err := s.users.UserByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !found || u.Disabled {
+		return nil, i18n.NotFound("err.nf.user", id)
+	}
+	return issue.WriterFor(ctx, s.perms, u)
 }
 
 // OpenSession заводит вход и возвращает его номер; заодно убирает истёкшие.

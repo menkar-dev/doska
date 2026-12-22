@@ -168,6 +168,23 @@ func (r sprintRepo) SprintTasks(ctx context.Context, id int64, openOnly bool) ([
 	return refsTx(ctx, r.q, `t.sprint = ?`, id)
 }
 
+func (r sprintRepo) SprintProjects(ctx context.Context, id int64) ([]string, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT DISTINCT COALESCE(project, '') FROM tasks WHERE sprint = ? ORDER BY 1`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 func (r sprintRepo) BurndownPoints(ctx context.Context, id int64) ([]issue.BurnPoint, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT day, scope, remaining FROM sprint_burndown WHERE sprint_id = ? ORDER BY day`, id)
 	if err != nil {

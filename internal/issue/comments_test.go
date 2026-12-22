@@ -182,11 +182,11 @@ func TestEntryRightsFollowTaskProject(t *testing.T) {
 		got  error
 		want string
 	}{
-		"запись в свою":  {CheckEntryWrite(ctx, l, tasks, rights, 5), ""},
-		"читатель":       {CheckEntryWrite(ctx, l, tasks, rights, 6), "err.forbidden.read_only"},
-		"невидимая":      {CheckEntryWrite(ctx, l, tasks, rights, 7), "err.nf.ref"},
-		"нет записи":     {CheckEntryWrite(ctx, l, tasks, rights, 99), "err.nf.ref"},
-		"без принципала": {CheckEntryWrite(ctx, l, tasks, free, 99), ""},
+		"запись в свою":  {second(CheckEntryWrite(ctx, l, tasks, rights, 5, "", false, false)), ""},
+		"читатель":       {second(CheckEntryWrite(ctx, l, tasks, rights, 6, "", false, false)), "err.forbidden.task_perm"},
+		"невидимая":      {second(CheckEntryWrite(ctx, l, tasks, rights, 7, "", false, false)), "err.nf.ref"},
+		"нет записи":     {second(CheckEntryWrite(ctx, l, tasks, rights, 99, "", false, false)), "err.nf.ref"},
+		"без принципала": {second(CheckEntryWrite(ctx, l, tasks, free, 99, "", false, false)), ""},
 	} {
 		if c.want == "" && c.got != nil || c.want != "" && i18n.ErrKey(c.got) != c.want {
 			t.Errorf("%s: %v, ждали %q", name, c.got, c.want)

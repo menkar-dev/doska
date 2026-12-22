@@ -99,7 +99,7 @@ func TestMCPAdminToolsRequireAdmin(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		txt := res.Content[0].(*mcp.TextContent).Text
-		if !res.IsError || !strings.Contains(strings.ToLower(txt), "administrator") {
+		if low := strings.ToLower(txt); !res.IsError || !strings.Contains(low, "administrator") && !strings.Contains(low, `"administer"`) {
 			t.Errorf("%s не-администратору: isError=%v %s", name, res.IsError, txt)
 		}
 	}

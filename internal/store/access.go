@@ -19,7 +19,8 @@ func PrincipalOf(ctx context.Context) *issue.Principal { return issue.PrincipalO
 
 func canSee(ctx context.Context, project string) bool { return issue.CanSee(ctx, project) }
 
-// IsAdmin — настройки, пользователи, спринты, релизы.
+// IsAdmin — читающий без фильтра чтений (администратор или запрос без принципала). Записи решаются по пишущему
+// (issue.WriterOf, RequireWriterAdmin): агент по личному токену читает всё, но администратором не является.
 func IsAdmin(ctx context.Context) bool { return issue.IsAdmin(ctx) }
 
 func visibleProjects(ctx context.Context) []string { return PrincipalOf(ctx).VisibleKeys() }

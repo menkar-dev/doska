@@ -66,7 +66,7 @@ type rankRepo struct {
 	checked []int64
 }
 
-func (r *rankRepo) CheckIDs(_ context.Context, ids ...int64) error {
+func (r *rankRepo) CheckIDs(_ context.Context, _ []string, ids ...int64) error {
 	r.checked = ids
 	return nil
 }

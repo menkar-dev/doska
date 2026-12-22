@@ -40,11 +40,11 @@
 
 ## bob viewer watch [en]
 -- POST /api/tasks/1/watch 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #1 (project doska)"}
 
 ## bob viewer watch [ru]
 -- POST /api/tasks/1/watch 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #1 (проект doska)"}
 
 ## alice watch [en]
 -- POST /api/tasks/1/watch 200

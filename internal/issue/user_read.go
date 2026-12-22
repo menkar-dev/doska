@@ -64,12 +64,37 @@ func Authenticate(ctx context.Context, r UserRepo, h PasswordHasher, username, p
 	return c.User, nil
 }
 
-// PrincipalFor собирает принципала пользователя: администратор или роли по проектам.
-func PrincipalFor(ctx context.Context, r UserRepo, u *User) (*Principal, error) {
+// PrincipalFor собирает принципала пользователя: администратор, видимость проектов и права по схемам.
+func PrincipalFor(ctx context.Context, r UserRepo, perms PermissionRepo, u *User) (*Principal, error) {
 	p := &Principal{UserID: u.ID, Name: u.Username, Admin: u.Role == RoleAdmin, Owner: u.Kind == KindOwner}
 	var err error
-	p.Roles, err = r.Memberships(ctx, u.ID)
+	if p.Roles, err = r.Memberships(ctx, u.ID); err != nil {
+		return nil, err
+	}
+	p.Rights, err = RightsFor(ctx, perms, u.ID)
 	return p, err
+}
+
+// WriterFor — пишущий без фильтра чтений (агент по личному токену): записи проверяются по его правам.
+func WriterFor(ctx context.Context, perms PermissionRepo, u *User) (*Principal, error) {
+	rights, err := RightsFor(ctx, perms, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &Principal{UserID: u.ID, Name: u.Username, Admin: u.Role == RoleAdmin && !u.Disabled, Owner: u.Kind == KindOwner,
+		Rights: rights, ReadAll: true}, nil
+}
+
+// RightsFor — права пользователя по схемам; неизвестный — без прав.
+func RightsFor(ctx context.Context, perms PermissionRepo, userID int64) (*Rights, error) {
+	f, found, err := perms.RightsFacts(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		f = RightsFacts{Disabled: true}
+	}
+	return ComputeRights(f), nil
 }
 
 // ProjectMembers — участники проекта; checkProject отвечает за «проект есть и виден».
