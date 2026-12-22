@@ -43,6 +43,7 @@ func Main() {
 	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано; с -import-sqlite: перенести и сверить, но откатить")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
+	snapshot := flag.Bool("snapshot", false, "снять резервную копию SQLite рядом с работающим сервисом (в его контейнере) и выйти")
 	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести), напечатать токен в stdout и выйти")
 	importSQLite := flag.String("import-sqlite", "", "перенести данные файла SQLite в Postgres (MIGRATE_DATABASE_URL), сверить и выйти; доска должна быть остановлена")
 	importReplace := flag.Bool("import-replace", false, "с -import-sqlite: заменить данные, если в Postgres уже есть задачи")
@@ -78,7 +79,12 @@ func Main() {
 	}
 
 	addr := env("LISTEN_ADDR", ":8080")
+	sharedMode, err := web.ParseSharedTokenMode(os.Getenv("TASKBOARD_SHARED_TOKEN_MODE"))
+	if err != nil {
+		log.Fatal(err)
+	}
 	cfg := web.Config{
+		SharedMode:          sharedMode,
 		Token:               strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")),
 		AllowedHosts:        web.ParseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
 		Limiter:             web.NewLimiter(10, 30*time.Second),
@@ -163,7 +169,9 @@ func Main() {
 	} else if set {
 		log.Print("пароль пользователя owner задан из DOSKA_ADMIN_PASSWORD")
 	}
-	if svc.Users().OwnerWithoutPassword(context.Background()) && cfg.Token != "" {
+	if svc.Users().OwnerWithoutPassword(context.Background()) && cfg.Token != "" && sharedMode == web.SharedOff {
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля, а общий токен отключён (TASKBOARD_SHARED_TOKEN_MODE=off) — в браузер владелец не войдёт; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
+	} else if svc.Users().OwnerWithoutPassword(context.Background()) && cfg.Token != "" {
 		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля — в браузер пускает токен сервиса при пустом логине; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
 	}
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
@@ -187,6 +195,15 @@ func Main() {
 	if dbURL == "" {
 		bk = store.NewBackups(st, backupDir, keep)
 		st.Files.Oldest = bk.Oldest
+	}
+	if *snapshot {
+		if bk == nil {
+			log.Fatal("-snapshot: база в Postgres, копии снимает pgbackup")
+		}
+		if _, err := bk.Run(context.Background()); err != nil {
+			log.Fatalf("-snapshot: %v", err)
+		}
+		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -236,6 +253,8 @@ func Main() {
 		auth := "токен обязателен"
 		if cfg.Token == "" {
 			auth = "БЕЗ токена (только loopback)"
+		} else if sharedMode != web.SharedOn {
+			auth += ", общий токен: " + string(sharedMode)
 		}
 		log.Printf("doska %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
 			view.Version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))

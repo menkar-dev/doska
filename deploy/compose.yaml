@@ -16,6 +16,7 @@ services:
       TZ: ${TZ:-Asia/Almaty}
       ARCHIVE_DAYS: ${ARCHIVE_DAYS:-7}
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml}
+      TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-on}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8096,localhost:8096}
     volumes:
       - doska-data:/data

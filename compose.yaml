@@ -23,6 +23,7 @@ services:
       ARCHIVE_DAYS: "7"
       TZ: Asia/Almaty
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml (README, «Доступ»)}
+      TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-on}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
       # Пусто — SQLite (DB_PATH). Значение только из .env: URL роли taskboard_app, хост `postgres`.
       # URL владельца схемы (MIGRATE_DATABASE_URL) сюда намеренно не попадает: долгоживущему

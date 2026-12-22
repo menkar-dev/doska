@@ -51,6 +51,7 @@ func (p builtinProvider) Authenticate(r *http.Request) (*Identity, error) {
 type legacyProvider struct {
 	auth  *service.AuthService
 	token string
+	off   bool // общий токен отключён (SharedOff)
 }
 
 func (legacyProvider) Name() string { return service.ProviderLegacy }
@@ -60,7 +61,7 @@ func (p legacyProvider) Authenticate(r *http.Request) (*Identity, error) {
 	if pw == "" {
 		pw = r.PostFormValue("token")
 	}
-	if strings.TrimSpace(r.PostFormValue("username")) != "" || pw == "" {
+	if strings.TrimSpace(r.PostFormValue("username")) != "" || pw == "" || p.off {
 		return nil, errBadLogin
 	}
 	u := p.auth.LegacyOwner(r.Context(), pw, func(s string) bool { return equalSecret(s, p.token) })
@@ -87,7 +88,7 @@ func (c Config) provider(r *http.Request) IdentityProvider {
 	switch name := r.PostFormValue("provider"); name {
 	case "", service.ProviderBuiltin, service.ProviderLegacy:
 		if strings.TrimSpace(r.PostFormValue("username")) == "" {
-			return legacyProvider{c.auth, c.Token}
+			return legacyProvider{c.auth, c.Token, c.sharedMode() == SharedOff}
 		}
 		return builtinProvider{c.auth}
 	default:

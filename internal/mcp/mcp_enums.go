@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -99,14 +100,28 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 			Description: "language of error messages and history texts: en (default) or ru"}
 	}
 	var zero In
-	if f, ok := reflect.TypeOf(zero).FieldByName("Author"); ok && f.Type.Kind() == reflect.String && !authorFilters[t.Name] {
+	f, ok := reflect.TypeOf(zero).FieldByName("Author")
+	signed := ok && f.Type.Kind() == reflect.String && !authorFilters[t.Name]
+	if signed {
+		if sch, ok := t.InputSchema.(*jsonschema.Schema); ok {
+			optionalAuthor(sch)
+		}
 		signedTools.Store(t.Name, true)
 		if t.Annotations == nil || !t.Annotations.ReadOnlyHint {
 			writeTools.Store(t.Name, true)
 		}
 	}
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-		res, out, err := h(i18n.WithLang(ctx, mcpLang(req)), req, in)
+		var res *mcp.CallToolResult
+		var out Out
+		var err error
+		// В схеме author необязателен, поэтому запись без подписи отбивается здесь, до инструмента.
+		if signed {
+			err = needAuthor(reflect.ValueOf(in).FieldByIndex(f.Index).String())
+		}
+		if err == nil {
+			res, out, err = h(i18n.WithLang(ctx, mcpLang(req)), req, in)
+		}
 		if err == nil && (res == nil || !res.IsError) {
 			afterSharedWrite(ctx, s, t.Name, req, &in)
 		}
@@ -117,6 +132,18 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 		}
 		return res, out, err
 	})
+}
+
+// optionalAuthor — author у подписываемых инструментов необязателен и помечен устаревшим: имя берётся из личного
+// токена, передавать его нужно только с общим.
+func optionalAuthor(sch *jsonschema.Schema) {
+	p := sch.Properties["author"]
+	if p == nil {
+		return
+	}
+	p.Deprecated = true
+	p.Description += " (deprecated, optional: a personal token already names you; pass it only with the shared token)"
+	sch.Required = slices.DeleteFunc(sch.Required, func(k string) bool { return k == "author" })
 }
 
 // mcpLang — язык ответа агенту: аргумент lang вызова, иначе английский.
@@ -255,7 +282,7 @@ func writeScope(svc *service.Service) mcp.Middleware {
 const PersonalHeader = "X-Doska-Personal"
 
 // signByToken — вызов по личному токену подписан именем токена: пустой author заполняется им, тот же остаётся,
-// чужой — отказ инструмента (service.Actor.TokenAuthor). Работает до проверки схемы: author в ней обязателен.
+// чужой — отказ инструмента (service.Actor.TokenAuthor).
 func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		call, ok := req.(*mcp.CallToolRequest)
