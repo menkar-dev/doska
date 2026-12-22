@@ -412,10 +412,6 @@ var invIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
 // Метка, стоящая только на невидимых задачах, для записи — несуществующая: ответы обоих миров равны.
 func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 	hid, clean := invSeed(t, true), invSeed(t, false)
-	if txt, bad := hid.admin("update_task", map[string]any{"id": "ZQH-3", "author": "seed", "create_labels": true,
-		"tags": []string{"zqnew1", "zqnew2", "zqnew3", "zqnew4"}}); bad {
-		t.Fatal(txt)
-	}
 	type m = map[string]any
 	l := func(s ...string) []string { return s }
 	for _, c := range []struct {
@@ -423,6 +419,11 @@ func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 		args m
 		bad  bool
 	}{
+		// три шага: поставить с созданием, снять, поставить без него
+		{"update_task", m{"id": "INF-3", "tags": l("zqlabel"), "create_labels": true}, true},
+		{"update_task", m{"id": "INF-3", "tags": []string{}}, false},
+		{"list_labels", m{}, false},
+		{"update_task", m{"id": "INF-3", "tags": l("zqlabel")}, true},
 		{"create_task", m{"project": "infra", "title": "x", "tags": l("zqlabel")}, true},
 		{"create_task", m{"project": "infra", "title": "x", "tags": l(" #ZQLabel ", "zqnone")}, true},
 		{"update_task", m{"id": "INF-3", "tags": l("zqlabel")}, true},
@@ -433,13 +434,12 @@ func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 		{"get_task", m{"id": "INF-3", "verbose": true}, false},
 		{"get_task", m{"id": "INF-4"}, true},
 		{"list_labels", m{}, false},
-		{"create_task", m{"project": "infra", "title": "x", "tags": l("zqnew1"), "create_labels": true, "verbose": true}, false},
-		{"update_task", m{"id": "INF-3", "tags": l("zqnew2"), "create_labels": true, "verbose": true}, false},
-		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqnew3"), "create_labels": true, "dry_run": true}, false},
-		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqnew3"), "create_labels": true}, false},
-		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqnew4", "create_labels": true}, false},
+		{"create_task", m{"project": "infra", "title": "x", "tags": l("zqlabel"), "create_labels": true}, true},
+		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqlabel"), "create_labels": true, "dry_run": true}, true},
+		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqlabel"), "create_labels": true}, true},
+		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqlabel", "create_labels": true}, true},
+		{"create_task", m{"project": "infra", "title": "x", "tags": l("common"), "create_labels": true}, false},
 		{"get_task", m{"id": "INF-3", "verbose": true}, false},
-		{"list_labels", m{}, false},
 	} {
 		if c.tool != "get_task" && c.tool != "list_labels" {
 			c.args["author"] = "claude-t"

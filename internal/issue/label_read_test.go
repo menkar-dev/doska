@@ -39,26 +39,30 @@ type lblTx struct {
 	hidden       map[string]bool
 }
 
-// Невидимая метка: без create — «нет такой», с create — используется молча, без вставки и записи журнала.
+// Невидимая метка: без create — «нет такой», и create у видящего не все проекты этого не меняет.
 func TestEnsureLabelsHidden(t *testing.T) {
-	ctx := context.Background()
+	ctx := WithPrincipal(context.Background(), &Principal{Name: "alice", Roles: map[string]string{"infra": RoleEditor}})
 	tx := &lblTx{lblRepo: lblRepo{list: map[string]*Label{"ui": {Key: "ui"}, "far": {Key: "far"}}}, hidden: map[string]bool{"far": true}}
-	var le *LabelsError
-	if err := EnsureLabels(ctx, tx, []string{"far", "ui"}, false, "a"); !errors.As(err, &le) || len(le.Missing) != 1 || le.Missing[0] != "far" {
-		t.Errorf("невидимая без create: %v", err)
+	for _, create := range []bool{false, true} {
+		for _, key := range []string{"far", "new"} {
+			var le *LabelsError
+			if err := EnsureLabels(ctx, tx, []string{key, "ui"}, create, "a"); !errors.As(err, &le) || !le.Fixed || len(le.Missing) != 1 || le.Missing[0] != key {
+				t.Errorf("%s, create=%v: %v", key, create, err)
+			}
+		}
 	}
-	if err := EnsureLabels(ctx, tx, []string{"far", "new"}, true, "a"); err != nil {
-		t.Fatal(err)
+	if err := EnsureLabels(ctx, tx, []string{"ui"}, true, "a"); err != nil {
+		t.Errorf("видимая: %v", err)
 	}
-	if len(tx.quick) != 1 || tx.quick[0] != "new" || len(tx.audit) != 1 {
+	if len(tx.quick) != 0 || len(tx.audit) != 0 {
 		t.Errorf("заведены %v, журнал %v", tx.quick, tx.audit)
 	}
 }
 
 func (t *lblTx) LabelTx() LabelTx { return t }
-func (t *lblTx) LabelSeen(_ context.Context, key string) (exists, seen bool, err error) {
-	_, exists = t.list[key]
-	return exists, exists && !t.hidden[key], nil
+func (t *lblTx) LabelSeen(_ context.Context, key string) (bool, error) {
+	_, ok := t.list[key]
+	return ok && !t.hidden[key], nil
 }
 func (t *lblTx) InsertLabel(context.Context, string, string, string, string) error {
 	return nil

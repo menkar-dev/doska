@@ -665,6 +665,9 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
+// NewLabels — вошедший может создавать метки (issue.EnsureLabels).
+func (c common) NewLabels() bool { return issue.SeesAll(c.ctx) }
+
 // pageNames — страница, знающая язык и имена статусов своего процесса (common).
 type pageNames interface {
 	reqCtx() context.Context

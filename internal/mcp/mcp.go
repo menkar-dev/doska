@@ -37,7 +37,7 @@ How an agent works:
 2. Started — update_task: a status of category active{started}, assignee=<your name>.
 3. Along the way — add_comment: commits (hash, branch), test run numbers and results, paths to documents.
 4. Finished — update_task to a status of category done with comment "what was done, where it was verified". Stuck — a status of category waiting{waiting} with a comment giving the reason; if another issue is in the way, do not change the status but link_tasks type=blocked_by: there is no Blocked status, the issue gets a red "Blocked by KEY" marker until the blocker is closed.
-5. When creating an issue, estimate it right away (estimate in SP: {points}; value 1–5) and set priority {priorities}. Labels — from list_labels; create a new one only deliberately (create_labels=true).
+5. When creating an issue, estimate it right away (estimate in SP: {points}; value 1–5) and set priority {priorities}. Labels — from list_labels; create a new one only deliberately (create_labels=true); only someone who sees all projects can.
 6. The backlog order is the owner's decision: move_in_backlog only at his direct request.
 7. An archived project is read-only: commenting is allowed, everything else is rejected.
 In all mutating calls pass author — your own name (e.g. claude-tracker-backend); "owner" is not your name, such calls are rejected.
@@ -100,7 +100,7 @@ type createIn struct {
 	Status        string   `json:"status,omitempty" jsonschema:"only a status of category backlog in the project's workflow (see get_workflow); the first backlog status by default; further changes — update_task"`
 	Assignee      string   `json:"assignee,omitempty" jsonschema:"assignee: owner or an agent name"`
 	Tags          []string `json:"tags,omitempty" jsonschema:"labels from list_labels"`
-	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"create labels that do not exist (otherwise rejected with a list of existing ones)"`
+	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"create labels that do not exist (otherwise rejected with a list of existing ones); only someone who sees all projects can"`
 	Due           string   `json:"due,omitempty" jsonschema:"due date YYYY-MM-DD"`
 	StartDate     string   `json:"start_date,omitempty" jsonschema:"start date YYYY-MM-DD (epic roadmap); not later than the due date"`
 	Refs          string   `json:"refs,omitempty" jsonschema:"references: branch, commit, paths to docs"`
@@ -124,7 +124,7 @@ type updateIn struct {
 	Assignee      *string                       `json:"assignee,omitempty" jsonschema:"owner, an agent name or an empty string"`
 	Refs          *string                       `json:"refs,omitempty" jsonschema:"references in full (replace the old ones)"`
 	Tags          []string                      `json:"tags,omitempty" jsonschema:"labels in full (replace the old ones), from list_labels"`
-	CreateLabels  bool                          `json:"create_labels,omitempty" jsonschema:"create labels that do not exist"`
+	CreateLabels  bool                          `json:"create_labels,omitempty" jsonschema:"create labels that do not exist; only someone who sees all projects can"`
 	Due           *string                       `json:"due,omitempty" jsonschema:"YYYY-MM-DD, an empty string clears the due date"`
 	StartDate     *string                       `json:"start_date,omitempty" jsonschema:"start date YYYY-MM-DD, an empty string clears it; not later than the due date"`
 	Estimate      *int                          `json:"estimate,omitempty" jsonschema:"SP {points}; 0 clears the estimate"`
@@ -326,7 +326,7 @@ type commandIn struct {
 	Command      string `json:"command" jsonschema:"command: \"word value\" pairs, e.g. \"sprint next state in progress tag ui\""`
 	Comment      string `json:"comment,omitempty" jsonschema:"a comment on each issue, in the same edit"`
 	DryRun       bool   `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written"`
-	CreateLabels bool   `json:"create_labels,omitempty" jsonschema:"create labels from tag that do not exist yet; without this a new label is rejected"`
+	CreateLabels bool   `json:"create_labels,omitempty" jsonschema:"create labels from tag that do not exist yet; without this a new label is rejected; only someone who sees all projects can"`
 	AckWarnings  bool   `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
 }
 
@@ -342,7 +342,7 @@ type bulkIn struct {
 	FixVersion   string             `json:"fix_version,omitempty" jsonschema:"release: number or name; none clears it"`
 	AddLabels    []string           `json:"add_labels,omitempty" jsonschema:"labels to add"`
 	RemoveLabels []string           `json:"remove_labels,omitempty" jsonschema:"labels to remove"`
-	CreateLabels bool               `json:"create_labels,omitempty" jsonschema:"create labels from add_labels that do not exist yet"`
+	CreateLabels bool               `json:"create_labels,omitempty" jsonschema:"create labels from add_labels that do not exist yet; only someone who sees all projects can"`
 	Type         string             `json:"type,omitempty" jsonschema:"type: {types} — the same change rules as update_task (an epic has no parent, a subtask has no children)"`
 	Estimate     *int               `json:"estimate,omitempty" jsonschema:"estimate in SP ({points}); 0 clears the estimate"`
 	Parent       service.FlexRefDTO `json:"parent,omitempty" jsonschema:"parent: number or key (TSK-12); none clears the parent"`
@@ -1459,7 +1459,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 			"type {types}, estimate {points} or none, parent <task key>|none (same rules as update_task). " +
 			"Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. " +
 			"It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. " +
-			"«me» is the author. A new label is refused unless create_labels=true. A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; " +
+			"«me» is the author. A new label is refused unless create_labels=true (only someone who sees all projects can). A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; " +
 			"a refusal lists every failing task with the reason. The answer carries count, tasks, steps (how the command was read) and, for sprints, SP before/after.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in commandIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {

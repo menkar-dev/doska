@@ -625,16 +625,9 @@ func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
 		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqlabel", "dry_run", true),
 	}
 	accepted := []req{
-		r("POST", "/issues/bulk", "ids", tags("INF-3"), "add_labels", tags("zqlabel"), "dry_run", true, "create_labels", true),
-		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqlabel", "dry_run", true, "create_labels", true),
+		r("PATCH", "/issues/INF-3", "tags", tags("common"), "create_labels", true),
+		r("POST", "/issues", "project", "infra", "title", "x", "tags", tags("common")),
 		r("POST", "/issues/bulk", "ids", tags("INF-3"), "remove_labels", tags("zqlabel")),
-		r("POST", "/issues", "project", "infra", "title", "x", "tags", tags("zqnew1"), "create_labels", true),
-		r("PATCH", "/issues/INF-3", "tags", tags("ZQnew2"), "create_labels", true),
-		r("POST", "/issues/bulk", "ids", tags("INF-2", "INF-3"), "add_labels", tags("zqnew3"), "create_labels", true),
-		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqnew4", "create_labels", true),
-		// метка уже на видимой задаче: дальше она обычная
-		r("PATCH", "/issues/INF-3", "tags", tags("zqnew2", "zqnew3", "zqnew4", "common")),
-		r("POST", "/issues", "project", "infra", "title", "y", "tags", tags("zqnew1")),
 	}
 	for who, by := range map[string]func(w zqWorld) zqDo{
 		"участник": func(w zqWorld) zqDo { return w.member.do },
@@ -646,9 +639,6 @@ func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
 	} {
 		t.Run(who, func(t *testing.T) {
 			hid, clean := zqSeed(t, true), zqSeed(t, false)
-			hid.admin.want(t, "PATCH", "/api/v1/issues/ZQH-3", map[string]any{
-				"tags": tags("zqnew1", "zqnew2", "zqnew3", "zqnew4", "zqcolor"), "create_labels": true}, 200)
-			hid.admin.want(t, "PATCH", "/api/v1/labels/zqcolor", map[string]any{"name": "zq-named", "color": "#112233", "description": "zq-desc"}, 200)
 			a, b := by(hid), by(clean)
 			same := func(q req, code int) {
 				t.Helper()
@@ -671,7 +661,14 @@ func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
 					}
 				}
 			}
+			// три шага: поставить с созданием, снять, поставить без него
+			same(r("PATCH", "/issues/INF-3", "tags", tags("zqlabel"), "create_labels", true), 400)
+			same(r("PATCH", "/issues/INF-3", "tags", []string{}), 200)
+			state()
+			same(r("PATCH", "/issues/INF-3", "tags", tags("zqlabel")), 400)
 			for _, q := range refused {
+				same(q, 400)
+				q.body["create_labels"] = true
 				same(q, 400)
 			}
 			if code, _ := a(t, "GET", "/api/v1/issues/INF-5", nil); code != 404 {
@@ -683,29 +680,46 @@ func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
 			}
 			state()
 
-			// настроенная администратором метка не переписана, ему она видна и без create_labels
-			if code, out := a(t, "PATCH", "/api/v1/issues/INF-2", map[string]any{"tags": tags("zqcolor"), "create_labels": true}); code != 200 {
-				t.Fatalf("zqcolor: %d %s", code, out)
-			}
-			var ls struct {
-				Items []struct{ Key, Name, Color, Description string }
-			}
-			if err := json.Unmarshal(hid.admin.want(t, "GET", "/api/v1/labels", nil, 200), &ls); err != nil {
-				t.Fatal(err)
-			}
-			n := 0
-			for _, l := range ls.Items {
-				if l.Key == "zqcolor" {
-					n++
-					if l.Name != "zq-named" || l.Color != "#112233" || l.Description != "zq-desc" {
-						t.Errorf("запись участника переписала метку: %+v", l)
-					}
-				}
-			}
-			if n != 1 {
-				t.Errorf("строк zqcolor: %d", n)
-			}
 			hid.admin.want(t, "PATCH", "/api/v1/issues/INF-1", map[string]any{"tags": tags("zqlabel")}, 200)
 		})
+	}
+}
+
+// Метки создаёт тот, кто видит все проекты, архивные тоже; остальным интерфейс создание не предлагает.
+func TestNewLabelNeedsViewOfEveryProject(t *testing.T) {
+	srv, st := usersServer(t, "infra", "aside")
+	owner := mustLogin(t, srv, "owner", "owner-password-1")
+	u, err := st.CreateUser(context.Background(), store.UserInput{Username: "dave", Password: "dave-password-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot, botID := agentWithRole(t, srv, owner, "claude-wide", "developer")
+	setRole(t, owner, "infra", u.ID, "developer")
+	owner.want(t, "POST", "/api/v1/issues", map[string]any{"project": "infra", "title": "x"}, 201)
+	owner.want(t, "POST", "/api/v1/projects/aside/archive", map[string]any{"confirm": true}, 200)
+	dave := mustLogin(t, srv, "dave", "dave-password-1")
+	for _, wide := range []bool{true, false} {
+		role := map[bool]string{true: "developer", false: ""}[wide]
+		setRole(t, owner, "aside", u.ID, role)
+		setRole(t, owner, "aside", botID, role)
+		for who, do := range map[string]zqDo{"участник": dave.do, "агент": func(t *testing.T, method, path string, body any) (int, []byte) {
+			return withToken(t, srv, bot, method, path, body)
+		}} {
+			code, out := do(t, "POST", "/api/v1/issues", map[string]any{"project": "infra", "title": "y", "create_labels": true, "tags": []string{fmt.Sprintf("new-%v-%v", who, wide)}})
+			if want := map[bool]int{true: 201, false: 400}[wide]; code != want {
+				t.Errorf("%s, видит всё=%v: %d, ждали %d: %s", who, wide, code, want, zqCut(out))
+			}
+			if !wide && (!strings.Contains(string(out), "someone who sees all projects") || strings.Contains(string(out), "create_labels")) {
+				t.Errorf("%s: отказ без подсказки, кто создаёт метки: %s", who, zqCut(out))
+			}
+			_, out = do(t, "GET", "/api/v1/command/suggest?q=tag+zzz", nil)
+			if strings.Contains(string(out), `"create"`) != wide {
+				t.Errorf("%s, видит всё=%v: подсказка создания: %s", who, wide, zqCut(out))
+			}
+		}
+		_, page := dave.do(t, "GET", "/browse/INF-1", nil)
+		if strings.Contains(string(page), "data-labels-fixed") == wide || strings.Contains(string(page), `data-free="&#43; create label`) != wide {
+			t.Errorf("видит всё=%v: страница задачи предлагает создание не по правам", wide)
+		}
 	}
 }
