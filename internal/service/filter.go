@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"log"
 	"strconv"
 	"strings"
 
@@ -13,8 +12,6 @@ import (
 // он остаётся в хранилище до переноса домена задач.
 type FilterCounter interface {
 	FilterCounts(ctx context.Context, fs []*issue.SavedFilter, archivedProjects bool) map[int64]int
-	// StoredFilters — все фильтры без проверки видимости: Counts получает уже отобранные List.
-	StoredFilters(ctx context.Context) ([]*issue.SavedFilter, error)
 }
 
 // FilterService — сценарии сохранённых фильтров над портами.
@@ -57,7 +54,9 @@ func (s *FilterService) Get(ctx context.Context, ref string) (*FilterDTO, error)
 func (s *FilterService) dto(ctx context.Context, f *issue.SavedFilter) *FilterDTO {
 	shown := *f
 	shown.JQL = s.repo.ShowJQL(ctx, f.JQL)
-	return FilterOf(&shown)
+	out := FilterOf(&shown)
+	out.stored = f.JQL
+	return out
 }
 
 // Resolve — модель фильтра по номеру или имени для запуска поиска; пустая ссылка — nil (искать по своему запросу).
@@ -68,24 +67,11 @@ func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFi
 	return issue.LoadFilter(ctx, s.repo, ref)
 }
 
-// Counts — сколько задач находит каждый фильтр; не выполнившийся в карту не попадает.
+// Counts — сколько задач находит каждый фильтр из List; не выполнившийся в карту не попадает.
 func (s *FilterService) Counts(ctx context.Context, fs []FilterDTO, archivedProjects bool) map[int64]int {
-	// Считаем по хранимому запросу, как и выдача фильтра: в DTO он показан ключами. Видимость fs уже проверил
-	// List — второй разбор каждого запроса ради неё не нужен.
-	all, err := s.counts.StoredFilters(ctx)
-	if err != nil {
-		log.Printf("счётчики фильтров: %v", err)
-		return map[int64]int{}
-	}
-	byID := make(map[int64]*issue.SavedFilter, len(all))
-	for _, m := range all {
-		byID[m.ID] = m
-	}
-	ms := make([]*issue.SavedFilter, 0, len(fs))
-	for _, f := range fs {
-		if m := byID[f.ID]; m != nil {
-			ms = append(ms, m)
-		}
+	ms := make([]*issue.SavedFilter, len(fs))
+	for i, f := range fs {
+		ms[i] = &issue.SavedFilter{ID: f.ID, JQL: f.stored}
 	}
 	return s.counts.FilterCounts(ctx, ms, archivedProjects)
 }

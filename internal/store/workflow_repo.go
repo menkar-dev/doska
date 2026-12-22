@@ -306,10 +306,10 @@ func StatusKeysByName(ctx context.Context, q Querier, name string) []string {
 	return keys
 }
 
-// StatusesByName — статусы всех процессов, которые называет имя; как StatusKeysByName, но номерами: ключ имени —
-// это и каждый статус с этим ключом в других процессах.
+// StatusesByName — статусы видимых процессов, которые называет имя; как StatusKeysByName, но номерами: ключ имени —
+// это и каждый статус с этим ключом в других видимых процессах.
 func StatusesByName(ctx context.Context, q Querier, name string) []issue.Status {
-	all, _ := statusRepo{q: q}.All(ctx)
+	all, _ := statusRepo{q: q}.visibleAll(ctx)
 	keys := map[string]bool{}
 	for _, s := range all {
 		if s.Key == name || strings.EqualFold(s.Label, name) {
@@ -326,9 +326,9 @@ func StatusesByName(ctx context.Context, q Querier, name string) []issue.Status 
 	return out
 }
 
-// StatusByID — статус по номеру для чтений, у которых нет слоя statuses под рукой.
+// StatusByID — видимый статус по номеру для чтений, у которых нет слоя statuses под рукой.
 func StatusByID(ctx context.Context, q Querier, id int64) (issue.Status, bool) {
-	s, found, err := statusRepo{q: q}.ByID(ctx, id)
+	s, found, err := statusRepo{q: q}.visibleByID(ctx, id)
 	return s, found && err == nil
 }
 

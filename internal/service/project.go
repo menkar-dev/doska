@@ -53,9 +53,18 @@ func (s *ProjectService) BoardSettings(ctx context.Context, project string) (Boa
 	return boardCfgDTO(c), err
 }
 
+// boardRecs — настройки досок; у проекта, скрытого от читающего, настройки нет, как у отсутствующего.
+func (s *ProjectService) boardRecs(ctx context.Context, project string) (map[string]issue.BoardRec, error) {
+	recs, err := s.repo.BoardRecs(ctx)
+	if project != "" && !s.acl.CanSee(ctx, project) {
+		delete(recs, project)
+	}
+	return recs, err
+}
+
 // BoardBacklogShown — показывать ли панель Backlog: visible — проекты, которые видит читающий.
 func (s *ProjectService) BoardBacklogShown(ctx context.Context, project string, visible []*ProjectDTO) bool {
-	recs, err := s.repo.BoardRecs(ctx)
+	recs, err := s.boardRecs(ctx, project)
 	if err != nil {
 		return true
 	}
@@ -64,7 +73,7 @@ func (s *ProjectService) BoardBacklogShown(ctx context.Context, project string, 
 
 // GroupsCollapsed — свёрнуты ли группы списков по умолчанию.
 func (s *ProjectService) GroupsCollapsed(ctx context.Context, project string, visible []*ProjectDTO) bool {
-	recs, err := s.repo.BoardRecs(ctx)
+	recs, err := s.boardRecs(ctx, project)
 	if err != nil {
 		return false
 	}

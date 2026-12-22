@@ -38,6 +38,8 @@ type FilterRepo interface {
 // FilterTx — репозиторий над единицей работы: чтения в ней видят её записи.
 type FilterTx interface {
 	FilterRepo
+	// Visible — те же чтения глазами пишущего: скрытый от него фильтр не найден и в списке имён не назван.
+	Visible() FilterRepo
 	InsertFilter(ctx context.Context, name, jql, author string) (int64, error)
 	SaveFilter(ctx context.Context, id int64, name, jql string) error
 	RemoveFilter(ctx context.Context, id int64) error

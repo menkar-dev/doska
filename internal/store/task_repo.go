@@ -313,7 +313,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	if len(f.Status) > 0 {
 		known := map[string]bool{}
-		all, err := statusRepo{q: r.q}.All(ctx)
+		all, err := statusRepo{q: r.q}.visibleAll(ctx)
 		if err != nil {
 			return nil, err
 		}
