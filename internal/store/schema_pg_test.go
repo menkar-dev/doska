@@ -219,7 +219,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "is_default", "waits_owner", "queue", "approx":
 			return "boolean"
-		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests":
+		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme":
 			return "bigint"
 		}
 		return "integer"
@@ -309,6 +309,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql")  // №8: номера статусов, как SQLite №31
 	pgApplyFile(t, pg, "schema_pg_009_drop_status.sql") // №9: без текстового статуса, как SQLite №32
 	pgApplyFile(t, pg, "schema_pg_010_directory.sql")   // №12: справочник и токены, как SQLite №34
+	pgApplyFile(t, pg, "schema_pg_011_roles.sql")       // №14: роли, группы и схемы прав, как SQLite №35
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -1023,5 +1024,73 @@ func TestPgDirectoryMigration(t *testing.T) {
 	want := []string{"alice:human:alice", "bot-one:agent:" + AgentUsername("bot-one"), "владелец:owner:owner"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("справочник: %v, ждали %v", got, want)
+	}
+}
+
+// №14 + шаг project-roles: посев ролей и схемы по умолчанию и перенос сегодняшних прав; повторный накат ничего
+// не меняет и не возвращает снятых участников. Данные выдуманные.
+func TestPgRolesMigration(t *testing.T) {
+	db := pgFreshDB(t)
+	pgApplySchema(t, db)
+	pgApplyStandardStep(t, db)
+	for _, f := range []string{"schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql",
+		"schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", "schema_pg_010_directory.sql"} {
+		pgApplyFile(t, db, f)
+	}
+	for _, q := range []string{
+		`INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('alfa', 'Alfa', 1, now()), ('bravo', 'Bravo', 1, now())`,
+		`INSERT INTO users(id, username, name, role, kind, author, created_at) VALUES
+			(1, 'owner', 'Owner', 'admin', 'owner', 'владелец', now()), (2, 'eve', 'Eve', 'member', 'human', 'eve', now()),
+			(3, '~bot', 'bot-kilo', 'member', 'agent', 'bot-kilo', now())`,
+		`INSERT INTO project_members(project, user_id, role) VALUES ('alfa', 2, 'editor'), ('bravo', 2, 'viewer')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	ctx := context.Background()
+	apply := func() {
+		pgApplyFile(t, db, "schema_pg_011_roles.sql")
+		conn, err := db.Conn(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		err = conn.Raw(func(dc any) error {
+			tx, err := dc.(*stdlib.Conn).Conn().Begin(ctx)
+			if err != nil {
+				return err
+			}
+			if err := seedRolesPG(ctx, tx); err != nil {
+				tx.Rollback(ctx)
+				return err
+			}
+			return tx.Commit(ctx)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply()
+	members := `SELECT project || ':' || subject || ':' || role FROM project_role_members ORDER BY 1`
+	got := pgQueryStrings(t, db, members)
+	want := []string{"alfa:1:administrator", "alfa:2:developer", "alfa:3:developer", "bravo:1:administrator", "bravo:2:viewer", "bravo:3:developer"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("участники после посева: %v, ждали %v", got, want)
+	}
+	grants := pgQueryStrings(t, db, `SELECT role || ':' || string_agg(permission, ',' ORDER BY permission) FROM scheme_grants GROUP BY role ORDER BY role`)
+	if strings.Join(grants, " ") != "administrator:administer,browse,comment,create,delete,edit,manage_sprints,transition "+
+		"developer:browse,comment,create,edit,transition viewer:browse" {
+		t.Fatalf("выдача схемы по умолчанию: %v", grants)
+	}
+	if n := pgQueryStrings(t, db, `SELECT key FROM projects WHERE permission_scheme IS NULL`); len(n) != 0 {
+		t.Fatalf("проекты без схемы: %v", n)
+	}
+	if _, err := db.Exec(`DELETE FROM project_role_members WHERE subject = '2'`); err != nil {
+		t.Fatal(err)
+	}
+	apply()
+	if got := pgQueryStrings(t, db, members); len(got) != 4 {
+		t.Fatalf("повторный накат вернул участников: %v", got)
 	}
 }

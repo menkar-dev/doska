@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strconv"
 	"context"
 	"database/sql"
 	"errors"
@@ -193,10 +194,30 @@ func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, r
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM project_members WHERE project = ? AND user_id = ?`, project, user); err != nil {
 		return err
 	}
+	if err := mirrorMember(ctx, r.tx, project, user, role); err != nil {
+		return err
+	}
 	if role == "" {
 		return nil
 	}
 	_, err := r.tx.ExecContext(ctx, `INSERT INTO project_members(project, user_id, role) VALUES (?,?,?)`, project, user, role)
+	return err
+}
+
+// mirrorMember повторяет прежнюю роль участника (editor|viewer) в участии с ролью, пока проверки живут на старой
+// таблице: иначе Can разошёлся бы с ними после первой же правки участников.
+func mirrorMember(ctx context.Context, tx *sql.Tx, project string, user int64, role string) error {
+	subject := strconv.FormatInt(user, 10)
+	if _, err := tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND subject_kind = 'user' AND subject = ?`,
+		project, subject); err != nil || role == "" {
+		return err
+	}
+	key := issue.RoleKeyViewer
+	if role == issue.RoleEditor {
+		key = issue.RoleKeyDeveloper
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role)
+		SELECT ?, 'user', ?, key FROM roles WHERE key = ?`, project, subject, key)
 	return err
 }
 
