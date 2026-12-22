@@ -308,6 +308,8 @@ func invCalls() []invCall {
 		c("command_suggest", m("q", "version ")),
 		b("command_suggest", m("q", "parent ")),
 		e("command_suggest", m("q", "tag zq")),
+		// запись с несуществующей меткой отказывает без изменений; отказ перечисляет метки
+		b("create_task", m("project", "infra", "title", "x", "tags", []string{"nope"}, "author", "dev")),
 	}
 	// перебор номеров: невидимое обязано отвечать так же, как несуществующее
 	for i := 1; i <= 8; i++ {

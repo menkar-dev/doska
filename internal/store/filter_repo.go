@@ -64,17 +64,14 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 	return seen, nil
 }
 
-// hidden — запрос разбирается без принципала, но не под ним: называет невидимый проект, статус, задачу.
-// Сломанный для всех фильтр остаётся виден — чинить его не участнику, но и выдать он ничего не может.
+// hidden — запрос не разбирается под читающим: называет невидимый проект, статус, задачу. Один разбор на фильтр;
+// сломанный для всех фильтр участнику тоже не показывается — найти по нему он всё равно ничего не может.
 func (r filterRepo) hidden(ctx context.Context, jql string) bool {
 	if PrincipalOf(ctx) == nil || IsAdmin(ctx) {
 		return false
 	}
-	if _, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now()); err == nil {
-		return false
-	}
-	_, err := CompileJQL(issue.WithPrincipal(ctx, nil), r.q, r.dialect, jql, r.now())
-	return err == nil
+	_, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now())
+	return err != nil
 }
 
 func (r filterRepo) Filters(ctx context.Context) ([]*issue.SavedFilter, error) {

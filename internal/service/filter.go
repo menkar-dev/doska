@@ -13,6 +13,8 @@ import (
 // он остаётся в хранилище до переноса домена задач.
 type FilterCounter interface {
 	FilterCounts(ctx context.Context, fs []*issue.SavedFilter, archivedProjects bool) map[int64]int
+	// StoredFilters — все фильтры без проверки видимости: Counts получает уже отобранные List.
+	StoredFilters(ctx context.Context) ([]*issue.SavedFilter, error)
 }
 
 // FilterService — сценарии сохранённых фильтров над портами.
@@ -68,8 +70,9 @@ func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFi
 
 // Counts — сколько задач находит каждый фильтр; не выполнившийся в карту не попадает.
 func (s *FilterService) Counts(ctx context.Context, fs []FilterDTO, archivedProjects bool) map[int64]int {
-	// Считаем по хранимому запросу, как и выдача фильтра: в DTO он показан ключами.
-	all, err := s.repo.Filters(ctx)
+	// Считаем по хранимому запросу, как и выдача фильтра: в DTO он показан ключами. Видимость fs уже проверил
+	// List — второй разбор каждого запроса ради неё не нужен.
+	all, err := s.counts.StoredFilters(ctx)
 	if err != nil {
 		log.Printf("счётчики фильтров: %v", err)
 		return map[int64]int{}

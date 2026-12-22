@@ -84,10 +84,11 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 	if err != nil {
 		return nil, err
 	}
-	if vw := s.visible(ctx, w); len(w.Projects) > 0 && len(vw.Projects) == 0 {
+	vw := s.visible(ctx, w)
+	if len(w.Projects) > 0 && len(vw.Projects) == 0 {
 		return nil, i18n.NotFound("err.nf.workflow", id)
 	}
-	v := workflowView(s.visible(ctx, w))
+	v := workflowView(vw)
 	if !s.acl.IsAdmin(ctx) {
 		return &v, nil
 	}

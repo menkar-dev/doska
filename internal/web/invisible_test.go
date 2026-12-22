@@ -129,6 +129,30 @@ func zqNorm(s string) string {
 	return string(b)
 }
 
+// zqDropBlocked убирает счётчик «blocked» из board_counts и mine_counts дашборда.
+func zqDropBlocked(t *testing.T, b []byte) []byte {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatalf("дашборд не JSON: %s", b)
+	}
+	for _, k := range []string{"board_counts", "mine_counts"} {
+		cs, ok := m[k].([]any)
+		if !ok {
+			t.Fatalf("дашборд без %s: %s", k, b)
+		}
+		out := cs[:0]
+		for _, c := range cs {
+			if c.(map[string]any)["key"] != "blocked" {
+				out = append(out, c)
+			}
+		}
+		m[k] = out
+	}
+	b, _ = json.Marshal(m)
+	return b
+}
+
 func zqWalk(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
@@ -174,6 +198,9 @@ type zqReq struct {
 	echo bool
 	// design — различие миров задумано: проверяется только метка
 	design bool
+	// noBlocked — сверка без счётчиков «blocked» (board_counts/mine_counts): видимая задача, заблокированная
+	// невидимой, заблокирована и для участника — по замыслу, как ?blocked=true; остальные счётчики равны
+	noBlocked bool
 	// bait — администратор здесь чужое видит, иначе проверка участника ничего не доказывает
 	bait bool
 }
@@ -223,9 +250,8 @@ func zqRequests() []zqReq {
 		e("/api/v1/activity?project=zqhid"),
 		b("/api/v1/notifications?who=alice"),
 		c("/api/v1/notifications?who=alice&unread=true"),
-		// board_counts.blocked считает видимую задачу, заблокированную невидимой, — как list ?blocked=true
-		{path: "/api/v1/dashboard", design: true},
-		{path: "/api/v1/dashboard?assignee=bob", design: true},
+		{path: "/api/v1/dashboard", noBlocked: true},
+		{path: "/api/v1/dashboard?assignee=bob", noBlocked: true},
 		b("/api/v1/status"),
 		c("/api/v1/status?label=common"),
 		e("/api/v1/status?project=zqhid"),
@@ -292,10 +318,15 @@ func zqRequests() []zqReq {
 	return out
 }
 
-// Страницы: сверка только по метке (HTML несёт время и токены формы).
-var zqPages = []string{"/", "/backlog", "/dashboard", "/status", "/activity", "/inbox", "/roadmap?project=infra", "/reports",
-	"/releases", "/sprints", "/sprints/plan", "/browse/INF-1", "/browse/INF-2", "/browse/INF-3", "/search?jql=priority+%3D+P2",
-	"/search?jql=label+%3D+common"}
+// Страницы: метка чужого и равенство миров (без времён и токенов формы). Списки — с явным порядком: сортировка
+// по updated сдвигается, когда к задаче infra цепляется чужое.
+var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/roadmap?project=infra", "/reports",
+	"/releases", "/sprints", "/sprints/plan", "/browse/INF-2", "/search?jql=priority+%3D+P2+ORDER+BY+key",
+	"/search?jql=label+%3D+common+ORDER+BY+key"}
+
+// zqPagesDesign — страницы с пустой ссылкой на скрытую задачу (связь, подзадача) или счётчиком «Blocked» от неё:
+// различие миров по замыслу, сверяется только метка.
+var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
 // Маршруты чтения, которые участнику закрыты целиком (только администратору).
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/projects/{key}/members": true, "/attachments/{id}/raw": true}
@@ -323,11 +354,18 @@ func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 			continue
 		}
 		wcode, want := clean.member.do(t, "GET", r.path, nil)
+		if r.noBlocked {
+			got, want = zqDropBlocked(t, got), zqDropBlocked(t, want)
+		}
 		if code != wcode || zqNorm(string(got)) != zqNorm(string(want)) {
 			t.Errorf("%s: ответ зависит от чужого проекта:\nс ним (%d):  %s\nбез него (%d): %s", r.path, code, zqCut(got), wcode, zqCut(want))
 		}
 	}
-	for _, p := range zqPages {
+	design := map[string]bool{}
+	for _, p := range zqPagesDesign {
+		design[p] = true
+	}
+	for _, p := range append(zqPages, zqPagesDesign...) {
 		code, b := hid.member.do(t, "GET", p, nil)
 		if code != 200 {
 			t.Errorf("страница %s: %d", p, code)
@@ -336,6 +374,14 @@ func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 		if strings.Contains(strings.ToLower(string(b)), zqMark) {
 			i := strings.Index(strings.ToLower(string(b)), zqMark)
 			t.Errorf("страница %s: участнику видно чужое: …%s…", p, b[max(0, i-200):min(len(b), i+100)])
+			continue
+		}
+		if design[p] {
+			continue
+		}
+		_, w := clean.member.do(t, "GET", p, nil)
+		if g, c := zqPage(b), zqPage(w); g != c {
+			t.Errorf("страница %s зависит от чужого проекта: %s", p, zqFirstDiff(g, c))
 		}
 	}
 	for _, r := range zqAPIRoutes(t) {
@@ -343,6 +389,21 @@ func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 			t.Errorf("маршрут чтения GET %s не проверен на невидимость чужого проекта", r)
 		}
 	}
+}
+
+// zqPage — страница без меняющегося от прогона к прогону: времён, токенов формы, номеров ревизий.
+var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago)`)
+
+func zqPage(b []byte) string {
+	return zqVolatileRe.ReplaceAllString(zqTimeRe.ReplaceAllString(string(b), "T"), "V")
+}
+
+func zqFirstDiff(a, b string) string {
+	i := 0
+	for i < len(a) && i < len(b) && a[i] == b[i] {
+		i++
+	}
+	return fmt.Sprintf("с ним …%s… / без него …%s…", a[max(0, i-150):min(len(a), i+150)], b[max(0, i-150):min(len(b), i+150)])
 }
 
 func zqCut(b []byte) string {
