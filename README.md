@@ -1148,7 +1148,7 @@ docker compose up -d doska
 
 | Команда | Что делает |
 |---|---|
-| `doska -import-sqlite <файл> [-n] [-import-replace]` | переносит все таблицы файла в Postgres (`MIGRATE_DATABASE_URL`, владелец схемы) и сверяет; `-n` — пробный прогон: всё то же в транзакции с откатом; `-import-replace` — стереть всё, что уже лежит в Postgres, и записать данные файла |
+| `doska -import-sqlite <файл> [-n] [-import-replace]` | переносит все таблицы файла в Postgres (`MIGRATE_DATABASE_URL`, владелец схемы) и сверяет; `-n` — пробный прогон: всё то же в транзакции с откатом; если в Postgres уже есть данные доски или изменены роли и права, перенос отказывает; `-import-replace` — стереть всё, что уже лежит в Postgres, и записать данные файла |
 | `doska -back-to-sqlite` | откат: снимает метку переноса с файла `DB_PATH` |
 | `doska -verify-sqlite <файл>` | только сверка, без записи |
 
