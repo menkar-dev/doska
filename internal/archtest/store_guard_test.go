@@ -22,6 +22,7 @@ var storeInfra = map[string]string{
 	"pgdriver.go":               "драйвер pg",
 	"pgstore.go":                "открытие pg, миграции и диалект",
 	"dialect.go":                "диалект: помощники запросов",
+	"transfer.go":               "разовый перенос SQLite → Postgres: читает и пишет все таблицы по каталогу, мимо репозиториев",
 }
 
 // storeSQLCalls — методы запроса и Scan; обращение к полю DB (передача базы хелперу) здесь не запрос.
