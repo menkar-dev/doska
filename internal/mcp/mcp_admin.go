@@ -526,7 +526,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Name:        "save_workflow",
 		Annotations: closedW,
 		Description: "Save a workflow whole: name, statuses, transitions (administrators only). Without dry_run=false it is only a plan (changes, moves: how many issues go from where to where), nothing is written. " +
-			"A status with issues cannot be removed without mapping. To rename a status key pass the status with its id (get_workflow): it is renamed in place, issues stay; without id the old key is removed and the new one added. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
+			"A status with issues cannot be removed without mapping (the refusal names how many it holds). need_backlog=true in the plan: no status of category backlog is left — give that category to one of the remaining statuses, otherwise the workflow is not saved. To rename a status key pass the status with its id (get_workflow): it is renamed in place, issues stay; without id the old key is removed and the new one added. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in saveWorkflowIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err

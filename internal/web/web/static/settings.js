@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const T = window.t; // сообщения каталога (i18n.js)
-  const { yes, askText } = window.TB;
+  const { yes, askText, openDialog } = window.TB;
   const root = document.querySelector("[data-settings]");
   if (!root) return;
   const PROJECT = root.dataset.project || "";
@@ -313,19 +313,122 @@
     });
   }
 
-  function saveWF(dry, mapping) {
+  const catLabel = (k) => (CATS.find((c) => c[0] === k) || [k, k])[1];
+  const held = (m) => m.count + (m.archived || 0);
+  const putWF = (body) => api("PUT", "/api/v1/workflows/" + ed.dataset.wf, body);
+
+  // withBacklog — процесс из редактора, где статус key получил категорию backlog (выбор в диалоге переноса).
+  function withBacklog(key) {
     const body = collect();
-    body.dry_run = dry;
-    if (mapping) body.mapping = mapping;
+    const st = key && body.statuses.find((x) => x.key === key);
+    if (st) { st.category = "backlog"; delete st.waits_owner; delete st.queue; }
+    return body;
+  }
+
+  // previewWF — предпросмотр на странице: только чтение, выбор — в диалоге при сохранении.
+  function previewWF() {
     const box = ed.querySelector("[data-plan]");
-    return api("PUT", "/api/v1/workflows/" + ed.dataset.wf, body).then((plan) => {
-      if (!dry) {
-        say(plan.moved ? T("js.settings.wf_saved_moved", plan.moved) : T("js.settings.wf_saved"));
-        box.innerHTML = "";
-        return loadWF().then(() => saved(wfSec));
-      }
-      renderPlan(box, plan, (m) => saveWF(false, m).catch(failIn(wfSec)), T("js.settings.save_wf"));
+    return putWF(Object.assign(collect(), { dry_run: true })).then((plan) => {
+      box.innerHTML = "";
+      const lines = (plan.changes || []).concat((plan.moves || []).filter((m) => held(m) > 0).map((m) => T("js.settings.pv_move", m.from_label, m.to_label, held(m))));
+      if (plan.need_backlog) lines.push(T("js.settings.pv_need_backlog", catLabel("backlog")));
+      if (lines.length) box.append(el("ul", {}, ...lines.map((c) => el("li", { text: c }))));
+      if (!(plan.moves || []).some((m) => held(m) > 0)) box.append(el("p", { class: "small muted", text: T("js.settings.no_moves") }));
     });
+  }
+
+  // drawMoves — строки диалога переноса по плану; прежний выбор (keep) сохраняется.
+  function drawMoves(dlg, plan, keep) {
+    const rows = dlg.querySelector("[data-move-rows]");
+    rows.innerHTML = "";
+    for (const m of (plan.moves || []).filter((x) => held(x) > 0)) {
+      if (m.from === m.to) {
+        rows.append(el("p", { class: "small", text: T("js.settings.mv_recat", m.from_label, catLabel(m.from_category), catLabel(m.to_category), m.count) }));
+        continue;
+      }
+      const sel = el("select", { "data-from": m.from });
+      for (const o of m.options) sel.add(new Option(o.label, o.key, false, o.key === (keep.mapping[m.from] || m.to)));
+      rows.append(el("label", {}, el("span", { class: "f-l", text: m.archived
+        ? T("js.settings.mv_row_arch", m.from_label, m.count, m.archived) : T("js.settings.mv_row", m.from_label, m.count) }), sel));
+    }
+    if (plan.need_backlog) {
+      const sel = el("select", { "data-backlog": "" });
+      // закрытый статус новые карточки не принимает: смена его категории переоткрыла бы сделанные
+      const opts = wf.statuses.filter((x) => x.category !== "done" && x.category !== "cancelled");
+      const open = opts[0] || wf.statuses[0];
+      for (const o of opts.length ? opts : wf.statuses) sel.add(new Option(o.label, o.key, false, o.key === (keep.backlog || open.key)));
+      rows.append(el("label", {}, el("span", { class: "f-l", text: T("js.settings.mv_backlog") }), sel),
+        el("p", { class: "small muted", text: T("js.settings.mv_backlog_hint", catLabel("backlog")) }));
+    }
+  }
+
+  // moveDialog — куда карточки удаляемых статусов и какой статус принимает новые; запись — только по подтверждению.
+  function moveDialog(plan) {
+    const dlg = document.getElementById("dlg-wf-move"), form = dlg.querySelector("form"), err = dlg.querySelector("[data-dialog-err]");
+    const pick = () => {
+      const mapping = {};
+      dlg.querySelectorAll("select[data-from]").forEach((x) => { mapping[x.dataset.from] = x.value; });
+      const b = dlg.querySelector("select[data-backlog]");
+      return { mapping, backlog: b ? b.value : "" };
+    };
+    dlg.querySelector("[data-move-intro]").textContent = T("js.settings.mv_intro");
+    err.hidden = true;
+    drawMoves(dlg, plan, { mapping: {} });
+    return new Promise((resolve) => {
+      let busy = false;
+      const onSubmit = async (e) => {
+        e.preventDefault();
+        const btn = form.querySelector("button.primary"), p = pick();
+        btn.disabled = true;
+        busy = true;
+        err.hidden = true;
+        try {
+          const res = await putWF(Object.assign(withBacklog(p.backlog), { mapping: p.mapping }));
+          form.removeEventListener("submit", onSubmit);
+          resolve(res);
+          dlg.close("ok");
+        } catch (ex) {
+          if (!dlg.open) { resolve(null); fail(ex); return; }
+          // Пока выбирали, карточки сдвинулись (409): план перечитан, выбор остаётся за человеком.
+          if (ex.status === 409) {
+            const fresh = await putWF(Object.assign(withBacklog(p.backlog), { dry_run: true, mapping: p.mapping })).catch(() => null);
+            // план посчитан уже с выбранным статусом для новых карточек: выбор остаётся на экране
+            if (fresh && p.backlog) fresh.need_backlog = true;
+            if (fresh) drawMoves(dlg, fresh, p);
+          }
+          err.textContent = ex.message;
+          err.hidden = false;
+          btn.disabled = false;
+          btn.focus();
+        } finally { busy = false; btn.disabled = false; }
+      };
+      form.addEventListener("submit", onSubmit);
+      // Закрыли, пока запись в пути: итог скажет сама запись.
+      dlg.addEventListener("close", () => { form.removeEventListener("submit", onSubmit); if (!busy) resolve(null); }, { once: true });
+      openDialog(dlg, "select");
+    });
+  }
+
+  function wfSaved(plan) {
+    say(plan.moved ? T("js.settings.wf_saved_moved", plan.moved) : T("js.settings.wf_saved"));
+    ed.querySelector("[data-plan]").innerHTML = "";
+    return loadWF().then(() => saved(wfSec));
+  }
+
+  // saveWF — сначала предпросмотр: есть что переносить или некому принять новые карточки — диалог, иначе сразу запись.
+  async function saveWF(again) {
+    const plan = await putWF(Object.assign(collect(), { dry_run: true }));
+    if (plan.need_backlog || (plan.moves || []).some((m) => held(m) > 0)) {
+      const res = await moveDialog(plan);
+      return res && wfSaved(res);
+    }
+    try {
+      return await wfSaved(await putWF(collect()));
+    } catch (e) {
+      // В пустой на предпросмотре статус успела попасть карточка — план заново, уже с диалогом.
+      if (e.status !== 409 || again) throw e;
+      return saveWF(true);
+    }
   }
 
   if (ed) {
@@ -376,15 +479,9 @@
         drawStatuses();
         if (counts[s.was || s.key]) say(T("js.settings.status_has_cards", s.label, counts[s.was || s.key]));
       } else if (b.dataset.act === "preview-wf") {
-        saveWF(true).catch(fail);
+        previewWF().catch(fail);
       } else if (b.dataset.act === "save-wf") {
-        // Сначала предпросмотр: если карточкам нужно переехать — показать куда.
-        api("PUT", "/api/v1/workflows/" + ed.dataset.wf, Object.assign(collect(), { dry_run: true })).then((plan) => {
-          if ((plan.moves || []).some((m) => m.count > 0)) {
-            say(T("js.settings.must_move"));
-            renderPlan(ed.querySelector("[data-plan]"), plan, (m) => saveWF(false, m).catch(fail), T("js.settings.save_wf"));
-          } else return saveWF(false);
-        }).catch(failIn(wfSec));
+        saveWF().catch(failIn(wfSec));
       } else if (b.dataset.act === "delete-wf") {
         if (!await yes(T("js.settings.wf_delete_confirm"))) return;
         api("DELETE", "/api/v1/workflows/" + ed.dataset.wf)

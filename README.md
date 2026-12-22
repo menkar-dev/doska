@@ -732,7 +732,7 @@ SP на момент закрытия; у не сделанных видно, г
 | POST | `/api/v1/projects/{key}/archive`, `/unarchive` | `{"confirm":true}` — если есть открытые задачи; без него 409 со списком `tasks` |
 | GET/POST | `/api/v1/projects/{key}/workflow` | процесс проекта (`allowed` — куда из каждого статуса; `-` — задачи без проекта) / сменить `{"workflow_id","mapping","dry_run"}` |
 | GET/POST | `/api/v1/workflows` | процессы / создать `{"name","copy_from"}` или целиком |
-| GET/PUT/DELETE | `/api/v1/workflows/{id}` | процесс с `counts` / сохранить целиком `{"name","statuses","transitions","mapping","dry_run"}` / удалить неиспользуемый |
+| GET/PUT/DELETE | `/api/v1/workflows/{id}` | процесс с `counts` / сохранить целиком `{"name","statuses","transitions","mapping","dry_run"}`: удаляемый статус с карточками без `mapping` — 409 с их числом и планом, `dry_run` отдаёт план всегда (`moves[].archived` — карточки архивных проектов, едут вместе с остальными; `need_backlog` — не осталось статуса категории backlog, такой процесс не сохраняется) / удалить неиспользуемый |
 | GET | `/api/v1/statuses?project=` | статусы процесса проекта; без `project` — все статусы всех процессов |
 | GET/POST | `/api/v1/labels` | метки с `usage` / создать `{"key","name","color","description"}` |
 | PATCH/DELETE | `/api/v1/labels/{key}` | имя, цвет, описание / удалить (`?confirm=N` — число задач с меткой, иначе 409 с `count`) |

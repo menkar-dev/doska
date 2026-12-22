@@ -445,3 +445,62 @@ func (m *adminMCP) refused(name string, args map[string]any, want string) string
 	}
 	return txt
 }
+
+// DOSKA-259: удаление статуса с карточками через MCP — предпросмотр отдаёт план (и для последнего
+// backlog-статуса, с need_backlog), применение без цели — отказ с числом карточек, карточки на месте.
+func TestMCPDeleteStatusWithCardsDOSKA259(t *testing.T) {
+	m := newAdminMCP(t)
+	w := func(kv map[string]any) map[string]any {
+		kv["author"] = "claude-a"
+		return kv
+	}
+	flow := func(drop string) map[string]any {
+		var ss []map[string]any
+		for _, st := range []map[string]any{
+			{"key": "new", "label": "Inbox", "category": "backlog"},
+			{"key": "doing", "label": "Making", "category": "active"},
+			{"key": "shipped", "label": "Shipped", "category": "done"},
+		} {
+			if st["key"] != drop {
+				ss = append(ss, st)
+			}
+		}
+		return map[string]any{"name": "Flow 259", "statuses": ss}
+	}
+	id := regexp.MustCompile(`"id": (\d+)`).FindStringSubmatch(m.ok("create_workflow", w(flow(""))))[1]
+	m.ok("create_project", w(map[string]any{"key": "mv", "workflow_id": json.Number(id)}))
+	m.ok("create_task", w(map[string]any{"project": "mv", "title": "A"}))
+	m.ok("create_task", w(map[string]any{"project": "mv", "title": "B"}))
+	m.ok("update_task", w(map[string]any{"id": 2, "status": "doing"}))
+
+	drop := flow("doing")
+	drop["id"] = json.Number(id)
+	if txt := m.ok("save_workflow", w(copyMap(drop))); !strings.Contains(txt, `"required": true`) || !strings.Contains(txt, `"count": 1`) {
+		t.Fatalf("план без цели: %s", txt)
+	}
+	drop["dry_run"] = false
+	if txt := m.refused("save_workflow", w(copyMap(drop)), "1"); !strings.Contains(txt, `"plan"`) {
+		t.Fatalf("отказ без плана: %s", txt)
+	}
+	last := flow("new")
+	last["id"] = json.Number(id)
+	if txt := m.ok("save_workflow", w(copyMap(last))); !strings.Contains(txt, `"need_backlog": true`) || !strings.Contains(txt, `"count": 1`) {
+		t.Fatalf("план для последнего backlog-статуса: %s", txt)
+	}
+	last["dry_run"] = false
+	last["mapping"] = map[string]string{"new": "doing"}
+	m.refused("save_workflow", w(last), "")
+	if txt := m.ok("get_task", map[string]any{"id": 1}); !strings.Contains(txt, `"status": "new"`) {
+		t.Fatalf("карточка сдвинулась: %s", txt)
+	}
+	if txt := m.ok("get_task", map[string]any{"id": 2}); !strings.Contains(txt, `"status": "doing"`) {
+		t.Fatalf("карточка сдвинулась: %s", txt)
+	}
+	// Пустой статус агент удаляет сам: карточки не едут.
+	empty := flow("shipped")
+	empty["id"] = json.Number(id)
+	empty["dry_run"] = false
+	if txt := m.ok("save_workflow", w(empty)); !strings.Contains(txt, `"applied": true`) || !strings.Contains(txt, `"moved": 0`) {
+		t.Fatalf("пустой статус: %s", txt)
+	}
+}
