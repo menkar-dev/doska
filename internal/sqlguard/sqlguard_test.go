@@ -68,7 +68,7 @@ var exceptions = map[string]exception{
 	"internal/store/task_repo.go:List":                          {"bed376c8", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), ORDER BY из словаря, LIMIT — int"},
 	"internal/store/schema.go:intList":                          {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/dialect.go:StringList":                      {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/project_repo.go:ProjectKeysHint":            {"3712bda5", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
+	"internal/store/project_repo.go:ProjectKeysHint":            {"7bd7ec18", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
 	"internal/store/project_repo.go:UsedPrefixes":               {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
 	"internal/store/report_repo.go:OpenCounts":                  {"700f1bbb", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
 	"internal/store/report_repo.go:FlowSums":                    {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},

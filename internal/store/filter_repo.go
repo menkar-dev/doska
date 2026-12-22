@@ -15,6 +15,9 @@ type filterRepo struct {
 	q       Querier
 	dialect Dialect
 	now     func() time.Time
+	// scoped — чтения для читающего: фильтр, запрос которого держится за невидимое, ему не показывается.
+	// В транзакции записи (filterTx) не ставится: проверки имени видят все фильтры.
+	scoped bool
 }
 
 // filterTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
@@ -31,7 +34,7 @@ var (
 
 // FilterRepo — чтения фильтров для сервисного слоя.
 func (s *Store) FilterRepo() issue.FilterRepo {
-	return filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }}
+	return filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }, scoped: true}
 }
 
 func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) ([]*issue.SavedFilter, error) {
@@ -48,7 +51,30 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 		}
 		out = append(out, &f)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || !r.scoped {
+		return out, err
+	}
+	rows.Close() // разбор запроса сам читает базу
+	seen := out[:0]
+	for _, f := range out {
+		if !r.hidden(ctx, f.JQL) {
+			seen = append(seen, f)
+		}
+	}
+	return seen, nil
+}
+
+// hidden — запрос разбирается без принципала, но не под ним: называет невидимый проект, статус, задачу.
+// Сломанный для всех фильтр остаётся виден — чинить его не участнику, но и выдать он ничего не может.
+func (r filterRepo) hidden(ctx context.Context, jql string) bool {
+	if PrincipalOf(ctx) == nil || IsAdmin(ctx) {
+		return false
+	}
+	if _, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now()); err == nil {
+		return false
+	}
+	_, err := CompileJQL(issue.WithPrincipal(ctx, nil), r.q, r.dialect, jql, r.now())
+	return err == nil
 }
 
 func (r filterRepo) Filters(ctx context.Context) ([]*issue.SavedFilter, error) {
@@ -71,6 +97,14 @@ func (r filterRepo) FilterByName(ctx context.Context, name string) (*issue.Saved
 }
 
 func (r filterRepo) FilterNames(ctx context.Context) ([]string, error) {
+	if r.scoped && PrincipalOf(ctx) != nil && !IsAdmin(ctx) {
+		fs, err := r.Filters(ctx)
+		names := make([]string, len(fs))
+		for i, f := range fs {
+			names[i] = f.Name
+		}
+		return names, err
+	}
 	return StringList(ctx, r.q, `SELECT name FROM saved_filters ORDER BY name_key`)
 }
 

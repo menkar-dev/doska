@@ -410,10 +410,14 @@ func (s *Store) newHiddenView(ctx context.Context) (*hiddenView, error) {
 	return h, rows.Err()
 }
 
-// ProjectKeyByRef — ключ проекта по ключу, префиксу или имени (без учёта регистра); ошибка — проекта нет или чтение не прошло.
+// ProjectKeyByRef — ключ проекта по ключу, префиксу или имени (без учёта регистра); ошибка — проекта нет, он невиден
+// или чтение не прошло.
 func ProjectKeyByRef(ctx context.Context, q Querier, ref string) (string, error) {
 	var key string
 	err := q.QueryRowContext(ctx, `SELECT key FROM projects WHERE key = ulower(?1) OR prefix = upper(?1) OR ulower(name) = ulower(?1)`, ref).Scan(&key)
+	if err == nil && !canSee(ctx, key) {
+		return "", hiddenProject(ref)
+	}
 	return key, err
 }
 
@@ -425,8 +429,19 @@ func (s *Store) PrefixKnown(ctx context.Context, prefix string) bool {
 	return err == nil && n > 0
 }
 
-// ProjectKeysHint — ключи проектов через запятую для подсказки отказа JQL.
+// onlyVisible — ключи проектов, видимых читающему.
+func onlyVisible(ctx context.Context, keys []string) []string {
+	out := keys[:0:0]
+	for _, k := range keys {
+		if canSee(ctx, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// ProjectKeysHint — ключи видимых проектов через запятую для подсказки отказа JQL.
 func ProjectKeysHint(ctx context.Context, q Querier, d Dialect) string {
 	vs, _ := StringList(ctx, q, `SELECT key FROM projects ORDER BY `+d.ByteOrder("key"))
-	return OptStr(strings.Join(vs, ", "))
+	return OptStr(strings.Join(onlyVisible(ctx, vs), ", "))
 }

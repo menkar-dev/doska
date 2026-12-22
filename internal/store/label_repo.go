@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
 const labelSelect = `SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key) FROM labels l`
@@ -28,8 +29,13 @@ var (
 // LabelRepo — чтения меток для сервисного слоя.
 func (s *Store) LabelRepo() issue.LabelRepo { return labelRepo{q: s.DB} }
 
+// Labels — все метки с числом задач. Участнику число — по видимым задачам, а метка, которая стоит
+// только на невидимых, не показывается: иначе она выдала бы чужой проект. Неиспользуемая видна всем.
 func (r labelRepo) Labels(ctx context.Context) ([]*issue.Label, error) {
-	rows, err := r.q.QueryContext(ctx, labelSelect+` ORDER BY l.key`)
+	vis := visPart(ctx, sqlq.Const(` AND g.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
+	q := sqlq.Cat(sqlq.Const(`SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key`), vis,
+		sqlq.Const(`), (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key) FROM labels l ORDER BY l.key`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
 	}
@@ -37,8 +43,12 @@ func (r labelRepo) Labels(ctx context.Context) ([]*issue.Label, error) {
 	out := []*issue.Label{}
 	for rows.Next() {
 		var l issue.Label
-		if err := rows.Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage); err != nil {
+		var all int
+		if err := rows.Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage, &all); err != nil {
 			return nil, err
+		}
+		if l.Usage == 0 && all > 0 {
+			continue
 		}
 		out = append(out, &l)
 	}
