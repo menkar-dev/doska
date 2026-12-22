@@ -64,7 +64,7 @@ func TestBrowserDeleteStatusActiveCardsDOSKA259(t *testing.T) {
 }
 
 // DOSKA-259: удаляется единственный статус категории backlog (в процессах доски это todo) с карточками —
-// отказ err.wf.need_backlog приходит уже на предпросмотре, выбора статуса нет.
+// модалка спрашивает, куда их перенести.
 func TestBrowserDeleteLastBacklogStatusDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -78,8 +78,8 @@ func TestBrowserDeleteLastBacklogStatusDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259: на том же процессе есть архивный проект с карточкой в удаляемом статусе — сервер отказывает
-// уже на предпросмотре, и перенести карточки действующего проекта тоже нельзя.
+// DOSKA-259: на том же процессе есть архивный проект с карточкой в удаляемом статусе — модалка
+// открывается, карточки действующего проекта можно перенести.
 func TestBrowserDeleteStatusArchivedCardsDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -295,6 +295,42 @@ func TestBrowserDeleteTwoStatusesDOSKA259(t *testing.T) {
 		}
 		if n := u.doska259Moved(old.ID); n != 1 {
 			u.Errorf("событий переноса у архивной карточки: %d", n)
+		}
+	})
+}
+
+// DOSKA-259: пока диалог открыт, карточка попала в другой удаляемый статус (409). Диалог остаётся, спрашивает и о
+// нём, выбор статуса для новых карточек не пропадает, повторное подтверждение проходит.
+func TestBrowserDeleteStatusConflictDOSKA259(t *testing.T) {
+	uiTest(t, func(u *U) {
+		wf := u.workflow("Удаление статуса", laneStatuses, nil)
+		u.projectWithWorkflow("ds", "Delete status", wf)
+		a := u.task("ds", "Card A", nil)
+		b := u.task("ds", "Card B", map[string]any{"status": "doing"})
+		u.login()
+		u.open(fmt.Sprintf("/settings/workspace?wf=%d", wf))
+		for _, key := range []string{"todo", "review"} {
+			row := fmt.Sprintf(`[...document.querySelectorAll("[data-statuses] tr")].findIndex((r) => r.querySelector("input[data-f=key]").value === %q)`, key)
+			u.wait("редактор", row+` >= 0`)
+			u.click(fmt.Sprintf(`[data-statuses] tr[data-i="%d"] button[data-del]`, u.jsInt(row)))
+		}
+		u.click("#workflows [data-save]")
+		u.wait("модалка", `!!document.querySelector("dialog[open] select[data-from]")`)
+		if got := u.text(doska259Dlg + " select[data-backlog]"); strings.Contains(got, "Done") {
+			u.Errorf("закрытый статус предложен для новых карточек: %q", got)
+		}
+		u.setValue(doska259Dlg+` select[data-from="todo"]`, "ready")
+		u.setValue(doska259Dlg+" select[data-backlog]", "ready")
+		u.api("PATCH", fmt.Sprintf("/api/v1/issues/%d", b.ID), map[string]any{"status": "review", "author": "test"}, nil)
+		u.click(doska259Dlg + " button.primary")
+		u.wait("диалог спросил о втором статусе", `!!document.querySelector("dialog[open] select[data-from=review]")`)
+		if got := u.jsInt(`+(document.querySelector("dialog[open] select[data-backlog]")?.value === "ready")`); got != 1 {
+			u.Fatalf("после отказа пропал выбор статуса для новых карточек")
+		}
+		u.setValue(doska259Dlg+` select[data-from="review"]`, "doing")
+		u.doska259Confirm()
+		if sa, sb := u.get(a.ID).Status, u.get(b.ID).Status; sa != "ready" || sb != "doing" {
+			u.Errorf("после переноса: A в %q, B в %q", sa, sb)
 		}
 	})
 }

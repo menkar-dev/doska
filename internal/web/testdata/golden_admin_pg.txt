@@ -1364,11 +1364,11 @@ invalid request: cf_dod: mode "x" — expected none, warn or block
 
 ## wf archived reopen [en]
 -- PUT /api/workflows/2 400
-{"code":"err.wf.reopen_archived","error":"invalid request: the edit would reopen issues of archived projects: OLD-2 — status «Done» becomes open. An archive is read-only: unarchive the project or keep the status in a closed category"}
+{"code":"err.wf.reopen_archived","error":"invalid request: the edit would reopen issues of archived projects: OLD-2 — they are in the closed status «Done» and would become open. An archive is read-only: unarchive the project or keep these issues in a closed status"}
 
 ## wf archived reopen [ru]
 -- PUT /api/workflows/2 400
-{"code":"err.wf.reopen_archived","error":"неверный запрос: правка вновь открыла бы задачи архивных проектов: OLD-2 — статус «Done» становится открытым. Архив только для чтения: верните проекты из архива или оставьте статус в закрытой категории"}
+{"code":"err.wf.reopen_archived","error":"неверный запрос: правка вновь открыла бы задачи архивных проектов: OLD-2 — они в закрытом статусе «Done» и стали бы открытыми. Архив только для чтения: верните проекты из архива или оставьте эти задачи в закрытом статусе"}
 
 ## wf snapshot fails [en]
 -- PUT /api/workflows/2 500

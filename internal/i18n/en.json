@@ -1702,7 +1702,7 @@
   "err.wf.queue": "status %q: queue (taken, not started) is only for statuses of category active",
   "err.wf.need_backlog": "at least one status of category backlog is required: new issues land there",
   "err.wf.transition_no_status": "transition %s → %s: no such status",
-  "err.wf.reopen_archived": "the edit would reopen issues of archived projects: %s — status %s becomes open. An archive is read-only: unarchive the project or keep the status in a closed category",
+  "err.wf.reopen_archived": "the edit would reopen issues of archived projects: %s — they are in the closed status %s and would become open. An archive is read-only: unarchive the project or keep these issues in a closed status",
   "err.wf.delete_mapping_suggest": "status \"%s\" is being deleted, but it holds %d issues — specify in mapping where they go (suggested: %s)",
   "err.wf.delete_mapping": "status \"%s\" is being deleted, but it holds %d issues — specify in mapping where they go",
   "err.wf.status_id": "status number %d is not in this workflow or is listed twice",

@@ -353,8 +353,10 @@
     }
     if (plan.need_backlog) {
       const sel = el("select", { "data-backlog": "" });
-      const open = wf.statuses.find((x) => x.category !== "done" && x.category !== "cancelled") || wf.statuses[0];
-      for (const o of wf.statuses) sel.add(new Option(o.label, o.key, false, o.key === (keep.backlog || open.key)));
+      // закрытый статус новые карточки не принимает: смена его категории переоткрыла бы сделанные
+      const opts = wf.statuses.filter((x) => x.category !== "done" && x.category !== "cancelled");
+      const open = opts[0] || wf.statuses[0];
+      for (const o of opts.length ? opts : wf.statuses) sel.add(new Option(o.label, o.key, false, o.key === (keep.backlog || open.key)));
       rows.append(el("label", {}, el("span", { class: "f-l", text: T("js.settings.mv_backlog") }), sel),
         el("p", { class: "small muted", text: T("js.settings.mv_backlog_hint", catLabel("backlog")) }));
     }
@@ -373,27 +375,36 @@
     err.hidden = true;
     drawMoves(dlg, plan, { mapping: {} });
     return new Promise((resolve) => {
+      let busy = false;
       const onSubmit = async (e) => {
         e.preventDefault();
         const btn = form.querySelector("button.primary"), p = pick();
         btn.disabled = true;
+        busy = true;
+        err.hidden = true;
         try {
           const res = await putWF(Object.assign(withBacklog(p.backlog), { mapping: p.mapping }));
           form.removeEventListener("submit", onSubmit);
           resolve(res);
           dlg.close("ok");
         } catch (ex) {
+          if (!dlg.open) { resolve(null); fail(ex); return; }
           // Пока выбирали, карточки сдвинулись (409): план перечитан, выбор остаётся за человеком.
           if (ex.status === 409) {
             const fresh = await putWF(Object.assign(withBacklog(p.backlog), { dry_run: true, mapping: p.mapping })).catch(() => null);
+            // план посчитан уже с выбранным статусом для новых карточек: выбор остаётся на экране
+            if (fresh && p.backlog) fresh.need_backlog = true;
             if (fresh) drawMoves(dlg, fresh, p);
           }
           err.textContent = ex.message;
           err.hidden = false;
-        } finally { btn.disabled = false; }
+          btn.disabled = false;
+          btn.focus();
+        } finally { busy = false; btn.disabled = false; }
       };
       form.addEventListener("submit", onSubmit);
-      dlg.addEventListener("close", () => { form.removeEventListener("submit", onSubmit); resolve(null); }, { once: true });
+      // Закрыли, пока запись в пути: итог скажет сама запись.
+      dlg.addEventListener("close", () => { form.removeEventListener("submit", onSubmit); if (!busy) resolve(null); }, { once: true });
       openDialog(dlg, "select");
     });
   }

@@ -3,6 +3,7 @@ package issue
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -208,6 +209,17 @@ func planMoves(fromWF int64, from []workflow.WStatus, counts, archived map[strin
 // Намеренно без проверки DoR/DoD: смена процесса — административная операция.
 func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to *workflow.Workflow, scope MoveScope, author string, why i18n.M) (int, error) {
 	moved := 0
+	// Сначала смена категории: приехавшие в этот же статус карточки уже считались бы его старыми.
+	moves = slices.Clone(moves)
+	slices.SortStableFunc(moves, func(a, b Move) int {
+		switch {
+		case (a.From == a.To) == (b.From == b.To):
+			return 0
+		case a.From == a.To:
+			return -1
+		}
+		return 1
+	})
 	for _, m := range moves {
 		if !m.Moves() {
 			continue
@@ -270,10 +282,17 @@ func detachFromClosedSprint(ctx context.Context, tx AdminTx, id int64, author st
 
 // archivedReopen — правка процесса не должна переоткрыть задачи архивных проектов: они только для
 // чтения, а сделанная задача стала бы открытой внутри закрытого спринта.
-func archivedReopen(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Workflow) error {
+func archivedReopen(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Workflow, moves []Move) error {
+	to := map[string]string{}
+	for _, m := range moves {
+		to[m.From] = m.To
+	}
 	var keys, names []string
 	for _, st := range cur.Statuses {
 		ns := next.Status(st.Key)
+		if ns == nil {
+			ns = next.Status(to[st.Key])
+		}
 		if !workflow.IsClosed(st.Category) || ns == nil || workflow.IsClosed(ns.Category) {
 			continue
 		}
@@ -593,7 +612,7 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 				return err
 			}
 		}
-		if err := archivedReopen(ctx, wf, cur, next); err != nil {
+		if err := archivedReopen(ctx, wf, cur, next, p.Moves); err != nil {
 			return err
 		}
 		taken, err := wf.WorkflowNameTaken(ctx, in.Name, id)
