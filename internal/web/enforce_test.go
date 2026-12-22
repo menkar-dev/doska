@@ -487,9 +487,23 @@ func TestBulkLabelsNeedEdit(t *testing.T) {
 	if c, out := withToken(t, srv, tok, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{tk.ID}, "status": "in_progress"}); c != 200 {
 		t.Errorf("только статус: %d %s", c, out)
 	}
+	// Категория — смена статуса: того же права довольно в REST и MCP.
+	if c, out := withToken(t, srv, tok, "POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{tk.ID}, "category": "backlog"}); c != 200 {
+		t.Errorf("только категория: %d %s", c, out)
+	}
+	if ok, text := mcpTool(t, srv, tok, "bulk_update", map[string]any{"ids": []int64{tk.ID}, "category": "active"}); !ok {
+		t.Errorf("MCP, только категория: %s", text)
+	}
+	if ok, text := mcpTool(t, srv, tok, "bulk_update", map[string]any{"ids": []int64{tk.ID}, "category": "backlog", "priority": "P1"}); ok || !strings.HasPrefix(text, "forbidden") {
+		t.Errorf("MCP, категория с приоритетом без edit: %v %s", ok, text)
+	}
 	for _, body := range []map[string]any{
 		{"ids": []int64{tk.ID}, "status": "backlog", "add_labels": []string{"x"}, "create_labels": true},
 		{"ids": []int64{tk.ID}, "status": "backlog", "remove_labels": []string{"x"}},
+		{"ids": []int64{tk.ID}, "category": "backlog", "add_labels": []string{"x"}, "create_labels": true},
+		{"ids": []int64{tk.ID}, "category": "backlog", "remove_labels": []string{"x"}},
+		{"ids": []int64{tk.ID}, "category": "backlog", "assignee": "claude-a"},
+		{"ids": []int64{tk.ID}, "category": "backlog", "estimate": 3},
 	} {
 		c, out := withToken(t, srv, tok, "POST", "/api/tasks/bulk", body)
 		if c != 403 || !strings.Contains(string(out), `\"edit\"`) {

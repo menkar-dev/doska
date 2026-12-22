@@ -248,10 +248,11 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {
 		return nil, BulkNothing()
 	}
-	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(p)}
-	if in.Category != "" && !slices.Contains(b.Perms, PermTransition) {
-		b.Perms = append(b.Perms, PermTransition)
+	asked := p
+	if in.Category != "" {
+		asked.Status = &in.Category // категория — та же смена статуса, сам статус у каждой задачи свой
 	}
+	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(asked)}
 	// Метки ложатся в правку задачи по одной (b.Patch), в p их нет.
 	if (len(add) > 0 || len(remove) > 0) && !slices.Contains(b.Perms, PermEdit) {
 		b.Perms = append(b.Perms, PermEdit)
