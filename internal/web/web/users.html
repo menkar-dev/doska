@@ -1,4 +1,4 @@
-{{define "users-table"}}<table class="set-table users-table">
+{{define "users-table"}}<div class="perm-scroll"><table class="set-table users-table">
     <thead><tr><th>{{tr "users.username"}}</th><th>{{tr "users.name"}}</th><th>{{tr "users.kind"}}</th><th>{{tr "users.role"}}</th><th>{{tr "users.seen"}}</th><th>{{tr "users.status"}}</th><th></th></tr></thead>
     <tbody>
     {{range .}}{{$login := .Login}}
@@ -20,7 +20,7 @@
       </tr>
     {{end}}
     </tbody>
-  </table>{{end}}
+  </table></div>{{end}}
 
 {{define "main"}}
 <div class="settings ps-page" data-users>

@@ -2,7 +2,7 @@
 {{define "people"}}{{$p := .People}}
   <header><h2 id="h-people">{{tr "ppl.title"}}</h2><p>{{tr "ppl.hint"}}</p></header>
   <div class="body">
-    {{if $p.Members}}<table class="set-table people-table">
+    {{if $p.Members}}<div class="perm-scroll"><table class="set-table people-table">
       <thead><tr><th>{{tr "ppl.who"}}</th><th>{{tr "users.kind"}}</th><th>{{tr "ppl.role"}}</th><th></th></tr></thead>
       <tbody>{{range $p.Members}}{{$m := .}}
         <tr data-kind="{{.SubjectKind}}" data-subject="{{.Subject}}" data-label="{{.Label}}"{{if .Disabled}} class="archived"{{end}}>
@@ -12,7 +12,7 @@
           <td class="acts"><button type="button" data-member-remove aria-label="{{tr "ppl.remove_aria" .Label}}">{{tr "ppl.remove"}}</button></td>
         </tr>{{end}}
       </tbody>
-    </table>{{else}}<p class="muted">{{tr "ppl.none"}}</p>{{end}}
+    </table></div>{{else}}<p class="muted">{{tr "ppl.none"}}</p>{{end}}
     <form class="ps-wfline" data-member-add>
       <select name="subject" required aria-label="{{tr "ppl.pick"}}">
         <option value="">{{tr "ppl.pick"}}</option>
