@@ -37,6 +37,8 @@ type Config struct {
 	// Token — общий секрет (TASKBOARD_TOKEN). Пустой — проверки нет вовсе;
 	// main запускается так только на loopback.
 	Token string
+	// SharedMode — принимать ли общий токен в REST и MCP; пусто — on.
+	SharedMode SharedTokenMode
 	// AllowedHosts — допустимые значения заголовка Host (ALLOWED_HOSTS).
 	// "host:port" — точно, "host" — с любым портом, "*" — без проверки.
 	AllowedHosts []string
@@ -239,7 +241,7 @@ func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, per
 	}
 	if v, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 		v = strings.TrimSpace(v)
-		if equalSecret(v, c.Token) {
+		if equalSecret(v, c.Token) && c.sharedMode() != SharedOff {
 			return viaBearer, nil, false, false
 		}
 		if c.tokens != nil && service.LooksLikePersonalToken(v) {
@@ -277,7 +279,9 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			return
 		}
 		via, u, personal, bad := c.authorize(r)
-		if spent && !bad {
+		// Не подбор, а не переведённый агент: жетон лимитера не тратит, иначе вместо подсказки увидел бы 429.
+		refused := bad && c.sharedRefused(r)
+		if spent && (!bad || refused) {
 			c.Limiter.Refund(clientIP(r))
 		}
 		if via != viaNone || open(r.URL.Path) {
@@ -298,11 +302,24 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 					ctx = service.WithPrincipal(ctx, p)
 				}
 			}
+			if via == viaBearer && !personal && c.sharedMode() == SharedWarn && !open(r.URL.Path) {
+				use := &sharedUse{}
+				ctx = context.WithValue(ctx, sharedUseKey{}, use)
+				defer func() {
+					c.countLegacy(service.LegacyAll)
+					logShared(true, r, use)
+				}()
+			}
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="doska"`)
+			if refused {
+				logShared(false, r, &sharedUse{})
+				writeKey(w, r, http.StatusUnauthorized, "err.auth.shared_off")
+				return
+			}
 			if r.URL.Path == "/mcp" {
 				writeKey(w, r, http.StatusUnauthorized, "err.auth.need_token_mcp")
 			} else {
@@ -359,6 +376,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 		}
 		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
 		author := r.URL.Query().Get("author")
+		noteShared(r.Context(), author, "")
 		if !sharedBearer(r) || r.Method == http.MethodGet || r.Method == http.MethodHead ||
 			strings.HasPrefix(canonAPIPath(r.URL.Path), "/api/admin/") {
 			next.ServeHTTP(w, r)
@@ -444,6 +462,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		isUser := func(a string) bool { return c.isUserName(r.Context(), a) }
 		actor := service.Actor{Via: service.ViaMCP, OwnerBearer: c.OwnerBearer}
 		for _, call := range calls {
+			noteShared(r.Context(), call.Params.Arguments.Author, call.Params.Name)
 			if !c.OwnerBearer && service.CheckAuthor(actor, call.Params.Arguments.Author, isUser) == service.AuthorUser {
 				writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 				return

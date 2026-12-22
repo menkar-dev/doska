@@ -8,7 +8,7 @@
 # Режим выбирает .env рядом с compose.yaml:
 #   DATABASE_URL задан  -> Postgres: pg_dump (predeploy-*.dump) -> `doska -migrate` под владельцем
 #                          (MIGRATE_DATABASE_URL) -> вход taskboard_app -> проверка DATABASE_URL -> подъём.
-#   DATABASE_URL нет    -> SQLite, как раньше: снимок рабочей базы (POST /api/admin/backup), подъём.
+#   DATABASE_URL нет    -> SQLite, как раньше: снимок рабочей базы (doska -snapshot в контейнере), подъём.
 #
 #   scripts/deploy.sh
 #   HEALTH_URL=http://127.0.0.1:8095/healthz scripts/deploy.sh
@@ -25,12 +25,16 @@ envval() {
 
 # Ключи из оболочки перебивают .env у compose: молча выкатить не то, что лежит в .env, нельзя.
 # Проверка — до ворот, чтобы отказ не ждал минуты тестов.
-for k in DATABASE_URL POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD MIGRATE_DATABASE_URL COMPOSE_PROFILES; do
+for k in DATABASE_URL POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD MIGRATE_DATABASE_URL COMPOSE_PROFILES TASKBOARD_SHARED_TOKEN_MODE; do
 	if [ -n "${!k:-}" ]; then
 		echo "$k задан в окружении оболочки — он перебьёт .env у compose; снимите (unset $k)" >&2
 		exit 1
 	fi
 done
+case "$(envval TASKBOARD_SHARED_TOKEN_MODE)" in
+"" | on | warn | off) ;;
+*) echo "TASKBOARD_SHARED_TOKEN_MODE в .env: допустимо on, warn или off" >&2; exit 1 ;;
+esac
 PG=""
 [ -n "$(envval DATABASE_URL)" ] && PG=1
 if [ -n "$PG" ]; then
@@ -94,16 +98,20 @@ if [ -n "$PG" ]; then
 		{ echo "DATABASE_URL из .env не входит в базу ролью taskboard_app (пароль, хост postgres, имя базы) — доска не заменена" >&2; exit 1; }
 else
 	echo "== SQLite: снимок рабочей базы"
-	# Снимок делает сам сервис (VACUUM INTO), поэтому — через API рабочего контейнера. Нет
-	# контейнера или токена — предупреждение: ежедневный снимок сервис всё равно берёт при старте.
+	# Снимок (VACUUM INTO) — бинарём рабочего контейнера: токен не нужен, годится любой режим общего токена.
+	# Образ старше флага -snapshot — через API общим токеном. Не вышло — предупреждение: ежедневный снимок
+	# сервис всё равно берёт при старте.
 	tok=$(envval TASKBOARD_TOKEN)
-	if [ -n "$tok" ] && [ -n "$live" ]; then
+	snap_err=""
+	if [ -n "$live" ] && snap_err=$(MSYS_NO_PATHCONV=1 docker exec "$live" /doska -snapshot 2>&1 >/dev/null); then
+		echo "снимок сделан"
+	elif [ -n "$tok" ] && [ -n "$live" ]; then
 		base=${HEALTH_URL:-http://127.0.0.1:8095/healthz}
 		if printf 'header = "Authorization: Bearer %s"\n' "$tok" |
 			curl -sf --max-time 120 -K - -X POST -H 'Content-Type: application/json' "${base%/healthz}/api/admin/backup" >/dev/null; then
 			echo "снимок сделан"
 		else
-			echo "ПРЕДУПРЕЖДЕНИЕ: снимок через API не удался — выкат продолжается" >&2
+			echo "ПРЕДУПРЕЖДЕНИЕ: снимок не удался — выкат продолжается. Ответ doska -snapshot: ${snap_err:-пусто}" >&2
 		fi
 	else
 		echo "рабочего контейнера или токена нет — снимок пропущен"

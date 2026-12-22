@@ -13,7 +13,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "id": {
@@ -37,7 +38,6 @@
      }
     },
     "required": [
-     "author",
      "id",
      "text"
     ],
@@ -61,7 +61,8 @@
       "type": "boolean"
      },
      "author": {
-      "description": "your agent name; \"me\" in a command means you",
+      "deprecated": true,
+      "description": "your agent name; \"me\" in a command means you (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "command": {
@@ -98,7 +99,6 @@
      }
     },
     "required": [
-     "author",
      "ids",
      "command"
     ],
@@ -118,7 +118,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "confirm": {
@@ -139,7 +140,6 @@
      }
     },
     "required": [
-     "author",
      "key"
     ],
     "type": "object"
@@ -158,7 +158,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "content_base64": {
@@ -186,7 +187,6 @@
      }
     },
     "required": [
-     "author",
      "task",
      "name"
     ],
@@ -227,7 +227,8 @@
       ]
      },
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "category": {
@@ -309,7 +310,6 @@
      }
     },
     "required": [
-     "author",
      "ids"
     ],
     "type": "object"
@@ -392,7 +392,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "end_date": {
@@ -425,7 +426,6 @@
      }
     },
     "required": [
-     "author",
      "sprint"
     ],
     "type": "object"
@@ -444,7 +444,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "color": {
@@ -480,7 +481,6 @@
      }
     },
     "required": [
-     "author",
      "key"
     ],
     "type": "object"
@@ -499,7 +499,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "color": {
@@ -531,7 +532,6 @@
      }
     },
     "required": [
-     "author",
      "key"
     ],
     "type": "object"
@@ -550,7 +550,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "capacity": {
@@ -586,9 +587,6 @@
       "type": "string"
      }
     },
-    "required": [
-     "author"
-    ],
     "type": "object"
    },
    "name": "create_sprint"
@@ -613,7 +611,8 @@
       "type": "string"
      },
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "blocked_by": {
@@ -711,7 +710,6 @@
      }
     },
     "required": [
-     "author",
      "title",
      "project"
     ],
@@ -731,7 +729,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "description": {
@@ -763,7 +762,6 @@
      }
     },
     "required": [
-     "author",
      "project",
      "name"
     ],
@@ -783,7 +781,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "copy_from": {
@@ -877,7 +876,6 @@
      }
     },
     "required": [
-     "author",
      "name"
     ],
     "type": "object"
@@ -896,7 +894,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "id": {
@@ -913,7 +912,6 @@
      }
     },
     "required": [
-     "author",
      "id"
     ],
     "type": "object"
@@ -932,7 +930,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name — the comment author",
+      "deprecated": true,
+      "description": "your agent name — the comment author (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "id": {
@@ -949,7 +948,6 @@
      }
     },
     "required": [
-     "author",
      "id"
     ],
     "type": "object"
@@ -968,7 +966,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name — the author of the filter",
+      "deprecated": true,
+      "description": "your agent name — the author of the filter (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "filter": {
@@ -985,7 +984,6 @@
      }
     },
     "required": [
-     "author",
      "filter"
     ],
     "type": "object"
@@ -1004,7 +1002,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "confirm": {
@@ -1029,7 +1028,6 @@
      }
     },
     "required": [
-     "author",
      "sprint"
     ],
     "type": "object"
@@ -1048,7 +1046,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name — the author of the entry",
+      "deprecated": true,
+      "description": "your agent name — the author of the entry (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "id": {
@@ -1065,7 +1064,6 @@
      }
     },
     "required": [
-     "author",
      "id"
     ],
     "type": "object"
@@ -1084,7 +1082,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name — the comment author",
+      "deprecated": true,
+      "description": "your agent name — the comment author (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "id": {
@@ -1105,7 +1104,6 @@
      }
     },
     "required": [
-     "author",
      "id",
      "text"
     ],
@@ -1622,7 +1620,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "from": {
@@ -1649,7 +1648,6 @@
      }
     },
     "required": [
-     "author",
      "from",
      "type",
      "to"
@@ -1958,7 +1956,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "comment": {
@@ -1997,7 +1996,6 @@
      }
     },
     "required": [
-     "author",
      "id"
     ],
     "type": "object"
@@ -2020,7 +2018,8 @@
       "type": "boolean"
      },
      "author": {
-      "description": "your agent name: whose notifications",
+      "deprecated": true,
+      "description": "your agent name: whose notifications (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "ids": {
@@ -2042,9 +2041,6 @@
       "type": "string"
      }
     },
-    "required": [
-     "author"
-    ],
     "type": "object"
    },
    "name": "mark_notifications_read"
@@ -2064,7 +2060,8 @@
       "description": "place after this issue (number or key)"
      },
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "before": {
@@ -2083,7 +2080,6 @@
      }
     },
     "required": [
-     "author",
      "id"
     ],
     "type": "object"
@@ -2106,7 +2102,8 @@
       "type": "boolean"
      },
      "author": {
-      "description": "your agent name: whose notifications",
+      "deprecated": true,
+      "description": "your agent name: whose notifications (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "lang": {
@@ -2126,9 +2123,6 @@
       "type": "boolean"
      }
     },
-    "required": [
-     "author"
-    ],
     "type": "object"
    },
    "name": "my_notifications"
@@ -2157,7 +2151,8 @@
       ]
      },
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "dry_run": {
@@ -2193,7 +2188,6 @@
      }
     },
     "required": [
-     "author",
      "sprint"
     ],
     "type": "object"
@@ -2255,7 +2249,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "lang": {
@@ -2284,7 +2279,6 @@
      }
     },
     "required": [
-     "author",
      "version"
     ],
     "type": "object"
@@ -2303,7 +2297,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "jql": {
@@ -2324,7 +2319,6 @@
      }
     },
     "required": [
-     "author",
      "name",
      "jql"
     ],
@@ -2344,7 +2338,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "dry_run": {
@@ -2452,7 +2447,6 @@
      }
     },
     "required": [
-     "author",
      "id",
      "name",
      "statuses"
@@ -2522,7 +2516,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "collapse_groups": {
@@ -2553,7 +2548,6 @@
      }
     },
     "required": [
-     "author",
      "project"
     ],
     "type": "object"
@@ -2572,7 +2566,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "cf_dod": {
@@ -2629,7 +2624,6 @@
      }
     },
     "required": [
-     "author",
      "project"
     ],
     "type": "object"
@@ -2648,7 +2642,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "dry_run": {
@@ -2683,7 +2678,6 @@
      }
     },
     "required": [
-     "author",
      "project",
      "workflow_id"
     ],
@@ -2703,7 +2697,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "end_date": {
@@ -2736,7 +2731,6 @@
      }
     },
     "required": [
-     "author",
      "sprint"
     ],
     "type": "object"
@@ -2755,7 +2749,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "key": {
@@ -2772,7 +2767,6 @@
      }
     },
     "required": [
-     "author",
      "key"
     ],
     "type": "object"
@@ -2791,7 +2785,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "from": {
@@ -2814,7 +2809,6 @@
      }
     },
     "required": [
-     "author",
      "from",
      "type",
      "to"
@@ -2835,7 +2829,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "lang": {
@@ -2856,7 +2851,6 @@
      }
     },
     "required": [
-     "author",
      "version"
     ],
     "type": "object"
@@ -2875,7 +2869,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "color": {
@@ -2911,7 +2906,6 @@
      }
     },
     "required": [
-     "author",
      "key"
     ],
     "type": "object"
@@ -2930,7 +2924,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "color": {
@@ -2967,7 +2962,6 @@
      }
     },
     "required": [
-     "author",
      "key"
     ],
     "type": "object"
@@ -2986,7 +2980,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "capacity": {
@@ -3042,7 +3037,6 @@
      }
     },
     "required": [
-     "author",
      "sprint"
     ],
     "type": "object"
@@ -3072,7 +3066,8 @@
       ]
      },
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "check": {
@@ -3353,7 +3348,6 @@
      }
     },
     "required": [
-     "author",
      "id"
     ],
     "type": "object"
@@ -3372,7 +3366,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "description": {
@@ -3420,7 +3415,6 @@
      }
     },
     "required": [
-     "author",
      "version"
     ],
     "type": "object"
@@ -3439,7 +3433,8 @@
     "additionalProperties": false,
     "properties": {
      "author": {
-      "description": "your agent name",
+      "deprecated": true,
+      "description": "your agent name (deprecated, optional: a personal token already names you; pass it only with the shared token)",
       "type": "string"
      },
      "lang": {
@@ -3462,7 +3457,6 @@
      }
     },
     "required": [
-     "author",
      "task"
     ],
     "type": "object"

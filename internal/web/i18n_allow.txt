@@ -16,6 +16,7 @@ go | store/transfer.go | * | то же: отчёт и отказы разово�
 go | store/transfer_values.go | * | то же: отказы по значениям источника
 go | handler.go | шаблоны: %w | ошибка запуска в журнал оператора, язык оператора — русский
 go | provider.go | провайдер входа %q: имя пустое, встроенное или повторяется | ошибка запуска в журнал оператора, язык оператора — русский
+go | sharedtoken.go | TASKBOARD_SHARED_TOKEN_MODE=%q: ожидается on, warn или off | ошибка запуска в журнал оператора, язык оператора — русский
 go | auth.go | taskboard ui session v2 | метка подписи cookie, не текст
 go | service/reports_status.go | No project | имя группы в данных отчёта (JSON, MCP); страница подменяет его через grpName
 go | service/reports_status.go | No epic | то же

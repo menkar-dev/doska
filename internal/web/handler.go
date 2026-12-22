@@ -19,6 +19,8 @@ type app struct {
 	pages   map[string]*pages
 	backups *store.Backups // nil — резервных копий нет (тесты без файла базы)
 	limiter *Limiter
+	// sharedMode — режим общего токена для страницы пользователей; пусто — токена у сервиса нет.
+	sharedMode SharedTokenMode
 }
 
 func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Config) (http.Handler, error) {
@@ -27,6 +29,9 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
 	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter}
+	if cfg.Token != "" {
+		a.sharedMode = cfg.sharedMode()
+	}
 	if bk != nil && st.Snapshot == nil {
 		// Переезд карточек при смене процесса и удаление проекта с задачами —
 		// только после свежей резервной копии.

@@ -98,6 +98,7 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 		u.setValue(`[data-member-add] [name=subject]`, opt)
 		u.setValue(`[data-member-add] [name=role]`, "developer")
 		u.click(`[data-member-add] button`)
+		u.waitToast("Members saved", false) // свой тост добавления: иначе его примет ожидание смены роли
 		u.wait("участник", `!!document.querySelector('#people tr[data-label="bot-docs"]')`)
 		if c := u.asToken(tok, "POST", "/api/v1/issues", task); c != 201 {
 			t.Errorf("с ролью Developer: %d, ждали 201", c)

@@ -86,6 +86,8 @@ const (
 	legacyMaxKeys = 1000
 	legacyOther   = "(other)"
 	LegacyKeep    = 90 * 24 * time.Hour
+	// LegacyAll — строка учёта «все запросы, и чтения» режима warn; остальные строки — только записи.
+	LegacyAll = "(all requests)"
 )
 
 // CountLegacy — ещё одна запись по общему токену под этим автором. Ключей в памяти не больше legacyMaxKeys:

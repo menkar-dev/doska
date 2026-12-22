@@ -214,7 +214,7 @@ func TestMCP(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"title": "Из MCP"`) {
 		t.Fatalf("create_task: %s", txt)
 	}
-	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{"title": "без автора"}}))
+	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{"title": "без автора", "project": "infra"}}))
 	if !isErr || !strings.Contains(txt, "author") {
 		t.Fatalf("без author должна быть ошибка инструмента: %s", txt)
 	}

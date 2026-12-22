@@ -86,6 +86,13 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	var usage []*service.LegacyUseDTO
+	if a.sharedMode != "" {
+		if usage, err = a.svc.Tokens().LegacyUsage(ctx); err != nil {
+			uiErr(w, r, err)
+			return
+		}
+	}
 	c := a.common(r, "settings", "title.users")
 	c.Scripts = []string{"/static/tokens.js", "/static/users.js"}
 	a.render(w, a.pg(r).users, struct {
@@ -93,7 +100,11 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		People []userRow
 		Agents []userRow
 		Roles  []*service.RoleDTO
-	}{c, people, agents, roles})
+		// Общий токен: режим (пусто — токена нет), учёт и имя строки «все запросы».
+		SharedMode  string
+		SharedUsage []*service.LegacyUseDTO
+		SharedAll   string
+	}{c, people, agents, roles, string(a.sharedMode), usage, service.LegacyAll})
 }
 
 type schemeRow struct {
