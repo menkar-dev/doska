@@ -95,6 +95,7 @@ func invSeed(t *testing.T, hidden bool) invWorld {
 	// aside не виден участнику в обоих мирах: иначе без zqhid он видел бы всё, и фильтр не включался бы вовсе
 	ok("create_project", map[string]any{"key": "aside"})
 	ok("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
+	ok("create_label", map[string]any{"key": "elsewhere"}) // в обоих мирах; стоит только в чужом проекте
 	ok("create_version", map[string]any{"project": "infra", "name": "v1"})
 	epic := key(ok("create_task", map[string]any{"project": "infra", "title": "infra epic", "type": "epic", "estimate": 5}))
 	a := key(ok("create_task", map[string]any{"project": "infra", "title": "infra a", "assignee": "bob", "tags": []string{"common"},
@@ -115,7 +116,7 @@ func invSeed(t *testing.T, hidden bool) invWorld {
 		ok("create_version", map[string]any{"project": "zqhid", "name": "zqver"})
 		hEpic := key(ok("create_task", map[string]any{"project": "zqhid", "title": "zq-epic", "type": "epic", "estimate": 8}))
 		h := key(ok("create_task", map[string]any{"project": "zqhid", "title": "zq-ghost-title", "description": "zq-ghost-desc",
-			"assignee": "bob", "tags": []string{"zqlabel", "common"}, "create_labels": true, "estimate": 13, "sprint": "Shared",
+			"assignee": "bob", "tags": []string{"elsewhere", "common"}, "estimate": 13, "sprint": "Shared",
 			"fix_version": "zqver", "parent": hEpic, "due": "2027-01-01"}))
 		ok("create_task", map[string]any{"project": "zqhid", "title": "zq-ghost-own", "assignee": "zqghost", "estimate": 8})
 		// чужой ребёнок у видимого эпика и блокер видимой задачи
@@ -224,7 +225,7 @@ func invCalls() []invCall {
 		c("list_tasks", m("parent", "INF-1")),
 		e("list_tasks", m("q", "zq")),
 		e("list_tasks", m("project", "zqhid")),
-		e("list_tasks", m("tag", "zqlabel")),
+		c("list_tasks", m("tag", "elsewhere")),
 		e("list_tasks", m("assignee", "zqghost")),
 		e("list_tasks", m("fix_version", "zqver")),
 		e("list_tasks", m("parent", "ZQH-1")),
@@ -238,7 +239,7 @@ func invCalls() []invCall {
 		e("get_task", m("id", "ZQH-2", "verbose", true)),
 		c("list_projects", m()),
 		b("list_statuses", m()),
-		b("list_labels", m()),
+		c("list_labels", m()),
 		c("get_workflow", m("project", "infra")),
 		e("get_workflow", m("project", "zqhid")),
 		e("list_statuses", m("project", "zqhid")),
@@ -261,7 +262,7 @@ func invCalls() []invCall {
 		c("search_tasks", m("jql", "project = nope")),
 		c("search_tasks", m("jql", "fixVersion = 2")),
 		c("search_tasks", m("jql", "parent = 5")),
-		e("search_tasks", m("jql", "label = zqlabel")),
+		c("search_tasks", m("jql", "label = elsewhere")),
 		e("search_tasks", m("jql", "assignee = zqghost")),
 		e("search_tasks", m("jql", "key = ZQH-2")),
 		e("search_tasks", m("jql", "parent = ZQH-1")),
@@ -303,24 +304,24 @@ func invCalls() []invCall {
 		c("get_summary", m("archived_projects", true)),
 		c("jql_suggest", m("q", "")),
 		c("jql_suggest", m("q", "project = ")),
-		b("jql_suggest", m("q", "label = ")),
+		c("jql_suggest", m("q", "label = ")),
 		b("jql_suggest", m("q", "assignee = ")),
 		c("jql_suggest", m("q", "fixVersion = ")),
 		c("jql_suggest", m("q", "sprint = ")),
 		c("jql_suggest", m("q", "parent = ")),
 		c("jql_suggest", m("q", "key = ")),
 		b("jql_suggest", m("q", "status = ")),
-		e("jql_suggest", m("q", "label = zq")),
+		c("jql_suggest", m("q", "label = else")),
 		e("jql_suggest", m("q", "assignee = zq")),
 		c("command_suggest", m("q", "")),
 		b("command_suggest", m("q", "assignee ")),
-		b("command_suggest", m("q", "tag ")),
+		c("command_suggest", m("q", "tag ")),
 		c("command_suggest", m("q", "state ")),
 		c("command_suggest", m("q", "version ")),
 		b("command_suggest", m("q", "parent ")),
-		e("command_suggest", m("q", "tag zq")),
+		c("command_suggest", m("q", "tag else")),
 		// запись с несуществующей меткой отказывает без изменений; отказ перечисляет метки
-		b("create_task", m("project", "infra", "title", "x", "tags", []string{"nope"}, "author", "dev")),
+		c("create_task", m("project", "infra", "title", "x", "tags", []string{"nope"}, "author", "dev")),
 	}
 	// перебор номеров: невидимое обязано отвечать так же, как несуществующее
 	for i := 1; i <= 8; i++ {
@@ -418,8 +419,8 @@ func invReadTools(t *testing.T) []string {
 
 var invIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
 
-// Метка, стоящая только на невидимых задачах, чужой проект и чужой статус в фильтре для записи — несуществующие: ответы обоих миров равны.
-func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
+// Метки общие, а чужой проект и чужой статус в фильтре для записи — несуществующие: ответы обоих миров равны.
+func TestMCPWriteDoesNotRevealForeign(t *testing.T) {
 	hid, clean := invSeed(t, true), invSeed(t, false)
 	type m = map[string]any
 	l := func(s ...string) []string { return s }
@@ -428,26 +429,14 @@ func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 		args m
 		bad  bool
 	}{
-		// три шага: поставить с созданием, снять, поставить без него
-		{"update_task", m{"id": "INF-3", "tags": l("zqlabel"), "create_labels": true}, true},
+		{"list_labels", m{}, false},
+		{"update_task", m{"id": "INF-3", "tags": l("nosuch")}, true},
+		{"update_task", m{"id": "INF-3", "tags": l("elsewhere")}, false},
+		{"list_labels", m{}, false},
+		{"list_tasks", m{"tag": "elsewhere"}, false},
 		{"update_task", m{"id": "INF-3", "tags": []string{}}, false},
-		{"list_labels", m{}, false},
-		{"update_task", m{"id": "INF-3", "tags": l("zqlabel")}, true},
-		{"create_task", m{"project": "infra", "title": "x", "tags": l("zqlabel")}, true},
-		{"create_task", m{"project": "infra", "title": "x", "tags": l(" #ZQLabel ", "zqnone")}, true},
-		{"update_task", m{"id": "INF-3", "tags": l("zqlabel")}, true},
-		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqlabel")}, true},
-		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqlabel"), "dry_run": true}, true},
-		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqlabel"}, true},
-		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqlabel", "dry_run": true}, true},
-		{"get_task", m{"id": "INF-3", "verbose": true}, false},
-		{"get_task", m{"id": "INF-4"}, true},
-		{"list_labels", m{}, false},
-		{"create_task", m{"project": "infra", "title": "x", "tags": l("zqlabel"), "create_labels": true}, true},
-		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqlabel"), "create_labels": true, "dry_run": true}, true},
-		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqlabel"), "create_labels": true}, true},
-		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqlabel", "create_labels": true}, true},
-		{"create_task", m{"project": "infra", "title": "x", "tags": l("common"), "create_labels": true}, false},
+		{"apply_command", m{"ids": l("INF-3"), "command": "tag elsewhere"}, false},
+		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("brand-new"), "create_labels": true}, false},
 		{"get_task", m{"id": "INF-3", "verbose": true}, false},
 		{"update_project", m{"key": "zqhid", "name": "x"}, true},
 		{"archive_project", m{"key": "zqhid", "confirm": true}, true},
@@ -464,7 +453,7 @@ func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 		{"save_filter", m{"name": "own", "jql": `status = "zq-state"`}, true},
 		{"save_filter", m{"name": "own", "jql": "status = in_progress"}, false},
 	} {
-		if c.tool != "get_task" && c.tool != "list_labels" {
+		if c.tool != "get_task" && !strings.HasPrefix(c.tool, "list_") {
 			c.args["author"] = "claude-t"
 		}
 		got, gotBad := hid.member(c.tool, c.args)
@@ -477,7 +466,5 @@ func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 			t.Errorf("%s %v: отказ=%v, ждали %v: %s", c.tool, c.args, wantBad, c.bad, invDiff(want))
 		}
 	}
-	if txt, bad := hid.admin("update_task", map[string]any{"id": "INF-2", "tags": l("zqlabel"), "author": "seed"}); bad {
-		t.Errorf("общий токен: %s", txt)
-	}
+
 }

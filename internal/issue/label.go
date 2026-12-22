@@ -19,8 +19,6 @@ type Label struct {
 type LabelsError struct {
 	Missing  []string
 	Existing []string
-	// Fixed — пишущий новых меток не создаёт (видит не все проекты): подсказка про create_labels ему не нужна.
-	Fixed bool
 }
 
 func (e *LabelsError) Error() string { return e.Text(i18n.LangEN) }
@@ -30,9 +28,6 @@ func (e *LabelsError) Text(lang string) string {
 	ex := strings.Join(e.Existing, ", ")
 	if ex == "" {
 		ex = i18n.Tr(lang, "err.labels.none_yet")
-	}
-	if e.Fixed {
-		return i18n.Tr(lang, "err.labels.missing_fixed", strings.Join(e.Missing, ", "), ex)
 	}
 	return i18n.Tr(lang, "err.labels.missing", strings.Join(e.Missing, ", "), ex)
 }

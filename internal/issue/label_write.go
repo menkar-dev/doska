@@ -22,9 +22,7 @@ func labelNameTaken(ctx context.Context, q LabelRepo, name, exceptKey string) (b
 	return false, nil
 }
 
-// EnsureLabels проверяет, что метки есть; create — заводит недостающие. Невидимая пишущему метка —
-// недостающая, и create действует только у того, кто видит все проекты: иначе по созданию было бы видно, что ключ
-// занят чужим проектом.
+// EnsureLabels проверяет, что метки есть; create — заводит недостающие.
 func EnsureLabels(ctx context.Context, tx interface {
 	LabelTx() LabelTx
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
@@ -32,23 +30,23 @@ func EnsureLabels(ctx context.Context, tx interface {
 	lt := tx.LabelTx()
 	var missing []string
 	for _, t := range tags {
-		seen, err := lt.LabelSeen(ctx, t)
+		_, found, err := lt.Label(ctx, t)
 		if err != nil {
 			return err
 		}
-		if !seen {
+		if !found {
 			missing = append(missing, t)
 		}
 	}
 	if len(missing) == 0 {
 		return nil
 	}
-	if fixed := !SeesAll(ctx); fixed || !create {
+	if !create {
 		all, err := lt.LabelKeys(ctx)
 		if err != nil {
 			return err
 		}
-		return &LabelsError{Missing: missing, Existing: all, Fixed: fixed}
+		return &LabelsError{Missing: missing, Existing: all}
 	}
 	for _, t := range missing {
 		if len([]rune(t)) > 60 {

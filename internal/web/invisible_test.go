@@ -97,6 +97,8 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
 	call("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
+	// метка есть в обоих мирах, стоит только в чужом проекте: видна всем, но число и выборки по ней — без чужих задач
+	call("create_label", map[string]any{"key": "elsewhere"})
 	call("create_version", map[string]any{"project": "infra", "name": "v1"})
 	epic := key(call("create_task", map[string]any{"project": "infra", "title": "infra epic", "type": "epic", "estimate": 5}))
 	a := key(call("create_task", map[string]any{"project": "infra", "title": "infra a", "assignee": "bob", "tags": []string{"common"},
@@ -128,7 +130,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		call("create_version", map[string]any{"project": "zqhid", "name": "zqver"})
 		hEpic := key(call("create_task", map[string]any{"project": "zqhid", "title": "zq-epic", "type": "epic", "estimate": 8}))
 		h := key(call("create_task", map[string]any{"project": "zqhid", "title": "zq-ghost-title", "description": "zq-ghost-desc",
-			"assignee": "bob", "tags": []string{"zqlabel", "common"}, "create_labels": true, "estimate": 13, "sprint": "Shared",
+			"assignee": "bob", "tags": []string{"elsewhere", "common"}, "estimate": 13, "sprint": "Shared",
 			"fix_version": "zqver", "parent": hEpic, "due": "2027-01-01"}))
 		call("create_task", map[string]any{"project": "zqhid", "title": "zq-ghost-own", "assignee": "zqghost", "estimate": 8})
 		call("create_task", map[string]any{"project": "zqhid", "title": "zq-child", "assignee": "bob", "estimate": 5, "parent": epic})
@@ -261,7 +263,7 @@ func zqRequests() []zqReq {
 		{path: "/api/v1/issues?blocked=true", design: true},
 		e("/api/v1/issues?q=zq"),
 		e("/api/v1/issues?project=zqhid"),
-		e("/api/v1/issues?tag=zqlabel"),
+		c("/api/v1/issues?tag=elsewhere"),
 		e("/api/v1/issues?assignee=zqghost"),
 		e("/api/v1/issues?parent=ZQH-1"),
 		e("/api/v1/issues?status=zqstate"),
@@ -276,7 +278,7 @@ func zqRequests() []zqReq {
 		c("/api/v1/summary?archived_projects=true"),
 		b("/api/v1/meta"),
 		c("/api/v1/fields"),
-		b("/api/v1/labels"),
+		c("/api/v1/labels"),
 		b("/api/v1/projects"),
 		c("/api/v1/projects/infra/board"),
 		c("/api/v1/projects/infra/versions"),
@@ -323,28 +325,28 @@ func zqRequests() []zqReq {
 		c(q("/api/v1/search", "jql", "issue in linkedIssues(INF-3)")),
 		e(q("/api/v1/search", "jql", "project = zqhid")),
 		e(q("/api/v1/search", "jql", "project = ZQH")),
-		e(q("/api/v1/search", "jql", "label = zqlabel")),
+		c(q("/api/v1/search", "jql", "label = elsewhere")),
 		e(q("/api/v1/search", "jql", "assignee = zqghost")),
 		e(q("/api/v1/search", "jql", "parent = ZQH-1")),
 		e(q("/api/v1/search", "jql", "status = zqstate")),
 		c(q("/api/v1/jql/suggest", "q", "")),
 		c(q("/api/v1/jql/suggest", "q", "project = ")),
-		b(q("/api/v1/jql/suggest", "q", "label = ")),
+		c(q("/api/v1/jql/suggest", "q", "label = ")),
 		b(q("/api/v1/jql/suggest", "q", "assignee = ")),
 		b(q("/api/v1/jql/suggest", "q", "status = ")),
 		c(q("/api/v1/jql/suggest", "q", "fixVersion = ")),
 		c(q("/api/v1/jql/suggest", "q", "sprint = ")),
 		c(q("/api/v1/jql/suggest", "q", "parent = ")),
 		c(q("/api/v1/jql/suggest", "q", "key = ")),
-		e(q("/api/v1/jql/suggest", "q", "label = zq")),
+		c(q("/api/v1/jql/suggest", "q", "label = else")),
 		e(q("/api/v1/jql/suggest", "q", "project = zqhid AND status = ")),
 		c(q("/api/v1/command/suggest", "q", "")),
-		b(q("/api/v1/command/suggest", "q", "tag ")),
+		c(q("/api/v1/command/suggest", "q", "tag ")),
 		b(q("/api/v1/command/suggest", "q", "assignee ")),
 		c(q("/api/v1/command/suggest", "q", "state ")),
 		c(q("/api/v1/command/suggest", "q", "version ")),
 		b(q("/api/v1/command/suggest", "q", "parent ")),
-		e(q("/api/v1/command/suggest", "q", "tag zq")),
+		c(q("/api/v1/command/suggest", "q", "tag else")),
 	}
 	// перебор номеров: невидимое обязано отвечать так же, как несуществующее
 	for i := 1; i <= 9; i++ {
@@ -630,35 +632,9 @@ func zqWrite(b []byte) string { return zqNorm(zqIDRe.ReplaceAllString(string(b),
 
 type zqDo func(t *testing.T, method, path string, body any) (int, []byte)
 
-// Метка, стоящая только на невидимых задачах, для записи — несуществующая: ответы и след обоих миров равны.
-func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
-	type req struct {
-		method, path string
-		body         map[string]any
-	}
-	r := func(method, path string, kv ...any) req {
-		m := map[string]any{}
-		for i := 0; i < len(kv); i += 2 {
-			m[kv[i].(string)] = kv[i+1]
-		}
-		return req{method, "/api/v1" + path, m}
-	}
-	tags := func(s ...string) []string { return s }
-	refused := []req{
-		r("POST", "/issues", "project", "infra", "title", "x", "tags", tags("zqlabel")),
-		r("POST", "/issues", "project", "infra", "title", "x", "tags", tags("common", " #ZQlabel ", "zqnone")),
-		r("PATCH", "/issues/INF-3", "tags", tags("zqlabel")),
-		r("PATCH", "/issues/INF-2", "tags", tags("common", "ZQLABEL")),
-		r("POST", "/issues/bulk", "ids", tags("INF-2", "INF-3"), "add_labels", tags("zqlabel")),
-		r("POST", "/issues/bulk", "ids", tags("INF-3"), "add_labels", tags("zqlabel"), "dry_run", true),
-		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqlabel"),
-		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqlabel", "dry_run", true),
-	}
-	accepted := []req{
-		r("PATCH", "/issues/INF-3", "tags", tags("common"), "create_labels", true),
-		r("POST", "/issues", "project", "infra", "title", "x", "tags", tags("common")),
-		r("POST", "/issues/bulk", "ids", tags("INF-3"), "remove_labels", tags("zqlabel")),
-	}
+// Метки общие: участник ставит, снимает и возвращает любую, заводит новую; ответы не зависят от того, где она ещё стоит.
+func TestLabelsAreShared(t *testing.T) {
+	type m = map[string]any
 	for who, by := range map[string]func(w zqWorld) zqDo{
 		"участник": func(w zqWorld) zqDo { return w.member.do },
 		"агент": func(w zqWorld) zqDo {
@@ -667,51 +643,33 @@ func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
 			}
 		},
 	} {
-		t.Run(who, func(t *testing.T) {
-			hid, clean := zqSeed(t, true), zqSeed(t, false)
-			a, b := by(hid), by(clean)
-			same := func(q req, code int) {
-				t.Helper()
-				gc, got := a(t, q.method, q.path, q.body)
-				wc, want := b(t, q.method, q.path, q.body)
-				if gc != wc || zqWrite(got) != zqWrite(want) {
-					t.Errorf("%s %s %v: ответ выдаёт чужую метку:\n%d %s\n%d %s", q.method, q.path, q.body, gc, zqCut(got), wc, zqCut(want))
-				}
-				if wc != code {
-					t.Errorf("%s %s %v: %d, ждали %d: %s", q.method, q.path, q.body, wc, code, zqCut(want))
-				}
+		hid, clean := by(zqSeed(t, true)), by(zqSeed(t, false))
+		for _, r := range []struct {
+			method, path string
+			body         any
+			code         int
+			want         string
+		}{
+			{"GET", "/labels", nil, 200, `"key":"elsewhere","name":"elsewhere","color":"","usage":0`},
+			{"PATCH", "/issues/INF-3", m{"tags": []string{"nosuch"}}, 400, "common, elsewhere"},
+			{"PATCH", "/issues/INF-3", m{"tags": []string{"elsewhere"}}, 200, `"elsewhere"`},
+			{"GET", "/labels", nil, 200, `"key":"elsewhere","name":"elsewhere","color":"","usage":1`},
+			{"GET", "/issues?tag=elsewhere", nil, 200, "INF-3"},
+			{"GET", "/search?jql=label+%3D+elsewhere", nil, 200, "INF-3"},
+			{"PATCH", "/issues/INF-3", m{"tags": []string{}}, 200, ""},
+			{"POST", "/command", m{"ids": []string{"INF-3"}, "command": "tag elsewhere"}, 200, ""},
+			{"POST", "/issues/bulk", m{"ids": []string{"INF-3"}, "remove_labels": []string{"elsewhere"}}, 200, ""},
+			{"PATCH", "/issues/INF-2", m{"tags": []string{}}, 200, ""},
+			{"GET", "/labels", nil, 200, `"key":"common","name":"common","color":"","usage":0`},
+			{"PATCH", "/issues/INF-2", m{"tags": []string{"common", "brand-new"}, "create_labels": true}, 200, `"brand-new"`},
+			{"GET", "/command/suggest?q=tag+zzz", nil, 200, `"create"`},
+		} {
+			gc, got := hid(t, r.method, "/api/v1"+r.path, r.body)
+			wc, want := clean(t, r.method, "/api/v1"+r.path, r.body)
+			if gc != wc || zqWrite(got) != zqWrite(want) || wc != r.code || !strings.Contains(string(got), r.want) {
+				t.Errorf("%s, %s %s %v, ждали %d и %q:\nс чужим:  %d %s\nбез него: %d %s", who, r.method, r.path, r.body, r.code, r.want, gc, zqCut(got), wc, zqCut(want))
 			}
-			state := func() {
-				t.Helper()
-				for _, p := range []string{"/issues", "/issues/INF-2", "/issues/INF-3", "/issues/INF-3/events", "/issues/INF-5", "/labels", "/meta"} {
-					gc, got := a(t, "GET", "/api/v1"+p, nil)
-					wc, want := b(t, "GET", "/api/v1"+p, nil)
-					if gc != wc || zqWrite(got) != zqWrite(want) {
-						t.Errorf("GET %s после записи: миры различаются: %s", p, zqFirstDiff(zqWrite(got), zqWrite(want)))
-					}
-				}
-			}
-			// три шага: поставить с созданием, снять, поставить без него
-			same(r("PATCH", "/issues/INF-3", "tags", tags("zqlabel"), "create_labels", true), 400)
-			same(r("PATCH", "/issues/INF-3", "tags", []string{}), 200)
-			state()
-			same(r("PATCH", "/issues/INF-3", "tags", tags("zqlabel")), 400)
-			for _, q := range refused {
-				same(q, 400)
-				q.body["create_labels"] = true
-				same(q, 400)
-			}
-			if code, _ := a(t, "GET", "/api/v1/issues/INF-5", nil); code != 404 {
-				t.Errorf("отказ оставил задачу: %d", code)
-			}
-			state()
-			for _, q := range accepted {
-				same(q, map[bool]int{true: 201, false: 200}[q.method == "POST" && q.path == "/api/v1/issues"])
-			}
-			state()
-
-			hid.admin.want(t, "PATCH", "/api/v1/issues/INF-1", map[string]any{"tags": tags("zqlabel")}, 200)
-		})
+		}
 	}
 }
 
@@ -828,45 +786,6 @@ func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 	for _, q := range []string{"status in (zqtodo, in_progress, zqstate, todo, zqdone)", "status = zqstate OR type = bug"} {
 		if !strings.Contains(b, q) {
 			t.Errorf("администратору нет %q: %s", q, b)
-		}
-	}
-}
-
-// Метки создаёт тот, кто видит все проекты, архивные тоже; остальным интерфейс создание не предлагает.
-func TestNewLabelNeedsViewOfEveryProject(t *testing.T) {
-	srv, st := usersServer(t, "infra", "aside")
-	owner := mustLogin(t, srv, "owner", "owner-password-1")
-	u, err := st.CreateUser(context.Background(), store.UserInput{Username: "dave", Password: "dave-password-1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	bot, botID := agentWithRole(t, srv, owner, "claude-wide", "developer")
-	setRole(t, owner, "infra", u.ID, "developer")
-	owner.want(t, "POST", "/api/v1/issues", map[string]any{"project": "infra", "title": "x"}, 201)
-	owner.want(t, "POST", "/api/v1/projects/aside/archive", map[string]any{"confirm": true}, 200)
-	dave := mustLogin(t, srv, "dave", "dave-password-1")
-	for _, wide := range []bool{true, false} {
-		role := map[bool]string{true: "developer", false: ""}[wide]
-		setRole(t, owner, "aside", u.ID, role)
-		setRole(t, owner, "aside", botID, role)
-		for who, do := range map[string]zqDo{"участник": dave.do, "агент": func(t *testing.T, method, path string, body any) (int, []byte) {
-			return withToken(t, srv, bot, method, path, body)
-		}} {
-			code, out := do(t, "POST", "/api/v1/issues", map[string]any{"project": "infra", "title": "y", "create_labels": true, "tags": []string{fmt.Sprintf("new-%v-%v", who, wide)}})
-			if want := map[bool]int{true: 201, false: 400}[wide]; code != want {
-				t.Errorf("%s, видит всё=%v: %d, ждали %d: %s", who, wide, code, want, zqCut(out))
-			}
-			if !wide && (!strings.Contains(string(out), "someone who sees all projects") || strings.Contains(string(out), "create_labels")) {
-				t.Errorf("%s: отказ без подсказки, кто создаёт метки: %s", who, zqCut(out))
-			}
-			_, out = do(t, "GET", "/api/v1/command/suggest?q=tag+zzz", nil)
-			if strings.Contains(string(out), `"create"`) != wide {
-				t.Errorf("%s, видит всё=%v: подсказка создания: %s", who, wide, zqCut(out))
-			}
-		}
-		_, page := dave.do(t, "GET", "/browse/INF-1", nil)
-		if strings.Contains(string(page), "data-labels-fixed") == wide || strings.Contains(string(page), `data-free="&#43; create label`) != wide {
-			t.Errorf("видит всё=%v: страница задачи предлагает создание не по правам", wide)
 		}
 	}
 }

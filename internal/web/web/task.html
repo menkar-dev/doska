@@ -293,7 +293,7 @@
   {{if $ed}}<template><div class="opt" role="option" data-value="0" data-label="{{tr "fld.none"}}"{{template "opt-mark" (not $t.Value)}}><span class="muted">{{tr "fld.no_value"}}</span></div>
     {{range seq 5}}<div class="opt" role="option" data-value="{{.}}" data-label="{{.}}"{{template "opt-mark" (eqi $t.Value .)}}>{{.}}</div>{{end}}</template>{{end}}
 </div>
-<div class="fr" data-field="tags" data-kind="multi" data-search{{if $.NewLabels}} data-free="{{tr "fld.label_free"}}"{{end}}{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+<div class="fr" data-field="tags" data-kind="multi" data-search data-free="{{tr "fld.label_free"}}"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.labels"}}</span>
   <span class="v{{if not $t.LabelInfo}} empty{{end}}">{{range $t.LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="{{tr "meta.label" .Key}}">#{{.Name}}</span>{{else}}—{{end}}</span>
   {{if $ed}}<template>{{range .Labels}}{{$k := .Key}}{{$on := false}}{{range $t.Tags}}{{if eq . $k}}{{$on = true}}{{end}}{{end}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{.Name}} {{.Key}}"{{template "opt-mark" $on}}><span class="tag" {{with .Color}}style="--c:{{.}}"{{end}}>#{{.Name}}</span></div>{{end}}</template>{{end}}

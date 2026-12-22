@@ -428,11 +428,10 @@
 
   // withLabels — запись с метками: если среди них есть незаведённые, сервер
   // отвечает 400 с unknown_labels; спрашиваем и повторяем с create_labels.
-  // Кто видит не все проекты, меток не создаёт: ему показываем отказ.
   function withLabels(send, body) {
     return send(body).catch(async (e) => {
       const miss = e.data && e.data.unknown_labels;
-      if (!miss || !miss.length || document.body.hasAttribute("data-labels-fixed")) throw e;
+      if (!miss || !miss.length) throw e;
       if (!await yes(T("js.app.new_labels", miss.join(", ")))) throw e;
       return send(Object.assign({}, body, { create_labels: true }));
     });

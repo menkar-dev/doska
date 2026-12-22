@@ -172,8 +172,7 @@ func (r suggestRepo) Projects(ctx context.Context) ([]issue.SuggestProject, erro
 
 func (r suggestRepo) Labels(ctx context.Context, byteOrder bool) ([]issue.SuggestLabel, error) {
 	vis := visPart(ctx, sqlq.Const(` AND g.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
-	// метка только на невидимых задачах не подсказывается (как в списке меток)
-	q := sqlq.Cat(sqlq.Const(`SELECT l.key, l.color, COUNT(g.task_id), (SELECT COUNT(*) FROM task_tags a WHERE a.tag = l.key) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`), vis,
+	q := sqlq.Cat(sqlq.Const(`SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`), vis,
 		sqlq.Const(` GROUP BY l.key, l.color ORDER BY COUNT(g.task_id) DESC, l.key`))
 	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
@@ -183,12 +182,8 @@ func (r suggestRepo) Labels(ctx context.Context, byteOrder bool) ([]issue.Sugges
 	var out []issue.SuggestLabel
 	for rows.Next() {
 		var l issue.SuggestLabel
-		var all int
-		if err := rows.Scan(&l.Key, &l.Color, &l.Tasks, &all); err != nil {
+		if err := rows.Scan(&l.Key, &l.Color, &l.Tasks); err != nil {
 			return nil, err
-		}
-		if l.Tasks == 0 && all > 0 {
-			continue
 		}
 		out = append(out, l)
 	}
