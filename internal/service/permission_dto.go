@@ -63,6 +63,43 @@ type ProjectAccessDTO struct {
 	Members []*ProjectMemberDTO `json:"members"`
 }
 
+// PersonDTO — участник или кандидат: пользователь или группа с именем для показа.
+type PersonDTO struct {
+	SubjectKind string
+	Subject     string
+	Label       string
+	Name        string
+	Kind        string // owner, human, agent или group
+	Role        string
+	Size        int // человек в группе
+	Disabled    bool
+}
+
+// SchemeRefDTO — схема без выдачи: для выбора.
+type SchemeRefDTO struct {
+	ID      int64
+	Name    string
+	Default bool
+}
+
+// ViewerDTO — кто видит проект: глобальный администратор или по ролям (их названия).
+type ViewerDTO struct {
+	Label string
+	Admin bool
+	Roles []string
+}
+
+// ProjectPeopleDTO — страница участников проекта; Scheme 0 — схема по умолчанию.
+type ProjectPeopleDTO struct {
+	Scheme     int64
+	SchemeName string
+	Schemes    []SchemeRefDTO
+	Roles      []*RoleDTO
+	Members    []PersonDTO
+	Candidates []PersonDTO
+	Viewers    []ViewerDTO
+}
+
 // ProjectMemberInputDTO — пустая роль снимает участие.
 type ProjectMemberInputDTO struct {
 	SubjectKind string

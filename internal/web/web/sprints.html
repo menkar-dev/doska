@@ -3,7 +3,7 @@
   {{template "tid" .T}} {{template "status-pill" .T}} <span class="rel-title">{{.T.Title}}</span>
   {{if .T.Points}}<span class="sp">{{pts .T.Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
   {{if .T.Assignee}}<span class="who{{if isAgent .T.Assignee}} agent{{end}}">{{.T.Assignee}}</span>{{end}}
-  {{if .Edit}}<button class="x" data-sprint-task="{{.T.ID}}" data-to="" title="{{tr "spr.remove_hint"}}" aria-label="{{tr "spr.remove_aria" .T.Handle}}">×</button>{{end}}
+  {{if can "edit" .T.Project}}<button class="x" data-sprint-task="{{.T.ID}}" data-to="" title="{{tr "spr.remove_hint"}}" aria-label="{{tr "spr.remove_aria" .T.Handle}}">×</button>{{end}}
 </li>
 {{end}}
 
@@ -17,8 +17,8 @@
 
 {{define "sprint-tasks"}}{{$b := .B}}{{if $b.Groups}}{{range $b.Groups}}<section class="grp" data-group="s{{$b.Sprint.ID}}:{{.Key}}">
   {{template "group-head" (dict "G" . "Mode" $.Mode)}}
-  <ul class="grp-body{{with $.Cls}} {{.}}{{end}}">{{range .Tasks}}{{template "sprint-row" (dict "T" . "Edit" $.Edit)}}{{end}}</ul>
-</section>{{end}}{{else}}<ul{{with .Cls}} class="{{.}}"{{end}}>{{range $b.Tasks}}{{template "sprint-row" (dict "T" . "Edit" $.Edit)}}{{else}}<li class="muted">{{if .Cls}}{{tr "spr.empty_planned"}}{{else}}{{tr "spr.empty"}}{{end}}</li>{{end}}</ul>{{end}}{{end}}
+  <ul class="grp-body{{with $.Cls}} {{.}}{{end}}">{{range .Tasks}}{{template "sprint-row" (dict "T" .)}}{{end}}</ul>
+</section>{{end}}{{else}}<ul{{with .Cls}} class="{{.}}"{{end}}>{{range $b.Tasks}}{{template "sprint-row" (dict "T" .)}}{{else}}<li class="muted">{{if .Cls}}{{tr "spr.empty_planned"}}{{else}}{{tr "spr.empty"}}{{end}}</li>{{end}}</ul>{{end}}{{end}}
 
 {{define "main"}}
 <div data-groups="sprints">
@@ -33,16 +33,14 @@
     {{with .ClosedQ}}<input type="hidden" name="cq" value="{{.}}">{{end}}
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
-  <button type="button" class="yt-btn primary" data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
+  {{if canSprint 0}}<button type="button" class="yt-btn primary" data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>{{end}}
   <a class="backlog-link" href="/sprints/plan" title="{{tr "spr.plan_hint"}}">{{tr "spr.plan"}}</a>
   {{if .ClosedN}}<a href="/sprints?closed=1#closed">{{tr "spr.closed" .ClosedN}}</a>{{end}}
   {{with .Active}}<a href="/?sprint=active">{{tr "spr.board"}}</a>{{end}}
 </section>
 {{template "group-switch" (dict "Path" "/sprints" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}
 
-{{$ro := false}}
-
-{{with .Active}}
+{{with .Active}}{{$ro := not (canSprint .Sprint.ID)}}
 <article class="sprint active" data-sprint="{{.Sprint.ID}}">
   <header>
     <h2>{{.Sprint.Name}}{{if not $ro}} <button class="link small" data-sprint-edit-open="{{.Sprint.ID}}" aria-expanded="false" title="{{tr "spr.edit_sprint"}}" aria-label="{{tr "spr.edit_sprint_aria" .Sprint.Name}}">✎</button>{{end}} <span class="chip ok">{{tr "spr.running"}}</span> <span class="chip">{{date .Sprint.StartDate}} — {{date .Sprint.EndDate}}{{with .Sprint.DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{tr "spr.overdue" (neg $d)}}{{else}}{{tr "spr.left" $d}}{{end}}{{end}}</span></h2>
@@ -66,7 +64,7 @@
   <p class="legend small muted"><span class="lg ideal"></span> {{tr "spr.ideal"}} · <span class="lg remaining"></span> {{tr "spr.remaining"}} · <span class="lg scope"></span> {{tr "spr.scope"}}</p>
   <details class="rel-tasks" open>
     <summary>{{tr "spr.issues" (len .Tasks)}}</summary>
-    {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Edit" (not $ro) "Cls" "")}}
+    {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Cls" "")}}
   </details>
   {{if not $ro}}<form class="inline-form" data-sprint-complete="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" data-goal="{{.Sprint.Goal}}" data-capacity="{{with .Sprint.Capacity}}{{.}}{{end}}">
     {{if .Open}}<label>{{tr "spr.unclosed" .Open}}
@@ -81,7 +79,7 @@
 </article>
 {{end}}
 
-{{range .Planned}}{{$sp := .Sprint}}
+{{range .Planned}}{{$sp := .Sprint}}{{$ro := not (canSprint $sp.ID)}}
 <article class="sprint" data-sprint="{{$sp.ID}}">
   <header>
     <h2>{{$sp.Name}}{{if not $ro}} <button class="link small" data-sprint-edit-open="{{$sp.ID}}" aria-expanded="false" title="{{tr "spr.edit_sprint"}}" aria-label="{{tr "spr.edit_sprint_aria" $sp.Name}}">✎</button>{{end}} <span class="chip">{{tr "spr.planned"}}{{if $sp.StartDate}} · {{date $sp.StartDate}}{{end}}{{if $sp.EndDate}} — {{date $sp.EndDate}}{{end}}</span></h2>
@@ -108,12 +106,12 @@
       {{tr "spr.of_cap" $sp.Points}}{{with $sp.Capacity}}{{tr "spr.of_capacity" (num .)}}{{end}}{{if $sp.Over}}{{tr "spr.over"}}{{end}}{{tr "spr.tasks_n" $sp.Tasks}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}{{if $sp.Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}
     </div>
   </header>
-  {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Edit" (not $ro) "Cls" "splist")}}
+  {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Cls" "splist")}}
 
 </article>
 {{end}}
 
-{{if not $ro}}<section class="sprint-backlog">
+<section class="sprint-backlog">
   <h2>{{tr "spr.backlog"}} <small class="muted">{{tr "spr.backlog_sub"}}</small></h2>
   {{if and .Backlog (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "spr.no_open"}}</p>{{end}}
   {{if .BacklogGroups}}{{range .BacklogGroups}}<section class="grp" data-group="s0:{{.Key}}">
@@ -124,7 +122,7 @@
   {{range .Backlog}}{{template "sprint-bl-row" (dict "T" . "Quick" $.Quick)}}
   {{else}}<li class="muted">{{tr "spr.all_in"}}</li>{{end}}
   </ul>{{end}}
-</section>{{end}}
+</section>
 
 {{if or .Closed .ClosedQ}}<details class="closed-sprints" id="closed" {{if .ClosedOpen}}open{{end}}>
   <summary>{{if .ClosedQ}}{{tr "spr.closed_found" (len .Closed)}}{{else}}{{tr "spr.closed" (len .Closed)}}{{end}}</summary>

@@ -130,7 +130,7 @@ func (r userRepo) Members(ctx context.Context, project string) ([]*issue.Member,
 
 func (r userRepo) OtherAdmins(ctx context.Context, except int64) (int, error) {
 	var n int
-	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'admin' AND kind <> 'agent' AND disabled_at IS NULL AND id <> ?`, except).Scan(&n)
+	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE (role = 'admin' OR kind = 'owner') AND kind <> 'agent' AND disabled_at IS NULL AND id <> ?`, except).Scan(&n)
 	return n, err
 }
 
@@ -139,6 +139,28 @@ func (r userRepo) AuthorTaken(ctx context.Context, name string) (bool, error) {
 	err := r.q.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM entries WHERE author = ?) + (SELECT COUNT(*) FROM users WHERE author = ?)`,
 		name, name).Scan(&n)
 	return n > 0, err
+}
+
+func (r userRepo) LastSeen(ctx context.Context) (map[int64]string, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT user_id, MAX(seen) FROM (
+			SELECT user_id, last_used_at AS seen FROM api_tokens WHERE last_used_at IS NOT NULL
+			UNION ALL SELECT user_id, created_at FROM sessions WHERE user_id IS NOT NULL
+			UNION ALL SELECT u.id, MAX(e.at) FROM users u JOIN entries e ON e.author = u.author GROUP BY u.id
+		) x GROUP BY user_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var at string
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		out[id] = at
+	}
+	return out, rows.Err()
 }
 
 func (r userTx) InsertUser(ctx context.Context, username, name, hash, role string) (int64, error) {

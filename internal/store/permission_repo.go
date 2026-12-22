@@ -203,6 +203,24 @@ func (r permissionRepo) ProjectScheme(ctx context.Context, project string) (int6
 	return id.Int64, err == nil, err
 }
 
+func (r permissionRepo) ProjectSchemes(ctx context.Context) (map[string]int64, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT key, permission_scheme FROM projects`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var k string
+		var id sql.NullInt64
+		if err := rows.Scan(&k, &id); err != nil {
+			return nil, err
+		}
+		out[k] = id.Int64
+	}
+	return out, rows.Err()
+}
+
 func scanMembers(rows *sql.Rows, err error) ([]*issue.ProjectMember, error) {
 	if err != nil {
 		return nil, err
@@ -251,7 +269,7 @@ func (r permissionRepo) RightsFacts(ctx context.Context, userID int64) (issue.Ri
 	if err != nil {
 		return f, false, err
 	}
-	f.Admin = role == issue.RoleAdmin || kind == issue.KindOwner
+	f.Admin = issue.GlobalAdmin(role, kind)
 	f.Disabled = disabled.Valid
 	ms, err := scanMembers(r.q.QueryContext(ctx, `SELECT project, subject_kind, subject, role FROM project_role_members
 		WHERE (subject_kind = 'user' AND subject = ?)
@@ -263,22 +281,7 @@ func (r permissionRepo) RightsFacts(ctx context.Context, userID int64) (issue.Ri
 	for _, m := range ms {
 		f.Members = append(f.Members, *m)
 	}
-	rows, err := r.q.QueryContext(ctx, `SELECT key, permission_scheme FROM projects`)
-	if err != nil {
-		return f, false, err
-	}
-	f.Projects = map[string]int64{}
-	for rows.Next() {
-		var k string
-		var id sql.NullInt64
-		if err := rows.Scan(&k, &id); err != nil {
-			rows.Close()
-			return f, false, err
-		}
-		f.Projects[k] = id.Int64
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	if f.Projects, err = r.ProjectSchemes(ctx); err != nil {
 		return f, false, err
 	}
 	err = r.q.QueryRowContext(ctx, `SELECT id FROM permission_schemes WHERE is_default`).Scan(&f.DefaultScheme)

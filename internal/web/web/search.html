@@ -1,6 +1,6 @@
 {{define "search-row"}}
       <tr class="yt-row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" data-handle="{{.Handle}}" data-points="{{num .Points}}">
-        <td class="c-pick"><input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="{{tr "bulk.pick_aria" .Handle}}" {{if .ProjectArchived}}disabled{{end}}></td>
+        <td class="c-pick">{{if or .ProjectArchived (can "edit" .Project) (can "transition" .Project)}}<input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="{{tr "bulk.pick_aria" .Handle}}" {{if .ProjectArchived}}disabled{{end}}>{{end}}</td>
         <td class="c-id">{{template "tid" .}}</td>
         <td class="sum c-summary"><a class="stitle" href="{{taskURL .}}">{{.Title}}</a>{{template "meta" .}}</td>
         <td class="c-state">{{template "status-pill" .}}</td>
@@ -47,7 +47,7 @@
   <div data-groups="search">{{template "group-switch" (dict "Path" "/search" "Mode" .Group "Q" .Query "Groups" .Groups "Collapsed" .GroupsCollapsed)}}</div>
   <table class="yt-tbl search-results" data-list-table>
     <thead><tr>
-      <th class="c-pick"><input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}"></th>
+      <th class="c-pick">{{if not .ReadOnly}}<input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}">{{end}}</th>
       {{range .Heads}}<th class="c-{{.Key}}{{if .Num}} num{{end}}{{if .Hide}} hide-s{{end}}{{if .Sorted}} sorted{{end}}"{{if .Sorted}} aria-sort="{{if .Desc}}descending{{else}}ascending{{end}}"{{end}}>{{if .URL}}<a href="{{.URL}}" title="{{tr "srch.sort_by" (trk "col." .Key)}}">{{trk "col." .Key}}{{if .Sorted}}<span class="arrow" aria-hidden="true">{{if .Desc}} ↓{{else}} ↑{{end}}</span>{{end}}</a>{{else}}{{trk "col." .Key}}{{end}}</th>{{end}}
     </tr></thead>
     <tbody>
@@ -65,7 +65,7 @@
     {{end}}
     </tbody>
   </table>
-  {{template "list-bar" .}}
+  {{if not .ReadOnly}}{{template "list-bar" .}}{{end}}
   {{end}}
 
   {{if .Filters}}<details class="saved-filters" {{if not .Result}}open{{end}}>
@@ -76,7 +76,7 @@
         <td><a href="/search?filter={{.ID}}">{{.Name}}</a></td>
         <td><code>{{.JQL}}</code></td>
         <td><span class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</span></td>
-        <td><button class="x" data-filter-delete="{{.ID}}" data-name="{{.Name}}" aria-label="{{tr "srch.del_filter_aria" .Name}}" title="{{tr "srch.del_filter"}}">×</button></td>
+        <td>{{if not $.ReadOnly}}<button class="x" data-filter-delete="{{.ID}}" data-name="{{.Name}}" aria-label="{{tr "srch.del_filter_aria" .Name}}" title="{{tr "srch.del_filter"}}">×</button>{{end}}</td>
       </tr>{{end}}</tbody>
     </table>
   </details>{{end}}

@@ -22,6 +22,8 @@ type PermissionRepo interface {
 	SchemeInUse(ctx context.Context, id int64) (bool, error)
 	// ProjectScheme — схема проекта, 0 — схема по умолчанию; found == false — проекта нет.
 	ProjectScheme(ctx context.Context, project string) (id int64, found bool, err error)
+	// ProjectSchemes — схемы всех проектов, 0 — схема по умолчанию.
+	ProjectSchemes(ctx context.Context) (map[string]int64, error)
 	ProjectMembers(ctx context.Context, project string) ([]*ProjectMember, error)
 	// MissingUsers — номера из ids, которых нет в справочнике.
 	MissingUsers(ctx context.Context, ids []int64) ([]int64, error)

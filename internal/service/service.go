@@ -52,7 +52,7 @@ func New(st *store.Store) *Service {
 		users:         NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
 		auth:          NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher, st.PermissionRepo()),
 		tokens:        NewTokenService(st.UserRepo(), st.TokenRepo(), st.UserUnits()),
-		permissions:   NewPermissionService(st.PermissionRepo(), st.PermissionUnits(), acl),
+		permissions:   NewPermissionService(st.PermissionRepo(), st.PermissionUnits(), st.UserRepo(), acl),
 		audit:         NewAuditService(st.AuditRepo(), acl),
 		tasks:         tasks,
 		comments:      NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl),

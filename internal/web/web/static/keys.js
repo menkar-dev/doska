@@ -30,6 +30,11 @@
       ["Enter", "jql_enter"], ["Esc", "jql_esc"],
     ]],
   ];
+  // Без права писать клавиши правки не работают, и в справке их нет; раздел настроек — только у кого он есть.
+  const RO = document.body.classList.contains("ro");
+  const WRITES = new Set(["cmd_open", "cmd_last", "undo", "new", "edit", "comment", "watch", "sprint", "sprint_pick",
+    "select", "select_range", "plan_add", "plan_remove", "assign_me"]);
+  if (!document.querySelector('header.top nav a[href="/settings"]')) delete GO.p;
   let pendingG = 0;
   let cur = -1;
 
@@ -97,7 +102,11 @@
       th.className = "sec";
       th.textContent = title;
     };
-    HELP.forEach(([sec, rows]) => { section(t("js.keys.sec." + sec)); rows.forEach(([k, w]) => row(k, t("js.help." + w))); });
+    HELP.forEach(([sec, all]) => {
+      const rows = RO ? all.filter(([, w]) => sec !== "command" && !WRITES.has(w)) : all;
+      if (!rows.length) return;
+      section(t("js.keys.sec." + sec)); rows.forEach(([k, w]) => row(k, t("js.help." + w)));
+    });
     section(t("js.keys.sec.go"));
     Object.keys(GO).forEach((k) => row("g " + k, t("js.go." + k)));
     box.append(table);
@@ -156,6 +165,7 @@
       }
       case "n": {
         const b = document.querySelector("#main [data-new=issue]:not([data-parent])");
+        if (RO) return;
         if (b) { e.preventDefault(); b.click(); return; }
         // Страница задачи: «Add subtask» / «Add to epic» с уже заданным родителем; у подзадачи — ещё одна в том же родителе.
         const a = document.querySelector("#main article.yt-issue");
@@ -185,7 +195,7 @@
         // s — «→ Sprint N» выбранной строки, Shift+S — выбор спринта; на странице задачи —
         // её собственные кнопки.
         const row = cur >= 0 ? document.querySelector(".kb-cur") : document.querySelector("#main .card-head.big, #main .yt-ihead");
-        if (!row) return;
+        if (!row || RO) return;
         e.preventDefault();
         document.dispatchEvent(new CustomEvent("tb:sprint", { detail: { row, choose: e.shiftKey } }));
         return;

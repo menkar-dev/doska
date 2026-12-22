@@ -1,0 +1,83 @@
+{{define "grant-matrix"}}<table class="matrix perm-matrix">
+        <thead><tr><th></th>{{range .Roles}}<th scope="col">{{.Name}}</th>{{end}}</tr></thead>
+        <tbody>{{$s := .S}}{{$roles := .Roles}}{{range $perm := .Perms}}{{$on := index $s.Grants $perm}}
+          <tr><th scope="row" title="{{trk "perm.hint." $perm}}">{{trk "perm." $perm}}</th>{{range $roles}}<td><input type="checkbox" name="{{$perm}}:{{.Key}}" data-grant="{{$perm}}" value="{{.Key}}" aria-label="{{trk "perm." $perm}} — {{.Name}}" {{if has $on .Key}}checked{{end}}></td>{{end}}</tr>{{end}}
+        </tbody></table>{{end}}
+
+{{define "main"}}
+<div class="settings ps-page" data-settings="permissions" data-permissions>
+<div class="ps-bar">{{template "set-tabs" "permissions"}}</div>
+<div class="ps-grid">
+<nav class="ps-side" aria-label="{{tr "set.sections"}}">
+  <a href="#roles">{{tr "prm.roles"}}<span class="n">{{len .Roles}}</span></a>
+  <a href="#groups">{{tr "prm.groups"}}<span class="n">{{len .Groups}}</span></a>
+  <a href="#schemes">{{tr "prm.schemes"}}<span class="n">{{len .Schemes}}</span></a>
+</nav>
+<div class="ps-main">
+
+<section class="ps-sec" id="roles" aria-labelledby="h-roles">
+  <header><h2 id="h-roles">{{tr "prm.roles"}}</h2><p>{{tr "prm.roles_hint"}}</p></header>
+  <div class="body">
+    <table class="set-table"><thead><tr><th>{{tr "set.key"}}</th><th>{{tr "set.name"}}</th><th></th></tr></thead><tbody>
+    {{range .Roles}}<tr data-role-key="{{.Key}}" data-name="{{.Name}}"><td><code>{{.Key}}</code></td><td>{{.Name}}{{if isBuiltin .Key}} <span class="pill" title="{{tr "prm.builtin_hint"}}">{{tr "prm.builtin"}}</span>{{end}}</td>
+      <td class="acts"><button type="button" data-do="role-rename">{{tr "prm.rename"}}</button>{{if not (isBuiltin .Key)}} <button type="button" class="danger" data-do="role-delete">{{tr "prm.delete"}}</button>{{end}}</td></tr>{{end}}
+    </tbody></table>
+    <p class="ps-flat"><button type="button" data-new="role">{{tr "prm.new_role"}}</button></p>
+  </div>
+</section>
+
+<section class="ps-sec" id="groups" aria-labelledby="h-groups">
+  <header><h2 id="h-groups">{{tr "prm.groups"}}</h2><p>{{tr "prm.groups_hint"}}</p></header>
+  <div class="body">
+    {{range .Groups}}{{$g := .}}
+    <details class="perm-item g-{{.Key}}" data-group-key="{{.Key}}" data-name="{{.Name}}"><summary><b>{{.Name}}</b> <code>{{.Key}}</code> <span class="muted">{{trn "prm.n_members" (len .Members)}}</span></summary>
+      <form data-group-save="{{.Key}}">
+        <label class="ps-wfline">{{tr "set.name"}} <input name="name" value="{{.Name}}" required maxlength="64" autocomplete="off"></label>
+        <fieldset class="perm-people"><legend>{{tr "prm.members"}}</legend>{{range $.Users}}{{$on := false}}{{$id := .ID}}{{range $g.Members}}{{if eq . $id}}{{$on = true}}{{end}}{{end}}{{if or $on (not .Disabled)}}<label><input type="checkbox" name="member:{{.ID}}" data-member value="{{.ID}}" {{if $on}}checked{{end}}> {{.Login}}{{if eq .Kind "agent"}} <span class="muted small">{{trk "users.kind." .Kind}}</span>{{end}}</label>{{end}}{{end}}</fieldset>
+        <div class="perm-acts"><button class="primary">{{tr "prm.save"}}</button> <button type="button" class="danger" data-do="group-delete">{{tr "prm.delete"}}</button></div>
+      </form>
+    </details>{{else}}<p class="muted">{{tr "prm.no_groups"}}</p>{{end}}
+    <p class="ps-flat"><button type="button" data-new="group">{{tr "prm.new_group"}}</button></p>
+  </div>
+</section>
+
+<section class="ps-sec" id="schemes" aria-labelledby="h-schemes">
+  <header><h2 id="h-schemes">{{tr "prm.schemes"}}</h2><p>{{tr "prm.schemes_hint"}}</p></header>
+  <div class="body">
+    {{range .Schemes}}
+    <details class="perm-item s-{{.ID}}" data-scheme-id="{{.ID}}" data-name="{{.Name}}"{{if .Default}} open{{end}}><summary><b>{{.Name}}</b>{{if .Default}} <span class="pill">{{tr "prm.default"}}</span>{{end}} <span class="muted">{{trn "prm.n_projects" (len .Projects)}}</span></summary>
+      <form data-scheme-save="{{.ID}}">
+        <label class="ps-wfline">{{tr "set.name"}} <input name="name" value="{{.Name}}" required maxlength="64" autocomplete="off"></label>
+        <div class="perm-scroll">{{template "grant-matrix" (dict "S" . "Roles" $.Roles "Perms" $.Perms)}}</div>
+        <p class="small muted">{{tr "prm.used_by"}} {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/settings/projects/{{$p.Key}}#people">{{$p.Name}}</a>{{else}}{{tr "set.wf_none"}}{{end}}</p>
+        <div class="perm-acts"><button class="primary">{{tr "prm.save"}}</button>{{if not .Default}} <button type="button" data-do="scheme-default">{{tr "prm.make_default"}}</button> <button type="button" class="danger" data-do="scheme-delete">{{tr "prm.delete"}}</button>{{end}}</div>
+      </form>
+    </details>{{end}}
+    <p class="ps-flat"><button type="button" data-new="scheme">{{tr "prm.new_scheme"}}</button></p>
+  </div>
+</section>
+</div>
+</div>
+</div>
+{{end}}
+
+{{define "dialogs"}}
+{{range $kind := (list "role" "group")}}<dialog class="modal" id="dlg-{{$kind}}" aria-labelledby="dlg-{{$kind}}-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-{{$kind}}-h">{{trk "prm.dlg." $kind}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="64" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.dlg_key"}}</span><input name="key" required maxlength="64" data-key-from="name" autocomplete="off"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "prm.create"}}</button></div>
+  </form>
+</dialog>{{end}}
+<dialog class="modal" id="dlg-scheme" aria-labelledby="dlg-scheme-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-scheme-h">{{tr "prm.dlg.scheme"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="64" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.copy_from"}}</span><select name="copy_from">{{range .Schemes}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "prm.create"}}</button></div>
+  </form>
+</dialog>
+{{end}}

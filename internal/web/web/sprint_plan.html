@@ -1,28 +1,28 @@
 {{define "plan-qs"}}{{with .Project}}&project={{.}}{{end}}{{if ne .Group "none"}}&group={{.Group}}{{end}}{{end}}
 
-{{define "plan-brow"}}{{$t := .T}}
-    <li class="sp-row" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}" draggable="true">
-      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}">
-      <span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}">⋮⋮</span>
+{{define "plan-brow"}}{{$t := .T}}{{$ed := can "edit" $t.Project}}
+    <li class="sp-row" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}"{{if $ed}} draggable="true"{{end}}>
+      {{if $ed}}<input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}">
+      <span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}">⋮⋮</span>{{else}}<span></span><span></span>{{end}}
       {{template "tid" $t}}
       <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
       <span class="prio p{{$t.Priority}}" title="{{tr "pl.prio"}}">{{$t.PriorityLabel}}</span>
       {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
-      <span class="acts">{{if .Sel}}<button type="button" class="add" data-plan-add="{{$t.ID}}" title="{{tr "pl.add_hint" $t.Handle .Sel.Name}}">→ {{.Sel.Name}}</button><button type="button" class="more" data-sprint-pick="plan" data-plan-of="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="{{tr "pl.add_sprint_hint" $t.Handle}}" aria-label="{{tr "pl.add_sprint_aria" $t.Handle}}">▾</button>{{end}}</span>
+      <span class="acts">{{if and .Sel $ed}}<button type="button" class="add" data-plan-add="{{$t.ID}}" title="{{tr "pl.add_hint" $t.Handle .Sel.Name}}">→ {{.Sel.Name}}</button><button type="button" class="more" data-sprint-pick="plan" data-plan-of="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="{{tr "pl.add_sprint_hint" $t.Handle}}" aria-label="{{tr "pl.add_sprint_aria" $t.Handle}}">▾</button>{{end}}</span>
     </li>
 {{end}}
 
-{{define "plan-srow"}}{{$t := .R.T}}
-    <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}"{{if not .R.NoLeave}} draggable="true"{{end}}>
-      <input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"{{if .R.NoLeave}} disabled{{end}}>
+{{define "plan-srow"}}{{$t := .R.T}}{{$ed := can "edit" $t.Project}}
+    <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}"{{if and $ed (not .R.NoLeave)}} draggable="true"{{end}}>
+      {{if $ed}}<input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"{{if .R.NoLeave}} disabled{{end}}>{{else}}<span></span>{{end}}
       {{template "tid" $t}}
       <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
       {{template "status-pill" $t}}
       {{if $t.Assignee}}<span class="yt-ava{{if isAgent $t.Assignee}} agent{{end}}" title="{{$t.Assignee}}{{if isAgent $t.Assignee}}{{tr "pl.agent"}}{{end}}">{{initials $t.Assignee}}</span>{{else}}<span class="yt-ava" title="{{tr "pl.unassigned"}}">–</span>{{end}}
       {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
-      <span class="acts"><button type="button" class="rm" data-plan-remove="{{$t.ID}}"{{if .R.NoLeave}} disabled aria-disabled="true" title="{{.R.Why}}"{{else}} title="{{tr "pl.rm_hint" $t.Handle}}"{{end}} aria-label="{{tr "pl.rm_aria" $t.Handle .Sel.Name}}">{{tr "pl.rm"}}</button></span>
+      <span class="acts">{{if $ed}}<button type="button" class="rm" data-plan-remove="{{$t.ID}}"{{if .R.NoLeave}} disabled aria-disabled="true" title="{{.R.Why}}"{{else}} title="{{tr "pl.rm_hint" $t.Handle}}"{{end}} aria-label="{{tr "pl.rm_aria" $t.Handle .Sel.Name}}">{{tr "pl.rm"}}</button>{{end}}</span>
     </li>
 {{end}}
 
@@ -34,7 +34,7 @@
     {{if .Tabs}}<nav class="yt-seg" aria-label="{{tr "pl.sprint"}}">
       {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{trk "pl.state." .State}}</a>{{end}}
     </nav>{{end}}
-    <button type="button" class="yt-btn" data-plan-new data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>
+    {{if canSprint 0}}<button type="button" class="yt-btn" data-plan-new data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>{{end}}
     <a class="yt-btn" href="/sprints" title="{{tr "pl.sprints_hint"}}">{{tr "pl.sprints"}}</a>
   </div>
 </section>
@@ -98,7 +98,7 @@
 
 <div class="yt-selbar" data-plan-bar role="status" hidden>
   <b data-plan-count></b>
-  {{if .Sel}}<button type="button" class="yt-btn" data-plan-bulk-add data-side="backlog">{{tr "pl.add_to" .Sel.Name}} <span class="yt-kbd">A</span></button>
+  {{if and .Sel (not .ReadOnly)}}<button type="button" class="yt-btn" data-plan-bulk-add data-side="backlog">{{tr "pl.add_to" .Sel.Name}} <span class="yt-kbd">A</span></button>
   <button type="button" class="yt-btn" data-sprint-pick="plan-bulk" data-side="backlog" aria-haspopup="listbox" aria-expanded="false">{{tr "pl.add_to_sprint"}} <span class="yt-kbd">Shift A</span></button>
   <button type="button" class="yt-btn" data-plan-bulk-remove data-side="sprint">{{tr "pl.remove"}} <span class="yt-kbd">Del</span></button>{{end}}
   <button type="button" class="yt-btn" data-command-open title="{{tr "cmd.open_hint"}}">{{tr "cmd.open"}} <span class="yt-kbd">Ctrl Alt J</span></button>

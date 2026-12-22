@@ -38,6 +38,8 @@ type UserRepo interface {
 	OtherAdmins(ctx context.Context, except int64) (int, error)
 	// AuthorTaken — под этим именем уже пишет агент или оно уже в справочнике.
 	AuthorTaken(ctx context.Context, name string) (bool, error)
+	// LastSeen — последняя активность по пользователям: живой вход, запрос по личному токену или запись в задаче.
+	LastSeen(ctx context.Context) (map[int64]string, error)
 }
 
 // UserTx — репозиторий над единицей работы: чтения видят её записи.

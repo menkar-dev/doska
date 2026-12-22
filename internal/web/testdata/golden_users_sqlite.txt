@@ -144,43 +144,43 @@
 
 ## last admin demote [en]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.last_admin","error":"conflict: the last active administrator cannot be disabled or demoted"}
+{"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
 
 ## last admin demote [ru]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.last_admin","error":"конфликт: последнего активного администратора нельзя отключить или понизить"}
+{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку владельца изменить нельзя"}
 
 ## last admin disable [en]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.last_admin","error":"conflict: the last active administrator cannot be disabled or demoted"}
+{"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
 
 ## last admin disable [ru]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.last_admin","error":"конфликт: последнего активного администратора нельзя отключить или понизить"}
+{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку владельца изменить нельзя"}
 
 ## last admin both [en]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.last_admin","error":"conflict: the last active administrator cannot be disabled or demoted"}
+{"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
 
 ## last admin both [ru]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.last_admin","error":"конфликт: последнего активного администратора нельзя отключить или понизить"}
+{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку владельца изменить нельзя"}
 
 ## promote bob [en]
 -- PATCH /api/users/3 200
 {"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## demote owner while bob admin [en]
--- PATCH /api/users/1 200
-{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/1 409
+{"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
 
 ## last admin after swap [en]
--- PATCH /api/users/3 409
-{"code":"err.conflict.last_admin","error":"conflict: the last active administrator cannot be disabled or demoted"}
+-- PATCH /api/users/3 200
+{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## last admin after swap [ru]
--- PATCH /api/users/3 409
-{"code":"err.conflict.last_admin","error":"конфликт: последнего активного администратора нельзя отключить или понизить"}
+-- PATCH /api/users/3 200
+{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## promote owner back [en]
 -- PATCH /api/users/1 200
@@ -358,18 +358,19 @@ web | 1 | editor
 13 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled false | au.user_changed | [4,"member",false]
 14 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled false | au.user_changed | [3,"member",false]
 15 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled false | au.user_changed | [3,"admin",false]
-16 | 2026-12-01T10:00:00.000Z | api | user:1 | User #1 changed: role member, disabled false | au.user_changed | [1,"member",false]
-17 | 2026-12-01T10:00:00.000Z | api | user:1 | User #1 changed: role admin, disabled false | au.user_changed | [1,"admin",false]
-18 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled true | au.user_changed | [3,"admin",true]
-19 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled true | au.user_changed | [3,"member",true]
-20 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled false | au.user_changed | [3,"admin",false]
-21 | 2026-12-01T10:00:00.000Z | api | user:2 | User #2 changed: role member, disabled true | au.user_changed | [2,"member",true]
-22 | 2026-12-01T10:00:00.000Z | api | user:2 | User #2 changed: role member, disabled false | au.user_changed | [2,"member",false]
-23 | 2026-12-01T10:00:00.000Z | api | user:bob | Password of user bob changed | au.user_password | ["bob"]
-24 | 2026-12-01T10:00:00.000Z | api | user:alice | Password of user alice changed | au.user_password | ["alice"]
-25 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #2: "editor" | au.user_access | [2,"editor"]
-26 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #4: "viewer" | au.user_access | [4,"viewer"]
-27 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #2: "viewer" | au.user_access | [2,"viewer"]
-28 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "editor" | au.user_access | [2,"editor"]
-29 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "" | au.user_access | [2,""]
+16 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled true | au.user_changed | [3,"admin",true]
+17 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled true | au.user_changed | [3,"admin",true]
+18 | 2026-12-01T10:00:00.000Z | api | user:1 | User #1 changed: role admin, disabled false | au.user_changed | [1,"admin",false]
+19 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled true | au.user_changed | [3,"admin",true]
+20 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled true | au.user_changed | [3,"member",true]
+21 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled false | au.user_changed | [3,"admin",false]
+22 | 2026-12-01T10:00:00.000Z | api | user:2 | User #2 changed: role member, disabled true | au.user_changed | [2,"member",true]
+23 | 2026-12-01T10:00:00.000Z | api | user:2 | User #2 changed: role member, disabled false | au.user_changed | [2,"member",false]
+24 | 2026-12-01T10:00:00.000Z | api | user:bob | Password of user bob changed | au.user_password | ["bob"]
+25 | 2026-12-01T10:00:00.000Z | api | user:alice | Password of user alice changed | au.user_password | ["alice"]
+26 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #2: "editor" | au.user_access | [2,"editor"]
+27 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #4: "viewer" | au.user_access | [4,"viewer"]
+28 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #2: "viewer" | au.user_access | [2,"viewer"]
+29 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "editor" | au.user_access | [2,"editor"]
 30 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "" | au.user_access | [2,""]
+31 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "" | au.user_access | [2,""]

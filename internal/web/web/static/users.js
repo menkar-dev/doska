@@ -1,82 +1,93 @@
-// «Пользователи»: заведение, роль, сброс пароля, отключение, участники проектов; свой пароль.
-// Всё через REST /api, после изменения страница перечитывается.
+// «Пользователи»: люди и агенты, роль, пароль, отключение, токены; свой пароль на странице аккаунта.
+// Всё через REST /api, после изменения список перечитывается.
 (function () {
   "use strict";
   const T = window.t;
-  const { yes, formDialog, api, say } = window.TB;
+  const { yes, formDialog, openDialog, api, say, refresh } = window.TB;
   const root = document.querySelector("[data-users]");
   const fail = (e) => say(e.message, true);
 
   if (root) {
     const dlg = (id) => document.getElementById(id);
-    window.TB.creators.user = async () => {
-      const u = await formDialog(dlg("dlg-user"), {
-        focus: "input[name=username]",
+    const create = async (id, focus, body, done) => {
+      const u = await formDialog(dlg(id), { focus: "input[name=" + focus + "]", submit: (f) => api("POST", "/api/v1/users", body(f)) });
+      if (u) { say(T(done, u.author)); refresh(); }
+    };
+    window.TB.creators.user = () => create("dlg-user", "username", (f) => {
+      const b = {};
+      new FormData(f).forEach((v, k) => { b[k] = k === "password" ? String(v) : String(v).trim(); });
+      return b;
+    }, "js.users.created");
+    // Роль выдаётся вторым запросом: при его отказе агент уже заведён, поэтому диалог не держим.
+    window.TB.creators.agent = async () => {
+      let project = "", role = "";
+      const u = await formDialog(dlg("dlg-agent"), {
+        focus: "input[name=name]",
+        prepare(f) { f.elements.role.disabled = true; },
         submit(f) {
-          const b = {};
-          new FormData(f).forEach((v, k) => { b[k] = k === "password" ? String(v) : String(v).trim(); });
-          return api("POST", "/api/v1/users", b);
+          project = f.elements.project.value;
+          role = f.elements.role.value;
+          return api("POST", "/api/v1/users", { kind: "agent", name: f.elements.name.value.trim() });
         },
       });
-      if (u) { say(T("js.users.created", u.username)); location.reload(); }
+      if (!u) return;
+      try {
+        if (project) await api("PUT", "/api/v1/projects/" + encodeURIComponent(project) + "/access/members", { subject_kind: "user", subject: String(u.id), role });
+        say(T(project ? "js.users.agent_created" : "js.users.agent_blind", u.author));
+      } catch (e) { say(T("js.users.agent_no_role", u.author, e.message), true); }
+      refresh();
     };
-    root.addEventListener("change", async (e) => {
+    dlg("dlg-agent").addEventListener("change", (e) => {
+      if (e.target.matches("[data-agent-project]")) e.target.form.elements.role.disabled = !e.target.value;
+    });
+
+    const main = document.getElementById("main");
+    const patch = (row, body, msg) => api("PATCH", "/api/v1/users/" + row.dataset.user, body).then(() => say(msg)).catch(fail).then(refresh);
+    main.addEventListener("change", (e) => {
       const row = e.target.closest("tr[data-user]");
-      if (row && e.target.matches("[data-role]")) {
-        try { await api("PATCH", "/api/v1/users/" + row.dataset.user, { role: e.target.value }); say(T("js.users.saved")); }
-        catch (x) { fail(x); location.reload(); }
-        return;
-      }
-      const m = e.target.closest("[data-member]");
-      if (m && e.target.matches("[data-mrole]")) {
-        const project = m.closest("[data-project]").dataset.project;
-        try { await api("PUT", "/api/v1/projects/" + encodeURIComponent(project) + "/members", { user_id: Number(m.dataset.member), role: e.target.value }); location.reload(); }
-        catch (x) { fail(x); }
-      }
+      if (row && e.target.matches("[data-role]")) patch(row, { role: e.target.value }, T("js.users.saved"));
     });
-    root.addEventListener("submit", async (e) => {
-      const f = e.target.closest("[data-add-member]");
-      if (!f) return;
-      e.preventDefault();
-      const project = f.closest("[data-project]").dataset.project;
-      try { await api("PUT", "/api/v1/projects/" + encodeURIComponent(project) + "/members", { user_id: Number(f.elements.user_id.value), role: f.elements.role.value }); location.reload(); }
-      catch (x) { fail(x); }
-    });
-    root.addEventListener("click", async (e) => {
+    main.addEventListener("click", async (e) => {
       const b = e.target.closest("button[data-act]");
       const row = e.target.closest("tr[data-user]");
       if (!b || !row) return;
-      const name = row.dataset.username;
-      if (b.dataset.act === "reset") {
+      const name = row.dataset.login;
+      if (b.dataset.act === "tokens") {
+        const d = dlg("dlg-tokens");
+        d.querySelector("[data-tokens-title]").textContent = T("js.users.tokens_of", name);
+        openDialog(d, "[data-token-new]");
+        window.TB.loadTokens(d.querySelector("[data-tokens]"), row.dataset.user);
+      } else if (b.dataset.act === "reset") {
         const d = dlg("dlg-pw");
         const ok = await formDialog(d, {
           focus: "input[name=password]",
           prepare() { d.querySelector("[data-pw-title]").textContent = T("js.users.reset_title", name); },
           submit(f) { return api("POST", "/api/v1/users/" + row.dataset.user + "/password", { password: f.elements.password.value }); },
         });
-        if (ok) say(T("js.users.password_reset", name));
+        if (ok) { say(T("js.users.password_reset", name)); refresh(); }
       } else if (b.dataset.act === "toggle") {
         const disable = b.dataset.disabled !== "true";
         if (disable && !(await yes(T("js.users.confirm_disable", name), { danger: true }))) return;
-        try { await api("PATCH", "/api/v1/users/" + row.dataset.user, { disabled: disable }); location.reload(); }
-        catch (x) { fail(x); }
+        patch(row, { disabled: disable }, T("js.users.saved"));
       }
     });
   }
 
   const acc = document.querySelector("[data-account-pw]");
   if (acc) {
-    acc.addEventListener("submit", async (e) => {
+    document.addEventListener("submit", async (e) => {
+      const f = e.target.closest("[data-account-pw]");
+      if (!f) return;
       e.preventDefault();
-      const err = acc.querySelector("[data-dialog-err]");
+      const err = f.querySelector("[data-dialog-err]");
       err.hidden = true;
-      if (acc.elements.password.value !== acc.elements.repeat.value) {
+      if (f.elements.password.value !== f.elements.repeat.value) {
         err.textContent = T("js.users.mismatch");
         err.hidden = false;
         return;
       }
       try {
-        await api("POST", "/api/v1/account/password", { current: acc.elements.current.value, password: acc.elements.password.value });
+        await api("POST", "/api/v1/account/password", { current: f.elements.current.value, password: f.elements.password.value });
         location.href = "/login";
       } catch (x) { err.textContent = x.message; err.hidden = false; }
     });

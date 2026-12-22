@@ -1,52 +1,39 @@
-{{define "main"}}
-<div class="settings" data-users>
-<p class="hint small">{{tr "users.hint"}}</p>
-<section class="set-block">
-  <h2>{{tr "users.title"}}</h2>
-  <table class="set-table">
-    <thead><tr><th>{{tr "users.username"}}</th><th>{{tr "users.name"}}</th><th>{{tr "users.role"}}</th><th>{{tr "users.status"}}</th><th></th></tr></thead>
+{{define "users-table"}}<table class="set-table users-table">
+    <thead><tr><th>{{tr "users.username"}}</th><th>{{tr "users.name"}}</th><th>{{tr "users.kind"}}</th><th>{{tr "users.role"}}</th><th>{{tr "users.seen"}}</th><th>{{tr "users.status"}}</th><th></th></tr></thead>
     <tbody>
-    {{range .Users}}
-      <tr data-user="{{.ID}}" data-username="{{.Username}}" {{if .Disabled}}class="archived"{{end}}>
-        <td><code>{{.Username}}</code></td>
-        <td>{{.Name}}</td>
-        <td><select data-role aria-label="{{tr "users.role_aria" .Username}}">
+    {{range .}}{{$login := .Login}}
+      <tr data-user="{{.ID}}" data-login="{{$login}}"{{if .Disabled}} class="archived"{{end}}>
+        <td><code>{{$login}}</code></td>
+        <td>{{if ne .Name $login}}{{.Name}}{{end}}</td>
+        <td>{{trk "users.kind." .Kind}}</td>
+        <td>{{if eq .Kind "human"}}<select data-role aria-label="{{tr "users.role_aria" $login}}">
           <option value="admin" {{if eq .Role "admin"}}selected{{end}}>{{tr "users.role.admin"}}</option>
           <option value="member" {{if eq .Role "member"}}selected{{end}}>{{tr "users.role.member"}}</option>
-        </select></td>
-        <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if not .HasPassword}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
+        </select>{{else if eq .Kind "owner"}}{{tr "users.role.admin"}}{{else}}{{trk "users.role." .Role}}{{end}}</td>
+        <td>{{if .Seen}}<time datetime="{{.Seen}}" title="{{whenEn .Seen}}">{{agoEn .Seen}}</time>{{else}}<span class="muted">{{tr "users.never"}}</span>{{end}}</td>
+        <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if and (not .HasPassword) (ne .Kind "agent")}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
         <td class="acts">
-          <button type="button" data-act="reset">{{tr "users.reset"}}</button>
-          <button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>
+          {{if .Tokens}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
+          {{if or (eq .Kind "human") (and (eq .Kind "owner") isOwner)}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}
+          {{if ne .Kind "owner"}}<button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>{{end}}
         </td>
       </tr>
     {{end}}
     </tbody>
-  </table>
-  <p><button type="button" class="yt-btn primary" data-new="user">{{tr "users.new"}}</button></p>
-</section>
+  </table>{{end}}
 
-<section class="set-block">
-  <h2>{{tr "users.access"}}</h2>
-  <p class="hint small">{{tr "users.access_hint"}}</p>
-  {{range .Projects}}{{$key := .Key}}
-  <div class="mem" data-project="{{.Key}}">
-    <h3>{{.Name}} <code>{{.Key}}</code></h3>
-    <ul>{{range index $.Members $key}}
-      <li data-member="{{.UserID}}"><code>{{.Username}}</code>
-        <select data-mrole aria-label="{{tr "users.role_aria" .Username}}">
-          <option value="editor" {{if eq .Role "editor"}}selected{{end}}>{{tr "users.proj_role.editor"}}</option>
-          <option value="viewer" {{if eq .Role "viewer"}}selected{{end}}>{{tr "users.proj_role.viewer"}}</option>
-          <option value="">{{tr "users.no_access"}}</option>
-        </select></li>{{end}}
-    </ul>
-    <form data-add-member>
-      <select name="user_id" required aria-label="{{tr "users.pick_user"}}"><option value="">{{tr "users.pick_user"}}</option>{{range $.Users}}{{if not .Disabled}}<option value="{{.ID}}">{{.Username}}</option>{{end}}{{end}}</select>
-      <select name="role" aria-label="{{tr "users.role"}}"><option value="editor">{{tr "users.proj_role.editor"}}</option><option value="viewer">{{tr "users.proj_role.viewer"}}</option></select>
-      <button>{{tr "users.add"}}</button>
-    </form>
-  </div>
-  {{end}}
+{{define "main"}}
+<div class="settings ps-page" data-users>
+<div class="ps-bar">{{template "set-tabs" "users"}}</div>
+<section class="ps-sec" id="people" aria-labelledby="h-people">
+  <header><h2 id="h-people">{{tr "users.people"}}</h2><p>{{tr "users.hint"}}</p></header>
+  <div class="body">{{template "users-table" .People}}
+    <p class="ps-flat"><button type="button" class="primary" data-new="user">{{tr "users.new"}}</button></p></div>
+</section>
+<section class="ps-sec" id="agents" aria-labelledby="h-agents">
+  <header><h2 id="h-agents">{{tr "users.agents"}}</h2><p>{{tr "users.agents_hint"}}</p></header>
+  <div class="body">{{if .Agents}}{{template "users-table" .Agents}}{{else}}<p class="muted">{{tr "users.no_agents"}}</p>{{end}}
+    <p class="ps-flat"><button type="button" class="primary" data-new="agent">{{tr "users.new_agent"}}</button></p></div>
 </section>
 </div>
 {{end}}
@@ -63,6 +50,17 @@
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.create"}}</button></div>
   </form>
 </dialog>
+<dialog class="modal" id="dlg-agent" aria-labelledby="dlg-agent-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-agent-h">{{tr "users.new_agent_title"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "users.agent_name"}}</span><input name="name" required maxlength="200" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "users.agent_project"}}</span><select name="project" data-agent-project><option value="">{{tr "users.agent_no_project"}}</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}</select></label>
+    <label><span class="f-l">{{tr "ppl.role"}}</span><select name="role" required disabled><option value="">{{tr "ppl.pick_role"}}</option>{{range .Roles}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select></label>
+    <p class="ask-text muted small">{{tr "users.new_agent_note"}}</p>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.create_agent"}}</button></div>
+  </form>
+</dialog>
 <dialog class="modal" id="dlg-pw" aria-labelledby="dlg-pw-h">
   <form class="modal-form" method="dialog" data-user-pw>
     <h2 id="dlg-pw-h" data-pw-title>{{tr "users.reset"}}</h2>
@@ -71,4 +69,12 @@
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.reset"}}</button></div>
   </form>
 </dialog>
+<dialog class="modal dlg-wide" id="dlg-tokens" aria-labelledby="dlg-tokens-h">
+  <div class="modal-form">
+    <h2 id="dlg-tokens-h" data-tokens-title>{{tr "tok.title"}}</h2>
+    <div class="f-wide">{{template "tokens-box" ""}}</div>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.close"}}</button></div>
+  </div>
+</dialog>
+{{template "tokens-dialogs"}}
 {{end}}

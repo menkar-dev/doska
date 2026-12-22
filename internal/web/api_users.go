@@ -47,12 +47,14 @@ func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 type userReq struct {
+	Kind     string `json:"kind"`
 	Username string `json:"username"`
 	Name     string `json:"name"`
 	Password string `json:"password"`
 	Role     string `json:"role"`
 }
 
+// POST /api/users {"username","name","password","role"} — человек; {"kind":"agent","name"} — сервисная учётка агента.
 func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
 		writeErr(w, r, err)
@@ -61,6 +63,20 @@ func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 	var in userReq
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
+		return
+	}
+	switch in.Kind {
+	case "", service.KindHuman:
+	case service.KindAgent:
+		if in.Password != "" || in.Username != "" || (in.Role != "" && in.Role != service.RoleMember) {
+			writeErr(w, r, i18n.Invalid("err.users.agent_fields"))
+			return
+		}
+		u, err := a.svc.Users().CreateAgent(r.Context(), in.Name)
+		reply(w, r, http.StatusCreated, u, err)
+		return
+	default:
+		writeErr(w, r, i18n.Invalid("err.users.kind", in.Kind))
 		return
 	}
 	u, err := a.svc.Users().Create(r.Context(), service.UserInputDTO{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role})

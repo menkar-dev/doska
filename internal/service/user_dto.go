@@ -25,6 +25,14 @@ func userDTO(u *issue.User) *UserDTO {
 		HasPassword: u.HasPassword, CreatedAt: u.CreatedAt}
 }
 
+// Login — имя, по которому запись узнают люди: у агента логин служебный, вместо него — подпись.
+func (u *UserDTO) Login() string {
+	if u.Kind == KindAgent {
+		return u.Author
+	}
+	return u.Username
+}
+
 func userDTOs(us []*issue.User) []*UserDTO {
 	var out []*UserDTO
 	for _, u := range us {
