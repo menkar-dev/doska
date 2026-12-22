@@ -104,7 +104,7 @@ var funcs = template.FuncMap{
 		}
 		return a * 100 / b
 	},
-	"isAgent":   func(a string) bool { return a != "" && a != store.Owner },
+	"isAgent":   func(a string) bool { return a != "" && a != store.Owner() },
 	"eqi":       func(a *int, b int) bool { return a != nil && *a == b },
 	"filterJQL": filterJQL,
 	"seq": func(n int) []int {
@@ -356,7 +356,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 // pageInbox — уведомления владельца: непрочитанные выделены.
 func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	all := r.URL.Query().Get("all") != ""
-	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{Who: store.Owner, UnreadOnly: !all, Limit: store.NotifyMax})
+	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{Who: store.Owner(), UnreadOnly: !all, Limit: store.NotifyMax})
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -377,7 +377,7 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := a.common(r, "dashboard", "title.dashboard")
-	if d.Who != store.Owner {
+	if d.Who != store.Owner() {
 		c.Title = c.Tr("title.dashboard") + " · " + d.Who
 	}
 	a.render(w, a.pg(r).dashboard, struct {
@@ -631,7 +631,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	show := truthy(r.URL.Query().Get("archived_projects"))
 	projects, _ := a.svc.Projects().List(r.Context(), show)
 	labels, _ := a.svc.Labels().List(r.Context())
-	unread, _ := a.svc.Notifications().Unread(r.Context(), store.Owner)
+	unread, _ := a.svc.Notifications().Unread(r.Context(), store.Owner())
 	quick, _ := a.svc.Sprints().Quick(r.Context())
 	var versions []*service.VersionDTO
 	if p := r.URL.Query().Get("project"); p != "" {
@@ -643,10 +643,10 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		sn = a.svc.Workflows().StatusNames(r.Context(), r.URL.Query().Get("project"), langOf(r))
 	}
 	me, ro := "", false
-	ownerName := store.Owner
+	ownerName := store.Owner()
 	if p := service.PrincipalOf(r.Context()); p != nil {
 		me = p.Name
-		if p.Name != service.OwnerUser {
+		if !p.Owner {
 			ownerName = p.Name // подпись записей из интерфейса: данные самого пользователя (userAuthor)
 		}
 		ro = !p.Admin
@@ -1503,10 +1503,17 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 // pageUsers — пользователи и участники проектов (только администратор).
 func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	users, err := a.svc.Users().List(ctx)
+	all, err := a.svc.Users().List(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
+	}
+	// Страница — про людей: агенты справочника (подписи в данных) входить не могут, их видно в REST.
+	var users []*service.UserDTO
+	for _, u := range all {
+		if u.Kind != service.KindAgent {
+			users = append(users, u)
+		}
 	}
 	c := a.common(r, "settings", "title.users")
 	c.Scripts = []string{"/static/users.js"}

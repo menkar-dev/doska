@@ -60,7 +60,7 @@ func TestIssueFormats(t *testing.T) {
 	if dateEn("2026-12-04") != "Dec 4, 2026" || sizeEn(212*1024) != "212 KB" || fileKind("a.PNG", "") != "png" || fileKind("x", "image/webp") != "webp" {
 		t.Fatal("даты, размеры, виды файлов")
 	}
-	if !strings.Contains(string(avatar(i18n.LangEN, "claude-a", true)), `class="yt-ava lg agent"`) || strings.Contains(string(avatar(i18n.LangEN, store.Owner, false)), "agent") {
+	if !strings.Contains(string(avatar(i18n.LangEN, "claude-a", true)), `class="yt-ava lg agent"`) || strings.Contains(string(avatar(i18n.LangEN, store.Owner(), false)), "agent") {
 		t.Fatal("аватар: агент — квадратом, владелец — кругом")
 	}
 }

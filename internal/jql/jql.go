@@ -653,7 +653,7 @@ func jqlAssignee(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 			if v.s != "currentuser" {
 				return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s)
 			}
-			a = store.Owner
+			a = store.Owner()
 		}
 		return "t.assignee = ?", []any{store.NormAssignee(a)}, nil
 	})

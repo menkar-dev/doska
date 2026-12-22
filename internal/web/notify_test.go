@@ -30,15 +30,15 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 	}
 	// Подписка и отписка.
 	var ws struct{ Watchers []service.WatcherDTO }
-	json.Unmarshal(call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/watch", task.ID), map[string]any{"author": store.Owner, "watch": true}, 200), &ws)
-	if len(ws.Watchers) != 2 || ws.Watchers[0].Who != store.Owner || ws.Watchers[1].Who != "claude-a" { // создатель следит сам
+	json.Unmarshal(call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/watch", task.ID), map[string]any{"author": store.Owner(), "watch": true}, 200), &ws)
+	if len(ws.Watchers) != 2 || ws.Watchers[0].Who != store.Owner() || ws.Watchers[1].Who != "claude-a" { // создатель следит сам
 		t.Fatalf("наблюдатели: %+v", ws)
 	}
 	if !strings.Contains(string(call(t, srv, "GET", fmt.Sprintf("/browse/%d", task.ID), nil, 200)), "Unwatch") {
 		t.Fatal("кнопка «Не следить»")
 	}
-	call(t, srv, "POST", "/api/notifications/read", map[string]any{"author": store.Owner}, 400)
-	call(t, srv, "POST", "/api/notifications/read", map[string]any{"author": store.Owner, "all": true}, 200)
+	call(t, srv, "POST", "/api/notifications/read", map[string]any{"author": store.Owner()}, 400)
+	call(t, srv, "POST", "/api/notifications/read", map[string]any{"author": store.Owner(), "all": true}, 200)
 	if strings.Contains(string(call(t, srv, "GET", "/inbox", nil, 200)), `class="badge"`) {
 		t.Fatal("значок после «все прочитаны»")
 	}
@@ -47,7 +47,7 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 
 func TestNotificationsByBearer(t *testing.T) {
 	srv, st := newSecureServer(t)
-	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Author = store.Owner })
+	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Author = store.Owner() })
 	st.Comment(context.Background(), id, "claude-a", "@владелец")
 	tok := bearer(testToken)
 	// Агент не отмечает за владельца и не подписывает владельца.
@@ -64,9 +64,9 @@ func TestNotificationsByBearer(t *testing.T) {
 
 func TestNotificationsOverMCP(t *testing.T) {
 	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": store.Owner}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": store.Owner()}, 201)
 	call(t, srv, "POST", "/api/tasks/1/comments", map[string]any{"author": "claude-m", "text": "на связи"}, 201)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "y", "author": store.Owner, "description": "сделай, @claude-m"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "y", "author": store.Owner(), "description": "сделай, @claude-m"}, 201)
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "my_notifications", "arguments": map[string]any{"author": "claude-m", "mark_read": true}}))
 	if isErr || !strings.Contains(txt, `"kind": "mention"`) || !strings.Contains(txt, `"marked": 1`) || !strings.Contains(txt, `"unread": 0`) {
 		t.Fatalf("my_notifications: %s", txt)

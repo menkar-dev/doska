@@ -731,6 +731,9 @@ var migrations = []migration{
 	{fkOff: true, sql: dropTaskStatusSQL, fn: checkTasksStatusPlaced},
 	// №33 (DOSKA-247): статусы в аргументах журнала задач и журнала настроек — номером; только данные.
 	{sql: `SELECT 1;`, fn: journalStatusIDsSQLite},
+	// №34 (DOSKA-99, DOSKA-112): справочник пользователей — вид записи и подпись в данных, агенты строками
+	// справочника; личные API-токены и учёт запросов по общему токену.
+	{sql: `SELECT 1;`, fn: migrateDirectorySQLite},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

@@ -71,14 +71,14 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 		t.Fatal(err)
 	}
 	pts, hrs := 3, 4.0
-	child, err := st.Create(ctx, store.NewTask{Title: "Child", Project: "infra", Parent: epic.ID, Sprint: "current", Assignee: store.Owner, Points: &pts, Hours: &hrs, Due: "2030-02-02", Author: "test"})
+	child, err := st.Create(ctx, store.NewTask{Title: "Child", Project: "infra", Parent: epic.ID, Sprint: "current", Assignee: store.Owner(), Points: &pts, Hours: &hrs, Due: "2030-02-02", Author: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.Create(ctx, store.NewTask{Title: "Blocked", Project: "infra", BlockedBy: []int64{child.ID}, Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Comment(ctx, child.ID, "claude", "Hello @"+store.Owner); err != nil {
+	if _, err := st.Comment(ctx, child.ID, "claude", "Hello @"+store.Owner()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LogWork(ctx, child.ID, store.LogWorkInput{Time: "1h 30m", Comment: "work", Author: "claude"}); err != nil {
@@ -145,8 +145,8 @@ var eventRu = regexp.MustCompile(`<(div|span) class="(entry-)?text">(<span class
 // «нет кириллицы»: имя владельца и русские тексты событий (eventRu). Исключение точечное.
 func stripDataCyrillic(body string) string {
 	body = strings.ReplaceAll(body, "<b>миграция</b>", "<b>MIGRATION</b>") // автор записей миграции схемы
-	body = strings.ReplaceAll(body, store.Owner, "OWNER")
-	body = strings.ReplaceAll(body, initials(store.Owner), "OW") // аватар владельца — инициалы его имени
+	body = strings.ReplaceAll(body, store.Owner(), "OWNER")
+	body = strings.ReplaceAll(body, initials(store.Owner()), "OW") // аватар владельца — инициалы его имени
 	return eventRu.ReplaceAllString(body, "")
 }
 

@@ -34,23 +34,23 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
 	// Создатель (owner) следит, исполнитель — тоже; создание будит исполнителя.
-	n := NewTask{Title: "x", Author: Owner, Assignee: "claude-a"}
+	n := NewTask{Title: "x", Author: Owner(), Assignee: "claude-a"}
 	task, err := s.Create(ctx, n)
 	Must(t, err)
 	id := task.ID
-	if w := whoWatches(t, s, id); !reflect.DeepEqual(w, []string{Owner, "claude-a"}) {
+	if w := whoWatches(t, s, id); !reflect.DeepEqual(w, []string{Owner(), "claude-a"}) {
 		t.Fatalf("наблюдатели после создания: %q", w)
 	}
 	if ns := inbox(t, s, "claude-a"); len(ns) != 1 || !strings.HasPrefix(ns[0].Text, "Created") {
 		t.Fatalf("исполнитель не разбужен созданием: %+v", ns)
 	}
-	if ns := inbox(t, s, Owner); len(ns) != 0 {
+	if ns := inbox(t, s, Owner()); len(ns) != 0 {
 		t.Fatalf("автора будить не надо: %+v", ns)
 	}
 	// Агент комментирует: владелец получает, агент — нет; комментатор следит.
 	_, err = s.Comment(ctx, id, "claude-b", "готово, @владелец посмотри")
 	Must(t, err)
-	ns := inbox(t, s, Owner)
+	ns := inbox(t, s, Owner())
 	if len(ns) != 1 || ns[0].Kind != "mention" || ns[0].EntryKind != "comment" || ns[0].Author != "claude-b" {
 		t.Fatalf("упоминание владельца: %+v", ns)
 	}
@@ -58,24 +58,24 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 		t.Fatal("комментатор не следит")
 	}
 	// Переназначение: новый исполнитель следит и разбужен событием.
-	_, err = s.Update(ctx, id, Patch{Assignee: Ptr("claude-c"), Author: Owner})
+	_, err = s.Update(ctx, id, Patch{Assignee: Ptr("claude-c"), Author: Owner()})
 	Must(t, err)
 	if ns := inbox(t, s, "claude-c"); len(ns) != 1 || !strings.Contains(ns[0].Text, "Assignee") {
 		t.Fatalf("новый исполнитель: %+v", ns)
 	}
 	// Упоминание в описании — только новые: правка соседнего текста не будит заново.
 	// Неизвестное имя — никого: @claude-d сначала появляется на доске.
-	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить @claude-d"), Author: Owner})
+	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить @claude-d"), Author: Owner()})
 	Must(t, err)
 	if ns := inbox(t, s, "claude-d"); len(ns) != 0 {
 		t.Fatalf("неизвестного разбудили: %+v", ns)
 	}
 	s.Comment(ctx, Mk(t, s, "другая"), "claude-d", "привет")
-	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить"), Author: Owner})
+	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить"), Author: Owner()})
 	Must(t, err)
-	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить @claude-d"), Author: Owner})
+	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить @claude-d"), Author: Owner()})
 	Must(t, err)
-	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить @claude-d\n\nещё абзац"), Author: Owner})
+	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить @claude-d\n\nещё абзац"), Author: Owner()})
 	Must(t, err)
 	if ns := inbox(t, s, "claude-d"); len(ns) != 1 || ns[0].Kind != "mention" {
 		t.Fatalf("упоминание в описании: %+v", ns)
@@ -84,7 +84,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	_, err = s.Watch(ctx, id, "claude-a", false)
 	Must(t, err)
 	before := len(inbox(t, s, "claude-a"))
-	_, err = s.Comment(ctx, id, Owner, "ещё")
+	_, err = s.Comment(ctx, id, Owner(), "ещё")
 	Must(t, err)
 	if len(inbox(t, s, "claude-a")) != before {
 		t.Fatal("отписавшийся разбужен")
@@ -107,11 +107,11 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	// Пакетная правка тоже будит (триггер, а не код пути).
 	_, err = s.BulkEdit(ctx, BulkInput{IDs: []int64{id}, Priority: "P0", Author: "claude-e"})
 	Must(t, err)
-	if ns := inbox(t, s, Owner); !strings.Contains(ns[0].Text, "Priority") {
+	if ns := inbox(t, s, Owner()); !strings.Contains(ns[0].Text, "Priority") {
 		t.Fatalf("пакетная правка не разбудила: %+v", ns[0])
 	}
 	// Архивный проект: комментарий всё равно приходит, подписаться можно.
-	pid := Mk(t, s, "в архиве", func(n *NewTask) { n.Project = "infra"; n.Author = Owner })
+	pid := Mk(t, s, "в архиве", func(n *NewTask) { n.Project = "infra"; n.Author = Owner() })
 	Must(t, ErrOnly(s.ArchiveProject(ctx, "infra", true, "test")))
 	_, err = s.Watch(ctx, pid, "claude-f", true)
 	Must(t, err)
@@ -152,7 +152,7 @@ func TestMigration16SeedsWatchers(t *testing.T) {
 		t.Fatalf("миграция v15 → v16: %v", err)
 	}
 	defer s.Close()
-	if w := whoWatches(t, s, 1); !reflect.DeepEqual(w, []string{Owner, "claude-a", "claude-b"}) {
+	if w := whoWatches(t, s, 1); !reflect.DeepEqual(w, []string{Owner(), "claude-a", "claude-b"}) {
 		t.Fatalf("наблюдатели из истории: %q", w)
 	}
 	var n int

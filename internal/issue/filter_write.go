@@ -47,7 +47,7 @@ func FilterWritable(f *SavedFilter, author string, anyAuthor bool) error {
 	if anyAuthor {
 		return nil
 	}
-	if NormAssignee(f.Author) == Owner {
+	if NormAssignee(f.Author) == Owner() {
 		return i18n.Forbidden("err.filter.owner_token", f.Name)
 	}
 	if f.Author != AuthorOr(author) {

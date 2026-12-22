@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/menkar-dev/doska/internal/view"
 
@@ -95,6 +98,10 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 		sch.Properties["lang"] = &jsonschema.Schema{Type: "string", Enum: []any{i18n.LangEN, i18n.LangRU},
 			Description: "language of error messages and history texts: en (default) or ru"}
 	}
+	var zero In
+	if f, ok := reflect.TypeOf(zero).FieldByName("Author"); ok && f.Type.Kind() == reflect.String && !authorFilters[t.Name] {
+		signedTools.Store(t.Name, true)
+	}
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		res, out, err := h(i18n.WithLang(ctx, mcpLang(req)), req, in)
 		if err != nil {
@@ -153,4 +160,48 @@ func McpInstructions(wfName string, roles workflow.StatusRoles) string {
 	}
 	return strings.NewReplacer("{started}", clause(started...), "{waiting}", clause(waiting...)).
 		Replace(mcpEnums().Replace(mcpInstructionsTpl))
+}
+
+// authorFilters — инструменты, у которых author не подпись, а фильтр чтения: личный токен его не трогает.
+var authorFilters = map[string]bool{"project_activity": true}
+
+// signedTools — инструменты с подписью author (заполняет addTool).
+var signedTools sync.Map
+
+// SignedAsHeader — имя подписи личного токена: ставит web.mcpGuard после проверки токена (присланный клиентом
+// заголовок он стирает). Контекст HTTP-запроса до инструментов SDK не доходит, заголовки — доходят.
+const SignedAsHeader = "X-Doska-Signed-As"
+
+// signByToken — вызов по личному токену подписан именем токена: пустой author заполняется им, тот же остаётся,
+// чужой — отказ инструмента (service.Actor.TokenAuthor). Работает до проверки схемы: author в ней обязателен.
+func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		call, ok := req.(*mcp.CallToolRequest)
+		if !ok || call.Params == nil || call.Extra == nil || call.Extra.Header == nil {
+			return next(ctx, method, req)
+		}
+		name, err := url.QueryUnescape(call.Extra.Header.Get(SignedAsHeader))
+		if _, signed := signedTools.Load(call.Params.Name); err != nil || name == "" || !signed {
+			return next(ctx, method, req)
+		}
+		args := map[string]json.RawMessage{}
+		if len(call.Params.Arguments) > 0 && json.Unmarshal(call.Params.Arguments, &args) != nil {
+			return next(ctx, method, req) // разбор аргументов и отказ — у SDK
+		}
+		var cur string
+		if raw, ok := args["author"]; ok && json.Unmarshal(raw, &cur) != nil {
+			return next(ctx, method, req)
+		}
+		author, err := service.Actor{Personal: true, Name: name}.TokenAuthor(cur)
+		if err != nil {
+			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: i18n.ErrText(mcpLang(call), err)}}}, nil
+		}
+		if args["author"], err = json.Marshal(author); err != nil {
+			return nil, err
+		}
+		if call.Params.Arguments, err = json.Marshal(args); err != nil {
+			return nil, err
+		}
+		return next(ctx, method, req)
+	}
 }

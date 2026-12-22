@@ -89,26 +89,65 @@ func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, usernam
 	})
 }
 
-// SeedOwnerPassword задаёт пароль owner из окружения один раз: если пароль уже есть, не трогает.
+// SeedOwnerPassword задаёт пароль владельца из окружения один раз: если пароль уже есть, не трогает.
 func SeedOwnerPassword(ctx context.Context, units UserUnits, r UserRepo, h PasswordHasher, pw string) (bool, error) {
-	o, err := LoadUserByName(ctx, r, OwnerUser)
+	o, err := LoadOwner(ctx, r)
 	if err != nil || o.HasPassword || pw == "" {
 		return false, err
 	}
-	return true, SetPassword(ctx, units, h, OwnerUser, pw)
+	return true, SetPassword(ctx, units, h, o.Username, pw)
 }
 
-// EnsureOwner заводит администратора owner без пароля, если его нет: войти им можно, пока пароль не задан,
-// только токеном, либо сразу с DOSKA_ADMIN_PASSWORD.
-func EnsureOwner(ctx context.Context, units UserUnits) error {
-	return units.Write(ctx, func(u UserUnit) error {
-		_, found, err := u.UserTx().UserByName(ctx, OwnerUser)
+// EnsureOwner заводит владельца (администратор без пароля), если строки kind = owner нет, и запоминает его
+// подпись (SetOwner). Войти им без пароля можно только токеном сервиса, либо сразу с DOSKA_ADMIN_PASSWORD.
+func EnsureOwner(ctx context.Context, units UserUnits, r UserRepo) error {
+	err := units.Write(ctx, func(u UserUnit) error {
+		_, found, err := u.UserTx().OwnerRow(ctx)
 		if err != nil || found {
 			return err
 		}
-		_, err = u.UserTx().InsertUser(ctx, OwnerUser, "Owner", "", RoleAdmin)
+		_, err = u.UserTx().InsertOwnerRow(ctx, OwnerUser, DefaultOwnerAuthor, "Owner")
 		return err
 	})
+	if err != nil {
+		return err
+	}
+	o, err := LoadOwner(ctx, r)
+	if err != nil {
+		return err
+	}
+	SetOwner(o.Author)
+	return nil
+}
+
+// maxAuthor — потолок имени подписи агента (как у прочих коротких полей).
+const maxAuthor = 200
+
+// EnsureAgent — строка справочника для имени подписи: есть — она же, нет — заводится агент. Имя владельца
+// (и его псевдонимы) агентом не становится.
+func EnsureAgent(ctx context.Context, units UserUnits, r UserRepo, author string) (*User, error) {
+	author = strings.TrimSpace(author)
+	if author == "" || len(author) > maxAuthor {
+		return nil, i18n.Invalid("err.users.agent_name")
+	}
+	if NormAssignee(author) == Owner() {
+		return LoadOwner(ctx, r)
+	}
+	if u, found, err := r.UserByAuthor(ctx, author); err != nil || found {
+		return u, err
+	}
+	err := units.Write(ctx, func(u UserUnit) error {
+		_, _, err := u.UserTx().InsertAgent(ctx, author)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	u, found, err := r.UserByAuthor(ctx, author)
+	if err == nil && !found {
+		err = i18n.NotFound("err.nf.user", author)
+	}
+	return u, err
 }
 
 // UpdateUser меняет имя, роль, блокировку. Блокировка отзывает сессии; последнего действующего администратора

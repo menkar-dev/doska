@@ -77,7 +77,7 @@ func TestAttachmentsOverREST(t *testing.T) {
 	id := store.Mk(t, s, "с файлами", func(n *store.NewTask) { n.Project = "infra" })
 	var png service.AttachmentDTO
 	json.Unmarshal(upload(t, srv, "INF-1", "screen.png", pngBytes, "владелец", 201), &png)
-	if png.Mime != "image/png" || !png.Image || png.Size != int64(len(pngBytes)) || png.Author != store.Owner {
+	if png.Mime != "image/png" || !png.Image || png.Size != int64(len(pngBytes)) || png.Author != store.Owner() {
 		t.Fatalf("png: %+v", png)
 	}
 	var html service.AttachmentDTO
@@ -156,7 +156,7 @@ func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owners, _ := s.Attach(ctx, id, "o.txt", store.Owner, strings.NewReader("ooo"))
+	owners, _ := s.Attach(ctx, id, "o.txt", store.Owner(), strings.NewReader("ooo"))
 	if err := s.DeleteAttachment(ctx, mine.ID, "claude-b", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("чужое по токену: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestAttachmentsByBearerOverHTTP(t *testing.T) {
 	f, _ := store.NewFiles(t.TempDir(), 1024, time.Hour)
 	st.Files = f
 	id := store.Mk(t, st, "x")
-	own, _ := st.Attach(context.Background(), id, "o.txt", store.Owner, strings.NewReader("o"))
+	own, _ := st.Attach(context.Background(), id, "o.txt", store.Owner(), strings.NewReader("o"))
 	tok := bearer(testToken)
 	fname := header("X-Filename", "a.txt")
 	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments", srv.URL, id), "data", tok, fname); resp.StatusCode != 403 {

@@ -2086,5 +2086,17 @@
   "js.settings.st_saved": "Saved %s",
   "js.settings.cl_desc_cf_dor": "Checklist an issue needs before work starts.",
   "js.settings.cl_desc_cf_dod": "Checklist an issue needs before it is closed.",
-  "js.settings.st_failed": "Save failed"
+  "js.settings.st_failed": "Save failed",
+  "err.auth.token_author": "a personal token writes under its own name: author %q is not %q — drop author or pass your own",
+  "err.tokens.name": "token name: 1–%d characters",
+  "err.tokens.expires": "token expiry %q: a future date (YYYY-MM-DD) or time",
+  "err.tokens.owner": "the owner signs only in the UI: personal tokens are not issued to the owner",
+  "err.tokens.disabled": "user %s is disabled: no tokens are issued to them",
+  "err.tokens.ui_only": "tokens are managed in the UI (by the user or an administrator), not by token",
+  "err.tokens.bad_number": "token number: %q",
+  "err.nf.token": "token #%d",
+  "err.users.agent_name": "agent name: 1–200 characters",
+  "au.token_issued": "Token issued to %s: %s (%s…)",
+  "au.token_revoked": "Token revoked: %s (%s…)",
+  "err.tokens.mcp_agents_only": "personal tokens of people do not work on /mcp: MCP is for agents; use REST or the UI"
 }

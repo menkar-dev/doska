@@ -169,7 +169,7 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
 	store.Must(t, store.ErrOnly(st.CreateProject(ctx, store.ProjectInput{Key: "infra", Author: "test"})))
-	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Project = "infra"; n.Author = store.Owner })
+	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Project = "infra"; n.Author = store.Owner() })
 	c, _ := st.Comment(ctx, id, "claude-a", "токен sk-секрет")
 	_, err := st.EditComment(ctx, c.ID, "claude-a", "убрал", false)
 	store.Must(t, err)

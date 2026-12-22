@@ -20,12 +20,12 @@ func TestDashboard(t *testing.T) {
 	}
 	in := func(p string) func(*store.NewTask) { return func(n *store.NewTask) { n.Project = p } }
 	who := func(a string) func(*store.NewTask) { return func(n *store.NewTask) { n.Assignee = a } }
-	a := store.Mk(t, s, "<em>моя в работе</em>", in("infra"), who(store.Owner), store.WithStatus("in_progress"))
-	b := store.Mk(t, s, "моя в бэклоге", in("infra"), who(store.Owner), func(n *store.NewTask) { n.Priority = "P0" })
+	a := store.Mk(t, s, "<em>моя в работе</em>", in("infra"), who(store.Owner()), store.WithStatus("in_progress"))
+	b := store.Mk(t, s, "моя в бэклоге", in("infra"), who(store.Owner()), func(n *store.NewTask) { n.Priority = "P0" })
 	c := store.Mk(t, s, "ждёт мою", in("infra"), who("claude-a"), func(n *store.NewTask) { n.BlockedBy = []int64{a} })
 	w := store.Mk(t, s, "ждёт владельца", in("infra"), who("claude-a"), store.WithStatus("waiting_owner"))
-	store.Mk(t, s, "моя готовая", in("infra"), who(store.Owner), store.WithStatus("done"))
-	arch := store.Mk(t, s, "в архиве", in("web"), who(store.Owner))
+	store.Mk(t, s, "моя готовая", in("infra"), who(store.Owner()), store.WithStatus("done"))
+	arch := store.Mk(t, s, "в архиве", in("web"), who(store.Owner()))
 	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "web", true, "test")))
 	sp := store.MkSprint(t, s, "infra", "Идущий", 0)
 	store.Must(t, store.ErrOnly(s.StartSprint(ctx, sp.ID, store.SprintInput{Author: "test"})))
@@ -44,7 +44,7 @@ func TestDashboard(t *testing.T) {
 		}
 		return
 	}
-	if d.Who != store.Owner || d.MineTotal != 2 || len(d.Mine) != 2 || d.Mine[0].ID != a || d.Mine[1].ID != b {
+	if d.Who != store.Owner() || d.MineTotal != 2 || len(d.Mine) != 2 || d.Mine[0].ID != a || d.Mine[1].ID != b {
 		t.Fatalf("мои: %+v %v", d, ids(d.Mine))
 	}
 	for _, x := range d.Mine {

@@ -112,7 +112,7 @@ func TestUIPayloadsKnown(t *testing.T) {
 	org := header("Origin", srv.URL)
 	send := func(method, path string, body map[string]any) {
 		t.Helper()
-		body["author"] = store.Owner
+		body["author"] = store.Owner()
 		b, _ := json.Marshal(body)
 		_, out := do(t, method, srv.URL+path, string(b), withCk(ck), org, header("Content-Type", "application/json"))
 		if strings.Contains(out, "unknown field") || strings.Contains(out, "JSON:") {
@@ -172,7 +172,7 @@ func TestOneAuthor(t *testing.T) {
 	var wf struct{ ID int64 }
 	json.Unmarshal([]byte(out), &wf)
 	// Охрана видела бы «bot», журнал записал бы владельца.
-	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, store.Owner), `{"author":"bot"}`, bearer(testToken), json1)
+	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, store.Owner()), `{"author":"bot"}`, bearer(testToken), json1)
 	if resp.StatusCode != 400 || !strings.Contains(out, "differ") {
 		t.Fatalf("автор в адресе и теле разный: %d %s", resp.StatusCode, out)
 	}

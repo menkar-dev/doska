@@ -112,7 +112,7 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 		u.click(`[data-bulk-assign]`)
 		u.waitToast("Assigned to you: 2", false)
 		for _, tk := range []*service.TaskDTO{c, e} {
-			if got := u.get(tk.ID).Assignee; got != store.Owner {
+			if got := u.get(tk.ID).Assignee; got != store.Owner() {
 				u.Errorf("%s: исполнитель %q", tk.Title, got)
 			}
 		}

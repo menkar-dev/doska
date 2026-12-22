@@ -8,7 +8,9 @@ type Principal struct {
 	UserID int64
 	Name   string
 	Admin  bool
-	Roles  map[string]string // проект -> editor|viewer
+	// Owner — вошёл владелец (kind = owner): его записи подписываются Owner(), а не логином.
+	Owner bool
+	Roles map[string]string // проект -> editor|viewer
 }
 
 // PrincipalKey — ключ принципала в контексте; кладёт его адаптер аутентификации.

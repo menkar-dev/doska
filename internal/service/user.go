@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -15,6 +16,13 @@ const OwnerUser = issue.OwnerUser
 const SessionTTL = issue.SessionTTL
 
 const RoleEditor = issue.RoleEditor
+
+// Вид записи справочника.
+const (
+	KindOwner = issue.KindOwner
+	KindHuman = issue.KindHuman
+	KindAgent = issue.KindAgent
+)
 
 // Principal — кто выполняет запрос (модель прав); кладёт в контекст адаптер аутентификации.
 type Principal = issue.Principal
@@ -34,6 +42,7 @@ func IsAdmin(ctx context.Context) bool { return principalAccess{}.IsAdmin(ctx) }
 func RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
 type UserService struct {
+	known    sync.Map // имена подписи, уже записанные в справочник
 	repo     issue.UserRepo
 	units    issue.UserUnits
 	hasher   issue.PasswordHasher
@@ -86,10 +95,23 @@ func (s *UserService) Exists(ctx context.Context, name string) bool {
 	return err == nil
 }
 
-// OwnerWithoutPassword — у owner ещё нет пароля: в браузер его пускает токен сервиса.
+// OwnerWithoutPassword — у владельца ещё нет пароля: в браузер его пускает токен сервиса.
 func (s *UserService) OwnerWithoutPassword(ctx context.Context) bool {
-	o, err := issue.LoadUserByName(ctx, s.repo, issue.OwnerUser)
+	o, err := issue.LoadOwner(ctx, s.repo)
 	return err == nil && !o.HasPassword
+}
+
+// EnsureAgent — строка справочника для имени подписи; нового агента заводит. Известные имена помнит процесс:
+// запись агента не должна каждый раз ходить в базу.
+func (s *UserService) EnsureAgent(ctx context.Context, author string) error {
+	if _, ok := s.known.Load(author); ok {
+		return nil
+	}
+	if _, err := issue.EnsureAgent(ctx, s.units, s.repo, author); err != nil {
+		return err
+	}
+	s.known.Store(author, struct{}{})
+	return nil
 }
 
 func (s *UserService) Create(ctx context.Context, in UserInputDTO) (*UserDTO, error) {
@@ -156,14 +178,11 @@ func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*U
 // токен сервиса в поле пароля при пустом логине: tokenOK сверяет введённое с токеном. nil — вход не удался.
 func (s *AuthService) Login(ctx context.Context, username, pw string, tokenOK func(string) bool) *UserDTO {
 	name := issue.NormUsername(username)
-	if name == "" || name == issue.OwnerUser {
-		if o, err := issue.LoadUserByName(ctx, s.users, issue.OwnerUser); err == nil && !o.HasPassword && !o.Disabled &&
-			name == "" && tokenOK(pw) {
+	if name == "" {
+		if o, err := issue.LoadOwner(ctx, s.users); err == nil && !o.HasPassword && !o.Disabled && tokenOK(pw) {
 			return userDTO(o)
 		}
-		if name == "" {
-			return nil
-		}
+		return nil
 	}
 	u, err := s.Authenticate(ctx, name, pw)
 	if err != nil {
@@ -174,7 +193,7 @@ func (s *AuthService) Login(ctx context.Context, username, pw string, tokenOK fu
 
 // PrincipalFor собирает принципала пользователя входа: администратор или роли по проектам.
 func (s *AuthService) PrincipalFor(ctx context.Context, u *UserDTO) (*Principal, error) {
-	return issue.PrincipalFor(ctx, s.users, &issue.User{ID: u.ID, Username: u.Username, Role: u.Role})
+	return issue.PrincipalFor(ctx, s.users, &issue.User{ID: u.ID, Username: u.Username, Kind: u.Kind, Role: u.Role})
 }
 
 // OpenSession заводит вход и возвращает его номер; заодно убирает истёкшие.

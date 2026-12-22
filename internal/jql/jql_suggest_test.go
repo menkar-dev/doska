@@ -283,7 +283,7 @@ func TestSuggestValuesByField(t *testing.T) {
 	if it := find(r, "claude-a"); it == nil || *it.Count != 1 || it.Hint != "agent" {
 		t.Errorf("исполнитель: %+v", it)
 	}
-	if it := find(r, store.Owner); it == nil || it.Hint != "owner" {
+	if it := find(r, store.Owner()); it == nil || it.Hint != "owner" {
 		t.Errorf("владелец: %+v", it)
 	}
 	// Спринты: функции и именные; идущий с состоянием и числом.

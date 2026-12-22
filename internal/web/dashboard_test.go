@@ -13,7 +13,7 @@ import (
 func TestDashboardOverRESTMCPAndUI(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
-	a := store.Mk(t, s, "<em>моя</em>", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = store.Owner })
+	a := store.Mk(t, s, "<em>моя</em>", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = store.Owner() })
 	store.Mk(t, s, "чужая <b>ждёт</b>", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = "claude-a"; n.BlockedBy = []int64{a} })
 	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("<i>r</i>"), Author: "test"})))
 	h, err := newTestHandler(s, nil, Config{AllowedHosts: []string{"*"}})

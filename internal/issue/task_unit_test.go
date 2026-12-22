@@ -208,7 +208,7 @@ func TestScopeRoutesToRepositories(t *testing.T) {
 	if tx.VersionName(ctx, 1) != "1.0" || tx.SprintName(ctx, 1) != "S" {
 		t.Error("имя версии и спринта идут в свои репозитории")
 	}
-	if tx.Stamp() != "2026-12-01T10:00:00.000Z" || tx.Author("") != "api" || tx.Author("owner") != Owner {
+	if tx.Stamp() != "2026-12-01T10:00:00.000Z" || tx.Author("") != "api" || tx.Author("owner") != Owner() {
 		t.Error("штамп времени и подпись автора")
 	}
 	if tx.RankOverflow("abc") || !tx.RankOverflow("0123456789abcdefg") {

@@ -43,6 +43,7 @@ func Main() {
 	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
+	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести), напечатать токен в stdout и выйти")
 	flag.Parse()
 
 	if *health {
@@ -131,6 +132,16 @@ func Main() {
 		log.Printf("пароль пользователя %s задан, его входы отозваны", *setPassword)
 		return
 	}
+	if *tokenFor != "" {
+		t, err := svc.Tokens().IssueFor(context.Background(), *tokenFor, "cli")
+		if err != nil {
+			log.Fatalf("-token-for: %v", err)
+		}
+		// Токен — только в stdout и только один раз: в лог он не пишется.
+		fmt.Println(t.Token)
+		log.Printf("выдан токен %s… пользователю %s", t.Prefix, *tokenFor)
+		return
+	}
 	if set, err := svc.Users().SeedOwnerPassword(context.Background(), os.Getenv("DOSKA_ADMIN_PASSWORD")); err != nil {
 		log.Fatalf("DOSKA_ADMIN_PASSWORD: %v", err)
 	} else if set {
@@ -178,6 +189,7 @@ func Main() {
 		ReadTimeout: 30 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
 		MaxHeaderBytes: 64 << 10}
 
+	go svc.Tokens().LoopLegacy(ctx, time.Minute)
 	if bk != nil {
 		log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
 		go bk.Loop(ctx)

@@ -22,7 +22,7 @@ func TestBrowserBoardMoreFiltersNarrowDOSKA62(t *testing.T) {
 		bug := u.task("fl", "Buggy", map[string]any{"status": "in_progress", "type": "bug"})
 		rel := u.task("fl", "Released", map[string]any{"status": "in_progress", "fix_version": "1.0"})
 		tag := u.task("fl", "Tagged", map[string]any{"status": "in_progress", "tags": []string{"ux"}, "create_labels": true})
-		mine := u.task("fl", "Mine", map[string]any{"status": "in_progress", "assignee": store.Owner})
+		mine := u.task("fl", "Mine", map[string]any{"status": "in_progress", "assignee": store.Owner()})
 		u.login()
 		u.viewport(1440, 900)
 		all := []*service.TaskDTO{plain, bug, rel, tag, mine}

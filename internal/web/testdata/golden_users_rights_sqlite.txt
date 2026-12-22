@@ -101,5 +101,5 @@
 
 ## owner lists users [en]
 -- GET /api/users 200
-{"items":[{"id":2,"username":"alice","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","name":"Owner","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":3}
+{"items":[{"id":2,"username":"alice","author":"alice","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":3}
 

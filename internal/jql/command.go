@@ -198,7 +198,7 @@ func (g *Suggester) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 	}
 	for _, a := range as {
 		v := cmdVal{text: a.Name, accept: []string{a.Name}, value: a.Name, category: "assignee", count: PtrCount(a.Tasks), hint: "agent"}
-		if a.Name == store.Owner {
+		if a.Name == store.Owner() {
 			v.hint = "owner"
 		}
 		r.assignees = append(r.assignees, v)
@@ -342,7 +342,7 @@ func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, a
 	}
 	me := store.NormAssignee(author)
 	if strings.TrimSpace(author) == "" {
-		me = store.Owner
+		me = store.Owner()
 	}
 	pc := &ParsedCommand{}
 	used := map[string]bool{}

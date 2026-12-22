@@ -276,7 +276,7 @@ func TestSocialCorpus(t *testing.T) {
 	mcp("mcp unlink ok", "unlink_tasks", map[string]any{"from": f, "to": g, "type": "blocks"}, "en")
 
 	// Комментарии: создание, упоминания, правка со своей ревизией, удаление.
-	if _, err := st.Comment(ctx, g, store.Owner, "слово владельца"); err != nil {
+	if _, err := st.Comment(ctx, g, store.Owner(), "слово владельца"); err != nil {
 		t.Fatal(err)
 	}
 	rest("comment ok", "POST", fmt.Sprintf("/api/tasks/%d/comments", a), with(map[string]any{"text": "готово, @claude-qa и @claude-ba, @владелец, @неизвестный"}), "en")
@@ -286,7 +286,7 @@ func TestSocialCorpus(t *testing.T) {
 	both("comment unknown task", "POST", "/api/tasks/99999/comments", with(map[string]any{"text": "x"}))
 	cm := idOf(callAuth(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", e), with(map[string]any{"text": "первый вариант @claude-qa"}), 201))
 	foreign := idOf(callAuth(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", e), map[string]any{"text": "чужой", "author": "claude-qa"}, 201))
-	oc, err := st.Comment(ctx, e, store.Owner, "владельца")
+	oc, err := st.Comment(ctx, e, store.Owner(), "владельца")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +350,7 @@ func TestSocialCorpus(t *testing.T) {
 	mcp("mcp worklog", "log_work", map[string]any{"id": g, "time": "15m", "comment": "из MCP"}, "en")
 	mcpBoth("mcp worklog bad", "log_work", map[string]any{"id": g, "time": "ничего"})
 	mcpBoth("mcp worklog unknown", "log_work", map[string]any{"id": 99999, "time": "1h"})
-	ow, err := st.LogWork(ctx, g, store.LogWorkInput{Time: "10m", Author: store.Owner})
+	ow, err := st.LogWork(ctx, g, store.LogWorkInput{Time: "10m", Author: store.Owner()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestSocialCorpus(t *testing.T) {
 	upload("attach same content", a, "again.png", png, "claude-dev", "en")
 	upload("attach path name", a, `..\..\etc/passwd.txt`, []byte("hosts"), "claude-dev", "en")
 	var ownersA obj
-	oa, err := st.Attach(ctx, a, "owner.txt", store.Owner, strings.NewReader("владелец"))
+	oa, err := st.Attach(ctx, a, "owner.txt", store.Owner(), strings.NewReader("владелец"))
 	if err != nil {
 		t.Fatal(err)
 	}

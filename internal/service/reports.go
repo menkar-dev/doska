@@ -89,14 +89,14 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 	who = store.NormAssignee(store.WhoFor(ctx, who))
 	switch strings.ToLower(who) {
 	case "", "mine":
-		who = store.Owner
+		who = store.Owner()
 	case "agents", "none":
 		return nil, i18n.Invalid("err.dashboard.assignee", who)
 	}
 	d := &DashboardDTO{Who: who, Mine: []*issue.Task{}, WaitingOnMe: []WaitingTaskDTO{}, Blockers: []BlockerTaskDTO{}, Sprints: []*SprintDTO{},
 		Releases: []*VersionDTO{}, Names: map[string]string{}}
 	assignee := who
-	if who == store.Owner {
+	if who == store.Owner() {
 		assignee = "mine"
 	}
 	open := []string{"backlog", "active", "waiting"}
@@ -138,7 +138,7 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 		return nil, err
 	}
 	seen := map[int64]bool{}
-	if who == store.Owner {
+	if who == store.Owner() {
 		waiting, err := s.tasks.List(ctx, store.Filter{Category: []string{"waiting"}, Sort: "priority"})
 		if err != nil {
 			return nil, err

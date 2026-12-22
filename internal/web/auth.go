@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/mcp"
 	"github.com/menkar-dev/doska/internal/service"
 )
 
@@ -40,8 +41,9 @@ type Config struct {
 	// "host:port" — точно, "host" — с любым портом, "*" — без проверки.
 	AllowedHosts []string
 	// auth и users — вход, входы по cookie и пользователи; NewHandler ставит их из сервиса.
-	auth  *service.AuthService
-	users *service.UserService
+	auth   *service.AuthService
+	users  *service.UserService
+	tokens *service.TokenService
 	// Limiter — неудачные попытки входа и неверные Bearer; nil — без лимита.
 	Limiter *Limiter
 	// TrustForwardedProto — верить X-Forwarded-Proto (TRUST_FORWARDED_PROTO=true),
@@ -203,36 +205,55 @@ const (
 
 type viaKey struct{}
 
+// tokenUserKey — пользователь личного токена в контексте запроса.
+type tokenUserKey struct{}
+
 func authOf(r *http.Request) authVia {
 	v, _ := r.Context().Value(viaKey{}).(authVia)
 	return v
 }
 
+// tokenUserOf — пользователь личного токена; nil — общий токен, cookie или без токена.
+func tokenUserOf(r *http.Request) *service.UserDTO {
+	u, _ := r.Context().Value(tokenUserKey{}).(*service.UserDTO)
+	return u
+}
+
+// sharedBearer — запрос по общему TASKBOARD_TOKEN.
+func sharedBearer(r *http.Request) bool { return authOf(r) == viaBearer && tokenUserOf(r) == nil }
+
 // authorize — как запрос доказал право. bearerBad — заголовок был, но токен не тот (неудачная
 // попытка). cookie принимается только для страниц и /api: /mcp для
-// агентов, ему нужен заголовок. По cookie возвращается и пользователь сессии.
-func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, bearerBad bool) {
+// агентов, ему нужен заголовок. По cookie возвращается пользователь сессии, по личному токену — его владелец
+// (personal == true).
+func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, personal, bearerBad bool) {
 	if c.Token == "" {
-		return viaOpen, nil, false
+		return viaOpen, nil, false, false
 	}
 	if v, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-		if equalSecret(strings.TrimSpace(v), c.Token) {
-			return viaBearer, nil, false
+		v = strings.TrimSpace(v)
+		if equalSecret(v, c.Token) {
+			return viaBearer, nil, false, false
 		}
-		return viaNone, nil, true
+		if c.tokens != nil && service.LooksLikePersonalToken(v) {
+			if u, ok := c.tokens.Authenticate(r.Context(), v); ok {
+				return viaBearer, u, true, false
+			}
+		}
+		return viaNone, nil, false, true
 	}
 	if r.URL.Path == "/mcp" {
-		return viaNone, nil, false
+		return viaNone, nil, false, false
 	}
 	if ck, err := r.Cookie(authCookie); err == nil {
 		id, ok := parseSession(c.Token, ck.Value, time.Now())
 		if ok {
 			if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
-				return viaCookie, u, false
+				return viaCookie, u, false, false
 			}
 		}
 	}
-	return viaNone, nil, false
+	return viaNone, nil, false, false
 }
 
 // open — пути без токена: живость, статика (для страницы входа) и сам вход.
@@ -247,13 +268,17 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			tooMany(w, r)
 			return
 		}
-		via, u, bad := c.authorize(r)
+		via, u, personal, bad := c.authorize(r)
 		if spent && !bad {
 			c.Limiter.Refund(clientIP(r))
 		}
 		if via != viaNone || open(r.URL.Path) {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
-			if u != nil {
+			if personal {
+				ctx = context.WithValue(ctx, tokenUserKey{}, u)
+			}
+			// Агент по личному токену видит всё, как по общему; человек — свои проекты.
+			if u != nil && (!personal || u.Kind != service.KindAgent) {
 				p, err := c.auth.PrincipalFor(ctx, u)
 				if err != nil {
 					log.Printf("доступ пользователя %s: %v", u.Username, err)
@@ -294,6 +319,9 @@ func (c Config) actor(r *http.Request) service.Actor {
 	if a.Principal != nil {
 		a.Name = a.Principal.Name
 	}
+	if u := tokenUserOf(r); u != nil {
+		a.Name, a.Personal = u.Author, true
+	}
 	if r.URL.Path == "/mcp" {
 		a.Via = service.ViaMCP
 	} else if authOf(r) == viaBearer {
@@ -314,17 +342,26 @@ func (c Config) withActor(next http.Handler) http.Handler {
 // владелец; исключение — TASKBOARD_OWNER_BEARER=true.
 func (c Config) ownerGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if authOf(r) != viaBearer || r.Method == http.MethodGet || r.Method == http.MethodHead ||
-			!strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(canonAPIPath(r.URL.Path), "/api/admin/") {
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)
 			return
 		}
 		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
+		author := r.URL.Query().Get("author")
+		if sharedBearer(r) {
+			c.countLegacy(author)
+		}
+		if !sharedBearer(r) || r.Method == http.MethodGet || r.Method == http.MethodHead ||
+			strings.HasPrefix(canonAPIPath(r.URL.Path), "/api/admin/") {
+			next.ServeHTTP(w, r)
+			return
+		}
 		isUser := func(a string) bool { return c.isUserName(r.Context(), a) }
-		if service.CheckAuthor(c.actor(r), r.URL.Query().Get("author"), isUser) != service.AuthorOK {
+		if service.CheckAuthor(c.actor(r), author, isUser) != service.AuthorOK {
 			writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 			return
 		}
+		c.ensureAgent(r.Context(), author)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -333,7 +370,17 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 // Читает тело целиком (потолок задаёт MaxBytesHandler снаружи) и отдаёт его дальше.
 func (c Config) mcpGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || c.OwnerBearer {
+		r.Header.Del(mcp.SignedAsHeader)
+		if u := tokenUserOf(r); u != nil {
+			// Личный токен MCP — только агенту: принципал человека до инструментов SDK не доходит, и он увидел бы
+			// чужие проекты. Подпись вызовов — по заголовку (mcp.signByToken).
+			if u.Kind != service.KindAgent {
+				writeKey(w, r, http.StatusForbidden, "err.tokens.mcp_agents_only")
+				return
+			}
+			r.Header.Set(mcp.SignedAsHeader, url.QueryEscape(u.Author))
+		}
+		if r.Method != http.MethodPost || !sharedBearer(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -365,21 +412,53 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		isUser := func(a string) bool { return c.isUserName(r.Context(), a) }
 		actor := service.Actor{Via: service.ViaMCP, OwnerBearer: c.OwnerBearer}
 		for _, call := range calls {
-			if service.CheckAuthor(actor, call.Params.Arguments.Author, isUser) == service.AuthorUser {
+			if !c.OwnerBearer && service.CheckAuthor(actor, call.Params.Arguments.Author, isUser) == service.AuthorUser {
 				writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 				return
+			}
+		}
+		for _, call := range calls {
+			c.countLegacy(call.Params.Arguments.Author)
+			if service.CheckAuthor(actor, call.Params.Arguments.Author, nil) == service.AuthorOK {
+				c.ensureAgent(r.Context(), call.Params.Arguments.Author)
 			}
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
+// countLegacy учитывает запрос по общему токену (кто ещё не перешёл на личный).
+func (c Config) countLegacy(author string) {
+	if c.tokens != nil {
+		c.tokens.CountLegacy(strings.TrimSpace(author))
+	}
+}
+
+// ensureAgent заносит новое имя подписи в справочник; сбой не отказывает в записи — имя примется, как раньше.
+func (c Config) ensureAgent(ctx context.Context, author string) {
+	if author = strings.TrimSpace(author); author == "" || c.users == nil {
+		return
+	}
+	if err := c.users.EnsureAgent(ctx, author); err != nil {
+		log.Printf("справочник: имя подписи не записано: %v", err)
+	}
+}
+
 // userAuthor — запись из интерфейса подписывается именем вошедшего: ?author= принудительно его.
-// Владелец (owner) остаётся «владельцем» — прежняя история и права не меняются.
+// Владелец остаётся под своей подписью — прежняя история и права не меняются. Запись по личному токену
+// подписывается именем токена: чужое имя в ?author= — 403 (в теле — 400 у oneAuthor).
 func userAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if p := service.PrincipalOf(r.Context()); p != nil && p.Name != service.OwnerUser && authOf(r) == viaCookie &&
-			r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/") {
+		write := r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/")
+		if u := tokenUserOf(r); u != nil && write {
+			q := r.URL.Query()
+			if a := strings.TrimSpace(q.Get("author")); a != "" && a != u.Author {
+				writeKey(w, r, http.StatusForbidden, "err.auth.token_author", a, u.Author)
+				return
+			}
+			q.Set("author", u.Author)
+			r.URL.RawQuery = q.Encode()
+		} else if p := service.PrincipalOf(r.Context()); p != nil && !p.Owner && authOf(r) == viaCookie && write {
 			q := r.URL.Query()
 			q.Set("author", p.Name)
 			r.URL.RawQuery = q.Encode()
@@ -488,7 +567,7 @@ func (c Config) login(r *http.Request) *service.UserDTO {
 
 func (c Config) routesLogin(mux *http.ServeMux) {
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
-		if via, _, _ := c.authorize(r); via != viaNone {
+		if via, _, _, _ := c.authorize(r); via != viaNone {
 			http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
 			return
 		}

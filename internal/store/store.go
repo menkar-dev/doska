@@ -22,7 +22,6 @@ import (
 var PointScale = issue.PointScale
 
 const (
-	Owner      = issue.Owner
 	TimeLayout = issue.TimeLayout
 	DateLayout = issue.DateLayout
 
@@ -150,6 +149,9 @@ func (s *Store) Today() string { return s.Now().Format(DateLayout) }
 func PriorityLabel(p int) string { return issue.PriorityLabel(p) }
 
 func NormAssignee(a string) string { return issue.NormAssignee(a) }
+
+// Owner — имя подписи владельца из справочника пользователей.
+func Owner() string { return issue.Owner() }
 
 func searchText(title, desc, refs, project string) string {
 	return strings.ToLower(title + "\n" + desc + "\n" + refs + "\n" + project)

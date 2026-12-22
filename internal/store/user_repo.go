@@ -29,13 +29,13 @@ var (
 // UserRepo — чтения пользователей для сервисного слоя.
 func (s *Store) UserRepo() issue.UserRepo { return userRepo{s.DB} }
 
-const userCols = `id, username, name, role, disabled_at IS NOT NULL, pw_hash <> '', created_at`
+const userCols = `id, username, author, kind, name, role, disabled_at IS NOT NULL, pw_hash <> '', created_at`
 
 type rowScanner interface{ Scan(...any) error }
 
 func scanUser(r rowScanner) (*issue.User, error) {
 	u := &issue.User{}
-	return u, r.Scan(&u.ID, &u.Username, &u.Name, &u.Role, &u.Disabled, &u.HasPassword, &u.CreatedAt)
+	return u, r.Scan(&u.ID, &u.Username, &u.Author, &u.Kind, &u.Name, &u.Role, &u.Disabled, &u.HasPassword, &u.CreatedAt)
 }
 
 func (r userRepo) Users(ctx context.Context) ([]*issue.User, error) {
@@ -56,15 +56,24 @@ func (r userRepo) Users(ctx context.Context) ([]*issue.User, error) {
 }
 
 func (r userRepo) UserByName(ctx context.Context, username string) (*issue.User, bool, error) {
-	u, err := scanUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE username = ?`, username))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, false, nil
-	}
-	return u, err == nil, err
+	return oneUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE username = ?`, username))
 }
 
 func (r userRepo) UserByID(ctx context.Context, id int64) (*issue.User, bool, error) {
-	u, err := scanUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE id = ?`, id))
+	return oneUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE id = ?`, id))
+}
+
+func (r userRepo) UserByAuthor(ctx context.Context, author string) (*issue.User, bool, error) {
+	return oneUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE author = ?`, author))
+}
+
+func (r userRepo) OwnerRow(ctx context.Context) (*issue.User, bool, error) {
+	return oneUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE kind = 'owner'`))
+}
+
+// oneUser — строка справочника из QueryRow; нет строки — found == false.
+func oneUser(row *sql.Row) (*issue.User, bool, error) {
+	u, err := scanUser(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -126,14 +135,33 @@ func (r userRepo) OtherAdmins(ctx context.Context, except int64) (int, error) {
 
 func (r userRepo) AuthorTaken(ctx context.Context, name string) (bool, error) {
 	var n int
-	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM entries WHERE author = ?`, name).Scan(&n)
+	err := r.q.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM entries WHERE author = ?) + (SELECT COUNT(*) FROM users WHERE author = ?)`,
+		name, name).Scan(&n)
 	return n > 0, err
 }
 
 func (r userTx) InsertUser(ctx context.Context, username, name, hash, role string) (int64, error) {
+	return r.insert(ctx, username, username, issue.KindHuman, name, hash, role)
+}
+
+func (r userTx) InsertOwnerRow(ctx context.Context, username, author, name string) (int64, error) {
+	return r.insert(ctx, username, author, issue.KindOwner, name, "", issue.RoleAdmin)
+}
+
+func (r userTx) InsertAgent(ctx context.Context, author string) (int64, bool, error) {
 	var id int64
-	err := r.tx.QueryRowContext(ctx, `INSERT INTO users(username, name, pw_hash, role, created_at) VALUES (?,?,?,?,?) RETURNING id`,
-		username, name, hash, role, r.stamp()).Scan(&id)
+	err := r.tx.QueryRowContext(ctx, `INSERT INTO users(username, author, kind, name, role, created_at) VALUES (?,?,?,?,?,?)
+		ON CONFLICT DO NOTHING RETURNING id`, AgentUsername(author), author, issue.KindAgent, author, issue.RoleMember, r.stamp()).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return id, err == nil, err
+}
+
+func (r userTx) insert(ctx context.Context, username, author, kind, name, hash, role string) (int64, error) {
+	var id int64
+	err := r.tx.QueryRowContext(ctx, `INSERT INTO users(username, author, kind, name, pw_hash, role, created_at) VALUES (?,?,?,?,?,?,?) RETURNING id`,
+		username, author, kind, name, hash, role, r.stamp()).Scan(&id)
 	return id, err
 }
 
@@ -191,9 +219,13 @@ func (u userUnit) UserTx() issue.UserTx { return userTx{userRepo{u.tx}, u.tx, u.
 
 func (u userUnit) SessionTx() issue.SessionTx { return sessionTx{sessionRepo{u.tx}, u.tx} }
 
+func (u userUnit) TokenTx() issue.TokenTx { return tokenTx{tokenRepo{u.tx}, u.tx} }
+
 func (u userUnit) Audit(ctx context.Context, author, subject string, e i18n.M) error {
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
-// EnsureOwner — посев владельца при открытии базы.
-func (s *Store) EnsureOwner(ctx context.Context) error { return issue.EnsureOwner(ctx, s.UserUnits()) }
+// EnsureOwner — посев владельца при открытии базы; заодно запоминает его подпись из справочника.
+func (s *Store) EnsureOwner(ctx context.Context) error {
+	return issue.EnsureOwner(ctx, s.UserUnits(), s.UserRepo())
+}

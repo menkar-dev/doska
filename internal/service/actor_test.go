@@ -81,7 +81,6 @@ func TestCanAnyAuthor(t *testing.T) {
 // имя переменной); значение — причина. Правило подписи (CheckAuthor) вне этого списка.
 var allowedOwnerUse = map[string]string{
 	"auth.go:routesLogin":     "вход: лимит попыток по нормализованному логину",
-	"auth.go:userAuthor":      "сессия: владелец не подменяет ?author=, пользователь — подменяет",
 	"issue_view.go:avaColor":  "показ: цвет аватара владельца",
 	"issue_view.go:avatar":    "показ: аватар владельца",
 	"issue_view.go:issueData": "показ: владелец в списке исполнителей",
@@ -92,7 +91,7 @@ var allowedOwnerUse = map[string]string{
 }
 
 // Сравнение имени автора с владельцем и пользователями живёт только в internal/service: любое
-// обращение к store.Owner/OwnerUser/NormAssignee/NormUsername (и к service.OwnerUser/NormUsername, их зеркалу)
+// обращение к store.Owner()/OwnerUser/NormAssignee/NormUsername (и к service.OwnerUser/NormUsername, их зеркалу)
 // в web и mcp вне списка падает.
 func TestAuthorRuleOnlyInService(t *testing.T) {
 	banned := map[string]bool{"Owner": true, "OwnerUser": true, "NormAssignee": true, "NormUsername": true}

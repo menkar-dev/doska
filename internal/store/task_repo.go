@@ -425,10 +425,10 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	case "":
 	case "mine":
 		where = append(where, "t.assignee = ?")
-		args = append(args, Owner)
+		args = append(args, Owner())
 	case "agents":
 		where = append(where, "t.assignee <> '' AND t.assignee <> ?")
-		args = append(args, Owner)
+		args = append(args, Owner())
 	case "none":
 		where = append(where, "t.assignee = ''")
 	default:

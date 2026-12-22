@@ -117,7 +117,7 @@ func RemainingMin(explicit *int, hours *float64, spent int) *int {
 // CanDeleteWorklog — по токену (агент, скрипт) удаляются только записи с тем же автором и не владельца;
 // администратор в интерфейсе удаляет любую.
 func CanDeleteWorklog(w *Worklog, author string, anyAuthor bool) error {
-	if !anyAuthor && NormAssignee(w.Author) == Owner {
+	if !anyAuthor && NormAssignee(w.Author) == Owner() {
 		return i18n.Forbidden("err.forbidden.worklog_owner", w.ID)
 	}
 	if !anyAuthor && w.Author != author {

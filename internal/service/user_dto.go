@@ -8,6 +8,8 @@ import "github.com/menkar-dev/doska/internal/issue"
 type UserDTO struct {
 	ID          int64  `json:"id"`
 	Username    string `json:"username"`
+	Author      string `json:"author"`
+	Kind        string `json:"kind"`
 	Name        string `json:"name"`
 	Role        string `json:"role"`
 	Disabled    bool   `json:"disabled"`
@@ -19,7 +21,7 @@ func userDTO(u *issue.User) *UserDTO {
 	if u == nil {
 		return nil
 	}
-	return &UserDTO{ID: u.ID, Username: u.Username, Name: u.Name, Role: u.Role, Disabled: u.Disabled,
+	return &UserDTO{ID: u.ID, Username: u.Username, Author: u.Author, Kind: u.Kind, Name: u.Name, Role: u.Role, Disabled: u.Disabled,
 		HasPassword: u.HasPassword, CreatedAt: u.CreatedAt}
 }
 

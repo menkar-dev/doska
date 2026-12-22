@@ -138,7 +138,7 @@ func (e *Effects) mention(ctx context.Context, m *Mentioned) error {
 		if who == m.Author || was[who] {
 			continue
 		}
-		known := who == Owner
+		known := who == Owner()
 		if !known && !IsServiceName(who) {
 			var err error
 			if known, err = e.p.Seen(ctx, who); err != nil {

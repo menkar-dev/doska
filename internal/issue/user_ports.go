@@ -24,6 +24,10 @@ type UserRepo interface {
 	// UserByName — пользователь по каноническому имени; found == false — такого нет.
 	UserByName(ctx context.Context, username string) (u *User, found bool, err error)
 	UserByID(ctx context.Context, id int64) (u *User, found bool, err error)
+	// UserByAuthor — строка справочника по имени подписи в данных.
+	UserByAuthor(ctx context.Context, author string) (u *User, found bool, err error)
+	// OwnerRow — единственная строка kind = owner.
+	OwnerRow(ctx context.Context) (u *User, found bool, err error)
 	// CredentialsOf — пользователь и хэш пароля по каноническому имени.
 	CredentialsOf(ctx context.Context, username string) (c Credentials, found bool, err error)
 	// Memberships — роли пользователя по проектам.
@@ -32,14 +36,18 @@ type UserRepo interface {
 	Members(ctx context.Context, project string) ([]*Member, error)
 	// OtherAdmins — действующие администраторы, кроме except.
 	OtherAdmins(ctx context.Context, except int64) (int, error)
-	// AuthorTaken — под этим именем уже пишет агент.
+	// AuthorTaken — под этим именем уже пишет агент или оно уже в справочнике.
 	AuthorTaken(ctx context.Context, name string) (bool, error)
 }
 
 // UserTx — репозиторий над единицей работы: чтения видят её записи.
 type UserTx interface {
 	UserRepo
+	// InsertUser заводит человека: подпись в данных — его логин.
 	InsertUser(ctx context.Context, username, name, hash, role string) (int64, error)
+	InsertOwnerRow(ctx context.Context, username, author, name string) (int64, error)
+	// InsertAgent заводит агента по имени подписи; created == false — такое имя уже есть.
+	InsertAgent(ctx context.Context, author string) (id int64, created bool, err error)
 	SetUserName(ctx context.Context, id int64, name string) error
 	SetUserRole(ctx context.Context, id int64, role string) error
 	SetUserDisabled(ctx context.Context, id int64, disabled bool) error
@@ -68,6 +76,7 @@ type SessionTx interface {
 type UserUnit interface {
 	UserTx() UserTx
 	SessionTx() SessionTx
+	TokenTx() TokenTx
 	// Audit — запись журнала настроек: адресат и событие.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
