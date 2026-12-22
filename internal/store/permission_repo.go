@@ -410,7 +410,44 @@ func (s *Store) PermissionUnits() issue.PermissionUnits { return permissionUnits
 type permissionUnits struct{ s *Store }
 
 func (r permissionUnits) Write(ctx context.Context, fn func(issue.PermissionUnit) error) error {
-	return r.s.Write(ctx, func(tx Tx) error { return fn(permissionUnit{r.s, tx}) })
+	return r.s.Write(ctx, func(tx Tx) error {
+		if err := fn(permissionUnit{r.s, tx}); err != nil {
+			return err
+		}
+		return syncLegacyMembers(ctx, tx)
+	})
+}
+
+// Прежняя таблица project_members (editor|viewer) — производная от project_role_members: по ней пока работают
+// проверки (Principal.Roles). Её переписывает каждая правка прав в той же транзакции, так что таблицы не
+// расходятся. Убрать таблицу и синхронизацию после DOSKA-115/116, когда проверки перейдут на Can.
+// Роль пользователя — по схеме проекта: есть edit — editor, есть только browse — viewer, нет browse — не участник;
+// участие через группу разворачивается в её состав, из нескольких ролей берётся сильнейшая. Только люди:
+// владелец и агенты по прежней таблице не проверяются, и в списке участников их не было.
+const (
+	legacyMembersClear = `DELETE FROM project_members`
+	legacyMembersFill  = `INSERT INTO project_members(project, user_id, role)
+		SELECT project, user_id, role FROM (
+			SELECT m.project, u.id AS user_id,
+				CASE WHEN EXISTS (SELECT 1 FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'edit'
+					AND g.scheme_id = COALESCE(p.permission_scheme, (SELECT id FROM permission_schemes WHERE is_default)))
+				THEN 'editor' ELSE 'viewer' END AS role
+			FROM project_role_members m
+			JOIN projects p ON p.key = m.project
+			JOIN users u ON (m.subject_kind = 'user' AND CAST(u.id AS TEXT) = m.subject)
+				OR (m.subject_kind = 'group' AND u.id IN (SELECT user_id FROM group_members WHERE group_key = m.subject))
+			WHERE u.kind = 'human' AND EXISTS (SELECT 1 FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'browse'
+				AND g.scheme_id = COALESCE(p.permission_scheme, (SELECT id FROM permission_schemes WHERE is_default)))
+		) x WHERE true
+		ON CONFLICT (project, user_id) DO UPDATE SET role = CASE WHEN excluded.role = 'editor' THEN 'editor' ELSE project_members.role END`
+)
+
+func syncLegacyMembers(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, legacyMembersClear); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, legacyMembersFill)
+	return err
 }
 
 type permissionUnit struct {

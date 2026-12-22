@@ -2113,6 +2113,7 @@
   "err.perm.key": "key %q: 2–32 characters, lowercase latin letters, digits, «-» and «_», starting with a letter",
   "err.perm.role_exists": "role %s already exists",
   "err.perm.role_in_use": "role %s is in use (a permission scheme or a project member) and cannot be deleted",
+  "err.perm.role_builtin": "role %s is built in (Administrator, Developer, Viewer) and cannot be deleted; it can be renamed",
   "err.perm.group_exists": "group %s already exists",
   "err.perm.group_in_use": "group %s is a project member and cannot be deleted",
   "err.perm.unknown": "unknown permission %q",

@@ -111,8 +111,15 @@ func RenameRole(ctx context.Context, units PermissionUnits, key, name string) (*
 	return out, err
 }
 
-// DeleteRole — роль, выданная в схеме или участнику проекта, не удаляется.
+// BuiltinRoles — роли посева: на них стоят перенос прежних участников (editor → Developer, viewer → Viewer) и
+// схема по умолчанию, поэтому они не удаляются (переименовать можно).
+var BuiltinRoles = []string{RoleKeyAdministrator, RoleKeyDeveloper, RoleKeyViewer}
+
+// DeleteRole — роль посева и роль, выданная в схеме или участнику проекта, не удаляются.
 func DeleteRole(ctx context.Context, units PermissionUnits, key string) error {
+	if slices.Contains(BuiltinRoles, key) {
+		return i18n.Conflict("err.perm.role_builtin", key)
+	}
 	return units.Write(ctx, func(w PermissionUnit) error {
 		tx := w.PermissionTx()
 		old, err := loadRole(ctx, tx, key)
