@@ -316,3 +316,78 @@ func TestImportAppRoleIsConfigurable(t *testing.T) {
 		t.Fatalf("соединение теста под ролью postgres не замечено: %v", err)
 	}
 }
+
+// Каждая таблица, непустая сразу после миграций, обязана быть в xferSeeded: иначе перенос в свежую
+// базу откажет. Проверка сама найдёт посев будущей миграции.
+func TestImportKnowsSeededTables(t *testing.T) {
+	_, db := xferTarget(t)
+	exists := map[string]bool{}
+	for _, tb := range pgQueryStrings(t, db, `SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'`) {
+		exists[tb] = true
+		var n int
+		if err := db.QueryRow(`SELECT count(*) FROM ` + quoteIdent(tb)).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 && !xferSeeded[tb] && !xferSkipTables[tb] {
+			t.Errorf("миграции засевают %s (%d строк), а xferSeeded её не знает", tb, n)
+		}
+	}
+	for tb := range xferSeeded {
+		if !exists[tb] {
+			t.Errorf("в xferSeeded нет такой таблицы схемы: %s", tb)
+		}
+	}
+}
+
+// Права источника приезжают вместо посева цели — без потерь и без второго набора строк.
+func TestImportReplacesRoleSeed(t *testing.T) {
+	path := xferSource(t,
+		`INSERT INTO roles(key, name) VALUES ('tester', 'Tester')`,
+		`DELETE FROM scheme_grants WHERE role = 'developer' AND permission = 'create'`,
+		`INSERT INTO scheme_grants(scheme_id, permission, role) SELECT id, 'comment', 'tester' FROM permission_schemes`)
+	url, db := xferTarget(t)
+	const grants = `SELECT count(*)::text FROM scheme_grants`
+	seeded := pgQueryStrings(t, db, grants)[0]
+	if rep, err := ImportSQLite(context.Background(), path, url, ImportOptions{}); err != nil || !rep.Committed {
+		t.Fatalf("перенос в свежую базу: %v", err)
+	}
+	for q, want := range map[string]string{
+		`SELECT string_agg(key, ',' ORDER BY key) FROM roles`:                                         "administrator,developer,tester,viewer",
+		`SELECT string_agg(name, ',') FROM permission_schemes`:                                        "Default",
+		`SELECT string_agg(permission, ',') FROM scheme_grants WHERE role = 'tester'`:                 "comment",
+		`SELECT count(*)::text FROM scheme_grants WHERE role = 'developer' AND permission = 'create'`: "0",
+		grants: seeded, // одно право снято, одно добавлено
+	} {
+		if got := pgQueryStrings(t, db, q)[0]; got != want {
+			t.Errorf("%s: %q, ожидалось %q", q, got, want)
+		}
+	}
+}
+
+// Права, настроенные в цели, — уже данные: без замены перенос их не стирает.
+func TestImportRefusesChangedRoleSeed(t *testing.T) {
+	path := xferSource(t)
+	for table, q := range map[string]string{
+		"roles":              `INSERT INTO roles(key, name) VALUES ('tester', 'Tester')`,
+		"permission_schemes": `INSERT INTO permission_schemes(name) VALUES ('Closed')`,
+		"scheme_grants":      `DELETE FROM scheme_grants WHERE role = 'developer' AND permission = 'create'`,
+	} {
+		t.Run(table, func(t *testing.T) {
+			url, db := xferTarget(t)
+			if _, err := db.Exec(q); err != nil {
+				t.Fatal(err)
+			}
+			before := xferState(t, db)
+			_, err := ImportSQLite(context.Background(), path, url, ImportOptions{})
+			if err == nil || !strings.Contains(err.Error(), "("+table+": changed)") {
+				t.Fatalf("перенос поверх изменённых прав: %v", err)
+			}
+			if xferState(t, db) != before {
+				t.Error("отказ изменил цель")
+			}
+			if rep, err := ImportSQLite(context.Background(), path, url, ImportOptions{Replace: true}); err != nil || !rep.Committed {
+				t.Fatalf("перенос с заменой: %v", err)
+			}
+		})
+	}
+}
