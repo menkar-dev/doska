@@ -69,12 +69,26 @@ func linkPhrases(ctx context.Context, tx LinkScope, kind string, src, dst int64)
 	return Ev("ev.lk.relates", ld), Ev("ev.lk.relates", ls)
 }
 
+// hiddenLabel — вместо ключа и названия задачи, которой пишущий не видит.
+var hiddenLabel = i18n.Key("err.link.hidden_issue")
+
+// seenLabel — подпись соседа по связям для отказа: сосед может быть из невидимого проекта.
+func seenLabel(ctx context.Context, tx LinkScope, id int64) any {
+	if t, err := tx.LinkTarget(ctx, id); err != nil || !CanSee(ctx, t.Project) {
+		return hiddenLabel
+	}
+	return tx.TaskLabel(ctx, id)
+}
+
 // linkable — задача есть и её проект не в архиве: связь пишет события на обе стороны, а задачи
 // архивного проекта только для чтения.
 func linkable(ctx context.Context, tx LinkScope, id int64) error {
 	t, err := tx.LinkTarget(ctx, id)
 	if err != nil {
 		return err
+	}
+	if t.Archived && !CanSee(ctx, t.Project) {
+		return i18n.Invalid("err.link.archived", hiddenLabel, hiddenLabel)
 	}
 	if t.Archived {
 		return i18n.Invalid("err.link.archived", t.Project, tx.TaskLabel(ctx, id))
@@ -121,7 +135,7 @@ func CheckTypes(ctx context.Context, tx LinkScope, id int64) error {
 	switch f.Type {
 	case "epic":
 		if f.Parent != 0 {
-			return i18n.Invalid("err.type.epic_parent", tx.TaskLabel(ctx, id), tx.TaskLabel(ctx, f.Parent))
+			return i18n.Invalid("err.type.epic_parent", tx.TaskLabel(ctx, id), seenLabel(ctx, tx, f.Parent))
 		}
 		if len(f.Kids["subtask"]) > 0 {
 			return i18n.Invalid("err.type.epic_subtasks", tx.TaskLabel(ctx, id), labelList(ctx, tx, f.Kids["subtask"]))
@@ -131,16 +145,22 @@ func CheckTypes(ctx context.Context, tx LinkScope, id int64) error {
 			return i18n.Invalid("err.type.subtask_children", tx.TaskLabel(ctx, id), kids)
 		}
 		if f.ParentType == "epic" {
-			return i18n.Invalid("err.type.subtask_epic_parent", tx.TaskLabel(ctx, id), tx.TaskLabel(ctx, f.Parent))
+			return i18n.Invalid("err.type.subtask_epic_parent", tx.TaskLabel(ctx, id), seenLabel(ctx, tx, f.Parent))
 		}
 	}
 	return nil
 }
 
-func labelList(ctx context.Context, tx LinkScope, ids []int64) string {
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = tx.TaskLabel(ctx, id)
+// labelList — подписи видимых задач через запятую; скрытые — одной общей подписью.
+func labelList(ctx context.Context, tx LinkScope, ids []int64) any {
+	var parts []string
+	for _, id := range ids {
+		if l, ok := seenLabel(ctx, tx, id).(string); ok {
+			parts = append(parts, l)
+		}
+	}
+	if len(parts) == 0 {
+		return hiddenLabel
 	}
 	return strings.Join(parts, ", ")
 }
@@ -193,7 +213,7 @@ func AddLink(ctx context.Context, tx LinkScope, from int64, typ string, to int64
 			return false, err
 		}
 		if p != 0 {
-			return false, i18n.Invalid("err.link.has_parent", tx.TaskLabel(ctx, dst), tx.TaskLabel(ctx, p))
+			return false, i18n.Invalid("err.link.has_parent", tx.TaskLabel(ctx, dst), seenLabel(ctx, tx, p))
 		}
 	}
 	if err := tx.InsertLink(ctx, kind, src, dst); err != nil {

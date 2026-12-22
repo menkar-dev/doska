@@ -108,20 +108,13 @@ func (s *SprintService) Tasks(ctx context.Context, id int64) ([]*store.Task, err
 	return s.tasks.List(ctx, store.Filter{Sprint: strconv.FormatInt(id, 10), IncludeArchived: true, ArchivedProject: true, Sort: "rank"})
 }
 
-// Burndown — точки по дням; точки сняты по всей доске, поэтому читает их только администратор.
+// Burndown — точки по дням (issue.SprintBurndown).
 func (s *SprintService) Burndown(ctx context.Context, id int64) ([]BurnDayDTO, error) {
-	sp, err := issue.LoadSprint(ctx, s.repo, id)
+	days, err := issue.SprintBurndown(ctx, s.repo, id, s.acl.SeesAll(ctx), s.today())
 	if err != nil {
 		return nil, err
 	}
-	if !issue.HasBurndown(sp, s.acl.IsAdmin(ctx)) {
-		return []BurnDayDTO{}, nil
-	}
-	pts, err := s.repo.BurndownPoints(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	return burnDayDTOs(issue.Burndown(sp, pts, s.today())), nil
+	return burnDayDTOs(days), nil
 }
 
 // requireManage — спринт общий для проектов: manage_sprints нужно в каждом проекте его задач, а у пустого

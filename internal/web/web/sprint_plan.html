@@ -69,7 +69,7 @@
 {{with .Sel}}
 <section class="sp-panel sp-cur" aria-label="{{.Name}}" data-plan-side="sprint" data-plan-points="{{.Points}}">
   <header>
-    <h2>{{.Name}} <span>{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{else}}{{tr "pl.no_dates"}}{{end}}{{with .DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{trn "pl.overdue" (neg $d)}}{{else}}{{trn "pl.left" $d}}{{end}}{{end}} · {{trk "pl.state." .State}}</span></h2>
+    <h2>{{.Name}} <span>{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{else}}{{tr "pl.no_dates"}}{{end}}{{with .DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{trn "pl.overdue" (neg $d)}}{{else}}{{trn "pl.left" $d}}{{end}}{{end}} · {{trk "pl.state." .State}}</span>{{if .Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}</h2>
     <p class="goal">{{if .Goal}}{{tr "pl.goal" .Goal}}{{else}}<span class="muted">{{tr "pl.no_goal"}}</span>{{end}}</p>
     <div class="cap" aria-label="{{tr "pl.cap"}}" data-cap-box data-done="{{$.Cap.Done}}" data-open="{{$.Cap.Open}}" data-cap="{{with $.Cap.Capacity}}{{.}}{{end}}" data-vel="{{if $.Cap.Velocity}}{{$.Cap.Velocity}}{{end}}">
       <div class="cap-bar"><i class="done" style="width:{{$.Cap.DonePct}}%"></i><i class="rest" style="width:{{$.Cap.OpenPct}}%"></i><i class="add" hidden></i>{{if $.Cap.Velocity}}<b class="vel" style="left:{{$.Cap.VelPct}}%" title="{{tr "pl.velocity" (printf "%g" $.Cap.Velocity)}}"></b>{{end}}{{if $.Cap.Capacity}}<b class="lim" style="left:{{$.Cap.LimPct}}%" title="{{tr "pl.capacity_hint" (num $.Cap.Capacity)}}"></b>{{end}}</div>

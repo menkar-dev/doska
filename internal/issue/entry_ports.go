@@ -63,5 +63,5 @@ type LogRedactor interface {
 // ActivityRights — права читающего ленту.
 type ActivityRights interface {
 	ProjectRights
-	IsAdmin(ctx context.Context) bool
+	SeesAll(ctx context.Context) bool
 }

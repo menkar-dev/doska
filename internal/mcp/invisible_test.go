@@ -92,6 +92,8 @@ func invSeed(t *testing.T, hidden bool) invWorld {
 		return r.Key
 	}
 	ok("create_project", map[string]any{"key": "infra"})
+	// aside не виден участнику в обоих мирах: иначе без zqhid он видел бы всё, и фильтр не включался бы вовсе
+	ok("create_project", map[string]any{"key": "aside"})
 	ok("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
 	ok("create_version", map[string]any{"project": "infra", "name": "v1"})
 	epic := key(ok("create_task", map[string]any{"project": "infra", "title": "infra epic", "type": "epic", "estimate": 5}))
@@ -149,7 +151,7 @@ func invWalk(v any) any {
 	case map[string]any:
 		out := map[string]any{}
 		for k, val := range x {
-			if strings.HasSuffix(k, "_at") || strings.HasPrefix(k, "age") || k == "updated" || k == "created" {
+			if k == "partial" || strings.HasSuffix(k, "_at") || strings.HasPrefix(k, "age") || k == "updated" || k == "created" {
 				continue
 			}
 			out[k] = invWalk(val)

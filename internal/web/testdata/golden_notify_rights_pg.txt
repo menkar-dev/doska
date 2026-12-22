@@ -76,7 +76,7 @@
 
 ## alice read all [en]
 -- POST /api/notifications/read 200
-{"marked":4,"unread":0}
+{"marked":3,"unread":0}
 
 ## alice inbox after [en]
 -- GET /api/notifications 200
@@ -101,7 +101,7 @@
 4 | alice | 1 | 5 | mention | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
 5 | bob | 1 | 5 | mention | 2026-12-01T10:00:00.000Z | <nil>
 8 | владелец | 1 | 5 | mention | 2026-12-01T10:00:00.000Z | <nil>
-9 | alice | 2 | 6 | mention | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+9 | alice | 2 | 6 | mention | 2026-12-01T10:00:00.000Z | <nil>
 10 | владелец | 2 | 6 | mention | 2026-12-01T10:00:00.000Z | <nil>
 11 | alice | 1 | 7 | mention | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
 12 | bob | 1 | 7 | watch | 2026-12-01T10:00:00.000Z | <nil>

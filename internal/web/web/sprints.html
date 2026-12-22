@@ -59,7 +59,7 @@
     {{if .Sprint.Goal}}<p class="goal">{{tr "spr.goal" .Sprint.Goal}}</p>{{end}}
     <div class="progress wide">
       <span class="bar"><i style="width:{{.Sprint.Percent}}%"></i></span>
-      {{tr "spr.stats" .Sprint.DonePoints .Sprint.Points .Sprint.Done .Sprint.Tasks}}{{with .Sprint.Committed}}{{tr "spr.committed" (num .)}}{{end}}{{with .Sprint.Capacity}}{{tr "spr.capacity" (num .)}}{{end}}{{if .Sprint.Unestimated}}{{tr "spr.unest_n" .Sprint.Unestimated}}{{end}}
+      {{tr "spr.stats" .Sprint.DonePoints .Sprint.Points .Sprint.Done .Sprint.Tasks}}{{with .Sprint.Committed}}{{tr "spr.committed" (num .)}}{{end}}{{with .Sprint.Capacity}}{{tr "spr.capacity" (num .)}}{{end}}{{if .Sprint.Unestimated}}{{tr "spr.unest_n" .Sprint.Unestimated}}{{end}}{{if .Sprint.Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}
     </div>
   </header>
   {{.Chart}}
@@ -105,7 +105,7 @@
     </form>{{end}}
     <div class="progress wide{{if $sp.Over}} over{{end}}" title="{{tr "spr.plan_vs_cap"}}">
       {{with $sp.Capacity}}<span class="bar"><i style="width:{{pct $sp.Points .}}%"></i></span>{{end}}
-      {{tr "spr.of_cap" $sp.Points}}{{with $sp.Capacity}}{{tr "spr.of_capacity" (num .)}}{{end}}{{if $sp.Over}}{{tr "spr.over"}}{{end}}{{tr "spr.tasks_n" $sp.Tasks}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}
+      {{tr "spr.of_cap" $sp.Points}}{{with $sp.Capacity}}{{tr "spr.of_capacity" (num .)}}{{end}}{{if $sp.Over}}{{tr "spr.over"}}{{end}}{{tr "spr.tasks_n" $sp.Tasks}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}{{if $sp.Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}
     </div>
   </header>
   {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Edit" (not $ro) "Cls" "splist")}}

@@ -55,7 +55,7 @@
     {{if $sp.Goal}}<p class="goal">{{tr "spr.goal" $sp.Goal}}</p>{{end}}
     {{if $h.Total}}<div class="progress wide">
       <span class="bar"><i style="width:{{$sp.Percent}}%"></i></span>
-      {{tr "spr.stats" $sp.DonePoints $sp.Points $sp.Done $sp.Tasks}}{{with $sp.Committed}}{{tr "spr.committed" (num .)}}{{end}}{{with $sp.Capacity}}{{tr "spr.capacity" (num .)}}{{end}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}
+      {{tr "spr.stats" $sp.DonePoints $sp.Points $sp.Done $sp.Tasks}}{{with $sp.Committed}}{{tr "spr.committed" (num .)}}{{end}}{{with $sp.Capacity}}{{tr "spr.capacity" (num .)}}{{end}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}{{if $sp.Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}
     </div>{{end}}
   </header>
   {{if not $h.Total}}<p class="muted">{{tr "sh.no_issues"}}</p>

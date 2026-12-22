@@ -25,6 +25,7 @@ type SprintDTO struct {
 	DonePoints  int    `json:"done_points"`
 	Unestimated int    `json:"unestimated"`
 	DaysLeft    *int   `json:"days_left,omitempty"`
+	Partial     bool   `json:"partial,omitempty"` // часть задач спринта скрыта: числа — по видимым
 	// Over и Percent — для шаблонов страниц; в JSON их не было.
 	Over    bool `json:"-"`
 	Percent int  `json:"-"`
@@ -101,7 +102,7 @@ func sprintDTO(sp *issue.Sprint) *SprintDTO {
 	return &SprintDTO{ID: sp.ID, Name: sp.Name, Goal: sp.Goal, State: sp.State, StartDate: sp.StartDate, EndDate: sp.EndDate,
 		Capacity: sp.Capacity, StartedAt: sp.StartedAt, CompletedAt: sp.CompletedAt, Committed: sp.Committed,
 		Tasks: sp.Tasks, Done: sp.Done, Points: sp.Points, DonePoints: sp.DonePoints, Unestimated: sp.Unestimated,
-		DaysLeft: sp.DaysLeft, Over: sp.Over(), Percent: sp.Percent()}
+		DaysLeft: sp.DaysLeft, Partial: sp.Partial, Over: sp.Over(), Percent: sp.Percent()}
 }
 
 func sprintDTOs(ss []*issue.Sprint) []*SprintDTO {

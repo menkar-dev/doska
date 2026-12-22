@@ -36,7 +36,7 @@ func pickPrefix(ctx context.Context, tx ProjectRepo, key string, want *string) (
 		return "", err
 	}
 	if taken[v] {
-		if other, ok := tx.PrefixOwner(ctx, v, key); ok {
+		if other, ok := tx.PrefixOwner(ctx, v, key); ok && CanSee(ctx, other) {
 			return "", i18n.Conflict("err.conflict.prefix_taken", v, other)
 		}
 		return "", i18n.Conflict("err.conflict.prefix_used", v, v)

@@ -891,7 +891,12 @@ func jqlParent(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	}
 	const has = "SELECT 1 FROM task_links p WHERE p.kind = 'parent' AND p.dst = t.id"
 	if op == "empty" || op == "not empty" {
-		return emptyCond(op, "NOT EXISTS ("+has+")"), nil, nil
+		// невидимого родителя для читающего нет
+		vis, args := store.VisSQL(ctx, "s.project")
+		if vis != "" {
+			vis = " AND p.src IN (SELECT s.id FROM tasks s WHERE " + vis + ")"
+		}
+		return emptyCond(op, "NOT EXISTS ("+has+vis+")"), args, nil
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		id, err := store.ResolveRef(ctx, c.q, v.s)

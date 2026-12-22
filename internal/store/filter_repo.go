@@ -67,7 +67,7 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 // hidden — запрос не разбирается под читающим: называет невидимый проект, статус, задачу. Один разбор на фильтр;
 // сломанный для всех фильтр участнику тоже не показывается — найти по нему он всё равно ничего не может.
 func (r filterRepo) hidden(ctx context.Context, jql string) bool {
-	if PrincipalOf(ctx) == nil || IsAdmin(ctx) {
+	if issue.SeesAll(ctx) {
 		return false
 	}
 	_, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now())
@@ -94,7 +94,7 @@ func (r filterRepo) FilterByName(ctx context.Context, name string) (*issue.Saved
 }
 
 func (r filterRepo) FilterNames(ctx context.Context) ([]string, error) {
-	if r.scoped && PrincipalOf(ctx) != nil && !IsAdmin(ctx) {
+	if r.scoped && !issue.SeesAll(ctx) {
 		fs, err := r.Filters(ctx)
 		names := make([]string, len(fs))
 		for i, f := range fs {

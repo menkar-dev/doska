@@ -113,7 +113,7 @@ func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revisio
 // feedRights — права читающего ленту: принципал из контекста.
 type feedRights struct{ taskRights }
 
-func (feedRights) IsAdmin(ctx context.Context) bool { return IsAdmin(ctx) }
+func (feedRights) SeesAll(ctx context.Context) bool { return issue.SeesAll(ctx) }
 
 // Activity — лента журнала задач проекта (или всех), свежее сверху.
 func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bool, error) {

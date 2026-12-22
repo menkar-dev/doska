@@ -285,22 +285,14 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			if personal {
 				ctx = context.WithValue(ctx, tokenUserKey{}, u)
 			}
-			// Агент по личному токену видит всё, как по общему, а пишет по своим правам; человек — свои проекты.
 			if u != nil {
-				agent := personal && u.Kind == service.KindAgent
-				var p *service.Principal
-				var err error
-				if agent {
-					p, err = c.auth.WriterFor(ctx, u)
-				} else {
-					p, err = c.auth.PrincipalFor(ctx, u)
-				}
+				p, err := c.auth.PrincipalFor(ctx, u)
 				if err != nil {
 					log.Printf("доступ пользователя %s: %v", u.Username, err)
 					writeKey(w, r, http.StatusInternalServerError, "err.auth.internal")
 					return
 				}
-				if agent {
+				if personal && u.Kind == service.KindAgent {
 					ctx = service.WithWriter(ctx, p)
 				} else {
 					ctx = service.WithPrincipal(ctx, p)

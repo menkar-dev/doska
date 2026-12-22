@@ -11,8 +11,11 @@ import (
 type Access interface {
 	IsAdmin(ctx context.Context) bool
 	CanSee(ctx context.Context, project string) bool
-	// Scoped — запрос идёт под принципалом: права проверяются по проекту; у токена и внутренних вызовов их нет.
+	// Scoped — запрос идёт под принципалом или личным токеном: права проверяются по проекту; у общего токена и
+	// внутренних вызовов их нет.
 	Scoped(ctx context.Context) bool
+	// SeesAll — от читающего ничего не скрыто.
+	SeesAll(ctx context.Context) bool
 	// Writer — чьи права проверяют записи; nil — проверок нет (общий токен, loopback, внутренний вызов).
 	Writer(ctx context.Context) *issue.Principal
 	// ViaUI — запись пришла из интерфейса: чужие записи задач и стирание истории — только оттуда.
@@ -36,7 +39,9 @@ func (principalAccess) CanSee(ctx context.Context, project string) bool {
 
 func (principalAccess) CanAnyAuthor(ctx context.Context) bool { return ActorOf(ctx).CanAnyAuthor() }
 
-func (principalAccess) Scoped(ctx context.Context) bool { return issue.PrincipalOf(ctx) != nil }
+func (principalAccess) Scoped(ctx context.Context) bool { return issue.WriterOf(ctx) != nil }
+
+func (principalAccess) SeesAll(ctx context.Context) bool { return issue.SeesAll(ctx) }
 
 func (principalAccess) Writer(ctx context.Context) *issue.Principal { return issue.WriterOf(ctx) }
 
@@ -55,7 +60,7 @@ func (principalAccess) CanAll(ctx context.Context, perm string, projects []strin
 	}
 	// Отказ не называет проект: среди них могут быть невидимые пишущему.
 	for _, p := range projects {
-		if !w.Sees(p) || !w.Can(perm, p) {
+		if !w.CanSee(p) || !w.Can(perm, p) {
 			return i18n.Forbidden("err.forbidden.perm_all", perm)
 		}
 	}
