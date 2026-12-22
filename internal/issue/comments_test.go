@@ -184,7 +184,7 @@ func TestEntryRightsFollowTaskProject(t *testing.T) {
 	}{
 		"запись в свою":  {CheckEntryWrite(ctx, l, tasks, rights, 5), ""},
 		"читатель":       {CheckEntryWrite(ctx, l, tasks, rights, 6), "err.forbidden.read_only"},
-		"невидимая":      {CheckEntryWrite(ctx, l, tasks, rights, 7), "err.nf.issue_id"},
+		"невидимая":      {CheckEntryWrite(ctx, l, tasks, rights, 7), "err.nf.ref"},
 		"нет записи":     {CheckEntryWrite(ctx, l, tasks, rights, 99), "err.nf.ref"},
 		"без принципала": {CheckEntryWrite(ctx, l, tasks, free, 99), ""},
 	} {
@@ -193,14 +193,14 @@ func TestEntryRightsFollowTaskProject(t *testing.T) {
 		}
 	}
 
-	if _, _, err := CommentHistory(ctx, l, tasks, rights, 7); i18n.ErrKey(err) != "err.nf.issue_id" {
+	if _, _, err := CommentHistory(ctx, l, tasks, rights, nil, 7); i18n.ErrKey(err) != "err.nf.ref" {
 		t.Errorf("история невидимой: %v", err)
 	}
-	if _, _, err := CommentHistory(ctx, l, tasks, free, 99); i18n.ErrKey(err) != "err.nf.log_entry" {
+	if _, _, err := CommentHistory(ctx, l, tasks, free, nil, 99); i18n.ErrKey(err) != "err.nf.log_entry" {
 		t.Errorf("история без принципала: %v", err)
 	}
 	l.revs[5] = []Revision{{Text: "x"}}
-	e, revs, err := CommentHistory(ctx, l, tasks, rights, 5)
+	e, revs, err := CommentHistory(ctx, l, tasks, rights, nil, 5)
 	if err != nil || e.Revisions != 1 || len(revs) != 1 {
 		t.Errorf("история: %+v %v %v", e, revs, err)
 	}

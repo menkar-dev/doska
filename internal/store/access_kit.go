@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -49,7 +50,13 @@ func (s *Store) seeVia(ctx context.Context, table string, id int64) error {
 	if err != nil {
 		return err
 	}
-	return s.CanSeeTask(ctx, tid)
+	// запись невидимой задачи — как несуществующая запись, без номера задачи
+	if err := s.CanSeeTask(ctx, tid); errors.Is(err, i18n.ErrNotFound) {
+		return i18n.NotFound("err.nf.ref", id)
+	} else if err != nil {
+		return err
+	}
+	return nil
 }
 
 func (s *Store) writeVia(ctx context.Context, table string, id int64) error {

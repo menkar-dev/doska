@@ -9,7 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Чтения записи журнала, учёта времени и вложения по номеру скрыты от того, кто не видит проект задачи, одним и тем же отказом.
+// Чтения записи журнала, учёта времени и вложения по номеру скрыты от того, кто не видит проект задачи, отказом
+// «нет такой записи» с её же номером: номер задачи в отказе выдал бы, что запись есть и чья она.
 func TestEntryReadsHiddenWithTask(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -33,14 +34,11 @@ func TestEntryReadsHiddenWithTask(t *testing.T) {
 	}
 	blind := WithPrincipal(ctx, &Principal{UserID: 99, Name: "v", Roles: map[string]string{}})
 	_, attErr := s.Attachment(blind, a.ID)
-	if !errors.Is(attErr, i18n.ErrNotFound) {
-		t.Fatalf("вложение: %v", attErr)
-	}
 	_, ce := s.CommentEntry(blind, c.ID)
 	_, we := s.Worklog(blind, w.ID)
-	for name, err := range map[string]error{"запись": ce, "работа": we} {
-		if err == nil || err.Error() != attErr.Error() {
-			t.Errorf("%s: %v, ждали %v", name, err, attErr)
+	for name, err := range map[string]error{"вложение": attErr, "запись": ce, "работа": we} {
+		if !errors.Is(err, i18n.ErrNotFound) || i18n.ErrKey(err) != "err.nf.ref" {
+			t.Errorf("%s: %v, ждали err.nf.ref", name, err)
 		}
 	}
 	if _, err := s.CommentEntry(ctx, c.ID); err != nil {

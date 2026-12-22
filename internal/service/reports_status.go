@@ -553,6 +553,9 @@ func (s *ReportService) processStatuses(ctx context.Context, project string) ([]
 	if project == "" {
 		return s.statuses.OfLiveProjects(ctx)
 	}
+	if !issue.CanSee(ctx, project) {
+		return nil, nil // как у несуществующего проекта
+	}
 	return s.statuses.OfProject(ctx, project)
 }
 

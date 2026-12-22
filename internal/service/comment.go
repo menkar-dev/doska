@@ -65,7 +65,7 @@ func (s *CommentService) PurgeHistory(ctx context.Context, id int64) (int, error
 
 // History — комментарий и его прежние тексты; запись невидимой задачи отвечает как несуществующая.
 func (s *CommentService) History(ctx context.Context, id int64) (*CommentHistoryDTO, error) {
-	e, revs, err := issue.CommentHistory(ctx, s.repo, s.tasks, s.acl, id)
+	e, revs, err := issue.CommentHistory(ctx, s.repo, s.tasks, s.acl, s.log, id)
 	if err != nil {
 		return nil, err
 	}

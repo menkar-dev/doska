@@ -895,7 +895,7 @@ func jqlParent(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		id, err := store.ResolveRef(ctx, c.q, v.s)
-		if err != nil {
+		if err != nil || !store.TaskVisible(ctx, c.q, id) {
 			return "", nil, jqlErr(v.pos, "err.jql.parent", v.s)
 		}
 		return "EXISTS (" + has + " AND p.src = ?)", []any{id}, nil

@@ -56,6 +56,10 @@ func ResolveVersion(ctx context.Context, q VersionReader, project, ref string) (
 	if project == "" {
 		return nil, i18n.Invalid("err.version.no_project")
 	}
+	// невидимый проект — как несуществующий: иначе отказ перечислил бы его версии
+	if !CanSee(ctx, project) {
+		return nil, i18n.NotFound("err.nf.project", project)
+	}
 	var id int64
 	var vp string
 	var found bool
@@ -63,6 +67,8 @@ func ResolveVersion(ctx context.Context, q VersionReader, project, ref string) (
 	if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
 		id = n
 		vp, found, err = q.VersionByNumber(ctx, n)
+		// версия невидимого проекта — как несуществующая: отказ назвал бы её проект
+		found = found && CanSee(ctx, vp)
 	} else {
 		vp = project
 		id, found, err = q.VersionByName(ctx, project, ref)

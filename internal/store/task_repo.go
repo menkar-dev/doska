@@ -185,7 +185,8 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 			if t := byID[dst]; t != nil {
 				t.Parent = src
 			}
-			if t := byID[src]; t != nil && cat != "cancelled" {
+			// невидимая подзадача не попадает в сводку видимого родителя
+			if t := byID[src]; t != nil && cat != "cancelled" && canSee(ctx, oproject.String) {
 				if t.Subtasks == nil {
 					t.Subtasks = &Rollup{}
 				}
@@ -446,7 +447,8 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, OpenBlockerSQL)
 	}
 	if f.ParentRef != "" {
-		id, err := ResolveRef(ctx, r.q, f.ParentRef)
+		// ключ невидимой задачи — тот же отказ, что у несуществующей
+		id, err := issue.ResolveVisible(ctx, r, f.ParentRef, func(p string) bool { return canSee(ctx, p) })
 		if err != nil {
 			return nil, err
 		}
@@ -608,4 +610,16 @@ func TaskInfo(ctx context.Context, q Querier, id int64) (key, title string, ok b
 // Info — ключ и полное название задачи (TaskInfo над базой); ok=false, если задачи нет.
 func (s *Store) Info(ctx context.Context, id int64) (key, title string, ok bool) {
 	return TaskInfo(ctx, s.DB, id)
+}
+
+// TaskVisible — задача видна принципалу (для разбора ссылок в запросах над любым Querier).
+func TaskVisible(ctx context.Context, q Querier, id int64) bool {
+	if PrincipalOf(ctx) == nil || IsAdmin(ctx) {
+		return true
+	}
+	var p sql.NullString
+	if err := q.QueryRowContext(ctx, `SELECT project FROM tasks WHERE id = ?`, id).Scan(&p); err != nil {
+		return false
+	}
+	return canSee(ctx, p.String)
 }

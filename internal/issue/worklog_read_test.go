@@ -70,7 +70,7 @@ func TestWorklogRightsFollowTaskProject(t *testing.T) {
 		}
 	}
 
-	if _, err := LoadWorklog(ctx, repo, tasks, rights, 9); i18n.ErrKey(err) != "err.nf.issue_id" {
+	if _, err := LoadWorklog(ctx, repo, tasks, rights, 9); i18n.ErrKey(err) != "err.nf.ref" {
 		t.Errorf("запись невидимой задачи: %v", err)
 	}
 	if _, err := LoadWorklog(ctx, repo, tasks, rights, 99); i18n.ErrKey(err) != "err.nf.ref" {

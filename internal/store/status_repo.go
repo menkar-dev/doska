@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
 // statusRepo — issue.Statuses над базой, без кэша.
@@ -73,7 +74,18 @@ func (r statusRepo) OfWorkflow(ctx context.Context, workflowID int64) ([]issue.S
 }
 
 func (r statusRepo) OfLiveProjects(ctx context.Context) ([]issue.Status, error) {
-	return statusRows(r.q.QueryContext(ctx, statusSelect+` WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE archived_at IS NULL) ORDER BY ws.workflow_id, ws.pos`))
+	// участнику — только процессы видимых проектов: статус чужого процесса выдал бы проект
+	q := sqlq.Cat(sqlq.Const(statusSelect+` WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE archived_at IS NULL`),
+		visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`key`), sqlq.Cat()), sqlq.Const(`) ORDER BY ws.workflow_id, ws.pos`))
+	return statusRows(r.q.QueryContext(ctx, q.SQL(), q.Args()...))
+}
+
+// visibleAll — статусы процессов, которые читающий видит: процессов видимых проектов и ничьих.
+func (r statusRepo) visibleAll(ctx context.Context) ([]issue.Status, error) {
+	vis := visPart(ctx, sqlq.Const(` WHERE (ws.workflow_id IN (SELECT workflow_id FROM projects WHERE `), sqlq.Const(`key`),
+		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = ws.workflow_id))`))
+	q := sqlq.Cat(sqlq.Const(statusSelect), vis, sqlq.Const(` ORDER BY ws.workflow_id, ws.pos`))
+	return statusRows(r.q.QueryContext(ctx, q.SQL(), q.Args()...))
 }
 
 func (r statusRepo) All(ctx context.Context) ([]issue.Status, error) {

@@ -25,16 +25,22 @@ func (s *WorkflowService) visible(ctx context.Context, w *workflow.Workflow) *wo
 	return issue.OnlyVisible(w, s.acl.IsAdmin(ctx), func(k string) bool { return s.acl.CanSee(ctx, k) })
 }
 
-// workflows — модели всех процессов с видимыми читающему проектами.
+// workflows — модели процессов с видимыми читающему проектами (и ничьих).
 func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, error) {
 	wfs, err := issue.Workflows(ctx, s.repo)
 	if err != nil {
 		return nil, err
 	}
-	for i, w := range wfs {
-		wfs[i] = s.visible(ctx, w)
+	out := wfs[:0]
+	for _, w := range wfs {
+		v := s.visible(ctx, w)
+		// процесс только чужих проектов участнику не показывается: его статусы выдали бы проект
+		if len(w.Projects) > 0 && len(v.Projects) == 0 {
+			continue
+		}
+		out = append(out, v)
 	}
-	return wfs, nil
+	return out, nil
 }
 
 // Views — все процессы: по умолчанию первым, дальше по имени.
@@ -78,7 +84,11 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 	if err != nil {
 		return nil, err
 	}
-	v := workflowView(s.visible(ctx, w))
+	vw := s.visible(ctx, w)
+	if len(w.Projects) > 0 && len(vw.Projects) == 0 {
+		return nil, i18n.NotFound("err.nf.workflow", id)
+	}
+	v := workflowView(vw)
 	if !s.acl.IsAdmin(ctx) {
 		return &v, nil
 	}
@@ -93,6 +103,9 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 
 // ForProject — процесс проекта; "" — процесс задач без проекта.
 func (s *WorkflowService) ForProject(ctx context.Context, project string) (*WorkflowView, error) {
+	if project != "" && !s.acl.CanSee(ctx, project) {
+		return nil, i18n.NotFound("err.nf.project", project)
+	}
 	w, err := issue.WorkflowOf(ctx, s.repo, project)
 	if err != nil {
 		return nil, err
