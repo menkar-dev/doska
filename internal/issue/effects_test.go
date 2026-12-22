@@ -155,7 +155,7 @@ func TestMentionedSkipsAuthorPrevAndUnknown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantLog(t, f, "mention claude-qa 4 8", "mention "+Owner+" 4 8")
+	wantLog(t, f, "mention claude-qa 4 8", "mention "+Owner()+" 4 8")
 }
 
 func TestCommentAppendedWakesMentionedWithItsEntry(t *testing.T) {
@@ -180,7 +180,7 @@ func TestEntryTouchComesBeforeWrite(t *testing.T) {
 
 func TestMentionsParse(t *testing.T) {
 	got := Mentions("@claude-a, глянь; и @владелец. Почта a@b.c — нет; `@code` нет;\n```\n@fenced\n```\n@claude-a снова, @owner, @x.")
-	want := []string{"claude-a", Owner, "x"}
+	want := []string{"claude-a", Owner(), "x"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("упоминания: %q, ждали %q", got, want)
 	}

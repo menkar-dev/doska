@@ -18,15 +18,17 @@ type fakeUsers struct {
 	calls   []string
 	hashed  []string
 	burned  int
+	tokens  *fakeTokens
 }
 
 type fakeUser struct {
 	name, role, hash string
+	kind, author     string
 	disabled         bool
 }
 
 func newFakeUsers() *fakeUsers {
-	return &fakeUsers{rows: map[int64]*fakeUser{}, authors: map[string]bool{}}
+	return &fakeUsers{rows: map[int64]*fakeUser{}, authors: map[string]bool{}, tokens: newFakeTokens()}
 }
 
 func (f *fakeUsers) call(s string) { f.calls = append(f.calls, s) }
@@ -43,13 +45,21 @@ func (f *fakeUsers) Burn(string)                 { f.burned++ }
 func (f *fakeUsers) Write(_ context.Context, fn func(UserUnit) error) error { return fn(f) }
 func (f *fakeUsers) UserTx() UserTx                                         { return f }
 func (f *fakeUsers) SessionTx() SessionTx                                   { return fakeSessions{f} }
+func (f *fakeUsers) TokenTx() TokenTx                                       { return f.tokens }
 func (f *fakeUsers) Audit(_ context.Context, _, subject string, e i18n.M) error {
 	f.call("audit:" + subject + ":" + e.Key)
 	return nil
 }
 
 func (f *fakeUsers) model(id int64, u *fakeUser) *User {
-	return &User{ID: id, Username: u.name, Role: u.role, Disabled: u.disabled, HasPassword: u.hash != ""}
+	kind, author := u.kind, u.author
+	if kind == "" {
+		kind = KindHuman
+	}
+	if author == "" {
+		author = u.name
+	}
+	return &User{ID: id, Username: u.name, Author: author, Kind: kind, Role: u.role, Disabled: u.disabled, HasPassword: u.hash != ""}
 }
 
 // UserRepo
@@ -65,6 +75,22 @@ func (f *fakeUsers) UserByName(_ context.Context, name string) (*User, bool, err
 func (f *fakeUsers) UserByID(_ context.Context, id int64) (*User, bool, error) {
 	if u := f.rows[id]; u != nil {
 		return f.model(id, u), true, nil
+	}
+	return nil, false, nil
+}
+func (f *fakeUsers) UserByAuthor(_ context.Context, author string) (*User, bool, error) {
+	for id, u := range f.rows {
+		if m := f.model(id, u); m.Author == author {
+			return m, true, nil
+		}
+	}
+	return nil, false, nil
+}
+func (f *fakeUsers) OwnerRow(_ context.Context) (*User, bool, error) {
+	for id, u := range f.rows {
+		if u.kind == KindOwner {
+			return f.model(id, u), true, nil
+		}
 	}
 	return nil, false, nil
 }
@@ -98,6 +124,21 @@ func (f *fakeUsers) InsertUser(_ context.Context, name, _, hash, role string) (i
 	f.rows[id] = &fakeUser{name: name, role: role, hash: hash}
 	f.call("insert:" + name)
 	return id, nil
+}
+func (f *fakeUsers) InsertOwnerRow(_ context.Context, name, author, _ string) (int64, error) {
+	id := int64(len(f.rows) + 1)
+	f.rows[id] = &fakeUser{name: name, author: author, kind: KindOwner, role: RoleAdmin}
+	f.call("owner:" + name)
+	return id, nil
+}
+func (f *fakeUsers) InsertAgent(ctx context.Context, author string) (int64, bool, error) {
+	if _, found, _ := f.UserByAuthor(ctx, author); found {
+		return 0, false, nil
+	}
+	id := int64(len(f.rows) + 1)
+	f.rows[id] = &fakeUser{name: "~" + author, author: author, kind: KindAgent, role: RoleMember}
+	f.call("agent:" + author)
+	return id, true, nil
 }
 func (f *fakeUsers) SetUserName(_ context.Context, id int64, n string) error {
 	f.rows[id].name = n
@@ -238,7 +279,7 @@ func TestSetPasswordAndMember(t *testing.T) {
 func TestSeedOwnerPasswordOnce(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()
-	f.rows[1] = &fakeUser{name: OwnerUser, role: RoleAdmin}
+	f.rows[1] = &fakeUser{name: OwnerUser, role: RoleAdmin, kind: KindOwner, author: DefaultOwnerAuthor}
 	if set, err := SeedOwnerPassword(ctx, f, f, f, ""); err != nil || set {
 		t.Fatalf("пустой пароль не ставится: %v %v", set, err)
 	}

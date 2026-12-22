@@ -219,7 +219,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "is_default", "waits_owner", "queue", "approx":
 			return "boolean"
-		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id":
+		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests":
 			return "bigint"
 		}
 		return "integer"
@@ -308,6 +308,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_007_events.sql")      // №7: key/args журнала, как SQLite №29
 	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql")  // №8: номера статусов, как SQLite №31
 	pgApplyFile(t, pg, "schema_pg_009_drop_status.sql") // №9: без текстового статуса, как SQLite №32
+	pgApplyFile(t, pg, "schema_pg_010_directory.sql")   // №12: справочник и токены, как SQLite №34
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -973,4 +974,54 @@ var pgTriggerFate = map[string]string{
 	"flow_rev_st_del":        "то же (DOSKA-125)",
 	"flow_rev_proj_upd":      "то же (DOSKA-125)",
 	"flow_rev_proj_del":      "то же (DOSKA-125)",
+}
+
+// №12–13 Postgres: справочник как у SQLite №34 — вид и подпись у owner и людей, агенты из данных, псевдонимы
+// владельца агентами не становятся; файл и шаг повторяются без последствий. Данные выдуманные.
+func TestPgDirectoryMigration(t *testing.T) {
+	db := pgFreshDB(t)
+	pgApplySchema(t, db)
+	pgApplyStandardStep(t, db)
+	for _, f := range []string{"schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql",
+		"schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql"} {
+		pgApplyFile(t, db, f)
+	}
+	for _, q := range []string{
+		`INSERT INTO users(username, name, role, created_at) VALUES ('owner', 'Owner', 'admin', now()), ('alice', 'Алиса', 'member', now())`,
+		`INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES
+			('a', 'a', 'project = x', 'bot-one', now(), now()), ('b', 'b', 'project = x', 'OWNER', now(), now()),
+			('c', 'c', 'project = x', 'владелец', now(), now()), ('e', 'e', 'project = x', 'alice', now(), now())`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	ctx := context.Background()
+	for range 2 {
+		pgApplyFile(t, db, "schema_pg_010_directory.sql")
+		conn, err := db.Conn(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = conn.Raw(func(dc any) error {
+			tx, err := dc.(*stdlib.Conn).Conn().Begin(ctx)
+			if err != nil {
+				return err
+			}
+			if err := seedAgentsPG(ctx, tx); err != nil {
+				tx.Rollback(ctx)
+				return err
+			}
+			return tx.Commit(ctx)
+		})
+		conn.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := pgQueryStrings(t, db, `SELECT author || ':' || kind || ':' || username FROM users ORDER BY author`)
+	want := []string{"alice:human:alice", "bot-one:agent:" + AgentUsername("bot-one"), "владелец:owner:owner"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("справочник: %v, ждали %v", got, want)
+	}
 }

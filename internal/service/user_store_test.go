@@ -32,12 +32,12 @@ func TestUserServiceLifecycle(t *testing.T) {
 	b, _ := json.Marshal(u)
 	var keys map[string]any
 	store.Must(t, json.Unmarshal(b, &keys))
-	for _, k := range []string{"id", "username", "name", "role", "disabled", "has_password", "created_at"} {
+	for _, k := range []string{"id", "username", "author", "kind", "name", "role", "disabled", "has_password", "created_at"} {
 		if _, ok := keys[k]; !ok {
 			t.Errorf("в JSON пользователя нет поля %q: %s", k, b)
 		}
 	}
-	if len(keys) != 7 || strings.Contains(string(b), fakePW) || strings.Contains(string(b), "$2") {
+	if len(keys) != 9 || strings.Contains(string(b), fakePW) || strings.Contains(string(b), "$2") {
 		t.Errorf("в JSON пользователя лишнее или секрет: %s", b)
 	}
 	if u.Username != "dana" || u.Role != "member" || !u.HasPassword {

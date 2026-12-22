@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -25,6 +26,20 @@ type Actor struct {
 	Principal *Principal
 	// OwnerBearer — TASKBOARD_OWNER_BEARER: токен REST/MCP вправе подписываться пользователем.
 	OwnerBearer bool
+	// Personal — запрос пришёл с личным токеном: подпись записи — Name, а не author из запроса.
+	Personal bool
+}
+
+// TokenAuthor — подпись записи по личному токену: пустой author — имя токена, то же — оно же, другой — отказ.
+// Без личного токена author возвращается как есть.
+func (a Actor) TokenAuthor(author string) (string, error) {
+	if !a.Personal {
+		return author, nil
+	}
+	if t := strings.TrimSpace(author); t != "" && t != a.Name {
+		return "", i18n.Forbidden("err.auth.token_author", t, a.Name)
+	}
+	return a.Name, nil
 }
 
 type actorKey struct{}
@@ -58,7 +73,7 @@ const (
 // по батчу). У REST пустая подпись и есть владелец; у MCP автор обязателен и при OwnerBearer.
 func CheckAuthor(a Actor, author string, isUser func(string) bool) AuthorVerdict {
 	t := strings.TrimSpace(author)
-	owner := store.NormAssignee(t) == store.Owner
+	owner := store.NormAssignee(t) == store.Owner()
 	switch a.Via {
 	case ViaMCP:
 		if t == "" {
@@ -67,7 +82,7 @@ func CheckAuthor(a Actor, author string, isUser func(string) bool) AuthorVerdict
 		if owner {
 			return AuthorOwner
 		}
-		if !a.OwnerBearer && isUser != nil && NormUsername(t) != OwnerUser && isUser(t) {
+		if !a.OwnerBearer && isUser != nil && isUser(t) {
 			return AuthorUser
 		}
 	case ViaREST:

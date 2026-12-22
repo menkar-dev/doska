@@ -149,7 +149,7 @@ func CanDeleteAttachment(a *Attachment, author string, anyAuthor bool) error {
 	if anyAuthor {
 		return nil
 	}
-	if a.Author == Owner {
+	if a.Author == Owner() {
 		return i18n.Forbidden("err.attach.delete_owner", a.Name)
 	}
 	if a.Author != author {

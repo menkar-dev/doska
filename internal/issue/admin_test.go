@@ -102,7 +102,7 @@ func TestFilterWritable(t *testing.T) {
 	if err := FilterWritable(own, "claude-b", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("чужой: %v", err)
 	}
-	if err := FilterWritable(&SavedFilter{Name: "f", Author: Owner}, "claude-a", false); !errors.Is(err, i18n.ErrForbidden) {
+	if err := FilterWritable(&SavedFilter{Name: "f", Author: Owner()}, "claude-a", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("владельца по токену: %v", err)
 	}
 	if err := FilterWritable(own, "claude-b", true); err != nil {

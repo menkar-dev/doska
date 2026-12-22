@@ -224,7 +224,7 @@ func (t entryTx) MarkDeleted(ctx context.Context, entry int64, by, at string) er
 }
 
 func (t entryTx) PurgeRevisions(ctx context.Context, entry int64, at string) (int64, error) {
-	res, err := t.tx.ExecContext(ctx, `UPDATE entry_revisions SET text = '', purged_at = ?, purged_by = ? WHERE entry_id = ? AND purged_at IS NULL`, at, Owner, entry)
+	res, err := t.tx.ExecContext(ctx, `UPDATE entry_revisions SET text = '', purged_at = ?, purged_by = ? WHERE entry_id = ? AND purged_at IS NULL`, at, Owner(), entry)
 	if err != nil {
 		return 0, err
 	}

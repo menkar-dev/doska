@@ -66,7 +66,7 @@ func TestMarkReadRules(t *testing.T) {
 	wantErr(t, err, i18n.ErrInvalid, "ни номеров, ни all")
 	_, err = MarkRead(ctx, f, f, "claude-ba", make([]int64, NotifyMax*5+1), false)
 	wantErr(t, err, i18n.ErrInvalid, "слишком много")
-	if n, err := MarkRead(ctx, f, f, "me", []int64{1, 2}, false); err != nil || n != 2 || f.checked != Owner {
+	if n, err := MarkRead(ctx, f, f, "me", []int64{1, 2}, false); err != nil || n != 2 || f.checked != Owner() {
 		t.Fatalf("me — владелец: %d %v %q", n, err, f.checked)
 	}
 	if _, err := MarkRead(ctx, f, f, "claude-ba", nil, true); err != nil {
@@ -82,7 +82,7 @@ func TestWatchRules(t *testing.T) {
 		wantErr(t, err, i18n.ErrInvalid, who)
 	}
 	ws, err := Watch(ctx, f, 1, "owner", true)
-	if err != nil || len(ws) != 1 || f.checked != Owner {
+	if err != nil || len(ws) != 1 || f.checked != Owner() {
 		t.Fatalf("owner — владелец: %v %v %q", ws, err, f.checked)
 	}
 	if _, err := Watch(ctx, f, 1, strings.Repeat("я", 64), true); err != nil {
@@ -99,7 +99,7 @@ func TestReadNotificationsRules(t *testing.T) {
 	free := feedRightsFake{}
 
 	p, err := ReadNotifications(ctx, f, free, redactOdd{}, NotifyFilter{Who: "  ", Limit: 999})
-	if err != nil || f.lastQ.Who != Owner || f.lastQ.Limit != 50 || len(p.Items) != 3 || p.Unread != 7 || p.Total != -1 || p.More {
+	if err != nil || f.lastQ.Who != Owner() || f.lastQ.Limit != 50 || len(p.Items) != 3 || p.Unread != 7 || p.Total != -1 || p.More {
 		t.Fatalf("умолчания: %+v %+v %v", p, f.lastQ, err)
 	}
 	if got := p.Items[1].Text; len([]rune(got)) != 241 || !strings.HasPrefix(got, "b я") {

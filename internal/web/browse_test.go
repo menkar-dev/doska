@@ -106,7 +106,7 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 func TestBrowseInboxAndActivityLinks(t *testing.T) {
 	srv, st := browseEnv(t)
 	a := store.Mk(t, st, "Обсуждаемая", inProject)
-	if _, err := st.Comment(context.Background(), a, "claude-a", "@"+store.Owner+" посмотрите"); err != nil {
+	if _, err := st.Comment(context.Background(), a, "claude-a", "@"+store.Owner()+" посмотрите"); err != nil {
 		t.Fatal(err)
 	}
 	ck := login(t, srv)

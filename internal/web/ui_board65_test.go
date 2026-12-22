@@ -78,7 +78,7 @@ func TestBrowserBoardBacklogDragInDOSKA65(t *testing.T) {
 		u.clickJS(fmt.Sprintf(`.card[data-id="%d"] input.csel`, onBoard.ID))
 		u.clickJS(`[data-board-assign]`)
 		u.waitToast("Assigned", false)
-		if got := u.get(onBoard.ID); got.Assignee != store.Owner {
+		if got := u.get(onBoard.ID); got.Assignee != store.Owner() {
 			u.Errorf("«Assign to me»: исполнитель %q", got.Assignee)
 		}
 	})

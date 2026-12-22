@@ -36,7 +36,7 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	a := h.(interface{ appRoutes() []route }).appRoutes()
-	if len(a) != 94 {
+	if len(a) != 98 {
 		t.Fatalf("в таблице %d маршрутов", len(a))
 	}
 

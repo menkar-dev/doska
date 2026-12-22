@@ -37,7 +37,7 @@ func CommentRights(c *Entry, author string, anyAuthor, del bool) error {
 		}
 		return i18n.Forbidden("err.comment.edit_other", c.ID, c.Author)
 	}
-	if c.Author == Owner {
+	if c.Author == Owner() {
 		return i18n.Forbidden("err.comment.owner_token", c.ID)
 	}
 	if c.Author != author {
@@ -171,7 +171,7 @@ func PurgeCommentHistory(ctx context.Context, u CommentUnits, id int64) (int, er
 		if n == 0 {
 			return i18n.Invalid("err.comment.no_history", id)
 		}
-		return tx.Emit(ctx, &EntryAppended{Task: c.Task, Author: Owner, Event: Ev("ev.history_erased", id, int(n))})
+		return tx.Emit(ctx, &EntryAppended{Task: c.Task, Author: Owner(), Event: Ev("ev.history_erased", id, int(n))})
 	})
 	return int(n), err
 }

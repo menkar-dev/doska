@@ -16,6 +16,7 @@ import (
 var storeInfra = map[string]string{
 	"schema.go":                 "схема и миграции",
 	"sprint_tails_migration.go": "миграция хвостов закрытых спринтов",
+	"directory_migration.go":    "миграция справочника пользователей и токенов",
 	"standard_workflow.go":      "посев стандартного процесса",
 	"backup.go":                 "бэкап",
 	"pgdriver.go":               "драйвер pg",

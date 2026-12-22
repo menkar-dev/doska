@@ -59,7 +59,7 @@ func (f fakeReportTasks) List(_ context.Context, fl store.Filter) ([]*issue.Task
 		if fl.HasOpenBlockers && len(t.OpenBlockers) == 0 {
 			continue
 		}
-		if fl.Assignee == "mine" && t.Assignee != store.Owner {
+		if fl.Assignee == "mine" && t.Assignee != store.Owner() {
 			continue
 		}
 		if len(fl.IDs) > 0 && !containsID(fl.IDs, t.ID) {
@@ -202,7 +202,7 @@ func TestRoadmapDerivesDatesFromChildrenAndVersion(t *testing.T) {
 
 func TestDashboardWaitingOnMeAndCounts(t *testing.T) {
 	day := time.Date(2026, 12, 1, 10, 0, 0, 0, time.Local)
-	mineTask := &issue.Task{ID: 1, Key: "INF-1", Category: "active", Assignee: store.Owner}
+	mineTask := &issue.Task{ID: 1, Key: "INF-1", Category: "active", Assignee: store.Owner()}
 	waits := &issue.Task{ID: 2, Key: "INF-2", Category: "waiting", Assignee: "claude-a", StatusLabel: "Waiting owner"}
 	held := &issue.Task{ID: 3, Key: "INF-3", Category: "backlog", Assignee: "claude-a", OpenBlockers: []int64{1}}
 	repo := &fakeReportRepo{kinds: map[string]int{"active": 4}, blocked: 2, waits: map[int64]bool{2: true}}

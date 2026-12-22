@@ -14,8 +14,13 @@ const (
 	RoleEditor = "editor"
 	RoleViewer = "viewer"
 
-	// OwnerUser — учётная запись владельца: заводится при первом запуске, без пароля.
+	// OwnerUser — логин владельца при первом посеве и псевдоним его подписи («owner»).
 	OwnerUser = "owner"
+
+	// Вид записи справочника: владелец (ровно один), человек (входит паролем), агент (подпись в данных, без входа).
+	KindOwner = "owner"
+	KindHuman = "human"
+	KindAgent = "agent"
 
 	// bcrypt смотрит только первые 72 байта: длиннее — отказ, а не молчаливое усечение.
 	MaxPassword = 72
@@ -32,8 +37,11 @@ func NormUsername(v string) string { return strings.ToLower(strings.TrimSpace(v)
 
 // User — пользователь; хэша пароля в модели нет.
 type User struct {
-	ID          int64
-	Username    string
+	ID       int64
+	Username string
+	// Author — имя подписи в данных (assignee, author); у человека совпадает с Username, у агента — его имя.
+	Author      string
+	Kind        string
 	Name        string
 	Role        string
 	Disabled    bool

@@ -18,7 +18,7 @@ func TestNotificationServiceWithStore(t *testing.T) {
 	_, err = svc.Comments().Add(ctx, id, "claude-a", "@владелец взгляни")
 	store.Must(t, err)
 
-	p, err := svc.Notifications().List(ctx, NotifyFilterDTO{Who: store.Owner, UnreadOnly: true})
+	p, err := svc.Notifications().List(ctx, NotifyFilterDTO{Who: store.Owner(), UnreadOnly: true})
 	store.Must(t, err)
 	if p.Unread != 1 || len(p.Items) != 1 || p.Total != -1 {
 		t.Fatalf("входящее владельца: %+v", p)
@@ -34,10 +34,10 @@ func TestNotificationServiceWithStore(t *testing.T) {
 	if js, _ = json.Marshal(ws); !strings.Contains(string(js), `"who":"claude-b","since":"`) {
 		t.Errorf("JSON-форма подписчика: %s", js)
 	}
-	if n, err := svc.Notifications().MarkRead(ctx, store.Owner, nil, true); err != nil || n != 1 {
+	if n, err := svc.Notifications().MarkRead(ctx, store.Owner(), nil, true); err != nil || n != 1 {
 		t.Errorf("отметка: %d %v", n, err)
 	}
-	if u, err := svc.Notifications().Unread(ctx, store.Owner); err != nil || u != 0 {
+	if u, err := svc.Notifications().Unread(ctx, store.Owner()); err != nil || u != 0 {
 		t.Errorf("непрочитанных: %d %v", u, err)
 	}
 }

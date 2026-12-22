@@ -712,7 +712,7 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		}
 		for _, a := range as {
 			it := val(a.Name, "assignee", a.Tasks)
-			if a.Name == store.Owner {
+			if a.Name == store.Owner() {
 				it.Hint = "owner"
 			} else {
 				it.Hint = "agent"

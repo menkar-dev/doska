@@ -317,7 +317,7 @@ func TestPGParityReports(t *testing.T) {
 		"releases":   func(s *store.Store) (any, error) { return service.New(s).Reports().Releases(ctx, "infra") },
 		"roadmap":    func(s *store.Store) (any, error) { return service.New(s).Reports().Roadmap(ctx, "infra", true) },
 		"status":     func(s *store.Store) (any, error) { return service.New(s).Reports().Status(ctx, "", "") },
-		"dashboard":  func(s *store.Store) (any, error) { return service.New(s).Reports().Dashboard(ctx, store.Owner) },
+		"dashboard":  func(s *store.Store) (any, error) { return service.New(s).Reports().Dashboard(ctx, store.Owner()) },
 		"assignees":  func(s *store.Store) (any, error) { return s.Assignees(ctx) },
 	}
 	for name, f := range reports {

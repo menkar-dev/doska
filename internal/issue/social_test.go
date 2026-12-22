@@ -212,7 +212,7 @@ func TestCommentRights(t *testing.T) {
 		{"own delete", own, "claude-a", false, true, ""},
 		{"other edit", own, "claude-b", false, false, "err.comment.edit_delete_other"},
 		{"other delete", own, "claude-b", false, true, "err.comment.edit_delete_other"},
-		{"owners by token", &Entry{ID: 2, Kind: "comment", Author: Owner}, Owner, false, false, "err.comment.owner_token"},
+		{"owners by token", &Entry{ID: 2, Kind: "comment", Author: Owner()}, Owner(), false, false, "err.comment.owner_token"},
 		{"event", &Entry{ID: 3, Kind: "event"}, "claude-a", true, false, "err.comment.is_event"},
 		{"deleted", &Entry{ID: 4, Kind: "comment", Author: "claude-a", DeletedAt: "x"}, "claude-a", false, false, "err.comment.already_deleted"},
 		{"admin edits own", own, "claude-a", true, false, ""},
@@ -258,7 +258,7 @@ func TestWorklogRights(t *testing.T) {
 	if err := CanDeleteWorklog(&Worklog{ID: 2, Author: "owner"}, "owner", false); i18n.ErrKey(err) != "err.forbidden.worklog_owner" {
 		t.Errorf("владельца по токену: %v", err)
 	}
-	if err := CanDeleteWorklog(&Worklog{ID: 2, Author: Owner}, "claude-b", true); err != nil {
+	if err := CanDeleteWorklog(&Worklog{ID: 2, Author: Owner()}, "claude-b", true); err != nil {
 		t.Errorf("администратор: %v", err)
 	}
 }
@@ -309,10 +309,10 @@ func TestAttachDeleteRights(t *testing.T) {
 	if err := CanDeleteAttachment(a, "claude-b", false); i18n.ErrKey(err) != "err.attach.delete_other" {
 		t.Errorf("чужое: %v", err)
 	}
-	if err := CanDeleteAttachment(&Attachment{Author: Owner}, "claude-a", false); i18n.ErrKey(err) != "err.attach.delete_owner" {
+	if err := CanDeleteAttachment(&Attachment{Author: Owner()}, "claude-a", false); i18n.ErrKey(err) != "err.attach.delete_owner" {
 		t.Errorf("владельца: %v", err)
 	}
-	if err := CanDeleteAttachment(&Attachment{Author: Owner}, "claude-a", true); err != nil {
+	if err := CanDeleteAttachment(&Attachment{Author: Owner()}, "claude-a", true); err != nil {
 		t.Errorf("администратор: %v", err)
 	}
 }

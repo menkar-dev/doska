@@ -26,23 +26,23 @@ func TestCheckAttachDir(t *testing.T) {
 func TestUnknownMentionAndPrune(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
-	id := Mk(t, s, "x", func(n *NewTask) { n.Author = Owner })
+	id := Mk(t, s, "x", func(n *NewTask) { n.Author = Owner() })
 	s.Comment(ctx, id, "claude-a", "@кто-угодно @api @неизвестно @владелец")
 	var rows int
-	s.DB.QueryRow(`SELECT COUNT(*) FROM notifications WHERE who <> ?`, Owner).Scan(&rows)
+	s.DB.QueryRow(`SELECT COUNT(*) FROM notifications WHERE who <> ?`, Owner()).Scan(&rows)
 	if rows != 0 {
 		t.Fatalf("уведомления неизвестным: %d", rows)
 	}
-	if ns := inbox(t, s, Owner); len(ns) != 1 || ns[0].Kind != "mention" {
+	if ns := inbox(t, s, Owner()); len(ns) != 1 || ns[0].Kind != "mention" {
 		t.Fatalf("владелец: %+v", ns)
 	}
 	// Непрочитанные агента старше 30 дней уходят, владельца — нет.
-	s.Comment(ctx, id, Owner, "агенту")
+	s.Comment(ctx, id, Owner(), "агенту")
 	MustExec(t, s.DB, `UPDATE notifications SET at = '2020-01-01T00:00:00.000Z'`)
 	if n, err := s.PruneNotifications(context.Background(), 90); err != nil || n != 1 {
 		t.Fatalf("уборка непрочитанных агента: %d %v", n, err)
 	}
-	if u, _ := s.Unread(ctx, Owner); u != 1 {
+	if u, _ := s.Unread(ctx, Owner()); u != 1 {
 		t.Fatal("непрочитанное владельца убрано")
 	}
 }
@@ -52,7 +52,7 @@ func TestBulkWakesEveryWatcher(t *testing.T) {
 	ctx := context.Background()
 	var ids []int64
 	for i := 0; i < 3; i++ {
-		id := Mk(t, s, fmt.Sprint("t", i), func(n *NewTask) { n.Author = Owner; n.Assignee = "claude-a" })
+		id := Mk(t, s, fmt.Sprint("t", i), func(n *NewTask) { n.Author = Owner(); n.Assignee = "claude-a" })
 		_, err := s.Watch(ctx, id, "claude-w", true)
 		Must(t, err)
 		ids = append(ids, id)
@@ -62,10 +62,10 @@ func TestBulkWakesEveryWatcher(t *testing.T) {
 		s.DB.QueryRow(`SELECT COUNT(*) FROM notifications WHERE who = ?`, who).Scan(&n)
 		return n
 	}
-	before := map[string]int{Owner: count(Owner), "claude-a": count("claude-a"), "claude-w": count("claude-w")}
+	before := map[string]int{Owner(): count(Owner()), "claude-a": count("claude-a"), "claude-w": count("claude-w")}
 	_, err := s.BulkEdit(ctx, BulkInput{IDs: ids, Priority: "P0", Author: "claude-a"})
 	Must(t, err)
-	if d := count(Owner) - before[Owner]; d != 3 {
+	if d := count(Owner()) - before[Owner()]; d != 3 {
 		t.Fatalf("владелец: +%d, ждали +3", d)
 	}
 	if d := count("claude-w") - before["claude-w"]; d != 3 {

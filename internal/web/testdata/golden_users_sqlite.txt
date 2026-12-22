@@ -64,7 +64,7 @@
 
 ## create alice [en]
 -- POST /api/users 201
-{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## create exists [en]
 -- POST /api/users 409
@@ -84,19 +84,19 @@
 
 ## create bob admin [en]
 -- POST /api/users 201
-{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## create carol [en]
 -- POST /api/users 201
-{"id":4,"username":"carol","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":4,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## users list [en]
 -- GET /api/users 200
-{"items":[{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"carol","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":4}
+{"items":[{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":4}
 
 ## users list [ru]
 -- GET /api/users 200
-{"items":[{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"carol","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":4}
+{"items":[{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":4}
 
 ## update unknown [en]
 -- PATCH /api/users/999 404
@@ -124,23 +124,23 @@
 
 ## update rename [en]
 -- PATCH /api/users/4 200
-{"id":4,"username":"carol","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":4,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## update promote [en]
 -- PATCH /api/users/4 200
-{"id":4,"username":"carol","name":"Кэрол","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":4,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## update demote [en]
 -- PATCH /api/users/4 200
-{"id":4,"username":"carol","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":4,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## update nothing [en]
 -- PATCH /api/users/4 200
-{"id":4,"username":"carol","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":4,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## demote bob [en]
 -- PATCH /api/users/3 200
-{"id":3,"username":"bob","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## last admin demote [en]
 -- PATCH /api/users/1 409
@@ -168,11 +168,11 @@
 
 ## promote bob [en]
 -- PATCH /api/users/3 200
-{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## demote owner while bob admin [en]
 -- PATCH /api/users/1 200
-{"id":1,"username":"owner","name":"Owner","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## last admin after swap [en]
 -- PATCH /api/users/3 409
@@ -184,30 +184,30 @@
 
 ## promote owner back [en]
 -- PATCH /api/users/1 200
-{"id":1,"username":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## disable bob [en]
 -- PATCH /api/users/3 200
-{"id":3,"username":"bob","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## disable bob again [en]
 -- PATCH /api/users/3 200
-{"id":3,"username":"bob","name":"","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## enable bob [en]
 -- PATCH /api/users/3 200
-{"id":3,"username":"bob","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## sessions before disable: 3
 ## disable alice [en]
 -- PATCH /api/users/2 200
-{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## sessions after disable alice: 1
 ## authenticate alice disabled: false
 ## enable alice [en]
 -- PATCH /api/users/2 200
-{"id":2,"username":"alice","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## authenticate alice enabled: true
 ## password unknown user [en]

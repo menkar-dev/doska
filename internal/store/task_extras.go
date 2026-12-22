@@ -16,7 +16,7 @@ func (s *Store) Extras(ctx context.Context, id int64) (*TaskExtras, error) {
 	if d.Attachments, err = (attachmentRepo{s.DB}).TaskAttachments(ctx, id); err != nil {
 		return nil, err
 	}
-	if d.Watchers, err = (notificationRepo{s.DB}).Watchers(ctx, id, Owner); err != nil {
+	if d.Watchers, err = (notificationRepo{s.DB}).Watchers(ctx, id, Owner()); err != nil {
 		return nil, err
 	}
 	if d.Log, err = s.EntryRepo().TaskEntries(ctx, id); err != nil {

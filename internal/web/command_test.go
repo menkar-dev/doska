@@ -83,7 +83,7 @@ func TestCommandGrammar(t *testing.T) {
 	}
 	// «me» без автора — владелец.
 	pc, _ = suggester(s).ParseCommand(ctx, "for me", "")
-	if *pc.In.Assignee != store.Owner {
+	if *pc.In.Assignee != store.Owner() {
 		t.Errorf("me без автора: %q", *pc.In.Assignee)
 	}
 }

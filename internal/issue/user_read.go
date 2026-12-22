@@ -26,6 +26,18 @@ func LoadUserByName(ctx context.Context, r UserRepo, name string) (*User, error)
 	return u, nil
 }
 
+// LoadOwner — строка владельца (kind = owner); её нет только до EnsureOwner.
+func LoadOwner(ctx context.Context, r UserRepo) (*User, error) {
+	u, found, err := r.OwnerRow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, i18n.NotFound("err.nf.user", OwnerUser)
+	}
+	return u, nil
+}
+
 // LoadUser — пользователь по номеру; нет такого — NotFound.
 func LoadUser(ctx context.Context, r UserRepo, id int64) (*User, error) {
 	u, found, err := r.UserByID(ctx, id)
@@ -46,7 +58,7 @@ func Authenticate(ctx context.Context, r UserRepo, h PasswordHasher, username, p
 		h.Burn(pw)
 		return nil, ErrBadLogin
 	}
-	if !h.Verify(c.Hash, pw) || c.User.Disabled {
+	if !h.Verify(c.Hash, pw) || c.User.Disabled || c.User.Kind == KindAgent {
 		return nil, ErrBadLogin
 	}
 	return c.User, nil
@@ -54,7 +66,7 @@ func Authenticate(ctx context.Context, r UserRepo, h PasswordHasher, username, p
 
 // PrincipalFor собирает принципала пользователя: администратор или роли по проектам.
 func PrincipalFor(ctx context.Context, r UserRepo, u *User) (*Principal, error) {
-	p := &Principal{UserID: u.ID, Name: u.Username, Admin: u.Role == RoleAdmin}
+	p := &Principal{UserID: u.ID, Name: u.Username, Admin: u.Role == RoleAdmin, Owner: u.Kind == KindOwner}
 	var err error
 	p.Roles, err = r.Memberships(ctx, u.ID)
 	return p, err

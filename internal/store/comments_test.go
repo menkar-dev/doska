@@ -14,9 +14,9 @@ import (
 func TestCommentEditDeleteRules(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
-	id := Mk(t, s, "x", func(n *NewTask) { n.Author = Owner })
+	id := Mk(t, s, "x", func(n *NewTask) { n.Author = Owner() })
 	mine, _ := s.Comment(ctx, id, "claude-a", "первый вариант")
-	owners, _ := s.Comment(ctx, id, Owner, "слово владельца")
+	owners, _ := s.Comment(ctx, id, Owner(), "слово владельца")
 	var event int64
 	s.DB.QueryRow(`SELECT id FROM entries WHERE task_id = ? AND kind = 'event' LIMIT 1`, id).Scan(&event)
 
@@ -27,7 +27,7 @@ func TestCommentEditDeleteRules(t *testing.T) {
 	if _, err := s.EditComment(ctx, owners.ID, "claude-a", "подмена", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("владельца: %v", err)
 	}
-	if _, err := s.EditComment(ctx, event, Owner, "переписать историю", true); !errors.Is(err, i18n.ErrInvalid) {
+	if _, err := s.EditComment(ctx, event, Owner(), "переписать историю", true); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("событие: %v", err)
 	}
 	other := Mk(t, s, "другая")
@@ -41,11 +41,11 @@ func TestCommentEditDeleteRules(t *testing.T) {
 		t.Fatalf("новое упоминание при правке: %+v", ns)
 	}
 	// Владелец: чужое править нельзя, удалить — можно.
-	if _, err := s.EditComment(ctx, mine.ID, Owner, "владелец правит", true); !errors.Is(err, i18n.ErrForbidden) {
+	if _, err := s.EditComment(ctx, mine.ID, Owner(), "владелец правит", true); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("владелец правит чужое: %v", err)
 	}
-	Must(t, s.DeleteComment(ctx, mine.ID, Owner, true))
-	if err := s.DeleteComment(ctx, mine.ID, Owner, true); !errors.Is(err, i18n.ErrInvalid) {
+	Must(t, s.DeleteComment(ctx, mine.ID, Owner(), true))
+	if err := s.DeleteComment(ctx, mine.ID, Owner(), true); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("повторное удаление: %v", err)
 	}
 	if ns := inbox(t, s, "claude-z"); len(ns) != 0 {
@@ -58,7 +58,7 @@ func TestCommentEditDeleteRules(t *testing.T) {
 			got = &d.Log[i]
 		}
 	}
-	if got == nil || got.Text != "" || got.DeletedBy != Owner || len(got.History) != 2 ||
+	if got == nil || got.Text != "" || got.DeletedBy != Owner() || len(got.History) != 2 ||
 		got.History[0].Text != "первый вариант" || got.History[1].Action != "delete" || !strings.Contains(got.History[1].Text, "второй") {
 		t.Fatalf("удалённый в журнале: %+v", got)
 	}

@@ -27,11 +27,11 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	}
 	rel := func(n *store.NewTask) { n.FixVersion = "1.0" }
 	in := func(n *store.NewTask) { n.Project = "infra" }
-	r1 := store.Mk(t, s, "готова 1", in, who(store.Owner), store.WithStatus("ready"), rel)
+	r1 := store.Mk(t, s, "готова 1", in, who(store.Owner()), store.WithStatus("ready"), rel)
 	store.Mk(t, s, "готова 2", in, store.WithStatus("ready"), rel)
-	w := store.Mk(t, s, "в работе", in, who(store.Owner), store.WithStatus("in_progress"), rel)
-	store.Mk(t, s, "ждёт", in, who(store.Owner), store.WithStatus("waiting_owner"))
-	store.Mk(t, s, "бэклог", in, who(store.Owner))
+	w := store.Mk(t, s, "в работе", in, who(store.Owner()), store.WithStatus("in_progress"), rel)
+	store.Mk(t, s, "ждёт", in, who(store.Owner()), store.WithStatus("waiting_owner"))
+	store.Mk(t, s, "бэклог", in, who(store.Owner()))
 
 	if tk, _ := s.Get(ctx, r1); !tk.Queue || tk.Category != "active" {
 		t.Fatalf("задача в ready: queue=%v category=%s", tk.Queue, tk.Category)

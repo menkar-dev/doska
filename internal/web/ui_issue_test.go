@@ -78,7 +78,7 @@ func (u *U) uploadAs(id int64, name string, body []byte, author string) {
 
 // ownerAPI — запрос из страницы, сессией владельца (подпись «владелец»).
 func (u *U) ownerAPI(method, path string, body map[string]any) {
-	body["author"] = store.Owner
+	body["author"] = store.Owner()
 	var res string
 	u.js(fmt.Sprintf(`fetch(%s, {method: %s, headers: {"Content-Type": "application/json"}, body: JSON.stringify(%s)})
   .then((r) => r.ok ? "" : r.text())`, jsq(path), jsq(method), mustJSON(body)), &res)

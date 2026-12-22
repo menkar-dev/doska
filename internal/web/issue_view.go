@@ -47,9 +47,9 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 		p.Reporter, p.ReporterAt, p.LastAuthor = first.Author, first.At, last.Author
 	}
 	names, _ := a.svc.Tasks().Assignees(ctx)
-	p.Assignees = append(p.Assignees, store.Owner)
+	p.Assignees = append(p.Assignees, store.Owner())
 	for _, n := range names {
-		if n != store.Owner {
+		if n != store.Owner() {
 			p.Assignees = append(p.Assignees, n)
 		}
 	}
@@ -136,7 +136,7 @@ func initials(name string) string {
 var avaColors = []string{"#8146d8", "#b54708", "#0c8599", "#2b8a3e", "#c2255c", "#5f3dc4", "#e8590c", "#1971c2"}
 
 func avaColor(name string) string {
-	if name == store.Owner {
+	if name == store.Owner() {
 		return "#3b5bdb"
 	}
 	h := fnv.New32a()
@@ -155,7 +155,7 @@ func avatar(lang, name string, large bool) template.HTML {
 		cls += " lg"
 	}
 	title := name
-	if name != store.Owner {
+	if name != store.Owner() {
 		cls += " agent"
 		title += i18n.Tr(lang, "pl.agent")
 	}

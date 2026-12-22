@@ -13,10 +13,10 @@ import (
 
 func TestCommentsOverHTTP(t *testing.T) {
 	srv, st := newSecureServer(t)
-	id := store.Mk(t, st, "<i>x</i>", func(n *store.NewTask) { n.Author = store.Owner })
+	id := store.Mk(t, st, "<i>x</i>", func(n *store.NewTask) { n.Author = store.Owner() })
 	ctx := context.Background()
 	agent, _ := st.Comment(ctx, id, "claude-a", "агент")
-	own, _ := st.Comment(ctx, id, store.Owner, "владелец <script>alert(1)</script>")
+	own, _ := st.Comment(ctx, id, store.Owner(), "владелец <script>alert(1)</script>")
 	tok, js := bearer(testToken), header("Content-Type", "application/json")
 	if resp, _ := do(t, "PATCH", fmt.Sprintf("%s/api/comments/%d", srv.URL, own.ID), `{"author":"claude-a","text":"x"}`, tok, js); resp.StatusCode != 403 {
 		t.Fatalf("правка владельца по токену: %d", resp.StatusCode)
@@ -65,7 +65,7 @@ func TestCommentsOverHTTP(t *testing.T) {
 
 func TestCommentsOverMCP(t *testing.T) {
 	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": store.Owner, "project": "infra"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "author": store.Owner(), "project": "infra"}, 201)
 	var e service.EntryDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks/1/comments", map[string]any{"author": "claude-m", "text": "v1"}, 201), &e)
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "edit_comment", "arguments": map[string]any{"author": "claude-m", "id": e.ID, "text": "v2"}}))

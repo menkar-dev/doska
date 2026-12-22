@@ -109,7 +109,7 @@ type NotificationUnits interface {
 func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityRights, red LogRedactor, f NotifyFilter) (*NotificationPage, error) {
 	who := NormAssignee(r.Addressee(ctx, f.Who))
 	if who == "" {
-		who = Owner
+		who = Owner()
 	}
 	lim := f.Limit
 	if !f.Page && (lim <= 0 || lim > NotifyMax) {
@@ -186,7 +186,7 @@ func TaskWatchers(ctx context.Context, r NotificationRepo, tasks TaskRepo, right
 	if _, err := LoadTask(ctx, tasks, task, func(p string) bool { return rights.CanSee(ctx, p) }); err != nil {
 		return nil, err
 	}
-	return r.Watchers(ctx, task, Owner)
+	return r.Watchers(ctx, task, Owner())
 }
 
 // MarkRead — отметить прочитанными свои уведомления: перечисленные или все (ids пусто и all).
@@ -239,7 +239,7 @@ func Watch(ctx context.Context, u NotificationUnits, task int64, who string, on 
 		if err != nil {
 			return err
 		}
-		out, err = tx.Watchers(ctx, task, Owner)
+		out, err = tx.Watchers(ctx, task, Owner())
 		return err
 	})
 	return out, err
@@ -249,7 +249,7 @@ func Watch(ctx context.Context, u NotificationUnits, task int64, who string, on 
 func PruneNotifications(ctx context.Context, u NotificationUnits, days int) (int, error) {
 	var n int
 	err := u.Write(ctx, func(tx NotificationTx) (err error) {
-		n, err = tx.Prune(ctx, days, unreadAgentDays, Owner)
+		n, err = tx.Prune(ctx, days, unreadAgentDays, Owner())
 		return err
 	})
 	return n, err

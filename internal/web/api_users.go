@@ -27,6 +27,10 @@ func (a *app) routesUsers(mux *router) {
 	mux.api("GET /projects/{key}/members", a.apiMembers)
 	mux.api("PUT /projects/{key}/members", a.apiMemberSet)
 	mux.api("POST /account/password", a.apiOwnPassword)
+	mux.api("GET /users/{id}/tokens", a.apiTokens)
+	mux.api("POST /users/{id}/tokens", a.apiTokenIssue)
+	mux.api("DELETE /users/{id}/tokens/{tid}", a.apiTokenRevoke)
+	mux.api("GET /admin/legacy-usage", a.apiLegacyUsage)
 }
 
 func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {
@@ -169,4 +173,71 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	err := a.svc.Users().SetPassword(r.Context(), p.Name, in.Password)
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+}
+
+// tokenOwner — номер пользователя из пути; токенами распоряжаются только из интерфейса: токен не выпускает
+// и не отзывает токены (утёкший не продлил бы себя).
+func tokenOwner(r *http.Request) (int64, error) {
+	if authOf(r) == viaBearer {
+		return 0, i18n.Forbidden("err.tokens.ui_only")
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, i18n.Invalid("err.users.bad_number", r.PathValue("id"))
+	}
+	return id, nil
+}
+
+func (a *app) apiTokens(w http.ResponseWriter, r *http.Request) {
+	id, err := tokenOwner(r)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	ts, err := a.svc.Tokens().List(r.Context(), id)
+	reply(w, r, http.StatusOK, map[string]any{"items": ts}, err)
+}
+
+// POST /api/users/{id}/tokens {"name", "expires_at"} — ответ несёт токен целиком, один раз.
+func (a *app) apiTokenIssue(w http.ResponseWriter, r *http.Request) {
+	id, err := tokenOwner(r)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	var in struct {
+		Name      string `json:"name"`
+		ExpiresAt string `json:"expires_at"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	t, err := a.svc.Tokens().Issue(r.Context(), id, service.TokenInputDTO{Name: in.Name, ExpiresAt: in.ExpiresAt})
+	reply(w, r, http.StatusCreated, t, err)
+}
+
+func (a *app) apiTokenRevoke(w http.ResponseWriter, r *http.Request) {
+	id, err := tokenOwner(r)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	tid, err := strconv.ParseInt(r.PathValue("tid"), 10, 64)
+	if err != nil {
+		writeErr(w, r, i18n.Invalid("err.tokens.bad_number", r.PathValue("tid")))
+		return
+	}
+	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, a.svc.Tokens().Revoke(r.Context(), id, tid))
+}
+
+// GET /api/admin/legacy-usage — кто ещё ходит с общим токеном: по автору, с последним запросом.
+func (a *app) apiLegacyUsage(w http.ResponseWriter, r *http.Request) {
+	if err := cookieAdmin(r); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	us, err := a.svc.Tokens().LegacyUsage(r.Context())
+	reply(w, r, http.StatusOK, map[string]any{"items": us}, err)
 }
