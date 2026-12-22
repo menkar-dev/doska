@@ -52,7 +52,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Command over tasks, the same grammar as the owner's command window: pairs «word value», case-insensitive, values with spaces match the longest reference value. Words: state \u003cstatus\u003e, for me|\u003cname\u003e, assignee me|\u003cname\u003e|none, priority P0, P1, P2 or P3 or a name (P0 critical, P1 high, P2 normal, P3 low), sprint current|next|backlog|\u003cname\u003e, version \u003cname\u003e|none, tag \u003clabel\u003e, untag \u003clabel\u003e, type task, bug, story, epic, subtask, estimate 1, 2, 3, 5, 8, 13 or none, parent \u003ctask key\u003e|none (same rules as update_task). Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. «me» is the author. A new label is refused unless create_labels=true (only someone who sees all projects can). A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; a refusal lists every failing task with the reason. The answer carries count, tasks, steps (how the command was read) and, for sprints, SP before/after.",
+   "description": "Command over tasks, the same grammar as the owner's command window: pairs «word value», case-insensitive, values with spaces match the longest reference value. Words: state \u003cstatus\u003e, for me|\u003cname\u003e, assignee me|\u003cname\u003e|none, priority P0, P1, P2 or P3 or a name (P0 critical, P1 high, P2 normal, P3 low), sprint current|next|backlog|\u003cname\u003e, version \u003cname\u003e|none, tag \u003clabel\u003e, untag \u003clabel\u003e, type task, bug, story, epic, subtask, estimate 1, 2, 3, 5, 8, 13 or none, parent \u003ctask key\u003e|none (same rules as update_task). Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. «me» is the author. A new label is refused unless create_labels=true. A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; a refusal lists every failing task with the reason. The answer carries count, tasks, steps (how the command was read) and, for sprints, SP before/after.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -73,7 +73,7 @@
       "type": "string"
      },
      "create_labels": {
-      "description": "create labels from tag that do not exist yet; without this a new label is rejected; only someone who sees all projects can",
+      "description": "create labels from tag that do not exist yet; without this a new label is rejected",
       "type": "boolean"
      },
      "dry_run": {
@@ -239,7 +239,7 @@
       "type": "string"
      },
      "create_labels": {
-      "description": "create labels from add_labels that do not exist yet; only someone who sees all projects can",
+      "description": "create labels from add_labels that do not exist yet",
       "type": "boolean"
      },
      "dry_run": {
@@ -625,7 +625,7 @@
       ]
      },
      "create_labels": {
-      "description": "create labels that do not exist (otherwise rejected with a list of existing ones); only someone who sees all projects can",
+      "description": "create labels that do not exist (otherwise rejected with a list of existing ones)",
       "type": "boolean"
      },
      "description": {
@@ -3203,7 +3203,7 @@
       "type": "string"
      },
      "create_labels": {
-      "description": "create labels that do not exist; only someone who sees all projects can",
+      "description": "create labels that do not exist",
       "type": "boolean"
      },
      "description": {

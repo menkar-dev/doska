@@ -29,12 +29,11 @@ var (
 // LabelRepo — чтения меток для сервисного слоя.
 func (s *Store) LabelRepo() issue.LabelRepo { return labelRepo{q: s.DB} }
 
-// Labels — все метки с числом задач. Участнику число — по видимым задачам, а метка, которая стоит
-// только на невидимых, не показывается: иначе она выдала бы чужой проект. Неиспользуемая видна всем.
+// Labels — все метки; число — по видимым задачам.
 func (r labelRepo) Labels(ctx context.Context) ([]*issue.Label, error) {
 	vis := visPart(ctx, sqlq.Const(` AND g.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
 	q := sqlq.Cat(sqlq.Const(`SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key`), vis,
-		sqlq.Const(`), (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key) FROM labels l ORDER BY l.key`))
+		sqlq.Const(`) FROM labels l ORDER BY l.key`))
 	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
@@ -43,12 +42,8 @@ func (r labelRepo) Labels(ctx context.Context) ([]*issue.Label, error) {
 	out := []*issue.Label{}
 	for rows.Next() {
 		var l issue.Label
-		var all int
-		if err := rows.Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage, &all); err != nil {
+		if err := rows.Scan(&l.Key, &l.Name, &l.Color, &l.Description, &l.Usage); err != nil {
 			return nil, err
-		}
-		if l.Usage == 0 && all > 0 {
-			continue
 		}
 		out = append(out, &l)
 	}
@@ -67,30 +62,8 @@ func (r labelRepo) Label(ctx context.Context, key string) (*issue.Label, bool, e
 	return &l, true, nil
 }
 
-// LabelKeys — ключи меток для отказа «нет такой метки»; участнику — те же, что в Labels.
 func (r labelRepo) LabelKeys(ctx context.Context) ([]string, error) {
-	if !issue.SeesAll(ctx) {
-		ls, err := r.Labels(ctx)
-		keys := make([]string, len(ls))
-		for i, l := range ls {
-			keys[i] = l.Key
-		}
-		return keys, err
-	}
 	return StringList(ctx, r.q, `SELECT key FROM labels ORDER BY key`)
-}
-
-// LabelSeen — то же правило видимости, что в Labels: скрыта метка, которая стоит только на невидимых задачах.
-func (r labelTx) LabelSeen(ctx context.Context, key string) (bool, error) {
-	vis := visPart(ctx, sqlq.Const(` AND g.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
-	q := sqlq.Cat(sqlq.Const(`SELECT CASE WHEN EXISTS (SELECT 1 FROM task_tags g WHERE g.tag = l.key`), vis,
-		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM task_tags g WHERE g.tag = l.key) THEN 1 ELSE 0 END FROM labels l WHERE l.key = `), sqlq.Arg(key))
-	var n int
-	err := r.q.QueryRowContext(ctx, q.SQL(), q.Args()...).Scan(&n)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	return n == 1, err
 }
 
 func (r labelRepo) LabelNames(ctx context.Context) ([]issue.Label, error) {
@@ -136,7 +109,7 @@ func (r labelTx) InsertLabel(ctx context.Context, key, name, color, description 
 }
 
 func (r labelTx) InsertQuickLabel(ctx context.Context, key string) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO labels(key, name, created_at) VALUES (?,?,?) ON CONFLICT (key) DO NOTHING`, key, key, r.stamp())
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO labels(key, name, created_at) VALUES (?,?,?)`, key, key, r.stamp())
 	return err
 }
 

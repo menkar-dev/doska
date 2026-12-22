@@ -36,34 +36,9 @@ func TestLoadLabel(t *testing.T) {
 type lblTx struct {
 	lblRepo
 	quick, audit []string
-	hidden       map[string]bool
-}
-
-// Невидимая метка: без create — «нет такой», и create у видящего не все проекты этого не меняет.
-func TestEnsureLabelsHidden(t *testing.T) {
-	ctx := WithPrincipal(context.Background(), &Principal{Name: "alice", Roles: map[string]string{"infra": RoleEditor}})
-	tx := &lblTx{lblRepo: lblRepo{list: map[string]*Label{"ui": {Key: "ui"}, "far": {Key: "far"}}}, hidden: map[string]bool{"far": true}}
-	for _, create := range []bool{false, true} {
-		for _, key := range []string{"far", "new"} {
-			var le *LabelsError
-			if err := EnsureLabels(ctx, tx, []string{key, "ui"}, create, "a"); !errors.As(err, &le) || !le.Fixed || len(le.Missing) != 1 || le.Missing[0] != key {
-				t.Errorf("%s, create=%v: %v", key, create, err)
-			}
-		}
-	}
-	if err := EnsureLabels(ctx, tx, []string{"ui"}, true, "a"); err != nil {
-		t.Errorf("видимая: %v", err)
-	}
-	if len(tx.quick) != 0 || len(tx.audit) != 0 {
-		t.Errorf("заведены %v, журнал %v", tx.quick, tx.audit)
-	}
 }
 
 func (t *lblTx) LabelTx() LabelTx { return t }
-func (t *lblTx) LabelSeen(_ context.Context, key string) (bool, error) {
-	_, ok := t.list[key]
-	return ok && !t.hidden[key], nil
-}
 func (t *lblTx) InsertLabel(context.Context, string, string, string, string) error {
 	return nil
 }

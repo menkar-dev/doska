@@ -370,8 +370,7 @@
     d.note.className = "note bad";
     d.note.textContent = "";
     if (data.unknown_labels && data.unknown_labels.length) {
-      const fixed = document.body.hasAttribute("data-labels-fixed"); // создать метку нельзя: текст сервера
-      d.note.textContent = fixed ? data.error : T("js.command.unknown_label", data.unknown_labels.join(", "));
+      d.note.textContent = T("js.command.unknown_label", data.unknown_labels.join(", "));
     } else if (data.offset != null) {
       // Ошибка разбора: позиция (с единицы), причина и то, что ждали; виноватое место выделено.
       d.note.append(el("span", "msg", T("js.command.err_at", data.offset + 1, data.error || (e && e.message) || "")));

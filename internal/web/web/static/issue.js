@@ -203,9 +203,7 @@
     }
     if (st.none) {
       const empty = !st.list.querySelector(".opt:not([hidden])");
-      const fixed = st.field === "tags" && document.body.hasAttribute("data-labels-fixed");
-      // Скрытая метка и несуществующая здесь неразличимы: текст один и имени не повторяет.
-      st.none.textContent = !empty ? "" : T(fixed ? "js.issue.no_labels_fixed" : "js.issue.no_match");
+      st.none.textContent = !empty ? "" : T("js.issue.no_match");
     }
     if (!st.cur || st.cur.hidden || !st.cur.isConnected) setCur(st, (ql && free) || visibleOpts(st)[0]);
   }

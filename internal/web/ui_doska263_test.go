@@ -5,8 +5,6 @@ package web
 import (
 	"context"
 	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/store"
@@ -24,63 +22,33 @@ func shotDir() string {
 	return dir
 }
 
-// Поле меток без совпадений объясняет, почему список пуст; скрытая метка отвечает как несуществующая.
+// Участнику поле меток предлагает любую метку доски и создание новой; поле без создания при пустом поиске это говорит.
 func TestBrowserLabelNoMatchDOSKA263(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
 		u.project("beta", "Beta")
 		d := u.task("alpha", "Visible", map[string]any{"tags": []string{"docs"}, "create_labels": true})
-		u.task("beta", "Elsewhere", map[string]any{"tags": []string{"covert"}, "create_labels": true})
+		u.task("beta", "Elsewhere", map[string]any{"tags": []string{"faraway"}, "create_labels": true})
 		v := u.person("vera")
 		if err := u.st.SetMember(context.Background(), "alpha", v.ID, store.RoleEditor); err != nil {
 			t.Fatal(err)
 		}
-		const row = `.fr[data-field=tags]`
-		note := func() string { return u.jsStr(`document.querySelector("` + row + ` .yt-pop .note").textContent`) }
-		openPop := func() {
-			u.open("/browse/" + d.Handle())
-			u.clickUntil(row, "метки", `!!document.querySelector("`+row+` .yt-pop .q")`)
-		}
 		u.loginUser("vera", "vera-password-1")
-		for lang, want := range map[string]string{
-			"en": "Nothing found. New labels are created by someone who sees all projects.",
-			"ru": "Ничего не найдено. Новые метки создаёт тот, кто видит все проекты.",
-		} {
-			u.lang(lang)
-			openPop()
-			if got := note(); got != "" {
-				t.Errorf("%s: пояснение при полном списке: %q", lang, got)
-			}
-			for _, q := range []string{"nosuchxx", "covert"} {
-				u.fill(row+` .yt-pop .q`, q)
-				u.wait("пояснение", `document.querySelector("`+row+` .yt-pop .note").textContent !== ""`)
-				if got := note(); got != want {
-					t.Errorf("%s, %s: %q", lang, q, got)
-				}
-			}
-			if dir := shotDir(); dir != "" {
-				for _, dark := range []bool{false, true} {
-					u.dark(dark)
-					u.shot(filepath.Join(dir, "263-"+lang+map[bool]string{false: "-light", true: "-dark"}[dark]+".png"), 375)
-				}
-				u.dark(false)
-				u.viewport(1280, 900)
-			}
-			u.fill(row+` .yt-pop .q`, "doc")
-			u.wait("пояснение ушло", `document.querySelector("`+row+` .yt-pop .note").textContent === ""`)
-			u.key("Escape")
+		openPop := func(row string) {
+			u.open("/browse/" + d.Handle())
+			u.clickUntil(row, "список", `!!document.querySelector("`+row+` .yt-pop .q")`)
 		}
-		u.lang("en")
-		u.open("/")
-		u.logout()
-
-		// Кто видит всё, вместо пояснения получает пункт создания.
-		u.login()
-		openPop()
-		u.fill(row+` .yt-pop .q`, "nosuchxx")
-		u.wait("пункт создания", `!!document.querySelector("`+row+` .yt-pop .opt.free")`)
-		if got := note(); got != "" || !strings.Contains(u.text(row+` .yt-pop .opt.free`), "create label") {
-			t.Errorf("у администратора: %q", got)
+		const tags, parent = `.fr[data-field=tags]`, `.fr[data-field=parent]`
+		openPop(tags)
+		u.fill(tags+` .yt-pop .q`, "faraway")
+		u.wait("метка закрытого проекта", `!!document.querySelector("`+tags+` .yt-pop .opt[data-value=faraway]:not([hidden]):not(.free)")`)
+		u.fill(tags+` .yt-pop .q`, "nosuchxx")
+		u.wait("пункт создания", `!!document.querySelector("`+tags+` .yt-pop .opt.free")`)
+		for lang, want := range map[string]string{"en": "Nothing found", "ru": "Ничего не найдено"} {
+			u.lang(lang)
+			openPop(parent)
+			u.fill(parent+` .yt-pop .q`, "nosuchxx")
+			u.wait("пояснение", `document.querySelector("`+parent+` .yt-pop .note").textContent === `+jsq(want))
 		}
 	})
 }

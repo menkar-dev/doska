@@ -121,8 +121,8 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 	res.Prefix = prefix
 	res.Items = finishSuggest(items, prefix, rs, from, to, sPos{})
 
-	// Новая метка — отдельным пунктом в конце, место ему оставлено; только тому, кому её создадут (EnsureLabels).
-	if word != nil && word.Name == "tag" && issue.SeesAll(ctx) {
+	// Новая метка — отдельным пунктом в конце, место ему оставлено.
+	if word != nil && word.Name == "tag" {
 		if tags := issue.NormTags([]string{strings.TrimSpace(prefix)}); len(tags) == 1 && !strings.ContainsFunc(prefix, unicode.IsSpace) {
 			exists := false
 			for _, l := range refs.labels {
