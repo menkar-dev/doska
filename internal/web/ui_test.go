@@ -114,7 +114,8 @@ func TestBrowserCreateTask(t *testing.T) {
 // Правка всех полей формы задачи: незнакомое или потерянное поле не должно молча не сохраниться.
 func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) { editTaskAllFields(t, false) }
 
-// То же при частом автообновлении: тик между подряд идущими сохранениями даёт ложный 409.
+// То же при частом и запаздывающем автообновлении: тик между подряд идущими сохранениями
+// не должен давать ложный 409.
 func TestBrowserEditTaskAllFieldsFastRefreshDOSKA252(t *testing.T) { editTaskAllFields(t, true) }
 
 func editTaskAllFields(t *testing.T, fastRefresh bool) {

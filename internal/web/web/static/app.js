@@ -224,6 +224,7 @@
       opt.body = JSON.stringify(body);
     }
     const r = await fetch(url, opt);
+    if (method !== "GET") writes++;
     if (r.status === 401) { // cookie истекла или токен сменили — на вход и обратно сюда
       location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
       throw new Error(T("js.app.login_needed"));
@@ -270,11 +271,22 @@
     if (det) { e.preventDefault(); closeSprintEdit(det); }
   });
 
+  // writes — сколько своих записей (не GET) завершилось. Снимок страницы, за время
+  // загрузки которого прошла запись, мог быть отрисован до неё и вернул бы прежний
+  // updated_at задачи (ложный 409 на следующей правке): такой перечитываем заново.
+  let writes = 0;
+
   // refresh перечитывает текущую страницу и подменяет #main.
   async function refresh() {
-    const r = await fetch(location.href, { cache: "no-store" });
-    if (!r.ok) return;
-    const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+    let r, html;
+    for (;;) {
+      const seen = writes;
+      r = await fetch(location.href, { cache: "no-store" });
+      if (!r.ok) return;
+      html = await r.text();
+      if (seen === writes) break;
+    }
+    const doc = new DOMParser().parseFromString(html, "text/html");
     const fresh = doc.getElementById("main");
     if (!fresh) return;
     stale(false);

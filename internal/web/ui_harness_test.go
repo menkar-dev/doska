@@ -150,14 +150,13 @@ func refreshScript() string {
 // refreshEvery — период автообновления на следующих страницах этого теста.
 func (u *U) refreshEvery(ms int) { u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil) }
 
-// slowRefresh — реальные 15 с: ускоренный тик между двумя подряд идущими сохранениями
-// даёт ложный 409 «кто-то поменял» (DOSKA-252).
+// slowRefresh — реальные 15 с: тест про сами поля, гонку тика с сохранениями проверяет
+// TestBrowserEditTaskAllFieldsFastRefreshDOSKA252.
 func (u *U) slowRefresh() { u.refreshEvery(15000) }
 
 // knownBugs — тесты на ещё не исправленные баги: провал — пропуск с ключом карточки, а
 // прохождение — провал с просьбой убрать строку отсюда.
 var knownBugs = map[string]string{
-	"TestBrowserEditTaskAllFieldsFastRefreshDOSKA252": "DOSKA-252: тик автообновления между сохранениями даёт ложный 409",
 }
 
 // U — один UI-тест: свой сервер, своя база, своя вкладка. Fatalf/Errorf
