@@ -264,8 +264,12 @@ func movableQuery(status string, scope issue.MoveScope) sqlq.Frag {
 	if scope.Project != "" {
 		cond = sqlq.Cat(sqlq.Const(`t.project = `), sqlq.Arg(scope.Project))
 	}
+	live := sqlq.Const(` AND NOT st.project_archived AND `)
+	if scope.Archived {
+		live = sqlq.Const(` AND `)
+	}
 	return sqlq.Cat(sqlq.Const(`SELECT t.id, t.done_at FROM tasks t JOIN task_state st ON st.task_id = t.id
-		WHERE st.status_key = `), sqlq.Arg(status), sqlq.Const(` AND NOT st.project_archived AND `), cond)
+		WHERE st.status_key = `), sqlq.Arg(status), live, cond)
 }
 
 func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {

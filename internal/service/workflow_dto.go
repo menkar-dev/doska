@@ -104,7 +104,8 @@ type MoveDTO struct {
 	To           string      `json:"to"`
 	ToLabel      string      `json:"to_label"`
 	Count        int         `json:"count"`
-	Required     bool        `json:"required"` // без явного mapping не применится
+	Archived     int         `json:"archived,omitempty"` // сверх count: карточки архивных проектов
+	Required     bool        `json:"required"`           // без явного mapping не применится
 	Options      []StatusDTO `json:"options"`
 	FromCategory string      `json:"from_category"`
 	ToCategory   string      `json:"to_category"`
@@ -119,7 +120,9 @@ type WorkflowPlanDTO struct {
 	Backup  string    `json:"backup,omitempty"`
 	// Skipped — карточки архивных проектов: изменение их не касается.
 	Skipped int `json:"skipped_archived"`
-	moves   []issue.Move
+	// NeedBacklog — статуса категории backlog не осталось: назначьте её одному из оставшихся.
+	NeedBacklog bool `json:"need_backlog,omitempty"`
+	moves       []issue.Move
 }
 
 // NoMovesCheck — отказ, если план переносит хоть одну карточку.
@@ -140,11 +143,11 @@ func planDTO(p *issue.WorkflowPlan) *WorkflowPlanDTO {
 	if p == nil {
 		return nil
 	}
-	d := &WorkflowPlanDTO{Changes: p.Changes, Moved: p.Moved, Applied: p.Applied, Backup: p.Backup, Skipped: p.Skipped, moves: p.Moves}
+	d := &WorkflowPlanDTO{Changes: p.Changes, Moved: p.Moved, Applied: p.Applied, Backup: p.Backup, Skipped: p.Skipped, NeedBacklog: p.NeedBacklog, moves: p.Moves}
 	if p.Moves != nil {
 		d.Moves = make([]MoveDTO, len(p.Moves))
 		for i, m := range p.Moves {
-			d.Moves[i] = MoveDTO{From: m.From, FromLabel: m.FromLabel, To: m.To, ToLabel: m.ToLabel, Count: m.Count, Required: m.Required,
+			d.Moves[i] = MoveDTO{From: m.From, FromLabel: m.FromLabel, To: m.To, ToLabel: m.ToLabel, Count: m.Count, Archived: m.Archived, Required: m.Required,
 				Options: statusDTOs(m.Options), FromCategory: m.FromCategory, ToCategory: m.ToCategory}
 		}
 	}
