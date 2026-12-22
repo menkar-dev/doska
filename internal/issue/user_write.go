@@ -60,8 +60,15 @@ func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserI
 	return id, err
 }
 
-// SetPassword меняет пароль и гасит все входы пользователя. Права не проверяет: им пользуются и свой пароль,
-// и запуск (-set-password), и администратор через интерфейс (его право — на входе).
+// byOwner — запрос вошедшего владельца.
+func byOwner(ctx context.Context) bool {
+	p := PrincipalOf(ctx)
+	return p != nil && p.Owner
+}
+
+// SetPassword меняет пароль и гасит все входы пользователя. Право администратора проверяет вход: им пользуются и
+// свой пароль, и запуск (-set-password, без принципала). Здесь — чей пароль нельзя менять и администратору:
+// владельца меняет только он сам, у агента пароля не бывает.
 func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string) error {
 	if err := CheckPassword(pw); err != nil {
 		return err
@@ -78,6 +85,12 @@ func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, usernam
 		}
 		if !found {
 			return i18n.NotFound("err.nf.user", username)
+		}
+		if user.Kind == KindAgent {
+			return i18n.Invalid("err.users.agent_password")
+		}
+		if user.Kind == KindOwner && PrincipalOf(ctx) != nil && !byOwner(ctx) {
+			return i18n.Forbidden("err.users.owner_password")
 		}
 		if err := u.UserTx().SetPasswordHash(ctx, user.ID, hash); err != nil {
 			return err
@@ -155,7 +168,7 @@ func EnsureAgent(ctx context.Context, units UserUnits, r UserRepo, author string
 }
 
 // CreateAgent заводит сервисную учётку агента и возвращает её номер. Входа и пароля у неё нет: агент пишет по личному
-// токену. Проектов она не получает — роль выдаётся в каждом отдельно.
+// токену. В уже заведённых проектах роль ей выдают отдельно; в новых она, как все агенты, сразу Developer (CreateProject).
 func CreateAgent(ctx context.Context, units UserUnits, author string) (int64, error) {
 	author = strings.TrimSpace(author)
 	if author == "" || len(author) > maxAuthor {
@@ -184,7 +197,7 @@ func CreateAgent(ctx context.Context, units UserUnits, author string) (int64, er
 }
 
 // UpdateUser меняет имя, роль, блокировку. Блокировка отзывает сессии; последнего действующего администратора
-// не отключить и не понизить.
+// не отключить и не понизить. Роль и блокировка владельца неизменны; агента администратором делает только владелец.
 func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) error {
 	if p.Role != nil && *p.Role != RoleAdmin && *p.Role != RoleMember {
 		return i18n.Invalid("err.users.role")
@@ -205,6 +218,12 @@ func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) err
 		}
 		if p.Disabled != nil {
 			newDis = *p.Disabled
+		}
+		if cur.Kind == KindOwner && (newRole != role || newDis != disabled) {
+			return i18n.Conflict("err.conflict.owner_account")
+		}
+		if cur.Kind == KindAgent && newRole == RoleAdmin && (role != RoleAdmin || disabled && !newDis) && !byOwner(ctx) {
+			return i18n.Forbidden("err.users.agent_admin")
 		}
 		if role == RoleAdmin && !disabled && (newRole != RoleAdmin || newDis) {
 			others, err := users.OtherAdmins(ctx, id)

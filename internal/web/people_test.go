@@ -36,14 +36,21 @@ func TestAgentAccountREST(t *testing.T) {
 	if bot.Kind != service.KindAgent || bot.Author != "bot-docs" || bot.Role != service.RoleMember || bot.HasPassword {
 		t.Fatalf("агент: %+v", bot)
 	}
-	// Проектов у нового агента нет.
+	// В уже заведённых проектах у нового агента роли нет.
 	for _, p := range []string{"infra", "docs"} {
-		var acc service.ProjectAccessDTO
-		json.Unmarshal(admin.want(t, "GET", "/api/v1/projects/"+p+"/access", nil, 200), &acc)
-		for _, m := range acc.Members {
-			if m.SubjectKind == "user" && m.Subject == fmt.Sprint(bot.ID) {
-				t.Errorf("новый агент уже участник %s", p)
-			}
+		if got := memberRole(t, admin, p, bot.ID); got != "" {
+			t.Errorf("новый агент уже участник %s: %s", p, got)
+		}
+	}
+	// Проект, заведённый позже агента, сразу даёт ему Developer, как и остальным агентам.
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "later", "name": "Later"}, 201)
+	if got := memberRole(t, admin, "later", bot.ID); got != "developer" {
+		t.Errorf("роль агента в новом проекте: %q, ждали developer", got)
+	}
+	tok := issueToken(t, admin, bot.ID).Token
+	for project, code := range map[string]int{"later": 201, "infra": 404} {
+		if got, out := withToken(t, srv, tok, "POST", "/api/v1/issues", map[string]any{"title": "from bot", "project": project}); got != code {
+			t.Errorf("запись агента в %s: %d, ждали %d: %s", project, got, code, out)
 		}
 	}
 	for _, name := range []string{"bot-docs", "mia", "owner"} {
@@ -91,12 +98,79 @@ func TestTokenShownOnce(t *testing.T) {
 	}
 }
 
-func TestLastAdministratorStays(t *testing.T) {
+// Учётку владельца меняет только он сам, и только пароль: роль и блокировка неизменны.
+func TestOwnerAccountIsGuarded(t *testing.T) {
 	srv, _ := usersServer(t)
-	admin := mustLogin(t, srv, "owner", "owner-password-1")
-	admin.want(t, "PATCH", "/api/v1/users/1", map[string]any{"role": "member"}, 409)
-	admin.want(t, "PATCH", "/api/v1/users/1", map[string]any{"disabled": true}, 409)
-	admin.want(t, "GET", "/settings/users", nil, 200)
+	owner := mustLogin(t, srv, "owner", "owner-password-1")
+	mia, ms := newUser(t, owner, "mia")
+	owner.want(t, "PATCH", fmt.Sprintf("/api/v1/users/%d", mia.ID), map[string]any{"role": "admin"}, 200)
+
+	for _, who := range []*sess{ms, owner} {
+		who.want(t, "PATCH", "/api/v1/users/1", map[string]any{"role": "member"}, 409)
+		who.want(t, "PATCH", "/api/v1/users/1", map[string]any{"disabled": true}, 409)
+	}
+	ms.want(t, "POST", "/api/v1/users/1/password", map[string]any{"password": "taken-over-pass-1"}, 403)
+	if s, _ := loginAs(t, srv, "owner", "taken-over-pass-1"); s != nil {
+		t.Fatal("чужой администратор сменил пароль владельца")
+	}
+	owner.want(t, "GET", "/settings/users", nil, 200) // вход владельца жив
+
+	reset := regexp.MustCompile(`(?s)<tr data-user="1".*?</tr>`)
+	if row := reset.FindString(string(ms.want(t, "GET", "/settings/users", nil, 200))); row == "" || strings.Contains(row, "data-act=") {
+		t.Errorf("администратору видны действия над владельцем: %s", row)
+	}
+	if row := reset.FindString(string(owner.want(t, "GET", "/settings/users", nil, 200))); !strings.Contains(row, `data-act="reset"`) {
+		t.Error("владелец не видит сброс своего пароля")
+	}
+	owner.want(t, "POST", "/api/v1/users/1/password", map[string]any{"password": "owner-password-2"}, 200)
+	mustLogin(t, srv, "owner", "owner-password-2")
+}
+
+// Агент становится глобальным администратором только рукой владельца; пароля у него не бывает.
+func TestAgentAccountIsGuarded(t *testing.T) {
+	srv, _ := usersServer(t)
+	owner := mustLogin(t, srv, "owner", "owner-password-1")
+	mia, ms := newUser(t, owner, "mia")
+	owner.want(t, "PATCH", fmt.Sprintf("/api/v1/users/%d", mia.ID), map[string]any{"role": "admin"}, 200)
+	bot := newAgent(t, owner, "bot-docs")
+	path := fmt.Sprintf("/api/v1/users/%d", bot.ID)
+
+	ms.want(t, "PATCH", path, map[string]any{"role": "admin"}, 403)
+	ms.want(t, "PATCH", path, map[string]any{"role": "admin", "disabled": true}, 403)
+	for _, who := range []*sess{ms, owner} {
+		who.want(t, "POST", path+"/password", map[string]any{"password": "agent-password-1"}, 400)
+	}
+	ms.want(t, "PATCH", path, map[string]any{"disabled": true}, 200)
+	ms.want(t, "PATCH", path, map[string]any{"disabled": false}, 200)
+	owner.want(t, "PATCH", path, map[string]any{"role": "admin"}, 200)
+	// Вернуть права отключённому агенту-администратору — то же назначение; снять их может любой администратор.
+	ms.want(t, "PATCH", path, map[string]any{"disabled": true}, 200)
+	ms.want(t, "PATCH", path, map[string]any{"disabled": false}, 403)
+	ms.want(t, "PATCH", path, map[string]any{"role": "member", "disabled": false}, 200)
+}
+
+// Владелец отключён (такая строка могла остаться от прежних версий), последний действующий администратор — mia:
+// понизить или отключить её нельзя, пока не появится второй; администратор-агент за второго не считается.
+func TestLastAdministratorStays(t *testing.T) {
+	srv, st := usersServer(t)
+	owner := mustLogin(t, srv, "owner", "owner-password-1")
+	mia, ms := newUser(t, owner, "mia")
+	bot := newAgent(t, owner, "bot-docs")
+	miaPath := fmt.Sprintf("/api/v1/users/%d", mia.ID)
+	owner.want(t, "PATCH", miaPath, map[string]any{"role": "admin"}, 200)
+	owner.want(t, "PATCH", fmt.Sprintf("/api/v1/users/%d", bot.ID), map[string]any{"role": "admin"}, 200)
+	if _, err := st.DB.Exec(`UPDATE users SET disabled_at = '2026-01-01T00:00:00Z' WHERE kind = 'owner'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []map[string]any{{"role": "member"}, {"disabled": true}} {
+		if out := string(ms.want(t, "PATCH", miaPath, body, 409)); !strings.Contains(out, "err.conflict.last_admin") {
+			t.Errorf("%v: отказ не про последнего администратора: %s", body, out)
+		}
+	}
+	ms.want(t, "GET", "/settings/users", nil, 200)
+	ms.want(t, "POST", "/api/v1/users", map[string]any{"username": "vera", "password": "vera-password-1", "role": "admin"}, 201)
+	ms.want(t, "PATCH", miaPath, map[string]any{"role": "member"}, 200)
+	ms.want(t, "GET", "/settings/users", nil, 403)
 }
 
 // Администратор проекта: свой проект настраивает, чужой, схемы, роли и пользователи закрыты.
@@ -217,4 +291,16 @@ func TestAccessPagesEscapeNames(t *testing.T) {
 			t.Errorf("%s: имя не экранировано", path)
 		}
 	}
+}
+
+func memberRole(t *testing.T, admin *sess, project string, user int64) string {
+	t.Helper()
+	var acc service.ProjectAccessDTO
+	json.Unmarshal(admin.want(t, "GET", "/api/v1/projects/"+project+"/access", nil, 200), &acc)
+	for _, m := range acc.Members {
+		if m.SubjectKind == "user" && m.Subject == fmt.Sprint(user) {
+			return m.Role
+		}
+	}
+	return ""
 }

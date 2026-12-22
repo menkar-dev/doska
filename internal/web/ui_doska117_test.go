@@ -68,7 +68,7 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 			t.Error("роль доступна без проекта")
 		}
 		u.click(`#dlg-agent button.primary`)
-		u.waitToast("It sees nothing until", false)
+		u.waitToast("It sees none of the existing projects", false)
 		row := `tr[data-login="bot-docs"]`
 		u.wait("строка агента", `!!document.querySelector('`+row+`')`)
 		u.clickUntil(row+` [data-act=tokens]`, "диалог токенов", `document.querySelector("#dlg-tokens").open`)

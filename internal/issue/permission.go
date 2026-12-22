@@ -210,7 +210,7 @@ func ProjectViewers(users []*User, members []*ProjectMember, groups []*Group, gr
 	}
 	var out []ProjectViewer
 	for _, u := range users {
-		admin := u.Role == RoleAdmin || u.Kind == KindOwner
+		admin := u.IsAdmin()
 		if !u.Disabled && (admin || len(byUser[u.ID]) > 0) {
 			out = append(out, ProjectViewer{User: u, Admin: admin, Roles: byUser[u.ID]})
 		}

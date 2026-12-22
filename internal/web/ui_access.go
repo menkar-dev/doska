@@ -17,6 +17,7 @@ func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 		"canAny": p.Anywhere,
 		// canSprint — управляет ли смотрящий спринтом; 0 — вправе ли завести новый.
 		"canSprint":     func(id int64) bool { return a.svc.Sprints().CanManage(ctx, id) },
+		"isOwner":       func() bool { return p == nil || p.Owner },
 		"isGlobalAdmin": func() bool { return service.IsAdmin(ctx) },
 		"isBuiltin":     service.BuiltinRole,
 		"has":           func(xs []string, x string) bool { return slices.Contains(xs, x) },
@@ -129,21 +130,18 @@ func (a *app) pagePermissions(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	schemeOf, err := perms.SchemeOfProjects(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	used := map[int64][]*service.ProjectDTO{}
 	for _, p := range projects {
-		x, err := perms.ProjectAccess(ctx, p.Key)
-		if err != nil {
-			uiErr(w, r, err)
-			return
-		}
-		used[x.Scheme] = append(used[x.Scheme], p)
+		used[schemeOf[p.Key]] = append(used[schemeOf[p.Key]], p)
 	}
 	rows := make([]schemeRow, len(schemes))
 	for i, s := range schemes {
 		rows[i] = schemeRow{SchemeDTO: s, Projects: used[s.ID]}
-		if s.Default {
-			rows[i].Projects = append(rows[i].Projects, used[0]...)
-		}
 	}
 	c := a.common(r, "settings", "title.permissions")
 	c.Scripts = []string{"/static/permissions.js"}

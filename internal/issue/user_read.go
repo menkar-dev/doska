@@ -70,7 +70,7 @@ func PrincipalFor(ctx context.Context, perms PermissionRepo, u *User) (*Principa
 	if err != nil {
 		return nil, err
 	}
-	return &Principal{UserID: u.ID, Name: u.Username, Admin: u.Role == RoleAdmin && !u.Disabled, Owner: u.Kind == KindOwner,
+	return &Principal{UserID: u.ID, Name: u.Username, Admin: u.IsAdmin(), Owner: u.Kind == KindOwner,
 		Rights: rights}, nil
 }
 

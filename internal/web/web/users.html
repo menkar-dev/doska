@@ -9,12 +9,12 @@
         <td>{{if eq .Kind "human"}}<select data-role aria-label="{{tr "users.role_aria" $login}}">
           <option value="admin" {{if eq .Role "admin"}}selected{{end}}>{{tr "users.role.admin"}}</option>
           <option value="member" {{if eq .Role "member"}}selected{{end}}>{{tr "users.role.member"}}</option>
-        </select>{{else}}{{trk "users.role." .Role}}{{end}}</td>
+        </select>{{else if eq .Kind "owner"}}{{tr "users.role.admin"}}{{else}}{{trk "users.role." .Role}}{{end}}</td>
         <td>{{if .Seen}}<time datetime="{{.Seen}}" title="{{whenEn .Seen}}">{{agoEn .Seen}}</time>{{else}}<span class="muted">{{tr "users.never"}}</span>{{end}}</td>
         <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if and (not .HasPassword) (ne .Kind "agent")}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
         <td class="acts">
           {{if .Tokens}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
-          {{if ne .Kind "agent"}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}
+          {{if or (eq .Kind "human") (and (eq .Kind "owner") isOwner)}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}
           {{if ne .Kind "owner"}}<button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>{{end}}
         </td>
       </tr>

@@ -186,6 +186,26 @@ func (s *PermissionService) Schemes(ctx context.Context) ([]*SchemeDTO, error) {
 	return schemeDTOs(xs), err
 }
 
+// SchemeOfProjects — действующая схема каждого проекта: своя или схема по умолчанию.
+func (s *PermissionService) SchemeOfProjects(ctx context.Context) (map[string]int64, error) {
+	schemes, err := s.Schemes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.repo.ProjectSchemes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range schemes {
+		for project, id := range out {
+			if x.Default && id == 0 {
+				out[project] = x.ID
+			}
+		}
+	}
+	return out, nil
+}
+
 func (s *PermissionService) CreateScheme(ctx context.Context, in SchemeInputDTO) (*SchemeDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
