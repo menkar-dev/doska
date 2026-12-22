@@ -1,6 +1,8 @@
 package service
 
 import (
+	"errors"
+
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
@@ -86,6 +88,47 @@ type WorkflowInputDTO struct {
 	CopyFrom    int64             `json:"copy_from"` // только при создании
 	// NoMoves — применять, только если ни одна карточка не переезжает (ставит MCP, REST — нет).
 	NoMoves bool `json:"-"`
+	// IfSeen — процесс, каким его видел клиент: изменённый с тех пор — отказ 409 с нынешним; nil — без проверки.
+	IfSeen *WorkflowSeenDTO `json:"if_seen,omitempty"`
+}
+
+// WorkflowSeenDTO — nil — поле не сверяется.
+type WorkflowSeenDTO struct {
+	Name        *string          `json:"name"`
+	Statuses    *[]StatusDTO     `json:"statuses"`
+	Transitions *[]TransitionDTO `json:"transitions"`
+}
+
+func (in *WorkflowSeenDTO) model() *issue.WorkflowSeen {
+	if in == nil {
+		return nil
+	}
+	out := &issue.WorkflowSeen{Name: in.Name}
+	if in.Statuses != nil {
+		ss := statusModels(*in.Statuses)
+		out.Statuses = &ss
+	}
+	if in.Transitions != nil {
+		ts := transitionModels(*in.Transitions)
+		out.Transitions = &ts
+	}
+	return out
+}
+
+// SeenConflict — подробности отказа по if_seen: что изменили другие и, для процесса, каков он сейчас.
+func SeenConflict(lang string, err error) (changes []string, now *WorkflowDTO) {
+	var se *issue.SeenError
+	if !errors.As(err, &se) {
+		return nil, nil
+	}
+	for _, c := range se.Changes {
+		changes = append(changes, c.Text(lang))
+	}
+	if se.Now != nil {
+		d := workflowDTO(se.Now)
+		now = &d
+	}
+	return changes, now
 }
 
 // ProjectWorkflowInputDTO — смена процесса проекта.
@@ -132,7 +175,7 @@ func (p *WorkflowPlanDTO) NoMovesCheck() error { return issue.NoMovesCheck(p.mov
 
 func (in WorkflowInputDTO) model() issue.WorkflowInput {
 	return issue.WorkflowInput{Name: in.Name, Statuses: statusModels(in.Statuses), Transitions: transitionModels(in.Transitions),
-		Mapping: in.Mapping, DryRun: in.DryRun, Author: in.Author, CopyFrom: in.CopyFrom, NoMoves: in.NoMoves}
+		Mapping: in.Mapping, DryRun: in.DryRun, Author: in.Author, CopyFrom: in.CopyFrom, NoMoves: in.NoMoves, IfSeen: in.IfSeen.model()}
 }
 
 func (in ProjectWorkflowInputDTO) model() issue.ProjectWorkflowInput {

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const T = window.t;
-  const { yes, askText, keyedDialog, api, say, refresh, creators } = window.TB;
+  const { yes, askText, keyedDialog, api, say, refresh, creators, keepTyped, seenValue, resetEdit } = window.TB;
   const main = document.getElementById("main");
   if (!main.querySelector("[data-permissions]")) return;
   const url = (kind, id) => "/api/v1/" + kind + (id === undefined ? "" : "/" + encodeURIComponent(id));
@@ -17,24 +17,47 @@
     return api("POST", url("permission-schemes"), { name: d.name, grants: from ? from.grants : {} });
   });
 
+  // edited — тело правки: изменённые название и набор целиком и какими их видел человек (if_seen).
+  function edited(f, field, sel, collect) {
+    const d = {}, seen = {}, name = f.elements.name, boxes = [...f.querySelectorAll(sel)];
+    if (name.value !== name.defaultValue) { d.name = name.value.trim(); seen.name = seenValue(name); }
+    if (boxes.some((c) => c.checked !== c.defaultChecked)) {
+      d[field] = collect(boxes, (c) => c.checked);
+      seen[field] = collect(boxes, (c) => c.defaultChecked);
+    }
+    if (Object.keys(d).length) d.if_seen = seen;
+    return d;
+  }
+  const membersOf = (boxes, on) => boxes.filter(on).map((c) => Number(c.value));
+  const grantsOf = (boxes, on) => {
+    const grants = {};
+    for (const c of boxes) {
+      const roles = grants[c.dataset.grant] = grants[c.dataset.grant] || [];
+      if (on(c)) roles.push(c.value);
+    }
+    return grants;
+  };
+
   main.addEventListener("submit", (e) => {
-    const f = e.target, name = f.elements.name && f.elements.name.value.trim();
+    const f = e.target;
     if (f.dataset.groupSave) {
       e.preventDefault();
-      const members = [...f.querySelectorAll("[data-member]:checked")].map((c) => Number(c.value));
-      run(api("PATCH", url("groups", f.dataset.groupSave), { name, members }));
+      window.TB.run(keepTyped((x) => api("PATCH", url("groups", x.dataset.groupSave), edited(x, "members", "[data-member]", membersOf)), f), T("js.permissions.saved"));
     } else if (f.dataset.schemeSave) {
       e.preventDefault();
-      const grants = {};
-      f.querySelectorAll("[data-grant]").forEach((c) => {
-        const roles = grants[c.dataset.grant] = grants[c.dataset.grant] || [];
-        if (c.checked) roles.push(c.value);
-      });
-      run(api("PATCH", url("permission-schemes", f.dataset.schemeSave), { name, grants }));
+      window.TB.run(keepTyped((x) => api("PATCH", url("permission-schemes", x.dataset.schemeSave), edited(x, "grants", "[data-grant]", grantsOf)), f), T("js.permissions.saved"));
     }
   });
 
   main.addEventListener("click", async (e) => {
+    const cancel = e.target.closest("button[data-perm-cancel]");
+    if (cancel) {
+      const det = cancel.closest("details");
+      resetEdit(cancel.form);
+      det.open = false;
+      det.querySelector("summary").focus();
+      return;
+    }
     const b = e.target.closest("button[data-do]");
     if (!b) return;
     const role = b.closest("[data-role-key]"), group = b.closest("[data-group-key]"), scheme = b.closest("[data-scheme-id]");

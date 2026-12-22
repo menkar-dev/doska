@@ -236,6 +236,7 @@
   const wfSec = root.querySelector("[data-sec=workflows]");
   let wf = null; // { statuses: [...], transitions: Set("from>to") }
   let counts = {};
+  let seen = null; // процесс, каким его открыли: изменённый с тех пор сервер не запишет
 
   function drawStatuses() {
     const tb = ed.querySelector("[data-statuses]");
@@ -307,6 +308,8 @@
       CATS = meta.categories.map((c) => [c.key, c.label]);
       wf = { statuses: w.statuses.map((s) => Object.assign({}, s, { was: s.key })), transitions: new Set(w.transitions.map((t) => t.from + ">" + t.to)) };
       counts = w.counts || {};
+      seen = { name: w.name, statuses: w.statuses, transitions: w.transitions };
+      wfNote();
       ed.querySelector("[name=wf-name]").defaultValue = w.name;
       ed.querySelector("[name=wf-name]").value = w.name;
       drawStatuses();
@@ -315,7 +318,28 @@
 
   const catLabel = (k) => (CATS.find((c) => c[0] === k) || [k, k])[1];
   const held = (m) => m.count + (m.archived || 0);
-  const putWF = (body) => api("PUT", "/api/v1/workflows/" + ed.dataset.wf, body);
+  const putWF = (body) => api("PUT", "/api/v1/workflows/" + ed.dataset.wf, Object.assign(body, { if_seen: seen }));
+
+  // wfNote — пометка о чужой правке над кнопками; без текста — убрать.
+  function wfNote(text) {
+    for (const p of wfSec.querySelectorAll(":scope > .conflict")) p.remove();
+    if (!text) return;
+    const b = el("button", { type: "button", text: T("js.app.conflict_wf_theirs") });
+    b.addEventListener("click", () => loadWF().then(() => { snapshot(wfSec); paint(wfSec, "none"); }).catch(fail));
+    wfSec.querySelector("footer").before(el("p", { class: "conflict", role: "alert" }, text + " ", b));
+  }
+  const seenConflict = (e) => !!(e.data && e.data.code === "err.conflict.seen");
+  // failWF — процесс тем временем изменили: набранное остаётся, рядом — что изменилось, повтор запишет поверх.
+  function failWF(e) {
+    if (seenConflict(e)) {
+      const w = e.data.now, ids = new Set(w.statuses.map((s) => s.id));
+      seen = { name: w.name, statuses: w.statuses, transitions: w.transitions };
+      for (const s of wf.statuses) if (!ids.has(s.id)) delete s.id; // удалён другими: повтор заведёт его заново
+      ed.querySelector("[data-plan]").innerHTML = "";
+      wfNote(T("js.app.conflict_wf", e.data.changes.join("; ")));
+    }
+    failIn(wfSec)(e);
+  }
 
   // withBacklog — процесс из редактора, где статус key получил категорию backlog (выбор в диалоге переноса).
   function withBacklog(key) {
@@ -374,7 +398,7 @@
     dlg.querySelector("[data-move-intro]").textContent = T("js.settings.mv_intro");
     err.hidden = true;
     drawMoves(dlg, plan, { mapping: {} });
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       let busy = false;
       const onSubmit = async (e) => {
         e.preventDefault();
@@ -388,6 +412,7 @@
           resolve(res);
           dlg.close("ok");
         } catch (ex) {
+          if (seenConflict(ex)) { form.removeEventListener("submit", onSubmit); reject(ex); dlg.close(); return; }
           if (!dlg.open) { resolve(null); fail(ex); return; }
           // Пока выбирали, карточки сдвинулись (409): план перечитан, выбор остаётся за человеком.
           if (ex.status === 409) {
@@ -426,7 +451,7 @@
       return await wfSaved(await putWF(collect()));
     } catch (e) {
       // В пустой на предпросмотре статус успела попасть карточка — план заново, уже с диалогом.
-      if (e.status !== 409 || again) throw e;
+      if (e.status !== 409 || again || seenConflict(e)) throw e;
       return saveWF(true);
     }
   }
@@ -479,9 +504,9 @@
         drawStatuses();
         if (counts[s.was || s.key]) say(T("js.settings.status_has_cards", s.label, counts[s.was || s.key]));
       } else if (b.dataset.act === "preview-wf") {
-        previewWF().catch(fail);
+        previewWF().catch((x) => (seenConflict(x) ? failWF(x) : fail(x)));
       } else if (b.dataset.act === "save-wf") {
-        saveWF().catch(failIn(wfSec));
+        saveWF().catch(failWF);
       } else if (b.dataset.act === "delete-wf") {
         if (!await yes(T("js.settings.wf_delete_confirm"))) return;
         api("DELETE", "/api/v1/workflows/" + ed.dataset.wf)

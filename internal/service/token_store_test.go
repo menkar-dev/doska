@@ -9,6 +9,49 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
+// Новый агент из -token-for — без ролей, как из интерфейса; у заведённого роли остаются (DOSKA-269).
+func TestTokenForNewAgentHasNoRoles(t *testing.T) {
+	st, err := store.OpenMem(t, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if _, err := st.CreateProject(ctx, store.ProjectInput{Key: "demo", Author: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	svc := New(st)
+	can := func(it *IssuedTokenDTO) bool {
+		u, ok := svc.Tokens().Authenticate(ctx, it.Token)
+		if !ok {
+			t.Fatal("токен не принят")
+		}
+		return svc.Permissions().Can(ctx, u.ID, PermBrowse, "demo")
+	}
+	for _, created := range []bool{true, false} { // повторная выдача ролей тоже не даёт
+		it, err := svc.Tokens().IssueFor(ctx, "bot-new", "cli")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if can(it) {
+			t.Fatal("новый агент из -token-for видит проект без роли")
+		}
+		if it.NewAgent != created {
+			t.Fatalf("заведён ли агент: %v, ждали %v", it.NewAgent, created)
+		}
+	}
+	// Агент, заведённый записью по общему токену, — Developer, и выдача токена этого не меняет.
+	if err := svc.Users().EnsureAgent(ctx, "Bot-Old"); err != nil {
+		t.Fatal(err)
+	}
+	it, err := svc.Tokens().IssueFor(ctx, "Bot-Old", "cli")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !can(it) || it.NewAgent {
+		t.Fatalf("роли заведённого агента пропали: %+v", it)
+	}
+}
+
 // Токены на настоящей базе: выдача при запуске заводит агента, учёт общего токена копится и пишется в базу,
 // чужие токены — только администратору. Имена выдуманные.
 func TestTokenServiceOnStore(t *testing.T) {
@@ -26,8 +69,10 @@ func TestTokenServiceOnStore(t *testing.T) {
 	if !ok || u.Author != "bot-eta" || u.Kind != KindAgent {
 		t.Fatalf("токен из -token-for: %+v %v", u, ok)
 	}
-	if _, err := svc.Tokens().IssueFor(ctx, "owner", "cli"); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("владельцу из -token-for: %v", err)
+	for _, name := range []string{"owner", "владелец"} {
+		if _, err := svc.Tokens().IssueFor(ctx, name, "cli"); !errors.Is(err, i18n.ErrForbidden) {
+			t.Fatalf("%s из -token-for: %v", name, err)
+		}
 	}
 
 	tk := svc.Tokens()

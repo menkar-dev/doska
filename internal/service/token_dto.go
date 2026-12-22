@@ -18,6 +18,8 @@ type TokenDTO struct {
 type IssuedTokenDTO struct {
 	TokenDTO
 	Token string `json:"token"`
+	// NewAgent — агент заведён этой выдачей (-token-for), ролей у него ещё нет.
+	NewAgent bool `json:"-"`
 }
 
 // TokenInputDTO — вход выдачи токена.

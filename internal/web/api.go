@@ -92,6 +92,12 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		body["unknown_labels"] = le.Missing
 		body["labels"] = le.Existing
 	}
+	if changes, now := service.SeenConflict(lang, err); changes != nil {
+		body["changes"] = changes
+		if now != nil {
+			body["now"] = now
+		}
+	}
 	writeJSON(w, code, body)
 }
 

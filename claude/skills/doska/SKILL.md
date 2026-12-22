@@ -19,7 +19,7 @@ process, not the board's.
   `claude mcp add --transport http --scope user doska <board>/mcp --header "Authorization: Bearer <token>"`.
 - The token is **your personal token** (`dsk_…`): a board administrator issues it in Settings → Users → Agents →
   Tokens, or `doska -token-for <agent name>` on the server. It names you and limits you to the projects where you have a
-  role. The board's shared `TASKBOARD_TOKEN` is being retired: 401 `err.auth.shared_off` means it is switched off —
+  role; a new agent has none until an administrator gives it one. The board's shared `TASKBOARD_TOKEN` is being retired: 401 `err.auth.shared_off` means it is switched off —
   ask for a personal one. Keep the token in your client's secret storage. **Never print it**, never put it in a URL, a commit
   or a comment.
 - REST is the fallback: `GET /api/v1/issues/{id|KEY}`, `PATCH /api/v1/issues/{id|KEY}` with JSON
