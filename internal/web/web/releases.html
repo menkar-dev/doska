@@ -47,6 +47,7 @@
         <label>{{tr "rel.release_l"}} <input type="date" name="release_date" value="{{$v.ReleaseDate}}"></label>
         <input name="description" value="{{$v.Description}}" placeholder="{{tr "rel.desc"}}" aria-label="{{tr "rel.desc_aria"}}">
         <button>{{tr "rel.save"}}</button>
+        <button type="button" data-version-edit-cancel>{{tr "dlg.cancel"}}</button>
         <button type="button" class="danger" data-version-delete="{{$v.ID}}" data-count="{{len .Tasks}}">{{tr "rel.delete"}}</button>
       </form>
     </details>{{end}}

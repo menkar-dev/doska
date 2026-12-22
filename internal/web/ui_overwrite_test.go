@@ -6,6 +6,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
@@ -50,6 +51,19 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 	other := func(m map[string]any) map[string]any { m["author"] = "claude-a"; return m }
 	clEdit := func(id, text string) map[string]any {
 		return other(map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"edit": []any{map[string]any{"id": id, "text": text}}}}})
+	}
+	note := func(form string, parts ...string) string {
+		js := "((t) => t"
+		for _, p := range parts {
+			js += " && t.includes(" + jsq(p) + ")"
+		}
+		return js + ")((document.querySelector(" + jsq(form+" > .conflict") + ") || {}).textContent)"
+	}
+	// slowPatch придерживает ответы PATCH, пока тест не вызовет __go(): запись уже на сервере, страница о ней не знает.
+	slowPatch := func(u *U) {
+		u.js(`(() => { const f = window.fetch.bind(window); let go; const gate = new Promise((ok) => { go = ok; }); window.__sent = 0;
+  window.__go = () => { window.fetch = f; go(); };
+  window.fetch = async (url, o) => { const r = await f(url, o); if (o && o.method === "PATCH") { window.__sent++; await gate; } return r; }; })()`, nil)
 	}
 	item := func(u *U, tk int64) string { return u.get(tk).Fields["cf_dod"].Items[0].Text }
 
@@ -175,6 +189,64 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			u.wait("оба текста на месте", `document.querySelector("li[data-cl-id=i1] .cl-text")?.textContent === "Мой второй" && document.querySelector("li[data-cl-id=i2] .cl-text").textContent === "Чужой сосед"`)
 		})
 	})
+	t.Run("удалённый пункт", func(t *testing.T) {
+		uiTest(t, func(u *U) {
+			tk := start(u)
+			u.js(`document.querySelector('li[data-cl-id=i1] [data-cl-act=edit]').click()`, nil)
+			in := `li[data-cl-id=i1] .cl-edit-in`
+			u.setValue(in, "Мой пункт")
+			u.patch(tk, other(map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"remove": []string{"i1", "i2"}}}}))
+			enter(u, in)
+			u.waitToast("Not saved", true)
+			u.wait("сказано, что пункт удалён", note("li[data-cl-id=i1]", "removed", "new item"))
+			comment(u) // перечитывание: пункта на сервере нет, набранное остаётся
+			u.wait("набранное на месте", value(in, "Мой пункт")+" && "+note("li[data-cl-id=i1]", "removed"))
+			enter(u, in)
+			u.wait("добавлен новым пунктом", `!document.querySelector(".cl-edit-in") && document.querySelector(".cl-text")?.textContent === "Мой пункт"`)
+			if got := u.get(tk).Fields["cf_dod"].Items; len(got) != 1 || !got[0].Required {
+				u.Fatalf("пункты: %+v", got)
+			}
+		})
+	})
+	t.Run("страницу перечитали, пока шёл отказ", func(t *testing.T) {
+		uiTest(t, func(u *U) {
+			tk := start(u)
+			in := `li[data-cl-id=i1] .cl-edit-in`
+			u.js(`document.querySelector('li[data-cl-id=i1] [data-cl-act=edit]').click()`, nil)
+			u.setValue(in, "Мой пункт")
+			u.patch(tk, clEdit("i1", "Чужой пункт"))
+			slowPatch(u)
+			enter(u, in)
+			u.wait("отказ в пути", "window.__sent > 0")
+			u.js(`window.__r = false; TB.refresh().then(() => { window.__r = true; })`, nil)
+			u.wait("страница перечитана", `window.__r && !document.querySelector(".cl-edit-in")`)
+			u.js(`window.__go()`, nil)
+			u.wait("поле и предупреждение вернулись", value(in, "Мой пункт")+" && "+note("li[data-cl-id=i1]", "Чужой пункт"))
+			u.js(`document.querySelector('li[data-cl-id=i1] [data-cl-act=edit]').click()`, nil)
+			if n := u.count(".cl-edit-in"); n != 1 {
+				u.Fatalf("полей правки: %d", n)
+			}
+		})
+	})
+	t.Run("своя же правка в пути", func(t *testing.T) {
+		uiTest(t, func(u *U) {
+			tk := start(u)
+			pick := func(p string) {
+				u.clickUntil(".fr[data-field=priority]", "выбор приоритета", has(".fr[data-field=priority] .yt-pop"))
+				u.clickJS(`.fr[data-field=priority] .yt-pop .opt[data-value=` + p + `]`)
+			}
+			slowPatch(u)
+			pick("P0")
+			u.wait("первая записана", "window.__sent === 1")
+			pick("P1")
+			u.wait("вторая отправлена", "window.__sent === 2")
+			u.js(`window.__go()`, nil)
+			u.wait("вторая записана", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P1"`)
+			if got := u.get(tk).PriorityLabel; got != "P1" || u.jsBool(`window.__toasts.some((x) => x.bad)`) {
+				u.Fatalf("приоритет %s, тосты: %s", got, u.jsStr(`JSON.stringify(window.__toasts)`))
+			}
+		})
+	})
 	t.Run("спринт", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			sp := u.sprint("", "Прежний", map[string]any{"end_date": "2027-01-10"})
@@ -189,8 +261,12 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			u.js(`void TB.refresh()`, nil)
 			u.wait("страница перечитана вокруг правки", `document.querySelector("h2").parentElement.textContent.includes("Чужой спринт") || document.body.textContent.includes("Чужой спринт")`)
 			u.click(save)
-			u.waitToast("changed by someone else", true)
+			u.waitToast("while you were editing", true)
 			u.wait("набранное на месте", value(name, "Мой спринт")+` && !document.querySelector("[data-seen]")`)
+			sform := `form[data-sprint-edit="` + id(sp.ID) + `"]`
+			u.wait("поле, чужое значение и что делать", note(sform, "Sprint name", "Чужой спринт", "save again", "Cancel"))
+			u.js(`void TB.refresh()`, nil)
+			u.never("предупреждение пропало", "!"+note(sform, "Чужой спринт"), 500*time.Millisecond)
 			if got := u.getSprint(sp.ID); got.Name != "Чужой спринт" {
 				u.Fatalf("чужое имя затёрто: %q", got.Name)
 			}
@@ -199,6 +275,18 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			if got := u.getSprint(sp.ID); got.Name != "Мой спринт" || got.EndDate != "2027-02-20" {
 				u.Fatalf("после перезаписи: %q, конец %q", got.Name, got.EndDate)
 			}
+			// «Отмена» после отказа отбрасывает набранное: повторное открытие показывает чужое.
+			long := "<b>" + strings.Repeat("я", 50) + "</b>"
+			pen := `button[data-sprint-edit-open="` + id(sp.ID) + `"]`
+			u.wait("форма закрыта", `!document.querySelector("details.rel-edit[open]") && document.querySelector(`+jsq(name)+`).value === "Мой спринт"`)
+			u.click(pen)
+			u.setValue(name, "Ненужное")
+			edit(map[string]any{"name": long})
+			u.click(save)
+			u.wait("чужое текстом, не разметкой", note(sform, long)+` && !document.querySelector(".conflict b")`)
+			u.click(sform + " [data-sprint-edit-cancel]")
+			u.click(pen)
+			u.wait("в форме чужое", value(name, long)+` && !document.querySelector(".conflict, [data-seen]")`)
 		})
 	})
 	t.Run("релиз", func(t *testing.T) {
@@ -218,16 +306,21 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			u.setValue(form+" input[name=description]", "Моё")
 			u.api("PATCH", "/api/v1/versions/"+id(v.ID), other(map[string]any{"description": "Чужое", "release_date": "2027-02-20"}), nil)
 			u.click(form + " button:not([type=button])")
-			u.waitToast("changed by someone else", true)
+			u.waitToast("while you were editing", true)
 			u.wait("набранное на месте", value(form+" input[name=description]", "Моё")+` && document.querySelector(`+jsq(form)+`).elements.release_date.value === "2027-02-20"`)
 			if got := get(); got.Description != "Чужое" {
 				u.Fatalf("чужое описание затёрто: %+v", got)
 			}
+			u.wait("поле и чужое значение", note(form, "Version description", "Чужое"))
 			u.click(form + " button:not([type=button])")
 			u.waitToast("Release", false)
 			if got := get(); got.Description != "Моё" || got.ReleaseDate != "2027-02-20" {
 				u.Fatalf("после перезаписи: %+v", got)
 			}
+			u.wait("записанное на странице", `document.querySelector(`+jsq(form)+`).elements.description.defaultValue === "Моё"`)
+			u.setValue(form+" input[name=description]", "Ненужное")
+			u.click(form + " [data-version-edit-cancel]")
+			u.wait("форма закрыта, набранное отброшено", `!document.querySelector("details.rel-edit[open]") && `+value(form+" input[name=description]", "Моё"))
 		})
 	})
 	t.Run("комментарий", func(t *testing.T) {
@@ -247,8 +340,9 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			tick(u)
 			u.wait("правка пережила перечитывание", value(form+" textarea", "Мой новый текст")+` && !document.querySelector(`+jsq(form)+`).hidden`)
 			u.click(form + " button:not([type=button])")
-			u.waitToast("changed by someone else", true)
+			u.waitToast("while you were editing", true)
 			u.wait("набранное на месте", value(form+" textarea", "Мой новый текст")+` && !document.querySelector("[data-seen]")`)
+			u.wait("чужой текст виден", note(form, "Comment text", "Текст из другого окна")+` && !document.querySelector(`+jsq(form)+`).closest("li.entry").querySelector(".entry-text").hidden`)
 			if got := u.comments(tk); !strings.Contains(strings.Join(got, "|"), "Текст из другого окна") {
 				u.Fatalf("чужой текст затёрт: %q", got)
 			}

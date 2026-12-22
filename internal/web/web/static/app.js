@@ -257,6 +257,7 @@
   function closeSprintEdit(det, quiet) {
     if (!det) return;
     det.open = false;
+    resetEdit(det.querySelector("form"));
     const pen = det.closest("article.sprint").querySelector("button[data-sprint-edit-open]");
     if (pen) {
       pen.setAttribute("aria-expanded", "false");
@@ -330,6 +331,7 @@
     stale(false);
     const open = [...main.querySelectorAll("details[open]")].map(detailsKey);
     const typed = dirtyFields();
+    const notes = [...main.querySelectorAll("form > .conflict")].map((p) => [formKey(p.parentElement), p]);
     const board = main.querySelector(".board");
     const left = board ? board.scrollLeft : 0, top = board ? board.scrollTop : 0;
     // Страница может держать то, что живёт поверх отрисованного сервером
@@ -345,6 +347,10 @@
     if (nb) { nb.scrollLeft = left; nb.scrollTop = top; }
     for (const d of main.querySelectorAll("details")) if (open.includes(detailsKey(d))) d.open = true;
     restoreFields(typed);
+    for (const [key, p] of notes) {
+      const f = formBy(key);
+      if (f && [...f.elements].some(isDirty)) showNote(f, p);
+    }
     if (focus.isConnected && focus !== document.body) focus.focus({ preventScroll: true });
     else if (at && document.activeElement === document.body) refocusField(at);
     document.title = doc.title;
@@ -388,6 +394,7 @@
     c.hidden = false;
     return c.outerHTML;
   }
+  const formBy = (key) => [...main.querySelectorAll("form")].find((x) => formKey(x) === key);
   function commentEditing(form, on) {
     form.hidden = !on;
     form.closest("li.entry").querySelector(".entry-text").hidden = on;
@@ -407,17 +414,55 @@
     if (Object.keys(d).length) d.if_seen = seen;
     return d;
   }
-  // keepTyped — после 409 страница перечитывается вокруг набранного; повторное сохранение осознанно перезапишет.
-  function keepTyped(p, form) {
+  // resetEdit — отбросить набранное: значения с сервера, без пометок о чужой правке.
+  function resetEdit(form) {
+    form.reset();
+    for (const el of form.elements) delete el.dataset.seen;
+    for (const p of form.querySelectorAll(":scope > .conflict")) p.remove();
+  }
+  function showNote(form, p) {
+    for (const old of form.querySelectorAll(":scope > .conflict")) old.remove();
+    form.append(p);
+    if (form.dataset.form === "comment-edit") form.closest("li.entry").querySelector(".entry-text").hidden = false;
+  }
+  // conflictText — что сохранили другие в полях, которые правит человек; пусто — его значение совпало с чужим.
+  function conflictText(form) {
+    const out = [];
+    for (const el of form.elements) {
+      if (!el.name || !isDirty(el) || el.dataset.seen === undefined || el.dataset.seen === el.defaultValue) continue;
+      const label = el.getAttribute("aria-label") || (el.closest("label") || el).textContent.trim();
+      const v = el.defaultValue.trim();
+      out.push(T("js.app.conflict_field", label, v.length > 120 ? v.slice(0, 119) + "…" : v || "—"));
+    }
+    if (!out.length) return "";
+    const cancel = form.querySelector("[data-sprint-edit-cancel], [data-version-edit-cancel], [data-comment-cancel]");
+    return out.join(" ") + " " + T(cancel ? "js.app.conflict_cancel" : "js.app.conflict_again");
+  }
+  // keepTyped — отправить правку формы (send(form)). Поле тем временем изменили: страница перечитывается вокруг
+  // набранного, рядом — что сохранили другие; повторное сохранение осознанно перезапишет.
+  async function keepTyped(send, form) {
     const key = formKey(form);
-    return p.catch((e) => {
-      if (e.status === 409) {
-        refresh().then(() => {
-          for (const f of main.querySelectorAll("form")) if (formKey(f) === key) for (const el of f.elements) delete el.dataset.seen;
-        });
+    for (let again = false; ; again = true) {
+      const f = formBy(key) || form;
+      try {
+        const res = await send(f);
+        if (f !== form) resetEdit(f);
+        return res;
+      } catch (e) {
+        if (!e.data || e.data.code !== "err.conflict.seen") throw e;
+        await refresh().catch(() => {});
+        const now = formBy(key);
+        const text = now && conflictText(now);
+        if (now) for (const el of now.elements) if (now !== f) delete el.dataset.seen;
+        if (!text) { if (again || !now || now === f) throw e; continue; }
+        const p = document.createElement("p");
+        p.className = "conflict";
+        p.setAttribute("role", "alert");
+        p.textContent = e.message = text;
+        showNote(now, p);
+        throw e;
       }
-      throw e;
-    });
+    }
   }
 
   // dirtyFields — поля форм с несохранённым вводом (значение не то, что отрисовал
@@ -446,7 +491,7 @@
     return { form: formKey(el.form), name: el.name, sel: [el.selectionStart, el.selectionEnd] };
   }
   function refocusField(f) {
-    const form = [...main.querySelectorAll("form")].find((x) => formKey(x) === f.form);
+    const form = formBy(f.form);
     const el = form && form.elements[f.name];
     if (!el || !el.setSelectionRange) return;
     el.focus({ preventScroll: true });
@@ -454,7 +499,7 @@
   }
   function restoreFields(list) {
     for (const f of list) {
-      const form = [...main.querySelectorAll("form")].find((x) => formKey(x) === f.form);
+      const form = formBy(f.form);
       const el = form && form.elements[f.name];
       if (!el || el instanceof RadioNodeList) continue;
       if (el.type === "checkbox" || el.type === "radio") el.checked = f.checked;
@@ -767,8 +812,7 @@
       e.preventDefault();
       const li = cancel.closest("li.entry");
       const f = li.querySelector("form[data-form=comment-edit]");
-      f.reset();
-      for (const el of f.elements) delete el.dataset.seen;
+      resetEdit(f);
       commentEditing(f, false);
       return;
     }
@@ -776,19 +820,27 @@
     if (editOpen) {
       e.preventDefault();
       const det = editOpen.closest("article.sprint").querySelector("details.rel-edit");
-      det.open = !det.open;
-      editOpen.setAttribute("aria-expanded", det.open);
-      if (det.open) {
-        const f = det.querySelector("input");
-        f.focus();
-        f.select();
-      }
+      if (det.open) { closeSprintEdit(det); return; }
+      det.open = true;
+      editOpen.setAttribute("aria-expanded", "true");
+      const f = det.querySelector("input");
+      f.focus();
+      f.select();
       return;
     }
     const editCancel = e.target.closest("button[data-sprint-edit-cancel]");
     if (editCancel) {
       e.preventDefault();
       closeSprintEdit(editCancel.closest("details.rel-edit"));
+      return;
+    }
+    const relCancel = e.target.closest("button[data-version-edit-cancel]");
+    if (relCancel) {
+      e.preventDefault();
+      resetEdit(relCancel.form);
+      const det = relCancel.closest("details");
+      det.open = false;
+      det.querySelector("summary").focus();
       return;
     }
     const purge = e.target.closest("button[data-history-purge]");
@@ -921,14 +973,14 @@
     const f = e.target.closest("form[data-release], form[data-version-edit]");
     if (!f) return;
     e.preventDefault();
-    const d = f.dataset.versionEdit ? editedForm(f) : plainForm(f);
     if (f.dataset.release) {
+      const d = plainForm(f);
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
       if (!await yes(T("js.app.release_confirm") + what)) return;
       run(api("POST", "/api/v1/versions/" + f.dataset.release + "/release", d), T("js.app.released"));
     } else if (f.dataset.versionEdit) {
-      run(keepTyped(api("PATCH", "/api/v1/versions/" + f.dataset.versionEdit, d), f), T("js.app.release_saved"));
+      run(keepTyped((x) => api("PATCH", "/api/v1/versions/" + x.dataset.versionEdit, editedForm(x)), f), T("js.app.release_saved"));
     }
   }, true);
   main.addEventListener("click", async (e) => {
@@ -949,11 +1001,15 @@
     const f = e.target.closest("form[data-sprint-start], form[data-sprint-complete], form[data-sprint-edit]");
     if (!f) return;
     e.preventDefault();
-    const d = f.dataset.sprintComplete ? plainForm(f) : editedForm(f);
-    if ("capacity" in d) d.capacity = d.capacity === "" ? 0 : Number(d.capacity);
+    const edited = (x) => {
+      const d = editedForm(x);
+      if ("capacity" in d) d.capacity = d.capacity === "" ? 0 : Number(d.capacity);
+      return d;
+    };
     if (f.dataset.sprintStart) {
-      run(keepTyped(api("POST", "/api/v1/sprints/" + f.dataset.sprintStart + "/start", d), f), T("js.app.sprint_started"));
+      run(keepTyped((x) => api("POST", "/api/v1/sprints/" + x.dataset.sprintStart + "/start", edited(x)), f), T("js.app.sprint_started"));
     } else if (f.dataset.sprintComplete) {
+      const d = plainForm(f);
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
       if (sel && sel.value === "new") {
@@ -966,7 +1022,7 @@
       run(api("POST", "/api/v1/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed"));
     } else if (f.dataset.sprintEdit) {
       // Сохранено — заголовок снова в режиме просмотра (закрыть до перерисовки, иначе refresh откроет форму обратно).
-      run(keepTyped(api("PATCH", "/api/v1/sprints/" + f.dataset.sprintEdit, d), f).then((r) => { closeSprintEdit(f.closest("details.rel-edit"), true); return r; }), T("js.app.sprint_saved"));
+      run(keepTyped((x) => api("PATCH", "/api/v1/sprints/" + x.dataset.sprintEdit, edited(x)).then((r) => { closeSprintEdit(x.closest("details.rel-edit"), true); return r; }), f), T("js.app.sprint_saved"));
     }
   }, true);
   main.addEventListener("click", async (e) => {
@@ -1358,8 +1414,8 @@
         run(api("POST", "/api/v1/issues/" + id + "/comments", data), T("js.app.comment_added"));
         break;
       case "comment-edit":
-        data.if_seen = { text: seenValue(form.elements.text) };
-        run(keepTyped(api("PATCH", "/api/v1/comments/" + form.dataset.entry, data), form), T("js.app.comment_edited"));
+        run(keepTyped((f) => api("PATCH", "/api/v1/comments/" + f.dataset.entry,
+          { text: f.elements.text.value.trim(), if_seen: { text: seenValue(f.elements.text) } }), form), T("js.app.comment_edited"));
         break;
       case "worklog":
         if (data.remaining_hours === "") delete data.remaining_hours;

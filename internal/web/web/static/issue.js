@@ -23,41 +23,50 @@
 
   // guarded — единственный путь правки, открытой человеком: seen = { base, value } — updated_at и значение, которые
   // он видел при открытии; read(root) достаёт то же значение из разметки. Задачу изменили, но не это значение, —
-  // правка уходит от свежей версии; изменили его — 409, свежее значение в e.now.
-  async function guarded(seen, read, body) {
-    for (let base = seen.base; ;) {
-      try {
-        const res = await TB.ack((x) => TB.api("PATCH", "/api/v1/issues/" + taskID(), { ...body, ...x, if_updated_at: base }));
-        rebase(base, res.updated_at);
-        return res;
-      } catch (e) {
-        if (e.status !== 409 || (e.data && e.data.warnings)) throw e;
-        const now = await freshPage().catch(() => null);
-        if (!now || now.updated === base) throw e;
-        const value = read(now.root);
-        if (value !== seen.value) { e.now = { base: now.updated, value }; throw e; }
-        base = now.updated;
+  // правка уходит от свежей версии; изменили его — 409, свежее значение в e.now. Своё значение (mine), дошедшее
+  // после открытия, — не чужая правка: так бывает, когда прежнее сохранение того же поля (key) ещё в пути.
+  const sent = []; // { key, value, done } — свои последние правки; done — когда пришёл ответ, value неудавшейся не равно ничему
+  async function guarded(key, seen, read, mine, body) {
+    const own = { key, value: mine, done: Infinity };
+    sent.push(own);
+    if (sent.length > 20) sent.shift();
+    try { return await send(); } catch (e) { own.value = NaN; throw e; } finally { own.done = Date.now(); }
+    async function send() {
+      for (let base = seen.base; ;) {
+        try {
+          const res = await TB.ack((x) => TB.api("PATCH", "/api/v1/issues/" + taskID(), { ...body, ...x, if_updated_at: base }));
+          rebase(base, res.updated_at);
+          return res;
+        } catch (e) {
+          if (e.status !== 409 || (e.data && e.data.warnings)) throw e;
+          const now = await freshPage().catch(() => null);
+          if (!now || now.updated === base) throw e;
+          const value = read(now.root);
+          const ours = sent.some((x) => x.key === key && x.value === value && x.done >= seen.at);
+          if (value !== seen.value && !ours) { e.now = { base: now.updated, value, at: Date.now() }; throw e; }
+          base = now.updated;
+        }
       }
     }
   }
 
-  // rowValue — значение поля в панели: data-current, отмеченные пункты, а где их нет (статус) — текст.
+  // rowValue — значение поля в панели: data-current или отмеченные пункты.
   function rowValue(root, field) {
     const row = fieldRow(field, root);
     if (!row) return null;
     if (row.dataset.current !== undefined) return row.dataset.current;
     const tpl = row.querySelector("template");
     const on = tpl ? [...tpl.content.querySelectorAll('.opt[aria-selected="true"]')].map((o) => o.dataset.value) : [];
-    return on.length ? on.join("\u0000") : row.querySelector(".v").textContent.trim();
+    return on.join("\u0000");
   }
-  const seenRow = (field) => ({ base: updatedAt(), value: rowValue(main, field) });
+  const seenRow = (field) => ({ base: updatedAt(), value: rowValue(main, field), at: Date.now() });
 
   // patch отправляет правку поля из панели; seen — что показывала строка, когда открыли выбор. При 409
   // страница перечитывается: в выборе поля терять нечего.
   function patch(body, ok, field, seen = seenRow(field)) {
     const row = fieldRow(field);
     if (row) row.classList.add("saving");
-    const p = guarded(seen, (root) => rowValue(root, field), body).catch((e) => {
+    const p = guarded(field, seen, (root) => rowValue(root, field), [].concat(body[field]).join("\u0000"), body).catch((e) => {
       // 409 с warnings — не «поменяли», а предупреждение DoR/DoD: его уже показал диалог.
       if (row) row.classList.remove("saving");
       if (e.status === 409 && !(e.data && e.data.warnings)) {
@@ -467,7 +476,7 @@
   function startEdit(field, state) {
     const el = inlineEl(field);
     if (!el || el.hasAttribute("data-editing")) return;
-    const ed = state || { field, value: rawOf(field), base: updatedAt(), start: rawOf(field), conflict: false };
+    const ed = state || { field, value: rawOf(field), base: updatedAt(), at: Date.now(), start: rawOf(field), conflict: false };
     editors.set(field, ed);
     const wrap = el.closest("[data-refs-empty]");
     if (wrap) wrap.hidden = false;
@@ -603,7 +612,7 @@
     ed.value = box.value;
     const btn = el.querySelector("[data-inline-save]");
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
-    const p = guarded({ base: ed.base, value: ed.start }, (root) => rawOf(field, root), { [field]: v }).then((res) => {
+    const p = guarded(field, { base: ed.base, value: ed.start, at: ed.at }, (root) => rawOf(field, root), v, { [field]: v }).then((res) => {
       editors.delete(field); // перечитывание после успеха поле правки не возвращает
       return res;
     }).catch((e) => {
@@ -613,7 +622,7 @@
         ed.conflict = true;
         // Страница перечитывается вокруг поля правки (хук вернёт его), и
         // следующее «Save» идёт уже от свежей версии — осознанная перезапись.
-        TB.refresh().then(() => { ed.base = updatedAt(); ed.start = rawOf(field); showConflict(ed); });
+        TB.refresh().then(() => { ed.base = updatedAt(); ed.at = Date.now(); ed.start = rawOf(field); showConflict(ed); });
       }
       throw e;
     });
@@ -807,46 +816,53 @@
     const el = root.querySelector('li[data-cl-id="' + CSS.escape(id) + '"] .cl-text');
     return el && el.textContent;
   };
-  const clKept = new Map(); // пункт → { ed, inp }: правки, чей текст тем временем изменили; ждут решения человека
+  const clKept = new Map(); // пункт → { ed, inp, note }: правки, которые не записаны; ждут решения человека
   function clEdit(li, key, kept) {
-    const id = li.dataset.clId, old = clText(main, id);
-    const ed = kept || { key, seen: { base: updatedAt(), value: old }, conflict: "" };
+    const was = li.querySelector(".cl-edit-in"), id = li.dataset.clId;
+    if (was) { was.focus(); return; }
+    const ed = kept || {
+      key, text: clText(main, id), required: !!li.querySelector(".cl-req"), conflict: "", busy: false,
+      aria: li.querySelector('[data-cl-act="edit"]').getAttribute("aria-label"),
+      seen: { base: updatedAt(), value: clText(main, id), at: Date.now() },
+    };
     const inp = document.createElement("input");
-    Object.assign(inp, { value: kept ? kept.text : old, maxLength: 200, className: "cl-edit-in" });
-    inp.setAttribute("aria-label", li.querySelector('[data-cl-act="edit"]').getAttribute("aria-label"));
-    li.querySelector("label").replaceWith(inp);
-    const note = document.createElement("p");
-    note.className = "conflict";
-    note.setAttribute("role", "alert");
+    Object.assign(inp, { value: ed.text, maxLength: 200, className: "cl-edit-in" });
+    inp.setAttribute("aria-label", ed.aria);
+    const label = li.querySelector("label");
+    if (label) label.replaceWith(inp); else li.prepend(inp);
     const keep = () => {
+      const k = clKept.get(id);
+      if (k && k.inp.isConnected) { k.note.textContent = ed.conflict; return; }
+      const note = document.createElement("p");
+      note.className = "conflict";
+      note.setAttribute("role", "alert");
       note.textContent = ed.conflict;
       li.append(note);
       inp.dataset.conflict = "";
-      clKept.set(id, { ed, inp });
+      clKept.set(id, { ed, inp, note });
     };
     if (kept) keep();
-    else { inp.focus(); inp.select(); }
-    let done = false;
+    if (!kept || ed.focus) inp.focus();
+    if (!kept) inp.select();
     const finish = (save) => {
-      if (done) return;
-      done = true;
-      const text = inp.value.trim(), focused = document.activeElement === inp;
+      if (ed.busy) return;
+      ed.busy = true;
+      const text = inp.value.trim(), focused = document.activeElement === inp, gone = ed.seen.value === null;
       inp.blur(); // правка закончена: иначе перечитывание сберегло бы её как открытую
       if (!save || !text || (text === ed.seen.value && !ed.conflict)) { clKept.delete(id); TB.refresh(); return; }
-      TB.run(guarded(ed.seen, (root) => clText(root, id), { fields: { [key]: { edit: [{ id, text }] } } }).then((res) => {
+      const ops = gone ? { add: [{ text, required: ed.required }] } : { edit: [{ id, text }] };
+      TB.run(guarded("cl:" + id, ed.seen, (root) => clText(root, id), text, { fields: { [key]: ops } }).then((res) => {
         clKept.delete(id);
         return res;
       }).catch((e) => {
-        if (e.status !== 409) { clKept.delete(id); throw e; }
-        e.message = T("js.issue.conflict_short");
-        if (e.now) {
-          ed.seen = e.now;
-          ed.conflict = e.now.value === null ? T("js.issue.cl_gone") : T("js.issue.cl_conflict", e.now.value);
-        }
-        ed.conflict = ed.conflict || e.message;
+        if (e.status === 409) e.message = T("js.issue.conflict_short");
+        if (e.now) ed.seen = e.now;
+        ed.conflict = !e.now ? e.message : e.now.value === null ? T("js.issue.cl_gone") : T("js.issue.cl_conflict", e.now.value);
+        ed.busy = false;
+        if (!clKept.has(id)) ed.text = inp.value;
         keep();
-        done = false;
         if (focused && document.activeElement === document.body) inp.focus();
+        if (!inp.isConnected) TB.refresh(); // страницу перечитали, пока шёл запрос: вернуть поле с предупреждением
         throw e;
       }));
     };
@@ -856,13 +872,32 @@
     });
     inp.addEventListener("blur", () => { if (!ed.conflict) finish(true); }); // поверх чужого — только явным Enter
   }
+  // clPlace — строка пункта, а если его удалили — временная в конце того же списка.
+  function clPlace(id, key) {
+    const li = main.querySelector('li[data-cl-id="' + CSS.escape(id) + '"]');
+    const box = li ? null : main.querySelector('[data-checklist="' + key + '"]');
+    if (!box) return li;
+    let ul = box.querySelector("ul.cl-items");
+    if (!ul) {
+      ul = document.createElement("ul");
+      ul.className = "cl-items";
+      box.querySelector("summary").after(ul);
+    }
+    const made = document.createElement("li");
+    made.className = "cl-item";
+    made.dataset.clId = id;
+    ul.append(made);
+    return made;
+  }
   TB.hooks.push({
-    save() { for (const k of clKept.values()) k.ed.text = k.inp.value; },
+    save() {
+      for (const k of clKept.values()) if (k.inp.isConnected) { k.ed.text = k.inp.value; k.ed.focus = document.activeElement === k.inp; }
+    },
     restore() {
       for (const [id, k] of [...clKept]) {
         if (k.inp.isConnected) continue;
         clKept.delete(id);
-        const li = main.querySelector('li[data-cl-id="' + CSS.escape(id) + '"]');
+        const li = clPlace(id, k.ed.key);
         if (li) clEdit(li, k.ed.key, k.ed);
       }
     },
