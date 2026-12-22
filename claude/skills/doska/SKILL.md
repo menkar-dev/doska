@@ -36,7 +36,7 @@ process, not the board's.
   `fix_version` on an issue). Putting an issue into the running sprint: `sprint=active`. A new issue
   without `sprint` lands in the common Backlog.
 - **Labels** come from `list_labels`; an unknown label is refused unless `create_labels=true` — create
-  one only deliberately.
+  one only deliberately. Only someone who sees all projects can create labels; everyone else picks from the list.
 - **Estimate** in story points (1, 2, 3, 5, 8, 13), **value** 1–5, **priority** P0–P3.
 - **Links**: `blocks`/`blocked_by`, `relates_to`, `duplicates`, … via `link_tasks(from, type, to)`
   («from <type> to»). An issue with an open blocker carries `blocked_by_open` and a Blocked marker; a

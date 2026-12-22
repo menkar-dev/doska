@@ -1774,6 +1774,7 @@
   "err.rules.warn": "не отмечены пункты списков (режим warn): %s — повторите с ack_warnings=true, чтобы всё равно перенести",
   "err.labels.none_yet": "пока нет",
   "err.labels.missing": "таких меток нет: %s. Есть: %s. Выберите из списка или создайте их (create_labels=true)",
+  "err.labels.missing_fixed": "таких меток нет: %s. Есть: %s. Выберите из списка: новые метки создаёт тот, кто видит все проекты",
   "err.sprint.task_not_in": "не в спринте %s",
   "err.sprint.hint_base": "new — новый спринт, backlog — бэклог",
   "err.sprint.hint_next": "next — в «%s», %s",

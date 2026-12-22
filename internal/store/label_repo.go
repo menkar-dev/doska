@@ -80,6 +80,19 @@ func (r labelRepo) LabelKeys(ctx context.Context) ([]string, error) {
 	return StringList(ctx, r.q, `SELECT key FROM labels ORDER BY key`)
 }
 
+// LabelSeen — то же правило видимости, что в Labels: скрыта метка, которая стоит только на невидимых задачах.
+func (r labelTx) LabelSeen(ctx context.Context, key string) (bool, error) {
+	vis := visPart(ctx, sqlq.Const(` AND g.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
+	q := sqlq.Cat(sqlq.Const(`SELECT CASE WHEN EXISTS (SELECT 1 FROM task_tags g WHERE g.tag = l.key`), vis,
+		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM task_tags g WHERE g.tag = l.key) THEN 1 ELSE 0 END FROM labels l WHERE l.key = `), sqlq.Arg(key))
+	var n int
+	err := r.q.QueryRowContext(ctx, q.SQL(), q.Args()...).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return n == 1, err
+}
+
 func (r labelRepo) LabelNames(ctx context.Context) ([]issue.Label, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT key, name FROM labels`)
 	if err != nil {
@@ -123,7 +136,7 @@ func (r labelTx) InsertLabel(ctx context.Context, key, name, color, description 
 }
 
 func (r labelTx) InsertQuickLabel(ctx context.Context, key string) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO labels(key, name, created_at) VALUES (?,?,?)`, key, key, r.stamp())
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO labels(key, name, created_at) VALUES (?,?,?) ON CONFLICT (key) DO NOTHING`, key, key, r.stamp())
 	return err
 }
 
