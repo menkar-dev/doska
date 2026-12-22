@@ -25,7 +25,7 @@ type WorkflowRepo interface {
 	WorkflowNameTaken(ctx context.Context, name string, except int64) (bool, error)
 	// ArchivedIn — карточки архивных проектов процесса wid в этих статусах.
 	ArchivedIn(ctx context.Context, wid int64, statuses []string) ([]Ref, error)
-	// MovableTasks — карточки статуса из живых проектов в области scope.
+	// MovableTasks — карточки статуса в области scope: из живых проектов, с scope.Archived — из всех.
 	MovableTasks(ctx context.Context, status string, scope MoveScope) ([]MovableTask, error)
 }
 
@@ -48,6 +48,7 @@ type WorkflowTx interface {
 type MoveScope struct {
 	Workflow int64
 	Project  string
+	Archived bool // вместе с карточками архивных проектов
 }
 
 // MovableTask — карточка к переезду и её прежняя метка закрытия (nil — не стояла).

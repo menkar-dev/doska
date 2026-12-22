@@ -57,7 +57,7 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	in.Statuses = append(in.Statuses[:2:2], in.Statuses[3:]...)
 	in.Transitions = []workflow.Transition{{From: "new", To: "doing"}, {From: "doing", To: "shipped"}, {From: "new", To: "dropped"}, {From: "doing", To: "dropped"}}
 	plan, err := s.SaveWorkflow(ctx, wf.ID, in)
-	if !errors.Is(err, i18n.ErrInvalid) || plan == nil || len(plan.Moves) != 1 || !plan.Moves[0].Required || plan.Moves[0].To != "doing" {
+	if !errors.Is(err, i18n.ErrConflict) || plan == nil || len(plan.Moves) != 1 || !plan.Moves[0].Required || plan.Moves[0].To != "doing" {
 		t.Fatalf("без mapping: %v %+v", err, plan)
 	}
 	if st := Status(t, s, b); st != "review" {

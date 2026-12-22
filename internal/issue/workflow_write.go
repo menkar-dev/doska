@@ -44,7 +44,8 @@ type Move struct {
 	To        string             `json:"to"`
 	ToLabel   string             `json:"to_label"`
 	Count     int                `json:"count"`
-	Required  bool               `json:"required"` // без явного mapping не применится
+	Archived  int                `json:"archived,omitempty"` // сверх Count: архивные проекты, едут только из удаляемого статуса
+	Required  bool               `json:"required"`           // без явного mapping не применится
 	Options   []workflow.WStatus `json:"options"`
 	// Категории до и после: при том же ключе From == To переезд — это смена
 	// категории (статус остался, а смысл его другой).
@@ -62,7 +63,7 @@ func NoMovesCheck(moves []Move) error {
 	n := 0
 	for _, m := range moves {
 		if m.Moves() {
-			n += m.Count
+			n += m.Count + m.Archived
 		}
 	}
 	if n > 0 {
@@ -82,6 +83,9 @@ type WorkflowPlan struct {
 	// Skipped — карточки архивных проектов, которых изменение не коснулось:
 	// они только для чтения.
 	Skipped int `json:"skipped_archived"`
+	// NeedBacklog — в процессе не осталось статуса категории backlog: план показан, сохранить нельзя,
+	// пока один из оставшихся её не получит.
+	NeedBacklog bool `json:"need_backlog,omitempty"`
 }
 
 // Render — Changes текстом на языке читателя; nil остаётся nil.
@@ -113,33 +117,40 @@ type MoveOps interface {
 func WorkflowSubject(id int64) string { return "workflow:" + strconv.FormatInt(id, 10) }
 
 func validateWorkflow(in *WorkflowInput) error {
-	var err error
+	backlog, err := checkWorkflow(in)
+	if err == nil && !backlog {
+		err = i18n.Invalid("err.wf.need_backlog")
+	}
+	return err
+}
+
+// checkWorkflow — всё, кроме обязательного статуса категории backlog: есть ли он, говорит backlog.
+func checkWorkflow(in *WorkflowInput) (backlog bool, err error) {
 	if in.Name, err = CheckName(i18n.Key("err.w.workflow_name"), in.Name, 80); err != nil {
-		return err
+		return false, err
 	}
 	if len(in.Statuses) == 0 {
-		return i18n.Invalid("err.wf.no_statuses")
+		return false, i18n.Invalid("err.wf.no_statuses")
 	}
 	seen := map[string]bool{}
-	backlog := false
 	for i := range in.Statuses {
 		st := &in.Statuses[i]
 		st.Key = strings.TrimSpace(st.Key)
 		if !reStatusKey.MatchString(st.Key) {
-			return i18n.Invalid("err.wf.status_key", st.Key)
+			return false, i18n.Invalid("err.wf.status_key", st.Key)
 		}
 		if seen[st.Key] {
-			return i18n.Invalid("err.wf.status_twice", st.Key)
+			return false, i18n.Invalid("err.wf.status_twice", st.Key)
 		}
 		seen[st.Key] = true
 		if st.Label, err = CheckName(i18n.M{Key: "err.w.status_label", Args: []any{st.Key}}, st.Label, 60); err != nil {
-			return err
+			return false, err
 		}
 		if st.Color, err = NormColor(st.Color); err != nil {
-			return err
+			return false, err
 		}
 		if !workflow.ValidCategory(st.Category) {
-			return i18n.Invalid("err.wf.status_category", st.Key, st.Category)
+			return false, i18n.Invalid("err.wf.status_category", st.Key, st.Category)
 		}
 		if st.Category == "backlog" {
 			backlog = true
@@ -148,20 +159,17 @@ func validateWorkflow(in *WorkflowInput) error {
 			st.WIP = nil
 		}
 		if st.WaitsOwner && st.Category != "waiting" {
-			return i18n.Invalid("err.wf.waits_owner", st.Key)
+			return false, i18n.Invalid("err.wf.waits_owner", st.Key)
 		}
 		if st.Queue && st.Category != "active" {
-			return i18n.Invalid("err.wf.queue", st.Key)
+			return false, i18n.Invalid("err.wf.queue", st.Key)
 		}
-	}
-	if !backlog {
-		return i18n.Invalid("err.wf.need_backlog")
 	}
 	var tr []workflow.Transition
 	dup := map[workflow.Transition]bool{}
 	for _, t := range in.Transitions {
 		if !seen[t.From] || !seen[t.To] {
-			return i18n.Invalid("err.wf.transition_no_status", t.From, t.To)
+			return false, i18n.Invalid("err.wf.transition_no_status", t.From, t.To)
 		}
 		if t.From == t.To || dup[t] {
 			continue
@@ -170,16 +178,16 @@ func validateWorkflow(in *WorkflowInput) error {
 		tr = append(tr, t)
 	}
 	in.Transitions = tr
-	return nil
+	return backlog, nil
 }
 
 // planMoves — куда поедут карточки из статусов from (с их числом) в процесс to. mapping задаёт явно; без
 // него — то же имя или та же категория. required — статусы, для которых явный выбор обязателен при применении.
-func planMoves(fromWF int64, from []workflow.WStatus, counts map[string]int, to *workflow.Workflow, mapping map[string]string, required func(workflow.WStatus) bool) ([]Move, error) {
+func planMoves(fromWF int64, from []workflow.WStatus, counts, archived map[string]int, to *workflow.Workflow, mapping map[string]string, required func(workflow.WStatus) bool) ([]Move, error) {
 	var moves []Move
 	for _, st := range from {
-		n := counts[st.Key]
-		if n == 0 {
+		n, arch := counts[st.Key], archived[st.Key]
+		if n+arch == 0 {
 			continue
 		}
 		target, explicit := mapping[st.Key]
@@ -190,7 +198,7 @@ func planMoves(fromWF int64, from []workflow.WStatus, counts map[string]int, to 
 		if ts == nil {
 			return nil, to.UnknownStatusErr(target)
 		}
-		moves = append(moves, Move{From: st.Key, FromLabel: st.Label, To: target, ToLabel: ts.Label, Count: n,
+		moves = append(moves, Move{From: st.Key, FromLabel: st.Label, To: target, ToLabel: ts.Label, Count: n, Archived: arch,
 			Required: required(st) && !explicit, Options: to.Statuses, FromCategory: st.Category, ToCategory: ts.Category, FromWF: fromWF})
 	}
 	return moves, nil
@@ -205,8 +213,9 @@ func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to
 			continue
 		}
 		ts := to.Status(m.To)
-		// Задачи архивных проектов только для чтения: их не трогаем (план считает их в Skipped, а удалить
-		// статус с ними не даёт).
+		// Из удаляемого статуса уезжают и карточки архивных проектов; при смене категории их не трогаем
+		// (план считает их в Skipped).
+		scope.Archived = m.Archived > 0
 		rows, err := wf.MovableTasks(ctx, m.From, scope)
 		if err != nil {
 			return 0, err
@@ -299,7 +308,7 @@ func snapshotBefore(ctx context.Context, r AdminRepo, plan *WorkflowPlan) error 
 		return nil
 	}
 	for _, m := range plan.Moves {
-		if m.Moves() && m.Count > 0 {
+		if m.Moves() && m.Count+m.Archived > 0 {
 			if err := r.Backup(ctx); err != nil {
 				return i18n.NewMsg(nil, "err.backup.before_migration", []any{i18n.Nested(err)})
 			}
@@ -416,9 +425,6 @@ func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Work
 		ns := next.Status(st.Key)
 		switch {
 		case ns == nil:
-			if n := archived[st.Key]; n > 0 {
-				return nil, i18n.Invalid("err.wf.holds_archived", st.Label, n)
-			}
 			removed = append(removed, st)
 		case ns.Category != st.Category:
 			// Тот же статус, другая категория: для карточек это переезд — done_at, блокеры, доска, — со
@@ -432,11 +438,11 @@ func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Work
 			delete(in.Mapping, k) // статус остаётся — его карточки никуда не едут
 		}
 	}
-	moves, err := planMoves(cur.ID, removed, counts, next, in.Mapping, func(workflow.WStatus) bool { return true })
+	moves, err := planMoves(cur.ID, removed, counts, archived, next, in.Mapping, func(workflow.WStatus) bool { return true })
 	if err != nil {
 		return nil, err
 	}
-	re, err := planMoves(cur.ID, recat, counts, next, nil, func(workflow.WStatus) bool { return false })
+	re, err := planMoves(cur.ID, recat, counts, nil, next, nil, func(workflow.WStatus) bool { return false })
 	if err != nil {
 		return nil, err
 	}
@@ -458,7 +464,7 @@ func planProject(ctx context.Context, wf WorkflowRepo, key string, in *ProjectWo
 	if err != nil {
 		return nil, ws, err
 	}
-	moves, err := planMoves(cur.ID, cur.Statuses, counts, next, in.Mapping, func(st workflow.WStatus) bool { return next.Status(st.Key) == nil })
+	moves, err := planMoves(cur.ID, cur.Statuses, counts, nil, next, in.Mapping, func(st workflow.WStatus) bool { return next.Status(st.Key) == nil })
 	if err != nil {
 		return nil, ws, err
 	}
@@ -519,8 +525,14 @@ func SaveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 }
 
 func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64, in WorkflowInput) (*WorkflowPlan, error) {
-	if err := validateWorkflow(&in); err != nil {
+	backlog, err := checkWorkflow(&in)
+	if err != nil {
 		return nil, err
+	}
+	// Предпросмотр без статуса backlog отдаёт план: по нему редактор спросит, куда карточки и какой статус
+	// примет новые.
+	if !backlog && !in.DryRun {
+		return nil, i18n.Invalid("err.wf.need_backlog")
 	}
 	in.Author = AuthorOr(in.Author)
 	cur, err := LoadWorkflow(ctx, repo, id)
@@ -537,12 +549,13 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 		return nil, err
 	}
 	plan.Ev = append(renameEvents(id, ren), plan.Ev...)
+	plan.NeedBacklog = !backlog
 	if in.DryRun {
 		return plan, nil
 	}
 	for _, m := range plan.Moves {
 		if m.Required {
-			return plan, i18n.Invalid("err.wf.delete_mapping_suggest", m.FromLabel, m.Count, m.To)
+			return plan, i18n.Conflict("err.wf.delete_mapping_suggest", m.FromLabel, m.Count+m.Archived, m.To)
 		}
 	}
 	if err := snapshotBefore(ctx, r, plan); err != nil {
@@ -572,7 +585,7 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 		p.Ev = append(renameEvents(id, ren), p.Ev...)
 		for _, m := range p.Moves {
 			if m.Required {
-				return i18n.Invalid("err.wf.delete_mapping", m.FromLabel, m.Count)
+				return i18n.Conflict("err.wf.delete_mapping", m.FromLabel, m.Count+m.Archived)
 			}
 		}
 		if in.NoMoves {
