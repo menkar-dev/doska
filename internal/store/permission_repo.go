@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
-	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
 // Роли, группы, схемы прав и участники проектов с ролью: строки, без правил.
@@ -262,11 +262,8 @@ func (r permissionRepo) UserAuthors(ctx context.Context, ids []int64) (map[int64
 	if len(ids) == 0 {
 		return out, nil
 	}
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
-	}
-	rows, err := r.q.QueryContext(ctx, `SELECT id, author FROM users WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`)`, args...)
+	q := sqlq.Cat(sqlq.Const(`SELECT id, author FROM users WHERE id IN (`), sqlq.In(ids), sqlq.Const(`)`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
 	}
