@@ -134,7 +134,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	board, backlog, task, settings, settingsWS, users, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
+	board, backlog, task, settings, settingsWS, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
 // taskURL — адрес задачи для шаблонов: *Task, Ref или номер с необязательным ключом.
@@ -205,7 +205,7 @@ func loadPages(st *store.Store) (map[string]*pages, error) {
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
 
 func loadPagesLang(st *store.Store, lang string) (*pages, error) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs((*app)(nil).rightFuncs(context.Background())).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -230,16 +230,19 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	if p.task, err = one("task.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
-	if p.settings, err = one("settings_project.html", "settings_common.html"); err != nil {
+	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html"); err != nil {
 		return nil, err
 	}
 	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
-	if p.users, err = one("users.html"); err != nil {
+	if p.users, err = one("users.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
-	if p.account, err = one("account.html"); err != nil {
+	if p.permissions, err = one("permissions.html", "settings_common.html"); err != nil {
+		return nil, err
+	}
+	if p.account, err = one("account.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
 	if p.releases, err = one("releases.html"); err != nil {
@@ -294,6 +297,7 @@ func (a *app) routesUI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)
 	mux.HandleFunc("GET /settings/workspace", a.pageSettingsWorkspace)
 	mux.HandleFunc("GET /settings/users", a.pageUsers)
+	mux.HandleFunc("GET /settings/permissions", a.pagePermissions)
 	mux.HandleFunc("GET /account", a.pageAccount)
 	mux.HandleFunc("GET /releases", a.pageReleases)
 	mux.HandleFunc("GET /sprints", a.pageSprints)
@@ -641,14 +645,13 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if nav != "task" {
 		sn = a.svc.Workflows().StatusNames(r.Context(), r.URL.Query().Get("project"), langOf(r))
 	}
-	me, ro := "", false
+	me := ""
 	ownerName := store.Owner()
 	if p := service.PrincipalOf(r.Context()); p != nil {
 		me = p.Name
 		if !p.Owner {
 			ownerName = p.Name // подпись записей из интерфейса: данные самого пользователя (userAuthor)
 		}
-		ro = !p.Anywhere(issue.PermEdit)
 	}
 	noPw := false
 	if service.IsAdmin(r.Context()) && service.PrincipalOf(r.Context()) != nil {
@@ -660,7 +663,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
 	return common{GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: ro, ctx: r.Context(),
+		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
@@ -684,7 +687,7 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return
 	}
-	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(storeFuncsCtx(data.reqCtx(), a.store))
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(a.rightFuncs(data.reqCtx()))
 	var buf bytes.Buffer
 	if err := c.ExecuteTemplate(&buf, "layout", data); err != nil {
 		log.Printf("шаблон: %v", err)
@@ -1365,17 +1368,13 @@ const settingsProjectCookie = "tb_settings_project"
 // pageSettings — старый адрес: переводит на страницу проекта (последнего, иначе первого неархивного).
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := service.RequireAdmin(ctx); err != nil {
+	projects, err := a.settingsProjects(ctx)
+	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
 	if wf := r.URL.Query().Get("wf"); wf != "" {
 		http.Redirect(w, r, "/settings/workspace?wf="+url.QueryEscape(wf), http.StatusFound)
-		return
-	}
-	projects, err := a.svc.Projects().List(ctx, true)
-	if err != nil {
-		uiErr(w, r, err)
 		return
 	}
 	pick := ""
@@ -1415,11 +1414,11 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 // pageSettingsProject — всё про один проект: общее, процесс, доска, DoR/DoD, ссылки.
 func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if err := service.RequireAdmin(ctx); err != nil {
+	if err := service.PrincipalOf(ctx).Require(service.PermAdminister, r.PathValue("key")); err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	projects, err := a.svc.Projects().List(ctx, true)
+	projects, err := a.settingsProjects(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1450,10 +1449,15 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	people, err := a.svc.Permissions().ProjectPeople(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	labels, _ := a.svc.Labels().List(ctx)
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
-	c.Scripts = []string{"/static/settings.js"}
+	c.Scripts = []string{"/static/settings.js", "/static/people.js"}
 	a.render(w, a.pg(r).settings, struct {
 		common
 		AllProjects    []*service.ProjectDTO
@@ -1463,7 +1467,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		ShowBacklog    bool
 		CollapseGroups bool
 		LabelCount     int
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels)})
+		People         *service.ProjectPeopleDTO
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people})
 }
 
 // pageSettingsWorkspace — то, что общее для всех проектов: процессы, метки, журнал настроек.
@@ -1498,42 +1503,4 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		Current   *service.WorkflowView
 		Audit     []service.AuditEntryDTO
 	}{c, wfs, cur, audit})
-}
-
-// pageUsers — пользователи и участники проектов (только администратор).
-func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	all, err := a.svc.Users().List(ctx)
-	if err != nil {
-		uiErr(w, r, err)
-		return
-	}
-	// Страница — про людей: агенты справочника (подписи в данных) входить не могут, их видно в REST.
-	var users []*service.UserDTO
-	for _, u := range all {
-		if u.Kind != service.KindAgent {
-			users = append(users, u)
-		}
-	}
-	c := a.common(r, "settings", "title.users")
-	c.Scripts = []string{"/static/users.js"}
-	members := map[string][]*service.MemberDTO{}
-	for _, p := range c.Projects {
-		if members[p.Key], err = a.svc.Users().Members(ctx, p.Key); err != nil {
-			uiErr(w, r, err)
-			return
-		}
-	}
-	a.render(w, a.pg(r).users, struct {
-		common
-		Users   []*service.UserDTO
-		Members map[string][]*service.MemberDTO
-	}{c, users, members})
-}
-
-// pageAccount — смена своего пароля.
-func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
-	c := a.common(r, "account", "title.account")
-	c.Scripts = []string{"/static/users.js"}
-	a.render(w, a.pg(r).account, struct{ common }{c})
 }

@@ -1,7 +1,7 @@
-{{define "backlog-row"}}
-<li class="row{{if and (not .T.Points) (not .T.Subtasks)}} unest{{end}}{{if .T.ProjectArchived}} readonly{{end}}" data-id="{{.T.ID}}" {{if and .R (not .T.ProjectArchived)}}draggable="true"{{end}}>
-    <input type="checkbox" class="pick" value="{{.T.ID}}" data-project="{{.T.Project}}" aria-label="{{tr "bl.pick" .T.Handle}}" {{if .T.ProjectArchived}}disabled{{end}}>
-    {{if .R}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
+{{define "backlog-row"}}{{$ed := and (not .T.ProjectArchived) (can "edit" .T.Project)}}{{$pick := or .T.ProjectArchived $ed (can "transition" .T.Project)}}
+<li class="row{{if and (not .T.Points) (not .T.Subtasks)}} unest{{end}}{{if .T.ProjectArchived}} readonly{{end}}" data-id="{{.T.ID}}" {{if and .R $ed}}draggable="true"{{end}}>
+    {{if $pick}}<input type="checkbox" class="pick" value="{{.T.ID}}" data-project="{{.T.Project}}" aria-label="{{tr "bl.pick" .T.Handle}}" {{if .T.ProjectArchived}}disabled{{end}}>{{end}}
+    {{if and .R $pick}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
     <div class="row-body">
       <div class="card-head">
         {{template "tid" .T}}
@@ -14,7 +14,7 @@
       {{template "meta" .T}}
       {{template "sprint-pick" (pick .T .Q false)}}
     </div>
-    {{if and .R (not .T.ProjectArchived)}}<div class="arrows">
+    {{if and .R $ed}}<div class="arrows">
       <button data-move="up" aria-label="{{tr "bl.up"}}">↑</button>
       <button data-move="down" aria-label="{{tr "bl.down"}}">↓</button>
     </div>{{end}}
@@ -56,11 +56,11 @@
 
 {{if not .Ranked}}<p class="hint">{{tr "bl.hint_order"}}</p>{{end}}
 
-<p><button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button></p>
+{{if canAny "create"}}<p><button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button></p>{{end}}
 
-{{template "bulk-bar" .}}
+{{if not .ReadOnly}}{{template "bulk-bar" .}}{{end}}
 
-{{if and .Tasks (not .Quick)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} <button type="button" class="link" data-new="sprint">{{tr "bl.no_sprint2"}}</button>{{tr "bl.no_sprint3"}}</p>{{end}}
+{{if and .Tasks (not .Quick) (canSprint 0)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} <button type="button" class="link" data-new="sprint">{{tr "bl.no_sprint2"}}</button>{{tr "bl.no_sprint3"}}</p>{{end}}
 
 <p class="list-head">{{trn "bl.count" (len .Tasks) .Points}}</p>
 {{if and (ne .Group "none") .Groups}}

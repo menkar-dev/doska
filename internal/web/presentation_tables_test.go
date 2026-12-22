@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"html/template"
 	"os"
@@ -38,7 +39,7 @@ func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
 
 // Прежний вид иконки — снимок вывода старого шаблона (цепочка eq): форма SVG не должна измениться.
 func TestTypeIconSnapshotDOSKA141(t *testing.T) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs(langFuncs("en", i18n.FallbackNames("en"))).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs((*app)(nil).rightFuncs(context.Background())).Funcs(langFuncs("en", i18n.FallbackNames("en"))).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		t.Fatal(err)
 	}

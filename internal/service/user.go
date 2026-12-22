@@ -16,7 +16,11 @@ const OwnerUser = issue.OwnerUser
 
 const SessionTTL = issue.SessionTTL
 
-const RoleEditor = issue.RoleEditor
+const (
+	RoleEditor = issue.RoleEditor
+	RoleAdmin  = issue.RoleAdmin
+	RoleMember = issue.RoleMember
+)
 
 // Вид записи справочника.
 const (
@@ -78,6 +82,14 @@ func (s *UserService) List(ctx context.Context) ([]*UserDTO, error) {
 	return userDTOs(us), err
 }
 
+// LastSeen — последняя активность пользователей; видит только администратор.
+func (s *UserService) LastSeen(ctx context.Context) (map[int64]string, error) {
+	if err := s.requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	return s.repo.LastSeen(ctx)
+}
+
 // Members — участники проекта; видит только администратор.
 func (s *UserService) Members(ctx context.Context, project string) ([]*MemberDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
@@ -123,6 +135,18 @@ func (s *UserService) Create(ctx context.Context, in UserInputDTO) (*UserDTO, er
 		return nil, err
 	}
 	id, err := issue.CreateUser(ctx, s.units, s.hasher, in.model())
+	if err != nil {
+		return nil, err
+	}
+	return s.ByID(ctx, id)
+}
+
+// CreateAgent — сервисная учётка агента: без пароля, глобальной роли и проектов.
+func (s *UserService) CreateAgent(ctx context.Context, name string) (*UserDTO, error) {
+	if err := s.requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	id, err := issue.CreateAgent(ctx, s.units, name)
 	if err != nil {
 		return nil, err
 	}

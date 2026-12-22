@@ -101,6 +101,7 @@ var unfiltered = reasons(map[string][]string{
 		"store/worklog_repo.go:worklogTx.DeleteWorklog",
 	},
 	"только администратору": {
+		"store/user_repo.go:userRepo.LastSeen",
 		"store/workflow_repo.go:workflowRepo.StatusCounts",
 		"store/workflow_repo.go:workflowRepo.ProjectStatusCounts",
 	},

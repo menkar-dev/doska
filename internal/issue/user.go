@@ -49,6 +49,13 @@ type User struct {
 	CreatedAt   string
 }
 
+// GlobalAdmin — роль и вид дают права администратора всей доски (блокировка — отдельно). Владелец — администратор
+// всегда, что бы ни стояло в роли.
+func GlobalAdmin(role, kind string) bool { return role == RoleAdmin || kind == KindOwner }
+
+// IsAdmin — действующий администратор всей доски.
+func (u *User) IsAdmin() bool { return GlobalAdmin(u.Role, u.Kind) && !u.Disabled }
+
 // Member — участие пользователя в проекте.
 type Member struct {
 	Project  string

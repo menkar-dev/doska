@@ -1,18 +1,30 @@
 {{define "main"}}
-<div class="settings" data-account>
-  <section class="set-block">
-    <h2>{{tr "account.title"}}</h2>
+<div class="settings ps-page" data-account>
+<section class="ps-sec" aria-labelledby="h-account">
+  <header><h2 id="h-account">{{tr "account.title"}}</h2>{{if .Me}}<p>{{tr "account.signed_in" .Me}}</p>{{end}}</header>
+  <div class="body">
     {{if .Me}}
-    <p>{{tr "account.signed_in" .Me}}</p>
-    <form class="modal-form" data-account-pw>
-      <label><span class="f-l">{{tr "account.current"}}</span><input type="password" name="current" required autocomplete="current-password"></label>
+    <form class="modal-form account-pw" data-account-pw>
+      <label class="f-wide"><span class="f-l">{{tr "account.current"}}</span><input type="password" name="current" required autocomplete="current-password"></label>
       <label><span class="f-l">{{tr "account.new"}}</span><input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
       <label><span class="f-l">{{tr "account.repeat"}}</span><input type="password" name="repeat" required minlength="8" maxlength="72" autocomplete="new-password"></label>
-      <p class="hint small">{{tr "account.hint"}}</p>
+      <p class="ask-text muted small">{{tr "account.hint"}}</p>
       <p class="form-err" data-dialog-err role="alert" hidden></p>
-      <button class="primary">{{tr "account.change"}}</button>
+      <div class="modal-acts"><button class="primary">{{tr "account.change"}}</button></div>
     </form>
     {{else}}<p class="muted">{{tr "account.none"}}</p>{{end}}
-  </section>
+  </div>
+</section>
+{{if .Tokens}}<section class="ps-sec" id="tokens" aria-labelledby="h-tokens">
+  <header><h2 id="h-tokens">{{tr "tok.title"}}</h2><p>{{tr "tok.hint"}}</p></header>
+  <div class="body">{{template "tokens-box" .UserID}}</div>
+</section>{{end}}
+<section class="ps-sec" id="language" aria-labelledby="h-lang">
+  <header><h2 id="h-lang">{{tr "account.lang"}}</h2><p>{{tr "account.lang_hint"}}</p></header>
+  <div class="body"><form class="ps-wfline" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}">
+    <b>{{trk "lang." .Lang}}</b> <button name="lang" value="{{.OtherLang}}">{{tr "account.lang_to" (trk "lang." .OtherLang)}}</button></form></div>
+</section>
 </div>
 {{end}}
+
+{{define "dialogs"}}{{if .Tokens}}{{template "tokens-dialogs"}}{{end}}{{end}}

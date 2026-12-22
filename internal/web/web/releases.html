@@ -7,13 +7,13 @@
     <label class="check"><input type="checkbox" name="archived_projects" value="1" {{if .ShowArchived}}checked{{end}}> {{tr "rep.show_archived"}}</label>
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
-  {{if not (and .Project .Project.Archived)}}<button type="button" class="yt-btn primary" data-new="release">{{tr "rel.new_btn"}}</button>{{end}}
+  {{if and (canAny "administer") (not (and .Project (or .Project.Archived (not (can "administer" .Project.Key)))))}}<button type="button" class="yt-btn primary" data-new="release">{{tr "rel.new_btn"}}</button>{{end}}
 </section>
 
 {{if not .Project}}<p class="muted">{{with $.Query.Get "project"}}{{tr "rel.no_project" .}}{{else}}{{tr "rel.no_projects"}}{{end}}</p>
 {{else}}
-{{$ro := .Project.Archived}}
-{{if $ro}}<p class="banner">{{tr "rel.archived" .Project.Name}}</p>{{end}}
+{{$ro := or .Project.Archived (not (can "administer" .Project.Key))}}
+{{if .Project.Archived}}<p class="banner">{{tr "rel.archived" .Project.Name}}</p>{{end}}
 <div class="releases" data-releases="{{.Project.Key}}">
 {{range .Rows}}{{$v := .Version}}
   <article class="release{{if eq $v.Status "released"}} released{{end}}" data-version="{{$v.ID}}">

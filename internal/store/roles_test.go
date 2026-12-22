@@ -296,18 +296,12 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Fatalf("eve через группу Viewer: %q", old["bravo"])
 	}
 
-	// Владелец, пониженный до участника, живёт по прежней таблице — его строки выводятся тоже.
-	mk("ada2")
+	// Владелец с ролью участника (строка от прежних версий: теперь роль владельца не меняется) — его строки в
+	// прежней таблице выводятся тоже.
 	owner, found, err := s.UserRepo().OwnerRow(ctx)
 	Must(t, err)
 	if found {
-		admin, memberRole := roleAdmin, roleMember
-		ada, _, err := s.UserRepo().UserByName(ctx, "ada2")
-		Must(t, err)
-		_, err = s.UpdateUser(ctx, ada.ID, UserPatch{Role: &admin})
-		Must(t, err)
-		_, err = s.UpdateUser(ctx, owner.ID, UserPatch{Role: &memberRole})
-		Must(t, err)
+		MustExec(t, s.DB, `UPDATE users SET role = 'member' WHERE kind = 'owner'`)
 		Must(t, s.SetMember(ctx, "alfa", owner.ID, RoleViewer))
 		checkLegacyAgrees(t, s)
 		if old, _ := s.UserRepo().Memberships(ctx, owner.ID); old["alfa"] != RoleViewer {
@@ -437,4 +431,47 @@ func TestMigration35LiveShaped(t *testing.T) {
 		}
 	}
 	checkLegacyAgrees(t, s)
+}
+
+// Признак администратора у принципала, решателя и списка «кто видит» один: владелец — администратор и с ролью
+// member (строка могла остаться от прежних версий), отключённый — никто.
+func TestAdminPredicateAgrees(t *testing.T) {
+	defer FastPasswords()()
+	s, err := OpenMem(t, 0)
+	Must(t, err)
+	ctx := context.Background()
+	human, err := s.CreateUser(ctx, UserInput{Username: "ada", Password: "pass-word-123"})
+	Must(t, err)
+	agent, err := issue.EnsureAgent(ctx, s.UserUnits(), s.UserRepo(), "bot-probe")
+	Must(t, err)
+	owner, err := issue.LoadOwner(ctx, s.UserRepo())
+	Must(t, err)
+	for _, c := range []struct {
+		id       int64
+		role     string
+		disabled bool
+		want     bool
+	}{
+		{owner.ID, issue.RoleAdmin, false, true}, {owner.ID, issue.RoleMember, false, true}, {owner.ID, issue.RoleMember, true, false},
+		{human.ID, issue.RoleAdmin, false, true}, {human.ID, issue.RoleMember, false, false}, {human.ID, issue.RoleAdmin, true, false},
+		{agent.ID, issue.RoleAdmin, false, true}, {agent.ID, issue.RoleMember, false, false},
+	} {
+		var off any
+		if c.disabled {
+			off = "2026-01-01T00:00:00Z"
+		}
+		_, err := s.DB.Exec(`UPDATE users SET role = ?, disabled_at = ? WHERE id = ?`, c.role, off, c.id)
+		Must(t, err)
+		u, _, err := s.UserRepo().UserByID(ctx, c.id)
+		Must(t, err)
+		p, err := issue.PrincipalFor(ctx, s.PermissionRepo(), u)
+		Must(t, err)
+		viewer := false
+		for _, v := range issue.ProjectViewers([]*issue.User{u}, nil, nil, nil) {
+			viewer = viewer || v.Admin
+		}
+		if p.Admin != c.want || p.Rights.Admin() != c.want || viewer != c.want {
+			t.Errorf("%s, роль %s, отключён %v: принципал %v, решатель %v, «кто видит» %v, ждали %v", u.Kind, c.role, c.disabled, p.Admin, p.Rights.Admin(), viewer, c.want)
+		}
+	}
 }
