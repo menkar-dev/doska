@@ -87,7 +87,6 @@ var allowedOwnerUse = map[string]string{
 	"ui.go:common":            "показ: имя владельца в шапке и непрочитанные",
 	"ui.go:funcs":             "показ: isAgent в шаблонах",
 	"ui.go:pageDashboard":     "показ: сводка владельца",
-	"ui.go:pageInbox":         "показ: входящие владельца",
 }
 
 // Сравнение имени автора с владельцем и пользователями живёт только в internal/service: любое

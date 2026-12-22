@@ -294,6 +294,10 @@ func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
 		if personal && (err != nil || name == "") {
 			return nil, errors.New("personal token without a signer name")
 		}
+		actor := service.Actor{Via: service.ViaMCP, Name: name, Personal: personal}
+		if personal {
+			ctx = service.WithActor(ctx, actor) // актёр HTTP-запроса до инструментов SDK не доходит
+		}
 		if _, signed := signedTools.Load(call.Params.Name); !personal || !signed {
 			return next(ctx, method, req)
 		}
@@ -305,7 +309,7 @@ func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
 		if raw, ok := args["author"]; ok && json.Unmarshal(raw, &cur) != nil {
 			return next(ctx, method, req)
 		}
-		author, err := service.Actor{Personal: true, Name: name}.TokenAuthor(cur)
+		author, err := actor.TokenAuthor(cur)
 		if err != nil {
 			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: i18n.ErrText(mcpLang(call), err)}}}, nil
 		}

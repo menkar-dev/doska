@@ -33,13 +33,31 @@ type Actor struct {
 // TokenAuthor — подпись записи по личному токену: пустой author — имя токена, то же — оно же, другой — отказ.
 // Без личного токена author возвращается как есть.
 func (a Actor) TokenAuthor(author string) (string, error) {
+	name, foreign := a.speaks(author)
+	if foreign {
+		return "", i18n.Forbidden("err.auth.token_author", strings.TrimSpace(author), a.Name)
+	}
+	return name, nil
+}
+
+// TokenReader — чью ленту уведомлений читает запрос: по личному токену то же правило, что у подписи. Администратору
+// чужое имя не отказ: его ленту выбирает принципал (issue.NotificationRepo.Addressee).
+func (a Actor) TokenReader(who string) (string, error) {
+	name, foreign := a.speaks(who)
+	if foreign && !(a.Principal != nil && a.Principal.Admin) {
+		return "", i18n.Forbidden("err.auth.token_feed", strings.TrimSpace(who), a.Name)
+	}
+	return name, nil
+}
+
+// speaks — от чьего имени запрос: по личному токену — имя токена; foreign — названо другое. Без личного токена имя
+// остаётся как есть.
+func (a Actor) speaks(name string) (who string, foreign bool) {
 	if !a.Personal {
-		return author, nil
+		return name, false
 	}
-	if t := strings.TrimSpace(author); t != "" && t != a.Name {
-		return "", i18n.Forbidden("err.auth.token_author", t, a.Name)
-	}
-	return a.Name, nil
+	t := strings.TrimSpace(name)
+	return a.Name, t != "" && t != a.Name
 }
 
 // UISignature — подпись записи из интерфейса: имя вошедшего; у владельца и без входа — подпись владельца.
