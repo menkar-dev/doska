@@ -92,11 +92,11 @@
 
 ## history hidden [en]
 -- GET /api/comments/8/history 404
-{"code":"err.nf.issue_id","error":"not found: issue #4"}
+{"code":"err.nf.ref","error":"not found: #8"}
 
 ## history hidden [ru]
 -- GET /api/comments/8/history 404
-{"code":"err.nf.issue_id","error":"не найдено: задача #4"}
+{"code":"err.nf.ref","error":"не найдено: #8"}
 
 ## purge by editor [en]
 -- DELETE /api/comments/6/history 403

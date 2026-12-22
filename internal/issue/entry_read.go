@@ -52,23 +52,30 @@ func CheckEntryWrite(ctx context.Context, r EntryRepo, tasks TaskProjects, right
 	if err != nil {
 		return err
 	}
+	if err := seeOwner(ctx, tasks, rights, task, id); err != nil {
+		return err
+	}
 	return CheckTaskWrite(ctx, tasks, rights, task)
 }
 
 // CommentHistory — комментарий и его прежние тексты, старые первыми; запись невидимой задачи отвечает как несуществующая.
-func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, id int64) (*Entry, []Revision, error) {
+func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, red LogRedactor, id int64) (*Entry, []Revision, error) {
 	if rights.Scoped(ctx) {
 		task, err := taskOfEntry(ctx, r, id)
 		if err != nil {
 			return nil, nil, err
 		}
-		if _, err := seeTask(ctx, tasks, rights, task); err != nil {
+		if err := seeOwner(ctx, tasks, rights, task, id); err != nil {
 			return nil, nil, err
 		}
 	}
 	e, err := LoadEntry(ctx, r, id)
 	if err != nil {
 		return nil, nil, err
+	}
+	// событие видимой задачи, назвавшее невидимую (связь, перенос), скрыто так же, как в журнале
+	if red != nil && e.Kind == "event" && len(red.RedactLog(ctx, []Entry{*e})) == 0 {
+		return nil, nil, i18n.NotFound("err.nf.ref", id)
 	}
 	revs, err := r.Revisions(ctx, id)
 	if err != nil {

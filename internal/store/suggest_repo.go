@@ -91,6 +91,15 @@ func (r suggestRepo) Statuses(ctx context.Context, projects []string) ([]issue.S
 		where = sqlq.Cat(sqlq.Const(` WHERE w.id IN (SELECT workflow_id FROM projects WHERE key IN (`), sqlq.In(lower),
 			sqlq.Const(`) OR prefix IN (`), sqlq.In(upper), sqlq.Const(`) OR ulower(name) IN (`), sqlq.In(lower), sqlq.Const(`))`))
 	}
+	// участнику — процессы видимых проектов и ничьи: статусы процесса только чужих проектов выдали бы их
+	if vis := visPart(ctx, sqlq.Const(`(w.id IN (SELECT workflow_id FROM projects WHERE `), sqlq.Const(`key`),
+		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = w.id))`)); vis.SQL() != "" {
+		if where.SQL() == "" {
+			where = sqlq.Cat(sqlq.Const(` WHERE `), vis)
+		} else {
+			where = sqlq.Cat(where, sqlq.Const(` AND `), vis)
+		}
+	}
 	q := sqlq.Cat(sqlq.Const(`SELECT w.id, w.name FROM workflows w`), where, sqlq.Const(` ORDER BY w.id`))
 	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
@@ -159,8 +168,9 @@ func (r suggestRepo) Projects(ctx context.Context) ([]issue.SuggestProject, erro
 
 func (r suggestRepo) Labels(ctx context.Context, byteOrder bool) ([]issue.SuggestLabel, error) {
 	vis := visPart(ctx, sqlq.Const(` AND g.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
-	q := sqlq.Cat(sqlq.Const(`SELECT l.key, l.color, COUNT(g.task_id) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`), vis,
-		sqlq.Const(` GROUP BY l.key ORDER BY COUNT(g.task_id) DESC, l.key`))
+	// метка только на невидимых задачах не подсказывается (как в списке меток)
+	q := sqlq.Cat(sqlq.Const(`SELECT l.key, l.color, COUNT(g.task_id), (SELECT COUNT(*) FROM task_tags a WHERE a.tag = l.key) FROM labels l LEFT JOIN task_tags g ON g.tag = l.key`), vis,
+		sqlq.Const(` GROUP BY l.key, l.color ORDER BY COUNT(g.task_id) DESC, l.key`))
 	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
@@ -169,8 +179,12 @@ func (r suggestRepo) Labels(ctx context.Context, byteOrder bool) ([]issue.Sugges
 	var out []issue.SuggestLabel
 	for rows.Next() {
 		var l issue.SuggestLabel
-		if err := rows.Scan(&l.Key, &l.Color, &l.Tasks); err != nil {
+		var all int
+		if err := rows.Scan(&l.Key, &l.Color, &l.Tasks, &all); err != nil {
 			return nil, err
+		}
+		if l.Tasks == 0 && all > 0 {
+			continue
 		}
 		out = append(out, l)
 	}

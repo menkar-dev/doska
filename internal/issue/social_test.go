@@ -448,7 +448,7 @@ func TestAttachmentRightsFollowTaskProject(t *testing.T) {
 	}{
 		"запись в свою":  {CheckAttachmentWrite(ctx, r, tasks, rights, 5), ""},
 		"читатель":       {CheckAttachmentWrite(ctx, r, tasks, rights, 6), "err.forbidden.read_only"},
-		"невидимая":      {CheckAttachmentWrite(ctx, r, tasks, rights, 7), "err.nf.issue_id"},
+		"невидимая":      {CheckAttachmentWrite(ctx, r, tasks, rights, 7), "err.nf.ref"},
 		"нет вложения":   {CheckAttachmentWrite(ctx, r, tasks, rights, 99), "err.nf.ref"},
 		"без принципала": {CheckAttachmentWrite(ctx, r, tasks, free, 99), ""},
 	} {
@@ -456,7 +456,7 @@ func TestAttachmentRightsFollowTaskProject(t *testing.T) {
 			t.Errorf("%s: %v, ждали %q", name, c.got, c.want)
 		}
 	}
-	if _, err := LoadAttachment(ctx, r, tasks, rights, 7); i18n.ErrKey(err) != "err.nf.issue_id" {
+	if _, err := LoadAttachment(ctx, r, tasks, rights, 7); i18n.ErrKey(err) != "err.nf.ref" {
 		t.Errorf("чтение невидимой: %v", err)
 	}
 	if _, err := LoadAttachment(ctx, r, tasks, rights, 99); i18n.ErrKey(err) != "err.nf.ref" {

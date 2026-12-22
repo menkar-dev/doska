@@ -91,6 +91,11 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	return res, nil
 }
 
+// StoredFilters — все фильтры без проверки видимости (для счётчиков по уже отобранному списку).
+func (s *Store) StoredFilters(ctx context.Context) ([]*issue.SavedFilter, error) {
+	return filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }}.Filters(ctx)
+}
+
 // FilterCounts — сколько задач находит каждый фильтр. Не выполнившийся фильтр в карту не
 // попадает: панель покажет его без числа.
 func (s *Store) FilterCounts(ctx context.Context, fs []*issue.SavedFilter, archivedProjects bool) map[int64]int {

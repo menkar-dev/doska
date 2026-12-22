@@ -107,7 +107,7 @@ func (s *Store) CommentEntry(ctx context.Context, id int64) (*Entry, error) {
 
 // CommentHistory — комментарий и его прежние тексты, старые первыми.
 func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revision, error) {
-	return issue.CommentHistory(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id)
+	return issue.CommentHistory(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, s, id)
 }
 
 // feedRights — права читающего ленту: принципал из контекста.

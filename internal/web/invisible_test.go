@@ -1,0 +1,462 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
+)
+
+// Невидимость чужого проекта в REST и на страницах под участником (cookie). Всё проекта zqhid помечено «zq»
+// (ключ ZQH-…, заголовки, метка, исполнитель, процесс, версия, вложение). Ответ участника не несёт метки и
+// совпадает с ответом в мире, где zqhid нет вовсе: так ловятся и счётчики, и «есть, но чужое» против «нет».
+// MCP под участником — internal/mcp/invisible_test.go.
+const zqMark = "zq"
+
+type zqWorld struct {
+	admin, member *sess
+}
+
+func zqSeed(t *testing.T, hidden bool) zqWorld {
+	t.Helper()
+	srv, st := usersServer(t, "infra")
+	ctx := context.Background()
+	call := func(name string, args map[string]any) string {
+		t.Helper()
+		if args["author"] == nil {
+			args["author"] = "seed"
+		}
+		b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args}})
+		r, _ := http.NewRequest("POST", srv.URL+"/mcp", bytes.NewReader(b))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		r.Header.Set("MCP-Protocol-Version", "2025-06-18")
+		r.Header.Set("Authorization", "Bearer "+usersToken)
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		var env struct{ Result map[string]any }
+		if json.Unmarshal(raw, &env) != nil || env.Result == nil {
+			t.Fatalf("сид %s: %d %s", name, resp.StatusCode, raw)
+		}
+		txt, bad := toolText(t, env.Result)
+		if bad {
+			t.Fatalf("сид %s %v: %s", name, args, txt)
+		}
+		return txt
+	}
+	key := func(txt string) string {
+		var r struct{ Key string }
+		_ = json.Unmarshal([]byte(txt), &r)
+		return r.Key
+	}
+	u, err := st.CreateUser(ctx, store.UserInput{Username: "alice", Password: "alice-password-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetMember(ctx, "infra", u.ID, store.RoleEditor); err != nil {
+		t.Fatal(err)
+	}
+	alice := mustLogin(t, srv, "alice", "alice-password-1")
+	watch := func(k string) {
+		t.Helper()
+		alice.want(t, "POST", "/api/v1/issues/"+k+"/watch", map[string]any{"watch": true}, 200)
+	}
+
+	call("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
+	call("create_version", map[string]any{"project": "infra", "name": "v1"})
+	epic := key(call("create_task", map[string]any{"project": "infra", "title": "infra epic", "type": "epic", "estimate": 5}))
+	a := key(call("create_task", map[string]any{"project": "infra", "title": "infra a", "assignee": "bob", "tags": []string{"common"},
+		"create_labels": true, "estimate": 3, "sprint": "Shared", "fix_version": "v1", "parent": epic}))
+	b := key(call("create_task", map[string]any{"project": "infra", "title": "infra b", "assignee": "bob", "estimate": 2, "sprint": "Shared"}))
+	watch(a)
+	call("add_comment", map[string]any{"id": a, "text": "infra comment"})
+	call("log_work", map[string]any{"id": a, "hours": 1.5})
+	call("update_task", map[string]any{"id": b, "status": "in_progress"})
+	if hidden {
+		var wf struct{ ID int64 }
+		_ = json.Unmarshal([]byte(call("create_workflow", map[string]any{"name": "zq-flow", "statuses": []map[string]any{
+			{"key": "zqtodo", "label": "zq-todo", "category": "backlog"}, {"key": "zqstate", "label": "zq-state", "category": "active"},
+			{"key": "zqdone", "label": "zq-done", "category": "done"}}})), &wf)
+		call("create_project", map[string]any{"key": "zqhid", "prefix": "ZQH", "name": "zq-project", "workflow_id": wf.ID})
+		call("create_version", map[string]any{"project": "zqhid", "name": "zqver"})
+		hEpic := key(call("create_task", map[string]any{"project": "zqhid", "title": "zq-epic", "type": "epic", "estimate": 8}))
+		h := key(call("create_task", map[string]any{"project": "zqhid", "title": "zq-ghost-title", "description": "zq-ghost-desc",
+			"assignee": "bob", "tags": []string{"zqlabel", "common"}, "create_labels": true, "estimate": 13, "sprint": "Shared",
+			"fix_version": "zqver", "parent": hEpic, "due": "2027-01-01"}))
+		call("create_task", map[string]any{"project": "zqhid", "title": "zq-ghost-own", "assignee": "zqghost", "estimate": 8})
+		call("create_task", map[string]any{"project": "zqhid", "title": "zq-child", "assignee": "bob", "estimate": 5, "parent": epic})
+		call("update_task", map[string]any{"id": h, "status": "zqstate"})
+		call("link_tasks", map[string]any{"from": b, "to": h, "type": "blocked_by"})
+		// участница была в zqhid, подписалась на задачу и потеряла доступ: прежние подписки не должны ничего нести
+		if err := st.SetMember(ctx, "zqhid", u.ID, store.RoleEditor); err != nil {
+			t.Fatal(err)
+		}
+		watch(h)
+		if err := st.SetMember(ctx, "zqhid", u.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		call("add_comment", map[string]any{"id": h, "text": "zq-ghost-comment @alice"})
+		call("log_work", map[string]any{"id": h, "hours": 2.5, "comment": "zq-work"})
+		call("save_filter", map[string]any{"name": "zq-filter", "jql": "project = zqhid"})
+	}
+	return zqWorld{admin: mustLogin(t, srv, "owner", "owner-password-1"), member: alice}
+}
+
+var zqTimeRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?`)
+
+// zqNorm — без времён и порядка (сортировка по updated сдвигается, когда к задаче infra цепляется чужое);
+// пустая ссылка на скрытую задачу ({"hidden":true}) видна по замыслу (README, «Невидимое не существует»).
+func zqNorm(s string) string {
+	var v any
+	if json.Unmarshal([]byte(s), &v) != nil {
+		return zqTimeRe.ReplaceAllString(s, "T")
+	}
+	b, _ := json.Marshal(zqWalk(v))
+	return string(b)
+}
+
+// zqDropBlocked убирает счётчик «blocked» из board_counts и mine_counts дашборда.
+func zqDropBlocked(t *testing.T, b []byte) []byte {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatalf("дашборд не JSON: %s", b)
+	}
+	for _, k := range []string{"board_counts", "mine_counts"} {
+		cs, ok := m[k].([]any)
+		if !ok {
+			t.Fatalf("дашборд без %s: %s", k, b)
+		}
+		out := cs[:0]
+		for _, c := range cs {
+			if c.(map[string]any)["key"] != "blocked" {
+				out = append(out, c)
+			}
+		}
+		m[k] = out
+	}
+	b, _ = json.Marshal(m)
+	return b
+}
+
+func zqWalk(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, val := range x {
+			if strings.HasSuffix(k, "_at") || strings.HasPrefix(k, "age") || k == "updated" || k == "created" || k == "etag" {
+				continue
+			}
+			out[k] = zqWalk(val)
+		}
+		return out
+	case []any:
+		out := make([]any, 0, len(x))
+		keys := map[int]string{}
+		for _, e := range x {
+			if m, ok := e.(map[string]any); ok && m["hidden"] == true {
+				continue
+			}
+			n := zqWalk(e)
+			b, _ := json.Marshal(n)
+			keys[len(out)] = string(b)
+			out = append(out, n)
+		}
+		idx := make([]int, len(out))
+		for i := range idx {
+			idx[i] = i
+		}
+		sort.SliceStable(idx, func(i, j int) bool { return keys[idx[i]] < keys[idx[j]] })
+		sorted := make([]any, len(out))
+		for i, j := range idx {
+			sorted[i] = out[j]
+		}
+		return sorted
+	case string:
+		return zqTimeRe.ReplaceAllString(x, "T")
+	}
+	return v
+}
+
+type zqReq struct {
+	path string
+	// echo — в адресе ссылка на чужое: метку может вернуть эхо, сверяется только равенство миров
+	echo bool
+	// design — различие миров задумано: проверяется только метка
+	design bool
+	// noBlocked — сверка без счётчиков «blocked» (board_counts/mine_counts): видимая задача, заблокированная
+	// невидимой, заблокирована и для участника — по замыслу, как ?blocked=true; остальные счётчики равны
+	noBlocked bool
+	// bait — администратор здесь чужое видит, иначе проверка участника ничего не доказывает
+	bait bool
+}
+
+func zqRequests() []zqReq {
+	c := func(p string) zqReq { return zqReq{path: p} }
+	e := func(p string) zqReq { return zqReq{path: p, echo: true} }
+	b := func(p string) zqReq { return zqReq{path: p, bait: true} }
+	q := func(p, k, v string) string {
+		return p + "?" + k + "=" + strings.NewReplacer(" ", "+", "=", "%3D", "(", "%28", ")", "%29").Replace(v)
+	}
+	out := []zqReq{
+		b("/api/v1/issues"),
+		c("/api/v1/issues?include_done=true&include_archived=true&archived_projects=true"),
+		c("/api/v1/issues?assignee=bob"),
+		c("/api/v1/issues?tag=common"),
+		c("/api/v1/issues?sprint=Shared"),
+		c("/api/v1/issues?backlog=true"),
+		c("/api/v1/issues?parent=INF-1"),
+		{path: "/api/v1/issues?blocked=true", design: true},
+		e("/api/v1/issues?q=zq"),
+		e("/api/v1/issues?project=zqhid"),
+		e("/api/v1/issues?tag=zqlabel"),
+		e("/api/v1/issues?assignee=zqghost"),
+		e("/api/v1/issues?parent=ZQH-1"),
+		e("/api/v1/issues/ZQH-2"),
+		e("/api/v1/issues/ZQH-2/comments"),
+		e("/api/v1/issues/ZQH-2/events"),
+		e("/api/v1/issues/ZQH-2/watchers"),
+		e("/api/v1/issues/ZQH-2/worklog"),
+		e("/api/v1/issues/ZQH-2/attachments"),
+		c("/api/v1/summary"),
+		c("/api/v1/summary?archived_projects=true"),
+		b("/api/v1/meta"),
+		c("/api/v1/fields"),
+		b("/api/v1/labels"),
+		b("/api/v1/projects"),
+		c("/api/v1/projects/infra/board"),
+		c("/api/v1/projects/infra/versions"),
+		c("/api/v1/projects/infra/workflow"),
+		c("/api/v1/projects/infra/checklists"),
+		e("/api/v1/projects/zqhid/board"),
+		e("/api/v1/projects/zqhid/versions"),
+		e("/api/v1/projects/zqhid/workflow"),
+		e("/api/v1/projects/zqhid/checklists"),
+		b("/api/v1/activity"),
+		e("/api/v1/activity?project=zqhid"),
+		b("/api/v1/notifications?who=alice"),
+		c("/api/v1/notifications?who=alice&unread=true"),
+		{path: "/api/v1/dashboard", noBlocked: true},
+		{path: "/api/v1/dashboard?assignee=bob", noBlocked: true},
+		b("/api/v1/status"),
+		c("/api/v1/status?label=common"),
+		e("/api/v1/status?project=zqhid"),
+		b("/api/v1/statuses"),
+		b("/api/v1/workflows"),
+		c("/api/v1/sprints"),
+		c("/api/v1/sprints?closed=true"),
+		c("/api/v1/roadmap?project=infra"),
+		e("/api/v1/roadmap?project=zqhid"),
+		c("/api/v1/reports/burndown?sprint=Shared"),
+		c("/api/v1/reports/velocity"),
+		c("/api/v1/reports/flow?unit=points"),
+		c("/api/v1/reports/flow?project=infra"),
+		c("/api/v1/reports/releases?project=infra"),
+		e("/api/v1/reports/releases?project=zqhid"),
+		b("/api/v1/filters"),
+		b(q("/api/v1/search", "jql", "priority = P2")),
+		c(q("/api/v1/search", "jql", "assignee = bob")),
+		c(q("/api/v1/search", "jql", "label = common")),
+		c(q("/api/v1/search", "jql", "sprint = Shared")),
+		c(q("/api/v1/search", "jql", "text ~ ghost")),
+		c(q("/api/v1/search", "jql", "project = nope")),
+		c(q("/api/v1/search", "jql", "parent = 5")),
+		c(q("/api/v1/search", "jql", "fixVersion = 2")),
+		c(q("/api/v1/search", "jql", "issue in linkedIssues(INF-3)")),
+		e(q("/api/v1/search", "jql", "project = zqhid")),
+		e(q("/api/v1/search", "jql", "project = ZQH")),
+		e(q("/api/v1/search", "jql", "label = zqlabel")),
+		e(q("/api/v1/search", "jql", "assignee = zqghost")),
+		e(q("/api/v1/search", "jql", "parent = ZQH-1")),
+		e(q("/api/v1/search", "jql", "status = zqstate")),
+		c(q("/api/v1/jql/suggest", "q", "")),
+		c(q("/api/v1/jql/suggest", "q", "project = ")),
+		b(q("/api/v1/jql/suggest", "q", "label = ")),
+		b(q("/api/v1/jql/suggest", "q", "assignee = ")),
+		b(q("/api/v1/jql/suggest", "q", "status = ")),
+		c(q("/api/v1/jql/suggest", "q", "fixVersion = ")),
+		c(q("/api/v1/jql/suggest", "q", "sprint = ")),
+		c(q("/api/v1/jql/suggest", "q", "parent = ")),
+		c(q("/api/v1/jql/suggest", "q", "key = ")),
+		e(q("/api/v1/jql/suggest", "q", "label = zq")),
+		e(q("/api/v1/jql/suggest", "q", "project = zqhid AND status = ")),
+		c(q("/api/v1/command/suggest", "q", "")),
+		b(q("/api/v1/command/suggest", "q", "tag ")),
+		b(q("/api/v1/command/suggest", "q", "assignee ")),
+		c(q("/api/v1/command/suggest", "q", "state ")),
+		c(q("/api/v1/command/suggest", "q", "version ")),
+		b(q("/api/v1/command/suggest", "q", "parent ")),
+		e(q("/api/v1/command/suggest", "q", "tag zq")),
+	}
+	// перебор номеров: невидимое обязано отвечать так же, как несуществующее
+	for i := 1; i <= 8; i++ {
+		out = append(out, c(fmt.Sprintf("/api/v1/issues/%d", i)), c(fmt.Sprintf("/api/v1/issues/%d/comments", i)),
+			c(fmt.Sprintf("/api/v1/issues/%d/events", i)), c(fmt.Sprintf("/api/v1/issues/%d/watchers", i)),
+			c(fmt.Sprintf("/api/v1/issues/%d/worklog", i)), c(fmt.Sprintf("/api/v1/issues/%d/attachments", i)))
+	}
+	for i := 1; i <= 3; i++ {
+		out = append(out, c(fmt.Sprintf("/api/v1/versions/%d", i)), c(fmt.Sprintf("/api/v1/workflows/%d", i)),
+			c(fmt.Sprintf("/api/v1/sprints/%d", i)), c(fmt.Sprintf("/api/v1/filters/%d", i)), c(fmt.Sprintf("/api/v1/attachments/%d", i)))
+	}
+	for i := 1; i <= 30; i++ {
+		out = append(out, c(fmt.Sprintf("/api/v1/comments/%d/history", i)))
+	}
+	return out
+}
+
+// Страницы: метка чужого и равенство миров (без времён и токенов формы). Списки — с явным порядком: сортировка
+// по updated сдвигается, когда к задаче infra цепляется чужое.
+var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/roadmap?project=infra", "/reports",
+	"/releases", "/sprints", "/sprints/plan", "/browse/INF-2", "/search?jql=priority+%3D+P2+ORDER+BY+key",
+	"/search?jql=label+%3D+common+ORDER+BY+key"}
+
+// zqPagesDesign — страницы с пустой ссылкой на скрытую задачу (связь, подзадача) или счётчиком «Blocked» от неё:
+// различие миров по замыслу, сверяется только метка.
+var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
+
+// Маршруты чтения, закрытые участнику целиком (только администратору) или без данных проектов (свои токены).
+var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/projects/{key}/members": true, "/attachments/{id}/raw": true,
+	"/admin/legacy-usage": true, "/users/{id}/tokens": true}
+
+func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
+	hid, clean := zqSeed(t, true), zqSeed(t, false)
+	covered := map[string]bool{}
+	for _, r := range zqRequests() {
+		covered[zqRoute(r.path)] = true
+		if r.bait {
+			if _, b := hid.admin.do(t, "GET", r.path, nil); !strings.Contains(strings.ToLower(string(b)), zqMark) {
+				t.Errorf("%s: администратор не видит чужого — приманка не сработала:\n%s", r.path, zqCut(b))
+			}
+		}
+		code, got := hid.member.do(t, "GET", r.path, nil)
+		if code >= 500 {
+			t.Errorf("%s: %d %s", r.path, code, zqCut(got))
+			continue
+		}
+		if !r.echo && strings.Contains(strings.ToLower(string(got)), zqMark) {
+			t.Errorf("%s: участнику видно чужое:\n%s", r.path, zqCut(got))
+			continue
+		}
+		if r.design {
+			continue
+		}
+		wcode, want := clean.member.do(t, "GET", r.path, nil)
+		if r.noBlocked {
+			got, want = zqDropBlocked(t, got), zqDropBlocked(t, want)
+		}
+		if code != wcode || zqNorm(string(got)) != zqNorm(string(want)) {
+			t.Errorf("%s: ответ зависит от чужого проекта:\nс ним (%d):  %s\nбез него (%d): %s", r.path, code, zqCut(got), wcode, zqCut(want))
+		}
+	}
+	design := map[string]bool{}
+	for _, p := range zqPagesDesign {
+		design[p] = true
+	}
+	for _, p := range append(zqPages, zqPagesDesign...) {
+		code, b := hid.member.do(t, "GET", p, nil)
+		if code != 200 {
+			t.Errorf("страница %s: %d", p, code)
+			continue
+		}
+		if strings.Contains(strings.ToLower(string(b)), zqMark) {
+			i := strings.Index(strings.ToLower(string(b)), zqMark)
+			t.Errorf("страница %s: участнику видно чужое: …%s…", p, b[max(0, i-200):min(len(b), i+100)])
+			continue
+		}
+		if design[p] {
+			continue
+		}
+		_, w := clean.member.do(t, "GET", p, nil)
+		if g, c := zqPage(b), zqPage(w); g != c {
+			t.Errorf("страница %s зависит от чужого проекта: %s", p, zqFirstDiff(g, c))
+		}
+	}
+	for _, r := range zqAPIRoutes(t) {
+		if !covered[r] && !zqAdminOnly[r] {
+			t.Errorf("маршрут чтения GET %s не проверен на невидимость чужого проекта", r)
+		}
+	}
+}
+
+// zqPage — страница без меняющегося от прогона к прогону: времён, токенов формы, номеров ревизий.
+var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago)`)
+
+func zqPage(b []byte) string {
+	return zqVolatileRe.ReplaceAllString(zqTimeRe.ReplaceAllString(string(b), "T"), "V")
+}
+
+func zqFirstDiff(a, b string) string {
+	i := 0
+	for i < len(a) && i < len(b) && a[i] == b[i] {
+		i++
+	}
+	return fmt.Sprintf("с ним …%s… / без него …%s…", a[max(0, i-150):min(len(a), i+150)], b[max(0, i-150):min(len(b), i+150)])
+}
+
+func zqCut(b []byte) string {
+	if len(b) > 1500 {
+		return string(b[:1500]) + "…"
+	}
+	return string(b)
+}
+
+var zqSegRe = regexp.MustCompile(`^(\d+|INF-\d+|ZQH-\d+)$`)
+
+// zqRoute — шаблон маршрута по адресу запроса: /api/v1/issues/INF-3/events -> /issues/{id}/events.
+func zqRoute(path string) string {
+	path, _, _ = strings.Cut(strings.TrimPrefix(path, "/api/v1"), "?")
+	seg := strings.Split(path, "/")
+	for i, s := range seg {
+		switch {
+		case zqSegRe.MatchString(s):
+			seg[i] = "{id}"
+		case i == 2 && seg[1] == "projects":
+			seg[i] = "{key}"
+		}
+	}
+	return strings.Join(seg, "/")
+}
+
+var zqAPIRe = regexp.MustCompile(`mux\.api\("GET (/[^"]*)"`)
+
+// zqAPIRoutes — все маршруты чтения REST из исходников пакета: новый обязан попасть в таблицу.
+func zqAPIRoutes(t *testing.T) []string {
+	t.Helper()
+	files, _ := filepath.Glob("*.go")
+	seen := map[string]bool{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range zqAPIRe.FindAllSubmatch(b, -1) {
+			seen[string(m[1])] = true
+		}
+	}
+	if len(seen) < 20 {
+		t.Fatalf("маршрутов чтения подозрительно мало: %v", seen)
+	}
+	out := make([]string, 0, len(seen))
+	for r := range seen {
+		out = append(out, r)
+	}
+	sort.Strings(out)
+	return out
+}

@@ -288,9 +288,9 @@ func workflowIDs(ctx context.Context, q Querier) []int64 {
 	return ids
 }
 
-// StatusKeysByName — ключи статусов, названных ключом или подписью (без учёта регистра), без повторов.
+// StatusKeysByName — ключи статусов видимых процессов, названных ключом или подписью (без учёта регистра), без повторов.
 func StatusKeysByName(ctx context.Context, q Querier, name string) []string {
-	all, _ := statusRepo{q: q}.All(ctx)
+	all, _ := statusRepo{q: q}.visibleAll(ctx)
 	seen := map[string]bool{}
 	var keys []string
 	for _, s := range all {
@@ -328,9 +328,9 @@ func StatusByID(ctx context.Context, q Querier, id int64) (issue.Status, bool) {
 	return s, found && err == nil
 }
 
-// StatusKeysHint — ключи статусов всех процессов через запятую для подсказки отказа JQL.
+// StatusKeysHint — ключи статусов видимых процессов через запятую для подсказки отказа JQL.
 func StatusKeysHint(ctx context.Context, q Querier) string {
-	all, _ := statusRepo{q: q}.All(ctx)
+	all, _ := statusRepo{q: q}.visibleAll(ctx)
 	seen := map[string]bool{}
 	var vs []string
 	for _, s := range all {

@@ -213,6 +213,9 @@ func CheckAttachmentWrite(ctx context.Context, r AttachRepo, tasks TaskProjects,
 	if !found {
 		return i18n.NotFound("err.nf.ref", id)
 	}
+	if err := seeOwner(ctx, tasks, rights, a.Task, id); err != nil {
+		return err
+	}
 	return CheckTaskWrite(ctx, tasks, rights, a.Task)
 }
 
@@ -226,7 +229,7 @@ func LoadAttachment(ctx context.Context, r AttachRepo, tasks TaskProjects, right
 		if !found {
 			return nil, i18n.NotFound("err.nf.ref", id)
 		}
-		if _, err := seeTask(ctx, tasks, rights, a.Task); err != nil {
+		if err := seeOwner(ctx, tasks, rights, a.Task, id); err != nil {
 			return nil, err
 		}
 	}

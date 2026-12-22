@@ -20,6 +20,19 @@ func seeTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id i
 	return project, nil
 }
 
+// seeOwner — запись задачи (вложение, комментарий, работа) с номером id: у невидимой задачи она отвечает как
+// несуществующая запись. Номер задачи в отказе выдал бы, что запись есть и к какой задаче она относится.
+func seeOwner(ctx context.Context, tasks TaskProjects, rights ProjectRights, task, id int64) error {
+	project, found, err := tasks.ProjectOf(ctx, task)
+	if err != nil {
+		return err
+	}
+	if !found || !rights.CanSee(ctx, project) {
+		return i18n.NotFound("err.nf.ref", id)
+	}
+	return nil
+}
+
 // CheckTaskWrite — запись в задачу: невидимая 404, у читателя 403.
 func CheckTaskWrite(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64) error {
 	if !rights.Scoped(ctx) {
@@ -53,17 +66,20 @@ func CheckWorklogWrite(ctx context.Context, r WorklogRepo, tasks TaskProjects, r
 	if err != nil {
 		return err
 	}
+	if err := seeOwner(ctx, tasks, rights, task, id); err != nil {
+		return err
+	}
 	return CheckTaskWrite(ctx, tasks, rights, task)
 }
 
-// LoadWorklog — запись журнала работ; запись невидимой задачи отвечает как несуществующая задача.
+// LoadWorklog — запись журнала работ; запись невидимой задачи отвечает как несуществующая запись.
 func LoadWorklog(ctx context.Context, r WorklogRepo, tasks TaskProjects, rights ProjectRights, id int64) (*Worklog, error) {
 	if rights.Scoped(ctx) {
 		task, err := taskOfWorklog(ctx, r, id)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := seeTask(ctx, tasks, rights, task); err != nil {
+		if err := seeOwner(ctx, tasks, rights, task, id); err != nil {
 			return nil, err
 		}
 	}
