@@ -95,6 +95,7 @@ func IssueToken(ctx context.Context, units UserUnits, r UserRepo, userID int64, 
 			if t, err = time.Parse(DateLayout, expires); err != nil {
 				return nil, i18n.Invalid("err.tokens.expires", expires)
 			}
+			t = t.Add(24 * time.Hour) // дата — включительно: токен живёт до конца дня (UTC)
 		}
 		if !t.After(now) {
 			return nil, i18n.Invalid("err.tokens.expires", expires)

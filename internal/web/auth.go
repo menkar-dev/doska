@@ -348,9 +348,6 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 		}
 		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
 		author := r.URL.Query().Get("author")
-		if sharedBearer(r) {
-			c.countLegacy(author)
-		}
 		if !sharedBearer(r) || r.Method == http.MethodGet || r.Method == http.MethodHead ||
 			strings.HasPrefix(canonAPIPath(r.URL.Path), "/api/admin/") {
 			next.ServeHTTP(w, r)
@@ -361,8 +358,13 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 			writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 			return
 		}
-		c.ensureAgent(r.Context(), author)
-		next.ServeHTTP(w, r)
+		// Справочник и учёт — только после удавшейся записи: опечатка или отказ не заводят агента-фантома.
+		sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
+		next.ServeHTTP(sw, r)
+		if sw.code < 400 {
+			c.countLegacy(author)
+			c.ensureAgent(r.Context(), author)
+		}
 	})
 }
 
@@ -371,6 +373,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 func (c Config) mcpGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Del(mcp.SignedAsHeader)
+		r.Header.Del(mcp.PersonalHeader)
 		if u := tokenUserOf(r); u != nil {
 			// Личный токен MCP — только агенту: принципал человека до инструментов SDK не доходит, и он увидел бы
 			// чужие проекты. Подпись вызовов — по заголовку (mcp.signByToken).
@@ -379,8 +382,10 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 				return
 			}
 			r.Header.Set(mcp.SignedAsHeader, url.QueryEscape(u.Author))
+			r.Header.Set(mcp.PersonalHeader, "1")
 		}
-		if r.Method != http.MethodPost || !sharedBearer(r) {
+		personal := tokenUserOf(r)
+		if r.Method != http.MethodPost || (!sharedBearer(r) && personal == nil) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -392,6 +397,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		r.Body = io.NopCloser(bytes.NewReader(b))
 		var calls []struct {
 			Params struct {
+				Name      string `json:"name"`
 				Arguments struct {
 					Author string `json:"author"`
 				} `json:"arguments"`
@@ -400,6 +406,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		if json.Unmarshal(b, &calls) != nil {
 			var one struct {
 				Params struct {
+					Name      string `json:"name"`
 					Arguments struct {
 						Author string `json:"author"`
 					} `json:"arguments"`
@@ -409,6 +416,17 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 				calls = append(calls, one)
 			}
 		}
+		if personal != nil {
+			// Второй рубеж к заголовку подписи: чужое имя по личному токену отсекается и здесь.
+			for _, call := range calls {
+				if a := strings.TrimSpace(call.Params.Arguments.Author); mcp.SignedTool(call.Params.Name) && a != "" && a != personal.Author {
+					writeKey(w, r, http.StatusForbidden, "err.auth.token_author", a, personal.Author)
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
 		isUser := func(a string) bool { return c.isUserName(r.Context(), a) }
 		actor := service.Actor{Via: service.ViaMCP, OwnerBearer: c.OwnerBearer}
 		for _, call := range calls {
@@ -417,15 +435,31 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 				return
 			}
 		}
+		// Учёт и справочник — только у пишущих инструментов: у чтений author бывает фильтром.
 		for _, call := range calls {
-			c.countLegacy(call.Params.Arguments.Author)
-			if service.CheckAuthor(actor, call.Params.Arguments.Author, nil) == service.AuthorOK {
-				c.ensureAgent(r.Context(), call.Params.Arguments.Author)
+			a := call.Params.Arguments.Author
+			if !mcp.WriteTool(call.Params.Name) || service.CheckAuthor(actor, a, nil) != service.AuthorOK {
+				continue
 			}
+			c.countLegacy(a)
+			c.ensureAgent(r.Context(), a)
 		}
 		next.ServeHTTP(w, r)
 	})
 }
+
+// statusWriter запоминает код ответа обработчика.
+type statusWriter struct {
+	http.ResponseWriter
+	code int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	w.code = code
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // countLegacy учитывает запрос по общему токену (кто ещё не перешёл на личный).
 func (c Config) countLegacy(author string) {

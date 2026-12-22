@@ -20,6 +20,7 @@ const directorySQL = `
 	UPDATE users SET author = username WHERE author = '';
 	UPDATE users SET kind = 'owner', author = 'владелец' WHERE username = 'owner' AND kind <> 'owner';
 	CREATE UNIQUE INDEX IF NOT EXISTS users_author ON users(author);
+	CREATE UNIQUE INDEX IF NOT EXISTS users_one_owner ON users(kind) WHERE kind = 'owner';
 	CREATE TABLE IF NOT EXISTS api_tokens (
 		id           INTEGER PRIMARY KEY AUTOINCREMENT,
 		user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

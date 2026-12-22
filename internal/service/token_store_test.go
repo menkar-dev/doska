@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -33,6 +34,12 @@ func TestTokenServiceOnStore(t *testing.T) {
 	tk.CountLegacy("bot-theta")
 	tk.CountLegacy("bot-theta")
 	tk.CountLegacy("")
+	for i := range legacyMaxKeys + 5 {
+		tk.CountLegacy(fmt.Sprintf("bot-%d", i))
+	}
+	if n := len(tk.legacy); n != legacyMaxKeys+1 {
+		t.Fatalf("ключей учёта в памяти: %d", n)
+	}
 	if err := tk.FlushLegacy(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +52,7 @@ func TestTokenServiceOnStore(t *testing.T) {
 	for _, x := range us {
 		got[x.Author] = x.Requests
 	}
-	if got["bot-theta"] != 3 || got[""] != 1 {
+	if got["bot-theta"] != 3 || got[""] != 1 || got[legacyOther] == 0 {
 		t.Fatalf("учёт общего токена: %v", got)
 	}
 

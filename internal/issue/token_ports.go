@@ -20,4 +20,6 @@ type TokenTx interface {
 	TouchToken(ctx context.Context, id int64, at string) error
 	// AddLegacyUsage прибавляет n запросов автору общего токена; last — время последнего.
 	AddLegacyUsage(ctx context.Context, author string, n int64, first, last string) error
+	// PruneLegacyUsage убирает авторов без записей с before.
+	PruneLegacyUsage(ctx context.Context, before string) error
 }

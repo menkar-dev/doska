@@ -234,6 +234,10 @@ func (a *app) apiTokenRevoke(w http.ResponseWriter, r *http.Request) {
 
 // GET /api/admin/legacy-usage — кто ещё ходит с общим токеном: по автору, с последним запросом.
 func (a *app) apiLegacyUsage(w http.ResponseWriter, r *http.Request) {
+	if err := cookieAdmin(r); err != nil {
+		writeErr(w, r, err)
+		return
+	}
 	us, err := a.svc.Tokens().LegacyUsage(r.Context())
 	reply(w, r, http.StatusOK, map[string]any{"items": us}, err)
 }

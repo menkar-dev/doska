@@ -129,7 +129,7 @@ func (r userRepo) Members(ctx context.Context, project string) ([]*issue.Member,
 
 func (r userRepo) OtherAdmins(ctx context.Context, except int64) (int, error) {
 	var n int
-	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled_at IS NULL AND id <> ?`, except).Scan(&n)
+	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'admin' AND kind <> 'agent' AND disabled_at IS NULL AND id <> ?`, except).Scan(&n)
 	return n, err
 }
 

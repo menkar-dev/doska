@@ -120,7 +120,7 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 	if code, out := call(map[string]any{"id": task.ID, "text": "из MCP"}); code != 200 || strings.Contains(string(out), `"isError":true`) {
 		t.Fatalf("MCP без author: %d %s", code, out)
 	}
-	if code, out := call(map[string]any{"id": task.ID, "text": "чужое", "author": "bot-other"}); code != 200 || !strings.Contains(string(out), `"isError":true`) {
+	if code, out := call(map[string]any{"id": task.ID, "text": "чужое", "author": "bot-other"}); code != 403 || !strings.Contains(string(out), "err.auth.token_author") {
 		t.Fatalf("MCP с чужим author: %d %s", code, out)
 	}
 	d, _ := st.Detail(context.Background(), task.ID)
@@ -182,15 +182,34 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 		t.Fatalf("отключённый: %d", code)
 	}
 
-	// Общий токен работает как раньше и учитывается по автору.
+	// Чтения, фильтры и неудавшиеся записи не заводят агентов и не считаются.
+	asAgent(t, srv, "GET", "/api/tasks?author=ghost-read", nil)
+	if code, _ := asAgent(t, srv, "POST", "/api/tasks", map[string]any{"project": "infra", "author": "ghost-fail"}); code < 400 {
+		t.Fatalf("запись без заголовка прошла: %d", code)
+	}
+	asAgent(t, srv, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": "project_activity", "arguments": map[string]any{"author": "ghost-filter"}}})
+	var ghosts int
+	st.DB.QueryRow(`SELECT COUNT(*) FROM users WHERE author LIKE 'ghost-%'`).Scan(&ghosts)
+	if ghosts != 0 {
+		t.Fatalf("агенты-фантомы: %d", ghosts)
+	}
+
+	// Общий токен работает как раньше и учитывается по автору; учёт видит только администратор в интерфейсе.
+	if code, _ := asAgent(t, srv, "GET", "/api/v1/admin/legacy-usage", nil); code != 403 {
+		t.Fatalf("учёт по токену: %d", code)
+	}
 	var usage struct{ Items []service.LegacyUseDTO }
-	code, out = asAgent(t, srv, "GET", "/api/v1/admin/legacy-usage", nil)
-	if code != 200 || json.Unmarshal(out, &usage) != nil {
-		t.Fatalf("учёт общего токена: %d %s", code, out)
+	out = admin.want(t, "GET", "/api/v1/admin/legacy-usage", nil, 200)
+	if json.Unmarshal(out, &usage) != nil {
+		t.Fatalf("учёт общего токена: %s", out)
 	}
 	found := false
 	for _, u := range usage.Items {
 		found = found || (u.Author == "bot-zeta" && u.Requests >= 1 && u.LastSeen != "")
+		if strings.HasPrefix(u.Author, "ghost-") || u.Author == "" {
+			t.Errorf("учтено не-запись: %+v", u)
+		}
 	}
 	if !found {
 		t.Fatalf("учёт без bot-zeta: %s", out)

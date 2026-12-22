@@ -189,7 +189,8 @@ func Main() {
 		ReadTimeout: 30 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
 		MaxHeaderBytes: 64 << 10}
 
-	go svc.Tokens().LoopLegacy(ctx, time.Minute)
+	legacyDone := make(chan struct{})
+	go func() { svc.Tokens().LoopLegacy(ctx, time.Minute); close(legacyDone) }()
 	if bk != nil {
 		log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
 		go bk.Loop(ctx)
@@ -230,6 +231,7 @@ func Main() {
 	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	srv.Shutdown(sctx)
+	<-legacyDone // последний сброс учёта общего токена — до закрытия базы
 	log.Print("остановлен")
 }
 

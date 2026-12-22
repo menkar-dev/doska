@@ -108,6 +108,11 @@ func (r tokenTx) TouchToken(ctx context.Context, id int64, at string) error {
 	return err
 }
 
+func (r tokenTx) PruneLegacyUsage(ctx context.Context, before string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM legacy_token_usage WHERE last_at < ?`, before)
+	return err
+}
+
 func (r tokenTx) AddLegacyUsage(ctx context.Context, author string, n int64, first, last string) error {
 	_, err := r.tx.ExecContext(ctx, `INSERT INTO legacy_token_usage(author, requests, first_at, last_at) VALUES (?,?,?,?)
 		ON CONFLICT (author) DO UPDATE SET requests = legacy_token_usage.requests + excluded.requests,

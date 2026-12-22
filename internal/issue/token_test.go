@@ -54,6 +54,7 @@ func (f *fakeTokens) TouchToken(_ context.Context, id int64, at string) error {
 	f.touched++
 	return nil
 }
+func (f *fakeTokens) PruneLegacyUsage(context.Context, string) error { return nil }
 func (f *fakeTokens) AddLegacyUsage(_ context.Context, author string, n int64, _, _ string) error {
 	f.legacy[author] += n
 	return nil

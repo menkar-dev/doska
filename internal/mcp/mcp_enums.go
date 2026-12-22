@@ -101,6 +101,9 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 	var zero In
 	if f, ok := reflect.TypeOf(zero).FieldByName("Author"); ok && f.Type.Kind() == reflect.String && !authorFilters[t.Name] {
 		signedTools.Store(t.Name, true)
+		if t.Annotations == nil || !t.Annotations.ReadOnlyHint {
+			writeTools.Store(t.Name, true)
+		}
 	}
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		res, out, err := h(i18n.WithLang(ctx, mcpLang(req)), req, in)
@@ -165,12 +168,28 @@ func McpInstructions(wfName string, roles workflow.StatusRoles) string {
 // authorFilters — инструменты, у которых author не подпись, а фильтр чтения: личный токен его не трогает.
 var authorFilters = map[string]bool{"project_activity": true}
 
-// signedTools — инструменты с подписью author (заполняет addTool).
-var signedTools sync.Map
+// signedTools — инструменты с подписью author, writeTools — из них пишущие (заполняет addTool).
+var signedTools, writeTools sync.Map
+
+// SignedTool — у инструмента author — подпись (а не фильтр).
+func SignedTool(name string) bool {
+	_, ok := signedTools.Load(name)
+	return ok
+}
+
+// WriteTool — инструмент пишет и подписывается author.
+func WriteTool(name string) bool {
+	_, ok := writeTools.Load(name)
+	return ok
+}
 
 // SignedAsHeader — имя подписи личного токена: ставит web.mcpGuard после проверки токена (присланный клиентом
 // заголовок он стирает). Контекст HTTP-запроса до инструментов SDK не доходит, заголовки — доходят.
 const SignedAsHeader = "X-Doska-Signed-As"
+
+// PersonalHeader — признак личного токена, ставит mcpGuard вместе с SignedAsHeader: при нём вызов без имени
+// подписи отказывается, а не уходит неподписанным.
+const PersonalHeader = "X-Doska-Personal"
 
 // signByToken — вызов по личному токену подписан именем токена: пустой author заполняется им, тот же остаётся,
 // чужой — отказ инструмента (service.Actor.TokenAuthor). Работает до проверки схемы: author в ней обязателен.
@@ -180,8 +199,12 @@ func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
 		if !ok || call.Params == nil || call.Extra == nil || call.Extra.Header == nil {
 			return next(ctx, method, req)
 		}
+		personal := call.Extra.Header.Get(PersonalHeader) != ""
 		name, err := url.QueryUnescape(call.Extra.Header.Get(SignedAsHeader))
-		if _, signed := signedTools.Load(call.Params.Name); err != nil || name == "" || !signed {
+		if personal && (err != nil || name == "") {
+			return nil, errors.New("personal token without a signer name")
+		}
+		if _, signed := signedTools.Load(call.Params.Name); !personal || !signed {
 			return next(ctx, method, req)
 		}
 		args := map[string]json.RawMessage{}

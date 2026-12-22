@@ -81,11 +81,25 @@ func (s *TokenService) Authenticate(ctx context.Context, raw string) (*UserDTO, 
 	return userDTO(u), ok
 }
 
-// CountLegacy — ещё один запрос по общему токену под этим автором (пустой — без подписи, чтение).
+// Пределы учёта общего токена: ключей в памяти до сброса и срок строки в базе без запросов.
+const (
+	legacyMaxKeys = 1000
+	legacyOther   = "(other)"
+	LegacyKeep    = 90 * 24 * time.Hour
+)
+
+// CountLegacy — ещё одна запись по общему токену под этим автором. Ключей в памяти не больше legacyMaxKeys:
+// сверх них — общий «(other)».
 func (s *TokenService) CountLegacy(author string) {
+	if r := []rune(author); len(r) > 200 {
+		author = string(r[:200])
+	}
 	at := s.now().UTC().Format(issue.TimeLayout)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, ok := s.legacy[author]; !ok && len(s.legacy) >= legacyMaxKeys {
+		author = legacyOther
+	}
 	u := s.legacy[author]
 	if u == nil {
 		u = &issue.LegacyUse{Author: author, FirstSeen: at}
@@ -104,13 +118,14 @@ func (s *TokenService) FlushLegacy(ctx context.Context) error {
 	if len(batch) == 0 {
 		return nil
 	}
+	before := s.now().Add(-LegacyKeep).UTC().Format(issue.TimeLayout)
 	err := s.units.Write(ctx, func(w issue.UserUnit) error {
 		for _, u := range batch {
 			if err := w.TokenTx().AddLegacyUsage(ctx, u.Author, u.Requests, u.FirstSeen, u.LastSeen); err != nil {
 				return err
 			}
 		}
-		return nil
+		return w.TokenTx().PruneLegacyUsage(ctx, before)
 	})
 	if err != nil {
 		s.mu.Lock()
@@ -146,7 +161,8 @@ func (s *TokenService) LoopLegacy(ctx context.Context, every time.Duration) {
 	}
 }
 
-// LegacyUsage — кто ещё ходит с общим токеном: по автору, с последним запросом; только администратору.
+// LegacyUsage — кто ещё пишет с общим токеном: по автору, с последней записью. Право (админ в интерфейсе)
+// проверяет адаптер; здесь — RequireAdmin, как у прочих настроек.
 func (s *TokenService) LegacyUsage(ctx context.Context) ([]*LegacyUseDTO, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
