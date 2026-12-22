@@ -22,20 +22,23 @@ func labelNameTaken(ctx context.Context, q LabelRepo, name, exceptKey string) (b
 	return false, nil
 }
 
-// EnsureLabels проверяет, что метки есть; create — заводит недостающие.
+// EnsureLabels проверяет, что метки есть; create — заводит недостающие. Невидимая пишущему метка — тоже
+// недостающая, а при create берётся как есть: отказ или вторая вставка выдали бы, что ключ занят.
 func EnsureLabels(ctx context.Context, tx interface {
 	LabelTx() LabelTx
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }, tags []string, create bool, author string) error {
 	lt := tx.LabelTx()
 	var missing []string
+	hidden := map[string]bool{}
 	for _, t := range tags {
-		_, found, err := lt.Label(ctx, t)
+		exists, seen, err := lt.LabelSeen(ctx, t)
 		if err != nil {
 			return err
 		}
-		if !found {
+		if !seen {
 			missing = append(missing, t)
+			hidden[t] = exists
 		}
 	}
 	if len(missing) == 0 {
@@ -51,6 +54,9 @@ func EnsureLabels(ctx context.Context, tx interface {
 	for _, t := range missing {
 		if len([]rune(t)) > 60 {
 			return i18n.Invalid("err.label.name_long", t)
+		}
+		if hidden[t] {
+			continue
 		}
 		if err := lt.InsertQuickLabel(ctx, t); err != nil {
 			return err

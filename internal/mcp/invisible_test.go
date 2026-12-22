@@ -406,3 +406,55 @@ func invReadTools(t *testing.T) []string {
 	}
 	return out
 }
+
+var invIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
+
+// Метка, стоящая только на невидимых задачах, для записи — несуществующая: ответы обоих миров равны.
+func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
+	hid, clean := invSeed(t, true), invSeed(t, false)
+	if txt, bad := hid.admin("update_task", map[string]any{"id": "ZQH-3", "author": "seed", "create_labels": true,
+		"tags": []string{"zqnew1", "zqnew2", "zqnew3", "zqnew4"}}); bad {
+		t.Fatal(txt)
+	}
+	type m = map[string]any
+	l := func(s ...string) []string { return s }
+	for _, c := range []struct {
+		tool string
+		args m
+		bad  bool
+	}{
+		{"create_task", m{"project": "infra", "title": "x", "tags": l("zqlabel")}, true},
+		{"create_task", m{"project": "infra", "title": "x", "tags": l(" #ZQLabel ", "zqnone")}, true},
+		{"update_task", m{"id": "INF-3", "tags": l("zqlabel")}, true},
+		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqlabel")}, true},
+		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqlabel"), "dry_run": true}, true},
+		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqlabel"}, true},
+		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqlabel", "dry_run": true}, true},
+		{"get_task", m{"id": "INF-3", "verbose": true}, false},
+		{"get_task", m{"id": "INF-4"}, true},
+		{"list_labels", m{}, false},
+		{"create_task", m{"project": "infra", "title": "x", "tags": l("zqnew1"), "create_labels": true, "verbose": true}, false},
+		{"update_task", m{"id": "INF-3", "tags": l("zqnew2"), "create_labels": true, "verbose": true}, false},
+		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqnew3"), "create_labels": true, "dry_run": true}, false},
+		{"bulk_update", m{"ids": l("INF-3"), "add_labels": l("zqnew3"), "create_labels": true}, false},
+		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqnew4", "create_labels": true}, false},
+		{"get_task", m{"id": "INF-3", "verbose": true}, false},
+		{"list_labels", m{}, false},
+	} {
+		if c.tool != "get_task" && c.tool != "list_labels" {
+			c.args["author"] = "claude-t"
+		}
+		got, gotBad := hid.member(c.tool, c.args)
+		want, wantBad := clean.member(c.tool, c.args)
+		norm := func(s string) string { return invNorm(invIDRe.ReplaceAllString(s, `"$1":0`)) }
+		if gotBad != wantBad || norm(got) != norm(want) {
+			t.Errorf("%s %v: ответ выдаёт чужую метку:\nс ней:  %s\nбез неё: %s", c.tool, c.args, invDiff(got), invDiff(want))
+		}
+		if wantBad != c.bad {
+			t.Errorf("%s %v: отказ=%v, ждали %v: %s", c.tool, c.args, wantBad, c.bad, invDiff(want))
+		}
+	}
+	if txt, bad := hid.admin("update_task", map[string]any{"id": "INF-2", "tags": l("zqlabel"), "author": "seed"}); bad {
+		t.Errorf("общий токен: %s", txt)
+	}
+}

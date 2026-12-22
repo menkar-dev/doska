@@ -20,6 +20,8 @@ type LabelRepo interface {
 // LabelTx — репозиторий над единицей работы: чтения в ней видят её записи. Пишет только таблицу labels.
 type LabelTx interface {
 	LabelRepo
+	// LabelSeen — есть ли метка (exists) и видна ли она пишущему (seen) по правилу LabelKeys.
+	LabelSeen(ctx context.Context, key string) (exists, seen bool, err error)
 	InsertLabel(ctx context.Context, key, name, color, description string) error
 	// InsertQuickLabel заводит метку «на лету» из правки задачи: имя равно ключу.
 	InsertQuickLabel(ctx context.Context, key string) error

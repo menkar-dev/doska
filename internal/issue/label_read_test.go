@@ -36,9 +36,30 @@ func TestLoadLabel(t *testing.T) {
 type lblTx struct {
 	lblRepo
 	quick, audit []string
+	hidden       map[string]bool
+}
+
+// Невидимая метка: без create — «нет такой», с create — используется молча, без вставки и записи журнала.
+func TestEnsureLabelsHidden(t *testing.T) {
+	ctx := context.Background()
+	tx := &lblTx{lblRepo: lblRepo{list: map[string]*Label{"ui": {Key: "ui"}, "far": {Key: "far"}}}, hidden: map[string]bool{"far": true}}
+	var le *LabelsError
+	if err := EnsureLabels(ctx, tx, []string{"far", "ui"}, false, "a"); !errors.As(err, &le) || len(le.Missing) != 1 || le.Missing[0] != "far" {
+		t.Errorf("невидимая без create: %v", err)
+	}
+	if err := EnsureLabels(ctx, tx, []string{"far", "new"}, true, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if len(tx.quick) != 1 || tx.quick[0] != "new" || len(tx.audit) != 1 {
+		t.Errorf("заведены %v, журнал %v", tx.quick, tx.audit)
+	}
 }
 
 func (t *lblTx) LabelTx() LabelTx { return t }
+func (t *lblTx) LabelSeen(_ context.Context, key string) (exists, seen bool, err error) {
+	_, exists = t.list[key]
+	return exists, exists && !t.hidden[key], nil
+}
 func (t *lblTx) InsertLabel(context.Context, string, string, string, string) error {
 	return nil
 }

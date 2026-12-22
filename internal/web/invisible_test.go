@@ -592,3 +592,120 @@ func zqAPIRoutes(t *testing.T) []string {
 	sort.Strings(out)
 	return out
 }
+
+var zqIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
+
+// zqWrite — ответ записи для сверки миров: номера новых строк сдвинуты на число чужих.
+func zqWrite(b []byte) string { return zqNorm(zqIDRe.ReplaceAllString(string(b), `"$1":0`)) }
+
+type zqDo func(t *testing.T, method, path string, body any) (int, []byte)
+
+// Метка, стоящая только на невидимых задачах, для записи — несуществующая: ответы и след обоих миров равны.
+func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
+	type req struct {
+		method, path string
+		body         map[string]any
+	}
+	r := func(method, path string, kv ...any) req {
+		m := map[string]any{}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i].(string)] = kv[i+1]
+		}
+		return req{method, "/api/v1" + path, m}
+	}
+	tags := func(s ...string) []string { return s }
+	refused := []req{
+		r("POST", "/issues", "project", "infra", "title", "x", "tags", tags("zqlabel")),
+		r("POST", "/issues", "project", "infra", "title", "x", "tags", tags("common", " #ZQlabel ", "zqnone")),
+		r("PATCH", "/issues/INF-3", "tags", tags("zqlabel")),
+		r("PATCH", "/issues/INF-2", "tags", tags("common", "ZQLABEL")),
+		r("POST", "/issues/bulk", "ids", tags("INF-2", "INF-3"), "add_labels", tags("zqlabel")),
+		r("POST", "/issues/bulk", "ids", tags("INF-3"), "add_labels", tags("zqlabel"), "dry_run", true),
+		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqlabel"),
+		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqlabel", "dry_run", true),
+	}
+	accepted := []req{
+		r("POST", "/issues/bulk", "ids", tags("INF-3"), "add_labels", tags("zqlabel"), "dry_run", true, "create_labels", true),
+		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqlabel", "dry_run", true, "create_labels", true),
+		r("POST", "/issues/bulk", "ids", tags("INF-3"), "remove_labels", tags("zqlabel")),
+		r("POST", "/issues", "project", "infra", "title", "x", "tags", tags("zqnew1"), "create_labels", true),
+		r("PATCH", "/issues/INF-3", "tags", tags("ZQnew2"), "create_labels", true),
+		r("POST", "/issues/bulk", "ids", tags("INF-2", "INF-3"), "add_labels", tags("zqnew3"), "create_labels", true),
+		r("POST", "/command", "ids", tags("INF-3"), "command", "tag zqnew4", "create_labels", true),
+		// метка уже на видимой задаче: дальше она обычная
+		r("PATCH", "/issues/INF-3", "tags", tags("zqnew2", "zqnew3", "zqnew4", "common")),
+		r("POST", "/issues", "project", "infra", "title", "y", "tags", tags("zqnew1")),
+	}
+	for who, by := range map[string]func(w zqWorld) zqDo{
+		"участник": func(w zqWorld) zqDo { return w.member.do },
+		"агент": func(w zqWorld) zqDo {
+			return func(t *testing.T, method, path string, body any) (int, []byte) {
+				return withToken(t, w.srv, w.bot, method, path, body)
+			}
+		},
+	} {
+		t.Run(who, func(t *testing.T) {
+			hid, clean := zqSeed(t, true), zqSeed(t, false)
+			hid.admin.want(t, "PATCH", "/api/v1/issues/ZQH-3", map[string]any{
+				"tags": tags("zqnew1", "zqnew2", "zqnew3", "zqnew4", "zqcolor"), "create_labels": true}, 200)
+			hid.admin.want(t, "PATCH", "/api/v1/labels/zqcolor", map[string]any{"name": "zq-named", "color": "#112233", "description": "zq-desc"}, 200)
+			a, b := by(hid), by(clean)
+			same := func(q req, code int) {
+				t.Helper()
+				gc, got := a(t, q.method, q.path, q.body)
+				wc, want := b(t, q.method, q.path, q.body)
+				if gc != wc || zqWrite(got) != zqWrite(want) {
+					t.Errorf("%s %s %v: ответ выдаёт чужую метку:\n%d %s\n%d %s", q.method, q.path, q.body, gc, zqCut(got), wc, zqCut(want))
+				}
+				if wc != code {
+					t.Errorf("%s %s %v: %d, ждали %d: %s", q.method, q.path, q.body, wc, code, zqCut(want))
+				}
+			}
+			state := func() {
+				t.Helper()
+				for _, p := range []string{"/issues", "/issues/INF-2", "/issues/INF-3", "/issues/INF-3/events", "/issues/INF-5", "/labels", "/meta"} {
+					gc, got := a(t, "GET", "/api/v1"+p, nil)
+					wc, want := b(t, "GET", "/api/v1"+p, nil)
+					if gc != wc || zqWrite(got) != zqWrite(want) {
+						t.Errorf("GET %s после записи: миры различаются: %s", p, zqFirstDiff(zqWrite(got), zqWrite(want)))
+					}
+				}
+			}
+			for _, q := range refused {
+				same(q, 400)
+			}
+			if code, _ := a(t, "GET", "/api/v1/issues/INF-5", nil); code != 404 {
+				t.Errorf("отказ оставил задачу: %d", code)
+			}
+			state()
+			for _, q := range accepted {
+				same(q, map[bool]int{true: 201, false: 200}[q.method == "POST" && q.path == "/api/v1/issues"])
+			}
+			state()
+
+			// настроенная администратором метка не переписана, ему она видна и без create_labels
+			if code, out := a(t, "PATCH", "/api/v1/issues/INF-2", map[string]any{"tags": tags("zqcolor"), "create_labels": true}); code != 200 {
+				t.Fatalf("zqcolor: %d %s", code, out)
+			}
+			var ls struct {
+				Items []struct{ Key, Name, Color, Description string }
+			}
+			if err := json.Unmarshal(hid.admin.want(t, "GET", "/api/v1/labels", nil, 200), &ls); err != nil {
+				t.Fatal(err)
+			}
+			n := 0
+			for _, l := range ls.Items {
+				if l.Key == "zqcolor" {
+					n++
+					if l.Name != "zq-named" || l.Color != "#112233" || l.Description != "zq-desc" {
+						t.Errorf("запись участника переписала метку: %+v", l)
+					}
+				}
+			}
+			if n != 1 {
+				t.Errorf("строк zqcolor: %d", n)
+			}
+			hid.admin.want(t, "PATCH", "/api/v1/issues/INF-1", map[string]any{"tags": tags("zqlabel")}, 200)
+		})
+	}
+}
