@@ -15,12 +15,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 type ImportOptions struct {
@@ -104,7 +107,8 @@ var xferSkipTables = map[string]bool{"schema_version": true}
 // xferSeeded — таблицы, которые заполняют сами миграции (audit — их же записью о посеве процесса):
 // строки в них не значат, что цель в работе.
 var xferSeeded = map[string]bool{"workflows": true, "workflow_statuses": true, "workflow_transitions": true,
-	"fields": true, "flow_rev": true, "audit": true}
+	"fields": true, "flow_rev": true, "audit": true,
+	"roles": true, "permission_schemes": true, "scheme_grants": true}
 
 const xferMaxDiffs = 5
 
@@ -546,6 +550,13 @@ func writeTarget(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable,
 				held = append(held, fmt.Sprintf("%s: %d", t.name, n))
 			}
 		}
+		changed, err := changedRoleSeed(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for _, name := range changed {
+			held = append(held, name+": changed")
+		}
 		if len(held) > 0 {
 			sort.Strings(held)
 			return fmt.Errorf("the Postgres database already holds board data (%s): nothing was written; "+
@@ -584,6 +595,43 @@ func writeTarget(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable,
 		}
 	}
 	return nil
+}
+
+// changedRoleSeed называет таблицы прав цели, которые уже отличаются от посева seedRoles: настроенные
+// администратором роли перенос без -import-replace не стирает.
+func changedRoleSeed(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	var grants []string
+	for role, perms := range seedRoleGrants {
+		for _, p := range perms {
+			grants = append(grants, "Default/"+p+"/"+role)
+		}
+	}
+	var out []string
+	for _, c := range []struct {
+		table, query string
+		want         []string
+	}{
+		{"roles", `SELECT key || '/' || name FROM roles`, []string{issue.RoleKeyAdministrator + "/Administrator",
+			issue.RoleKeyDeveloper + "/Developer", issue.RoleKeyViewer + "/Viewer"}},
+		{"permission_schemes", `SELECT name || '/' || is_default::text FROM permission_schemes`, []string{"Default/true"}},
+		{"scheme_grants", `SELECT s.name || '/' || g.permission || '/' || g.role
+			FROM scheme_grants g JOIN permission_schemes s ON s.id = g.scheme_id`, grants},
+	} {
+		rows, err := tx.Query(ctx, c.query)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", c.table, err)
+		}
+		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", c.table, err)
+		}
+		sort.Strings(got)
+		sort.Strings(c.want)
+		if !slices.Equal(got, c.want) {
+			out = append(out, c.table)
+		}
+	}
+	return out, nil
 }
 
 func insertRows(ctx context.Context, tx pgx.Tx, t *xferTable, rows []xferRow) error {
