@@ -357,10 +357,10 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	}{c, p.Items, next})
 }
 
-// pageInbox — уведомления владельца: непрочитанные выделены.
+// pageInbox — уведомления того, кто смотрит (без входа — владельца): непрочитанные выделены.
 func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	all := r.URL.Query().Get("all") != ""
-	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{Who: store.Owner(), UnreadOnly: !all, Limit: store.NotifyMax})
+	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{UnreadOnly: !all, Limit: store.NotifyMax})
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -657,7 +657,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if service.IsAdmin(r.Context()) && service.PrincipalOf(r.Context()) != nil {
 		noPw = a.svc.Users().OwnerWithoutPassword(r.Context())
 	}
-	unread, _ := a.svc.Notifications().Unread(r.Context(), ownerName)
+	unread, _ := a.svc.Notifications().Unread(r.Context(), "")
 	collapsed := false
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)

@@ -2248,6 +2248,7 @@
   "js.settings.cl_desc_cf_dod": "Checklist an issue needs before it is closed.",
   "js.settings.st_failed": "Save failed",
   "err.auth.token_author": "a personal token writes under its own name: author %q is not %q — drop author or pass your own",
+  "err.auth.token_feed": "a personal token reads only its own notifications: %q is not %q — drop who or pass your own name",
   "err.tokens.name": "token name: 1–%d characters",
   "err.tokens.expires": "token expiry %q: a future date (YYYY-MM-DD) or time",
   "err.tokens.owner": "the owner signs only in the UI: personal tokens are not issued to the owner",

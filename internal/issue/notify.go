@@ -107,10 +107,7 @@ type NotificationUnits interface {
 // ReadNotifications — входящее адресата: свежее сверху и сколько непрочитанных. События, в тексте которых названа
 // невидимая читающему задача, не отдаются (как в ленте).
 func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityRights, red LogRedactor, f NotifyFilter) (*NotificationPage, error) {
-	who := NormAssignee(r.Addressee(ctx, f.Who))
-	if who == "" {
-		who = Owner()
-	}
+	who := addressee(ctx, r, f.Who)
 	lim := f.Limit
 	if !f.Page && (lim <= 0 || lim > NotifyMax) {
 		lim = 50
@@ -171,9 +168,17 @@ func excerpt(s string, n int) string {
 	return string(r[:n]) + "…"
 }
 
+// addressee — чья лента читается; никто не назван — владелец.
+func addressee(ctx context.Context, r NotificationRepo, who string) string {
+	if who = NormAssignee(r.Addressee(ctx, who)); who == "" {
+		return Owner()
+	}
+	return who
+}
+
 // UnreadCount — сколько непрочитанных у адресата (значок в шапке).
 func UnreadCount(ctx context.Context, r NotificationRepo, who string) (int, error) {
-	return r.Unread(ctx, NormAssignee(r.Addressee(ctx, who)))
+	return r.Unread(ctx, addressee(ctx, r, who))
 }
 
 // TaskWatchers — кто следит за задачей; невидимая и несуществующая отвечают одинаково.

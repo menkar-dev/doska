@@ -22,8 +22,12 @@ func NewNotificationService(repo issue.NotificationRepo, units issue.Notificatio
 
 func (s *Service) Notifications() *NotificationService { return s.notifications }
 
-// List — уведомления адресата, свежие сверху, и сколько непрочитанных.
+// List — уведомления адресата, свежие сверху, и сколько непрочитанных; по личному токену — только свои.
 func (s *NotificationService) List(ctx context.Context, f NotifyFilterDTO) (*NotificationPageDTO, error) {
+	var err error
+	if f.Who, err = ActorOf(ctx).TokenReader(f.Who); err != nil {
+		return nil, err
+	}
 	p, err := issue.ReadNotifications(ctx, s.repo, s.acl, s.log, f.model())
 	if err != nil {
 		return nil, err
@@ -31,13 +35,21 @@ func (s *NotificationService) List(ctx context.Context, f NotifyFilterDTO) (*Not
 	return notificationPageDTO(p), nil
 }
 
-// Unread — сколько непрочитанных у адресата (значок в шапке).
+// Unread — сколько непрочитанных у адресата (значок в шапке); пустой — владелец, по личному токену — только свои.
 func (s *NotificationService) Unread(ctx context.Context, who string) (int, error) {
+	who, err := ActorOf(ctx).TokenReader(who)
+	if err != nil {
+		return 0, err
+	}
 	return issue.UnreadCount(ctx, s.repo, who)
 }
 
 // MarkRead отмечает прочитанными свои уведомления: перечисленные или все.
 func (s *NotificationService) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
+	who, err := ActorOf(ctx).TokenAuthor(who)
+	if err != nil {
+		return 0, err
+	}
 	return issue.MarkRead(ctx, s.repo, s.units, who, ids, all)
 }
 
@@ -52,6 +64,10 @@ func (s *NotificationService) Watchers(ctx context.Context, task int64) ([]*Watc
 
 // Watch подписывает себя на задачу или отписывает; нужна запись в задачу.
 func (s *NotificationService) Watch(ctx context.Context, task int64, who string, on bool) ([]*WatcherDTO, error) {
+	who, err := ActorOf(ctx).TokenAuthor(who)
+	if err != nil {
+		return nil, err
+	}
 	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
 		return nil, err
 	}

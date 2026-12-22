@@ -155,6 +155,7 @@ REST и MCP отдают один и тот же отказ: один ключ �
 | проект не виден (не участник) | `err.nf.project` | см. `en.json` / `ru.json` |
 | не администратор | `err.forbidden.admins_only` | administrators only / только для администраторов |
 | личный токен, чужой `author` | `err.auth.token_author` | a personal token writes under its own name: … / личный токен пишет под своим именем: … |
+| личный токен, чужая лента уведомлений | `err.auth.token_feed` | a personal token reads only its own notifications: … / по личному токену видны только свои уведомления: … |
 
 Тексты — в `internal/i18n/{en,ru}.json`; роли (viewer, не участник, не администратор) существуют
 только у сессии интерфейса, по токену они недостижимы.
@@ -796,7 +797,7 @@ SP на момент закрытия; у не сделанных видно, г
 | GET/POST | `/api/v1/issues/{id}/attachments` | вложения / приложить: тело — сам файл (любой Content-Type, тело не разбирается), имя — в заголовке `X-Filename` (URL-кодированное), автор — только `?author=`; на тело 10 минут |
 | GET | `/api/v1/attachments/{id}`, `/raw` | описание / содержимое: PNG, JPEG, GIF, WebP — `inline`, остальное — скачать как `application/octet-stream`, всё в песочнице CSP |
 | DELETE | `/api/v1/attachments/{id}?author=` | удалить вложение (по токену — только своё; вложения владельца — никогда) |
-| GET | `/api/v1/notifications?who=&unread=1` | уведомления (пусто — владелец), конверт и `unread` — сколько непрочитанных |
+| GET | `/api/v1/notifications?who=&unread=1` | уведомления (пусто — владелец; по личному токену — только свои, чужой `who` — 403 `err.auth.token_feed`), конверт и `unread` — сколько непрочитанных |
 | POST | `/api/v1/notifications/read` | `{"author", "ids": [..]}` или `{"author", "all": true}` — только свои |
 | GET/POST | `/api/v1/issues/{id}/watchers`, `/watch` | кто следит / `{"author", "watch": true\|false}` — подписать себя |
 | PATCH/DELETE | `/api/v1/comments/{id}` | правка `{"author","text"}` / удаление `?author=` (по токену — только свой) |
