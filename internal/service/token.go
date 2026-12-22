@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -44,17 +45,41 @@ func (s *TokenService) Issue(ctx context.Context, userID int64, in TokenInputDTO
 	return issuedTokenDTO(t), err
 }
 
-// IssueFor — выдача при запуске (doska -token-for): права не проверяет, нового агента заводит.
+// IssueFor — выдача при запуске (doska -token-for): права не проверяет, нового агента заводит без ролей, как интерфейс.
 func (s *TokenService) IssueFor(ctx context.Context, author, name string) (*IssuedTokenDTO, error) {
-	u, found, err := s.users.UserByName(ctx, issue.NormUsername(author))
-	if err == nil && !found {
-		u, err = issue.EnsureAgent(ctx, s.units, s.users, author)
-	}
+	u, created, err := s.userFor(ctx, author)
 	if err != nil {
 		return nil, err
 	}
 	t, err := issue.IssueToken(ctx, s.units, s.users, u.ID, name, "", s.now())
-	return issuedTokenDTO(t), err
+	if err != nil {
+		return nil, err
+	}
+	out := issuedTokenDTO(t)
+	out.NewAgent = created
+	return out, nil
+}
+
+// userFor — пользователь с этим логином или именем подписи; нет — новый агент (created).
+func (s *TokenService) userFor(ctx context.Context, author string) (u *issue.User, created bool, err error) {
+	author = strings.TrimSpace(author)
+	if issue.NormAssignee(author) == issue.Owner() {
+		u, err = issue.LoadOwner(ctx, s.users)
+		return u, false, err
+	}
+	u, found, err := s.users.UserByName(ctx, issue.NormUsername(author))
+	if err == nil && !found {
+		u, found, err = s.users.UserByAuthor(ctx, author)
+	}
+	if err != nil || found {
+		return u, false, err
+	}
+	id, err := issue.CreateAgent(ctx, s.units, author)
+	if err != nil {
+		return nil, false, err
+	}
+	u, err = issue.LoadUser(ctx, s.users, id)
+	return u, true, err
 }
 
 func (s *TokenService) List(ctx context.Context, userID int64) ([]*TokenDTO, error) {

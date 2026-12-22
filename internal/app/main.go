@@ -44,7 +44,7 @@ func Main() {
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
 	snapshot := flag.Bool("snapshot", false, "снять резервную копию SQLite рядом с работающим сервисом (в его контейнере) и выйти")
-	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести), напечатать токен в stdout и выйти")
+	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести без ролей), напечатать токен в stdout и выйти")
 	importSQLite := flag.String("import-sqlite", "", "перенести данные файла SQLite в Postgres (MIGRATE_DATABASE_URL), сверить и выйти; доска должна быть остановлена")
 	importReplace := flag.Bool("import-replace", false, "с -import-sqlite: заменить данные, если в Postgres уже есть задачи")
 	verifySQLite := flag.String("verify-sqlite", "", "сверить Postgres (MIGRATE_DATABASE_URL) с файлом SQLite, ничего не записывая, и выйти")
@@ -162,6 +162,9 @@ func Main() {
 		// Токен — только в stdout и только один раз: в лог он не пишется.
 		fmt.Println(t.Token)
 		log.Printf("выдан токен %s… пользователю %s", t.Prefix, *tokenFor)
+		if t.NewAgent {
+			log.Printf("агент %s заведён без ролей: проекты станут доступны, когда ему выдадут роль (настройки проекта → участники)", *tokenFor)
+		}
 		return
 	}
 	if set, err := svc.Users().SeedOwnerPassword(context.Background(), os.Getenv("DOSKA_ADMIN_PASSWORD")); err != nil {
