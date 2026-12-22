@@ -60,8 +60,9 @@ type SchemePatchDTO struct {
 
 // SchemeSeenDTO — как GroupSeenDTO.
 type SchemeSeenDTO struct {
-	Name   *string             `json:"name"`
-	Grants map[string][]string `json:"grants"`
+	Name    *string             `json:"name"`
+	Default *int64              `json:"default_scheme"` // номер схемы, которая была схемой по умолчанию
+	Grants  map[string][]string `json:"grants"`
 }
 
 type ProjectMemberDTO struct {
@@ -116,9 +117,39 @@ type ProjectPeopleDTO struct {
 
 // ProjectMemberInputDTO — пустая роль снимает участие.
 type ProjectMemberInputDTO struct {
-	SubjectKind string
-	Subject     string
-	Role        string
+	SubjectKind string         `json:"subject_kind"`
+	Subject     string         `json:"subject"`
+	Role        string         `json:"role"`
+	IfSeen      *MemberSeenDTO `json:"if_seen"`
+}
+
+// MemberSeenDTO — роль, которую видел клиент; пустая — участника не было. Другая сейчас — отказ 409.
+type MemberSeenDTO struct {
+	Role *string `json:"role"`
+}
+
+func (s *MemberSeenDTO) model() *issue.MemberSeen {
+	if s == nil {
+		return nil
+	}
+	return &issue.MemberSeen{Role: s.Role}
+}
+
+// ProjectSchemeInputDTO — Scheme 0 — схема по умолчанию.
+type ProjectSchemeInputDTO struct {
+	Scheme int64                 `json:"scheme"`
+	IfSeen *ProjectSchemeSeenDTO `json:"if_seen"`
+}
+
+type ProjectSchemeSeenDTO struct {
+	Scheme *int64 `json:"scheme"`
+}
+
+func (s *ProjectSchemeSeenDTO) model() *issue.ProjectSchemeSeen {
+	if s == nil {
+		return nil
+	}
+	return &issue.ProjectSchemeSeen{Scheme: s.Scheme}
 }
 
 func (in GroupPatchDTO) model() issue.GroupPatch {
@@ -132,7 +163,7 @@ func (in GroupPatchDTO) model() issue.GroupPatch {
 func (in SchemePatchDTO) model() issue.SchemePatch {
 	p := issue.SchemePatch{Name: in.Name, Default: in.Default, Grants: in.Grants}
 	if s := in.IfSeen; s != nil {
-		p.IfSeen = &issue.SchemeSeen{Name: s.Name, Grants: s.Grants}
+		p.IfSeen = &issue.SchemeSeen{Name: s.Name, Default: s.Default, Grants: s.Grants}
 	}
 	return p
 }

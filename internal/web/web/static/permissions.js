@@ -6,7 +6,8 @@
   const main = document.getElementById("main");
   if (!main.querySelector("[data-permissions]")) return;
   const url = (kind, id) => "/api/v1/" + kind + (id === undefined ? "" : "/" + encodeURIComponent(id));
-  const run = (p) => p.then(() => { say(T("js.permissions.saved")); return refresh(); }).catch((e) => say(e.message, true));
+  const run = (p) => p.then(() => { say(T("js.permissions.saved")); return refresh(); })
+    .catch((e) => { say(e.message, true); if (e.data && e.data.code === "err.conflict.seen") return refresh(); });
 
   const make = (dlg, submit) => async () => { if (await keyedDialog(dlg, { submit })) { say(T("js.permissions.saved")); refresh(); } };
   creators.role = make("dlg-role", (d) => api("POST", url("roles"), d));
@@ -72,9 +73,12 @@
       case "role-delete": if (await sure()) run(api("DELETE", url("roles", role.dataset.roleKey))); break;
       case "group-delete": if (await sure()) run(api("DELETE", url("groups", group.dataset.groupKey))); break;
       case "scheme-delete": if (await sure()) run(api("DELETE", url("permission-schemes", scheme.dataset.schemeId))); break;
-      case "scheme-default":
-        if (await yes(T("js.permissions.confirm_default", name))) run(api("PATCH", url("permission-schemes", scheme.dataset.schemeId), { is_default: true }));
+      case "scheme-default": {
+        // До вопроса: пока он открыт, страница может перечитаться.
+        const seen = { default_scheme: Number(main.querySelector("[data-scheme-id][data-default]").dataset.schemeId) };
+        if (await yes(T("js.permissions.confirm_default", name))) run(api("PATCH", url("permission-schemes", scheme.dataset.schemeId), { is_default: true, if_seen: seen }));
         break;
+      }
     }
   });
 })();

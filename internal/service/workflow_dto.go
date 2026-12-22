@@ -92,7 +92,7 @@ type WorkflowInputDTO struct {
 	IfSeen *WorkflowSeenDTO `json:"if_seen,omitempty"`
 }
 
-// WorkflowSeenDTO — nil — поле не сверяется.
+// WorkflowSeenDTO — процесс целиком: без любого из полей — отказ 400.
 type WorkflowSeenDTO struct {
 	Name        *string          `json:"name"`
 	Statuses    *[]StatusDTO     `json:"statuses"`

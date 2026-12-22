@@ -231,11 +231,11 @@ func (s *PermissionService) DeleteScheme(ctx context.Context, id int64) error {
 
 // SetProjectScheme — схема проекта; 0 — схема по умолчанию. Только глобальному администратору: схема
 // решает права всех участников.
-func (s *PermissionService) SetProjectScheme(ctx context.Context, project string, id int64) error {
+func (s *PermissionService) SetProjectScheme(ctx context.Context, project string, in ProjectSchemeInputDTO) error {
 	if err := s.requireAdmin(ctx); err != nil {
 		return err
 	}
-	return issue.SetProjectScheme(ctx, s.units, project, id)
+	return issue.SetProjectScheme(ctx, s.units, project, in.Scheme, in.IfSeen.model())
 }
 
 // ProjectAccess — схема и участники проекта.
@@ -327,5 +327,5 @@ func (s *PermissionService) SetProjectMember(ctx context.Context, project string
 	if err := s.requireProjectAdmin(ctx, project); err != nil {
 		return err
 	}
-	return issue.SetProjectMember(ctx, s.units, issue.ProjectMember{Project: project, SubjectKind: in.SubjectKind, Subject: in.Subject, Role: in.Role})
+	return issue.SetProjectMember(ctx, s.units, issue.ProjectMember{Project: project, SubjectKind: in.SubjectKind, Subject: in.Subject, Role: in.Role}, in.IfSeen.model())
 }

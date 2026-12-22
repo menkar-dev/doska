@@ -332,6 +332,7 @@
     const open = [...main.querySelectorAll("details[open]")].map(detailsKey);
     const typed = dirtyFields();
     const notes = [...main.querySelectorAll("form > .conflict")].map((p) => [formKey(p.parentElement), p]);
+    const sets = seenSets();
     const board = main.querySelector(".board");
     const left = board ? board.scrollLeft : 0, top = board ? board.scrollTop : 0;
     // Страница может держать то, что живёт поверх отрисованного сервером
@@ -351,6 +352,7 @@
       const f = formBy(key);
       if (f && [...f.elements].some(isDirty)) showNote(f, p);
     }
+    noteSets(sets);
     if (focus.isConnected && focus !== document.body) focus.focus({ preventScroll: true });
     else if (at && document.activeElement === document.body) refocusField(at);
     document.title = doc.title;
@@ -414,6 +416,41 @@
     if (Object.keys(d).length) d.if_seen = seen;
     return d;
   }
+  // Набор галочек (состав группы, матрица прав): перечитывание подставляет чужой набор под своё набранное, и форма
+  // меняется под рукой — рядом пишем, что именно. note.seen — набор до первой такой подмены.
+  const setBox = "input[data-member], input[data-grant]";
+  function boxStates(form) {
+    const label = (c) => c.getAttribute("aria-label") || c.closest("label").textContent.replace(/\s+/g, " ").trim();
+    return new Map([...form.querySelectorAll(setBox)].map((c) => [c.name, { on: c.checked, mine: isDirty(c), label: label(c) }]));
+  }
+  function seenSets() {
+    return [...main.querySelectorAll("form")].filter((f) => f.querySelector(setBox) && [...f.elements].some(isDirty)).map((f) => {
+      const note = f.querySelector(":scope > .conflict");
+      return [formKey(f), (note && note.seen) || boxStates(f)];
+    });
+  }
+  function noteSets(sets) {
+    for (const [key, seen] of sets) {
+      const f = formBy(key);
+      if (!f || ![...f.elements].some(isDirty)) continue;
+      const now = boxStates(f), on = [], off = [];
+      for (const [name, b] of now) if (!b.mine && b.on !== !!(seen.get(name) || {}).on) (b.on ? on : off).push(b.label);
+      for (const [name, b] of seen) if (b.on && !now.has(name)) off.push(b.label);
+      const diff = [off.length && T("js.app.seen_off", off.join(", ")), on.length && T("js.app.seen_on", on.join(", "))].filter(Boolean).join("; ");
+      const note = f.querySelector(":scope > .conflict");
+      if (note && note.diff === diff) continue;
+      if (diff) showNote(f, Object.assign(conflictNote(T("js.app.conflict_changes", diff)), { seen, diff }));
+      else if (note && note.diff) note.remove();
+    }
+  }
+  function conflictNote(text) {
+    const p = document.createElement("p");
+    p.className = "conflict";
+    p.setAttribute("role", "alert");
+    p.textContent = text;
+    return p;
+  }
+
   // resetEdit — отбросить набранное: значения с сервера, без пометок о чужой правке.
   function resetEdit(form) {
     form.reset();
@@ -458,11 +495,9 @@
           : conflictText(now));
         if (now) for (const el of now.elements) if (now !== f) delete el.dataset.seen;
         if (!text) { if (again || !now || now === f) throw e; continue; }
-        const p = document.createElement("p");
-        p.className = "conflict";
-        p.setAttribute("role", "alert");
-        p.textContent = e.message = text;
-        showNote(now, p);
+        e.message = text;
+        const { seen, diff } = now.querySelector(":scope > .conflict") || {};
+        showNote(now, Object.assign(conflictNote(text), { seen, diff }));
         throw e;
       }
     }

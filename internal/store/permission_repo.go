@@ -8,6 +8,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
 // Роли, группы, схемы прав и участники проектов с ролью: строки, без правил.
@@ -258,18 +259,24 @@ func (r permissionRepo) MissingUsers(ctx context.Context, ids []int64) ([]int64,
 
 func (r permissionRepo) UserAuthors(ctx context.Context, ids []int64) (map[int64]string, error) {
 	out := map[int64]string{}
-	for _, id := range ids {
+	if len(ids) == 0 {
+		return out, nil
+	}
+	q := sqlq.Cat(sqlq.Const(`SELECT id, author FROM users WHERE id IN (`), sqlq.In(ids), sqlq.Const(`)`))
+	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
 		var a string
-		err := r.q.QueryRowContext(ctx, `SELECT author FROM users WHERE id = ?`, id).Scan(&a)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
-		if err != nil {
+		if err := rows.Scan(&id, &a); err != nil {
 			return nil, err
 		}
 		out[id] = a
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // RightsFacts собирает факты прав пользователя: строка справочника, его участие (сам и через группы), схемы
