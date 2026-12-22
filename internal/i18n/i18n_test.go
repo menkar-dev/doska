@@ -77,3 +77,13 @@ func TestTrDereferencesPointers(t *testing.T) {
 		t.Errorf("nil *int: %q", got)
 	}
 }
+
+// Отказ команды называет пункт создания метки так же, как он подписан в подсказках.
+func TestUnknownLabelNamesTheMenuItem(t *testing.T) {
+	for lang, m := range Catalogs {
+		item, _, _ := strings.Cut(m["hint.create_label"], " «")
+		if item == "" || !strings.Contains(m["js.command.unknown_label"], "«"+item+"»") {
+			t.Errorf("%s: в %q нет пункта %q", lang, m["js.command.unknown_label"], item)
+		}
+	}
+}

@@ -1419,7 +1419,7 @@
   "js.command.preview_failed": "Не удалось проверить команду: %s",
   "js.command.err_at": "Позиция %s: %s",
   "js.command.expected": "Ожидается: %s",
-  "js.command.unknown_label": "Метки «%s» нет. Выберите «+ create label» в подсказках, чтобы создать её, или уберите из команды.",
+  "js.command.unknown_label": "Метки «%s» нет. Выберите «+ создать метку» в подсказках, чтобы создать её, или уберите из команды.",
   "js.command.ok": "пройдёт",
   "js.command.no": "отклоняет",
   "js.command.no_change": "без изменений",
