@@ -374,6 +374,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Del(mcp.SignedAsHeader)
 		r.Header.Del(mcp.PersonalHeader)
+		r.Header.Del(mcp.SharedHeader)
 		if u := tokenUserOf(r); u != nil {
 			// Личный токен MCP — только агенту: принципал человека до инструментов SDK не доходит, и он увидел бы
 			// чужие проекты. Подпись вызовов — по заголовку (mcp.signByToken).
@@ -435,15 +436,8 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 				return
 			}
 		}
-		// Учёт и справочник — только у пишущих инструментов: у чтений author бывает фильтром.
-		for _, call := range calls {
-			a := call.Params.Arguments.Author
-			if !mcp.WriteTool(call.Params.Name) || service.CheckAuthor(actor, a, nil) != service.AuthorOK {
-				continue
-			}
-			c.countLegacy(a)
-			c.ensureAgent(r.Context(), a)
-		}
+		// Учёт и справочник — после удавшегося вызова, в обёртке инструмента (mcp.addTool).
+		r.Header.Set(mcp.SharedHeader, "1")
 		next.ServeHTTP(w, r)
 	})
 }

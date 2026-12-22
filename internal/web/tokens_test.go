@@ -247,3 +247,67 @@ func TestHumanTokenForHimself(t *testing.T) {
 		t.Fatalf("чужой проект по токену: %d", code)
 	}
 }
+
+func mcpRaw(t *testing.T, srv *httptest.Server, token string, hdr map[string]string, body any) (int, string) {
+	t.Helper()
+	b, _ := json.Marshal(body)
+	req, _ := http.NewRequest("POST", srv.URL+"/mcp", bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Authorization", "Bearer "+token)
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(out)
+}
+
+func comment(id int64, author string) map[string]any {
+	args := map[string]any{"id": id, "text": "x"}
+	if author != "" {
+		args["author"] = author
+	}
+	return map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "add_comment", "arguments": args}}
+}
+
+// MCP по общему токену: справочник и учёт — только после удавшейся записи; служебные заголовки клиента стираются;
+// пакет вызовов по личному токену с чужим author — 403.
+func TestMCPSharedAccountingAndHeaders(t *testing.T) {
+	srv, st := usersServer(t, "infra")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Project = "infra" })
+
+	if _, out := mcpRaw(t, srv, usersToken, nil, comment(999999, "ghost-mcp")); !strings.Contains(out, `"isError":true`) {
+		t.Fatalf("запись в несуществующую задачу: %s", out)
+	}
+	if _, out := mcpRaw(t, srv, usersToken, nil, comment(id, "bot-kappa")); strings.Contains(out, `"isError":true`) {
+		t.Fatalf("запись по общему токену: %s", out)
+	}
+	var ghosts int
+	st.DB.QueryRow(`SELECT COUNT(*) FROM users WHERE author = 'ghost-mcp'`).Scan(&ghosts)
+	if ghosts != 0 {
+		t.Fatal("неудавшийся вызов MCP завёл агента")
+	}
+	kappa := userByAuthor(t, admin, "bot-kappa")
+
+	// Присланные клиентом признаки личного токена и имя подписи стираются: общий токен пишет своим author.
+	spoof := map[string]string{"X-Doska-Personal": "1", "X-Doska-Signed-As": "bot-zeta", "X-Doska-Shared": ""}
+	if _, out := mcpRaw(t, srv, usersToken, spoof, comment(id, "bot-kappa")); strings.Contains(out, `"isError":true`) {
+		t.Fatalf("заголовки клиента не стёрты: %s", out)
+	}
+	d, _ := st.Detail(context.Background(), id)
+	if last := d.Log[len(d.Log)-1]; last.Author != "bot-kappa" {
+		t.Fatalf("подпись после подлога заголовками: %+v", last)
+	}
+
+	it := issueToken(t, admin, kappa.ID)
+	batch := []any{comment(id, ""), comment(id, "bot-other")}
+	if code, out := mcpRaw(t, srv, it.Token, nil, batch); code != 403 || !strings.Contains(out, "err.auth.token_author") {
+		t.Fatalf("пакет с чужим author по личному токену: %d %s", code, out)
+	}
+}

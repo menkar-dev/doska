@@ -107,6 +107,9 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 	}
 	mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		res, out, err := h(i18n.WithLang(ctx, mcpLang(req)), req, in)
+		if err == nil && (res == nil || !res.IsError) {
+			afterSharedWrite(ctx, s, t.Name, req, &in)
+		}
 		if err != nil {
 			if lang := mcpLang(req); lang != i18n.DefaultLng {
 				err = errors.New(i18n.ErrText(lang, err))
@@ -186,6 +189,33 @@ func WriteTool(name string) bool {
 // SignedAsHeader — имя подписи личного токена: ставит web.mcpGuard после проверки токена (присланный клиентом
 // заголовок он стирает). Контекст HTTP-запроса до инструментов SDK не доходит, заголовки — доходят.
 const SignedAsHeader = "X-Doska-Signed-As"
+
+// SharedHeader — признак общего токена, ставит mcpGuard (присланный клиентом стирает).
+const SharedHeader = "X-Doska-Shared"
+
+// services — сервис доски каждого MCP-сервера: обёртке инструмента он нужен для справочника и учёта.
+var services sync.Map // *mcp.Server -> *service.Service
+
+// afterSharedWrite — удавшаяся запись по общему токену: имя подписи — в справочник, запись — в учёт.
+func afterSharedWrite(ctx context.Context, s *mcp.Server, tool string, req *mcp.CallToolRequest, in any) {
+	if !WriteTool(tool) || req == nil || req.Extra == nil || req.Extra.Header.Get(SharedHeader) == "" {
+		return
+	}
+	v, ok := services.Load(s)
+	f := reflect.ValueOf(in).Elem().FieldByName("Author")
+	if !ok || !f.IsValid() {
+		return
+	}
+	a := strings.TrimSpace(f.String())
+	if service.CheckAuthor(service.Actor{Via: service.ViaMCP}, a, nil) != service.AuthorOK {
+		return
+	}
+	svc := v.(*service.Service)
+	svc.Tokens().CountLegacy(a)
+	if err := svc.Users().EnsureAgent(ctx, a); err != nil {
+		log.Printf("справочник: имя подписи не записано: %v", err)
+	}
+}
 
 // PersonalHeader — признак личного токена, ставит mcpGuard вместе с SignedAsHeader: при нём вызов без имени
 // подписи отказывается, а не уходит неподписанным.
