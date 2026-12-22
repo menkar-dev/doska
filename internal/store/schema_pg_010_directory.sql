@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens (user_id);
 
 CREATE TABLE IF NOT EXISTS legacy_token_usage (
 	author     text        PRIMARY KEY,
-	requests   bigint      NOT NULL DEFAULT 0,
-	first_seen timestamptz NOT NULL,
-	last_seen  timestamptz NOT NULL
+	requests   integer     NOT NULL DEFAULT 0,
+	first_at timestamptz NOT NULL,
+	last_at  timestamptz NOT NULL
 );

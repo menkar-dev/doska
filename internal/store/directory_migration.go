@@ -35,8 +35,8 @@ const directorySQL = `
 	CREATE TABLE IF NOT EXISTS legacy_token_usage (
 		author     TEXT PRIMARY KEY,
 		requests   INTEGER NOT NULL DEFAULT 0,
-		first_seen TEXT NOT NULL,
-		last_seen  TEXT NOT NULL
+		first_at TEXT NOT NULL,
+		last_at  TEXT NOT NULL
 	);`
 
 // agentNamesSQL — все имена, под которыми кто-то пишет или кому назначено, кроме уже записанных в справочник.

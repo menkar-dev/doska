@@ -71,7 +71,7 @@ func (r tokenRepo) Tokens(ctx context.Context, userID int64) ([]*issue.APIToken,
 }
 
 func (r tokenRepo) LegacyUsage(ctx context.Context) ([]*issue.LegacyUse, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT author, requests, first_seen, last_seen FROM legacy_token_usage ORDER BY last_seen DESC, author`)
+	rows, err := r.q.QueryContext(ctx, `SELECT author, requests, first_at, last_at FROM legacy_token_usage ORDER BY last_at DESC, author`)
 	if err != nil {
 		return nil, err
 	}
@@ -109,9 +109,9 @@ func (r tokenTx) TouchToken(ctx context.Context, id int64, at string) error {
 }
 
 func (r tokenTx) AddLegacyUsage(ctx context.Context, author string, n int64, first, last string) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO legacy_token_usage(author, requests, first_seen, last_seen) VALUES (?,?,?,?)
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO legacy_token_usage(author, requests, first_at, last_at) VALUES (?,?,?,?)
 		ON CONFLICT (author) DO UPDATE SET requests = legacy_token_usage.requests + excluded.requests,
-			last_seen = CASE WHEN excluded.last_seen > legacy_token_usage.last_seen THEN excluded.last_seen ELSE legacy_token_usage.last_seen END`,
+			last_at = CASE WHEN excluded.last_at > legacy_token_usage.last_at THEN excluded.last_at ELSE legacy_token_usage.last_at END`,
 		author, n, first, last)
 	return err
 }
