@@ -358,7 +358,7 @@ func visibleText(body string) string {
 var ruPageData = strings.Fields(`Doska Backlog Code review Device Owner Progress Review Testing Waiting Won't for Standard
 	Child Hello Seeded Epic Done Blocked old cur next test work infra INF claude epic
 	Default Administrator Developer Viewer administrator developer viewer
-	Del dod dor estimate fixVersion key migration type schema`)
+	Del dod dor estimate fixVersion key label migration type schema`)
 
 // На русской странице нет английского текста интерфейса: любое латинское слово — из каталога
 // ru (термины вроде Burndown) или из данных (ruPageData). Зеркало проверки «нет кириллицы» в английских.

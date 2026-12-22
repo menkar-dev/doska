@@ -43,9 +43,18 @@
 
     const main = document.getElementById("main");
     const patch = (row, body, msg) => api("PATCH", "/api/v1/users/" + row.dataset.user, body).then(() => say(msg)).catch(fail).then(refresh);
-    main.addEventListener("change", (e) => {
-      const row = e.target.closest("tr[data-user]");
-      if (row && e.target.matches("[data-role]")) patch(row, { role: e.target.value }, T("js.users.saved"));
+    main.addEventListener("change", async (e) => {
+      const row = e.target.closest("tr[data-user]"), sel = e.target;
+      if (!row || !sel.matches("[data-role]")) return;
+      if (sel.value === "admin" && "agent" in sel.dataset) {
+        const ok = await yes(T("js.users.confirm_agent_admin", row.dataset.login), { danger: true });
+        if (ok) { patch(row, { role: "admin" }, T("js.users.saved")); return; }
+        // Пока диалог открыт, автообновление могло заменить строку, сохранив в ней выбранное.
+        const live = main.querySelector('tr[data-user="' + row.dataset.user + '"] [data-role]');
+        if (live) { live.value = "member"; live.focus(); }
+        return;
+      }
+      patch(row, { role: sel.value }, T("js.users.saved"));
     });
     main.addEventListener("click", async (e) => {
       const b = e.target.closest("button[data-act]");
@@ -65,6 +74,8 @@
           submit(f) { return api("POST", "/api/v1/users/" + row.dataset.user + "/password", { password: f.elements.password.value }); },
         });
         if (ok) { say(T("js.users.password_reset", name)); refresh(); }
+      } else if (b.dataset.act === "demote") {
+        if (await yes(T("js.users.confirm_demote", name), { danger: true })) patch(row, { role: "member" }, T("js.users.saved"));
       } else if (b.dataset.act === "toggle") {
         const disable = b.dataset.disabled !== "true";
         if (disable && !(await yes(T("js.users.confirm_disable", name), { danger: true }))) return;

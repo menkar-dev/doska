@@ -104,6 +104,12 @@
       }
       el.append(list);
       state.list = list;
+      if (state.q) {
+        state.none = document.createElement("div");
+        state.none.className = "note";
+        state.none.setAttribute("role", "status");
+        el.append(state.none);
+      }
       state.start = selected(state).join("\u0000");
       el.append(hint(kind === "multi" ? [T("js.issue.h_choose"), T("js.issue.h_toggle"), T("js.issue.h_outside"), T("js.issue.h_cancel")] : [T("js.issue.h_choose"), T("js.issue.h_apply"), T("js.issue.h_close")]));
     } else if (kind === "input") {
@@ -194,6 +200,12 @@
       free.textContent = tpl.replace("%s", q);
     } else if (free) {
       free.remove();
+    }
+    if (st.none) {
+      const empty = !st.list.querySelector(".opt:not([hidden])");
+      const fixed = st.field === "tags" && document.body.hasAttribute("data-labels-fixed");
+      // Скрытая метка и несуществующая здесь неразличимы: текст один и имени не повторяет.
+      st.none.textContent = !empty ? "" : T(fixed ? "js.issue.no_labels_fixed" : "js.issue.no_match");
     }
     if (!st.cur || st.cur.hidden || !st.cur.isConnected) setCur(st, (ql && free) || visibleOpts(st)[0]);
   }
