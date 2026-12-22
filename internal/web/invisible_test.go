@@ -119,6 +119,8 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 			{"key": "zqtodo", "label": "zq-todo", "category": "backlog"}, {"key": "zqstate", "label": "zq-state", "category": "active"},
 			{"key": "zqdone", "label": "zq-done", "category": "done"}}})), &wf)
 		call("create_project", map[string]any{"key": "zqhid", "prefix": "ZQH", "name": "zq-project", "workflow_id": wf.ID})
+		// настройки доски — не по умолчанию: иначе чужая настройка от отсутствующей не отличалась бы
+		call("set_board_settings", map[string]any{"project": "zqhid", "show_backlog": false, "collapse_groups": true})
 		setRole(t, owner, "zqhid", botID, "")
 		if err := st.SetMember(ctx, "zqhid", carol.ID, store.RoleEditor); err != nil {
 			t.Fatal(err)
@@ -303,6 +305,7 @@ func zqRequests() []zqReq {
 		c("/api/v1/reports/velocity"),
 		c("/api/v1/reports/flow?unit=points"),
 		c("/api/v1/reports/flow?project=infra"),
+		e("/api/v1/reports/flow?project=zqhid"),
 		c("/api/v1/reports/releases?project=infra"),
 		e("/api/v1/reports/releases?project=zqhid"),
 		b("/api/v1/filters"),
@@ -365,6 +368,18 @@ func zqRequests() []zqReq {
 var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/roadmap?project=infra", "/reports",
 	"/releases", "/sprints", "/sprints/plan", "/browse/INF-2", "/search?jql=priority+%3D+P2+ORDER+BY+key",
 	"/search?jql=label+%3D+common+ORDER+BY+key"}
+
+// zqPagesForeign — страницы с ключом чужого проекта в адресе: ключ возвращает эхо, поэтому сверяются код и равенство
+// с миром, где такого проекта нет.
+var zqPagesForeign = func() []string {
+	out := []string{"/settings/projects/zqhid", "/search?jql=priority+%3D+P2+ORDER+BY+key&project=zqhid", "/?project=zqhid&sprint=",
+		"/?project=zqhid&archived_projects=1", "/browse/INF-2?project=zqhid", "/backlog?project=zqhid&group=status"}
+	for _, p := range []string{"/", "/backlog", "/search", "/inbox", "/sprints", "/sprints/plan", "/reports", "/releases", "/roadmap",
+		"/activity", "/status", "/account"} {
+		out = append(out, p+"?project=zqhid")
+	}
+	return out
+}()
 
 // zqPagesDesign — страницы с пустой ссылкой на скрытую задачу (связь, подзадача) или счётчиком «Blocked» от неё:
 // различие миров по замыслу, сверяется только метка.
@@ -502,6 +517,13 @@ func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered
 		}
 		if code != wcode || zqNorm(string(got)) != zqNorm(string(want)) {
 			t.Errorf("%s, %s: ответ зависит от чужого проекта:\nс ним (%d):  %s\nбез него (%d): %s", who, r.path, code, zqCut(got), wcode, zqCut(want))
+		}
+	}
+	for _, p := range zqPagesForeign {
+		code, b := member(p)
+		wcode, w := clean(p)
+		if g, c := zqPage(b), zqPage(w); code != wcode || g != c {
+			t.Errorf("%s, страница %s: %d, без чужого проекта %d: %s", who, p, code, wcode, zqFirstDiff(g, c))
 		}
 	}
 	design := map[string]bool{}
@@ -693,6 +715,50 @@ func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
 	}
 }
 
+// Запись по ключу чужого проекта отвечает как по несуществующему.
+func TestRESTWriteDoesNotRevealForeignProject(t *testing.T) {
+	hid, clean := zqSeed(t, true), zqSeed(t, false)
+	type m = map[string]any
+	reqs := []struct {
+		method, path string
+		body         any
+	}{
+		{"PATCH", "/projects/zqhid", m{"name": "x"}},
+		{"DELETE", "/projects/zqhid", nil},
+		{"POST", "/projects/zqhid/archive", m{"confirm": true}},
+		{"POST", "/projects/zqhid/unarchive", m{}},
+		{"POST", "/projects/zqhid/workflow", m{"workflow_id": 1, "dry_run": true}},
+		{"PUT", "/projects/zqhid/checklists", m{"cf_dor": m{"enabled": true, "mode": "warn"}}},
+		{"PUT", "/projects/zqhid/board", m{"show_backlog": true}},
+		{"POST", "/projects/zqhid/versions", m{"name": "x"}},
+		{"PUT", "/projects/zqhid/members", m{"user_id": 1, "role": "viewer"}},
+		{"GET", "/projects/zqhid/members", nil},
+		{"GET", "/projects/zqhid/access", nil},
+		{"PUT", "/projects/zqhid/access/scheme", m{"scheme": 1}},
+		{"PUT", "/projects/zqhid/access/members", m{"user_id": 1, "role": "viewer"}},
+		{"POST", "/issues", m{"title": "x", "project": "zqhid"}},
+		{"PATCH", "/issues/INF-2", m{"project": "zqhid"}},
+		{"POST", "/issues/bulk", m{"ids": []string{"INF-2"}, "project": "zqhid", "dry_run": true}},
+		{"POST", "/command", m{"ids": []string{"INF-2"}, "command": "project zqhid", "dry_run": true}},
+	}
+	for who, by := range map[string]func(w zqWorld) zqDo{
+		"участник": func(w zqWorld) zqDo { return w.member.do },
+		"агент": func(w zqWorld) zqDo {
+			return func(t *testing.T, method, path string, body any) (int, []byte) {
+				return withToken(t, w.srv, w.bot, method, path, body)
+			}
+		},
+	} {
+		for _, r := range reqs {
+			gc, got := by(hid)(t, r.method, "/api/v1"+r.path, r.body)
+			wc, want := by(clean)(t, r.method, "/api/v1"+r.path, r.body)
+			if gc != wc || zqWrite(got) != zqWrite(want) || wc < 400 {
+				t.Errorf("%s, %s %s:\nс чужим:  %d %s\nбез него: %d %s", who, r.method, r.path, gc, zqCut(got), wc, zqCut(want))
+			}
+		}
+	}
+}
+
 // Чужой статус и скрытый фильтр для записи фильтра — несуществующие: ответы обоих миров равны.
 func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
@@ -741,6 +807,21 @@ func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 		if gc != wc || got != want || wc != r.code {
 			t.Errorf("%s %s %v, ждали %d:\n%d %s\n%d %s", r.method, r.path, r.body, r.code, gc, got, wc, want)
 		}
+	}
+	// смешанный фильтр удаляет участник: журнал настроек называет все ключи
+	hid.member.want(t, "POST", "/api/v1/filters", map[string]any{"name": "own", "jql": "status = in_progress"}, 201)
+	var own struct{ ID int64 }
+	_ = json.Unmarshal(hid.member.want(t, "GET", "/api/v1/filters/own", nil, 200), &own)
+	p := fmt.Sprintf("/api/v1/filters/%d", own.ID)
+	hid.admin.want(t, "PATCH", p, map[string]any{"jql": "status in (in_progress, zqdone)"}, 200)
+	hid.member.want(t, "DELETE", p, nil, 200)
+	var log struct {
+		Items []struct{ Subject, Text string }
+	}
+	raw := hid.admin.want(t, "GET", "/api/v1/audit", nil, 200)
+	_ = json.Unmarshal(raw, &log)
+	if len(log.Items) == 0 || !strings.Contains(log.Items[0].Text, "in_progress, zqdone") {
+		t.Errorf("журнал об удалении: %s", zqCut(raw))
 	}
 	// хранимое не тронуто: администратор видит оба фильтра целиком
 	b := string(hid.admin.want(t, "GET", "/api/v1/filters", nil, 200))

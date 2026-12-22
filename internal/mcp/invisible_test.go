@@ -241,6 +241,7 @@ func invCalls() []invCall {
 		b("list_labels", m()),
 		c("get_workflow", m("project", "infra")),
 		e("get_workflow", m("project", "zqhid")),
+		e("list_statuses", m("project", "zqhid")),
 		c("get_roadmap", m("project", "infra", "closed", true)),
 		e("get_roadmap", m("project", "zqhid")),
 		b("project_activity", m()),
@@ -290,6 +291,8 @@ func invCalls() []invCall {
 		c("get_report", m("kind", "flow", "project", "infra")),
 		c("get_report", m("kind", "releases", "project", "infra")),
 		e("get_report", m("kind", "releases", "project", "zqhid")),
+		e("get_report", m("kind", "flow", "project", "zqhid")),
+		e("get_report", m("kind", "burndown", "project", "zqhid")),
 		c("get_board_settings", m("project", "infra")),
 		e("get_board_settings", m("project", "zqhid")),
 		b("list_workflows", m()),
@@ -415,7 +418,7 @@ func invReadTools(t *testing.T) []string {
 
 var invIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
 
-// Метка, стоящая только на невидимых задачах, и чужой статус в фильтре для записи — несуществующие: ответы обоих миров равны.
+// Метка, стоящая только на невидимых задачах, чужой проект и чужой статус в фильтре для записи — несуществующие: ответы обоих миров равны.
 func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 	hid, clean := invSeed(t, true), invSeed(t, false)
 	type m = map[string]any
@@ -446,6 +449,17 @@ func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqlabel", "create_labels": true}, true},
 		{"create_task", m{"project": "infra", "title": "x", "tags": l("common"), "create_labels": true}, false},
 		{"get_task", m{"id": "INF-3", "verbose": true}, false},
+		{"update_project", m{"key": "zqhid", "name": "x"}, true},
+		{"archive_project", m{"key": "zqhid", "confirm": true}, true},
+		{"unarchive_project", m{"key": "zqhid"}, true},
+		{"set_board_settings", m{"project": "zqhid", "show_backlog": true}, true},
+		{"set_project_checklists", m{"project": "zqhid", "cf_dor": m{"enabled": true, "mode": "warn"}}, true},
+		{"set_project_workflow", m{"project": "zqhid", "workflow_id": 1}, true},
+		{"create_version", m{"project": "zqhid", "name": "x"}, true},
+		{"update_version", m{"project": "zqhid", "version": "zqver", "name": "x"}, true},
+		{"create_task", m{"project": "zqhid", "title": "x"}, true},
+		{"update_task", m{"id": "INF-3", "project": "zqhid"}, true},
+		{"bulk_update", m{"ids": l("INF-3"), "project": "zqhid", "dry_run": true}, true},
 		{"save_filter", m{"name": "own", "jql": "status = zqstate"}, true},
 		{"save_filter", m{"name": "own", "jql": `status = "zq-state"`}, true},
 		{"save_filter", m{"name": "own", "jql": "status = in_progress"}, false},

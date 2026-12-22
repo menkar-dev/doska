@@ -101,12 +101,17 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 	return &v, nil
 }
 
-// ForProject — процесс проекта; "" — процесс задач без проекта.
-func (s *WorkflowService) ForProject(ctx context.Context, project string) (*WorkflowView, error) {
+// ofProject — процесс проекта; "" — процесс задач без проекта; скрытый от читающего проект отвечает как отсутствующий.
+func (s *WorkflowService) ofProject(ctx context.Context, project string) (*workflow.Workflow, error) {
 	if project != "" && !s.acl.CanSee(ctx, project) {
 		return nil, i18n.NotFound("err.nf.project", project)
 	}
-	w, err := issue.WorkflowOf(ctx, s.repo, project)
+	return issue.WorkflowOf(ctx, s.repo, project)
+}
+
+// ForProject — процесс проекта; "" — процесс задач без проекта.
+func (s *WorkflowService) ForProject(ctx context.Context, project string) (*WorkflowView, error) {
+	w, err := s.ofProject(ctx, project)
 	if err != nil {
 		return nil, err
 	}
@@ -136,12 +141,11 @@ func (s *WorkflowService) AllStatuses(ctx context.Context) ([]StatusInfo, error)
 	return out, nil
 }
 
-// StatusNames — имена процесса проекта; "" или неизвестный проект — процесс по умолчанию.
+// StatusNames — имена процесса проекта; "", неизвестный или скрытый проект — процесс по умолчанию.
 func (s *WorkflowService) StatusNames(ctx context.Context, project, lang string) i18n.Names {
-	r := s.repo
-	w, err := issue.WorkflowOf(ctx, r, project)
+	w, err := s.ofProject(ctx, project)
 	if err != nil && project != "" {
-		w, err = issue.WorkflowOf(ctx, r, "")
+		w, err = s.ofProject(ctx, "")
 	}
 	if err != nil {
 		return i18n.FallbackNames(lang)
@@ -167,7 +171,7 @@ func (s *WorkflowService) Model(ctx context.Context, id int64) (*workflow.Workfl
 }
 
 func (s *WorkflowService) ProjectModel(ctx context.Context, project string) (*workflow.Workflow, error) {
-	w, err := issue.WorkflowOf(ctx, s.repo, project)
+	w, err := s.ofProject(ctx, project)
 	return s.visible(ctx, w), err
 }
 
