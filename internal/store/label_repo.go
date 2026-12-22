@@ -109,7 +109,7 @@ func (r labelTx) InsertLabel(ctx context.Context, key, name, color, description 
 }
 
 func (r labelTx) InsertQuickLabel(ctx context.Context, key string) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO labels(key, name, created_at) VALUES (?,?,?)`, key, key, r.stamp())
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO labels(key, name, created_at) VALUES (?,?,?) ON CONFLICT (key) DO NOTHING`, key, key, r.stamp())
 	return err
 }
 
