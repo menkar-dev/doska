@@ -803,7 +803,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		e, err := svc.Comments().Edit(ctx, in.ID, in.Author, in.Text)
+		e, err := svc.Comments().Edit(ctx, in.ID, in.Author, in.Text, nil)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -63,6 +63,7 @@ type SprintInput struct {
 	EndDate   *string
 	Capacity  *int
 	Author    string
+	IfSeen    map[string]string // см. CheckSeen
 }
 
 // CompleteInput — куда незакрытые: "next" — ближайший запланированный, "new" —

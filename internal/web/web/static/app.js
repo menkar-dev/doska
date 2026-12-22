@@ -382,6 +382,44 @@
     return el.dataset.init !== undefined && fieldValue(el) !== el.dataset.init;
   }
 
+  // formKey — форма по её атрибутам, где бы ни стояла; открытая правка комментария — та же форма, что скрытая.
+  function formKey(form) {
+    const c = form.cloneNode(false);
+    c.hidden = false;
+    return c.outerHTML;
+  }
+  function commentEditing(form, on) {
+    form.hidden = !on;
+    form.closest("li.entry").querySelector(".entry-text").hidden = on;
+  }
+
+  // seenValue — значение, которое человек видел, когда начал править поле: перечитывание страницы его не меняет.
+  const seenValue = (el) => (el.dataset.seen !== undefined ? el.dataset.seen : el.defaultValue);
+  // editedForm — тело правки: только изменённые поля и что на их месте видел человек (if_seen). Чужую правку
+  // другого поля такая запись не трогает, а этого — получает 409.
+  function editedForm(form) {
+    const d = {}, seen = {};
+    for (const el of form.elements) {
+      if (!el.name || !isDirty(el)) continue;
+      d[el.name] = el.value.trim();
+      seen[el.name] = seenValue(el);
+    }
+    if (Object.keys(d).length) d.if_seen = seen;
+    return d;
+  }
+  // keepTyped — после 409 страница перечитывается вокруг набранного; повторное сохранение осознанно перезапишет.
+  function keepTyped(p, form) {
+    const key = formKey(form);
+    return p.catch((e) => {
+      if (e.status === 409) {
+        refresh().then(() => {
+          for (const f of main.querySelectorAll("form")) if (formKey(f) === key) for (const el of f.elements) delete el.dataset.seen;
+        });
+      }
+      throw e;
+    });
+  }
+
   // dirtyFields — поля форм с несохранённым вводом (значение не то, что отрисовал
   // сервер). Перечитывание страницы их не трогает: иначе набранное имя нового спринта
   // молча пропадало, и спринт заводился «Спринтом N».
@@ -389,7 +427,7 @@
     const out = [];
     for (const el of main.querySelectorAll(fieldSel)) {
       if (!el.name || !el.form || !isDirty(el)) continue;
-      out.push({ form: el.form.cloneNode(false).outerHTML, name: el.name, value: el.value, checked: el.checked });
+      out.push({ form: formKey(el.form), name: el.name, value: el.value, checked: el.checked, seen: seenValue(el) });
     }
     return out;
   }
@@ -405,10 +443,10 @@
   // focusedField, refocusField — текстовое поле формы, где стоял курсор: подмена заменила его новым узлом.
   function focusedField(el) {
     if (!main.contains(el) || !el.name || !el.form || !el.matches("textarea, input[type=text], input:not([type])")) return null;
-    return { form: el.form.cloneNode(false).outerHTML, name: el.name, sel: [el.selectionStart, el.selectionEnd] };
+    return { form: formKey(el.form), name: el.name, sel: [el.selectionStart, el.selectionEnd] };
   }
   function refocusField(f) {
-    const form = [...main.querySelectorAll("form")].find((x) => x.cloneNode(false).outerHTML === f.form);
+    const form = [...main.querySelectorAll("form")].find((x) => formKey(x) === f.form);
     const el = form && form.elements[f.name];
     if (!el || !el.setSelectionRange) return;
     el.focus({ preventScroll: true });
@@ -416,11 +454,13 @@
   }
   function restoreFields(list) {
     for (const f of list) {
-      const form = [...main.querySelectorAll("form")].find((x) => x.cloneNode(false).outerHTML === f.form);
+      const form = [...main.querySelectorAll("form")].find((x) => formKey(x) === f.form);
       const el = form && form.elements[f.name];
       if (!el || el instanceof RadioNodeList) continue;
       if (el.type === "checkbox" || el.type === "radio") el.checked = f.checked;
       else el.value = f.value;
+      el.dataset.seen = f.seen;
+      if (form.dataset.form === "comment-edit") commentEditing(form, true);
       const d = el.closest("details");
       if (d) d.open = true;
     }
@@ -660,7 +700,7 @@
     const a = document.activeElement;
     if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|hidden)$/.test(a.type)))) return true;
     if (a && a.tagName === "SELECT" && isDirty(a)) return true;
-    if (main.querySelector(".yt-pop, [data-editing]")) return true; // выбор поля или правка на месте (страница задачи)
+    if (main.querySelector(".yt-pop, [data-editing], .cl-edit-in[data-conflict]")) return true; // выбор поля или правка на месте (страница задачи)
     if (main.querySelector("details.edit[open]")) return true;
     if (main.querySelector("input.pick:checked")) return true;
     return dirtyFields().length > 0; // в какой-то форме набрано и не сохранено
@@ -718,8 +758,7 @@
     if (ed) {
       e.preventDefault();
       const li = ed.closest("li.entry");
-      li.querySelector("form[data-form=comment-edit]").hidden = false;
-      li.querySelector(".entry-text").hidden = true;
+      commentEditing(li.querySelector("form[data-form=comment-edit]"), true);
       li.querySelector("form[data-form=comment-edit] textarea").focus();
       return;
     }
@@ -727,8 +766,10 @@
     if (cancel) {
       e.preventDefault();
       const li = cancel.closest("li.entry");
-      li.querySelector("form[data-form=comment-edit]").hidden = true;
-      li.querySelector(".entry-text").hidden = false;
+      const f = li.querySelector("form[data-form=comment-edit]");
+      f.reset();
+      for (const el of f.elements) delete el.dataset.seen;
+      commentEditing(f, false);
       return;
     }
     const editOpen = e.target.closest("button[data-sprint-edit-open]");
@@ -880,14 +921,14 @@
     const f = e.target.closest("form[data-release], form[data-version-edit]");
     if (!f) return;
     e.preventDefault();
-    const d = plainForm(f);
+    const d = f.dataset.versionEdit ? editedForm(f) : plainForm(f);
     if (f.dataset.release) {
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
       if (!await yes(T("js.app.release_confirm") + what)) return;
       run(api("POST", "/api/v1/versions/" + f.dataset.release + "/release", d), T("js.app.released"));
     } else if (f.dataset.versionEdit) {
-      run(api("PATCH", "/api/v1/versions/" + f.dataset.versionEdit, d), T("js.app.release_saved"));
+      run(keepTyped(api("PATCH", "/api/v1/versions/" + f.dataset.versionEdit, d), f), T("js.app.release_saved"));
     }
   }, true);
   main.addEventListener("click", async (e) => {
@@ -908,10 +949,10 @@
     const f = e.target.closest("form[data-sprint-start], form[data-sprint-complete], form[data-sprint-edit]");
     if (!f) return;
     e.preventDefault();
-    const d = plainForm(f);
+    const d = f.dataset.sprintComplete ? plainForm(f) : editedForm(f);
     if ("capacity" in d) d.capacity = d.capacity === "" ? 0 : Number(d.capacity);
     if (f.dataset.sprintStart) {
-      run(api("POST", "/api/v1/sprints/" + f.dataset.sprintStart + "/start", d), T("js.app.sprint_started"));
+      run(keepTyped(api("POST", "/api/v1/sprints/" + f.dataset.sprintStart + "/start", d), f), T("js.app.sprint_started"));
     } else if (f.dataset.sprintComplete) {
       const sel = f.querySelector("select[name=move_to]");
       const what = sel ? T("js.app.unclosed", sel.options[sel.selectedIndex].text) : "";
@@ -925,7 +966,7 @@
       run(api("POST", "/api/v1/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed"));
     } else if (f.dataset.sprintEdit) {
       // Сохранено — заголовок снова в режиме просмотра (закрыть до перерисовки, иначе refresh откроет форму обратно).
-      run(api("PATCH", "/api/v1/sprints/" + f.dataset.sprintEdit, d).then((r) => { closeSprintEdit(f.closest("details.rel-edit"), true); return r; }), T("js.app.sprint_saved"));
+      run(keepTyped(api("PATCH", "/api/v1/sprints/" + f.dataset.sprintEdit, d), f).then((r) => { closeSprintEdit(f.closest("details.rel-edit"), true); return r; }), T("js.app.sprint_saved"));
     }
   }, true);
   main.addEventListener("click", async (e) => {
@@ -972,11 +1013,6 @@
     clearTimeout(say.t);
     say.t = setTimeout(() => { off(); toast.className = ""; }, 10000);
   }
-
-  // resyncIssue — своя запись (комментарий, время, связь) сдвинула updated_at задачи:
-  // открытые правки на странице задачи берут новую версию, иначе первое «Save» давало
-  // бы ложный 409 «кто-то поменял».
-  function resyncIssue(x) { if (window.TBIssue && TBIssue.resync) TBIssue.resync(); return x; }
 
   // moveSprint — одна задача в спринт (sprint — номер) или из него ("").
   function moveSprint(pick, sprint, el) {
@@ -1319,20 +1355,21 @@
         break;
       }
       case "comment":
-        run(api("POST", "/api/v1/issues/" + id + "/comments", data).then(resyncIssue), T("js.app.comment_added"));
+        run(api("POST", "/api/v1/issues/" + id + "/comments", data), T("js.app.comment_added"));
         break;
       case "comment-edit":
-        run(api("PATCH", "/api/v1/comments/" + form.dataset.entry, data), T("js.app.comment_edited"));
+        data.if_seen = { text: seenValue(form.elements.text) };
+        run(keepTyped(api("PATCH", "/api/v1/comments/" + form.dataset.entry, data), form), T("js.app.comment_edited"));
         break;
       case "worklog":
         if (data.remaining_hours === "") delete data.remaining_hours;
         else data.remaining_hours = Number(String(data.remaining_hours).replace(",", "."));
-        run(api("POST", "/api/v1/issues/" + id + "/worklog", data).then((w) => { form.reset(); return resyncIssue(w); }), T("js.app.time_logged"));
+        run(api("POST", "/api/v1/issues/" + id + "/worklog", data).then((w) => { form.reset(); return w; }), T("js.app.time_logged"));
         break;
       case "link":
         data.to = String(data.to).replace("#", "").trim();
         if (!data.to) { say(T("js.app.link_pick_first"), true); break; }
-        run(api("POST", "/api/v1/issues/" + id + "/links", data).then(resyncIssue), T("js.app.link_added"));
+        run(api("POST", "/api/v1/issues/" + id + "/links", data), T("js.app.link_added"));
         break;
     }
   });

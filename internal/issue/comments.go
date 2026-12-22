@@ -78,8 +78,8 @@ func AddComment(ctx context.Context, u CommentUnits, task int64, author, text st
 }
 
 // EditComment — новый текст комментария; прежний уходит в историю. Новые @упоминания будят упомянутых.
-// Возвращает запись, прочитанную в той же единице работы.
-func EditComment(ctx context.Context, u CommentUnits, id int64, author, text string, anyAuthor bool) (*Entry, error) {
+// seen — см. CheckSeen. Возвращает запись, прочитанную в той же единице работы.
+func EditComment(ctx context.Context, u CommentUnits, id int64, author, text string, seen map[string]string, anyAuthor bool) (*Entry, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, i18n.Invalid("err.comment.empty_edit")
@@ -96,6 +96,9 @@ func EditComment(ctx context.Context, u CommentUnits, id int64, author, text str
 			return err
 		}
 		if err := CommentRights(c, author, anyAuthor, false); err != nil {
+			return err
+		}
+		if err := CheckSeen(seen, map[string]string{"text": c.Text}); err != nil {
 			return err
 		}
 		if c.Text == text {

@@ -39,6 +39,8 @@ type SprintInputDTO struct {
 	EndDate   *string `json:"end_date"`
 	Capacity  *int    `json:"capacity"`
 	Author    string  `json:"author"`
+	// IfSeen — значения полей, которые видел клиент: изменённое с тех пор — отказ 409. Пусто — без проверки.
+	IfSeen map[string]string `json:"if_seen,omitempty"`
 }
 
 // CompleteInputDTO — завершение: куда незакрытые ("next", "new", "backlog", номер или имя запланированного).
@@ -122,7 +124,7 @@ func burnDayDTOs(days []issue.BurnDay) []BurnDayDTO {
 }
 
 func (in SprintInputDTO) model() issue.SprintInput {
-	return issue.SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author}
+	return issue.SprintInput{Name: in.Name, Goal: in.Goal, StartDate: in.StartDate, EndDate: in.EndDate, Capacity: in.Capacity, Author: in.Author, IfSeen: in.IfSeen}
 }
 
 func (in CompleteInputDTO) model() issue.CompleteInput {

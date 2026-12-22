@@ -54,7 +54,7 @@ func (s *Store) EditComment(ctx context.Context, id int64, author, text string, 
 	if _, err := issue.CheckEntryWrite(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id, author, false, anyAuthor); err != nil {
 		return nil, err
 	}
-	return issue.EditComment(ctx, s.CommentUnits(), id, author, text, anyAuthor)
+	return issue.EditComment(ctx, s.CommentUnits(), id, author, text, nil, anyAuthor)
 }
 
 func (s *Store) DeleteComment(ctx context.Context, id int64, author string, anyAuthor bool) error {

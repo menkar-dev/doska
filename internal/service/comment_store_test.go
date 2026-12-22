@@ -32,10 +32,10 @@ func TestCommentServiceWithStore(t *testing.T) {
 	if _, err := svc.Add(ctx, 999, "claude-a", "x"); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("нет задачи: %v", err)
 	}
-	if _, err := svc.Edit(ctx, e.ID, "claude-b", "чужое"); !errors.Is(err, i18n.ErrForbidden) {
+	if _, err := svc.Edit(ctx, e.ID, "claude-b", "чужое", nil); !errors.Is(err, i18n.ErrForbidden) {
 		t.Errorf("чужая правка: %v", err)
 	}
-	ed, err := svc.Edit(ctx, e.ID, "claude-a", "второй")
+	ed, err := svc.Edit(ctx, e.ID, "claude-a", "второй", nil)
 	if err != nil || ed.Revisions != 1 || ed.EditedAt == "" {
 		t.Errorf("правка: %+v %v", ed, err)
 	}
