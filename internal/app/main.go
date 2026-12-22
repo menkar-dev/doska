@@ -40,10 +40,13 @@ func Main() {
 	health := flag.Bool("health", false, "проверить /healthz локального сервиса и выйти (для HEALTHCHECK: в distroless нет curl)")
 	seed := flag.String("seed", "", "импортировать задачи из status-current.md в работающий сервис и выйти")
 	seedURL := flag.String("url", "http://127.0.0.1:8095", "адрес сервиса для -seed")
-	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано")
+	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано; с -import-sqlite: перенести и сверить, но откатить")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
 	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести), напечатать токен в stdout и выйти")
+	importSQLite := flag.String("import-sqlite", "", "перенести данные файла SQLite в Postgres (MIGRATE_DATABASE_URL), сверить и выйти; доска должна быть остановлена")
+	importReplace := flag.Bool("import-replace", false, "с -import-sqlite: заменить данные, если в Postgres уже есть задачи")
+	verifySQLite := flag.String("verify-sqlite", "", "сверить Postgres (MIGRATE_DATABASE_URL) с файлом SQLite, ничего не записывая, и выйти")
 	flag.Parse()
 
 	if *health {
@@ -64,6 +67,10 @@ func Main() {
 			log.Fatalf("seed: %v", err)
 		}
 		return
+	}
+
+	if *importSQLite != "" || *verifySQLite != "" {
+		os.Exit(runImport(*importSQLite, *verifySQLite, *dry, *importReplace))
 	}
 
 	addr := env("LISTEN_ADDR", ":8080")
