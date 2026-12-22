@@ -72,6 +72,9 @@ func UpdateSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) 
 		if err != nil {
 			return err
 		}
+		if err := checkSprintSeen(sp, in.IfSeen); err != nil {
+			return err
+		}
 		old := sp.Name
 		if err := CheckRunningEdit(sp, in); err != nil {
 			return err
@@ -118,6 +121,9 @@ func StartSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) e
 		}
 		if sp.State != "planned" {
 			return i18n.Invalid("err.sprint.already_running", sp.Name)
+		}
+		if err := checkSprintSeen(sp, in.IfSeen); err != nil {
+			return err
 		}
 		running, found, err := tx.ActiveSprint(ctx)
 		if err != nil {

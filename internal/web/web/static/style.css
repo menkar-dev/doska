@@ -288,6 +288,8 @@ p.muted:only-child { margin: var(--s2) 0; }
 .quick-form { display: flex; gap: 6px; flex-wrap: wrap; padding: var(--s3); }
 .quick-form input[name=title] { flex: 1 1 280px; }
 .inline-form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: var(--s3); }
+.inline-form > .conflict { flex-basis: 100%; }
+.inline-form > .conflict, .comment-form > .conflict { margin: 0; padding: 6px 10px; background: var(--warn-bg); border-left: 3px solid var(--warn); font-size: var(--fs-s); }
 .inline-form label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-s); }
 /* Форма «завести новое» под списком — своя панель, чтобы не путалась с последней записью. */
 .new-item { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--r-panel); padding: var(--s3); margin: 0 0 var(--s5); }
@@ -1408,6 +1410,8 @@ dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
 .cl-acts [aria-pressed="true"] { color: var(--warn); font-weight: 700; }
 .cl-item:first-child [data-cl-act="up"], .cl-item:last-child [data-cl-act="down"] { visibility: hidden; }
 .cl-edit-in { flex: 1; min-width: 0; }
+.cl-item:has(> .conflict) { flex-wrap: wrap; }
+.cl-item > .conflict { flex-basis: 100%; margin: 2px 0 4px; padding: 4px 8px; background: var(--warn-bg); border-left: 3px solid var(--warn); font-size: var(--fs-s); }
 .cl-empty { margin: 6px 0 0; }
 .cl-add { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
 .cl-add input[name="text"] { flex: 1; min-width: 0; }

@@ -514,7 +514,7 @@ SP на момент закрытия; у не сделанных видно, г
   записи журнала), Sprint, Fix version, Parent, Estimation, Original estimate, Remaining, Spent time (списание
   и журнал работ), Start date, Due date, Value, Labels, Watchers. Каждое поле правится на месте: щелчок, Enter
   или пробел открывает выбор, выбранное уходит обычным `PATCH` с `if_updated_at` (все проверки сервера те же;
-  409 — сообщение и перечитанная страница). State предлагает только разрешённые переходы процесса; в
+  409 — сообщение и перечитанная страница; чужая правка другого поля сохранению не мешает). State предлагает только разрешённые переходы процесса; в
   ожидание и отмену — с вопросом «почему» (ответ — комментарием). Sprint — поиск по имени, идущий первым, затем
   запланированные по дате начала, закрытых нет. Метки применяются, когда выбор закрывают щелчком мимо; новая
   метка заводится только явным пунктом «+ create label». Esc закрывает выбор без записи. **Заголовок, описание и ссылки** правятся на месте: щелчок (заголовок — и `e`,
@@ -786,10 +786,10 @@ SP на момент закрытия; у не сделанных видно, г
 | PATCH/DELETE | `/api/v1/labels/{key}` | имя, цвет, описание / удалить (`?confirm=N` — число задач с меткой, иначе 409 с `count`) |
 | POST | `/api/v1/labels/{key}/merge` | `{"into"}` — слить в другую |
 | GET/POST | `/api/v1/projects/{key}/versions?released=` | релизы проекта (по умолчанию невыпущенные) / завести `{"name","description","start_date","release_date"}` |
-| GET/PATCH/DELETE | `/api/v1/versions/{id}` | релиз с задачами / изменить / удалить (`?confirm=N` — число задач с ним, иначе 409) |
+| GET/PATCH/DELETE | `/api/v1/versions/{id}` | релиз с задачами / изменить (необязательное `if_seen: {"поле": "прежнее значение"}` — 409, если поле с тех пор изменили) / удалить (`?confirm=N` — число задач с ним, иначе 409) |
 | POST | `/api/v1/versions/{id}/release`, `/unrelease` | `{"move_to": "next" \| "none" \| id \| имя, "release_date"}`; незакрытые без `move_to` — 409 со списком `tasks` |
 | GET/POST | `/api/v1/sprints?closed=` | спринты доски / запланировать `{"name","goal","start_date","end_date","capacity"}` |
-| GET/PATCH/DELETE | `/api/v1/sprints/{id}` | спринт с задачами и `burndown` по дням / изменить / удалить запланированный (`?confirm=N`) |
+| GET/PATCH/DELETE | `/api/v1/sprints/{id}` | спринт с задачами и `burndown` по дням / изменить (необязательное `if_seen: {"поле": "прежнее значение"}` — 409, если поле с тех пор изменили) / удалить запланированный (`?confirm=N`) |
 | POST | `/api/v1/sprints/{id}/plan` | состав спринта одним пакетом, всё или ничего: `{"add":[id\|ключ], "remove":[…], "dry_run":bool, "if_updated_at":{"<id|ключ>":"…"}, "undo":bool, "author"}`; `if_updated_at` — только по задачам пакета (чужой ключ — 400), устаревшая версия — **409** (в `failures` у такой задачи `conflict:true`); `undo` — отмена добавления: начатая задача выходит из спринта без смены статуса, нужен `if_updated_at` на каждую из `remove`; правило «спринт ⇔ статус» то же, что у PATCH; `dry_run` ничего не пишет. Ответ: `sprint` (до правки), `after` `{points,tasks}`, `velocity` (среднее «сделано» трёх последних закрытых), `tasks`; отказ — 400 (409 при конфликте версии) с `failures` по задачам. Undo на экране планирования — один такой вызов на всю группу. MCP: `plan_sprint` |
 | POST | `/api/v1/sprints/{id}/start`, `/complete` | старт `{"goal","end_date","capacity"}`; завершение `{"move_to": "next" \| "new" \| "backlog" \| id \| имя}`, без него при незакрытых — 409 |
 | GET/POST | `/api/v1/issues/{id}/worklog` | журнал работ / списать `{"time":"1h 30m" \| "hours":1.5, "day", "comment", "remaining_hours"}` |
@@ -800,7 +800,7 @@ SP на момент закрытия; у не сделанных видно, г
 | GET | `/api/v1/notifications?who=&unread=1` | уведомления (пусто — владелец; по личному токену — только свои, чужой `who` — 403 `err.auth.token_feed`), конверт и `unread` — сколько непрочитанных |
 | POST | `/api/v1/notifications/read` | `{"author", "ids": [..]}` или `{"author", "all": true}` — только свои |
 | GET/POST | `/api/v1/issues/{id}/watchers`, `/watch` | кто следит / `{"author", "watch": true\|false}` — подписать себя |
-| PATCH/DELETE | `/api/v1/comments/{id}` | правка `{"author","text"}` / удаление `?author=` (по токену — только свой) |
+| PATCH/DELETE | `/api/v1/comments/{id}` | правка `{"author","text"}` (необязательное `if_seen: {"text": …}` — 409, если текст с тех пор изменили) / удаление `?author=` (по токену — только свой) |
 | GET | `/api/v1/comments/{id}/history` | запись и её прежние тексты |
 | GET | `/api/v1/roadmap?project=&closed=1` | роадмап эпиков: начало, конец, откуда взяты, прогресс, просрочка |
 | GET | `/api/v1/activity?project=&author=&kind=` | лента активности, свежее сверху; страницы — `next_cursor` |

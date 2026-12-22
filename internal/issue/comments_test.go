@@ -118,17 +118,17 @@ func TestEditAndDeleteComment(t *testing.T) {
 	l.entries[5] = &Entry{ID: 5, Task: 1, Kind: "comment", Author: "claude-a", Text: "старый"}
 	l.entries[6] = &Entry{ID: 6, Task: 1, Kind: "event", Author: "claude-a"}
 
-	if _, err := EditComment(ctx, l, 5, "claude-b", "чужое", false); i18n.ErrKey(err) != "err.comment.edit_delete_other" {
+	if _, err := EditComment(ctx, l, 5, "claude-b", "чужое", nil, false); i18n.ErrKey(err) != "err.comment.edit_delete_other" {
 		t.Fatalf("чужой: %v", err)
 	}
-	if _, err := EditComment(ctx, l, 6, "claude-a", "событие", false); i18n.ErrKey(err) != "err.comment.is_event" {
+	if _, err := EditComment(ctx, l, 6, "claude-a", "событие", nil, false); i18n.ErrKey(err) != "err.comment.is_event" {
 		t.Fatalf("событие: %v", err)
 	}
-	if _, err := EditComment(ctx, l, 9, "claude-a", "нет", false); i18n.ErrKey(err) != "err.nf.log_entry" {
+	if _, err := EditComment(ctx, l, 9, "claude-a", "нет", nil, false); i18n.ErrKey(err) != "err.nf.log_entry" {
 		t.Fatalf("нет записи: %v", err)
 	}
 	l.ops = nil
-	e, err := EditComment(ctx, l, 5, "claude-a", "новый", false)
+	e, err := EditComment(ctx, l, 5, "claude-a", "новый", nil, false)
 	if err != nil || e.Text != "новый" || e.Revisions != 1 {
 		t.Fatalf("правка: %+v %v", e, err)
 	}
@@ -136,7 +136,7 @@ func TestEditAndDeleteComment(t *testing.T) {
 		t.Fatalf("порядок правки: %s", got)
 	}
 	l.ops = nil
-	if e, err = EditComment(ctx, l, 5, "claude-a", "новый", false); err != nil || len(l.ops) != 0 || e.Revisions != 1 {
+	if e, err = EditComment(ctx, l, 5, "claude-a", "новый", nil, false); err != nil || len(l.ops) != 0 || e.Revisions != 1 {
 		t.Fatalf("тот же текст ничего не пишет: %v %v", err, l.ops)
 	}
 

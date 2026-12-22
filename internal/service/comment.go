@@ -37,12 +37,12 @@ func (s *CommentService) Add(ctx context.Context, task int64, author, text strin
 }
 
 // Edit — новый текст комментария; править можно только свой.
-func (s *CommentService) Edit(ctx context.Context, id int64, author, text string) (*EntryDTO, error) {
+func (s *CommentService) Edit(ctx context.Context, id int64, author, text string, seen map[string]string) (*EntryDTO, error) {
 	anyAuthor, err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id, author, false, s.acl.ViaUI(ctx))
 	if err != nil {
 		return nil, err
 	}
-	e, err := issue.EditComment(ctx, s.units, id, author, text, anyAuthor)
+	e, err := issue.EditComment(ctx, s.units, id, author, text, seen, anyAuthor)
 	if err != nil {
 		return nil, err
 	}

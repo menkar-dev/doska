@@ -70,6 +70,15 @@ func NextSprintName(ctx context.Context, q SprintNames) string {
 	}
 }
 
+func checkSprintSeen(sp *Sprint, seen map[string]string) error {
+	capacity := ""
+	if sp.Capacity != nil {
+		capacity = strconv.Itoa(*sp.Capacity)
+	}
+	return CheckSeen(seen, map[string]string{"name": sp.Name, "goal": sp.Goal, "start_date": sp.StartDate,
+		"end_date": sp.EndDate, "capacity": capacity})
+}
+
 // SprintChanges переносит цель, даты и ёмкость из in в sp с проверкой; возвращает события журнала об изменениях.
 func SprintChanges(sp *Sprint, in SprintInput) ([]i18n.M, error) {
 	var ch []i18n.M

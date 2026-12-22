@@ -52,14 +52,15 @@ func (a *app) apiCommentEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Author string `json:"author"`
-		Text   string `json:"text"`
+		Author string            `json:"author"`
+		Text   string            `json:"text"`
+		IfSeen map[string]string `json:"if_seen"` // {"text": …} — текст, который видел клиент
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	e, err := a.svc.Comments().Edit(r.Context(), id, req.Author, req.Text)
+	e, err := a.svc.Comments().Edit(r.Context(), id, req.Author, req.Text, req.IfSeen)
 	reply(w, r, http.StatusOK, e, err)
 }
 

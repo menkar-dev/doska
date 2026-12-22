@@ -20,6 +20,7 @@ type VersionInput struct {
 	StartDate   *string
 	ReleaseDate *string
 	Author      string
+	IfSeen      map[string]string // см. CheckSeen
 }
 
 // ReleaseInput — выпуск версии. MoveTo — куда незакрытые задачи: номер или имя версии того же проекта,
@@ -153,6 +154,10 @@ func UpdateVersion(ctx context.Context, r AdminRepo, id int64, in VersionInput) 
 		vt := tx.VersionTx()
 		v, err := versionWritable(ctx, tx, vt, id)
 		if err != nil {
+			return err
+		}
+		if err := CheckSeen(in.IfSeen, map[string]string{"name": v.Name, "description": v.Description,
+			"start_date": v.StartDate, "release_date": v.ReleaseDate}); err != nil {
 			return err
 		}
 		var changes []i18n.M

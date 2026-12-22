@@ -33,6 +33,8 @@ type VersionInputDTO struct {
 	StartDate   *string `json:"start_date"`
 	ReleaseDate *string `json:"release_date"`
 	Author      string  `json:"author"`
+	// IfSeen — значения полей, которые видел клиент: изменённое с тех пор — отказ 409. Пусто — без проверки.
+	IfSeen map[string]string `json:"if_seen,omitempty"`
 }
 
 // ReleaseInputDTO — выпуск версии: MoveTo — номер или имя версии, "next" или "none".
@@ -65,7 +67,7 @@ func versionDTOs(vs []*issue.Version) []*VersionDTO {
 }
 
 func (in VersionInputDTO) model() issue.VersionInput {
-	return issue.VersionInput{Name: in.Name, Description: in.Description, StartDate: in.StartDate, ReleaseDate: in.ReleaseDate, Author: in.Author}
+	return issue.VersionInput{Name: in.Name, Description: in.Description, StartDate: in.StartDate, ReleaseDate: in.ReleaseDate, Author: in.Author, IfSeen: in.IfSeen}
 }
 
 func (in ReleaseInputDTO) model() issue.ReleaseInput {
