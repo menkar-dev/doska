@@ -54,8 +54,9 @@ func checkTodaysAbilities(t *testing.T, s *Store) (users, projects int) {
 	}
 	rows.Close()
 	for _, u := range us {
-		p, err := issue.PrincipalFor(ctx, s.UserRepo(), u)
+		p, err := issue.PrincipalFor(ctx, s.UserRepo(), s.PermissionRepo(), u)
 		Must(t, err)
+		p.Rights = nil // сверка с прежними ролями, а не с самими собой
 		f, found, err := s.PermissionRepo().RightsFacts(ctx, u.ID)
 		Must(t, err)
 		if !found {
@@ -245,8 +246,13 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	checkLegacyAgrees(t, s)
 	ms, err := s.PermissionRepo().ProjectMembers(ctx, "alfa")
 	Must(t, err)
-	if len(ms) != 1 || ms[0].Role != issue.RoleKeyDeveloper {
-		t.Fatalf("прежний путь не записал роль: %+v", ms)
+	got := map[string]string{}
+	for _, m := range ms {
+		got[m.Subject] = m.Role
+	}
+	// Второй — владелец: администратор нового проекта по умолчанию.
+	if len(ms) != 2 || got[itoa64(eve)] != issue.RoleKeyDeveloper {
+		t.Fatalf("прежний путь не записал роль: %v", got)
 	}
 	member("bravo", issue.SubjectUser, itoa64(vic), issue.RoleKeyViewer)
 	_, err = issue.CreateGroup(ctx, units, "qa", "QA", []int64{eve})

@@ -65,9 +65,9 @@ type Repo interface {
 	CheckWrite(ctx context.Context, project string, parent int64, blockedBy []int64) error
 	// CheckUpdate — права на запись в задачу, проект назначения и нового родителя.
 	CheckUpdate(ctx context.Context, id int64, p Patch) error
-	// CheckTargets — права на проект назначения и нового родителя правки; CheckIDs — на запись в задачи списка.
+	// CheckTargets — права на проект назначения и нового родителя правки; CheckIDs — права perms на задачи списка.
 	CheckTargets(ctx context.Context, p Patch) error
-	CheckIDs(ctx context.Context, ids ...int64) error
+	CheckIDs(ctx context.Context, perms []string, ids ...int64) error
 	Write(ctx context.Context, fn func(Tx) error) error
 }
 

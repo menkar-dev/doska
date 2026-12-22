@@ -201,22 +201,19 @@ func DeleteAttachment(ctx context.Context, u AttachUnits, f AttachFiles, id int6
 // ErrNoFiles — каталог вложений не настроен.
 var ErrNoFiles = i18n.Invalid("err.attach.disabled")
 
-// CheckAttachmentWrite — запись в задачу, к которой относится вложение.
-func CheckAttachmentWrite(ctx context.Context, r AttachRepo, tasks TaskProjects, rights ProjectRights, id int64) error {
-	if !rights.Scoped(ctx) {
-		return nil
+// CheckAttachmentDelete — удаление вложения: правила checkItem.
+func CheckAttachmentDelete(ctx context.Context, r AttachRepo, tasks TaskProjects, rights ProjectRights, id int64, author string, ui bool) (bool, error) {
+	if checked(ctx, rights) == nil {
+		return ui, nil
 	}
 	a, found, err := r.Attachment(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !found {
-		return i18n.NotFound("err.nf.ref", id)
+		return false, i18n.NotFound("err.nf.ref", id)
 	}
-	if err := seeOwner(ctx, tasks, rights, a.Task, id); err != nil {
-		return err
-	}
-	return CheckTaskWrite(ctx, tasks, rights, a.Task)
+	return checkItem(ctx, tasks, rights, a.Task, id, a.Author, author, true, ui)
 }
 
 // LoadAttachment — вложение; вложение невидимой задачи отвечает как несуществующее.

@@ -72,8 +72,13 @@ func TestUserServiceLifecycle(t *testing.T) {
 	store.Must(t, us.SetMember(ctx, "web", u.ID, "editor"))
 	ms, err := us.Members(ctx, "web")
 	store.Must(t, err)
-	if len(ms) != 1 || ms[0].Username != "dana" || ms[0].Role != "editor" {
-		t.Errorf("участники: %+v", ms)
+	// Владелец — участник нового проекта по умолчанию (администратор).
+	roles := map[string]string{}
+	for _, m := range ms {
+		roles[m.Username] = m.Role
+	}
+	if len(ms) != 2 || roles["dana"] != "editor" || roles["owner"] == "" {
+		t.Errorf("участники: %v", roles)
 	}
 	if _, err := us.Members(ctx, "ghost"); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("участники несуществующего проекта: %v", err)

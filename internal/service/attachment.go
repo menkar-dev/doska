@@ -54,7 +54,7 @@ func (s *AttachmentService) Open(a *AttachmentDTO) (io.ReadCloser, error) {
 
 // Attach прикладывает файл к задаче; задача архивного проекта — только чтение.
 func (s *AttachmentService) Attach(ctx context.Context, task int64, in AttachInputDTO) (*AttachmentDTO, error) {
-	if err := issue.CheckTaskWrite(ctx, s.tasks, s.acl, task); err != nil {
+	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
 		return nil, err
 	}
 	id, err := issue.Attach(ctx, s.units, s.files, task, in.Name, in.Author, in.Body)
@@ -66,8 +66,9 @@ func (s *AttachmentService) Attach(ctx context.Context, task int64, in AttachInp
 
 // Delete удаляет вложение: чужое по токену нельзя, администратор в интерфейсе удаляет любое.
 func (s *AttachmentService) Delete(ctx context.Context, id int64, author string) error {
-	if err := issue.CheckAttachmentWrite(ctx, s.repo, s.tasks, s.acl, id); err != nil {
+	anyAuthor, err := issue.CheckAttachmentDelete(ctx, s.repo, s.tasks, s.acl, id, author, s.acl.ViaUI(ctx))
+	if err != nil {
 		return err
 	}
-	return issue.DeleteAttachment(ctx, s.units, s.files, id, author, s.acl.CanAnyAuthor(ctx))
+	return issue.DeleteAttachment(ctx, s.units, s.files, id, author, anyAuthor)
 }

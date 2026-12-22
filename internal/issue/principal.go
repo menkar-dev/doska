@@ -1,6 +1,11 @@
 package issue
 
-import "context"
+import (
+	"context"
+	"slices"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+)
 
 // Principal — кто выполняет запрос; модель прав читающего и пишущего. Его нет в контексте у токена, у открытого
 // loopback и у внутренних вызовов: они видят всё. Принципал есть у каждого входа по cookie.
@@ -10,7 +15,12 @@ type Principal struct {
 	Admin  bool
 	// Owner — вошёл владелец (kind = owner): его записи подписываются Owner(), а не логином.
 	Owner bool
-	Roles map[string]string // проект -> editor|viewer
+	Roles map[string]string // проект -> editor|viewer: видимость чтений
+	// Rights — права по схемам проектов: по ним решаются записи. nil — собран без них (тестовые помощники):
+	// права выводятся из Roles так, как их перенесла миграция ролей.
+	Rights *Rights
+	// ReadAll — чтения не фильтруются (агент по личному токену): видимость для записи решают только Rights.
+	ReadAll bool
 }
 
 // PrincipalKey — ключ принципала в контексте; кладёт его адаптер аутентификации.
@@ -30,8 +40,44 @@ func (p *Principal) CanSee(project string) bool {
 	return p == nil || p.Admin || p.Roles[project] != ""
 }
 
-func (p *Principal) CanWrite(project string) bool {
-	return p == nil || p.Admin || p.Roles[project] == RoleEditor
+// CanWrite — правка полей задач проекта (право edit).
+func (p *Principal) CanWrite(project string) bool { return p.Can(PermEdit, project) }
+
+// legacyPerms — права прежних ролей участника, как их перенесла миграция ролей.
+var legacyPerms = map[string][]string{
+	RoleEditor: {PermBrowse, PermCreate, PermEdit, PermTransition, PermComment},
+	RoleViewer: {PermBrowse},
+}
+
+// Can — право perm в проекте; без принципала проверок нет.
+func (p *Principal) Can(perm, project string) bool {
+	switch {
+	case p == nil || p.Admin:
+		return true
+	case p.Rights == nil:
+		return slices.Contains(legacyPerms[p.Roles[project]], perm)
+	}
+	return p.Rights.Can(perm, project)
+}
+
+// Sees — видна ли запись в проект: по browse и, пока чтения фильтруются по Roles, ещё и по ним, иначе отказ записи
+// выдал бы то, что чтение прячет.
+func (p *Principal) Sees(project string) bool {
+	if p == nil || p.Admin {
+		return true
+	}
+	return p.Can(PermBrowse, project) && (p.ReadAll || p.Roles[project] != "")
+}
+
+// Require — запись с правом perm в проект: невидимый — 404, без права — 403 с именем права.
+func (p *Principal) Require(perm, project string) error {
+	if !p.Sees(project) {
+		return i18n.NotFound("err.nf.project", project)
+	}
+	if !p.Can(perm, project) {
+		return ForbiddenPerm(perm, project)
+	}
+	return nil
 }
 
 func (p *Principal) IsAdmin() bool { return p == nil || p.Admin }
@@ -48,9 +94,21 @@ func (p *Principal) VisibleKeys() []string {
 	return out
 }
 
-// RequireWrite — 404 для невидимого проекта, 403 для читателя.
-func (p *Principal) RequireWrite(project string) error {
-	return RequireWrite(p.CanSee(project), p.CanWrite(project), project)
+// writerKey — пишущий, у которого чтения не фильтруются (агент по личному токену).
+type writerKey struct{}
+
+// WithWriter — пишущий без принципала чтений: его записи проверяются по правам, чтения — нет.
+func WithWriter(ctx context.Context, p *Principal) context.Context {
+	return context.WithValue(ctx, writerKey{}, p)
+}
+
+// WriterOf — чьи права проверяют записи: пишущий из WithWriter, иначе принципал; nil — проверок нет
+// (общий токен, открытый loopback, внутренние вызовы).
+func WriterOf(ctx context.Context) *Principal {
+	if p, _ := ctx.Value(writerKey{}).(*Principal); p != nil {
+		return p
+	}
+	return PrincipalOf(ctx)
 }
 
 func IsAdmin(ctx context.Context) bool { return PrincipalOf(ctx).IsAdmin() }

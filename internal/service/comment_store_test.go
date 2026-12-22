@@ -63,7 +63,10 @@ func TestCommentServiceWithStore(t *testing.T) {
 	if _, err := svc.PurgeHistory(viewer, e.ID); !errors.Is(err, i18n.ErrForbidden) {
 		t.Errorf("стирание не администратором: %v", err)
 	}
-	if n, err := svc.PurgeHistory(ctx, e.ID); err != nil || n != 1 {
+	if _, err := svc.PurgeHistory(ctx, e.ID); !errors.Is(err, i18n.ErrForbidden) {
+		t.Errorf("стирание не из интерфейса: %v", err)
+	}
+	if n, err := svc.PurgeHistory(WithActor(ctx, Actor{Via: ViaUI}), e.ID); err != nil || n != 1 {
 		t.Errorf("стирание: %d %v", n, err)
 	}
 

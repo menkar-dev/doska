@@ -273,11 +273,11 @@
 
 ## members empty [en]
 -- GET /api/projects/infra/members 200
-{"items":[],"next_cursor":null,"has_more":false,"total":0}
+{"items":[{"project":"infra","user_id":1,"username":"owner","name":"Owner","role":"editor"}],"next_cursor":null,"has_more":false,"total":1}
 
 ## members empty [ru]
 -- GET /api/projects/infra/members 200
-{"items":[],"next_cursor":null,"has_more":false,"total":0}
+{"items":[{"project":"infra","user_id":1,"username":"owner","name":"Owner","role":"editor"}],"next_cursor":null,"has_more":false,"total":1}
 
 ## member bad role [en]
 -- PUT /api/projects/infra/members 400
@@ -329,11 +329,11 @@
 
 ## members list [en]
 -- GET /api/projects/infra/members 200
-{"items":[{"project":"infra","user_id":2,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":4,"username":"carol","name":"Кэрол","role":"viewer"}],"next_cursor":null,"has_more":false,"total":2}
+{"items":[{"project":"infra","user_id":2,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":4,"username":"carol","name":"Кэрол","role":"viewer"},{"project":"infra","user_id":1,"username":"owner","name":"Owner","role":"editor"}],"next_cursor":null,"has_more":false,"total":3}
 
 ## members list [ru]
 -- GET /api/projects/infra/members 200
-{"items":[{"project":"infra","user_id":2,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":4,"username":"carol","name":"Кэрол","role":"viewer"}],"next_cursor":null,"has_more":false,"total":2}
+{"items":[{"project":"infra","user_id":2,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":4,"username":"carol","name":"Кэрол","role":"viewer"},{"project":"infra","user_id":1,"username":"owner","name":"Owner","role":"editor"}],"next_cursor":null,"has_more":false,"total":3}
 
 == users (id, username, name, role, disabled_at, has_password, created_at)
 1 | owner | Owner | admin | <nil> | false | 2026-12-01T10:00:00.000Z
@@ -342,8 +342,10 @@
 4 | carol | Кэрол | member | <nil> | true | 2026-12-01T10:00:00.000Z
 == sessions (user_id, count)
 == project_members (project, user_id, role)
+infra | 1 | editor
 infra | 2 | viewer
 infra | 4 | viewer
+web | 1 | editor
 == audit (id, at, author, subject, text, key, args)
 2 | 2026-12-01T10:00:00.000Z | test | project:infra | Project created: «infra», keys INF-…, workflow «Standard» | au.project_created | ["infra","INF","Standard"]
 3 | 2026-12-01T10:00:00.000Z | test | project:web | Project created: «web», keys WEB-…, workflow «Standard» | au.project_created | ["web","WEB","Standard"]

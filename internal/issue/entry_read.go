@@ -43,19 +43,42 @@ func taskOfEntry(ctx context.Context, r EntryRepo, id int64) (int64, error) {
 	return e.Task, nil
 }
 
-// CheckEntryWrite — запись в задачу, к которой относится запись журнала.
-func CheckEntryWrite(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, id int64) error {
-	if !rights.Scoped(ctx) {
+// CheckEntryWrite — правка (del == false) или удаление комментария: правила checkItem.
+func CheckEntryWrite(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, id int64, author string, del, ui bool) (bool, error) {
+	if checked(ctx, rights) == nil {
+		return ui, nil
+	}
+	e, found, err := r.Entry(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	if !found {
+		return false, i18n.NotFound("err.nf.ref", id)
+	}
+	return checkItem(ctx, tasks, rights, e.Task, id, e.Author, author, del, ui)
+}
+
+// CheckEntryAdmin — запись, доступная по праву perm проекта задачи комментария (стирание истории).
+func CheckEntryAdmin(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, id int64, perm string) error {
+	w := checked(ctx, rights)
+	if w == nil {
 		return nil
 	}
 	task, err := taskOfEntry(ctx, r, id)
 	if err != nil {
 		return err
 	}
-	if err := seeOwner(ctx, tasks, rights, task, id); err != nil {
+	project, found, err := tasks.ProjectOf(ctx, task)
+	if err != nil {
 		return err
 	}
-	return CheckTaskWrite(ctx, tasks, rights, task)
+	if !found || !w.Sees(project) {
+		return i18n.NotFound("err.nf.ref", id)
+	}
+	if !w.Can(perm, project) {
+		return ForbiddenTaskPerm(perm, task, project)
+	}
+	return nil
 }
 
 // CommentHistory — комментарий и его прежние тексты, старые первыми; запись невидимой задачи отвечает как несуществующая.

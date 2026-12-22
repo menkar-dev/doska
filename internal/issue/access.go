@@ -1,6 +1,10 @@
 package issue
 
-import "github.com/menkar-dev/doska/internal/i18n"
+import (
+	"context"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+)
 
 // Право доступа: принципал живёт в хранилище и отвечает фактами, отказ за них решается здесь.
 
@@ -22,3 +26,17 @@ func RequireWrite(sees, writes bool, project string) error {
 	}
 	return nil
 }
+
+// ForbiddenPerm — в видимом проекте нет права perm: отказ называет его.
+func ForbiddenPerm(perm, project string) error {
+	return i18n.Forbidden("err.forbidden.perm", perm, project)
+}
+
+// ForbiddenTaskPerm — то же для задачи: пакет называет отказавшую.
+func ForbiddenTaskPerm(perm string, id int64, project string) error {
+	return i18n.Forbidden("err.forbidden.task_perm", perm, id, project)
+}
+
+// RequireWriterAdmin — глобальная настройка (справочники, процессы, поля, пользователи): администратор
+// или запрос без проверок.
+func RequireWriterAdmin(ctx context.Context) error { return RequireAdmin(WriterOf(ctx).IsAdmin()) }

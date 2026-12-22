@@ -2,6 +2,7 @@ package issue
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -226,56 +227,54 @@ type TaskAccess struct {
 	Resolve func(ctx context.Context, ref string) (int64, error)
 }
 
-func (a TaskAccess) project(ctx context.Context, project string) error {
-	if !a.Rights.Scoped(ctx) {
-		return nil
-	}
-	return RequireWrite(a.Rights.CanSee(ctx, project), a.Rights.CanWrite(ctx, project), project)
+// project — запись с правом perm в проект (создание, перенос в него).
+func (a TaskAccess) project(ctx context.Context, project, perm string) error {
+	return a.Rights.Writer(ctx).Require(perm, project)
 }
 
-// CheckWrite — права на запись в проект, родителя и блокирующие задачи.
+// CheckWrite — создание в проекте; родитель и блокирующие — связи, правка на их стороне.
 func (a TaskAccess) CheckWrite(ctx context.Context, project string, parent int64, blockedBy []int64) error {
-	if err := a.project(ctx, project); err != nil {
+	if err := a.project(ctx, project, PermCreate); err != nil {
 		return err
 	}
 	if parent != 0 {
-		if err := CheckTaskWrite(ctx, a.Tasks, a.Rights, parent); err != nil {
+		if err := CheckTask(ctx, a.Tasks, a.Rights, parent, PermEdit); err != nil {
 			return err
 		}
 	}
-	return a.CheckIDs(ctx, blockedBy...)
+	return a.CheckIDs(ctx, []string{PermEdit}, blockedBy...)
 }
 
-// CheckIDs — запись во все перечисленные задачи; первая невидимая или read-only отклоняет всё.
-func (a TaskAccess) CheckIDs(ctx context.Context, ids ...int64) error {
+// CheckIDs — права perms на все перечисленные задачи; первая невидимая или без права отклоняет всё.
+func (a TaskAccess) CheckIDs(ctx context.Context, perms []string, ids ...int64) error {
 	for _, id := range ids {
 		if id == 0 {
 			continue
 		}
-		if err := CheckTaskWrite(ctx, a.Tasks, a.Rights, id); err != nil {
+		if err := CheckTask(ctx, a.Tasks, a.Rights, id, perms...); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// CheckUpdate — права на запись в задачу, проект назначения и нового родителя.
+// CheckUpdate — права на правку задачи (PatchPerms), проект назначения и нового родителя.
 func (a TaskAccess) CheckUpdate(ctx context.Context, id int64, p Patch) error {
-	if err := CheckTaskWrite(ctx, a.Tasks, a.Rights, id); err != nil {
+	if err := CheckTask(ctx, a.Tasks, a.Rights, id, PatchPerms(p)...); err != nil {
 		return err
 	}
 	return a.CheckTargets(ctx, p)
 }
 
-// CheckTargets — правка не должна дотянуться до того, чего принципал не видит или не может писать: проект
-// назначения и новый родитель. Отказ тот же, что у несуществующего.
+// CheckTargets — правка не должна дотянуться до того, чего пишущий не видит или не может писать: перенос требует
+// create в проекте назначения, новый родитель — правки на его стороне. Отказ тот же, что у несуществующего.
 func (a TaskAccess) CheckTargets(ctx context.Context, p Patch) error {
-	if !a.Rights.Scoped(ctx) {
+	if a.Rights.Writer(ctx) == nil {
 		return nil
 	}
 	if p.Project != nil {
 		if v := strings.TrimSpace(*p.Project); v != "" {
-			if err := a.project(ctx, v); err != nil {
+			if err := a.project(ctx, v, PermCreate); err != nil {
 				return err
 			}
 		}
@@ -285,9 +284,27 @@ func (a TaskAccess) CheckTargets(ctx context.Context, p Patch) error {
 		if err != nil {
 			return err
 		}
-		return CheckTaskWrite(ctx, a.Tasks, a.Rights, id)
+		return CheckTask(ctx, a.Tasks, a.Rights, id, PermEdit)
 	}
 	return nil
+}
+
+// PatchPerms — права, которых требует правка: смена статуса — transition, комментарий при ней — comment,
+// всё остальное (поля, перенос, спринт, родитель) — edit.
+func PatchPerms(p Patch) []string {
+	var out []string
+	if p.Status != nil {
+		out = append(out, PermTransition)
+	}
+	if strings.TrimSpace(p.Comment) != "" {
+		out = append(out, PermComment)
+	}
+	q := p
+	q.Status, q.Comment, q.Author, q.Reason, q.IfUpdatedAt, q.AckWarnings, q.LeaveStarted, q.CreateLabels = nil, "", "", "", "", false, false, false
+	if !reflect.ValueOf(q).IsZero() || len(out) == 0 {
+		out = append(out, PermEdit)
+	}
+	return out
 }
 
 // taskWriter — Repo сценариев: права из TaskAccess, транзакция из единиц работы.

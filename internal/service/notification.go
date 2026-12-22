@@ -52,7 +52,7 @@ func (s *NotificationService) Watchers(ctx context.Context, task int64) ([]*Watc
 
 // Watch подписывает себя на задачу или отписывает; нужна запись в задачу.
 func (s *NotificationService) Watch(ctx context.Context, task int64, who string, on bool) ([]*WatcherDTO, error) {
-	if err := issue.CheckTaskWrite(ctx, s.tasks, s.acl, task); err != nil {
+	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
 		return nil, err
 	}
 	ws, err := issue.Watch(ctx, s.units, task, who, on)

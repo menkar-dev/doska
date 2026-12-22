@@ -446,11 +446,11 @@ func TestAttachmentRightsFollowTaskProject(t *testing.T) {
 		got  error
 		want string
 	}{
-		"запись в свою":  {CheckAttachmentWrite(ctx, r, tasks, rights, 5), ""},
-		"читатель":       {CheckAttachmentWrite(ctx, r, tasks, rights, 6), "err.forbidden.read_only"},
-		"невидимая":      {CheckAttachmentWrite(ctx, r, tasks, rights, 7), "err.nf.ref"},
-		"нет вложения":   {CheckAttachmentWrite(ctx, r, tasks, rights, 99), "err.nf.ref"},
-		"без принципала": {CheckAttachmentWrite(ctx, r, tasks, free, 99), ""},
+		"запись в свою":  {second(CheckAttachmentDelete(ctx, r, tasks, rights, 5, "", false)), ""},
+		"читатель":       {second(CheckAttachmentDelete(ctx, r, tasks, rights, 6, "", false)), "err.forbidden.task_perm"},
+		"невидимая":      {second(CheckAttachmentDelete(ctx, r, tasks, rights, 7, "", false)), "err.nf.ref"},
+		"нет вложения":   {second(CheckAttachmentDelete(ctx, r, tasks, rights, 99, "", false)), "err.nf.ref"},
+		"без принципала": {second(CheckAttachmentDelete(ctx, r, tasks, free, 99, "", false)), ""},
 	} {
 		if c.want == "" && c.got != nil || c.want != "" && i18n.ErrKey(c.got) != c.want {
 			t.Errorf("%s: %v, ждали %q", name, c.got, c.want)

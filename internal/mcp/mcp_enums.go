@@ -217,6 +217,32 @@ func afterSharedWrite(ctx context.Context, s *mcp.Server, tool string, req *mcp.
 	}
 }
 
+// WriterHeader — номер пользователя личного токена, ставит mcpGuard (присланный клиентом стирает): по нему
+// записи инструментов проверяются правами этого пользователя (writeScope).
+const WriterHeader = "X-Doska-Writer"
+
+// writeScope кладёт в контекст вызова пишущего по WriterHeader; не собрать его — отказ, а не запись без проверок.
+func writeScope(svc *service.Service) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			call, ok := req.(*mcp.CallToolRequest)
+			if !ok || call.Extra == nil || call.Extra.Header == nil || call.Extra.Header.Get(WriterHeader) == "" {
+				return next(ctx, method, req)
+			}
+			id, err := strconv.ParseInt(call.Extra.Header.Get(WriterHeader), 10, 64)
+			if err != nil {
+				return nil, errors.New("personal token without a user")
+			}
+			p, err := svc.Auth().WriterByID(ctx, id)
+			if err != nil {
+				log.Printf("MCP: права пользователя #%d: %v", id, err)
+				return nil, errors.New("personal token without a user")
+			}
+			return next(service.WithWriter(ctx, p), method, req)
+		}
+	}
+}
+
 // PersonalHeader — признак личного токена, ставит mcpGuard вместе с SignedAsHeader: при нём вызов без имени
 // подписи отказывается, а не уходит неподписанным.
 const PersonalHeader = "X-Doska-Personal"

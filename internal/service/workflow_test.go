@@ -77,7 +77,24 @@ func (a fakeAccess) IsAdmin(context.Context) bool            { return a.admin }
 func (a fakeAccess) CanSee(_ context.Context, p string) bool { return a.visible[p] }
 func (a fakeAccess) CanAnyAuthor(context.Context) bool       { return a.admin }
 func (a fakeAccess) Scoped(context.Context) bool             { return true }
-func (a fakeAccess) CanWrite(context.Context, string) bool   { return a.admin }
+
+// Writer — администратор или читатель видимых проектов.
+func (a fakeAccess) Writer(context.Context) *Principal {
+	if a.admin {
+		return &Principal{Admin: true}
+	}
+	roles := map[string]string{}
+	for p, ok := range a.visible {
+		if ok {
+			roles[p] = issue.RoleViewer
+		}
+	}
+	return &Principal{Roles: roles}
+}
+func (a fakeAccess) ViaUI(context.Context) bool { return a.admin }
+func (a fakeAccess) CanAll(context.Context, string, []string) error {
+	return issue.RequireAdmin(a.admin)
+}
 
 func newWfSvc(admin bool) (*WorkflowService, *fakeUnits) {
 	r := &fakeWfRepo{

@@ -150,6 +150,13 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		if err := tx.InsertProject(ctx, key, name, color, wid, prefix); err != nil {
 			return err
 		}
+		// Участники по умолчанию, как при переносе прав: владелец — администратор, агенты — разработчики.
+		if err := tx.AddKindMembers(ctx, key, KindOwner, RoleKeyAdministrator); err != nil {
+			return err
+		}
+		if err := tx.AddKindMembers(ctx, key, KindAgent, RoleKeyDeveloper); err != nil {
+			return err
+		}
 		return atx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name))
 	})
 	return key, err

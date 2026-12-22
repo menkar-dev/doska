@@ -8,11 +8,11 @@
 
 ## viewer comments [en]
 -- POST /api/tasks/1/comments 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"comment\" on issue #1 (project doska)"}
 
 ## viewer comments [ru]
 -- POST /api/tasks/1/comments 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «comment» на задачу #1 (проект doska)"}
 
 ## outsider comments [en]
 -- POST /api/tasks/4/comments 404
@@ -48,11 +48,11 @@
 
 ## viewer edits [en]
 -- PATCH /api/comments/6 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"comment\" on issue #1 (project doska)"}
 
 ## viewer edits [ru]
 -- PATCH /api/comments/6 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «comment» на задачу #1 (проект doska)"}
 
 ## colleague edits [en]
 -- PATCH /api/comments/6 403
@@ -100,11 +100,11 @@
 
 ## purge by editor [en]
 -- DELETE /api/comments/6/history 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"administer\" on issue #1 (project doska)"}
 
 ## purge by editor [ru]
 -- DELETE /api/comments/6/history 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «administer» на задачу #1 (проект doska)"}
 
 ## purge by owner [en]
 -- DELETE /api/comments/6/history 200
@@ -144,19 +144,19 @@
 
 ## viewer deletes [en]
 -- DELETE /api/comments/6?author=bob 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"delete\" on issue #1 (project doska)"}
 
 ## viewer deletes [ru]
 -- DELETE /api/comments/6?author=bob 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «delete» на задачу #1 (проект doska)"}
 
 ## alice deletes owners [en]
 -- DELETE /api/comments/7?author=alice 403
-{"code":"err.comment.owner_token","error":"forbidden: comment #7 belongs to the owner: it cannot be edited or deleted by token"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"delete\" on issue #1 (project doska)"}
 
 ## alice deletes owners [ru]
 -- DELETE /api/comments/7?author=alice 403
-{"code":"err.comment.owner_token","error":"запрещено: комментарий #7 принадлежит владельцу: по токену его не править и не удалять"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «delete» на задачу #1 (проект doska)"}
 
 ## owner deletes foreign [en]
 -- DELETE /api/comments/6?author=owner 200
@@ -196,19 +196,19 @@
 
 ## viewer logs [en]
 -- POST /api/tasks/1/worklog 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #1 (project doska)"}
 
 ## viewer logs [ru]
 -- POST /api/tasks/1/worklog 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #1 (проект doska)"}
 
 ## alice logs viewer project [en]
 -- POST /api/tasks/4/worklog 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #4 (project tracker)"}
 
 ## alice logs viewer project [ru]
 -- POST /api/tasks/4/worklog 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #4 (проект tracker)"}
 
 ## alice logs invisible [en]
 -- POST /api/tasks/5/worklog 404
@@ -220,27 +220,27 @@
 
 ## viewer deletes worklog [en]
 -- DELETE /api/worklog/1?author=bob 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"delete\" on issue #1 (project doska)"}
 
 ## viewer deletes worklog [ru]
 -- DELETE /api/worklog/1?author=bob 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «delete» на задачу #1 (проект doska)"}
 
 ## colleague deletes worklog [en]
 -- DELETE /api/worklog/1?author=carol 403
-{"code":"err.forbidden.worklog_other","error":"forbidden: entry #1 was logged by \"alice\" — only they or the owner in the UI can delete it"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"delete\" on issue #1 (project doska)"}
 
 ## colleague deletes worklog [ru]
 -- DELETE /api/worklog/1?author=carol 403
-{"code":"err.forbidden.worklog_other","error":"запрещено: запись #1 внёс \"alice\" — удалить её могут только он сам или владелец в интерфейсе"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «delete» на задачу #1 (проект doska)"}
 
 ## alice deletes owners worklog [en]
 -- DELETE /api/worklog/2?author=alice 403
-{"code":"err.forbidden.worklog_owner","error":"forbidden: entry #2 was logged by the owner — it cannot be deleted by token, only in the UI"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"delete\" on issue #1 (project doska)"}
 
 ## alice deletes owners worklog [ru]
 -- DELETE /api/worklog/2?author=alice 403
-{"code":"err.forbidden.worklog_owner","error":"запрещено: запись #2 внёс владелец — по токену её не удалить, только в интерфейсе"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «delete» на задачу #1 (проект doska)"}
 
 ## owner deletes foreign worklog [en]
 -- DELETE /api/worklog/1?author=owner 200
@@ -248,7 +248,7 @@
 
 ## owner deletes foreign worklog [ru]
 -- DELETE /api/worklog/1?author=owner 404
-{"code":"err.nf.ref","error":"не найдено: #1"}
+{"code":"err.nf.worklog","error":"не найдено: запись журнала работы #1"}
 
 ## alice logs again [en]
 -- POST /api/tasks/2/worklog 201
@@ -268,7 +268,7 @@
 
 ## owner deletes own worklog [ru]
 -- DELETE /api/worklog/2?author=owner 404
-{"code":"err.nf.ref","error":"не найдено: #2"}
+{"code":"err.nf.worklog","error":"не найдено: запись журнала работы #2"}
 
 ## alice attaches [en]
 -- POST /api/tasks/1/attachments?author=alice 201
@@ -280,19 +280,19 @@
 
 ## viewer attaches [en]
 -- POST /api/tasks/1/attachments?author=bob 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #1 (project doska)"}
 
 ## viewer attaches [ru]
 -- POST /api/tasks/1/attachments?author=bob 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #1 (проект doska)"}
 
 ## alice attaches viewer project [en]
 -- POST /api/tasks/4/attachments?author=alice 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #4 (project tracker)"}
 
 ## alice attaches viewer project [ru]
 -- POST /api/tasks/4/attachments?author=alice 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #4 (проект tracker)"}
 
 ## alice attaches invisible [en]
 -- POST /api/tasks/5/attachments?author=alice 404
@@ -304,27 +304,27 @@
 
 ## viewer deletes attachment [en]
 -- DELETE /api/attachments/1?author=bob 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"delete\" on issue #1 (project doska)"}
 
 ## viewer deletes attachment [ru]
 -- DELETE /api/attachments/1?author=bob 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «delete» на задачу #1 (проект doska)"}
 
 ## colleague deletes attachment [en]
 -- DELETE /api/attachments/1?author=carol 403
-{"code":"err.attach.delete_other","error":"forbidden: attachment \"a.txt\" was added by alice: only they or the owner can delete it"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"delete\" on issue #1 (project doska)"}
 
 ## colleague deletes attachment [ru]
 -- DELETE /api/attachments/1?author=carol 403
-{"code":"err.attach.delete_other","error":"запрещено: вложение «a.txt» добавил alice: удалить его могут только он сам или владелец"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «delete» на задачу #1 (проект doska)"}
 
 ## alice deletes owners attachment [en]
 -- DELETE /api/attachments/2?author=alice 403
-{"code":"err.attach.delete_owner","error":"forbidden: attachment \"o.txt\" was added by the owner: it cannot be deleted by token"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"delete\" on issue #1 (project doska)"}
 
 ## alice deletes owners attachment [ru]
 -- DELETE /api/attachments/2?author=alice 403
-{"code":"err.attach.delete_owner","error":"запрещено: вложение «o.txt» добавил владелец: по токену его не удалить"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «delete» на задачу #1 (проект doska)"}
 
 ## owner deletes foreign attachment [en]
 -- DELETE /api/attachments/1?author=owner 200
@@ -332,7 +332,7 @@
 
 ## owner deletes foreign attachment [ru]
 -- DELETE /api/attachments/1?author=owner 404
-{"code":"err.nf.ref","error":"не найдено: #1"}
+{"code":"err.nf.attachment","error":"не найдено: вложение #1"}
 
 ## owner deletes own attachment [en]
 -- DELETE /api/attachments/2?author=owner 200
@@ -340,7 +340,7 @@
 
 ## owner deletes own attachment [ru]
 -- DELETE /api/attachments/2?author=owner 404
-{"code":"err.nf.ref","error":"не найдено: #2"}
+{"code":"err.nf.attachment","error":"не найдено: вложение #2"}
 
 ## alice deletes unknown attachment [en]
 -- DELETE /api/attachments/99999?author=alice 404
@@ -376,27 +376,27 @@
 
 ## viewer links [en]
 -- POST /api/tasks/1/links 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #1 (project doska)"}
 
 ## viewer links [ru]
 -- POST /api/tasks/1/links 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #1 (проект doska)"}
 
 ## editor links viewer project [en]
 -- POST /api/tasks/1/links 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #4 (project tracker)"}
 
 ## editor links viewer project [ru]
 -- POST /api/tasks/1/links 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #4 (проект tracker)"}
 
 ## editor links from viewer project [en]
 -- POST /api/tasks/4/links 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #4 (project tracker)"}
 
 ## editor links from viewer project [ru]
 -- POST /api/tasks/4/links 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #4 (проект tracker)"}
 
 ## editor links invisible [en]
 -- POST /api/tasks/1/links 404
@@ -408,11 +408,11 @@
 
 ## viewer unlinks [en]
 -- DELETE /api/tasks/1/links?type=blocks&to=2&author=bob 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to doska"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #1 (project doska)"}
 
 ## viewer unlinks [ru]
 -- DELETE /api/tasks/1/links?type=blocks&to=2&author=bob 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в doska"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #1 (проект doska)"}
 
 ## editor unlinks invisible [en]
 -- DELETE /api/tasks/1/links?type=blocks&to=5&author=alice 404
