@@ -1569,7 +1569,7 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .perm-item form { display: grid; gap: var(--s3); margin-top: var(--s3); }
 .perm-people { border: 1px solid var(--line-2); border-radius: var(--r-ctl); display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px var(--s3); max-height: 260px; overflow: auto; }
 .perm-people label { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
-.perm-acts { display: flex; gap: var(--s2); }
+.perm-acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .perm-item form > .conflict { margin-top: var(--s2); }
 .ps-sec > .conflict { margin: 0 var(--s4) var(--s3); }
 .perm-scroll { overflow-x: auto; }
