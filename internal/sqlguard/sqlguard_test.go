@@ -80,7 +80,7 @@ var exceptions = map[string]exception{
 	"internal/store/transfer.go:pgLines":                        {"18228c08", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/transfer.go:readSource":                     {"45645724", "перенос: имена таблиц и колонок из каталога Postgres, в кавычках quoteIdent"},
 	"internal/store/transfer.go:setSequence":                    {"93439c61", "перенос: имена таблицы и колонки из каталога Postgres, в кавычках quoteIdent"},
-	"internal/store/transfer.go:writeTarget":                    {"df7b56ea", "перенос: имена таблиц из каталога Postgres, в кавычках quoteIdent"},
+	"internal/store/transfer.go:writeTarget":                    {"4523919f", "перенос: имена таблиц из каталога Postgres, в кавычках quoteIdent"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}

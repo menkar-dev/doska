@@ -42,3 +42,35 @@ func TestImportFlagRunsWithoutToken(t *testing.T) {
 		t.Fatalf("перенос упёрся не в отсутствие файла: %s", out)
 	}
 }
+
+// Файл SQLite с меткой переноса: без DATABASE_URL доска на нём не стартует; -back-to-sqlite снимает метку.
+func TestMovedSQLiteRefusesToStart(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "board.db")
+	if os.Getenv("TASKBOARD_TEST_MOVED_CHILD") == "1" {
+		os.Args = []string{"doska"}
+		Main()
+		return
+	}
+	if err := os.WriteFile(movedMarker(db), []byte("2026-12-22T10:00:00Z\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestMovedSQLiteRefusesToStart$")
+	cmd.Env = append(os.Environ(), "TASKBOARD_TEST_MOVED_CHILD=1", "TASKBOARD_TOKEN=test-token-0123456789", "LISTEN_ADDR=127.0.0.1:0",
+		"DB_PATH="+db, "DATABASE_URL=")
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "перенесена в Postgres (2026-12-22T10:00:00Z)") || !strings.Contains(string(out), "-back-to-sqlite") {
+		t.Fatalf("доска поднялась на перенесённом файле или отказала не тем: %v; %s", err, out)
+	}
+	if _, err := os.Stat(db); err == nil {
+		t.Fatal("отказ успел создать файл базы")
+	}
+	if rc := runBackToSQLite(db); rc != 0 {
+		t.Fatalf("-back-to-sqlite: код %d", rc)
+	}
+	if _, moved := movedToPostgres(db); moved {
+		t.Fatal("метка осталась")
+	}
+	if rc := runBackToSQLite(db); rc != 0 {
+		t.Fatalf("-back-to-sqlite без метки: код %d", rc)
+	}
+}

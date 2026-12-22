@@ -118,8 +118,12 @@ func TestImportDryRunAndSourceUntouched(t *testing.T) {
 	if fileSum(t, path) != srcBefore {
 		t.Fatal("перенос изменил файл SQLite")
 	}
-	left, _ := filepath.Glob(path + "-*")
-	if len(left) != 0 {
+	// Свои -wal/-shm убирает только настоящий перенос; оставленные пробным прогоном он уже не считает своими.
+	clean := xferSource(t)
+	if rep, err := ImportSQLite(ctx, clean, url, ImportOptions{Replace: true}); err != nil || !rep.Committed {
+		t.Fatalf("перенос чистого файла: %v", err)
+	}
+	if left, _ := filepath.Glob(clean + "-*"); len(left) != 0 {
 		t.Fatalf("рядом с источником остались файлы: %v", left)
 	}
 	var tasks, notes int
@@ -270,5 +274,45 @@ func TestVerifyNamesWhatDiffers(t *testing.T) {
 	rep, err := VerifySQLite(ctx, path, url)
 	if !errors.Is(err, ErrImportMismatch) || rep.Checks[len(rep.Checks)-1].OK {
 		t.Fatalf("отставшая последовательность не замечена: %v", err)
+	}
+}
+
+// Цель без задач, но с пользователем: TRUNCATE стёр бы его молча — отказ, пока замену не разрешили явно.
+func TestImportRefusesTargetWithUsersOnly(t *testing.T) {
+	ctx := context.Background()
+	path := xferSource(t)
+	url, db := xferTarget(t)
+	if _, err := db.Exec(`INSERT INTO users (username, author, created_at) VALUES ('ivan', 'ivan', now())`); err != nil {
+		t.Fatal(err)
+	}
+	before := xferState(t, db)
+	for _, dry := range []bool{true, false} {
+		_, err := ImportSQLite(ctx, path, url, ImportOptions{DryRun: dry})
+		if err == nil || !strings.Contains(err.Error(), "users: 1") || !strings.Contains(err.Error(), "-import-replace") {
+			t.Fatalf("перенос поверх пользователя (пробный=%v): %v", dry, err)
+		}
+		if xferState(t, db) != before {
+			t.Fatal("отказ изменил цель")
+		}
+	}
+	if rep, err := ImportSQLite(ctx, path, url, ImportOptions{Replace: true}); err != nil || !rep.Committed {
+		t.Fatalf("перенос с заменой: %v", err)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM users WHERE username = 'ivan'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("после замены пользователь цели остался: %d, %v", n, err)
+	}
+}
+
+// Доска под другой ролью: защита от переноса под работающей доской смотрит на названную роль.
+func TestImportAppRoleIsConfigurable(t *testing.T) {
+	ctx := context.Background()
+	path := xferSource(t)
+	target, db := xferTarget(t)
+	if err := db.Ping(); err != nil { // соединение теста под ролью postgres открыто и держится в пуле
+		t.Fatal(err)
+	}
+	if _, err := ImportSQLite(ctx, path, target, ImportOptions{DryRun: true, AppRole: "postgres"}); err == nil || !strings.Contains(err.Error(), "role postgres") {
+		t.Fatalf("соединение теста под ролью postgres не замечено: %v", err)
 	}
 }

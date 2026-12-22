@@ -6,7 +6,9 @@
 #   scripts/pg-import.sh check [файл.db]  # репетиция: одноразовые Postgres и том, копия последнего снимка
 #                                         # из тома доски (или файл с хоста); рабочее не затрагивается
 #   scripts/pg-import.sh dry              # пробный прогон в Postgres из compose: перенос и сверка с откатом
-#   scripts/pg-import.sh apply            # перенос; доска должна быть остановлена. IMPORT_REPLACE=1 — поверх задач
+#   scripts/pg-import.sh apply            # перенос; доска должна быть остановлена. Перед ним — копия файла SQLite
+#                                         # в томе (taskboard.db.before-pg-*). IMPORT_REPLACE=1 — СТИРАЕТ всё, что
+#                                         # уже лежит в Postgres (в том числе записанное после переключения)
 #   scripts/pg-import.sh verify           # сверка Postgres с файлом SQLite, без записи
 #
 # check: DATA_VOLUME (taskboard-data) — том доски, монтируется только на чтение; IMPORT_IMAGE — готовый
@@ -62,7 +64,7 @@ check() {
 	# Тот же образ и параметры initdb, что у рабочей базы.
 	docker run --rm -d --name "$pgc" --network "$net" -e POSTGRES_PASSWORD \
 		-e POSTGRES_INITDB_ARGS='--encoding=UTF8 --locale-provider=icu --icu-locale=und' \
-		-v "$id":/work "${mount[@]}" "$pg_image" >/dev/null
+		-v "$id":/work ${mount[@]+"${mount[@]}"} "$pg_image" >/dev/null
 	local ready=""
 	for _ in $(seq 1 60); do
 		if docker exec "$pgc" psql -h 127.0.0.1 -U postgres -tAc 'select 1' >/dev/null 2>&1; then ready=1; break; fi
@@ -148,25 +150,54 @@ dry)
 	tool -import-sqlite "$SQLITE" -n
 	;;
 apply)
-	prepare
-	if [ -n "$(docker compose ps -q --status running doska 2>/dev/null)" ]; then
-		echo "доска работает: остановите её (docker compose stop doska) — иначе записи после переноса останутся только в SQLite" >&2
-		exit 1
+	# Подтверждение — первым: дальше docker compose run читает стандартный ввод.
+	if [ -n "${IMPORT_REPLACE:-}" ]; then
+		cat >&2 <<'WARN'
+IMPORT_REPLACE: все данные в Postgres будут СТЁРТЫ и заменены содержимым файла SQLite.
+Всё, что доска записала в Postgres после переключения (задачи, комментарии, пользователи, токены), пропадёт;
+останется только копия preimport-*.dump. Чтобы продолжить, введите: replace
+WARN
+		read -r answer || answer=""
+		[ "$answer" = replace ] || { echo "не подтверждено — перенос не начат" >&2; exit 1; }
 	fi
+	prepare
+	# Остановлена — значит контейнер доски есть и он exited. Ошибка compose и любое другое состояние
+	# (running, restarting, paused, created) — отказ: молчание здесь не знак остановки.
+	state=$(docker compose ps -a --format '{{.State}}' doska) ||
+		{ echo "состояние доски узнать не удалось (docker compose ps) — перенос не начат" >&2; exit 1; }
+	for st in $state; do
+		if [ "$st" != exited ]; then
+			echo "доска не остановлена (состояние: $st): docker compose stop doska — иначе записи после переноса останутся только в SQLite" >&2
+			exit 1
+		fi
+	done
+	cid=$(docker compose ps -aq doska)
+	[ -n "$cid" ] || { echo "контейнера доски нет — копию файла SQLite снять не с чего; поднимите и остановите доску" >&2; exit 1; }
 	args=()
 	if [ -n "${IMPORT_REPLACE:-}" ]; then
 		echo "== копия Postgres перед заменой данных"
 		docker compose run --rm --no-deps pgbackup once preimport
 		args=(-import-replace)
 	fi
+	echo "== копия файла SQLite в томе доски"
+	# В образе доски нет cp: копирует вспомогательный контейнер с томами остановленной доски.
+	docker run --rm --volumes-from "$cid" "${PG_IMAGE:-postgres:17.6}" sh -c '
+		set -e
+		dst=/data/taskboard.db.before-pg-$(date +%Y%m%d-%H%M%S)
+		cp -p /data/taskboard.db "$dst"
+		for s in wal shm; do [ ! -e "/data/taskboard.db-$s" ] || cp -p "/data/taskboard.db-$s" "$dst-$s"; done
+		echo "копия: $dst"'
 	echo "== перенос"
-	tool -import-sqlite "$SQLITE" "${args[@]}"
+	tool -import-sqlite "$SQLITE" ${args[@]+"${args[@]}"}
 	cat <<'NEXT'
 
-Данные в Postgres и сверены. Дальше (README, «Переключение на Postgres»):
+Данные в Postgres и сверены; у файла SQLite стоит метка переноса — без DATABASE_URL доска на нём не стартует.
+Дальше (README, «Переключение на Postgres»):
   1. в .env добавить DATABASE_URL (роль taskboard_app) и COMPOSE_PROFILES=pg;
   2. docker compose up -d && curl -s http://127.0.0.1:8095/healthz
-Откат: убрать DATABASE_URL из .env и docker compose up -d doska — файл SQLite не тронут.
+  3. открыть 2–3 карточки и сверить глазами с тем, что было.
+Откат: убрать DATABASE_URL из .env, docker compose run --rm --no-deps doska -back-to-sqlite,
+docker compose up -d doska. Файл SQLite не тронут; записанное в Postgres в него не попадёт.
 NEXT
 	;;
 verify)

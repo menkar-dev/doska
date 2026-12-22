@@ -26,8 +26,10 @@ import (
 type ImportOptions struct {
 	// DryRun — перенос и сверка выполняются целиком, транзакция откатывается.
 	DryRun bool
-	// Replace — в цели уже есть задачи: заменить их данными источника.
+	// Replace — в цели уже есть данные доски: стереть их и записать данные источника.
 	Replace bool
+	// AppRole — роль, под которой к цели ходит доска; пусто — taskboard_app.
+	AppRole string
 }
 
 type TableReport struct {
@@ -99,6 +101,11 @@ var ErrImportMismatch = errors.New("the copy in Postgres differs from the SQLite
 // xferSkipTables — таблицы цели, которых нет в источнике и которые перенос не трогает.
 var xferSkipTables = map[string]bool{"schema_version": true}
 
+// xferSeeded — таблицы, которые заполняют сами миграции (audit — их же записью о посеве процесса):
+// строки в них не значат, что цель в работе.
+var xferSeeded = map[string]bool{"workflows": true, "workflow_statuses": true, "workflow_transitions": true,
+	"fields": true, "flow_rev": true, "audit": true}
+
 const xferMaxDiffs = 5
 
 type xferCol struct {
@@ -128,6 +135,9 @@ func VerifySQLite(ctx context.Context, path, url string) (*ImportReport, error) 
 
 func transfer(ctx context.Context, path, url string, opt ImportOptions, verifyOnly bool) (*ImportReport, error) {
 	sidecars := liteSidecars(path)
+	// Свои -wal/-shm убираются только после настоящего переноса: он идёт при остановленной доске, а
+	// пробный прогон и сверка — нет, и стартующая доска могла бы открыть эти файлы.
+	sidecars.owned = sidecars.owned && !verifyOnly && !opt.DryRun
 	lite, err := openLiteSource(ctx, path)
 	if err != nil {
 		return nil, err
@@ -510,21 +520,37 @@ func readSource(ctx context.Context, ltx *sql.Tx, plan []*xferTable) (map[string
 
 func writeTarget(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable, src map[string][]xferRow, opt ImportOptions) error {
 	// Работающая на этой базе доска встала бы на TRUNCATE и увидела бы подмену данных под собой.
+	role := opt.AppRole
+	if role == "" {
+		role = "taskboard_app"
+	}
 	var busy int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-		WHERE datname = current_database() AND usename = 'taskboard_app' AND pid <> pg_backend_pid()`).Scan(&busy); err != nil {
+		WHERE datname = current_database() AND usename = $1 AND pid <> pg_backend_pid()`, role).Scan(&busy); err != nil {
 		return err
 	}
 	if busy > 0 {
-		return errors.New("the board is connected to this Postgres database (role taskboard_app): stop it first")
+		return fmt.Errorf("the board is connected to this Postgres database (role %s): stop it first", role)
 	}
-	var tasks int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM tasks`).Scan(&tasks); err != nil {
-		return err
-	}
-	if tasks > 0 && !opt.Replace {
-		return fmt.Errorf("the Postgres database already holds %d issue(s): nothing was written; "+
-			"-import-replace overwrites them with the SQLite data", tasks)
+	if !opt.Replace {
+		var held []string
+		for _, t := range plan {
+			if xferSeeded[t.name] {
+				continue
+			}
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM `+quoteIdent(t.name)).Scan(&n); err != nil {
+				return err
+			}
+			if n > 0 {
+				held = append(held, fmt.Sprintf("%s: %d", t.name, n))
+			}
+		}
+		if len(held) > 0 {
+			sort.Strings(held)
+			return fmt.Errorf("the Postgres database already holds board data (%s): nothing was written; "+
+				"-import-replace erases it and writes the SQLite data", strings.Join(held, ", "))
+		}
 	}
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, pgLockWrite); err != nil {
 		return err
