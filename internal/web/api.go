@@ -590,7 +590,7 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, struct {
 		*service.SummaryDTO
 		Backup *store.BackupStatus `json:"backup,omitempty"`
-	}{service.NewSummaryDTO(s), a.backups.Status()})
+	}{service.NewSummaryDTO(s), a.backups.Status().In(apiLang(r))})
 }
 
 // POST /api/v1/admin/backup — снимок базы сейчас, не дожидаясь суточного.
@@ -609,7 +609,7 @@ func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		code = http.StatusInternalServerError
 	}
-	writeJSON(w, code, s)
+	writeJSON(w, code, s.In(apiLang(r)))
 }
 
 // GET /api/meta — словари для клиентов: процессы, категории, типы связей,

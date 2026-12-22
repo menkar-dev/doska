@@ -664,7 +664,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	return common{GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: readOnly(r.Context()), ctx: r.Context(),
-		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status(), ShowArchived: show,
+		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status().In(langOf(r)), ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 

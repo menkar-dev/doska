@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 const (
@@ -45,7 +47,35 @@ type BackupStatus struct {
 	// без своих файлов (их держит живой каталог). OK при этом false.
 	AttachError string `json:"attach_error,omitempty"`
 	LastOK      string `json:"last_ok,omitempty"`
+
+	err, attachErr error // Error и AttachError — их текст для читателя: причина с путями — только в логе
 }
+
+// In — статус с текстом ошибок на языке lang.
+func (s *BackupStatus) In(lang string) *BackupStatus {
+	if s == nil {
+		return nil
+	}
+	out := *s
+	if s.err != nil {
+		out.Error = i18n.ErrText(lang, s.err)
+	}
+	if s.attachErr != nil {
+		out.AttachError = i18n.ErrText(lang, s.attachErr)
+	}
+	return &out
+}
+
+// backupError — сбой шага копии: читателю — сообщение по ключу, в лог — исходная ошибка.
+type backupError struct {
+	msg i18n.K
+	err error
+}
+
+func (e *backupError) Error() string           { return e.err.Error() }
+func (e *backupError) Unwrap() error           { return e.err }
+func (e *backupError) Text(lang string) string { return e.msg.Text(lang) }
+func (e *backupError) Code() string            { return e.msg.Key }
 
 // When — время попытки для подвала страницы.
 func (s *BackupStatus) When() string { return shortTime(s.At) }
@@ -149,10 +179,10 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 	if written {
 		var removed int
 		removed, err = b.rotate(s)
-		if err == nil && s.AttachError != "" {
+		if err == nil && s.attachErr != nil {
 			// База цела — ротация и last_ok идут своим чередом; ошибка
 			// вложений — в статус и /healthz (degraded), а не повод копить снимки.
-			err = errors.New(s.AttachError)
+			err = s.attachErr
 		}
 		files := ""
 		if s.AttachFiles != nil {
@@ -168,7 +198,7 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 		b.lastOK = start // снимок цел, даже если не удалось убрать старые
 	}
 	if err != nil {
-		s.Error = err.Error()
+		s.err = err
 		log.Printf("резервная копия %s: ошибка: %v", name, err)
 	} else {
 		s.OK = true
@@ -176,13 +206,9 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 	if !b.lastOK.IsZero() {
 		s.LastOK = b.lastOK.Format(time.RFC3339)
 	}
-	b.last = s
-	out := *s
-	return &out, err
+	b.last = s.In(i18n.DefaultLng)
+	return b.last.In(i18n.DefaultLng), err
 }
-
-// errSnapshotExists — снимок с этой секундой в имени уже есть.
-var errSnapshotExists = errors.New("a snapshot with this timestamp already exists — at most one per second")
 
 // Снимки перед миграциями лежат рядом под своим префиксом: суточная ротация их не видит и не
 // вытесняет ими суточные копии.
@@ -246,7 +272,7 @@ func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) er
 		// растёт, а снимок восстанавливается вместе со своими файлами.
 		files, missing, err := f.linkSnapshot(ctx, filepath.Join(b.dir, name), filepath.Join(b.dir, FilesDir(name)))
 		if err != nil {
-			s.AttachError = "attachments of the snapshot: " + err.Error()
+			s.attachErr = &backupError{i18n.Key("err.backup.attachments"), fmt.Errorf("attachments: %w", err)}
 			return nil
 		}
 		if len(missing) > 0 {
@@ -283,28 +309,29 @@ func (b *Backups) Oldest() time.Time {
 // vacuumSnapshot пишет снимок базы db в dir/name: VACUUM INTO во временный
 // файл, проверка, переименование. Существующий файл не перезаписывает.
 func vacuumSnapshot(ctx context.Context, db *sql.DB, dir, name string) (tasks int, size int64, err error) {
+	failed := i18n.Key("err.backup.write")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return 0, 0, err
+		return 0, 0, &backupError{failed, err}
 	}
 	final := filepath.Join(dir, name)
 	if _, err := os.Stat(final); err == nil {
-		return 0, 0, fmt.Errorf("%w: %s", errSnapshotExists, name)
+		return 0, 0, &backupError{i18n.Key("err.backup.exists"), fmt.Errorf("%s: %w", name, os.ErrExist)}
 	}
 	tmp := final + backupTemp
 	removeTemp(tmp) // остаток прерванной попытки: VACUUM INTO в существующий файл не пишет
 	// #nosec G202 -- tmp — путь из конфигурации, sqlQuote удваивает кавычки; VACUUM INTO не принимает параметр
 	if _, err := db.ExecContext(ctx, `VACUUM INTO `+sqlQuote(tmp)); err != nil {
 		removeTemp(tmp)
-		return 0, 0, fmt.Errorf("VACUUM INTO: %w", err)
+		return 0, 0, &backupError{failed, fmt.Errorf("VACUUM INTO: %w", err)}
 	}
 	n, err := verifySnapshot(ctx, tmp)
 	if err != nil {
 		removeTemp(tmp)
-		return 0, 0, fmt.Errorf("snapshot check: %w", err)
+		return 0, 0, &backupError{i18n.Key("err.backup.check"), fmt.Errorf("snapshot check: %w", err)}
 	}
 	if err := os.Rename(tmp, final); err != nil {
 		removeTemp(tmp)
-		return 0, 0, err
+		return 0, 0, &backupError{failed, err}
 	}
 	if fi, err := os.Stat(final); err == nil {
 		size = fi.Size()
@@ -365,15 +392,16 @@ func verifySnapshot(ctx context.Context, path string) (int, error) {
 
 // rotate оставляет keep самых свежих снимков.
 func (b *Backups) rotate(s *BackupStatus) (int, error) {
+	failed := i18n.Key("err.backup.rotate")
 	names, err := b.List()
 	if err != nil {
-		return 0, err
+		return 0, &backupError{failed, err}
 	}
 	removed := 0
 	for len(names) > b.keep {
 		if err := os.Remove(filepath.Join(b.dir, names[0])); err != nil {
 			s.Kept = len(names)
-			return removed, fmt.Errorf("rotation: %w", err)
+			return removed, &backupError{failed, fmt.Errorf("rotation: %w", err)}
 		}
 		os.RemoveAll(filepath.Join(b.dir, FilesDir(names[0])))
 		names = names[1:]

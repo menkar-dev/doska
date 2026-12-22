@@ -967,7 +967,8 @@ curl -s -H "Authorization: Bearer $DOSKA_TOKEN" \
   та же проверка раз в час — то есть раз в сутки, даже если ноутбук ночью выключен.
 - **Вручную:** `docker exec doska /doska -snapshot` (SQLite) — токен не нужен, работает при любом
   `TASKBOARD_SHARED_TOKEN_MODE`. Через API — `POST /api/v1/admin/backup` с токеном администратора: ответ со
-  статусом снимка (`file`, `ok`, `tasks`, `size`, `kept`, `error`).
+  статусом снимка (`file`, `ok`, `tasks`, `size`, `kept`, `error`). `error` и `attach_error` — сообщение на языке
+  читателя без путей сервера; исходная ошибка — в логе.
 - **Где видно:** поле `backup` в `/api/v1/summary` и подвал каждой страницы; `/healthz` говорит
   только `degraded`, если копия не удалась (код ответа от этого не зависит).
 - **Перед миграциями** — отдельные снимки `premigration-*.db` в том же каталоге: `cards-…` перед
