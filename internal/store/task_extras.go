@@ -22,6 +22,8 @@ func (s *Store) Extras(ctx context.Context, id int64) (*TaskExtras, error) {
 	if d.Log, err = s.EntryRepo().TaskEntries(ctx, id); err != nil {
 		return nil, err
 	}
-	d.Log = s.RedactLog(ctx, d.Log)
+	if d.Log, err = s.RedactLog(ctx, d.Log); err != nil {
+		return nil, err
+	}
 	return d, nil
 }

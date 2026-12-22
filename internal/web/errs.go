@@ -1,6 +1,9 @@
 package web
 
 import (
+	"context"
+	"errors"
+	"log"
 	"net/http"
 	"strings"
 
@@ -27,6 +30,14 @@ func apiLang(r *http.Request) string {
 		}
 	}
 	return i18n.DefaultLng
+}
+
+// logFailure пишет в журнал внутреннюю ошибку; запрос, брошенный клиентом, — не сбой.
+func logFailure(r *http.Request, code int, err error) {
+	if code != http.StatusInternalServerError || errors.Is(err, context.Canceled) && r.Context().Err() != nil {
+		return
+	}
+	log.Printf("ошибка: %v", err)
 }
 
 // writeKey — JSON-отказ без типизированной ошибки: статус, текст по ключу и сам ключ.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -542,6 +543,9 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 // Разбор ссылки на задачу: правило — issue.ResolveRef, здесь только строки.
 
 func (r taskRepo) TaskBySeq(ctx context.Context, prefix string, seq int64) (int64, bool, error) {
+	if seq > math.MaxInt32 {
+		return 0, false, nil // в Postgres tasks.seq — integer: больший аргумент был бы ошибкой запроса
+	}
 	var id int64
 	err := r.q.QueryRowContext(ctx, `SELECT t.id FROM tasks t JOIN projects p ON p.key = t.project
 		WHERE p.prefix = ? AND t.seq = ?`, prefix, seq).Scan(&id)

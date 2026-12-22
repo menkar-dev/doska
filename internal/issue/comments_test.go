@@ -2,6 +2,7 @@ package issue
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -220,17 +221,24 @@ type fakeProjExists struct {
 
 func (p fakeProjExists) ProjectExists(context.Context, string) (bool, error) { return p.exists, nil }
 
+// redactFail — чтение видимости не прошло.
+type redactFail struct{}
+
+var errRedact = errors.New("read failed")
+
+func (redactFail) RedactLog(context.Context, []Entry) ([]Entry, error) { return nil, errRedact }
+
 type redactOdd struct{}
 
 // RedactLog прячет записи с нечётным номером.
-func (redactOdd) RedactLog(_ context.Context, es []Entry) []Entry {
+func (redactOdd) RedactLog(_ context.Context, es []Entry) ([]Entry, error) {
 	var out []Entry
 	for _, e := range es {
 		if e.ID%2 == 0 {
 			out = append(out, e)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func TestReadActivity(t *testing.T) {

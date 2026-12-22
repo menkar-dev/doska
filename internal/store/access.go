@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -88,14 +89,28 @@ type hiddenView struct {
 	seen   map[string]bool
 }
 
+// unresolved — ссылка не ведёт к видимой задаче; сбой чтения — ошибка, а не «не нашлось».
+func (h *hiddenView) unresolved(ctx context.Context, tok string) (bool, error) {
+	id, err := ResolveRef(ctx, h.s.DB, tok)
+	if err == nil {
+		err = h.s.CanSeeTask(h.ctx, id)
+	}
+	if errors.Is(err, i18n.ErrNotFound) || errors.Is(err, i18n.ErrInvalid) {
+		return true, nil
+	}
+	return false, err
+}
+
 // hides — в тексте события названа задача, которую не удалось сопоставить с видимой (отказ
 // закрытый: неразобранная ссылка тоже скрывает событие), или невидимый проект.
-func (h *hiddenView) hides(ctx context.Context, text string) bool {
+func (h *hiddenView) hides(ctx context.Context, text string) (bool, error) {
 	for _, tok := range refTokenRe.FindAllString(text, -1) {
 		bad, ok := h.seen[tok]
 		if !ok {
-			id, err := ResolveRef(ctx, h.s.DB, tok)
-			bad = err != nil || h.s.CanSeeTask(h.ctx, id) != nil
+			var err error
+			if bad, err = h.unresolved(ctx, tok); err != nil {
+				return false, err
+			}
 			// прежний ключ видимой задачи может нести префикс скрытого проекта
 			if i := strings.LastIndexByte(tok, '-'); !bad && i > 0 && !h.pref[strings.ToUpper(tok[:i])] {
 				bad = true
@@ -103,18 +118,18 @@ func (h *hiddenView) hides(ctx context.Context, text string) bool {
 			h.seen[tok] = bad
 		}
 		if bad {
-			return true
+			return true, nil
 		}
 	}
 	if movesProject(text) {
 		low := strings.ToLower(text)
 		for _, k := range h.hidden {
 			if strings.Contains(low, k) {
-				return true
+				return true, nil
 			}
 		}
 	}
-	return false
+	return false, nil
 }
 
 // movesProject — событие смены проекта («Проект: A → B» или «Project: …» на любом языке каталога).
@@ -129,21 +144,29 @@ func movesProject(text string) bool {
 
 // RedactLog убирает события, в тексте которых названа невидимая задача или проект (связи,
 // переносы, смена ключа): ключ и заголовок чужой задачи не должны пережить скрытие.
-func (s *Store) RedactLog(ctx context.Context, entries []Entry) []Entry {
+// При сбое чтения записей нет ни одной: неполный журнал выдал бы сбой за скрытие.
+func (s *Store) RedactLog(ctx context.Context, entries []Entry) ([]Entry, error) {
 	if issue.SeesAll(ctx) {
-		return entries
+		return entries, nil
 	}
 	h, err := s.newHiddenView(ctx)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	out := entries[:0:0]
 	for _, e := range entries {
-		if e.Kind != "event" || !h.hides(ctx, e.Text) {
-			out = append(out, e)
+		if e.Kind == "event" {
+			hidden, err := h.hides(ctx, e.Text)
+			if err != nil {
+				return nil, err
+			}
+			if hidden {
+				continue
+			}
 		}
+		out = append(out, e)
 	}
-	return out
+	return out, nil
 }
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)

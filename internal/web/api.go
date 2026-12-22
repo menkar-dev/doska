@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"mime"
 	"net/http"
 	"net/url"
@@ -57,9 +56,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	code := i18n.ErrCode(err)
-	if code == http.StatusInternalServerError {
-		log.Printf("ошибка: %v", err)
-	}
+	logFailure(r, code, err)
 	lang := apiLang(r)
 	body := map[string]any{"error": i18n.ErrText(lang, err), "code": i18n.ErrKey(err)}
 	var be *store.BulkError

@@ -698,9 +698,7 @@ func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames
 
 func uiErr(w http.ResponseWriter, r *http.Request, err error) {
 	code := i18n.ErrCode(err)
-	if code == http.StatusInternalServerError {
-		log.Printf("ошибка: %v", err)
-	}
+	logFailure(r, code, err)
 	http.Error(w, i18n.ErrText(langOf(r), err), code)
 }
 

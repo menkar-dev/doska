@@ -97,8 +97,14 @@ func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights
 		return nil, nil, err
 	}
 	// событие видимой задачи, назвавшее невидимую (связь, перенос), скрыто так же, как в журнале
-	if red != nil && e.Kind == "event" && len(red.RedactLog(ctx, []Entry{*e})) == 0 {
-		return nil, nil, i18n.NotFound("err.nf.ref", id)
+	if red != nil && e.Kind == "event" {
+		vis, err := red.RedactLog(ctx, []Entry{*e})
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(vis) == 0 {
+			return nil, nil, i18n.NotFound("err.nf.ref", id)
+		}
 	}
 	revs, err := r.Revisions(ctx, id)
 	if err != nil {
@@ -147,8 +153,12 @@ func ReadActivity(ctx context.Context, r EntryRepo, projects ProjectRepo, rights
 		for i, a := range out {
 			es[i] = a.Entry
 		}
+		seen, err := red.RedactLog(ctx, es)
+		if err != nil {
+			return nil, err
+		}
 		kept := map[int64]bool{}
-		for _, e := range red.RedactLog(ctx, es) {
+		for _, e := range seen {
 			kept[e.ID] = true
 		}
 		vis := out[:0:0]
