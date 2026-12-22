@@ -120,8 +120,9 @@ SQL соединяют `tasks → projects → workflow_statuses` по `status_i
 (`UserUnits` → `UserUnit.UserTx()/SessionTx()/Audit`), чтобы не делить `AdminTx` с другими доменами; хэш пароля лежит в
 репозитории как есть, считает и сравнивает его порт `PasswordHasher` (`store/password.go`, bcrypt), а «нет такого» и «пароль
 не тот» неотличимы и по времени — правило `issue.Authenticate`. **Права — модель принципала:** `issue.Principal` с
-`CanSee/CanWrite/IsAdmin/VisibleKeys`, кладёт его в контекст адаптер аутентификации (`service.WithPrincipal`);
-`service.Access` читает его, администратора проверяет сервис до сценария. В SQL видимость остаётся предикатом `VisSQL`
+`CanSee/SeesAll/CanWrite/IsAdmin/VisibleKeys`, кладёт его в контекст адаптер аутентификации (`service.WithPrincipal`);
+агента по личному токену — `service.WithWriter`; видимость и права решает `issue.WriterOf`, `PrincipalOf` — только «кто вошёл в
+интерфейс». `service.Access` читает его, администратора проверяет сервис до сценария. В SQL видимость остаётся предикатом `VisSQL`
 (строится в `store/access.go` из `Principal.VisibleKeys()`): его зовут чтения задач, отчётов и поиска, и решение «кто что
 видит» там принимает модель, но звать сервис из этих запросов нечем, пока их домен не перенесён.
 

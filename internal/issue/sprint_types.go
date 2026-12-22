@@ -26,6 +26,8 @@ type Sprint struct {
 	DonePoints  int
 	Unestimated int
 	DaysLeft    *int
+	// Partial — часть состава от читающего скрыта: числа — только по видимому.
+	Partial bool
 }
 
 // Over — запланировано больше ёмкости.

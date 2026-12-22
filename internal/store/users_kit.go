@@ -106,7 +106,7 @@ func (s *Store) Authenticate(ctx context.Context, username, pw string) (*User, e
 }
 
 func (s *Store) PrincipalFor(ctx context.Context, u *User) (*Principal, error) {
-	return issue.PrincipalFor(ctx, s.UserRepo(), s.PermissionRepo(), u)
+	return issue.PrincipalFor(ctx, s.PermissionRepo(), u)
 }
 
 func (s *Store) CreateSession(ctx context.Context, userID int64, issued, expires time.Time) (string, error) {

@@ -120,8 +120,8 @@ func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityR
 		return nil, err
 	}
 	q := NotifyQuery{Who: who, UnreadOnly: f.UnreadOnly, Limit: lim, After: f.After, Asc: f.Asc}
-	// у не-админа часть событий скрывается после выборки: честного числа нет
-	q.Total = f.WithTotal && (!rights.Scoped(ctx) || rights.IsAdmin(ctx))
+	// у читающего не всё часть событий скрывается после выборки: честного числа нет
+	q.Total = f.WithTotal && rights.SeesAll(ctx)
 	if f.Page {
 		q.Limit++
 	}
@@ -138,7 +138,7 @@ func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityR
 			page.LastID = out[len(out)-1].ID
 		}
 	}
-	if rights.Scoped(ctx) && !rights.IsAdmin(ctx) {
+	if !rights.SeesAll(ctx) {
 		es := make([]Entry, len(out))
 		for i, n := range out {
 			es[i] = Entry{ID: n.ID, Kind: n.EntryKind, Text: n.Text}

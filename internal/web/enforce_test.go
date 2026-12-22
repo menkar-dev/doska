@@ -333,6 +333,18 @@ func TestNewProjectAndAgentKeepRights(t *testing.T) {
 			if ok, text := mcpTool(t, srv, tok, "create_task", map[string]any{"title": "c", "project": p}); !ok {
 				t.Errorf("%s в %s по MCP: %s", name, p, text)
 			}
+			if code, out := withToken(t, srv, tok, "GET", "/api/v1/projects/"+p+"/board", nil); code != 200 {
+				t.Errorf("%s не читает %s: %d %s", name, p, code, out)
+			}
+		}
+	}
+	// чтения агента с ролями везде — те же, что по общему токену, вместе с общим числом
+	for _, path := range []string{"/api/v1/issues", "/api/v1/projects", "/api/v1/activity?with_total=true", "/api/v1/summary", "/api/v1/labels"} {
+		_, shared := asAgent(t, srv, "GET", path, nil)
+		for name, tok := range map[string]string{"старый агент": old, "новый агент": fresh} {
+			if _, own := withToken(t, srv, tok, "GET", path, nil); string(own) != string(shared) {
+				t.Errorf("%s, %s: видно не то же:\n%s\nобщий токен: %s", name, path, own, shared)
+			}
 		}
 	}
 	var acc service.ProjectAccessDTO

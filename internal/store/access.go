@@ -1,11 +1,12 @@
 package store
 
 // Применение доступа (DOSKA-174) к запросам хранилища: принципал лежит в контексте
-// (issue/principal.go), токен и внутренние вызовы без него видят всё.
+// (issue/principal.go), общий токен и внутренние вызовы без него видят всё.
 
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -19,14 +20,17 @@ func PrincipalOf(ctx context.Context) *issue.Principal { return issue.PrincipalO
 
 func canSee(ctx context.Context, project string) bool { return issue.CanSee(ctx, project) }
 
-// IsAdmin — читающий без фильтра чтений (администратор или запрос без принципала). Записи решаются по пишущему
-// (issue.WriterOf, RequireWriterAdmin): агент по личному токену читает всё, но администратором не является.
-func IsAdmin(ctx context.Context) bool { return issue.IsAdmin(ctx) }
+// IsAdmin — права администратора у читающего или запрос без проверок.
+func IsAdmin(ctx context.Context) bool { return issue.WriterOf(ctx).IsAdmin() }
 
-func visibleProjects(ctx context.Context) []string { return PrincipalOf(ctx).VisibleKeys() }
+// visibleProjects — единственный источник условий видимости (VisSQL, VisLit, visPart): ключи видимых проектов, nil —
+// ограничений нет.
+func visibleProjects(ctx context.Context) []string { return issue.WriterOf(ctx).VisibleKeys() }
 
-// VisSQL — условие «проект в col виден»; пусто, если ограничений нет. Задача без проекта
-// (NULL) не видна никому, кроме администратора.
+// orNoProject — видны и задачи без проекта: в tasks у них NULL, в срезах потока — пустая строка из списка ключей.
+func orNoProject(keys []string) bool { return slices.Contains(keys, issue.NoProject) }
+
+// VisSQL — условие «проект в col виден»; пусто, если ограничений нет.
 func VisSQL(ctx context.Context, col string) (string, []any) {
 	keys := visibleProjects(ctx)
 	if keys == nil {
@@ -39,12 +43,16 @@ func VisSQL(ctx context.Context, col string) (string, []any) {
 	for i, k := range keys {
 		args[i] = k
 	}
-	return col + " IN (" + strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",") + ")", args
+	in := col + " IN (" + strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",") + ")"
+	if orNoProject(keys) {
+		in = "(" + in + " OR " + col + " IS NULL)"
+	}
+	return in, args
 }
 
 // CanSeeTask — задача существует и видна; для невидимой — тот же 404, что для несуществующей.
 func (s *Store) CanSeeTask(ctx context.Context, id int64) error {
-	if PrincipalOf(ctx) == nil {
+	if issue.WriterOf(ctx) == nil {
 		return nil
 	}
 	p, err := s.projectOfTask(ctx, id)
@@ -122,7 +130,7 @@ func movesProject(text string) bool {
 // RedactLog убирает события, в тексте которых названа невидимая задача или проект (связи,
 // переносы, смена ключа): ключ и заголовок чужой задачи не должны пережить скрытие.
 func (s *Store) RedactLog(ctx context.Context, entries []Entry) []Entry {
-	if PrincipalOf(ctx) == nil || IsAdmin(ctx) {
+	if issue.SeesAll(ctx) {
 		return entries
 	}
 	h, err := s.newHiddenView(ctx)
@@ -149,14 +157,18 @@ func VisLit(ctx context.Context, col string) string {
 	}
 	var q []string
 	for _, k := range keys {
-		if slugRe.MatchString(k) {
+		if k == issue.NoProject || slugRe.MatchString(k) {
 			q = append(q, "'"+k+"'")
 		}
 	}
 	if len(q) == 0 {
 		return "1 = 0"
 	}
-	return col + " IN (" + strings.Join(q, ",") + ")"
+	in := col + " IN (" + strings.Join(q, ",") + ")"
+	if orNoProject(keys) {
+		in = "(" + in + " OR " + col + " IS NULL)"
+	}
+	return in
 }
 
 // AndVis — « AND условие» или пусто.

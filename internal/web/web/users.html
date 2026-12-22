@@ -54,6 +54,8 @@
   <form class="modal-form" method="dialog">
     <h2 id="dlg-agent-h">{{tr "users.new_agent_title"}}</h2>
     <label class="f-name"><span class="f-l">{{tr "users.agent_name"}}</span><input name="name" required maxlength="200" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "users.agent_project"}}</span><select name="project" data-agent-project><option value="">{{tr "users.agent_no_project"}}</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}</select></label>
+    <label><span class="f-l">{{tr "ppl.role"}}</span><select name="role" required disabled><option value="">{{tr "ppl.pick_role"}}</option>{{range .Roles}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select></label>
     <p class="ask-text muted small">{{tr "users.new_agent_note"}}</p>
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.create_agent"}}</button></div>

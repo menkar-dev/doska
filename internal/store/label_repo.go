@@ -69,7 +69,7 @@ func (r labelRepo) Label(ctx context.Context, key string) (*issue.Label, bool, e
 
 // LabelKeys — ключи меток для отказа «нет такой метки»; участнику — те же, что в Labels.
 func (r labelRepo) LabelKeys(ctx context.Context) ([]string, error) {
-	if PrincipalOf(ctx) != nil && !IsAdmin(ctx) {
+	if !issue.SeesAll(ctx) {
 		ls, err := r.Labels(ctx)
 		keys := make([]string, len(ls))
 		for i, l := range ls {

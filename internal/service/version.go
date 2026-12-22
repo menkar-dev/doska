@@ -112,7 +112,7 @@ func (s *VersionService) requireVersion(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	if !found || !w.Sees(v.Project) {
+	if !found || !w.CanSee(v.Project) {
 		return i18n.NotFound("err.nf.version_id", id)
 	}
 	if !w.Can(issue.PermAdminister, v.Project) {

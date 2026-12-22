@@ -18,7 +18,28 @@
       new FormData(f).forEach((v, k) => { b[k] = k === "password" ? String(v) : String(v).trim(); });
       return b;
     }, "js.users.created");
-    window.TB.creators.agent = () => create("dlg-agent", "name", (f) => ({ kind: "agent", name: f.elements.name.value.trim() }), "js.users.agent_created");
+    // Роль выдаётся вторым запросом: при его отказе агент уже заведён, поэтому диалог не держим.
+    window.TB.creators.agent = async () => {
+      let project = "", role = "";
+      const u = await formDialog(dlg("dlg-agent"), {
+        focus: "input[name=name]",
+        prepare(f) { f.elements.role.disabled = true; },
+        submit(f) {
+          project = f.elements.project.value;
+          role = f.elements.role.value;
+          return api("POST", "/api/v1/users", { kind: "agent", name: f.elements.name.value.trim() });
+        },
+      });
+      if (!u) return;
+      try {
+        if (project) await api("PUT", "/api/v1/projects/" + encodeURIComponent(project) + "/access/members", { subject_kind: "user", subject: String(u.id), role });
+        say(T(project ? "js.users.agent_created" : "js.users.agent_blind", u.author));
+      } catch (e) { say(T("js.users.agent_no_role", u.author, e.message), true); }
+      refresh();
+    };
+    dlg("dlg-agent").addEventListener("change", (e) => {
+      if (e.target.matches("[data-agent-project]")) e.target.form.elements.role.disabled = !e.target.value;
+    });
 
     const main = document.getElementById("main");
     const patch = (row, body, msg) => api("PATCH", "/api/v1/users/" + row.dataset.user, body).then(() => say(msg)).catch(fail).then(refresh);

@@ -14,7 +14,7 @@ func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 	p := service.PrincipalOf(ctx)
 	return template.FuncMap{
 		"can":    p.Can,
-		"canAny": p.CanAnywhere,
+		"canAny": p.Anywhere,
 		// canSprint — управляет ли смотрящий спринтом; 0 — вправе ли завести новый.
 		"canSprint":     func(id int64) bool { return a.svc.Sprints().CanManage(ctx, id) },
 		"isGlobalAdmin": func() bool { return service.IsAdmin(ctx) },
@@ -28,7 +28,7 @@ var writePerms = []string{service.PermCreate, service.PermEdit, service.PermTran
 	service.PermDelete, service.PermManageSprints, service.PermAdminister}
 
 func readOnly(ctx context.Context) bool {
-	return !slices.ContainsFunc(writePerms, service.PrincipalOf(ctx).CanAnywhere)
+	return !slices.ContainsFunc(writePerms, service.PrincipalOf(ctx).Anywhere)
 }
 
 // settingsProjects — проекты, настройки которых открыты смотрящему; ни одного — отказ как не администратору.
@@ -80,13 +80,19 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 			people = append(people, row)
 		}
 	}
+	roles, err := a.svc.Permissions().Roles(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	c := a.common(r, "settings", "title.users")
 	c.Scripts = []string{"/static/tokens.js", "/static/users.js"}
 	a.render(w, a.pg(r).users, struct {
 		common
 		People []userRow
 		Agents []userRow
-	}{c, people, agents})
+		Roles  []*service.RoleDTO
+	}{c, people, agents, roles})
 }
 
 type schemeRow struct {

@@ -72,7 +72,7 @@ func CheckEntryAdmin(ctx context.Context, r EntryRepo, tasks TaskProjects, right
 	if err != nil {
 		return err
 	}
-	if !found || !w.Sees(project) {
+	if !found || !w.CanSee(project) {
 		return i18n.NotFound("err.nf.ref", id)
 	}
 	if !w.Can(perm, project) {
@@ -130,7 +130,7 @@ func ReadActivity(ctx context.Context, r EntryRepo, projects ProjectRepo, rights
 		return nil, i18n.Invalid("err.comment.kind", f.Kind)
 	}
 	q.After, q.Before, q.Asc, q.Limit = f.After, f.Before, f.Asc, lim+1
-	q.Total = f.WithTotal && (!rights.Scoped(ctx) || rights.IsAdmin(ctx))
+	q.Total = f.WithTotal && rights.SeesAll(ctx)
 	out, total, err := r.Feed(ctx, q)
 	if err != nil {
 		return nil, err
@@ -142,7 +142,7 @@ func ReadActivity(ctx context.Context, r EntryRepo, projects ProjectRepo, rights
 	if len(out) > 0 {
 		page.LastID = out[len(out)-1].ID
 	}
-	if rights.Scoped(ctx) && !rights.IsAdmin(ctx) {
+	if !rights.SeesAll(ctx) {
 		es := make([]Entry, len(out))
 		for i, a := range out {
 			es[i] = a.Entry

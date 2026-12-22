@@ -16,7 +16,7 @@ import (
 // taskRights — права по принципалу из контекста (порт ProjectRights) для тестовых помощников.
 type taskRights struct{}
 
-func (taskRights) Scoped(ctx context.Context) bool { return PrincipalOf(ctx) != nil }
+func (taskRights) Scoped(ctx context.Context) bool { return issue.WriterOf(ctx) != nil }
 
 func (taskRights) CanSee(ctx context.Context, project string) bool { return canSee(ctx, project) }
 
@@ -41,7 +41,7 @@ func (s *Store) taskVia(ctx context.Context, table string, id int64) (int64, err
 }
 
 func (s *Store) seeVia(ctx context.Context, table string, id int64) error {
-	if PrincipalOf(ctx) == nil {
+	if issue.WriterOf(ctx) == nil {
 		return nil
 	}
 	tid, err := s.taskVia(ctx, table, id)
@@ -58,7 +58,7 @@ func (s *Store) seeVia(ctx context.Context, table string, id int64) error {
 }
 
 func (s *Store) writeVia(ctx context.Context, table string, id int64) error {
-	if PrincipalOf(ctx) == nil {
+	if issue.WriterOf(ctx) == nil {
 		return nil
 	}
 	tid, err := s.taskVia(ctx, table, id)

@@ -81,18 +81,7 @@ func (s *Store) SprintTasks(ctx context.Context, id int64) ([]*Task, error) {
 }
 
 func (s *Store) Burndown(ctx context.Context, id int64) ([]BurnDay, error) {
-	sp, err := issue.LoadSprint(ctx, s.SprintRepo(), id)
-	if err != nil {
-		return nil, err
-	}
-	if !issue.HasBurndown(sp, IsAdmin(ctx)) {
-		return []BurnDay{}, nil
-	}
-	pts, err := s.SprintRepo().BurndownPoints(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	return issue.Burndown(sp, pts, s.Today()), nil
+	return issue.SprintBurndown(ctx, s.SprintRepo(), id, issue.SeesAll(ctx), s.Today())
 }
 
 func MkSprint(t *testing.T, s *Store, project, name string, capacity int) *Sprint {

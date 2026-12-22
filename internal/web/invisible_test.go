@@ -7,17 +7,19 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Невидимость чужого проекта в REST и на страницах под участником (cookie). Всё проекта zqhid помечено «zq»
+// Невидимость чужого проекта в REST и на страницах под участником — человеком (cookie) и агентом (личный токен). Всё проекта zqhid помечено «zq»
 // (ключ ZQH-…, заголовки, метка, исполнитель, процесс, версия, вложение). Ответ участника не несёт метки и
 // совпадает с ответом в мире, где zqhid нет вовсе: так ловятся и счётчики, и «есть, но чужое» против «нет».
 // MCP под участником — internal/mcp/invisible_test.go.
@@ -25,12 +27,29 @@ const zqMark = "zq"
 
 type zqWorld struct {
 	admin, member *sess
+	// carol — участница одного zqhid: ей не видно infra.
+	carol *sess
+	// readers — кто читает мир без права на zqhid.
+	readers map[string]zqGet
+	srv     *httptest.Server
+	bot     string
+}
+
+type zqGet func(path string) (int, []byte)
+
+func zqBySession(t *testing.T, s *sess) zqGet {
+	return func(path string) (int, []byte) { return s.do(t, "GET", path, nil) }
 }
 
 func zqSeed(t *testing.T, hidden bool) zqWorld {
 	t.Helper()
-	srv, st := usersServer(t, "infra")
+	// aside не виден участникам в обоих мирах: иначе без zqhid участник видел бы всё, и фильтр не включался бы вовсе.
+	srv, st := usersServer(t, "infra", "aside")
 	ctx := context.Background()
+	var err error
+	if st.Files, err = store.NewFiles(t.TempDir(), 1<<20, time.Hour); err != nil {
+		t.Fatal(err)
+	}
 	call := func(name string, args map[string]any) string {
 		t.Helper()
 		if args["author"] == nil {
@@ -76,6 +95,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		alice.want(t, "POST", "/api/v1/issues/"+k+"/watch", map[string]any{"watch": true}, 200)
 	}
 
+	owner := mustLogin(t, srv, "owner", "owner-password-1")
 	call("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
 	call("create_version", map[string]any{"project": "infra", "name": "v1"})
 	epic := key(call("create_task", map[string]any{"project": "infra", "title": "infra epic", "type": "epic", "estimate": 5}))
@@ -86,12 +106,22 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 	call("add_comment", map[string]any{"id": a, "text": "infra comment"})
 	call("log_work", map[string]any{"id": a, "hours": 1.5})
 	call("update_task", map[string]any{"id": b, "status": "in_progress"})
+	bot, botID := agentWithRole(t, srv, owner, "claude-reader", "developer")
+	setRole(t, owner, "aside", botID, "")
+	carol, err := st.CreateUser(ctx, store.UserInput{Username: "carol", Password: "carol-password-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if hidden {
 		var wf struct{ ID int64 }
 		_ = json.Unmarshal([]byte(call("create_workflow", map[string]any{"name": "zq-flow", "statuses": []map[string]any{
 			{"key": "zqtodo", "label": "zq-todo", "category": "backlog"}, {"key": "zqstate", "label": "zq-state", "category": "active"},
 			{"key": "zqdone", "label": "zq-done", "category": "done"}}})), &wf)
 		call("create_project", map[string]any{"key": "zqhid", "prefix": "ZQH", "name": "zq-project", "workflow_id": wf.ID})
+		setRole(t, owner, "zqhid", botID, "")
+		if err := st.SetMember(ctx, "zqhid", carol.ID, store.RoleEditor); err != nil {
+			t.Fatal(err)
+		}
 		call("create_version", map[string]any{"project": "zqhid", "name": "zqver"})
 		hEpic := key(call("create_task", map[string]any{"project": "zqhid", "title": "zq-epic", "type": "epic", "estimate": 8}))
 		h := key(call("create_task", map[string]any{"project": "zqhid", "title": "zq-ghost-title", "description": "zq-ghost-desc",
@@ -111,9 +141,12 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		}
 		call("add_comment", map[string]any{"id": h, "text": "zq-ghost-comment @alice"})
 		call("log_work", map[string]any{"id": h, "hours": 2.5, "comment": "zq-work"})
+		call("attach_file", map[string]any{"task": h, "name": "zq-ghost.txt", "text": "zq"})
 		call("save_filter", map[string]any{"name": "zq-filter", "jql": "project = zqhid"})
 	}
-	return zqWorld{admin: mustLogin(t, srv, "owner", "owner-password-1"), member: alice}
+	return zqWorld{admin: owner, member: alice, carol: mustLogin(t, srv, "carol", "carol-password-1"), srv: srv, bot: bot,
+		readers: map[string]zqGet{"участник": zqBySession(t, alice),
+			"агент": func(path string) (int, []byte) { return withToken(t, srv, bot, "GET", path, nil) }}}
 }
 
 var zqTimeRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?`)
@@ -158,7 +191,7 @@ func zqWalk(v any) any {
 	case map[string]any:
 		out := map[string]any{}
 		for k, val := range x {
-			if strings.HasSuffix(k, "_at") || strings.HasPrefix(k, "age") || k == "updated" || k == "created" || k == "etag" {
+			if k == "partial" || strings.HasSuffix(k, "_at") || strings.HasPrefix(k, "age") || k == "updated" || k == "created" || k == "etag" {
 				continue
 			}
 			out[k] = zqWalk(val)
@@ -303,14 +336,15 @@ func zqRequests() []zqReq {
 		e(q("/api/v1/command/suggest", "q", "tag zq")),
 	}
 	// перебор номеров: невидимое обязано отвечать так же, как несуществующее
-	for i := 1; i <= 8; i++ {
+	for i := 1; i <= 9; i++ {
 		out = append(out, c(fmt.Sprintf("/api/v1/issues/%d", i)), c(fmt.Sprintf("/api/v1/issues/%d/comments", i)),
 			c(fmt.Sprintf("/api/v1/issues/%d/events", i)), c(fmt.Sprintf("/api/v1/issues/%d/watchers", i)),
 			c(fmt.Sprintf("/api/v1/issues/%d/worklog", i)), c(fmt.Sprintf("/api/v1/issues/%d/attachments", i)))
 	}
 	for i := 1; i <= 3; i++ {
 		out = append(out, c(fmt.Sprintf("/api/v1/versions/%d", i)), c(fmt.Sprintf("/api/v1/workflows/%d", i)),
-			c(fmt.Sprintf("/api/v1/sprints/%d", i)), c(fmt.Sprintf("/api/v1/filters/%d", i)), c(fmt.Sprintf("/api/v1/attachments/%d", i)))
+			c(fmt.Sprintf("/api/v1/sprints/%d", i)), c(fmt.Sprintf("/api/v1/filters/%d", i)), c(fmt.Sprintf("/api/v1/attachments/%d", i)),
+			c(fmt.Sprintf("/api/v1/attachments/%d/raw", i)))
 	}
 	for i := 1; i <= 30; i++ {
 		out = append(out, c(fmt.Sprintf("/api/v1/comments/%d/history", i)))
@@ -329,62 +363,15 @@ var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/road
 var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
 // Маршруты чтения, закрытые участнику целиком (только администратору) или без данных проектов (свои токены).
-var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/projects/{key}/members": true, "/attachments/{id}/raw": true,
+var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/projects/{key}/members": true,
 	"/admin/legacy-usage": true, "/users/{id}/tokens": true,
 	"/roles": true, "/groups": true, "/permission-schemes": true, "/projects/{key}/access": true}
 
 func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
 	covered := map[string]bool{}
-	for _, r := range zqRequests() {
-		covered[zqRoute(r.path)] = true
-		if r.bait {
-			if _, b := hid.admin.do(t, "GET", r.path, nil); !strings.Contains(strings.ToLower(string(b)), zqMark) {
-				t.Errorf("%s: администратор не видит чужого — приманка не сработала:\n%s", r.path, zqCut(b))
-			}
-		}
-		code, got := hid.member.do(t, "GET", r.path, nil)
-		if code >= 500 {
-			t.Errorf("%s: %d %s", r.path, code, zqCut(got))
-			continue
-		}
-		if !r.echo && strings.Contains(strings.ToLower(string(got)), zqMark) {
-			t.Errorf("%s: участнику видно чужое:\n%s", r.path, zqCut(got))
-			continue
-		}
-		if r.design {
-			continue
-		}
-		wcode, want := clean.member.do(t, "GET", r.path, nil)
-		if r.noBlocked {
-			got, want = zqDropBlocked(t, got), zqDropBlocked(t, want)
-		}
-		if code != wcode || zqNorm(string(got)) != zqNorm(string(want)) {
-			t.Errorf("%s: ответ зависит от чужого проекта:\nс ним (%d):  %s\nбез него (%d): %s", r.path, code, zqCut(got), wcode, zqCut(want))
-		}
-	}
-	design := map[string]bool{}
-	for _, p := range zqPagesDesign {
-		design[p] = true
-	}
-	for _, p := range append(zqPages, zqPagesDesign...) {
-		code, b := hid.member.do(t, "GET", p, nil)
-		if code != 200 {
-			t.Errorf("страница %s: %d", p, code)
-			continue
-		}
-		if strings.Contains(strings.ToLower(string(b)), zqMark) {
-			i := strings.Index(strings.ToLower(string(b)), zqMark)
-			t.Errorf("страница %s: участнику видно чужое: …%s…", p, b[max(0, i-200):min(len(b), i+100)])
-			continue
-		}
-		if design[p] {
-			continue
-		}
-		_, w := clean.member.do(t, "GET", p, nil)
-		if g, c := zqPage(b), zqPage(w); g != c {
-			t.Errorf("страница %s зависит от чужого проекта: %s", p, zqFirstDiff(g, c))
-		}
+	for who, member := range hid.readers {
+		zqCrawl(t, who, hid, member, clean.readers[who], covered)
 	}
 	for _, r := range zqAPIRoutes(t) {
 		if !covered[r] && !zqAdminOnly[r] {
@@ -393,11 +380,155 @@ func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	}
 }
 
+// Второй участник того же мира: carol видит только zqhid, и ничего из infra — ни в REST, ни на страницах.
+func TestSecondMemberSeesNothingOfFirstProject(t *testing.T) {
+	hid := zqSeed(t, true)
+	infra := regexp.MustCompile(`INF-\d|infra (epic|a|b|comment)`)
+	paths := append([]string{"/browse/ZQH-2", "/browse/ZQH-4"}, append(zqPages, zqPagesDesign...)...)
+	for _, r := range zqRequests() {
+		paths = append(paths, r.path)
+	}
+	for _, p := range paths {
+		if strings.Contains(p, "INF") || strings.Contains(p, "infra") {
+			continue
+		}
+		code, b := hid.carol.do(t, "GET", p, nil)
+		if m := infra.Find(b); m != nil || code >= 500 {
+			t.Errorf("%s (%d): видно чужое %q:\n%s", p, code, m, zqCut(b))
+		}
+	}
+	// родитель из infra: ни номера, ни «есть родитель» в поиске
+	_, b := hid.carol.do(t, "GET", "/api/v1/issues/ZQH-4", nil)
+	if !strings.Contains(string(b), "zq-child") || regexp.MustCompile(`"parent":\s*[1-9]`).Match(b) {
+		t.Errorf("задача с невидимым родителем: %s", zqCut(b))
+	}
+	_, b = hid.carol.do(t, "GET", "/api/v1/search?jql=project+%3D+zqhid+AND+parent+is+EMPTY", nil)
+	if !strings.Contains(string(b), "zq-child") {
+		t.Errorf("parent is EMPTY не вернул задачу с невидимым родителем: %s", zqCut(b))
+	}
+	// отказ записи не называет скрытого родителя
+	var own struct{ ID int64 }
+	_, b = hid.carol.do(t, "GET", "/api/v1/issues/ZQH-1", nil)
+	if json.Unmarshal(b, &own) != nil || own.ID == 0 {
+		t.Fatalf("ZQH-1: %s", zqCut(b))
+	}
+	code, b := hid.carol.do(t, "POST", "/api/v1/issues/ZQH-4/links", map[string]any{"type": "subtask_of", "to": own.ID})
+	if code != 400 || !strings.Contains(string(b), "the hidden issue") || infra.Match(b) {
+		t.Errorf("второй родитель при скрытом первом: %d %s", code, zqCut(b))
+	}
+}
+
+// Спринт, часть которого скрыта: числа по видимому и пометка; тому, кто видит всё, — без пометки.
+func TestSharedSprintIsMarkedPartial(t *testing.T) {
+	hid, clean := zqSeed(t, true), zqSeed(t, false)
+	sprint := func(b []byte) (sp struct {
+		Points  int
+		Partial bool
+	}) {
+		var page struct{ Items []json.RawMessage }
+		if err := json.Unmarshal(b, &page); err != nil || len(page.Items) != 1 {
+			t.Fatalf("спринты: %v %s", err, b)
+		}
+		_ = json.Unmarshal(page.Items[0], &sp)
+		return sp
+	}
+	for who, get := range hid.readers {
+		_, b := get("/api/v1/sprints")
+		if sp := sprint(b); sp.Points != 5 || !sp.Partial {
+			t.Errorf("%s: %+v", who, sp)
+		}
+		if _, b := get("/sprints"); !bytes.Contains(b, []byte("partial")) {
+			t.Errorf("%s: на странице спринтов нет пометки", who)
+		}
+		_, b = clean.readers[who]("/api/v1/sprints")
+		if sp := sprint(b); sp.Partial {
+			t.Errorf("%s: пометка без скрытых задач: %+v", who, sp)
+		}
+	}
+	if sp := sprint(hid.admin.want(t, "GET", "/api/v1/sprints", nil, 200)); sp.Points != 18 || sp.Partial {
+		t.Errorf("администратор: %+v", sp)
+	}
+}
+
+// Инструменты чтения MCP по личному токену агента фильтруются так же, как REST.
+func TestAgentTokenReadsMCPFiltered(t *testing.T) {
+	hid := zqSeed(t, true)
+	for name, args := range map[string]map[string]any{
+		"list_projects": {}, "list_tasks": {"include_done": true}, "search_tasks": {"jql": "priority = P2"}, "list_sprints": {},
+		"get_summary": {}, "get_meta": {}, "list_labels": {}, "project_activity": {}, "list_workflows": {}, "get_dashboard": {}, "get_status": {},
+	} {
+		ok, text := mcpTool(t, hid.srv, hid.bot, name, args)
+		if !ok || strings.Contains(strings.ToLower(text), zqMark) {
+			t.Errorf("%s: %v %s", name, ok, zqCut([]byte(text)))
+		}
+	}
+	if ok, text := mcpTool(t, hid.srv, hid.bot, "get_task", map[string]any{"id": "ZQH-2"}); ok || strings.Contains(text, "ghost") {
+		t.Errorf("get_task чужой: %v %s", ok, text)
+	}
+}
+
+func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered map[string]bool) {
+	t.Helper()
+	for _, r := range zqRequests() {
+		covered[zqRoute(r.path)] = true
+		if r.bait {
+			if _, b := hid.admin.do(t, "GET", r.path, nil); !strings.Contains(strings.ToLower(string(b)), zqMark) {
+				t.Errorf("%s: администратор не видит чужого — приманка не сработала:\n%s", r.path, zqCut(b))
+			}
+		}
+		code, got := member(r.path)
+		if code >= 500 {
+			t.Errorf("%s: %d %s", r.path, code, zqCut(got))
+			continue
+		}
+		if !r.echo && strings.Contains(strings.ToLower(string(got)), zqMark) {
+			t.Errorf("%s, %s: видно чужое:\n%s", who, r.path, zqCut(got))
+			continue
+		}
+		if r.design {
+			continue
+		}
+		wcode, want := clean(r.path)
+		if r.noBlocked {
+			got, want = zqDropBlocked(t, got), zqDropBlocked(t, want)
+		}
+		if code != wcode || zqNorm(string(got)) != zqNorm(string(want)) {
+			t.Errorf("%s, %s: ответ зависит от чужого проекта:\nс ним (%d):  %s\nбез него (%d): %s", who, r.path, code, zqCut(got), wcode, zqCut(want))
+		}
+	}
+	design := map[string]bool{}
+	for _, p := range zqPagesDesign {
+		design[p] = true
+	}
+	for _, p := range append(zqPages, zqPagesDesign...) {
+		code, b := member(p)
+		if code != 200 {
+			t.Errorf("%s, страница %s: %d", who, p, code)
+			continue
+		}
+		if strings.Contains(strings.ToLower(string(b)), zqMark) {
+			i := strings.Index(strings.ToLower(string(b)), zqMark)
+			t.Errorf("%s, страница %s: видно чужое: …%s…", who, p, b[max(0, i-200):min(len(b), i+100)])
+			continue
+		}
+		if design[p] {
+			continue
+		}
+		_, w := clean(p)
+		if g, c := zqPage(b), zqPage(w); g != c {
+			t.Errorf("%s, страница %s зависит от чужого проекта: %s", who, p, zqFirstDiff(g, c))
+		}
+	}
+}
+
 // zqPage — страница без меняющегося от прогона к прогону: времён, токенов формы, номеров ревизий.
 var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago)`)
 
+// zqPartialRe — пометка «частично» у спринта: различие миров по замыслу.
+var zqPartialRe = regexp.MustCompile(` ?<span class="chip" title="[^"]*">partial</span>`)
+
 func zqPage(b []byte) string {
-	return zqVolatileRe.ReplaceAllString(zqTimeRe.ReplaceAllString(string(b), "T"), "V")
+	return zqVolatileRe.ReplaceAllString(zqTimeRe.ReplaceAllString(zqPartialRe.ReplaceAllString(string(b), ""), "T"), "V")
 }
 
 func zqFirstDiff(a, b string) string {

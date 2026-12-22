@@ -149,6 +149,19 @@ func (r *Rights) VisibleProjects() map[string]bool {
 	return out
 }
 
+// SeesAll — browse есть в каждом проекте доски.
+func (r *Rights) SeesAll() bool {
+	if r == nil || r.disabled {
+		return false
+	}
+	for _, p := range r.projects {
+		if !r.Can(PermBrowse, p) {
+			return false
+		}
+	}
+	return true
+}
+
 // Anywhere — право perm есть хотя бы в одном проекте (заводить общий спринт).
 func (r *Rights) Anywhere(perm string) bool {
 	if r.Admin() {

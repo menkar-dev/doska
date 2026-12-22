@@ -54,9 +54,11 @@ func checkTodaysAbilities(t *testing.T, s *Store) (users, projects int) {
 	}
 	rows.Close()
 	for _, u := range us {
-		p, err := issue.PrincipalFor(ctx, s.UserRepo(), s.PermissionRepo(), u)
+		p, err := issue.PrincipalFor(ctx, s.PermissionRepo(), u)
 		Must(t, err)
 		p.Rights = nil // сверка с прежними ролями, а не с самими собой
+		p.Roles, err = s.UserRepo().Memberships(ctx, u.ID)
+		Must(t, err)
 		f, found, err := s.PermissionRepo().RightsFacts(ctx, u.ID)
 		Must(t, err)
 		if !found {

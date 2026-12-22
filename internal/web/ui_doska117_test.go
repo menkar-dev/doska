@@ -64,7 +64,11 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 		u.open("/settings/users")
 		u.clickUntil(`[data-new=agent]`, "диалог агента", `document.querySelector("#dlg-agent").open`)
 		u.fill(`#dlg-agent input[name=name]`, "bot-docs")
+		if !u.jsBool(`document.querySelector("#dlg-agent [name=role]").disabled`) {
+			t.Error("роль доступна без проекта")
+		}
 		u.click(`#dlg-agent button.primary`)
+		u.waitToast("It sees nothing until", false)
 		row := `tr[data-login="bot-docs"]`
 		u.wait("строка агента", `!!document.querySelector('`+row+`')`)
 		u.clickUntil(row+` [data-act=tokens]`, "диалог токенов", `document.querySelector("#dlg-tokens").open`)
@@ -106,6 +110,19 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 		}
 		u.click(`#people tr[data-label="bot-docs"] [data-member-remove]`)
 		u.wait("снят", `!document.querySelector('#people tr[data-label="bot-docs"]')`)
+
+		// Роль сразу при создании.
+		u.open("/settings/users")
+		u.clickUntil(`[data-new=agent]`, "диалог агента", `document.querySelector("#dlg-agent").open`)
+		u.fill(`#dlg-agent input[name=name]`, "bot-ready")
+		u.setValue(`#dlg-agent [name=project]`, "alpha")
+		u.setValue(`#dlg-agent [name=role]`, "developer")
+		u.click(`#dlg-agent button.primary`)
+		u.waitToast("Agent bot-ready created", false)
+		u.open("/settings/projects/alpha#people")
+		if got := u.jsStr(`document.querySelector('#people tr[data-label="bot-ready"] [data-member-role]')?.value || ""`); got != "developer" {
+			t.Errorf("роль нового агента: %q", got)
+		}
 
 		// Отзыв.
 		u.open("/settings/users")
@@ -296,6 +313,10 @@ func TestBrowserAccessShotsDOSKA117(t *testing.T) {
 		both("users")
 		u.shot(filepath.Join(dir, "users-390-light.png"), 390)
 		u.viewport(1440, 900)
+		u.clickUntil(`[data-new=agent]`, "диалог агента", `document.querySelector("#dlg-agent").open`)
+		both("new-agent")
+		u.key("Escape")
+		u.wait("диалог агента закрыт", `!document.querySelector("#dlg-agent").open`)
 		u.clickUntil(`tr[data-login="lena"] [data-act=tokens]`, "токены", `document.querySelector("#dlg-tokens").open`)
 		u.wait("список", `!!document.querySelector("#dlg-tokens tr[data-token]")`)
 		both("tokens")

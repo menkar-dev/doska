@@ -267,7 +267,7 @@ func (s *ReportService) Velocity(ctx context.Context, n int) (*VelocityDTO, erro
 		if sp.Committed != nil {
 			c = *sp.Committed
 		}
-		v.Sprints = append(v.Sprints, VelocitySprintDTO{ID: sp.ID, Name: sp.Name, CompletedAt: sp.CompletedAt, Committed: c, Done: sp.DonePoints, Scope: sp.Points})
+		v.Sprints = append(v.Sprints, VelocitySprintDTO{ID: sp.ID, Name: sp.Name, CompletedAt: sp.CompletedAt, Committed: c, Done: sp.DonePoints, Scope: sp.Points, Partial: sp.Partial})
 		sum += sp.DonePoints
 	}
 	if len(v.Sprints) > 0 {

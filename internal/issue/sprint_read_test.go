@@ -120,8 +120,8 @@ func TestBurndownDays(t *testing.T) {
 	if got := Burndown(sp, pts, "2026-12-07"); len(got) != 7 {
 		t.Errorf("просроченный спринт: %d дней", len(got))
 	}
-	if HasBurndown(&Sprint{State: "planned", StartDate: "2026-12-01"}, true) || HasBurndown(sp, false) || HasBurndown(&Sprint{State: "active"}, true) {
-		t.Error("burndown только у запущенного спринта с датой и только администратору")
+	if HasBurndown(&Sprint{State: "planned", StartDate: "2026-12-01"}) || !HasBurndown(sp) || HasBurndown(&Sprint{State: "active"}) {
+		t.Error("burndown только у запущенного спринта с датой")
 	}
 }
 
