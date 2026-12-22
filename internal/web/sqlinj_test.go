@@ -434,11 +434,11 @@ func TestSQLIdentifierWhitelists(t *testing.T) {
 func TestVisLitDropsNonSlugKeys(t *testing.T) {
 	ctx := store.WithPrincipal(context.Background(), &store.Principal{Roles: map[string]string{"a'b": store.RoleEditor, "ok": store.RoleEditor, "x') OR ('1": store.RoleViewer}})
 	got := store.VisLit(ctx, "t.project")
-	if got != "t.project IN ('ok')" {
+	if got != "(t.project IN ('','ok') OR t.project IS NULL)" {
 		t.Fatalf("VisLit: %s", got)
 	}
 	bad := store.WithPrincipal(context.Background(), &store.Principal{Roles: map[string]string{"a'b": store.RoleEditor}})
-	if got := store.VisLit(bad, "t.project"); got != "1 = 0" {
+	if got := store.VisLit(bad, "t.project"); got != "(t.project IN ('') OR t.project IS NULL)" {
 		t.Fatalf("VisLit без слагов: %s", got)
 	}
 }

@@ -121,11 +121,19 @@ func TestSprintReadsMarkDaysLeftAndKeepJSONShape(t *testing.T) {
 	}
 }
 
-func TestSprintBurndownIsAdminOnly(t *testing.T) {
+func (r *fakeSprintReads) BurndownTasks(context.Context, int64) ([]issue.BurnTask, error) {
+	return []issue.BurnTask{{Points: 3}, {Points: 2, Done: true, DoneAt: "2026-12-03T12:00:00.000Z"}}, nil
+}
+
+// Точки сняты по всей доске: кому видно не всё, тому дни считаются по видимым задачам.
+func TestSprintBurndownByVisibility(t *testing.T) {
 	svc, r, _ := newSprintSvc(false)
 	days, err := svc.Burndown(context.Background(), 1)
-	if err != nil || days == nil || len(days) != 0 || r.points != 0 {
-		t.Fatalf("не администратору — пусто и без чтения точек: %v %v %d", days, err, r.points)
+	if err != nil || len(days) != 14 || r.points != 0 {
+		t.Fatalf("видит не всё — дни без чтения точек: %v %v %d", days, err, r.points)
+	}
+	if first, last := days[0], days[9]; *first.Scope != 5 || *first.Remaining != 5 || first.Ideal != 5 || *last.Remaining != 3 || days[10].Scope != nil {
+		t.Errorf("дни по видимым: %+v", days)
 	}
 	svc, r, _ = newSprintSvc(true)
 	days, err = svc.Burndown(context.Background(), 1)

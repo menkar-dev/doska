@@ -85,6 +85,7 @@ type VelocitySprintDTO struct {
 	Committed   int    `json:"committed"`
 	Done        int    `json:"done"`
 	Scope       int    `json:"scope"`
+	Partial     bool   `json:"partial,omitempty"` // часть задач скрыта: числа — по видимым
 }
 
 type VelocityDTO struct {

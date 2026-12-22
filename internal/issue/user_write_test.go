@@ -332,7 +332,7 @@ func TestPrincipalRights(t *testing.T) {
 		t.Error("без принципала видно и можно всё")
 	}
 	ed := &Principal{Name: "a", Roles: map[string]string{"infra": RoleEditor, "doc": RoleViewer}}
-	if !ed.CanSee("doc") || ed.CanWrite("doc") || !ed.CanWrite("infra") || ed.CanSee("") || ed.IsAdmin() {
+	if !ed.CanSee("doc") || ed.CanWrite("doc") || !ed.CanWrite("infra") || !ed.CanSee(NoProject) || ed.CanWrite(NoProject) || ed.SeesAll() || ed.IsAdmin() {
 		t.Error("права по ролям")
 	}
 	wantErr(t, ed.Require(PermEdit, "none"), i18n.ErrNotFound, "невидимый проект")
@@ -340,7 +340,12 @@ func TestPrincipalRights(t *testing.T) {
 	if ed.Require(PermEdit, "infra") != nil {
 		t.Error("редактору можно")
 	}
-	if len(ed.VisibleKeys()) != 2 || (&Principal{Admin: true}).VisibleKeys() != nil {
+	all := &Principal{Rights: ComputeRights(RightsFacts{Admin: true})}
+	off := &Principal{Rights: ComputeRights(RightsFacts{Disabled: true})}
+	if !all.SeesAll() || off.SeesAll() || off.CanSee(NoProject) || off.VisibleKeys() == nil || len(off.VisibleKeys()) != 0 {
+		t.Error("видит всё — без условия, отключённый — ничего")
+	}
+	if len(ed.VisibleKeys()) != 3 || (&Principal{Admin: true}).VisibleKeys() != nil {
 		t.Error("видимые ключи")
 	}
 }

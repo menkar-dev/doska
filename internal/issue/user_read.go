@@ -64,25 +64,14 @@ func Authenticate(ctx context.Context, r UserRepo, h PasswordHasher, username, p
 	return c.User, nil
 }
 
-// PrincipalFor собирает принципала пользователя: администратор, видимость проектов и права по схемам.
-func PrincipalFor(ctx context.Context, r UserRepo, perms PermissionRepo, u *User) (*Principal, error) {
-	p := &Principal{UserID: u.ID, Name: u.Username, Admin: u.Role == RoleAdmin, Owner: u.Kind == KindOwner}
-	var err error
-	if p.Roles, err = r.Memberships(ctx, u.ID); err != nil {
-		return nil, err
-	}
-	p.Rights, err = RightsFor(ctx, perms, u.ID)
-	return p, err
-}
-
-// WriterFor — пишущий без фильтра чтений (агент по личному токену): записи проверяются по его правам.
-func WriterFor(ctx context.Context, perms PermissionRepo, u *User) (*Principal, error) {
+// PrincipalFor собирает принципала пользователя: администратор и права по схемам.
+func PrincipalFor(ctx context.Context, perms PermissionRepo, u *User) (*Principal, error) {
 	rights, err := RightsFor(ctx, perms, u.ID)
 	if err != nil {
 		return nil, err
 	}
 	return &Principal{UserID: u.ID, Name: u.Username, Admin: u.Role == RoleAdmin && !u.Disabled, Owner: u.Kind == KindOwner,
-		Rights: rights, ReadAll: true}, nil
+		Rights: rights}, nil
 }
 
 // RightsFor — права пользователя по схемам; неизвестный — без прав.

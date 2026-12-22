@@ -648,10 +648,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		if !p.Owner {
 			ownerName = p.Name // подпись записей из интерфейса: данные самого пользователя (userAuthor)
 		}
-		ro = !p.Admin
-		for _, role := range p.Roles {
-			ro = ro && role != service.RoleEditor
-		}
+		ro = !p.Anywhere(issue.PermEdit)
 	}
 	noPw := false
 	if service.IsAdmin(r.Context()) && service.PrincipalOf(r.Context()) != nil {

@@ -43,7 +43,7 @@ func CheckTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id
 	if err != nil {
 		return err
 	}
-	if !found || !w.Sees(project) {
+	if !found || !w.CanSee(project) {
 		return TaskNotFound(id)
 	}
 	for _, perm := range perms {
@@ -67,7 +67,7 @@ func checkItem(ctx context.Context, tasks TaskProjects, rights ProjectRights, ta
 	if err != nil {
 		return false, err
 	}
-	if !found || !w.Sees(project) {
+	if !found || !w.CanSee(project) {
 		return false, i18n.NotFound("err.nf.ref", ref)
 	}
 	perm := PermComment

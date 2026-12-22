@@ -28,6 +28,8 @@ type SprintRepo interface {
 	SprintProjects(ctx context.Context, id int64) ([]string, error)
 	// BurndownPoints — снятые точки burndown по дням.
 	BurndownPoints(ctx context.Context, id int64) ([]BurnPoint, error)
+	// BurndownTasks — видимые читающему задачи состава без отменённых: из них burndown собирают тому, кто видит не всё.
+	BurndownTasks(ctx context.Context, id int64) ([]BurnTask, error)
 	// ClosedMembers — состав закрытых спринтов на момент закрытия (sprint 0 — всех), только видимые задачи.
 	ClosedMembers(ctx context.Context, sprint int64) (map[int64][]HistMember, error)
 }

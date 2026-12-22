@@ -121,7 +121,7 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 		t.Tags = []string{}
 		t.BlockedByOpen = []string{}
 		t.PriorityLabel = PriorityLabel(t.Priority)
-		t.ReadOnly = !PrincipalOf(ctx).CanWrite(t.Project)
+		t.ReadOnly = !issue.WriterOf(ctx).CanWrite(t.Project)
 		if t.Value != nil && t.Points != nil && *t.Points > 0 {
 			sc := scoreOf(*t.Value, *t.Points)
 			t.Score = &sc
@@ -152,8 +152,8 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 	}
 	rows.Close()
 
-	rows, err = q.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix, o.project
-		FROM task_links l JOIN tasks o ON o.id = CASE l.kind WHEN '`+linkBlocks+`' THEN l.src ELSE l.dst END
+	rows, err = q.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix, o.project, s.project
+		FROM task_links l JOIN tasks s ON s.id = l.src JOIN tasks o ON o.id = CASE l.kind WHEN '`+linkBlocks+`' THEN l.src ELSE l.dst END
 		JOIN task_state ost ON ost.task_id = o.id
 		WHERE l.kind IN ('`+linkBlocks+`', 'parent') ORDER BY l.src`)
 	if err != nil {
@@ -165,8 +165,8 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 		var src, dst int64
 		var pts, oseq sql.NullInt64
 		var otitle, oprefix string
-		var oproject sql.NullString
-		if err := rows.Scan(&kind, &src, &dst, &cat, &pts, &otitle, &oseq, &oprefix, &oproject); err != nil {
+		var oproject, sproject sql.NullString
+		if err := rows.Scan(&kind, &src, &dst, &cat, &pts, &otitle, &oseq, &oprefix, &oproject, &sproject); err != nil {
 			return err
 		}
 		switch kind {
@@ -182,7 +182,8 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 				t.BlockedByOpen = append(t.BlockedByOpen, br.Handle())
 			}
 		case "parent": // o — подзадача dst
-			if t := byID[dst]; t != nil {
+			// номер невидимого родителя не отдаётся: в карточке он — пустая ссылка hidden
+			if t := byID[dst]; t != nil && canSee(ctx, sproject.String) {
 				t.Parent = src
 			}
 			// невидимая подзадача не попадает в сводку видимого родителя
@@ -614,7 +615,7 @@ func (s *Store) Info(ctx context.Context, id int64) (key, title string, ok bool)
 
 // TaskVisible — задача видна принципалу (для разбора ссылок в запросах над любым Querier).
 func TaskVisible(ctx context.Context, q Querier, id int64) bool {
-	if PrincipalOf(ctx) == nil || IsAdmin(ctx) {
+	if issue.SeesAll(ctx) {
 		return true
 	}
 	var p sql.NullString

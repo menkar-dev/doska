@@ -425,11 +425,12 @@ func ProjectKeyByRef(ctx context.Context, q Querier, ref string) (string, error)
 	return key, err
 }
 
-// PrefixKnown — префикс есть у проекта или у прежнего ключа задачи (ссылка «PREFIX-N» может вести на неё).
+// PrefixKnown — префикс есть у видимого проекта или у прежнего ключа видимой задачи (ссылка «PREFIX-N» может вести на неё).
 func (s *Store) PrefixKnown(ctx context.Context, prefix string) bool {
 	var n int
-	err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM projects WHERE prefix = ?) +
-		(SELECT COUNT(*) FROM task_keys WHERE key LIKE ?)`, prefix, prefix+"-%").Scan(&n)
+	// #nosec G202 -- AndVis: ключи проектов проверенного вида
+	err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM projects WHERE prefix = ?`+AndVis(ctx, "key")+`) +
+		(SELECT COUNT(*) FROM task_keys k JOIN tasks t ON t.id = k.task_id WHERE k.key LIKE ?`+AndVis(ctx, "t.project")+`)`, prefix, prefix+"-%").Scan(&n)
 	return err == nil && n > 0
 }
 

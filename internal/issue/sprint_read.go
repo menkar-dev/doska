@@ -2,6 +2,7 @@ package issue
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -79,9 +80,69 @@ type BurnDay struct {
 	Ideal     float64
 }
 
-// HasBurndown — есть ли у спринта burndown: точки снимаются с запуска, по всей доске.
-func HasBurndown(sp *Sprint, admin bool) bool {
-	return sp.StartDate != "" && sp.State != "planned" && admin
+// HasBurndown — есть ли у спринта burndown: точки снимаются с запуска.
+func HasBurndown(sp *Sprint) bool { return sp.StartDate != "" && sp.State != "planned" }
+
+// SprintBurndown — burndown спринта для читающего. Точки сняты по всей доске, поэтому тому, от кого часть проектов
+// скрыта, они не отдаются: дни считаются по видимым задачам.
+func SprintBurndown(ctx context.Context, r SprintRepo, id int64, seesAll bool, today string) ([]BurnDay, error) {
+	sp, err := LoadSprint(ctx, r, id)
+	if err != nil || !HasBurndown(sp) {
+		return nil, err
+	}
+	if seesAll {
+		pts, err := r.BurndownPoints(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return Burndown(sp, pts, today), nil
+	}
+	ts, err := r.BurndownTasks(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	pts, total := visibleBurn(sp, ts)
+	own := *sp
+	own.Committed = &total
+	return Burndown(&own, pts, today), nil
+}
+
+// BurnTask — задача состава для burndown по видимому: DoneAt пуст, если момент закрытия не известен.
+type BurnTask struct {
+	Points int
+	Done   bool
+	DoneAt string
+}
+
+// visibleBurn — точки по нынешнему составу: объём постоянный, остаток падает в день закрытия задачи.
+func visibleBurn(sp *Sprint, ts []BurnTask) ([]BurnPoint, int) {
+	day := func(at string) string {
+		t, err := time.Parse(TimeLayout, at)
+		if err != nil {
+			return sp.StartDate
+		}
+		return max(t.In(time.Local).Format(DateLayout), sp.StartDate)
+	}
+	total := 0
+	burnt := map[string]int{sp.StartDate: 0}
+	for _, t := range ts {
+		total += t.Points
+		if t.Done {
+			burnt[day(t.DoneAt)] += t.Points
+		}
+	}
+	days := make([]string, 0, len(burnt))
+	for d := range burnt {
+		days = append(days, d)
+	}
+	slices.Sort(days)
+	left := total
+	pts := make([]BurnPoint, 0, len(days))
+	for _, d := range days {
+		left -= burnt[d]
+		pts = append(pts, BurnPoint{Day: d, Scope: total, Remaining: left})
+	}
+	return pts, total
 }
 
 // Burndown — точки по дням от начала до конца спринта; today — «сегодня» хранилища. Дни без записи

@@ -55,21 +55,30 @@ func sprintColsFor(vis string) string {
 	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled' AND m.points IS NULL)`
 }
 
+// sprintPartial — есть ли в составе задачи вне условия видимости cond; удалённые не в счёт.
+func sprintPartial(cond string) string {
+	if cond == "" {
+		return `, false`
+	}
+	return `, EXISTS (SELECT 1 FROM sprint_members m JOIN tasks d ON d.id = m.task_id WHERE m.sprint_id = s.id AND m.task_id NOT IN (SELECT t.id FROM tasks t WHERE ` + cond + `))`
+}
+
 // Порядок: активный, запланированные по дате начала и заведению, закрытые — свежие сверху.
 const sprintOrder = ` ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,
 	CASE WHEN s.state = 'closed' THEN s.completed_at END DESC, s.start_date IS NULL, s.start_date, s.id`
 
 // scanSprints — спринты по условию; числа считаются только по задачам, видимым принципалу контекста.
 func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*issue.Sprint, error) {
-	vis, vargs := "", []any(nil)
-	if cond, a := VisSQL(ctx, "t.project"); cond != "" {
-		vis, vargs = " AND m.task_id IN (SELECT t.id FROM tasks t WHERE "+cond+")", a
+	vis := ""
+	cond, vargs := VisSQL(ctx, "t.project")
+	if cond != "" {
+		vis = " AND m.task_id IN (SELECT t.id FROM tasks t WHERE " + cond + ")"
 	}
 	var all []any
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 6; i++ { // пять чисел и признак частичности
 		all = append(all, vargs...)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT `+sprintColsFor(vis)+` FROM sprints s WHERE `+where+sprintOrder, append(all, args...)...)
+	rows, err := q.QueryContext(ctx, `SELECT `+sprintColsFor(vis)+sprintPartial(cond)+` FROM sprints s WHERE `+where+sprintOrder, append(all, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +89,7 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 		var start, end, at, done sql.NullString
 		var capa, comm, scope sql.NullInt64
 		if err := rows.Scan(&sp.ID, &sp.Name, &sp.Goal, &sp.State, &start, &end, &capa, &at, &done, &comm, &scope,
-			&sp.Tasks, &sp.Done, &sp.Points, &sp.DonePoints, &sp.Unestimated); err != nil {
+			&sp.Tasks, &sp.Done, &sp.Points, &sp.DonePoints, &sp.Unestimated, &sp.Partial); err != nil {
 			return nil, err
 		}
 		if sp.State == "closed" && scope.Valid && vis == "" {
@@ -198,6 +207,29 @@ func (r sprintRepo) BurndownPoints(ctx context.Context, id int64) ([]issue.BurnP
 			return nil, err
 		}
 		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r sprintRepo) BurndownTasks(ctx context.Context, id int64) ([]issue.BurnTask, error) {
+	vis, vargs := VisSQL(ctx, "t.project")
+	if vis != "" {
+		vis = " AND " + vis
+	}
+	// #nosec G202 -- VisSQL: плейсхолдеры
+	rows, err := r.q.QueryContext(ctx, `SELECT COALESCE(m.points, 0), m.category = 'done', COALESCE(t.done_at, '')
+		FROM sprint_members m JOIN tasks t ON t.id = m.task_id WHERE m.sprint_id = ? AND m.category <> 'cancelled'`+vis, append([]any{id}, vargs...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.BurnTask
+	for rows.Next() {
+		var t issue.BurnTask
+		if err := rows.Scan(&t.Points, &t.Done, &t.DoneAt); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
 	}
 	return out, rows.Err()
 }
@@ -348,10 +380,15 @@ func (r taskSprints) SprintName(ctx context.Context, id int64) string {
 	return n
 }
 
-// SprintLoads — незакрытые спринты: номер → SP и число задач.
+// SprintLoads — незакрытые спринты: номер → SP и число задач, видимых читающему.
 func (r taskSprints) SprintLoads(ctx context.Context) (map[int64]issue.Load, error) {
+	vis, args := VisSQL(ctx, "t.project")
+	if vis != "" {
+		vis = " AND " + vis
+	}
+	// #nosec G202 -- VisSQL: плейсхолдеры
 	rows, err := r.q.QueryContext(ctx, `SELECT t.sprint, COALESCE(SUM(t.points), 0), COUNT(*) FROM tasks t JOIN sprints sp ON sp.id = t.sprint
-		WHERE sp.state <> 'closed' GROUP BY t.sprint`)
+		WHERE sp.state <> 'closed'`+vis+` GROUP BY t.sprint`, args...)
 	if err != nil {
 		return nil, err
 	}

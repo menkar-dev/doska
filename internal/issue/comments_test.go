@@ -211,7 +211,7 @@ type feedRightsFake struct {
 	admin bool
 }
 
-func (r feedRightsFake) IsAdmin(context.Context) bool { return r.admin }
+func (r feedRightsFake) SeesAll(context.Context) bool { return r.admin || !r.scoped }
 
 type fakeProjExists struct {
 	ProjectRepo

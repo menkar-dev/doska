@@ -150,6 +150,11 @@ func (t notificationTx) TaskExists(ctx context.Context, task int64) (bool, error
 // MarkRead не трогает чужие номера: адресат стоит в условии.
 func (t notificationTx) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
 	q, args := markReadQuery(who, t.stamp(), ids, all)
+	// невидимые не отмечаются: их число выдало бы ответ
+	if vis, va := VisSQL(ctx, "t.project"); vis != "" {
+		q += ` AND task_id IN (SELECT t.id FROM tasks t WHERE ` + vis + `)`
+		args = append(args, va...)
+	}
 	res, err := t.tx.ExecContext(ctx, q, args...)
 	if err != nil {
 		return 0, err

@@ -35,7 +35,11 @@ func visPart(ctx context.Context, before, col, after sqlq.Frag) sqlq.Frag {
 	case len(keys) == 0:
 		return sqlq.Cat(before, sqlq.Const(`1 = 0`), after)
 	}
-	return sqlq.Cat(before, col, sqlq.Const(` IN (`), sqlq.In(keys), sqlq.Const(`)`), after)
+	in := sqlq.Cat(col, sqlq.Const(` IN (`), sqlq.In(keys), sqlq.Const(`)`))
+	if orNoProject(keys) {
+		in = sqlq.Cat(sqlq.Const(`(`), in, sqlq.Const(` OR `), col, sqlq.Const(` IS NULL)`))
+	}
+	return sqlq.Cat(before, in, after)
 }
 
 func (r suggestRepo) ValidateJQL(ctx context.Context, jql string) error {
