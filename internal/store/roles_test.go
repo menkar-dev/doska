@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io"
 	"os"
@@ -111,16 +112,13 @@ func TestMigration35KeepsTodaysAbilities(t *testing.T) {
 	_, err = issue.EnsureAgent(ctx, s.UserUnits(), s.UserRepo(), "bot-kilo")
 	Must(t, err)
 	wipeRoles(t, s)
-	before := legacyRows(t, s)
+	before := legacyRows(t, s.DB, false)
 	Must(t, s.Close())
 
 	s, err = OpenFile(t, path, 0, filepath.Join(dir, "backups"))
 	Must(t, err)
 	defer s.Close()
-	if after := legacyRows(t, s); !slices.Equal(before, after) {
-		t.Fatalf("миграция изменила project_members:\nбыло  %v\nстало %v", before, after)
-	}
-	checkLegacyAgrees(t, s)
+	checkMigrationKeepsLegacy(t, s, before)
 	if n, _ := checkTodaysAbilities(t, s); n != 6 {
 		t.Fatalf("пользователей %d, ждали 6 (владелец, четыре человека, агент)", n)
 	}
@@ -173,24 +171,29 @@ func TestMigration35OnLiveCopy(t *testing.T) {
 	in.Close()
 	Must(t, err)
 	Must(t, out.Close())
+	raw, err := sql.Open("sqlite", "file:"+path)
+	Must(t, err)
+	before := legacyRows(t, raw, false)
+	Must(t, raw.Close())
 	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
 	Must(t, err)
 	defer s.Close()
 	users, projects := checkTodaysAbilities(t, s)
+	checkMigrationKeepsLegacy(t, s, before)
 	t.Logf("сверено: пользователей %d, проектов %d", users, projects)
 }
 
 func itoa64(v int64) string { return strconv.FormatInt(v, 10) }
 
 // checkLegacyAgrees — прежняя project_members совпадает с тем, что выводится из project_role_members: правка
-// роли — editor, только просмотр — viewer, иначе строки нет (глобальный admin здесь не в счёт). Только люди.
+// роли — editor, только просмотр — viewer, иначе строки нет (глобальный admin и владелец здесь не в счёт). Без агентов.
 func checkLegacyAgrees(t *testing.T, s *Store) {
 	t.Helper()
 	ctx := context.Background()
 	us, err := s.UserRepo().Users(ctx)
 	Must(t, err)
 	for _, u := range us {
-		if u.Kind != issue.KindHuman {
+		if u.Kind == issue.KindAgent {
 			continue
 		}
 		old, err := s.UserRepo().Memberships(ctx, u.ID)
@@ -266,6 +269,46 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Fatalf("eve без участия осталась в прежней таблице: %v", old)
 	}
 
+	// Два пути в один проект — сам и через группу, затем через две группы: берётся сильнейший.
+	Must(t, issue.SetProjectScheme(ctx, units, "bravo", 0))
+	member("bravo", issue.SubjectUser, itoa64(vic), issue.RoleKeyViewer)
+	if old, _ := s.UserRepo().Memberships(ctx, vic); old["bravo"] != RoleEditor {
+		t.Fatalf("vic сам Viewer и через группу Developer: %q", old["bravo"])
+	}
+	member("bravo", issue.SubjectUser, itoa64(vic), "")
+	_, err = issue.CreateGroup(ctx, units, "readers", "Readers", []int64{vic, eve})
+	Must(t, err)
+	member("bravo", issue.SubjectGroup, "readers", issue.RoleKeyViewer)
+	old, err := s.UserRepo().Memberships(ctx, vic)
+	Must(t, err)
+	if old["bravo"] != RoleEditor {
+		t.Fatalf("vic через две группы (Developer и Viewer): %q", old["bravo"])
+	}
+	if old, _ := s.UserRepo().Memberships(ctx, eve); old["bravo"] != RoleViewer {
+		t.Fatalf("eve через группу Viewer: %q", old["bravo"])
+	}
+
+	// Владелец, пониженный до участника, живёт по прежней таблице — его строки выводятся тоже.
+	mk("ada2")
+	owner, found, err := s.UserRepo().OwnerRow(ctx)
+	Must(t, err)
+	if found {
+		admin, memberRole := roleAdmin, roleMember
+		ada, _, err := s.UserRepo().UserByName(ctx, "ada2")
+		Must(t, err)
+		_, err = s.UpdateUser(ctx, ada.ID, UserPatch{Role: &admin})
+		Must(t, err)
+		_, err = s.UpdateUser(ctx, owner.ID, UserPatch{Role: &memberRole})
+		Must(t, err)
+		Must(t, s.SetMember(ctx, "alfa", owner.ID, RoleViewer))
+		checkLegacyAgrees(t, s)
+		if old, _ := s.UserRepo().Memberships(ctx, owner.ID); old["alfa"] != RoleViewer {
+			t.Fatalf("владелец-участник без строки в прежней таблице: %v", old)
+		}
+	} else {
+		t.Error("в базе нет владельца")
+	}
+
 	// Роли посева не удаляются: на них стоит перенос прежних участников.
 	for _, k := range issue.BuiltinRoles {
 		if err := issue.DeleteRole(ctx, units, k); !errors.Is(err, i18n.ErrConflict) {
@@ -274,9 +317,13 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	}
 }
 
-func legacyRows(t *testing.T, s *Store) []string {
+func legacyRows(t *testing.T, db *sql.DB, humans bool) []string {
 	t.Helper()
-	rows, err := s.DB.Query(`SELECT project, user_id, role FROM project_members ORDER BY project, user_id`)
+	q := `SELECT m.project, m.user_id, m.role FROM project_members m JOIN users u ON u.id = m.user_id`
+	if humans {
+		q += ` WHERE u.kind = 'human'`
+	}
+	rows, err := db.Query(q + ` ORDER BY m.project, m.user_id`)
 	Must(t, err)
 	defer rows.Close()
 	var out []string
@@ -288,4 +335,98 @@ func legacyRows(t *testing.T, s *Store) []string {
 	}
 	Must(t, rows.Err())
 	return out
+}
+
+// checkMigrationKeepsLegacy — миграция прежнюю таблицу не меняет, а первая же правка прав (пересборка таблицы
+// из ролей) оставляет строки людей как были и сходится с решателем.
+func checkMigrationKeepsLegacy(t *testing.T, s *Store, before []string) {
+	t.Helper()
+	if after := legacyRows(t, s.DB, false); !slices.Equal(before, after) {
+		t.Fatalf("миграция изменила project_members:\nбыло  %v\nстало %v", before, after)
+	}
+	people := legacyRows(t, s.DB, true)
+	Must(t, s.Write(context.Background(), func(tx Tx) error { return syncLegacyMembers(context.Background(), tx) }))
+	if after := legacyRows(t, s.DB, true); !slices.Equal(people, after) {
+		t.Fatalf("пересборка изменила строки людей:\nбыло  %v\nстало %v", people, after)
+	}
+	checkLegacyAgrees(t, s)
+}
+
+// База по форме живой: 85 пользователей (владелец, 60 людей, 24 агента), 12 проектов. После миграции таблица
+// та же, пересборка не лишает людей доступа; дальше — группы с пересекающимися путями.
+func TestMigration35LiveShaped(t *testing.T) {
+	SkipPG(t, "миграции схемы SQLite и файл базы")
+	defer FastPasswords()()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "b.db")
+	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
+	Must(t, err)
+	ctx := context.Background()
+	var keys []string
+	for i := range 12 {
+		k := "proj" + string(rune('a'+i))
+		keys = append(keys, k)
+		_, err := s.CreateProject(ctx, ProjectInput{Key: k, Name: &k})
+		Must(t, err)
+	}
+	var people []int64
+	for i := range 60 {
+		role := roleMember
+		if i%20 == 0 {
+			role = roleAdmin
+		}
+		name := "user" + strconv.Itoa(i)
+		u, err := s.CreateUser(ctx, UserInput{Username: name, Name: name, Password: "pass-word-123", Role: role})
+		Must(t, err)
+		people = append(people, u.ID)
+		for j, k := range keys {
+			switch (i*7 + j*3) % 5 {
+			case 0:
+				Must(t, s.SetMember(ctx, k, u.ID, RoleEditor))
+			case 1:
+				Must(t, s.SetMember(ctx, k, u.ID, RoleViewer))
+			}
+		}
+		if i%15 == 7 {
+			off := true
+			_, err = s.UpdateUser(ctx, u.ID, UserPatch{Disabled: &off})
+			Must(t, err)
+		}
+	}
+	for i := range 24 {
+		_, err = issue.EnsureAgent(ctx, s.UserUnits(), s.UserRepo(), "bot-"+strconv.Itoa(i))
+		Must(t, err)
+	}
+	wipeRoles(t, s)
+	before := legacyRows(t, s.DB, false)
+	Must(t, s.Close())
+
+	s, err = OpenFile(t, path, 0, filepath.Join(dir, "backups"))
+	Must(t, err)
+	defer s.Close()
+	if n, p := checkTodaysAbilities(t, s); n != 85 || p != 12 {
+		t.Fatalf("пользователей %d, проектов %d — ждали 85 и 12", n, p)
+	}
+	checkMigrationKeepsLegacy(t, s, before)
+
+	units := s.PermissionUnits()
+	for g := range 4 {
+		key := "team" + strconv.Itoa(g)
+		var ms []int64
+		for i, id := range people {
+			if i%(g+2) == 0 {
+				ms = append(ms, id)
+			}
+		}
+		_, err := issue.CreateGroup(ctx, units, key, key, ms)
+		Must(t, err)
+		role := issue.RoleKeyViewer
+		if g%2 == 0 {
+			role = issue.RoleKeyDeveloper
+		}
+		for j := g; j < len(keys); j += 3 {
+			Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: keys[j], SubjectKind: issue.SubjectGroup, Subject: key, Role: role}))
+		}
+	}
+	checkLegacyAgrees(t, s)
 }

@@ -418,16 +418,14 @@ func (r permissionUnits) Write(ctx context.Context, fn func(issue.PermissionUnit
 	})
 }
 
-// Прежняя таблица project_members (editor|viewer) — производная от project_role_members: по ней пока работают
-// проверки (Principal.Roles). Её переписывает каждая правка прав в той же транзакции, так что таблицы не
-// расходятся. Убрать таблицу и синхронизацию после DOSKA-115/116, когда проверки перейдут на Can.
-// Роль пользователя — по схеме проекта: есть edit — editor, есть только browse — viewer, нет browse — не участник;
-// участие через группу разворачивается в её состав, из нескольких ролей берётся сильнейшая. Только люди:
-// владелец и агенты по прежней таблице не проверяются, и в списке участников их не было.
+// Прежняя таблица project_members (editor|viewer), по которой пока работают проверки (Principal.Roles), —
+// производная от project_role_members: есть edit по схеме проекта — editor, только browse — viewer, без browse
+// строки нет; группа разворачивается в состав, из нескольких путей берётся сильнейший ('editor' < 'viewer').
+// Агентов нет: они по этой таблице не проверяются.
 const (
 	legacyMembersClear = `DELETE FROM project_members`
 	legacyMembersFill  = `INSERT INTO project_members(project, user_id, role)
-		SELECT project, user_id, role FROM (
+		SELECT project, user_id, MIN(role) FROM (
 			SELECT m.project, u.id AS user_id,
 				CASE WHEN EXISTS (SELECT 1 FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'edit'
 					AND g.scheme_id = COALESCE(p.permission_scheme, (SELECT id FROM permission_schemes WHERE is_default)))
@@ -436,10 +434,9 @@ const (
 			JOIN projects p ON p.key = m.project
 			JOIN users u ON (m.subject_kind = 'user' AND CAST(u.id AS TEXT) = m.subject)
 				OR (m.subject_kind = 'group' AND u.id IN (SELECT user_id FROM group_members WHERE group_key = m.subject))
-			WHERE u.kind = 'human' AND EXISTS (SELECT 1 FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'browse'
+			WHERE u.kind <> 'agent' AND EXISTS (SELECT 1 FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'browse'
 				AND g.scheme_id = COALESCE(p.permission_scheme, (SELECT id FROM permission_schemes WHERE is_default)))
-		) x WHERE true
-		ON CONFLICT (project, user_id) DO UPDATE SET role = CASE WHEN excluded.role = 'editor' THEN 'editor' ELSE project_members.role END`
+		) x GROUP BY project, user_id`
 )
 
 func syncLegacyMembers(ctx context.Context, tx *sql.Tx) error {

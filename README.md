@@ -196,7 +196,7 @@ REST и MCP отдают один и тот же отказ: один ключ �
   Миграция переносит сегодняшнее: владелец — Administrator везде, агенты — Developer везде, участники
   `project_members` — editor → Developer, viewer → Viewer. Источник правды — `project_role_members`; прежняя
   `project_members` (по ней пока работают проверки) выводится из неё в той же транзакции при любой правке обоими
-  путями (только люди: есть `edit` — editor, только `browse` — viewer); миграция её не трогает; убрать после
+  путями (люди и владелец, без агентов: есть `edit` — editor, только `browse` — viewer); миграция её не трогает; убрать после
   DOSKA-115/116. Роли посева не удаляются. REST (только из интерфейса, токеном — 403): `GET|POST /api/v1/roles`, `PATCH|DELETE /api/v1/roles/{key}`,
   то же для `/groups` (`members` — состав целиком) и `/permission-schemes` (`grants` — выдача целиком,
   `is_default`); `GET /api/v1/projects/{key}/access`, `PUT …/access/scheme` (`{"scheme"}`, 0 — по умолчанию),
