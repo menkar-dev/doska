@@ -131,6 +131,8 @@ func (f *fakeUsers) InsertOwnerRow(_ context.Context, name, author, _ string) (i
 	f.call("owner:" + name)
 	return id, nil
 }
+func (f *fakeUsers) AddMemberEverywhere(context.Context, int64, string) error { return nil }
+
 func (f *fakeUsers) InsertAgent(ctx context.Context, author string) (int64, bool, error) {
 	if _, found, _ := f.UserByAuthor(ctx, author); found {
 		return 0, false, nil
@@ -333,9 +335,9 @@ func TestPrincipalRights(t *testing.T) {
 	if !ed.CanSee("doc") || ed.CanWrite("doc") || !ed.CanWrite("infra") || ed.CanSee("") || ed.IsAdmin() {
 		t.Error("права по ролям")
 	}
-	wantErr(t, ed.RequireWrite("none"), i18n.ErrNotFound, "невидимый проект")
-	wantErr(t, ed.RequireWrite("doc"), i18n.ErrForbidden, "читатель")
-	if ed.RequireWrite("infra") != nil {
+	wantErr(t, ed.Require(PermEdit, "none"), i18n.ErrNotFound, "невидимый проект")
+	wantErr(t, ed.Require(PermEdit, "doc"), i18n.ErrForbidden, "читатель")
+	if ed.Require(PermEdit, "infra") != nil {
 		t.Error("редактору можно")
 	}
 	if len(ed.VisibleKeys()) != 2 || (&Principal{Admin: true}).VisibleKeys() != nil {

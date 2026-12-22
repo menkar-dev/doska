@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/menkar-dev/doska/internal/i18n"
 	"strconv"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -96,13 +97,33 @@ func (s *VersionService) ID(ctx context.Context, project, ref string) (int64, er
 	}, project, ref)
 }
 
-func (s *VersionService) requireAdmin(ctx context.Context) error {
-	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
+// requireAdminister — релизами проекта распоряжается тот, у кого в нём administer.
+func (s *VersionService) requireAdminister(ctx context.Context, project string) error {
+	return s.acl.Writer(ctx).Require(issue.PermAdminister, project)
+}
+
+// requireVersion — то же по номеру версии; невидимая версия отвечает как несуществующая.
+func (s *VersionService) requireVersion(ctx context.Context, id int64) error {
+	w := s.acl.Writer(ctx)
+	if w == nil {
+		return nil
+	}
+	v, found, err := s.repo.Version(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !found || !w.Sees(v.Project) {
+		return i18n.NotFound("err.nf.version_id", id)
+	}
+	if !w.Can(issue.PermAdminister, v.Project) {
+		return issue.ForbiddenPerm(issue.PermAdminister, v.Project)
+	}
+	return nil
 }
 
 // Create — новая версия; наружу — перечитанный DTO.
 func (s *VersionService) Create(ctx context.Context, project string, in VersionInputDTO) (*VersionDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireAdminister(ctx, project); err != nil {
 		return nil, err
 	}
 	id, err := issue.CreateVersion(ctx, s.units, project, in.model())
@@ -114,7 +135,7 @@ func (s *VersionService) Create(ctx context.Context, project string, in VersionI
 
 // Update правит имя, описание и даты.
 func (s *VersionService) Update(ctx context.Context, id int64, in VersionInputDTO) (*VersionDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireVersion(ctx, id); err != nil {
 		return nil, err
 	}
 	if err := issue.UpdateVersion(ctx, s.units, id, in.model()); err != nil {
@@ -125,7 +146,7 @@ func (s *VersionService) Update(ctx context.Context, id int64, in VersionInputDT
 
 // Release выпускает версию; хвост уходит туда, куда выбрано.
 func (s *VersionService) Release(ctx context.Context, id int64, in ReleaseInputDTO) (*ReleaseResultDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireVersion(ctx, id); err != nil {
 		return nil, err
 	}
 	res, err := issue.ReleaseVersion(ctx, s.units, id, in.model())
@@ -140,7 +161,7 @@ func (s *VersionService) Release(ctx context.Context, id int64, in ReleaseInputD
 }
 
 func (s *VersionService) Unrelease(ctx context.Context, id int64, author string) (*VersionDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireVersion(ctx, id); err != nil {
 		return nil, err
 	}
 	if err := issue.UnreleaseVersion(ctx, s.units, id, author); err != nil {
@@ -150,7 +171,7 @@ func (s *VersionService) Unrelease(ctx context.Context, id int64, author string)
 }
 
 func (s *VersionService) Delete(ctx context.Context, id int64, confirm int, author string) error {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireVersion(ctx, id); err != nil {
 		return err
 	}
 	return issue.DeleteVersion(ctx, s.units, id, confirm, author)

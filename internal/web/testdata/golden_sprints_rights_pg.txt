@@ -24,43 +24,43 @@
 
 ## editor creates [en]
 -- POST /api/sprints 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.perm_any","error":"forbidden: no permission \"manage_sprints\" in any project"}
 
 ## editor creates [ru]
 -- POST /api/sprints 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.perm_any","error":"запрещено: нет права «manage_sprints» ни в одном проекте"}
 
 ## editor updates [en]
 -- PATCH /api/sprints/1 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.perm_all","error":"forbidden: no permission \"manage_sprints\" in every project of the sprint's issues"}
 
 ## editor updates [ru]
 -- PATCH /api/sprints/1 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.perm_all","error":"запрещено: нет права «manage_sprints» во всех проектах задач спринта"}
 
 ## editor starts [en]
 -- POST /api/sprints/1/start 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.perm_all","error":"forbidden: no permission \"manage_sprints\" in every project of the sprint's issues"}
 
 ## editor starts [ru]
 -- POST /api/sprints/1/start 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.perm_all","error":"запрещено: нет права «manage_sprints» во всех проектах задач спринта"}
 
 ## editor deletes [en]
 -- DELETE /api/sprints/2?author=alice 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.perm_any","error":"forbidden: no permission \"manage_sprints\" in any project"}
 
 ## editor deletes [ru]
 -- DELETE /api/sprints/2?author=alice 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.perm_any","error":"запрещено: нет права «manage_sprints» ни в одном проекте"}
 
 ## viewer-only member completes [en]
 -- POST /api/sprints/1/complete 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.perm_all","error":"forbidden: no permission \"manage_sprints\" in every project of the sprint's issues"}
 
 ## viewer-only member completes [ru]
 -- POST /api/sprints/1/complete 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.perm_all","error":"запрещено: нет права «manage_sprints» во всех проектах задач спринта"}
 
 ## owner starts [en]
 -- POST /api/sprints/1/start 200
@@ -72,19 +72,19 @@
 
 ## editor completes [en]
 -- POST /api/sprints/1/complete 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.perm_all","error":"forbidden: no permission \"manage_sprints\" in every project of the sprint's issues"}
 
 ## editor completes [ru]
 -- POST /api/sprints/1/complete 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.perm_all","error":"запрещено: нет права «manage_sprints» во всех проектах задач спринта"}
 
 ## editor plans foreign [en]
 -- POST /api/sprints/2/plan 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #4 (project tracker)"}
 
 ## editor plans foreign [ru]
 -- POST /api/sprints/2/plan 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #4 (проект tracker)"}
 
 ## editor plans invisible [en]
 -- POST /api/sprints/2/plan 404
@@ -128,19 +128,19 @@
 
 ## editor moves viewer project [en]
 -- POST /api/tasks/4/move 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #4 (project tracker)"}
 
 ## editor moves viewer project [ru]
 -- POST /api/tasks/4/move 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #4 (проект tracker)"}
 
 ## editor moves against viewer project [en]
 -- POST /api/tasks/1/move 403
-{"code":"err.forbidden.read_only","error":"forbidden: read-only access to tracker"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #4 (project tracker)"}
 
 ## editor moves against viewer project [ru]
 -- POST /api/tasks/1/move 403
-{"code":"err.forbidden.read_only","error":"запрещено: только чтение в tracker"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #4 (проект tracker)"}
 
 ## editor moves invisible [en]
 -- POST /api/tasks/5/move 404

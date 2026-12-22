@@ -27,6 +27,11 @@ func (s *ProjectService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
+// requireAdminister — настройки проекта: право administer в нём.
+func (s *ProjectService) requireAdminister(ctx context.Context, key string) error {
+	return s.acl.Writer(ctx).Require(issue.PermAdminister, key)
+}
+
 // List — проекты, которые читающий видит: живые по ключу, потом архивные (если includeArchived).
 func (s *ProjectService) List(ctx context.Context, includeArchived bool) ([]*ProjectDTO, error) {
 	all, err := s.repo.Projects(ctx, includeArchived)
@@ -93,7 +98,7 @@ func (s *ProjectService) Create(ctx context.Context, in ProjectInputDTO) (*Proje
 }
 
 func (s *ProjectService) Update(ctx context.Context, key string, in ProjectInputDTO) (*ProjectDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireAdminister(ctx, key); err != nil {
 		return nil, err
 	}
 	if err := issue.UpdateProject(ctx, s.units, key, in.model()); err != nil {
@@ -103,7 +108,7 @@ func (s *ProjectService) Update(ctx context.Context, key string, in ProjectInput
 }
 
 func (s *ProjectService) Archive(ctx context.Context, key string, confirm bool, author string) (*ProjectDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireAdminister(ctx, key); err != nil {
 		return nil, err
 	}
 	if err := issue.ArchiveProject(ctx, s.units, key, confirm, author); err != nil {
@@ -113,7 +118,7 @@ func (s *ProjectService) Archive(ctx context.Context, key string, confirm bool, 
 }
 
 func (s *ProjectService) Unarchive(ctx context.Context, key, author string) (*ProjectDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireAdminister(ctx, key); err != nil {
 		return nil, err
 	}
 	if err := issue.UnarchiveProject(ctx, s.units, key, author); err != nil {
@@ -131,7 +136,7 @@ func (s *ProjectService) Delete(ctx context.Context, key string, confirmTasks in
 
 // SetChecklists — заменяет настройку перечисленных списков проекта; неупомянутые остаются как были.
 func (s *ProjectService) SetChecklists(ctx context.Context, project string, in map[string]ChecklistCfgDTO, author string) (map[string]ChecklistViewDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireAdminister(ctx, project); err != nil {
 		return nil, err
 	}
 	v, err := issue.SetChecklists(ctx, s.units, project, checklistCfgs(in), author)
@@ -140,7 +145,7 @@ func (s *ProjectService) SetChecklists(ctx context.Context, project string, in m
 
 // SetBoardSettings — меняет присланные поля настройки доски проекта.
 func (s *ProjectService) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, author string) (BoardCfgDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireAdminister(ctx, project); err != nil {
 		return BoardCfgDTO{}, err
 	}
 	c, err := issue.SetBoardSettings(ctx, s.units, project, show, collapse, author)

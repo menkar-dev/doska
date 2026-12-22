@@ -26,9 +26,30 @@ type accRights struct {
 	visible, writes map[string]bool
 }
 
-func (r accRights) Scoped(context.Context) bool               { return r.scoped }
-func (r accRights) CanSee(_ context.Context, p string) bool   { return r.visible[p] }
-func (r accRights) CanWrite(_ context.Context, p string) bool { return r.writes[p] }
+func (r accRights) Scoped(context.Context) bool             { return r.scoped }
+func (r accRights) CanSee(_ context.Context, p string) bool { return r.visible[p] }
+func (r accRights) Writer(context.Context) *Principal {
+	if !r.scoped {
+		return nil
+	}
+	return legacyPrincipal(r.visible, r.writes)
+}
+
+// legacyPrincipal — принципал на прежних ролях: видимый — читатель, пишущий — редактор.
+func legacyPrincipal(see, write map[string]bool) *Principal {
+	roles := map[string]string{}
+	for p, ok := range see {
+		if ok {
+			roles[p] = RoleViewer
+		}
+	}
+	for p, ok := range write {
+		if ok {
+			roles[p] = RoleEditor
+		}
+	}
+	return &Principal{Roles: roles}
+}
 
 func newAccess(scoped bool) (TaskAccess, *accTasks) {
 	tasks := &accTasks{byID: map[int64]string{1: "a", 2: "ro", 3: "hidden"}}
@@ -65,18 +86,18 @@ func TestTaskAccessRefusalOrder(t *testing.T) {
 	}{
 		"запись в свой проект":              {acc.CheckWrite(ctx, "a", 1, []int64{1, 0}), ""},
 		"невидимый проект раньше родителя":  {acc.CheckWrite(ctx, "nope", 3, nil), "err.nf.project"},
-		"читатель в проекте":                {acc.CheckWrite(ctx, "ro", 0, nil), "err.forbidden.read_only"},
+		"читатель в проекте":                {acc.CheckWrite(ctx, "ro", 0, nil), "err.forbidden.perm"},
 		"родитель невидим":                  {acc.CheckWrite(ctx, "a", 3, nil), "err.nf.issue_id"},
-		"родитель раньше блокеров":          {acc.CheckWrite(ctx, "a", 2, []int64{3}), "err.forbidden.read_only"},
-		"блокер читателя":                   {acc.CheckWrite(ctx, "a", 0, []int64{1, 2}), "err.forbidden.read_only"},
+		"родитель раньше блокеров":          {acc.CheckWrite(ctx, "a", 2, []int64{3}), "err.forbidden.task_perm"},
+		"блокер читателя":                   {acc.CheckWrite(ctx, "a", 0, []int64{1, 2}), "err.forbidden.task_perm"},
 		"нет блокера":                       {acc.CheckWrite(ctx, "a", 0, []int64{99}), "err.nf.issue_id"},
 		"правка: сначала задача":            {acc.CheckUpdate(ctx, 3, Patch{Project: str("ro")}), "err.nf.issue_id"},
-		"правка: проект назначения":         {acc.CheckUpdate(ctx, 1, Patch{Project: str("ro")}), "err.forbidden.read_only"},
+		"правка: проект назначения":         {acc.CheckUpdate(ctx, 1, Patch{Project: str("ro")}), "err.forbidden.perm"},
 		"правка: пустой проект не цель":     {acc.CheckUpdate(ctx, 1, Patch{Project: str(" ")}), ""},
-		"правка: родитель читателя":         {acc.CheckUpdate(ctx, 1, Patch{Parent: str("RO-2")}), "err.forbidden.read_only"},
+		"правка: родитель читателя":         {acc.CheckUpdate(ctx, 1, Patch{Parent: str("RO-2")}), "err.forbidden.task_perm"},
 		"правка: неизвестный родитель":      {acc.CheckTargets(ctx, Patch{Parent: str("X-9")}), "err.nf.issue_key"},
 		"правка: снятие родителя":           {acc.CheckTargets(ctx, Patch{Parent: str("")}), ""},
-		"пакет: первая невидимая отклоняет": {acc.CheckIDs(ctx, 1, 3, 2), "err.nf.issue_id"},
+		"пакет: первая невидимая отклоняет": {acc.CheckIDs(ctx, []string{PermEdit}, 1, 3, 2), "err.nf.issue_id"},
 	}
 	for name, c := range cases {
 		if got := okOr(c.err); got != c.want {
@@ -92,7 +113,7 @@ func TestTaskAccessFreeWithoutPrincipal(t *testing.T) {
 	for name, err := range map[string]error{
 		"создание": acc.CheckWrite(ctx, "ro", 3, []int64{3, 99}),
 		"правка":   acc.CheckUpdate(ctx, 99, Patch{Project: str("ro"), Parent: str("X-9")}),
-		"пакет":    acc.CheckIDs(ctx, 3, 99),
+		"пакет":    acc.CheckIDs(ctx, []string{PermEdit}, 3, 99),
 	} {
 		if err != nil {
 			t.Errorf("%s: %v", name, err)

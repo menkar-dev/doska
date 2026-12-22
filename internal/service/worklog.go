@@ -41,7 +41,7 @@ func (s *WorklogService) List(ctx context.Context, task int64) ([]*WorklogDTO, e
 
 // Log списывает время на задачу; наружу — перечитанная запись.
 func (s *WorklogService) Log(ctx context.Context, task int64, in LogWorkInputDTO) (*WorklogDTO, error) {
-	if err := issue.CheckTaskWrite(ctx, s.tasks, s.acl, task); err != nil {
+	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
 		return nil, err
 	}
 	wid, err := issue.LogWork(ctx, s.units, task, in.model(), s.today())
@@ -53,8 +53,9 @@ func (s *WorklogService) Log(ctx context.Context, task int64, in LogWorkInputDTO
 
 // Delete стирает запись и возвращает её время в остаток: чужую — только администратор в интерфейсе.
 func (s *WorklogService) Delete(ctx context.Context, id int64, author string) error {
-	if err := issue.CheckWorklogWrite(ctx, s.repo, s.tasks, s.acl, id); err != nil {
+	anyAuthor, err := issue.CheckWorklogDelete(ctx, s.repo, s.tasks, s.acl, id, author, s.acl.ViaUI(ctx))
+	if err != nil {
 		return err
 	}
-	return issue.DeleteWorklog(ctx, s.units, id, author, s.acl.CanAnyAuthor(ctx))
+	return issue.DeleteWorklog(ctx, s.units, id, author, anyAuthor)
 }

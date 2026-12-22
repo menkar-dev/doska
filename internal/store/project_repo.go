@@ -177,6 +177,10 @@ func (r projectTx) InsertProject(ctx context.Context, key, name, color string, w
 	return err
 }
 
+func (r projectTx) AddKindMembers(ctx context.Context, project, kind, role string) error {
+	return addKindMembers(ctx, r.tx, project, kind, role)
+}
+
 func (r projectTx) SaveProject(ctx context.Context, key, name, color, prefix string) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET name = ?, color = ?, prefix = ? WHERE key = ?`, name, color, prefix, key)
 	return err

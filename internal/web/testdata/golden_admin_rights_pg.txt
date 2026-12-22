@@ -112,11 +112,11 @@
 
 ## editor sets checklists [en]
 -- PUT /api/projects/doska/checklists 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.perm","error":"forbidden: no permission \"administer\" in project doska"}
 
 ## editor sets checklists [ru]
 -- PUT /api/projects/doska/checklists 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.perm","error":"запрещено: нет права «administer» в проекте doska"}
 
 ## editor creates version [en]
 -- POST /api/projects/doska/versions 400
@@ -151,12 +151,12 @@
 {"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"alice\") и в теле (\"editor\") не совпадают — укажите автора один раз"}
 
 ## editor deletes version [en]
--- DELETE /api/versions/1?author=editor 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+-- DELETE /api/versions/1?author=editor 404
+{"code":"err.nf.version_id","error":"not found: version #1"}
 
 ## editor deletes version [ru]
--- DELETE /api/versions/1?author=editor 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+-- DELETE /api/versions/1?author=editor 404
+{"code":"err.nf.version_id","error":"не найдено: версия #1"}
 
 ## editor reads audit [en]
 -- GET /api/audit 403
@@ -280,11 +280,11 @@
 
 ## viewer sets checklists [en]
 -- PUT /api/projects/doska/checklists 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+{"code":"err.forbidden.perm","error":"forbidden: no permission \"administer\" in project doska"}
 
 ## viewer sets checklists [ru]
 -- PUT /api/projects/doska/checklists 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+{"code":"err.forbidden.perm","error":"запрещено: нет права «administer» в проекте doska"}
 
 ## viewer creates version [en]
 -- POST /api/projects/doska/versions 400
@@ -319,12 +319,12 @@
 {"code":"err.auth.author_differs","error":"неверный запрос: автор в URL (\"bob\") и в теле (\"viewer\") не совпадают — укажите автора один раз"}
 
 ## viewer deletes version [en]
--- DELETE /api/versions/1?author=viewer 403
-{"code":"err.forbidden.admins_only","error":"forbidden: administrators only"}
+-- DELETE /api/versions/1?author=viewer 404
+{"code":"err.nf.version_id","error":"not found: version #1"}
 
 ## viewer deletes version [ru]
--- DELETE /api/versions/1?author=viewer 403
-{"code":"err.forbidden.admins_only","error":"запрещено: только для администраторов"}
+-- DELETE /api/versions/1?author=viewer 404
+{"code":"err.nf.version_id","error":"не найдено: версия #1"}
 
 ## viewer reads audit [en]
 -- GET /api/audit 403

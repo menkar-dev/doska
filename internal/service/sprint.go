@@ -124,13 +124,25 @@ func (s *SprintService) Burndown(ctx context.Context, id int64) ([]BurnDayDTO, e
 	return burnDayDTOs(issue.Burndown(sp, pts, s.today())), nil
 }
 
-func (s *SprintService) requireAdmin(ctx context.Context) error {
-	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
+// requireManage — спринт общий для проектов: manage_sprints нужно в каждом проекте его задач, а у пустого
+// (и нового) — хотя бы в одном.
+func (s *SprintService) requireManage(ctx context.Context, id int64) error {
+	if w := s.acl.Writer(ctx); w == nil || w.Admin {
+		return nil
+	}
+	var projects []string
+	if id != 0 {
+		var err error
+		if projects, err = s.repo.SprintProjects(ctx, id); err != nil {
+			return err
+		}
+	}
+	return s.acl.CanAll(ctx, issue.PermManageSprints, projects)
 }
 
 // Create заводит запланированный спринт; наружу — перечитанный DTO.
 func (s *SprintService) Create(ctx context.Context, in SprintInputDTO) (*SprintDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireManage(ctx, 0); err != nil {
 		return nil, err
 	}
 	id, err := issue.CreateSprint(ctx, s.units, in.model())
@@ -142,7 +154,7 @@ func (s *SprintService) Create(ctx context.Context, in SprintInputDTO) (*SprintD
 
 // Update правит имя, цель, даты и ёмкость запланированного или идущего спринта.
 func (s *SprintService) Update(ctx context.Context, id int64, in SprintInputDTO) (*SprintDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireManage(ctx, id); err != nil {
 		return nil, err
 	}
 	if err := issue.UpdateSprint(ctx, s.units, id, in.model()); err != nil {
@@ -153,7 +165,7 @@ func (s *SprintService) Update(ctx context.Context, id int64, in SprintInputDTO)
 
 // Start запускает запланированный спринт.
 func (s *SprintService) Start(ctx context.Context, id int64, in SprintInputDTO) (*SprintDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireManage(ctx, id); err != nil {
 		return nil, err
 	}
 	if err := issue.StartSprint(ctx, s.units, id, in.model()); err != nil {
@@ -164,7 +176,7 @@ func (s *SprintService) Start(ctx context.Context, id int64, in SprintInputDTO) 
 
 // Complete завершает идущий спринт; спринт в ответе перечитан: числа зависят от принципала.
 func (s *SprintService) Complete(ctx context.Context, id int64, in CompleteInputDTO) (*CompleteResultDTO, error) {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireManage(ctx, id); err != nil {
 		return nil, err
 	}
 	res, err := issue.CompleteSprint(ctx, s.units, id, in.model())
@@ -180,7 +192,7 @@ func (s *SprintService) Complete(ctx context.Context, id int64, in CompleteInput
 
 // Delete удаляет запланированный спринт; его задачи уходят в бэклог с подтверждением числа.
 func (s *SprintService) Delete(ctx context.Context, id int64, confirm int, author string) error {
-	if err := s.requireAdmin(ctx); err != nil {
+	if err := s.requireManage(ctx, id); err != nil {
 		return err
 	}
 	return issue.DeleteSprint(ctx, s.units, id, confirm, author)

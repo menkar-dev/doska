@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/menkar-dev/doska/internal/i18n"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -25,7 +26,7 @@ func (s *Service) Comments() *CommentService { return s.comments }
 
 // Add пишет комментарий в задачу; упомянутых будят.
 func (s *CommentService) Add(ctx context.Context, task int64, author, text string) (*EntryDTO, error) {
-	if err := issue.CheckTaskWrite(ctx, s.tasks, s.acl, task); err != nil {
+	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermComment); err != nil {
 		return nil, err
 	}
 	c, err := issue.AddComment(ctx, s.units, task, author, text)
@@ -37,10 +38,11 @@ func (s *CommentService) Add(ctx context.Context, task int64, author, text strin
 
 // Edit — новый текст комментария; править можно только свой.
 func (s *CommentService) Edit(ctx context.Context, id int64, author, text string) (*EntryDTO, error) {
-	if err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id); err != nil {
+	anyAuthor, err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id, author, false, s.acl.ViaUI(ctx))
+	if err != nil {
 		return nil, err
 	}
-	e, err := issue.EditComment(ctx, s.units, id, author, text, s.acl.CanAnyAuthor(ctx))
+	e, err := issue.EditComment(ctx, s.units, id, author, text, anyAuthor)
 	if err != nil {
 		return nil, err
 	}
@@ -49,15 +51,19 @@ func (s *CommentService) Edit(ctx context.Context, id int64, author, text string
 
 // Delete помечает комментарий удалённым: чужой удаляет только администратор в интерфейсе.
 func (s *CommentService) Delete(ctx context.Context, id int64, author string) error {
-	if err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id); err != nil {
+	anyAuthor, err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id, author, true, s.acl.ViaUI(ctx))
+	if err != nil {
 		return err
 	}
-	return issue.DeleteComment(ctx, s.units, id, author, s.acl.CanAnyAuthor(ctx))
+	return issue.DeleteComment(ctx, s.units, id, author, anyAuthor)
 }
 
-// PurgeHistory стирает прежние тексты комментария навсегда; только администратор.
+// PurgeHistory стирает прежние тексты комментария навсегда: только в интерфейсе и по праву administer проекта.
 func (s *CommentService) PurgeHistory(ctx context.Context, id int64) (int, error) {
-	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
+	if !s.acl.ViaUI(ctx) {
+		return 0, i18n.Forbidden("err.comment.erase_owner_only")
+	}
+	if err := issue.CheckEntryAdmin(ctx, s.repo, s.tasks, s.acl, id, issue.PermAdminister); err != nil {
 		return 0, err
 	}
 	return issue.PurgeCommentHistory(ctx, s.units, id)

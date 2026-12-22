@@ -51,14 +51,14 @@ func (s *Store) Comment(ctx context.Context, id int64, author, text string) (*En
 }
 
 func (s *Store) EditComment(ctx context.Context, id int64, author, text string, anyAuthor bool) (*Entry, error) {
-	if err := issue.CheckEntryWrite(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id); err != nil {
+	if _, err := issue.CheckEntryWrite(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id, author, false, anyAuthor); err != nil {
 		return nil, err
 	}
 	return issue.EditComment(ctx, s.CommentUnits(), id, author, text, anyAuthor)
 }
 
 func (s *Store) DeleteComment(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	if err := issue.CheckEntryWrite(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id); err != nil {
+	if _, err := issue.CheckEntryWrite(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, id, author, true, anyAuthor); err != nil {
 		return err
 	}
 	return issue.DeleteComment(ctx, s.CommentUnits(), id, author, anyAuthor)
@@ -83,7 +83,7 @@ func (s *Store) Attach(ctx context.Context, task int64, name, author string, r i
 }
 
 func (s *Store) DeleteAttachment(ctx context.Context, id int64, author string, anyAuthor bool) error {
-	if err := issue.CheckAttachmentWrite(ctx, s.AttachRepo(), s.taskRepo(), taskRights{}, id); err != nil {
+	if _, err := issue.CheckAttachmentDelete(ctx, s.AttachRepo(), s.taskRepo(), taskRights{}, id, author, anyAuthor); err != nil {
 		return err
 	}
 	return issue.DeleteAttachment(ctx, s.AttachUnits(), s.AttachFiles(), id, author, anyAuthor)

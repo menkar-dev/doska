@@ -99,6 +99,8 @@ type ProjectTaskOps interface {
 type ProjectTx interface {
 	ProjectRepo
 	InsertProject(ctx context.Context, key, name, color string, workflow int64, prefix string) error
+	// AddKindMembers даёт роль в проекте каждому пользователю вида kind (owner, agent).
+	AddKindMembers(ctx context.Context, project, kind, role string) error
 	SaveProject(ctx context.Context, key, name, color, prefix string) error
 	SetArchived(ctx context.Context, key string) error
 	SetProjectWorkflow(ctx context.Context, project string, wid int64) error

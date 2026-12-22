@@ -105,7 +105,7 @@ type denyRepo struct {
 func (d *denyRepo) CheckWrite(context.Context, string, int64, []int64) error { return d.err }
 func (d *denyRepo) CheckUpdate(context.Context, int64, Patch) error          { return d.err }
 func (d *denyRepo) CheckTargets(context.Context, Patch) error                { return d.err }
-func (d *denyRepo) CheckIDs(context.Context, ...int64) error                 { return d.err }
+func (d *denyRepo) CheckIDs(context.Context, []string, ...int64) error                 { return d.err }
 
 func ptr(v int) *int { return &v }
 

@@ -9,7 +9,7 @@ import (
 // MoveInBacklog ставит задачу бэклога перед before или после after (ровно одно из двух), тоже из бэклога.
 // Если ключ от этого стал длиннее RankMaxLen, ранги всей доски пересчитываются той же единицей работы.
 func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, author string) error {
-	if err := r.CheckIDs(ctx, id, before, after); err != nil {
+	if err := r.CheckIDs(ctx, []string{PermEdit}, id, before, after); err != nil {
 		return err
 	}
 	if (before == 0) == (after == 0) {

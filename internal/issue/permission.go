@@ -148,5 +148,18 @@ func (r *Rights) VisibleProjects() map[string]bool {
 	return out
 }
 
+// Anywhere — право perm есть хотя бы в одном проекте (заводить общий спринт).
+func (r *Rights) Anywhere(perm string) bool {
+	if r.Admin() {
+		return true
+	}
+	for _, p := range r.projects {
+		if r.Can(perm, p) {
+			return true
+		}
+	}
+	return false
+}
+
 // Admin — глобальный администратор: проходит любую проверку.
 func (r *Rights) Admin() bool { return r != nil && r.admin }

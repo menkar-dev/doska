@@ -285,15 +285,26 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			if personal {
 				ctx = context.WithValue(ctx, tokenUserKey{}, u)
 			}
-			// Агент по личному токену видит всё, как по общему; человек — свои проекты.
-			if u != nil && (!personal || u.Kind != service.KindAgent) {
-				p, err := c.auth.PrincipalFor(ctx, u)
+			// Агент по личному токену видит всё, как по общему, а пишет по своим правам; человек — свои проекты.
+			if u != nil {
+				agent := personal && u.Kind == service.KindAgent
+				var p *service.Principal
+				var err error
+				if agent {
+					p, err = c.auth.WriterFor(ctx, u)
+				} else {
+					p, err = c.auth.PrincipalFor(ctx, u)
+				}
 				if err != nil {
 					log.Printf("доступ пользователя %s: %v", u.Username, err)
 					writeKey(w, r, http.StatusInternalServerError, "err.auth.internal")
 					return
 				}
-				ctx = service.WithPrincipal(ctx, p)
+				if agent {
+					ctx = service.WithWriter(ctx, p)
+				} else {
+					ctx = service.WithPrincipal(ctx, p)
+				}
 			}
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
@@ -383,6 +394,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		r.Header.Del(mcp.SignedAsHeader)
 		r.Header.Del(mcp.PersonalHeader)
 		r.Header.Del(mcp.SharedHeader)
+		r.Header.Del(mcp.WriterHeader)
 		if u := tokenUserOf(r); u != nil {
 			// Личный токен MCP — только агенту: принципал человека до инструментов SDK не доходит, и он увидел бы
 			// чужие проекты. Подпись вызовов — по заголовку (mcp.signByToken).
@@ -392,6 +404,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 			}
 			r.Header.Set(mcp.SignedAsHeader, url.QueryEscape(u.Author))
 			r.Header.Set(mcp.PersonalHeader, "1")
+			r.Header.Set(mcp.WriterHeader, strconv.FormatInt(u.ID, 10))
 		}
 		personal := tokenUserOf(r)
 		if r.Method != http.MethodPost || (!sharedBearer(r) && personal == nil) {

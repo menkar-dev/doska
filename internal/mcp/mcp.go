@@ -497,7 +497,7 @@ func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 
 func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: view.Version}, &mcp.ServerOptions{Instructions: McpInstructions(DefaultRoles(svc))})
-	s.AddReceivingMiddleware(recoverMCP, signByToken)
+	s.AddReceivingMiddleware(recoverMCP, signByToken, writeScope(svc))
 	services.Store(s, svc)
 
 	addTool(s, &mcp.Tool{

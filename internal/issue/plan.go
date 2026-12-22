@@ -27,7 +27,7 @@ type PlanRun struct {
 // Plan — добавить и вынуть задачи спринта одним пакетом: всё или ничего. Правка каждой задачи — та же,
 // что у одиночной (правило «спринт ⇔ статус» не копируется). Пробный прогон откатывается.
 func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, in PlanInput) (*PlanRun, error) {
-	if err := r.CheckIDs(ctx, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
+	if err := r.CheckIDs(ctx, []string{PermEdit}, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
 		return nil, err
 	}
 	before, err := LoadSprint(ctx, sprints, sprintID)

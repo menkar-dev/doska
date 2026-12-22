@@ -50,7 +50,7 @@ func New(st *store.Store) *Service {
 		projects:      projects,
 		sprints:       sprints,
 		users:         NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
-		auth:          NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher),
+		auth:          NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher, st.PermissionRepo()),
 		tokens:        NewTokenService(st.UserRepo(), st.TokenRepo(), st.UserUnits()),
 		permissions:   NewPermissionService(st.PermissionRepo(), st.PermissionUnits(), acl),
 		audit:         NewAuditService(st.AuditRepo(), acl),

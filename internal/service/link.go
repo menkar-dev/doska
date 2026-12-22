@@ -26,7 +26,7 @@ func (s *LinkService) checkWrite(ctx context.Context, ids ...int64) error {
 		if id == 0 {
 			continue
 		}
-		if err := issue.CheckTaskWrite(ctx, s.tasks, s.acl, id); err != nil {
+		if err := issue.CheckTask(ctx, s.tasks, s.acl, id, issue.PermEdit); err != nil {
 			return err
 		}
 	}

@@ -24,6 +24,8 @@ type SprintRepo interface {
 	SprintByName(ctx context.Context, name string) (id int64, found bool, err error)
 	// SprintTasks — задачи спринта по номеру; openOnly — только незакрытые.
 	SprintTasks(ctx context.Context, id int64, openOnly bool) ([]Ref, error)
+	// SprintProjects — проекты задач спринта, видимость не учитывается.
+	SprintProjects(ctx context.Context, id int64) ([]string, error)
 	// BurndownPoints — снятые точки burndown по дням.
 	BurndownPoints(ctx context.Context, id int64) ([]BurnPoint, error)
 	// ClosedMembers — состав закрытых спринтов на момент закрытия (sprint 0 — всех), только видимые задачи.

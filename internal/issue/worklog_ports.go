@@ -52,9 +52,10 @@ type TaskProjects interface {
 	ProjectOf(ctx context.Context, id int64) (project string, found bool, err error)
 }
 
-// ProjectRights — права читающего и пишущего; Scoped == false — принципала нет (токен, внутренний вызов), проверок нет.
+// ProjectRights — права читающего и пишущего. Scoped == false — чтения не фильтруются (токен, внутренний вызов);
+// Writer == nil — записи не проверяются.
 type ProjectRights interface {
 	Scoped(ctx context.Context) bool
 	CanSee(ctx context.Context, project string) bool
-	CanWrite(ctx context.Context, project string) bool
+	Writer(ctx context.Context) *Principal
 }
