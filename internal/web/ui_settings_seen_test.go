@@ -193,6 +193,20 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 			u.Fatalf("после добавления: %s", got)
 		}
 
+		// Страница перечитана целиком: секция новая, роль и «Удалить» по-прежнему работают.
+		u.open("/settings/projects/alpha")
+		u.js(`TB.refresh().then(() => { document.body.dataset.fresh = "1"; })`, nil)
+		u.wait("страница перечитана", `document.body.dataset.fresh === "1"`)
+		mark()
+		u.setValue(row+` [data-member-role]`, "viewer")
+		u.wait("список перечитан", reread)
+		if got := access(); got != "viewer/viewer/0" {
+			u.Fatalf("роль после обновления страницы: %s", got)
+		}
+		mark()
+		u.setValue(row+` [data-member-role]`, "developer")
+		u.wait("список перечитан", reread)
+
 		// Схема проекта.
 		u.open("/settings/projects/alpha")
 		def := u.jsStr(`fetch("/api/v1/permission-schemes").then((r) => r.json()).then((d) => String(d.items[0].id))`)

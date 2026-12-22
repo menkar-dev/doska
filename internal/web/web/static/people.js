@@ -4,15 +4,17 @@
   "use strict";
   const T = window.t;
   const { yes, api, say } = window.TB;
-  const sec = document.querySelector("[data-people]");
-  if (!sec) return;
-  const base = "/api/v1/projects/" + encodeURIComponent(sec.dataset.people) + "/access/";
+  // refresh подменяет содержимое #main: секцию ищем каждый раз, слушатели — на main.
+  const section = () => document.querySelector("[data-people]");
+  if (!section()) return;
+  const main = document.getElementById("main");
+  const base = "/api/v1/projects/" + encodeURIComponent(section().dataset.people) + "/access/";
 
   async function reload() {
     const r = await fetch(location.pathname, { cache: "no-store" });
     if (!r.ok) { location.href = "/"; return; } // снял права с себя
     const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-people]");
-    if (fresh) sec.innerHTML = fresh.innerHTML;
+    if (fresh && section()) section().innerHTML = fresh.innerHTML;
   }
   // Записи — строго по очереди: следующая сверяется с тем, что поставила предыдущая.
   let last = Promise.resolve();
@@ -28,16 +30,16 @@
     return old.value;
   }
 
-  sec.addEventListener("change", (e) => {
+  main.addEventListener("change", (e) => {
     const row = e.target.closest("tr[data-subject]");
     if (row && e.target.matches("[data-member-role]")) setRole(row.dataset.kind, row.dataset.subject, e.target.value, was(e.target));
     else if (e.target.matches("[data-project-scheme]")) save("scheme", { scheme: Number(e.target.value), if_seen: { scheme: Number(was(e.target)) } });
   });
-  sec.addEventListener("click", async (e) => {
+  main.addEventListener("click", async (e) => {
     const row = e.target.closest("[data-member-remove]") && e.target.closest("tr[data-subject]");
     if (row && await yes(T("js.people.confirm_remove", row.dataset.label), { danger: true })) setRole(row.dataset.kind, row.dataset.subject, "");
   });
-  sec.addEventListener("submit", (e) => {
+  main.addEventListener("submit", (e) => {
     const f = e.target.closest("[data-member-add]");
     if (!f) return;
     e.preventDefault();
