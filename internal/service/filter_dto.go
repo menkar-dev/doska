@@ -12,6 +12,8 @@ type FilterDTO struct {
 	Author    string `json:"author"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
+
+	stored string // запрос с номерами статусов: по нему считает Counts
 }
 
 // FilterInputDTO — запись фильтра, как её присылает клиент; nil-поле — «не менять».

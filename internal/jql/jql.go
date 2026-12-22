@@ -522,8 +522,11 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	if op == "empty" || op == "not empty" {
 		return "", nil, jqlErr(pos, "err.jql.status_empty")
 	}
+	if err := c.narrowStatuses(ctx, vals); err != nil {
+		return "", nil, err
+	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
-		if !v.quoted && !v.fn && statusIDLit.MatchString(v.s) {
+		if v.isStatusID() {
 			return c.statusByID(ctx, op, v)
 		}
 		keys := store.StatusKeysByName(ctx, c.q, v.s)
@@ -556,11 +559,20 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 // statusByID — литерал #12/15: статусы по номеру. Исчезнувший статус не ломает запрос (задач в нём быть не может);
 // отказ только при сохранении, когда ни одного из названных номеров нет.
 func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (string, []any, error) {
+	if c.rw != nil && c.rw.sight != nil {
+		return "true", nil, nil // разобрал narrowStatuses, условие не выполняется
+	}
 	ids := statusLitIDs(v.s)
 	var keys []string
+	var live []int64
 	seen := map[string]bool{}
 	for _, id := range ids {
-		if st, ok := store.StatusByID(ctx, c.q, id); ok && !seen[st.Key] {
+		st, ok := store.StatusByID(ctx, c.q, id)
+		if !ok {
+			continue
+		}
+		live = append(live, id)
+		if !seen[st.Key] {
 			seen[st.Key] = true
 			keys = append(keys, st.Key)
 		}
@@ -568,6 +580,10 @@ func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (stri
 	if c.rw != nil {
 		if c.rw.toID && len(keys) == 0 {
 			return "", nil, jqlErr(v.pos, "err.jql.status_unknown", v.s, store.StatusKeysHint(ctx, c.q))
+		}
+		// Чужой номер рядом с видимым не сохраняется: в показе он потом назвал бы ключ.
+		if c.rw.toID && len(live) < len(ids) && !issue.SeesAll(ctx) {
+			c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, statusLit(live)})
 		}
 		if !c.rw.toID {
 			c.noteStatus(op, v, nil, keys)

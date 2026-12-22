@@ -82,10 +82,45 @@ func (r statusRepo) OfLiveProjects(ctx context.Context) ([]issue.Status, error) 
 
 // visibleAll — статусы процессов, которые читающий видит: процессов видимых проектов и ничьих.
 func (r statusRepo) visibleAll(ctx context.Context) ([]issue.Status, error) {
-	vis := visPart(ctx, sqlq.Const(` WHERE (ws.workflow_id IN (SELECT workflow_id FROM projects WHERE `), sqlq.Const(`key`),
-		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = ws.workflow_id))`))
-	q := sqlq.Cat(sqlq.Const(statusSelect), vis, sqlq.Const(` ORDER BY ws.workflow_id, ws.pos`))
+	q := sqlq.Cat(sqlq.Const(statusSelect), visStatus(ctx, sqlq.Const(` WHERE `)), sqlq.Const(` ORDER BY ws.workflow_id, ws.pos`))
 	return statusRows(r.q.QueryContext(ctx, q.SQL(), q.Args()...))
+}
+
+// visibleByID — статус из visibleAll по номеру; чужой не отличается от несуществующего.
+func (r statusRepo) visibleByID(ctx context.Context, id int64) (issue.Status, bool, error) {
+	q := sqlq.Cat(sqlq.Const(statusSelect+` WHERE ws.id = `), sqlq.Arg(id), visStatus(ctx, sqlq.Const(` AND `)))
+	return r.one(r.q.QueryRowContext(ctx, q.SQL(), q.Args()...))
+}
+
+// sight — функция для NarrowJQLStatuses: две выборки на весь список фильтров.
+func (r statusRepo) sight(ctx context.Context) (func(id int64) (int64, bool), error) {
+	all, err := r.All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := r.visibleAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+	key, visible := make(map[int64]string, len(all)), map[string]int64{}
+	for _, s := range all {
+		key[s.ID] = s.Key
+	}
+	for _, s := range seen {
+		if visible[s.Key] == 0 {
+			visible[s.Key] = s.ID
+		}
+	}
+	return func(id int64) (int64, bool) {
+		k, ok := key[id]
+		return visible[k], ok
+	}, nil
+}
+
+// visStatus — условие «статус ws виден читающему» после lead; пусто, если ограничений нет.
+func visStatus(ctx context.Context, lead sqlq.Frag) sqlq.Frag {
+	return visPart(ctx, sqlq.Cat(lead, sqlq.Const(`(ws.workflow_id IN (SELECT workflow_id FROM projects WHERE `)), sqlq.Const(`key`),
+		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = ws.workflow_id))`))
 }
 
 func (r statusRepo) All(ctx context.Context) ([]issue.Status, error) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
@@ -119,6 +120,39 @@ func TestShowJQLSeveralKeys(t *testing.T) {
 	} {
 		if got := repo.ShowJQL(ctx, c.stored); got != c.want {
 			t.Errorf("ShowJQL(%q) = %q; want %q", c.stored, got, c.want)
+		}
+	}
+}
+
+// Запрос глазами читающего: 1 — видимый статус, 2 — чужой с ключом видимого статуса 1, 8 и 9 — чужие, 5 — удалён.
+func TestNarrowJQLStatuses(t *testing.T) {
+	s, _ := jqlStore(t)
+	sight := func(id int64) (int64, bool) {
+		switch id {
+		case 1, 2:
+			return 1, true
+		case 8, 9:
+			return 0, true
+		}
+		return 0, false
+	}
+	for _, c := range []struct{ stored, want string }{
+		{`status = #1`, `status = #1`},
+		{`status = #2`, `status = #1`},
+		{`status != #8/2/1 AND type = bug`, `status != #1 AND type = bug`},
+		{`status in (#8, #9, #1, #8, #9) ORDER BY key`, `status in (#1) ORDER BY key`},
+		{`status in (#1 , #8, todo, #9)`, `status in (#1, todo)`},
+		{`status not in (#8 , #5)`, `status not in (#5)`},
+		{`status = #5`, `status = #5`},
+		{`text ~ "#8"`, `text ~ "#8"`},
+		{`status = #8`, ``},
+		{`status in (#8, #9)`, ``},
+		{`status = #1 OR NOT status = #8`, ``},
+		{`status = nope`, ``},
+	} {
+		got, err := NarrowStatuses(context.Background(), s.DB, s.Dialect, c.stored, time.Now(), sight)
+		if got != c.want || (err != nil) != (c.want == "") {
+			t.Errorf("%q = %q, %v; want %q", c.stored, got, err, c.want)
 		}
 	}
 }

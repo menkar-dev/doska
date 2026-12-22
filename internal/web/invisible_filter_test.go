@@ -1,11 +1,13 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 // DOSKA-245: что участник без доступа к проекту узнаёт о нём из JQL, фильтров и списка задач. Мир с чужим проектом
@@ -69,10 +71,52 @@ func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
 	}
 }
 
-func TestReproStatusAndFilterLeaksDOSKA245(t *testing.T) {
-	if os.Getenv("DOSKA_REPRO") == "" {
-		t.Skip("DOSKA-245 не исправлена; воспроизвести: DOSKA_REPRO=1")
+// Фильтр держит номера статусов на день сохранения: участнику проекта с более поздним процессом он виден и считает
+// задачи статуса с тем же ключом, хотя сам номер ему чужой. Чужой номер, набранный руками, этого не даёт.
+func TestFilterCoversVisibleWorkflowWithSameKeyDOSKA245(t *testing.T) {
+	srv, st := usersServer(t, "infra", "aside")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	w := zqWorld{admin: admin}
+	admin.want(t, "POST", "/api/v1/filters", map[string]any{"name": "wip", "jql": "status = in_progress"}, 201)
+	old := zqStatusID(t, w, "in_progress")
+	var wf struct{ ID int64 }
+	b := admin.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "later", "statuses": []map[string]any{
+		{"key": "fresh", "label": "Fresh", "category": "backlog"}, {"key": "in_progress", "label": "Doing", "category": "active"},
+		{"key": "ready", "label": "Ready", "category": "done"}}}, 201)
+	if json.Unmarshal(b, &wf) != nil || wf.ID == 0 {
+		t.Fatalf("процесс: %s", b)
 	}
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "late", "prefix": "LAT", "name": "late", "workflow_id": wf.ID}, 201)
+	admin.want(t, "POST", "/api/v1/issues", map[string]any{"project": "late", "title": "x"}, 201)
+	admin.want(t, "PATCH", "/api/v1/issues/LAT-1", map[string]any{"status": "in_progress"}, 200)
+	u, err := st.CreateUser(context.Background(), store.UserInput{Username: "erin", Password: "erin-password-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	setRole(t, admin, "late", u.ID, "developer")
+	erin := mustLogin(t, srv, "erin", "erin-password-1")
+	for _, p := range []string{"/api/v1/filters?counts=1", "/api/v1/search?filter=wip"} {
+		if b := string(erin.want(t, "GET", p, nil, 200)); !strings.Contains(b, "status = in_progress") {
+			t.Errorf("%s: %s", p, b)
+		}
+	}
+	var r struct {
+		Items  []struct{ ID int64 }
+		Counts map[string]int
+	}
+	b = erin.want(t, "GET", "/api/v1/filters?counts=1", nil, 200)
+	if json.Unmarshal(b, &r) != nil || len(r.Items) != 1 || r.Counts[fmt.Sprint(r.Items[0].ID)] != 1 {
+		t.Errorf("счётчик: %s", b)
+	}
+	if b := string(erin.want(t, "GET", "/api/v1/search?filter=wip", nil, 200)); !strings.Contains(b, "LAT-1") {
+		t.Errorf("поиск: %s", b)
+	}
+	if b := string(erin.want(t, "GET", fmt.Sprintf("/api/v1/search?jql=status+%%3D+%%23%d", old), nil, 200)); strings.Contains(b, "LAT-1") {
+		t.Errorf("чужой номер подтверждён поиском: %s", b)
+	}
+}
+
+func TestStatusAndFilterLeaksDOSKA245(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
 	zqLabelTwin(t, hid)
 	type ans struct {

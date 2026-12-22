@@ -37,6 +37,11 @@ var (
 	RewriteJQLStatuses = func(context.Context, Querier, Dialect, string, time.Time, bool) (string, error) {
 		panic(hookUnset("RewriteJQLStatuses", "status_rewrite.go"))
 	}
+	// NarrowJQLStatuses — сохранённый запрос глазами читающего: sight по номеру статуса даёт номер видимого статуса с
+	// тем же ключом (0 — такого нет) и существует ли сам номер. Ошибка — запрос держится за невидимое.
+	NarrowJQLStatuses = func(_ context.Context, _ Querier, _ Dialect, _ string, _ time.Time, sight func(int64) (int64, bool)) (string, error) {
+		panic(hookUnset("NarrowJQLStatuses", "status_rewrite.go"))
+	}
 	CoercePatch = func(map[string]json.RawMessage) *string { panic(hookUnset("CoercePatch", "fields.go")) }
 	BulkNothing = func() error { panic(hookUnset("BulkNothing", "fields.go")) }
 )

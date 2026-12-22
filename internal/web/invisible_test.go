@@ -106,6 +106,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 	call("add_comment", map[string]any{"id": a, "text": "infra comment"})
 	call("log_work", map[string]any{"id": a, "hours": 1.5})
 	call("update_task", map[string]any{"id": b, "status": "in_progress"})
+	call("save_filter", map[string]any{"name": "mixed", "jql": "status in (in_progress, todo)"})
 	bot, botID := agentWithRole(t, srv, owner, "claude-reader", "developer")
 	setRole(t, owner, "aside", botID, "")
 	carol, err := st.CreateUser(ctx, store.UserInput{Username: "carol", Password: "carol-password-1"})
@@ -143,6 +144,8 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		call("log_work", map[string]any{"id": h, "hours": 2.5, "comment": "zq-work"})
 		call("attach_file", map[string]any{"task": h, "name": "zq-ghost.txt", "text": "zq"})
 		call("save_filter", map[string]any{"name": "zq-filter", "jql": "project = zqhid"})
+		call("save_filter", map[string]any{"name": "zq-status", "jql": "status = zqstate OR type = bug"})
+		call("save_filter", map[string]any{"name": "mixed", "jql": "status in (zqtodo, in_progress, zqstate, todo, zqdone)"})
 	}
 	return zqWorld{admin: owner, member: alice, carol: mustLogin(t, srv, "carol", "carol-password-1"), srv: srv, bot: bot,
 		readers: map[string]zqGet{"участник": zqBySession(t, alice),
@@ -259,6 +262,8 @@ func zqRequests() []zqReq {
 		e("/api/v1/issues?tag=zqlabel"),
 		e("/api/v1/issues?assignee=zqghost"),
 		e("/api/v1/issues?parent=ZQH-1"),
+		e("/api/v1/issues?status=zqstate"),
+		e("/api/v1/issues?status=in_progress,zqstate"),
 		e("/api/v1/issues/ZQH-2"),
 		e("/api/v1/issues/ZQH-2/comments"),
 		e("/api/v1/issues/ZQH-2/events"),
@@ -301,6 +306,9 @@ func zqRequests() []zqReq {
 		c("/api/v1/reports/releases?project=infra"),
 		e("/api/v1/reports/releases?project=zqhid"),
 		b("/api/v1/filters"),
+		c("/api/v1/filters?counts=1"),
+		e("/api/v1/filters/zq-status"),
+		b("/api/v1/search?filter=mixed"),
 		b(q("/api/v1/search", "jql", "priority = P2")),
 		c(q("/api/v1/search", "jql", "assignee = bob")),
 		c(q("/api/v1/search", "jql", "label = common")),
@@ -682,6 +690,64 @@ func TestRESTWriteDoesNotRevealForeignLabel(t *testing.T) {
 
 			hid.admin.want(t, "PATCH", "/api/v1/issues/INF-1", map[string]any{"tags": tags("zqlabel")}, 200)
 		})
+	}
+}
+
+// Чужой статус и скрытый фильтр для записи фильтра — несуществующие: ответы обоих миров равны.
+func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
+	hid, clean := zqSeed(t, true), zqSeed(t, false)
+	zqLabelTwin(t, hid)
+	num := zqStatusID(t, hid, "zqstate")
+	todo := zqStatusID(t, clean, "todo")
+	if n := zqStatusID(t, hid, "todo"); n != todo {
+		t.Fatalf("номера todo: %d и %d", n, todo)
+	}
+	jql := func(q string) map[string]any { return map[string]any{"name": "own", "jql": q} }
+	for _, r := range []struct {
+		method, path string
+		body         any
+		code         int
+	}{
+		{"PATCH", "/2", map[string]any{"name": "x"}, 404},
+		{"PATCH", "/3", map[string]any{"jql": "type = bug"}, 404},
+		{"PATCH", "/999", map[string]any{"name": "x"}, 404},
+		{"DELETE", "/2", nil, 404},
+		{"DELETE", "/3", nil, 404},
+		{"PATCH", "/1", map[string]any{"name": "x"}, 403},
+		{"POST", "", jql("status = zqstate"), 400},
+		{"POST", "", jql(`status = "zq-state"`), 400},
+		{"POST", "", jql(fmt.Sprintf("status = #%d", num)), 400},
+		{"POST", "", jql(fmt.Sprintf("status = #%d/%d", todo, num)), 201},
+		{"GET", "/own", nil, 200},
+		{"PATCH", "/own-id", map[string]any{"jql": `status = "In Progress"`}, 200},
+		{"GET", "/own", nil, 200},
+		{"DELETE", "/own-id", nil, 200},
+	} {
+		ask := func(w zqWorld) (int, string) {
+			p := r.path
+			if p == "/own-id" {
+				var f struct{ ID int64 }
+				_ = json.Unmarshal(w.member.want(t, "GET", "/api/v1/filters/own", nil, 200), &f)
+				p = fmt.Sprintf("/%d", f.ID)
+			}
+			code, b := w.member.do(t, r.method, "/api/v1/filters"+p, r.body)
+			if r.method == "DELETE" && code == 200 {
+				return code, "" // в ответе номер своего фильтра, он в мирах разный
+			}
+			return code, zqWrite(b)
+		}
+		gc, got := ask(hid)
+		wc, want := ask(clean)
+		if gc != wc || got != want || wc != r.code {
+			t.Errorf("%s %s %v, ждали %d:\n%d %s\n%d %s", r.method, r.path, r.body, r.code, gc, got, wc, want)
+		}
+	}
+	// хранимое не тронуто: администратор видит оба фильтра целиком
+	b := string(hid.admin.want(t, "GET", "/api/v1/filters", nil, 200))
+	for _, q := range []string{"status in (zqtodo, in_progress, zqstate, todo, zqdone)", "status = zqstate OR type = bug"} {
+		if !strings.Contains(b, q) {
+			t.Errorf("администратору нет %q: %s", q, b)
+		}
 	}
 }
 

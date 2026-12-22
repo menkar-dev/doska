@@ -105,6 +105,7 @@ func invSeed(t *testing.T, hidden bool) invWorld {
 	ok("add_comment", map[string]any{"id": a, "text": "infra comment"})
 	ok("log_work", map[string]any{"id": a, "hours": 1.5})
 	ok("update_task", map[string]any{"id": b, "status": "in_progress"})
+	ok("save_filter", map[string]any{"name": "mixed", "jql": "status in (in_progress, todo)"})
 	if hidden {
 		var wf struct{ ID int64 }
 		_ = json.Unmarshal([]byte(ok("create_workflow", map[string]any{"name": "zq-flow", "statuses": []map[string]any{
@@ -127,6 +128,8 @@ func invSeed(t *testing.T, hidden bool) invWorld {
 		ok("log_work", map[string]any{"id": h, "hours": 2.5, "comment": "zq-work"})
 		ok("attach_file", map[string]any{"task": h, "name": "zq-ghost.txt", "text": "zq"})
 		ok("save_filter", map[string]any{"name": "zq-filter", "jql": "project = zqhid"})
+		ok("save_filter", map[string]any{"name": "zq-status", "jql": "status = zqstate OR type = bug"})
+		ok("save_filter", map[string]any{"name": "mixed", "jql": "status in (zqtodo, in_progress, zqstate, todo, zqdone)"})
 	}
 	member := invConnect(t, st, &store.Principal{UserID: 7, Name: "alice", Roles: map[string]string{"infra": store.RoleEditor}})
 	return invWorld{admin: admin, member: member}
@@ -225,6 +228,7 @@ func invCalls() []invCall {
 		e("list_tasks", m("assignee", "zqghost")),
 		e("list_tasks", m("fix_version", "zqver")),
 		e("list_tasks", m("parent", "ZQH-1")),
+		e("list_tasks", m("status", "zqstate")),
 		c("get_task", m("id", "INF-1", "verbose", true)),
 		c("get_task", m("id", "INF-2", "verbose", true)),
 		c("get_task", m("id", "INF-3", "verbose", true)),
@@ -262,7 +266,9 @@ func invCalls() []invCall {
 		e("search_tasks", m("jql", "parent = ZQH-1")),
 		b("list_filters", m()),
 		e("search_tasks", m("filter", "zq-filter")),
-		c("search_tasks", m("filter", "1")),
+		b("search_tasks", m("filter", "1")),
+		c("search_tasks", m("filter", "2")),
+		c("search_tasks", m("filter", "3")),
 		c("list_versions", m("project", "infra", "released", true)),
 		e("list_versions", m("project", "zqhid", "released", true)),
 		c("get_version", m("version", "v1", "project", "infra")),
@@ -409,7 +415,7 @@ func invReadTools(t *testing.T) []string {
 
 var invIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
 
-// Метка, стоящая только на невидимых задачах, для записи — несуществующая: ответы обоих миров равны.
+// Метка, стоящая только на невидимых задачах, и чужой статус в фильтре для записи — несуществующие: ответы обоих миров равны.
 func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 	hid, clean := invSeed(t, true), invSeed(t, false)
 	type m = map[string]any
@@ -440,6 +446,9 @@ func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 		{"apply_command", m{"ids": l("INF-3"), "command": "tag zqlabel", "create_labels": true}, true},
 		{"create_task", m{"project": "infra", "title": "x", "tags": l("common"), "create_labels": true}, false},
 		{"get_task", m{"id": "INF-3", "verbose": true}, false},
+		{"save_filter", m{"name": "own", "jql": "status = zqstate"}, true},
+		{"save_filter", m{"name": "own", "jql": `status = "zq-state"`}, true},
+		{"save_filter", m{"name": "own", "jql": "status = in_progress"}, false},
 	} {
 		if c.tool != "get_task" && c.tool != "list_labels" {
 			c.args["author"] = "claude-t"
@@ -448,7 +457,7 @@ func TestMCPWriteDoesNotRevealForeignLabel(t *testing.T) {
 		want, wantBad := clean.member(c.tool, c.args)
 		norm := func(s string) string { return invNorm(invIDRe.ReplaceAllString(s, `"$1":0`)) }
 		if gotBad != wantBad || norm(got) != norm(want) {
-			t.Errorf("%s %v: ответ выдаёт чужую метку:\nс ней:  %s\nбез неё: %s", c.tool, c.args, invDiff(got), invDiff(want))
+			t.Errorf("%s %v: ответ выдаёт чужое:\nс ним:  %s\nбез него: %s", c.tool, c.args, invDiff(got), invDiff(want))
 		}
 		if wantBad != c.bad {
 			t.Errorf("%s %v: отказ=%v, ждали %v: %s", c.tool, c.args, wantBad, c.bad, invDiff(want))

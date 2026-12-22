@@ -15,8 +15,9 @@ type filterRepo struct {
 	q       Querier
 	dialect Dialect
 	now     func() time.Time
-	// scoped — чтения для читающего: фильтр, запрос которого держится за невидимое, ему не показывается.
-	// В транзакции записи (filterTx) не ставится: проверки имени видят все фильтры.
+	// scoped — чтения для читающего: фильтр, запрос которого держится за невидимое, ему не показывается, а в
+	// запросе остальных остаются только видимые статусы. filterTx читает без отбора (имя уникально на всю доску,
+	// правка идёт по хранимому запросу), отобранное там — Visible.
 	scoped bool
 }
 
@@ -51,27 +52,28 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 		}
 		out = append(out, &f)
 	}
-	if err := rows.Err(); err != nil || !r.scoped {
+	if err := rows.Err(); err != nil || !r.scoped || len(out) == 0 || issue.SeesAll(ctx) {
 		return out, err
 	}
 	rows.Close() // разбор запроса сам читает базу
-	seen := out[:0]
-	for _, f := range out {
-		if !r.hidden(ctx, f.JQL) {
+	return r.visible(ctx, out)
+}
+
+// visible — фильтры, запрос которых разбирается под читающим: не называет невидимый проект, статус, задачу. Один
+// разбор на фильтр; сломанный для всех фильтр участнику тоже не показывается — найти по нему он ничего не может.
+func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*issue.SavedFilter, error) {
+	sight, err := statusRepo{q: r.q}.sight(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := fs[:0]
+	for _, f := range fs {
+		if jql, err := NarrowJQLStatuses(ctx, r.q, r.dialect, f.JQL, r.now(), sight); err == nil {
+			f.JQL = jql
 			seen = append(seen, f)
 		}
 	}
 	return seen, nil
-}
-
-// hidden — запрос не разбирается под читающим: называет невидимый проект, статус, задачу. Один разбор на фильтр;
-// сломанный для всех фильтр участнику тоже не показывается — найти по нему он всё равно ничего не может.
-func (r filterRepo) hidden(ctx context.Context, jql string) bool {
-	if issue.SeesAll(ctx) {
-		return false
-	}
-	_, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now())
-	return err != nil
 }
 
 func (r filterRepo) Filters(ctx context.Context) ([]*issue.SavedFilter, error) {
@@ -115,6 +117,17 @@ func (r filterRepo) ShowJQL(ctx context.Context, jql string) string {
 		return out
 	}
 	return jql
+}
+
+func (r filterTx) Visible() issue.FilterRepo {
+	v := r.filterRepo
+	v.scoped = true
+	return v
+}
+
+// ShowJQL — для журнала настроек: его читает администратор, поэтому ключи полные, кто бы ни писал.
+func (r filterTx) ShowJQL(ctx context.Context, jql string) string {
+	return r.filterRepo.ShowJQL(issue.WithPrincipal(issue.WithWriter(ctx, nil), nil), jql)
 }
 
 func (r filterTx) InsertFilter(ctx context.Context, name, jql, author string) (int64, error) {

@@ -42,6 +42,15 @@ func checkJQL(ctx context.Context, q FilterRepo, jql string) (typed, stored stri
 	return typed, stored, nil
 }
 
+// editedFilter — фильтр, каким он хранится; скрытый от пишущего отвечает как несуществующий.
+func editedFilter(ctx context.Context, ft FilterTx, id int64) (*SavedFilter, error) {
+	ref := strconv.FormatInt(id, 10)
+	if _, err := LoadFilter(ctx, ft.Visible(), ref); err != nil {
+		return nil, err
+	}
+	return LoadFilter(ctx, ft, ref)
+}
+
 // FilterWritable — может ли author (по токену, если !anyAuthor) править фильтр f.
 func FilterWritable(f *SavedFilter, author string, anyAuthor bool) error {
 	if anyAuthor {
@@ -91,7 +100,7 @@ func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, erro
 func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, anyAuthor bool) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FilterTx()
-		f, err := LoadFilter(ctx, ft, strconv.FormatInt(id, 10))
+		f, err := editedFilter(ctx, ft, id)
 		if err != nil {
 			return err
 		}
@@ -140,7 +149,7 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 func DeleteFilter(ctx context.Context, r AdminRepo, id int64, author string, anyAuthor bool) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FilterTx()
-		f, err := LoadFilter(ctx, ft, strconv.FormatInt(id, 10))
+		f, err := editedFilter(ctx, ft, id)
 		if err != nil {
 			return err
 		}

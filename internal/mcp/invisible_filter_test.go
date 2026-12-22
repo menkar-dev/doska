@@ -1,12 +1,11 @@
 package mcp
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
 
-// DOSKA-245 через MCP под участником: подсказки отказа чисты (DOSKA-207), статусы и фильтры — нет.
+// DOSKA-245 через MCP под участником: подсказки отказа чисты (DOSKA-207), чужие статусы и фильтры — тоже.
 
 func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
 	w := invSeed(t, true)
@@ -21,10 +20,7 @@ func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
 	}
 }
 
-func TestReproStatusAndFilterLeaksDOSKA245(t *testing.T) {
-	if os.Getenv("DOSKA_REPRO") == "" {
-		t.Skip("DOSKA-245 не исправлена; воспроизвести: DOSKA_REPRO=1")
-	}
+func TestStatusAndFilterLeaksDOSKA245(t *testing.T) {
 	hid, clean := invSeed(t, true), invSeed(t, false)
 	t.Run("list_filters показывает ключ чужого статуса", func(t *testing.T) {
 		if txt, bad := hid.admin("save_filter", map[string]any{"name": "plain", "jql": "status = zqstate", "author": "seed"}); bad {
