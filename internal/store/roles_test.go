@@ -240,7 +240,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	units := s.PermissionUnits()
 	member := func(project, kind, subject, role string) {
 		t.Helper()
-		Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: project, SubjectKind: kind, Subject: subject, Role: role}))
+		Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: project, SubjectKind: kind, Subject: subject, Role: role}, nil))
 		checkLegacyAgrees(t, s)
 	}
 
@@ -268,7 +268,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	member("alfa", issue.SubjectUser, itoa64(vic), "ghost") // роль без browse — не участник
 	sc, err := issue.CreateScheme(ctx, units, "Read only", map[string][]string{issue.PermBrowse: {issue.RoleKeyDeveloper}})
 	Must(t, err)
-	Must(t, issue.SetProjectScheme(ctx, units, "bravo", sc.ID)) // разработчик в bravo теперь только читает
+	Must(t, issue.SetProjectScheme(ctx, units, "bravo", sc.ID, nil)) // разработчик в bravo теперь только читает
 	checkLegacyAgrees(t, s)
 	_, err = issue.UpdateGroup(ctx, units, "qa", issue.GroupPatch{Members: &[]int64{vic}})
 	Must(t, err)
@@ -278,7 +278,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	}
 
 	// Два пути в один проект — сам и через группу, затем через две группы: берётся сильнейший.
-	Must(t, issue.SetProjectScheme(ctx, units, "bravo", 0))
+	Must(t, issue.SetProjectScheme(ctx, units, "bravo", 0, nil))
 	member("bravo", issue.SubjectUser, itoa64(vic), issue.RoleKeyViewer)
 	if old, _ := s.UserRepo().Memberships(ctx, vic); old["bravo"] != RoleEditor {
 		t.Fatalf("vic сам Viewer и через группу Developer: %q", old["bravo"])
@@ -427,7 +427,7 @@ func TestMigration35LiveShaped(t *testing.T) {
 			role = issue.RoleKeyDeveloper
 		}
 		for j := g; j < len(keys); j += 3 {
-			Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: keys[j], SubjectKind: issue.SubjectGroup, Subject: key, Role: role}))
+			Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: keys[j], SubjectKind: issue.SubjectGroup, Subject: key, Role: role}, nil))
 		}
 	}
 	checkLegacyAgrees(t, s)

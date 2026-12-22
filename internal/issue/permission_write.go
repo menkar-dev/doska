@@ -196,7 +196,7 @@ func UpdateGroup(ctx context.Context, units PermissionUnits, key string, p Group
 		if err != nil {
 			return err
 		}
-		if err := checkGroupSeen(ctx, tx, p.IfSeen, old); err != nil {
+		if err := checkGroupSeen(ctx, tx, p, old); err != nil {
 			return err
 		}
 		g := *old
@@ -347,7 +347,7 @@ func UpdateScheme(ctx context.Context, units PermissionUnits, id int64, p Scheme
 		if err != nil {
 			return err
 		}
-		if err := checkSchemeSeen(ctx, tx, p.IfSeen, old); err != nil {
+		if err := checkSchemeSeen(ctx, tx, p, old); err != nil {
 			return err
 		}
 		s := *old
@@ -459,7 +459,10 @@ func schemeLabel(ctx context.Context, r PermissionRepo, id int64) (string, error
 }
 
 // SetProjectScheme назначает проекту схему; 0 — схема по умолчанию.
-func SetProjectScheme(ctx context.Context, units PermissionUnits, project string, id int64) error {
+func SetProjectScheme(ctx context.Context, units PermissionUnits, project string, id int64, seen *ProjectSchemeSeen) error {
+	if err := seenPair(seen != nil, seen != nil && seen.Scheme != nil, "scheme"); err != nil {
+		return err
+	}
 	return units.Write(ctx, func(w PermissionUnit) error {
 		tx := w.PermissionTx()
 		old, err := loadProjectScheme(ctx, tx, project)
@@ -468,6 +471,9 @@ func SetProjectScheme(ctx context.Context, units PermissionUnits, project string
 		}
 		to, err := schemeLabel(ctx, tx, id)
 		if err != nil || old == id {
+			return err
+		}
+		if err := checkProjectSchemeSeen(ctx, tx, seen, old); err != nil {
 			return err
 		}
 		from, err := schemeLabel(ctx, tx, old)
@@ -481,8 +487,12 @@ func SetProjectScheme(ctx context.Context, units PermissionUnits, project string
 	})
 }
 
-// SetProjectMember задаёт роль пользователя или группы в проекте; пустая роль снимает участие.
-func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMember) error {
+// SetProjectMember задаёт роль пользователя или группы в проекте; пустая роль снимает участие. seen отличает смену роли от
+// добавления; nil — без сверки.
+func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMember, seen *MemberSeen) error {
+	if err := seenPair(seen != nil, seen != nil && seen.Role != nil, "role"); err != nil {
+		return err
+	}
 	return units.Write(ctx, func(w PermissionUnit) error {
 		tx := w.PermissionTx()
 		if _, err := loadProjectScheme(ctx, tx, m.Project); err != nil {
@@ -522,6 +532,9 @@ func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMembe
 		}
 		if old == m.Role {
 			return nil
+		}
+		if err := checkMemberSeen(ctx, tx, seen, m, old); err != nil {
+			return err
 		}
 		if err := tx.SetProjectMember(ctx, m); err != nil {
 			return err

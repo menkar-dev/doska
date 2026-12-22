@@ -56,7 +56,7 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	must(err)
 	sc, err := ps.CreateScheme(ctx, SchemeInputDTO{Name: "Strict", Grants: map[string][]string{issue.PermBrowse: {"tester"}}})
 	must(err)
-	must(ps.SetProjectScheme(ctx, "alfa", sc.ID))
+	must(ps.SetProjectScheme(ctx, "alfa", ProjectSchemeInputDTO{Scheme: sc.ID}))
 	must(ps.SetProjectMember(ctx, "alfa", ProjectMemberInputDTO{SubjectKind: issue.SubjectGroup, Subject: "qa", Role: "tester"}))
 	must(ps.SetProjectMember(ctx, "bravo", ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(hal, 10), Role: issue.RoleKeyAdministrator}))
 
@@ -98,7 +98,7 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	// После освобождения — удаляется.
 	must(ps.SetProjectMember(ctx, "alfa", ProjectMemberInputDTO{SubjectKind: issue.SubjectGroup, Subject: "qa"}))
 	must(ps.DeleteGroup(ctx, "qa"))
-	must(ps.SetProjectScheme(ctx, "alfa", 0))
+	must(ps.SetProjectScheme(ctx, "alfa", ProjectSchemeInputDTO{}))
 	must(ps.DeleteScheme(ctx, sc.ID))
 	must(ps.DeleteRole(ctx, "tester"))
 
@@ -124,7 +124,7 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	must(ps.SetProjectMember(member, "bravo", ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10), Role: issue.RoleKeyViewer}))
 	wantErr("участники чужого проекта", ps.SetProjectMember(member, "alfa",
 		ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10), Role: issue.RoleKeyViewer}), i18n.ErrForbidden)
-	wantErr("схема проекта от участника", ps.SetProjectScheme(member, "bravo", 0), i18n.ErrForbidden)
+	wantErr("схема проекта от участника", ps.SetProjectScheme(member, "bravo", ProjectSchemeInputDTO{}), i18n.ErrForbidden)
 
 	// Кэш на запрос: права считаются один раз, правка в том же запросе их не меняет; новый запрос видит правку.
 	req := WithRightsCache(ctx)

@@ -250,10 +250,14 @@ REST и MCP отдают один и тот же отказ: один ключ �
   путями (люди и владелец, без агентов: есть `edit` — editor, только `browse` — viewer); миграция её не трогает; можно
   убирать. Роли посева не удаляются. REST (только из интерфейса, токеном — 403): `GET|POST /api/v1/roles`, `PATCH|DELETE /api/v1/roles/{key}`,
   то же для `/groups` (`members` — состав целиком) и `/permission-schemes` (`grants` — выдача целиком,
-  `is_default`; в `PATCH` обоих необязательное `if_seen` — `{"name","members"}` или `{"name","grants"}`, какими их видел
+  `is_default`; в `PATCH` обоих необязательное `if_seen` — `{"name","members"}` или `{"name","grants","default_scheme"}`
+  (номер схемы, которая была схемой по умолчанию, — пара к `is_default`), какими их видел
   клиент: изменённое с тех пор — 409 `err.conflict.seen`, в `changes` — что убрано и добавлено; проверка и запись — одна
-  транзакция, без `if_seen` пишется как есть); `GET /api/v1/projects/{key}/access`, `PUT …/access/scheme` (`{"scheme"}`, 0 — по умолчанию),
-  `PUT …/access/members` (`{"subject_kind","subject","role"}`, пустая роль снимает). Роли, группы, схемы —
+  транзакция, без `if_seen` пишется как есть, а `if_seen` без прежнего значения изменяемого поля — 400);
+  `GET /api/v1/projects/{key}/access`, `PUT …/access/scheme` (`{"scheme"}`, 0 — по умолчанию; `if_seen: {"scheme"}`),
+  `PUT …/access/members` (`{"subject_kind","subject","role"}`, пустая роль снимает). Сама по себе эта запись и добавляет,
+  и меняет роль; `if_seen: {"role"}` их различает: прежняя роль — смена (участника уже убрали — 409, обратно он не
+  попадёт), пустая — добавление (он уже в проекте — 409). Роли, группы, схемы —
   администратору, участники проекта — ещё и тому, у кого там `administer`. Занятые роль, группа и схема (и схема
   по умолчанию) не удаляются (409); каждая правка — в журнале настроек «было → стало».
 - **Проверка записей по правам.** Каждая запись проверяется в сервисе и домене (`issue.CheckTask`, `TaskAccess`), не
@@ -784,7 +788,7 @@ SP на момент закрытия; у не сделанных видно, г
 | POST | `/api/v1/projects/{key}/archive`, `/unarchive` | `{"confirm":true}` — если есть открытые задачи; без него 409 со списком `tasks` |
 | GET/POST | `/api/v1/projects/{key}/workflow` | процесс проекта (`allowed` — куда из каждого статуса; `-` — задачи без проекта) / сменить `{"workflow_id","mapping","dry_run"}` |
 | GET/POST | `/api/v1/workflows` | процессы / создать `{"name","copy_from"}` или целиком |
-| GET/PUT/DELETE | `/api/v1/workflows/{id}` | процесс с `counts` / сохранить целиком `{"name","statuses","transitions","mapping","dry_run","if_seen"}` (необязательное `if_seen` — `{"name","statuses","transitions"}`, как их отдал `GET`: процесс с тех пор изменили — 409 `err.conflict.seen`, `changes` — что именно, `now` — нынешний процесс; так же и при `dry_run`): удаляемый статус с карточками без `mapping` — 409 с их числом и планом, `dry_run` отдаёт план всегда (`moves[].archived` — карточки архивных проектов, едут вместе с остальными; `need_backlog` — не осталось статуса категории backlog, такой процесс не сохраняется) / удалить неиспользуемый |
+| GET/PUT/DELETE | `/api/v1/workflows/{id}` | процесс с `counts` / сохранить целиком `{"name","statuses","transitions","mapping","dry_run","if_seen"}` (необязательное `if_seen` — `{"name","statuses","transitions"}`, как их отдал `GET`, все три, иначе 400: процесс с тех пор изменили — 409 `err.conflict.seen`, `changes` — что именно, `now` — нынешний процесс; так же и при `dry_run`): удаляемый статус с карточками без `mapping` — 409 с их числом и планом, `dry_run` отдаёт план всегда (`moves[].archived` — карточки архивных проектов, едут вместе с остальными; `need_backlog` — не осталось статуса категории backlog, такой процесс не сохраняется) / удалить неиспользуемый |
 | GET | `/api/v1/statuses?project=` | статусы процесса проекта; без `project` — все статусы всех процессов |
 | GET/POST | `/api/v1/labels` | метки с `usage` / создать `{"key","name","color","description"}` |
 | PATCH/DELETE | `/api/v1/labels/{key}` | имя, цвет, описание / удалить (`?confirm=N` — число задач с меткой, иначе 409 с `count`) |

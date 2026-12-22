@@ -152,7 +152,7 @@ func schemeID(r *http.Request) (int64, error) {
 	return id, nil
 }
 
-// PATCH /api/permission-schemes/{id} {"name"?, "is_default"?: true, "grants"?: {…}, "if_seen"?: {"name"?, "grants"?}} — выдача целиком.
+// PATCH /api/permission-schemes/{id} {"name"?, "is_default"?: true, "grants"?: {…}, "if_seen"?: {"name"?, "default_scheme"?, "grants"?}} — выдача целиком.
 func (a *app) apiSchemeUpdate(w http.ResponseWriter, r *http.Request) {
 	var in service.SchemePatchDTO
 	if !adminJSON(w, r, &in) {
@@ -190,35 +190,27 @@ func (a *app) apiProjectAccess(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, x, err)
 }
 
-// PUT /api/projects/{key}/access/scheme {"scheme": id} — 0 возвращает схему по умолчанию.
+// PUT /api/projects/{key}/access/scheme {"scheme": id, "if_seen"?: {"scheme"}} — 0 возвращает схему по умолчанию.
 func (a *app) apiProjectScheme(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Scheme int64 `json:"scheme"`
-	}
+	var in service.ProjectSchemeInputDTO
 	if !adminJSON(w, r, &in) {
 		return
 	}
-	reply(w, r, http.StatusOK, okReply, a.svc.Permissions().SetProjectScheme(r.Context(), r.PathValue("key"), in.Scheme))
+	reply(w, r, http.StatusOK, okReply, a.svc.Permissions().SetProjectScheme(r.Context(), r.PathValue("key"), in))
 }
 
-// PUT /api/projects/{key}/access/members {"subject_kind": "user"|"group", "subject", "role"} — пустая роль снимает участие.
+// PUT /api/projects/{key}/access/members {"subject_kind": "user"|"group", "subject", "role", "if_seen"?: {"role"}} — пустая роль снимает участие.
 func (a *app) apiProjectMember(w http.ResponseWriter, r *http.Request) {
 	if err := uiOnly(r); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	var in struct {
-		SubjectKind string `json:"subject_kind"`
-		Subject     string `json:"subject"`
-		Role        string `json:"role"`
-	}
+	var in service.ProjectMemberInputDTO
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	err := a.svc.Permissions().SetProjectMember(r.Context(), r.PathValue("key"),
-		service.ProjectMemberInputDTO{SubjectKind: in.SubjectKind, Subject: in.Subject, Role: in.Role})
-	reply(w, r, http.StatusOK, okReply, err)
+	reply(w, r, http.StatusOK, okReply, a.svc.Permissions().SetProjectMember(r.Context(), r.PathValue("key"), in))
 }
 
 // adminJSON — администратор в интерфейсе и разобранное тело; false — ответ уже записан.

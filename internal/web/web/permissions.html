@@ -45,7 +45,7 @@
   <header><h2 id="h-schemes">{{tr "prm.schemes"}}</h2><p>{{tr "prm.schemes_hint"}}</p></header>
   <div class="body">
     {{range .Schemes}}
-    <details class="perm-item s-{{.ID}}" data-scheme-id="{{.ID}}" data-name="{{.Name}}"{{if .Default}} open{{end}}><summary><b>{{.Name}}</b>{{if .Default}} <span class="pill">{{tr "prm.default"}}</span>{{end}} <span class="muted">{{trn "prm.n_projects" (len .Projects)}}</span></summary>
+    <details class="perm-item s-{{.ID}}" data-scheme-id="{{.ID}}" data-name="{{.Name}}"{{if .Default}} data-default open{{end}}><summary><b>{{.Name}}</b>{{if .Default}} <span class="pill">{{tr "prm.default"}}</span>{{end}} <span class="muted">{{trn "prm.n_projects" (len .Projects)}}</span></summary>
       <form data-scheme-save="{{.ID}}">
         <label class="ps-wfline">{{tr "set.name"}} <input name="name" value="{{.Name}}" required maxlength="64" autocomplete="off"></label>
         <div class="perm-scroll">{{template "grant-matrix" (dict "S" . "Roles" $.Roles "Perms" $.Perms)}}</div>

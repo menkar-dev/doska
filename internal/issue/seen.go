@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -44,20 +45,30 @@ func seenErr(changes []i18n.M, now *workflow.Workflow) error {
 	return &SeenError{MsgError: i18n.NewMsg(i18n.ErrConflict, "err.conflict.seen_changes", []any{joinWith("; ", changes...)}), Changes: changes, Now: now}
 }
 
+// seenPair — if_seen есть, а прежнего значения изменяемого поля в нём нет: сверять не с чем, это ошибка клиента.
+func seenPair(edited, seen bool, field string) error {
+	if edited && !seen {
+		return i18n.Invalid("err.body.seen_missing", "if_seen."+field)
+	}
+	return nil
+}
+
 // permTitle — название права на языке читателя.
 type permTitle string
 
 func (p permTitle) Text(lang string) string { return i18n.Tr(lang, "perm."+string(p)) }
 
+// seenMost — сколько имён называет отказ.
+const seenMost = 10
+
 // seenList — перечень для отказа: длинный обрывается числом остальных.
 type seenList []string
 
 func (l seenList) Text(lang string) string {
-	const most = 10
-	if len(l) <= most {
+	if len(l) <= seenMost {
 		return strings.Join(l, ", ")
 	}
-	return i18n.Tr(lang, "ev.seen_more", strings.Join(l[:most], ", "), len(l)-most)
+	return i18n.Tr(lang, "ev.seen_more", strings.Join(l[:seenMost], ", "), len(l)-seenMost)
 }
 
 // setDiff — чего в now нет из seen и что в нём новое.
@@ -89,9 +100,13 @@ type GroupSeen struct {
 	Members *[]int64
 }
 
-func checkGroupSeen(ctx context.Context, r PermissionRepo, seen *GroupSeen, now *Group) error {
+func checkGroupSeen(ctx context.Context, r PermissionRepo, p GroupPatch, now *Group) error {
+	seen := p.IfSeen
 	if seen == nil {
 		return nil
+	}
+	if err := cmp.Or(seenPair(p.Name != nil, seen.Name != nil, "name"), seenPair(p.Members != nil, seen.Members != nil, "members")); err != nil {
+		return err
 	}
 	var ch []i18n.M
 	if seen.Name != nil && strings.TrimSpace(*seen.Name) != now.Name {
@@ -99,7 +114,8 @@ func checkGroupSeen(ctx context.Context, r PermissionRepo, seen *GroupSeen, now 
 	}
 	if seen.Members != nil {
 		gone, added := setDiff(*seen.Members, now.Members)
-		authors, err := r.UserAuthors(ctx, slices.Concat(gone, added))
+		// Имена — только тем, кого отказ назовёт: номера приходят из тела запроса, их может быть сколько угодно.
+		authors, err := r.UserAuthors(ctx, slices.Concat(gone[:min(len(gone), seenMost)], added[:min(len(added), seenMost)]))
 		if err != nil {
 			return err
 		}
@@ -119,19 +135,35 @@ func checkGroupSeen(ctx context.Context, r PermissionRepo, seen *GroupSeen, now 
 	return seenErr(ch, nil)
 }
 
-// SchemeSeen — схема прав, какой её видел клиент; nil — поле не сверяется.
+// SchemeSeen — схема прав, какой её видел клиент; nil — поле не сверяется. Default — номер схемы, которая была
+// схемой по умолчанию.
 type SchemeSeen struct {
-	Name   *string
-	Grants map[string][]string
+	Name    *string
+	Default *int64
+	Grants  map[string][]string
 }
 
-func checkSchemeSeen(ctx context.Context, r PermissionRepo, seen *SchemeSeen, now *PermissionScheme) error {
+func checkSchemeSeen(ctx context.Context, r PermissionRepo, p SchemePatch, now *PermissionScheme) error {
+	seen := p.IfSeen
 	if seen == nil {
 		return nil
+	}
+	if err := cmp.Or(seenPair(p.Name != nil, seen.Name != nil, "name"), seenPair(p.Default != nil, seen.Default != nil, "default_scheme"),
+		seenPair(p.Grants != nil, seen.Grants != nil, "grants")); err != nil {
+		return err
 	}
 	var ch []i18n.M
 	if seen.Name != nil && strings.TrimSpace(*seen.Name) != now.Name {
 		ch = append(ch, Ev("ev.name_change", *seen.Name, now.Name))
+	}
+	if seen.Default != nil && !now.Default {
+		all, err := r.Schemes(ctx)
+		if err != nil {
+			return err
+		}
+		if def := defaultScheme(all); def != *seen.Default {
+			ch = append(ch, Ev("ev.seen_default_scheme", schemeTitle(all, *seen.Default), schemeTitle(all, def)))
+		}
 	}
 	if seen.Grants != nil {
 		for p := range seen.Grants {
@@ -164,7 +196,95 @@ func checkSchemeSeen(ctx context.Context, r PermissionRepo, seen *SchemeSeen, no
 	return seenErr(ch, nil)
 }
 
-// WorkflowSeen — процесс, каким его видел клиент; nil — поле не сверяется.
+func defaultScheme(all []*PermissionScheme) int64 {
+	for _, s := range all {
+		if s.Default {
+			return s.ID
+		}
+	}
+	return 0
+}
+
+// byDefault — «по умолчанию (имя)» на языке читателя.
+type byDefault string
+
+func (s byDefault) Text(lang string) string { return i18n.Tr(lang, "ppl.scheme_default", string(s)) }
+
+// schemeTitle — схема для отказа; 0 — схема по умолчанию, удалённая — номером.
+func schemeTitle(all []*PermissionScheme, id int64) any {
+	find := func(id int64) string {
+		for _, s := range all {
+			if s.ID == id {
+				return s.Name
+			}
+		}
+		return "#" + strconv.FormatInt(id, 10)
+	}
+	if id == 0 {
+		return byDefault(find(defaultScheme(all)))
+	}
+	return find(id)
+}
+
+// ProjectSchemeSeen — схема проекта, какой её видел клиент (0 — по умолчанию).
+type ProjectSchemeSeen struct{ Scheme *int64 }
+
+func checkProjectSchemeSeen(ctx context.Context, r PermissionRepo, seen *ProjectSchemeSeen, now int64) error {
+	if seen == nil || *seen.Scheme == now {
+		return nil
+	}
+	all, err := r.Schemes(ctx)
+	if err != nil {
+		return err
+	}
+	return seenErr([]i18n.M{Ev("ev.seen_project_scheme", schemeTitle(all, *seen.Scheme), schemeTitle(all, now))}, nil)
+}
+
+// MemberSeen — роль участника, какой её видел клиент; пустая — в проекте его не было.
+type MemberSeen struct{ Role *string }
+
+// checkMemberSeen не даёт смене роли стать добавлением: участника убрали, пока у клиента он ещё в списке.
+func checkMemberSeen(ctx context.Context, r PermissionRepo, seen *MemberSeen, m ProjectMember, now string) error {
+	if seen == nil || *seen.Role == now {
+		return nil
+	}
+	who := m.Subject
+	if m.SubjectKind == SubjectGroup {
+		g, err := loadGroup(ctx, r, m.Subject)
+		if err != nil {
+			return err
+		}
+		who = g.Name
+	} else if id, err := strconv.ParseInt(m.Subject, 10, 64); err == nil {
+		authors, err := r.UserAuthors(ctx, []int64{id})
+		if err != nil {
+			return err
+		}
+		who = authors[id]
+	}
+	roles, err := r.Roles(ctx)
+	if err != nil {
+		return err
+	}
+	title := func(key string) string {
+		for _, x := range roles {
+			if x.Key == key {
+				return x.Name
+			}
+		}
+		return key
+	}
+	ch := Ev("ev.seen_member_role", who, title(*seen.Role), title(now))
+	switch {
+	case now == "":
+		ch = Ev("ev.seen_member_gone", who)
+	case *seen.Role == "":
+		ch = Ev("ev.seen_member_in", who, title(now))
+	}
+	return seenErr([]i18n.M{ch}, nil)
+}
+
+// WorkflowSeen — процесс, каким его видел клиент. Процесс пишется целиком, поэтому нужны все три поля.
 type WorkflowSeen struct {
 	Name        *string
 	Statuses    *[]workflow.WStatus
@@ -175,16 +295,12 @@ func checkWorkflowSeen(seen *WorkflowSeen, now *workflow.Workflow) error {
 	if seen == nil {
 		return nil
 	}
+	if err := cmp.Or(seenPair(true, seen.Name != nil, "name"), seenPair(true, seen.Statuses != nil, "statuses"),
+		seenPair(true, seen.Transitions != nil, "transitions")); err != nil {
+		return err
+	}
 	was := *now
-	if seen.Name != nil {
-		was.Name = strings.TrimSpace(*seen.Name)
-	}
-	if seen.Statuses != nil {
-		was.Statuses = *seen.Statuses
-	}
-	if seen.Transitions != nil {
-		was.Transitions = *seen.Transitions
-	}
+	was.Name, was.Statuses, was.Transitions = strings.TrimSpace(*seen.Name), *seen.Statuses, *seen.Transitions
 	var ren []StatusRename
 	for _, st := range was.Statuses {
 		for _, x := range now.Statuses {
@@ -193,11 +309,7 @@ func checkWorkflowSeen(seen *WorkflowSeen, now *workflow.Workflow) error {
 			}
 		}
 	}
-	old := *withRenames(&was, ren)
-	if seen.Transitions == nil {
-		old.Transitions = now.Transitions
-	}
-	return seenErr(workflowChanges(&old, now, ren), now)
+	return seenErr(workflowChanges(withRenames(&was, ren), now, ren), now)
 }
 
 // workflowChanges — чем now отличается от was (ключи статусов в was уже нынешние, ren — их переименования).

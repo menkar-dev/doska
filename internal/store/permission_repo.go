@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -258,18 +259,27 @@ func (r permissionRepo) MissingUsers(ctx context.Context, ids []int64) ([]int64,
 
 func (r permissionRepo) UserAuthors(ctx context.Context, ids []int64) (map[int64]string, error) {
 	out := map[int64]string{}
-	for _, id := range ids {
+	if len(ids) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := r.q.QueryContext(ctx, `SELECT id, author FROM users WHERE id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
 		var a string
-		err := r.q.QueryRowContext(ctx, `SELECT author FROM users WHERE id = ?`, id).Scan(&a)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
-		if err != nil {
+		if err := rows.Scan(&id, &a); err != nil {
 			return nil, err
 		}
 		out[id] = a
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // RightsFacts собирает факты прав пользователя: строка справочника, его участие (сам и через группы), схемы
