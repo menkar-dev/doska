@@ -1380,6 +1380,9 @@ dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
 .modal-form .ask-text { grid-column: 1 / -1; margin: 0; white-space: pre-line; }
 .modal-form .f-wide { grid-column: 1 / -1; }
 .modal-acts { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s2); }
+.move-rows { display: grid; gap: var(--s3); }
+.move-rows p { margin: 0; }
+.move-rows select { width: 100%; }
 /* ---------- чеклисты DoR/DoD ---------- */
 .yt-cl { border-top: 1px solid var(--line-2); padding: 6px 14px 8px; }
 .yt-checklists { margin-top: 12px; }

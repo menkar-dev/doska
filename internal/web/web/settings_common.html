@@ -55,3 +55,15 @@
   </form>
 </dialog>
 {{end}}
+
+{{define "dlg-wf-move"}}
+<dialog class="modal" id="dlg-wf-move" aria-labelledby="dlg-wf-move-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-wf-move-h">{{tr "set.dlg_move"}}</h2>
+    <p class="ask-text" data-move-intro></p>
+    <div class="f-wide move-rows" data-move-rows></div>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary" value="ok">{{tr "set.dlg_move_ok"}}</button></div>
+  </form>
+</dialog>
+{{end}}

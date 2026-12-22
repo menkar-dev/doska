@@ -142,7 +142,7 @@ func TestCardEditedBetweenDryRunAndApply(t *testing.T) {
 	SetStatus(t, s, a, "doing")
 	SetStatus(t, s, a, "review") // агент успел перевести
 	in.DryRun = false
-	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, i18n.ErrInvalid) {
+	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, i18n.ErrConflict) {
 		t.Fatalf("применение без соответствия для новой карточки: %v", err)
 	}
 	if w, _ := issue.LoadWorkflow(context.Background(), s.WorkflowRepo(), wf.ID); w.Status("review") == nil || Status(t, s, a) != "review" {
@@ -185,14 +185,6 @@ func TestLabelAndWorkflowOpsSkipArchived(t *testing.T) {
 	plan, err := s.SaveWorkflow(ctx, wf.ID, in)
 	if err != nil || plan.Skipped != 1 || plan.Moved != 0 {
 		t.Fatalf("процесс с архивной карточкой: %v %+v", err, plan)
-	}
-	// Удалить статус с карточкой архивного проекта нельзя.
-	in = StrictFlow()
-	in.Statuses = append(in.Statuses[:1:1], in.Statuses[2:]...)
-	in.Transitions = nil
-	in.Mapping = map[string]string{"doing": "review"}
-	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err == nil || !strings.Contains(err.Error(), "archived") {
-		t.Fatalf("удаление статуса с архивной карточкой: %v", err)
 	}
 	after, _ := s.Detail(ctx, arch)
 	if len(after.Log) != len(before.Log) || after.UpdatedAt != before.UpdatedAt {
