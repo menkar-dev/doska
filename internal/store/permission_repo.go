@@ -256,6 +256,22 @@ func (r permissionRepo) MissingUsers(ctx context.Context, ids []int64) ([]int64,
 	return out, nil
 }
 
+func (r permissionRepo) UserAuthors(ctx context.Context, ids []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	for _, id := range ids {
+		var a string
+		err := r.q.QueryRowContext(ctx, `SELECT author FROM users WHERE id = ?`, id).Scan(&a)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = a
+	}
+	return out, nil
+}
+
 // RightsFacts собирает факты прав пользователя: строка справочника, его участие (сам и через группы), схемы
 // проектов и выдача схем.
 func (r permissionRepo) RightsFacts(ctx context.Context, userID int64) (issue.RightsFacts, bool, error) {

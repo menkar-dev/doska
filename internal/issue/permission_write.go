@@ -185,6 +185,7 @@ func CreateGroup(ctx context.Context, units PermissionUnits, key, name string, m
 type GroupPatch struct {
 	Name    *string
 	Members *[]int64
+	IfSeen  *GroupSeen
 }
 
 func UpdateGroup(ctx context.Context, units PermissionUnits, key string, p GroupPatch) (*Group, error) {
@@ -193,6 +194,9 @@ func UpdateGroup(ctx context.Context, units PermissionUnits, key string, p Group
 		tx := w.PermissionTx()
 		old, err := loadGroup(ctx, tx, key)
 		if err != nil {
+			return err
+		}
+		if err := checkGroupSeen(ctx, tx, p.IfSeen, old); err != nil {
 			return err
 		}
 		g := *old
@@ -332,6 +336,7 @@ type SchemePatch struct {
 	Name    *string
 	Default *bool
 	Grants  map[string][]string
+	IfSeen  *SchemeSeen
 }
 
 func UpdateScheme(ctx context.Context, units PermissionUnits, id int64, p SchemePatch) (*PermissionScheme, error) {
@@ -340,6 +345,9 @@ func UpdateScheme(ctx context.Context, units PermissionUnits, id int64, p Scheme
 		tx := w.PermissionTx()
 		old, err := LoadScheme(ctx, tx, id)
 		if err != nil {
+			return err
+		}
+		if err := checkSchemeSeen(ctx, tx, p.IfSeen, old); err != nil {
 			return err
 		}
 		s := *old

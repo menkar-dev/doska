@@ -26,8 +26,15 @@ type GroupInputDTO struct {
 
 // GroupPatchDTO — nil — поле не меняется; Members — состав целиком.
 type GroupPatchDTO struct {
-	Name    *string
-	Members *[]int64
+	Name    *string       `json:"name"`
+	Members *[]int64      `json:"members"`
+	IfSeen  *GroupSeenDTO `json:"if_seen"`
+}
+
+// GroupSeenDTO — значения, которые видел клиент: изменённое с тех пор — отказ 409; nil — без проверки.
+type GroupSeenDTO struct {
+	Name    *string  `json:"name"`
+	Members *[]int64 `json:"members"`
 }
 
 // SchemeDTO — схема прав: право -> роли; права без ролей в Grants не попадают.
@@ -45,9 +52,16 @@ type SchemeInputDTO struct {
 
 // SchemePatchDTO — nil — не меняется; Grants — выдача целиком.
 type SchemePatchDTO struct {
-	Name    *string
-	Default *bool
-	Grants  map[string][]string
+	Name    *string             `json:"name"`
+	Default *bool               `json:"is_default"`
+	Grants  map[string][]string `json:"grants"`
+	IfSeen  *SchemeSeenDTO      `json:"if_seen"`
+}
+
+// SchemeSeenDTO — как GroupSeenDTO.
+type SchemeSeenDTO struct {
+	Name   *string             `json:"name"`
+	Grants map[string][]string `json:"grants"`
 }
 
 type ProjectMemberDTO struct {
@@ -105,6 +119,22 @@ type ProjectMemberInputDTO struct {
 	SubjectKind string
 	Subject     string
 	Role        string
+}
+
+func (in GroupPatchDTO) model() issue.GroupPatch {
+	p := issue.GroupPatch{Name: in.Name, Members: in.Members}
+	if s := in.IfSeen; s != nil {
+		p.IfSeen = &issue.GroupSeen{Name: s.Name, Members: s.Members}
+	}
+	return p
+}
+
+func (in SchemePatchDTO) model() issue.SchemePatch {
+	p := issue.SchemePatch{Name: in.Name, Default: in.Default, Grants: in.Grants}
+	if s := in.IfSeen; s != nil {
+		p.IfSeen = &issue.SchemeSeen{Name: s.Name, Grants: s.Grants}
+	}
+	return p
 }
 
 func roleDTO(r *issue.Role) *RoleDTO {

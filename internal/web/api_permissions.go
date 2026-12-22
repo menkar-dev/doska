@@ -104,16 +104,13 @@ func (a *app) apiGroupCreate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, x, err)
 }
 
-// PATCH /api/groups/{key} {"name"?, "members"?: [user_id…]} — состав целиком.
+// PATCH /api/groups/{key} {"name"?, "members"?: [user_id…], "if_seen"?: {"name"?, "members"?}} — состав целиком.
 func (a *app) apiGroupUpdate(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Name    *string  `json:"name"`
-		Members *[]int64 `json:"members"`
-	}
+	var in service.GroupPatchDTO
 	if !adminJSON(w, r, &in) {
 		return
 	}
-	x, err := a.svc.Permissions().UpdateGroup(r.Context(), r.PathValue("key"), service.GroupPatchDTO{Name: in.Name, Members: in.Members})
+	x, err := a.svc.Permissions().UpdateGroup(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusOK, x, err)
 }
 
@@ -155,13 +152,9 @@ func schemeID(r *http.Request) (int64, error) {
 	return id, nil
 }
 
-// PATCH /api/permission-schemes/{id} {"name"?, "is_default"?: true, "grants"?: {…}} — выдача целиком.
+// PATCH /api/permission-schemes/{id} {"name"?, "is_default"?: true, "grants"?: {…}, "if_seen"?: {"name"?, "grants"?}} — выдача целиком.
 func (a *app) apiSchemeUpdate(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Name    *string             `json:"name"`
-		Default *bool               `json:"is_default"`
-		Grants  map[string][]string `json:"grants"`
-	}
+	var in service.SchemePatchDTO
 	if !adminJSON(w, r, &in) {
 		return
 	}
@@ -170,7 +163,7 @@ func (a *app) apiSchemeUpdate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	x, err := a.svc.Permissions().UpdateScheme(r.Context(), id, service.SchemePatchDTO{Name: in.Name, Default: in.Default, Grants: in.Grants})
+	x, err := a.svc.Permissions().UpdateScheme(r.Context(), id, in)
 	reply(w, r, http.StatusOK, x, err)
 }
 

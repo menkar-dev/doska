@@ -452,7 +452,10 @@
         if (!e.data || e.data.code !== "err.conflict.seen") throw e;
         await refresh().catch(() => {});
         const now = formBy(key);
-        const text = now && conflictText(now);
+        // Набор (состав, права): страница перечитана, своё легло поверх чужого — повторная запись чужого не отменит.
+        const text = now && (e.data.changes
+          ? (now !== f && [...now.elements].some(isDirty) ? T("js.app.conflict_changes", e.data.changes.join("; ")) : "")
+          : conflictText(now));
         if (now) for (const el of now.elements) if (now !== f) delete el.dataset.seen;
         if (!text) { if (again || !now || now === f) throw e; continue; }
         const p = document.createElement("p");
@@ -1519,7 +1522,7 @@
 
   // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
   // индикатор и перечитывание, то же правило про несохранённый ввод.
-  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, say, sayUndo, withLabels, ack, me: ME, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

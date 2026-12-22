@@ -203,7 +203,7 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 }
 
 // PUT /api/workflows/{id} — процесс целиком (name, statuses, transitions);
-// mapping — куда карточки удаляемых статусов; dry_run — только предпросмотр.
+// mapping — куда карточки удаляемых статусов; dry_run — только предпросмотр; if_seen — процесс, каким его открыли.
 func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
 	id, err := wfID(r)
 	if err != nil {

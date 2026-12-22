@@ -34,7 +34,7 @@
       <form data-group-save="{{.Key}}">
         <label class="ps-wfline">{{tr "set.name"}} <input name="name" value="{{.Name}}" required maxlength="64" autocomplete="off"></label>
         <fieldset class="perm-people"><legend>{{tr "prm.members"}}</legend>{{range $.Users}}{{$on := false}}{{$id := .ID}}{{range $g.Members}}{{if eq . $id}}{{$on = true}}{{end}}{{end}}{{if or $on (not .Disabled)}}<label><input type="checkbox" name="member:{{.ID}}" data-member value="{{.ID}}" {{if $on}}checked{{end}}> {{.Login}}{{if eq .Kind "agent"}} <span class="muted small">{{trk "users.kind." .Kind}}</span>{{end}}</label>{{end}}{{end}}</fieldset>
-        <div class="perm-acts"><button class="primary">{{tr "prm.save"}}</button> <button type="button" class="danger" data-do="group-delete">{{tr "prm.delete"}}</button></div>
+        <div class="perm-acts"><button class="primary">{{tr "prm.save"}}</button> <button type="button" data-perm-cancel>{{tr "dlg.cancel"}}</button> <button type="button" class="danger" data-do="group-delete">{{tr "prm.delete"}}</button></div>
       </form>
     </details>{{else}}<p class="muted">{{tr "prm.no_groups"}}</p>{{end}}
     <p class="ps-flat"><button type="button" data-new="group">{{tr "prm.new_group"}}</button></p>
@@ -50,7 +50,7 @@
         <label class="ps-wfline">{{tr "set.name"}} <input name="name" value="{{.Name}}" required maxlength="64" autocomplete="off"></label>
         <div class="perm-scroll">{{template "grant-matrix" (dict "S" . "Roles" $.Roles "Perms" $.Perms)}}</div>
         <p class="small muted">{{tr "prm.used_by"}} {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/settings/projects/{{$p.Key}}#people">{{$p.Name}}</a>{{else}}{{tr "set.wf_none"}}{{end}}</p>
-        <div class="perm-acts"><button class="primary">{{tr "prm.save"}}</button>{{if not .Default}} <button type="button" data-do="scheme-default">{{tr "prm.make_default"}}</button> <button type="button" class="danger" data-do="scheme-delete">{{tr "prm.delete"}}</button>{{end}}</div>
+        <div class="perm-acts"><button class="primary">{{tr "prm.save"}}</button> <button type="button" data-perm-cancel>{{tr "dlg.cancel"}}</button>{{if not .Default}} <button type="button" data-do="scheme-default">{{tr "prm.make_default"}}</button> <button type="button" class="danger" data-do="scheme-delete">{{tr "prm.delete"}}</button>{{end}}</div>
       </form>
     </details>{{end}}
     <p class="ps-flat"><button type="button" data-new="scheme">{{tr "prm.new_scheme"}}</button></p>

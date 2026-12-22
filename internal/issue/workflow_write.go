@@ -27,6 +27,8 @@ type WorkflowInput struct {
 	// NoMoves — применять, только если ни одна карточка не переезжает; проверяется в транзакции
 	// после пересчёта плана. REST не ставит.
 	NoMoves bool `json:"-"`
+	// IfSeen — процесс, каким его открыл редактор: изменённый с тех пор — отказ и в предпросмотре. nil — без проверки.
+	IfSeen *WorkflowSeen `json:"-"`
 }
 
 // ProjectWorkflowInput — смена процесса проекта.
@@ -558,6 +560,9 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 	if err != nil {
 		return nil, err
 	}
+	if err := checkWorkflowSeen(in.IfSeen, cur); err != nil {
+		return nil, err
+	}
 	ren, err := renamesOf(cur, in.Statuses)
 	if err != nil {
 		return nil, err
@@ -585,6 +590,9 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 		// Перечитываем внутри транзакции: между предпросмотром и записью кто-то мог перевести карточки.
 		cur, err := LoadWorkflow(ctx, wf, id)
 		if err != nil {
+			return err
+		}
+		if err := checkWorkflowSeen(in.IfSeen, cur); err != nil {
 			return err
 		}
 		ren, err := renamesOf(cur, in.Statuses)

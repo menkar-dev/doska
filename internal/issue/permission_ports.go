@@ -27,6 +27,8 @@ type PermissionRepo interface {
 	ProjectMembers(ctx context.Context, project string) ([]*ProjectMember, error)
 	// MissingUsers — номера из ids, которых нет в справочнике.
 	MissingUsers(ctx context.Context, ids []int64) ([]int64, error)
+	// UserAuthors — имена подписи пользователей по номерам; неизвестных номеров в ответе нет.
+	UserAuthors(ctx context.Context, ids []int64) (map[int64]string, error)
 	// RightsFacts — факты прав пользователя; found == false — такого нет.
 	RightsFacts(ctx context.Context, userID int64) (f RightsFacts, found bool, err error)
 }

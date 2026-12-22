@@ -167,7 +167,7 @@ func (s *PermissionService) UpdateGroup(ctx context.Context, key string, in Grou
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	g, err := issue.UpdateGroup(ctx, s.units, key, issue.GroupPatch{Name: in.Name, Members: in.Members})
+	g, err := issue.UpdateGroup(ctx, s.units, key, in.model())
 	return groupDTO(g), err
 }
 
@@ -218,7 +218,7 @@ func (s *PermissionService) UpdateScheme(ctx context.Context, id int64, in Schem
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	x, err := issue.UpdateScheme(ctx, s.units, id, issue.SchemePatch{Name: in.Name, Default: in.Default, Grants: in.Grants})
+	x, err := issue.UpdateScheme(ctx, s.units, id, in.model())
 	return schemeDTO(x), err
 }
 
