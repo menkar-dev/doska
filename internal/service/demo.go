@@ -17,12 +17,13 @@ type DemoDTO struct {
 
 // DemoService — демо-проект: установка, удаление и отделение его данных от общих отчётов.
 type DemoService struct {
-	repo issue.DemoRepo
-	now  func() time.Time
+	repo  issue.DemoRepo
+	units issue.AdminRepo
+	now   func() time.Time
 }
 
-func NewDemoService(repo issue.DemoRepo, now func() time.Time) *DemoService {
-	return &DemoService{repo: repo, now: now}
+func NewDemoService(repo issue.DemoRepo, units issue.AdminRepo, now func() time.Time) *DemoService {
+	return &DemoService{repo: repo, units: units, now: now}
 }
 
 func (s *Service) Demo() *DemoService { return s.demo }
@@ -52,7 +53,7 @@ func (s *DemoService) AutoInstall(ctx context.Context, enabled bool) error {
 	}
 	st, err = s.repo.InstallDemo(ctx, set, "taskboard", true)
 	if err == nil && st.State == issue.DemoInstalled {
-		log.Printf("создан демо-проект %s; удалить — Настройки → Общее", st.Project)
+		log.Printf("создан демо-проект %s; удалить — Настройки → Рабочее пространство", st.Project)
 	}
 	return err
 }
@@ -73,12 +74,12 @@ func (s *DemoService) Install(ctx context.Context) (DemoDTO, error) {
 	return DemoDTO{Installed: true, Project: st.Project}, nil
 }
 
-// Remove удаляет демо целиком.
-func (s *DemoService) Remove(ctx context.Context) error {
+// Remove удаляет демо целиком; confirm — число чужих карточек в нём, которые можно удалить вместе с ним.
+func (s *DemoService) Remove(ctx context.Context, confirm int) error {
 	if err := RequireAdmin(ctx); err != nil {
 		return err
 	}
-	return s.repo.RemoveDemo(ctx, issue.AuditWho(ctx))
+	return issue.RemoveDemo(ctx, s.units, confirm, issue.AuditWho(ctx))
 }
 
 // demoScope — как демо выглядит в отчёте по project ("" — по всей доске).
@@ -117,4 +118,10 @@ func (s *DemoService) general(ctx context.Context, project string) (context.Cont
 // drops — спринт не входит в этот отчёт.
 func (sc demoScope) drops(sprint int64) bool {
 	return sc.hide && sc.sprints[sprint] || sc.focus && !sc.sprints[sprint]
+}
+
+// Owns — project и есть установленное демо.
+func (s *DemoService) Owns(ctx context.Context, project string) bool {
+	st, err := s.repo.DemoState(ctx)
+	return err == nil && st.State == issue.DemoInstalled && st.Project == project
 }

@@ -19,6 +19,7 @@ type DemoState struct {
 	State   string
 	Project string
 	Sprints []int64
+	Tasks   []int64 // задачи, заведённые установкой
 }
 
 // DemoRepo — запись и удаление демо целиком, каждое одной транзакцией.
@@ -26,7 +27,6 @@ type DemoRepo interface {
 	DemoState(ctx context.Context) (DemoState, error)
 	// InstallDemo с auto ставит демо только в ожидающую пустую базу; ожидание при этом снимается в любом случае.
 	InstallDemo(ctx context.Context, set *demo.Set, author string, auto bool) (DemoState, error)
-	RemoveDemo(ctx context.Context, author string) error
 	// HasOtherProjects — есть ли неархивные проекты кроме except.
 	HasOtherProjects(ctx context.Context, except string) (bool, error)
 }
@@ -74,6 +74,66 @@ func DemoRanks(last string, n int) []string {
 		out[i] = last
 	}
 	return out
+}
+
+// DemoTx — демо внутри единицы работы настроек.
+type DemoTx interface {
+	DemoState(ctx context.Context) (DemoState, error)
+	// RemoveDemoRest убирает то, чего не забирает удаление проекта (спринты, фильтры, метки, процесс, учётки), и
+	// помечает демо снятым. Чужое и используемое остаётся.
+	RemoveDemoRest(ctx context.Context) error
+}
+
+// RemoveDemo удаляет демо целиком. Карточки, заведённые или перенесённые в демо людьми, уходят только при confirm,
+// равном их числу.
+func RemoveDemo(ctx context.Context, units AdminRepo, confirm int, author string) error {
+	if units.HasBackup() {
+		if err := units.Backup(ctx); err != nil {
+			return i18n.NewMsg(nil, "err.backup.before_delete", []any{i18n.Nested(err)})
+		}
+	}
+	author = AuthorOr(author)
+	return units.Write(ctx, func(atx AdminTx) error {
+		d := atx.DemoTx()
+		st, err := d.DemoState(ctx)
+		if err != nil {
+			return err
+		}
+		if st.State != DemoInstalled {
+			return i18n.NotFound("err.nf.demo")
+		}
+		tx := atx.ProjectTx()
+		_, found, err := tx.ProjectDetail(ctx, st.Project)
+		if err != nil {
+			return err
+		}
+		if found {
+			tasks, err := tx.ProjectTasks(ctx, st.Project, false)
+			if err != nil {
+				return err
+			}
+			own := make(map[int64]bool, len(st.Tasks))
+			for _, id := range st.Tasks {
+				own[id] = true
+			}
+			var added []Ref
+			for _, t := range tasks {
+				if !own[t.ID] {
+					added = append(added, t)
+				}
+			}
+			if len(added) > 0 && confirm != len(added) {
+				return NewConfirmError(added, len(added), "err.demo.delete_confirm", len(added), len(added))
+			}
+			if err := purgeProject(ctx, atx, st.Project, tasks, author); err != nil {
+				return err
+			}
+		}
+		if err := d.RemoveDemoRest(ctx); err != nil {
+			return err
+		}
+		return atx.Audit(ctx, author, ProjectSubject(st.Project), DemoAudit(true))
+	})
 }
 
 type hiddenKey struct{}

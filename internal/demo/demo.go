@@ -1,4 +1,4 @@
-// Package demo — демо-проект «Brambletail Vet»: выдуманные данные из demo.json и разворот их в конкретную историю
+// Package demo — демо-проект «Thistlepaw Vet»: выдуманные данные из demo.json и разворот их в конкретную историю
 // с датами от дня установки. SQL здесь нет: строки пишет internal/store.
 package demo
 
@@ -16,9 +16,6 @@ var raw []byte
 
 //go:embed double-booking.png
 var screenshot []byte
-
-// OwnerRef — «владелец доски» в файле: подставляется при установке.
-const OwnerRef = "@owner"
 
 const (
 	sprintDays  = 14

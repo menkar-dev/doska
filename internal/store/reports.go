@@ -4,7 +4,10 @@ import (
 	"context"
 	"html/template"
 	"math"
+	"slices"
 	"sort"
+
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // VelocityAvg — среднее «сделано» n последних закрытых спринтов проекта (0 — закрытых нет).
@@ -13,6 +16,7 @@ func (s *Store) VelocityAvg(ctx context.Context, q Querier, n int) (float64, err
 	if err != nil {
 		return 0, err
 	}
+	all = slices.DeleteFunc(all, func(sp *issue.Sprint) bool { return sp.Demo })
 	sort.Slice(all, func(i, j int) bool {
 		if all[i].CompletedAt != all[j].CompletedAt {
 			return all[i].CompletedAt > all[j].CompletedAt

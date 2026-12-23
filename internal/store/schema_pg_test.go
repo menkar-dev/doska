@@ -310,7 +310,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_009_drop_status.sql") // №9: без текстового статуса, как SQLite №32
 	pgApplyFile(t, pg, "schema_pg_010_directory.sql")   // №12: справочник и токены, как SQLite №34
 	pgApplyFile(t, pg, "schema_pg_011_roles.sql")       // №14: роли, группы и схемы прав, как SQLite №35
-	pgApplyFile(t, pg, "schema_pg_012_demo.sql")       // №16: состояние демо, как SQLite №36
+	pgApplyFile(t, pg, "schema_pg_012_demo.sql")        // №16: состояние демо, как SQLite №36
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)

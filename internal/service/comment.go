@@ -10,7 +10,7 @@ import (
 // CommentService — комментарии и журнал задачи: права на задачу записи, видимость, граница транзакции, DTO наружу.
 // Правила (кто правит и удаляет, история, фильтры ленты) — в issue.
 type CommentService struct {
-	demo *DemoService // nil — демо в ленте не различают
+	demo     *DemoService       // nil — демо в ленте не различают
 	repo     issue.EntryRepo    // чтения вне транзакции
 	units    issue.CommentUnits // граница транзакции записей
 	tasks    issue.TaskProjects // проект задачи: от него права

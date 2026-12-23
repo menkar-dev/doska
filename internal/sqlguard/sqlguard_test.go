@@ -78,7 +78,8 @@ var exceptions = map[string]exception{
 	"internal/store/report_repo.go:EpicTotals":                  {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
 	"internal/store/report_repo.go:StatusChangedAt":             {"495262f0", "число плейсхолдеров `?` по длине списка"},
 	"internal/store/task_repo.go:refsTx":                        {"f7068ed2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/demo_repo.go:RemoveDemo":                    {"13c88499", "удаление демо: запросы — литералы из списка, значения плейсхолдерами"},
+	"internal/store/demo_repo.go:RemoveDemoRest":                {"55b9962d", "удаление демо: запросы — литералы, значения плейсхолдерами"},
+	"internal/store/sprint_repo.go:first":                       {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/demo_repo.go:demoRemoveUser":                {"a3b63bcf", "литералы из таблицы в самой функции"},
 	"internal/store/demo_repo.go:exists":                        {"e4db10a7", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/demo_repo.go:freeName":                      {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
@@ -101,7 +102,7 @@ var sqlHelpers = map[string]int{
 	"rows": 0, "exec": 0, "column": 0,
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "taskVia": 1,
 	"liteLines": 2, "pgLines": 2,
-	"exists": 1, "freeName": 1,
+	"exists": 1, "freeName": 1, "first": 1,
 }
 
 // sqlArg — SQL-аргумент вызова: Query/QueryRow/Exec/Prepare (и их Context-варианты) любого получателя,

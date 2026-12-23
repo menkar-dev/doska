@@ -107,7 +107,8 @@ func (a *app) apiDemoInstall(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiDemoRemove(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.Demo().Remove(r.Context())
+	n, _ := strconv.Atoi(r.URL.Query().Get("confirm"))
+	err := a.svc.Demo().Remove(r.Context(), n)
 	reply(w, r, http.StatusOK, service.DemoDTO{}, err)
 }
 

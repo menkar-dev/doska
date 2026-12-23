@@ -125,7 +125,7 @@ var unfilteredFiles = map[string]string{
 	"store/schema.go":                 "миграции",
 	"store/sprint_tails_migration.go": "миграции",
 	"store/directory_migration.go":    "миграции",
-	"store/demo_repo.go": "заливка и удаление демо-проекта по его же ключу, только администратор",
+	"store/demo_repo.go":              "заливка и удаление демо-проекта по его же ключу, только администратор",
 	"store/transfer.go":               "перенос SQLite → Postgres",
 	"store/backup.go":                 "проверка снимка",
 	"store/task_tx.go":                "единица работы: правила и записи задачи, право на которую уже проверено",

@@ -233,8 +233,15 @@
     const add = b.dataset.act === "demo-add";
     if (!await yes(T(add ? "js.settings.demo_add_confirm" : "js.settings.demo_remove_confirm"))) return;
     b.disabled = true;
-    return api(add ? "POST" : "DELETE", "/api/v1/demo").then(done(T(add ? "js.settings.demo_added" : "js.settings.demo_removed")))
-      .catch((e) => { b.disabled = false; throw e; });
+    const ok = done(T(add ? "js.settings.demo_added" : "js.settings.demo_removed"));
+    try {
+      return await api(add ? "POST" : "DELETE", "/api/v1/demo").then(ok);
+    } catch (e) {
+      if (!(e.data && e.data.confirm_required)) { b.disabled = false; throw e; }
+      const list = (e.data.tasks || []).map((t) => "#" + t.id + " " + t.title).join("\n");
+      if (!await yes(T("js.settings.demo_foreign_confirm", e.data.count, list))) { b.disabled = false; return; }
+      return api("DELETE", "/api/v1/demo?confirm=" + e.data.count).then(ok);
+    }
   }
 
   const ed = root.querySelector(".wf-editor");

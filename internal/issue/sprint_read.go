@@ -42,6 +42,7 @@ func SprintRef(ctx context.Context, r SprintRepo, ref string) (int64, error) {
 		sp, found, err = r.NextPlanned(ctx, 0)
 	case strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current"):
 		sp, found, err = r.ActiveSprint(ctx)
+		found = found && !sp.Demo
 	default:
 		id, found, err = r.SprintByName(ctx, ref)
 	}
@@ -60,10 +61,12 @@ func SprintRef(ctx context.Context, r SprintRepo, ref string) (int64, error) {
 // QuickSprint — куда «→ Sprint N» кладёт задачу одним щелчком: идущий спринт, а без него — ближайший
 // запланированный. open — открытые спринты в порядке доски; без них — nil.
 func QuickSprint(open []*Sprint) *Sprint {
-	if len(open) == 0 {
-		return nil
+	for _, sp := range open {
+		if !sp.Demo {
+			return sp
+		}
 	}
-	return open[0]
+	return nil
 }
 
 // BurnPoint — снятая точка burndown: объём и остаток SP на день.

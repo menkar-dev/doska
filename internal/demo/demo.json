@@ -1,5 +1,5 @@
 {
-"project": {"key": "brambletail", "name": "Brambletail Vet", "prefix": "DEMO", "color": "#0ca678"},
+"project": {"key": "thistlepaw", "name": "Thistlepaw Vet", "prefix": "DEMO", "color": "#0ca678"},
 "workflow": {
  "name": "Vet web delivery",
  "statuses": [
@@ -29,6 +29,7 @@
  {"name": "maya", "kind": "human", "title": "Maya Lindqvist"},
  {"name": "leo", "kind": "human", "title": "Leo Marchetti"},
  {"name": "priya", "kind": "human", "title": "Priya Sundaram"},
+ {"name": "nina", "kind": "human", "title": "Nina Okafor"},
  {"name": "atlas-dev", "kind": "agent", "title": "Atlas, backend agent"},
  {"name": "nova-dev", "kind": "agent", "title": "Nova, frontend agent"},
  {"name": "sage-review", "kind": "agent", "title": "Sage, review agent"},
@@ -63,10 +64,10 @@
  "dod": ["Covered by tests", "Reviewed", "Works on a phone", "Release note written"]
 },
 "tasks": [
- {"ref": "ep-booking", "type": "epic", "title": "Online booking", "pri": 1, "who": "maya", "v": "1.0", "starts": -92, "due": -30, "status": "done", "desc": "Clients pick a vet, a service and a free slot without calling the front desk."},
- {"ref": "ep-pets", "type": "epic", "title": "Pet and owner profiles", "pri": 1, "who": "priya", "v": "1.0", "starts": -80, "due": -20, "status": "done", "desc": "Accounts, pet cards with photos and contact details."},
+ {"ref": "ep-booking", "type": "epic", "title": "Online booking", "pri": 1, "who": "maya", "starts": -92, "due": 20, "status": "in_progress", "desc": "Clients pick a vet, a service and a free slot without calling the front desk."},
+ {"ref": "ep-pets", "type": "epic", "title": "Pet and owner profiles", "pri": 1, "who": "priya", "v": "1.1", "starts": -80, "due": -8, "status": "done", "desc": "Accounts, pet cards with photos and contact details."},
  {"ref": "ep-vaccines", "type": "epic", "title": "Vaccines and reminders", "pri": 1, "who": "leo", "v": "1.1", "starts": -36, "due": 16, "status": "in_progress", "desc": "Vaccination schedule per species and reminders before the due date."},
- {"ref": "ep-calendar", "type": "epic", "title": "Vets' calendar", "pri": 2, "who": "atlas-dev", "v": "1.0", "starts": -70, "due": -8, "status": "done", "desc": "Shifts, breaks, rooms and surgery blocks."},
+ {"ref": "ep-calendar", "type": "epic", "title": "Vets' calendar", "pri": 2, "who": "atlas-dev", "v": "1.1", "starts": -70, "due": -8, "status": "done", "desc": "Shifts, breaks, rooms and surgery blocks."},
  {"ref": "ep-history", "type": "epic", "title": "Visit history and prescriptions", "pri": 2, "who": "maya", "v": "1.1", "starts": -22, "due": 34, "status": "in_progress", "desc": "What happened at each visit, what was prescribed, how to take it."},
  {"ref": "ep-payments", "type": "epic", "title": "Payments", "pri": 2, "who": "leo", "starts": -10, "due": 52, "status": "in_progress", "desc": "Pay deposits and invoices online."},
  {"ref": "ep-admin", "type": "epic", "title": "Clinic admin area", "pri": 2, "who": "priya", "starts": -45, "due": 24, "status": "in_progress", "desc": "Back office for the front desk: services, prices, staff, opening hours."},
@@ -136,13 +137,13 @@
  {"ref": "y2", "epic": "ep-payments", "type": "story", "title": "Pay a deposit by card", "points": 8, "pri": 1, "who": "atlas-dev", "labels": ["payments", "api"], "sprints": [7], "work": [2], "status": "in_progress", "desc": "Hold a surgery slot with a card deposit.", "dod": 1},
  {"ref": "y3", "epic": "ep-payments", "title": "Idempotent payment webhook", "points": 5, "pri": 1, "who": "leo", "labels": ["payments", "db"], "sprints": [7], "work": [4], "status": "in_progress"},
  {"ref": "y4", "epic": "ep-payments", "title": "Sandbox keys from the bank", "points": 1, "pri": 1, "who": "maya", "labels": ["payments"], "sprints": [7], "work": [1], "status": "waiting_device"},
- {"ref": "y5", "epic": "ep-payments", "title": "Approve refund policy", "points": 1, "pri": 1, "who": "@owner", "labels": ["payments"], "sprints": [7], "work": [2], "status": "waiting_owner", "desc": "Full refund up to 24 hours before the visit?", "due": 2},
- {"ref": "m6", "epic": "ep-admin", "title": "Holiday banner", "points": 2, "pri": 2, "who": "@owner", "labels": ["ui"], "sprints": [7], "work": [6], "status": "in_progress", "due": -1},
+ {"ref": "y5", "epic": "ep-payments", "title": "Approve refund policy", "points": 1, "pri": 1, "who": "nina", "labels": ["payments"], "sprints": [7], "work": [2], "status": "waiting_owner", "desc": "Full refund up to 24 hours before the visit?", "due": 2},
+ {"ref": "m6", "epic": "ep-admin", "title": "Holiday banner", "points": 2, "pri": 2, "who": "nina", "labels": ["ui"], "sprints": [7], "work": [6], "status": "in_progress", "due": -1},
  {"ref": "m7", "epic": "ep-admin", "title": "Export visits to CSV", "points": 3, "pri": 2, "who": "priya", "labels": ["api"], "age": 6, "due": 4},
  {"ref": "p10", "epic": "ep-platform", "type": "bug", "title": "Memory leak in PDF export", "points": 3, "pri": 0, "who": "atlas-dev", "labels": ["performance"], "sprints": [7], "added": 6, "work": [6], "status": "review"},
  {"ref": "p11", "epic": "ep-platform", "title": "Virtual threads for web", "points": 2, "pri": 3, "who": "atlas-dev", "labels": ["performance"], "sprints": [7], "status": "ready"},
  {"ref": "b11", "epic": "ep-booking", "title": "Waiting list for full days", "points": 3, "pri": 2, "who": "", "labels": ["api"], "age": 16},
- {"ref": "a8", "epic": "ep-admin", "title": "Two owners for one pet", "points": 3, "pri": 2, "who": "@owner", "labels": ["db"], "sprints": [7], "status": "waiting_owner", "work": [3], "desc": "Divorced owners both want the reminders. Who may cancel a visit?"},
+ {"ref": "a8", "epic": "ep-admin", "title": "Two owners for one pet", "points": 3, "pri": 2, "who": "nina", "labels": ["db"], "sprints": [7], "status": "waiting_owner", "work": [3], "desc": "Divorced owners both want the reminders. Who may cancel a visit?"},
 
  {"ref": "y6", "epic": "ep-payments", "type": "story", "title": "Pay an invoice online", "points": 8, "pri": 2, "who": "", "labels": ["payments"], "age": 20},
  {"ref": "y7", "epic": "ep-payments", "title": "Apple and Google Pay", "points": 5, "pri": 3, "who": "", "labels": ["payments"], "age": 14},

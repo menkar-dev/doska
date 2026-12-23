@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -134,7 +135,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	errpage *template.Template
+	errpage                                                                                                                                                                    *template.Template
 	board, backlog, task, settings, settingsWS, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
@@ -467,17 +468,19 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pick := q.Get("sprint")
+	// Отчёт о демо берёт его спринты, любой другой — свои.
+	demo := proj != nil && a.svc.Demo().Owns(ctx, proj.Key) && slices.ContainsFunc(data.Sprints, func(sp *service.SprintDTO) bool { return sp.Demo })
 	for _, sp := range data.Sprints {
 		switch {
 		case pick != "" && strconv.FormatInt(sp.ID, 10) == pick:
 			data.Sprint = sp
-		case pick == "" && sp.State == "active":
+		case pick == "" && sp.State == "active" && sp.Demo == demo:
 			data.Sprint = sp
 		}
 	}
 	if data.Sprint == nil && pick == "" { // идущего нет — последний закрытый
 		for _, sp := range data.Sprints {
-			if sp.State == "closed" && (data.Sprint == nil || sp.CompletedAt > data.Sprint.CompletedAt) {
+			if sp.State == "closed" && sp.Demo == demo && (data.Sprint == nil || sp.CompletedAt > data.Sprint.CompletedAt) {
 				data.Sprint = sp
 			}
 		}

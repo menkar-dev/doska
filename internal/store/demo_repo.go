@@ -31,6 +31,7 @@ type demoManifest struct {
 	Filters  []int64  `json:"filters"`
 	Labels   []string `json:"labels"`
 	Users    []int64  `json:"users"`
+	Tasks    []int64  `json:"tasks"`
 }
 
 func demoRead(ctx context.Context, q Querier) (state string, m demoManifest, err error) {
@@ -47,13 +48,35 @@ func demoRead(ctx context.Context, q Querier) (state string, m demoManifest, err
 
 func (r demoRepo) DemoState(ctx context.Context) (issue.DemoState, error) {
 	state, m, err := demoRead(ctx, r.s.DB)
-	return issue.DemoState{State: state, Project: m.Project, Sprints: m.Sprints}, err
+	return issue.DemoState{State: state, Project: m.Project, Sprints: m.Sprints, Tasks: m.Tasks}, err
 }
 
 func (r demoRepo) HasOtherProjects(ctx context.Context, except string) (bool, error) {
+	return otherProjects(ctx, r.s.DB, except)
+}
+
+func otherProjects(ctx context.Context, q Querier, except string) (bool, error) {
 	var n int
-	err := r.s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM projects WHERE key <> ? AND archived_at IS NULL`, except).Scan(&n)
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM projects WHERE key <> ? AND archived_at IS NULL`, except).Scan(&n)
 	return n > 0, err
+}
+
+// demoApart — спринты демо, когда на доске есть и свои проекты: выборки по всей доске их пропускают. nil — отделять
+// нечего.
+func demoApart(ctx context.Context, q Querier) (map[int64]bool, error) {
+	state, m, err := demoRead(ctx, q)
+	if err != nil || state != issue.DemoInstalled {
+		return nil, err
+	}
+	others, err := otherProjects(ctx, q, m.Project)
+	if err != nil || !others {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(m.Sprints))
+	for _, id := range m.Sprints {
+		out[id] = true
+	}
+	return out, nil
 }
 
 func (r demoRepo) write(ctx context.Context, tx *sql.Tx, state string, m demoManifest) error {
@@ -277,9 +300,15 @@ func (d *demoInsert) versions(ctx context.Context) error {
 }
 
 func (d *demoInsert) sprintRows(ctx context.Context) error {
+	// Рядом с настоящими проектами или своим идущим спринтом демо не занимает единственный активный: ждёт запланированным.
 	busy, err := d.exists(ctx, `SELECT COUNT(*) FROM sprints WHERE state = 'active'`)
 	if err != nil {
 		return err
+	}
+	if !busy {
+		if busy, err = otherProjects(ctx, d.tx, d.m.Project); err != nil {
+			return err
+		}
 	}
 	for _, sp := range d.set.Sprints {
 		name, err := d.freeName(ctx, `SELECT COUNT(*) FROM sprints WHERE name = ?`, sp.Name, " #")
@@ -291,7 +320,7 @@ func (d *demoInsert) sprintRows(ctx context.Context) error {
 		switch {
 		case sp.Closed:
 			completed, scope = sp.Completed.UTC().Format(TimeLayout), sp.Scope
-		case busy: // на доске уже идёт свой спринт — демо ждёт запуска запланированным
+		case busy:
 			state, started, committed = "planned", nil, nil
 		default:
 			state = "active"
@@ -315,13 +344,6 @@ func (d *demoInsert) sprintRows(ctx context.Context) error {
 	}
 	d.m.Sprints = d.sprints
 	return nil
-}
-
-func (d *demoInsert) who(name string) string {
-	if name == demo.OwnerRef {
-		return d.owner
-	}
-	return name
 }
 
 func (d *demoInsert) tasks(ctx context.Context) error {
@@ -374,13 +396,14 @@ func (d *demoInsert) tasks(ctx context.Context) error {
 		id, err := InsertID(ctx, d.tx, `INSERT INTO tasks
 			(title, description, status_id, project, priority, assignee, refs, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, custom)
 			VALUES (?,?,?,?,?,?,'',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			t.Title, t.Desc, sid, d.m.Project, t.Priority, d.who(t.Assignee), due, points, ranks[i],
+			t.Title, t.Desc, sid, d.m.Project, t.Priority, t.Assignee, due, points, ranks[i],
 			searchText(t.Title, t.Desc, "", d.m.Project), t.Created.UTC().Format(TimeLayout), t.Updated.UTC().Format(TimeLayout),
 			done, t.Type, i+1, version, sprint, start, custom)
 		if err != nil {
 			return fmt.Errorf("demo task %s: %w", t.Ref, err)
 		}
 		d.ids[t.Ref] = id
+		d.m.Tasks = append(d.m.Tasks, id)
 		for _, l := range t.Labels {
 			if _, err := d.tx.ExecContext(ctx, `INSERT INTO task_tags(task_id, tag) VALUES (?,?)`, id, l); err != nil {
 				return err
@@ -448,7 +471,7 @@ func (d *demoInsert) history(ctx context.Context) error {
 	}
 	slices.SortStableFunc(all, func(a, b rec) int { return a.e.At.Compare(b.e.At) })
 	for _, x := range all {
-		id, at, who := d.ids[x.task.Ref], x.e.At.UTC().Format(TimeLayout), d.who(x.e.Author)
+		id, at, who := d.ids[x.task.Ref], x.e.At.UTC().Format(TimeLayout), x.e.Author
 		var ev i18n.M
 		switch x.e.Kind {
 		case demo.EvComment:
@@ -506,7 +529,7 @@ func (d *demoInsert) attachments(ctx context.Context) error {
 func (d *demoInsert) rest(ctx context.Context) error {
 	for _, w := range d.set.Worklogs {
 		if _, err := d.tx.ExecContext(ctx, `INSERT INTO worklogs(task_id, author, minutes, day, comment, created_at, delta_min) VALUES (?,?,?,?,?,?,0)`,
-			d.ids[w.Ref], d.who(w.Who), w.Minutes, w.Day, w.Text, w.At.UTC().Format(TimeLayout)); err != nil {
+			d.ids[w.Ref], w.Who, w.Minutes, w.Day, w.Text, w.At.UTC().Format(TimeLayout)); err != nil {
 			return err
 		}
 	}
@@ -564,72 +587,56 @@ func (d *demoInsert) notifications(ctx context.Context, fresh bool) error {
 	return notifyOwnerComments(ctx, d.tx, d.owner, d.m.Project)
 }
 
-// RemoveDemo убирает демо и всё, что установка записала в manifest. Чужое не трогается: спринт с задачами других
-// проектов, метка с задачами, процесс и учётка, которыми кто-то пользуется, остаются.
-func (r demoRepo) RemoveDemo(ctx context.Context, author string) error {
-	if r.s.Snapshot != nil {
-		if err := r.s.Snapshot(ctx); err != nil {
-			return i18n.NewMsg(nil, "err.backup.before_delete", []any{i18n.Nested(err)})
+// demoTx — снятие демо внутри единицы работы настроек; сам проект к этому времени удалён общим каскадом.
+type demoTx struct {
+	s  *Store
+	tx *sql.Tx
+}
+
+func (t demoTx) DemoState(ctx context.Context) (issue.DemoState, error) {
+	state, m, err := demoRead(ctx, t.tx)
+	return issue.DemoState{State: state, Project: m.Project, Sprints: m.Sprints, Tasks: m.Tasks}, err
+}
+
+func (t demoTx) RemoveDemoRest(ctx context.Context) error {
+	_, m, err := demoRead(ctx, t.tx)
+	if err != nil {
+		return err
+	}
+	exec := func(query string, args ...any) error {
+		_, err := t.tx.ExecContext(ctx, query, args...)
+		return err
+	}
+	for _, id := range m.Sprints {
+		if err := exec(`DELETE FROM sprints WHERE id = ? AND NOT EXISTS
+			(SELECT 1 FROM sprint_members m JOIN tasks t ON t.id = m.task_id WHERE m.sprint_id = ?)`, id, id); err != nil {
+			return err
 		}
 	}
-	return r.s.Write(ctx, func(tx Tx) error {
-		state, m, err := demoRead(ctx, tx)
-		if err != nil {
+	for _, id := range m.Filters {
+		if err := exec(`DELETE FROM saved_filters WHERE id = ?`, id); err != nil {
 			return err
 		}
-		if state != issue.DemoInstalled {
-			return i18n.NotFound("err.nf.demo")
-		}
-		exec := func(query string, args ...any) error {
-			_, err := tx.ExecContext(ctx, query, args...)
+	}
+	for _, key := range m.Labels {
+		if err := exec(`DELETE FROM labels WHERE key = ? AND NOT EXISTS (SELECT 1 FROM task_tags WHERE tag = ?)`, key, key); err != nil {
 			return err
 		}
-		for _, q := range []string{
-			`DELETE FROM tasks WHERE project = ?`,
-			`DELETE FROM flow_daily WHERE project = ?`,
-			`DELETE FROM project_role_members WHERE project = ?`,
-			`DELETE FROM versions WHERE project = ?`,
-			`DELETE FROM projects WHERE key = ?`,
-		} {
-			if err := exec(q, m.Project); err != nil {
-				return err
-			}
-		}
-		if err := demoChecklist(ctx, tx, m.Project, issue.ChecklistCfg{}); err != nil {
+	}
+	// Процесс, ставший общим по умолчанию или взятый другим проектом, остаётся.
+	if err := exec(`DELETE FROM workflows WHERE id = ? AND NOT COALESCE(is_default, FALSE)
+		AND NOT EXISTS (SELECT 1 FROM projects WHERE workflow_id = ?)`, m.Workflow, m.Workflow); err != nil {
+		return err
+	}
+	for _, id := range m.Users {
+		if err := demoRemoveUser(ctx, t.tx, id); err != nil {
 			return err
 		}
-		for _, id := range m.Sprints {
-			if err := exec(`DELETE FROM sprints WHERE id = ? AND NOT EXISTS
-				(SELECT 1 FROM sprint_members m JOIN tasks t ON t.id = m.task_id WHERE m.sprint_id = ?)`, id, id); err != nil {
-				return err
-			}
-		}
-		for _, id := range m.Filters {
-			if err := exec(`DELETE FROM saved_filters WHERE id = ?`, id); err != nil {
-				return err
-			}
-		}
-		for _, key := range m.Labels {
-			if err := exec(`DELETE FROM labels WHERE key = ? AND NOT EXISTS (SELECT 1 FROM task_tags WHERE tag = ?)`, key, key); err != nil {
-				return err
-			}
-		}
-		if err := exec(`DELETE FROM workflows WHERE id = ? AND NOT EXISTS (SELECT 1 FROM projects WHERE workflow_id = ?)`, m.Workflow, m.Workflow); err != nil {
-			return err
-		}
-		for _, id := range m.Users {
-			if err := demoRemoveUser(ctx, tx, id); err != nil {
-				return err
-			}
-		}
-		if err := syncLegacyMembers(ctx, tx); err != nil {
-			return err
-		}
-		if err := (auditTx{tx: tx, stamp: r.s.Stamp}).Audit(ctx, authorOr(author), issue.ProjectSubject(m.Project), issue.DemoAudit(true)); err != nil {
-			return err
-		}
-		return r.write(ctx, tx, issue.DemoRemoved, demoManifest{})
-	})
+	}
+	if err := syncLegacyMembers(ctx, t.tx); err != nil {
+		return err
+	}
+	return demoRepo{t.s}.write(ctx, t.tx, issue.DemoRemoved, demoManifest{})
 }
 
 func demoRemoveUser(ctx context.Context, tx *sql.Tx, id int64) error {
@@ -641,10 +648,16 @@ func demoRemoveUser(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err != nil {
 		return err
 	}
+	subject := strconv.FormatInt(id, 10)
 	var used int
-	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM tasks WHERE assignee = ?) + (SELECT COUNT(*) FROM entries WHERE author = ?)
-		+ (SELECT COUNT(*) FROM worklogs WHERE author = ?) + (SELECT COUNT(*) FROM api_tokens WHERE user_id = ?)
-		+ (SELECT COUNT(*) FROM users WHERE id = ? AND pw_hash <> '')`, who, who, who, id, id).Scan(&used); err != nil || used > 0 {
+	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM tasks WHERE assignee = ?)
+		+ (SELECT COUNT(*) FROM entries WHERE author = ?) + (SELECT COUNT(*) FROM worklogs WHERE author = ?)
+		+ (SELECT COUNT(*) FROM attachments WHERE author = ?) + (SELECT COUNT(*) FROM saved_filters WHERE author = ?)
+		+ (SELECT COUNT(*) FROM audit WHERE author = ?) + (SELECT COUNT(*) FROM watchers WHERE who = ?)
+		+ (SELECT COUNT(*) FROM project_role_members WHERE subject_kind = 'user' AND subject = ?)
+		+ (SELECT COUNT(*) FROM group_members WHERE user_id = ?) + (SELECT COUNT(*) FROM api_tokens WHERE user_id = ?)
+		+ (SELECT COUNT(*) FROM users WHERE id = ? AND pw_hash <> '')`,
+		who, who, who, who, who, who, who, subject, id, id, id).Scan(&used); err != nil || used > 0 {
 		return err
 	}
 	for _, q := range []struct {
@@ -652,8 +665,6 @@ func demoRemoveUser(ctx context.Context, tx *sql.Tx, id int64) error {
 		arg any
 	}{
 		{`DELETE FROM notifications WHERE who = ?`, who},
-		{`DELETE FROM watchers WHERE who = ?`, who},
-		{`DELETE FROM project_role_members WHERE subject_kind = 'user' AND subject = ?`, strconv.FormatInt(id, 10)},
 		{`DELETE FROM users WHERE id = ?`, id},
 	} {
 		if _, err := tx.ExecContext(ctx, q.sql, q.arg); err != nil {
