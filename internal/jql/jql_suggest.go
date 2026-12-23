@@ -40,6 +40,7 @@ type SuggestItem struct {
 type SuggestError struct {
 	Pos     int    `json:"pos"` // с единицы; 0 — позиции нет
 	Message string `json:"message"`
+	Fixes   []Fix  `json:"fixes,omitempty"` // разбираются все; нет уверенного варианта — поля нет
 	Key     string `json:"-"`
 	Args    []any  `json:"-"`
 	err     i18n.Localized
@@ -86,11 +87,11 @@ func (s *Suggestion) Localize(lang string) {
 			it.Text = i18n.Tr(lang, "hint.create_label", strings.TrimSpace(it.Insert))
 		}
 	}
-	s.Error.localize(lang)
+	s.Error.Localize(lang)
 }
 
-// localize — текст на языке запроса, если у ошибки есть ключ каталога.
-func (e *SuggestError) localize(lang string) {
+// Localize — текст на языке запроса, если у ошибки есть ключ каталога.
+func (e *SuggestError) Localize(lang string) {
 	switch {
 	case e == nil:
 	case e.Key != "":
@@ -410,13 +411,9 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 	}
 	res := &Suggestion{Query: q, Pos: pos, Items: []SuggestItem{}}
 
-	if strings.TrimSpace(q) != "" {
-		if err := g.repo.ValidateJQL(ctx, q); err != nil {
-			if i18n.ErrCode(err) == 500 {
-				return nil, err
-			}
-			res.Error = splitJQLError(err, len(rs)-len([]rune(strings.TrimLeftFunc(q, unicode.IsSpace))))
-		}
+	var err error
+	if res.Error, err = g.Explain(ctx, q); err != nil {
+		return nil, err
 	}
 
 	toks := scanSuggest(rs)
@@ -497,7 +494,6 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 		items = append([]SuggestItem{{Text: "(", Insert: "(", Kind: "keyword", Hint: "A list: (a, b)"}}, suggestFuncs(st.field)...)
 	case sValue, sList:
 		res.Context = "value"
-		var err error
 		items, err = g.suggestValues(ctx, st, sepFor(st.state), queryProjects(toks))
 		if err != nil {
 			return nil, err

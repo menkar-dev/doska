@@ -47,5 +47,9 @@ func logAccessFailure(r *http.Request, username string, err error) {
 
 // writeKey — JSON-отказ без типизированной ошибки: статус, текст по ключу и сам ключ.
 func writeKey(w http.ResponseWriter, r *http.Request, status int, key string, a ...any) {
+	if browserPath(r.URL.Path) {
+		barePage(w, r, status, i18n.MsgText(langOf(r), key, a))
+		return
+	}
 	writeJSON(w, status, map[string]any{"error": i18n.MsgText(apiLang(r), key, a), "code": key})
 }

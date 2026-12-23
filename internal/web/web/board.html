@@ -19,7 +19,7 @@
   </span>{{else}}{{with $.Query.Get "sprint"}}<input type="hidden" name="sprint" value="{{.}}">{{end}}{{end}}
   <div class="yt-query" title="{{tr "brd.jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
-    <input type="text" name="jql" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}" aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
+    <input type="text" name="jql" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}"{{if .Problem}} aria-invalid="true" aria-describedby="jql-problem-jql"{{end}} aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
     <button type="button" class="ico" data-new="filter" data-jql="{{filterJQL $.Query}}" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
     {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
     <details class="yt-filters">
@@ -73,6 +73,7 @@
     {{if canAny "create"}}<button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button>{{end}}
   </div>
 </div>
+{{with .Problem}}{{template "jql-problem" .}}{{end}}
 {{with .SprintNote}}<p class="hint small">{{.}}{{if canSprint 0}} <button type="button" class="link" data-new="sprint">{{tr "pl.new"}}</button>{{end}}</p>{{end}}
 
 {{$mode := .LanesMode}}
@@ -86,8 +87,9 @@
   </h2>
   <label class="yt-query sm" title="{{tr "brd.bl_jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
-    <input type="text" name="bq" data-jql-suggest form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}" aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false">
+    <input type="text" name="bq" data-jql-suggest form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}"{{if .Panel.Problem}} aria-invalid="true" aria-describedby="jql-problem-bq"{{end}} aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false">
   </label>
+  {{with .Panel.Problem}}{{template "jql-problem" .}}{{end}}
   {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
   <div class="yt-bl-list" id="bl-body" data-backlog-list>
   {{range .Panel.Tasks}}{{$ed := can "edit" .Project}}

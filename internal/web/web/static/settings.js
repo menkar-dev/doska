@@ -25,14 +25,11 @@
       opt.headers["Content-Type"] = "application/json";
       opt.body = JSON.stringify(body);
     }
-    const r = await fetch(url, opt);
-    if (r.status === 401) {
-      location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
-      throw new Error(T("js.settings.login_needed"));
-    }
+    const r = await TBErr.fetch(url, opt);
+    if (r.status === 401) throw TBErr.signedOut();
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const err = new Error(data.error || r.statusText);
+      const err = new Error(TBErr.text(r, data));
       err.status = r.status;
       err.data = data;
       throw err;
