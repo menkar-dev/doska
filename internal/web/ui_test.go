@@ -1066,8 +1066,8 @@ func TestBrowserSearchJQL(t *testing.T) {
 
 		u.open("/search")
 		u.fill("#jql", "project = = alpha")
-		u.nav(func() { u.click("form.yt-qrow button.yt-btn.primary") })
-		u.wait("ошибка запроса видна", `!!document.querySelector(".error[role=alert]") && document.querySelector(".error[role=alert]").textContent.trim() !== ""`)
+		u.click("form.yt-qrow button.yt-btn.primary")
+		u.wait("ошибка запроса видна", `!!document.querySelector(".jql-err.pinned:not([hidden])") && location.search === ""`)
 
 		u.open("/?project=alpha")
 		u.fill("header form.search input", "Ошибка")

@@ -12,7 +12,7 @@
 
   async function reload() {
     const r = await TBErr.fetch(location.pathname, { cache: "no-store" });
-    if (r.status === 403) { location.reload(); return; } // снял права с себя: страница скажет это сама
+    if (r.status === 403 || r.status === 404) { location.href = "/"; return; } // снял права с себя
     if (!r.ok) throw new Error(TBErr.text(r));
     const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-people]");
     if (fresh && section()) section().innerHTML = fresh.innerHTML;
