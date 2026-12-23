@@ -414,9 +414,9 @@ form.filters.yt-bform { display: contents; }
 .card:has(input.pick:checked) { background: color-mix(in srgb, var(--focus) 12%, var(--panel)); border-color: color-mix(in srgb, var(--focus) 50%, var(--line)); }
 .card.dragging, .row.dragging { opacity: .4; }
 .card-head { display: flex; gap: 4px; align-items: center; font-size: var(--fs-xs); }
-.card-head { min-width: 0; }
+.card-head { min-width: 0; flex-wrap: wrap; }
 .card-head .ti { margin-right: 0; flex: none; }
-.card-head .tid { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-head .tid { flex: none; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
 .card-head .prio { flex: none; }
 .card-head .csel { flex: none; margin: 0 0 0 auto; width: 14px; height: 14px; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
 .card:hover .csel, .card .csel:checked, .card .csel:focus-visible, .card.kb-cur .csel { opacity: 1; }
@@ -427,6 +427,9 @@ form.filters.yt-bform { display: contents; }
 .card .bot .sp { margin-left: auto; }
 .card .bot .yt-ava { margin-left: 2px; }
 .card .blockers { margin-top: 4px; font-size: var(--fs-xs); }
+/* Ключ блокера на карточке виден целиком: узкая колонка переносит плашку, обрезается только название. */
+.card .blk { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; width: fit-content; white-space: normal; overflow-wrap: anywhere; }
+.blk-key { white-space: nowrap; }
 .board.s .card .bot, .board.s .card .blockers { display: none; }
 .board.s .card .title { -webkit-line-clamp: 1; margin-bottom: 0; }
 .board.l .card .title { -webkit-line-clamp: 3; }
