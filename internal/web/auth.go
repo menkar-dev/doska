@@ -292,7 +292,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			if u != nil {
 				p, err := c.auth.PrincipalFor(ctx, u)
 				if err != nil {
-					log.Printf("доступ пользователя %s: %v", u.Username, err)
+					logAccessFailure(r, u.Username, err)
 					writeKey(w, r, http.StatusInternalServerError, "err.auth.internal")
 					return
 				}
@@ -647,7 +647,7 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 	exp := now.Add(service.SessionTTL)
 	id, err := c.auth.OpenSession(r.Context(), u.ID, now, exp)
 	if err != nil {
-		http.Error(w, i18n.Tr(langOf(r), "login.session_error", err.Error()), http.StatusInternalServerError)
+		uiErr(w, r, fmt.Errorf("session: %w", err))
 		return
 	}
 	http.SetCookie(w, &http.Cookie{

@@ -154,6 +154,7 @@ func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 // replyPlan — план и при отказе: клиенту нужен и текст ошибки, и что предлагалось.
 func replyPlan(w http.ResponseWriter, r *http.Request, plan *service.WorkflowPlanDTO, err error) {
 	if err != nil && plan != nil {
+		logFailure(r, i18n.ErrCode(err), err)
 		writeJSON(w, i18n.ErrCode(err), map[string]any{"error": i18n.ErrText(apiLang(r), err), "code": i18n.ErrKey(err), "plan": plan})
 		return
 	}

@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -111,13 +112,29 @@ func Nested(err error) any {
 	return err
 }
 
-// ErrText — текст ошибки на языке запроса; чужие ошибки остаются как есть.
+// ErrText — текст ошибки на языке запроса; чужие ошибки остаются как есть, кроме внутренних (Internal).
 func ErrText(lang string, err error) string {
 	var l Localized
 	if errors.As(err, &l) {
 		return l.Text(lang)
 	}
+	if Internal(err) {
+		return Tr(lang, "err.internal")
+	}
 	return err.Error()
+}
+
+// Internal — ошибка 500 без сообщения каталога: её текст (SQL, пути) идёт только в журнал.
+func Internal(err error) bool {
+	var l Localized
+	// Превышение размера тела — отказ клиенту, а не сбой: его текст безопасен и нужен.
+	var big *http.MaxBytesError
+	return ErrCode(err) == http.StatusInternalServerError && !errors.As(err, &l) && !errors.As(err, &big)
+}
+
+// Abandoned — запрос оборвал клиент: это не сбой. Истёкший срок сервера сюда не входит.
+func Abandoned(ctx context.Context, err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled)
 }
 
 // ErrKey — код ошибки: ключ каталога или err.internal.

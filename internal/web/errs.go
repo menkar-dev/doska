@@ -1,8 +1,6 @@
 package web
 
 import (
-	"context"
-	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -34,10 +32,17 @@ func apiLang(r *http.Request) string {
 
 // logFailure пишет в журнал внутреннюю ошибку; запрос, брошенный клиентом, — не сбой.
 func logFailure(r *http.Request, code int, err error) {
-	if code != http.StatusInternalServerError || errors.Is(err, context.Canceled) && r.Context().Err() != nil {
+	if code != http.StatusInternalServerError || i18n.Abandoned(r.Context(), err) {
 		return
 	}
 	log.Printf("ошибка: %v", err)
+}
+
+// logAccessFailure — сбой сбора прав вошедшего.
+func logAccessFailure(r *http.Request, username string, err error) {
+	if !i18n.Abandoned(r.Context(), err) {
+		log.Printf("доступ пользователя %s: %v", username, err)
+	}
 }
 
 // writeKey — JSON-отказ без типизированной ошибки: статус, текст по ключу и сам ключ.
