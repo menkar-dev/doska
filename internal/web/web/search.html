@@ -18,7 +18,7 @@
     {{if ne .Group "none"}}<input type="hidden" name="group" value="{{.Group}}">{{end}}
     <div class="yt-query">
       <span class="ico" aria-hidden="true">⌕</span>
-      <input type="text" id="jql" name="jql" data-jql-suggest value="{{.JQL}}" maxlength="2000" autocomplete="off" spellcheck="false" aria-label="{{tr "srch.query"}}" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
+      <input type="text" id="jql" name="jql" data-jql-suggest value="{{.JQL}}"{{if .Problem}} aria-invalid="true" aria-describedby="jql-problem-jql"{{end}} maxlength="2000" autocomplete="off" spellcheck="false" aria-label="{{tr "srch.query"}}" placeholder="project = taskboard AND status != done ORDER BY priority, updated DESC">
     </div>
     <button class="yt-btn primary">{{tr "srch.search"}}</button>
     <button type="button" class="yt-btn" data-new="filter" title="{{tr "srch.ss_save_hint"}}">☆ {{tr "srch.ss_save"}}</button>
@@ -28,6 +28,7 @@
       {{range .Filters}}<option value="{{.ID}}" {{if and $.Filter (eq $.Filter.ID .ID)}}selected{{end}}>{{.Name}}</option>{{end}}
     </select>{{end}}
   </form>
+  {{with .Problem}}{{template "jql-problem" .}}{{end}}
   {{with .Err}}<p class="error" role="alert">{{.}}</p>{{end}}
 
   {{if .Result}}

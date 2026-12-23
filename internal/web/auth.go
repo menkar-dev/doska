@@ -117,7 +117,11 @@ func hostAllowed(allowed []string, host string) bool {
 func hostGuard(allowed []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/healthz" && !hostAllowed(allowed, r.Host) {
-			// Текст не JSON намеренно: сюда приходят браузеры с чужим именем.
+			// Не JSON намеренно: сюда приходят браузеры с чужим именем. REST и MCP — текстом, как было.
+			if browserPath(r.URL.Path) {
+				barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.host", r.Host))
+				return
+			}
 			http.Error(w, "403: Host "+r.Host+" is not in ALLOWED_HOSTS", http.StatusForbidden)
 			return
 		}

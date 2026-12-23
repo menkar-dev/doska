@@ -179,7 +179,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Backlog = all
 	data.BacklogGroups = a.groupTasks(ctx, all, data.Group)
-	a.render(w, a.pg(r).plan, data)
+	a.render(w, r, a.pg(r).plan, data)
 }
 
 // shortDate — «Dec 1» для шапки спринта (интерфейс английский).

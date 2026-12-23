@@ -1327,6 +1327,19 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .jql-err .jql-ctx { font: 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .jql-err mark { background: transparent; color: var(--bad); font-weight: 700; text-decoration: underline wavy var(--bad); }
 .jql-pop:not([hidden]) ~ .jql-err { display: none; }
+.jql-err.pinned { font-size: var(--fs-s); padding: 8px 10px; flex-direction: column; align-items: stretch; gap: 6px; box-shadow: var(--shadow-pop); z-index: 30; }
+.jql-err.static { position: static; margin: 0 0 var(--s2); box-shadow: none; grid-column: 1 / -1; }
+/* на узком экране общая ширина кнопок фильтра не должна съедать поле запроса */
+form.filters .yt-query > button.ico { flex: 0 0 auto; width: auto; }
+.jql-fixes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--ink-2); margin: 0; }
+.jql-fixes .yt-btn { font: 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; max-width: 100%; height: auto; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; text-decoration: none; }
+.jql-problem { background: var(--bad-bg); color: var(--ink); border-left: 3px solid var(--bad); border-radius: var(--r-ctl); padding: 8px 12px; margin: 0 0 var(--s3); overflow-wrap: anywhere; }
+.jql-problem p { margin: 4px 0; }
+.jql-problem .jql-ctx { display: block; white-space: pre-wrap; font: 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.jql-problem mark { background: transparent; color: var(--bad); font-weight: 700; text-decoration: underline wavy var(--bad); }
+.yt-backlog .jql-problem { padding: 6px 8px; margin: 0 4px 6px; font-size: var(--fs-xs); }
+.errpage { max-width: 60ch; margin: var(--s4) auto; padding: 0 var(--s3); overflow-wrap: anywhere; }
+#neterr { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; width: max-content; max-width: calc(100vw - 24px); display: flex; gap: 10px; align-items: center; background: var(--bad-bg); color: var(--ink); border: 1px solid var(--bad); border-radius: var(--r-ctl); padding: 8px 12px; font-size: var(--fs-s); box-shadow: var(--shadow-pop); }
 @media (max-width: 760px) {
   .jql-pop { width: auto; right: 0; max-width: none; }
   .jql-pop .pf { display: none; }

@@ -417,13 +417,14 @@
   // upload прикладывает файл к задаче; имя — в X-Filename (чужой сайт без
   // разрешения такой заголовок не пошлёт). Возвращает описание вложения.
   async function upload(file, name) {
-    const res = await fetch("/api/v1/issues/" + taskID() + "/attachments", {
+    const res = await TBErr.fetch("/api/v1/issues/" + taskID() + "/attachments", {
       method: "POST", body: file, credentials: "same-origin",
       headers: { "X-Filename": encodeURIComponent(name), "Content-Type": file.type || "application/octet-stream" },
     });
     let data = {};
     try { data = await res.json(); } catch (_) { /* тело без JSON */ }
-    if (!res.ok) throw new Error("\"" + name + "\": " + (data.error || res.status));
+    if (res.status === 401) throw TBErr.signedOut();
+    if (!res.ok) throw new Error("\"" + name + "\": " + TBErr.text(res, data));
     return data;
   }
 
