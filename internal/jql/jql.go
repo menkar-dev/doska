@@ -930,7 +930,7 @@ func JqlPoints(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	if op == "empty" || op == "not empty" {
 		return emptyCond(op, "t.points IS NULL"), nil, nil
 	}
-	n, err := strconv.Atoi(vals[0].s)
+	n, err := strconv.ParseInt(vals[0].s, 10, 32) // столбец int4
 	if err != nil {
 		return "", nil, jqlErr(vals[0].pos, "err.jql.estimate", vals[0].s)
 	}

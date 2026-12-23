@@ -183,6 +183,8 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 			// База цела — ротация и last_ok идут своим чередом; ошибка
 			// вложений — в статус и /healthz (degraded), а не повод копить снимки.
 			err = s.attachErr
+		} else if s.attachErr != nil {
+			log.Printf("резервная копия %s: ошибка: %v", name, s.attachErr)
 		}
 		files := ""
 		if s.AttachFiles != nil {
