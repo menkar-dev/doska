@@ -52,7 +52,6 @@
   "login.note": "The browser remembers the login for 30 days; \"Log out\" revokes it. Before the owner password is set, leave the username empty and enter the service token.",
   "login.too_many": "Too many failed attempts: wait and try again.",
   "login.bad": "Wrong username or password.",
-  "login.session_error": "session: %s",
   "banner.owner_pw": "The owner account has no password: the service token still signs in to the browser with an empty username. Set one: DOSKA_ADMIN_PASSWORD or doska -set-password owner.",
   "title.users": "Users",
   "title.account": "Account",

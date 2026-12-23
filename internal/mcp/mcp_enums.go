@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"net/url"
 	"reflect"
 	"slices"
@@ -126,12 +127,20 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 			afterSharedWrite(ctx, s, t.Name, req, &in)
 		}
 		if err != nil {
-			if lang := mcpLang(req); lang != i18n.DefaultLng {
+			logInternal(ctx, t.Name, err)
+			if lang := mcpLang(req); lang != i18n.DefaultLng || i18n.ErrCode(err) == http.StatusInternalServerError {
 				err = errors.New(i18n.ErrText(lang, err))
 			}
 		}
 		return res, out, err
 	})
+}
+
+// logInternal пишет в журнал то, что агенту не показывают (i18n.Internal).
+func logInternal(ctx context.Context, tool string, err error) {
+	if i18n.Internal(err) && !i18n.Abandoned(ctx, err) {
+		log.Printf("ошибка: MCP %s: %v", tool, err)
+	}
 }
 
 // optionalAuthor — author у подписываемых инструментов необязателен и помечен устаревшим: имя берётся из личного
@@ -269,7 +278,9 @@ func writeScope(svc *service.Service) mcp.Middleware {
 			}
 			p, err := svc.Auth().WriterByID(ctx, id)
 			if err != nil {
-				log.Printf("MCP: права пользователя #%d: %v", id, err)
+				if !i18n.Abandoned(ctx, err) {
+					log.Printf("MCP: права пользователя #%d: %v", id, err)
+				}
 				return nil, errors.New("personal token without a user")
 			}
 			return next(service.WithWriter(ctx, p), method, req)

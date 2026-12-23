@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -89,7 +90,9 @@ func (s *PermissionService) Rights(ctx context.Context, userID int64) (*issue.Ri
 func (s *PermissionService) Can(ctx context.Context, userID int64, perm, project string) bool {
 	r, err := s.Rights(ctx, userID)
 	if err != nil {
-		log.Printf("права пользователя #%d: %v", userID, err)
+		if !i18n.Abandoned(ctx, err) {
+			log.Printf("права пользователя #%d: %v", userID, err)
+		}
 		return false
 	}
 	return r.Can(perm, project)
@@ -99,7 +102,9 @@ func (s *PermissionService) Can(ctx context.Context, userID int64, perm, project
 func (s *PermissionService) VisibleProjects(ctx context.Context, userID int64) map[string]bool {
 	r, err := s.Rights(ctx, userID)
 	if err != nil {
-		log.Printf("права пользователя #%d: %v", userID, err)
+		if !i18n.Abandoned(ctx, err) {
+			log.Printf("права пользователя #%d: %v", userID, err)
+		}
 		return map[string]bool{}
 	}
 	return r.VisibleProjects()

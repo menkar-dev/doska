@@ -83,7 +83,9 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 		if len(ids) > 0 {
 			ts, err := a.svc.Tasks().List(ctx, store.Filter{IDs: ids})
 			if err != nil {
-				log.Printf("доска: родители карточек для дорожек: %v", err)
+				if !i18n.Abandoned(ctx, err) {
+					log.Printf("доска: родители карточек для дорожек: %v", err)
+				}
 			}
 			for _, t := range ts {
 				if t.Type == "epic" {
@@ -209,6 +211,7 @@ func (a *app) boardBacklog(r *http.Request, f store.Filter, q string) backlogPan
 	bf := store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
 	tasks, err := a.svc.Tasks().List(r.Context(), bf)
 	if err != nil {
+		logFailure(r, i18n.ErrCode(err), err)
 		p.Error = i18n.ErrText(langOf(r), err)
 		bf.JQL = ""
 		tasks, _ = a.svc.Tasks().List(r.Context(), bf)

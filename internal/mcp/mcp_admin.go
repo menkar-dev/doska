@@ -197,6 +197,7 @@ type summaryIn struct {
 // planResult — план процесса; при отказе вместе с текстом ошибки: агенту нужно и что предлагалось.
 func planResult(ctx context.Context, plan *service.WorkflowPlanDTO, err error) (*mcp.CallToolResult, any, error) {
 	if err != nil && plan != nil {
+		logInternal(ctx, "workflow", err)
 		res, _, _ := textResult(map[string]any{"error": i18n.ErrText(i18n.LangOfCtx(ctx), err), "code": i18n.ErrKey(err), "plan": plan})
 		res.IsError = true
 		return res, nil, nil

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -89,7 +90,9 @@ func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, mode string) 
 	if mode == "status" {
 		wfs, err := a.svc.Workflows().Views(ctx)
 		if err != nil {
-			log.Printf("группировка списка: процессы: %v", err)
+			if !i18n.Abandoned(ctx, err) {
+				log.Printf("группировка списка: процессы: %v", err)
+			}
 		}
 		for _, w := range wfs {
 			for i, st := range w.Statuses {
@@ -181,7 +184,9 @@ func (a *app) epicsOf(ctx context.Context, tasks []*store.Task) map[int64]*store
 	}
 	ts, err := a.svc.Tasks().List(ctx, store.Filter{IDs: ids})
 	if err != nil {
-		log.Printf("группировка списка: эпики: %v", err)
+		if !i18n.Abandoned(ctx, err) {
+			log.Printf("группировка списка: эпики: %v", err)
+		}
 		return out
 	}
 	for _, t := range ts {
