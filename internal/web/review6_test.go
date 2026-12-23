@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -258,6 +259,9 @@ func TestBackupAttachFailureStillRotates(t *testing.T) {
 		st, err := b.Run(ctx)
 		if err == nil || st.OK || st.AttachError == "" || st.LastOK == "" || st.Tasks == nil {
 			t.Fatalf("снимок %d: err=%v status=%+v", i, err, st)
+		}
+		if ru := st.In(i18n.LangRU); ru.AttachError != i18n.Tr(i18n.LangRU, "err.backup.attachments") || ru.Error != ru.AttachError {
+			t.Fatalf("ошибка вложений по-русски: %+v", ru)
 		}
 	}
 	names, _ := b.List()

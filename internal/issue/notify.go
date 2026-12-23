@@ -140,8 +140,12 @@ func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityR
 		for i, n := range out {
 			es[i] = Entry{ID: n.ID, Kind: n.EntryKind, Text: n.Text}
 		}
+		seen, err := red.RedactLog(ctx, es)
+		if err != nil {
+			return nil, err
+		}
 		kept := map[int64]bool{}
-		for _, e := range red.RedactLog(ctx, es) {
+		for _, e := range seen {
 			kept[e.ID] = true
 		}
 		vis := out[:0:0]

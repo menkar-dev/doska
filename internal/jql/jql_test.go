@@ -215,6 +215,7 @@ func TestJQLErrors(t *testing.T) {
 		"assignee = nobody()":        "assignee has no function nobody()",
 		"status IS EMPTY":            "EMPTY is impossible",
 		"estimate > lots":            "estimate \"lots\"",
+		"estimate > 3000000000":      "estimate \"3000000000\"",
 		"":                           "empty query",
 		strings.Repeat("a", 2001):    "longer than 2000",
 		"type IN (" + strings.Repeat("bug,", 101) + "bug)": "more than 100",

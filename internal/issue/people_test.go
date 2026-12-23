@@ -118,6 +118,28 @@ func TestReadNotificationsRules(t *testing.T) {
 	}
 }
 
+// Сбой чтения видимости — отказ, а не пустой список; у видящего всё скрывать нечего, и сбой его не касается.
+func TestRedactFailureIsAnError(t *testing.T) {
+	ctx := context.Background()
+	n := &fakeNotify{items: []*Notification{{ID: 4, EntryKind: "event", Text: "a"}}}
+	l := newFakeLog()
+	l.feed = []*Activity{{Entry: Entry{ID: 2, Kind: "event"}}}
+	scoped, free := feedRightsFake{fakeRights: fakeRights{scoped: true}}, feedRightsFake{}
+
+	if p, err := ReadNotifications(ctx, n, scoped, redactFail{}, NotifyFilter{}); p != nil || !errors.Is(err, errRedact) {
+		t.Errorf("уведомления: %+v %v", p, err)
+	}
+	if p, err := ReadActivity(ctx, l, fakeProjExists{exists: true}, scoped, redactFail{}, ActivityFilter{}); p != nil || !errors.Is(err, errRedact) {
+		t.Errorf("лента: %+v %v", p, err)
+	}
+	if p, err := ReadNotifications(ctx, n, free, redactFail{}, NotifyFilter{}); err != nil || len(p.Items) != 1 {
+		t.Errorf("уведомления без ограничений: %+v %v", p, err)
+	}
+	if p, err := ReadActivity(ctx, l, fakeProjExists{exists: true}, free, redactFail{}, ActivityFilter{}); err != nil || len(p.Items) != 1 {
+		t.Errorf("лента без ограничений: %+v %v", p, err)
+	}
+}
+
 type fakeRefs struct {
 	bySeq   map[string]int64
 	old     map[string]int64

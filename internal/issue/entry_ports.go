@@ -57,7 +57,8 @@ type CommentUnits interface {
 
 // LogRedactor убирает из журнала события, в которых названа невидимая читающему задача или проект.
 type LogRedactor interface {
-	RedactLog(ctx context.Context, entries []Entry) []Entry
+	// RedactLog — видимые записи; при ошибке записей нет вовсе.
+	RedactLog(ctx context.Context, entries []Entry) ([]Entry, error)
 }
 
 // ActivityRights — права читающего ленту.

@@ -1,10 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
@@ -341,11 +344,84 @@ func TestRedactLogFailsClosed(t *testing.T) {
 		{ID: 7, Kind: "comment", Text: "обычный комментарий TRC-1"},
 	}
 	var got []int64
-	for _, e := range st.RedactLog(ctx, in) {
+	seen, err := st.RedactLog(ctx, in)
+	store.Must(t, err)
+	for _, e := range seen {
 		got = append(got, e.ID)
 	}
 	if fmt.Sprint(got) != "[1 6 7]" {
 		t.Errorf("осталось %v, ждали [1 6 7]", got)
+	}
+}
+
+// Сбой базы при скрытии — 500, а не 200 с пустым или неполным списком; оборванный клиентом запрос в журнал не идёт.
+func TestRedactLogFailureIsAnError(t *testing.T) {
+	w, st := accessSetup(t)
+	bg := context.Background()
+	alice, _ := st.UserByName(bg, "alice")
+	p, _ := st.PrincipalFor(bg, alice)
+	ctx := store.WithPrincipal(bg, p)
+	in := []store.Entry{{ID: 1, Kind: "comment", Text: "x"}, {ID: 2, Kind: "event", Text: "ZZZ-5"}}
+
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if out, err := st.RedactLog(gone, in); len(out) != 0 || !errors.Is(err, context.Canceled) {
+		t.Errorf("отменённый запрос: %v %v", out, err)
+	}
+
+	if _, err := st.Comment(bg, w.dID, "claude", "hello @alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec(`INSERT INTO entries (task_id, kind, author, text, at) SELECT task_id, 'event', 'claude', 'ZZZ-5', at FROM entries WHERE task_id = ? AND kind = 'comment'`, w.dID); err != nil {
+		t.Fatal(err)
+	}
+	card := "/api/v1/issues/" + fmt.Sprint(w.dID) + "?log_kinds=all"
+	paths := []string{"/api/v1/activity", "/activity", card}
+	for _, u := range paths {
+		w.a.want(t, "GET", u, nil, 200)
+	}
+	if _, err := st.DB.Exec(`ALTER TABLE task_keys RENAME TO task_keys_gone`); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := st.RedactLog(ctx, in); len(out) != 0 || err == nil {
+		t.Errorf("сбой посреди журнала: %v %v", out, err)
+	}
+	if out, err := st.RedactLog(bg, in); len(out) != 2 || err != nil {
+		t.Errorf("общий токен: %v %v", out, err)
+	}
+	for _, u := range paths {
+		w.a.want(t, "GET", u, nil, 500)
+	}
+}
+
+// Число, которому не поместиться в номер задачи, — неразобранная ссылка, а не сбой базы.
+func TestRedactLogHugeSeq(t *testing.T) {
+	_, st := accessSetup(t)
+	alice, _ := st.UserByName(context.Background(), "alice")
+	p, _ := st.PrincipalFor(context.Background(), alice)
+	out, err := st.RedactLog(store.WithPrincipal(context.Background(), p), []store.Entry{
+		{ID: 1, Kind: "event", Text: "«REL-20260101001»"}, {ID: 2, Kind: "event", Text: "#99999999999999999999"}, {ID: 3, Kind: "event", Text: "DSK-1"}})
+	if err != nil || len(out) != 1 || out[0].ID != 3 {
+		t.Errorf("осталось %v, %v", out, err)
+	}
+}
+
+func TestLogFailureSkipsCancelled(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	r := httptest.NewRequest("GET", "/", nil)
+	gone, cancel := context.WithCancel(r.Context())
+	cancel()
+	writeErr(httptest.NewRecorder(), r.WithContext(gone), fmt.Errorf("read: %w", context.Canceled))
+	uiErr(httptest.NewRecorder(), r.WithContext(gone), context.Canceled)
+	if buf.Len() != 0 {
+		t.Errorf("отмена клиентом в журнале: %s", buf.String())
+	}
+	writeErr(httptest.NewRecorder(), r, errors.New("disk gone"))
+	uiErr(httptest.NewRecorder(), r.WithContext(gone), errors.New("disk lost"))
+	if s := buf.String(); !strings.Contains(s, "disk gone") || !strings.Contains(s, "disk lost") {
+		t.Errorf("сбой не записан: %q", s)
 	}
 }
 
@@ -406,7 +482,8 @@ func TestRedactLogOldKeyOfHiddenPrefix(t *testing.T) {
 	if _, err := st.DB.Exec(`INSERT INTO task_keys (key, task_id) VALUES ('TRC-77', ?)`, id); err != nil {
 		t.Fatal(err)
 	}
-	out := st.RedactLog(ctx, []store.Entry{{ID: 1, Kind: "event", Text: "Ключ: TRC-77 → DSK-1"}})
+	out, err := st.RedactLog(ctx, []store.Entry{{ID: 1, Kind: "event", Text: "Ключ: TRC-77 → DSK-1"}})
+	store.Must(t, err)
 	if len(out) != 0 {
 		t.Errorf("префикс скрытого проекта виден: %v", out)
 	}
