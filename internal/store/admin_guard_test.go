@@ -54,6 +54,10 @@ var adminRuleFuncs = map[string]bool{
 
 // leftovers — что в хранилище остаётся от правил вне карточки: файл:функция → почему не перенесено. Запись, которой
 // больше нет, — ошибка: уберите её. Остаются чтения с отказом разбора на входе списка и ввод-вывод.
+// seedFile — заливка демо-проекта: пишет готовый набор строк во многие таблицы, как перенос базы.
+// Сторожа пропускают в нём только SQL записи; правила и события он берёт из issue.
+const seedFile = "demo_repo.go"
+
 var leftovers = map[string]string{
 	"task_repo.go:List":              "чтение: разбор фильтра списка (отказ по неверному параметру)",
 	"filters.go:Search":              "чтение: пустой запрос поиска",
@@ -247,6 +251,9 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 				continue
 			}
 			bad = append(bad, key+" "+c.what)
+		}
+		if p == seedFile {
+			sql = nil
 		}
 		bad = append(bad, sql...)
 	}

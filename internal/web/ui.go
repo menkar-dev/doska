@@ -490,7 +490,11 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if data.Velocity, err = a.svc.Reports().Velocity(ctx, 8); err != nil {
+	about := ""
+	if proj != nil {
+		about = proj.Key
+	}
+	if data.Velocity, err = a.svc.Reports().Velocity(ctx, 8, about); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -1497,10 +1501,16 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js"}
+	demo, err := a.svc.Demo().State(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.render(w, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
 		Current   *service.WorkflowView
 		Audit     []service.AuditEntryDTO
-	}{c, wfs, cur, audit})
+		Demo      service.DemoDTO
+	}{c, wfs, cur, audit, demo})
 }

@@ -32,7 +32,7 @@ var exceptions = map[string]exception{
 	"internal/store/access_kit.go:seeVia":                       {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
 	"internal/store/access_kit.go:writeVia":                     {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
 	"internal/jql/jql.go:anyOf":                                 {"1f2c1974", "conds — условия компилятора JQL: колонки из словаря, значения `?`"},
-	"internal/store/access.go:VisLit":                           {"0cb21604", "ключ проекта вписан литералом только после slugRe (кавычка невозможна)"},
+	"internal/store/access.go:visLitKeys":                       {"0cb21604", "ключ проекта вписан литералом только после slugRe (кавычка невозможна)"},
 	"internal/store/access_kit.go:taskVia":                      {"45713800", "table — литерал из этого файла"},
 	"internal/store/attachment_repo.go:scanAttachments":         {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/backend_pg_kit.go:PgTemplate":               {"d54bfb2b", "[pg] тестовый набор: имя базы генерируется PgRandName"},
@@ -78,6 +78,11 @@ var exceptions = map[string]exception{
 	"internal/store/report_repo.go:EpicTotals":                  {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
 	"internal/store/report_repo.go:StatusChangedAt":             {"495262f0", "число плейсхолдеров `?` по длине списка"},
 	"internal/store/task_repo.go:refsTx":                        {"f7068ed2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/demo_repo.go:RemoveDemo":                    {"13c88499", "удаление демо: запросы — литералы из списка, значения плейсхолдерами"},
+	"internal/store/demo_repo.go:demoRemoveUser":                {"a3b63bcf", "литералы из таблицы в самой функции"},
+	"internal/store/demo_repo.go:exists":                        {"e4db10a7", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/demo_repo.go:freeName":                      {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/demo_repo.go:tasks":                         {"a136377f", "ByteOrder — литерал диалекта"},
 	"internal/store/transfer.go:changedRoleSeed":                {"0556b3e3", "сверка посева прав: три литерала из таблицы в самой функции, значений клиента нет"},
 	"internal/store/transfer.go:compare":                        {"d0db9eab", "перенос: имена таблиц, колонок и последовательностей из каталога Postgres (quoteIdent), запросы сверки — литералы xferChecks"},
 	"internal/store/transfer.go:liteLines":                      {"f92f6b54", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
@@ -96,6 +101,7 @@ var sqlHelpers = map[string]int{
 	"rows": 0, "exec": 0, "column": 0,
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "taskVia": 1,
 	"liteLines": 2, "pgLines": 2,
+	"exists": 1, "freeName": 1,
 }
 
 // sqlArg — SQL-аргумент вызова: Query/QueryRow/Exec/Prepare (и их Context-варианты) любого получателя,

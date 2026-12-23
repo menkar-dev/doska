@@ -216,3 +216,12 @@ func (t notificationTx) DropEntry(ctx context.Context, entry int64) error {
 	_, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id = ?`, entry)
 	return err
 }
+
+// notifyOwnerComments — непрочитанное владельцу по комментариям демо-проекта: упоминания и его задачи.
+func notifyOwnerComments(ctx context.Context, q *sql.Tx, owner, project string) error {
+	_, err := q.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at)
+		SELECT CAST(? AS text), e.task_id, e.id, CASE WHEN e.text LIKE '%@owner%' THEN 'mention' ELSE 'watch' END, e.at
+		FROM entries e JOIN tasks t ON t.id = e.task_id
+		WHERE t.project = ? AND e.kind = 'comment' AND (e.text LIKE '%@owner%' OR t.assignee = ?)`, owner, project, owner)
+	return err
+}

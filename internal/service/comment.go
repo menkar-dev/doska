@@ -10,6 +10,7 @@ import (
 // CommentService — комментарии и журнал задачи: права на задачу записи, видимость, граница транзакции, DTO наружу.
 // Правила (кто правит и удаляет, история, фильтры ленты) — в issue.
 type CommentService struct {
+	demo *DemoService // nil — демо в ленте не различают
 	repo     issue.EntryRepo    // чтения вне транзакции
 	units    issue.CommentUnits // граница транзакции записей
 	tasks    issue.TaskProjects // проект задачи: от него права
@@ -80,6 +81,10 @@ func (s *CommentService) History(ctx context.Context, id int64) (*CommentHistory
 
 // Activity — лента журнала задач проекта (или всех видимых), свежее сверху.
 func (s *CommentService) Activity(ctx context.Context, q ActivityQueryDTO) (*ActivityPageDTO, error) {
+	ctx, _, err := s.demo.general(ctx, q.Project)
+	if err != nil {
+		return nil, err
+	}
 	p, err := issue.ReadActivity(ctx, s.repo, s.projects, s.acl, s.log, q.model())
 	if err != nil {
 		return nil, err

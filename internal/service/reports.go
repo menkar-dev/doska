@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -47,6 +48,7 @@ type ReportService struct {
 	projects reportProjects
 	versions reportVersions
 	now      func() time.Time
+	demo     *DemoService // nil — демо на доске не различают
 }
 
 func NewReportService(repo issue.ReportRepo, statuses issue.Statuses, tasks reportTasks, sprints reportSprints, projects reportProjects,
@@ -95,6 +97,10 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 		who = store.Owner()
 	case "agents", "none":
 		return nil, i18n.Invalid("err.dashboard.assignee", who)
+	}
+	ctx, demos, err := s.demo.general(ctx, "")
+	if err != nil {
+		return nil, err
 	}
 	d := &DashboardDTO{Who: who, Mine: []*issue.Task{}, WaitingOnMe: []WaitingTaskDTO{}, Blockers: []BlockerTaskDTO{}, Sprints: []*SprintDTO{},
 		Releases: []*VersionDTO{}, Names: map[string]string{}}
@@ -210,7 +216,7 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 	// Идущий спринт (он один на доску) и ближайший невыпущенный релиз по каждому проекту.
 	if sp, err := s.sprints.Active(ctx); err != nil {
 		return nil, err
-	} else if sp != nil {
+	} else if sp != nil && !demos.drops(sp.ID) {
 		d.Sprints = append(d.Sprints, sp)
 	}
 	projects, err := s.projects.List(ctx, false)
@@ -218,6 +224,9 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 		return nil, err
 	}
 	for _, p := range projects {
+		if p.Key == issue.HiddenProject(ctx) {
+			continue
+		}
 		d.Names[p.Key] = p.Name
 		vs, err := s.versions.List(ctx, p.Key, false)
 		if err != nil {
@@ -244,15 +253,21 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 	return d, nil
 }
 
-// Velocity — сделанное и обещанное (SP) по последним n закрытым спринтам доски (спринт общий).
-func (s *ReportService) Velocity(ctx context.Context, n int) (*VelocityDTO, error) {
+// Velocity — сделанное и обещанное (SP) по последним n закрытым спринтам доски (спринт общий). project — о каком
+// проекте отчёт: от него зависит только, входят ли спринты демо.
+func (s *ReportService) Velocity(ctx context.Context, n int, project ...string) (*VelocityDTO, error) {
 	if n <= 0 || n > 50 {
 		n = 8
+	}
+	ctx, demos, err := s.demo.general(ctx, strings.Join(project, ""))
+	if err != nil {
+		return nil, err
 	}
 	all, err := s.sprints.Closed(ctx)
 	if err != nil {
 		return nil, err
 	}
+	all = slices.DeleteFunc(all, func(sp *SprintDTO) bool { return demos.drops(sp.ID) })
 	sort.Slice(all, func(i, j int) bool {
 		if all[i].CompletedAt != all[j].CompletedAt {
 			return all[i].CompletedAt > all[j].CompletedAt
@@ -318,6 +333,10 @@ func (s *ReportService) Flow(ctx context.Context, project string, days int, unit
 		if _, err := s.projects.Get(ctx, project); err != nil {
 			return nil, err
 		}
+	}
+	ctx, _, err := s.demo.general(ctx, project)
+	if err != nil {
+		return nil, err
 	}
 	now := s.now()
 	from := now.AddDate(0, 0, -(days - 1)).Format(store.DateLayout)

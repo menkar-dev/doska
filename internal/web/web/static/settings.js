@@ -232,6 +232,14 @@
     }
   }
 
+  async function demoAction(b) {
+    const add = b.dataset.act === "demo-add";
+    if (!await yes(T(add ? "js.settings.demo_add_confirm" : "js.settings.demo_remove_confirm"))) return;
+    b.disabled = true;
+    return api(add ? "POST" : "DELETE", "/api/v1/demo").then(done(T(add ? "js.settings.demo_added" : "js.settings.demo_removed")))
+      .catch((e) => { b.disabled = false; throw e; });
+  }
+
   const ed = root.querySelector(".wf-editor");
   const wfSec = root.querySelector("[data-sec=workflows]");
   let wf = null; // { statuses: [...], transitions: Set("from>to") }
@@ -583,7 +591,7 @@
     const b = e.target.closest("button[data-act]");
     if (!b || b.closest("[data-sec=workflows]")) return;
     const lb = b.closest("tr[data-label]");
-    const p = lb ? labelAction(b.dataset.act, lb) : PROJECT ? projectAction(b.dataset.act) : null;
+    const p = lb ? labelAction(b.dataset.act, lb) : b.dataset.act.startsWith("demo-") ? demoAction(b) : PROJECT ? projectAction(b.dataset.act) : null;
     if (p && p.catch) p.catch(b.dataset.act === "save-project" ? failIn(b.closest("[data-sec]")) : fail);
   });
 

@@ -17,6 +17,9 @@ import (
 )
 
 func (a *app) routesSettings(mux *router) {
+	mux.api("GET /demo", a.apiDemo)
+	mux.api("POST /demo", a.apiDemoInstall)
+	mux.api("DELETE /demo", a.apiDemoRemove)
 	mux.api("GET /projects", a.apiProjects)
 	mux.api("POST /projects", a.apiProjectCreate)
 	mux.api("PATCH /projects/{key}", a.apiProjectUpdate)
@@ -90,6 +93,22 @@ func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := a.svc.Projects().Update(r.Context(), r.PathValue("key"), in)
 	reply(w, r, http.StatusOK, p, err)
+}
+
+// Демо-проект — только администратору и только по REST: в MCP его нет, как и удаления проектов.
+func (a *app) apiDemo(w http.ResponseWriter, r *http.Request) {
+	d, err := a.svc.Demo().State(r.Context())
+	reply(w, r, http.StatusOK, d, err)
+}
+
+func (a *app) apiDemoInstall(w http.ResponseWriter, r *http.Request) {
+	d, err := a.svc.Demo().Install(r.Context())
+	reply(w, r, http.StatusCreated, d, err)
+}
+
+func (a *app) apiDemoRemove(w http.ResponseWriter, r *http.Request) {
+	err := a.svc.Demo().Remove(r.Context())
+	reply(w, r, http.StatusOK, service.DemoDTO{}, err)
 }
 
 // DELETE /api/projects/{key}?delete_tasks=N&author= — с задачами только при

@@ -28,6 +28,18 @@ func (s *Store) SuggestRepo() issue.SuggestRepo {
 
 // visPart — before + «col в видимых проектах» + after; пустой фрагмент, если ограничений нет.
 func visPart(ctx context.Context, before, col, after sqlq.Frag) sqlq.Frag {
+	hidden := issue.HiddenProject(ctx)
+	if hidden == "" {
+		return visKeysPart(ctx, before, col, after)
+	}
+	not := sqlq.Cat(sqlq.Const(`(`), col, sqlq.Const(` IS NULL OR `), col, sqlq.Const(` <> `), sqlq.Arg(hidden), sqlq.Const(`)`))
+	if visibleProjects(ctx) == nil {
+		return sqlq.Cat(before, not, after)
+	}
+	return visKeysPart(ctx, before, col, sqlq.Cat(sqlq.Const(` AND `), not, after))
+}
+
+func visKeysPart(ctx context.Context, before, col, after sqlq.Frag) sqlq.Frag {
 	keys := visibleProjects(ctx)
 	switch {
 	case keys == nil:

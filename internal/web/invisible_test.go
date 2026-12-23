@@ -390,7 +390,7 @@ var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 // Маршруты чтения, закрытые участнику целиком (только администратору) или без данных проектов (свои токены).
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/projects/{key}/members": true,
 	"/admin/legacy-usage": true, "/users/{id}/tokens": true,
-	"/roles": true, "/groups": true, "/permission-schemes": true, "/projects/{key}/access": true}
+	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true}
 
 func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)

@@ -33,6 +33,19 @@ func orNoProject(keys []string) bool { return slices.Contains(keys, issue.NoProj
 
 // VisSQL — условие «проект в col виден»; пусто, если ограничений нет.
 func VisSQL(ctx context.Context, col string) (string, []any) {
+	cond, args := visKeys(ctx, col)
+	hidden := issue.HiddenProject(ctx)
+	if hidden == "" {
+		return cond, args
+	}
+	not := "(" + col + " IS NULL OR " + col + " <> ?)"
+	if cond != "" {
+		not = cond + " AND " + not
+	}
+	return not, append(args, hidden)
+}
+
+func visKeys(ctx context.Context, col string) (string, []any) {
 	keys := visibleProjects(ctx)
 	if keys == nil {
 		return "", nil
@@ -174,6 +187,19 @@ var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 // VisLit — то же, что visSQL, но ключи вписаны литералами (они по схеме — слаги): для запросов, где
 // аргументы неудобно протаскивать. Ключ не из слага отбрасывается — виден меньше, а не больше.
 func VisLit(ctx context.Context, col string) string {
+	cond := visLitKeys(ctx, col)
+	hidden := issue.HiddenProject(ctx)
+	if hidden == "" || !slugRe.MatchString(hidden) {
+		return cond
+	}
+	not := "(" + col + " IS NULL OR " + col + " <> '" + hidden + "')"
+	if cond != "" {
+		not = cond + " AND " + not
+	}
+	return not
+}
+
+func visLitKeys(ctx context.Context, col string) string {
 	keys := visibleProjects(ctx)
 	if keys == nil {
 		return ""

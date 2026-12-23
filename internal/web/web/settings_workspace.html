@@ -11,6 +11,7 @@
   <h4>{{tr "set.tab_workspace"}}</h4>
   <a href="#workflows" class="on">{{tr "set.workflows"}}</a>
   <a href="#labels">{{tr "set.labels"}}<span class="n">{{len .Labels}}</span></a>
+  <a href="#demo">{{tr "set.demo"}}</a>
   <a href="#log">{{tr "set.audit"}}</a>
   <h4>{{tr "set.tab_project"}}</h4>
   <a href="/settings">{{tr "set.back_projects"}}</a>
@@ -72,6 +73,17 @@
   </table>
   </div>
   <footer><button type="button" class="primary" data-new="label">{{tr "set.new_label"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>
+</section>
+
+<section class="ps-sec" id="demo" data-sec="demo" aria-labelledby="h-demo">
+  <header><h2 id="h-demo">{{tr "set.demo"}}</h2><p>{{tr "set.demo_sub"}}</p></header>
+  <div class="body">
+  {{if .Demo.Installed}}
+  <div class="ps-zone"><div><b>{{tr "set.demo_on"}}</b> <a href="/?project={{.Demo.Project}}"><code>{{.Demo.Project}}</code></a><span>{{tr "set.demo_remove_hint"}}</span></div><button type="button" class="danger" data-act="demo-remove">{{tr "set.demo_remove"}}</button></div>
+  {{else}}
+  <p><button type="button" class="primary" data-act="demo-add">{{tr "set.demo_add"}}</button></p>
+  {{end}}
+  </div>
 </section>
 
 <section class="ps-sec" id="log" aria-labelledby="h-log">
