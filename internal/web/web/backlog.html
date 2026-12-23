@@ -29,6 +29,7 @@
   <div class="stat-list"><span class="lbl">{{tr "bl.sp_by_project"}}</span>{{range .ByProject}} <span class="chip">{{.Label}} {{.Val}}</span>{{end}}</div>
 </section>
 
+{{with .Problem}}{{template "jql-problem" .}}{{end}}
 <section class="bar-row">
   <form class="filters" method="get" action="/backlog" data-autosubmit>
     {{template "filters-common" .}}

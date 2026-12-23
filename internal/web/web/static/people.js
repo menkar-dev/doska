@@ -11,15 +11,16 @@
   const base = "/api/v1/projects/" + encodeURIComponent(section().dataset.people) + "/access/";
 
   async function reload() {
-    const r = await fetch(location.pathname, { cache: "no-store" });
-    if (!r.ok) { location.href = "/"; return; } // снял права с себя
+    const r = await TBErr.fetch(location.pathname, { cache: "no-store" });
+    if (r.status === 403 || r.status === 404) { location.href = "/"; return; } // снял права с себя
+    if (!r.ok) throw new Error(TBErr.text(r));
     const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-people]");
     if (fresh && section()) section().innerHTML = fresh.innerHTML;
   }
   // Записи — строго по очереди: следующая сверяется с тем, что поставила предыдущая.
   let last = Promise.resolve();
   const save = (path, body) => last = last.then(() => api("PUT", base + path, body))
-    .then(() => say(T("js.people.saved"))).catch((e) => say(e.message, true)).then(reload).catch(() => {});
+    .then(() => say(T("js.people.saved"))).catch((e) => say(e.message, true)).then(reload).catch((e) => say(e.message, true));
   // seen — роль на странице (пустая — в проекте не был). Снятие идёт без неё: лишнего доступа оно не даёт.
   const setRole = (kind, subject, role, seen) => save("members", Object.assign({ subject_kind: kind, subject, role }, seen === undefined ? {} : { if_seen: { role: seen } }));
   // was — что было выбрано до правки; выбранное становится прежним сразу: стрелками роль меняют быстрее, чем придёт ответ.

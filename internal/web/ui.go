@@ -134,6 +134,7 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
+	errpage *template.Template
 	board, backlog, task, settings, settingsWS, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
@@ -275,6 +276,9 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	if p.activity, err = one("activity.html"); err != nil {
 		return nil, err
 	}
+	if p.errpage, err = one("error.html"); err != nil {
+		return nil, err
+	}
 	if p.roadmap, err = one("roadmap.html"); err != nil {
 		return nil, err
 	}
@@ -329,7 +333,7 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 		}
 		c.Title = c.Tr("title.roadmap") + " · " + want
 	}
-	a.render(w, a.pg(r).roadmap, struct {
+	a.render(w, r, a.pg(r).roadmap, struct {
 		common
 		RM *service.RoadmapDTO
 	}{c, rm})
@@ -350,7 +354,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	if p.More && len(p.Items) > 0 {
 		next = p.Items[len(p.Items)-1].ID
 	}
-	a.render(w, a.pg(r).activity, struct {
+	a.render(w, r, a.pg(r).activity, struct {
 		common
 		Items []*service.ActivityDTO
 		Next  int64
@@ -366,7 +370,7 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := a.common(r, "inbox", "title.inbox")
-	a.render(w, a.pg(r).inbox, struct {
+	a.render(w, r, a.pg(r).inbox, struct {
 		common
 		Items []*service.NotificationDTO
 		All   bool
@@ -384,7 +388,7 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 	if d.Who != store.Owner() {
 		c.Title = c.Tr("title.dashboard") + " · " + d.Who
 	}
-	a.render(w, a.pg(r).dashboard, struct {
+	a.render(w, r, a.pg(r).dashboard, struct {
 		common
 		Dash *service.DashboardDTO
 	}{c, d})
@@ -398,7 +402,7 @@ func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	a.render(w, a.pg(r).status, struct {
+	a.render(w, r, a.pg(r).status, struct {
 		common
 		R *service.StatusReportDTO
 	}{a.common(r, "status", "title.status"), rep})
@@ -526,7 +530,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			data.Releases = append([]service.ReleaseProgressDTO{all[i]}, data.Releases...)
 		}
 	}
-	a.render(w, a.pg(r).reports, data)
+	a.render(w, r, a.pg(r).reports, data)
 }
 
 // pageSearch — запрос JQL, результаты, сохранение и сохранённые фильтры.
@@ -548,6 +552,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		Heads                  []jql.ListHead
 		Group                  string
 		Groups                 []*listGroup
+		Problem                *jqlProblem
 	}{common: c, Group: listGroupMode(q.Get("group")), JQL: q.Get("jql"), FieldNames: jql.JqlFieldNames, OrderNames: jql.JqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
 	var err error
 	if data.Filters, err = a.svc.Filters().List(ctx); err != nil {
@@ -576,10 +581,18 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		default:
-			data.Err = i18n.ErrText(langOf(r), err)
+			query := data.JQL
+			if saved != nil { // сломанный сохранённый фильтр: его запрос — в поле, чтобы было что исправить
+				if f, gerr := a.svc.Filters().Get(ctx, q.Get("filter")); gerr == nil {
+					query, data.JQL = f.JQL, f.JQL
+				}
+			}
+			if data.Problem = a.jqlProblem(r, "jql", query); data.Problem == nil {
+				data.Err = i18n.ErrText(langOf(r), err)
+			}
 		}
 	}
-	a.render(w, a.pg(r).search, data)
+	a.render(w, r, a.pg(r).search, data)
 }
 
 // common — то, что нужно каждой странице: навигация и словари для фильтров.
@@ -686,29 +699,49 @@ type pageNames interface {
 
 // render исполняет клон набора шаблонов с функциями перевода, замкнутыми на имена статусов страницы:
 // токены раскрываются внутри tr/trk/trh до экранирования, готовый HTML не трогаем.
-func (a *app) render(w http.ResponseWriter, t *template.Template, data pageNames) {
-	c, err := t.Clone()
+func (a *app) render(w http.ResponseWriter, r *http.Request, t *template.Template, data pageNames) {
+	a.renderCode(w, r, http.StatusOK, t, data)
+}
+
+func (a *app) renderCode(w http.ResponseWriter, r *http.Request, code int, t *template.Template, data pageNames) {
+	body, err := a.execute(t, data)
 	if err != nil {
 		log.Printf("шаблон: %v", err)
-		http.Error(w, "template error", http.StatusInternalServerError)
+		barePage(w, r, http.StatusInternalServerError, i18n.Tr(data.language(), "err.internal"))
 		return
+	}
+	writeHTML(w, code, body)
+}
+
+func (a *app) execute(t *template.Template, data pageNames) ([]byte, error) {
+	c, err := t.Clone()
+	if err != nil {
+		return nil, err
 	}
 	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(a.rightFuncs(data.reqCtx()))
 	var buf bytes.Buffer
 	if err := c.ExecuteTemplate(&buf, "layout", data); err != nil {
-		log.Printf("шаблон: %v", err)
-		http.Error(w, "template error", http.StatusInternalServerError)
-		return
+		return nil, err
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write(buf.Bytes())
+	return buf.Bytes(), nil
 }
 
 func uiErr(w http.ResponseWriter, r *http.Request, err error) {
 	code := i18n.ErrCode(err)
 	logFailure(r, code, err)
-	http.Error(w, i18n.ErrText(langOf(r), err), code)
+	msg := i18n.ErrText(langOf(r), err)
+	for u := w; u != nil; {
+		if bw, ok := u.(*browserWriter); ok {
+			bw.fail(r, code, msg)
+			return
+		}
+		next, ok := u.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			break
+		}
+		u = next.Unwrap()
+	}
+	barePage(w, r, code, msg)
 }
 
 // card — задача на доске вместе с тем, куда её можно перевести.
@@ -829,7 +862,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		cats = append(cats, "cancelled")
 	}
 	f.Category, f.Status = cats, nil
-	tasks, err := a.svc.Tasks().List(r.Context(), f)
+	tasks, problem, err := a.listTasks(r, &f)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -931,8 +964,27 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
 	c.Scripts = []string{"/static/board.js"}
-	a.render(w, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName})
+	code := http.StatusOK
+	if problem != nil {
+		code = http.StatusBadRequest
+	}
+	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem})
+}
+
+// listTasks — список страницы; не разобрался jql — список без него и объяснение.
+func (a *app) listTasks(r *http.Request, f *store.Filter) ([]*store.Task, *jqlProblem, error) {
+	tasks, err := a.svc.Tasks().List(r.Context(), *f)
+	if err == nil || f.JQL == "" || i18n.ErrCode(err) != http.StatusBadRequest {
+		return tasks, nil, err
+	}
+	problem := a.jqlProblem(r, "jql", f.JQL)
+	if problem == nil {
+		return nil, nil, err
+	}
+	f.JQL = ""
+	tasks, err = a.svc.Tasks().List(r.Context(), *f)
+	return tasks, problem, err
 }
 
 type kv struct {
@@ -974,7 +1026,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	if f.Sort == "" {
 		f.Sort = "rank"
 	}
-	tasks, err := a.svc.Tasks().List(r.Context(), f)
+	tasks, problem, err := a.listTasks(r, &f)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1004,7 +1056,11 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	c := a.common(r, "backlog", "title.backlog")
 	c.Scripts = []string{"/static/groups.js"}
 	mode := listGroupMode(q.Get("group"))
-	a.render(w, a.pg(r).backlog, struct {
+	code := http.StatusOK
+	if problem != nil {
+		code = http.StatusBadRequest
+	}
+	a.renderCode(w, r, code, a.pg(r).backlog, struct {
 		common
 		Tasks     []*store.Task
 		Summary   *store.Summary
@@ -1015,7 +1071,8 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Bulk      []bulkOption
 		Group     string
 		Groups    []*listGroup
-	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode)})
+		Problem   *jqlProblem
+	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode), problem})
 }
 
 // pageLegacyTask — старые закладки /t/{id|KEY}: 301 на /browse/KEY.
@@ -1089,7 +1146,7 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDe
 	}
 
 	// Журнал — по порядку записи, как в API; порядок ленты выбирает читатель.
-	a.render(w, a.pg(r).task, a.issueData(r.Context(), c, d))
+	a.render(w, r, a.pg(r).task, a.issueData(r.Context(), c, d))
 }
 
 // attachMax — предел файла для подсказки на странице задачи.
@@ -1139,7 +1196,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, row)
 		}
 	}
-	a.render(w, a.pg(r).releases, struct {
+	a.render(w, r, a.pg(r).releases, struct {
 		common
 		Project *service.ProjectDTO
 		Rows    []relRow
@@ -1294,7 +1351,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	a.render(w, a.pg(r).sprints, data)
+	a.render(w, r, a.pg(r).sprints, data)
 }
 
 // pageSprintHistory — страница закрытого спринта: состав на момент закрытия. Идущий и запланированные
@@ -1354,7 +1411,7 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 	c := a.common(r, "sprints", "title.sprints")
 	c.Scripts = []string{"/static/sprint_closed.js"}
 	c.Title = c.Tr("title.sprint_closed", h.Sprint.Name)
-	a.render(w, a.pg(r).sprintHist, struct {
+	a.render(w, r, a.pg(r).sprintHist, struct {
 		common
 		H           *service.SprintHistoryDTO
 		F           service.HistFilter
@@ -1462,7 +1519,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js", "/static/people.js"}
-	a.render(w, a.pg(r).settings, struct {
+	a.render(w, r, a.pg(r).settings, struct {
 		common
 		AllProjects    []*service.ProjectDTO
 		Project        *service.ProjectDTO
@@ -1506,7 +1563,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	a.render(w, a.pg(r).settingsWS, struct {
+	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
 		Current   *service.WorkflowView

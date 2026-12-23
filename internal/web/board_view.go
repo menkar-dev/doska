@@ -201,7 +201,8 @@ type backlogPanel struct {
 	Total  int
 	Points int
 	Query  string
-	Error  string
+	Error   string // отказ не из-за запроса
+	Problem *jqlProblem
 }
 
 // boardBacklog читает бэклог для панели. Ошибка разбора запроса показывается в
@@ -212,7 +213,12 @@ func (a *app) boardBacklog(r *http.Request, f store.Filter, q string) backlogPan
 	tasks, err := a.svc.Tasks().List(r.Context(), bf)
 	if err != nil {
 		logFailure(r, i18n.ErrCode(err), err)
-		p.Error = i18n.ErrText(langOf(r), err)
+		if q != "" && i18n.ErrCode(err) == http.StatusBadRequest {
+			p.Problem = a.jqlProblem(r, "bq", q)
+		}
+		if p.Problem == nil {
+			p.Error = i18n.ErrText(langOf(r), err)
+		}
 		bf.JQL = ""
 		tasks, _ = a.svc.Tasks().List(r.Context(), bf)
 	}
@@ -243,6 +249,7 @@ type boardPage struct {
 	Sprint      *service.SprintDTO
 	SprintNote  string
 	ProjectName string
+	Problem     *jqlProblem // jql доски не разобрался и не применён
 }
 
 // LaneURL — адрес этой же доски с другим режимом дорожек; остальной выбор

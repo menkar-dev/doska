@@ -85,6 +85,7 @@
   </form>
 </dialog>
 <script src="/static/i18n.js"></script>
+<script src="/static/errors.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/keys.js"></script>
 <script src="/static/jqlsuggest.js"></script>
@@ -265,3 +266,11 @@
 {{define "type-options"}}{{range .Types}}<option value="{{.Key}}" {{if eq .Key "task"}}selected{{end}}>{{typeLabel .Key}}</option>{{end}}{{end}}
 
 {{define "project-options"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}{{end}}
+
+{{/* Разбор запроса не удался: то же сообщение, что всплывает у поля, ссылками — работает без скриптов. */}}
+{{define "jql-problem"}}<div class="jql-problem" data-jql-problem="{{.Param}}" role="alert">
+  <p id="jql-problem-{{.Param}}">{{if .Pos}}{{tr "jqlp.at" .Pos .Message}}{{else}}{{.Message}}{{end}}</p>
+  {{if .Pos}}<code class="jql-ctx">{{.Before}}<mark>{{.Mark}}</mark>{{.After}}</code>{{else}}<code class="jql-ctx">{{.Query}}</code>{{end}}
+  {{if .Fixes}}<p class="jql-fixes"><span>{{tr "jqlp.fixes"}}</span>{{range .Fixes}} <a class="yt-btn" href="{{.URL}}">{{.Text}}</a>{{end}}</p>{{end}}
+  <p class="muted small">{{tr "jqlp.not_applied"}}</p>
+</div>{{end}}

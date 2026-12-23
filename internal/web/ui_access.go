@@ -95,7 +95,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	c := a.common(r, "settings", "title.users")
 	c.Scripts = []string{"/static/tokens.js", "/static/users.js"}
-	a.render(w, a.pg(r).users, struct {
+	a.render(w, r, a.pg(r).users, struct {
 		common
 		People []userRow
 		Agents []userRow
@@ -156,7 +156,7 @@ func (a *app) pagePermissions(w http.ResponseWriter, r *http.Request) {
 	}
 	c := a.common(r, "settings", "title.permissions")
 	c.Scripts = []string{"/static/permissions.js"}
-	a.render(w, a.pg(r).permissions, struct {
+	a.render(w, r, a.pg(r).permissions, struct {
 		common
 		Roles   []*service.RoleDTO
 		Groups  []*service.GroupDTO
@@ -178,5 +178,5 @@ func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
 	if p := service.PrincipalOf(r.Context()); p != nil {
 		data.UserID, data.Tokens = p.UserID, !p.Owner && p.UserID != 0
 	}
-	a.render(w, a.pg(r).account, data)
+	a.render(w, r, a.pg(r).account, data)
 }

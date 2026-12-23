@@ -70,7 +70,7 @@
           }
         }
         btn.disabled = true;
-        try { result = await o.submit(f); dlg.close("ok"); } catch (x) { err.textContent = x.message; err.hidden = false; }
+        try { result = await o.submit(f); dlg.close("ok"); } catch (x) { err.textContent = x.message; err.hidden = !x.message; }
         btn.disabled = false;
       };
       f.addEventListener("submit", onSubmit);
@@ -194,7 +194,9 @@
     const x = await formDialog(d, {
       focus: "input[name=name]",
       prepare(f) { f.elements.jql.value = jql; },
-      submit(f) {
+      async submit(f) {
+        // Ошибка запроса — рядом с полем, с вариантами; пустое сообщение прячет общий блок отказа.
+        if (!await TBJql.checkField(f.elements.jql, () => f.requestSubmit())) throw new Error("");
         const b = {};
         new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
         return api("POST", "/api/v1/filters", b);
@@ -221,15 +223,12 @@
       opt.headers["Content-Type"] = "application/json";
       opt.body = JSON.stringify(body);
     }
-    const r = await fetch(url, opt);
+    const r = await TBErr.fetch(url, opt);
     if (method !== "GET") writes++;
-    if (r.status === 401) { // cookie истекла или токен сменили — на вход и обратно сюда
-      location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
-      throw new Error(T("js.app.login_needed"));
-    }
+    if (r.status === 401) throw TBErr.signedOut(); // cookie истекла или токен сменили: страница остаётся
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      const err = new Error(data.error || r.statusText);
+      const err = new Error(TBErr.text(r, data));
       err.status = r.status;
       err.data = data;
       throw err;
@@ -284,7 +283,7 @@
   const inDrag = () => dragging || main.querySelector(".dragging");
   const selectOpen = () => { try { return !!main.querySelector("select:open"); } catch (_) { return false; } }; // :open знают не все браузеры
   // Отмеченные строки и редактор процесса подмена стёрла бы: их ждём без срока, под пометкой «не обновляется».
-  const pinned = () => main.querySelector("[data-settings], input.pick:checked");
+  const pinned = () => main.querySelector("[data-settings], input.pick:checked, .jql-err.pinned:not([hidden])");
   const held = () => inDrag() || (typing() && (pinned() || !quiet(IDLE_MS)));
 
   // openPlace — открытый выбор поля или правка пункта списка и селектор того же места в свежей разметке.
@@ -318,8 +317,11 @@
     let r, html;
     for (;;) {
       const seen = writes;
-      r = await fetch(location.href, { cache: "no-store" });
-      if (!r.ok) return;
+      try { r = await TBErr.fetch(location.href, { cache: "no-store" }); } catch (e) { return; }
+      if (r.redirected && new URL(r.url).pathname === "/login") { TBErr.signedOut(); return; }
+      // 400 — обычная страница с неразобранным запросом. Остальные отказы страницу не подменяют.
+      if (!r.ok && r.status !== 400) { TBErr.banner("stale", T("js.app.err_stale") + " " + TBErr.text(r)); return; }
+      TBErr.hide("stale");
       html = await r.text();
       if (seen === writes) break;
     }
@@ -386,7 +388,7 @@
   // saveOnChange — списки, которые сохраняют выбор сразу: они не бывают «изменены».
   const saveOnChange = "select[data-status-of], select[data-priority-of], select[data-sprint-of], select[data-filter-pick]";
   function isDirty(el) {
-    if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || (el.form && el.form.matches("form[data-autosubmit]"))) return false;
+    if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || (el.form && el.form.matches("form[data-autosubmit]") && !el.matches("[data-jql-suggest]"))) return false;
     return el.dataset.init !== undefined && fieldValue(el) !== el.dataset.init;
   }
 
@@ -773,6 +775,7 @@
   // Пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется».
   function typing() {
     if (selectOpen()) return true;
+    if (main.querySelector(".jql-err.pinned:not([hidden])")) return true;
     if (document.querySelector(".combo, .yt-cmd")) return true; // открыт выбор спринта или окно команды
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
     if (main.querySelector("details.rel-edit[open]")) return true; // правка релиза или спринта
@@ -924,7 +927,7 @@
         method: "POST", keepalive: true, credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: [Number(go.dataset.notif)] }),
-      });
+      }).catch(() => {}); // переход важнее отметки: уведомление останется непрочитанным
     }
   }, true);
 
@@ -938,15 +941,12 @@
     let ok = 0;
     try {
       for (const f of files) {
-        const res = await fetch("/api/v1/issues/" + inp.dataset.attach + "/attachments", {
+        const res = await TBErr.fetch("/api/v1/issues/" + inp.dataset.attach + "/attachments", {
           method: "POST", body: f, credentials: "same-origin",
           headers: { "X-Filename": encodeURIComponent(f.name), "Content-Type": f.type || "application/octet-stream" },
         });
-        if (!res.ok) {
-          let msg = res.status + "";
-          try { msg = (await res.json()).error || msg; } catch (_) {}
-          throw new Error("\"" + f.name + "\": " + msg);
-        }
+        if (res.status === 401) throw TBErr.signedOut();
+        if (!res.ok) throw new Error("\"" + f.name + "\": " + TBErr.text(res, await res.json().catch(() => null)));
         ok++;
       }
       say(T("js.app.attached", ok));

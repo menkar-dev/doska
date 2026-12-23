@@ -117,10 +117,10 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 		u.wait("вставка Enter-ом", `document.querySelector("#jql").value.length > "status ".length`)
 
 		// Без выбора стрелкой Enter — обычный поиск; подсказка закрывается.
-		u.fill("#jql", "status = ")
-		u.wait("значения", `!!document.querySelector("`+jqlPop+` [role=option]")`)
+		u.fill("#jql", "type = bug ")
+		u.wait("продолжения", `!!document.querySelector("`+jqlPop+` [role=option]")`)
 		u.nav(func() { u.key("Enter") })
-		if !strings.Contains(u.url(), "jql=status") {
+		if !strings.Contains(u.url(), "jql=type") {
 			u.Errorf("Enter не отправил запрос: %s", u.url())
 		}
 		if u.count(jqlPop) != 0 {
@@ -295,14 +295,14 @@ func TestBrowserJqlSuggestHoverAndCtrlSpace(t *testing.T) {
 		u.jqlSeed()
 		u.open("/search")
 		u.jqlOpen("")
-		u.fill("#jql", "status = ")
-		u.wait("значения", `document.querySelectorAll("`+jqlPop+` [role=option]").length > 1`)
+		u.fill("#jql", "type = bug ")
+		u.wait("продолжения", `document.querySelectorAll("`+jqlPop+` [role=option]").length > 1`)
 		u.js(`document.querySelectorAll("`+jqlPop+` .opt")[1].dispatchEvent(new MouseEvent("mousemove", {bubbles: true}))`, nil)
 		if !u.jsBool(`document.querySelectorAll("` + jqlPop + ` .opt")[1].classList.contains("cur")`) {
 			u.Errorf("наведение не сдвинуло подсветку")
 		}
 		u.nav(func() { u.key("Enter") })
-		if !strings.Contains(u.url(), "jql=status") {
+		if !strings.Contains(u.url(), "jql=type") {
 			u.Errorf("Enter после наведения вставил пункт вместо поиска: %s", u.url())
 		}
 
