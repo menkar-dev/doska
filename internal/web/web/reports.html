@@ -23,7 +23,7 @@
 <div class="reports">
 <article class="report">
   <h2>{{tr "rep.h_burndown"}}{{with .Sprint}} · {{.Name}}{{end}}</h2>
-  {{with .Sprint}}<p class="muted small">{{date .StartDate}} — {{date .EndDate}} · {{tr "rep.burn_stats" .DonePoints .Points}}{{with .Committed}} · {{tr "rep.burn_committed" (num .)}}{{end}}{{if .Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}</p>{{end}}
+  {{with .Sprint}}<p class="muted small">{{date .StartDate}} — {{date .EndDate}} · {{tr "rep.burn_stats" .DonePoints .Points}}{{with .Committed}} · {{tr "rep.burn_committed" (num .)}}{{end}}{{with $.Carried}}{{if .Tasks}} · <a href="/sprints/{{$.Sprint.ID}}" data-carried>{{tr "rep.burn_carried" .Points .Tasks}}</a>{{end}}{{end}}{{if .Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}</p>{{end}}
   {{if .Sprint}}{{.Burn}}<p class="legend small"><span class="k remaining"></span> {{tr "rep.remaining"}} <span class="k scope"></span> {{tr "rep.scope"}} <span class="k ideal"></span> {{tr "rep.ideal"}}</p>
   {{else}}<p class="muted small">{{tr "rep.no_sprints"}} <a href="/sprints">{{tr "rep.sprints_page"}}</a>.</p>{{end}}
 </article>
@@ -31,7 +31,7 @@
 <article class="report">
   <h2>{{tr "rep.h_velocity"}}</h2>
   {{.VelChart}}
-  {{with .Velocity}}{{if .Sprints}}<p class="legend small"><span class="k committed"></span> {{tr "rep.committed"}} <span class="k done"></span> {{tr "rep.done"}} · {{tr "rep.avg" (printf "%.1f" .Average) (len .Sprints)}}</p>{{end}}{{end}}
+  {{with .Velocity}}{{if .Sprints}}<p class="legend small"><span class="k committed"></span> {{tr "rep.committed"}} <span class="k done"></span> {{tr "rep.done"}} <span class="k carried"></span> {{tr "rep.carried"}} · {{tr "rep.avg" (printf "%.1f" .Average) (len .Sprints)}}</p>{{end}}{{end}}
 </article>
 
 {{if .Project}}<article class="report">

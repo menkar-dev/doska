@@ -40,6 +40,7 @@ var unfiltered = reasons(map[string][]string{
 		"store/entry_repo.go:entryRepo.TaskEntries",
 		"store/notifications_repo.go:notificationRepo.Watchers",
 		"store/report_repo.go:reportRepo.StatusChangedAt",
+		"store/sprint_repo.go:sprintRepo.PastSprints",
 	},
 	"по проекту или версии, видимость которых уже проверил сценарий": {
 		"store/report_repo.go:reportRepo.VersionCategories",
@@ -115,7 +116,7 @@ var unfiltered = reasons(map[string][]string{
 	"точки всей доски: отдаёт их SprintBurndown только видящему всё": {
 		"store/sprint_repo.go:sprintRepo.BurndownPoints",
 	},
-	"условие о видимой задаче внутри запроса List": {"jql/jql.go:jqlLabel", "jql/jql.go:jqlSprint"},
+	"условие о видимой задаче внутри запроса List": {"jql/jql.go:jqlLabel", "jql/jql.go:jqlSprint", "jql/jql.go:jqlSprintCount"},
 })
 
 // unfilteredFiles — файлы, где читают всю доску по роли файла.

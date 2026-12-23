@@ -235,7 +235,11 @@
     <div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.SprintID (eq .ID (deref $t.SprintID)))}}><span>{{.Name}}</span><span class="oh">{{if .StartDate}}{{dateEn .StartDate}}{{end}}{{if .EndDate}} – {{dateEn .EndDate}}{{end}} · {{.Points}}{{with .Capacity}} / {{.}}{{end}} SP</span></div>
     {{else}}<div class="note">{{tr "fld.no_open_sprints"}} {{if canSprint 0}}<button type="button" class="link" data-new="sprint" data-task="{{$t.ID}}">{{tr "pl.new"}}</button>{{end}}</div>{{end}}</template>{{end}}
 </div>
-<div class="fr" data-current="{{with $t.FixVersionID}}{{.}}{{else}}none{{end}}" data-field="fix_version" data-kind="list" data-search{{if and $ed $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+{{if .SprintPast}}<div class="fr ro" data-field="sprints">
+  <span class="k">{{tr "fld.sprints"}}</span>
+  <span class="v sprs">{{range $t.Sprints}}<span data-sprint-past="{{.ID}}"><a href="{{if eq .State "closed"}}/sprints/{{.ID}}{{else}}/?sprint={{.ID}}{{end}}">{{.Name}}</a> {{if .Outcome}}<span class="chip{{if eq .Outcome "done"}} ok{{end}}">{{trk "fld.out." .Outcome}}</span>{{else}}<span class="muted">{{trk "pl.state." .State}}</span>{{end}}</span>{{end}}</span>
+</div>
+{{end}}<div class="fr" data-current="{{with $t.FixVersionID}}{{.}}{{else}}none{{end}}" data-field="fix_version" data-kind="list" data-search{{if and $ed $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.fix_version"}}</span>
   <span class="v{{if not $t.FixVersion}} empty{{end}}">{{if $t.FixVersion}}<span class="ver">{{$t.FixVersion}}</span>{{else}}—{{end}}</span>
   {{if and $ed $t.Project}}<template>{{if $t.FixVersionID}}<div class="opt" role="option" data-value="none" data-label="{{tr "fld.none"}}"><span class="muted">{{tr "fld.no_fix"}}</span></div>{{end}}

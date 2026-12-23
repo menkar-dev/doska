@@ -44,9 +44,16 @@ func VelocitySVGLang(lang string, v *service.VelocityDTO) template.HTML {
 	}
 	for i, sp := range v.Sprints {
 		cx := l + slot*(float64(i)+0.5)
-		fmt.Fprintf(&sb, `<g><title>%s</title>`, store.Esc(i18n.Tr(lang, "vel.title", sp.Name, sp.Committed, sp.Done)))
+		title := i18n.Tr(lang, "vel.title", sp.Name, sp.Committed, sp.Done)
+		if sp.CarriedOverTasks > 0 {
+			title += i18n.Tr(lang, "vel.carried", sp.CarriedOver, sp.CarriedOverTasks)
+		}
+		fmt.Fprintf(&sb, `<g><title>%s</title>`, store.Esc(title))
 		fmt.Fprintf(&sb, `<rect class="committed" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx-bw-1, y(float64(sp.Committed)), bw, y(0)-y(float64(sp.Committed)))
 		fmt.Fprintf(&sb, `<rect class="done" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx+1, y(float64(sp.Done)), bw, y(0)-y(float64(sp.Done)))
+		if sp.CarriedOver > 0 { // над сделанным: вместе — объём спринта
+			fmt.Fprintf(&sb, `<rect class="carried" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx+1, y(float64(sp.Done+sp.CarriedOver)), bw, y(0)-y(float64(sp.CarriedOver)))
+		}
 		fmt.Fprintf(&sb, `<text x="%.1f" y="%.1f" class="ax" text-anchor="middle">%s</text></g>`, cx, h-14, store.Esc(shortName(sp.Name, 14)))
 	}
 	if v.Average > 0 {

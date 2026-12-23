@@ -568,7 +568,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 	addTool(s, &mcp.Tool{
 		Name:        "get_task",
 		Annotations: readOnly,
-		Description: "The issue: description (markdown), references (refs), links from both sides (blocks/blocked_by, parent/subtasks with statuses, relates_to, duplicates), a subtask summary. " +
+		Description: "The issue: description (markdown), references (refs), links from both sides (blocks/blocked_by, parent/subtasks with statuses, relates_to, duplicates), a subtask summary, sprints — every sprint the issue went through (outcome done, carried_over or cancelled in the closed ones). " +
 			"The journal is NOT returned by default (log_total says how many entries exist): ask for the last N with comments=N (log_kinds=[\"comment\",\"event\"] or all for events too). " +
 			"By role: view=brief|dev|review|qa — a ready set of fields plus the last reports of the other roles (comments by claude-dev / claude-review / claude-qa), the cheapest way to read a card for your work; a cut report is marked truncated=true (read it whole with comments=N and a large max_text). fields/comments/max_text given with a view replace the view's own. " +
 			"To save tokens: fields=[\"status\",\"assignee\"] returns only those fields (key always); max_text=2000 cuts description and comment texts (truncated=true marks a cut). " +
@@ -1366,20 +1366,16 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 	addTool(s, &mcp.Tool{
 		Name:        "get_report",
 		Annotations: readOnly,
-		Description: "A project report: sprint burndown (scope/remaining SP per day), velocity (committed and done over the latest closed sprints, the average), " +
+		Description: "A project report: sprint burndown (scope/remaining SP per day; carried_over — what a closed sprint left unfinished), velocity (committed, done and carried over in the latest closed sprints, the average), " +
 			"flow — cumulative flow (issues or SP by category per day; approx — the day was reconstructed approximately), releases — release progress by category.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in reportIn) (*mcp.CallToolResult, any, error) {
 		switch in.Kind {
 		case "burndown":
-			sp, err := svc.Reports().Sprint(ctx, in.Sprint)
+			rep, err := svc.Reports().Burndown(ctx, in.Sprint)
 			if err != nil {
 				return nil, nil, err
 			}
-			days, err := svc.Sprints().Burndown(ctx, sp.ID)
-			if err != nil {
-				return nil, nil, err
-			}
-			return textResult(map[string]any{"sprint": sp, "burndown": days})
+			return textResult(rep)
 		case "velocity":
 			v, err := svc.Reports().Velocity(ctx, in.N)
 			if err != nil {

@@ -227,3 +227,38 @@ func ApplyHist(sp *Sprint, ms []HistMember) {
 		}
 	}
 }
+
+// Исход задачи в закрытом спринте.
+const (
+	SprintDone      = "done"
+	SprintCarried   = "carried_over" // не закончена: ушла в другой спринт или в бэклог
+	SprintCancelled = "cancelled"
+)
+
+// Outcome — исход по категории, замороженной при завершении.
+func (m HistMember) Outcome() string {
+	switch {
+	case m.Done():
+		return SprintDone
+	case m.Cancelled():
+		return SprintCancelled
+	}
+	return SprintCarried
+}
+
+// TaskSprint — спринт в истории задачи; Outcome и Points (SP при завершении) есть только у закрытых.
+type TaskSprint struct {
+	ID          int64
+	Name, State string
+	Outcome     string
+	Points      *int
+}
+
+// SprintPath — спринты задачи по порядку: закрытые, затем нынешний. Сделанная остаётся в закрытом
+// спринте и числится нынешней в нём же — второй раз он не добавляется.
+func SprintPath(past []TaskSprint, t *Task) []TaskSprint {
+	if t.SprintID == nil || slices.ContainsFunc(past, func(p TaskSprint) bool { return p.ID == *t.SprintID }) {
+		return past
+	}
+	return append(slices.Clip(past), TaskSprint{ID: *t.SprintID, Name: t.SprintName, State: t.SprintState})
+}

@@ -113,6 +113,24 @@ type TaskDetailDTO struct {
 	Worklog     []*WorklogDTO      `json:"worklog"`
 	Attachments []*AttachmentDTO   `json:"attachments"`
 	Watchers    []*WatcherDTO      `json:"watchers"`
+	Sprints     []TaskSprintDTO    `json:"sprints,omitempty"` // все спринты по порядку, нынешний последним
+}
+
+// TaskSprintDTO — спринт в истории задачи; outcome и points (SP при завершении) — только у закрытых.
+type TaskSprintDTO struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	State   string `json:"state"`             // planned | active | closed
+	Outcome string `json:"outcome,omitempty"` // done | carried_over | cancelled
+	Points  *int   `json:"points,omitempty"`
+}
+
+func taskSprintDTOs(ps []issue.TaskSprint) []TaskSprintDTO {
+	out := make([]TaskSprintDTO, len(ps))
+	for i, p := range ps {
+		out[i] = TaskSprintDTO{ID: p.ID, Name: p.Name, State: p.State, Outcome: p.Outcome, Points: p.Points}
+	}
+	return out
 }
 
 // SummaryDTO — итоги для шапки бэклога.
@@ -188,7 +206,8 @@ func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 		ws = watcherDTOs(d.Watchers)
 	}
 	return &TaskDetailDTO{TaskDTO: *NewTaskDTO(&d.Task), Relations: NewRelationsDTO(d.Relations), Log: EntryDTOs(d.Log),
-		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: attachmentDTOs(d.Attachments), Watchers: ws}
+		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: attachmentDTOs(d.Attachments), Watchers: ws,
+		Sprints: taskSprintDTOs(d.Sprints)}
 }
 
 // NewSummaryDTO — итоги в JSON-форму.

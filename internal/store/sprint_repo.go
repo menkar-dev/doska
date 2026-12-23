@@ -260,6 +260,26 @@ func (r sprintRepo) ClosedMembers(ctx context.Context, sprint int64) (map[int64]
 	return out, rows.Err()
 }
 
+func (r sprintRepo) PastSprints(ctx context.Context, task int64) ([]issue.TaskSprint, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT s.id, s.name, s.state, m.points, m.category FROM sprint_tasks m JOIN sprints s ON s.id = m.sprint_id
+		WHERE m.task_id = ? ORDER BY s.completed_at, s.id`, task)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.TaskSprint
+	for rows.Next() {
+		var p issue.TaskSprint
+		var m issue.HistMember
+		if err := rows.Scan(&p.ID, &p.Name, &p.State, &p.Points, &m.Category); err != nil {
+			return nil, err
+		}
+		p.Outcome = m.Outcome()
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 func (r sprintTx) InsertSprint(ctx context.Context, name string, sp issue.Sprint) (int64, error) {
 	return InsertID(ctx, r.tx, `INSERT INTO sprints(name, goal, start_date, end_date, capacity, created_at) VALUES (?,?,?,?,?,?)`,
 		name, sp.Goal, nullStr(sp.StartDate), nullStr(sp.EndDate), sp.Capacity, r.stamp())

@@ -169,6 +169,8 @@ func systemFields() []FieldDesc {
 			Rest: []RestField{{"sprint", RestString}},
 			Pos:  FieldPos{Names: 8, Suggest: 8},
 			Cmd:  []CmdWord{{Name: "sprint", Field: "sprint", Hint: "current, next, backlog or a name", numeric: true, Pos: 5}}},
+		{Key: "sprintCount", Names: []string{"sprintcount"}, Type: FieldNumber, Class: FcNumber, Filter: jqlSprintCount, Hint: "How many sprints the issue went through",
+			Pos: FieldPos{Names: 23, Suggest: 23}},
 		{Key: "fixVersion", Names: []string{"fixversion", "version", "release"}, Type: FieldEnum, Class: fcEnum, Filter: jqlFixVersion, Hint: "Release", Values: "version",
 			Bulk: []BulkParam{{Name: "fix_version", Pos: 4, Panel: &BulkPanel{Size: 10, Ph: "bulk.release", Aria: "bulk.release_aria", Hint: "bulk.release_hint", What: "bf_release"}}},
 			Rest: []RestField{{"fix_version", RestString}},

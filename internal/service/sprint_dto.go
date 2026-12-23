@@ -97,6 +97,13 @@ type BurnDayDTO struct {
 	Ideal     float64 `json:"ideal"`
 }
 
+// CarriedOverDTO — не законченное к завершению спринта: сколько ушло дальше и ключи задач (удалённые — только в числах).
+type CarriedOverDTO struct {
+	Tasks  int      `json:"tasks"`
+	Points int      `json:"points"`
+	Keys   []string `json:"keys"`
+}
+
 func sprintDTO(sp *issue.Sprint) *SprintDTO {
 	if sp == nil {
 		return nil

@@ -86,6 +86,16 @@ type VelocitySprintDTO struct {
 	Done        int    `json:"done"`
 	Scope       int    `json:"scope"`
 	Partial     bool   `json:"partial,omitempty"` // часть задач скрыта: числа — по видимым
+	// Перенесённое: не закончено к завершению спринта, SP и задач.
+	CarriedOver      int `json:"carried_over"`
+	CarriedOverTasks int `json:"carried_over_tasks"`
+}
+
+// BurndownReportDTO — отчёт по спринту; CarriedOver — только у закрытого.
+type BurndownReportDTO struct {
+	Burndown    []BurnDayDTO    `json:"burndown"`
+	CarriedOver *CarriedOverDTO `json:"carried_over,omitempty"`
+	Sprint      *SprintDTO      `json:"sprint"`
 }
 
 type VelocityDTO struct {

@@ -608,6 +608,7 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-fields .fr.saving { opacity: .6; }
 .yt-fields .fr .k { color: var(--muted); }
 .yt-fields .fr .v { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--ink); font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.yt-fields .fr .v.sprs { flex-direction: column; align-items: flex-start; gap: 4px; }
 .yt-fields .fr .v.empty { color: var(--muted); font-weight: 400; font-style: italic; }
 .yt-fields .fr .v .muted { font-weight: 400; }
 .yt-fields .fr .v .ti { margin-right: -2px; }
@@ -822,6 +823,7 @@ svg.chart { width: 100%; height: auto; display: block; margin: var(--s2) 0 var(-
 svg.burndown { overflow: visible; }
 svg.velocity .committed { fill: var(--c-committed); }
 svg.velocity .done { fill: var(--c-done); }
+svg.velocity .carried { fill: var(--c-waiting); opacity: .55; }
 svg.velocity .avg { stroke: var(--c-active); stroke-dasharray: 5 4; stroke-width: 1.5; }
 svg.cfd polygon { stroke: var(--panel); stroke-width: .75; }
 svg.cfd .approx { fill: var(--muted); opacity: .12; }
@@ -836,6 +838,7 @@ svg.cfd .approx { fill: var(--muted); opacity: .12; }
 .legend .k:first-child { margin-left: 0; }
 .legend .k.committed { background: var(--c-committed); }
 .legend .k.done { background: var(--c-done); }
+.legend .k.carried { background: var(--c-waiting); opacity: .55; }
 .legend .k.remaining { background: var(--c-active); }
 .legend .k.scope { background: var(--c-scope); }
 .legend .k.ideal { background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px); height: 2px; }

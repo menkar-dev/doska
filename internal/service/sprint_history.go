@@ -246,3 +246,60 @@ func histCounts(rows []*HistRow) (n, pts int) {
 	}
 	return
 }
+
+// carriedTotals — перенесённое по закрытым спринтам, без ключей: тот же состав, что у CarriedOver.
+func (s *SprintService) carriedTotals(ctx context.Context) (map[int64]CarriedOverDTO, error) {
+	by, err := s.repo.ClosedMembers(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]CarriedOverDTO, len(by))
+	for id, ms := range by {
+		var c CarriedOverDTO
+		for _, m := range ms {
+			if m.Open() {
+				c.add(m)
+			}
+		}
+		out[id] = c
+	}
+	return out, nil
+}
+
+func (c *CarriedOverDTO) add(m issue.HistMember) {
+	c.Tasks++
+	if m.Points != nil {
+		c.Points += *m.Points
+	}
+}
+
+// CarriedOver — перенесённое из закрытого спринта; у незакрытого — nil.
+func (s *SprintService) CarriedOver(ctx context.Context, sp *SprintDTO) (*CarriedOverDTO, error) {
+	if sp.State != "closed" {
+		return nil, nil
+	}
+	by, err := s.repo.ClosedMembers(ctx, sp.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := &CarriedOverDTO{Keys: []string{}}
+	var ids []int64
+	for _, m := range by[sp.ID] {
+		if !m.Open() {
+			continue
+		}
+		ids = append(ids, m.TaskID)
+		out.add(m)
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	ts, err := s.tasks.List(ctx, store.Filter{IDs: ids, Sort: "rank"})
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range ts {
+		out.Keys = append(out.Keys, t.Handle())
+	}
+	return out, nil
+}

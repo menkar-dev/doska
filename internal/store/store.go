@@ -79,6 +79,8 @@ type TaskDetail struct {
 	Attachments []*Attachment
 	// Watchers — кто следит.
 	Watchers []Watcher
+	// Sprints — все спринты задачи по порядку: закрытые, затем нынешний.
+	Sprints []issue.TaskSprint
 }
 
 // Filter и Summary — модели чтения задач из internal/issue.

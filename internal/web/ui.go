@@ -440,6 +440,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		Sprints    []*service.SprintDTO
 		Sprint     *service.SprintDTO
 		Burn       template.HTML
+		Carried    *service.CarriedOverDTO // у закрытого спринта
 		Velocity   *service.VelocityDTO
 		VelChart   template.HTML
 		FlowChart  template.HTML
@@ -484,6 +485,10 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data.Burn = view.BurndownSVGLang(c.Lang, bd)
+		if data.Carried, err = a.svc.Sprints().CarriedOver(ctx, data.Sprint); err != nil {
+			uiErr(w, r, err)
+			return
+		}
 	}
 	if data.Velocity, err = a.svc.Reports().Velocity(ctx, 8); err != nil {
 		uiErr(w, r, err)
