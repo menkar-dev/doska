@@ -129,6 +129,9 @@ func StartSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) e
 		if err != nil {
 			return err
 		}
+		if found && running.Demo {
+			return i18n.Conflict("err.conflict.demo_sprint_running", running.Name)
+		}
 		if found {
 			return i18n.Conflict("err.conflict.sprint_running", running.Name)
 		}

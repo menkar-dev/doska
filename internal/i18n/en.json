@@ -1772,6 +1772,7 @@
   "err.sprint.if_updated_at": "if_updated_at[%q]: %v",
   "err.sprint.if_updated_at_orphan": "if_updated_at[%q]: task #%d is not in add or remove",
   "err.conflict.sprint_exists": "sprint %q already exists",
+  "err.conflict.demo_sprint_running": "the demo project's sprint \"%s\" is running — complete it, or remove the demo in Settings → Workspace",
   "err.conflict.sprint_running": "sprint \"%s\" is already running — complete it first",
   "err.task.priority": "priority %q: expected P0, P1, P2 or P3",
   "err.task.estimate": "estimate %d SP: allowed values are 1, 2, 3, 5, 8, 13",

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -339,6 +340,24 @@ func TestDemoLeavesRealSprints(t *testing.T) {
 	if res.MovedTo != "Web 3" {
 		t.Fatalf("хвост уехал не в свой спринт: %q", res.MovedTo)
 	}
+}
+
+// Демо встало само, а свой спринт заведён позже: отказ называет демо, после удаления спринт запускается.
+func TestDemoSprintRefusalNamesDemo(t *testing.T) {
+	ctx := context.Background()
+	s, svc := demoBoard(t)
+	pending(t, s)
+	store.Must(t, svc.Demo().AutoInstall(ctx, true))
+	store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: "web", Author: "test"})))
+	name := "Web 1"
+	own, err := svc.Sprints().Create(ctx, SprintInputDTO{Name: &name, Author: "test"})
+	store.Must(t, err)
+	_, err = svc.Sprints().Start(ctx, own.ID, SprintInputDTO{Author: "test"})
+	if err == nil || !strings.Contains(err.Error(), "remove the demo") {
+		t.Fatalf("отказ не говорит о демо: %v", err)
+	}
+	store.Must(t, svc.Demo().Remove(ctx, 0))
+	store.Must(t, store.ErrOnly(svc.Sprints().Start(ctx, own.ID, SprintInputDTO{Author: "test"})))
 }
 
 // Удаление не забирает чужое молча: заведённую в демо карточку, процесс по умолчанию, учётку в группе.

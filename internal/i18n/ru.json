@@ -1801,6 +1801,7 @@
   "err.sprint.if_updated_at": "if_updated_at[%q]: %v",
   "err.sprint.if_updated_at_orphan": "if_updated_at[%q]: задачи #%d нет ни в add, ни в remove",
   "err.conflict.sprint_exists": "спринт %q уже существует",
+  "err.conflict.demo_sprint_running": "идёт спринт демо-проекта «%s» — завершите его или удалите демо: Настройки → Рабочее пространство",
   "err.conflict.sprint_running": "спринт «%s» уже идёт — сначала завершите его",
   "err.task.priority": "приоритет %q: ожидается P0, P1, P2 или P3",
   "err.task.estimate": "оценка %d SP: допустимы значения 1, 2, 3, 5, 8, 13",

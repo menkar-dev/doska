@@ -70,7 +70,7 @@
     {{if .Open}}<label>{{tr "spr.unclosed" .Open}}
       <select name="move_to" aria-label="{{tr "spr.move_aria"}}">
         {{$demo := .Sprint.Demo}}{{range $.Planned}}{{if eq .Sprint.Demo $demo}}<option value="{{.Sprint.ID}}">{{tr "spr.to_sprint" .Sprint.Name}}</option>{{end}}{{end}}
-        <option value="new">{{tr "spr.to_new"}}</option>
+        {{if not $demo}}<option value="new">{{tr "spr.to_new"}}</option>{{end}}
         <option value="backlog">{{tr "spr.to_backlog"}}</option>
       </select></label>{{else}}<input type="hidden" name="move_to" value="backlog">{{end}}
     <button>{{tr "spr.complete"}}</button>
