@@ -38,7 +38,7 @@ type Service struct {
 func New(st *store.Store) *Service {
 	acl := principalAccess{}
 	hasher := st.Hasher()
-	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, acl)
+	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, st.SprintRepo(), acl)
 	versions := NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today)
 	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), tasks.Planning(st.PlanReads()), tasks, acl, st.Today)
 	projects := NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl)

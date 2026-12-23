@@ -1275,7 +1275,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "A project report: sprint burndown (scope/remaining SP per day), velocity (committed and done over the latest closed sprints, the average), flow — cumulative flow (issues or SP by category per day; approx — the day was reconstructed approximately), releases — release progress by category.",
+   "description": "A project report: sprint burndown (scope/remaining SP per day; carried_over — what a closed sprint left unfinished), velocity (committed, done and carried over in the latest closed sprints, the average), flow — cumulative flow (issues or SP by category per day; approx — the day was reconstructed approximately), releases — release progress by category.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1451,7 +1451,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "The issue: description (markdown), references (refs), links from both sides (blocks/blocked_by, parent/subtasks with statuses, relates_to, duplicates), a subtask summary. The journal is NOT returned by default (log_total says how many entries exist): ask for the last N with comments=N (log_kinds=[\"comment\",\"event\"] or all for events too). By role: view=brief|dev|review|qa — a ready set of fields plus the last reports of the other roles (comments by claude-dev / claude-review / claude-qa), the cheapest way to read a card for your work; a cut report is marked truncated=true (read it whole with comments=N and a large max_text). fields/comments/max_text given with a view replace the view's own. To save tokens: fields=[\"status\",\"assignee\"] returns only those fields (key always); max_text=2000 cuts description and comment texts (truncated=true marks a cut). verbose=true — the former full response with the whole journal. Example: {id: \"TSK-12\", comments: 3, max_text: 1500}.",
+   "description": "The issue: description (markdown), references (refs), links from both sides (blocks/blocked_by, parent/subtasks with statuses, relates_to, duplicates), a subtask summary, sprints — every sprint the issue went through (outcome done, carried_over or cancelled in the closed ones). The journal is NOT returned by default (log_total says how many entries exist): ask for the last N with comments=N (log_kinds=[\"comment\",\"event\"] or all for events too). By role: view=brief|dev|review|qa — a ready set of fields plus the last reports of the other roles (comments by claude-dev / claude-review / claude-qa), the cheapest way to read a card for your work; a cut report is marked truncated=true (read it whole with comments=N and a large max_text). fields/comments/max_text given with a view replace the view's own. To save tokens: fields=[\"status\",\"assignee\"] returns only those fields (key always); max_text=2000 cuts description and comment texts (truncated=true marks a cut). verbose=true — the former full response with the whole journal. Example: {id: \"TSK-12\", comments: 3, max_text: 1500}.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2461,7 +2461,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "Search issues with a query language (a subset of JQL). Fields: project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod. Operators: =, !=, IN (…), NOT IN, ~ (contains; for text/title/description), \u003e, \u003e=, \u003c, \u003c= (dates, priority, estimate), IS [NOT] EMPTY; AND, OR, NOT, parentheses; ORDER BY field [ASC|DESC], … (rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved). Values with spaces go in quotes. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: currentUser() (the owner), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not hidden — exclude them yourself (status != done or category NOT IN (done, cancelled)). Instead of jql — filter: a saved filter.",
+   "description": "Search issues with a query language (a subset of JQL). Fields: project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount. Operators: =, !=, IN (…), NOT IN, ~ (contains; for text/title/description), \u003e, \u003e=, \u003c, \u003c= (dates, priority, estimate), IS [NOT] EMPTY; AND, OR, NOT, parentheses; ORDER BY field [ASC|DESC], … (rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved). Values with spaces go in quotes. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: currentUser() (the owner), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not hidden — exclude them yourself (status != done or category NOT IN (done, cancelled)). Instead of jql — filter: a saved filter.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {

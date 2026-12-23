@@ -32,6 +32,14 @@ type SprintRepo interface {
 	BurndownTasks(ctx context.Context, id int64) ([]BurnTask, error)
 	// ClosedMembers — состав закрытых спринтов на момент закрытия (sprint 0 — всех), только видимые задачи.
 	ClosedMembers(ctx context.Context, sprint int64) (map[int64][]HistMember, error)
+	SprintPast
+}
+
+// SprintPast — прошлое задачи по спринтам.
+type SprintPast interface {
+	// PastSprints — закрытые спринты, в составе которых задача была при завершении, в порядке закрытия.
+	// Видимость задачи проверяет вызывающий.
+	PastSprints(ctx context.Context, task int64) ([]TaskSprint, error)
 }
 
 // SprintTx — репозиторий над единицей работы: чтения видят её записи; пишет только таблицы спринтов.

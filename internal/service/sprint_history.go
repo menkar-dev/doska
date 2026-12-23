@@ -246,3 +246,37 @@ func histCounts(rows []*HistRow) (n, pts int) {
 	}
 	return
 }
+
+// CarriedOver — перенесённое из закрытого спринта; у незакрытого — nil.
+func (s *SprintService) CarriedOver(ctx context.Context, sp *SprintDTO) (*CarriedOverDTO, error) {
+	if sp.State != "closed" {
+		return nil, nil
+	}
+	by, err := s.repo.ClosedMembers(ctx, sp.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := &CarriedOverDTO{Keys: []string{}}
+	var ids []int64
+	for _, m := range by[sp.ID] {
+		if !m.Open() {
+			continue
+		}
+		ids = append(ids, m.TaskID)
+		out.Tasks++
+		if m.Points != nil {
+			out.Points += *m.Points
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	ts, err := s.tasks.List(ctx, store.Filter{IDs: ids, Sort: "rank"})
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range ts {
+		out.Keys = append(out.Keys, t.Handle())
+	}
+	return out, nil
+}

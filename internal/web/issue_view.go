@@ -36,6 +36,16 @@ type issuePage struct {
 	Workflows    []service.WorkflowView // для диалога «New project» из выбора проекта
 }
 
+// SprintPast — задача прошла спринт, кроме нынешнего: есть что показать сверх поля «Спринт».
+func (p *issuePage) SprintPast() bool {
+	for _, s := range p.T.Sprints {
+		if p.T.SprintID == nil || s.ID != *p.T.SprintID {
+			return true
+		}
+	}
+	return false
+}
+
 // issueData собирает страницу задачи.
 func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *issuePage {
 	p := &issuePage{common: c, T: d, AttachMax: a.attachMax(), Activity: store.BuildActivity(d.Log, d.Worklog)}

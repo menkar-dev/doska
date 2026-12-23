@@ -728,6 +728,36 @@ func jqlSprint(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	})
 }
 
+// jqlSprintCount — число спринтов задачи: закрытые из замороженного состава плюс нынешний, как поле sprints
+// карточки. Подзапрос не зависит от строки и считается один раз; задач без спринтов в нём нет, поэтому
+// условие, которому отвечает и ноль, ищется от обратного.
+func jqlSprintCount(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	if err := cmpOp(name, op, pos); err != nil {
+		return "", nil, err
+	}
+	const sets = `(SELECT x.task_id FROM (SELECT task_id, sprint_id FROM sprint_tasks
+		UNION SELECT id, sprint FROM tasks WHERE sprint IS NOT NULL) x GROUP BY x.task_id HAVING COUNT(*) `
+	var n int64
+	switch op {
+	case "empty":
+		op = "="
+	case "not empty":
+		op = ">"
+	default:
+		var err error
+		if n, err = strconv.ParseInt(vals[0].s, 10, 32); err != nil {
+			return "", nil, jqlErr(vals[0].pos, "err.jql.sprint_count", vals[0].s)
+		}
+	}
+	switch zero := map[string]bool{"=": n == 0, "!=": n != 0, ">": 0 > n, ">=": 0 >= n, "<": 0 < n, "<=": 0 <= n}[op]; {
+	case zero:
+		inverse := map[string]string{"=": "!=", "!=": "=", ">": "<=", ">=": "<", "<": ">=", "<=": ">"}[op]
+		return "t.id NOT IN " + sets + inverse + " ?)", []any{n}, nil
+	default:
+		return "t.id IN " + sets + op + " ?)", []any{n}, nil
+	}
+}
+
 func jqlFixVersion(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if err := eqOnly(name, op, pos); err != nil {
 		return "", nil, err

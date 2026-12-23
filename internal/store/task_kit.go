@@ -35,7 +35,11 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &TaskDetail{Task: *t, Relations: issue.GroupLinks(links, func(p string) bool { return canSee(ctx, p) }),
+	past, err := s.SprintRepo().PastSprints(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &TaskDetail{Task: *t, Sprints: issue.SprintPath(past, t), Relations: issue.GroupLinks(links, func(p string) bool { return canSee(ctx, p) }),
 		Log: x.Log, Allowed: issue.AllowedFrom(w, t), Worklog: ws, Attachments: x.Attachments, Watchers: x.Watchers}, nil
 }
 

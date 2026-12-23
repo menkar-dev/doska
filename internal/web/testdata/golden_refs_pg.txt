@@ -1287,11 +1287,11 @@ not found: sprint "1e3"
 
 ## jql blocked_by = DX-3 [en]
 -- GET /api/tasks?jql=blocked_by%20=%20DX-3 400
-{"code":"err.jql.pos","error":"invalid request: query, position 1: no field \"blocked_by\": project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod"}
+{"code":"err.jql.pos","error":"invalid request: query, position 1: no field \"blocked_by\": project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount"}
 
 ## jql blocked_by = DX-3 [ru]
 -- GET /api/tasks?jql=blocked_by%20=%20DX-3 400
-{"code":"err.jql.pos","error":"неверный запрос: запрос, позиция 1: поля \"blocked_by\" нет: project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod"}
+{"code":"err.jql.pos","error":"неверный запрос: запрос, позиция 1: поля \"blocked_by\" нет: project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount"}
 
 == tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
 1 | Раз |  | ready | dev | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i | раз

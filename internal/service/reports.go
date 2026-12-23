@@ -23,6 +23,8 @@ type (
 		Closed(ctx context.Context) ([]*SprintDTO, error)
 		ID(ctx context.Context, ref string) (int64, error)
 		Get(ctx context.Context, id int64) (*SprintDTO, error)
+		Burndown(ctx context.Context, id int64) ([]BurnDayDTO, error)
+		CarriedOver(ctx context.Context, sp *SprintDTO) (*CarriedOverDTO, error)
 	}
 	reportProjects interface {
 		Get(ctx context.Context, key string) (*ProjectDTO, error)
@@ -267,7 +269,8 @@ func (s *ReportService) Velocity(ctx context.Context, n int) (*VelocityDTO, erro
 		if sp.Committed != nil {
 			c = *sp.Committed
 		}
-		v.Sprints = append(v.Sprints, VelocitySprintDTO{ID: sp.ID, Name: sp.Name, CompletedAt: sp.CompletedAt, Committed: c, Done: sp.DonePoints, Scope: sp.Points, Partial: sp.Partial})
+		v.Sprints = append(v.Sprints, VelocitySprintDTO{ID: sp.ID, Name: sp.Name, CompletedAt: sp.CompletedAt, Committed: c, Done: sp.DonePoints, Scope: sp.Points, Partial: sp.Partial,
+			CarriedOver: sp.Points - sp.DonePoints, CarriedOverTasks: sp.Tasks - sp.Done})
 		sum += sp.DonePoints
 	}
 	if len(v.Sprints) > 0 {
@@ -408,6 +411,23 @@ func (s *ReportService) Sprint(ctx context.Context, ref string) (*SprintDTO, err
 		return nil, err
 	}
 	return s.sprints.Get(ctx, id)
+}
+
+// Burndown — отчёт по спринту: точки по дням и перенесённое.
+func (s *ReportService) Burndown(ctx context.Context, ref string) (*BurndownReportDTO, error) {
+	sp, err := s.Sprint(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	days, err := s.sprints.Burndown(ctx, sp.ID)
+	if err != nil {
+		return nil, err
+	}
+	carried, err := s.sprints.CarriedOver(ctx, sp)
+	if err != nil {
+		return nil, err
+	}
+	return &BurndownReportDTO{Burndown: days, CarriedOver: carried, Sprint: sp}, nil
 }
 
 func (s *Service) Reports() *ReportService { return s.reports }

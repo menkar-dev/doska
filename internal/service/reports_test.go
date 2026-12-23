@@ -111,6 +111,12 @@ func (fakeReportSprints) Closed(context.Context) ([]*SprintDTO, error) {
 }
 func (fakeReportSprints) ID(context.Context, string) (int64, error)      { return 0, nil }
 func (fakeReportSprints) Get(context.Context, int64) (*SprintDTO, error) { return nil, nil }
+func (fakeReportSprints) Burndown(context.Context, int64) ([]BurnDayDTO, error) {
+	return nil, nil
+}
+func (fakeReportSprints) CarriedOver(context.Context, *SprintDTO) (*CarriedOverDTO, error) {
+	return nil, nil
+}
 
 func reportsOn(repo *fakeReportRepo, ts []*issue.Task, vs []*VersionDTO, day time.Time) *ReportService {
 	return NewReportService(repo, nil, fakeReportTasks{ts}, fakeReportSprints{}, fakeReportProjects{}, fakeReportVersions{vs},

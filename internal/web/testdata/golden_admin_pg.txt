@@ -916,11 +916,11 @@ invalid request: version "9.9" does not exist in project "infra"; unreleased: 1.
 
 ## filter bad jql upd [en]
 -- PATCH /api/filters/2 400
-{"code":"err.jql.pos","error":"invalid request: query, position 4: expected a field (project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod), not end of query"}
+{"code":"err.jql.pos","error":"invalid request: query, position 4: expected a field (project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount), not end of query"}
 
 ## filter bad jql upd [ru]
 -- PATCH /api/filters/2 400
-{"code":"err.jql.pos","error":"неверный запрос: запрос, позиция 4: ожидалось поле (project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod), а не конец запроса"}
+{"code":"err.jql.pos","error":"неверный запрос: запрос, позиция 4: ожидалось поле (project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount), а не конец запроса"}
 
 ## filter nothing [en]
 -- PATCH /api/filters/2 200
