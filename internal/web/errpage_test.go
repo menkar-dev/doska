@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,17 +19,28 @@ import (
 // uiRoutes — все GET-адреса интерфейса из кода, с заведомо отсутствующим объектом на месте {…}.
 func uiRoutes(t *testing.T) []string {
 	t.Helper()
-	src, err := os.ReadFile("ui.go")
-	if err != nil {
-		t.Fatal(err)
+	files, _ := filepath.Glob("*.go")
+	var src strings.Builder
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src.Write(b)
 	}
 	var out []string
-	for _, m := range regexp.MustCompile(`mux\.HandleFunc\("GET (/[^"]*)"`).FindAllStringSubmatch(string(src), -1) {
+	for _, m := range regexp.MustCompile(`mux\.Handle(?:Func)?\("(?:GET )?(/[^"]*)"`).FindAllStringSubmatch(src.String(), -1) {
+		if strings.HasPrefix(m[1], "/api/") || m[1] == "/mcp" || m[1] == "/healthz" {
+			continue
+		}
 		p := strings.ReplaceAll(m[1], "{$}", "")
 		out = append(out, regexp.MustCompile(`\{[a-z]+\}`).ReplaceAllString(p, "999999"))
 	}
 	if len(out) < 20 {
-		t.Fatalf("адресов интерфейса в ui.go: %d", len(out))
+		t.Fatalf("адресов интерфейса в коде: %d", len(out))
 	}
 	bad := url.QueryEscape("statsu = <script>")
 	return append(out,

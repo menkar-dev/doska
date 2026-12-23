@@ -36,6 +36,29 @@ func TestBrowserJqlErrorPopup(t *testing.T) {
 	})
 }
 
+// Щелчок мимо закрывает сообщение, не открывает его снова, а обновление страницы не стирает набранное.
+func TestBrowserJqlErrorClickAwayKeepsText(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.jqlSeed()
+		u.open("/?project=ys")
+		u.js(`document.querySelector("input[name=jql]").focus()`, nil)
+		u.fill("input[name=jql]", "statsu = done")
+		u.key("Enter")
+		u.wait("сообщение", `!!document.querySelector("`+jqlAlert+`")`)
+		u.js(`document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); const i = document.querySelector("input[name=jql]");
+			i.dispatchEvent(new Event("change", { bubbles: true })); i.blur(); window.__old = i; setTimeout(() => { window.__later = true }, 600)`, nil)
+		u.wait("пауза", `window.__later === true`)
+		if u.jsBool(`!!document.querySelector("` + jqlAlert + `")`) {
+			u.Errorf("сообщение открылось снова")
+		}
+		u.js(`(async () => { await TB.refresh(); window.__fresh = true })()`, nil)
+		u.wait("страница перечитана", `window.__fresh && document.querySelector("input[name=jql]") !== window.__old`)
+		if got := u.jsStr(`document.querySelector("input[name=jql]").value`); got != "statsu = done" {
+			u.Errorf("после обновления страницы в поле %q", got)
+		}
+	})
+}
+
 // Действие при истёкшем входе не уводит со страницы.
 func TestBrowserSessionExpiredKeepsPage(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -47,5 +70,7 @@ func TestBrowserSessionExpiredKeepsPage(t *testing.T) {
 		if !u.jsBool(`window.__same === true && location.pathname === "/backlog"`) {
 			u.Errorf("страница ушла")
 		}
+		u.js(`(async () => { window.fetch = async () => new Response("{}", { status: 200 }); await TB.api("GET", "/api/v1/issues") })()`, nil)
+		u.wait("плашка снята после удачного вызова", `!document.querySelector("#neterr")`)
 	})
 }

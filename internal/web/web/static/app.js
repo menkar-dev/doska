@@ -388,7 +388,7 @@
   // saveOnChange — списки, которые сохраняют выбор сразу: они не бывают «изменены».
   const saveOnChange = "select[data-status-of], select[data-priority-of], select[data-sprint-of], select[data-filter-pick]";
   function isDirty(el) {
-    if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || (el.form && el.form.matches("form[data-autosubmit]"))) return false;
+    if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || (el.form && el.form.matches("form[data-autosubmit]") && !el.matches("[data-jql-suggest]"))) return false;
     return el.dataset.init !== undefined && fieldValue(el) !== el.dataset.init;
   }
 

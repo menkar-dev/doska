@@ -3,7 +3,9 @@
 (() => {
   "use strict";
   const T = window.t;
-  let box = null, kind = "";
+  let box = null, kind = "", leaving = false;
+  window.addEventListener("pagehide", () => { leaving = true; });
+  window.addEventListener("pageshow", () => { leaving = false; });
 
   function hide(only) {
     if (box && (!only || kind === only)) { box.remove(); box = null; kind = ""; }
@@ -36,7 +38,6 @@
     document.body.append(box);
   }
 
-  // shown: общий перехватчик ниже не повторяет то, что уже сказано.
   function failure(message, status) {
     const e = new Error(message);
     e.status = status;
@@ -47,9 +48,10 @@
     try {
       const r = await fetch(url, opt);
       hide("offline");
+      if (r.ok && !r.redirected && !String(url).startsWith("/healthz")) hide("session");
       return r;
     } catch (e) {
-      if (opt && opt.signal && opt.signal.aborted) throw e; // отменили или истёк срок сами — это не потеря связи
+      if (opt && opt.signal && opt.signal.aborted || leaving) throw e; // отменили или истёк срок сами — это не потеря связи
       banner("offline", T("js.app.err_offline"));
       throw failure(T("js.app.err_offline"), 0);
     }

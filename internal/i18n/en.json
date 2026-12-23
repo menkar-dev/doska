@@ -2346,7 +2346,7 @@
   "jqlp.fixes": "Did you mean:",
   "jqlp.not_applied": "The query was not applied.",
   "js.jqlsuggest.fixes": "Did you mean:",
-  "js.app.err_offline": "No connection. Nothing was saved, your text is still here.",
+  "js.app.err_offline": "No connection. Your text is still here.",
   "js.app.err_session": "Your session has ended. Sign in in a new tab and repeat; your text is still here.",
   "js.app.err_signin": "Sign in",
   "js.app.err_close": "Close",

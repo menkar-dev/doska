@@ -21,6 +21,7 @@
 
   const CHECK_MS = 1500;
   const boxes = new WeakMap(); // поле -> всплывающее сообщение об ошибке
+  let shownBox = null;         // закреплённое сообщение: { wrap, unpin }; одно на страницу
   let forced = null;           // поле, где нажали Enter или взяли вариант: проверить, даже если не менялось
 
   async function askServer(q, pos, signal) {
@@ -113,6 +114,8 @@
   }
   window.TBJql = { checkField };
 
+  document.addEventListener("pointerdown", (e) => { if (shownBox && !shownBox.wrap.contains(e.target)) shownBox.unpin(300); });
+
   // Отправка формы с запросом: сперва проверка. Ошибка — страница остаётся; долгий ответ — как обычно.
   const state = new WeakMap(); // форма -> { busy, shown }: ключи проверяемых и показанных значений
   document.addEventListener("submit", (e) => {
@@ -137,8 +140,7 @@
       await TBErr.fetch("/healthz", { signal: AbortSignal.timeout(CHECK_MS) });
       return true;
     } catch (e) {
-      TBErr.banner("offline", T("js.app.err_offline"));
-      return false;
+      return e.status !== 0; // медленная доска — не потеря связи
     }
   }
 
@@ -302,22 +304,26 @@
       lastErr = res && res.error ? { e: res.error, from: lastFrom, q: res.q, asked: askQ } : null;
       paintError();
     }
-    function unpin() {
+    // later — щелчок мимо: следом поле шлёт change, и сообщение открылось бы снова.
+    function unpin(later) {
       if (!pinned) return;
       const done = pinned.done;
       pinned = null;
+      shownBox = null;
       err.classList.remove("pinned");
       err.removeAttribute("role");
-      done();
+      if (later) setTimeout(done, later); else done();
       paintError();
     }
     function show(e, q, focus, done) {
+      if (shownBox) shownBox.unpin();
       close();
       mySeq++;
       if (ctl) ctl.abort();
       const server = document.querySelector('.jql-problem[data-jql-problem="' + input.name + '"]');
       if (server) server.remove();
       pinned = { e, q, done };
+      shownBox = { wrap, unpin };
       lastErr = null;
       err.classList.add("pinned");
       err.setAttribute("role", "alert");
@@ -328,8 +334,7 @@
       }
     }
     boxes.set(input, { show });
-    boxKeys(err, input, unpin);
-    document.addEventListener("pointerdown", (ev) => { if (pinned && !wrap.contains(ev.target)) unpin(); });
+    boxKeys(err, input, () => unpin());
 
     function paintError() {
       if (pinned) {
