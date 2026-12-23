@@ -1162,7 +1162,7 @@
   "ago.on": "%s",
   "bulk.by_category": "(по категории)",
   "vel.empty": "Velocity появится после первого закрытого спринта.",
-  "vel.aria": "Velocity: обещано и сделано по спринтам, SP",
+  "vel.aria": "Velocity: обещано, сделано и перенесено по спринтам, SP",
   "vel.title": "%s: обещано %d SP, сделано %d SP",
   "vel.carried": ", перенесено %d SP (задач: %d)",
   "vel.avg": "В среднем сделано %s SP",

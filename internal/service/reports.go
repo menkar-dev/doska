@@ -19,6 +19,7 @@ type (
 		List(ctx context.Context, f store.Filter) ([]*issue.Task, error)
 	}
 	reportSprints interface {
+		carriedTotals(ctx context.Context) (map[int64]CarriedOverDTO, error)
 		Active(ctx context.Context) (*SprintDTO, error)
 		Closed(ctx context.Context) ([]*SprintDTO, error)
 		ID(ctx context.Context, ref string) (int64, error)
@@ -261,6 +262,10 @@ func (s *ReportService) Velocity(ctx context.Context, n int) (*VelocityDTO, erro
 	if len(all) > n {
 		all = all[:n]
 	}
+	carried, err := s.sprints.carriedTotals(ctx)
+	if err != nil {
+		return nil, err
+	}
 	v := &VelocityDTO{Sprints: []VelocitySprintDTO{}}
 	sum := 0
 	for i := len(all) - 1; i >= 0; i-- {
@@ -270,7 +275,7 @@ func (s *ReportService) Velocity(ctx context.Context, n int) (*VelocityDTO, erro
 			c = *sp.Committed
 		}
 		v.Sprints = append(v.Sprints, VelocitySprintDTO{ID: sp.ID, Name: sp.Name, CompletedAt: sp.CompletedAt, Committed: c, Done: sp.DonePoints, Scope: sp.Points, Partial: sp.Partial,
-			CarriedOver: sp.Points - sp.DonePoints, CarriedOverTasks: sp.Tasks - sp.Done})
+			CarriedOver: carried[sp.ID].Points, CarriedOverTasks: carried[sp.ID].Tasks})
 		sum += sp.DonePoints
 	}
 	if len(v.Sprints) > 0 {

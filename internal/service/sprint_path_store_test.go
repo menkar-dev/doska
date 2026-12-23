@@ -153,6 +153,13 @@ func TestReportsCarriedOver(t *testing.T) {
 	if co := rep.CarriedOver; co == nil || co.Tasks != 1 || co.Points != 8 || !slices.Equal(co.Keys, []string{c.Handle()}) {
 		t.Fatalf("перенесённое: %+v", co)
 	}
+	// Объём в шапке старого спринта больше восстановленного состава: перенесённое считается по составу, как в burndown.
+	if _, err := w.S.DB.Exec(`UPDATE sprints SET scope_points = scope_points + 5 WHERE id = ?`, w.Sp.ID); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := svc.Reports().Velocity(ctx, 5); err != nil || v.Sprints[0].CarriedOver != 8 || v.Sprints[0].CarriedOverTasks != 1 {
+		t.Fatalf("velocity при неполном составе: %+v %v", v, err)
+	}
 	// Идущий спринт: про перенос говорить рано.
 	id := store.MustSprintID(t, w.S, "Спринт 1 (continued)")
 	if open, err := svc.Reports().Burndown(ctx, store.Itoa(id)); err != nil || open.CarriedOver != nil {

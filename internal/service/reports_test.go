@@ -117,6 +117,9 @@ func (fakeReportSprints) Burndown(context.Context, int64) ([]BurnDayDTO, error) 
 func (fakeReportSprints) CarriedOver(context.Context, *SprintDTO) (*CarriedOverDTO, error) {
 	return nil, nil
 }
+func (fakeReportSprints) carriedTotals(context.Context) (map[int64]CarriedOverDTO, error) {
+	return nil, nil
+}
 
 func reportsOn(repo *fakeReportRepo, ts []*issue.Task, vs []*VersionDTO, day time.Time) *ReportService {
 	return NewReportService(repo, nil, fakeReportTasks{ts}, fakeReportSprints{}, fakeReportProjects{}, fakeReportVersions{vs},

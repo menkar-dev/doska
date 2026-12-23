@@ -1145,7 +1145,7 @@
   "ago.on": "on %s",
   "bulk.by_category": "(by category)",
   "vel.empty": "Velocity appears after the first closed sprint.",
-  "vel.aria": "Velocity: committed and done per sprint, SP",
+  "vel.aria": "Velocity: committed, done and carried over per sprint, SP",
   "vel.title": "%s: committed %d SP, done %d SP",
   "vel.carried": ", carried over %d SP (issues: %d)",
   "vel.avg": "Average done: %s SP",
