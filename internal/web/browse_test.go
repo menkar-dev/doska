@@ -84,7 +84,7 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 		t.Error("бэклог: нет ссылки /browse/INF-1")
 	}
 	// Подсказка «заблокирована» в строке и «Blocked by» на странице — ключ и название.
-	want := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by INF-2 Блокер задачи</a>`
+	want := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by <span class="blk-key">INF-2</span> Блокер задачи</a>`
 	if !strings.Contains(board, want) {
 		t.Errorf("карточка: нет %s", want)
 	}
