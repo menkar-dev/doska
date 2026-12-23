@@ -20,6 +20,7 @@ var visHelpers = set("VisSQL", "VisLit", "AndVis", "AndTaskVis", "visPart", "can
 
 // unfiltered — чтения таблиц задач без условия видимости: "пакет/файл:функция" -> почему это не утечка.
 var unfiltered = reasons(map[string][]string{
+	"входящие демо владельцу сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",
 		"store/label_repo.go:labelSelect",
@@ -124,6 +125,7 @@ var unfilteredFiles = map[string]string{
 	"store/schema.go":                 "миграции",
 	"store/sprint_tails_migration.go": "миграции",
 	"store/directory_migration.go":    "миграции",
+	"store/demo_repo.go":              "заливка и удаление демо-проекта по его же ключу, только администратор",
 	"store/transfer.go":               "перенос SQLite → Postgres",
 	"store/backup.go":                 "проверка снимка",
 	"store/task_tx.go":                "единица работы: правила и записи задачи, право на которую уже проверено",

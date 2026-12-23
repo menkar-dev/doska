@@ -210,6 +210,10 @@ func Main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	// После -snapshot и CLI-команд: демо — только у запускаемой доски, когда вложения уже настроены.
+	if err := svc.Demo().AutoInstall(ctx, env("DOSKA_DEMO", "on") != "off"); err != nil {
+		log.Printf("демо-проект не создан: %v", err)
+	}
 	if n, err := st.GCFiles(ctx, time.Hour); err != nil {
 		log.Printf("уборка вложений: %v", err)
 	} else {

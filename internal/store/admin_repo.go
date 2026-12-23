@@ -133,3 +133,5 @@ func (u adminUnit) RetireKeys(ctx context.Context, project, prefix string) error
 func (u adminUnit) RemoveProjectTasks(ctx context.Context, key string) error {
 	return u.tasks().RemoveProjectTasks(ctx, key)
 }
+
+func (u adminUnit) DemoTx() issue.DemoTx { return demoTx{s: u.s, tx: u.tx} }

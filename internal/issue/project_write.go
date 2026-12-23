@@ -308,25 +308,35 @@ func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key strin
 		if len(tasks) > 0 && confirmTasks != len(tasks) {
 			return NewConfirmError(tasks, len(tasks), "err.project.delete_confirm", key, len(tasks), len(tasks))
 		}
-		for _, t := range tasks {
-			others, err := tx.OtherLinked(ctx, t.ID, key)
-			if err != nil {
-				return err
-			}
-			for _, o := range others {
-				if err := atx.Emit(ctx, &EntryAppended{Task: o, Author: author, Touch: true,
-					Event: Ev("ev.link_removed", Ev("ev.lk.project_deleted", int(t.ID), t.Title, key))}); err != nil {
-					return err
-				}
-			}
-		}
-		for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings} {
-			if err := rm(ctx, key); err != nil {
-				return err
-			}
+		if err := purgeProject(ctx, atx, key, tasks, author); err != nil {
+			return err
 		}
 		return atx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_deleted", d.Name, len(tasks)))
 	})
+}
+
+// purgeProject — проект с задачами tasks и всеми настройками уходит целиком; задачам других проектов, связанным с
+// ними, пишется событие о снятой связи.
+func purgeProject(ctx context.Context, atx AdminTx, key string, tasks []Ref, author string) error {
+	tx := atx.ProjectTx()
+	for _, t := range tasks {
+		others, err := tx.OtherLinked(ctx, t.ID, key)
+		if err != nil {
+			return err
+		}
+		for _, o := range others {
+			if err := atx.Emit(ctx, &EntryAppended{Task: o, Author: author, Touch: true,
+				Event: Ev("ev.link_removed", Ev("ev.lk.project_deleted", int(t.ID), t.Title, key))}); err != nil {
+				return err
+			}
+		}
+	}
+	for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings} {
+		if err := rm(ctx, key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Настройки проекта: панель Backlog на доске и списки DoR/DoD. Права проверяет сервис.

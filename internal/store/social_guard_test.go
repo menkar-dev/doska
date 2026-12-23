@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -109,6 +110,9 @@ func TestStoreHasNoSocialDecisions(t *testing.T) {
 				}
 			}
 			v = sqlOnly
+		}
+		if p == seedFile {
+			v = slices.DeleteFunc(v, func(s string) bool { return strings.Contains(s, socialSQLMsg) })
 		}
 		bad = append(bad, v...)
 	}

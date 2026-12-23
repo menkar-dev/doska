@@ -12,6 +12,7 @@ import (
 
 // Service — единственная точка записи для REST, UI и MCP.
 type Service struct {
+	demo          *DemoService
 	st            *store.Store
 	workflows     *WorkflowService
 	versions      *VersionService
@@ -42,7 +43,11 @@ func New(st *store.Store) *Service {
 	versions := NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today)
 	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), tasks.Planning(st.PlanReads()), tasks, acl, st.Today)
 	projects := NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl)
-	return &Service{st: st,
+	demos := NewDemoService(st.DemoRepo(), st.AdminRepo(), func() time.Time { return st.Now() })
+	reports := NewReportService(st.ReportRepo(), st.Statuses(), tasks, sprints, projects, versions, func() time.Time { return st.Now() })
+	comments := NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl)
+	reports.demo, comments.demo = demos, demos
+	return &Service{st: st, demo: demos,
 		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
@@ -55,13 +60,13 @@ func New(st *store.Store) *Service {
 		permissions:   NewPermissionService(st.PermissionRepo(), st.PermissionUnits(), st.UserRepo(), acl),
 		audit:         NewAuditService(st.AuditRepo(), acl),
 		tasks:         tasks,
-		comments:      NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl),
+		comments:      comments,
 		worklogs:      NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
 		links:         NewLinkService(st.LinkUnits(), st.TaskRepo(), acl),
 		attachments:   NewAttachmentService(st.AttachRepo(), st.AttachUnits(), st.AttachFiles(), st.TaskRepo(), acl),
 		notifications: NewNotificationService(st.NotificationRepo(), st.NotificationUnits(), st.TaskRepo(), st, acl),
 		suggest:       jql.NewSuggester(st.SuggestRepo(), tasks),
-		reports:       NewReportService(st.ReportRepo(), st.Statuses(), tasks, sprints, projects, versions, func() time.Time { return st.Now() }),
+		reports:       reports,
 	}
 }
 

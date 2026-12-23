@@ -36,7 +36,7 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	a := h.(interface{ appRoutes() []route }).appRoutes()
-	if len(a) != 113 {
+	if len(a) != 116 {
 		t.Fatalf("в таблице %d маршрутов", len(a))
 	}
 
@@ -82,7 +82,7 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 		if r.Method != "GET" && r.Method != "DELETE" {
 			body = map[string]any{}
 		}
-		if r.Method == "POST" && (r.Path == "/admin/backup" || r.Path == "/sprints") {
+		if r.Method == "POST" && (r.Path == "/admin/backup" || r.Path == "/sprints") || r.Path == "/demo" && r.Method != "GET" {
 			continue // побочный эффект даже при пустом теле: второй вызов дал бы другое тело
 		}
 		same(r.Method, p, body)

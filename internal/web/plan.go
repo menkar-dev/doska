@@ -6,6 +6,7 @@ package web
 import (
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -95,6 +96,9 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	if data.Sel == nil && len(open) > 0 {
 		data.Sel = open[0]
+		if own := slices.IndexFunc(open, func(sp *service.SprintDTO) bool { return !sp.Demo }); own >= 0 {
+			data.Sel = open[own]
+		}
 	}
 	if data.Sel != nil {
 		tasks, err := a.svc.Sprints().Tasks(ctx, data.Sel.ID)

@@ -197,10 +197,10 @@ func boardLanesMode(v string) string {
 
 // backlogPanel — левая панель доски: ранжированный бэклог с запросом.
 type backlogPanel struct {
-	Tasks  []*store.Task
-	Total  int
-	Points int
-	Query  string
+	Tasks   []*store.Task
+	Total   int
+	Points  int
+	Query   string
 	Error   string // отказ не из-за запроса
 	Problem *jqlProblem
 }
@@ -282,7 +282,7 @@ func (p boardPage) ClearJQL() string {
 func (p boardPage) NextSprint() *service.SprintDTO {
 	var best *service.SprintDTO
 	for _, sp := range p.Sprints {
-		if sp.State != "planned" {
+		if sp.State != "planned" || sp.Demo {
 			continue
 		}
 		if best == nil || (sp.StartDate != "" && (best.StartDate == "" || sp.StartDate < best.StartDate)) {

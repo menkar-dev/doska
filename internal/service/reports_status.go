@@ -75,6 +75,10 @@ type statusInfo struct {
 // Status строит сводку; project и label — необязательные фильтры.
 func (s *ReportService) Status(ctx context.Context, project, label string) (*StatusReportDTO, error) {
 	project, label = strings.TrimSpace(project), strings.TrimPrefix(strings.TrimSpace(label), "#")
+	ctx, _, err := s.demo.general(ctx, project)
+	if err != nil {
+		return nil, err
+	}
 	tasks, err := s.tasks.List(ctx, store.Filter{Project: project, Tag: label, IncludeArchived: true})
 	if err != nil {
 		return nil, err

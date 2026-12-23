@@ -10,19 +10,20 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql
+//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql schema_pg_012_demo.sql
 var pgSchemaFS embed.FS
 
 // PgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Применённая миграция не
 // правится: новая схема — новый файл в конец. Исключение — защиты повторного наката (тесты откатывают
 // schema_version), не меняющие результат первого. Имя с префиксом pgGoStep — шаг на Go
 // (pgGoSteps), а не файл.
-var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles"}
+var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql"}
 
 const pgGoStep = "go:"
 
@@ -151,6 +152,7 @@ func MigratePG(ctx context.Context, url string) error {
 		return fmt.Errorf("%w: version %d, but this binary knows schemas up to #%d — update doska",
 			ErrNewerSchema, cur, len(PgMigrations))
 	}
+	fresh := cur == 0
 	for i := cur; i < len(PgMigrations); i++ {
 		step := pgGoSteps[PgMigrations[i]]
 		var src []byte
@@ -181,6 +183,11 @@ func MigratePG(ctx context.Context, url string) error {
 		if err := tx.Commit(ctx); err != nil {
 			return err
 		}
+	}
+	if fresh && slices.Contains(PgMigrations, "schema_pg_012_demo.sql") {
+		_, err := conn.Exec(ctx, `INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', $1) ON CONFLICT DO NOTHING`,
+			time.Now().UTC().Format(TimeLayout))
+		return err
 	}
 	return nil
 }

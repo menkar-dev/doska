@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -140,6 +141,9 @@ func TestStoreHasNoSprintDecisions(t *testing.T) {
 		if strings.HasSuffix(p, "_kit.go") {
 			// В тестовых помощниках правила issue допустимы, запись SQL — только из перечня.
 			v = kitSQLOnly(p, v)
+		}
+		if p == seedFile {
+			v = slices.DeleteFunc(v, func(s string) bool { return strings.Contains(s, "вне репозитория") })
 		}
 		bad = append(bad, v...)
 	}

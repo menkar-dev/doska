@@ -67,16 +67,25 @@ func (r reportRepo) WaitsOwnerTasks(ctx context.Context) (map[int64]bool, error)
 	return out, rows.Err()
 }
 
+// hiddenFlow — проект вне отчёта; в срезах «без проекта» — пустая строка, поэтому «никакой» не должен с ней совпасть.
+func hiddenFlow(ctx context.Context) string {
+	if h := issue.HiddenProject(ctx); h != "" {
+		return h
+	}
+	return "-"
+}
+
 func (r reportRepo) FlowSeedDay(ctx context.Context, before string) (string, bool, error) {
 	var day sql.NullString
-	if err := r.q.QueryRowContext(ctx, `SELECT MAX(day) FROM flow_daily WHERE day < ?`, before).Scan(&day); err != nil {
+	// Убранный из отчёта проект не должен и заводить в нём дни.
+	if err := r.q.QueryRowContext(ctx, `SELECT MAX(day) FROM flow_daily WHERE day < ? AND project <> ?`, before, hiddenFlow(ctx)).Scan(&day); err != nil {
 		return "", false, err
 	}
 	return day.String, day.Valid, nil
 }
 
 func (r reportRepo) FlowDays(ctx context.Context, since string) (map[string]bool, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT day, MAX(CAST(approx AS integer)) FROM flow_daily WHERE day >= ? GROUP BY day`, since)
+	rows, err := r.q.QueryContext(ctx, `SELECT day, MAX(CAST(approx AS integer)) FROM flow_daily WHERE day >= ? AND project <> ? GROUP BY day`, since, hiddenFlow(ctx))
 	if err != nil {
 		return nil, err
 	}

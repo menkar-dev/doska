@@ -78,7 +78,7 @@ func (s *SprintService) Closed(ctx context.Context) ([]*SprintDTO, error) {
 // Active — идущий спринт доски или nil.
 func (s *SprintService) Active(ctx context.Context) (*SprintDTO, error) {
 	sp, found, err := s.repo.ActiveSprint(ctx)
-	if err != nil || !found {
+	if err != nil || !found || sp.Demo {
 		return nil, err
 	}
 	s.mark(sp)

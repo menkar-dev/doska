@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -107,7 +108,15 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 		}
 		out = append(out, &sp)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || len(out) == 0 {
+		return out, err
+	}
+	rows.Close()
+	apart, err := demoApart(ctx, q)
+	for _, sp := range out {
+		sp.Demo = apart[sp.ID]
+	}
+	return out, err
 }
 
 // firstSprint — первый спринт выборки; found == false, если она пуста.
@@ -147,7 +156,13 @@ func (r sprintRepo) ActiveSprint(ctx context.Context) (*issue.Sprint, bool, erro
 }
 
 func (r sprintRepo) NextPlanned(ctx context.Context, except int64) (*issue.Sprint, bool, error) {
-	return firstSprint(scanSprints(ctx, r.q, `s.state = 'planned' AND s.id <> ?`, except))
+	// Демо и свои спринты не смешиваются: за спринтом демо идёт спринт демо, за своим — свой.
+	apart, err := demoApart(ctx, r.q)
+	if err != nil {
+		return nil, false, err
+	}
+	all, err := scanSprints(ctx, r.q, `s.state = 'planned' AND s.id <> ?`, except)
+	return firstSprint(slices.DeleteFunc(all, func(sp *issue.Sprint) bool { return sp.Demo != apart[except] }), err)
 }
 
 func (r sprintRepo) SprintByName(ctx context.Context, name string) (int64, bool, error) {
@@ -160,8 +175,11 @@ func (r sprintRepo) SprintByName(ctx context.Context, name string) (int64, bool,
 }
 
 func (r sprintRepo) SprintCount(ctx context.Context) (n int, err error) {
-	err = r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM sprints`).Scan(&n)
-	return n, err
+	if err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM sprints`).Scan(&n); err != nil {
+		return 0, err
+	}
+	apart, err := demoApart(ctx, r.q)
+	return max(n-len(apart), 0), err
 }
 
 func (r sprintRepo) SprintNameTaken(ctx context.Context, name string, except int64) (bool, error) {
@@ -442,12 +460,35 @@ func (r taskSprints) SprintHead(ctx context.Context, id int64) (issue.SprintHead
 type sprintRefs struct{ q Querier }
 
 func (r sprintRefs) ActiveSprint(ctx context.Context) (int64, string, bool, error) {
-	return sprintStateRow(r.q.QueryRowContext(ctx, `SELECT id, state FROM sprints WHERE state = 'active'`))
+	return r.first(ctx, `SELECT id, state FROM sprints WHERE state = 'active'`)
 }
 
 func (r sprintRefs) NextSprint(ctx context.Context) (int64, string, bool, error) {
-	return sprintStateRow(r.q.QueryRowContext(ctx, `SELECT id, state FROM sprints WHERE state = 'planned'
-		ORDER BY start_date IS NULL, start_date, id LIMIT 1`))
+	return r.first(ctx, `SELECT id, state FROM sprints WHERE state = 'planned' ORDER BY start_date IS NULL, start_date, id`)
+}
+
+// first — первый спринт выборки мимо демо.
+func (r sprintRefs) first(ctx context.Context, query string) (int64, string, bool, error) {
+	apart, err := demoApart(ctx, r.q)
+	if err != nil {
+		return 0, "", false, err
+	}
+	rows, err := r.q.QueryContext(ctx, query)
+	if err != nil {
+		return 0, "", false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var state string
+		if err := rows.Scan(&id, &state); err != nil {
+			return 0, "", false, err
+		}
+		if !apart[id] {
+			return id, state, true, nil
+		}
+	}
+	return 0, "", false, rows.Err()
 }
 
 func (r sprintRefs) SprintByID(ctx context.Context, id int64) (string, bool, error) {

@@ -736,6 +736,13 @@ var migrations = []migration{
 	{sql: `SELECT 1;`, fn: migrateDirectorySQLite},
 	// №35 (DOSKA-114): роли, группы, схемы прав и участники проектов с ролью; сегодняшние права переносятся данными.
 	{sql: `SELECT 1;`, fn: migrateRolesSQLite},
+	// №36: состояние демо-проекта (demo_repo.go). Строка 'pending' появляется только в базе, созданной с нуля (migrate).
+	{sql: `CREATE TABLE IF NOT EXISTS demo_state (
+		id       INTEGER PRIMARY KEY CHECK (id = 1),
+		state    TEXT NOT NULL CHECK (state IN ('pending', 'installed', 'removed')),
+		manifest TEXT NOT NULL DEFAULT '{}',
+		at       TEXT NOT NULL
+	);`},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает
@@ -1157,8 +1164,15 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("№%d: %w", i+1, err)
 		}
 	}
+	if v == 0 {
+		_, err := conn.ExecContext(ctx, demoPendingSQL, time.Now().UTC().Format(TimeLayout))
+		return err
+	}
 	return nil
 }
+
+// demoPendingSQL — пометка новой базы: на уже жившей доске демо само не появляется.
+const demoPendingSQL = `INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', ?) ON CONFLICT DO NOTHING`
 
 // fixup — правка данных, которые новая схема иначе не приняла бы.
 type fixup struct{ what, sql string }

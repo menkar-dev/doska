@@ -21,6 +21,7 @@ type SprintDTO struct {
 	Committed   *int   `json:"committed,omitempty"` // SP на момент старта
 	Tasks       int    `json:"tasks"`
 	Done        int    `json:"done"`
+	Demo        bool   `json:"demo,omitempty"` // демо рядом с настоящими проектами
 	Points      int    `json:"points"`
 	DonePoints  int    `json:"done_points"`
 	Unestimated int    `json:"unestimated"`
@@ -109,7 +110,7 @@ func sprintDTO(sp *issue.Sprint) *SprintDTO {
 		return nil
 	}
 	return &SprintDTO{ID: sp.ID, Name: sp.Name, Goal: sp.Goal, State: sp.State, StartDate: sp.StartDate, EndDate: sp.EndDate,
-		Capacity: sp.Capacity, StartedAt: sp.StartedAt, CompletedAt: sp.CompletedAt, Committed: sp.Committed,
+		Demo: sp.Demo, Capacity: sp.Capacity, StartedAt: sp.StartedAt, CompletedAt: sp.CompletedAt, Committed: sp.Committed,
 		Tasks: sp.Tasks, Done: sp.Done, Points: sp.Points, DonePoints: sp.DonePoints, Unestimated: sp.Unestimated,
 		DaysLeft: sp.DaysLeft, Partial: sp.Partial, Over: sp.Over(), Percent: sp.Percent()}
 }

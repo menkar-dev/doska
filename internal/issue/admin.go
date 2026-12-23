@@ -41,6 +41,7 @@ type AdminTx interface {
 	FilterTx() FilterTx
 	ProjectTx() ProjectTx
 	ProjectTaskOps
+	DemoTx() DemoTx
 	MoveOps
 	// Step — точка отказа посреди применения: тест роняет её, остальные ничего не делают.
 	Step(name string) error
