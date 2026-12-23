@@ -2351,7 +2351,7 @@
   "js.app.err_signin": "Sign in",
   "js.app.err_close": "Close",
   "js.app.err_stale": "The page could not be refreshed.",
-  "js.app.err_403": "You do not have access to do this.",
+  "js.app.err_403": "You have no access for this action.",
   "js.app.err_404": "It no longer exists or you cannot see it.",
   "js.app.err_409": "Changed by someone else. Reload and repeat.",
   "js.app.err_413": "The file is too large.",
