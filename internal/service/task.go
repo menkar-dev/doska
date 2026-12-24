@@ -137,8 +137,8 @@ func (s *TaskService) Create(ctx context.Context, in TaskCreateDTO) (*Created, e
 	return &Created{ID: id, Task: t}, nil
 }
 
-// Update правит задачу (в том числе переводит по процессу); withBefore читает её «до» в той же транзакции, и тогда
-// ошибка перечитывания после записи не ошибка запроса (After == nil).
+// Update правит задачу (в том числе переводит по процессу); withBefore читает её «до» в той же транзакции.
+// Ошибка перечитывания после записи (After == nil) — не ошибка записи, она в ReadErr.
 func (s *TaskService) Update(ctx context.Context, id int64, p TaskPatchDTO, withBefore bool) (*Updated, error) {
 	var before *issue.Task
 	var snap func(issue.Tx) error
@@ -158,9 +158,6 @@ func (s *TaskService) Update(ctx context.Context, id int64, p TaskPatchDTO, with
 		after.Warnings = warned
 	} else {
 		after = nil
-	}
-	if withBefore {
-		readErr = nil
 	}
 	return &Updated{Before: before, After: after, ReadErr: readErr}, nil
 }

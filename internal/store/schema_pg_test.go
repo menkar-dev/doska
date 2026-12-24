@@ -219,7 +219,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "is_default", "waits_owner", "queue", "approx":
 			return "boolean"
-		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme", "alias_of":
+		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme", "alias_of", "runner_id":
 			return "bigint"
 		}
 		return "integer"
@@ -299,6 +299,9 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 	}
 }
 
+// pgGivenKeys — ключ не выдаёт база: одна строка с id = 1 или id пользователя.
+var pgGivenKeys = map[string]bool{"flow_rev": true, "agent_profiles": true, "launch_home": true, "launch_people": true}
+
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
@@ -314,6 +317,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_013_member_refs.sql") // №17: участники на внешних ключах, как SQLite №37
 	pgApplyFile(t, pg, "schema_pg_014_identities.sql")  // №18: привязки личностей, как SQLite №38
 	pgApplyFile(t, pg, "schema_pg_015_agents.sql")      // №19: пул агентов, как SQLite №39
+	pgApplyFile(t, pg, "schema_pg_016_runs.sql")        // №20: запуски агентов, как SQLite №40
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -438,8 +442,8 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 					t.Errorf("%s.%s: DEFAULT SQLite %q, Postgres %q", tb, c.name, c.dflt, p[3])
 				}
 			}
-			// INTEGER PRIMARY KEY (кроме flow_rev с id = 1) — идентичность BY DEFAULT.
-			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" && tb != "agent_profiles" {
+			// INTEGER PRIMARY KEY (кроме pgGivenKeys) — идентичность BY DEFAULT.
+			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && !pgGivenKeys[tb] {
 				if p[2] != "YES:BY DEFAULT" {
 					t.Errorf("%s.%s: ждали identity BY DEFAULT, в Postgres %q", tb, c.name, p[2])
 				}
@@ -908,11 +912,12 @@ func pgForeignKeys(t *testing.T, db *sql.DB) map[string]bool {
 }
 
 // pgNormPredicate приводит предикат частичного индекса к общему виду:
-// без скобок, пробелов и приведений типа; флаг is_default = 1 ~ is_default.
+// без скобок, пробелов и приведений типа; флаг is_default = 1 ~ is_default,
+// IN (…) Postgres хранит как = ANY (ARRAY[…]).
 func pgNormPredicate(v string) string {
 	v = strings.ReplaceAll(v, "::text", "")
 	v = strings.NewReplacer("(", "", ")", "", " ", "").Replace(strings.ToLower(v))
-	return strings.ReplaceAll(v, "is_default=1", "is_default")
+	return strings.NewReplacer("is_default=1", "is_default", "=anyarray[", "in", "]", "").Replace(v)
 }
 
 // pgRowsText — строки запроса одним текстом (для сравнения начальных данных).

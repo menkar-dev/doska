@@ -55,8 +55,10 @@ type LegacyUse struct {
 func LooksLikePersonalToken(v string) bool { return strings.HasPrefix(v, TokenScheme) }
 
 // parseToken разбирает «dsk_<prefix>_<secret>».
-func parseToken(v string) (prefix, secret string, ok bool) {
-	rest, ok := strings.CutPrefix(v, TokenScheme)
+func parseToken(v string) (prefix, secret string, ok bool) { return splitToken(TokenScheme, v) }
+
+func splitToken(scheme, v string) (prefix, secret string, ok bool) {
+	rest, ok := strings.CutPrefix(v, scheme)
 	if !ok {
 		return "", "", false
 	}

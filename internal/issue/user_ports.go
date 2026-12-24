@@ -88,6 +88,9 @@ type UserUnit interface {
 	SessionTx() SessionTx
 	TokenTx() TokenTx
 	AgentTx() AgentTx
+	RunTx() RunTx
+	// TaskScope — правка карточек в той же транзакции.
+	TaskScope() Tx
 	// Audit — запись журнала настроек: адресат и событие.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }

@@ -350,7 +350,7 @@ func removeTemp(tmp string) {
 func sqlQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 // verifySnapshot открывает снимок отдельным соединением, переводит из WAL в обычный журнал
-// (один самодостаточный файл), гоняет integrity_check и считает задачи.
+// (один самодостаточный файл), отмечает копией (run_repo.go), гоняет integrity_check и считает задачи.
 func verifySnapshot(ctx context.Context, path string) (int, error) {
 	if _, err := os.Stat(path); err != nil {
 		return 0, err // sql.Open создал бы пустую базу и integrity_check сказал бы ok
@@ -364,6 +364,9 @@ func verifySnapshot(ctx context.Context, path string) (int, error) {
 	var mode string
 	if err := db.QueryRowContext(ctx, `PRAGMA journal_mode=DELETE`).Scan(&mode); err != nil {
 		return 0, fmt.Errorf("open: %w", err)
+	}
+	if err := markCopy(ctx, db); err != nil {
+		return 0, err
 	}
 	rows, err := db.QueryContext(ctx, `PRAGMA integrity_check`)
 	if err != nil {

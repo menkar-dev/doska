@@ -3,7 +3,8 @@
 <section class="ps-sec" aria-labelledby="h-account">
   <header><h2 id="h-account">{{tr "account.title"}}</h2>{{if .Me}}<p>{{tr "account.signed_in" .Me}}</p>{{end}}</header>
   <div class="body">
-    {{if .Me}}
+    {{if and .OwnerNoPw isOwner}}{{template "owner-pw"}}
+    {{else if .Me}}
     <form class="modal-form account-pw" data-account-pw>
       <label class="f-wide"><span class="f-l">{{tr "account.current"}}</span><input type="password" name="current" required autocomplete="current-password"></label>
       <label><span class="f-l">{{tr "account.new"}}</span><input type="password" name="password" required minlength="{{.MinPassword}}" maxlength="72" autocomplete="new-password"></label>

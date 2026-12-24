@@ -24,6 +24,7 @@ type app struct {
 	sharedMode SharedTokenMode
 	// plainExternal — доска названа внешним именем, а HTTPS_ONLY не включён.
 	plainExternal bool
+	pingEvery     time.Duration // 0 — runnerPingEvery
 }
 
 func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Config) (http.Handler, error) {
@@ -31,7 +32,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter,
+	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter, pingEvery: cfg.runnerPing,
 		plainExternal: !cfg.HTTPSOnly && ExternalHosts(cfg.AllowedHosts)}
 	if cfg.Token != "" {
 		a.sharedMode = cfg.sharedMode()
@@ -58,6 +59,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	a.routesUsers(rt)
 	a.routesAgents(rt)
 	a.routesPermissions(rt)
+	a.routesRuns(rt)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
 	routesLang(mux, cfg.secure)
@@ -107,11 +109,13 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	h = requireJSON(h)
 	// Вход — раньше разбора тела: без учётных данных ответ одинаков для любого адреса.
 	h = cfg.requireAuth(h)
+	runners := a.runnerRoutes()
+	h = a.runnerGate(cfg, runners, h)
 	h = cfg.healthOnly(h, mux)
 	h = crossOrigin(h)
 	h = hostGuard(cfg.AllowedHosts, h)
 	h = cfg.securityHeaders(h)
-	return routed{h, rt.table, mux.patterns}, nil
+	return routed{h, rt.table, append(mux.patterns, runners.patterns...)}, nil
 }
 
 // HealthURL — куда стучится -health: LISTEN_ADDR без хоста или с 0.0.0.0/::

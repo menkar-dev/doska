@@ -9,6 +9,7 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` lists them all. T
 | Key | Default | Meaning |
 |---|---|---|
 | `TASKBOARD_TOKEN` | none, required | shared token, at least 16 characters; it also signs browser sessions |
+| `DOSKA_ADMIN_PASSWORD` | empty | first password of the `owner` account, at least 12 characters; ignored once a password is set. A shorter one stops the start: the reason is in `docker compose logs` |
 | `TASKBOARD_SHARED_TOKEN_MODE` | `on` | `on`, `warn` (accept and log), `off` (personal tokens only) |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
@@ -23,8 +24,13 @@ Apply changes with `docker compose up -d`.
 
 ## Access
 
-- **Browser**: leave the username empty and use `TASKBOARD_TOKEN` as the password, then set a real password for the
-  `owner` account: `printf '%s' 'your password' | docker exec -i doska /doska -set-password owner`.
+- **Browser**: sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; after the first start you may delete that line.
+  Change the password on the page of your account. The first password, and a forgotten one, is set only on the computer
+  where the board runs: `echo 'your password' | docker exec -i doska /doska -set-password owner` (without Docker:
+  `./doska -set-password owner` with the board's `DB_PATH` or `DATABASE_URL`). While the owner has no password, an empty
+  username and `TASKBOARD_TOKEN` open the board as the owner, so set it before you give the token to agents.
+  In `cmd.exe` leave the quotes out: there they become a part of the password. A board without `TASKBOARD_TOKEN` changes
+  the owner's password only this way.
 - **Agents**: give each one a personal token in Settings → Users → Agents → Tokens, or run
   `docker exec doska /doska -token-for NAME`. The token is shown once. Then give the agent a role in its projects.
 - **Shared token**: a write is signed with `author`, and only with a name from Settings → Users → Agents; an unknown
@@ -91,6 +97,22 @@ server {
 
 Publish only the proxy and keep the board's port on `127.0.0.1`.
 
+## Launching agents from issues
+
+The board can ask a program on your computer (the *runner*) to start an agent when you assign an issue to it or press
+**Launch**. Off by default, per project:
+
+1. The `owner` account needs a password (Access, above). Nobody launches without it.
+2. Settings → the project → **Agent launch**: turn it on, choose how many launches may run at a time.
+3. **Connect a runner** there and copy its token (shown once). The token only takes launches of that project and reports
+   on them; revoke it on the same page.
+4. On the computer with your agents install the runner, `doska-runner`, run `doska-runner login` and paste the token and a token of an agent, then
+   `doska-runner add KEY FOLDER` and `doska-runner run`. Step by step: [runner.md](runner.md).
+
+Only the owner launches, and the administrators the owner allows there (**Who can launch**), and only from the browser: a change made through MCP, the API or by an agent
+itself starts nothing. The runner connects to the board, so no port is opened on the computer. When the board is on
+another machine, put it behind TLS (above). States, limits and the runner's protocol: [agent-launch.md](agent-launch.md).
+
 ## Backups
 
 SQLite is copied once a day to `/data/backups` in the `taskboard-data` volume. Take one now with
@@ -112,6 +134,14 @@ docker run --rm -v taskboard-data:/data alpine sh -c '
   chown -R 65532:65532 /data/taskboard.db /data/attachments'
 docker compose start
 ```
+
+After a restore the board stops unfinished agent launches and revokes the runner tokens: connect the runners again and
+choose again who can launch. The board recognizes its own snapshots. If you put back a copy made in another way (a volume
+snapshot, a copied file), run `docker compose run --rm --no-deps doska -restored` before the start.
+
+**If you forget it, the board cannot tell**: launches that were waiting in the copy start agents again, and runner tokens
+you revoked after the copy was made work again. Stop the board, run the command and start it; what the runners have
+already started has to be stopped on their computers.
 
 ## Postgres
 
@@ -142,6 +172,9 @@ docker compose run --rm --no-deps --entrypoint pg_restore pgbackup \
   /backups/taskboard-YYYYMMDD-HHMMSS.dump
 docker compose up -d doska
 ```
+
+Here too the runner tokens have to be issued again; the board notices a restored dump by itself. The same happens after
+the move from SQLite to Postgres and back.
 
 To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but run
 `docker tag doska:previous doska:local` before the last command.
