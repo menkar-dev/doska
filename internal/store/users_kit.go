@@ -69,7 +69,7 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, e
 }
 
 func (s *Store) SetPassword(ctx context.Context, username, pw string) error {
-	return issue.SetPasswordOnServer(ctx, s.UserUnits(), s.Hasher(), username, pw, true)
+	return issue.SetPassword(ctx, s.UserUnits(), s.Hasher(), username, pw, true)
 }
 
 func (s *Store) SeedOwnerPassword(ctx context.Context, pw string) (bool, error) {
@@ -110,7 +110,7 @@ func (s *Store) PrincipalFor(ctx context.Context, u *User) (*Principal, error) {
 }
 
 func (s *Store) CreateSession(ctx context.Context, userID int64, issued, expires time.Time) (string, error) {
-	return issue.OpenSession(ctx, s.UserUnits(), userID, false, issued, expires)
+	return issue.OpenSession(ctx, s.UserUnits(), userID, issued, expires)
 }
 
 func (s *Store) SessionUser(ctx context.Context, id string, now time.Time) (*User, bool) {

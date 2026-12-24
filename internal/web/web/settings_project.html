@@ -22,8 +22,7 @@
   <a href="#workflow">{{tr "set.workflow"}}</a>
   <a href="#board">{{tr "set.board_title"}}</a>
   <a href="#checklists">{{tr "cl.set_title"}}</a>
-  {{if .Launch}}<a href="#launch">{{tr "lch.title"}}</a>
-  {{end}}<a href="#links">{{tr "set.links_title"}}</a>
+  <a href="#links">{{tr "set.links_title"}}</a>
   {{if .IsAdmin}}<h4>{{tr "set.tab_workspace"}}</h4>
   <a href="/settings/workspace">{{tr "set.ws_link"}}</a>{{end}}
 </nav>
@@ -121,9 +120,7 @@
   {{if not .Project.Archived}}{{template "set-save" "checklists"}}{{end}}
 </section>
 
-{{if .Launch}}{{template "launch-settings" .}}
-
-{{end}}<section class="ps-sec" id="links" aria-labelledby="h-links">
+<section class="ps-sec" id="links" aria-labelledby="h-links">
   <header><h2 id="h-links">{{tr "set.links_title"}}</h2><p>{{tr "set.links_hint"}}</p></header>
   <div class="body"><div class="ps-links">
     {{if .IsAdmin}}<a class="ps-lk" href="/settings/workspace#labels"><b>{{tr "set.labels"}}</b><span>{{tr "set.labels_desc" .LabelCount}}</span><em>{{tr "set.manage_labels"}}</em></a>{{end}}
@@ -136,4 +133,4 @@
 </div>
 {{end}}
 
-{{define "dialogs"}}{{if .IsAdmin}}{{template "dlg-project" .}}{{template "dlg-runner" .}}{{end}}{{end}}
+{{define "dialogs"}}{{if .IsAdmin}}{{template "dlg-project" .}}{{end}}{{end}}

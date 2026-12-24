@@ -17,18 +17,15 @@
 ```bash
 git clone https://github.com/menkar-dev/doska.git && cd doska
 echo "TASKBOARD_TOKEN=$(openssl rand -hex 24)" > .env
-echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> .env
 docker compose up -d --build
 ```
 
-Откройте <http://127.0.0.1:8095> и войдите: имя `owner`, пароль - `DOSKA_ADMIN_PASSWORD` из `.env`; сменить его можно
-в браузере. `TASKBOARD_TOKEN` - для ваших агентов. На новой доске уже есть демо-проект.
+Откройте <http://127.0.0.1:8095> и войдите: имя оставьте пустым, вместо пароля введите токен
+из `.env`. На новой доске уже есть демо-проект.
 
 Подключить Claude Code (MCP-сервер и скилл): `scripts/claude-setup.sh`, на Windows - `scripts/claude-setup.ps1`.
 Любой другой MCP-клиент: адрес `http://127.0.0.1:8095/mcp`, заголовок `Authorization: Bearer <токен>`.
 
 Доска слушает только `127.0.0.1`. Она рассчитана на свою машину или закрытую сеть, в интернет её пока не выставляйте.
-
-Запуск агентов на своём компьютере прямо из карточки: [docs/runner.ru.md](docs/runner.ru.md).
 
 Настройки, доступ, резервные копии и Postgres: [docs/setup.ru.md](docs/setup.ru.md). Лицензия: [MIT](LICENSE).

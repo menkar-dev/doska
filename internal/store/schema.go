@@ -750,8 +750,6 @@ var migrations = []migration{
 	{sql: identitiesSQL},
 	// №39: пул агентов (agent_migration.go).
 	{sql: agentProfilesSQL},
-	// №40: запуски агентов (run_migration.go).
-	{sql: agentRunsSQL},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

@@ -108,7 +108,7 @@ var xferSkipTables = map[string]bool{"schema_version": true}
 // строки в них не значат, что цель в работе.
 var xferSeeded = map[string]bool{"workflows": true, "workflow_statuses": true, "workflow_transitions": true,
 	"fields": true, "flow_rev": true, "audit": true,
-	"roles": true, "permission_schemes": true, "scheme_grants": true, "demo_state": true, "launch_home": true}
+	"roles": true, "permission_schemes": true, "scheme_grants": true, "demo_state": true}
 
 const xferMaxDiffs = 5
 

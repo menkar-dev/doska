@@ -15,7 +15,7 @@
         <td class="acts">
           {{if .Tokens}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
           {{if eq .Kind "human"}}<button type="button" data-act="identities">{{tr "users.identities"}}</button>{{end}}
-          {{if or (eq .Kind "human") (and (eq .Kind "owner") isOwner .HasPassword)}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}
+          {{if or (eq .Kind "human") (and (eq .Kind "owner") isOwner)}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}
           {{if ne .Kind "owner"}}<button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>{{end}}
         </td>
       </tr>
@@ -54,7 +54,6 @@
 <section class="ps-sec" id="people" aria-labelledby="h-people">
   <header><h2 id="h-people">{{tr "users.people"}}</h2><p>{{tr "users.hint"}}</p></header>
   <div class="body">{{template "users-table" .People}}
-    {{if .OwnerNoPw}}{{template "owner-pw"}}{{end}}
     <p class="ps-flat"><button type="button" class="primary" data-new="user">{{tr "users.new"}}</button></p></div>
 </section>
 <section class="ps-sec" id="agents" aria-labelledby="h-agents">

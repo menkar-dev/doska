@@ -142,7 +142,7 @@
         {{if .Points}}<span class="sp" title="{{tr "brd.sp_hint"}}">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "badge.no_estimate_hint"}}">{{tr "brd.no_est"}}</span>{{end}}
         {{if .Assignee}}{{ava .Assignee false}}{{end}}
       </div>
-      {{template "blocker-mark" .Task}}{{with .Run}}<div class="run-mark" title="{{tr "run.mark" .Who}}">{{template "run-state" .}} {{.Who}}</div>{{end}}
+      {{template "blocker-mark" .Task}}
       {{if and .Targets $tr}}<select class="move" data-status-of="{{.ID}}" aria-label="{{tr "brd.status_of" .Handle}}">
         <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
         {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}

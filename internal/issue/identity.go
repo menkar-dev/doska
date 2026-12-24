@@ -101,9 +101,6 @@ func BindIdentity(ctx context.Context, units UserUnits, userID int64, provider, 
 		if err := users.InsertIdentity(ctx, userID, provider, subject); err != nil {
 			return err
 		}
-		if err := dropLauncher(ctx, u, user); err != nil {
-			return err
-		}
 		return u.Audit(ctx, AuditWho(ctx), "user:"+user.Username, Ev("au.identity_bound", user.Username, provider, strconv.Quote(subject)))
 	})
 }
