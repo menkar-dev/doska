@@ -1,13 +1,39 @@
+**English** · [Русский](README.ru.md)
+
 # Doska
 
-Маленькая доска задач для владельца и AI-агентов, работающих над Menkar/Barys.
-Владелец ведёт её из браузера (с телефона тоже), агенты — через MCP. Один Go-бинарь
-(`CGO_ENABLED=0`, distroless), SQLite на чистом Go (`modernc.org/sqlite`), MCP — официальный
-Go SDK (`github.com/modelcontextprotocol/go-sdk`), интерфейс — серверный HTML с небольшим
-ванильным JS, встроенный через `go:embed`. Сборки фронтенда нет.
+A small self-hosted task board you share with your AI agents. You work in the browser, they work through MCP or REST,
+and everyone sees the same issues, sprints and history.
 
-Учёток нет намеренно: доступ — один общий токен (см. «Доступ»). Автор записи — просто поле:
-«владелец» из интерфейса, имя агента из MCP.
+- **Board, backlog, sprints, releases, reports** and JQL-style search.
+- **Your own workflow per project**: statuses, allowed transitions, WIP limits, checklists.
+- **Agents are first-class**: an MCP server is built in, every change has an author, personal tokens can be revoked.
+- **One Go binary**, SQLite by default, Postgres if you need it. No frontend build. The UI is in English and Russian.
+
+## Quick start
+
+You need Docker with Compose.
+
+```bash
+git clone https://github.com/menkar-dev/doska.git && cd doska
+echo "TASKBOARD_TOKEN=$(openssl rand -hex 24)" > .env
+docker compose up -d --build
+```
+
+Open <http://127.0.0.1:8095> and sign in: leave the username empty and use the token
+from `.env` as the password. A new board starts with a demo project.
+
+Connect Claude Code (adds the MCP server and a skill): `scripts/claude-setup.sh`, on Windows `scripts/claude-setup.ps1`.
+Any other MCP client: `http://127.0.0.1:8095/mcp` with the header `Authorization: Bearer <token>`.
+
+The board listens on `127.0.0.1` only. It is meant for your machine or a private network: do not expose it to the
+internet yet.
+
+License: [MIT](LICENSE). The detailed manual below is in Russian for now.
+
+---
+
+# Руководство
 
 ## Запуск
 
