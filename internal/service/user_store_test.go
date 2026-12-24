@@ -167,13 +167,13 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if auth.LegacyOwner(ctx, "other", token) != nil {
 		t.Error("чужой токен пустил")
 	}
-	store.Must(t, us.SetPassword(ctx, OwnerUser, fakePW, true))
+	store.Must(t, us.SetPasswordOnServer(ctx, OwnerUser, fakePW, true))
 	if auth.LegacyOwner(ctx, "fake-service-token", token) != nil {
 		t.Error("с паролем у owner токен не пускает")
 	}
 
 	now := time.Now()
-	id, err := auth.OpenSession(ctx, u.ID, now, now.Add(time.Hour))
+	id, err := auth.OpenSession(ctx, u.ID, false, now, now.Add(time.Hour))
 	store.Must(t, err)
 	// Истёкший проверяется до живого: обращение к живому входу отодвигает срок.
 	if _, ok := auth.SessionUser(ctx, id, now.Add(2*time.Hour)); ok {
@@ -191,14 +191,14 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if _, ok := auth.SessionUser(ctx, id, now); ok {
 		t.Error("вход пережил смену пароля")
 	}
-	id2, _ := auth.OpenSession(ctx, u.ID, now, now.Add(time.Hour))
+	id2, _ := auth.OpenSession(ctx, u.ID, false, now, now.Add(time.Hour))
 	store.Must(t, auth.CloseSession(ctx, id2))
 	if _, ok := auth.SessionUser(ctx, id2, now); ok {
 		t.Error("вход пережил выход")
 	}
 	// Отключение гасит входы и закрывает вход паролем.
 	yes := true
-	id3, _ := auth.OpenSession(ctx, u.ID, now, now.Add(time.Hour))
+	id3, _ := auth.OpenSession(ctx, u.ID, false, now, now.Add(time.Hour))
 	_, err = us.Update(ctx, u.ID, UserPatchDTO{Disabled: &yes})
 	store.Must(t, err)
 	if _, ok := auth.SessionUser(ctx, id3, now); ok {

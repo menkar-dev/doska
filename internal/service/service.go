@@ -22,6 +22,7 @@ type Service struct {
 	sprints       *SprintService
 	users         *UserService
 	agents        *AgentService
+	runs          *RunService
 	auth          *AuthService
 	tokens        *TokenService
 	permissions   *PermissionService
@@ -57,6 +58,7 @@ func New(st *store.Store) *Service {
 		sprints:       sprints,
 		users:         NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
 		agents:        NewAgentService(st.AgentRepo(), st.UserRepo(), st.UserUnits(), acl, func() time.Time { return st.Now() }),
+		runs:          NewRunService(st.RunRepo(), st.UserUnits(), st.UserRepo(), st.SessionRepo(), st.AgentRepo(), st.ProjectRepo(), tasks, acl, func() time.Time { return st.Now() }),
 		auth:          NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher, st.PermissionRepo()),
 		tokens:        NewTokenService(st.UserRepo(), st.TokenRepo(), st.UserUnits()),
 		permissions:   NewPermissionService(st.PermissionRepo(), st.PermissionUnits(), st.UserRepo(), acl),

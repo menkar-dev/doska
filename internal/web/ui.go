@@ -223,16 +223,16 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 		return c.ParseFS(webFS, files...)
 	}
 	var p pages
-	if p.board, err = one("board.html"); err != nil {
+	if p.board, err = one("board.html", "launch.html"); err != nil {
 		return nil, err
 	}
 	if p.backlog, err = one("backlog.html"); err != nil {
 		return nil, err
 	}
-	if p.task, err = one("task.html", "settings_common.html"); err != nil {
+	if p.task, err = one("task.html", "settings_common.html", "launch.html"); err != nil {
 		return nil, err
 	}
-	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html"); err != nil {
+	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html", "launch.html"); err != nil {
 		return nil, err
 	}
 	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html"); err != nil {
@@ -755,6 +755,7 @@ func uiErr(w http.ResponseWriter, r *http.Request, err error) {
 type card struct {
 	*store.Task
 	Targets []workflow.WStatus // разрешённые статусы (без текущего)
+	Run     *service.RunDTO    // запуск агента, о котором стоит знать; nil — такого нет
 }
 
 // Allowed — ключи разрешённых статусов через пробел (для перетаскивания).
@@ -808,9 +809,16 @@ func (c *column) Over() bool { return c.WIP != nil && len(c.Cards) > *c.WIP }
 // одному чтению на процесс).
 func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 	wfs := map[int64]*workflow.Workflow{}
+	runs, err := a.svc.Runs().Marks(r.Context())
+	if err != nil {
+		logFailure(r, http.StatusInternalServerError, err)
+	}
 	out := make([]card, len(tasks))
 	for i, t := range tasks {
 		out[i] = card{Task: t}
+		if t.Category != "done" && t.Category != "cancelled" {
+			out[i].Run = runs[t.ID]
+		}
 		if t.ProjectArchived {
 			continue // только для чтения
 		}
@@ -1136,7 +1144,7 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDe
 		}
 	}
 	c.Title = d.Handle() + " " + d.Title
-	c.Scripts = []string{"/static/issue.js"}
+	c.Scripts = []string{"/static/issue.js", "/static/launch.js"}
 	// В выборе проекта — только открытые проекты (и свой, даже если он в архиве).
 	open, _ := a.svc.Projects().List(r.Context(), false)
 	c.Projects = open
@@ -1526,6 +1534,14 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js", "/static/people.js"}
+	var launch *service.LaunchSettingsDTO
+	if service.IsAdmin(ctx) {
+		if launch, err = a.svc.Runs().Settings(ctx, proj.Key); err != nil {
+			uiErr(w, r, err)
+			return
+		}
+		c.Scripts = append(c.Scripts, "/static/launch.js")
+	}
 	a.render(w, r, a.pg(r).settings, struct {
 		common
 		AllProjects    []*service.ProjectDTO
@@ -1536,7 +1552,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		CollapseGroups bool
 		LabelCount     int
 		People         *service.ProjectPeopleDTO
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people})
+		Launch         *service.LaunchSettingsDTO // nil — не администратор
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch})
 }
 
 // pageSettingsWorkspace — то, что общее для всех проектов: процессы, метки, журнал настроек.

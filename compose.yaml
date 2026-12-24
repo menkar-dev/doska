@@ -26,6 +26,8 @@ services:
       ARCHIVE_DAYS: "7"
       TZ: Asia/Almaty
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml (docs/setup.ru.md)}
+      # Первый пароль владельца; когда пароль уже есть, не действует.
+      DOSKA_ADMIN_PASSWORD: ${DOSKA_ADMIN_PASSWORD:-}
       TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-on}
       # Нужен только внешнему мониторингу /healthz; проверке самого контейнера — нет.
       TASKBOARD_HEALTH_SECRET: ${TASKBOARD_HEALTH_SECRET:-}

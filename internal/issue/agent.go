@@ -97,6 +97,19 @@ func SignerName(ctx context.Context, r AgentRepo, users UserRepo, name string) (
 	return name, nil
 }
 
+// runLease — имя уже взято запуском этой же карточки: агент, поднятый запуском, спрашивает своё имя.
+func runLease(ctx context.Context, rt RunRepo, a *Agent, card string) (*Lease, error) {
+	r, found, err := rt.AgentRun(ctx, a.Name)
+	if err != nil || !found {
+		return nil, err
+	}
+	i, found, err := rt.RunIssueOf(ctx, r.Task)
+	if err != nil || !found || !strings.EqualFold(i.Key, card) {
+		return nil, err
+	}
+	return &Lease{Name: a.Name, Role: a.Role, Card: i.Key, Until: r.Lease}, nil
+}
+
 // ClaimAgent выдаёт свободное имя роли: сначала то, что держало эту карточку, затем давно свободное. Выбор и
 // запись — одна транзакция, а запись условна (TakeLease), поэтому двое одно имя не получат.
 func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card, name string) (*Lease, error) {
@@ -131,6 +144,13 @@ func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card,
 		}
 		if name != "" && named == nil {
 			return i18n.NotFound("err.agents.not_in_role", name, role)
+		}
+		if named != nil && card != "" {
+			l, err := runLease(ctx, u.RunTx(), named, card)
+			if err != nil || l != nil {
+				out = l
+				return err
+			}
 		}
 		order := pool
 		if named != nil {

@@ -49,6 +49,15 @@ func (f *fakeUsers) SessionTx() SessionTx                                   { re
 func (f *fakeUsers) TokenTx() TokenTx                                       { return f.tokens }
 func (f *fakeUsers) AgentTx() AgentTx                                       { return noAliases{} }
 
+func (f *fakeUsers) RunTx() RunTx  { return noLaunchers{} }
+func (f *fakeUsers) TaskScope() Tx { return nil }
+
+type noLaunchers struct{ RunTx }
+
+func (noLaunchers) SetLauncher(context.Context, int64, bool, string, string) (bool, error) {
+	return false, nil
+}
+
 type noAliases struct{ AgentTx }
 
 func (noAliases) AgentByID(context.Context, int64) (*Agent, bool, error) { return nil, false, nil }
@@ -321,10 +330,35 @@ func TestAuthenticateTreatsFailuresAlike(t *testing.T) {
 	}
 }
 
+// Первый пароль владельца — только с машины доски, даже когда запрос пришёл без принципала (доска без токена); вход по
+// токену, обогнавший установку пароля, не открывается.
+func TestOwnerFirstPassword(t *testing.T) {
+	ctx := context.Background()
+	f := newFakeUsers()
+	f.rows[1] = &fakeUser{name: OwnerUser, role: RoleAdmin, kind: KindOwner, author: DefaultOwnerAuthor}
+	for _, c := range []context.Context{ctx, WithPrincipal(ctx, &Principal{Owner: true, Admin: true, Name: "владелец"})} {
+		wantErr(t, SetPassword(c, f, f, OwnerUser, "fake-first-pass", true), i18n.ErrForbidden, "первый пароль владельца")
+	}
+	if _, err := OpenSession(ctx, f, 1, true, time.Now(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatalf("вход по токену, пока пароля нет: %v", err)
+	}
+	if err := SetPasswordOnServer(ctx, f, f, OwnerUser, "fake-first-pass", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenSession(ctx, f, 1, true, time.Now(), time.Now().Add(time.Hour)); !errors.Is(err, ErrBadLogin) {
+		t.Fatalf("вход по токену после пароля: %v", err)
+	}
+	if err := SetPassword(WithPrincipal(ctx, &Principal{Owner: true, Admin: true, Name: "владелец"}), f, f, OwnerUser, "fake-next-pass", true); err != nil {
+		t.Fatalf("владелец меняет свой пароль: %v", err)
+	}
+	// доска без токена: запрос без принципала чужой пароль не меняет
+	wantErr(t, SetPassword(ctx, f, f, OwnerUser, "fake-other-pass", true), i18n.ErrForbidden, "только он сам")
+}
+
 func TestOpenSessionOrder(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()
-	id, err := OpenSession(ctx, f, 1, time.Now(), time.Now().Add(time.Hour))
+	id, err := OpenSession(ctx, f, 1, false, time.Now(), time.Now().Add(time.Hour))
 	if err != nil || len(id) != 32 {
 		t.Fatalf("вход: %q %v", id, err)
 	}

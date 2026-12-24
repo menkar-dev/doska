@@ -34,6 +34,7 @@ type issuePage struct {
 	AttachMax    int64                  // 0 — вложения выключены
 	Activity     store.ActivityView     // лента: комментарии, история, время
 	Workflows    []service.WorkflowView // для диалога «New project» из выбора проекта
+	Runs         *service.IssueRunsDTO  // запуск агента; nil — не прочитан
 }
 
 // SprintPast — задача прошла спринт, кроме нынешнего: есть что показать сверх поля «Спринт».
@@ -56,6 +57,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 		first, last := d.Log[0], d.Log[len(d.Log)-1]
 		p.Reporter, p.ReporterAt, p.LastAuthor = first.Author, first.At, last.Author
 	}
+	p.Runs, _ = a.svc.Runs().ForSeen(ctx, d.ID, d.Project)
 	names, _ := a.svc.Tasks().Assignees(ctx)
 	p.Assignees = append(p.Assignees, store.Owner())
 	for _, n := range names {

@@ -195,6 +195,23 @@ main { padding: var(--s4); max-width: 1560px; margin: 0 auto; }
   box-shadow: inset 2px 0 0 var(--st-c); padding-left: 7px; font-weight: 600;
 }
 .chip.st { box-shadow: inset 3px 0 0 var(--st, var(--line)); padding-left: 8px; }
+.run-st {
+  display: inline-block; border-radius: var(--r-tape); padding: 0 6px; font-size: var(--fs-xs); line-height: 18px; font-weight: 600; white-space: nowrap;
+  background: var(--chip); color: var(--ink-2);
+}
+.run-st[data-state="claimed"], .run-st[data-state="running"] { background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); }
+.run-st[data-state="done"] { background: var(--ok-bg); color: var(--ok); }
+.run-st[data-state="stopping"], .run-st[data-state="lost"] { background: var(--warn-bg); color: var(--warn); }
+.run-st[data-state="failed"] { background: var(--bad-bg); color: var(--bad); }
+.run-mark { margin-top: 4px; font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-panel { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); padding: var(--s2) var(--s3); margin: 0 0 var(--s3); }
+.run-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.run-who { overflow-wrap: anywhere; }
+.run-acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.run-note { margin: var(--s1) 0 0; font-size: var(--fs-s); color: var(--ink-2); overflow-wrap: anywhere; }
+.run-past { margin-top: var(--s1); font-size: var(--fs-s); }
+.run-past ul { margin: var(--s1) 0 0; padding: 0; list-style: none; }
+.run-past li { padding: 2px 0; }
 /* Правка спринта на месте: карандаш превращает заголовок в форму (имя, даты, цель), «Отмена»/Esc — обратно. */
 .sprint header details.rel-edit > summary { display: none; }
 .sprint header:has(> details.rel-edit[open]) > h2,
@@ -524,7 +541,7 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
    под заголовок (сетка с областями: head / side / body). */
 .yt-issue {
   max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 24px; align-items: start;
-  grid-template-areas: "banner banner" "head side" "body side";
+  grid-template-areas: "banner banner" "head side" "body side"; grid-template-rows: auto auto 1fr;
 }
 .yt-banner { grid-area: banner; }
 .yt-ihead { grid-area: head; min-width: 0; }
@@ -950,7 +967,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 }
 @media (max-width: 760px) {
   /* Одна колонка: панель полей — сразу под заголовком, потом описание и лента. */
-  .yt-issue { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "head" "side" "body"; }
+  .yt-issue { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "head" "side" "body"; grid-template-rows: none; }
   .yt-fields { position: static; margin-bottom: var(--s3); }
   .yt-fields .fr { grid-template-columns: 120px minmax(0, 1fr); min-height: 40px; }
   .yt-pop { left: 8px; right: 8px; }
@@ -1548,6 +1565,7 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
 .ps-opt .t span { color: var(--muted); font-size: var(--fs-s); }
 .ps-opt label.sw { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 120px; }
 .ps-opt.ps-block { display: block; }
+.ps-cmd { background: var(--sunk); border: 1px solid var(--line-2); padding: 8px 12px; border-radius: var(--r-ctl); overflow-x: auto; font-size: 13px; margin: 4px 0 var(--s3); user-select: all; }
 .ps-wip { margin-top: var(--s2); }
 .set-table td.r, .set-table th.r { text-align: right; }
 .ps-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
