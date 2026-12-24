@@ -12,7 +12,8 @@ import (
 )
 
 // Выдуманная доска в прежней форме участников: люди, агент, отключённый, группы, своя схема без edit и две
-// висячие строки (пользователя 99 и группы ghosts нет).
+// висячие строки: пользователя 99 и группы ghosts нет, а '02', ' 3' и 'DEVS' записаны неканонически
+// и прав никогда не давали.
 var memberRefsSeed = []string{
 	`INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('alfa', 'Alfa', 1, '2026-01-01T00:00:00Z'),
 		('bravo', 'Bravo', 1, '2026-01-01T00:00:00Z'), ('charlie', 'Charlie', 1, '2026-01-01T00:00:00Z')`,
@@ -33,7 +34,8 @@ var memberRefsSeed = []string{
 		('alfa', 'user', '2', 'viewer'), ('alfa', 'group', 'devs', 'developer'), ('alfa', 'user', '4', 'administrator'),
 		('alfa', 'user', '10', 'viewer'), ('bravo', 'user', '3', 'administrator'), ('bravo', 'group', 'qa', 'viewer'),
 		('charlie', 'group', 'devs', 'developer'), ('charlie', 'user', '11', 'developer'),
-		('alfa', 'user', '99', 'administrator'), ('bravo', 'group', 'ghosts', 'developer')`,
+		('alfa', 'user', '99', 'administrator'), ('bravo', 'group', 'ghosts', 'developer'),
+		('bravo', 'user', '02', 'administrator'), ('bravo', 'user', ' 3', 'developer'), ('charlie', 'group', 'DEVS', 'administrator')`,
 }
 
 var memberRefsUsers = []int64{1, 2, 3, 4, 10, 11}
@@ -127,9 +129,25 @@ func checkMemberRefs(t *testing.T, s *Store, b memberRefsBefore) {
 		t.Errorf("привязки после миграции: %v, ждали %v", ids, want)
 	}
 
+	// владелец без пароля входит общим токеном сразу после миграции
+	if u, found, err := issue.LoginUser(ctx, s.UserRepo(), issue.ProviderLegacy, "owner"); err != nil || !found || u.ID != 1 {
+		t.Errorf("вход владельца общим токеном: %v %v %v", u, found, err)
+	}
+	// учётка без привязки получает её вместе с паролем
+	MustExec(t, s.DB, `DELETE FROM user_identities WHERE user_id = 3`)
+	Must(t, s.SetPassword(ctx, "vic", "vic-password-1"))
+	if _, found, err := issue.LoginUser(ctx, s.UserRepo(), issue.ProviderBuiltin, "vic"); err != nil || !found {
+		t.Errorf("после смены пароля привязки нет: %v", err)
+	}
+
 	audit := memberRefsStrings(t, s.DB, `SELECT text FROM audit WHERE subject = 'project_role_members'`)
-	if len(audit) != 1 || !strings.Contains(audit[0], `(2)`) || !strings.Contains(audit[0], `"99"`) || !strings.Contains(audit[0], `"ghosts"`) {
+	if len(audit) != 1 || !strings.Contains(audit[0], `(5)`) {
 		t.Errorf("журнал отброшенных строк: %v", audit)
+	}
+	for _, subject := range []string{"99", "ghosts", "02", " 3", "DEVS"} {
+		if !strings.Contains(strings.Join(audit, " "), `"`+subject+`"`) {
+			t.Errorf("в журнале нет отброшенного %q: %v", subject, audit)
+		}
 	}
 
 	for name, values := range map[string]string{
