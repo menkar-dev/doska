@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -202,9 +203,82 @@ func TestLoginCSRFUnchanged(t *testing.T) {
 	}
 }
 
+func bindIdentity(t *testing.T, srv *httptest.Server, st *store.Store, login, provider, subject string) {
+	t.Helper()
+	u, err := st.UserByName(context.Background(), login)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustLogin(t, srv, "owner", "owner-password-1").want(t, "POST", fmt.Sprintf("/api/v1/users/%d/identities", u.ID),
+		map[string]any{"provider": provider, "subject": subject}, 200)
+}
+
+// Провайдер, назвавший логин администратора, не входит; после явной привязки входит своим subject.
+func TestAdminLoginNeedsBinding(t *testing.T) {
+	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeRedirect{}}})
+	ctx := context.Background()
+	root, err := st.CreateUser(ctx, store.UserInput{Username: "root", Password: "root-password-1", Role: service.RoleAdmin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enter := func(sub string) int {
+		resp, err := noRedirect().Get(srv.URL + "/login/fake/callback?sub=" + sub)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if (authCookieOf(resp) != nil) != (resp.StatusCode != 401) {
+			t.Errorf("%s: %d и cookie расходятся", sub, resp.StatusCode)
+		}
+		return resp.StatusCode
+	}
+	if code := enter("root"); code != 401 {
+		t.Fatalf("логин администратора без привязки: %d", code)
+	}
+	path := fmt.Sprintf("/api/v1/users/%d/identities", root.ID)
+	owner := mustLogin(t, srv, "owner", "owner-password-1")
+	// общий токен и участник привязок не видят и не заводят
+	body := map[string]any{"provider": "fake", "subject": "ext-1"}
+	if code, b := withToken(t, srv, usersToken, "POST", path, body); code != 403 {
+		t.Errorf("привязка по токену: %d %s", code, b)
+	}
+	alice := mustLogin(t, srv, "alice", "alice-password-1")
+	alice.want(t, "POST", path, body, 403)
+	alice.want(t, "GET", path, nil, 403)
+	owner.want(t, "POST", path, body, 200)
+	if code := enter("ext-1"); code == 401 {
+		t.Fatalf("с привязкой не вошёл")
+	}
+	if code := enter("root"); code != 401 {
+		t.Errorf("по логину после привязки: %d", code)
+	}
+	list := string(owner.want(t, "GET", path, nil, 200))
+	if !strings.Contains(list, `"builtin"`) || !strings.Contains(list, `"ext-1"`) {
+		t.Errorf("привязки: %s", list)
+	}
+	other, _ := st.UserByName(ctx, "erin")
+	owner.want(t, "POST", fmt.Sprintf("/api/v1/users/%d/identities", other.ID), body, 409)
+	ownerRow, _ := st.UserByName(ctx, store.OwnerUser)
+	owner.want(t, "POST", fmt.Sprintf("/api/v1/users/%d/identities", ownerRow.ID), map[string]any{"provider": "fake", "subject": "o"}, 400)
+	owner.want(t, "DELETE", path+"?provider=fake&subject=ext-1", nil, 200)
+	if code := enter("ext-1"); code != 401 {
+		t.Errorf("после снятия вошёл: %d", code)
+	}
+}
+
 // Второй провайдер подключается конфигурацией: обработчики не меняются, сессию открывает доска.
 func TestFakeProvidersPlugIn(t *testing.T) {
 	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeTicket{}, fakeRedirect{}}})
+	// Без привязки чужой провайдер не входит, даже назвав существующий логин.
+	for _, path := range []string{"/login/fake/callback?sub=alice", "/login/fake/callback?sub=erin"} {
+		resp, _ := noRedirect().Get(srv.URL + path)
+		resp.Body.Close()
+		if resp.StatusCode != 401 || authCookieOf(resp) != nil {
+			t.Errorf("без привязки вошёл: %s %d", path, resp.StatusCode)
+		}
+	}
+	bindIdentity(t, srv, st, "erin", "ticket", "erin")
+	bindIdentity(t, srv, st, "alice", "fake", "alice")
 	resp, err := noRedirect().PostForm(srv.URL+"/login", url.Values{"provider": {"ticket"}, "ticket": {"ticket-erin"}})
 	if err != nil {
 		t.Fatal(err)
@@ -315,7 +389,8 @@ func (fakeLDAP) Authenticate(r *http.Request) (*Identity, error) {
 
 // Два провайдера логина и пароля: форма называет провайдера, без имени — встроенный.
 func TestTwoPasswordProviders(t *testing.T) {
-	srv, _ := providerServer(t, Config{Providers: []IdentityProvider{fakeLDAP{}}})
+	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeLDAP{}}})
+	bindIdentity(t, srv, st, "alice", "ldap", "alice")
 	try := func(v url.Values) bool {
 		resp, err := noRedirect().PostForm(srv.URL+"/login", v)
 		if err != nil {

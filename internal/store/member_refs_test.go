@@ -121,6 +121,12 @@ func checkMemberRefs(t *testing.T, s *Store, b memberRefsBefore) {
 		t.Errorf("участники alfa: %v, ждали %s", got, want)
 	}
 
+	// №38: людям и владельцу — привязка встроенного входа, агенту — нет.
+	ids := memberRefsStrings(t, s.DB, `SELECT provider || ':' || subject || ':' || user_id FROM user_identities`)
+	if want := []string{"builtin:dan:4", "builtin:eve:2", "builtin:owner:1", "builtin:vic:3", "builtin:zoe:10"}; !slices.Equal(ids, want) {
+		t.Errorf("привязки после миграции: %v, ждали %v", ids, want)
+	}
+
 	audit := memberRefsStrings(t, s.DB, `SELECT text FROM audit WHERE subject = 'project_role_members'`)
 	if len(audit) != 1 || !strings.Contains(audit[0], `(2)`) || !strings.Contains(audit[0], `"99"`) || !strings.Contains(audit[0], `"ghosts"`) {
 		t.Errorf("журнал отброшенных строк: %v", audit)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
 // filterRepo — чтения сохранённых фильтров: запросы и сборка модели из строк, правил нет. Записей у него нет по
@@ -100,19 +101,20 @@ func (r filterRepo) showsForeign(ctx context.Context, facts JQLFacts) (bool, err
 			return false, nil
 		}
 	}
-	find := func(cond string, v any) (bool, error) {
+	find := func(cond sqlq.Frag, v any) (bool, error) {
+		q := sqlq.Cat(sqlq.Const(`SELECT COUNT(*) FROM versions WHERE `), cond, sqlq.Arg(v),
+			visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`project`), sqlq.Cat()))
 		var n int
-		// #nosec G202 -- AndVis: ключи проектов проверенного вида
-		err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM versions WHERE `+cond+AndVis(ctx, "project"), v).Scan(&n)
+		err := r.q.QueryRowContext(ctx, q.SQL(), q.Args()...).Scan(&n)
 		return n > 0, err
 	}
 	for _, name := range facts.Versions {
-		if ok, err := find("name = ?", name); err != nil || !ok {
+		if ok, err := find(sqlq.Const(`name = `), name); err != nil || !ok {
 			return false, err
 		}
 	}
 	for _, id := range facts.VersionIDs {
-		if ok, err := find("id = ?", id); err != nil || !ok {
+		if ok, err := find(sqlq.Const(`id = `), id); err != nil || !ok {
 			return false, err
 		}
 	}

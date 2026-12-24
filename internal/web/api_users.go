@@ -27,6 +27,9 @@ func (a *app) routesUsers(mux *router) {
 	mux.api("GET /projects/{key}/members", a.apiMembers)
 	mux.api("PUT /projects/{key}/members", a.apiMemberSet)
 	mux.api("POST /account/password", a.apiOwnPassword)
+	mux.api("GET /users/{id}/identities", a.apiIdentities)
+	mux.api("POST /users/{id}/identities", a.apiIdentityBind)
+	mux.api("DELETE /users/{id}/identities", a.apiIdentityUnbind)
 	mux.api("GET /users/{id}/tokens", a.apiTokens)
 	mux.api("POST /users/{id}/tokens", a.apiTokenIssue)
 	mux.api("DELETE /users/{id}/tokens/{tid}", a.apiTokenRevoke)
@@ -52,6 +55,57 @@ type userReq struct {
 	Name     string `json:"name"`
 	Password string `json:"password"`
 	Role     string `json:"role"`
+}
+
+// identityTarget — администратор в интерфейсе и номер пользователя из пути.
+func identityTarget(r *http.Request) (int64, error) {
+	if err := cookieAdmin(r); err != nil {
+		return 0, err
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, i18n.Invalid("err.users.bad_number", r.PathValue("id"))
+	}
+	return id, nil
+}
+
+func (a *app) apiIdentities(w http.ResponseWriter, r *http.Request) {
+	id, err := identityTarget(r)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	out, err := a.svc.Users().Identities(r.Context(), id)
+	reply(w, r, http.StatusOK, out, err)
+}
+
+// POST /api/users/{id}/identities {"provider","subject"} — первая привязка внешнего входа.
+func (a *app) apiIdentityBind(w http.ResponseWriter, r *http.Request) {
+	id, err := identityTarget(r)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	var in struct {
+		Provider string `json:"provider"`
+		Subject  string `json:"subject"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	reply(w, r, http.StatusOK, okReply, a.svc.Users().BindIdentity(r.Context(), id, in.Provider, in.Subject))
+}
+
+// DELETE /api/users/{id}/identities?provider=&subject=
+func (a *app) apiIdentityUnbind(w http.ResponseWriter, r *http.Request) {
+	id, err := identityTarget(r)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	q := r.URL.Query()
+	reply(w, r, http.StatusOK, okReply, a.svc.Users().UnbindIdentity(r.Context(), id, q.Get("provider"), q.Get("subject")))
 }
 
 // POST /api/users {"username","name","password","role"} — человек; {"kind":"agent","name"} — сервисная учётка агента.

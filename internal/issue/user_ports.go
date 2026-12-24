@@ -38,6 +38,10 @@ type UserRepo interface {
 	OtherAdmins(ctx context.Context, except int64) (int, error)
 	// AuthorTaken — под этим именем уже пишет агент или оно уже в справочнике.
 	AuthorTaken(ctx context.Context, name string) (bool, error)
+	// UserByIdentity — пользователь, к которому привязана личность; found == false — привязки нет.
+	UserByIdentity(ctx context.Context, provider, subject string) (u *User, found bool, err error)
+	// IdentitiesOf — привязки пользователя по (provider, subject).
+	IdentitiesOf(ctx context.Context, userID int64) ([]Identity, error)
 	// LastSeen — последняя активность по пользователям: живой вход, запрос по личному токену или запись в задаче.
 	LastSeen(ctx context.Context) (map[int64]string, error)
 }
@@ -56,6 +60,9 @@ type UserTx interface {
 	SetUserRole(ctx context.Context, id int64, role string) error
 	SetUserDisabled(ctx context.Context, id int64, disabled bool) error
 	SetPasswordHash(ctx context.Context, id int64, hash string) error
+	InsertIdentity(ctx context.Context, userID int64, provider, subject string) error
+	// DeleteIdentity убирает привязку пользователя; removed == false — такой не было.
+	DeleteIdentity(ctx context.Context, userID int64, provider, subject string) (removed bool, err error)
 	// ReplaceMember задаёт роль в проекте; пустая снимает доступ.
 	ReplaceMember(ctx context.Context, project string, user int64, role string) error
 }

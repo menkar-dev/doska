@@ -86,6 +86,7 @@ var adminTableWrites = []struct {
 	{"audit", writeTableRe("audit"), map[string]string{"audit_repo.go": "репозиторий", "schema.go": "схема и миграции", "member_refs_migration.go": "миграция №37: отброшенные участники", "standard_workflow.go": "посев стандартного процесса"}},
 	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "report_repo.go": "срез потока по дням", "schema.go": "схема и миграции"}},
 	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции", "directory_migration.go": "миграция справочника: посев агентов"}},
+	{"user_identities", writeTableRe("user_identities"), map[string]string{"user_repo.go": "репозиторий", "identity_migration.go": "миграция №38: привязки существующим"}},
 	{"api_tokens", writeTableRe("api_tokens"), map[string]string{"token_repo.go": "репозиторий"}},
 	{"legacy_token_usage", writeTableRe("legacy_token_usage"), map[string]string{"token_repo.go": "репозиторий"}},
 	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},

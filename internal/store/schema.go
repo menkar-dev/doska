@@ -745,6 +745,8 @@ var migrations = []migration{
 	);`},
 	// №37: участники проекта ссылаются на пользователя и группу внешними ключами.
 	{sql: `SELECT 1;`, fn: migrateMemberRefsSQLite},
+	// №38: привязки личностей входа (identity_migration.go).
+	{sql: identitiesSQL},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

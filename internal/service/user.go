@@ -163,6 +163,44 @@ func (s *UserService) Update(ctx context.Context, id int64, p UserPatchDTO) (*Us
 	return s.ByID(ctx, id)
 }
 
+// IdentityDTO — привязка личности наружу.
+type IdentityDTO struct {
+	Provider  string `json:"provider"`
+	Subject   string `json:"subject"`
+	CreatedAt string `json:"created_at"`
+}
+
+// Identities — привязки пользователя.
+func (s *UserService) Identities(ctx context.Context, id int64) ([]IdentityDTO, error) {
+	if err := s.requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	is, err := issue.Identities(ctx, s.repo, id)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]IdentityDTO, len(is))
+	for i, x := range is {
+		out[i] = IdentityDTO{x.Provider, x.Subject, x.CreatedAt}
+	}
+	return out, nil
+}
+
+// BindIdentity — явная привязка личности внешнего провайдера.
+func (s *UserService) BindIdentity(ctx context.Context, id int64, provider, subject string) error {
+	if err := s.requireAdmin(ctx); err != nil {
+		return err
+	}
+	return issue.BindIdentity(ctx, s.units, id, provider, subject)
+}
+
+func (s *UserService) UnbindIdentity(ctx context.Context, id int64, provider, subject string) error {
+	if err := s.requireAdmin(ctx); err != nil {
+		return err
+	}
+	return issue.UnbindIdentity(ctx, s.units, id, provider, subject)
+}
+
 // SetPassword — права не проверяет: право на входе адаптера (см. issue.SetPassword).
 func (s *UserService) SetPassword(ctx context.Context, username, pw string) error {
 	return issue.SetPassword(ctx, s.units, s.hasher, username, pw)
@@ -214,18 +252,14 @@ func (s *AuthService) LegacyOwner(ctx context.Context, secret string, tokenOK fu
 
 // Провайдеры входа, с которыми заведена учётка владельца: только они вправе назвать его.
 const (
-	ProviderBuiltin = "builtin"
-	ProviderLegacy  = "legacy"
+	ProviderBuiltin = issue.ProviderBuiltin
+	ProviderLegacy  = issue.ProviderLegacy
 )
 
-// UserForIdentity — учётная запись, которую назвал провайдер входа: subject — логин в справочнике. Отключённый,
-// агент и неизвестный не входят; владельца называют только встроенные провайдеры.
+// UserForIdentity — учётная запись по личности, которую назвал провайдер входа (issue.UserByLogin).
 func (s *AuthService) UserForIdentity(ctx context.Context, provider, subject string) (*UserDTO, bool) {
-	u, err := issue.LoadUserByName(ctx, s.users, subject)
-	if err != nil || u.Disabled || u.Kind == issue.KindAgent {
-		return nil, false
-	}
-	if u.Kind == issue.KindOwner && provider != ProviderBuiltin && provider != ProviderLegacy {
+	u, found, err := issue.UserByLogin(ctx, s.users, provider, subject)
+	if err != nil || !found {
 		return nil, false
 	}
 	return userDTO(u), true
