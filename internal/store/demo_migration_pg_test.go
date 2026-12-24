@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"testing"
 )
 
@@ -35,7 +36,7 @@ func TestPgDemoMigration(t *testing.T) {
 		url := PgDBURL(raw, name)
 		if upgraded {
 			all := PgMigrations
-			PgMigrations = all[:len(all)-1]
+			PgMigrations = all[:slices.Index(all, "schema_pg_012_demo.sql")]
 			err := MigratePG(ctx, url)
 			PgMigrations = all
 			if err != nil {

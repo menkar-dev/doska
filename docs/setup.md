@@ -26,6 +26,10 @@ Apply changes with `docker compose up -d`.
   `docker exec doska /doska -token-for NAME`. The token is shown once. Then give the agent a role in its projects.
 - When every agent has its own token, set `TASKBOARD_SHARED_TOKEN_MODE=off`. Keep `TASKBOARD_TOKEN` in `.env`: browser
   sessions are signed with it.
+- **External sign-in**: an identity is linked to a person explicitly, in Settings → Users → Sign-in links; users are
+  never matched by name.
+- **Saved filters**: a member (or an agent) sees someone else's filter only if the versions and issues it names are
+  visible to them, and `text`, `title`, `description` or `assignee` only next to a visible `project =`.
 
 ## Backups
 

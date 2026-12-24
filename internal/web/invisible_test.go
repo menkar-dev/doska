@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -32,6 +33,7 @@ type zqWorld struct {
 	// readers — кто читает мир без права на zqhid.
 	readers map[string]zqGet
 	srv     *httptest.Server
+	st      *store.Store
 	bot     string
 }
 
@@ -151,7 +153,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		call("save_filter", map[string]any{"name": "zq-status", "jql": "status = zqstate OR type = bug"})
 		call("save_filter", map[string]any{"name": "mixed", "jql": "status in (zqtodo, in_progress, zqstate, todo, zqdone)"})
 	}
-	return zqWorld{admin: owner, member: alice, carol: mustLogin(t, srv, "carol", "carol-password-1"), srv: srv, bot: bot,
+	return zqWorld{admin: owner, member: alice, carol: mustLogin(t, srv, "carol", "carol-password-1"), srv: srv, st: st, bot: bot,
 		readers: map[string]zqGet{"участник": zqBySession(t, alice),
 			"агент": func(path string) (int, []byte) { return withToken(t, srv, bot, "GET", path, nil) }}}
 }
@@ -371,6 +373,49 @@ var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/road
 	"/releases", "/sprints", "/sprints/plan", "/browse/INF-2", "/search?jql=priority+%3D+P2+ORDER+BY+key",
 	"/search?jql=label+%3D+common+ORDER+BY+key"}
 
+// zqPagesAccess — страницы, которые участнику могут отказать: сверяются код, метка и равенство миров.
+var zqPagesAccess = []string{"/settings", "/settings/projects/infra", "/settings/workspace", "/settings/users",
+	"/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
+
+// zqPagesNoData — страницы без данных проектов.
+var zqPagesNoData = map[string]bool{"/login": true, "/healthz": true, "/static/": true, "/login/fake/callback": true}
+
+var zqPageRe = regexp.MustCompile(`mux\.Handle(?:Func)?\("GET ([^"]*)"`)
+
+// Новый маршрут страницы обязан попасть в один из списков.
+func TestEveryPageIsCheckedForForeignProject(t *testing.T) {
+	files, _ := filepath.Glob("*.go")
+	var listed []string
+	for _, p := range slices.Concat(zqPages, zqPagesDesign, zqPagesForeign, zqPagesAccess) {
+		p, _, _ = strings.Cut(p, "?")
+		listed = append(listed, p)
+	}
+	n := 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range zqPageRe.FindAllSubmatch(b, -1) {
+			route := string(m[1])
+			n++
+			if zqPagesNoData[route] {
+				continue
+			}
+			pat := regexp.MustCompile("^" + regexp.MustCompile(`\\\{[^/]*\\\}`).ReplaceAllString(regexp.QuoteMeta(strings.TrimSuffix(route, "{$}")), `[^/]+`) + "$")
+			if !slices.ContainsFunc(listed, pat.MatchString) {
+				t.Errorf("страница GET %s не проверена на невидимость чужого проекта", route)
+			}
+		}
+	}
+	if n < 20 {
+		t.Fatalf("маршрутов страниц подозрительно мало: %d", n)
+	}
+}
+
 // zqPagesForeign — страницы с ключом чужого проекта в адресе: ключ возвращает эхо, поэтому сверяются код и равенство
 // с миром, где такого проекта нет.
 var zqPagesForeign = func() []string {
@@ -389,7 +434,7 @@ var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
 // Маршруты чтения, закрытые участнику целиком (только администратору) или без данных проектов (свои токены).
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/projects/{key}/members": true,
-	"/admin/legacy-usage": true, "/users/{id}/tokens": true,
+	"/admin/legacy-usage": true, "/users/{id}/tokens": true, "/users/{id}/identities": true,
 	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true}
 
 func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
@@ -478,18 +523,58 @@ func TestSharedSprintIsMarkedPartial(t *testing.T) {
 // Инструменты чтения MCP по личному токену агента фильтруются так же, как REST.
 func TestAgentTokenReadsMCPFiltered(t *testing.T) {
 	hid := zqSeed(t, true)
-	for name, args := range map[string]map[string]any{
+	type m = map[string]any
+	calls := map[string]m{
 		"list_projects": {}, "list_tasks": {"include_done": true}, "search_tasks": {"jql": "priority = P2"}, "list_sprints": {},
-		"get_summary": {}, "get_meta": {}, "list_labels": {}, "project_activity": {}, "list_workflows": {}, "get_dashboard": {}, "get_status": {},
-	} {
+		"get_summary": {}, "get_meta": {}, "list_labels": {}, "project_activity": {}, "list_workflows": {}, "get_dashboard": {},
+		"get_status": {}, "list_filters": {}, "get_task": {"id": "INF-2", "verbose": true}, "get_sprint": {"sprint": "Shared"},
+		"get_version": {"version": "v1", "project": "infra"}, "list_versions": {"project": "infra"}, "get_workflow": {"project": "infra"},
+		"get_fields": {}, "get_board_settings": {"project": "infra"}, "get_roadmap": {"project": "infra"}, "list_statuses": {},
+		"get_report": {"kind": "velocity"}, "jql_suggest": {"q": "project = "}, "command_suggest": {"q": "state "},
+		"my_notifications": {"all": true}, "comment_history": {"id": 1}, "get_attachment": {"id": 1}, "get_audit": {},
+	}
+	// отказ здесь законен: только администратору или номер чужой
+	mayRefuse := map[string]bool{"get_audit": true, "get_attachment": true, "comment_history": true}
+	for _, name := range zqReadTools(t, hid) {
+		args, known := calls[name]
+		if !known {
+			t.Errorf("инструмент чтения %s не проверен под личным токеном агента", name)
+			continue
+		}
 		ok, text := mcpTool(t, hid.srv, hid.bot, name, args)
-		if !ok || strings.Contains(strings.ToLower(text), zqMark) {
+		if !ok && !mayRefuse[name] || strings.Contains(strings.ToLower(text), zqMark) {
 			t.Errorf("%s: %v %s", name, ok, zqCut([]byte(text)))
 		}
 	}
 	if ok, text := mcpTool(t, hid.srv, hid.bot, "get_task", map[string]any{"id": "ZQH-2"}); ok || strings.Contains(text, "ghost") {
 		t.Errorf("get_task чужой: %v %s", ok, text)
 	}
+}
+
+func zqReadTools(t *testing.T, w zqWorld) []string {
+	t.Helper()
+	code, out := withToken(t, w.srv, w.bot, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+	var r struct {
+		Result struct {
+			Tools []struct {
+				Name        string
+				Annotations struct{ ReadOnlyHint bool }
+			}
+		}
+	}
+	if err := json.Unmarshal(out, &r); code != 200 || err != nil {
+		t.Fatalf("tools/list: %d %v %s", code, err, zqCut(out))
+	}
+	var names []string
+	for _, tl := range r.Result.Tools {
+		if tl.Annotations.ReadOnlyHint {
+			names = append(names, tl.Name)
+		}
+	}
+	if len(names) < 10 {
+		t.Fatalf("инструментов чтения подозрительно мало: %v", names)
+	}
+	return names
 }
 
 func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered map[string]bool) {
@@ -526,6 +611,13 @@ func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered
 		wcode, w := clean(p)
 		if g, c := zqPage(b), zqPage(w); code != wcode || g != c {
 			t.Errorf("%s, страница %s: %d, без чужого проекта %d: %s", who, p, code, wcode, zqFirstDiff(g, c))
+		}
+	}
+	for _, p := range zqPagesAccess {
+		code, b := member(p)
+		wcode, w := clean(p)
+		if strings.Contains(strings.ToLower(string(b)), zqMark) || code != wcode || code >= 500 || zqPage(b) != zqPage(w) {
+			t.Errorf("%s, страница %s: %d, без чужого проекта %d: %s", who, p, code, wcode, zqFirstDiff(zqPage(b), zqPage(w)))
 		}
 	}
 	design := map[string]bool{}

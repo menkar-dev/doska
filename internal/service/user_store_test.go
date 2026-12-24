@@ -143,7 +143,11 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if _, err := auth.Authenticate(ctx, "ghost", fakePW); err == nil {
 		t.Error("чужой логин вошёл")
 	}
-	if got, ok := auth.UserForIdentity(ctx, "ldap", "DANA"); !ok || got.ID != u.ID {
+	if _, ok := auth.UserForIdentity(ctx, "ldap", "dana"); ok {
+		t.Error("вход по логину без привязки")
+	}
+	store.Must(t, us.BindIdentity(ctx, u.ID, "ldap", "uid=dana"))
+	if got, ok := auth.UserForIdentity(ctx, "ldap", "uid=dana"); !ok || got.ID != u.ID {
 		t.Errorf("учётка провайдера: %+v", got)
 	}
 	if _, ok := auth.UserForIdentity(ctx, ProviderBuiltin, "ghost"); ok {

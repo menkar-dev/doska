@@ -39,7 +39,7 @@ var (
 	}
 	// NarrowJQLStatuses — сохранённый запрос глазами читающего: sight по номеру статуса даёт номер видимого статуса с
 	// тем же ключом (0 — такого нет) и существует ли сам номер. Ошибка — запрос держится за невидимое.
-	NarrowJQLStatuses = func(_ context.Context, _ Querier, _ Dialect, _ string, _ time.Time, sight func(int64) (int64, bool)) (string, error) {
+	NarrowJQLStatuses = func(_ context.Context, _ Querier, _ Dialect, _ string, _ time.Time, sight func(int64) (int64, bool)) (string, JQLFacts, error) {
 		panic(hookUnset("NarrowJQLStatuses", "status_rewrite.go"))
 	}
 	CoercePatch = func(map[string]json.RawMessage) *string { panic(hookUnset("CoercePatch", "fields.go")) }

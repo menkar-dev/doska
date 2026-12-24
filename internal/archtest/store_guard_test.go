@@ -18,6 +18,7 @@ var storeInfra = map[string]string{
 	"sprint_tails_migration.go": "миграция хвостов закрытых спринтов",
 	"directory_migration.go":    "миграция справочника пользователей и токенов",
 	"roles_migration.go":        "миграция ролей, групп и схем прав",
+	"member_refs_migration.go":  "миграция участников проекта на внешние ключи",
 	"standard_workflow.go":      "посев стандартного процесса",
 	"backup.go":                 "бэкап",
 	"pgdriver.go":               "драйвер pg",

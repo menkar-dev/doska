@@ -12,6 +12,8 @@ import (
 type Principal struct {
 	UserID int64
 	Name   string
+	// Author — подпись пользователя в данных: у агента это его имя, а не логин.
+	Author string
 	Admin  bool
 	// Owner — вошёл владелец (kind = owner): его записи подписываются Owner(), а не логином.
 	Owner bool

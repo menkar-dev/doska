@@ -31,7 +31,8 @@ type migration struct {
 }
 
 // migrations применяются по порядку; номер применённой лежит в user_version.
-// Править уже выпущенную миграцию нельзя — только дописывать новую.
+// Править уже выпущенную миграцию нельзя — только дописывать новую. Исключение — защита повторного наката,
+// не меняющая результат первого.
 var migrations = []migration{
 	{sql: `CREATE TABLE tasks (
 		id          INTEGER PRIMARY KEY,
@@ -743,6 +744,10 @@ var migrations = []migration{
 		manifest TEXT NOT NULL DEFAULT '{}',
 		at       TEXT NOT NULL
 	);`},
+	// №37: участники проекта ссылаются на пользователя и группу внешними ключами.
+	{sql: `SELECT 1;`, fn: migrateMemberRefsSQLite},
+	// №38: привязки личностей входа (identity_migration.go).
+	{sql: identitiesSQL},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

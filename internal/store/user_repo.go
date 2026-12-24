@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strconv"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -66,6 +65,29 @@ func (r userRepo) UserByID(ctx context.Context, id int64) (*issue.User, bool, er
 
 func (r userRepo) UserByAuthor(ctx context.Context, author string) (*issue.User, bool, error) {
 	return oneUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE author = ?`, author))
+}
+
+func (r userRepo) UserByIdentity(ctx context.Context, provider, subject string) (*issue.User, bool, error) {
+	return oneUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users
+		WHERE id = (SELECT user_id FROM user_identities WHERE provider = ? AND subject = ?)`, provider, subject))
+}
+
+func (r userRepo) IdentitiesOf(ctx context.Context, userID int64) ([]issue.Identity, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT provider, subject, user_id, created_at FROM user_identities
+		WHERE user_id = ? ORDER BY provider, subject`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []issue.Identity{}
+	for rows.Next() {
+		var i issue.Identity
+		if err := rows.Scan(&i.Provider, &i.Subject, &i.UserID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, rows.Err()
 }
 
 func (r userRepo) OwnerRow(ctx context.Context) (*issue.User, bool, error) {
@@ -164,11 +186,42 @@ func (r userRepo) LastSeen(ctx context.Context) (map[int64]string, error) {
 }
 
 func (r userTx) InsertUser(ctx context.Context, username, name, hash, role string) (int64, error) {
-	return r.insert(ctx, username, username, issue.KindHuman, name, hash, role)
+	id, err := r.insert(ctx, username, username, issue.KindHuman, name, hash, role)
+	if err != nil {
+		return 0, err
+	}
+	return id, r.bindBuiltin(ctx, id)
+}
+
+// bindBuiltin — привязка встроенного входа: человек и владелец входят своим логином, агенты не входят.
+func (r userTx) bindBuiltin(ctx context.Context, id int64) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO user_identities(provider, subject, user_id, created_at)
+		SELECT 'builtin', username, id, ? FROM users WHERE id = ? AND kind <> 'agent' ON CONFLICT DO NOTHING`, r.stamp(), id)
+	return err
+}
+
+func (r userTx) InsertIdentity(ctx context.Context, userID int64, provider, subject string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO user_identities(provider, subject, user_id, created_at) VALUES (?, ?, ?, ?)`,
+		provider, subject, userID, r.stamp())
+	return err
+}
+
+func (r userTx) DeleteIdentity(ctx context.Context, userID int64, provider, subject string) (bool, error) {
+	res, err := r.tx.ExecContext(ctx, `DELETE FROM user_identities WHERE user_id = ? AND provider = ? AND subject = ?`,
+		userID, provider, subject)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 func (r userTx) InsertOwnerRow(ctx context.Context, username, author, name string) (int64, error) {
-	return r.insert(ctx, username, author, issue.KindOwner, name, "", issue.RoleAdmin)
+	id, err := r.insert(ctx, username, author, issue.KindOwner, name, "", issue.RoleAdmin)
+	if err != nil {
+		return 0, err
+	}
+	return id, r.bindBuiltin(ctx, id)
 }
 
 func (r userTx) InsertAgent(ctx context.Context, author string) (int64, bool, error) {
@@ -213,15 +266,17 @@ func (r userTx) SetUserDisabled(ctx context.Context, id int64, disabled bool) er
 
 func (r userTx) SetPasswordHash(ctx context.Context, id int64, hash string) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE users SET pw_hash = ? WHERE id = ?`, hash, id)
-	return err
+	if err != nil {
+		return err
+	}
+	return r.bindBuiltin(ctx, id)
 }
 
 // ReplaceMember — правка прежнего пути (editor|viewer): пишет источник правды project_role_members
 // (editor → Developer, viewer → Viewer) и выводит из него project_members в той же транзакции.
 func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, role string) error {
-	subject := strconv.FormatInt(user, 10)
-	if _, err := r.tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND subject_kind = 'user' AND subject = ?`,
-		project, subject); err != nil {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND user_id = ?`,
+		project, user); err != nil {
 		return err
 	}
 	if role != "" {
@@ -229,8 +284,8 @@ func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, r
 		if role == issue.RoleEditor {
 			key = issue.RoleKeyDeveloper
 		}
-		if _, err := r.tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role) VALUES (?, 'user', ?, ?)`,
-			project, subject, key); err != nil {
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, role) VALUES (?, ?, ?)`,
+			project, user, key); err != nil {
 			return err
 		}
 	}

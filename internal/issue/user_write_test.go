@@ -13,12 +13,13 @@ import (
 // Пользователи, пароли, участники и входы: решения на фейках портов, без базы. Пароли выдуманные.
 
 type fakeUsers struct {
-	rows    map[int64]*fakeUser
-	authors map[string]bool
-	calls   []string
-	hashed  []string
-	burned  int
-	tokens  *fakeTokens
+	rows       map[int64]*fakeUser
+	authors    map[string]bool
+	calls      []string
+	hashed     []string
+	burned     int
+	tokens     *fakeTokens
+	identities map[string]int64
 }
 
 type fakeUser struct {

@@ -52,6 +52,7 @@ var exceptions = map[string]exception{
 	"internal/store/pgdriver.go:QueryContext":                   {"fe580c0d", "драйвер: прозрачная передача уже готового запроса"},
 	"internal/store/pgstore.go:MigratePG":                       {"f35ffc71", "текст миграции из embed, не от клиента"},
 	"internal/store/review2_kit.go:MustExec":                    {"0ddddfd9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (тестовый набор)"},
+	"internal/store/member_refs_migration.go:migrateMemberRefsPG": {"5807aed2", "текст миграции из embed-файла"},
 	"internal/store/schema.go:addEventColumns":                  {"bc597d6a", "table/col — литералы из двух списков в этой же функции"},
 	"internal/store/schema.go:applyMigration":                   {"d2060e05", "текст миграции из кода; user_version — int"},
 	"internal/store/schema.go:dropBlockedStatus":                {"2602a238", "order — один из двух литералов"},

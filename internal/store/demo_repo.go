@@ -257,8 +257,8 @@ func (d *demoInsert) project(ctx context.Context) error {
 		return err
 	}
 	for _, id := range d.m.Users {
-		if _, err := d.tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role) VALUES (?, 'user', ?, ?)
-			ON CONFLICT DO NOTHING`, key, strconv.FormatInt(id, 10), issue.RoleKeyDeveloper); err != nil {
+		if _, err := d.tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, role) VALUES (?, ?, ?)
+			ON CONFLICT DO NOTHING`, key, id, issue.RoleKeyDeveloper); err != nil {
 			return err
 		}
 	}
@@ -648,16 +648,15 @@ func demoRemoveUser(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err != nil {
 		return err
 	}
-	subject := strconv.FormatInt(id, 10)
 	var used int
 	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM tasks WHERE assignee = ?)
 		+ (SELECT COUNT(*) FROM entries WHERE author = ?) + (SELECT COUNT(*) FROM worklogs WHERE author = ?)
 		+ (SELECT COUNT(*) FROM attachments WHERE author = ?) + (SELECT COUNT(*) FROM saved_filters WHERE author = ?)
 		+ (SELECT COUNT(*) FROM audit WHERE author = ?) + (SELECT COUNT(*) FROM watchers WHERE who = ?)
-		+ (SELECT COUNT(*) FROM project_role_members WHERE subject_kind = 'user' AND subject = ?)
+		+ (SELECT COUNT(*) FROM project_role_members WHERE user_id = ?)
 		+ (SELECT COUNT(*) FROM group_members WHERE user_id = ?) + (SELECT COUNT(*) FROM api_tokens WHERE user_id = ?)
 		+ (SELECT COUNT(*) FROM users WHERE id = ? AND pw_hash <> '')`,
-		who, who, who, who, who, who, who, subject, id, id, id).Scan(&used); err != nil || used > 0 {
+		who, who, who, who, who, who, who, id, id, id, id).Scan(&used); err != nil || used > 0 {
 		return err
 	}
 	for _, q := range []struct {

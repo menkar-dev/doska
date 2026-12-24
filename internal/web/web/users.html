@@ -14,6 +14,7 @@
         <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if and (not .HasPassword) (ne .Kind "agent")}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
         <td class="acts">
           {{if .Tokens}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
+          {{if eq .Kind "human"}}<button type="button" data-act="identities">{{tr "users.identities"}}</button>{{end}}
           {{if or (eq .Kind "human") (and (eq .Kind "owner") isOwner)}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}
           {{if ne .Kind "owner"}}<button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>{{end}}
         </td>
@@ -77,6 +78,16 @@
     <label class="f-name"><span class="f-l">{{tr "users.password"}}</span><input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.reset"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal dlg-wide" id="dlg-identities" aria-labelledby="dlg-identities-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-identities-h" data-identities-title>{{tr "users.identities"}}</h2>
+    <div class="f-wide perm-scroll"><table class="set-table"><tbody data-identities></tbody></table></div>
+    <label><span class="f-l">{{tr "users.identity_provider"}}</span><input name="provider" required maxlength="32" pattern="[a-z0-9_\-]{1,32}" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "users.identity_subject"}}</span><input name="subject" required maxlength="255" autocomplete="off"></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.close"}}</button> <button class="primary">{{tr "users.identity_link"}}</button></div>
   </form>
 </dialog>
 <dialog class="modal dlg-wide" id="dlg-tokens" aria-labelledby="dlg-tokens-h">

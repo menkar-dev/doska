@@ -9,7 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Identity — кто вошёл, по словам провайдера: Subject — логин в справочнике доски, Name — отображаемое имя.
+// Identity — кто вошёл, по словам провайдера: Subject — его имя для пользователя (у встроенных — логин), учётку
+// доска находит по привязке (provider, subject), Name — отображаемое имя.
 type Identity struct {
 	Provider string
 	Subject  string

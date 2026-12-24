@@ -433,6 +433,13 @@ type jqlCompiler struct {
 	op jqlTok
 }
 
+// note — сведения о значениях запроса; собираются только при разборе ради перезаписи.
+func (c *jqlCompiler) note(fn func(*store.JQLFacts)) {
+	if c.rw != nil {
+		fn(&c.rw.facts)
+	}
+}
+
 type jqlFieldFn func(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error)
 
 // jqlFlagNames — признаки после is:.
@@ -670,6 +677,8 @@ func jqlAssignee(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 				return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s)
 			}
 			a = store.Owner()
+		} else {
+			c.note(func(f *store.JQLFacts) { f.Free = true })
 		}
 		return "t.assignee = ?", []any{store.NormAssignee(a)}, nil
 	})
@@ -775,8 +784,10 @@ func jqlFixVersion(ctx context.Context, c *jqlCompiler, name, op string, vals []
 			return "", nil, jqlErr(v.pos, "err.jql.version_func", v.s)
 		}
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v.s, "#"), 10, 64); err == nil && !v.quoted {
+			c.note(func(f *store.JQLFacts) { f.VersionIDs = append(f.VersionIDs, n) })
 			return "t.fix_version = ?", []any{n}, nil
 		}
+		c.note(func(f *store.JQLFacts) { f.Versions = append(f.Versions, v.s) })
 		return "fv.name = ?", []any{v.s}, nil
 	})
 }
@@ -790,6 +801,7 @@ func jqlText(col string) jqlFieldFn {
 		if v == "" {
 			return "", nil, jqlErr(vals[0].pos, "err.jql.empty_search")
 		}
+		c.note(func(f *store.JQLFacts) { f.Free = true })
 		cond, args := store.TextMatch(col, v)
 		if op == "!~" {
 			cond = jqlNot(cond)
@@ -923,10 +935,12 @@ func jqlKey(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal,
 		id, err := store.ResolveRef(ctx, c.q, v.s)
 		if err != nil {
 			if errors.Is(err, i18n.ErrNotFound) {
+				c.note(func(f *store.JQLFacts) { f.Tasks = append(f.Tasks, -1) })
 				return "t.id = ?", []any{-1}, nil // ключа нет — ничего не найдено, а не ошибка
 			}
 			return "", nil, jqlErr(v.pos, "err.jql.key", v.s)
 		}
+		c.note(func(f *store.JQLFacts) { f.Tasks = append(f.Tasks, id) })
 		return "t.id = ?", []any{id}, nil
 	})
 }

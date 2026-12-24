@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
 // filterRepo — чтения сохранённых фильтров: запросы и сборка модели из строк, правил нет. Записей у него нет по
@@ -59,21 +60,64 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 	return r.visible(ctx, out)
 }
 
-// visible — фильтры, запрос которых разбирается под читающим: не называет невидимый проект, статус, задачу. Один
-// разбор на фильтр; сломанный для всех фильтр участнику тоже не показывается — найти по нему он ничего не может.
+// visible — фильтры, запрос которых разбирается под читающим: не называет невидимый проект, статус, задачу.
+// Сломанный для всех фильтр участнику тоже не показывается — найти по нему он ничего не может.
 func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*issue.SavedFilter, error) {
 	sight, err := statusRepo{q: r.q}.sight(ctx)
 	if err != nil {
 		return nil, err
 	}
+	me := issue.WriterOf(ctx)
 	seen := fs[:0]
 	for _, f := range fs {
-		if jql, err := NarrowJQLStatuses(ctx, r.q, r.dialect, f.JQL, r.now(), sight); err == nil {
-			f.JQL = jql
-			seen = append(seen, f)
+		jql, facts, err := NarrowJQLStatuses(ctx, r.q, r.dialect, f.JQL, r.now(), sight)
+		if err != nil {
+			continue
 		}
+		if own := me != nil && f.Author != "" && (f.Author == me.Author || f.Author == me.Name); !own {
+			ok, err := r.showsForeign(ctx, facts)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+		}
+		f.JQL = jql
+		seen = append(seen, f)
 	}
 	return seen, nil
+}
+
+// showsForeign — все версии и задачи запроса есть среди видимых (несуществующая не отличается от скрытой), а
+// свободные значения (text, assignee) идут вместе с явно названным видимым проектом.
+func (r filterRepo) showsForeign(ctx context.Context, facts JQLFacts) (bool, error) {
+	if facts.Free && !facts.NamesProject {
+		return false, nil
+	}
+	for _, id := range facts.Tasks {
+		if !TaskVisible(ctx, r.q, id) {
+			return false, nil
+		}
+	}
+	find := func(cond sqlq.Frag, v any) (bool, error) {
+		q := sqlq.Cat(sqlq.Const(`SELECT COUNT(*) FROM versions WHERE `), cond, sqlq.Arg(v),
+			visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`project`), sqlq.Cat()))
+		var n int
+		err := r.q.QueryRowContext(ctx, q.SQL(), q.Args()...).Scan(&n)
+		return n > 0, err
+	}
+	for _, name := range facts.Versions {
+		if ok, err := find(sqlq.Const(`name = `), name); err != nil || !ok {
+			return false, err
+		}
+	}
+	for _, id := range facts.VersionIDs {
+		if ok, err := find(sqlq.Const(`id = `), id); err != nil || !ok {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 func (r filterRepo) Filters(ctx context.Context) ([]*issue.SavedFilter, error) {
