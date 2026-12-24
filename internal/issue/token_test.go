@@ -38,8 +38,8 @@ func (f *fakeTokens) TokenByID(_ context.Context, id int64) (*APIToken, bool, er
 	}
 	return nil, false, nil
 }
-func (f *fakeTokens) Tokens(context.Context, int64) ([]*APIToken, error)  { return nil, nil }
-func (f *fakeTokens) LegacyUsage(context.Context) ([]*LegacyUse, error) { return nil, nil }
+func (f *fakeTokens) Tokens(context.Context, int64) ([]*APIToken, error) { return nil, nil }
+func (f *fakeTokens) LegacyUsage(context.Context) ([]*LegacyUse, error)  { return nil, nil }
 func (f *fakeTokens) InsertToken(_ context.Context, t APIToken, hash string) (int64, error) {
 	t.ID = int64(len(f.rows) + 1)
 	f.rows[t.ID], f.hashes[t.ID] = &t, hash
@@ -145,7 +145,7 @@ func TestTokenRefusals(t *testing.T) {
 	}
 }
 
-func TestEnsureAgentAndOwner(t *testing.T) {
+func TestOwnerSeedAndAgentLogin(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()
 	if err := EnsureOwner(ctx, f, f); err != nil {
@@ -154,23 +154,26 @@ func TestEnsureAgentAndOwner(t *testing.T) {
 	if err := EnsureOwner(ctx, f, f); err != nil || len(f.rows) != 1 {
 		t.Fatalf("владелец заведён дважды: %d %v", len(f.rows), err)
 	}
-	u, err := EnsureAgent(ctx, f, f, " bot-delta ")
-	if err != nil || u.Kind != KindAgent || u.Author != "bot-delta" {
-		t.Fatalf("агент: %+v %v", u, err)
+	id, err := CreateAgent(ctx, f, " bot-delta ", "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if again, _ := EnsureAgent(ctx, f, f, "bot-delta"); again.ID != u.ID || len(f.rows) != 2 {
-		t.Fatal("агент заведён дважды")
-	}
-	for _, alias := range []string{"owner", "Me", Owner()} {
-		if o, err := EnsureAgent(ctx, f, f, alias); err != nil || o.Kind != KindOwner {
-			t.Fatalf("%q стал агентом: %+v %v", alias, o, err)
-		}
-	}
-	_, err = EnsureAgent(ctx, f, f, "")
+	_, err = CreateAgent(ctx, f, "", "")
 	wantErr(t, err, i18n.ErrInvalid, "пустое имя")
 	// Агент не входит паролем, даже если хэш ему кто-то задал.
-	f.rows[u.ID].hash = "h:fake-pass-1234"
+	f.rows[id].hash = "h:fake-pass-1234"
 	if _, err := Authenticate(ctx, f, f, "~bot-delta", "fake-pass-1234"); err == nil {
 		t.Fatal("агент вошёл паролем")
 	}
+}
+
+func (f *fakeTokens) RevokeUserTokens(_ context.Context, userID int64, at string) (int64, error) {
+	var n int64
+	for _, t := range f.rows {
+		if t.UserID == userID && t.RevokedAt == "" {
+			t.RevokedAt = at
+			n++
+		}
+	}
+	return n, nil
 }

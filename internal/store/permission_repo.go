@@ -486,10 +486,12 @@ func addKindMembers(ctx context.Context, tx *sql.Tx, project, kind, role string)
 	return syncLegacyMembers(ctx, tx)
 }
 
-// addMemberEverywhere — роль пользователю во всех проектах, где его ещё нет.
-func addMemberEverywhere(ctx context.Context, tx *sql.Tx, userID int64, role string) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, role)
-		SELECT key, ?, ? FROM projects WHERE true ON CONFLICT DO NOTHING`, userID, role); err != nil {
+// dropUserRoles снимает роли пользователя в проектах и членство в группах.
+func dropUserRoles(ctx context.Context, tx *sql.Tx, userID int64) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM group_members WHERE user_id = ?`, userID); err != nil {
 		return err
 	}
 	return syncLegacyMembers(ctx, tx)

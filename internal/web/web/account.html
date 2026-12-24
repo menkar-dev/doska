@@ -6,9 +6,10 @@
     {{if .Me}}
     <form class="modal-form account-pw" data-account-pw>
       <label class="f-wide"><span class="f-l">{{tr "account.current"}}</span><input type="password" name="current" required autocomplete="current-password"></label>
-      <label><span class="f-l">{{tr "account.new"}}</span><input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
-      <label><span class="f-l">{{tr "account.repeat"}}</span><input type="password" name="repeat" required minlength="8" maxlength="72" autocomplete="new-password"></label>
-      <p class="ask-text muted small">{{tr "account.hint"}}</p>
+      <label><span class="f-l">{{tr "account.new"}}</span><input type="password" name="password" required minlength="{{.MinPassword}}" maxlength="72" autocomplete="new-password"></label>
+      <label><span class="f-l">{{tr "account.repeat"}}</span><input type="password" name="repeat" required minlength="{{.MinPassword}}" maxlength="72" autocomplete="new-password"></label>
+      {{if .Tokens}}<label class="check f-wide"><input type="checkbox" name="revoke_tokens" checked> {{tr "account.revoke_tokens"}}</label>{{end}}
+      <p class="ask-text muted small">{{tr "account.hint" .MinPassword}}</p>
       <p class="form-err" data-dialog-err role="alert" hidden></p>
       <div class="modal-acts"><button class="primary">{{tr "account.change"}}</button></div>
     </form>

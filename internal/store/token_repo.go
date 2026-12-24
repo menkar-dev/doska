@@ -103,6 +103,14 @@ func (r tokenTx) RevokeToken(ctx context.Context, id int64, at string) error {
 	return err
 }
 
+func (r tokenTx) RevokeUserTokens(ctx context.Context, userID int64, at string) (int64, error) {
+	res, err := r.tx.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, at, userID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 func (r tokenTx) TouchToken(ctx context.Context, id int64, at string) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = ? WHERE id = ?`, at, id)
 	return err

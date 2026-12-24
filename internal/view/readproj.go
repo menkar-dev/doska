@@ -24,6 +24,8 @@ type ReadOpts struct {
 	Comments *int // nil — не задано
 	LogKinds []string
 	MaxText  int
+	// RoleOf — роль агента по имени (данные пула); имя вне него судится по виду claude-<роль>.
+	RoleOf map[string]string
 
 	reports    []string // из view: роли, чей последний комментарий добавить к журналу
 	commentMax int      // из view: обрезка комментариев, когда max_text не задан
@@ -289,7 +291,7 @@ func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 				have[i] = true
 			}
 			for _, role := range o.reports {
-				last := SelectEntries(d.Log, EntryFilter{Kinds: map[string]bool{"comment": true}, Role: role, SkipDeleted: true, Limit: 1})
+				last := SelectEntries(d.Log, EntryFilter{Kinds: map[string]bool{"comment": true}, Role: role, RoleOf: o.RoleOf, SkipDeleted: true, Limit: 1})
 				for _, i := range last {
 					if !have[i] {
 						idx = append(idx, i)

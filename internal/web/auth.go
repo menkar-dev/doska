@@ -4,8 +4,8 @@ package web
 // люди — по логину и паролю (service/user.go). Слои снаружи внутрь — в newHandler: securityHeaders (CSP), hostGuard (Host
 // из ALLOWED_HOSTS — от DNS rebinding), CrossOrigin (CSRF), requireJSON, requireAuth,
 // userAuthor, oneAuthor, ownerGuard (по токену нельзя подписаться владельцем или пользователем); неудачные попытки входа
-// ограничивает Limiter. /healthz открыт всем слоям: его дёргает HEALTHCHECK контейнера с
-// Host 127.0.0.1; отдаёт только «ok» или «degraded», без текстов ошибок.
+// ограничивает Limiter. Без входа отвечают только адреса из openRoutes; /healthz — по секрету проверки
+// (healthOnly), отдаёт только «ok» или «degraded», без текстов ошибок.
 
 import (
 	"bytes"
@@ -21,10 +21,11 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -46,12 +47,17 @@ type Config struct {
 	auth   *service.AuthService
 	users  *service.UserService
 	tokens *service.TokenService
+	agents *service.AgentService
 	// Limiter — неудачные попытки входа и неверные Bearer; nil — без лимита.
 	Limiter *Limiter
+	// TrustedProxies — прокси, от которых принимается X-Forwarded-For (TRUSTED_PROXIES).
+	TrustedProxies []netip.Prefix
 	// TrustForwardedProto — верить X-Forwarded-Proto (TRUST_FORWARDED_PROTO=true),
 	// чтобы ставить cookie флаг Secure за TLS-прокси. Без прокси заголовок
 	// подделывает кто угодно.
 	TrustForwardedProto bool
+	// HTTPSOnly — внешний адрес по https (HTTPS_ONLY=true), см. https.go.
+	HTTPSOnly bool
 	// OwnerBearer — разрешить запись от имени владельца по токену
 	// (TASKBOARD_OWNER_BEARER=true). По умолчанию владелец — только интерфейс.
 	OwnerBearer bool
@@ -59,6 +65,12 @@ type Config struct {
 	loginLimiter *Limiter
 	// Providers — провайдеры входа сверх встроенных (логин и пароль, общий токен); опрашиваются после них.
 	Providers []IdentityProvider
+	// HealthSecret — секрет заголовка X-Health-Secret для /healthz; пустой — /healthz отвечает 404 всем.
+	HealthSecret string
+	// open — пары «МЕТОД путь», отвечающие без входа; ставит NewHandler.
+	open map[string]bool
+	// forwardedNoted — когда в лог писали о чужом X-Forwarded-For; ставит NewHandler.
+	forwardedNoted *atomic.Int64
 }
 
 const authCookie = "taskboard_auth"
@@ -116,7 +128,7 @@ func hostAllowed(allowed []string, host string) bool {
 
 func hostGuard(allowed []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/healthz" && !hostAllowed(allowed, r.Host) {
+		if !hostAllowed(allowed, r.Host) {
 			// Не JSON намеренно: сюда приходят браузеры с чужим именем. REST и MCP — текстом, как было.
 			if browserPath(r.URL.Path) {
 				barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.host", r.Host))
@@ -134,9 +146,17 @@ func hostGuard(allowed []string, next http.Handler) http.Handler {
 const cspPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
 	"connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
-func securityHeaders(next http.Handler) http.Handler {
+func (c Config) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p := r.URL.Path; p == "/api" || p == "/mcp" || strings.HasPrefix(p, "/api/") {
+			w = noStore{w}
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		h := w.Header()
+		c.noteForwarded(r)
+		if c.HTTPSOnly && c.secure(r) {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		h.Set("Content-Security-Policy", cspPolicy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
@@ -258,7 +278,8 @@ func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, per
 	if r.URL.Path == "/mcp" {
 		return viaNone, nil, false, false
 	}
-	if ck, err := r.Cookie(authCookie); err == nil {
+	name, allowed := c.sessionCookieName(r)
+	if ck, err := r.Cookie(name); err == nil && allowed {
 		id, ok := parseSession(c.Token, ck.Value, time.Now())
 		if ok {
 			if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
@@ -269,26 +290,44 @@ func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, per
 	return viaNone, nil, false, false
 }
 
-// open — пути без токена: живость, статика (для страницы входа) и сам вход.
-func open(path string) bool {
-	return path == "/healthz" || path == "/login" || path == "/lang" || strings.HasPrefix(path, "/static/") ||
-		strings.HasPrefix(path, "/login/")
+// openRoutes — всё, что отвечает без входа: страница входа и то, что она загружает. Только точные пары
+// «МЕТОД путь», без префиксов; остальное закрыто по умолчанию.
+var openRoutes = []string{"GET /login", "POST /login", "GET /static/style.css"}
+
+const healthHeader = "X-Health-Secret"
+
+// isOpen сравнивает путь буквально, в том виде, в каком его разбирает маршрутизатор: любой «..», «//»
+// или %-кодирование в список не попадает.
+func (c Config) isOpen(r *http.Request) bool { return c.open[r.Method+" "+r.URL.EscapedPath()] }
+
+// healthOnly отдаёт /healthz только по секрету проверки, иначе 404 — и вошедшим тоже.
+func (c Config) healthOnly(next http.Handler, health http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/healthz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if (r.Method != http.MethodGet && r.Method != http.MethodHead) || c.HealthSecret == "" ||
+			!equalSecret(r.Header.Get(healthHeader), c.HealthSecret) {
+			http.NotFound(w, r)
+			return
+		}
+		health.ServeHTTP(w, r)
+	})
 }
 
 func (c Config) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		spent := c.Limiter != nil && r.Header.Get("Authorization") != ""
-		if spent && !c.Limiter.Acquire(clientIP(r)) {
+		via, u, personal, bad := c.authorize(r)
+		// Жетон тратит только неверный токен: верный проходит и при пустом ведре (токены случайны и длинны,
+		// подбором их не взять). Отключённый общий токен — не подбор, а не переведённый агент: иначе вместо
+		// подсказки он увидел бы 429.
+		refused := bad && c.sharedRefused(r)
+		if bad && !refused && c.Limiter != nil && !c.Limiter.Acquire(limitKey(c.clientIP(r))) {
 			tooMany(w, r)
 			return
 		}
-		via, u, personal, bad := c.authorize(r)
-		// Не подбор, а не переведённый агент: жетон лимитера не тратит, иначе вместо подсказки увидел бы 429.
-		refused := bad && c.sharedRefused(r)
-		if spent && (!bad || refused) {
-			c.Limiter.Refund(clientIP(r))
-		}
-		if via != viaNone || open(r.URL.Path) {
+		if via != viaNone || c.isOpen(r) {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
 			if personal {
 				ctx = context.WithValue(ctx, tokenUserKey{}, u)
@@ -306,12 +345,12 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 					ctx = service.WithPrincipal(ctx, p)
 				}
 			}
-			if via == viaBearer && !personal && c.sharedMode() == SharedWarn && !open(r.URL.Path) {
+			if via == viaBearer && !personal && c.sharedMode() == SharedWarn && !c.isOpen(r) {
 				use := &sharedUse{}
 				ctx = context.WithValue(ctx, sharedUseKey{}, use)
 				defer func() {
 					c.countLegacy(service.LegacyAll)
-					logShared(true, r, use)
+					c.logShared(true, r, use)
 				}()
 			}
 			next.ServeHTTP(w, r.WithContext(ctx))
@@ -320,7 +359,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="doska"`)
 			if refused {
-				logShared(false, r, &sharedUse{})
+				c.logShared(false, r, &sharedUse{})
 				writeKey(w, r, http.StatusUnauthorized, "err.auth.shared_off")
 				return
 			}
@@ -381,22 +420,45 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
 		author := r.URL.Query().Get("author")
 		noteShared(r.Context(), author, "")
-		if !sharedBearer(r) || r.Method == http.MethodGet || r.Method == http.MethodHead ||
+		write := r.Method != http.MethodGet && r.Method != http.MethodHead
+		if u := tokenUserOf(r); u != nil && write {
+			sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
+			next.ServeHTTP(sw, r)
+			if sw.code < 400 {
+				c.agents.Touch(r.Context(), u.Author)
+			}
+			return
+		}
+		// Без токена (loopback) подпись проверяется так же, но правила о владельце и учёт — только общему токену.
+		open := authOf(r) == viaOpen
+		if (!open && !sharedBearer(r)) || !write || claimPath(r.URL.Path) ||
 			strings.HasPrefix(canonAPIPath(r.URL.Path), "/api/admin/") {
 			next.ServeHTTP(w, r)
 			return
 		}
 		isUser := func(a string) bool { return c.isUserName(r.Context(), a) }
-		if service.CheckAuthor(c.actor(r), author, isUser) != service.AuthorOK {
+		if !open && service.CheckAuthor(c.actor(r), author, isUser) != service.AuthorOK {
 			writeKey(w, r, http.StatusForbidden, "err.auth.signed_as_user")
 			return
 		}
-		// Справочник и учёт — только после удавшейся записи: опечатка или отказ не заводят агента-фантома.
+		signer, err := c.agents.Signer(r.Context(), author)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		if signer != strings.TrimSpace(author) {
+			q := r.URL.Query()
+			q.Set("author", signer)
+			r.URL.RawQuery = q.Encode()
+		}
+		// Учёт и продление срока имени — только после удавшейся записи.
 		sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
 		next.ServeHTTP(sw, r)
 		if sw.code < 400 {
-			c.countLegacy(author)
-			c.ensureAgent(r.Context(), author)
+			if !open {
+				c.countLegacy(author)
+			}
+			c.agents.Touch(r.Context(), signer)
 		}
 	})
 }
@@ -498,16 +560,6 @@ func (c Config) countLegacy(author string) {
 	}
 }
 
-// ensureAgent заносит новое имя подписи в справочник; сбой не отказывает в записи — имя примется, как раньше.
-func (c Config) ensureAgent(ctx context.Context, author string) {
-	if author = strings.TrimSpace(author); author == "" || c.users == nil {
-		return
-	}
-	if err := c.users.EnsureAgent(ctx, author); err != nil {
-		log.Printf("справочник: имя подписи не записано: %v", err)
-	}
-}
-
 // userAuthor — запись из интерфейса подписывается именем вошедшего: ?author= принудительно его.
 // Владелец остаётся под своей подписью — прежняя история и права не меняются. Запись по личному токену
 // подписывается именем токена: чужое имя в ?author= — 403 (в теле — 400 у oneAuthor).
@@ -590,6 +642,50 @@ func oneAuthor(next http.Handler) http.Handler {
 	})
 }
 
+// checkLogin проверяет форму входа под лимитером. Пока в вёдрах адреса и логина есть жетоны, проверка идёт
+// сразу; после — через очередь, и отказ (limited) получает только неверная попытка или переполнивший очередь.
+func (c Config) checkLogin(r *http.Request, login string) (u *service.UserDTO, limited bool) {
+	if c.Limiter == nil {
+		return c.identify(r), false
+	}
+	ip := limitKey(c.clientIP(r))
+	if len(login) > 64 { // ключ выбирает клиент: длинный не должен занимать память
+		login = login[:64]
+	}
+	var taken []func()
+	free := c.Limiter.Acquire(ip)
+	if free {
+		taken = append(taken, func() { c.Limiter.Refund(ip) })
+		if login != "" && c.loginLimiter != nil {
+			if free = c.loginLimiter.Acquire(login); free {
+				taken = append(taken, func() { c.loginLimiter.Refund(login) })
+			}
+		}
+	}
+	if !free {
+		// Сначала очередь адреса: один адрес держит в очереди логина не больше одной попытки и не вытесняет
+		// из неё остальных.
+		done, ok := c.Limiter.Slow(r.Context(), "ip:"+ip, c.Limiter.slow)
+		if !ok {
+			return nil, true
+		}
+		defer done()
+		if login != "" {
+			done, ok := c.Limiter.Slow(r.Context(), "login:"+login, c.Limiter.slowLogin)
+			if !ok {
+				return nil, true
+			}
+			defer done()
+		}
+	}
+	if u = c.identify(r); u != nil {
+		for _, refund := range taken {
+			refund()
+		}
+	}
+	return u, !free
+}
+
 // loginPage — страница входа; T — перевод на язык запроса (i18n.go).
 var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
 <html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -603,7 +699,7 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
   {{if .Bad}}<p class="bad">{{.Bad}}</p>{{end}}
   <button>{{call .T "login.submit"}}</button>
 </form>
-<form class="lang" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button name="lang" value="{{.Other}}" title="{{call .T "top.lang.hint" (call .T (printf "lang.%s" .Other))}}">{{.OtherUpper}}</button></form>
+<form class="lang" method="get" action="/login"><input type="hidden" name="next" value="{{.Next}}"><button name="lang" value="{{.Other}}" title="{{call .T "top.lang.hint" (call .T (printf "lang.%s" .Other))}}">{{.OtherUpper}}</button></form>
 <p class="muted small">{{call .T "login.note"}}</p>
 </main></body></html>`))
 
@@ -614,7 +710,7 @@ func loginData(r *http.Request, next, bad string) map[string]any {
 	if lang == i18n.LangRU {
 		other = i18n.LangEN
 	}
-	return map[string]any{"Next": next, "Bad": bad, "Lang": lang, "URI": r.URL.RequestURI(),
+	return map[string]any{"Next": next, "Bad": bad, "Lang": lang,
 		"Other": other, "OtherUpper": strings.ToUpper(other),
 		"T": func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
 }
@@ -633,14 +729,15 @@ func safeNext(v string) string {
 	return v
 }
 
-func (c Config) secure(r *http.Request) bool {
-	return r.TLS != nil || (c.TrustForwardedProto && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"))
-}
-
 // startSession открывает вход пользователю и ставит cookie. Прежняя сессия этого браузера закрывается:
 // номер входа всегда новый (от фиксации сессии).
 func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string) {
-	if ck, err := r.Cookie(authCookie); err == nil {
+	name, allowed := c.sessionCookieName(r)
+	if !allowed {
+		barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
+		return
+	}
+	if ck, err := r.Cookie(name); err == nil {
 		if old, ok := parseSession(c.Token, ck.Value, time.Now()); ok {
 			if err := c.auth.CloseSession(r.Context(), old); err != nil {
 				log.Printf("вход: прежняя сессия не закрыта: %v", err)
@@ -649,20 +746,20 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 	}
 	now := time.Now()
 	exp := now.Add(service.SessionTTL)
-	id, err := c.auth.OpenSession(r.Context(), u.ID, now, exp)
+	id, err := c.auth.OpenSession(r.Context(), u.ID, now, now.Add(service.SessionIdle))
 	if err != nil {
 		uiErr(w, r, fmt.Errorf("session: %w", err))
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: authCookie, Value: sessionCookie(c.Token, id, now, exp), Path: "/",
+		Name: name, Value: sessionCookie(c.Token, id, now, exp), Path: "/",
 		Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: c.secure(r),
 	})
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
-func (c Config) routesLogin(mux *http.ServeMux) {
+func (c Config) routesLogin(mux Mux) {
 	for _, p := range c.Providers {
 		if rp, ok := p.(RedirectProvider); ok {
 			rp.Routes(mux, func(w http.ResponseWriter, r *http.Request, id *Identity) {
@@ -680,6 +777,11 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 		}
 	}
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+		if l := r.URL.Query().Get("lang"); l != "" {
+			setLang(w, r, l, c.secure(r))
+			http.Redirect(w, r, "/login?next="+url.QueryEscape(safeNext(r.URL.Query().Get("next"))), http.StatusSeeOther)
+			return
+		}
 		if via, _, _, _ := c.authorize(r); via != viaNone {
 			http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
 			return
@@ -700,132 +802,34 @@ func (c Config) routesLogin(mux *http.ServeMux) {
 			w.WriteHeader(code)
 			loginPage.Execute(w, loginData(r, next, msg))
 		}
-		ip := clientIP(r)
-		login := service.NormUsername(r.PostFormValue("username"))
-		// Вёдра: адрес; пара (логин, адрес) — посторонний не запирает чужой вход; логин целиком — перебор одного
-		// логина с многих адресов (ведро шире, чтобы запереть его чужими попытками было дорого).
-		type spend struct {
-			l   *Limiter
-			key string
-		}
-		var spent []spend
-		if c.Limiter != nil {
-			spent = []spend{{c.Limiter, ip}, {c.Limiter, "login:" + login + "@" + ip}}
-			if c.loginLimiter != nil && login != "" {
-				spent = append(spent, spend{c.loginLimiter, login})
-			}
-			for i, s := range spent {
-				if !s.l.Acquire(s.key) {
-					for _, got := range spent[:i] {
-						got.l.Refund(got.key)
-					}
-					w.Header().Set("Retry-After", "30")
-					page(http.StatusTooManyRequests, i18n.Tr(langOf(r), "login.too_many"))
-					return
-				}
-			}
-		}
-		u := c.identify(r)
-		if u == nil {
-			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
+		// Отказ по http — до проверки пароля: хэш считать незачем.
+		if _, allowed := c.sessionCookieName(r); !allowed {
+			barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
 			return
 		}
-		for _, s := range spent {
-			s.l.Refund(s.key)
+		login := service.NormUsername(r.PostFormValue("username"))
+		u, limited := c.checkLogin(r, login)
+		if u == nil {
+			if limited {
+				w.Header().Set("Retry-After", "30")
+				page(http.StatusTooManyRequests, i18n.Tr(langOf(r), "login.too_many"))
+				return
+			}
+			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
+			return
 		}
 		c.startSession(w, r, u, next)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// Отзыв на сервере: та же cookie, унесённая из браузера, больше не пускает.
-		if ck, err := r.Cookie(authCookie); err == nil {
+		name, _ := c.sessionCookieName(r)
+		if ck, err := r.Cookie(name); err == nil {
 			if id, ok := parseSession(c.Token, ck.Value, time.Now()); ok {
 				c.auth.CloseSession(r.Context(), id)
 			}
 		}
-		http.SetCookie(w, &http.Cookie{Name: authCookie, Value: "", Path: "/", MaxAge: -1,
+		http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", MaxAge: -1,
 			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: c.secure(r)})
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 	})
-}
-
-// Limiter — ведро жетонов на адрес: каждая неудачная попытка (вход, неверный
-// Bearer) тратит жетон, жетоны возвращаются по одному в refill.
-type Limiter struct {
-	mu     sync.Mutex
-	burst  float64
-	refill time.Duration
-	now    func() time.Time
-	ips    map[string]*bucket
-}
-
-type bucket struct {
-	left float64
-	at   time.Time
-}
-
-func NewLimiter(burst int, refill time.Duration) *Limiter {
-	return &Limiter{burst: float64(burst), refill: refill, now: time.Now, ips: map[string]*bucket{}}
-}
-
-func (l *Limiter) get(ip string) *bucket {
-	now := l.now()
-	b := l.ips[ip]
-	if b == nil {
-		if len(l.ips) > 4096 { // уборка: полные вёдра ничего не помнят
-			for k, v := range l.ips {
-				if v.left+float64(now.Sub(v.at))/float64(l.refill) >= l.burst {
-					delete(l.ips, k)
-				}
-			}
-		}
-		b = &bucket{left: l.burst, at: now}
-		l.ips[ip] = b
-	}
-	b.left = min(l.burst, b.left+float64(now.Sub(b.at))/float64(l.refill))
-	b.at = now
-	return b
-}
-
-// Allow — можно ли ещё пробовать с этого адреса.
-func (l *Limiter) Allow(ip string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.get(ip).left >= 1
-}
-
-// Acquire списывает жетон сразу и атомарно: параллельная пачка попыток не проходит мимо burst.
-// Успешная проверка возвращает жетон (Refund).
-func (l *Limiter) Acquire(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	b := l.get(key)
-	if b.left < 1 {
-		return false
-	}
-	b.left--
-	return true
-}
-
-func (l *Limiter) Refund(key string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	b := l.get(key)
-	b.left = min(l.burst, b.left+1)
-}
-
-// Fail — неудачная попытка.
-func (l *Limiter) Fail(ip string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	b := l.get(ip)
-	b.left = max(0, b.left-1)
-}
-
-// clientIP — адрес соединения. X-Forwarded-For не читается: перед сервисом
-// нет прокси, а подделать заголовок может кто угодно.
-func clientIP(r *http.Request) string {
-	if h, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return h
-	}
-	return r.RemoteAddr
 }

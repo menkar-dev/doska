@@ -24,7 +24,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestPagesRender(t *testing.T) {
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Эпик", "description": "**жирный** и `код`, см. #2"}, 201)
 	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"status": "in_progress"}, 200)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Подзадача <script>", "parent": 1, "estimate": 2, "due": "2020-01-01"}, 201)
-	for _, p := range []string{"/", "/?archived=1&assignee=mine&sort=updated", "/backlog", "/backlog?sort=score&unestimated=1", "/browse/1", "/browse/2", "/static/app.js", "/static/style.css", "/healthz"} {
+	for _, p := range []string{"/", "/?archived=1&assignee=mine&sort=updated", "/backlog", "/backlog?sort=score&unestimated=1", "/browse/1", "/browse/2", "/static/app.js", "/static/style.css"} {
 		body := string(call(t, srv, "GET", p, nil, 200))
 		if strings.Contains(body, "<script>") && !strings.HasPrefix(p, "/static") {
 			if strings.Contains(body, "Подзадача <script>") {

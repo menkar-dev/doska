@@ -11,7 +11,10 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` lists them all. T
 | `TASKBOARD_TOKEN` | none, required | shared token, at least 16 characters; it also signs browser sessions |
 | `TASKBOARD_SHARED_TOKEN_MODE` | `on` | `on`, `warn` (accept and log), `off` (personal tokens only) |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
-| `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy |
+| `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
+| `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
+| `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy (without `HTTPS_ONLY`) |
+| `TASKBOARD_HEALTH_SECRET` | empty | secret for `/healthz`, only for external monitoring |
 | `DATABASE_URL` | empty | empty: SQLite; set: Postgres |
 | `BACKUP_KEEP` | `14` | how many daily snapshots to keep |
 | `ATTACH_MAX_MB` | `10` | size limit of one attachment |
@@ -24,12 +27,69 @@ Apply changes with `docker compose up -d`.
   `owner` account: `printf '%s' 'your password' | docker exec -i doska /doska -set-password owner`.
 - **Agents**: give each one a personal token in Settings → Users → Agents → Tokens, or run
   `docker exec doska /doska -token-for NAME`. The token is shown once. Then give the agent a role in its projects.
+- **Shared token**: a write is signed with `author`, and only with a name from Settings → Users → Agents; an unknown
+  name is refused and creates nothing. Add agents there and give them a pool role (`dev`, `review`, `qa`, …): an agent
+  then takes a free name before its first write with the MCP tool `claim_agent` (or `POST /api/v1/agents/claim`),
+  returns it with `release_agent`, and each write under the name extends a term that has not ended yet (60 minutes, set on
+  the same page). Role filters of reports (`view=`, `role=`) expect the pool roles to be exactly `dev`, `review`, `qa`.
+  Without a pool, agents keep signing with their own names. The same check applies on a board run without a token.
+- **Cleaning up agents**: on the same page, filter by inactivity, select agents, then merge them into one (the other
+  names become its aliases) or remove them from the directory. History and comments are not rewritten.
+- **Upgrading**: existing agents keep writing; scripts that signed with a new name each time need an agent added first.
 - When every agent has its own token, set `TASKBOARD_SHARED_TOKEN_MODE=off`. Keep `TASKBOARD_TOKEN` in `.env`: browser
   sessions are signed with it.
 - **External sign-in**: an identity is linked to a person explicitly, in Settings → Users → Sign-in links; users are
   never matched by name.
 - **Saved filters**: a member (or an agent) sees someone else's filter only if the versions and issues it names are
   visible to them, and `text`, `title`, `description` or `assignee` only next to a visible `project =`.
+
+Without signing in the board serves only the sign-in page. A session ends after 7 days without requests and lasts 30
+days at most. A new password needs 8 characters, 12 for an administrator and the owner (also
+`DOSKA_ADMIN_PASSWORD`: while the owner has no password, a shorter one stops the start with an error); existing passwords keep working. Changing or resetting a password revokes the
+person's personal tokens unless you untick the box (`-keep-tokens` with `-set-password`).
+
+Failed sign-ins and wrong tokens are rate limited per address (IPv6: per /64) and per username. Correct credentials
+do not use up the limit; under continuous guessing a password sign-in may answer 429 for a while.
+
+`/healthz` answers `ok` or `degraded` to a request with the `X-Health-Secret` header, otherwise 404. Without
+`TASKBOARD_HEALTH_SECRET` a random secret is created at start, and only the container's own check
+(`docker exec doska /doska -health`) can use it.
+
+## Behind a TLS proxy
+
+```bash
+# .env
+ALLOWED_HOSTS=127.0.0.1:8095,localhost:8095,board.example.com
+HTTPS_ONLY=true
+TRUSTED_PROXIES=172.18.0.1
+```
+
+With `HTTPS_ONLY` the session cookie is `Secure` with the `__Host-` prefix, responses carry HSTS, and you can sign in
+over https only; `localhost` and `127.0.0.1` keep working over http. Sign in again once after turning it on.
+
+`TRUSTED_PROXIES` is the address your proxy reaches the container from (for a published Docker port, the gateway of
+the container network). Without it all clients share one address and one limit. List only the proxy itself. It must
+pass `Host`, set `X-Forwarded-Proto` itself and append to `X-Forwarded-For`. Caddy does this as is
+(`reverse_proxy 127.0.0.1:8095`); nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name board.example.com;
+    ssl_certificate     /etc/ssl/board.crt;
+    ssl_certificate_key /etc/ssl/board.key;
+    location = /healthz { return 404; }
+    location / {
+        proxy_pass http://127.0.0.1:8095;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+    }
+}
+```
+
+Publish only the proxy and keep the board's port on `127.0.0.1`.
 
 ## Backups
 
@@ -94,3 +154,11 @@ git pull && docker compose up -d --build
 
 Database migrations run on start, and the board takes a snapshot before them. On Postgres use `scripts/deploy.sh`: it
 makes a dump, migrates and only then replaces the container.
+
+### Go and base images
+
+The Go patch version and the base images are pinned by digest. `docker exec doska /doska -version` shows the Go of the
+running image. To update, change in one commit: both `FROM` lines in `Dockerfile` (digest:
+`docker buildx imagetools inspect <image>`) and `toolchain` in `go.mod`. `scripts/deploy.sh` and `scripts/publish.sh`
+first run `scripts/vulncheck.sh`; it stops them when a reachable vulnerability is found (exit 3) or when the check
+could not run, for instance without network (exit 2).

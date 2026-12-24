@@ -33,7 +33,7 @@ func TestCreateCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

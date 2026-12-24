@@ -28,14 +28,27 @@ var (
 // SessionRepo — чтение входов для сервисного слоя.
 func (s *Store) SessionRepo() issue.SessionRepo { return sessionRepo{s.DB} }
 
-func (r sessionRepo) LiveSessionUser(ctx context.Context, id string, now time.Time) (int64, bool, error) {
-	var uid int64
-	err := r.q.QueryRowContext(ctx, `SELECT user_id FROM sessions WHERE id = ? AND expires_at > ? AND user_id IS NOT NULL`,
-		id, now.UTC().Format(TimeLayout)).Scan(&uid)
+func (r sessionRepo) LiveSession(ctx context.Context, id string, now time.Time) (issue.Session, bool, error) {
+	s := issue.Session{ID: id}
+	var created, expires string
+	err := r.q.QueryRowContext(ctx, `SELECT user_id, created_at, expires_at FROM sessions WHERE id = ? AND expires_at > ? AND user_id IS NOT NULL`,
+		id, now.UTC().Format(TimeLayout)).Scan(&s.UserID, &created, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
+		return s, false, nil
 	}
-	return uid, err == nil, err
+	if err != nil {
+		return s, false, err
+	}
+	if s.CreatedAt, err = time.Parse(TimeLayout, created); err != nil {
+		return s, false, err
+	}
+	s.ExpiresAt, err = time.Parse(TimeLayout, expires)
+	return s, err == nil, err
+}
+
+func (r sessionTx) SetSessionExpiry(ctx context.Context, id string, expires time.Time) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE sessions SET expires_at = ? WHERE id = ?`, expires.UTC().Format(TimeLayout), id)
+	return err
 }
 
 func (r sessionTx) InsertSession(ctx context.Context, s issue.Session) error {

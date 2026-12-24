@@ -69,7 +69,7 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, e
 }
 
 func (s *Store) SetPassword(ctx context.Context, username, pw string) error {
-	return issue.SetPassword(ctx, s.UserUnits(), s.Hasher(), username, pw)
+	return issue.SetPassword(ctx, s.UserUnits(), s.Hasher(), username, pw, true)
 }
 
 func (s *Store) SeedOwnerPassword(ctx context.Context, pw string) (bool, error) {
@@ -114,9 +114,32 @@ func (s *Store) CreateSession(ctx context.Context, userID int64, issued, expires
 }
 
 func (s *Store) SessionUser(ctx context.Context, id string, now time.Time) (*User, bool) {
-	return issue.SessionUser(ctx, s.SessionRepo(), s.UserRepo(), id, now)
+	return issue.SessionUser(ctx, s.SessionRepo(), s.UserRepo(), s.UserUnits(), id, now)
 }
 
 func (s *Store) RevokeSession(ctx context.Context, id string) error {
 	return issue.CloseSession(ctx, s.UserUnits(), id)
+}
+
+// EnsureAgent — агент с ролью Developer во всех проектах, без записи в журнал настроек; есть такой — он же.
+func (s *Store) EnsureAgent(ctx context.Context, author string) (*User, error) {
+	if u, found, err := s.UserRepo().UserByAuthor(ctx, author); err != nil || found {
+		return u, err
+	}
+	err := s.Write(ctx, func(tx Tx) error {
+		id, created, err := userTx{userRepo{tx}, tx, s.Stamp}.InsertAgent(ctx, author)
+		if err != nil || !created {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, role)
+			SELECT key, ?, ? FROM projects WHERE true ON CONFLICT DO NOTHING`, id, issue.RoleKeyDeveloper); err != nil {
+			return err
+		}
+		return syncLegacyMembers(ctx, tx)
+	})
+	if err != nil {
+		return nil, err
+	}
+	u, _, err := s.UserRepo().UserByAuthor(ctx, author)
+	return u, err
 }

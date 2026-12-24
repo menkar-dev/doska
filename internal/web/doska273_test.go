@@ -22,7 +22,7 @@ func brokenBoard(t *testing.T, table string) (*store.Store, *httptest.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

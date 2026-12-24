@@ -219,7 +219,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "is_default", "waits_owner", "queue", "approx":
 			return "boolean"
-		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme":
+		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme", "alias_of":
 			return "bigint"
 		}
 		return "integer"
@@ -227,7 +227,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "due", "start_date", "end_date", "release_date", "day":
 			return "date"
-		case "at", "since":
+		case "at", "since", "leased_until":
 			return "timestamp with time zone"
 		}
 		if strings.HasSuffix(col, "_at") {
@@ -313,6 +313,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_012_demo.sql")        // №16: состояние демо, как SQLite №36
 	pgApplyFile(t, pg, "schema_pg_013_member_refs.sql") // №17: участники на внешних ключах, как SQLite №37
 	pgApplyFile(t, pg, "schema_pg_014_identities.sql")  // №18: привязки личностей, как SQLite №38
+	pgApplyFile(t, pg, "schema_pg_015_agents.sql")      // №19: пул агентов, как SQLite №39
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -438,7 +439,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 				}
 			}
 			// INTEGER PRIMARY KEY (кроме flow_rev с id = 1) — идентичность BY DEFAULT.
-			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" {
+			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" && tb != "agent_profiles" {
 				if p[2] != "YES:BY DEFAULT" {
 					t.Errorf("%s.%s: ждали identity BY DEFAULT, в Postgres %q", tb, c.name, p[2])
 				}

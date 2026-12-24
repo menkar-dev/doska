@@ -389,6 +389,9 @@ func (a *app) apiGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o, err := view.ReadOptsFromQuery(r.URL.Query())
+	if err == nil && o.View != "" {
+		o.RoleOf, err = a.svc.Agents().RoleOf(r.Context())
+	}
 	if err == nil {
 		var out any
 		if out, err = view.ReadDetail(service.NewTaskDetailDTO(d), o, false); err == nil {

@@ -20,8 +20,13 @@ func wantErr(t *testing.T, err error, kind error, what string) {
 
 func TestCheckPassword(t *testing.T) {
 	for pw, ok := range map[string]bool{"": false, "1234567": false, "12345678": true, strings.Repeat("p", 72): true, strings.Repeat("p", 73): false} {
-		if err := CheckPassword(pw); (err == nil) != ok {
+		if err := CheckPassword(pw, false); (err == nil) != ok {
 			t.Errorf("пароль длины %d: %v", len(pw), err)
+		}
+	}
+	for pw, ok := range map[string]bool{strings.Repeat("p", 11): false, strings.Repeat("p", 12): true} {
+		if err := CheckPassword(pw, true); (err == nil) != ok {
+			t.Errorf("администратору, длина %d: %v", len(pw), err)
 		}
 	}
 }

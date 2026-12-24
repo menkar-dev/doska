@@ -167,7 +167,7 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if auth.LegacyOwner(ctx, "other", token) != nil {
 		t.Error("чужой токен пустил")
 	}
-	store.Must(t, us.SetPassword(ctx, OwnerUser, fakePW))
+	store.Must(t, us.SetPassword(ctx, OwnerUser, fakePW, true))
 	if auth.LegacyOwner(ctx, "fake-service-token", token) != nil {
 		t.Error("с паролем у owner токен не пускает")
 	}
@@ -175,18 +175,19 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	now := time.Now()
 	id, err := auth.OpenSession(ctx, u.ID, now, now.Add(time.Hour))
 	store.Must(t, err)
-	if su, ok := auth.SessionUser(ctx, id, now); !ok || su.ID != u.ID {
-		t.Errorf("живой вход: %+v %v", su, ok)
-	}
+	// Истёкший проверяется до живого: обращение к живому входу отодвигает срок.
 	if _, ok := auth.SessionUser(ctx, id, now.Add(2*time.Hour)); ok {
 		t.Error("истёкший вход жив")
+	}
+	if su, ok := auth.SessionUser(ctx, id, now); !ok || su.ID != u.ID {
+		t.Errorf("живой вход: %+v %v", su, ok)
 	}
 	p, err := auth.PrincipalFor(ctx, u)
 	if err != nil || p.UserID != u.ID || p.Admin || p.Name != "dana" {
 		t.Errorf("принципал: %+v %v", p, err)
 	}
 	// Смена пароля гасит входы пользователя; выход отзывает один.
-	store.Must(t, us.SetPassword(ctx, "dana", "another-pass-1234"))
+	store.Must(t, us.SetPassword(ctx, "dana", "another-pass-1234", true))
 	if _, ok := auth.SessionUser(ctx, id, now); ok {
 		t.Error("вход пережил смену пароля")
 	}

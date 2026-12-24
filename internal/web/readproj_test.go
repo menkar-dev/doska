@@ -186,7 +186,7 @@ func TestListAndSearchFields(t *testing.T) {
 // REST без параметров — прежние ответы; параметры работают только по запросу.
 func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	f := newReadFixture(t)
-	h, err := newTestHandler(f.m.st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(f.m.st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

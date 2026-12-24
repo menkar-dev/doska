@@ -13,6 +13,14 @@
       const u = await formDialog(dlg(id), { focus: "input[name=" + focus + "]", submit: (f) => api("POST", "/api/v1/users", body(f)) });
       if (u) { say(T(done, u.author)); refresh(); }
     };
+    // Администратору пароль нужен длиннее: поле в диалоге следует за выбранной ролью.
+    const newUser = document.querySelector("#dlg-user form");
+    if (newUser) {
+      newUser.elements.role.addEventListener("change", () => {
+        newUser.elements.password.minLength = newUser.elements.role.value === "admin" ? 12 : 8;
+      });
+      newUser.addEventListener("reset", () => { newUser.elements.password.minLength = 8; });
+    }
     window.TB.creators.user = () => create("dlg-user", "username", (f) => {
       const b = {};
       new FormData(f).forEach((v, k) => { b[k] = k === "password" ? String(v) : String(v).trim(); });
@@ -27,7 +35,7 @@
         submit(f) {
           project = f.elements.project.value;
           role = f.elements.role.value;
-          return api("POST", "/api/v1/users", { kind: "agent", name: f.elements.name.value.trim() });
+          return api("POST", "/api/v1/users", { kind: "agent", name: f.elements.name.value.trim(), agent_role: f.elements.agent_role.value.trim() });
         },
       });
       if (!u) return;
@@ -82,10 +90,77 @@
         .then(() => { say(T("js.users.identity_unlinked")); return loadIdentities(); }).catch(fail);
     });
 
+    // Чистка справочника: фильтр по простою, выбор строк, предпросмотр и применение.
+    const picked = () => [...document.querySelectorAll("[data-users] [data-pick]:checked")].map((c) => c.closest("tr"));
+    const pickChanged = () => {
+      const none = !picked().length;
+      document.querySelectorAll("[data-cleanup]").forEach((b) => { b.disabled = none; });
+    };
+    const idleFilter = () => {
+      const min = document.querySelector("[data-idle-filter]").value;
+      document.querySelectorAll("[data-users] tr[data-idle]").forEach((tr) => {
+        const idle = Number(tr.dataset.idle);
+        tr.hidden = min !== "" && idle >= 0 && idle < Number(min);
+        if (tr.hidden) tr.querySelector("[data-pick]").checked = false;
+      });
+      pickChanged();
+    };
+    const cleanupDlg = dlg("dlg-cleanup");
+    let repreview = () => {};
+    const cleanup = async (action) => {
+      const rows = picked(), ids = rows.map((r) => Number(r.dataset.user));
+      if (!ids.length) return;
+      const into = cleanupDlg.querySelector("select[name=into]"), apply = cleanupDlg.querySelector("[data-apply]");
+      const body = (dry) => Object.assign({ action, ids, dry_run: dry }, action === "merge" ? { into: Number(into.value) } : {});
+      const preview = async () => {
+        apply.disabled = true;
+        const tbody = cleanupDlg.querySelector("[data-preview]");
+        tbody.textContent = "";
+        const plan = await api("POST", "/api/v1/agents/cleanup", body(true));
+        for (const x of plan.items) {
+          const tr = tbody.insertRow();
+          const change = x.blocked.length ? x.blocked : [
+            action === "merge" ? T("js.users.will_alias", plan.into) : T("js.users.will_delete"),
+            ...(x.projects && x.projects.length ? [T("js.users.will_lose_roles", x.projects.join(", "))] : []),
+            ...(x.groups ? [T("js.users.will_lose_groups", x.groups)] : []),
+            ...(x.aliases && x.aliases.length ? [T("js.users.will_affect_aliases", x.aliases.join(", "))] : []),
+          ];
+          for (const v of [x.name, x.entries, x.open_tasks, x.tokens, change.join("; ")]) tr.insertCell().textContent = v;
+          if (x.blocked.length) tr.dataset.blocked = "";
+        }
+        apply.disabled = !!tbody.querySelector("[data-blocked]");
+      };
+      repreview = () => preview().catch(fail);
+      const ok = await formDialog(cleanupDlg, {
+        focus: action === "merge" ? "select[name=into]" : "[data-dialog-close]",
+        prepare() {
+          cleanupDlg.querySelector("[data-cleanup-title]").textContent = T("js.users." + action + "_title", rows.length);
+          cleanupDlg.querySelector("[data-cleanup-note]").textContent = T("js.users." + action + "_note");
+          cleanupDlg.querySelector("[data-into]").hidden = action !== "merge";
+          into.textContent = "";
+          if (action === "merge") {
+            document.querySelectorAll("#agents .body > .perm-scroll tr[data-user]").forEach((tr) => {
+              if (!ids.includes(Number(tr.dataset.user))) into.add(new Option(tr.dataset.login, tr.dataset.user));
+            });
+          }
+          preview().catch(fail);
+        },
+        submit() { return api("POST", "/api/v1/agents/cleanup", body(false)); },
+      });
+      if (ok) { say(T("js.users.cleaned")); refresh(); }
+    };
+    cleanupDlg.querySelector("select[name=into]").addEventListener("change", () => repreview());
+
     const main = document.getElementById("main");
     const patch = (row, body, msg) => api("PATCH", "/api/v1/users/" + row.dataset.user, body).then(() => say(msg)).catch(fail).then(refresh);
     main.addEventListener("change", async (e) => {
       const row = e.target.closest("tr[data-user]"), sel = e.target;
+      if (row && sel.matches("[data-pool-role]")) {
+        api("PUT", "/api/v1/agents/" + row.dataset.user + "/role", { agent_role: sel.value.trim() })
+          .then(() => say(T("js.users.saved"))).catch(fail).then(refresh);
+        return;
+      }
+      if (sel.matches("[data-pick]")) { pickChanged(); return; }
       if (!row || !sel.matches("[data-role]")) return;
       if (sel.value === "admin" && "agent" in sel.dataset) {
         const ok = await yes(T("js.users.confirm_agent_admin", row.dataset.login), { danger: true });
@@ -97,7 +172,17 @@
       }
       patch(row, { role: sel.value }, T("js.users.saved"));
     });
+    main.addEventListener("input", (e) => { if (e.target.matches("[data-idle-filter]")) idleFilter(); });
+    main.addEventListener("submit", (e) => {
+      const f = e.target.closest("[data-lease]");
+      if (!f) return;
+      e.preventDefault();
+      api("PUT", "/api/v1/agents/settings", { lease_minutes: Number(f.elements.lease_minutes.value) })
+        .then(() => say(T("js.users.saved"))).catch(fail).then(refresh);
+    });
     main.addEventListener("click", async (e) => {
+      const c = e.target.closest("button[data-cleanup]");
+      if (c) { cleanup(c.dataset.cleanup).catch(fail); return; }
       const b = e.target.closest("button[data-act]");
       const row = e.target.closest("tr[data-user]");
       if (!b || !row) return;
@@ -113,12 +198,17 @@
         const d = dlg("dlg-pw");
         const ok = await formDialog(d, {
           focus: "input[name=password]",
-          prepare() { d.querySelector("[data-pw-title]").textContent = T("js.users.reset_title", name); },
-          submit(f) { return api("POST", "/api/v1/users/" + row.dataset.user + "/password", { password: f.elements.password.value }); },
+          prepare() {
+            d.querySelector("[data-pw-title]").textContent = T("js.users.reset_title", name);
+            d.querySelector("input[name=password]").minLength = Number(row.dataset.minpw);
+          },
+          submit(f) { return api("POST", "/api/v1/users/" + row.dataset.user + "/password", { password: f.elements.password.value, revoke_tokens: f.elements.revoke_tokens.checked }); },
         });
         if (ok) { say(T("js.users.password_reset", name)); refresh(); }
       } else if (b.dataset.act === "demote") {
         if (await yes(T("js.users.confirm_demote", name), { danger: true })) patch(row, { role: "member" }, T("js.users.saved"));
+      } else if (b.dataset.act === "release") {
+        api("POST", "/api/v1/agents/release", { name }).then(() => say(T("js.users.released", name))).catch(fail).then(refresh);
       } else if (b.dataset.act === "toggle") {
         const disable = b.dataset.disabled !== "true";
         if (disable && !(await yes(T("js.users.confirm_disable", name), { danger: true }))) return;
@@ -141,7 +231,8 @@
         return;
       }
       try {
-        await api("POST", "/api/v1/account/password", { current: f.elements.current.value, password: f.elements.password.value });
+        await api("POST", "/api/v1/account/password", { current: f.elements.current.value, password: f.elements.password.value,
+          revoke_tokens: f.elements.revoke_tokens ? f.elements.revoke_tokens.checked : true });
         location.href = "/login";
       } catch (x) { err.textContent = x.message; err.hidden = false; }
     });

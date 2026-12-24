@@ -28,6 +28,16 @@ func xferSource(t *testing.T, tweak ...string) string {
 		s.Close()
 		t.Fatal(err)
 	}
+	// Агент с выданным именем: перенос несёт и профиль.
+	if _, err := s.EnsureAgent(ctx, "bot-kilo"); err != nil {
+		s.Close()
+		t.Fatal(err)
+	}
+	if _, err := s.DB.Exec(`INSERT INTO agent_profiles(user_id, role, leased_until, lease_card)
+		SELECT id, 'dev', '2026-05-01T12:00:00.000Z', 'INF-1' FROM users WHERE author = 'bot-kilo'`); err != nil {
+		s.Close()
+		t.Fatal(err)
+	}
 	id := Mk(t, s, "задача", WithPoints(3))
 	if _, err := s.Comment(ctx, id, "claude-a", "комментарий @claude-b"); err != nil {
 		s.Close()

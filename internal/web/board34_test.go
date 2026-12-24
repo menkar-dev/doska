@@ -102,7 +102,7 @@ func TestDashboardPageShowsQueueCounters(t *testing.T) {
 	store.WithReady(t, s, "infra", true)
 	store.Mk(t, s, "готова", store.WithStatus("ready"))
 	store.Mk(t, s, "в работе", store.WithStatus("in_progress"))
-	h, err := newTestHandler(s, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,8 @@ import (
 
 const testToken = "test-token-0123456789abcdef"
 
+const testHealthSecret = "health-secret-0123456789"
+
 // newSecureServer — сервер с токеном и списком Host, где разрешён только его
 // собственный адрес: порт известен до того, как поставлен обработчик.
 func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
@@ -26,7 +28,7 @@ func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 		t.Fatal(err)
 	}
 	srv := httptest.NewUnstartedServer(nil)
-	h, err := newTestHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}})
+	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, HealthSecret: testHealthSecret, AllowedHosts: []string{srv.Listener.Addr().String()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,6 +46,16 @@ func bearer(tok string) reqOpt {
 
 func header(k, v string) reqOpt {
 	return func(r *http.Request) { r.Header.Set(k, v) }
+}
+
+// healthz — ответ /healthz по секрету проверки.
+func healthz(t *testing.T, srv *httptest.Server) string {
+	t.Helper()
+	resp, body := do(t, "GET", srv.URL+"/healthz", "", header(healthHeader, testHealthSecret))
+	if resp.StatusCode != 200 {
+		t.Fatalf("healthz: %d %s", resp.StatusCode, body)
+	}
+	return body
 }
 
 func hostHdr(h string) reqOpt { return func(r *http.Request) { r.Host = h } }
@@ -82,8 +94,11 @@ func TestSecurityLayers(t *testing.T) {
 		opts   []reqOpt
 		want   int
 	}{
-		{"healthz без токена", "GET", "/healthz", "", nil, 200},
-		{"healthz с чужим Host (HEALTHCHECK контейнера)", "GET", "/healthz", "", []reqOpt{hostHdr("127.0.0.1:8080")}, 200},
+		{"healthz без секрета", "GET", "/healthz", "", nil, 404},
+		{"healthz с токеном вместо секрета", "GET", "/healthz", "", []reqOpt{bearer(testToken)}, 404},
+		{"healthz с неверным секретом", "GET", "/healthz", "", []reqOpt{header(healthHeader, "nope")}, 404},
+		{"healthz с секретом", "GET", "/healthz", "", []reqOpt{header(healthHeader, testHealthSecret)}, 200},
+		{"healthz с секретом и чужим Host", "GET", "/healthz", "", []reqOpt{header(healthHeader, testHealthSecret), hostHdr("evil.example")}, 403},
 		{"чтение без токена", "GET", "/api/tasks", "", nil, 401},
 		{"чтение с неверным токеном", "GET", "/api/tasks", "", []reqOpt{bearer("nope")}, 401},
 		{"чтение с токеном", "GET", "/api/tasks", "", []reqOpt{bearer(testToken)}, 200},
@@ -99,7 +114,10 @@ func TestSecurityLayers(t *testing.T) {
 		{"бэкап без JSON", "POST", "/api/admin/backup", "", []reqOpt{bearer(testToken)}, 415},
 		{"страница без входа — на вход", "GET", "/backlog?x=1", "", nil, 303},
 		{"страница входа открыта", "GET", "/login", "", nil, 200},
-		{"статика открыта", "GET", "/static/style.css", "", nil, 200},
+		{"стиль страницы входа открыт", "GET", "/static/style.css", "", nil, 200},
+		{"скрипты — только после входа", "GET", "/static/app.js", "", nil, 303},
+		{"листинг статики закрыт", "GET", "/static/", "", nil, 303},
+		{"смена языка — только после входа", "POST", "/lang", "lang=ru", []reqOpt{header("Content-Type", "application/x-www-form-urlencoded")}, 303},
 	}
 	for _, c := range cases {
 		resp, body := do(t, c.method, u+c.path, c.body, c.opts...)

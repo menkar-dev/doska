@@ -3,6 +3,7 @@ package issue
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -95,22 +96,40 @@ func ProjectMembers(ctx context.Context, r UserRepo, checkProject func(context.C
 }
 
 // SessionUser — пользователь живого входа; сессия отключённого пользователя мертва, ошибки чтения — «нет входа».
-func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, id string, now time.Time) (*User, bool) {
-	uid, found, err := sessions.LiveSessionUser(ctx, id, now)
+func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, units UserUnits, id string, now time.Time) (*User, bool) {
+	s, found, err := sessions.LiveSession(ctx, id, now)
 	if err != nil || !found {
 		return nil, false
 	}
-	u, found, err := users.UserByID(ctx, uid)
+	u, found, err := users.UserByID(ctx, s.UserID)
 	if err != nil || !found || u.Disabled {
 		return nil, false
 	}
+	slideSession(ctx, units, s, now)
 	return u, true
 }
 
-// CheckPassword — пароль годится по длине.
-func CheckPassword(pw string) error {
-	if len(pw) < MinPassword {
-		return i18n.Invalid("err.users.password_short", MinPassword)
+// slideSession отодвигает срок простоя. Сбой записи входа не отменяет: он доживёт до прежнего срока.
+func slideSession(ctx context.Context, units UserUnits, s Session, now time.Time) {
+	want := now.Add(SessionIdle)
+	if limit := s.CreatedAt.Add(SessionTTL); limit.Before(want) {
+		want = limit
+	}
+	if d := want.Sub(s.ExpiresAt); d > sessionRefresh || d < -sessionRefresh {
+		if err := units.Write(ctx, func(u UserUnit) error { return u.SessionTx().SetSessionExpiry(ctx, s.ID, want) }); err != nil {
+			log.Printf("вход: срок не продлён: %v", err)
+		}
+	}
+}
+
+// CheckPassword — пароль годится по длине; admin — для администратора или владельца.
+func CheckPassword(pw string, admin bool) error {
+	shortest := MinPassword
+	if admin {
+		shortest = MinAdminPassword
+	}
+	if len(pw) < shortest {
+		return i18n.Invalid("err.users.password_short", shortest)
 	}
 	if len(pw) > MaxPassword {
 		return i18n.Invalid("err.users.password_long", MaxPassword)

@@ -40,7 +40,7 @@ func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 		}
 	}
 	// Агент, заведённый записью по общему токену, — Developer, и выдача токена этого не меняет.
-	if err := svc.Users().EnsureAgent(ctx, "Bot-Old"); err != nil {
+	if _, err := st.EnsureAgent(ctx, "Bot-Old"); err != nil {
 		t.Fatal(err)
 	}
 	it, err := svc.Tokens().IssueFor(ctx, "Bot-Old", "cli")

@@ -77,7 +77,7 @@ func TestSocialCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
+	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
 	if err != nil {
 		t.Fatal(err)
 	}

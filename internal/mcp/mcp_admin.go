@@ -54,7 +54,7 @@ type versionRefIn struct {
 }
 
 type updateVersionIn struct {
-	Author      string  `json:"author" jsonschema:"your agent name"`
+	Author      string  `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Version     string  `json:"version" jsonschema:"version number or name (with project)"`
 	Project     string  `json:"project,omitempty" jsonschema:"project key, if version is a name"`
 	Name        *string `json:"name,omitempty" jsonschema:"new name (unique within the project, not digits only)"`
@@ -64,29 +64,29 @@ type updateVersionIn struct {
 }
 
 type unreleaseIn struct {
-	Author  string `json:"author" jsonschema:"your agent name"`
+	Author  string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Version string `json:"version" jsonschema:"version number or name (with project)"`
 	Project string `json:"project,omitempty" jsonschema:"project key, if version is a name"`
 }
 
 type worklogDeleteIn struct {
-	Author string `json:"author" jsonschema:"your agent name — the author of the entry"`
+	Author string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token) — the author of the entry"`
 	ID     int64  `json:"id" jsonschema:"work log entry number (id in worklog from get_task)"`
 }
 
 type filterDeleteIn struct {
-	Author string `json:"author" jsonschema:"your agent name — the author of the filter"`
+	Author string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token) — the author of the filter"`
 	Filter string `json:"filter" jsonschema:"saved filter: name or number (list_filters)"`
 }
 
 type markReadIn struct {
-	Author string  `json:"author" jsonschema:"your agent name: whose notifications"`
+	Author string  `json:"author" jsonschema:"your agent name (from claim_agent with the shared token): whose notifications"`
 	IDs    []int64 `json:"ids,omitempty" jsonschema:"notification numbers (my_notifications) to mark as read"`
 	All    bool    `json:"all,omitempty" jsonschema:"mark all of mine as read; instead of ids"`
 }
 
 type createProjectIn struct {
-	Author     string `json:"author" jsonschema:"your agent name"`
+	Author     string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Key        string `json:"key" jsonschema:"project key (latin, as in list_projects)"`
 	Prefix     string `json:"prefix,omitempty" jsonschema:"prefix of issue keys; derived from the key by default"`
 	Name       string `json:"name,omitempty"`
@@ -95,7 +95,7 @@ type createProjectIn struct {
 }
 
 type updateProjectIn struct {
-	Author string  `json:"author" jsonschema:"your agent name"`
+	Author string  `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Key    string  `json:"key" jsonschema:"project key"`
 	Prefix *string `json:"prefix,omitempty" jsonschema:"new prefix of issue keys; old keys keep resolving"`
 	Name   *string `json:"name,omitempty"`
@@ -103,18 +103,18 @@ type updateProjectIn struct {
 }
 
 type archiveProjectIn struct {
-	Author  string `json:"author" jsonschema:"your agent name"`
+	Author  string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Key     string `json:"key" jsonschema:"project key"`
 	Confirm bool   `json:"confirm,omitempty" jsonschema:"must be true: the project becomes read-only"`
 }
 
 type unarchiveProjectIn struct {
-	Author string `json:"author" jsonschema:"your agent name"`
+	Author string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Key    string `json:"key" jsonschema:"project key"`
 }
 
 type checklistsIn struct {
-	Author  string                   `json:"author" jsonschema:"your agent name"`
+	Author  string                   `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Project string                   `json:"project" jsonschema:"project key"`
 	CfDor   *service.ChecklistCfgDTO `json:"cf_dor,omitempty" jsonschema:"Definition of Ready: {enabled, mode none|warn|block}"`
 	CfDod   *service.ChecklistCfgDTO `json:"cf_dod,omitempty" jsonschema:"Definition of Done: {enabled, mode none|warn|block}"`
@@ -125,14 +125,14 @@ type projectKeyIn struct {
 }
 
 type boardSettingsIn struct {
-	Author         string `json:"author" jsonschema:"your agent name"`
+	Author         string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Project        string `json:"project" jsonschema:"project key"`
 	ShowBacklog    *bool  `json:"show_backlog,omitempty" jsonschema:"show the backlog column on the project's board"`
 	CollapseGroups *bool  `json:"collapse_groups,omitempty" jsonschema:"list groups (epics etc.) start collapsed"`
 }
 
 type createLabelIn struct {
-	Author      string  `json:"author" jsonschema:"your agent name"`
+	Author      string  `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Key         string  `json:"key" jsonschema:"label key (as in tags of issues)"`
 	Name        *string `json:"name,omitempty"`
 	Color       *string `json:"color,omitempty" jsonschema:"#rrggbb"`
@@ -140,7 +140,7 @@ type createLabelIn struct {
 }
 
 type updateLabelIn struct {
-	Author      string  `json:"author" jsonschema:"your agent name"`
+	Author      string  `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Key         string  `json:"key" jsonschema:"label key"`
 	Name        *string `json:"name,omitempty"`
 	Color       *string `json:"color,omitempty" jsonschema:"#rrggbb"`
@@ -156,7 +156,7 @@ type listWorkflowsIn struct {
 }
 
 type createWorkflowIn struct {
-	Author      string                `json:"author" jsonschema:"your agent name"`
+	Author      string                `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Name        string                `json:"name"`
 	Statuses    []wstatusIn           `json:"statuses,omitempty" jsonschema:"statuses in order: key, label, color, category (list_statuses shows the shape)"`
 	Transitions []workflow.Transition `json:"transitions,omitempty" jsonschema:"allowed transitions {from, to}; empty — free"`
@@ -164,7 +164,7 @@ type createWorkflowIn struct {
 }
 
 type saveWorkflowIn struct {
-	Author      string                `json:"author" jsonschema:"your agent name"`
+	Author      string                `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	ID          int64                 `json:"id" jsonschema:"workflow number (list_workflows)"`
 	Name        string                `json:"name"`
 	Statuses    []wstatusIn           `json:"statuses" jsonschema:"the whole list of statuses"`
@@ -174,7 +174,7 @@ type saveWorkflowIn struct {
 }
 
 type setProjectWorkflowIn struct {
-	Author     string            `json:"author" jsonschema:"your agent name"`
+	Author     string            `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Project    string            `json:"project" jsonschema:"project key"`
 	WorkflowID int64             `json:"workflow_id" jsonschema:"the new workflow (list_workflows)"`
 	Mapping    map[string]string `json:"mapping,omitempty" jsonschema:"status of the old workflow -> status of the new one"`

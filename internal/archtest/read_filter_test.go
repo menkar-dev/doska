@@ -20,6 +20,7 @@ var visHelpers = set("VisSQL", "VisLit", "AndVis", "AndTaskVis", "visPart", "can
 
 // unfiltered — чтения таблиц задач без условия видимости: "пакет/файл:функция" -> почему это не утечка.
 var unfiltered = reasons(map[string][]string{
+	"счётчик открытых задач агента: только администратору, для чистки справочника": {"store/agent_repo.go:agentRepo.Facts"},
 	"входящие демо владельцу сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",

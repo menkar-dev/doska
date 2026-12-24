@@ -123,14 +123,18 @@ func (c common) PageTitle() string {
 }
 
 // routesLang — POST /lang: запомнить язык в куке и вернуться на страницу.
-// Открыт без токена: переключатель нужен и на странице входа.
-func routesLang(mux *http.ServeMux, secure func(*http.Request) bool) {
+// Только после входа; страница входа меняет язык своим параметром (GET /login?lang=).
+func routesLang(mux Mux, secure func(*http.Request) bool) {
 	mux.HandleFunc("POST /lang", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
-		if l := r.PostFormValue("lang"); i18n.ValidLang(l) {
-			http.SetCookie(w, &http.Cookie{Name: langCookie, Value: l, Path: "/",
-				MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, Secure: secure(r), HttpOnly: true})
-		}
+		setLang(w, r, r.PostFormValue("lang"), secure(r))
 		http.Redirect(w, r, safeNext(r.PostFormValue("next")), http.StatusSeeOther)
 	})
+}
+
+func setLang(w http.ResponseWriter, r *http.Request, l string, secure bool) {
+	if i18n.ValidLang(l) {
+		http.SetCookie(w, &http.Cookie{Name: langCookie, Value: l, Path: "/",
+			MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, Secure: secure, HttpOnly: true})
+	}
 }

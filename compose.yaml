@@ -27,6 +27,12 @@ services:
       TZ: Asia/Almaty
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml (docs/setup.ru.md)}
       TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-on}
+      # Нужен только внешнему мониторингу /healthz; проверке самого контейнера — нет.
+      TASKBOARD_HEALTH_SECRET: ${TASKBOARD_HEALTH_SECRET:-}
+      # Адреса прокси перед доской: от них берётся адрес клиента из X-Forwarded-For.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # true — снаружи доска только по https: cookie Secure, HSTS.
+      HTTPS_ONLY: ${HTTPS_ONLY:-false}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
       # Пусто — SQLite (DB_PATH). Значение только из .env: URL роли taskboard_app, хост `postgres`.
       # URL владельца схемы (MIGRATE_DATABASE_URL) сюда намеренно не попадает: долгоживущему

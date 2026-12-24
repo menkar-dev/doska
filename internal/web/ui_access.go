@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/service"
 )
@@ -59,6 +60,12 @@ type userRow struct {
 // Tokens — у владельца токенов не бывает.
 func (u userRow) Tokens() bool { return u.Kind != service.KindOwner }
 
+// agentRow — строка агента: пользователь и сведения пула.
+type agentRow struct {
+	userRow
+	A *service.AgentDTO
+}
+
 // pageUsers — справочник: люди и агенты (только администратор).
 func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -72,14 +79,42 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	var people, agents []userRow
+	pool, err := a.svc.Agents().List(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	facts := map[int64]*service.AgentDTO{}
+	for _, x := range pool {
+		facts[x.ID] = x
+	}
+	lease, err := a.svc.Agents().LeaseMinutes(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	var people []userRow
+	// Отключённые и псевдонимы свёрнуты отдельно.
+	var agents, retired []agentRow
 	for _, u := range all {
 		row := userRow{UserDTO: u, Seen: seen[u.ID]}
-		if u.Kind == service.KindAgent {
-			agents = append(agents, row)
-		} else {
+		if u.Kind != service.KindAgent {
 			people = append(people, row)
+			continue
 		}
+		x := facts[u.ID]
+		if x == nil {
+			continue
+		}
+		if u.Disabled || x.AliasOf != "" {
+			retired = append(retired, agentRow{row, x})
+		} else {
+			agents = append(agents, agentRow{row, x})
+		}
+	}
+	// Логин агента служебный: по порядку — имя.
+	for _, list := range [][]agentRow{agents, retired} {
+		slices.SortFunc(list, func(a, b agentRow) int { return strings.Compare(a.Author, b.Author) })
 	}
 	roles, err := a.svc.Permissions().Roles(ctx)
 	if err != nil {
@@ -97,14 +132,18 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	c.Scripts = []string{"/static/tokens.js", "/static/users.js"}
 	a.render(w, r, a.pg(r).users, struct {
 		common
-		People []userRow
-		Agents []userRow
-		Roles  []*service.RoleDTO
+		People  []userRow
+		Agents  []agentRow
+		Retired []agentRow
+		Lease   int
+		Roles   []*service.RoleDTO
 		// Общий токен: режим (пусто — токена нет), учёт и имя строки «все запросы».
 		SharedMode  string
 		SharedUsage []*service.LegacyUseDTO
 		SharedAll   string
-	}{c, people, agents, roles, string(a.sharedMode), usage, service.LegacyAll})
+		// Внешнее имя без HTTPS_ONLY — предупреждение.
+		PlainExternal bool
+	}{c, people, agents, retired, lease, roles, string(a.sharedMode), usage, service.LegacyAll, a.plainExternal})
 }
 
 type schemeRow struct {
@@ -172,11 +211,15 @@ func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
 	c.Scripts = []string{"/static/tokens.js", "/static/users.js"}
 	data := struct {
 		common
-		UserID int64
-		Tokens bool
-	}{common: c}
+		UserID      int64
+		Tokens      bool
+		MinPassword int
+	}{common: c, MinPassword: service.MinPassword}
 	if p := service.PrincipalOf(r.Context()); p != nil {
 		data.UserID, data.Tokens = p.UserID, !p.Owner && p.UserID != 0
+		if p.Admin || p.Owner {
+			data.MinPassword = service.MinAdminPassword
+		}
 	}
 	a.render(w, r, a.pg(r).account, data)
 }

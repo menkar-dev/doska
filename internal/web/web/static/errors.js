@@ -48,7 +48,7 @@
     try {
       const r = await fetch(url, opt);
       hide("offline");
-      if (r.ok && !r.redirected && !String(url).startsWith("/healthz")) hide("session");
+      if (r.ok && !r.redirected) hide("session");
       return r;
     } catch (e) {
       if (opt && opt.signal && opt.signal.aborted || leaving) throw e; // отменили или истёк срок сами — это не потеря связи

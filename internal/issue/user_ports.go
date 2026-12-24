@@ -54,8 +54,6 @@ type UserTx interface {
 	InsertOwnerRow(ctx context.Context, username, author, name string) (int64, error)
 	// InsertAgent заводит агента по имени подписи; created == false — такое имя уже есть.
 	InsertAgent(ctx context.Context, author string) (id int64, created bool, err error)
-	// AddMemberEverywhere даёт пользователю роль во всех проектах, где у него её нет.
-	AddMemberEverywhere(ctx context.Context, userID int64, role string) error
 	SetUserName(ctx context.Context, id int64, name string) error
 	SetUserRole(ctx context.Context, id int64, role string) error
 	SetUserDisabled(ctx context.Context, id int64, disabled bool) error
@@ -69,8 +67,8 @@ type UserTx interface {
 
 // SessionRepo — порт хранения входов.
 type SessionRepo interface {
-	// LiveSessionUser — пользователь не истёкшего входа; found == false — нет такого или истёк.
-	LiveSessionUser(ctx context.Context, id string, now time.Time) (userID int64, found bool, err error)
+	// LiveSession — не истёкший вход; found == false — нет такого или истёк.
+	LiveSession(ctx context.Context, id string, now time.Time) (s Session, found bool, err error)
 }
 
 // SessionTx — запись входов.
@@ -80,6 +78,7 @@ type SessionTx interface {
 	// DeleteExpired убирает входы, истёкшие к before.
 	DeleteExpired(ctx context.Context, before time.Time) error
 	DeleteSession(ctx context.Context, id string) error
+	SetSessionExpiry(ctx context.Context, id string, expires time.Time) error
 	DeleteUserSessions(ctx context.Context, userID int64) error
 }
 
@@ -88,6 +87,7 @@ type UserUnit interface {
 	UserTx() UserTx
 	SessionTx() SessionTx
 	TokenTx() TokenTx
+	AgentTx() AgentTx
 	// Audit — запись журнала настроек: адресат и событие.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }

@@ -234,10 +234,6 @@ func (r userTx) InsertAgent(ctx context.Context, author string) (int64, bool, er
 	return id, err == nil, err
 }
 
-func (r userTx) AddMemberEverywhere(ctx context.Context, userID int64, role string) error {
-	return addMemberEverywhere(ctx, r.tx, userID, role)
-}
-
 func (r userTx) insert(ctx context.Context, username, author, kind, name, hash, role string) (int64, error) {
 	var id int64
 	err := r.tx.QueryRowContext(ctx, `INSERT INTO users(username, author, kind, name, pw_hash, role, created_at) VALUES (?,?,?,?,?,?,?) RETURNING id`,
@@ -290,6 +286,12 @@ func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, r
 		}
 	}
 	return syncLegacyMembers(ctx, r.tx)
+}
+
+// deleteAgentRow стирает строку агента; роли, токены и профиль уходят по внешним ключам.
+func deleteAgentRow(ctx context.Context, tx *sql.Tx, id int64) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ? AND kind = 'agent'`, id)
+	return err
 }
 
 // UserUnits — граница транзакции записей пользователей и входов.

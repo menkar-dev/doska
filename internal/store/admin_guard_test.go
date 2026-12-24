@@ -115,6 +115,7 @@ var kitAdminWrites = map[string]string{
 	"store_kit.go":        "FreeStandardWorkflow: фикстура процесса без переходов",
 	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
 	"rules_kit.go":        "фикстура: отметки списков в custom задачи",
+	"users_kit.go":        "фикстура: агент с ролью во всех проектах",
 }
 
 const adminSQLMsg = "вне репозитория настроек"

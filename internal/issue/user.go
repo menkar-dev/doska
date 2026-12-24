@@ -25,9 +25,16 @@ const (
 	// bcrypt смотрит только первые 72 байта: длиннее — отказ, а не молчаливое усечение.
 	MaxPassword = 72
 	MinPassword = 8
+	// MinAdminPassword — для администраторов и владельца. Проверяется у нового пароля: прежние действуют.
+	MinAdminPassword = 12
 
 	// SessionTTL — сколько живёт вход в браузере.
 	SessionTTL = 30 * 24 * time.Hour
+	// SessionIdle — вход без обращений дольше этого мёртв; каждое обращение отодвигает срок, но не дальше
+	// SessionTTL от входа.
+	SessionIdle = 7 * 24 * time.Hour
+	// sessionRefresh — срок переписывается не чаще, чем он уходит на это.
+	sessionRefresh = time.Hour
 )
 
 var usernameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,31}$`)

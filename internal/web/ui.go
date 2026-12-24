@@ -286,11 +286,15 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	return &p, nil
 }
 
-func (a *app) routesUI(mux *http.ServeMux) {
+func (a *app) routesUI(mux Mux) {
 	static, _ := fs.Sub(webFS, "web/static")
 	// Встроенные файлы без даты и ETag: без no-cache браузер держит старый JS при новой разметке.
 	files := http.StripPrefix("/static/", http.FileServerFS(static))
 	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") { // листинг каталога не отдаётся
+			http.NotFound(w, r)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(w, r)
 	}))

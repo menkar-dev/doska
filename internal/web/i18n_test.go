@@ -85,7 +85,7 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 		t.Fatal(err)
 	}
 	tok := strings.Repeat("t", 24)
-	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: tok})
+	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: tok})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,13 +197,12 @@ func TestI18nRussianCatalogIsUsed(t *testing.T) {
 }
 
 func TestI18nSwitchCookie(t *testing.T) {
-	srv, _ := i18nServer(t)
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := client.PostForm(srv.URL+"/lang", url.Values{"lang": {"ru"}, "next": {"/login?x=1"}})
-	if err != nil {
-		t.Fatal(err)
+	srv, tok := i18nServer(t)
+	post := func(f url.Values) *http.Response {
+		resp, _ := do(t, "POST", srv.URL+"/lang", f.Encode(), bearer(tok), header("Content-Type", "application/x-www-form-urlencoded"))
+		return resp
 	}
-	resp.Body.Close()
+	resp := post(url.Values{"lang": {"ru"}, "next": {"/login?x=1"}})
 	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/login?x=1" {
 		t.Fatalf("переключение: %d %q", resp.StatusCode, resp.Header.Get("Location"))
 	}
@@ -217,8 +216,7 @@ func TestI18nSwitchCookie(t *testing.T) {
 		t.Fatalf("кука языка: %+v", got)
 	}
 	// Чужой язык и чужой адрес не принимаются.
-	resp, _ = client.PostForm(srv.URL+"/lang", url.Values{"lang": {"xx"}, "next": {"//evil.example"}})
-	resp.Body.Close()
+	resp = post(url.Values{"lang": {"xx"}, "next": {"//evil.example"}})
 	if len(resp.Cookies()) != 0 || resp.Header.Get("Location") != "/" {
 		t.Errorf("мусор принят: куки %v, адрес %q", resp.Cookies(), resp.Header.Get("Location"))
 	}

@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"github.com/menkar-dev/doska/internal/i18n"
-	"sync"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -14,7 +13,12 @@ import (
 
 const OwnerUser = issue.OwnerUser
 
-const SessionTTL = issue.SessionTTL
+const (
+	SessionTTL       = issue.SessionTTL
+	SessionIdle      = issue.SessionIdle
+	MinPassword      = issue.MinPassword
+	MinAdminPassword = issue.MinAdminPassword
+)
 
 const (
 	RoleEditor = issue.RoleEditor
@@ -50,7 +54,6 @@ func IsAdmin(ctx context.Context) bool { return principalAccess{}.IsAdmin(ctx) }
 func RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
 type UserService struct {
-	known    sync.Map // имена подписи, уже записанные в справочник
 	repo     issue.UserRepo
 	units    issue.UserUnits
 	hasher   issue.PasswordHasher
@@ -117,19 +120,6 @@ func (s *UserService) OwnerWithoutPassword(ctx context.Context) bool {
 	return err == nil && !o.HasPassword
 }
 
-// EnsureAgent — строка справочника для имени подписи; нового агента заводит. Известные имена помнит процесс:
-// запись агента не должна каждый раз ходить в базу.
-func (s *UserService) EnsureAgent(ctx context.Context, author string) error {
-	if _, ok := s.known.Load(author); ok {
-		return nil
-	}
-	if _, err := issue.EnsureAgent(ctx, s.units, s.repo, author); err != nil {
-		return err
-	}
-	s.known.Store(author, struct{}{})
-	return nil
-}
-
 func (s *UserService) Create(ctx context.Context, in UserInputDTO) (*UserDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -141,12 +131,12 @@ func (s *UserService) Create(ctx context.Context, in UserInputDTO) (*UserDTO, er
 	return s.ByID(ctx, id)
 }
 
-// CreateAgent — сервисная учётка агента: без пароля, глобальной роли и проектов.
-func (s *UserService) CreateAgent(ctx context.Context, name string) (*UserDTO, error) {
+// CreateAgent — сервисная учётка агента: без пароля, глобальной роли и проектов; role — роль в пуле или пусто.
+func (s *UserService) CreateAgent(ctx context.Context, name, role string) (*UserDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	id, err := issue.CreateAgent(ctx, s.units, name)
+	id, err := issue.CreateAgent(ctx, s.units, name, role)
 	if err != nil {
 		return nil, err
 	}
@@ -202,8 +192,8 @@ func (s *UserService) UnbindIdentity(ctx context.Context, id int64, provider, su
 }
 
 // SetPassword — права не проверяет: право на входе адаптера (см. issue.SetPassword).
-func (s *UserService) SetPassword(ctx context.Context, username, pw string) error {
-	return issue.SetPassword(ctx, s.units, s.hasher, username, pw)
+func (s *UserService) SetPassword(ctx context.Context, username, pw string, revokeTokens bool) error {
+	return issue.SetPassword(ctx, s.units, s.hasher, username, pw, revokeTokens)
 }
 
 // SeedOwnerPassword задаёт пароль owner из окружения один раз: если пароль уже есть, не трогает.
@@ -289,7 +279,7 @@ func (s *AuthService) OpenSession(ctx context.Context, userID int64, issued, exp
 
 // SessionUser — пользователь живого входа; вход отключённого пользователя мёртв.
 func (s *AuthService) SessionUser(ctx context.Context, id string, now time.Time) (*UserDTO, bool) {
-	u, ok := issue.SessionUser(ctx, s.sessions, s.users, id, now)
+	u, ok := issue.SessionUser(ctx, s.sessions, s.users, s.units, id, now)
 	return userDTO(u), ok
 }
 

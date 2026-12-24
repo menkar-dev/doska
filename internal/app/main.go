@@ -11,10 +11,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -29,6 +31,8 @@ import (
 	"github.com/menkar-dev/doska/internal/store" // в distroless нет зоны, а время в журнале владелец читает местное
 )
 
+const defaultHosts = "127.0.0.1:8095,localhost:8095"
+
 func env(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
@@ -37,32 +41,28 @@ func env(key, def string) string {
 }
 
 func Main() {
-	health := flag.Bool("health", false, "проверить /healthz локального сервиса и выйти (для HEALTHCHECK: в distroless нет curl)")
+	health := flag.Bool("health", false, "проверить /healthz локального сервиса, напечатать ответ и выйти (для HEALTHCHECK: в distroless нет curl)")
 	seed := flag.String("seed", "", "импортировать задачи из status-current.md в работающий сервис и выйти")
 	seedURL := flag.String("url", "http://127.0.0.1:8095", "адрес сервиса для -seed")
 	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано; с -import-sqlite: перенести и сверить, но откатить")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
+	keepTokens := flag.Bool("keep-tokens", false, "с -set-password: не отзывать личные токены пользователя")
 	snapshot := flag.Bool("snapshot", false, "снять резервную копию SQLite рядом с работающим сервисом (в его контейнере) и выйти")
 	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести без ролей), напечатать токен в stdout и выйти")
 	importSQLite := flag.String("import-sqlite", "", "перенести данные файла SQLite в Postgres (MIGRATE_DATABASE_URL), сверить и выйти; доска должна быть остановлена")
 	importReplace := flag.Bool("import-replace", false, "с -import-sqlite: заменить данные, если в Postgres уже есть задачи")
 	verifySQLite := flag.String("verify-sqlite", "", "сверить Postgres (MIGRATE_DATABASE_URL) с файлом SQLite, ничего не записывая, и выйти")
 	backToSQLite := flag.Bool("back-to-sqlite", false, "откат с Postgres: снять метку переноса с файла SQLite (DB_PATH), чтобы доска снова стартовала на нём, и выйти")
+	version := flag.Bool("version", false, "напечатать версию доски и Go, которым она собрана, и выйти")
 	flag.Parse()
 
-	if *health {
-		u, err := web.HealthURL(env("LISTEN_ADDR", ":8080"))
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		c := http.Client{Timeout: 3 * time.Second}
-		r, err := c.Get(u)
-		if err != nil || r.StatusCode != http.StatusOK {
-			os.Exit(1)
-		}
+	if *version {
+		fmt.Printf("doska %s (%s)\n", view.Version, runtime.Version())
 		return
+	}
+	if *health {
+		os.Exit(runHealth())
 	}
 	if *seed != "" {
 		if err := runSeed(*seed, *seedURL, *dry); err != nil {
@@ -83,10 +83,16 @@ func Main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	proxies, err := web.ParseProxies(os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		log.Fatal(err)
+	}
 	cfg := web.Config{
+		TrustedProxies:      proxies,
+		HTTPSOnly:           os.Getenv("HTTPS_ONLY") == "true",
 		SharedMode:          sharedMode,
 		Token:               strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")),
-		AllowedHosts:        web.ParseHosts(env("ALLOWED_HOSTS", "127.0.0.1:8095,localhost:8095")),
+		AllowedHosts:        web.ParseHosts(env("ALLOWED_HOSTS", defaultHosts)),
 		Limiter:             web.NewLimiter(10, 30*time.Second),
 		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
@@ -94,6 +100,9 @@ func Main() {
 	if cfg.Token == "" && !web.LoopbackOnly(addr) {
 		log.Fatalf("TASKBOARD_TOKEN не задан, а LISTEN_ADDR=%q принимает соединения не только с этой машины. "+
 			"Задайте токен (docs/setup.ru.md) или слушайте 127.0.0.1", addr)
+	}
+	if s := os.Getenv(healthSecretEnv); s != "" && len(s) < 16 {
+		log.Fatalf("%s короче 16 символов — сгенерируйте случайный (docs/setup.ru.md, «Доступ»)", healthSecretEnv)
 	}
 	if cfg.Token != "" && len(cfg.Token) < 16 {
 		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (docs/setup.ru.md)")
@@ -146,12 +155,12 @@ func Main() {
 	if *setPassword != "" {
 		pw, err := readPassword(os.Stdin)
 		if err == nil {
-			err = svc.Users().SetPassword(context.Background(), *setPassword, pw)
+			err = svc.Users().SetPassword(context.Background(), *setPassword, pw, !*keepTokens)
 		}
 		if err != nil {
 			log.Fatalf("-set-password: %v", err)
 		}
-		log.Printf("пароль пользователя %s задан, его входы отозваны", *setPassword)
+		log.Printf("пароль пользователя %s задан, его входы отозваны (личные токены отозваны: %t)", *setPassword, !*keepTokens)
 		return
 	}
 	if *tokenFor != "" {
@@ -219,6 +228,16 @@ func Main() {
 	} else {
 		log.Printf("вложения: %s, до %d МБ на файл, всего до %d МБ; убрано осиротевших: %d", attachDir, attachMB, totalMB, n)
 	}
+	if !cfg.HTTPSOnly && web.ExternalHosts(cfg.AllowedHosts) {
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: в ALLOWED_HOSTS есть внешнее имя, а HTTPS_ONLY не включён — cookie входа может уйти по http (docs/setup.ru.md, «За TLS-прокси»)")
+	}
+	if len(cfg.TrustedProxies) == 0 && (cfg.HTTPSOnly || cfg.TrustForwardedProto) {
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: TRUSTED_PROXIES пуст — за прокси все клиенты делят один адрес и один лимит попыток (docs/setup.ru.md, «За TLS-прокси»)")
+	}
+	healthFile := ""
+	if cfg.HealthSecret = os.Getenv(healthSecretEnv); cfg.HealthSecret == "" {
+		cfg.HealthSecret, healthFile = newHealthSecret(), healthSecretPath(dbPath)
+	}
 	h, err := web.NewHandler(st, svc, bk, cfg)
 	if err != nil {
 		log.Fatal(err)
@@ -256,6 +275,16 @@ func Main() {
 			}
 		}
 	}()
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Файл — после занятого порта: неудачный второй запуск не затрёт секрет работающего.
+	if healthFile != "" {
+		if err := writeSecret(healthFile, cfg.HealthSecret); err != nil {
+			log.Printf("ПРЕДУПРЕЖДЕНИЕ: секрет проверки состояния не записан, doska -health не пройдёт: %v", err)
+		}
+	}
 	go func() {
 		auth := "токен обязателен"
 		if cfg.Token == "" {
@@ -265,7 +294,7 @@ func Main() {
 		}
 		log.Printf("doska %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
 			view.Version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
 	}()
