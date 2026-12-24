@@ -22,7 +22,7 @@ func TestReportsOverRESTMCPAndUI(t *testing.T) {
 		n.FixVersion = "<i>v</i>"
 	})
 	store.Must(t, store.ErrOnly(s.StartSprint(ctx, sp.ID, store.SprintInput{Author: "test"})))
-	h, err := newTestHandler(s, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(s, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

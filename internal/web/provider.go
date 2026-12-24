@@ -26,10 +26,12 @@ type IdentityProvider interface {
 }
 
 // RedirectProvider — провайдер с внешней страницей входа (OIDC и т. п.). Свои адреса он вешает под
-// /login/<имя>/ (они открыты без входа) и по возврату зовёт done: сессию открывает доска.
+// /login/<имя>/ и по возврату зовёт done: сессию открывает доска. Без входа отвечают только адреса,
+// перечисленные в OpenRoutes, — точные пары «МЕТОД /login/<имя>/...».
 type RedirectProvider interface {
 	IdentityProvider
-	Routes(mux *http.ServeMux, done func(http.ResponseWriter, *http.Request, *Identity))
+	Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity))
+	OpenRoutes() []string
 }
 
 var errBadLogin = errors.New("bad login")
@@ -82,6 +84,28 @@ func checkProviders(ps []IdentityProvider) error {
 		seen[p.Name()] = true
 	}
 	return nil
+}
+
+// openSet — openRoutes и адреса, объявленные провайдерами под /login/<имя>/.
+func openSet(providers []IdentityProvider) (map[string]bool, error) {
+	set := map[string]bool{}
+	for _, o := range openRoutes {
+		set[o] = true
+	}
+	for _, p := range providers {
+		rp, ok := p.(RedirectProvider)
+		if !ok {
+			continue
+		}
+		for _, o := range rp.OpenRoutes() {
+			_, path, _ := strings.Cut(o, " ")
+			if !strings.HasPrefix(path, "/login/"+p.Name()+"/") {
+				return nil, fmt.Errorf("провайдер входа %q: открытый адрес %q вне /login/%s/", p.Name(), o, p.Name())
+			}
+			set[o] = true
+		}
+	}
+	return set, nil
 }
 
 // provider — кого спрашивать о форме: названного полем provider, иначе встроенный.

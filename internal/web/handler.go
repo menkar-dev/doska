@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/mcp"
@@ -21,6 +22,8 @@ type app struct {
 	limiter *Limiter
 	// sharedMode — режим общего токена для страницы пользователей; пусто — токена у сервиса нет.
 	sharedMode SharedTokenMode
+	// plainExternal — доска названа внешним именем, а HTTPS_ONLY не включён.
+	plainExternal bool
 }
 
 func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Config) (http.Handler, error) {
@@ -28,7 +31,8 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter}
+	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter,
+		plainExternal: !cfg.HTTPSOnly && ExternalHosts(cfg.AllowedHosts)}
 	if cfg.Token != "" {
 		a.sharedMode = cfg.sharedMode()
 	}
@@ -37,17 +41,22 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 		// только после свежей резервной копии.
 		st.Snapshot = bk.Snapshot
 	}
-	cfg.auth, cfg.users, cfg.tokens = svc.Auth(), svc.Users(), svc.Tokens()
+	cfg.auth, cfg.users, cfg.tokens, cfg.agents = svc.Auth(), svc.Users(), svc.Tokens(), svc.Agents()
+	cfg.forwardedNoted = new(atomic.Int64)
 	if err := checkProviders(cfg.Providers); err != nil {
 		return nil, err
 	}
 	if l := cfg.Limiter; l != nil && cfg.loginLimiter == nil {
 		cfg.loginLimiter = NewLimiter(int(l.burst)*loginBurstFactor, l.refill)
 	}
-	mux := http.NewServeMux()
-	rt := &router{ServeMux: mux}
+	if cfg.open, err = openSet(cfg.Providers); err != nil {
+		return nil, err
+	}
+	mux := &recMux{ServeMux: http.NewServeMux()}
+	rt := &router{recMux: mux}
 	a.routesAPI(rt)
 	a.routesUsers(rt)
+	a.routesAgents(rt)
 	a.routesPermissions(rt)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
@@ -68,7 +77,12 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 		}
 		mcpH.ServeHTTP(w, r)
 	})
-	// /healthz открыт всем, поэтому говорит только «ok» или «degraded» (последняя
+	// Проба связи из интерфейса: отвечает только вошедшему.
+	mux.HandleFunc("GET /api/v1/ping", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	// /healthz доступен по секрету проверки (healthOnly) и говорит только «ok» или «degraded» (последняя
 	// резервная копия не удалась; код ответа от этого не зависит — перезапуск
 	// контейнера копию не починит). Подробности — в /api/summary, за токеном.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -90,12 +104,14 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	h = oneAuthor(h)
 	h = userAuthor(h)
 	h = reqLang(h)
-	h = cfg.requireAuth(h)
 	h = requireJSON(h)
+	// Вход — раньше разбора тела: без учётных данных ответ одинаков для любого адреса.
+	h = cfg.requireAuth(h)
+	h = cfg.healthOnly(h, mux)
 	h = crossOrigin(h)
 	h = hostGuard(cfg.AllowedHosts, h)
-	h = securityHeaders(h)
-	return routed{h, rt.table}, nil
+	h = cfg.securityHeaders(h)
+	return routed{h, rt.table, mux.patterns}, nil
 }
 
 // HealthURL — куда стучится -health: LISTEN_ADDR без хоста или с 0.0.0.0/::
@@ -109,4 +125,24 @@ func HealthURL(listen string) (string, error) {
 		host = "127.0.0.1"
 	}
 	return "http://" + net.JoinHostPort(host, port) + "/healthz", nil
+}
+
+// HealthRequest — запрос /healthz локального сервиса: с секретом и с Host из ALLOWED_HOSTS.
+func HealthRequest(listen string, hosts []string, secret string) (*http.Request, error) {
+	u, err := HealthURL(listen)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequest(http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range hosts {
+		if h != "*" {
+			req.Host = h
+			break
+		}
+	}
+	req.Header.Set(healthHeader, secret)
+	return req, nil
 }

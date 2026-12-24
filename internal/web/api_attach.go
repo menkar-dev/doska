@@ -120,7 +120,6 @@ func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	h.Set("Cache-Control", "private, max-age=86400, immutable")
 	disp := "attachment"
 	if at.Image {
 		h.Set("Content-Type", at.Mime)

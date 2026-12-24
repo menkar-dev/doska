@@ -20,6 +20,12 @@ services:
       ARCHIVE_DAYS: ${ARCHIVE_DAYS:-7}
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml}
       TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-on}
+      # Нужен только внешнему мониторингу /healthz; проверке самого контейнера — нет.
+      TASKBOARD_HEALTH_SECRET: ${TASKBOARD_HEALTH_SECRET:-}
+      # Адреса прокси перед доской: от них берётся адрес клиента из X-Forwarded-For.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # true — снаружи доска только по https: cookie Secure, HSTS.
+      HTTPS_ONLY: ${HTTPS_ONLY:-false}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8096,localhost:8096}
     volumes:
       - doska-data:/data

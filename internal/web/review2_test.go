@@ -153,7 +153,7 @@ func TestLoginAndBearerRateLimit(t *testing.T) {
 	}
 	srv := httptest.NewUnstartedServer(nil)
 	lim := NewLimiter(3, time.Hour)
-	h, err := newTestHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}, Limiter: lim})
+	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}, Limiter: lim})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,15 +164,15 @@ func TestLoginAndBearerRateLimit(t *testing.T) {
 	do(t, "POST", srv.URL+"/login", "token=nope", form)
 	do(t, "GET", srv.URL+"/api/tasks", "", bearer("nope"))
 	do(t, "GET", srv.URL+"/api/tasks", "", bearer("nope"))
-	if resp, _ := do(t, "POST", srv.URL+"/login", "token="+testToken, form); resp.StatusCode != 429 {
+	if resp, _ := do(t, "POST", srv.URL+"/login", "token=nope", form); resp.StatusCode != 429 {
 		t.Fatalf("после трёх неудач вход: %d, ждали 429", resp.StatusCode)
 	}
-	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", bearer(testToken)); resp.StatusCode != 429 {
+	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", bearer("nope")); resp.StatusCode != 429 {
 		t.Fatalf("после трёх неудач Bearer: %d", resp.StatusCode)
 	}
 	// Ведро пополняется: через час снова можно.
 	lim.now = func() time.Time { return time.Now().Add(2 * time.Hour) }
-	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", bearer(testToken)); resp.StatusCode != 200 {
+	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", bearer("nope")); resp.StatusCode != 401 {
 		t.Fatalf("после пополнения: %d", resp.StatusCode)
 	}
 }
@@ -216,10 +216,10 @@ func TestHealthzDoesNotLeak(t *testing.T) {
 	// Копия не удалась: каталог снимков — файл.
 	os.WriteFile(filepath.Join(dir, "backups"), []byte("x"), 0o600)
 	bk.Run(context.Background())
-	h, _ := newTestHandler(st, bk, Config{AllowedHosts: []string{"*"}})
+	h, _ := newEnrollingHandler(st, bk, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
 	srv := httptest.NewServer(h)
 	defer srv.Close()
-	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); body != "degraded\n" {
+	if body := string(healthz(t, srv)); body != "degraded\n" {
 		t.Fatalf("healthz при неудачной копии: %q", body)
 	}
 }

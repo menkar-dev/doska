@@ -27,7 +27,7 @@ func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserI
 	if role != RoleAdmin && role != RoleMember {
 		return 0, i18n.Invalid("err.users.role")
 	}
-	if err := CheckPassword(in.Password); err != nil {
+	if err := CheckPassword(in.Password, role == RoleAdmin); err != nil {
 		return 0, err
 	}
 	hash, err := h.Hash(in.Password)
@@ -66,11 +66,12 @@ func byOwner(ctx context.Context) bool {
 	return p != nil && p.Owner
 }
 
-// SetPassword меняет пароль и гасит все входы пользователя. Право администратора проверяет вход: им пользуются и
+// SetPassword меняет пароль, гасит все входы пользователя и, если revokeTokens, отзывает его личные токены.
+// Право администратора проверяет вход: им пользуются и
 // свой пароль, и запуск (-set-password, без принципала). Здесь — чей пароль нельзя менять и администратору:
 // владельца меняет только он сам, у агента пароля не бывает.
-func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string) error {
-	if err := CheckPassword(pw); err != nil {
+func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens bool) error {
+	if err := CheckPassword(pw, false); err != nil {
 		return err
 	}
 	hash, err := h.Hash(pw)
@@ -92,11 +93,25 @@ func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, usernam
 		if user.Kind == KindOwner && PrincipalOf(ctx) != nil && !byOwner(ctx) {
 			return i18n.Forbidden("err.users.owner_password")
 		}
+		if err := CheckPassword(pw, GlobalAdmin(user.Role, user.Kind)); err != nil {
+			return err
+		}
 		if err := u.UserTx().SetPasswordHash(ctx, user.ID, hash); err != nil {
 			return err
 		}
 		if err := u.SessionTx().DeleteUserSessions(ctx, user.ID); err != nil {
 			return err
+		}
+		if revokeTokens {
+			n, err := u.TokenTx().RevokeUserTokens(ctx, user.ID, time.Now().UTC().Format(TimeLayout))
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				if err := u.Audit(ctx, AuditWho(ctx), "user:"+name, Ev("au.user_tokens_revoked", name, n)); err != nil {
+					return err
+				}
+			}
 		}
 		return u.Audit(ctx, AuditWho(ctx), "user:"+name, Ev("au.user_password", name))
 	})
@@ -108,7 +123,7 @@ func SeedOwnerPassword(ctx context.Context, units UserUnits, r UserRepo, h Passw
 	if err != nil || o.HasPassword || pw == "" {
 		return false, err
 	}
-	return true, SetPassword(ctx, units, h, o.Username, pw)
+	return true, SetPassword(ctx, units, h, o.Username, pw, true)
 }
 
 // EnsureOwner заводит владельца (администратор без пароля), если строки kind = owner нет, и запоминает его
@@ -136,41 +151,13 @@ func EnsureOwner(ctx context.Context, units UserUnits, r UserRepo) error {
 // maxAuthor — потолок имени подписи агента (как у прочих коротких полей).
 const maxAuthor = 200
 
-// EnsureAgent — строка справочника для имени подписи: есть — она же, нет — заводится агент. Имя владельца
-// (и его псевдонимы) агентом не становится.
-func EnsureAgent(ctx context.Context, units UserUnits, r UserRepo, author string) (*User, error) {
-	author = strings.TrimSpace(author)
-	if author == "" || len(author) > maxAuthor {
-		return nil, i18n.Invalid("err.users.agent_name")
-	}
-	if NormAssignee(author) == Owner() {
-		return LoadOwner(ctx, r)
-	}
-	if u, found, err := r.UserByAuthor(ctx, author); err != nil || found {
-		return u, err
-	}
-	err := units.Write(ctx, func(u UserUnit) error {
-		id, created, err := u.UserTx().InsertAgent(ctx, author)
-		if err != nil || !created {
-			return err
-		}
-		// Агент пишет во все проекты, как при переносе прав: разработчик везде.
-		return u.UserTx().AddMemberEverywhere(ctx, id, RoleKeyDeveloper)
-	})
-	if err != nil {
-		return nil, err
-	}
-	u, found, err := r.UserByAuthor(ctx, author)
-	if err == nil && !found {
-		err = i18n.NotFound("err.nf.user", author)
-	}
-	return u, err
-}
-
 // CreateAgent заводит сервисную учётку агента и возвращает её номер. Входа и пароля у неё нет: агент пишет по личному
 // токену. В уже заведённых проектах роль ей выдают отдельно; в новых она, как все агенты, сразу Developer (CreateProject).
-func CreateAgent(ctx context.Context, units UserUnits, author string) (int64, error) {
-	author = strings.TrimSpace(author)
+func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int64, error) {
+	author, role = strings.TrimSpace(author), strings.ToLower(strings.TrimSpace(role))
+	if role != "" && !agentRoleRE.MatchString(role) {
+		return 0, i18n.Invalid("err.agents.role")
+	}
 	if author == "" || len(author) > maxAuthor {
 		return 0, i18n.Invalid("err.users.agent_name")
 	}
@@ -190,6 +177,11 @@ func CreateAgent(ctx context.Context, units UserUnits, author string) (int64, er
 		}
 		if !created {
 			return i18n.Conflict("err.conflict.user_exists", author)
+		}
+		if role != "" {
+			if err := u.AgentTx().PutRole(ctx, id, role); err != nil {
+				return err
+			}
 		}
 		return u.Audit(ctx, AuditWho(ctx), fmt.Sprintf("user:%d", id), Ev("au.agent_created", author))
 	})

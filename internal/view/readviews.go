@@ -16,7 +16,7 @@ var readViewsJSON []byte
 type readView struct {
 	Fields     []string `json:"fields"`
 	Comments   int      `json:"comments"`    // последних комментариев любого автора
-	Reports    []string `json:"reports"`     // роли: последний комментарий каждой (автор claude-<роль>)
+	Reports    []string `json:"reports"`     // роли: последний комментарий каждой (AuthorHasRole)
 	MaxText    int      `json:"max_text"`    // обрезка description
 	CommentMax int      `json:"comment_max"` // обрезка текстов комментариев
 }
@@ -38,8 +38,12 @@ func readViewNames() []string {
 	return out
 }
 
-// AuthorHasRole: автор — claude-<роль> или claude-<роль>-<суффикс> (несколько экземпляров роли).
-func AuthorHasRole(author, role string) bool {
+// AuthorHasRole: роль автора — из пула агентов; у имени без роли в пуле (в том числе старого и удалённого) — по
+// виду claude-<роль> или claude-<роль>-<суффикс>.
+func AuthorHasRole(author, role string, roleOf map[string]string) bool {
+	if r := roleOf[author]; r != "" {
+		return r == role
+	}
 	a := strings.ToLower(author)
 	return a == "claude-"+role || strings.HasPrefix(a, "claude-"+role+"-")
 }

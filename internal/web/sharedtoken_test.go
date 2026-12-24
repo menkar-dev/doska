@@ -59,7 +59,7 @@ func sharedServer(t *testing.T, mode SharedTokenMode, lim *Limiter) (*httptest.S
 	if err := st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode, Limiter: lim})
+	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode, Limiter: lim})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,11 +200,10 @@ func TestSharedTokenOff(t *testing.T) {
 	if got := logs.String(); strings.Count(got, "общий токен (принят: false)") != 5 || strings.Contains(got, usersToken) {
 		t.Fatalf("лог: %s", got)
 	}
-	resp, err := http.Get(srv.URL + "/healthz")
-	if err != nil || resp.StatusCode != 200 {
-		t.Fatalf("healthz: %v %v", resp, err)
+	// Проверка состояния от режима общего токена не зависит.
+	if resp, body := do(t, "GET", srv.URL+"/healthz", ""); resp.StatusCode != 404 {
+		t.Fatalf("healthz без секрета: %d %s", resp.StatusCode, body)
 	}
-	resp.Body.Close()
 
 	// Новый агент: учётка и токен из интерфейса, дальше REST и MCP без author.
 	var bot service.UserDTO
@@ -229,7 +228,7 @@ func TestSharedTokenOffClosesLoginBridge(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode})
+		h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode})
 		if err != nil {
 			t.Fatal(err)
 		}

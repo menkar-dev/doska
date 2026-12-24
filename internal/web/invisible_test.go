@@ -378,7 +378,7 @@ var zqPagesAccess = []string{"/settings", "/settings/projects/infra", "/settings
 	"/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
 
 // zqPagesNoData — страницы без данных проектов.
-var zqPagesNoData = map[string]bool{"/login": true, "/healthz": true, "/static/": true, "/login/fake/callback": true}
+var zqPagesNoData = map[string]bool{"/login": true, "/healthz": true, "/static/": true, "/login/fake/callback": true, "/api/v1/ping": true}
 
 var zqPageRe = regexp.MustCompile(`mux\.Handle(?:Func)?\("GET ([^"]*)"`)
 
@@ -433,7 +433,7 @@ var zqPagesForeign = func() []string {
 var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
 // Маршруты чтения, закрытые участнику целиком (только администратору) или без данных проектов (свои токены).
-var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/projects/{key}/members": true,
+var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/agents": true, "/agents/settings": true, "/projects/{key}/members": true,
 	"/admin/legacy-usage": true, "/users/{id}/tokens": true, "/users/{id}/identities": true,
 	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true}
 

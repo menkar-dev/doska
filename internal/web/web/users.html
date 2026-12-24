@@ -2,7 +2,7 @@
     <thead><tr><th>{{tr "users.username"}}</th><th>{{tr "users.name"}}</th><th>{{tr "users.kind"}}</th><th>{{tr "users.role"}}</th><th>{{tr "users.seen"}}</th><th>{{tr "users.status"}}</th><th></th></tr></thead>
     <tbody>
     {{range .}}{{$login := .Login}}
-      <tr data-user="{{.ID}}" data-login="{{$login}}"{{if .Disabled}} class="archived"{{end}}>
+      <tr data-user="{{.ID}}" data-minpw="{{if or (eq .Role "admin") (eq .Kind "owner")}}12{{else}}8{{end}}" data-login="{{$login}}"{{if .Disabled}} class="archived"{{end}}>
         <td><code>{{$login}}</code></td>
         <td>{{if ne .Name $login}}{{.Name}}{{end}}</td>
         <td>{{trk "users.kind." .Kind}}</td>
@@ -23,6 +23,31 @@
     </tbody>
   </table></div>{{end}}
 
+{{define "agents-table"}}<div class="perm-scroll"><table class="set-table users-table agents-table">
+    <thead><tr><th></th><th>{{tr "users.username"}}</th><th>{{tr "users.pool_role"}}</th><th>{{tr "users.lease"}}</th><th>{{tr "users.seen"}}</th><th>{{tr "users.entries"}}</th><th>{{tr "users.open_tasks"}}</th><th>{{tr "tok.title"}}</th><th>{{tr "users.role"}}</th><th>{{tr "users.status"}}</th><th></th></tr></thead>
+    <tbody>
+    {{range .}}{{$login := .Login}}{{$a := .A}}
+      <tr data-user="{{.ID}}" data-login="{{$login}}" data-idle="{{$a.IdleDays}}"{{if .Disabled}} class="archived"{{end}}>
+        <td><input type="checkbox" data-pick aria-label="{{tr "users.pick_aria" $login}}"></td>
+        <td><code>{{$login}}</code>{{if $a.AliasOf}} <span class="pill">{{tr "users.alias_of" $a.AliasOf}}</span>{{end}}{{range $a.Projects}} <span class="muted small">{{.}}</span>{{end}}</td>
+        <td>{{if not $a.AliasOf}}<input data-pool-role value="{{$a.Role}}" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}" aria-label="{{tr "users.pool_role_aria" $login}}">{{end}}</td>
+        <td>{{if $a.Busy}}<span class="pill">{{tr "users.busy"}}</span> {{$a.Card}} <time datetime="{{$a.Until}}" title="{{whenEn $a.Until}}">{{whenEn $a.Until}}</time> <button type="button" data-act="release">{{tr "users.release"}}</button>{{else if $a.Role}}{{tr "users.free"}}{{end}}</td>
+        <td>{{if .Seen}}<time datetime="{{.Seen}}" title="{{whenEn .Seen}}">{{agoEn .Seen}}</time>{{else}}<span class="muted">{{tr "users.never"}}</span>{{end}}</td>
+        <td>{{$a.Entries}}</td><td>{{$a.OpenTasks}}</td><td>{{$a.Tokens}}</td>
+        <td>{{if isOwner}}<select data-role data-agent aria-label="{{tr "users.role_aria" $login}}">
+          <option value="admin" {{if eq .Role "admin"}}selected{{end}}>{{tr "users.role.admin"}}</option>
+          <option value="member" {{if eq .Role "member"}}selected{{end}}>{{tr "users.role.member"}}</option>
+        </select>{{else}}{{trk "users.role." .Role}}{{if eq .Role "admin"}} <button type="button" data-act="demote">{{tr "users.demote"}}</button>{{end}}{{end}}</td>
+        <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}</td>
+        <td class="acts">
+          {{if not $a.AliasOf}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
+          <button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>{{end}}
+
 {{define "main"}}
 <div class="settings ps-page" data-users>
 <div class="ps-bar">{{template "set-tabs" "users"}}</div>
@@ -33,9 +58,19 @@
 </section>
 <section class="ps-sec" id="agents" aria-labelledby="h-agents">
   <header><h2 id="h-agents">{{tr "users.agents"}}</h2><p>{{tr "users.agents_hint"}}</p></header>
-  <div class="body">{{if .Agents}}{{template "users-table" .Agents}}{{else}}<p class="muted">{{tr "users.no_agents"}}</p>{{end}}
-    <p class="ps-flat"><button type="button" class="primary" data-new="agent">{{tr "users.new_agent"}}</button></p></div>
+  <div class="body">
+    <p class="ps-flat">
+      <label>{{tr "users.idle"}} <input type="number" min="0" data-idle-filter></label>
+      <button type="button" data-cleanup="merge" disabled>{{tr "users.merge"}}</button>
+      <button type="button" data-cleanup="delete" disabled>{{tr "users.delete"}}</button>
+    </p>
+    {{if .Agents}}{{template "agents-table" .Agents}}{{else}}<p class="muted">{{tr "users.no_agents"}}</p>{{end}}
+    {{if .Retired}}<details data-retired><summary>{{tr "users.retired"}}</summary>{{template "agents-table" .Retired}}</details>{{end}}
+    <p class="ps-flat"><button type="button" class="primary" data-new="agent">{{tr "users.new_agent"}}</button></p>
+    <form class="ps-flat" data-lease><label>{{tr "users.lease_minutes"}} <input type="number" name="lease_minutes" min="1" max="10080" required value="{{.Lease}}"></label> <button>{{tr "users.save"}}</button></form>
+  </div>
 </section>
+{{if .PlainExternal}}<p class="bad" role="status" data-plain-external>{{tr "users.plain_external"}}</p>{{end}}
 {{if .SharedMode}}{{$all := .SharedAll}}<section class="ps-sec" id="shared-token" data-mode="{{.SharedMode}}" aria-labelledby="h-shared">
   <header><h2 id="h-shared">{{tr "users.shared"}} <span class="pill">{{.SharedMode}}</span></h2><p>{{trk "users.shared." .SharedMode}}</p></header>
   <div class="body">{{if .SharedUsage}}<div class="perm-scroll"><table class="set-table">
@@ -65,6 +100,7 @@
   <form class="modal-form" method="dialog">
     <h2 id="dlg-agent-h">{{tr "users.new_agent_title"}}</h2>
     <label class="f-name"><span class="f-l">{{tr "users.agent_name"}}</span><input name="name" required maxlength="200" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "users.pool_role"}}</span><input name="agent_role" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}" autocomplete="off"></label>
     <label><span class="f-l">{{tr "users.agent_project"}}</span><select name="project" data-agent-project><option value="">{{tr "users.agent_no_project"}}</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}</select></label>
     <label><span class="f-l">{{tr "ppl.role"}}</span><select name="role" required disabled><option value="">{{tr "ppl.pick_role"}}</option>{{range .Roles}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select></label>
     <p class="ask-text muted small">{{tr "users.new_agent_note"}}</p>
@@ -76,6 +112,7 @@
   <form class="modal-form" method="dialog" data-user-pw>
     <h2 id="dlg-pw-h" data-pw-title>{{tr "users.reset"}}</h2>
     <label class="f-name"><span class="f-l">{{tr "users.password"}}</span><input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+    <label class="check f-wide"><input type="checkbox" name="revoke_tokens" checked> {{tr "account.revoke_tokens"}}</label>
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.reset"}}</button></div>
   </form>
@@ -96,6 +133,16 @@
     <div class="f-wide">{{template "tokens-box" ""}}</div>
     <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.close"}}</button></div>
   </div>
+</dialog>
+<dialog class="modal dlg-wide" id="dlg-cleanup" aria-labelledby="dlg-cleanup-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-cleanup-h" data-cleanup-title></h2>
+    <label data-into><span class="f-l">{{tr "users.merge_into"}}</span><select name="into"></select></label>
+    <div class="f-wide perm-scroll"><table class="set-table"><thead><tr><th>{{tr "users.username"}}</th><th>{{tr "users.entries"}}</th><th>{{tr "users.open_tasks"}}</th><th>{{tr "tok.title"}}</th><th>{{tr "users.preview_change"}}</th></tr></thead><tbody data-preview></tbody></table></div>
+    <p class="ask-text muted small" data-cleanup-note></p>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary" data-apply>{{tr "users.apply"}}</button></div>
+  </form>
 </dialog>
 {{template "tokens-dialogs"}}
 {{end}}

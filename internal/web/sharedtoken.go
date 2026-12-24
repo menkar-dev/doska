@@ -64,10 +64,10 @@ func noteShared(ctx context.Context, author, tool string) {
 }
 
 // logShared — строка лога о запросе по общему токену; %q — чтобы присланное не подделало соседнюю строку.
-func logShared(accepted bool, r *http.Request, u *sharedUse) {
+func (c Config) logShared(accepted bool, r *http.Request, u *sharedUse) {
 	log.Printf("общий токен (принят: %t): %s %q, author %q, инструменты %q, клиент %q, %s",
 		accepted, r.Method, cut(r.URL.Path, 200), cut(strings.Join(u.authors, ","), 200), cut(strings.Join(u.tools, ","), 200),
-		cut(r.UserAgent(), 120), clientIP(r))
+		cut(r.UserAgent(), 120), c.clientIP(r))
 }
 
 func cut(s string, n int) string {

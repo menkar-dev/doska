@@ -194,7 +194,7 @@ WARN
 Данные в Postgres и сверены; у файла SQLite стоит метка переноса — без DATABASE_URL доска на нём не стартует.
 Дальше (docs/setup.ru.md):
   1. в .env добавить DATABASE_URL (роль taskboard_app) и COMPOSE_PROFILES=pg;
-  2. docker compose up -d && curl -s http://127.0.0.1:8095/healthz
+  2. docker compose up -d && docker compose exec doska /doska -health
   3. открыть 2–3 карточки и сверить глазами с тем, что было.
 Откат: убрать DATABASE_URL из .env, docker compose run --rm --no-deps doska -back-to-sqlite,
 docker compose up -d doska. Файл SQLite не тронут; записанное в Postgres в него не попадёт.

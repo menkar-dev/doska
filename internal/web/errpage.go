@@ -80,7 +80,7 @@ type errorView struct {
 // errorPage — страница ошибки в раскладке; не собралась (в том числе паникой) — простая.
 func (a *app) errorPage(w http.ResponseWriter, r *http.Request, code int, message string) {
 	body := func() (out []byte) {
-		if open(r.URL.Path) { // без входа меню показало бы чужие данные
+		if authOf(r) == viaNone { // без входа меню показало бы чужие данные
 			return nil
 		}
 		defer func() {

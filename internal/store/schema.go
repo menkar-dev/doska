@@ -748,6 +748,8 @@ var migrations = []migration{
 	{sql: `SELECT 1;`, fn: migrateMemberRefsSQLite},
 	// №38: привязки личностей входа (identity_migration.go).
 	{sql: identitiesSQL},
+	// №39: пул агентов (agent_migration.go).
+	{sql: agentProfilesSQL},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

@@ -35,7 +35,9 @@ type fakeRedirect struct{ fakeTicket }
 
 func (fakeRedirect) Name() string { return "fake" }
 
-func (fakeRedirect) Routes(mux *http.ServeMux, done func(http.ResponseWriter, *http.Request, *Identity)) {
+func (fakeRedirect) OpenRoutes() []string { return []string{"GET /login/fake/callback"} }
+
+func (fakeRedirect) Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity)) {
 	mux.HandleFunc("GET /login/fake/callback", func(w http.ResponseWriter, r *http.Request) {
 		done(w, r, &Identity{Provider: "fake", Subject: r.URL.Query().Get("sub")})
 	})
@@ -64,7 +66,7 @@ func providerServer(t *testing.T, cfg Config) (*httptest.Server, *store.Store) {
 		}
 	}
 	cfg.AllowedHosts, cfg.Token = []string{"*"}, usersToken
-	h, err := newTestHandler(st, nil, cfg)
+	h, err := newEnrollingHandler(st, nil, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +142,7 @@ func TestLoginRotatesSession(t *testing.T) {
 	(&sess{srv, ck}).want(t, "GET", "/api/meta", nil, 200)
 }
 
-// Неизвестный логин и неверный пароль неотличимы; неудачи тратят лимит, и после него не пускает даже верный пароль.
+// Неизвестный логин и неверный пароль неотличимы; неудачи тратят лимит: дальше 429 на неверный пароль, верный проходит.
 func TestLoginUniformErrorAndLimiter(t *testing.T) {
 	srv, _ := providerServer(t, Config{Limiter: NewLimiter(3, time.Hour)})
 	post := func(user, pw string) (int, string) {
@@ -158,8 +160,11 @@ func TestLoginUniformErrorAndLimiter(t *testing.T) {
 		t.Errorf("ответы различаются: %d/%d, тела равны: %v", c1, c2, b1 == b2)
 	}
 	post("alice", "wrong-again")
-	if c, _ := post("alice", "alice-password-1"); c != http.StatusTooManyRequests {
+	if c, _ := post("alice", "wrong-once-more"); c != http.StatusTooManyRequests {
 		t.Errorf("после трёх неудач: %d, ждали 429", c)
+	}
+	if c, _ := post("alice", "alice-password-1"); c != http.StatusSeeOther {
+		t.Errorf("верный пароль после трёх неудач: %d", c)
 	}
 }
 
@@ -348,7 +353,7 @@ func TestOpenModeBrowserWriteSignedByOwner(t *testing.T) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "lab", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, _ := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}})
 	srv := httptest.NewServer(h)
 	t.Cleanup(func() { srv.Close(); st.Close() })
 	for _, c := range []struct{ site, want string }{{"same-origin", store.Owner()}, {"", "api"}} {
@@ -426,7 +431,7 @@ func TestProviderNamesChecked(t *testing.T) {
 	}
 	defer st.Close()
 	for _, ps := range [][]IdentityProvider{{namedProvider("builtin")}, {namedProvider("legacy")}, {namedProvider("")}, {fakeLDAP{}, fakeLDAP{}}} {
-		if _, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Providers: ps}); err == nil {
+		if _, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Providers: ps}); err == nil {
 			t.Errorf("провайдеры %v приняты", ps)
 		}
 	}
@@ -447,7 +452,7 @@ func TestLoginLimitAcrossAddresses(t *testing.T) {
 	if _, err := st.CreateUser(context.Background(), store.UserInput{Username: "alice", Password: "alice-password-1"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Limiter: NewLimiter(2, time.Hour)})
+	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Limiter: NewLimiter(2, time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -464,7 +469,10 @@ func TestLoginLimitAcrossAddresses(t *testing.T) {
 			t.Fatalf("попытка %d: %d", i, c)
 		}
 	}
-	if c := post("10.0.1.1", "alice-password-1"); c != http.StatusTooManyRequests {
+	if c := post("10.0.1.1", "wrong-password"); c != http.StatusTooManyRequests {
 		t.Errorf("после перебора с многих адресов: %d, ждали 429", c)
+	}
+	if c := post("10.0.1.2", "alice-password-1"); c != http.StatusSeeOther {
+		t.Errorf("верный пароль после перебора с многих адресов: %d", c)
 	}
 }

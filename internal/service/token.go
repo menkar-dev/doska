@@ -74,7 +74,7 @@ func (s *TokenService) userFor(ctx context.Context, author string) (u *issue.Use
 	if err != nil || found {
 		return u, false, err
 	}
-	id, err := issue.CreateAgent(ctx, s.units, author)
+	id, err := issue.CreateAgent(ctx, s.units, author, "")
 	if err != nil {
 		return nil, false, err
 	}

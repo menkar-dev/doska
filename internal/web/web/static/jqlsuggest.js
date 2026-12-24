@@ -137,7 +137,7 @@
 
   async function alive() {
     try {
-      await TBErr.fetch("/healthz", { signal: AbortSignal.timeout(CHECK_MS) });
+      await TBErr.fetch("/api/v1/ping", { signal: AbortSignal.timeout(CHECK_MS) });
       return true;
     } catch (e) {
       return e.status !== 0; // медленная доска — не потеря связи

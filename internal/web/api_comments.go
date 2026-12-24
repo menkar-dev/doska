@@ -152,6 +152,9 @@ func (a *app) apiJournal(kind string) http.HandlerFunc {
 			return
 		}
 		d, err := a.svc.Tasks().Detail(r.Context(), id)
+		if err == nil && f.Role != "" {
+			f.RoleOf, err = a.svc.Agents().RoleOf(r.Context())
+		}
 		if err != nil {
 			writeErr(w, r, err)
 			return

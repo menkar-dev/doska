@@ -112,7 +112,7 @@ func TestMigration35KeepsTodaysAbilities(t *testing.T) {
 	disabled := true
 	_, err = s.UpdateUser(ctx, dan, UserPatch{Disabled: &disabled})
 	Must(t, err)
-	_, err = issue.EnsureAgent(ctx, s.UserUnits(), s.UserRepo(), "bot-kilo")
+	_, err = s.EnsureAgent(ctx, "bot-kilo")
 	Must(t, err)
 	wipeRoles(t, s)
 	before := legacyRows(t, s.DB, false)
@@ -396,7 +396,7 @@ func TestMigration35LiveShaped(t *testing.T) {
 		}
 	}
 	for i := range 24 {
-		_, err = issue.EnsureAgent(ctx, s.UserUnits(), s.UserRepo(), "bot-"+strconv.Itoa(i))
+		_, err = s.EnsureAgent(ctx, "bot-"+strconv.Itoa(i))
 		Must(t, err)
 	}
 	wipeRoles(t, s)
@@ -442,7 +442,7 @@ func TestAdminPredicateAgrees(t *testing.T) {
 	ctx := context.Background()
 	human, err := s.CreateUser(ctx, UserInput{Username: "ada", Password: "pass-word-123"})
 	Must(t, err)
-	agent, err := issue.EnsureAgent(ctx, s.UserUnits(), s.UserRepo(), "bot-probe")
+	agent, err := s.EnsureAgent(ctx, "bot-probe")
 	Must(t, err)
 	owner, err := issue.LoadOwner(ctx, s.UserRepo())
 	Must(t, err)

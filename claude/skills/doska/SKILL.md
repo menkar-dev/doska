@@ -84,7 +84,9 @@ and write acceptance criteria into the description when someone else will implem
 ## 4. Authorship and limits
 
 - **Your token signs your writes**; `author` is not needed (deprecated: your own name is accepted, another one is
-  refused). Only with the shared `TASKBOARD_TOKEN` pass `author` — your own agent name (`claude`, `claude-dev`, …).
+  refused). With the shared `TASKBOARD_TOKEN` keep your existing agent name if you have one; otherwise take one first: `claim_agent` (MCP) or
+  `POST /api/v1/agents/claim {"role": "dev", "card": "KEY-1"}`, sign writes with the returned `name` in `author` and
+  use it as `assignee`, `release_agent` when done. The board does not create users from a signature.
   `owner`/`владелец` is refused: only the owner's browser writes as the owner.
 - **Owner-only** unless the owner asks in your own conversation: reordering the backlog
   (`move_in_backlog`), starting or completing a sprint, releasing a version.

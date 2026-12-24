@@ -55,6 +55,8 @@ type userReq struct {
 	Name     string `json:"name"`
 	Password string `json:"password"`
 	Role     string `json:"role"`
+	// AgentRole — роль агента в пуле.
+	AgentRole string `json:"agent_role"`
 }
 
 // identityTarget — администратор в интерфейсе и номер пользователя из пути.
@@ -126,7 +128,7 @@ func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, r, i18n.Invalid("err.users.agent_fields"))
 			return
 		}
-		u, err := a.svc.Users().CreateAgent(r.Context(), in.Name)
+		u, err := a.svc.Users().CreateAgent(r.Context(), in.Name, in.AgentRole)
 		reply(w, r, http.StatusCreated, u, err)
 		return
 	default:
@@ -171,7 +173,8 @@ func (a *app) apiUserPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Password string `json:"password"`
+		Password     string `json:"password"`
+		RevokeTokens *bool  `json:"revoke_tokens"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
@@ -179,7 +182,7 @@ func (a *app) apiUserPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := a.svc.Users().ByID(r.Context(), id)
 	if err == nil {
-		err = a.svc.Users().SetPassword(r.Context(), u.Username, in.Password)
+		err = a.svc.Users().SetPassword(r.Context(), u.Username, in.Password, revokeByDefault(in.RevokeTokens))
 	}
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
@@ -214,7 +217,10 @@ func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
-// POST /api/account/password {"current","password"} — свой пароль; входы пользователя отзываются.
+// revokeByDefault — смена пароля отзывает личные токены, пока клиент не отказался явно.
+func revokeByDefault(v *bool) bool { return v == nil || *v }
+
+// POST /api/account/password {"current","password","revoke_tokens"} — свой пароль; входы пользователя отзываются.
 func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	p := service.PrincipalOf(r.Context())
 	if p == nil {
@@ -222,8 +228,9 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Current  string `json:"current"`
-		Password string `json:"password"`
+		Current      string `json:"current"`
+		Password     string `json:"password"`
+		RevokeTokens *bool  `json:"revoke_tokens"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
@@ -241,7 +248,7 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	if a.limiter != nil {
 		a.limiter.Refund(key)
 	}
-	err := a.svc.Users().SetPassword(r.Context(), p.Name, in.Password)
+	err := a.svc.Users().SetPassword(r.Context(), p.Name, in.Password, revokeByDefault(in.RevokeTokens))
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 

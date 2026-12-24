@@ -13,9 +13,10 @@ import (
 type EntryFilter struct {
 	Kinds       map[string]bool // пусто — любые
 	Author      string          // пусто — любой; без учёта регистра
-	Role        string          // claude-<роль> или claude-<роль>-*; пусто — любой
-	SkipDeleted bool            // без удалённых комментариев
-	Limit       int             // <0 — без предела; иначе последние Limit
+	Role        string          // AuthorHasRole; пусто — любой
+	RoleOf      map[string]string
+	SkipDeleted bool // без удалённых комментариев
+	Limit       int  // <0 — без предела; иначе последние Limit
 }
 
 // SelectEntries возвращает индексы подходящих записей по возрастанию.
@@ -28,7 +29,7 @@ func SelectEntries(log []service.EntryDTO, f EntryFilter) []int {
 		if f.Author != "" && !strings.EqualFold(e.Author, f.Author) {
 			continue
 		}
-		if f.Role != "" && !AuthorHasRole(e.Author, f.Role) {
+		if f.Role != "" && !AuthorHasRole(e.Author, f.Role, f.RoleOf) {
 			continue
 		}
 		if f.SkipDeleted && e.DeletedAt != "" {

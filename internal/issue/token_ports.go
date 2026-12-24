@@ -17,6 +17,8 @@ type TokenTx interface {
 	TokenRepo
 	InsertToken(ctx context.Context, t APIToken, hash string) (int64, error)
 	RevokeToken(ctx context.Context, id int64, at string) error
+	// RevokeUserTokens отзывает все живые токены пользователя и говорит, сколько их было.
+	RevokeUserTokens(ctx context.Context, userID int64, at string) (int64, error)
 	TouchToken(ctx context.Context, id int64, at string) error
 	// AddLegacyUsage прибавляет n запросов автору общего токена; last — время последнего.
 	AddLegacyUsage(ctx context.Context, author string, n int64, first, last string) error

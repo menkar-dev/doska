@@ -47,6 +47,11 @@ func (f *fakeUsers) Write(_ context.Context, fn func(UserUnit) error) error { re
 func (f *fakeUsers) UserTx() UserTx                                         { return f }
 func (f *fakeUsers) SessionTx() SessionTx                                   { return fakeSessions{f} }
 func (f *fakeUsers) TokenTx() TokenTx                                       { return f.tokens }
+func (f *fakeUsers) AgentTx() AgentTx                                       { return noAliases{} }
+
+type noAliases struct{ AgentTx }
+
+func (noAliases) AgentByID(context.Context, int64) (*Agent, bool, error) { return nil, false, nil }
 func (f *fakeUsers) Audit(_ context.Context, _, subject string, e i18n.M) error {
 	f.call("audit:" + subject + ":" + e.Key)
 	return nil
@@ -133,7 +138,6 @@ func (f *fakeUsers) InsertOwnerRow(_ context.Context, name, author, _ string) (i
 	f.call("owner:" + name)
 	return id, nil
 }
-func (f *fakeUsers) AddMemberEverywhere(context.Context, int64, string) error { return nil }
 
 func (f *fakeUsers) InsertAgent(ctx context.Context, author string) (int64, bool, error) {
 	if _, found, _ := f.UserByAuthor(ctx, author); found {
@@ -171,9 +175,10 @@ func (f *fakeUsers) ReplaceMember(_ context.Context, p string, _ int64, role str
 
 type fakeSessions struct{ f *fakeUsers }
 
-func (s fakeSessions) LiveSessionUser(context.Context, string, time.Time) (int64, bool, error) {
-	return 0, false, nil
+func (s fakeSessions) LiveSession(context.Context, string, time.Time) (Session, bool, error) {
+	return Session{}, false, nil
 }
+func (s fakeSessions) SetSessionExpiry(context.Context, string, time.Time) error { return nil }
 func (s fakeSessions) InsertSession(_ context.Context, x Session) error {
 	s.f.call("session:" + x.ID[:0])
 	return nil
@@ -252,10 +257,10 @@ func TestSetPasswordAndMember(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()
 	f.rows[1] = &fakeUser{name: "dana", role: RoleMember}
-	wantErr(t, SetPassword(ctx, f, f, "dana", "short"), i18n.ErrInvalid, "короткий")
-	wantErr(t, SetPassword(ctx, f, f, "nobody", "fake-pass-1234"), i18n.ErrNotFound, "нет такого")
+	wantErr(t, SetPassword(ctx, f, f, "dana", "short", true), i18n.ErrInvalid, "короткий")
+	wantErr(t, SetPassword(ctx, f, f, "nobody", "fake-pass-1234", true), i18n.ErrNotFound, "нет такого")
 	f.calls = nil
-	if err := SetPassword(ctx, f, f, " Dana ", "fake-pass-1234"); err != nil {
+	if err := SetPassword(ctx, f, f, " Dana ", "fake-pass-1234", true); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(f.calls, ","); got != "password,revoke,audit:user:dana:au.user_password" {
@@ -357,7 +362,7 @@ func TestCreateAgent(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()
 	f.rows[1] = &fakeUser{name: "mia", author: "mia", role: RoleMember}
-	id, err := CreateAgent(ctx, f, "  bot-docs ")
+	id, err := CreateAgent(ctx, f, "  bot-docs ", "")
 	if err != nil || id == 0 {
 		t.Fatalf("агент: %d %v", id, err)
 	}
@@ -369,12 +374,12 @@ func TestCreateAgent(t *testing.T) {
 		t.Fatalf("журнал и участие: %s", log)
 	}
 	for _, name := range []string{"bot-docs", "mia", "MIA", "owner", "me", Owner()} {
-		if _, err := CreateAgent(ctx, f, name); i18n.ErrCode(err) != 409 {
+		if _, err := CreateAgent(ctx, f, name, ""); i18n.ErrCode(err) != 409 {
 			t.Errorf("%q: %v, ждали 409", name, err)
 		}
 	}
 	for _, name := range []string{"", "   ", strings.Repeat("x", 201)} {
-		if _, err := CreateAgent(ctx, f, name); i18n.ErrCode(err) != 400 {
+		if _, err := CreateAgent(ctx, f, name, ""); i18n.ErrCode(err) != 400 {
 			t.Errorf("%q: %v, ждали 400", name, err)
 		}
 	}

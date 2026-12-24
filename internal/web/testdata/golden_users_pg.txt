@@ -64,7 +64,7 @@
 
 ## create alice [en]
 -- POST /api/users 201
-{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## create exists [en]
 -- POST /api/users 409
@@ -84,19 +84,19 @@
 
 ## create bob admin [en]
 -- POST /api/users 201
-{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## create carol [en]
 -- POST /api/users 201
-{"id":4,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":5,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## users list [en]
 -- GET /api/users 200
-{"items":[{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":4}
+{"items":[{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":5,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"},{"id":2,"username":"~727bc8a301c7357b","author":"claude-dev","kind":"agent","name":"claude-dev","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":5}
 
 ## users list [ru]
 -- GET /api/users 200
-{"items":[{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":4}
+{"items":[{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":5,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"},{"id":2,"username":"~727bc8a301c7357b","author":"claude-dev","kind":"agent","name":"claude-dev","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":5}
 
 ## update unknown [en]
 -- PATCH /api/users/999 404
@@ -107,11 +107,11 @@
 {"code":"err.nf.user_id","error":"не найдено: пользователь #999"}
 
 ## update bad role [en]
--- PATCH /api/users/2 400
+-- PATCH /api/users/3 400
 {"code":"err.users.role","error":"invalid request: role must be admin or member"}
 
 ## update bad role [ru]
--- PATCH /api/users/2 400
+-- PATCH /api/users/3 400
 {"code":"err.users.role","error":"неверный запрос: роль должна быть admin или member"}
 
 ## update bad id [en]
@@ -123,24 +123,24 @@
 {"code":"err.users.bad_number","error":"неверный запрос: номер пользователя: \"x\""}
 
 ## update rename [en]
--- PATCH /api/users/4 200
-{"id":4,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/5 200
+{"id":5,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## update promote [en]
--- PATCH /api/users/4 200
-{"id":4,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/5 200
+{"id":5,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## update demote [en]
--- PATCH /api/users/4 200
-{"id":4,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/5 200
+{"id":5,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## update nothing [en]
--- PATCH /api/users/4 200
-{"id":4,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/5 200
+{"id":5,"username":"carol","author":"carol","kind":"human","name":"Кэрол","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## demote bob [en]
--- PATCH /api/users/3 200
-{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/4 200
+{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## last admin demote [en]
 -- PATCH /api/users/1 409
@@ -167,47 +167,47 @@
 {"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку владельца изменить нельзя"}
 
 ## promote bob [en]
--- PATCH /api/users/3 200
-{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/4 200
+{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## demote owner while bob admin [en]
 -- PATCH /api/users/1 409
 {"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
 
 ## last admin after swap [en]
--- PATCH /api/users/3 200
-{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/4 200
+{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## last admin after swap [ru]
--- PATCH /api/users/3 200
-{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/4 200
+{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## promote owner back [en]
 -- PATCH /api/users/1 200
 {"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## disable bob [en]
--- PATCH /api/users/3 200
-{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/4 200
+{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## disable bob again [en]
--- PATCH /api/users/3 200
-{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/4 200
+{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## enable bob [en]
--- PATCH /api/users/3 200
-{"id":3,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/4 200
+{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## sessions before disable: 3
 ## disable alice [en]
--- PATCH /api/users/2 200
-{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/3 200
+{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":true,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## sessions after disable alice: 1
 ## authenticate alice disabled: false
 ## enable alice [en]
--- PATCH /api/users/2 200
-{"id":2,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
+-- PATCH /api/users/3 200
+{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## authenticate alice enabled: true
 ## password unknown user [en]
@@ -219,39 +219,39 @@
 {"code":"err.nf.user_id","error":"не найдено: пользователь #999"}
 
 ## password short [en]
--- POST /api/users/3/password 400
+-- POST /api/users/4/password 400
 {"code":"err.users.password_short","error":"invalid request: the password is shorter than 8 characters"}
 
 ## password short [ru]
--- POST /api/users/3/password 400
+-- POST /api/users/4/password 400
 {"code":"err.users.password_short","error":"неверный запрос: пароль короче 8 символов"}
 
 ## password long [en]
--- POST /api/users/3/password 400
+-- POST /api/users/4/password 400
 {"code":"err.users.password_long","error":"invalid request: the password is longer than 72 bytes"}
 
 ## password long [ru]
--- POST /api/users/3/password 400
+-- POST /api/users/4/password 400
 {"code":"err.users.password_long","error":"неверный запрос: пароль длиннее 72 байт"}
 
 ## password empty [en]
--- POST /api/users/3/password 400
+-- POST /api/users/4/password 400
 {"code":"err.users.password_short","error":"invalid request: the password is shorter than 8 characters"}
 
 ## password empty [ru]
--- POST /api/users/3/password 400
+-- POST /api/users/4/password 400
 {"code":"err.users.password_short","error":"неверный запрос: пароль короче 8 символов"}
 
 ## sessions before password: 1
 ## password set [en]
--- POST /api/users/3/password 200
+-- POST /api/users/4/password 200
 {"ok":true}
 
 ## sessions after password bob: 0
 ## authenticate bob old password: false
 ## authenticate bob new password: true
 ## password for disabled [en]
--- POST /api/users/2/password 200
+-- POST /api/users/3/password 200
 {"ok":true}
 
 ## authenticate alice new password: true
@@ -329,22 +329,23 @@
 
 ## members list [en]
 -- GET /api/projects/infra/members 200
-{"items":[{"project":"infra","user_id":2,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":4,"username":"carol","name":"Кэрол","role":"viewer"},{"project":"infra","user_id":1,"username":"owner","name":"Owner","role":"editor"}],"next_cursor":null,"has_more":false,"total":3}
+{"items":[{"project":"infra","user_id":3,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":5,"username":"carol","name":"Кэрол","role":"viewer"},{"project":"infra","user_id":1,"username":"owner","name":"Owner","role":"editor"}],"next_cursor":null,"has_more":false,"total":3}
 
 ## members list [ru]
 -- GET /api/projects/infra/members 200
-{"items":[{"project":"infra","user_id":2,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":4,"username":"carol","name":"Кэрол","role":"viewer"},{"project":"infra","user_id":1,"username":"owner","name":"Owner","role":"editor"}],"next_cursor":null,"has_more":false,"total":3}
+{"items":[{"project":"infra","user_id":3,"username":"alice","name":"Алиса","role":"viewer"},{"project":"infra","user_id":5,"username":"carol","name":"Кэрол","role":"viewer"},{"project":"infra","user_id":1,"username":"owner","name":"Owner","role":"editor"}],"next_cursor":null,"has_more":false,"total":3}
 
 == users (id, username, name, role, disabled_at, has_password, created_at)
 1 | owner | Owner | admin | <nil> | false | 2026-12-01T10:00:00.000Z
-2 | alice | Алиса | member | <nil> | true | 2026-12-01T10:00:00.000Z
-3 | bob |  | admin | <nil> | true | 2026-12-01T10:00:00.000Z
-4 | carol | Кэрол | member | <nil> | true | 2026-12-01T10:00:00.000Z
+2 | ~727bc8a301c7357b | claude-dev | member | <nil> | false | 2026-12-01T10:00:00.000Z
+3 | alice | Алиса | member | <nil> | true | 2026-12-01T10:00:00.000Z
+4 | bob |  | admin | <nil> | true | 2026-12-01T10:00:00.000Z
+5 | carol | Кэрол | member | <nil> | true | 2026-12-01T10:00:00.000Z
 == sessions (user_id, count)
 == project_members (project, user_id, role)
 infra | 1 | editor
-infra | 2 | viewer
-infra | 4 | viewer
+infra | 3 | viewer
+infra | 5 | viewer
 web | 1 | editor
 == audit (id, at, author, subject, text, key, args)
 2 | 2026-12-01T10:00:00.000Z | test | project:infra | Project created: «infra», keys INF-…, workflow «Standard» | au.project_created | ["infra","INF","Standard"]
@@ -352,25 +353,25 @@ web | 1 | editor
 4 | 2026-12-01T10:00:00.000Z | api | user:alice | User created: alice, role member | au.user_created | ["alice","member"]
 5 | 2026-12-01T10:00:00.000Z | api | user:bob | User created: bob, role admin | au.user_created | ["bob","admin"]
 6 | 2026-12-01T10:00:00.000Z | api | user:carol | User created: carol, role member | au.user_created | ["carol","member"]
-7 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled false | au.user_changed | [4,"member",false]
-8 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role admin, disabled false | au.user_changed | [4,"admin",false]
-9 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled false | au.user_changed | [4,"member",false]
-10 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled false | au.user_changed | [4,"member",false]
-11 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled false | au.user_changed | [3,"member",false]
-12 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled false | au.user_changed | [3,"admin",false]
-13 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled true | au.user_changed | [3,"admin",true]
-14 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled true | au.user_changed | [3,"admin",true]
+7 | 2026-12-01T10:00:00.000Z | api | user:5 | User #5 changed: role member, disabled false | au.user_changed | [5,"member",false]
+8 | 2026-12-01T10:00:00.000Z | api | user:5 | User #5 changed: role admin, disabled false | au.user_changed | [5,"admin",false]
+9 | 2026-12-01T10:00:00.000Z | api | user:5 | User #5 changed: role member, disabled false | au.user_changed | [5,"member",false]
+10 | 2026-12-01T10:00:00.000Z | api | user:5 | User #5 changed: role member, disabled false | au.user_changed | [5,"member",false]
+11 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled false | au.user_changed | [4,"member",false]
+12 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role admin, disabled false | au.user_changed | [4,"admin",false]
+13 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role admin, disabled true | au.user_changed | [4,"admin",true]
+14 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role admin, disabled true | au.user_changed | [4,"admin",true]
 15 | 2026-12-01T10:00:00.000Z | api | user:1 | User #1 changed: role admin, disabled false | au.user_changed | [1,"admin",false]
-16 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled true | au.user_changed | [3,"admin",true]
-17 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled true | au.user_changed | [3,"member",true]
-18 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role admin, disabled false | au.user_changed | [3,"admin",false]
-19 | 2026-12-01T10:00:00.000Z | api | user:2 | User #2 changed: role member, disabled true | au.user_changed | [2,"member",true]
-20 | 2026-12-01T10:00:00.000Z | api | user:2 | User #2 changed: role member, disabled false | au.user_changed | [2,"member",false]
+16 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role admin, disabled true | au.user_changed | [4,"admin",true]
+17 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role member, disabled true | au.user_changed | [4,"member",true]
+18 | 2026-12-01T10:00:00.000Z | api | user:4 | User #4 changed: role admin, disabled false | au.user_changed | [4,"admin",false]
+19 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled true | au.user_changed | [3,"member",true]
+20 | 2026-12-01T10:00:00.000Z | api | user:3 | User #3 changed: role member, disabled false | au.user_changed | [3,"member",false]
 21 | 2026-12-01T10:00:00.000Z | api | user:bob | Password of user bob changed | au.user_password | ["bob"]
 22 | 2026-12-01T10:00:00.000Z | api | user:alice | Password of user alice changed | au.user_password | ["alice"]
-23 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #2: "editor" | au.user_access | [2,"editor"]
-24 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #4: "viewer" | au.user_access | [4,"viewer"]
-25 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #2: "viewer" | au.user_access | [2,"viewer"]
-26 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "editor" | au.user_access | [2,"editor"]
-27 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "" | au.user_access | [2,""]
-28 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #2: "" | au.user_access | [2,""]
+23 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #3: "editor" | au.user_access | [3,"editor"]
+24 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #5: "viewer" | au.user_access | [5,"viewer"]
+25 | 2026-12-01T10:00:00.000Z | api | project:infra | Access of user #3: "viewer" | au.user_access | [3,"viewer"]
+26 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #3: "editor" | au.user_access | [3,"editor"]
+27 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #3: "" | au.user_access | [3,""]
+28 | 2026-12-01T10:00:00.000Z | api | project:web | Access of user #3: "" | au.user_access | [3,""]

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Выкат доски на этой машине: ворота (scripts/predeploy.sh — vet, unit-тесты, тесты на Postgres,
 # сборка образа, UI-тесты), затем сборка, копия базы, миграции и подъём через compose, ожидание
-# /healthz. Ворота не пройдены — до docker-изменений дело не доходит, рабочий экземпляр не
+# doska -health. Ворота не пройдены — до docker-изменений дело не доходит, рабочий экземпляр не
 # трогается; он заменяется только в `docker compose up -d` — после готовой сборки, копии, миграций
 # и проверки входа под ролью приложения. Обойти ворота флагом нельзя намеренно.
 #
@@ -11,7 +11,7 @@
 #   DATABASE_URL нет    -> SQLite, как раньше: снимок рабочей базы (doska -snapshot в контейнере), подъём.
 #
 #   scripts/deploy.sh
-#   HEALTH_URL=http://127.0.0.1:8095/healthz scripts/deploy.sh
+#   BOARD_URL=http://127.0.0.1:8095 scripts/deploy.sh   # адрес доски для снимка через API
 # Какой проект compose и какой файл — решают стандартные COMPOSE_PROJECT_NAME / COMPOSE_FILE;
 # контейнер доски скрипт находит через compose (`ps -q doska`), а не по имени.
 set -euo pipefail
@@ -106,9 +106,9 @@ else
 	if [ -n "$live" ] && snap_err=$(MSYS_NO_PATHCONV=1 docker exec "$live" /doska -snapshot 2>&1 >/dev/null); then
 		echo "снимок сделан"
 	elif [ -n "$tok" ] && [ -n "$live" ]; then
-		base=${HEALTH_URL:-http://127.0.0.1:8095/healthz}
+		base=${BOARD_URL:-http://127.0.0.1:8095}
 		if printf 'header = "Authorization: Bearer %s"\n' "$tok" |
-			curl -sf --max-time 120 -K - -X POST -H 'Content-Type: application/json' "${base%/healthz}/api/admin/backup" >/dev/null; then
+			curl -sf --max-time 120 -K - -X POST -H 'Content-Type: application/json' "$base/api/admin/backup" >/dev/null; then
 			echo "снимок сделан"
 		else
 			echo "ПРЕДУПРЕЖДЕНИЕ: снимок не удался — выкат продолжается. Ответ doska -snapshot: ${snap_err:-пусто}" >&2
@@ -120,12 +120,15 @@ fi
 
 echo "== подъём"
 docker compose up -d
-url="${HEALTH_URL:-http://127.0.0.1:8095/healthz}"
+# Проверка — внутри контейнера: секрет /healthz наружу не выходит.
 h=""
+err=$(mktemp)
 for _ in $(seq 1 30); do
-	h=$(curl -s "$url" || true)
+	h=$(MSYS_NO_PATHCONV=1 docker compose exec -T doska /doska -health 2>"$err" | tr -d '\r' || true)
 	[ "$h" = ok ] && break
 	sleep 1
 done
 echo "healthz: ${h:-нет ответа} ($(date +%H:%M))"
+[ -n "$h" ] || tail -n 3 "$err" >&2
+rm -f "$err"
 [ "$h" = ok ] || [ "$h" = degraded ]

@@ -31,7 +31,7 @@ func TestNotifyCorpus(t *testing.T) {
 	if _, err := st.CreateProject(ctx, store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h0, err := newTestHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h0, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

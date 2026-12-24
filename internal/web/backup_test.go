@@ -22,14 +22,14 @@ func TestBackupEndpoint(t *testing.T) {
 	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	st, dir := store.FileStore(t, 3)
 	bk := store.NewBackups(st, dir, 14)
-	h, err := newTestHandler(st, bk, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, bk, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 
-	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); body != "ok\n" {
+	if body := string(healthz(t, srv)); body != "ok\n" {
 		t.Fatalf("healthz до копии: %q", body)
 	}
 	call(t, srv, "GET", "/api/admin/backup", nil, 405)
@@ -46,7 +46,7 @@ func TestBackupEndpoint(t *testing.T) {
 	}
 
 	// /healthz открыт всем: ни имени снимка, ни текста ошибки — только «ok».
-	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); body != "ok\n" {
+	if body := string(healthz(t, srv)); body != "ok\n" {
 		t.Fatalf("healthz: %q", body)
 	}
 	var sum struct {
@@ -73,7 +73,7 @@ func TestBackupErrorLocalized(t *testing.T) {
 	bk := store.NewBackups(st, dir, 14)
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.Local)
 	bk.Now = func() time.Time { return now }
-	h, err := newTestHandler(st, bk, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, bk, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
 	store.Must(t, err)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
@@ -129,7 +129,7 @@ func TestBackupErrorLocalized(t *testing.T) {
 func TestBackupEndpointWithoutBackups(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/admin/backup", nil, 404)
-	if body := string(call(t, srv, "GET", "/healthz", nil, 200)); body != "ok\n" {
+	if body := string(healthz(t, srv)); body != "ok\n" {
 		t.Fatalf("healthz без копий: %q", body)
 	}
 }

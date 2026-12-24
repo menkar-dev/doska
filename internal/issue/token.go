@@ -122,6 +122,16 @@ func IssueToken(ctx context.Context, units UserUnits, r UserRepo, userID int64, 
 	}
 	t := &APIToken{UserID: u.ID, Name: name, Prefix: prefix, CreatedAt: now.UTC().Format(TimeLayout), ExpiresAt: exp}
 	err = units.Write(ctx, func(w UserUnit) error {
+		// Псевдоним не пишет сам: токен на его имя обошёл бы объединение.
+		if u.Kind == KindAgent {
+			a, found, err := w.AgentTx().AgentByID(ctx, u.ID)
+			if err != nil {
+				return err
+			}
+			if found && a.AliasOf != 0 {
+				return i18n.Conflict("err.agents.alias", u.Author)
+			}
+		}
 		if t.ID, err = w.TokenTx().InsertToken(ctx, *t, hashSecret(secret)); err != nil {
 			return err
 		}

@@ -120,11 +120,20 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 		if signed {
 			err = needAuthor(reflect.ValueOf(in).FieldByIndex(f.Index).String())
 		}
+		// Подпись по общему токену: неизвестное имя отсекается до инструмента, псевдоним заменяется основным.
+		var written, signer string
+		if err == nil && signed {
+			written = strings.TrimSpace(reflect.ValueOf(in).FieldByIndex(f.Index).String())
+			signer, err = signerOf(ctx, s, t.Name, req, written)
+			if err == nil {
+				reflect.ValueOf(&in).Elem().FieldByIndex(f.Index).SetString(signer)
+			}
+		}
 		if err == nil {
 			res, out, err = h(i18n.WithLang(ctx, mcpLang(req)), req, in)
 		}
-		if err == nil && (res == nil || !res.IsError) {
-			afterSharedWrite(ctx, s, t.Name, req, &in)
+		if err == nil && signed && (res == nil || !res.IsError) {
+			afterWrite(ctx, s, t.Name, req, written, signer)
 		}
 		if err != nil {
 			logInternal(ctx, t.Name, err)
@@ -232,25 +241,43 @@ const SharedHeader = "X-Doska-Shared"
 // services — сервис доски каждого MCP-сервера: обёртке инструмента он нужен для справочника и учёта.
 var services sync.Map // *mcp.Server -> *service.Service
 
-// afterSharedWrite — удавшаяся запись по общему токену: имя подписи — в справочник, запись — в учёт.
-func afterSharedWrite(ctx context.Context, s *mcp.Server, tool string, req *mcp.CallToolRequest, in any) {
-	if !WriteTool(tool) || req == nil || req.Extra == nil || req.Extra.Header.Get(SharedHeader) == "" {
-		return
-	}
+func serviceOf(s *mcp.Server) (*service.Service, bool) {
 	v, ok := services.Load(s)
-	f := reflect.ValueOf(in).Elem().FieldByName("Author")
-	if !ok || !f.IsValid() {
+	if !ok {
+		return nil, false
+	}
+	return v.(*service.Service), true
+}
+
+func shared(req *mcp.CallToolRequest) bool {
+	return req != nil && req.Extra != nil && req.Extra.Header.Get(SharedHeader) != ""
+}
+
+// unnamed — вызов по HTTP, где пишущий не назван токеном: общий токен или без токена. Вызов не по HTTP (тесты
+// пакета) подписи не проверяет.
+func unnamed(req *mcp.CallToolRequest) bool {
+	return req != nil && req.Extra != nil && req.Extra.Header != nil && req.Extra.Header.Get(SignedAsHeader) == ""
+}
+
+// signerOf — под каким именем выполнить вызов: проверяются пишущие без личного токена.
+func signerOf(ctx context.Context, s *mcp.Server, tool string, req *mcp.CallToolRequest, author string) (string, error) {
+	svc, ok := serviceOf(s)
+	if !ok || !WriteTool(tool) || !unnamed(req) {
+		return author, nil
+	}
+	return svc.Agents().Signer(ctx, author)
+}
+
+// afterWrite — удавшаяся запись: по общему токену — в учёт, выдача имени продлевается.
+func afterWrite(ctx context.Context, s *mcp.Server, tool string, req *mcp.CallToolRequest, written, signer string) {
+	svc, ok := serviceOf(s)
+	if !ok || !WriteTool(tool) || req == nil || req.Extra == nil {
 		return
 	}
-	a := strings.TrimSpace(f.String())
-	if service.CheckAuthor(service.Actor{Via: service.ViaMCP}, a, nil) != service.AuthorOK {
-		return
+	if shared(req) {
+		svc.Tokens().CountLegacy(written)
 	}
-	svc := v.(*service.Service)
-	svc.Tokens().CountLegacy(a)
-	if err := svc.Users().EnsureAgent(ctx, a); err != nil {
-		log.Printf("справочник: имя подписи не записано: %v", err)
-	}
+	svc.Agents().Touch(ctx, signer)
 }
 
 // WriterHeader — номер пользователя личного токена, ставит mcpGuard (присланный клиентом стирает): по нему
