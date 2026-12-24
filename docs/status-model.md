@@ -10,7 +10,7 @@
 
 | Проект | Ключи | Процесс | Метки платформ |
 |---|---|---|---|
-| Трекер (Barys) | `TRACKER-n` | «Стандартный» | `backend`, `child`, `parent`, `protocol`, `ios`, `release`, `research` |
+| Трекер | `TRACKER-n` | «Стандартный» | `backend`, `child`, `parent`, `protocol`, `ios`, `release`, `research` |
 | Доска | `BOARD-n` | «Доска» | `ui`, `sprint`, … |
 | Инфраструктура | `INFRA-n` | «Стандартный» | — |
 
