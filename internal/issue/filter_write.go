@@ -51,6 +51,18 @@ func editedFilter(ctx context.Context, ft FilterTx, id int64) (*SavedFilter, err
 	return LoadFilter(ctx, ft, ref)
 }
 
+// nameTaken — отказ занятого имени: видимый пишущему фильтр называется, скрытый — нет ни имени, ни номера, ни автора.
+func nameTaken(ctx context.Context, ft FilterTx, taken *SavedFilter) error {
+	_, found, err := ft.Visible().FilterByName(ctx, taken.Name)
+	switch {
+	case err != nil:
+		return err
+	case found:
+		return i18n.Conflict("err.filter.exists", taken.Name, taken.ID)
+	}
+	return i18n.Conflict("err.filter.name_taken")
+}
+
 // FilterWritable — может ли author (по токену, если !anyAuthor) править фильтр f.
 func FilterWritable(f *SavedFilter, author string, anyAuthor bool) error {
 	if anyAuthor {
@@ -86,7 +98,7 @@ func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, erro
 			return err
 		}
 		if found {
-			return i18n.Conflict("err.filter.exists", f.Name, f.ID)
+			return nameTaken(ctx, ft, f)
 		}
 		if id, err = ft.InsertFilter(ctx, name, jql, AuthorOr(in.Author)); err != nil {
 			return err
@@ -119,7 +131,7 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 					return err
 				}
 				if found && o.ID != id {
-					return i18n.Conflict("err.filter.exists", o.Name, o.ID)
+					return nameTaken(ctx, ft, o)
 				}
 				ch = append(ch, Ev("ev.name_change", f.Name, name))
 				f.Name = name

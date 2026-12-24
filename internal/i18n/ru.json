@@ -1681,6 +1681,7 @@
   "err.dashboard.assignee": "панель строится по одному исполнителю: владельцу или имени агента, а не %q",
   "err.filter.empty_name": "пустое имя фильтра",
   "err.filter.name_long": "имя фильтра — %d символов, допустимо не больше 80",
+  "err.filter.name_taken": "это имя фильтра недоступно, выберите другое",
   "err.filter.name_digits": "имя фильтра %q состоит из одних цифр: добавьте слово",
   "err.filter.empty_query": "пустой запрос",
   "err.nf.filter_existing": "фильтр %q; есть: %s",

@@ -1652,6 +1652,7 @@
   "err.dashboard.assignee": "the dashboard is built for one assignee: the owner or an agent name, not %q",
   "err.filter.empty_name": "empty filter name",
   "err.filter.name_long": "filter name is %d characters: at most 80 allowed",
+  "err.filter.name_taken": "this filter name is not available, choose another",
   "err.filter.name_digits": "filter name %q is digits only: add a word",
   "err.filter.empty_query": "empty query",
   "err.nf.filter_existing": "filter %q; existing: %s",

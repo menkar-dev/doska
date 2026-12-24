@@ -150,7 +150,7 @@ func TestNarrowJQLStatuses(t *testing.T) {
 		{`status = #1 OR NOT status = #8`, ``},
 		{`status = nope`, ``},
 	} {
-		got, err := NarrowStatuses(context.Background(), s.DB, s.Dialect, c.stored, time.Now(), sight)
+		got, _, err := NarrowStatuses(context.Background(), s.DB, s.Dialect, c.stored, time.Now(), sight)
 		if got != c.want || (err != nil) != (c.want == "") {
 			t.Errorf("%q = %q, %v; want %q", c.stored, got, err, c.want)
 		}

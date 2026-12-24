@@ -52,6 +52,7 @@ type statusRewrite struct {
 	edits []edit
 	// sight — видимое читающему вместо номера (store.NarrowJQLStatuses); задан только в NarrowStatuses.
 	sight func(id int64) (int64, bool)
+	facts store.JQLFacts
 }
 
 // RewriteStatuses переписывает значения status в запросе: toID — ключи и подписи в номера, иначе номера в ключи.
@@ -70,13 +71,15 @@ func RewriteStatuses(ctx context.Context, q store.Querier, d store.Dialect, src 
 
 // NarrowStatuses оставляет в запросе только видимые статусы: чужой номер уходит, а если у ключа есть видимый статус —
 // заменяется его номером. Условие без видимых статусов и всё, что под читающим не разбирается, — ошибка.
-func NarrowStatuses(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time, sight func(int64) (int64, bool)) (string, error) {
+func NarrowStatuses(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time, sight func(int64) (int64, bool)) (string, store.JQLFacts, error) {
 	rw := &statusRewrite{sight: sight}
 	trimmed := strings.TrimSpace(src)
-	if _, err := compileJQL(ctx, q, d, trimmed, now, rw); err != nil {
-		return "", err
+	out, err := compileJQL(ctx, q, d, trimmed, now, rw)
+	if err != nil {
+		return "", store.JQLFacts{}, err
 	}
-	return rw.apply(trimmed), nil
+	rw.facts.NamesProject = out.Projects
+	return rw.apply(trimmed), rw.facts, nil
 }
 
 // narrowStatuses — правки NarrowStatuses для значений одного условия. Номер удалённого статуса остаётся как есть.

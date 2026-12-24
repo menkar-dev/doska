@@ -452,6 +452,8 @@ func TestMCPWriteDoesNotRevealForeign(t *testing.T) {
 		{"save_filter", m{"name": "own", "jql": "status = zqstate"}, true},
 		{"save_filter", m{"name": "own", "jql": `status = "zq-state"`}, true},
 		{"save_filter", m{"name": "own", "jql": "status = in_progress"}, false},
+		{"delete_filter", m{"filter": "zq-filter"}, true},
+		{"delete_filter", m{"filter": "999"}, true},
 	} {
 		if c.tool != "get_task" && !strings.HasPrefix(c.tool, "list_") {
 			c.args["author"] = "claude-t"
