@@ -93,10 +93,10 @@ func Main() {
 	}
 	if cfg.Token == "" && !web.LoopbackOnly(addr) {
 		log.Fatalf("TASKBOARD_TOKEN не задан, а LISTEN_ADDR=%q принимает соединения не только с этой машины. "+
-			"Задайте токен (README, «Доступ») или слушайте 127.0.0.1", addr)
+			"Задайте токен (docs/setup.ru.md) или слушайте 127.0.0.1", addr)
 	}
 	if cfg.Token != "" && len(cfg.Token) < 16 {
-		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (README, «Доступ»)")
+		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (docs/setup.ru.md)")
 	}
 	// doska -migrate: накатить миграции Postgres владельцем схемы и выйти.
 	if *migrate {
@@ -131,7 +131,7 @@ func Main() {
 		// Данные уехали в Postgres: старт на этом файле без DATABASE_URL молча расщепил бы доску надвое.
 		if at, moved := movedToPostgres(dbPath); moved {
 			log.Fatalf("база %s перенесена в Postgres (%s), а DATABASE_URL не задан: доска на устаревшем файле не стартует. "+
-				"Верните DATABASE_URL в .env; осознанный откат на SQLite — doska -back-to-sqlite (README, «Переключение на Postgres»)", dbPath, at)
+				"Верните DATABASE_URL в .env; осознанный откат на SQLite — doska -back-to-sqlite (docs/setup.ru.md)", dbPath, at)
 		}
 		st, err = store.OpenStore(dbPath, time.Duration(days)*24*time.Hour, backupDir)
 	}

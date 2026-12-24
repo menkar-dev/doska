@@ -6,13 +6,13 @@
 # COMPOSE_PROFILES=pg (его ставит scripts/deploy.sh, когда в .env задан DATABASE_URL; можно
 # прописать и в .env). Пока DATABASE_URL в .env нет, доска работает на SQLite, как раньше, а
 # Postgres не стартует и ключей Postgres не требует. Все пароли и URL — только в .env, здесь
-# ни одного значения (см. .env.example и README, «Postgres в эксплуатации»).
+# ни одного значения (см. .env.example и docs/setup.ru.md).
 # Имя проекта закреплено: тома pgdata/pgbackups не зависят от каталога, в который склонирован репозиторий.
 name: doska
 services:
   doska:
     build: .
-    # DOSKA_IMAGE=grinevr/doska:latest — запуск из опубликованного образа без исходников (README, «Из образа»).
+    # DOSKA_IMAGE=grinevr/doska:latest — запуск из опубликованного образа без исходников (docs/setup.ru.md).
     image: ${DOSKA_IMAGE:-doska:local}
     container_name: doska
     restart: unless-stopped
@@ -25,7 +25,7 @@ services:
       DB_PATH: /data/taskboard.db
       ARCHIVE_DAYS: "7"
       TZ: Asia/Almaty
-      TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml (README, «Доступ»)}
+      TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml (docs/setup.ru.md)}
       TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-on}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
       # Пусто — SQLite (DB_PATH). Значение только из .env: URL роли taskboard_app, хост `postgres`.

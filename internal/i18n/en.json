@@ -1584,7 +1584,7 @@
   "err.backup.before_migration": "backup before the migration failed, nothing was changed: %v",
   "err.body.read": "request body: %v",
   "err.body.too_large": "request body larger than %d KB",
-  "err.body.unknown_field": "unknown field %s — this request has no such field (typo? the list of fields is in the README)",
+  "err.body.unknown_field": "unknown field %s — this request has no such field (typo?)",
   "err.body.seen_missing": "request body: %s is missing — with if_seen, every field you change needs the value you saw",
   "err.body.json": "JSON: %v",
   "err.read.unknown_field": "unknown field %q; allowed: %s",
