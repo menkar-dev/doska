@@ -256,9 +256,9 @@ const (
 	ProviderLegacy  = issue.ProviderLegacy
 )
 
-// UserForIdentity — учётная запись по личности, которую назвал провайдер входа (issue.UserByLogin).
+// UserForIdentity — учётная запись по личности, которую назвал провайдер входа (issue.LoginUser).
 func (s *AuthService) UserForIdentity(ctx context.Context, provider, subject string) (*UserDTO, bool) {
-	u, found, err := issue.UserByLogin(ctx, s.users, provider, subject)
+	u, found, err := issue.LoginUser(ctx, s.users, provider, subject)
 	if err != nil || !found {
 		return nil, false
 	}

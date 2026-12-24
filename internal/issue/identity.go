@@ -12,7 +12,7 @@ import (
 // Привязки личностей: вход от провайдера находит пользователя только по паре (provider, subject). По логину
 // никого не сопоставляют и учётку не заводят — первую привязку к внешнему провайдеру делает администратор.
 
-// Встроенные провайдеры входа; у них одна привязка — builtin, её ведёт справочник.
+// У встроенных провайдеров одна привязка — builtin, её ведёт справочник.
 const (
 	ProviderBuiltin = "builtin"
 	ProviderLegacy  = "legacy"
@@ -30,14 +30,14 @@ var providerRE = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 const maxSubject = 255
 
-// UserByLogin — учётная запись, которой принадлежит личность; found == false — входить некому: привязки нет,
+// LoginUser — учётная запись, которой принадлежит личность; found == false — входить некому: привязки нет,
 // пользователь отключён, это агент, или владельца назвал внешний провайдер.
-func UserByLogin(ctx context.Context, users UserRepo, provider, subject string) (*User, bool, error) {
+func LoginUser(ctx context.Context, users UserRepo, provider, subject string) (*User, bool, error) {
 	key := provider
 	if key == ProviderLegacy {
 		key = ProviderBuiltin
 	}
-	u, found, err := users.UserByIdentity(ctx, key, subject)
+	u, found, err := users.UserByIdentity(ctx, key, strings.TrimSpace(subject))
 	if err != nil || !found || u.Disabled || u.Kind == KindAgent || u.Kind == KindOwner && key != ProviderBuiltin {
 		return nil, false, err
 	}
@@ -66,7 +66,8 @@ func checkExternal(provider, subject string) (string, error) {
 	if !providerRE.MatchString(provider) || provider == ProviderBuiltin || provider == ProviderLegacy {
 		return "", i18n.Invalid("err.identity.provider", provider)
 	}
-	if strings.TrimSpace(subject) == "" || len(subject) > maxSubject {
+	subject = strings.TrimSpace(subject)
+	if subject == "" || len(subject) > maxSubject {
 		return "", i18n.Invalid("err.identity.subject", maxSubject)
 	}
 	return subject, nil

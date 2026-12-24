@@ -44,7 +44,7 @@ func (f *fakeUsers) DeleteIdentity(_ context.Context, id int64, provider, subjec
 	return true, nil
 }
 
-func TestUserByLoginNeedsBinding(t *testing.T) {
+func TestLoginUserNeedsBinding(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()
 	f.rows[1] = &fakeUser{name: "ada", role: RoleAdmin}
@@ -56,7 +56,7 @@ func TestUserByLoginNeedsBinding(t *testing.T) {
 		Must(f.InsertIdentity(ctx, id, "oidc", "ext-"+name))
 	}
 	login := func(provider, subject string) string {
-		u, found, err := UserByLogin(ctx, f, provider, subject)
+		u, found, err := LoginUser(ctx, f, provider, subject)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -92,7 +92,12 @@ func TestBindIdentity(t *testing.T) {
 
 	Must(BindIdentity(ctx, f, 1, "oidc", "sub-1"))
 	Must(BindIdentity(ctx, f, 1, "oidc", "sub-1"))
-	if err := BindIdentity(ctx, f, 2, "oidc", "sub-1"); !errors.Is(err, i18n.ErrConflict) {
+	// пробелы по краям второй привязки не делают и входу не мешают
+	Must(BindIdentity(ctx, f, 1, "oidc", " sub-1\t"))
+	if u, found, err := LoginUser(ctx, f, "oidc", "sub-1 "); err != nil || !found || u.Username != "ada" {
+		t.Errorf("вход с пробелами: %v %v %v", u, found, err)
+	}
+	if err := BindIdentity(ctx, f, 2, "oidc", " sub-1"); !errors.Is(err, i18n.ErrConflict) {
 		t.Errorf("чужая личность: %v", err)
 	}
 	for name, err := range map[string]error{

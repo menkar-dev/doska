@@ -41,6 +41,47 @@
       if (e.target.matches("[data-agent-project]")) e.target.form.elements.role.disabled = !e.target.value;
     });
 
+    const idDlg = dlg("dlg-identities"), idRows = idDlg.querySelector("[data-identities]");
+    let idUser = "";
+    const idURL = () => "/api/v1/users/" + idUser + "/identities";
+    const loadIdentities = async () => {
+      const user = idUser, items = await api("GET", idURL());
+      if (idUser !== user) return;
+      idRows.textContent = "";
+      for (const x of items) {
+        const tr = idRows.insertRow();
+        tr.insertCell().textContent = x.provider;
+        tr.insertCell().textContent = x.subject;
+        const act = tr.insertCell();
+        if (x.provider === "builtin") continue;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = T("js.users.identity_unlink");
+        b.dataset.provider = x.provider;
+        b.dataset.subject = x.subject;
+        act.append(b);
+      }
+    };
+    const identities = async (user, name) => {
+      const ok = await formDialog(idDlg, {
+        focus: "input[name=provider]",
+        prepare() {
+          idUser = user;
+          idRows.textContent = "";
+          idDlg.querySelector("[data-identities-title]").textContent = T("js.users.identities_of", name);
+          loadIdentities().catch(fail);
+        },
+        submit(f) { return api("POST", idURL(), { provider: f.elements.provider.value.trim(), subject: f.elements.subject.value }); },
+      });
+      if (ok) say(T("js.users.identity_linked", name));
+    };
+    idRows.addEventListener("click", async (e) => {
+      const b = e.target.closest("button[data-provider]");
+      if (!b || !(await yes(T("js.users.identity_confirm_unlink", b.dataset.provider, b.dataset.subject), { danger: true }))) return;
+      api("DELETE", idURL() + "?" + new URLSearchParams({ provider: b.dataset.provider, subject: b.dataset.subject }))
+        .then(() => { say(T("js.users.identity_unlinked")); return loadIdentities(); }).catch(fail);
+    });
+
     const main = document.getElementById("main");
     const patch = (row, body, msg) => api("PATCH", "/api/v1/users/" + row.dataset.user, body).then(() => say(msg)).catch(fail).then(refresh);
     main.addEventListener("change", async (e) => {
@@ -66,6 +107,8 @@
         d.querySelector("[data-tokens-title]").textContent = T("js.users.tokens_of", name);
         openDialog(d, "[data-token-new]");
         window.TB.loadTokens(d.querySelector("[data-tokens]"), row.dataset.user);
+      } else if (b.dataset.act === "identities") {
+        identities(row.dataset.user, name);
       } else if (b.dataset.act === "reset") {
         const d = dlg("dlg-pw");
         const ok = await formDialog(d, {
