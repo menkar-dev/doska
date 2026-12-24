@@ -1,16 +1,6 @@
 {{define "set-tabs"}}<div class="ps-seg" role="group" aria-label="{{tr "set.tabs"}}"><a href="/settings" {{if eq . "project"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_project"}}</a>{{if isGlobalAdmin}}<a href="/settings/workspace" {{if eq . "workspace"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_workspace"}}</a><a href="/settings/users" {{if eq . "users"}}class="on" aria-current="page"{{end}}>{{tr "users.title"}}</a><a href="/settings/permissions" {{if eq . "permissions"}}class="on" aria-current="page"{{end}}>{{tr "prm.title"}}</a>{{end}}</div>{{end}}
 
 {{/* Токены: список рисует tokens.js; сам токен виден один раз, в dlg-token-once. */}}
-{{define "owner-pw"}}<div class="ps-opt ps-block" id="owner-password">
-  <b>{{tr "users.first_pw"}}</b>
-  <p>{{tr "users.first_pw.why"}}</p>
-  <p class="muted small">{{tr "users.first_pw.docker"}}</p>
-  <pre class="ps-cmd"><code>{{tr "users.first_pw.cmd_docker"}}</code></pre>
-  <p class="muted small">{{tr "users.first_pw.binary"}}</p>
-  <pre class="ps-cmd"><code>{{tr "users.first_pw.cmd_binary"}}</code></pre>
-  <p>{{tr "users.first_pw.after"}}</p>
-</div>{{end}}
-
 {{define "tokens-box"}}<div data-tokens{{with .}} data-user="{{.}}"{{end}}>
   <div data-tokens-list aria-live="polite"></div>
   <p><button type="button" data-token-new>{{tr "tok.new"}}</button></p>
@@ -36,7 +26,7 @@
 </dialog>
 {{end}}
 
-{{define "set-save"}}<footer><button type="button" class="primary" data-save{{if eq . "general"}} data-act="save-project"{{else if eq . "board"}} data-board-save{{else if eq . "checklists"}} data-cl-save{{else if eq . "launch"}} data-launch-save{{end}} disabled>{{tr "set.save_changes"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
+{{define "set-save"}}<footer><button type="button" class="primary" data-save{{if eq . "general"}} data-act="save-project"{{else if eq . "board"}} data-board-save{{else if eq . "checklists"}} data-cl-save{{end}} disabled>{{tr "set.save_changes"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
 
 {{define "dlg-project"}}
 <dialog class="modal" id="dlg-project" aria-labelledby="dlg-project-h">

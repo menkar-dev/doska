@@ -196,11 +196,6 @@ func (s *UserService) SetPassword(ctx context.Context, username, pw string, revo
 	return issue.SetPassword(ctx, s.units, s.hasher, username, pw, revokeTokens)
 }
 
-// SetPasswordOnServer — пароль командой на машине доски, в том числе первый пароль владельца.
-func (s *UserService) SetPasswordOnServer(ctx context.Context, username, pw string, revokeTokens bool) error {
-	return issue.SetPasswordOnServer(ctx, s.units, s.hasher, username, pw, revokeTokens)
-}
-
 // SeedOwnerPassword задаёт пароль owner из окружения один раз: если пароль уже есть, не трогает.
 func (s *UserService) SeedOwnerPassword(ctx context.Context, pw string) (bool, error) {
 	return issue.SeedOwnerPassword(ctx, s.units, s.repo, s.hasher, pw)
@@ -235,9 +230,6 @@ func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*U
 	u, err := issue.Authenticate(ctx, s.users, s.hasher, username, pw)
 	return userDTO(u), err
 }
-
-// ErrBadLogin — вход не удался.
-var ErrBadLogin = issue.ErrBadLogin
 
 // LegacyOwner — вход общим токеном: пока у owner нет пароля (до DOSKA_ADMIN_PASSWORD или -set-password), его
 // пускает токен сервиса; tokenOK сверяет введённое с токеном. nil — вход не удался.
@@ -281,8 +273,8 @@ func (s *AuthService) WriterByID(ctx context.Context, id int64) (*Principal, err
 }
 
 // OpenSession заводит вход и возвращает его номер; заодно убирает истёкшие.
-func (s *AuthService) OpenSession(ctx context.Context, userID int64, byToken bool, issued, expires time.Time) (string, error) {
-	return issue.OpenSession(ctx, s.units, userID, byToken, issued, expires)
+func (s *AuthService) OpenSession(ctx context.Context, userID int64, issued, expires time.Time) (string, error) {
+	return issue.OpenSession(ctx, s.units, userID, issued, expires)
 }
 
 // SessionUser — пользователь живого входа; вход отключённого пользователя мёртв.

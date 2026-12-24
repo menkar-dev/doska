@@ -15,7 +15,6 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -64,8 +63,6 @@ type Config struct {
 	OwnerBearer bool
 	// loginLimiter — неудачные входы на логин со всех адресов; NewHandler ставит его рядом с Limiter.
 	loginLimiter *Limiter
-	// runnerPing — пауза между признаками жизни в потоке программы запуска; 0 — обычная.
-	runnerPing time.Duration
 	// Providers — провайдеры входа сверх встроенных (логин и пароль, общий токен); опрашиваются после них.
 	Providers []IdentityProvider
 	// HealthSecret — секрет заголовка X-Health-Secret для /healthz; пустой — /healthz отвечает 404 всем.
@@ -281,22 +278,16 @@ func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, per
 	if r.URL.Path == "/mcp" {
 		return viaNone, nil, false, false
 	}
-	if id, ok := c.sessionID(r); ok {
-		if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
-			return viaCookie, u, false, false
+	name, allowed := c.sessionCookieName(r)
+	if ck, err := r.Cookie(name); err == nil && allowed {
+		id, ok := parseSession(c.Token, ck.Value, time.Now())
+		if ok {
+			if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
+				return viaCookie, u, false, false
+			}
 		}
 	}
 	return viaNone, nil, false, false
-}
-
-// sessionID — номер входа из cookie с верной подписью; жив ли вход, решает база.
-func (c Config) sessionID(r *http.Request) (string, bool) {
-	name, allowed := c.sessionCookieName(r)
-	ck, err := r.Cookie(name)
-	if err != nil || !allowed {
-		return "", false
-	}
-	return parseSession(c.Token, ck.Value, time.Now())
 }
 
 // openRoutes — всё, что отвечает без входа: страница входа и то, что она загружает. Только точные пары
@@ -340,10 +331,6 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
 			if personal {
 				ctx = context.WithValue(ctx, tokenUserKey{}, u)
-			}
-			if via == viaCookie {
-				id, _ := c.sessionID(r)
-				ctx = service.WithBrowserSession(ctx, id)
 			}
 			if u != nil {
 				p, err := c.auth.PrincipalFor(ctx, u)
@@ -744,7 +731,7 @@ func safeNext(v string) string {
 
 // startSession открывает вход пользователю и ставит cookie. Прежняя сессия этого браузера закрывается:
 // номер входа всегда новый (от фиксации сессии).
-func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, byToken bool, next string) {
+func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string) {
 	name, allowed := c.sessionCookieName(r)
 	if !allowed {
 		barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
@@ -759,11 +746,7 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 	}
 	now := time.Now()
 	exp := now.Add(service.SessionTTL)
-	id, err := c.auth.OpenSession(r.Context(), u.ID, byToken, now, now.Add(service.SessionIdle))
-	if errors.Is(err, service.ErrBadLogin) {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
-		return
-	}
+	id, err := c.auth.OpenSession(r.Context(), u.ID, now, now.Add(service.SessionIdle))
 	if err != nil {
 		uiErr(w, r, fmt.Errorf("session: %w", err))
 		return
@@ -789,7 +772,7 @@ func (c Config) routesLogin(mux Mux) {
 					}
 					return
 				}
-				c.startSession(w, r, u, false, "/")
+				c.startSession(w, r, u, "/")
 			})
 		}
 	}
@@ -835,7 +818,7 @@ func (c Config) routesLogin(mux Mux) {
 			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
-		c.startSession(w, r, u, login == "", next)
+		c.startSession(w, r, u, next)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// Отзыв на сервере: та же cookie, унесённая из браузера, больше не пускает.

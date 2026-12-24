@@ -26,7 +26,6 @@
     <h1 class="yt-summary"{{if not $ro}} data-inline="title" tabindex="0" title="{{tr "iss.edit_hint"}}"{{end}}>{{$t.Title}}</h1>
     <div class="yt-created">{{with .Reporter}}{{tr "iss.created_by" . (whenEn $.ReporterAt)}} · {{end}}{{tr "iss.updated" (agoEn $t.UpdatedAt)}}{{with .LastAuthor}}{{tr "iss.by" .}}{{end}}{{if $t.DoneAt}}{{tr "iss.resolved" (whenEn $t.DoneAt)}}{{end}}</div>
     {{template "blocker-mark" $t}}
-    {{- template "run-panel" .}}
   </header>
 
   <aside class="yt-fields" aria-label="{{tr "iss.fields"}}">
@@ -190,7 +189,7 @@
   </form>{{end}}
 </details>{{end}}{{end}}
 
-{{define "dialogs"}}{{if .IsAdmin}}{{template "dlg-project" .}}{{end}}{{template "dlg-launch" .}}{{end}}
+{{define "dialogs"}}{{if .IsAdmin}}{{template "dlg-project" .}}{{end}}{{end}}
 
 {{/* Панель полей: каждое поле правится на месте обычным PATCH (issue.js).
      Пункты выбора лежат в <template> строки: сервер отрисовал их и экранировал,

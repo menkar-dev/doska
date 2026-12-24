@@ -276,7 +276,6 @@ func zqRequests() []zqReq {
 		e("/api/v1/issues/ZQH-2/watchers"),
 		e("/api/v1/issues/ZQH-2/worklog"),
 		e("/api/v1/issues/ZQH-2/attachments"),
-		e("/api/v1/issues/ZQH-2/runs"),
 		c("/api/v1/summary"),
 		c("/api/v1/summary?archived_projects=true"),
 		b("/api/v1/meta"),
@@ -355,8 +354,7 @@ func zqRequests() []zqReq {
 	for i := 1; i <= 9; i++ {
 		out = append(out, c(fmt.Sprintf("/api/v1/issues/%d", i)), c(fmt.Sprintf("/api/v1/issues/%d/comments", i)),
 			c(fmt.Sprintf("/api/v1/issues/%d/events", i)), c(fmt.Sprintf("/api/v1/issues/%d/watchers", i)),
-			c(fmt.Sprintf("/api/v1/issues/%d/worklog", i)), c(fmt.Sprintf("/api/v1/issues/%d/attachments", i)),
-			c(fmt.Sprintf("/api/v1/issues/%d/runs", i)))
+			c(fmt.Sprintf("/api/v1/issues/%d/worklog", i)), c(fmt.Sprintf("/api/v1/issues/%d/attachments", i)))
 	}
 	for i := 1; i <= 3; i++ {
 		out = append(out, c(fmt.Sprintf("/api/v1/versions/%d", i)), c(fmt.Sprintf("/api/v1/workflows/%d", i)),
@@ -437,7 +435,7 @@ var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 // Маршруты чтения, закрытые участнику целиком (только администратору) или без данных проектов (свои токены).
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/agents": true, "/agents/settings": true, "/projects/{key}/members": true,
 	"/admin/legacy-usage": true, "/users/{id}/tokens": true, "/users/{id}/identities": true,
-	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true, "/projects/{key}/launch": true}
+	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true}
 
 func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)

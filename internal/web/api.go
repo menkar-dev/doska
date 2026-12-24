@@ -414,12 +414,11 @@ func (a *app) apiUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	short := wantShort(r)
-	res, err := a.svc.Tasks().Update(r.Context(), id, p, short || p.Assignee != nil)
+	res, err := a.svc.Tasks().Update(r.Context(), id, p, short)
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	a.launchAssigned(r, res.Before, res.After)
 	if short {
 		writeJSON(w, http.StatusOK, view.ShortUpdate(res.Before, res.After, view.PatchKeys(p)))
 		return

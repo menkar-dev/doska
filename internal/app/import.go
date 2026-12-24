@@ -76,11 +76,6 @@ func runBackToSQLite(dbPath string) int {
 		log.Printf("метки переноса у %s нет: доска и так стартует на SQLite", dbPath)
 		return 0
 	}
-	// Файл отстал на всё время работы в Postgres: для запусков агентов он — старая копия.
-	if err := store.MarkSQLiteCopy(context.Background(), dbPath); err != nil {
-		log.Printf("файл %s не отмечен копией, метка переноса оставлена: %v", dbPath, err)
-		return 1
-	}
 	if err := os.Remove(movedMarker(dbPath)); err != nil {
 		log.Printf("метка переноса не снята: %v", err)
 		return 1
