@@ -60,9 +60,8 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 	return r.visible(ctx, out)
 }
 
-// visible — фильтры, запрос которых разбирается под читающим: не называет невидимый проект, статус, задачу. Один
-// разбор на фильтр; сломанный для всех фильтр участнику тоже не показывается — найти по нему он ничего не может.
-// Чужой фильтр вдобавок не должен нести значения, за которыми может стоять невидимое (showsForeign).
+// visible — фильтры, запрос которых разбирается под читающим: не называет невидимый проект, статус, задачу.
+// Сломанный для всех фильтр участнику тоже не показывается — найти по нему он ничего не может.
 func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*issue.SavedFilter, error) {
 	sight, err := statusRepo{q: r.q}.sight(ctx)
 	if err != nil {

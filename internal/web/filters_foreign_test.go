@@ -39,6 +39,36 @@ func filterID(t *testing.T, s *sess, name string) int64 {
 
 func TestForeignFilterWithUncheckableValuesIsHidden(t *testing.T) {
 	w := zqSeed(t, true)
+	// метка и спринт, за которыми только задачи чужого проекта
+	for _, c := range [][2]string{
+		{"/api/v1/labels", `{"key":"zq-label"}`},
+		{"/api/v1/sprints", `{"name":"zq-sprint"}`}, {"/api/v1/sprints", `{"name":"Later"}`},
+		{"/api/v1/issues", `{"project":"zqhid","title":"zq-in-sprint","tags":["zq-label"],"sprint":"zq-sprint"}`},
+	} {
+		if code, b := w.admin.do(t, "POST", c[0], json.RawMessage(c[1])); code/100 != 2 {
+			t.Fatalf("%s %s: %d %s", c[0], c[1], code, b)
+		}
+	}
+	// имена меток и спринтов общие и отдаются участнику списками: фильтр с ними ничего не добавляет.
+	// Сузят списки — сузить и проверку чужих фильтров.
+	for path, name := range map[string]string{"/api/v1/labels": `"zq-label"`, "/api/v1/sprints": `"zq-sprint"`} {
+		if b := w.member.want(t, "GET", path, nil, 200); !strings.Contains(string(b), name) {
+			t.Errorf("%s участнику без %s: %s", path, name, b)
+		}
+	}
+	var sprints struct {
+		Items []struct {
+			ID   int64
+			Name string
+		}
+	}
+	if err := json.Unmarshal(w.admin.want(t, "GET", "/api/v1/sprints", nil, 200), &sprints); err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]int64{}
+	for _, s := range sprints.Items {
+		ids[s.Name] = s.ID
+	}
 	hidden := map[string]string{
 		"f-ver-name":   `fixVersion = zqver`,
 		"f-ver-id":     `fixVersion = 2`,
@@ -54,17 +84,25 @@ func TestForeignFilterWithUncheckableValuesIsHidden(t *testing.T) {
 		"f-neq":        `project != infra AND assignee = bob`,
 		"f-key":        `key = ZQH-2`,
 		"f-key-nope":   `key = ZQH-999`,
+		"f-parent":     `parent = ZQH-1`,
 	}
 	visible := map[string]string{
-		"s-ver":   `fixVersion = v1`,
-		"s-verid": `fixVersion = 1`,
-		"s-verfn": `fixVersion in releasedVersions()`,
-		"s-text":  `project = infra AND text ~ comment`,
-		"s-who":   `project in (infra) AND assignee = bob`,
-		"s-me":    `assignee = currentUser()`,
-		"s-empty": `assignee is EMPTY`,
-		"s-key":   `key = INF-2`,
-		"s-plain": `priority = P2`,
+		"s-ver":    `fixVersion = v1`,
+		"s-verid":  `fixVersion = 1`,
+		"s-verfn":  `fixVersion in releasedVersions()`,
+		"s-text":   `project = infra AND text ~ comment`,
+		"s-who":    `project in (infra) AND assignee = bob`,
+		"s-me":     `assignee = currentUser()`,
+		"s-empty":  `assignee is EMPTY`,
+		"s-key":    `key = INF-2`,
+		"s-plain":  `priority = P2`,
+		"s-label":  `label = common`,
+		"s-nope":   `label = nothing`,
+		"s-sprint": `sprint = Shared`,
+		"s-later":  fmt.Sprintf(`sprint in (Later, %d)`, ids["Shared"]),
+		"s-open":   `sprint in openSprints()`,
+		"s-par":    `parent = INF-1`,
+		"s-or":     `project = infra OR text ~ comment`,
 	}
 	for _, m := range []map[string]string{hidden, visible} {
 		for name, jql := range m {
