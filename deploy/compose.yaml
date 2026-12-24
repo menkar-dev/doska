@@ -3,7 +3,7 @@
 #   docker compose up -d
 # Слушает 127.0.0.1:8096 — рядом с доской из исходников (8095) не конфликтует.
 # Обновление: docker compose pull && docker compose up -d. Данные — в томе doska-data.
-# База — SQLite; Postgres разворачивается из репозитория (README, «Postgres в эксплуатации»).
+# База — SQLite; Postgres разворачивается из репозитория (docs/setup.ru.md).
 name: doska
 services:
   doska:

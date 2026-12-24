@@ -159,7 +159,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 var zqTimeRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?`)
 
 // zqNorm — без времён и порядка (сортировка по updated сдвигается, когда к задаче infra цепляется чужое);
-// пустая ссылка на скрытую задачу ({"hidden":true}) видна по замыслу (README, «Невидимое не существует»).
+// пустая ссылка на скрытую задачу ({"hidden":true}) видна по замыслу.
 func zqNorm(s string) string {
 	var v any
 	if json.Unmarshal([]byte(s), &v) != nil {

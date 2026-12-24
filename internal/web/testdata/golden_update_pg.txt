@@ -144,7 +144,7 @@
 
 ## unknown field
 -- PATCH /api/tasks/2 400
-{"code":"err.body.unknown_field","error":"invalid request: unknown field \"colour\" — this request has no such field (typo? the list of fields is in the README)"}
+{"code":"err.body.unknown_field","error":"invalid request: unknown field \"colour\" — this request has no such field (typo?)"}
 
 ## transition refused
 -- PATCH /api/tasks/2 400
