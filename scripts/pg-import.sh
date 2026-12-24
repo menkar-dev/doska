@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Перенос данных доски SQLite -> Postgres (DOSKA-75): репетиция, пробный прогон, перенос, сверка.
-# Файл SQLite никем здесь не меняется и остаётся путём отката. Порядок переключения — README,
-# «Переключение на Postgres».
+# Файл SQLite никем здесь не меняется и остаётся путём отката. Порядок переключения —
+# docs/setup.ru.md, «Postgres».
 #
 #   scripts/pg-import.sh check [файл.db]  # репетиция: одноразовые Postgres и том, копия последнего снимка
 #                                         # из тома доски (или файл с хоста); рабочее не затрагивается
@@ -122,7 +122,7 @@ prepare() {
 		fi
 	done
 	for k in POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD MIGRATE_DATABASE_URL; do
-		[ -n "$(envval "$k")" ] || { echo "в .env нет $k (README, «Postgres в эксплуатации»)" >&2; exit 1; }
+		[ -n "$(envval "$k")" ] || { echo "в .env нет $k (docs/setup.ru.md)" >&2; exit 1; }
 	done
 	export COMPOSE_PROFILES=pg
 	# Образ доски должен уметь перенос: старый принял бы флаг за ошибку уже после подъёма Postgres.
@@ -192,7 +192,7 @@ WARN
 	cat <<'NEXT'
 
 Данные в Postgres и сверены; у файла SQLite стоит метка переноса — без DATABASE_URL доска на нём не стартует.
-Дальше (README, «Переключение на Postgres»):
+Дальше (docs/setup.ru.md):
   1. в .env добавить DATABASE_URL (роль taskboard_app) и COMPOSE_PROFILES=pg;
   2. docker compose up -d && curl -s http://127.0.0.1:8095/healthz
   3. открыть 2–3 карточки и сверить глазами с тем, что было.

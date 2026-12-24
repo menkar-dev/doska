@@ -39,7 +39,7 @@ PG=""
 [ -n "$(envval DATABASE_URL)" ] && PG=1
 if [ -n "$PG" ]; then
 	for k in POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD MIGRATE_DATABASE_URL; do
-		[ -n "$(envval "$k")" ] || { echo "в .env нет $k (README, «Postgres в эксплуатации»)" >&2; exit 1; }
+		[ -n "$(envval "$k")" ] || { echo "в .env нет $k (docs/setup.ru.md)" >&2; exit 1; }
 	done
 fi
 
@@ -67,8 +67,8 @@ hint() {
 
 ВЫКАТ УПАЛ ПОСЛЕ НАЧАЛА МИГРАЦИЙ. Прежний образ (doska:previous) на схеме новее не стартует
 (ErrNewerSchema); миграции коммитятся по одной, так что схема могла уйти вперёд частично.
-Откат: восстановить базу из ${PREDEPLOY_DUMP:-последней predeploy-*.dump в томе pgbackups} (README,
-«Откат выката»), затем docker tag doska:previous doska:local && docker compose up -d.
+Откат: восстановить базу из ${PREDEPLOY_DUMP:-последней predeploy-*.dump в томе pgbackups} (docs/setup.ru.md,
+«Postgres»), затем docker tag doska:previous doska:local && docker compose up -d.
 Либо починить причину и повторить scripts/deploy.sh (миграции идемпотентны).
 HINT
 	fi
@@ -80,7 +80,7 @@ if [ -n "$PG" ]; then
 	docker compose up -d --wait postgres
 	# База должна быть в UTF-8 и ICU (initdb действует только на пустом томе): предупреждение, не отказ.
 	[ "$(docker compose exec -T postgres sh -c 'psql -X -qtA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select datlocprovider = '"'"'i'"'"' and pg_encoding_to_char(encoding) = '"'"'UTF8'"'"' from pg_database where datname = current_database()"')" = t ] ||
-		echo "ПРЕДУПРЕЖДЕНИЕ: база создана не с UTF-8 + ICU — lower()/ILIKE по кириллице могут не работать (README)" >&2
+		echo "ПРЕДУПРЕЖДЕНИЕ: база создана не с UTF-8 + ICU — lower()/ILIKE по кириллице могут не работать (docs/setup.ru.md)" >&2
 	out=$(docker compose run --rm --no-deps pgbackup once predeploy | tee /dev/stderr)
 	PREDEPLOY_DUMP=$(echo "$out" | grep -o 'predeploy-[0-9]*-[0-9]*\.dump' | head -n 1 || true)
 	echo "== Postgres: миграции под владельцем схемы"

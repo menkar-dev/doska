@@ -47,9 +47,9 @@ go | issue/links.go | is duplicated by | подписи типов связей 
 go | store/pgstore.go | the database schema is older than this binary | сообщение оператору при старте
 go | store/pgstore.go | the database does not respond: %w | сообщение оператору при старте
 go | store/pgstore.go | ПРЕДУПРЕЖДЕНИЕ: ulower() не понижает кириллицу — поиск по заголовку и описанию разойдётся с SQLite; | сообщение оператору при старте
-go | store/pgstore.go | нужна база в UTF-8 с локалью, знающей регистр (README, «Postgres в эксплуатации») | сообщение оператору при старте
+go | store/pgstore.go | нужна база в UTF-8 с локалью, знающей регистр (docs/setup.ru.md) | сообщение оператору при старте
 go | store/pgstore.go | ПРЕДУПРЕЖДЕНИЕ: pg_trgm не строит триграммы из кириллицы (LC_CTYPE базы C/POSIX?) — GIN-индекс поиска | сообщение оператору при старте
-go | store/pgstore.go | для русского текста бесполезен, поиск идёт последовательным чтением; нужна UTF-8 ctype (README) | сообщение оператору при старте
+go | store/pgstore.go | для русского текста бесполезен, поиск идёт последовательным чтением; нужна UTF-8 ctype (docs/setup.ru.md) | сообщение оператору при старте
 go | issue/sprint_rules.go | Sprint %d | имя нового спринта пишется в базу — данные, владелец переименовывает
 go | issue/sprint_rules.go | (continued) | имя нового спринта пишется в базу — данные, владелец переименовывает
 go | issue/user_read.go | bad username or password | внутренний признак; страница входа показывает login.bad
