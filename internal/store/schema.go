@@ -743,6 +743,8 @@ var migrations = []migration{
 		manifest TEXT NOT NULL DEFAULT '{}',
 		at       TEXT NOT NULL
 	);`},
+	// №37: участники проекта ссылаются на пользователя и группу внешними ключами.
+	{sql: `SELECT 1;`, fn: migrateMemberRefsSQLite},
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

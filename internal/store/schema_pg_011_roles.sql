@@ -40,7 +40,13 @@ CREATE TABLE IF NOT EXISTS project_role_members (
 	role         text NOT NULL REFERENCES roles(key),
 	PRIMARY KEY (project, subject_kind, subject)
 );
-CREATE INDEX IF NOT EXISTS project_role_members_subject ON project_role_members (subject_kind, subject);
+-- Защита повторного наката: после №17 столбцов subject нет.
+DO $$ BEGIN
+	IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+		AND table_name = 'project_role_members' AND column_name = 'subject_kind') THEN
+		CREATE INDEX IF NOT EXISTS project_role_members_subject ON project_role_members (subject_kind, subject);
+	END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS project_role_members_role ON project_role_members (role);
 
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS permission_scheme bigint REFERENCES permission_schemes(id);

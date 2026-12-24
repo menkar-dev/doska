@@ -79,7 +79,7 @@ func checkTodaysAbilities(t *testing.T, s *Store) (users, projects int) {
 // wipeRoles — база как до №35: таблиц прав нет в данных, схема у проектов не назначена.
 func wipeRoles(t *testing.T, s *Store) {
 	t.Helper()
-	for _, q := range []string{`DELETE FROM project_role_members`, `DELETE FROM group_members`, `DELETE FROM user_groups`,
+	for _, q := range []string{`DROP TABLE project_role_members`, `DELETE FROM group_members`, `DELETE FROM user_groups`,
 		`DELETE FROM scheme_grants`, `UPDATE projects SET permission_scheme = NULL`, `DELETE FROM permission_schemes`,
 		`DELETE FROM roles`, `PRAGMA user_version = 34`} {
 		MustExec(t, s.DB, q)
@@ -143,14 +143,14 @@ func TestMigration35KeepsTodaysAbilities(t *testing.T) {
 	}
 
 	// Повторный накат не возвращает снятого администратором участника.
-	MustExec(t, s.DB, `DELETE FROM project_role_members WHERE subject = ?`, itoa64(eve))
+	MustExec(t, s.DB, `DELETE FROM project_role_members WHERE user_id = ?`, eve)
 	MustExec(t, s.DB, `PRAGMA user_version = 34`)
 	Must(t, s.Close())
 	s, err = OpenFile(t, path, 0, filepath.Join(dir, "backups"))
 	Must(t, err)
 	defer s.Close()
 	var n int
-	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM project_role_members WHERE subject = ?`, itoa64(eve)).Scan(&n))
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM project_role_members WHERE user_id = ?`, eve).Scan(&n))
 	if n != 0 {
 		t.Fatalf("повторный накат вернул участника: %d", n)
 	}

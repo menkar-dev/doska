@@ -48,7 +48,6 @@ const rolesSQL = `
 		role         TEXT NOT NULL REFERENCES roles(key),
 		PRIMARY KEY (project, subject_kind, subject)
 	);
-	CREATE INDEX IF NOT EXISTS project_role_members_subject ON project_role_members(subject_kind, subject);
 	CREATE INDEX IF NOT EXISTS project_role_members_role ON project_role_members(role);`
 
 // seedRoleGrants — посев ролей и схемы по умолчанию и перенос сегодняшних прав. Только пока схем нет:
@@ -109,7 +108,16 @@ func migrateRolesSQLite(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, rolesSQL); err != nil {
 		return err
 	}
+	// Защита повторного наката: после №37 столбцов subject нет.
 	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('project_role_members') WHERE name = 'subject_kind'`).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS project_role_members_subject ON project_role_members(subject_kind, subject)`); err != nil {
+			return err
+		}
+	}
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('projects') WHERE name = 'permission_scheme'`).Scan(&n); err != nil {
 		return err
 	}

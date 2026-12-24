@@ -119,7 +119,7 @@ func (r permissionRepo) Group(ctx context.Context, key string) (*issue.Group, bo
 
 func (r permissionRepo) GroupInUse(ctx context.Context, key string) (bool, error) {
 	var n int
-	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM project_role_members WHERE subject_kind = 'group' AND subject = ?`, key).Scan(&n)
+	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM project_role_members WHERE group_key = ?`, key).Scan(&n)
 	return n > 0, err
 }
 
@@ -238,8 +238,12 @@ func scanMembers(rows *sql.Rows, err error) ([]*issue.ProjectMember, error) {
 	return out, rows.Err()
 }
 
+// memberColumns — участник так, как его называет модель: вид и subject (номер пользователя или ключ группы).
+const memberColumns = `project, CASE WHEN user_id IS NULL THEN 'group' ELSE 'user' END AS subject_kind,
+	COALESCE(group_key, CAST(user_id AS TEXT)) AS subject, role`
+
 func (r permissionRepo) ProjectMembers(ctx context.Context, project string) ([]*issue.ProjectMember, error) {
-	return scanMembers(r.q.QueryContext(ctx, `SELECT project, subject_kind, subject, role FROM project_role_members
+	return scanMembers(r.q.QueryContext(ctx, `SELECT `+memberColumns+` FROM project_role_members
 		WHERE project = ? ORDER BY subject_kind, subject`, project))
 }
 
@@ -294,10 +298,9 @@ func (r permissionRepo) RightsFacts(ctx context.Context, userID int64) (issue.Ri
 	}
 	f.Admin = issue.GlobalAdmin(role, kind)
 	f.Disabled = disabled.Valid
-	ms, err := scanMembers(r.q.QueryContext(ctx, `SELECT project, subject_kind, subject, role FROM project_role_members
-		WHERE (subject_kind = 'user' AND subject = ?)
-			OR (subject_kind = 'group' AND subject IN (SELECT group_key FROM group_members WHERE user_id = ?))`,
-		strconv.FormatInt(userID, 10), userID))
+	ms, err := scanMembers(r.q.QueryContext(ctx, `SELECT `+memberColumns+` FROM project_role_members
+		WHERE user_id = ? OR group_key IN (SELECT group_key FROM group_members WHERE user_id = ?)`,
+		userID, userID))
 	if err != nil {
 		return f, false, err
 	}
@@ -418,15 +421,24 @@ func (r permissionTx) SetProjectScheme(ctx context.Context, project string, id i
 }
 
 func (r permissionTx) SetProjectMember(ctx context.Context, m issue.ProjectMember) error {
-	if _, err := r.tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND subject_kind = ? AND subject = ?`,
-		m.Project, m.SubjectKind, m.Subject); err != nil {
+	var user, group any
+	var err error
+	if m.SubjectKind == issue.SubjectGroup {
+		group = m.Subject
+		_, err = r.tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND group_key = ?`, m.Project, group)
+	} else {
+		id, perr := strconv.ParseInt(m.Subject, 10, 64)
+		if perr != nil {
+			return perr
+		}
+		user = id
+		_, err = r.tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND user_id = ?`, m.Project, id)
+	}
+	if err != nil || m.Role == "" {
 		return err
 	}
-	if m.Role == "" {
-		return nil
-	}
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role) VALUES (?, ?, ?, ?)`,
-		m.Project, m.SubjectKind, m.Subject, m.Role)
+	_, err = r.tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, group_key, role) VALUES (?, ?, ?, ?)`,
+		m.Project, user, group, m.Role)
 	return err
 }
 
@@ -458,8 +470,8 @@ const (
 				THEN 'editor' ELSE 'viewer' END AS role
 			FROM project_role_members m
 			JOIN projects p ON p.key = m.project
-			JOIN users u ON (m.subject_kind = 'user' AND CAST(u.id AS TEXT) = m.subject)
-				OR (m.subject_kind = 'group' AND u.id IN (SELECT user_id FROM group_members WHERE group_key = m.subject))
+			JOIN users u ON u.id = m.user_id
+				OR u.id IN (SELECT user_id FROM group_members WHERE group_key = m.group_key)
 			WHERE u.kind <> 'agent' AND EXISTS (SELECT 1 FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'browse'
 				AND g.scheme_id = COALESCE(p.permission_scheme, (SELECT id FROM permission_schemes WHERE is_default)))
 		) x GROUP BY project, user_id`
@@ -467,8 +479,8 @@ const (
 
 // addKindMembers — роль в проекте каждому пользователю вида kind.
 func addKindMembers(ctx context.Context, tx *sql.Tx, project, kind, role string) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role)
-		SELECT ?, 'user', CAST(id AS TEXT), ? FROM users WHERE kind = ? ON CONFLICT DO NOTHING`, project, role, kind); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, role)
+		SELECT ?, id, ? FROM users WHERE kind = ? ON CONFLICT DO NOTHING`, project, role, kind); err != nil {
 		return err
 	}
 	return syncLegacyMembers(ctx, tx)
@@ -476,8 +488,8 @@ func addKindMembers(ctx context.Context, tx *sql.Tx, project, kind, role string)
 
 // addMemberEverywhere — роль пользователю во всех проектах, где его ещё нет.
 func addMemberEverywhere(ctx context.Context, tx *sql.Tx, userID int64, role string) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, subject_kind, subject, role)
-		SELECT key, 'user', ?, ? FROM projects WHERE true ON CONFLICT DO NOTHING`, strconv.FormatInt(userID, 10), role); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, role)
+		SELECT key, ?, ? FROM projects WHERE true ON CONFLICT DO NOTHING`, userID, role); err != nil {
 		return err
 	}
 	return syncLegacyMembers(ctx, tx)
