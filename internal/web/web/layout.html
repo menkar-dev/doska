@@ -47,7 +47,7 @@
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary" data-dlg-ok data-default="{{.Tr "pl.create"}}">{{.Tr "pl.create"}}</button></div>
   </form>
 </dialog>
-<dialog class="modal" id="dlg-issue" aria-labelledby="dlg-issue-h">
+<dialog class="modal dlg-issue" id="dlg-issue" aria-labelledby="dlg-issue-h">
   <form class="modal-form issue-fields" method="dialog" data-issue-create>
     <h2 id="dlg-issue-h" data-dlg-title data-default="{{.Tr "ic.title"}}">{{.Tr "ic.title"}}</h2>
     {{template "issue-create-fields" .}}
@@ -244,7 +244,7 @@
 
 {{/* issue-create-fields — единственная форма новой задачи (доска, бэклог, подзадача с карточки); ключи ic.* */}}
 {{define "issue-create-fields"}}<label class="f-name"><span class="f-l">{{tr "ic.summary"}}</span><input name="title" required maxlength="200" autocomplete="off"></label>
-  <label class="f-wide"><span class="f-l">{{tr "ic.description"}}</span><textarea name="description" rows="3"></textarea></label>
+  <label class="f-wide"><span class="f-l">{{tr "ic.description"}}</span><textarea name="description" rows="10"></textarea></label>
   <label class="f-type"><span class="f-l">{{tr "f.type"}}</span><select name="type">{{template "type-options" .}}</select></label>
   {{$cur := .Query.Get "project"}}<label class="f-project"><span class="f-l">{{tr "f.project"}}</span><select name="project">{{if can "create" ""}}<option value="">{{tr "ic.no_project"}}</option>{{end}}{{range .Projects}}{{if and (not .Archived) (can "create" .Key)}}<option value="{{.Key}}" {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
   <label><span class="f-l">{{tr "ic.assignee"}}</span><input name="assignee" autocomplete="off"></label>
