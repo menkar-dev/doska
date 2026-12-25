@@ -182,7 +182,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 		}
 		u.fill("#dlg-issue input[name=title]", "В эпик")
 		u.key("Enter")
-		u.waitToast("Subtask created", false)
+		u.waitToast("Created", false)
 		var r struct {
 			Tasks []service.TaskDTO `json:"items"`
 		}
