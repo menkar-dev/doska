@@ -80,8 +80,8 @@ type SprintUnit interface {
 	ResolveSprint(ctx context.Context, ref string) (*int64, bool, error)
 	// Tasks — задачи той же транзакции: отмеченные входят в новый спринт обычной правкой.
 	Tasks() Tx
-	// SetNextSprint ставит или снимает отметку «следующий спринт» и сдвигает updated_at.
-	SetNextSprint(ctx context.Context, task int64, on bool) error
+	// SetNextSprint ставит или снимает отметку «следующий спринт»; touch — сдвинуть updated_at.
+	SetNextSprint(ctx context.Context, task int64, on, touch bool) error
 	SprintTx() SprintTx
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }

@@ -430,7 +430,7 @@ invalid request: issue number -2
 
 ## sprint S1 [en]
 -- POST /api/sprints 201
-{"id":1,"name":"S1","goal":"","state":"planned","start_date":"2026-12-01","tasks":2,"done":0,"points":0,"done_points":0,"unestimated":2,"adopted":[{"id":10,"key":"DX-10","type":"task","title":"В спринт","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2},{"id":11,"key":"DX-11","type":"task","title":"В спринт","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}]}
+{"id":1,"name":"S1","goal":"","state":"planned","start_date":"2026-12-01","tasks":2,"done":0,"points":0,"done_points":0,"unestimated":2,"adopted_into":"S1","adopted":[{"id":10,"key":"DX-10","type":"task","title":"В спринт","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2},{"id":11,"key":"DX-11","type":"task","title":"В спринт","status":"todo","status_label":"Backlog","category":"backlog","status_color":"#868e96","priority":2}]}
 
 ## sprint S2 [en]
 -- POST /api/sprints 201

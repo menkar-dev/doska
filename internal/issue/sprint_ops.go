@@ -48,8 +48,9 @@ func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author stri
 	return id, u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_created", name))
 }
 
-// adoptMarked переводит отмеченные «следующий спринт» в только что заведённый: той же правкой, что и вручную.
-func adoptMarked(ctx context.Context, u SprintUnit, sprint int64, author string) (Adopted, error) {
+// adoptMarked переводит отмеченные в тот спринт, что отвечает на `next`, той же правкой, что и вручную.
+// Не новый: не пущенные правилами не должны перепрыгнуть ближайший.
+func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, error) {
 	var out Adopted
 	tx := u.SprintTx()
 	all, err := tx.NextMarked(ctx, false)
@@ -64,15 +65,23 @@ func adoptMarked(ctx context.Context, u SprintUnit, sprint int64, author string)
 	for _, t := range seen {
 		visible[t.ID] = true
 	}
+	nearest, _, err := u.ResolveSprint(ctx, "next")
+	if err != nil || nearest == nil {
+		return out, err
+	}
+	into, err := LoadSprint(ctx, tx, *nearest)
+	if err != nil {
+		return out, err
+	}
 	tasks := u.Tasks()
-	ref := strconv.FormatInt(sprint, 10)
+	ref := strconv.FormatInt(into.ID, 10)
 	for _, t := range all {
 		cur, err := tasks.Current(ctx, t.ID)
 		if err != nil {
 			return out, err
 		}
 		if cur.ProjectArchived || workflow.IsClosed(cur.Category) {
-			if err := u.SetNextSprint(ctx, t.ID, false); err != nil {
+			if err := u.SetNextSprint(ctx, t.ID, false, !cur.ProjectArchived); err != nil {
 				return out, err
 			}
 			if !cur.ProjectArchived {
@@ -94,6 +103,7 @@ func adoptMarked(ctx context.Context, u SprintUnit, sprint int64, author string)
 		}
 		if visible[t.ID] {
 			*list = append(*list, t)
+			out.Into = into.Name
 		}
 	}
 	return out, nil
@@ -105,7 +115,7 @@ func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64,
 		if id, err = insertSprint(ctx, u, in, in.Author); err != nil {
 			return err
 		}
-		adopted, err = adoptMarked(ctx, u, id, u.Author(in.Author))
+		adopted, err = adoptMarked(ctx, u, u.Author(in.Author))
 		return err
 	})
 	return id, adopted, err
@@ -242,7 +252,7 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 			if err != nil {
 				return nil, err
 			}
-			if res.Adopted, err = adoptMarked(ctx, u, nid, author); err != nil {
+			if res.Adopted, err = adoptMarked(ctx, u, author); err != nil {
 				return nil, err
 			}
 			return LoadSprint(ctx, tx, nid)
@@ -258,7 +268,7 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 		if err != nil {
 			return nil, err
 		}
-		if res.Adopted, err = adoptMarked(ctx, u, nid, author); err != nil {
+		if res.Adopted, err = adoptMarked(ctx, u, author); err != nil {
 			return nil, err
 		}
 		target, err := LoadSprint(ctx, tx, nid)
@@ -347,7 +357,7 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 				return err
 			}
 			if res.NextSprint {
-				if err := u.SetNextSprint(ctx, t.ID, true); err != nil {
+				if err := u.SetNextSprint(ctx, t.ID, true, true); err != nil {
 					return err
 				}
 			}

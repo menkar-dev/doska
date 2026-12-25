@@ -119,7 +119,7 @@
   async function adoptedNote(r) {
     const keys = (l) => l.map((x) => x.key || "#" + x.id).join(", ");
     const lines = [["adopted", "js.app.next_adopted"], ["adopted_skipped", "js.app.next_skipped"]]
-      .filter(([k]) => r && r[k] && r[k].length).map(([k, m]) => Tn(m, r[k].length, keys(r[k])));
+      .filter(([k]) => r && r[k] && r[k].length).map(([k, m]) => Tn(m, r[k].length, keys(r[k]), r.adopted_into));
     if (lines.length) await ask(lines.join("\n\n"), { notice: true });
   }
   // newIssue — общий диалог «New issue». btn.dataset: parent, type, project, assignee —
@@ -1371,9 +1371,7 @@
           if (!sp) return;
           v = bulk ? sp.name : String(sp.id);
         }
-        // Экран планирования работает номерами: без запланированного отметку ставит пакетная правка.
-        const planned = plan && v === "next" && all.find((s) => s.state === "planned" && !s.demo);
-        if (planned) v = String(planned.id);
+        // «Следующий» на экране планирования разрешает сервер: пакетной правкой, а не номером.
         if (plan && v === "next") markNext(btn.dataset.planOf ? [Number(btn.dataset.planOf)] : pickedIDs());
         else if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, v); }
         else if (bulk) bulkSprint(v, btn);

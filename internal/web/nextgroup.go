@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -11,6 +12,8 @@ import (
 type nextGroup struct {
 	Tasks  []*store.Task
 	Points int
+	// Planned — запланированный спринт уже есть: оставшихся в группе не пустили его правила.
+	Planned bool
 }
 
 // splitNext собирает группу по фильтру страницы f и убирает её задачи из основного списка. Начатые с отметкой
@@ -27,6 +30,13 @@ func (a *app) splitNext(ctx context.Context, f store.Filter, list []*store.Task)
 		if t.Points != nil {
 			g.Points += *t.Points
 		}
+	}
+	if len(g.Tasks) > 0 {
+		sprints, err := a.svc.Sprints().List(ctx, false)
+		if err != nil {
+			return nil, g, err
+		}
+		g.Planned = slices.ContainsFunc(sprints, func(s *service.SprintDTO) bool { return s.State == "planned" && !s.Demo })
 	}
 	return slices.DeleteFunc(list, func(t *store.Task) bool { return t.NextSprint }), g, nil
 }

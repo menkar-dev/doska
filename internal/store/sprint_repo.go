@@ -392,8 +392,8 @@ func (u sprintUnit) Workflows() issue.WorkflowReader { return workflowRepo{q: u.
 
 func (u sprintUnit) Tasks() issue.Tx { return issue.NewScope(newTaskUnit(u.s, u.tx)) }
 
-func (u sprintUnit) SetNextSprint(ctx context.Context, task int64, on bool) error {
-	return u.tasks().SetNextSprint(ctx, task, on)
+func (u sprintUnit) SetNextSprint(ctx context.Context, task int64, on, touch bool) error {
+	return u.tasks().SetNextSprint(ctx, task, on, touch)
 }
 
 func (u sprintUnit) ResolveSprint(ctx context.Context, ref string) (*int64, bool, error) {

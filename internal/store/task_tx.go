@@ -467,7 +467,11 @@ func (t taskTx) MoveTask(ctx context.Context, task int64, to *int64) error {
 	return err
 }
 
-func (t taskTx) SetNextSprint(ctx context.Context, task int64, on bool) error {
+func (t taskTx) SetNextSprint(ctx context.Context, task int64, on, touch bool) error {
+	if !touch {
+		_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET next_sprint = ? WHERE id = ?`, flagInt(on), task)
+		return err
+	}
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET next_sprint = ?, updated_at = ? WHERE id = ?`, flagInt(on), t.stamp(), task)
 	return err
 }

@@ -18,6 +18,7 @@ type nsTask struct {
 }
 
 type nsSprint struct {
+	Into    string `json:"adopted_into"`
 	ID      int64 `json:"id"`
 	Tasks   int   `json:"tasks"`
 	Points  int   `json:"points"`
@@ -192,6 +193,14 @@ func TestNextSprintRulesAndArchive(t *testing.T) {
 	call(t, srv, "PUT", "/api/projects/gate/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "block"}}, 200)
 	patchList(t, srv, gated.ID, "cf_dor", dodAdd, 200)
 	call(t, srv, "POST", "/api/projects/old/archive", map[string]any{"confirm": true, "author": "claude-test"}, 200)
+	stamp := func() string {
+		var x struct {
+			At string `json:"updated_at"`
+		}
+		json.Unmarshal(call(t, srv, "GET", fmt.Sprintf("/api/tasks/%d", gone.ID), nil, 200), &x)
+		return x.At
+	}
+	before := stamp()
 	var sp nsSprint
 	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Alpha", "author": "claude-test"}, 201), &sp)
 	if len(sp.Adopted) != 0 || len(sp.Skipped) != 1 || sp.Skipped[0].Key != gated.Key {
@@ -202,5 +211,142 @@ func TestNextSprintRulesAndArchive(t *testing.T) {
 	}
 	if x := nsGet(t, srv, gone.ID); x.Next || x.SprintID != nil {
 		t.Fatalf("архивная: %+v", x)
+	}
+	if after := stamp(); after != before {
+		t.Errorf("архив тронут: %s → %s", before, after)
+	}
+}
+
+// Не пущенные правилами не перепрыгивают ближайший запланированный, сколько бы спринтов ни завели.
+func TestNextSprintSkippedStayNearest(t *testing.T) {
+	srv := newTestServer(t)
+	call(t, srv, "POST", "/api/projects", map[string]any{"key": "gate", "name": "Gate", "author": "claude-test"}, 201)
+	gated := nsNew(t, srv, map[string]any{"project": "gate", "sprint": "next"})
+	gate := func(on bool) {
+		call(t, srv, "PUT", "/api/projects/gate/checklists", map[string]any{"cf_dor": map[string]any{"enabled": on, "mode": "block"}}, 200)
+	}
+	gate(true)
+	patchList(t, srv, gated.ID, "cf_dor", dodAdd, 200)
+	hint := func(want string) {
+		t.Helper()
+		for _, p := range []string{"/backlog", "/sprints"} {
+			if page := string(call(t, srv, "GET", p+"?lang=en", nil, 200)); !strings.Contains(page, want) {
+				t.Errorf("%s: нет подписи %q", p, want)
+			}
+		}
+	}
+	hint("The sprint does not exist yet")
+	create := func(name string) (sp nsSprint) {
+		t.Helper()
+		json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": name, "author": "claude-test"}, 201), &sp)
+		return sp
+	}
+	alpha := create("Alpha")
+	beta := create("Beta")
+	for _, sp := range []nsSprint{alpha, beta} {
+		if len(sp.Adopted) != 0 || len(sp.Skipped) != 1 || sp.Into != "Alpha" {
+			t.Fatalf("не пущенная: %+v", sp)
+		}
+	}
+	hint("The sprint rules did not let these issues in.")
+
+	// Хвост — в новый спринт, отмеченные — по-прежнему в ближайший.
+	open := nsNew(t, srv, map[string]any{"sprint": "Alpha"})
+	call(t, srv, "POST", fmt.Sprintf("/api/sprints/%d/start", alpha.ID), map[string]any{"author": "claude-test"}, 200)
+	gate(false)
+	var done struct {
+		MovedTo string `json:"moved_to"`
+		Into    string `json:"adopted_into"`
+		Adopted []struct {
+			Key string `json:"key"`
+		} `json:"adopted"`
+	}
+	json.Unmarshal(call(t, srv, "POST", fmt.Sprintf("/api/sprints/%d/complete", alpha.ID), map[string]any{"move_to": "new", "author": "claude-test"}, 200), &done)
+	if done.MovedTo == "" || done.MovedTo == "Beta" || done.Into != "Beta" || len(done.Adopted) != 1 {
+		t.Fatalf("завершение: %+v", done)
+	}
+	if x := nsGet(t, srv, gated.ID); x.Next || x.SprintID == nil || *x.SprintID != beta.ID {
+		t.Fatalf("отмеченная: %+v", x)
+	}
+	if x := nsGet(t, srv, open.ID); x.SprintID == nil || *x.SprintID == beta.ID || *x.SprintID == alpha.ID {
+		t.Fatalf("хвост: %+v", x)
+	}
+}
+
+// Права: наблюдатель «следующий» не ставит; скрытый проект не виден ни в ответе, ни в группе, ни в поиске.
+// Спринт общий: заведший его забирает отмеченные и там, где прав у него нет.
+func TestNextSprintRights(t *testing.T) {
+	srv, _ := usersServer(t, "infra", "secret")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	member := func(name, role string) (*sess, int64) {
+		var u struct {
+			ID int64 `json:"id"`
+		}
+		json.Unmarshal(admin.want(t, "POST", "/api/v1/users", map[string]any{"username": name, "password": name + "-password-1", "role": "member"}, 201), &u)
+		admin.want(t, "PUT", "/api/v1/projects/infra/access/members", map[string]any{"subject_kind": "user", "subject": fmt.Sprint(u.ID), "role": role}, 200)
+		return mustLogin(t, srv, name, name+"-password-1"), u.ID
+	}
+	lead, _ := member("lena", "administrator")
+	viewer, viewerID := member("vera", "viewer")
+	add := func(project, title, sprint string) (x nsTask) {
+		t.Helper()
+		body := map[string]any{"project": project, "title": title}
+		if sprint != "" {
+			body["sprint"] = sprint
+		}
+		json.Unmarshal(admin.want(t, "POST", "/api/tasks", body, 201), &x)
+		return x
+	}
+	own := add("infra", "Invented open", "next")
+	plain := add("infra", "Invented plain", "")
+	moved := add("secret", "Invented hidden moved", "next")
+	gated := add("secret", "Invented hidden gated", "next")
+	admin.want(t, "PUT", "/api/projects/secret/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "block"}}, 200)
+	admin.want(t, "PATCH", fmt.Sprintf("/api/tasks/%d", gated.ID), map[string]any{"fields": map[string]any{"cf_dor": dodAdd}}, 200)
+
+	viewer.want(t, "PATCH", fmt.Sprintf("/api/tasks/%d", plain.ID), map[string]any{"sprint": "next"}, 403)
+	viewer.want(t, "POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{plain.ID}, "sprint": "next"}, 403)
+	viewer.want(t, "POST", "/api/command", map[string]any{"ids": []any{plain.Key}, "command": "sprint next"}, 403)
+	token := issueToken(t, admin, viewerID).Token
+	if ok, text := mcpTool(t, srv, token, "update_task", map[string]any{"id": plain.Key, "sprint": "next"}); ok {
+		t.Fatalf("MCP под наблюдателем: %s", text)
+	}
+	if out := admin.want(t, "GET", fmt.Sprintf("/api/tasks/%d", plain.ID), nil, 200); strings.Contains(string(out), `"next_sprint":true`) {
+		t.Fatalf("отметка поставлена наблюдателем: %s", out)
+	}
+
+	unseen := func(where string, out []byte) {
+		t.Helper()
+		for _, s := range []string{"Invented hidden", moved.Key, gated.Key} {
+			if strings.Contains(string(out), s) {
+				t.Errorf("%s: видно %q: %s", where, s, out)
+			}
+		}
+	}
+	look := func() {
+		t.Helper()
+		for _, p := range []string{"/backlog", "/sprints", "/api/v1/issues?jql=sprint%20%3D%20next"} {
+			unseen(p, lead.want(t, "GET", p, nil, 200))
+		}
+	}
+	look()
+	out := lead.want(t, "POST", "/api/sprints", map[string]any{"name": "Alpha"}, 201)
+	unseen("ответ на создание", out)
+	var sp nsSprint
+	json.Unmarshal(out, &sp)
+	if len(sp.Adopted) != 1 || sp.Adopted[0].Key != own.Key || len(sp.Skipped) != 0 {
+		t.Fatalf("новый спринт: %+v", sp)
+	}
+	look()
+	get := func(id int64) (x nsTask) {
+		t.Helper()
+		json.Unmarshal(admin.want(t, "GET", fmt.Sprintf("/api/tasks/%d", id), nil, 200), &x)
+		return x
+	}
+	if x := get(moved.ID); x.Next || x.SprintID == nil || *x.SprintID != sp.ID {
+		t.Fatalf("скрытая без прав заведшего: %+v", x)
+	}
+	if x := get(gated.ID); !x.Next {
+		t.Fatalf("скрытая не пущенная: %+v", x)
 	}
 }

@@ -1044,6 +1044,8 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	// Отмеченные — отдельной группой под списком, в сводку списка не входят.
+	all = slices.DeleteFunc(all, func(t *store.Task) bool { return t.NextSprint })
 	sum := store.Summarize(all, f.ArchivedProject)
 	var byStatus, byProject []kv
 	for _, st := range sum.ByStatus {

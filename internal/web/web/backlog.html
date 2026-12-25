@@ -65,7 +65,7 @@
 
 {{if .Next.Tasks}}<section class="next-sprint" data-next-group>
   <h2>{{tr "bl.next_sprint"}} <small class="muted">{{trn "bl.count" (len .Next.Tasks) .Next.Points}}</small></h2>
-  <p class="hint small">{{tr "bl.next_wait"}}</p>
+  <p class="hint small">{{if .Next.Planned}}{{tr "bl.next_skipped"}}{{else}}{{tr "bl.next_wait"}}{{end}}</p>
   <ol class="backlog">{{range .Next.Tasks}}{{template "backlog-row" (dict "T" . "R" false "Q" $.Quick)}}{{end}}</ol>
 </section>{{end}}
 

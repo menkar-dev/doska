@@ -310,7 +310,7 @@ func (f *fakeSprintTx) ResolveSprint(context.Context, string) (*int64, bool, err
 	return nil, false, nil
 }
 func (f *fakeSprintTx) Tasks() Tx                                        { return nil }
-func (f *fakeSprintTx) SetNextSprint(_ context.Context, id int64, on bool) error {
+func (f *fakeSprintTx) SetNextSprint(_ context.Context, id int64, on, _ bool) error {
 	f.call("next %d %v", id, on)
 	return nil
 }

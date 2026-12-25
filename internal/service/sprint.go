@@ -149,7 +149,7 @@ func (s *SprintService) Create(ctx context.Context, in SprintInputDTO) (*SprintD
 	}
 	sp, err := s.Get(ctx, id)
 	if err == nil {
-		sp.Adopted, sp.Skipped = adopted.Tasks, adopted.Skipped
+		sp.AdoptedInto, sp.Adopted, sp.Skipped = adopted.Into, adopted.Tasks, adopted.Skipped
 	}
 	return sp, err
 }
@@ -190,7 +190,7 @@ func (s *SprintService) Complete(ctx context.Context, id int64, in CompleteInput
 		return nil, err
 	}
 	return &CompleteResultDTO{Sprint: sp, Moved: res.Moved, MovedTo: res.MovedTo, NextSprint: res.NextSprint,
-		Adopted: res.Adopted.Tasks, Skipped: res.Adopted.Skipped}, nil
+		AdoptedInto: res.Adopted.Into, Adopted: res.Adopted.Tasks, Skipped: res.Adopted.Skipped}, nil
 }
 
 // Delete удаляет запланированный спринт; его задачи уходят в бэклог с подтверждением числа.

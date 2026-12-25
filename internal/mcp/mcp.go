@@ -1256,7 +1256,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 	addTool(s, &mcp.Tool{
 		Name:        "create_sprint",
 		Annotations: closedW,
-		Description: "Plan a sprint (state=planned; a sprint is shared by all projects). Issues marked next_sprint move into it at once: the answer lists them in adopted (adopted_skipped — refused by the rules, still marked). Issues go into it with update_task sprint=<number or name>. Planning is the owner's decision: create sprints at his request.",
+		Description: "Plan a sprint (state=planned; a sprint is shared by all projects). Issues marked next_sprint move at once into the nearest planned sprint (not necessarily the new one): the answer lists them in adopted, names that sprint in adopted_into (adopted_skipped — refused by the rules, still marked). Issues go into it with update_task sprint=<number or name>. Planning is the owner's decision: create sprints at his request.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createSprintIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err

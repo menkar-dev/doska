@@ -38,6 +38,7 @@
 | sprint | INTEGER | FK → sprints(id) ON DELETE SET NULL | 7 |
 | remaining_min | INTEGER | 0–600000 | 9 |
 | start_date | TEXT | дата; триггер: не позже `due` | 18 |
+| next_sprint | INTEGER | NOT NULL DEFAULT 0 — ждёт ещё не заведённый спринт (`sprint` тогда NULL) | 40 |
 
 Индексы: `tasks_status_id(status_id)`, `tasks_project(project)`, `tasks_type(type)`, `tasks_fix_version`, `tasks_sprint`,
 уникальный `tasks_project_seq(project, seq) WHERE seq IS NOT NULL`.
