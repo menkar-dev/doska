@@ -750,7 +750,9 @@ var migrations = []migration{
 	{sql: identitiesSQL},
 	// №39: пул агентов (agent_migration.go).
 	{sql: agentProfilesSQL},
-	// №40: отметка «следующий спринт» — задача ждёт спринт, которого ещё нет.
+	// №40 занят запусками агентов (ветка launch-agents): на базах, где они были, он уже накатан.
+	{sql: `SELECT 1;`},
+	// №41: отметка «следующий спринт» — задача ждёт спринт, которого ещё нет.
 	{sql: `SELECT 1;`, fn: addNextSprint},
 }
 

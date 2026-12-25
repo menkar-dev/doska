@@ -155,3 +155,22 @@ func detailLog(t *testing.T, s *Store, id int64) []Entry {
 	Must(t, err)
 	return d.Log
 }
+
+// База, где №40 уже занят запусками агентов (launch-agents), получает столбец отметки шагом №41.
+func TestNextSprintAfterAgentRuns(t *testing.T) {
+	SkipPG(t, "user_version и файл — только SQLite")
+	path := t.TempDir() + "/runs.db"
+	s, err := OpenStore(path, 0)
+	Must(t, err)
+	MustExec(t, s.DB, `ALTER TABLE tasks DROP COLUMN next_sprint`)
+	MustExec(t, s.DB, `PRAGMA user_version = 40`)
+	Must(t, s.DB.Close())
+	s, err = OpenStore(path, 0)
+	Must(t, err)
+	defer s.DB.Close()
+	var n int
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name = 'next_sprint'`).Scan(&n))
+	if n != 1 {
+		t.Fatal("столбца next_sprint нет")
+	}
+}
