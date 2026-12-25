@@ -164,6 +164,7 @@
         return;
       }
       case "n": {
+        if (document.querySelector("dialog[open]")) return;
         const b = document.querySelector("#main [data-new=issue]:not([data-parent]):not([data-in-sprint]):not([data-type])");
         if (RO) return;
         if (b) { e.preventDefault(); b.click(); return; }

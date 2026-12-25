@@ -309,6 +309,43 @@ func TestBrowserCreateKeyboardDOSKA308(t *testing.T) {
 	})
 }
 
+// Повторная n при открытом диалоге: набранное цело, задача создаётся одна.
+func TestBrowserCreateKeyTwiceDOSKA308(t *testing.T) {
+	uiTest(t, func(u *U) {
+		planSetup(u, false, 10)
+		u.login()
+		u.open("/?project=alpha")
+		u.key("n")
+		u.wait("диалог", issueDlg+`.open`)
+		u.fill("#dlg-issue input[name=title]", "Typed once")
+		var on, title string
+		u.js(`(document.activeElement.blur(), document.activeElement.tagName)`, &on)
+		u.key("n")
+		u.js(issueDlg+`.querySelector("input[name=title]").value`, &title)
+		if title != "Typed once" {
+			u.Fatalf("после второй n (фокус на %s) заголовок %q", on, title)
+		}
+		u.js(`(window.TB.creators.issue(null), `+issueDlg+`.querySelector("input[name=title]").value)`, &title)
+		if title != "Typed once" {
+			u.Fatalf("после второго вызова заголовок %q", title)
+		}
+		u.submitNew("Typed once")
+		var list struct {
+			Tasks []service.TaskDTO `json:"items"`
+		}
+		u.api("GET", "/api/tasks?limit=500", nil, &list)
+		n := 0
+		for _, x := range list.Tasks {
+			if x.Title == "Typed once" {
+				n++
+			}
+		}
+		if n != 1 {
+			u.Errorf("создано задач: %d", n)
+		}
+	})
+}
+
 // Телефон: форма в ширину экрана, кнопки видны; снимки — в DOSKA308_SHOTS.
 func TestBrowserCreatePhoneDOSKA308(t *testing.T) {
 	uiTest(t, func(u *U) {

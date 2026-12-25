@@ -235,6 +235,7 @@
   // from — где стоял фокус, если вызвали не кнопкой: туда он и вернётся.
   async function newIssue(btn, from) {
     const o = (btn && btn.dataset) || {}, d = issueDlg;
+    if (d.open) return;
     const page = main.querySelector("article.yt-issue");
     from = from || (btn && btn.tagName ? btn : document.activeElement);
     const back = from && from !== document.body ? selectorsOf(from) : [];
