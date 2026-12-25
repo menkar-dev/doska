@@ -48,7 +48,7 @@ type Row struct {
 	Type                                string
 	Seq                                 *int64
 	FixVersion, Sprint                  *int64
-	Done                                bool
+	Done, NextSprint                    bool
 }
 
 // Created — то, что журнал пишет о новой задаче.
@@ -82,7 +82,7 @@ type Reads interface {
 	ResolveVersion(ctx context.Context, project, ref string) (*int64, error)
 	OpenVersion(ctx context.Context, id *int64) error
 	VersionName(ctx context.Context, id int64) string
-	ResolveSprint(ctx context.Context, ref string) (*int64, error)
+	ResolveSprint(ctx context.Context, ref string) (*int64, bool, error)
 	SprintName(ctx context.Context, id int64) string
 	LastAuthor(ctx context.Context, id int64) string
 	Tags(ctx context.Context, id int64) ([]string, error)
@@ -250,9 +250,21 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	if err := tx.OpenVersion(ctx, fixv); err != nil {
 		return 0, err
 	}
-	spr, err := tx.ResolveSprint(ctx, n.Sprint)
+	spr, marked, err := tx.ResolveSprint(ctx, n.Sprint)
 	if err != nil {
 		return 0, err
+	}
+	if marked {
+		if workflow.IsClosed(st.Category) {
+			return 0, i18n.Invalid("err.sprint.next_closed", n.Title)
+		}
+		to, err := SprintMoveStatus(w, Placed{Status: st.Key, StatusLabel: st.Label, Category: st.Category, Handle: n.Title}, nil)
+		if err != nil {
+			return 0, err
+		}
+		if to != "" {
+			n.Status, st = to, w.Status(to)
+		}
 	}
 	// Заведённая сразу в спринт — как взятая в него из бэклога: To Do.
 	viaSprint := false
@@ -280,7 +292,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	id, err := tx.Insert(ctx, Row{
 		Title: n.Title, Description: n.Description, Status: n.Status, Project: n.Project, Priority: prio,
 		Assignee: n.Assignee, Refs: n.Refs, Due: n.Due, Start: n.Start, Points: n.Points, Hours: n.Hours, Value: n.Value,
-		Rank: rank, Type: typ, Seq: seq, FixVersion: fixv, Sprint: spr, Done: workflow.IsClosed(st.Category),
+		Rank: rank, Type: typ, Seq: seq, FixVersion: fixv, Sprint: spr, Done: workflow.IsClosed(st.Category), NextSprint: marked,
 	})
 	if err != nil {
 		return 0, err
@@ -295,6 +307,9 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	created := &EntryAppended{Task: id, Author: author, Event: createdEvent(Created{Type: typ, Workflow: w, Status: st, ViaSprint: viaSprint, Points: n.Points})}
 	if err := tx.Emit(ctx, created); err != nil {
 		return 0, err
+	}
+	if marked {
+		checkEvents = append(checkEvents, Ev("ev.chg", Fld("Sprint"), "—", i18n.Key("ev.v.next_sprint"), Paren(nil)))
 	}
 	if err := tx.Emit(ctx, &Mentioned{Task: id, Entry: created.ID, Author: author, Text: n.Description}); err != nil {
 		return 0, err

@@ -110,23 +110,23 @@
 -- POST /api/command 200
 {"tasks":[{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"todo","project":"doska","priority":1,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}},{"id":3,"key":"TRC-1","type":"task","title":"Трекер","description":"","status":"todo","project":"tracker","priority":1,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"tracker","spent_hours":0,"priority_label":"P1","blocked_by_open":[]},{"id":4,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":1,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}],"count":3,"steps":[{"word":"priority","value":"P1","field":"priority","offset":0,"length":11}]}
 
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | Доска раз |  | todo | doska | 1 |  |  | <nil> | <nil> | <nil> | <nil> | i | доска раз
 
 
-doska | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+doska | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 2 | Доска два |  | todo | doska | 3 |  |  | <nil> | <nil> | <nil> | <nil> | i001 | доска два
 
 
-doska | <wall> | <wall> | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+doska | <wall> | <wall> | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0
 3 | Трекер |  | todo | tracker | 1 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | трекер
 
 
-tracker | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+tracker | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 4 | Операции |  | todo | ops | 1 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | операции
 
 
-ops | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+ops | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 2 | 2 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]

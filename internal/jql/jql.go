@@ -728,6 +728,15 @@ func jqlSprint(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 			return "t.id IN (SELECT task_id FROM sprint_tasks)", nil, nil
 		case v.fn:
 			return "", nil, jqlErr(v.pos, "err.jql.sprint_func", v.s)
+		case !v.quoted && strings.EqualFold(v.s, "next"):
+			var id int64
+			if c.q != nil {
+				var err error
+				if id, _, err = store.NextPlannedID(ctx, c.q); err != nil {
+					return "", nil, err
+				}
+			}
+			return store.NextSprintSQL, []any{id}, nil
 		}
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v.s, "#"), 10, 64); err == nil && !v.quoted {
 			return "(t.sprint = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))", []any{n, n}, nil

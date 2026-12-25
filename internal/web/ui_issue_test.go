@@ -277,7 +277,7 @@ func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 		u.wait("выбор спринта", `document.querySelector(".fr[data-field=sprint] .yt-pop .q")`)
 		var names []string
 		u.js(`[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt")].map((o) => o.dataset.label)`, &names)
-		if strings.Join(names, ",") != "Sprint 4,Sprint 5,Sprint 6,Sprint 3" {
+		if strings.Join(names, ",") != "Sprint 4,Sprint 5,Sprint 6,Sprint 3,Next sprint" {
 			u.Fatalf("порядок спринтов: %v", names)
 		}
 		u.fill(`.fr[data-field=sprint] .yt-pop .q`, "Sprint 5")

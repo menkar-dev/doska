@@ -223,18 +223,21 @@ func TestResolveAny(t *testing.T) {
 func TestResolveSprint(t *testing.T) {
 	f := &fakeRefs{sprints: map[string]string{"S1": "planned", "Old": "closed", "#3": "planned", "#4": "closed"}}
 	for _, none := range []string{"", " 0 ", "NONE", "-", "Backlog"} {
-		if got, err := ResolveSprint(context.Background(), f, none); err != nil || got != nil {
+		if got, _, err := ResolveSprint(context.Background(), f, none); err != nil || got != nil {
 			t.Errorf("%q: %v %v", none, got, err)
 		}
 	}
-	for _, bad := range []string{"active", "current", "next", "ghost", "#9", "9", "Old", "#4"} {
-		if _, err := ResolveSprint(context.Background(), f, bad); !errors.Is(err, i18n.ErrInvalid) {
+	for _, bad := range []string{"active", "current", "ghost", "#9", "9", "Old", "#4"} {
+		if _, _, err := ResolveSprint(context.Background(), f, bad); !errors.Is(err, i18n.ErrInvalid) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
+	if got, marked, err := ResolveSprint(context.Background(), f, "next"); err != nil || got != nil || !marked {
+		t.Errorf("next без запланированного: %v %v %v", got, marked, err)
+	}
 	f.active, f.next = 5, 6
 	for ref, want := range map[string]int64{"Active": 5, "current": 5, "NEXT": 6, "S1": 7, "#3": 3, "3": 3} {
-		if got, err := ResolveSprint(context.Background(), f, ref); err != nil || got == nil || *got != want {
+		if got, _, err := ResolveSprint(context.Background(), f, ref); err != nil || got == nil || *got != want {
 			t.Errorf("%q: %v %v, ждали %d", ref, got, err, want)
 		}
 	}

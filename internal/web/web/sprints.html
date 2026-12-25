@@ -11,7 +11,7 @@
     <li class="srow">
       {{template "tid" .T}} {{template "status-pill" .T}} <span class="rel-title">{{.T.Title}}</span>
       {{if .T.Points}}<span class="sp">{{pts .T.Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
-      {{template "sprint-pick" (pick .T .Quick false)}}
+      {{template "sprint-pick" (pick .T .Quick .T.NextSprint)}}
     </li>
 {{end}}
 
@@ -69,8 +69,8 @@
   {{if not $ro}}<form class="inline-form" data-sprint-complete="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" data-goal="{{.Sprint.Goal}}" data-capacity="{{with .Sprint.Capacity}}{{.}}{{end}}">
     {{if .Open}}<label>{{tr "spr.unclosed" .Open}}
       <select name="move_to" aria-label="{{tr "spr.move_aria"}}">
-        {{$demo := .Sprint.Demo}}{{range $.Planned}}{{if eq .Sprint.Demo $demo}}<option value="{{.Sprint.ID}}">{{tr "spr.to_sprint" .Sprint.Name}}</option>{{end}}{{end}}
-        {{if not $demo}}<option value="new">{{tr "spr.to_new"}}</option>{{end}}
+        {{$demo := .Sprint.Demo}}{{$planned := false}}{{range $.Planned}}{{if eq .Sprint.Demo $demo}}{{$planned = true}}<option value="{{.Sprint.ID}}">{{tr "spr.to_sprint" .Sprint.Name}}</option>{{end}}{{end}}
+        {{if not $demo}}<option value="new">{{tr "spr.to_new"}}</option>{{if not $planned}}<option value="next">{{tr "spr.to_next"}}</option>{{end}}{{end}}
         <option value="backlog">{{tr "spr.to_backlog"}}</option>
       </select></label>{{else}}<input type="hidden" name="move_to" value="backlog">{{end}}
     <button>{{tr "spr.complete"}}</button>
@@ -110,6 +110,12 @@
 
 </article>
 {{end}}
+
+{{if .Next.Tasks}}<section class="sprint-backlog next-sprint" data-next-group>
+  <h2>{{tr "bl.next_sprint"}} <small class="muted">{{trn "bl.count" (len .Next.Tasks) .Next.Points}}</small></h2>
+  <p class="hint small">{{tr "bl.next_wait"}}</p>
+  <ul>{{range .Next.Tasks}}{{template "sprint-bl-row" (dict "T" . "Quick" $.Quick)}}{{end}}</ul>
+</section>{{end}}
 
 <section class="sprint-backlog">
   <h2>{{tr "spr.backlog"}} <small class="muted">{{tr "spr.backlog_sub"}}</small></h2>

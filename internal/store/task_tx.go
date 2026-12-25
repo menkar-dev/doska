@@ -204,11 +204,18 @@ func (t taskTx) Insert(ctx context.Context, r issue.Row) (int64, error) {
 		start = r.Start
 	}
 	return InsertID(ctx, t.tx, `INSERT INTO tasks
-		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, next_sprint)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		r.Title, r.Description, sid, t.d.noProject(r.Project), r.Priority, NormAssignee(r.Assignee),
 		r.Refs, due, r.Points, r.Hours, r.Value, r.Rank,
-		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, r.Sprint, start)
+		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, r.Sprint, start, flagInt(r.NextSprint))
+}
+
+func flagInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // Save пишет строку задачи целиком; поиск и «нет проекта» выводятся из полей.
@@ -228,10 +235,10 @@ func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 		doneAt = n.DoneAt
 	}
 	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET title=?, description=?, status_id=?, project=?, priority=?, assignee=?, refs=?,
-		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=? WHERE id=?`,
+		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=?, next_sprint=? WHERE id=?`,
 		n.Title, n.Description, sid, t.d.noProject(n.Project), n.Priority, n.Assignee, n.Refs,
 		due, n.Points, n.Hours, n.Value, searchText(n.Title, n.Description, n.Refs, n.Project),
-		t.stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, n.SprintID, n.ExplicitMin, start, n.Custom, id)
+		t.stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, n.SprintID, n.ExplicitMin, start, n.Custom, flagInt(n.NextSprint), id)
 	return err
 }
 
@@ -456,7 +463,12 @@ func (t taskTx) TaskProject(ctx context.Context, task int64) (string, error) {
 }
 
 func (t taskTx) MoveTask(ctx context.Context, task int64, to *int64) error {
-	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = ?, updated_at = ? WHERE id = ?`, to, t.stamp(), task)
+	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = ?, next_sprint = 0, updated_at = ? WHERE id = ?`, to, t.stamp(), task)
+	return err
+}
+
+func (t taskTx) SetNextSprint(ctx context.Context, task int64, on bool) error {
+	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET next_sprint = ?, updated_at = ? WHERE id = ?`, flagInt(on), t.stamp(), task)
 	return err
 }
 

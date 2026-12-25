@@ -77,10 +77,17 @@ type CompleteInput struct {
 	NewSprint *SprintInput
 }
 
+// Adopted — что новый спринт взял из отмеченных «следующий»; Skipped — кого правила не пустили, отметка цела.
+// Только видимые читающему задачи.
+type Adopted struct{ Tasks, Skipped []Ref }
+
 // CompleteResult — итог завершения; Sprint перечитывает вызывающий: числа зависят от принципала.
 type CompleteResult struct {
 	Moved   []Ref
 	MovedTo string // имя спринта или пусто — бэклог
+	// NextSprint — хвост помечен «следующий спринт»: запланированного нет.
+	NextSprint bool
+	Adopted    Adopted
 }
 
 // PlanInput — состав спринта одним пакетом.

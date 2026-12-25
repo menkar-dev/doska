@@ -306,7 +306,15 @@ func (f *fakeSprintTx) Remove(ctx context.Context, id int64) error {
 	f.call("remove %d", id)
 	return nil
 }
-func (f *fakeSprintTx) ResolveSprint(context.Context, string) (*int64, error) { return nil, nil }
+func (f *fakeSprintTx) ResolveSprint(context.Context, string) (*int64, bool, error) {
+	return nil, false, nil
+}
+func (f *fakeSprintTx) Tasks() Tx                                        { return nil }
+func (f *fakeSprintTx) SetNextSprint(_ context.Context, id int64, on bool) error {
+	f.call("next %d %v", id, on)
+	return nil
+}
+func (f *fakeSprintTx) NextMarked(context.Context, bool) ([]Ref, error)  { return nil, nil }
 
 // fakeSprintUnit — единица работы над теми же записями: репозиторий спринтов отдаёт тот же fakeSprintTx.
 type fakeSprintUnit struct{ *fakeSprintTx }
@@ -360,8 +368,14 @@ func TestCompleteSprintOrder(t *testing.T) {
 
 	tx, r = mk()
 	tx.planned = nil
-	if _, err := CompleteSprint(ctx, r, 1, CompleteInput{MoveTo: "next"}); errKey(err) != "err.sprint.no_planned" {
-		t.Errorf("next без запланированных: %v", err)
+	tx.tasks[1] = []Ref{{ID: 11, Category: "active", Status: "ready"}}
+	tx.wf = &workflow.Workflow{ID: 1}
+	res, err = CompleteSprint(ctx, r, 1, CompleteInput{MoveTo: "next"})
+	if err != nil || !res.NextSprint || res.MovedTo != "" {
+		t.Fatalf("next без запланированных: %+v, %v", res, err)
+	}
+	if got := strings.Join(tx.calls, ";"); !strings.Contains(got, "next 11 true") {
+		t.Errorf("отметка хвоста: %q", got)
 	}
 
 	tx, r = mk()

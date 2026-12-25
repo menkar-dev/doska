@@ -2,10 +2,12 @@ package issue
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // Сценарии спринта: создание, правка, старт, завершение, удаление. Решения — здесь, хранилище
@@ -46,13 +48,67 @@ func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author stri
 	return id, u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_created", name))
 }
 
-// CreateSprint заводит запланированный спринт; id перечитывает вызывающий.
-func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64, err error) {
+// adoptMarked переводит отмеченные «следующий спринт» в только что заведённый: той же правкой, что и вручную.
+func adoptMarked(ctx context.Context, u SprintUnit, sprint int64, author string) (Adopted, error) {
+	var out Adopted
+	tx := u.SprintTx()
+	all, err := tx.NextMarked(ctx, false)
+	if err != nil || len(all) == 0 {
+		return out, err
+	}
+	seen, err := tx.NextMarked(ctx, true)
+	if err != nil {
+		return out, err
+	}
+	visible := map[int64]bool{}
+	for _, t := range seen {
+		visible[t.ID] = true
+	}
+	tasks := u.Tasks()
+	ref := strconv.FormatInt(sprint, 10)
+	for _, t := range all {
+		cur, err := tasks.Current(ctx, t.ID)
+		if err != nil {
+			return out, err
+		}
+		if cur.ProjectArchived || workflow.IsClosed(cur.Category) {
+			if err := u.SetNextSprint(ctx, t.ID, false); err != nil {
+				return out, err
+			}
+			if !cur.ProjectArchived {
+				msg := Ev("ev.chg", Fld("Sprint"), i18n.Key("ev.v.next_sprint"), i18n.Key("ev.v.backlog"), Paren(nil))
+				if err := u.Emit(ctx, &EntryAppended{Task: t.ID, Author: author, Event: msg}); err != nil {
+					return out, err
+				}
+			}
+			continue
+		}
+		var warned []string
+		err = Apply(ctx, tasks, t.ID, Patch{Sprint: &ref, AckWarnings: true, Author: author}, &warned)
+		list := &out.Tasks
+		switch {
+		case errors.Is(err, i18n.ErrInvalid) || errors.Is(err, i18n.ErrConflict):
+			list = &out.Skipped
+		case err != nil:
+			return out, err
+		}
+		if visible[t.ID] {
+			*list = append(*list, t)
+		}
+	}
+	return out, nil
+}
+
+// CreateSprint заводит запланированный спринт и отдаёт ему отмеченные «следующий»; id перечитывает вызывающий.
+func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64, adopted Adopted, err error) {
 	err = r.Write(ctx, func(u SprintUnit) error {
-		id, err = insertSprint(ctx, u, in, in.Author)
+		if id, err = insertSprint(ctx, u, in, in.Author); err != nil {
+			return err
+		}
+		adopted, err = adoptMarked(ctx, u, id, u.Author(in.Author))
 		return err
 	})
-	return id, err
+	return id, adopted, err
 }
 
 // writableSprint — спринт есть и не закрыт.
@@ -156,8 +212,9 @@ func StartSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) e
 	})
 }
 
-// tailTarget выбирает спринт для незакрытых задач по move_to; nil — в бэклог.
-func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in CompleteInput, author string) (*Sprint, error) {
+// tailTarget выбирает спринт для незакрытых задач по move_to; nil — в бэклог, а с res.NextSprint — в бэклог
+// с отметкой «следующий спринт».
+func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in CompleteInput, author string, res *CompleteResult) (*Sprint, error) {
 	tx := u.SprintTx()
 	switch ParseTailChoice(in.MoveTo) {
 	case TailAsk:
@@ -171,13 +228,21 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 			return nil, err
 		}
 		if !found {
-			return nil, i18n.Invalid("err.sprint.no_planned")
+			// За спринтом демо свой спринт не встаёт, а отметка ушла бы именно в него.
+			if sp.Demo {
+				return nil, i18n.Invalid("err.sprint.no_planned")
+			}
+			res.NextSprint = true
+			return nil, nil
 		}
 		return target, nil
 	case TailNew:
 		if in.NewSprint != nil && in.NewSprint.Name != nil && strings.TrimSpace(*in.NewSprint.Name) != "" {
 			nid, err := insertSprint(ctx, u, *in.NewSprint, author)
 			if err != nil {
+				return nil, err
+			}
+			if res.Adopted, err = adoptMarked(ctx, u, nid, author); err != nil {
 				return nil, err
 			}
 			return LoadSprint(ctx, tx, nid)
@@ -193,13 +258,16 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 		if err != nil {
 			return nil, err
 		}
+		if res.Adopted, err = adoptMarked(ctx, u, nid, author); err != nil {
+			return nil, err
+		}
 		target, err := LoadSprint(ctx, tx, nid)
 		if err != nil {
 			return nil, err
 		}
 		return target, u.Audit(ctx, author, SprintSubject(nid), Ev("au.sprint_tail_created", name, sp.Name))
 	}
-	tid, err := u.ResolveSprint(ctx, strings.TrimSpace(in.MoveTo))
+	tid, _, err := u.ResolveSprint(ctx, strings.TrimSpace(in.MoveTo))
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +326,7 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 		}
 		var target *Sprint
 		if len(open) > 0 {
-			if target, err = tailTarget(ctx, u, sp, open, in, author); err != nil {
+			if target, err = tailTarget(ctx, u, sp, open, in, author, res); err != nil {
 				return err
 			}
 		}
@@ -272,8 +340,16 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 			if target != nil {
 				to, toName = &target.ID, target.Name
 			}
+			if res.NextSprint {
+				toName = i18n.Key("ev.v.next_sprint")
+			}
 			if err := u.MoveTask(ctx, t.ID, to); err != nil {
 				return err
+			}
+			if res.NextSprint {
+				if err := u.SetNextSprint(ctx, t.ID, true); err != nil {
+					return err
+				}
 			}
 			msg := Ev("ev.chg", Fld("Sprint"), sp.Name, toName, Paren{Ev("ev.why_sprint_done", sp.Name)})
 			if to == nil {
@@ -299,6 +375,9 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 		var tail any = ""
 		if len(open) > 0 {
 			var dest any = i18n.Key("au.sp_to_backlog")
+			if res.NextSprint {
+				dest = i18n.Key("au.sp_to_next")
+			}
 			if target != nil {
 				dest = Ev("au.sp_to", target.Name)
 			}

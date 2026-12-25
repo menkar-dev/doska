@@ -14,7 +14,7 @@ func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, erro
 	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
 		return nil, err
 	}
-	id, err := issue.CreateSprint(ctx, s.SprintUnits(), in)
+	id, _, err := issue.CreateSprint(ctx, s.SprintUnits(), in)
 	if err != nil {
 		return nil, err
 	}

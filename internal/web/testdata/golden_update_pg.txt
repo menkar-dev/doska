@@ -606,111 +606,111 @@ not found: issue #9999
   ],
   "ignored": []
 }
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | Ещё раз |  | ready | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i | ещё раз
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 2 | Свежее | Описание @claude-qa | todo | infra | 1 | владелец | ветка | <nil> | <nil> | <nil> | <nil> | i001 | свежее
 описание @claude-qa
 ветка
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0
 3 | Вторая |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | вторая
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | subtask | 3 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | subtask | 3 | <nil> | <nil> | <nil> | <nil> | {} | 0
 4 | Эпик |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | эпик
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | epic | 4 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | epic | 4 | <nil> | <nil> | <nil> | <nil> | {} | 0
 5 | Ребёнок |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i004 | ребёнок
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {} | 0
 6 | В архиве |  | todo | old | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i005 | в архиве
 
 
-old | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+old | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 7 | Зависимая от основной |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i006 | зависимая от основной
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {} | 0
 8 | Для спринта |  | in_progress | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i007 | для спринта
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {} | 0
 9 | Явный статус |  | done | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i008 | явный статус
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 8 | <nil> | 3 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 8 | <nil> | 3 | <nil> | <nil> | {} | 0
 10 | Переезд без статуса |  | ready | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i009 | переезд без статуса
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 10 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 10 | <nil> | <nil> | <nil> | <nil> | {} | 0
 11 | Переезд с готовым |  | finished | kan | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00a | переезд с готовым
 
 
-kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0
 12 | Переезд в бэклог |  | in_progress | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00b | переезд в бэклог
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 | <nil> | <nil> | <nil> | <nil> | {} | 0
 13 | Бэклог в doing |  | doing | kan | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00c | бэклог в doing
 
 
-kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {} | 0
 14 | Из строгого в свободный |  | closed | fre | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00d | из строгого в свободный
 
 
-fre | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+fre | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 15 | Канбан |  | new | kan | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00e | канбан
 
 
-kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {}
+kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {} | 0
 16 | В спринте и переезд |  | doing | kan | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00f | в спринте и переезд
 
 
-kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | 3 | <nil> | <nil> | {}
+kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | 3 | <nil> | <nil> | {} | 0
 17 | DoR задача |  | in_progress | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00g | dor задача
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0001", "done": false, "text": "Спека", "required": true}, {"id":"item0002", "done": false, "text": "Макет", "required": false}]}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0001", "done": false, "text": "Спека", "required": true}, {"id":"item0002", "done": false, "text": "Макет", "required": false}]} | 0
 18 | DoR в спринт |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00h | dor в спринт
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 3 | <nil> | <nil> | {"cf_dor": [{"id":"item0003", "done": false, "text": "Критерии", "required": true}]}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 3 | <nil> | <nil> | {"cf_dor": [{"id":"item0003", "done": false, "text": "Критерии", "required": true}]} | 0
 19 | Отметить и перейти |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00i | отметить и перейти
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0004", "done": false, "text": "Один", "required": true}]}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0004", "done": false, "text": "Один", "required": true}]} | 0
 20 | Отметить и перейти |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00j | отметить и перейти
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"at": "2026-12-01T10:00:00.000Z", "by": "claude-dev", "id":"item0005", "done": true, "text": "Один", "required": true}]}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"at": "2026-12-01T10:00:00.000Z", "by": "claude-dev", "id":"item0005", "done": true, "text": "Один", "required": true}]} | 0
 21 | Два отказа |  | todo | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00k | два отказа
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {} | 0
 22 | DoD задача |  | done | dod | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00l | dod задача
 
 
-dod | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dod": [{"at": "2026-12-01T10:00:00.000Z", "by": "claude-dev", "id":"item0006", "done": true, "text": "Тесты зелёные", "required": true}]}
+dod | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dod": [{"at": "2026-12-01T10:00:00.000Z", "by": "claude-dev", "id":"item0006", "done": true, "text": "Тесты зелёные", "required": true}]} | 0
 23 | Оба списка |  | work | frd | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00m | оба списка
 
 
-frd | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dod": [{"id":"item0007", "done": false, "text": "Выход", "required": true}], "cf_dor": [{"id":"item0008", "done": false, "text": "Вход", "required": true}]}
+frd | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dod": [{"id":"item0007", "done": false, "text": "Выход", "required": true}], "cf_dor": [{"id":"item0008", "done": false, "text": "Вход", "required": true}]} | 0
 24 | MCP 2 |  | doing | kan | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00n | mcp 2
 
 
-kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {}
+kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {} | 0
 25 | MCP DoD |  | done | dod | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00o | mcp dod
 
 
-dod | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 2 | <nil> | <nil> | <nil> | <nil> | {"cf_dod": [{"at": "2026-12-01T10:00:00.000Z", "by": "claude-dev", "id":"item0009", "done": true, "text": "Релиз", "required": true}]}
+dod | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 2 | <nil> | <nil> | <nil> | <nil> | {"cf_dod": [{"at": "2026-12-01T10:00:00.000Z", "by": "claude-dev", "id":"item0009", "done": true, "text": "Релиз", "required": true}]} | 0
 26 | MCP DoR |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00p | mcp dor
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0010", "done": false, "text": "Спека", "required": true}]}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0010", "done": false, "text": "Спека", "required": true}]} | 0
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":10,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},3]
 2 | 1 | event | claude-dev | Sprint: backlog → Closed, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Closed",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":11,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]

@@ -569,43 +569,43 @@ invalid request: 501 issues in the batch: at most 500 at a time
 ## mcp mcp limit 501 [ru]
 -- mcp plan_sprint err=true
 неверный запрос: задач в пакете: 501, за раз не больше 500
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | В закрытом |  | todo | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i | в закрытом
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 2 | Раз |  | ready | infra | 2 |  |  | <nil> | 2 | <nil> | <nil> | i001 | раз
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 3 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 3 | <nil> | <nil> | {} | 0
 3 | Два |  | ready | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i002 | два
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | 3 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | 3 | <nil> | <nil> | {} | 0
 4 | Три |  | todo | infra | 2 |  |  | <nil> | 5 | <nil> | <nil> | i003 | три
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {} | 0
 5 | Четыре |  | ready | infra | 2 |  |  | <nil> | 1 | <nil> | <nil> | i004 | четыре
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | 3 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | 3 | <nil> | <nil> | {} | 0
 6 | Пять |  | ready | infra | 2 |  |  | <nil> | 2 | <nil> | <nil> | i005 | пять
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | 2 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | 2 | <nil> | <nil> | {} | 0
 7 | Начатая |  | in_progress | infra | 2 |  |  | <nil> | 3 | <nil> | <nil> | i006 | начатая
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {} | 0
 8 | В соседнем |  | ready | infra | 2 |  |  | <nil> | 1 | <nil> | <nil> | i007 | в соседнем
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 8 | <nil> | 2 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 8 | <nil> | 2 | <nil> | <nil> | {} | 0
 9 | DoR раз |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i008 | dor раз
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | 3 | <nil> | <nil> | {"cf_dor":[{"id":"item0001","text":"Спека","required":true,"done":false}]}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | 3 | <nil> | <nil> | {"cf_dor":[{"id":"item0001","text":"Спека","required":true,"done":false}]} | 0
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":10,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},3]
 2 | 1 | event | claude-dev | Sprint: backlog → Closed, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Closed",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":11,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]

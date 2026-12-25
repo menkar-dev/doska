@@ -27,6 +27,9 @@ type SprintDTO struct {
 	Unestimated int    `json:"unestimated"`
 	DaysLeft    *int   `json:"days_left,omitempty"`
 	Partial     bool   `json:"partial,omitempty"` // часть задач спринта скрыта: числа — по видимым
+	// Adopted и Skipped — только в ответе на создание: отмеченные «следующий спринт», взятые им и не пущенные правилами.
+	Adopted []issue.Ref `json:"adopted,omitempty"`
+	Skipped []issue.Ref `json:"adopted_skipped,omitempty"`
 	// Over и Percent — для шаблонов страниц; в JSON их не было.
 	Over    bool `json:"-"`
 	Percent int  `json:"-"`
@@ -57,6 +60,10 @@ type CompleteResultDTO struct {
 	Sprint  *SprintDTO  `json:"sprint"`
 	Moved   []issue.Ref `json:"moved"`
 	MovedTo string      `json:"moved_to,omitempty"` // имя спринта или пусто — бэклог
+	// NextSprint — хвост помечен «следующий спринт»; Adopted и Skipped — см. SprintDTO (move_to=new).
+	NextSprint bool        `json:"moved_to_next,omitempty"`
+	Adopted    []issue.Ref `json:"adopted,omitempty"`
+	Skipped    []issue.Ref `json:"adopted_skipped,omitempty"`
 }
 
 // PlanInputDTO — состав спринта одним пакетом; Add и Remove клиент присылает ссылками, адаптер разбирает их в номера.

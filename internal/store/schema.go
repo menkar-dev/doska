@@ -750,6 +750,17 @@ var migrations = []migration{
 	{sql: identitiesSQL},
 	// №39: пул агентов (agent_migration.go).
 	{sql: agentProfilesSQL},
+	// №40: отметка «следующий спринт» — задача ждёт спринт, которого ещё нет.
+	{sql: `SELECT 1;`, fn: addNextSprint},
+}
+
+func addNextSprint(ctx context.Context, tx *sql.Tx) error {
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('tasks') WHERE name = 'next_sprint'`).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN next_sprint INTEGER NOT NULL DEFAULT 0`)
+	return err
 }
 
 // addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает

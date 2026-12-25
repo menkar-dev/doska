@@ -12,7 +12,7 @@
       </div>
       <a class="title" href="{{taskURL .T}}">{{.T.Title}}</a>
       {{template "meta" .T}}
-      {{template "sprint-pick" (pick .T .Q false)}}
+      {{template "sprint-pick" (pick .T .Q .T.NextSprint)}}
     </div>
     {{if and .R $ed}}<div class="arrows">
       <button data-move="up" aria-label="{{tr "bl.up"}}">↑</button>
@@ -62,6 +62,12 @@
 {{if not .ReadOnly}}{{template "bulk-bar" .}}{{end}}
 
 {{if and .Tasks (not .Quick) (canSprint 0)}}<p class="hint small" data-no-sprint-hint>{{tr "bl.no_sprint1"}} <button type="button" class="link" data-new="sprint">{{tr "bl.no_sprint2"}}</button>{{tr "bl.no_sprint3"}}</p>{{end}}
+
+{{if .Next.Tasks}}<section class="next-sprint" data-next-group>
+  <h2>{{tr "bl.next_sprint"}} <small class="muted">{{trn "bl.count" (len .Next.Tasks) .Next.Points}}</small></h2>
+  <p class="hint small">{{tr "bl.next_wait"}}</p>
+  <ol class="backlog">{{range .Next.Tasks}}{{template "backlog-row" (dict "T" . "R" false "Q" $.Quick)}}{{end}}</ol>
+</section>{{end}}
 
 <p class="list-head">{{trn "bl.count" (len .Tasks) .Points}}</p>
 {{if and (ne .Group "none") .Groups}}

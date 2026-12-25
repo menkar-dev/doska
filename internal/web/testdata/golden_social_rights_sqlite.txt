@@ -446,27 +446,27 @@
 -- DELETE /api/tasks/4/links?type=relates_to&to=5&author=owner 404
 {"code":"err.nf.link","error":"не найдено: такой связи нет"}
 
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | Доска раз |  | todo | doska | 2 |  |  | <nil> | <nil> | 8 | <nil> | i | доска раз
 
 
-doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | 480 | <nil> | {}
+doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | 480 | <nil> | {} | 0
 2 | Доска два |  | todo | doska | 2 |  |  | <nil> | <nil> | 8 | <nil> | i001 | доска два
 
 
-doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | 480 | <nil> | {}
+doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | 480 | <nil> | {} | 0
 3 | Доска три |  | todo | doska | 2 |  |  | <nil> | <nil> | 8 | <nil> | i002 | доска три
 
 
-doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+doska | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {} | 0
 4 | Трекер |  | todo | tracker | 2 |  |  | <nil> | <nil> | 8 | <nil> | i003 | трекер
 
 
-tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 5 | Операции |  | todo | ops | 2 |  |  | <nil> | <nil> | 8 | <nil> | i004 | операции
 
 
-ops | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+ops | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 == task_links (id, kind, src, dst, created_at)
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]

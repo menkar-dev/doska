@@ -1014,6 +1014,9 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .sprint-pick .quick-sprint { color: var(--link); border-color: color-mix(in srgb, var(--link) 45%, var(--line)); }
 .sprint-chip { display: inline-flex; align-items: center; gap: 2px; }
 .sprint-chip .x { min-height: 0; padding: 0 4px; border: 0; background: none; line-height: 1; }
+.next-sprint { border: 1px dashed color-mix(in srgb, var(--link) 45%, var(--line)); border-radius: 8px; padding: var(--s2); margin: var(--s2) 0; }
+.next-sprint h2, .next-sprint h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0 0 var(--s1); font-size: var(--fs-l); }
+.next-sprint h2 small, .next-sprint h3 small { font-weight: 400; font-size: var(--fs-s); }
 .combo {
   position: fixed; z-index: 70; width: min(320px, 92vw); background: var(--panel); border: 1px solid var(--line-2);
   border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); padding: 6px;

@@ -134,7 +134,7 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("удаление спринта: %+v", tk)
 	}
 
-	// Next без запланированных — отказ; архивный проект — только чтение.
+	// Next без запланированных — отметка; архивный проект — только чтение.
 	s3 := MkSprint(t, s, "other", "Чужой 2", 0)
 	Must(t, ErrOnly(s.Update(ctx, a, Patch{Sprint: Ptr("Чужой 2"), Author: "test"})))
 	if _, err := s.StartSprint(ctx, s3.ID, SprintInput{Author: "test"}); err != nil {
@@ -142,9 +142,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	}
 	Must(t, s.DeleteSprint(ctx, so.ID, 0, "test"))
 	Must(t, s.DeleteSprint(ctx, s2.ID, 0, "test")) // планируемых больше нет: спринты общие
-	if _, err := s.CompleteSprint(ctx, s3.ID, CompleteInput{MoveTo: "next", Author: "test"}); err == nil {
-		t.Fatal("next без запланированных")
-	}
 	s4 := MkSprint(t, s, "other", "Чужой 3", 0)
 	if _, err := s.CompleteSprint(ctx, s3.ID, CompleteInput{MoveTo: "backlog", Author: "test"}); err != nil {
 		t.Fatal(err)

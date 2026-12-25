@@ -48,6 +48,7 @@ type TaskDTO struct {
 	SprintID     *int64 `json:"sprint_id,omitempty"`
 	SprintName   string `json:"sprint,omitempty"`
 	SprintState  string `json:"sprint_state,omitempty"`
+	NextSprint   bool   `json:"next_sprint,omitempty"`
 	// Spent — потрачено по журналу работ; RemainingHours — остаток для показа: явный или вычисленный.
 	Spent          float64  `json:"spent_hours"`
 	RemainingHours *float64 `json:"remaining_hours,omitempty"`
@@ -163,7 +164,7 @@ func NewTaskDTO(t *issue.Task) *TaskDTO {
 		UpdatedAt: t.UpdatedAt, DoneAt: t.DoneAt, StatusLabel: t.StatusLabel, Category: t.Category, Queue: t.Queue,
 		StatusColor: t.StatusColor, WorkflowID: t.WorkflowID, ProjectName: t.ProjectName, ProjectColor: t.ProjectColor,
 		ProjectArchived: t.ProjectArchived, ReadOnly: t.ReadOnly, FixVersionID: t.FixVersionID, FixVersion: t.FixVersion,
-		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState, Spent: t.Spent,
+		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState, NextSprint: t.NextSprint, Spent: t.Spent,
 		RemainingHours: t.RemainingHours, PriorityLabel: t.PriorityLabel, Score: t.Score, Overdue: t.Overdue,
 		OpenBlockers: t.OpenBlockers, BlockedByOpen: t.BlockedByOpen, Parent: t.Parent, LeftSprint: t.LeftSprint,
 		Warnings: t.Warnings}

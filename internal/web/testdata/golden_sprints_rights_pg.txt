@@ -174,27 +174,27 @@
 -- POST /api/tasks/5/move 200
 {"id":5,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
 
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | Доска раз |  | todo | doska | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i | доска раз
 
 
-doska | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+doska | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 2 | Доска два |  | todo | doska | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 9 | доска два
 
 
-doska | <wall> | <wall> | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+doska | <wall> | <wall> | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0
 3 | Доска три |  | todo | doska | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i001 | доска три
 
 
-doska | <wall> | <wall> | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+doska | <wall> | <wall> | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {} | 0
 4 | Трекер |  | todo | tracker | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | трекер
 
 
-tracker | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+tracker | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 5 | Операции |  | todo | ops | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | операции
 
 
-ops | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+ops | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 2 | 2 | event | test | Created (Task), status: Backlog | <wall> | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]

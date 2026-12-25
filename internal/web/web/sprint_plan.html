@@ -9,7 +9,7 @@
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
       <span class="prio p{{$t.Priority}}" title="{{tr "pl.prio"}}">{{$t.PriorityLabel}}</span>
       {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
-      <span class="acts">{{if and .Sel $ed}}<button type="button" class="add" data-plan-add="{{$t.ID}}" title="{{tr "pl.add_hint" $t.Handle .Sel.Name}}">→ {{.Sel.Name}}</button><button type="button" class="more" data-sprint-pick="plan" data-plan-of="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="{{tr "pl.add_sprint_hint" $t.Handle}}" aria-label="{{tr "pl.add_sprint_aria" $t.Handle}}">▾</button>{{end}}</span>
+      <span class="acts">{{if and $t.NextSprint $ed}}<button type="button" class="unmark" data-next-remove="{{$t.ID}}" data-handle="{{$t.Handle}}" title="{{tr "pick.unmark"}}" aria-label="{{tr "pick.unmark_aria" $t.Handle}}">×</button>{{end}}{{if and .Sel $ed}}<button type="button" class="add" data-plan-add="{{$t.ID}}" title="{{tr "pl.add_hint" $t.Handle .Sel.Name}}">→ {{.Sel.Name}}</button><button type="button" class="more" data-sprint-pick="plan" data-plan-of="{{$t.ID}}" aria-haspopup="listbox" aria-expanded="false" title="{{tr "pl.add_sprint_hint" $t.Handle}}" aria-label="{{tr "pl.add_sprint_aria" $t.Handle}}">▾</button>{{end}}</span>
     </li>
 {{end}}
 
@@ -55,6 +55,10 @@
       <noscript><button>{{tr "pl.show"}}</button></noscript>
     </form>
   </header>
+  {{if .Next.Tasks}}<div class="next-sprint" data-next-group>
+    <h3>{{tr "bl.next_sprint"}} <small class="muted">{{trn "bl.count" (len .Next.Tasks) .Next.Points}}</small></h3>
+    <ol class="sp-list" data-plan-list="backlog">{{range .Next.Tasks}}{{template "plan-brow" (dict "T" . "Sel" $.Sel)}}{{end}}</ol>
+  </div>{{end}}
   {{if .BacklogGroups}}<div class="sp-groups" data-plan-list="backlog">{{range .BacklogGroups}}<section class="grp" data-group="b:{{.Key}}">
     {{template "group-head" (dict "G" . "Mode" $.Group)}}
     <ol class="sp-list grp-body">{{range .Tasks}}{{template "plan-brow" (dict "T" . "Sel" $.Sel)}}{{end}}</ol>

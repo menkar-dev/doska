@@ -195,6 +195,20 @@ func (r sprintRepo) SprintTasks(ctx context.Context, id int64, openOnly bool) ([
 	return refsTx(ctx, r.q, `t.sprint = ?`, id)
 }
 
+func (r sprintRepo) NextMarked(ctx context.Context, visibleOnly bool) ([]issue.Ref, error) {
+	where, args := `t.next_sprint = 1`, []any(nil)
+	if vis, va := VisSQL(ctx, "t.project"); visibleOnly && vis != "" {
+		where, args = where+" AND "+vis, va
+	}
+	return refsTx(ctx, r.q, where, args...)
+}
+
+// NextPlannedID — номер ближайшего запланированного спринта, тот же, что берёт слово "next".
+func NextPlannedID(ctx context.Context, q Querier) (int64, bool, error) {
+	id, _, found, err := sprintRefs{q}.NextSprint(ctx)
+	return id, found, err
+}
+
 func (r sprintRepo) SprintProjects(ctx context.Context, id int64) ([]string, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT DISTINCT COALESCE(project, '') FROM tasks WHERE sprint = ? ORDER BY 1`, id)
 	if err != nil {
@@ -376,7 +390,13 @@ func (u sprintUnit) Today() string { return u.s.Today() }
 
 func (u sprintUnit) Workflows() issue.WorkflowReader { return workflowRepo{q: u.tx} }
 
-func (u sprintUnit) ResolveSprint(ctx context.Context, ref string) (*int64, error) {
+func (u sprintUnit) Tasks() issue.Tx { return issue.NewScope(newTaskUnit(u.s, u.tx)) }
+
+func (u sprintUnit) SetNextSprint(ctx context.Context, task int64, on bool) error {
+	return u.tasks().SetNextSprint(ctx, task, on)
+}
+
+func (u sprintUnit) ResolveSprint(ctx context.Context, ref string) (*int64, bool, error) {
 	return u.rules.ResolveSprint(ctx, ref)
 }
 

@@ -321,95 +321,95 @@
   ],
   "ignored": []
 }
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | Исполнитель QA |  | todo | infra | 2 | claude-qa |  | <nil> | <nil> | <nil> | <nil> | i | исполнитель qa
 
 
-infra | 2026-12-01T10:01:00.000Z | 2026-12-01T10:03:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:01:00.000Z | 2026-12-01T10:03:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 2 | Исполнитель ревью |  | todo | infra | 2 | claude-review |  | <nil> | <nil> | <nil> | <nil> | i001 | исполнитель ревью
 
 
-infra | 2026-12-01T10:02:00.000Z | 2026-12-01T10:02:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:02:00.000Z | 2026-12-01T10:02:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0
 3 | Эпик | Смотрят @claude-qa и @claude-ba, не @ghost; автор @claude-dev; `@claude-review` в коде; почта a@b.c; @owner | todo | infra | 2 | claude-qa |  | <nil> | <nil> | <nil> | <nil> | i002 | эпик
 смотрят @claude-qa и @claude-ba, не @ghost; автор @claude-dev; `@claude-review` в коде; почта a@b.c; @owner
 
-infra | 2026-12-01T10:04:00.000Z | 2026-12-01T10:25:00.000Z | <nil> | epic | 3 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:04:00.000Z | 2026-12-01T10:25:00.000Z | <nil> | epic | 3 | <nil> | <nil> | <nil> | <nil> | {} | 0
 4 | Блокер A (правка) | Снова @claude-qa и @claude-review, плюс @claude-ba | done | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | блокер a (правка)
 снова @claude-qa и @claude-review, плюс @claude-ba
 
-infra | 2026-12-01T10:05:00.000Z | 2026-12-01T10:40:00.000Z | 2026-12-01T10:38:00.000Z | task | 4 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:05:00.000Z | 2026-12-01T10:40:00.000Z | 2026-12-01T10:38:00.000Z | task | 4 | <nil> | <nil> | <nil> | <nil> | {} | 0
 5 | Блокируемая B |  | todo | infra | 2 | claude-review |  | <nil> | <nil> | <nil> | <nil> | i004 | блокируемая b
 
 
-infra | 2026-12-01T10:06:00.000Z | 2026-12-01T10:41:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:06:00.000Z | 2026-12-01T10:41:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {} | 0
 6 | Блокируемая C |  | todo | infra | 2 | claude-qa |  | <nil> | <nil> | <nil> | <nil> | i005 | блокируемая c
 
 
-infra | 2026-12-01T10:07:00.000Z | 2026-12-01T10:38:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:07:00.000Z | 2026-12-01T10:38:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {} | 0
 7 | Блокер D |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i006 | блокер d
 
 
-infra | 2026-12-01T10:08:00.000Z | <wall> | <nil> | task | 7 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:08:00.000Z | <wall> | <nil> | task | 7 | <nil> | <nil> | <nil> | <nil> | {} | 0
 8 | Блокируемая E |  | todo | old | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i007 | блокируемая e
 
 
-old | 2026-12-01T10:10:00.000Z | 2026-12-01T10:10:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+old | 2026-12-01T10:10:00.000Z | 2026-12-01T10:10:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 9 | Блокируемая F |  | done | infra | 2 | claude-qa |  | <nil> | <nil> | <nil> | <nil> | i008 | блокируемая f
 
 
-infra | 2026-12-01T10:11:00.000Z | 2026-12-01T10:12:00.000Z | 2026-12-01T10:12:00.000Z | task | 8 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:11:00.000Z | 2026-12-01T10:12:00.000Z | 2026-12-01T10:12:00.000Z | task | 8 | <nil> | <nil> | <nil> | <nil> | {} | 0
 10 | Эпик в old |  | todo | old | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i009 | эпик в old
 
 
-old | 2026-12-01T10:13:00.000Z | 2026-12-01T10:14:00.000Z | <nil> | epic | 2 | <nil> | <nil> | <nil> | <nil> | {}
+old | 2026-12-01T10:13:00.000Z | 2026-12-01T10:14:00.000Z | <nil> | epic | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0
 11 | Ребёнок эпика old |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00a | ребёнок эпика old
 
 
-infra | 2026-12-01T10:14:00.000Z | 2026-12-01T10:14:00.000Z | <nil> | task | 9 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:14:00.000Z | 2026-12-01T10:14:00.000Z | <nil> | task | 9 | <nil> | <nil> | <nil> | <nil> | {} | 0
 12 | Блокируемая G |  | todo | infra | 2 | api |  | <nil> | <nil> | <nil> | <nil> | i00b | блокируемая g
 
 
-infra | 2026-12-01T10:15:00.000Z | 2026-12-01T10:38:00.000Z | <nil> | task | 10 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:15:00.000Z | 2026-12-01T10:38:00.000Z | <nil> | task | 10 | <nil> | <nil> | <nil> | <nil> | {} | 0
 13 | Обычная |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00c | обычная
 
 
-infra | 2026-12-01T10:16:00.000Z | 2026-12-01T10:17:00.000Z | <nil> | task | 11 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:16:00.000Z | 2026-12-01T10:17:00.000Z | <nil> | task | 11 | <nil> | <nil> | <nil> | <nil> | {} | 0
 14 | Подзадача |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00d | подзадача
 
 
-infra | 2026-12-01T10:17:00.000Z | 2026-12-01T10:17:00.000Z | <nil> | subtask | 12 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:17:00.000Z | 2026-12-01T10:17:00.000Z | <nil> | subtask | 12 | <nil> | <nil> | <nil> | <nil> | {} | 0
 18 | Блокер A2 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00e | блокер a2
 
 
-infra | 2026-12-01T10:42:00.000Z | 2026-12-01T10:48:00.000Z | <nil> | task | 13 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:42:00.000Z | 2026-12-01T10:48:00.000Z | <nil> | task | 13 | <nil> | <nil> | <nil> | <nil> | {} | 0
 19 | Зависимая H1 |  | todo | infra | 2 | claude-review |  | <nil> | <nil> | <nil> | <nil> | i00f | зависимая h1
 
 
-infra | 2026-12-01T10:43:00.000Z | 2026-12-01T10:48:00.000Z | <nil> | task | 14 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:43:00.000Z | 2026-12-01T10:48:00.000Z | <nil> | task | 14 | <nil> | <nil> | <nil> | <nil> | {} | 0
 20 | Зависимая H2 |  | todo | infra | 2 | claude-qa |  | <nil> | <nil> | <nil> | <nil> | i00g | зависимая h2
 
 
-infra | 2026-12-01T10:44:00.000Z | <wall> | <nil> | task | 15 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:44:00.000Z | <wall> | <nil> | task | 15 | <nil> | <nil> | <nil> | <nil> | {} | 0
 21 | Блокер в mig |  | closed | mig | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00h | блокер в mig
 
 
-mig | 2026-12-01T10:49:00.000Z | 2026-12-01T10:52:00.000Z | 2026-12-01T10:52:00.000Z | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+mig | 2026-12-01T10:49:00.000Z | 2026-12-01T10:52:00.000Z | 2026-12-01T10:52:00.000Z | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 22 | Зависимая от mig |  | todo | infra | 2 | claude-review |  | <nil> | <nil> | <nil> | <nil> | i00i | зависимая от mig
 
 
-infra | 2026-12-01T10:51:00.000Z | 2026-12-01T10:52:00.000Z | <nil> | task | 16 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:51:00.000Z | 2026-12-01T10:52:00.000Z | <nil> | task | 16 | <nil> | <nil> | <nil> | <nil> | {} | 0
 23 | Наблюдаемая |  | done | infra | 2 | claude-review |  | <nil> | <nil> | <nil> | <nil> | i00j | наблюдаемая
 
 
-infra | 2026-12-01T10:53:00.000Z | <wall> | <wall> | task | 17 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:53:00.000Z | <wall> | <wall> | task | 17 | <nil> | <nil> | <nil> | <nil> | {} | 0
 24 | DoR задача |  | in_progress | dor | 2 | claude-qa |  | <nil> | <nil> | <nil> | <nil> | i00k | dor задача
 
 
-dor | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0001", "done": false, "text": "Спека", "required": true}, {"id":"item0002", "done": false, "text": "Макет", "required": false}]}
+dor | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dor": [{"id":"item0001", "done": false, "text": "Спека", "required": true}, {"id":"item0002", "done": false, "text": "Макет", "required": false}]} | 0
 25 | MCP | @claude-qa @claude-review | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00l | mcp
 @claude-qa @claude-review
 
-infra | <wall> | <wall> | <nil> | task | 18 | <nil> | <nil> | <nil> | <nil> | {}
+infra | <wall> | <wall> | <nil> | task | 18 | <nil> | <nil> | <nil> | <nil> | {} | 0
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:01:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 2 | 2 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:02:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]

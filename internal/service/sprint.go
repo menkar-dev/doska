@@ -143,11 +143,15 @@ func (s *SprintService) Create(ctx context.Context, in SprintInputDTO) (*SprintD
 	if err := s.requireManage(ctx, 0); err != nil {
 		return nil, err
 	}
-	id, err := issue.CreateSprint(ctx, s.units, in.model())
+	id, adopted, err := issue.CreateSprint(ctx, s.units, in.model())
 	if err != nil {
 		return nil, err
 	}
-	return s.Get(ctx, id)
+	sp, err := s.Get(ctx, id)
+	if err == nil {
+		sp.Adopted, sp.Skipped = adopted.Tasks, adopted.Skipped
+	}
+	return sp, err
 }
 
 // Update правит имя, цель, даты и ёмкость запланированного или идущего спринта.
@@ -185,7 +189,8 @@ func (s *SprintService) Complete(ctx context.Context, id int64, in CompleteInput
 	if err != nil {
 		return nil, err
 	}
-	return &CompleteResultDTO{Sprint: sp, Moved: res.Moved, MovedTo: res.MovedTo}, nil
+	return &CompleteResultDTO{Sprint: sp, Moved: res.Moved, MovedTo: res.MovedTo, NextSprint: res.NextSprint,
+		Adopted: res.Adopted.Tasks, Skipped: res.Adopted.Skipped}, nil
 }
 
 // Delete удаляет запланированный спринт; его задачи уходят в бэклог с подтверждением числа.
