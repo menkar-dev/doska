@@ -63,7 +63,7 @@ var writeCmp = map[string]func(*store.Task) any{
 	"start_date": func(t *store.Task) any { return t.Start }, "estimate": func(t *store.Task) any { return nz(t.Points) },
 	"estimate_hours": func(t *store.Task) any { return nz(t.Hours) }, "value": func(t *store.Task) any { return nz(t.Value) },
 	"remaining_hours": func(t *store.Task) any { return nz(t.RemainingHours) }, "fix_version": func(t *store.Task) any { return t.FixVersion },
-	"sprint": func(t *store.Task) any { return nz(t.SprintID) }, "parent": func(t *store.Task) any { return t.Parent },
+	"sprint": func(t *store.Task) any { return fmt.Sprint(nz(t.SprintID), t.NextSprint) }, "parent": func(t *store.Task) any { return t.Parent },
 	"tags":   func(t *store.Task) any { return strings.Join(sortedCopy(t.Tags), "\x00") },
 	"fields": func(t *store.Task) any { return fieldsJSON(t) },
 }

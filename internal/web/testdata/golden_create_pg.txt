@@ -154,39 +154,39 @@ invalid request: due date "завтра": expected YYYY-MM-DD
   ],
   "ignored": []
 }
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | Родитель |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i | родитель
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | epic | 1 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | epic | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 4 | В спринт @claude-qa |  | ready | infra | 1 | владелец |  | 2026-12-08 | 5 | 2.5 | 3 | i001 | в спринт @claude-qa
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 2 | <nil> | 2026-12-03 | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 2 | <nil> | 2026-12-03 | {} | 0
 5 | Ребёнок |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i002 | ребёнок
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {} | 0
 6 | С версией |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i003 | с версией
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | 1 | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 4 | 1 | <nil> | <nil> | <nil> | {} | 0
 7 | DoR |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i004 | dor
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | 2 | <nil> | <nil> | {}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | 2 | <nil> | <nil> | {} | 0
 8 | DoR |  | ready | dor | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i005 | dor
 
 
-dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 2 | <nil> | <nil> | {}
+dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | 2 | <nil> | <nil> | {} | 0
 9 | Нули |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i006 | нули
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {} | 0
 11 | Через MCP |  | todo | infra | 2 |  |  | <nil> | 2 | <nil> | <nil> | i007 | через mcp
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {} | 0
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | claude-dev | Created (Epic), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"epic"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 3 | 4 | event | claude-dev | Created (Task), status: To Do (in a sprint), estimate 5 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":2,"k":"ready","l":"To Do","wf":1},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]},5]

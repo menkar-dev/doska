@@ -1335,7 +1335,7 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 			u.Errorf("группы: %q", g)
 		}
 		// Пустой запрос: идущий, затем запланированные по дате начала; закрытого нет.
-		if n := u.jsStr(`[...document.querySelectorAll(".combo [role=option] > span")].map((o) => o.textContent).join(",")`); n != "Sprint 4,Sprint 5,Sprint 6" {
+		if n := u.jsStr(`[...document.querySelectorAll(".combo [role=option] > span")].map((o) => o.textContent).join(",")`); n != "Sprint 4,Sprint 5,Sprint 6,Next sprint" {
 			u.Errorf("варианты: %q", n)
 		}
 		u.key("Escape")

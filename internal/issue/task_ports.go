@@ -21,6 +21,7 @@ type TaskFilter struct {
 	DueBefore       string
 	Unestimated     bool
 	Backlog         bool   // категория backlog в порядке ранга
+	NextMarked      bool   // только с отметкой «следующий спринт»
 	IncludeArchived bool   // закрытые старше archiveAfter
 	ArchivedProject bool   // и задачи проектов в архиве (по умолчанию скрыты, кроме фильтра по самому проекту)
 	Sort            string // rank | priority | updated | score | due | created

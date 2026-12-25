@@ -1044,6 +1044,8 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	// Отмеченные — отдельной группой под списком, в сводку списка не входят.
+	all = slices.DeleteFunc(all, func(t *store.Task) bool { return t.NextSprint })
 	sum := store.Summarize(all, f.ArchivedProject)
 	var byStatus, byProject []kv
 	for _, st := range sum.ByStatus {
@@ -1053,6 +1055,13 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		byProject = append(byProject, kv{Key: p, Label: p, Val: v})
 	}
 	sort.Slice(byProject, func(i, j int) bool { return byProject[i].Val > byProject[j].Val })
+	var next nextGroup
+	if problem == nil {
+		if tasks, next, err = a.splitNext(r.Context(), f, tasks); err != nil {
+			uiErr(w, r, err)
+			return
+		}
+	}
 	pts := 0
 	for _, t := range tasks {
 		if t.Points != nil {
@@ -1079,7 +1088,8 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Group     string
 		Groups    []*listGroup
 		Problem   *jqlProblem
-	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode), problem})
+		Next      nextGroup
+	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode), problem, next})
 }
 
 // pageLegacyTask — старые закладки /t/{id|KEY}: 301 на /browse/KEY.
@@ -1288,6 +1298,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		ClosedOpen    bool   // блок раскрыт: closed=1 или идёт поиск
 		Backlog       []*store.Task
 		BacklogGroups []*listGroup
+		Next          nextGroup
 		Targets       []*service.SprintDTO // куда можно добавить задачу: идущий и запланированные
 		Group         string
 	}{common: c, Project: proj, Group: listGroupMode(r.URL.Query().Get("group")), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
@@ -1349,6 +1360,10 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		}
 		data.Backlog, err = a.svc.Tasks().List(ctx, bf)
 		if err != nil {
+			uiErr(w, r, err)
+			return
+		}
+		if data.Backlog, data.Next, err = a.splitNext(ctx, bf, data.Backlog); err != nil {
 			uiErr(w, r, err)
 			return
 		}

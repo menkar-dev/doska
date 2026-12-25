@@ -115,26 +115,26 @@ type SprintRefReads interface {
 }
 
 // ResolveSprint — спринт по номеру, имени или слову: "current" ("active") — идущий, "next" — ближайший
-// запланированный. "", "0", "none", "-", "backlog" — вне спринта (nil).
-func ResolveSprint(ctx context.Context, q SprintRefReads, ref string) (*int64, error) {
+// запланированный. "", "0", "none", "-", "backlog" — вне спринта (nil). marked — "next", а запланированного
+// нет: задача вне спринта с отметкой «следующий спринт».
+func ResolveSprint(ctx context.Context, q SprintRefReads, ref string) (to *int64, marked bool, err error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {
 	case "", "0", "none", "-", "backlog":
-		return nil, nil
+		return nil, false, nil
 	}
 	openNames := func() string { return OptStr(strings.Join(q.OpenSprintNames(ctx), ", ")) }
 	var id int64
 	var state string
 	var found bool
-	var err error
 	switch {
 	case strings.EqualFold(ref, "active") || strings.EqualFold(ref, "current"):
 		if id, state, found, err = q.ActiveSprint(ctx); err == nil && !found {
-			return nil, i18n.Invalid("err.sprint.no_active", openNames())
+			return nil, false, i18n.Invalid("err.sprint.no_active", openNames())
 		}
 	case strings.EqualFold(ref, "next"):
 		if id, state, found, err = q.NextSprint(ctx); err == nil && !found {
-			return nil, i18n.Invalid("err.sprint.no_planned_list", openNames())
+			return nil, true, nil
 		}
 	default:
 		if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
@@ -144,14 +144,14 @@ func ResolveSprint(ctx context.Context, q SprintRefReads, ref string) (*int64, e
 			id, state, found, err = q.SprintByName(ctx, ref)
 		}
 		if err == nil && !found {
-			return nil, i18n.Invalid("err.sprint.not_found_list", ref, openNames())
+			return nil, false, i18n.Invalid("err.sprint.not_found_list", ref, openNames())
 		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if state == "closed" {
-		return nil, i18n.Invalid("err.sprint.closed_add", id)
+		return nil, false, i18n.Invalid("err.sprint.closed_add", id)
 	}
-	return &id, nil
+	return &id, false, nil
 }

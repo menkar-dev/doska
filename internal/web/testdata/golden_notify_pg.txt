@@ -299,15 +299,15 @@ not found: issue #999
     }
   ]
 }
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | Раз |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i | раз
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0
 2 | Два |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i001 | два
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 2 | 2 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]

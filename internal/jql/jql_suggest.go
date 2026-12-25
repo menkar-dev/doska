@@ -718,6 +718,7 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		return out, nil
 	case "sprint":
 		out = append(out, suggestFuncs(st.field)...)
+		out = append(out, SuggestItem{Text: "next", Insert: "next" + sep, Kind: "value", Hint: "The next sprint, created or not"})
 		ss, err := g.repo.Sprints(ctx)
 		if err != nil {
 			return nil, err

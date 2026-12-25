@@ -293,7 +293,7 @@
       ]
      },
      "sprint": {
-      "description": "sprint: id, name, current (= active), next (nearest planned); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog",
+      "description": "sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once it is created); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog",
       "type": "string"
      },
      "status": {
@@ -425,7 +425,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint), new (a new sprint), backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Only at the owner's request.",
+   "description": "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint; none planned — they are marked next_sprint), new (a new sprint), backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Only at the owner's request.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -451,7 +451,7 @@
       "type": "string"
      },
      "move_unfinished_to": {
-      "description": "for complete_sprint: next — the nearest planned sprint, new — a new one, backlog — the backlog, or a sprint number/name; without it, unfinished issues cause a rejection with a list",
+      "description": "for complete_sprint: next — the nearest planned sprint (if none, the issues are marked next_sprint), new — a new one, backlog — the backlog, or a sprint number/name; without it, unfinished issues cause a rejection with a list",
       "type": "string"
      },
      "project": {
@@ -583,7 +583,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Plan a sprint (state=planned; a sprint is shared by all projects). Issues go into it with update_task sprint=\u003cnumber or name\u003e. Planning is the owner's decision: create sprints at his request.",
+   "description": "Plan a sprint (state=planned; a sprint is shared by all projects). Issues marked next_sprint move at once into the nearest planned sprint (not necessarily the new one): the answer lists them in adopted, names that sprint in adopted_into (adopted_skipped — refused by the rules, still marked). Issues go into it with update_task sprint=\u003cnumber or name\u003e. Planning is the owner's decision: create sprints at his request.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -709,7 +709,7 @@
       "type": "string"
      },
      "sprint": {
-      "description": "sprint (shared by all projects): id, name, current (= active) or next (list_sprints); a task created in a sprint starts in To Do",
+      "description": "sprint (shared by all projects): id, name, current (= active) or next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once it is created) (list_sprints); a task created in a sprint starts in To Do",
       "type": "string"
      },
      "start_date": {
@@ -2787,7 +2787,7 @@
       "type": "string"
      },
      "move_unfinished_to": {
-      "description": "for complete_sprint: next — the nearest planned sprint, new — a new one, backlog — the backlog, or a sprint number/name; without it, unfinished issues cause a rejection with a list",
+      "description": "for complete_sprint: next — the nearest planned sprint (if none, the issues are marked next_sprint), new — a new one, backlog — the backlog, or a sprint number/name; without it, unfinished issues cause a rejection with a list",
       "type": "string"
      },
      "project": {
@@ -3357,7 +3357,7 @@
       ]
      },
      "sprint": {
-      "description": "sprint: id, name, current (= active), next (nearest planned); empty or backlog removes it. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused",
+      "description": "sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once it is created); empty or backlog removes it and clears the mark. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused",
       "type": [
        "null",
        "string"

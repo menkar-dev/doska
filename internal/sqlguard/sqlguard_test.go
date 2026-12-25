@@ -78,6 +78,7 @@ var exceptions = map[string]exception{
 	"internal/store/report_repo.go:FlowSums":                    {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
 	"internal/store/report_repo.go:EpicTotals":                  {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
 	"internal/store/report_repo.go:StatusChangedAt":             {"495262f0", "число плейсхолдеров `?` по длине списка"},
+	"internal/store/sprint_repo.go:NextMarked":                 {"b0a21eca", "VisSQL — слаги, значения плейсхолдерами"},
 	"internal/store/task_repo.go:refsTx":                        {"f7068ed2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/demo_repo.go:RemoveDemoRest":                {"55b9962d", "удаление демо: запросы — литералы, значения плейсхолдерами"},
 	"internal/store/sprint_repo.go:first":                       {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},

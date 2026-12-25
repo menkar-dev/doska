@@ -82,12 +82,12 @@ func TestSprintKeywords(t *testing.T) {
 			t.Fatalf("%s: %v %+v", ref, err, tk)
 		}
 	}
-	// Ни одного запланированного: next — 400 со списком открытых.
+	// Ни одного запланированного: next — отметка «следующий спринт».
 	for _, sp := range []*Sprint{next, later} {
 		Must(t, s.DeleteSprint(ctx, sp.ID, 1, "test"))
 	}
 	id := D46Task(t, s, "z", "backlog", nil)
-	if _, err := s.Update(ctx, id, Patch{Sprint: Ptr("next"), Author: "test"}); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "Sprint 4") {
+	if tk, err := s.Update(ctx, id, Patch{Sprint: Ptr("next"), Author: "test"}); err != nil || tk.SprintID != nil || !tk.NextSprint {
 		t.Fatalf("next без запланированных: %v", err)
 	}
 	// Закрытый — по-прежнему отказ.

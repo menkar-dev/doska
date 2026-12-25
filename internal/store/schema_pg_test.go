@@ -314,6 +314,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_013_member_refs.sql") // №17: участники на внешних ключах, как SQLite №37
 	pgApplyFile(t, pg, "schema_pg_014_identities.sql")  // №18: привязки личностей, как SQLite №38
 	pgApplyFile(t, pg, "schema_pg_015_agents.sql")      // №19: пул агентов, как SQLite №39
+	pgApplyFile(t, pg, "schema_pg_016_next_sprint.sql") // №20: отметка «следующий спринт», как SQLite №40
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)

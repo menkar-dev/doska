@@ -132,7 +132,7 @@ func TestBrowserPlanPickerDOSKA50(t *testing.T) {
 		u.open("/sprints/plan")
 		u.click(u.planRow(w.b1.ID) + " button[data-sprint-pick]")
 		u.wait("выбор открыт", `!!document.activeElement.matches(".combo input[role=combobox]")`)
-		if g := u.jsStr(`[...document.querySelectorAll(".combo [role=option] > span")].map((o) => o.textContent).join(",")`); g != "Sprint 4,Sprint 5" {
+		if g := u.jsStr(`[...document.querySelectorAll(".combo [role=option] > span")].map((o) => o.textContent).join(",")`); g != "Sprint 4,Sprint 5,Next sprint" {
 			u.Errorf("варианты (без закрытого): %q", g)
 		}
 		u.key("ArrowDown")

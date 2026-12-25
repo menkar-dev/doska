@@ -30,7 +30,7 @@ func (r Rules) OpenVersion(ctx context.Context, id *int64) error {
 	return OpenVersion(ctx, r.R.Versions(), id)
 }
 
-func (r Rules) ResolveSprint(ctx context.Context, ref string) (*int64, error) {
+func (r Rules) ResolveSprint(ctx context.Context, ref string) (*int64, bool, error) {
 	return ResolveSprint(ctx, r.R, ref)
 }
 

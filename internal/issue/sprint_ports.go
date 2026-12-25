@@ -24,6 +24,8 @@ type SprintRepo interface {
 	SprintByName(ctx context.Context, name string) (id int64, found bool, err error)
 	// SprintTasks — задачи спринта по номеру; openOnly — только незакрытые.
 	SprintTasks(ctx context.Context, id int64, openOnly bool) ([]Ref, error)
+	// NextMarked — задачи с отметкой «следующий спринт» по номеру; visibleOnly — только видимые читающему.
+	NextMarked(ctx context.Context, visibleOnly bool) ([]Ref, error)
 	// SprintProjects — проекты задач спринта, видимость не учитывается.
 	SprintProjects(ctx context.Context, id int64) ([]string, error)
 	// BurndownPoints — снятые точки burndown по дням.
@@ -75,7 +77,11 @@ type SprintUnit interface {
 	Author(a string) string
 	Today() string
 	Workflows() WorkflowReader
-	ResolveSprint(ctx context.Context, ref string) (*int64, error)
+	ResolveSprint(ctx context.Context, ref string) (*int64, bool, error)
+	// Tasks — задачи той же транзакции: отмеченные входят в новый спринт обычной правкой.
+	Tasks() Tx
+	// SetNextSprint ставит или снимает отметку «следующий спринт»; touch — сдвинуть updated_at.
+	SetNextSprint(ctx context.Context, task int64, on, touch bool) error
 	SprintTx() SprintTx
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }

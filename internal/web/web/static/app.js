@@ -34,6 +34,7 @@
     inp.value = o.value || "";
     inp.setAttribute("aria-label", text);
     d.querySelector("[data-ask-ok]").classList.toggle("danger", !!o.danger);
+    d.querySelector("[data-dialog-close]").hidden = !!o.notice;
     d.dataset.askKind = o.field ? "prompt" : "confirm";
     return new Promise((resolve) => {
       d.addEventListener("close", () => resolve(d.returnValue === "ok" ? (o.field ? inp.value : true) : null), { once: true });
@@ -112,7 +113,14 @@
         b.capacity = b.capacity === "" ? 0 : Number(b.capacity);
         return o.collect ? b : api("POST", "/api/v1/sprints", b);
       },
-    });
+    }).then((r) => (r && !o.collect ? adoptedNote(r).then(() => r) : r));
+  }
+  // adoptedNote — что новый спринт взял из отмеченных «следующий»; окном, а не тостом: ключи надо успеть прочесть.
+  async function adoptedNote(r) {
+    const keys = (l) => l.map((x) => x.key || "#" + x.id).join(", ");
+    const lines = [["adopted", "js.app.next_adopted"], ["adopted_skipped", "js.app.next_skipped"]]
+      .filter(([k]) => r && r[k] && r[k].length).map(([k, m]) => Tn(m, r[k].length, keys(r[k]), r.adopted_into));
+    if (lines.length) await ask(lines.join("\n\n"), { notice: true });
   }
   // newIssue — общий диалог «New issue». btn.dataset: parent, type, project, assignee —
   // предустановки; hide — через запятую поля, которые не спрашивать (type, project, sprint).
@@ -1056,7 +1064,7 @@
         if (!ns) return;
         d.new_sprint = ns;
       } else if (!await yes(T("js.app.sprint_complete") + what)) return;
-      run(api("POST", "/api/v1/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed"));
+      run(api("POST", "/api/v1/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed")).then(adoptedNote);
     } else if (f.dataset.sprintEdit) {
       // Сохранено — заголовок снова в режиме просмотра (закрыть до перерисовки, иначе refresh откроет форму обратно).
       run(keepTyped((x) => api("PATCH", "/api/v1/sprints/" + x.dataset.sprintEdit, edited(x)).then((r) => { closeSprintEdit(x.closest("details.rel-edit"), true); return r; }), f), T("js.app.sprint_saved"));
@@ -1114,7 +1122,8 @@
     trigger = null;
     return ack((x) => api("PATCH", "/api/v1/issues/" + id, { sprint: sprint, ...x })).then((t) => {
       const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
-      const msg = sprint === "" ? T("js.app.left_sprint", d.pickHandle, d.pickSprintName) + st
+      const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
+        : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
         : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
       return refresh().then(() => sayUndo(msg, () => {
         // Обратный переход статуса матрица может не разрешать (Blocked → Backlog → Blocked
@@ -1152,17 +1161,29 @@
       const lines = (dry.sprints || []).map((s) => T("js.app.dry_line", s.name, s.points_before, s.points_after) +
         (s.capacity != null ? T("js.app.dry_capacity", s.capacity) : "") + (s.velocity ? T("js.app.dry_velocity", s.velocity) : "") +
         T("js.app.dry_tasks", s.tasks_before, s.tasks_after));
-      const what = sprint === "backlog" ? Tn("js.app.bs_remove_q", ids.length) : Tn("js.app.bs_add_q", ids.length, sprint);
+      const name = sprint === "next" ? T("js.app.next_sprint") : sprint;
+      const what = sprint === "backlog" ? Tn("js.app.bs_remove_q", ids.length) : Tn("js.app.bs_add_q", ids.length, name);
       if (!await yes(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
       await api("POST", "/api/v1/issues/bulk", { ...body, ...acked }).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
-      say(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", sprint, ids.length));
+      say(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", name, ids.length));
       await refresh();
     } catch (e) {
       if (e.cancelled) return;
       say(e.message, true);
       if (e.status !== 409) await refresh();
     } finally { done(); }
+  }
+
+  async function markNext(ids) {
+    try {
+      await ack((x) => api("POST", "/api/v1/issues/bulk", { ids, sprint: "next", ...x })).catch(bulkFail);
+      say(T("js.app.bs_added", T("js.app.next_sprint"), ids.length));
+    } catch (e) {
+      if (e.cancelled) return;
+      say(e.message, true);
+    }
+    await refresh();
   }
 
   // Выбор спринта — ARIA combobox + listbox: поиск по имени, группы Active и
@@ -1336,6 +1357,11 @@
             return { value: bulk ? s.name : String(s.id), name: s.name, info: dates + s.points + (s.capacity != null ? " / " + s.capacity : "") + " SP" };
           }),
         }));
+        // «Следующий спринт» есть всегда и стоит последним: Enter по-прежнему берёт идущий.
+        const label = T("js.app.next_sprint"), planned = all.find((s) => s.state === "planned" && !s.demo);
+        if ((bulk || plan || pick.dataset.pickSprint !== "next") && label.toLowerCase().includes(q)) {
+          groups.push({ title: "", items: [{ value: "next", name: label, info: planned ? planned.name : T("js.app.next_wait") }] });
+        }
         return { groups, empty: all.length ? T("js.app.no_match") : T("js.app.no_open_sprints") };
       },
       async choose(o) {
@@ -1345,7 +1371,9 @@
           if (!sp) return;
           v = bulk ? sp.name : String(sp.id);
         }
-        if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, v); }
+        // «Следующий» на экране планирования разрешает сервер: пакетной правкой, а не номером.
+        if (plan && v === "next") markNext(btn.dataset.planOf ? [Number(btn.dataset.planOf)] : pickedIDs());
+        else if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, v); }
         else if (bulk) bulkSprint(v, btn);
         else moveSprint(pick, v, btn.isConnected ? btn : null);
       },
@@ -1397,6 +1425,12 @@
     if (q) { e.preventDefault(); moveSprint(q.closest(".sprint-pick"), q.dataset.sprintId, q); return; }
     const rm = e.target.closest("button[data-sprint-remove]");
     if (rm) { e.preventDefault(); moveSprint(rm.closest(".sprint-pick"), "", rm); return; }
+    const um = e.target.closest("button[data-next-remove]");
+    if (um) {
+      e.preventDefault();
+      run(api("PATCH", "/api/v1/issues/" + um.dataset.nextRemove, { sprint: "" }), T("js.app.unmarked", um.dataset.handle));
+      return;
+    }
     const brm = e.target.closest("button[data-bulk-sprint-remove]");
     if (brm) { e.preventDefault(); bulkSprint("backlog", brm); }
   });

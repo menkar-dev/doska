@@ -29,6 +29,10 @@ func (s *Store) taskRepo() taskRepo {
 // Репозиторий задач выдаётся и сценариям, и сервису.
 func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
 
+// NextSprintSQL — «следующий спринт»: открытые отмеченные и лежащие в ближайшем запланированном (аргумент — его
+// номер, 0 — такого нет).
+const NextSprintSQL = `((t.next_sprint = 1 AND st.category NOT IN ('done', 'cancelled')) OR COALESCE(t.sprint, 0) = NULLIF(?, 0))`
+
 // taskFrom — задача вместе со своим статусом глазами процесса (task_state).
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
@@ -36,7 +40,7 @@ const taskCols = `t.id, t.title, t.description, st.status_key, COALESCE(t.projec
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
-	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom`
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom, t.next_sprint`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -48,10 +52,11 @@ func scanTask(r scanner) (*Task, error) {
 	var seq, fixv, spr sql.NullInt64
 	var remaining sql.NullInt64
 	var prefix string
+	var next int
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom, &next); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
@@ -67,6 +72,7 @@ func scanTask(r scanner) (*Task, error) {
 		v := spr.Int64
 		t.SprintID = &v
 	}
+	t.NextSprint = next != 0
 	if remaining.Valid {
 		v := int(remaining.Int64)
 		t.ExplicitMin = &v
@@ -368,6 +374,13 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, "t.sprint IS NULL")
 	case strings.EqualFold(v, "active"):
 		where = append(where, "sp.state = 'active'")
+	case strings.EqualFold(v, "next"):
+		id, _, err := NextPlannedID(ctx, r.q)
+		if err != nil {
+			return nil, err
+		}
+		where = append(where, NextSprintSQL)
+		args = append(args, id)
 	default:
 		// Состав спринта: текущий по tasks.sprint и замороженный у закрытого
 		// (там и задачи, переоткрытые и вынутые после завершения).
@@ -379,6 +392,9 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 				WHERE x.name = ?))`)
 			args = append(args, v, v)
 		}
+	}
+	if f.NextMarked {
+		where = append(where, "t.next_sprint = 1")
 	}
 	var jq *JQLQuery
 	if strings.TrimSpace(f.JQL) != "" {

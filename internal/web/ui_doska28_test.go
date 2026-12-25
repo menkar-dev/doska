@@ -18,8 +18,8 @@ func TestBrowserNoSprintHintDOSKA28(t *testing.T) {
 			if u.count("[data-no-sprint-hint]") != 1 {
 				u.Errorf("%s: нет подсказки без спринтов", path)
 			}
-			if u.count(".sprint-pick .quick-sprint, .sprint-pick .sprint-open") != 0 {
-				u.Errorf("%s: кнопки «в спринт» без спринта", path)
+			if u.count(`.sprint-pick .quick-sprint[data-sprint-id="next"]`) != 1 {
+				u.Errorf("%s: без спринтов должен быть «→ Следующий спринт»", path)
 			}
 		}
 		u.sprint("", "Sprint D28", nil)

@@ -28,6 +28,9 @@ type Task struct {
 	UpdatedAt   string
 	DoneAt      string
 
+	// NextSprint — ждёт следующий спринт, пока его не завели; тогда SprintID нет.
+	NextSprint bool
+
 	// Статус глазами процесса проекта.
 	StatusLabel string
 	Category    string // backlog | active | waiting | done | cancelled
@@ -103,7 +106,7 @@ func (t *Task) State() *State {
 		Priority: t.Priority, Assignee: t.Assignee, Refs: t.Refs, Due: t.Due, Start: t.Start,
 		Points: t.Points, Hours: t.Hours, Value: t.Value, Seq: t.Seq,
 		FixVersionID: t.FixVersionID, FixVersion: t.FixVersion,
-		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState,
+		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState, NextSprint: t.NextSprint,
 		ExplicitMin: t.ExplicitMin, WorkflowID: t.WorkflowID, ProjectArchived: t.ProjectArchived,
 		Custom: t.Custom, DoneAt: t.DoneAt, UpdatedAt: t.UpdatedAt, Rank: t.Rank,
 	}

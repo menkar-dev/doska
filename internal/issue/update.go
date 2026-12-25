@@ -25,6 +25,7 @@ type State struct {
 	FixVersion                             string
 	SprintID                               *int64
 	SprintName, SprintState                string
+	NextSprint                             bool // ждёт ещё не заведённый спринт; SprintID тогда нет
 	ExplicitMin                            *int
 	WorkflowID                             int64
 	ProjectArchived                        bool
@@ -359,14 +360,23 @@ func (u *upd) place(ctx context.Context) error {
 	// Спринт общий для всех проектов: не закрытый; перенос задачи в
 	// другой проект спринта не меняет.
 	if p.Sprint != nil {
-		var want *int64
-		if want, err = tx.ResolveSprint(ctx, *p.Sprint); err != nil {
+		want, marked, err := tx.ResolveSprint(ctx, *p.Sprint)
+		if err != nil {
 			return err
 		}
-		if OptID(want) != OptID(cur.SprintID) {
+		if marked && workflow.IsClosed(cur.Category) {
+			return i18n.Invalid("err.sprint.next_closed", cur.Handle())
+		}
+		if OptID(want) != OptID(cur.SprintID) || marked != cur.NextSprint {
 			var name, from any = i18n.Key("ev.v.backlog"), i18n.Key("ev.v.backlog")
+			if marked {
+				name = i18n.Key("ev.v.next_sprint")
+			}
 			if want != nil {
 				name = tx.SprintName(ctx, *want)
+			}
+			if cur.NextSprint {
+				from = i18n.Key("ev.v.next_sprint")
 			}
 			if cur.SprintName != "" {
 				from = cur.SprintName
@@ -374,7 +384,7 @@ func (u *upd) place(ctx context.Context) error {
 			u.change("Sprint", from, name)
 			u.sprintEvent = len(d.events) - 1
 			u.sprintBare = Ev("ev.chg", Fld("Sprint"), from, name, Paren(nil))
-			next.SprintID = want
+			next.SprintID, next.NextSprint = want, marked
 		}
 	}
 	return nil
@@ -400,7 +410,9 @@ func (u *upd) status(ctx context.Context) error {
 	// правило «спринт ⇔ статус». Перенос в другой проект спринт не меняет и правило не запускает;
 	// тот же статус не отключает замки.
 	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
-	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && OptID(next.SprintID) != OptID(cur.SprintID) {
+	// Отметка «следующий спринт» — тот же выход из спринта: начатую задачу по тому же правилу не пускает.
+	marking := next.NextSprint && !cur.NextSprint
+	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && (OptID(next.SprintID) != OptID(cur.SprintID) || marking) {
 		to, err := SprintMoveStatus(nextWF, cur.Placed(), next.SprintID)
 		if err != nil && p.LeaveStarted && next.SprintID == nil && !workflow.IsClosed(cur.Category) {
 			to, err = "", nil
@@ -470,6 +482,13 @@ func (u *upd) status(ctx context.Context) error {
 		why = Paren{Ev("ev.why_move_wf", nextWF.Name)}
 	}
 	nextSt := nextWF.Status(target)
+	if next.NextSprint && workflow.IsClosed(nextSt.Category) {
+		if marking {
+			return i18n.Invalid("err.sprint.next_closed", cur.Handle())
+		}
+		next.NextSprint = false
+		u.change("Sprint", i18n.Key("ev.v.next_sprint"), i18n.Key("ev.v.backlog"))
+	}
 	// Смена статуса — и смена ключа, и смена категории при том же ключе
 	// (перенос в процесс, где у того же ключа другой смысл).
 	if target == cur.Status && nextSt.Category == cur.Category {

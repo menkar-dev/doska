@@ -79,6 +79,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		Backlog       []*store.Task
 		Group         string
 		BacklogGroups []*listGroup
+		Next          nextGroup
 		RowGroups     []planRowGroup
 		BacklogTotal  int
 		BacklogSP     int
@@ -167,6 +168,10 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	bf := store.Filter{Sprint: "none", Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Project: data.Project}
 	all, err := a.svc.Tasks().List(ctx, bf)
 	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	if all, data.Next, err = a.splitNext(ctx, bf, all); err != nil {
 		uiErr(w, r, err)
 		return
 	}

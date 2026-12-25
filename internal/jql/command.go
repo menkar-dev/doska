@@ -240,7 +240,7 @@ func (r *cmdRefs) values(w *CmdWord) []cmdVal {
 		}
 	case "sprint":
 		return append([]cmdVal{
-			staticVal("current", "active", "The running sprint"), staticVal("next", "next", "The nearest planned sprint"),
+			staticVal("current", "active", "The running sprint"), staticVal("next", "next", "The next sprint, created or not"),
 			staticVal("backlog", "backlog", "Take out of the sprint"),
 		}, r.sprints...)
 	case "version":

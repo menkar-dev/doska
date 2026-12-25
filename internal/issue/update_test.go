@@ -71,20 +71,22 @@ func (f *updTx) ResolveVersion(context.Context, string, string) (*int64, error) 
 func (f *updTx) OpenVersion(context.Context, *int64) error                      { return nil }
 func (f *updTx) VersionName(context.Context, int64) string                      { return "1.0" }
 func (f *updTx) SprintName(ctx context.Context, id int64) string                { return "Sprint" }
-func (f *updTx) ResolveSprint(ctx context.Context, ref string) (*int64, error) {
+func (f *updTx) ResolveSprint(ctx context.Context, ref string) (*int64, bool, error) {
 	f.call("sprint")
 	switch ref {
+	case "next":
+		return nil, true, nil
 	case "", "backlog":
-		return nil, nil
+		return nil, false, nil
 	}
 	id, ok := f.sprints[ref]
 	if !ok {
-		return nil, i18n.Invalid("err.sprint.not_found_list", ref, "")
+		return nil, false, i18n.Invalid("err.sprint.not_found_list", ref, "")
 	}
 	if f.closed[ref] {
-		return nil, i18n.Invalid("err.sprint.closed_add", id)
+		return nil, false, i18n.Invalid("err.sprint.closed_add", id)
 	}
-	return &id, nil
+	return &id, false, nil
 }
 func (f *updTx) Tags(context.Context, int64) ([]string, error) { return nil, nil }
 func (f *updTx) EnsureLabels(context.Context, []string, bool, string) error {
@@ -197,6 +199,8 @@ func TestDecideRefusals(t *testing.T) {
 		{"unknown status", taskIn("todo", "backlog"), Patch{Status: str("nope")}, "err.wf.status_unknown"},
 		{"unknown sprint", taskIn("todo", "backlog"), Patch{Sprint: str("zzz")}, "err.sprint.not_found_list"},
 		{"closed sprint", taskIn("todo", "backlog"), Patch{Sprint: str("Closed")}, "err.sprint.closed_add"},
+		{"mark from doing", taskIn("doing", "active"), Patch{Sprint: str("next")}, "err.sprint.move_first"},
+		{"mark closed", taskIn("done", "done"), Patch{Sprint: str("next")}, "err.sprint.next_closed"},
 		{"leave from doing", inSprint(taskIn("doing", "active"), "active"), Patch{Sprint: str("backlog")}, "err.sprint.move_first"},
 		{"finished stays in active sprint", inSprint(taskIn("done", "done"), "active"), Patch{Sprint: str("backlog")}, "err.sprint.finished_stays"},
 		{"close and leave active sprint", inSprint(taskIn("doing", "active"), "active"), Patch{Status: str("done"), Sprint: str("backlog")}, "err.task.in_active_sprint"},

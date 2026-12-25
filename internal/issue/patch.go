@@ -38,7 +38,7 @@ func StrictUnmarshal(b []byte, v any) error {
 type Patch struct {
 	Type        *string   `json:"type"`
 	FixVersion  *string   `json:"fix_version"`     // номер или имя версии проекта; "" или "none" — снять
-	Sprint      *string   `json:"sprint"`          // номер, имя или active; "" или "backlog" — убрать из спринта
+	Sprint      *string   `json:"sprint"`          // номер, имя, active или next; "" или "backlog" — убрать из спринта
 	Remaining   *float64  `json:"remaining_hours"` // остаток, ч; 0 — ничего не осталось; пустая строка — снять (считать от оценки)
 	Title       *string   `json:"title"`
 	Description *string   `json:"description"`

@@ -121,23 +121,23 @@
 }
 -- mcp update_task err=true
 a token writes under its own name: pass author (the agent or script name); the name of a user (and "owner") is for signing in the UI only
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
 1 | Первая |  | done | infra | 2 | claude-dev |  | <nil> | 3 | <nil> | <nil> | i | первая
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-03T10:00:00.000Z | 2026-12-03T10:00:00.000Z | task | 1 | <nil> | 1 | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-03T10:00:00.000Z | 2026-12-03T10:00:00.000Z | task | 1 | <nil> | 1 | <nil> | <nil> | {} | 0
 2 | Вторая |  | in_progress | infra | 2 | claude-qa |  | <nil> | 2 | <nil> | <nil> | i001 | вторая
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0
 3 | Третья @claude-qa |  | todo | infra | 2 | claude-qa |  | <nil> | 3 | <nil> | <nil> | i002 | третья @claude-qa
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-01T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 3 | <nil> | <nil> | <nil> | <nil> | {} | 0
 4 | Через MCP |  | todo | infra | 2 |  |  | <nil> | 1 | <nil> | <nil> | i003 | через mcp
 
 
-infra | 2026-12-04T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {}
+infra | 2026-12-04T10:00:00.000Z | 2026-12-04T10:00:00.000Z | <nil> | task | 4 | <nil> | <nil> | <nil> | <nil> | {} | 0
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},3]
 2 | 2 | event | claude-dev | Created (Task), status: Backlog, estimate 2 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]},2]
