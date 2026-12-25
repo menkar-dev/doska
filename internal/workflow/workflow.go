@@ -181,6 +181,31 @@ func (w *Workflow) SprintEnterStatus(from string) string {
 	return ""
 }
 
+// EntryStatuses — в каких статусах задачу можно завести: первым тот, в который она встаёт сама (inSprint — сразу
+// в спринте), за ним прочие начальные и те, куда из первого пускает один переход. Закрытых нет.
+func (w *Workflow) EntryStatuses(inSprint bool) []WStatus {
+	first := w.InitialStatus()
+	if first == nil {
+		return nil
+	}
+	entered := false
+	if inSprint {
+		if st := w.Status(w.SprintEnterStatus(first.Key)); st != nil {
+			first, entered = st, true
+		}
+	}
+	out := []WStatus{*first}
+	for _, s := range w.Statuses {
+		if s.Key == first.Key || IsClosed(s.Category) || (entered && s.Category == "backlog") {
+			continue
+		}
+		if s.Category == "backlog" || w.CanMove(first.Key, s.Key) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // SprintLeaveStatus — статус, в который уходит задача при снятии со спринта:
 // первый backlog, куда процесс пускает из from.
 func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {

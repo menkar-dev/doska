@@ -43,6 +43,11 @@ func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, 
 	return out, nil
 }
 
+// Models — видимые процессы в порядке Views.
+func (s *WorkflowService) Models(ctx context.Context) ([]*workflow.Workflow, error) {
+	return s.workflows(ctx)
+}
+
 // Views — все процессы: по умолчанию первым, дальше по имени.
 func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 	wfs, err := s.workflows(ctx)

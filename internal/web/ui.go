@@ -631,6 +631,7 @@ type common struct {
 	SN           i18n.Names // имена статусов по ролям в процессе страницы (statusnames.go)
 	// GroupsCollapsed — группы списков по умолчанию свёрнуты (настройка доски); считается только для списков.
 	GroupsCollapsed bool
+	Create          createForm // списки общего диалога новой задачи
 }
 
 // names — имена статусов страницы; без процесса — запасные из каталога.
@@ -691,7 +692,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
-	return common{GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
+	return common{Create: a.createForm(r.Context(), projects, sprints), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status().In(langOf(r)), ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
@@ -791,7 +792,8 @@ type column struct {
 	Category string
 	// wipMixed — у процессов общей доски разные лимиты на один ключ: числа нет.
 	wipMixed bool
-	seen     int // сколько процессов описывают этот ключ
+	seen     int  // сколько процессов описывают этот ключ
+	Add      bool // в колонке можно завести задачу: процесс пускает в неё новую
 }
 
 // WIPText — «n» или «n / лимит» для заголовка колонки.
@@ -951,6 +953,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		kept = append(kept, c)
 	}
 	cols = kept
+	a.markAddable(r.Context(), cols, f.Project, sprint)
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	c := a.common(r, "board", "title.board")
 	showPanel := a.svc.Projects().BoardBacklogShown(r.Context(), f.Project, c.Projects)

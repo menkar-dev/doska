@@ -164,18 +164,18 @@
         return;
       }
       case "n": {
-        const b = document.querySelector("#main [data-new=issue]:not([data-parent])");
+        const b = document.querySelector("#main [data-new=issue]:not([data-parent]):not([data-in-sprint]):not([data-type])");
         if (RO) return;
         if (b) { e.preventDefault(); b.click(); return; }
         // Страница задачи: «Add subtask» / «Add to epic» с уже заданным родителем; у подзадачи — ещё одна в том же родителе.
         const a = document.querySelector("#main article.yt-issue");
-        if (!a) return;
-        const add = a.querySelector(".yt-add-btn[data-new=issue]");
+        const add = a && a.querySelector(".yt-add-btn[data-new=issue]"), top = document.querySelector("header.top [data-new=issue]");
         if (add) { e.preventDefault(); add.click(); }
-        else if (window.TB && a.dataset.siblingOf && !a.hasAttribute("data-readonly")) {
+        else if (window.TB && a && a.dataset.siblingOf && !a.hasAttribute("data-readonly")) {
           e.preventDefault();
-          window.TB.creators.issue({ dataset: { project: a.dataset.project, parent: a.dataset.siblingOf, type: "subtask", hide: "type,project,sprint" } });
+          window.TB.creators.issue({ dataset: { project: a.dataset.project, parent: a.dataset.siblingOf, parentLabel: a.dataset.siblingLabel, parentType: a.dataset.siblingType, type: "subtask" } });
         }
+        else if (top) { e.preventDefault(); top.click(); }
         return;
       }
       case "e": {

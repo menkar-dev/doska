@@ -10,7 +10,7 @@
 
 {{define "main"}}
 {{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}{{$com := can "comment" $t.Project}}{{$del := can "delete" $t.Project}}
-<article class="task yt-issue" data-task="{{$t.ID}}" data-project="{{$t.Project}}"{{with $t.Relations.Parent}}{{if and (eq $t.Type "subtask") (can "create" $t.Project)}} data-sibling-of="{{.ID}}"{{end}}{{end}} data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
+<article class="task yt-issue" data-task="{{$t.ID}}" data-project="{{$t.Project}}"{{with $t.Relations.Parent}}{{if and (eq $t.Type "subtask") (can "create" $t.Project)}} data-sibling-of="{{.ID}}" data-sibling-label="{{.Handle}} {{.Title}}" data-sibling-type="{{.Type}}"{{end}}{{end}} data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
   {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}}{{if can "administer" $t.Project}} <a href="/settings/projects/{{$t.Project}}">{{tr "iss.projects_link"}}</a>.{{end}}</p>{{else if not (or (can "edit" $t.Project) (can "transition" $t.Project) (can "comment" $t.Project))}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
 
   <header class="yt-ihead">
@@ -57,12 +57,10 @@
       </ul>{{end}}
       {{if not $ro}}<details class="yt-add">
         <summary>{{tr "iss.add_link"}}</summary>
-        <form data-form="link" class="inline-form">
+        <form data-form="link" class="inline-form"{{if can "create" $t.Project}} data-link-new="{{$t.Handle}}" data-link-title="{{$t.Title}}"{{end}}>
           <span>{{tr "iss.this_issue"}}</span>
           <select name="type" aria-label="{{tr "iss.link_type"}}">
-            <option value="blocks">{{tr "iss.l_blocks"}}</option><option value="blocked_by">{{tr "iss.l_blocked_by"}}</option><option value="relates_to">{{tr "iss.l_relates"}}</option>
-            <option value="subtask_of">{{tr "iss.l_subtask_of"}}</option><option value="parent_of">{{tr "iss.l_parent_of"}}</option>
-            <option value="duplicates">{{tr "iss.l_duplicates"}}</option><option value="duplicated_by">{{tr "iss.l_duplicated_by"}}</option>
+            {{template "link-type-options"}}
           </select>
           <button type="button" class="link-pick" data-link-pick aria-haspopup="listbox" aria-expanded="false" aria-label="{{tr "iss.link_to_aria"}}">{{tr "iss.link_pick"}}</button><input type="hidden" name="to">
           <button>{{tr "iss.link_btn"}}</button>
@@ -78,7 +76,7 @@
       {{if .Subtasks}}<ul class="yt-links yt-subs">
         {{range .Subtasks}}{{template "link-row" (dict "R" . "Kind" "" "Type" "parent_of" "RO" $ro)}}{{end}}
       </ul>{{end}}
-      {{if and (not $ro) (ne $t.Type "subtask") (can "create" $t.Project)}}<button type="button" class="link yt-add-btn" data-new="issue" data-parent="{{$t.ID}}" data-project="{{$t.Project}}" data-type="{{if eq $t.Type "epic"}}task{{else}}subtask{{end}}" data-hide="{{if eq $t.Type "epic"}}project,sprint{{else}}type,project,sprint{{end}}"{{if eq $t.Type "epic"}} data-exclude="epic,subtask"{{end}} data-title="{{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}">+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}</button>{{end}}
+      {{if and (not $ro) (ne $t.Type "subtask") (can "create" $t.Project)}}<button type="button" class="link yt-add-btn" data-new="issue" data-parent="{{$t.ID}}" data-parent-label="{{$t.Handle}} {{$t.Title}}" data-parent-type="{{$t.Type}}" data-project="{{$t.Project}}" data-type="{{if eq $t.Type "epic"}}task{{else}}subtask{{end}}" data-title="{{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}">+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}</button>{{end}}
     </section>
     {{end}}
 
