@@ -21,8 +21,8 @@ import (
 // счётчиками.
 
 const (
-	statusListMax = 30 // строк в каждом списке
-	statusDays    = 7  // окно «сделано за …»
+	statusListMax = 30
+	statusDays    = 7 // окно «сделано за …»
 )
 
 // Имена групп «без проекта» и «без эпика» в данных отчёта (JSON, MCP) — английские; страница подменяет их по языку
@@ -65,7 +65,6 @@ func ageText(h int) string {
 	return strconv.Itoa(h/24) + " d"
 }
 
-// statusInfo — статус процесса со счётчиком и флагами для ролей.
 type statusInfo struct {
 	StatusCounterDTO
 	queue, waitsOwner bool

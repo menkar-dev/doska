@@ -90,7 +90,6 @@ func (s *ReportService) Roadmap(ctx context.Context, project string, closed bool
 	return rm, nil
 }
 
-// localDate — дата метки времени в часовом поясе сервиса.
 func localDate(stamp string) string {
 	t, err := time.Parse(store.TimeLayout, stamp)
 	if err != nil {

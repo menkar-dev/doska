@@ -120,7 +120,7 @@ type TaskBulkDTO struct {
 	IDs          []int64    `json:"-"`
 	Status       string     `json:"status"`
 	Category     string     `json:"category"`
-	Assignee     *string    `json:"assignee"` // "" — снять исполнителя
+	Assignee     *string    `json:"assignee"`
 	Priority     string     `json:"priority"`
 	Sprint       string     `json:"sprint"`      // номер, имя, active; backlog — убрать из спринта
 	FixVersion   string     `json:"fix_version"` // номер, имя; none — снять

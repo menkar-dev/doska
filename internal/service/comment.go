@@ -7,15 +7,13 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// CommentService — комментарии и журнал задачи: права на задачу записи, видимость, граница транзакции, DTO наружу.
-// Правила (кто правит и удаляет, история, фильтры ленты) — в issue.
 type CommentService struct {
-	demo     *DemoService       // nil — демо в ленте не различают
-	repo     issue.EntryRepo    // чтения вне транзакции
-	units    issue.CommentUnits // граница транзакции записей
-	tasks    issue.TaskProjects // проект задачи: от него права
-	projects issue.ProjectRepo  // существование проекта для ленты
-	log      issue.LogRedactor  // скрытие событий о невидимых задачах
+	demo     *DemoService
+	repo     issue.EntryRepo
+	units    issue.CommentUnits
+	tasks    issue.TaskProjects
+	projects issue.ProjectRepo
+	log      issue.LogRedactor
 	acl      Access
 }
 
@@ -25,7 +23,6 @@ func NewCommentService(repo issue.EntryRepo, units issue.CommentUnits, tasks iss
 
 func (s *Service) Comments() *CommentService { return s.comments }
 
-// Add пишет комментарий в задачу; упомянутых будят.
 func (s *CommentService) Add(ctx context.Context, task int64, author, text string) (*EntryDTO, error) {
 	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermComment); err != nil {
 		return nil, err

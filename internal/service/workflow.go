@@ -8,10 +8,9 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// WorkflowService — сценарии процессов над портами.
 type WorkflowService struct {
-	repo  issue.WorkflowRepo // чтения вне транзакции
-	units issue.AdminRepo    // граница транзакции записей
+	repo  issue.WorkflowRepo
+	units issue.AdminRepo
 	acl   Access
 }
 
@@ -43,7 +42,6 @@ func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, 
 	return out, nil
 }
 
-// Views — все процессы: по умолчанию первым, дальше по имени.
 func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 	wfs, err := s.workflows(ctx)
 	if err != nil {
@@ -179,7 +177,6 @@ func (s *WorkflowService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// Create — новый процесс; наружу — перечитанный DTO.
 func (s *WorkflowService) Create(ctx context.Context, in WorkflowInputDTO) (*WorkflowView, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -212,7 +209,6 @@ func (s *WorkflowService) Delete(ctx context.Context, id int64, author string) e
 	return issue.DeleteWorkflow(ctx, s.units, id, author)
 }
 
-// SetProject — смена процесса проекта (с предпросмотром и переездом карточек).
 func (s *WorkflowService) SetProject(ctx context.Context, key string, in ProjectWorkflowInputDTO) (*WorkflowPlanDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err

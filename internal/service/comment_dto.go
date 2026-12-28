@@ -2,8 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
 // EntryDTO — запись журнала задачи наружу: комментарий автора или событие.
 type EntryDTO struct {
 	ID        int64  `json:"id"`
@@ -17,13 +15,11 @@ type EntryDTO struct {
 	Revisions int    `json:"revisions,omitempty"` // сколько прежних текстов в истории
 }
 
-// RevisionDTO — прежний текст комментария.
 type RevisionDTO struct {
-	Text   string `json:"text"`
-	Author string `json:"author"` // кто правил или удалил
-	At     string `json:"at"`
-	Action string `json:"action"` // edit | delete
-	// PurgedAt — владелец стёр этот текст навсегда (Text пуст).
+	Text     string `json:"text"`
+	Author   string `json:"author"` // кто правил или удалил
+	At       string `json:"at"`
+	Action   string `json:"action"` // edit | delete
 	PurgedAt string `json:"purged_at,omitempty"`
 }
 
@@ -33,7 +29,6 @@ type CommentHistoryDTO struct {
 	Revisions []RevisionDTO `json:"revisions"`
 }
 
-// ActivityDTO — запись журнала вместе с задачей.
 type ActivityDTO struct {
 	EntryDTO
 	TaskID    int64  `json:"task_id"`
@@ -42,7 +37,6 @@ type ActivityDTO struct {
 	Project   string `json:"project"`
 }
 
-// ActivityQueryDTO — отбор ленты активности, как его присылает адаптер.
 type ActivityQueryDTO struct {
 	Project string
 	Author  string
@@ -76,7 +70,6 @@ func entryDTO(e *issue.Entry) *EntryDTO {
 		EditedAt: e.EditedAt, DeletedAt: e.DeletedAt, DeletedBy: e.DeletedBy, Revisions: e.Revisions}
 }
 
-// EntryDTOs — журнал задачи в DTO; журнал, закрытый для читающего (nil), остаётся nil.
 func EntryDTOs(es []issue.Entry) []EntryDTO {
 	if es == nil {
 		return nil

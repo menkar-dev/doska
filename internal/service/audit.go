@@ -34,7 +34,6 @@ func (s *AuditService) Recent(ctx context.Context, limit int) ([]AuditEntryDTO, 
 	return auditEntryDTOs(es), nil
 }
 
-// Page — страница журнала по id с общим числом записей.
 func (s *AuditService) Page(ctx context.Context, after int64, asc bool, limit int) (*AuditPageDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err

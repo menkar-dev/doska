@@ -2,8 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
 // AuditEntryDTO — запись журнала настроек наружу; id в JSON не идёт, он нужен курсору.
 type AuditEntryDTO struct {
 	ID      int64  `json:"-"`

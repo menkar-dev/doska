@@ -2,9 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// LabelDTO — метка наружу.
 type LabelDTO struct {
 	Key         string `json:"key"`
 	Name        string `json:"name"`

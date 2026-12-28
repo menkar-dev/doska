@@ -26,7 +26,6 @@ const (
 	RoleMember = issue.RoleMember
 )
 
-// Вид записи справочника.
 const (
 	KindOwner = issue.KindOwner
 	KindHuman = issue.KindHuman
@@ -76,7 +75,6 @@ func (s *UserService) checkProject(ctx context.Context, key string) error {
 	return issue.RequireProject(ctx, s.projects, key, func(k string) bool { return s.acl.CanSee(ctx, k) })
 }
 
-// List — все пользователи; видит только администратор.
 func (s *UserService) List(ctx context.Context) ([]*UserDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -85,7 +83,6 @@ func (s *UserService) List(ctx context.Context) ([]*UserDTO, error) {
 	return userDTOs(us), err
 }
 
-// LastSeen — последняя активность пользователей; видит только администратор.
 func (s *UserService) LastSeen(ctx context.Context) (map[int64]string, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -93,7 +90,6 @@ func (s *UserService) LastSeen(ctx context.Context) (map[int64]string, error) {
 	return s.repo.LastSeen(ctx)
 }
 
-// Members — участники проекта; видит только администратор.
 func (s *UserService) Members(ctx context.Context, project string) ([]*MemberDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -102,7 +98,6 @@ func (s *UserService) Members(ctx context.Context, project string) ([]*MemberDTO
 	return memberDTOs(ms), err
 }
 
-// ByID — пользователь по номеру; нет такого — NotFound.
 func (s *UserService) ByID(ctx context.Context, id int64) (*UserDTO, error) {
 	u, err := issue.LoadUser(ctx, s.repo, id)
 	return userDTO(u), err
@@ -160,7 +155,6 @@ type IdentityDTO struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// Identities — привязки пользователя.
 func (s *UserService) Identities(ctx context.Context, id int64) ([]IdentityDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -201,7 +195,6 @@ func (s *UserService) SeedOwnerPassword(ctx context.Context, pw string) (bool, e
 	return issue.SeedOwnerPassword(ctx, s.units, s.repo, s.hasher, pw)
 }
 
-// SetMember задаёт роль пользователя в проекте; пустая снимает доступ.
 func (s *UserService) SetMember(ctx context.Context, project string, userID int64, role string) error {
 	if err := s.requireAdmin(ctx); err != nil {
 		return err

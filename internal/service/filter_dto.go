@@ -2,9 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// FilterDTO — сохранённый фильтр наружу.
 type FilterDTO struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
@@ -23,7 +20,6 @@ type FilterInputDTO struct {
 	Author string  `json:"author"`
 }
 
-// FilterOf — модель фильтра в DTO; nil остаётся nil (поиск без сохранённого фильтра).
 func FilterOf(f *issue.SavedFilter) *FilterDTO {
 	if f == nil {
 		return nil

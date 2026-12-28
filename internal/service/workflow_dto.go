@@ -8,9 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// StatusDTO — статус процесса наружу.
 type StatusDTO struct {
 	ID         int64  `json:"id,omitempty"` // номер статуса: во входе правки процесса признак переименования ключа
 	Key        string `json:"key"`
@@ -22,13 +19,11 @@ type StatusDTO struct {
 	Queue      bool   `json:"queue,omitempty"`
 }
 
-// TransitionDTO — разрешённый переход наружу.
 type TransitionDTO struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
 
-// WorkflowDTO — процесс наружу: статусы в порядке процесса, переходы, проекты.
 type WorkflowDTO struct {
 	ID          int64           `json:"id"`
 	Name        string          `json:"name"`
@@ -77,7 +72,6 @@ func workflowView(w *workflow.Workflow) WorkflowView {
 	return WorkflowView{WorkflowDTO: workflowDTO(w), Allowed: w.AllowedMap(), Free: w.Free(), Categories: workflow.CategoryViews(i18n.DefaultLng)}
 }
 
-// WorkflowInputDTO — процесс целиком, как его присылает редактор или агент.
 type WorkflowInputDTO struct {
 	Name        string            `json:"name"`
 	Statuses    []StatusDTO       `json:"statuses"`
@@ -131,7 +125,6 @@ func SeenConflict(lang string, err error) (changes []string, now *WorkflowDTO) {
 	return changes, now
 }
 
-// ProjectWorkflowInputDTO — смена процесса проекта.
 type ProjectWorkflowInputDTO struct {
 	WorkflowID int64             `json:"workflow_id"`
 	Mapping    map[string]string `json:"mapping"` // статус старого процесса -> статус нового
@@ -140,7 +133,6 @@ type ProjectWorkflowInputDTO struct {
 	NoMoves    bool              `json:"-"`
 }
 
-// MoveDTO — сколько карточек переедет из статуса в статус.
 type MoveDTO struct {
 	From         string      `json:"from"`
 	FromLabel    string      `json:"from_label"`
@@ -154,7 +146,6 @@ type MoveDTO struct {
 	ToCategory   string      `json:"to_category"`
 }
 
-// WorkflowPlanDTO — предпросмотр (и итог) изменения процесса.
 type WorkflowPlanDTO struct {
 	Changes []string  `json:"changes"`
 	Moves   []MoveDTO `json:"moves"`

@@ -22,13 +22,11 @@ type IssuedTokenDTO struct {
 	NewAgent bool `json:"-"`
 }
 
-// TokenInputDTO — вход выдачи токена.
 type TokenInputDTO struct {
 	Name      string
 	ExpiresAt string
 }
 
-// LegacyUseDTO — запросы по общему токену под одним автором.
 type LegacyUseDTO struct {
 	Author    string `json:"author"`
 	Requests  int64  `json:"requests"`

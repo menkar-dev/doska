@@ -21,7 +21,6 @@ type PermissionService struct {
 	acl   Access
 }
 
-// Права, по которым интерфейс показывает действия.
 const (
 	PermBrowse        = issue.PermBrowse
 	PermCreate        = issue.PermCreate
@@ -33,7 +32,6 @@ const (
 	PermAdminister    = issue.PermAdminister
 )
 
-// Permissions — словарь прав по порядку показа.
 func Permissions() []string { return slices.Clone(issue.Permissions) }
 
 // BuiltinRole — роль посева: её можно переименовать, но не удалить.
@@ -98,7 +96,6 @@ func (s *PermissionService) Can(ctx context.Context, userID int64, perm, project
 	return r.Can(perm, project)
 }
 
-// VisibleProjects — проекты, которые пользователь видит, и NoProject; сбой чтения — пусто.
 func (s *PermissionService) VisibleProjects(ctx context.Context, userID int64) map[string]bool {
 	r, err := s.Rights(ctx, userID)
 	if err != nil {
@@ -243,7 +240,6 @@ func (s *PermissionService) SetProjectScheme(ctx context.Context, project string
 	return issue.SetProjectScheme(ctx, s.units, project, in.Scheme, in.IfSeen.model())
 }
 
-// ProjectAccess — схема и участники проекта.
 func (s *PermissionService) ProjectAccess(ctx context.Context, project string) (*ProjectAccessDTO, error) {
 	if err := s.requireProjectAdmin(ctx, project); err != nil {
 		return nil, err

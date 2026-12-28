@@ -16,21 +16,18 @@ import (
 // histHitsMax — сколько найденных задач показывать у спринта; остальные — «ещё N».
 const histHitsMax = 5
 
-// ClosedHit — найденная задача и её исход в этом спринте.
 type ClosedHit struct {
 	Task *store.Task
 	Done bool
 }
 
-// ClosedSprintDTO — закрытый спринт в списке: сводка и, при поиске, найденные в нём задачи.
 type ClosedSprintDTO struct {
 	*SprintDTO
 	Hits []ClosedHit
-	More int  // найдено сверх histHitsMax
-	Hit  bool // совпало название или цель
+	More int // найдено сверх histHitsMax
+	Hit  bool
 }
 
-// HistRow — строка задачи на странице закрытого спринта.
 type HistRow struct {
 	ID     int64
 	Task   *store.Task // nil — задача удалена
@@ -40,7 +37,6 @@ type HistRow struct {
 	Cancel bool
 }
 
-// HistFilter — отбор на странице спринта; пустые поля не применяются.
 type HistFilter struct {
 	Q, Project, Assignee, Type string
 }

@@ -59,8 +59,8 @@ func TestVisibilityFilterCost(t *testing.T) {
 		"поиск редкого": read(store.Filter{Limit: 50, JQL: "text ~ rarity"}),
 		"проект":        read(store.Filter{Limit: 500, JQL: "project = p1"}),
 	} {
-		run(ctx)         // прогрев
-		const batch = 10 // одно чтение короче шага часов и шума соседей
+		run(ctx) // прогрев
+		const batch = 10
 		var all, vis []time.Duration
 		for range 15 {
 			for _, c := range []struct {

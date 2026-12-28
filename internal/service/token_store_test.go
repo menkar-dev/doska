@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Новый агент из -token-for — без ролей, как из интерфейса; у заведённого роли остаются (DOSKA-269).
+// Новый агент из -token-for — без ролей, как из интерфейса; у заведённого роли остаются.
 func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {

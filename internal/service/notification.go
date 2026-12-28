@@ -9,10 +9,10 @@ import (
 // NotificationService — входящее и подписки: права записи в задачу, видимость, граница транзакции, DTO наружу.
 // Правила (адресат, предел, прочтение, кто подписывается) — в issue; строки пишет notificationTx.
 type NotificationService struct {
-	repo  issue.NotificationRepo  // чтения вне транзакции
-	units issue.NotificationUnits // граница транзакции записей
-	tasks issue.TaskRepo          // проект задачи: от него права
-	log   issue.LogRedactor       // скрытие событий о невидимых задачах
+	repo  issue.NotificationRepo
+	units issue.NotificationUnits
+	tasks issue.TaskRepo
+	log   issue.LogRedactor
 	acl   Access
 }
 
@@ -53,7 +53,6 @@ func (s *NotificationService) MarkRead(ctx context.Context, who string, ids []in
 	return issue.MarkRead(ctx, s.repo, s.units, who, ids, all)
 }
 
-// Watchers — кто следит за задачей; невидимая задача отвечает как несуществующая.
 func (s *NotificationService) Watchers(ctx context.Context, task int64) ([]*WatcherDTO, error) {
 	ws, err := issue.TaskWatchers(ctx, s.repo, s.tasks, s.acl, task)
 	if err != nil {

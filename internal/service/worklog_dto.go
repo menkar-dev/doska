@@ -2,8 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
 // WorklogDTO — запись журнала работ наружу (REST, MCP, карточка задачи).
 type WorklogDTO struct {
 	ID        int64   `json:"id"`
@@ -16,7 +14,6 @@ type WorklogDTO struct {
 	CreatedAt string  `json:"created_at"`
 }
 
-// LogWorkInputDTO — списание времени, как его присылает клиент.
 type LogWorkInputDTO struct {
 	Time      string   `json:"time"`  // «1h 30m»; или Hours
 	Hours     float64  `json:"hours"` // часы числом

@@ -14,10 +14,9 @@ type FilterCounter interface {
 	FilterCounts(ctx context.Context, fs []*issue.SavedFilter, archivedProjects bool) map[int64]int
 }
 
-// FilterService — сценарии сохранённых фильтров над портами.
 type FilterService struct {
-	repo   issue.FilterRepo // чтения вне транзакции
-	units  issue.AdminRepo  // граница транзакции записей
+	repo   issue.FilterRepo
+	units  issue.AdminRepo
 	acl    Access
 	counts FilterCounter
 }
@@ -28,7 +27,6 @@ func NewFilterService(repo issue.FilterRepo, units issue.AdminRepo, acl Access, 
 
 func (s *Service) Filters() *FilterService { return s.filters }
 
-// List — все фильтры по имени.
 func (s *FilterService) List(ctx context.Context) ([]FilterDTO, error) {
 	fs, err := s.repo.Filters(ctx)
 	if err != nil {
@@ -41,7 +39,6 @@ func (s *FilterService) List(ctx context.Context) ([]FilterDTO, error) {
 	return out, nil
 }
 
-// Get — фильтр по номеру или имени (без учёта регистра).
 func (s *FilterService) Get(ctx context.Context, ref string) (*FilterDTO, error) {
 	f, err := issue.LoadFilter(ctx, s.repo, ref)
 	if err != nil {
@@ -76,7 +73,6 @@ func (s *FilterService) Counts(ctx context.Context, fs []FilterDTO, archivedProj
 	return s.counts.FilterCounts(ctx, ms, archivedProjects)
 }
 
-// Create — новый фильтр; наружу — перечитанный.
 func (s *FilterService) Create(ctx context.Context, in FilterInputDTO) (*FilterDTO, error) {
 	id, err := issue.CreateFilter(ctx, s.units, in.model())
 	if err != nil {
@@ -110,7 +106,6 @@ func (s *FilterService) Delete(ctx context.Context, id int64, author string) err
 	return issue.DeleteFilter(ctx, s.units, id, author, s.acl.CanAnyAuthor(ctx))
 }
 
-// DeleteByRef — удаление по номеру или имени; наружу — удалённый фильтр.
 func (s *FilterService) DeleteByRef(ctx context.Context, ref, author string) (*FilterDTO, error) {
 	f, err := s.Get(ctx, ref)
 	if err != nil {

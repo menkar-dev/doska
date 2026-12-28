@@ -5,20 +5,18 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
 // SprintDTO — спринт наружу (REST, MCP, страницы, отчёты).
 type SprintDTO struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	Goal        string `json:"goal"`
-	State       string `json:"state"` // planned | active | closed
+	State       string `json:"state"`
 	StartDate   string `json:"start_date,omitempty"`
 	EndDate     string `json:"end_date,omitempty"`
-	Capacity    *int   `json:"capacity,omitempty"` // ёмкость, SP
+	Capacity    *int   `json:"capacity,omitempty"`
 	StartedAt   string `json:"started_at,omitempty"`
 	CompletedAt string `json:"completed_at,omitempty"`
-	Committed   *int   `json:"committed,omitempty"` // SP на момент старта
+	Committed   *int   `json:"committed,omitempty"`
 	Tasks       int    `json:"tasks"`
 	Done        int    `json:"done"`
 	Demo        bool   `json:"demo,omitempty"` // демо рядом с настоящими проектами
@@ -57,7 +55,6 @@ type CompleteInputDTO struct {
 	NewSprint *SprintInputDTO `json:"new_sprint,omitempty"`
 }
 
-// CompleteResultDTO — итог завершения: спринт после закрытия, перенесённый хвост и куда он ушёл.
 type CompleteResultDTO struct {
 	Sprint  *SprintDTO  `json:"sprint"`
 	Moved   []issue.Ref `json:"moved"`
@@ -75,20 +72,18 @@ type PlanInputDTO struct {
 	Remove      []int64           `json:"-"`
 	DryRun      bool              `json:"dry_run"`
 	Author      string            `json:"author"`
-	IfUpdatedAt map[string]string `json:"if_updated_at"` // updated_at, которые видел клиент, по номеру задачи
+	IfUpdatedAt map[string]string `json:"if_updated_at"`
 	// Undo — отмена прошлого действия: начатая задача выходит из спринта без смены статуса; принимается только
 	// вместе с if_updated_at на каждую задачу из remove.
 	Undo        bool `json:"undo"`
 	AckWarnings bool `json:"ack_warnings"`
 }
 
-// SprintLoadDTO — объём спринта: SP и число задач.
 type SprintLoadDTO struct {
 	Points int `json:"points"`
 	Tasks  int `json:"tasks"`
 }
 
-// PlanResultDTO — итог планирования: спринт до правки, объём после, velocity, затронутые задачи.
 type PlanResultDTO struct {
 	Sprint   *SprintDTO           `json:"sprint"`
 	Velocity float64              `json:"velocity"`
@@ -100,7 +95,6 @@ type PlanResultDTO struct {
 	Warnings []store.TaskWarnings `json:"warnings,omitempty"`
 }
 
-// BurnDayDTO — день спринта: объём и остаток (nil — день ещё не наступил) и идеальная линия.
 type BurnDayDTO struct {
 	Day       string  `json:"day"`
 	Scope     *int    `json:"scope,omitempty"`

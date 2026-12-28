@@ -12,22 +12,18 @@ import (
 type Via string
 
 const (
-	ViaUI   Via = "ui"   // cookie интерфейса или сервис без токена
+	ViaUI   Via = "ui"
 	ViaREST Via = "rest" // токен на /api
 	ViaMCP  Via = "mcp"  // токен на /mcp
 )
 
-// Actor — кто пишет. Адаптеры выводят его из сессии и заголовков и кладут в контекст;
-// правила авторства и прав читают только его.
 type Actor struct {
-	Name      string
-	Via       Via
-	Admin     bool
-	Principal *Principal
-	// OwnerBearer — TASKBOARD_OWNER_BEARER: токен REST/MCP вправе подписываться пользователем.
+	Name        string
+	Via         Via
+	Admin       bool
+	Principal   *Principal
 	OwnerBearer bool
-	// Personal — запрос пришёл с личным токеном: подпись записи — Name, а не author из запроса.
-	Personal bool
+	Personal    bool
 }
 
 // TokenAuthor — подпись записи по личному токену: пустой author — имя токена, то же — оно же, другой — отказ.
@@ -74,7 +70,6 @@ func WithActor(ctx context.Context, a Actor) context.Context {
 	return context.WithValue(ctx, actorKey{}, a)
 }
 
-// ActorOf — актёр из контекста; без него (внутренний вызов) — нулевой, без особых прав.
 func ActorOf(ctx context.Context) Actor {
 	a, _ := ctx.Value(actorKey{}).(Actor)
 	return a
@@ -83,7 +78,6 @@ func ActorOf(ctx context.Context) Actor {
 // CanAnyAuthor — правит и стирает чужие записи только администратор в интерфейсе.
 func (a Actor) CanAnyAuthor() bool { return a.Via == ViaUI && a.Admin }
 
-// AuthorVerdict — итог проверки подписи записи.
 type AuthorVerdict int
 
 const (

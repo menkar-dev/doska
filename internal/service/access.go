@@ -7,14 +7,12 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Access — порт прав читающего: сервисы спрашивают его, а не store.
 type Access interface {
 	IsAdmin(ctx context.Context) bool
 	CanSee(ctx context.Context, project string) bool
 	// Scoped — запрос идёт под принципалом или личным токеном: права проверяются по проекту; у общего токена и
 	// внутренних вызовов их нет.
 	Scoped(ctx context.Context) bool
-	// SeesAll — от читающего ничего не скрыто.
 	SeesAll(ctx context.Context) bool
 	// Writer — чьи права проверяют записи; nil — проверок нет (общий токен, loopback, внутренний вызов).
 	Writer(ctx context.Context) *issue.Principal
@@ -26,11 +24,9 @@ type Access interface {
 	CanAll(ctx context.Context, perm string, projects []string) error
 }
 
-// principalAccess — права читающего по принципалу из контекста (issue.Principal): его кладёт адаптер аутентификации,
-// без него (токен, loopback, внутренний вызов) видно всё.
+// Без принципала (токен, loopback, внутренний вызов) видно всё.
 type principalAccess struct{}
 
-// IsAdmin — администратор по правам пишущего: агент по личному токену им не считается.
 func (principalAccess) IsAdmin(ctx context.Context) bool { return issue.WriterOf(ctx).IsAdmin() }
 
 func (principalAccess) CanSee(ctx context.Context, project string) bool {

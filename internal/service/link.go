@@ -9,8 +9,8 @@ import (
 // LinkService — связи задач: право записи в обе задачи, граница транзакции. Правила (виды, циклы, один родитель,
 // типы, архив) — в issue; чтение связей задачи отдаёт TaskService.
 type LinkService struct {
-	units issue.LinkUnits    // граница транзакции записей
-	tasks issue.TaskProjects // проект задачи: от него права
+	units issue.LinkUnits
+	tasks issue.TaskProjects
 	acl   Access
 }
 

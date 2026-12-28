@@ -56,7 +56,6 @@ func (s *AgentService) Claim(ctx context.Context, in ClaimInputDTO) (*LeaseDTO, 
 	return &LeaseDTO{Name: l.Name, Role: l.Role, Card: l.Card, Until: l.Until}, nil
 }
 
-// Release освобождает имя сразу; освобождение администратором попадает в журнал настроек.
 func (s *AgentService) Release(ctx context.Context, name string) error {
 	p := PrincipalOf(ctx)
 	if p != nil {

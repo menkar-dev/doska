@@ -2,9 +2,8 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны. Хэша пароля и вообще секретов в DTO нет.
+// Хэша пароля и вообще секретов в DTO нет.
 
-// UserDTO — пользователь наружу.
 type UserDTO struct {
 	ID          int64  `json:"id"`
 	Username    string `json:"username"`
@@ -41,7 +40,6 @@ func userDTOs(us []*issue.User) []*UserDTO {
 	return out
 }
 
-// MemberDTO — участник проекта наружу.
 type MemberDTO struct {
 	Project  string `json:"project"`
 	UserID   int64  `json:"user_id"`
@@ -70,7 +68,6 @@ func (in UserInputDTO) model() issue.UserInput {
 	return issue.UserInput{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role}
 }
 
-// UserPatchDTO — вход правки пользователя; nil-поля не трогаются.
 type UserPatchDTO struct {
 	Name     *string
 	Role     *string

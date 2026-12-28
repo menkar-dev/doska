@@ -8,11 +8,10 @@ import (
 
 // JSON-форма задачи — контракт API, её стерегут эталоны; порядок полей — порядок в ответе.
 
-// TaskDTO — задача наружу (REST, MCP, отчёты).
 type TaskDTO struct {
 	ID          int64    `json:"id"`
-	Key         string   `json:"key,omitempty"` // TSK-12; у задачи без проекта ключа нет
-	Type        string   `json:"type"`          // task | bug | story | epic | subtask
+	Key         string   `json:"key,omitempty"`
+	Type        string   `json:"type"`
 	Title       string   `json:"title"`
 	Description string   `json:"description"`
 	Status      string   `json:"status"`
@@ -33,7 +32,7 @@ type TaskDTO struct {
 
 	// Статус глазами процесса проекта.
 	StatusLabel string `json:"status_label"`
-	Category    string `json:"category"` // backlog | active | waiting | done | cancelled
+	Category    string `json:"category"`
 	// Queue — статус с флагом «очередь»: взята, но не начата.
 	Queue           bool   `json:"queue,omitempty"`
 	StatusColor     string `json:"status_color,omitempty"`
@@ -66,7 +65,6 @@ type TaskDTO struct {
 	Warnings      []string                      `json:"warnings,omitempty"`    // принятые этим запросом предупреждения режима warn; только в ответе на правку
 }
 
-// RollupDTO — сводка по прямым подзадачам.
 type RollupDTO struct {
 	Total       int `json:"total"`
 	Done        int `json:"done"`
@@ -75,7 +73,6 @@ type RollupDTO struct {
 	Unestimated int `json:"unestimated"`
 }
 
-// NewRollupDTO — сводку по подзадачам в JSON-форму.
 func NewRollupDTO(r *issue.Rollup) *RollupDTO {
 	if r == nil {
 		return nil
@@ -94,7 +91,6 @@ type ChecklistProgressDTO struct {
 	RequiredLeft int `json:"required_left"`
 }
 
-// RelationsDTO — связи задачи с её стороны.
 type RelationsDTO struct {
 	Blocks       []issue.Ref `json:"blocks"`
 	BlockedBy    []issue.Ref `json:"blocked_by"`
@@ -105,7 +101,6 @@ type RelationsDTO struct {
 	DuplicatedBy []issue.Ref `json:"duplicated_by"`
 }
 
-// TaskDetailDTO — карточка: задача, связи, журнал, переходы, работы, вложения, наблюдатели.
 type TaskDetailDTO struct {
 	TaskDTO
 	Relations   RelationsDTO       `json:"relations"`
@@ -121,7 +116,7 @@ type TaskDetailDTO struct {
 type TaskSprintDTO struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
-	State   string `json:"state"`             // planned | active | closed
+	State   string `json:"state"`
 	Outcome string `json:"outcome,omitempty"` // done | carried_over | cancelled
 	Points  *int   `json:"points,omitempty"`
 }
@@ -134,7 +129,6 @@ func taskSprintDTOs(ps []issue.TaskSprint) []TaskSprintDTO {
 	return out
 }
 
-// SummaryDTO — итоги для шапки бэклога.
 type SummaryDTO struct {
 	PointsByStatus   map[string]int    `json:"points_by_status"`
 	PointsByProject  map[string]int    `json:"open_points_by_project"`
@@ -153,7 +147,6 @@ type StatusPointsDTO struct {
 	Points   int    `json:"points"`
 }
 
-// NewTaskDTO — модель задачи в её JSON-форму.
 func NewTaskDTO(t *issue.Task) *TaskDTO {
 	if t == nil {
 		return nil
@@ -179,7 +172,6 @@ func NewTaskDTO(t *issue.Task) *TaskDTO {
 	return d
 }
 
-// NewTaskDTOs — список задач в JSON-форму; nil остаётся nil.
 func NewTaskDTOs(ts []*issue.Task) []*TaskDTO {
 	if ts == nil {
 		return nil
@@ -191,13 +183,11 @@ func NewTaskDTOs(ts []*issue.Task) []*TaskDTO {
 	return out
 }
 
-// NewRelationsDTO — связи задачи в JSON-форму.
 func NewRelationsDTO(r issue.Relations) RelationsDTO {
 	return RelationsDTO{Blocks: r.Blocks, BlockedBy: r.BlockedBy, RelatesTo: r.RelatesTo, Parent: r.Parent,
 		Subtasks: r.Subtasks, Duplicates: r.Duplicates, DuplicatedBy: r.DuplicatedBy}
 }
 
-// NewTaskDetailDTO — карточка в JSON-форму.
 func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 	if d == nil {
 		return nil
@@ -211,7 +201,6 @@ func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 		Sprints: taskSprintDTOs(d.Sprints)}
 }
 
-// NewSummaryDTO — итоги в JSON-форму.
 func NewSummaryDTO(s *issue.Summary) *SummaryDTO {
 	if s == nil {
 		return nil
@@ -224,7 +213,6 @@ func NewSummaryDTO(s *issue.Summary) *SummaryDTO {
 		Unestimated: s.Unestimated, Open: s.Open, ByStatus: by, ArchivedProjects: s.ArchivedProjects}
 }
 
-// BulkResultDTO — итог пакетной правки: задачи после правки и спринты, чей состав изменился.
 type BulkResultDTO struct {
 	Tasks    []*TaskDTO           `json:"tasks"`
 	Count    int                  `json:"count"`
@@ -233,7 +221,6 @@ type BulkResultDTO struct {
 	Warnings []store.TaskWarnings `json:"warnings,omitempty"`
 }
 
-// NewBulkResultDTO — итог пакета в JSON-форму.
 func NewBulkResultDTO(r *store.BulkResult) *BulkResultDTO {
 	if r == nil {
 		return nil

@@ -2,9 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// ProjectDTO — проект наружу.
 type ProjectDTO struct {
 	Key        string `json:"key"`
 	Prefix     string `json:"prefix"` // префикс ключей задач: TSK → TSK-12
@@ -34,7 +31,6 @@ func projectDTOs(ps []*issue.Project) []*ProjectDTO {
 	return out
 }
 
-// ProjectInputDTO — вход создания и правки проекта; nil-поля не трогаются.
 type ProjectInputDTO struct {
 	Key        string  `json:"key"`
 	Prefix     *string `json:"prefix"`
@@ -48,7 +44,6 @@ func (in ProjectInputDTO) model() issue.ProjectInput {
 	return issue.ProjectInput{Key: in.Key, Prefix: in.Prefix, Name: in.Name, Color: in.Color, WorkflowID: in.WorkflowID, Author: in.Author}
 }
 
-// BoardCfgDTO — настройка доски проекта наружу.
 type BoardCfgDTO struct {
 	ShowBacklog    bool `json:"show_backlog"`
 	CollapseGroups bool `json:"collapse_groups"`

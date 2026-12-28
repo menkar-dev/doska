@@ -9,17 +9,15 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// TaskLister — чтение списка задач: версии берут у домена задач свой состав, пока он не перенесён.
 type TaskLister interface {
 	List(ctx context.Context, f store.Filter) ([]*store.Task, error)
 }
 
-// VersionService — сценарии версий (релизов) над портами.
 type VersionService struct {
-	repo     issue.VersionRepo   // чтения вне транзакции
-	units    issue.AdminRepo     // граница транзакции записей
-	projects issue.ProjectReader // есть ли проект
-	tasks    TaskLister          // состав версии
+	repo     issue.VersionRepo
+	units    issue.AdminRepo
+	projects issue.ProjectReader
+	tasks    TaskLister
 	acl      Access
 	today    func() string // «сегодня» хранилища: от него зависит просрочка
 }
@@ -121,7 +119,6 @@ func (s *VersionService) requireVersion(ctx context.Context, id int64) error {
 	return nil
 }
 
-// Create — новая версия; наружу — перечитанный DTO.
 func (s *VersionService) Create(ctx context.Context, project string, in VersionInputDTO) (*VersionDTO, error) {
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return nil, err
@@ -133,7 +130,6 @@ func (s *VersionService) Create(ctx context.Context, project string, in VersionI
 	return s.Get(ctx, id)
 }
 
-// Update правит имя, описание и даты.
 func (s *VersionService) Update(ctx context.Context, id int64, in VersionInputDTO) (*VersionDTO, error) {
 	if err := s.requireVersion(ctx, id); err != nil {
 		return nil, err

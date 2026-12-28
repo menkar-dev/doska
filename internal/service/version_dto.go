@@ -2,8 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
 // VersionDTO — версия наружу (REST, MCP, страницы, отчёты).
 type VersionDTO struct {
 	ID          int64  `json:"id"`
@@ -12,7 +10,7 @@ type VersionDTO struct {
 	Description string `json:"description"`
 	StartDate   string `json:"start_date,omitempty"`
 	ReleaseDate string `json:"release_date,omitempty"`
-	Status      string `json:"status"` // unreleased | released
+	Status      string `json:"status"`
 	ReleasedAt  string `json:"released_at,omitempty"`
 	// Прогресс: отменённые не считаются ни в итог, ни в готовое.
 	Tasks       int  `json:"tasks"`
@@ -37,14 +35,12 @@ type VersionInputDTO struct {
 	IfSeen map[string]string `json:"if_seen,omitempty"`
 }
 
-// ReleaseInputDTO — выпуск версии: MoveTo — номер или имя версии, "next" или "none".
 type ReleaseInputDTO struct {
 	MoveTo      string `json:"move_to"`
 	ReleaseDate string `json:"release_date"` // пусто — сегодня (если дата не стояла)
 	Author      string `json:"author"`
 }
 
-// ReleaseResultDTO — итог выпуска: версия после выпуска, перенесённый хвост и куда он ушёл.
 type ReleaseResultDTO struct {
 	Version *VersionDTO `json:"version"`
 	Moved   []issue.Ref `json:"moved"`

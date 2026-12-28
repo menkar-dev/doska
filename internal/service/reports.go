@@ -61,7 +61,6 @@ func (s *ReportService) today() string { return s.now().Format(store.DateLayout)
 // queueCat — псевдокатегория очереди в срезах и отчётах.
 const queueCat = "queue"
 
-// DashCountKeys — порядок счётчиков дашборда.
 var DashCountKeys = []struct{ Key, I18n string }{
 	{"active", "dash.count.active"},
 	{queueCat, "dash.count.queue"},
@@ -370,7 +369,7 @@ func (s *ReportService) Flow(ctx context.Context, project string, days int, unit
 			prev, prevApprox, have = byDay[d], a, true
 		}
 		if !have {
-			continue // данных ещё нет
+			continue
 		}
 		cp := map[string]int{}
 		for _, c := range FlowCats {
@@ -381,7 +380,6 @@ func (s *ReportService) Flow(ctx context.Context, project string, days int, unit
 	return f, nil
 }
 
-// Releases — релизы проекта (с выпущенными) и разбивка их задач по категориям.
 func (s *ReportService) Releases(ctx context.Context, project string) ([]ReleaseProgressDTO, error) {
 	if project == "" {
 		return nil, i18n.Invalid("err.report.need_project")

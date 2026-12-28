@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Service — единственная точка записи для REST, UI и MCP.
 type Service struct {
 	demo          *DemoService
 	imports       *ImportService

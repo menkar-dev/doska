@@ -6,10 +6,9 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// ProjectService — сценарии проектов и их настроек (доска, чеклисты) над портами.
 type ProjectService struct {
-	repo  issue.ProjectRepo // чтения вне транзакции
-	units issue.AdminRepo   // граница транзакции записей
+	repo  issue.ProjectRepo
+	units issue.AdminRepo
 	acl   Access
 }
 
@@ -32,7 +31,6 @@ func (s *ProjectService) requireAdminister(ctx context.Context, key string) erro
 	return s.acl.Writer(ctx).Require(issue.PermAdminister, key)
 }
 
-// List — проекты, которые читающий видит: живые по ключу, потом архивные (если includeArchived).
 func (s *ProjectService) List(ctx context.Context, includeArchived bool) ([]*ProjectDTO, error) {
 	all, err := s.repo.Projects(ctx, includeArchived)
 	if err != nil {
@@ -47,7 +45,6 @@ func (s *ProjectService) Get(ctx context.Context, key string) (*ProjectDTO, erro
 	return projectDTO(p), err
 }
 
-// BoardSettings — настройка доски проекта.
 func (s *ProjectService) BoardSettings(ctx context.Context, project string) (BoardCfgDTO, error) {
 	c, err := issue.BoardSettingsOf(ctx, s.repo, project, s.canSee(ctx))
 	return boardCfgDTO(c), err
@@ -71,7 +68,6 @@ func (s *ProjectService) BoardBacklogShown(ctx context.Context, project string, 
 	return issue.BacklogShown(recs, project, projectKeys(visible))
 }
 
-// GroupsCollapsed — свёрнуты ли группы списков по умолчанию.
 func (s *ProjectService) GroupsCollapsed(ctx context.Context, project string, visible []*ProjectDTO) bool {
 	recs, err := s.boardRecs(ctx, project)
 	if err != nil {
@@ -88,13 +84,11 @@ func projectKeys(ps []*ProjectDTO) []string {
 	return keys
 }
 
-// Checklists — настройка обоих списков проекта.
 func (s *ProjectService) Checklists(ctx context.Context, project string) (map[string]ChecklistViewDTO, error) {
 	v, err := issue.ChecklistsOf(ctx, s.repo, project, s.canSee(ctx))
 	return checklistViewDTOs(v), err
 }
 
-// Create — новый проект; наружу — перечитанный DTO.
 func (s *ProjectService) Create(ctx context.Context, in ProjectInputDTO) (*ProjectDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -143,7 +137,6 @@ func (s *ProjectService) Delete(ctx context.Context, key string, confirmTasks in
 	return issue.DeleteProject(ctx, s.repo, s.units, key, confirmTasks, author)
 }
 
-// SetChecklists — заменяет настройку перечисленных списков проекта; неупомянутые остаются как были.
 func (s *ProjectService) SetChecklists(ctx context.Context, project string, in map[string]ChecklistCfgDTO, author string) (map[string]ChecklistViewDTO, error) {
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return nil, err
@@ -152,7 +145,6 @@ func (s *ProjectService) SetChecklists(ctx context.Context, project string, in m
 	return checklistViewDTOs(v), err
 }
 
-// SetBoardSettings — меняет присланные поля настройки доски проекта.
 func (s *ProjectService) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, author string) (BoardCfgDTO, error) {
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return BoardCfgDTO{}, err

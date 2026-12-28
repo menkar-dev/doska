@@ -2,9 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// NotificationDTO — уведомление наружу.
 type NotificationDTO struct {
 	ID        int64  `json:"id"`
 	Kind      string `json:"kind"` // watch — запись в задаче, за которой следите; mention — вас упомянули
@@ -19,7 +16,6 @@ type NotificationDTO struct {
 	Read      bool   `json:"read"`
 }
 
-// WatcherDTO — кто следит за задачей.
 type WatcherDTO struct {
 	Who   string `json:"who"`
 	Since string `json:"since"`

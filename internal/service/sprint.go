@@ -14,14 +14,13 @@ type SprintTasks interface {
 	Batched(ctx context.Context, ids []int64, dry bool, out *issue.BatchOut) (*store.BulkResult, error)
 }
 
-// SprintService — сценарии спринтов, их истории и планирования над портами.
 type SprintService struct {
-	repo  issue.SprintRepo  // чтения вне транзакции
-	units issue.SprintUnits // граница транзакции записей
-	plans issue.PlanRepo    // пакет правок задач при планировании
-	tasks SprintTasks       // состав спринта, поиск задач истории, итог пакета
+	repo  issue.SprintRepo
+	units issue.SprintUnits
+	plans issue.PlanRepo
+	tasks SprintTasks // состав спринта, поиск задач истории, итог пакета
 	acl   Access
-	today func() string // «сегодня» хранилища: от него зависят дни до конца
+	today func() string
 }
 
 func NewSprintService(repo issue.SprintRepo, units issue.SprintUnits, plans issue.PlanRepo, tasks SprintTasks, acl Access, today func() string) *SprintService {
@@ -56,7 +55,6 @@ func (s *SprintService) Get(ctx context.Context, id int64) (*SprintDTO, error) {
 	return sprintDTO(sp), nil
 }
 
-// List — открытые спринты в порядке доски; closed — и закрытые.
 func (s *SprintService) List(ctx context.Context, closed bool) ([]*SprintDTO, error) {
 	ss, err := s.repo.Sprints(ctx, closed)
 	if err != nil {
@@ -66,7 +64,6 @@ func (s *SprintService) List(ctx context.Context, closed bool) ([]*SprintDTO, er
 	return sprintDTOs(ss), nil
 }
 
-// Closed — закрытые спринты, свежие сверху: для velocity и отчётов.
 func (s *SprintService) Closed(ctx context.Context) ([]*SprintDTO, error) {
 	ss, err := s.repo.ClosedSprints(ctx)
 	if err != nil {
@@ -75,7 +72,6 @@ func (s *SprintService) Closed(ctx context.Context) ([]*SprintDTO, error) {
 	return sprintDTOs(ss), nil
 }
 
-// Active — идущий спринт доски или nil.
 func (s *SprintService) Active(ctx context.Context) (*SprintDTO, error) {
 	sp, found, err := s.repo.ActiveSprint(ctx)
 	if err != nil || !found || sp.Demo {
@@ -138,7 +134,6 @@ func (s *SprintService) requireManage(ctx context.Context, id int64) error {
 	return s.acl.CanAll(ctx, issue.PermManageSprints, projects)
 }
 
-// Create заводит запланированный спринт; наружу — перечитанный DTO.
 func (s *SprintService) Create(ctx context.Context, in SprintInputDTO) (*SprintDTO, error) {
 	if err := s.requireManage(ctx, 0); err != nil {
 		return nil, err
@@ -154,7 +149,6 @@ func (s *SprintService) Create(ctx context.Context, in SprintInputDTO) (*SprintD
 	return sp, err
 }
 
-// Update правит имя, цель, даты и ёмкость запланированного или идущего спринта.
 func (s *SprintService) Update(ctx context.Context, id int64, in SprintInputDTO) (*SprintDTO, error) {
 	if err := s.requireManage(ctx, id); err != nil {
 		return nil, err
@@ -165,7 +159,6 @@ func (s *SprintService) Update(ctx context.Context, id int64, in SprintInputDTO)
 	return s.Get(ctx, id)
 }
 
-// Start запускает запланированный спринт.
 func (s *SprintService) Start(ctx context.Context, id int64, in SprintInputDTO) (*SprintDTO, error) {
 	if err := s.requireManage(ctx, id); err != nil {
 		return nil, err

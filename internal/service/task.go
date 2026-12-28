@@ -23,7 +23,7 @@ type TaskService struct {
 	extras TaskExtras
 	past   issue.SprintPast
 	acl    Access
-	writes issue.Repo // единицы работы и права на запись
+	writes issue.Repo
 }
 
 func NewTaskService(repo issue.TaskRepo, units issue.TaskUnits, wf issue.WorkflowReader, works issue.WorklogRepo, extras TaskExtras, past issue.SprintPast, acl Access) *TaskService {
@@ -93,7 +93,6 @@ func (s *TaskService) Summary(ctx context.Context, archivedProjects bool) (*issu
 	return issue.Summarize(ts, archivedProjects), nil
 }
 
-// Assignees — исполнители видимых задач.
 func (s *TaskService) Assignees(ctx context.Context) ([]string, error) { return s.repo.Assignees(ctx) }
 
 // Resolve — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе прежнему).
@@ -115,7 +114,6 @@ type Created struct {
 
 func (c *Created) Full() (*issue.Task, error) { return c.Task, c.ReadErr }
 
-// Updated — итог правки; Before заполнен, только если его просили.
 type Updated struct {
 	Before, After *issue.Task
 	ReadErr       error

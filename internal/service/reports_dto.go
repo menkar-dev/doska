@@ -79,16 +79,15 @@ func (d DashboardDTO) MarshalJSON() ([]byte, error) {
 }
 
 type VelocitySprintDTO struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	CompletedAt string `json:"completed_at"`
-	Committed   int    `json:"committed"`
-	Done        int    `json:"done"`
-	Scope       int    `json:"scope"`
-	Partial     bool   `json:"partial,omitempty"` // часть задач скрыта: числа — по видимым
-	// Перенесённое: не закончено к завершению спринта, SP и задач.
-	CarriedOver      int `json:"carried_over"`
-	CarriedOverTasks int `json:"carried_over_tasks"`
+	ID               int64  `json:"id"`
+	Name             string `json:"name"`
+	CompletedAt      string `json:"completed_at"`
+	Committed        int    `json:"committed"`
+	Done             int    `json:"done"`
+	Scope            int    `json:"scope"`
+	Partial          bool   `json:"partial,omitempty"` // часть задач скрыта: числа — по видимым
+	CarriedOver      int    `json:"carried_over"`
+	CarriedOverTasks int    `json:"carried_over_tasks"`
 }
 
 // BurndownReportDTO — отчёт по спринту; CarriedOver — только у закрытого.
@@ -99,19 +98,19 @@ type BurndownReportDTO struct {
 }
 
 type VelocityDTO struct {
-	Sprints []VelocitySprintDTO `json:"sprints"` // от старых к новым
+	Sprints []VelocitySprintDTO `json:"sprints"`
 	Average float64             `json:"average"` // среднее сделанное за спринт
 }
 
 type FlowDayDTO struct {
 	Day    string         `json:"day"`
-	Values map[string]int `json:"values"` // категория → задач или SP
+	Values map[string]int `json:"values"`
 	Approx bool           `json:"approx,omitempty"`
 }
 
 type FlowDTO struct {
 	Project string       `json:"project,omitempty"`
-	Unit    string       `json:"unit"` // tasks | points
+	Unit    string       `json:"unit"`
 	Days    []FlowDayDTO `json:"days"`
 }
 
@@ -166,12 +165,11 @@ func (it RoadmapItemDTO) MarshalJSON() ([]byte, error) {
 }
 
 type RoadmapTickDTO struct {
-	X     float64
-	Label string
-	// Для шаблонов: подпись по языку интерфейса (tickLabel). В JSON не попадают.
-	Week     bool      `json:"-"` // деление по понедельнику: подпись «дд.мм»
+	X        float64
+	Label    string
+	Week     bool      `json:"-"`
 	At       time.Time `json:"-"`
-	ShowYear bool      `json:"-"` // у месяца дописать год
+	ShowYear bool      `json:"-"`
 }
 
 type RoadmapDTO struct {
@@ -180,14 +178,12 @@ type RoadmapDTO struct {
 	To      string            `json:"to"`
 	Today   string            `json:"today"`
 	Items   []*RoadmapItemDTO `json:"items"`
-	// Для страницы.
-	Ticks  []RoadmapTickDTO `json:"-"`
-	TodayX float64          `json:"-"`
-	Height int              `json:"-"`
+	Ticks   []RoadmapTickDTO  `json:"-"`
+	TodayX  float64           `json:"-"`
+	Height  int               `json:"-"`
 }
 
-// StatusCounterDTO — крупный счётчик: сколько задач в статусе и сколько в них SP. У статусов категории done есть ещё
-// «за последние 7 дней».
+// У статусов категории done есть ещё «за последние 7 дней».
 type StatusCounterDTO struct {
 	Key      string `json:"key"`
 	Label    string `json:"label"`
@@ -201,14 +197,12 @@ type StatusCounterDTO struct {
 	Href     string `json:"href"`
 }
 
-// StatusCatDTO — число задач группы в одной категории.
 type StatusCatDTO struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
 	N     int    `json:"n"`
 }
 
-// StatusGroupDTO — строка «по проектам» или «по эпикам».
 type StatusGroupDTO struct {
 	Key    string         `json:"key"`
 	Name   string         `json:"name"`
@@ -222,7 +216,6 @@ type StatusGroupDTO struct {
 	Pct    int            `json:"pct"`
 }
 
-// StatusColDTO — столбец матрицы.
 type StatusColDTO struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
@@ -235,7 +228,6 @@ type MatrixCellDTO struct {
 	Href string `json:"href,omitempty"`
 }
 
-// MatrixRowDTO — строка матрицы: эпик (или «без эпика»).
 type MatrixRowDTO struct {
 	Handle string          `json:"handle,omitempty"`
 	Name   string          `json:"name"`
@@ -257,7 +249,6 @@ type StatusRowDTO struct {
 	Task     *issue.Task `json:"-"`
 }
 
-// StatusListDTO — список «ждёт меня», «на ревью» и т. п.
 type StatusListDTO struct {
 	Key   string         `json:"key"`
 	Title string         `json:"title"`
@@ -266,13 +257,11 @@ type StatusListDTO struct {
 	Rows  []StatusRowDTO `json:"rows"`
 }
 
-// StatusMatrixDTO — эпик × статус.
 type StatusMatrixDTO struct {
 	Cols []StatusColDTO `json:"columns"`
 	Rows []MatrixRowDTO `json:"rows"`
 }
 
-// StatusReportDTO — весь экран.
 type StatusReportDTO struct {
 	Project  string             `json:"project,omitempty"`
 	Label    string             `json:"label,omitempty"`

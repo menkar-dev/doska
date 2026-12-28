@@ -1,8 +1,5 @@
 package service
 
-// Формы импорта наружу.
-
-// ImportTargetDTO — куда импортировать: новый проект или существующий (тогда важен только key).
 type ImportTargetDTO struct {
 	New        bool   `json:"new"`
 	Key        string `json:"key"`
@@ -39,14 +36,12 @@ type ImportColumnDTO struct {
 	Samples []string `json:"samples"`
 }
 
-// ImportValueDTO — значение файла, сколько раз встретилось и что предложено.
 type ImportValueDTO struct {
 	Value   string `json:"value"`
 	Count   int    `json:"count"`
 	Suggest string `json:"suggest"`
 }
 
-// ImportOptionDTO — вариант списка выбора.
 type ImportOptionDTO struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
@@ -105,7 +100,6 @@ type ImportNoteDTO struct {
 	Rows  []ImportNoteRowDTO `json:"rows"`
 }
 
-// ImportSampleDTO — одна из первых задач предпросмотра.
 type ImportSampleDTO struct {
 	Key      string `json:"key"`
 	Type     string `json:"type"`
@@ -140,7 +134,6 @@ type ImportPreviewDTO struct {
 	List        string            `json:"list_csv"`
 }
 
-// ImportResultDTO — что импорт сделал.
 type ImportResultDTO struct {
 	ImportCountsDTO
 	Imported int             `json:"imported"`

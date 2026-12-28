@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// DemoDTO — состояние демо для настроек.
 type DemoDTO struct {
 	Installed bool   `json:"installed"`
 	Project   string `json:"project,omitempty"`
@@ -58,7 +57,6 @@ func (s *DemoService) AutoInstall(ctx context.Context, enabled bool) error {
 	return err
 }
 
-// Install ставит демо по кнопке администратора.
 func (s *DemoService) Install(ctx context.Context) (DemoDTO, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return DemoDTO{}, err
@@ -115,12 +113,10 @@ func (s *DemoService) general(ctx context.Context, project string) (context.Cont
 	return issue.HideProject(ctx, st.Project), sc, nil
 }
 
-// drops — спринт не входит в этот отчёт.
 func (sc demoScope) drops(sprint int64) bool {
 	return sc.hide && sc.sprints[sprint] || sc.focus && !sc.sprints[sprint]
 }
 
-// Owns — project и есть установленное демо.
 func (s *DemoService) Owns(ctx context.Context, project string) bool {
 	st, err := s.repo.DemoState(ctx)
 	return err == nil && st.State == issue.DemoInstalled && st.Project == project

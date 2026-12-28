@@ -10,10 +10,10 @@ import (
 // AttachmentService — вложения задач: права записи в задачу, видимость, граница транзакции, DTO наружу. Правила
 // (размер, тип, квота, число на задачу, кто удаляет) — в issue; строки пишет attachmentTx, файлы — каталог.
 type AttachmentService struct {
-	repo  issue.AttachRepo  // чтения вне транзакции
-	units issue.AttachUnits // граница транзакции записей
-	files issue.AttachFiles // каталог содержимого
-	tasks issue.TaskRepo    // проект задачи: от него права
+	repo  issue.AttachRepo
+	units issue.AttachUnits
+	files issue.AttachFiles
+	tasks issue.TaskRepo
 	acl   Access
 }
 
@@ -23,7 +23,6 @@ func NewAttachmentService(repo issue.AttachRepo, units issue.AttachUnits, files 
 
 func (s *Service) Attachments() *AttachmentService { return s.attachments }
 
-// Limits — предел одного файла; ok == false — каталога вложений нет.
 func (s *AttachmentService) Limits() (max int64, ok bool) {
 	l, ok := s.files.Limits()
 	return l.Max, ok
@@ -38,7 +37,6 @@ func (s *AttachmentService) List(ctx context.Context, task int64) ([]*Attachment
 	return attachmentDTOs(as), nil
 }
 
-// Get — вложение; вложение невидимой задачи отвечает как несуществующее.
 func (s *AttachmentService) Get(ctx context.Context, id int64) (*AttachmentDTO, error) {
 	a, err := issue.LoadAttachment(ctx, s.repo, s.tasks, s.acl, id)
 	if err != nil {
@@ -47,7 +45,6 @@ func (s *AttachmentService) Get(ctx context.Context, id int64) (*AttachmentDTO, 
 	return attachmentDTO(a), nil
 }
 
-// Open — содержимое вложения; закрывает вызывающий.
 func (s *AttachmentService) Open(a *AttachmentDTO) (io.ReadCloser, error) {
 	return s.files.Open(a.model())
 }

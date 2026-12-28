@@ -6,8 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
 // AttachmentDTO — вложение наружу.
 type AttachmentDTO struct {
 	ID        int64  `json:"id"`
@@ -23,7 +21,6 @@ type AttachmentDTO struct {
 	URL   string `json:"url"`
 }
 
-// AttachInputDTO — вход загрузки: имя файла, автор и тело как есть.
 type AttachInputDTO struct {
 	Name   string
 	Author string

@@ -6,11 +6,10 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// WorklogService — сценарии учёта времени над портами: права по проекту задачи, граница транзакции, DTO наружу.
 type WorklogService struct {
-	repo  issue.WorklogRepo  // чтения вне транзакции
-	units issue.WorklogUnits // граница транзакции записей
-	tasks issue.TaskProjects // проект задачи: от него права
+	repo  issue.WorklogRepo
+	units issue.WorklogUnits
+	tasks issue.TaskProjects
 	acl   Access
 	today func() string // «сегодня» хранилища: день списания по умолчанию и граница будущего
 }
