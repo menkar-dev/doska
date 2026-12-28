@@ -14,6 +14,25 @@ type ImportedRec struct {
 	Seq             int64
 }
 
+// ImportVersion — версия проекта, какой она нужна импорту.
+type ImportVersion struct {
+	ID       int64
+	Name     string
+	Released bool
+}
+
+// ImportBlock — «Src блокирует Dst» на доске.
+type ImportBlock struct{ Src, Dst int64 }
+
+// ImportComment — комментарий импортированной задачи; At пуст — момент импорта.
+type ImportComment struct{ Text, At string }
+
+// ImportEntry — комментарий задачи, записываемый в журнал.
+type ImportEntry struct {
+	Task     int64
+	Text, At string
+}
+
 // ImportReads — чтения, на которых строится план импорта. Предпросмотр и импорт читают одно и то же.
 type ImportReads interface {
 	WorkflowReader
@@ -28,6 +47,8 @@ type ImportReads interface {
 	LabelNames(ctx context.Context) ([]Label, error)
 	// Imported — задачи, импортированные в проект или лежащие в нём теперь; лежащие в нём — последними.
 	Imported(ctx context.Context, project string) ([]ImportedRec, error)
+	ImportVersions(ctx context.Context, project string) ([]ImportVersion, error)
+	BlockEdges(ctx context.Context) ([]ImportBlock, error)
 	Stamp() string
 }
 
@@ -40,6 +61,7 @@ type ImportRow struct {
 	Rank, Type                          string
 	Seq                                 int64
 	Created, Updated, Done              string // Created и Updated заданы всегда; Done пусто — не закрыта
+	Version                             int64  // 0 — без версии
 }
 
 // ImportRecord — след импорта задачи: по нему повторный импорт её пропускает.
@@ -68,8 +90,11 @@ type KeyAlias struct {
 	Task int64
 }
 
-// ImportLink — связь «родитель».
-type ImportLink struct{ Parent, Child int64 }
+// ImportLink — строка task_links.
+type ImportLink struct {
+	Kind     string
+	Src, Dst int64
+}
 
 // ImportTx — записи импорта внутри единицы работы настроек; задачи пишутся пачками.
 type ImportTx interface {
@@ -83,7 +108,9 @@ type ImportTx interface {
 	RemoveImportWatchers(ctx context.Context, ids []int64) error
 	RememberKeys(ctx context.Context, keys []KeyAlias) error
 	RecordImports(ctx context.Context, rows []ImportRecord) error
-	InsertParents(ctx context.Context, links []ImportLink) error
+	InsertImportedLinks(ctx context.Context, links []ImportLink) error
+	// AppendImportedComments пишет комментарии по порядку строк.
+	AppendImportedComments(ctx context.Context, author string, comments []ImportEntry) error
 	SetNextNumber(ctx context.Context, project string, n int64) error
 	Rebalance(ctx context.Context) error
 }

@@ -156,15 +156,32 @@ at all.
 - **Who.** Global administrators only, signed in personally. The shared token and agent tokens are refused; there is no
   MCP tool. A new project gives agents access to it, as any new project does.
 - **The file is not stored.** The page sends it again on every step; reloading the page means choosing it again.
-- **What is carried over:** title, description (as text), type, status, priority, estimate, assignee, labels, due date,
-  created, updated and resolved dates, parent or epic. Comments, attachments, links, versions and sprints are not.
+- **What is carried over:** title, description, type, status, priority, estimate, assignee, labels, due date, created,
+  updated and resolved dates, parent or epic, comments, links and the fix version. Attachments are counted and listed
+  by name, not carried. Work logs, change history and custom fields are not carried.
+- **Text format** is "Jira" for a Jira export and "as is" for other tables; you can change it. Headings, bold, lists,
+  links, code and quotes become markdown; `{code}` and `{noformat}` are kept unchanged; a table becomes a code block;
+  italics become plain text; `{color}` is dropped; markup the board cannot show stays as text. `#12` and `@name` in the
+  imported text do not become links or mentions.
+- **Comments** come from every `Comment` column in the `date;author;text` form and are written in date order with their
+  original time. The entry belongs to whoever ran the import; its first line names the source, the original author and
+  date. A comment in another form is kept whole and listed; one over 64 KB is cut and listed.
+- **Links** come from the `Inward issue link (Type)` and `Outward issue link (Type)` columns. Blocks, duplicates and
+  relates to are restored; other types become "relates to" or are skipped, as you choose. A link named on both issues
+  is created once. A blocking cycle, mutual duplicates, or an issue that is neither in the file nor imported into this
+  project before is listed.
+- **Versions.** An issue has one version: the last `Fix Version/s` is taken, the others are listed. It is matched by
+  name in the project; a missing one is created as unreleased; if the matching one is released, the issue gets none.
+  Up to 200 new versions per file.
+- **Sprints** are not carried over. You can add the name of an issue's last sprint as a label. No sprint is created.
 - **Dates** are read in the time zone you pick. If a file fits both day-month and month-day, you have to choose.
 - **Numbers.** `PROJ-123` stays `PROJ-123` when the project is new (or has never issued a number) and all keys share its
   prefix. Otherwise the original key is stored as an earlier key of the issue, unless its prefix is taken.
   A later file imported into such a project keeps a row's number when it is free; a taken one gets the next number and
   is listed in the preview with both keys. New issues always continue above the largest number used.
 - **Repeating** the import into the same project skips issues already there, matched by the original key, including
-  ones moved to another project since. A moved issue is not used as a parent.
+  ones moved to another project since. A moved issue is not used as a parent or the end of a link. Skipped issues get
+  no new comments; a link between a new issue and an earlier one is created.
 - **Suspicious dates** are listed in the preview. A created, updated or resolved date in the future becomes the day of
   the import; a resolution date earlier than creation becomes the creation date; without a creation date the
   resolution date is used for it.

@@ -36,8 +36,27 @@ type Item struct {
 	Parents                    []string
 	Due                        string // ГГГГ-ММ-ДД или пусто
 	Created, Updated, Resolved *time.Time
+	Comments                   []Comment
+	Links                      []Link
+	Versions                   []string // исправлено в версии; последняя — та, что возьмёт доска
+	Sprints                    []string
+	Attached                   []string // имена вложений: они не переносятся
 	// BadDates — значения дат, не прочитанные выбранным форматом.
 	BadDates []string
+}
+
+// Comment — ячейка комментария «дата;автор;текст». Не подошедшая под форму остаётся целиком в Text (Whole).
+type Comment struct {
+	Author, Text string
+	At           *time.Time
+	Whole        bool
+}
+
+// Link — связь из колонки «Inward/Outward issue link (Тип)»: Outward — «эта задача тип Key».
+type Link struct {
+	Type    string
+	Outward bool
+	Key     string
 }
 
 // Batch — задачи выгрузки в порядке файла.

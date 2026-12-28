@@ -54,6 +54,7 @@ type parsedImport struct {
 	mapping []string
 	dates   intake.DateGuess
 	format  string
+	text    string
 	batch   *intake.Batch
 }
 
@@ -89,7 +90,17 @@ func parseImport(data []byte, o ImportOptionsDTO) (*parsedImport, error) {
 	} else if !slices.Contains(intake.DateFormats(), p.format) {
 		return nil, i18n.Invalid("err.import.date_format", p.format)
 	}
-	p.batch = intake.Convert(t, p.mapping, p.format, loc)
+	switch o.TextFormat {
+	case intake.TextJira, intake.TextPlain:
+		p.text = o.TextFormat
+	case "":
+		if p.text = intake.TextPlain; intake.Recognise(t.Header) == intake.SourceJira {
+			p.text = intake.TextJira
+		}
+	default:
+		return nil, i18n.Invalid("err.import.text_format")
+	}
+	p.batch = intake.Convert(t, p.mapping, p.format, loc, p.text)
 	return p, nil
 }
 
@@ -110,6 +121,7 @@ func importSpec(o ImportOptionsDTO) issue.ImportSpec {
 		Target:      issue.ImportTarget{New: t.New, Key: t.Key, Name: t.Name, Prefix: t.Prefix, WorkflowID: t.WorkflowID},
 		KeepNumbers: o.KeepNumbers, CreateLabels: o.CreateLabels,
 		Statuses: o.Statuses, Types: o.Types, Priorities: o.Priorities, Estimates: o.Estimates, People: o.People,
+		LinkTypes: o.LinkTypes, SprintLabel: o.SprintLabel,
 	}
 }
 
@@ -124,8 +136,8 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 	}
 	t, b, lang := p.table, p.batch, i18n.LangOfCtx(ctx)
 	out := &ImportAnalysisDTO{Source: b.Source, Issues: len(t.Rows), Delimiter: string(t.Delimiter), Encoding: t.Encoding,
-		Fields: intake.Fields,
-		Dates:  ImportDatesDTO{Format: p.format, Candidates: p.dates.Candidates, Formats: intake.DateFormats(), Total: p.dates.Total}}
+		Fields: intake.Fields, TextFormat: p.text,
+		Dates: ImportDatesDTO{Format: p.format, Candidates: p.dates.Candidates, Formats: intake.DateFormats(), Total: p.dates.Total}}
 	for col, name := range t.Header {
 		c := ImportColumnDTO{Name: name, Field: p.mapping[col], Samples: []string{}}
 		for row := range t.Rows {
@@ -260,9 +272,27 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 	for _, l := range have {
 		known[l.Key], known[strings.ToLower(l.Name)] = true, true
 	}
+	links := []ImportValueDTO{}
+	for _, c := range b.Values(func(it *intake.Item) []string {
+		var out []string
+		for _, l := range it.Links {
+			if issue.LinkKind(l.Type) == "" {
+				out = append(out, l.Type)
+			}
+		}
+		return out
+	}) {
+		links = append(links, ImportValueDTO{c.Value, c.Count, ""})
+	}
+	out.LinkTypes = links
 	seen := map[string]bool{}
 	for _, it := range b.Items {
-		for _, t := range issue.NormTags(it.Labels) {
+		out.HasSprints = out.HasSprints || len(it.Sprints) > 0
+		raw := it.Labels
+		if n := len(it.Sprints); n > 0 && o.SprintLabel {
+			raw = append(slices.Clip(raw), it.Sprints[n-1])
+		}
+		for _, t := range issue.NormTags(raw) {
 			if !known[t] && !seen[t] && len([]rune(t)) <= 60 {
 				seen[t] = true
 			}
@@ -291,6 +321,7 @@ func (s *ImportService) Preview(ctx context.Context, data []byte, o ImportOption
 	lang := i18n.LangOfCtx(ctx)
 	out := &ImportPreviewDTO{Fingerprint: plan.Fingerprint(), NewLabels: len(plan.NewLabels), First: []ImportSampleDTO{}}
 	out.Create, out.Skip, out.Fail = plan.Count()
+	out.ImportCountsDTO = importCounts(plan)
 	out.Notes, out.Warnings = importNotes(lang, plan)
 	out.List = importList(lang, plan)
 	if !plan.HasKey {
@@ -298,6 +329,9 @@ func (s *ImportService) Preview(ctx context.Context, data []byte, o ImportOption
 	}
 	if plan.PrefixTaken {
 		out.Hints = append(out.Hints, i18n.Tr(lang, "import.hint.prefix_taken", plan.FilePrefix))
+	}
+	if plan.SprintsLeft > 0 {
+		out.Hints = append(out.Hints, i18n.Tr(lang, "import.hint.sprints", strconv.Itoa(plan.SprintsLeft)))
 	}
 	if plan.Project.New {
 		out.Hints = append(out.Hints, i18n.Tr(lang, "import.hint.agents", plan.Project.Key))
@@ -339,8 +373,14 @@ func (s *ImportService) Run(ctx context.Context, data []byte, o ImportOptionsDTO
 	lang := i18n.LangOfCtx(ctx)
 	out := &ImportResultDTO{Project: plan.Project.Key, List: importList(lang, plan)}
 	out.Imported, out.Skipped, out.Failed = plan.Count()
+	out.ImportCountsDTO = importCounts(plan)
 	out.Notes, _ = importNotes(lang, plan)
 	return out, nil
+}
+
+func importCounts(p *issue.ImportPlan) ImportCountsDTO {
+	s := p.Stats()
+	return ImportCountsDTO{s.Comments, s.Links, s.Versions, len(p.NewVersions), s.Attachments}
 }
 
 // importNotes группирует предупреждения по виду в порядке первого появления; второе — сколько их всего.

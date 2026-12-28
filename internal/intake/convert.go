@@ -28,22 +28,52 @@ func (b *Batch) Values(get func(*Item) []string) []Count {
 	return out
 }
 
-// DateValues — все значения колонок дат.
+// DateValues — все значения колонок дат и даты комментариев, какими бы форматом их ни прочитать.
 func DateValues(t *Table, mapping []string) []string {
 	var out []string
 	for col, f := range mapping {
-		if f != FDue && f != FCreated && f != FUpdated && f != FResolved {
-			continue
-		}
-		for row := range t.Rows {
-			out = append(out, t.Cell(row, col))
+		switch f {
+		case FDue, FCreated, FUpdated, FResolved:
+			for row := range t.Rows {
+				out = append(out, t.Cell(row, col))
+			}
+		case FComment:
+			for row := range t.Rows {
+				// Только похожее на дату: один не подошедший под форму комментарий не должен сбивать выбор формата.
+				if d, _, ok := strings.Cut(t.Cell(row, col), ";"); ok && readable(d) {
+					out = append(out, d)
+				}
+			}
 		}
 	}
 	return out
 }
 
-// Convert отображает колонки в Batch. format пуст — даты не читаются.
-func Convert(t *Table, mapping []string, format string, loc *time.Location) *Batch {
+// readable — читается ли значение хоть одним форматом.
+func readable(v string) bool {
+	if len(v) > 40 {
+		return false
+	}
+	for _, f := range dateFormats {
+		if _, ok := parseWith(v, f.layout, time.UTC); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func comment(v, format string, loc *time.Location) Comment {
+	parts := strings.SplitN(v, ";", 3)
+	if len(parts) == 3 && format != "" {
+		if at, ok := ParseDate(parts[0], format, loc); ok {
+			return Comment{Author: strings.TrimSpace(parts[1]), Text: parts[2], At: &at}
+		}
+	}
+	return Comment{Text: v, Whole: true}
+}
+
+// Convert отображает колонки в Batch. format пуст — даты не читаются. text — формат описаний и комментариев.
+func Convert(t *Table, mapping []string, format string, loc *time.Location, text string) *Batch {
 	b := &Batch{Source: Recognise(t.Header), Items: make([]Item, len(t.Rows)), HasKey: Has(mapping, FKey)}
 	for row := range t.Rows {
 		it := &b.Items[row]
@@ -53,10 +83,10 @@ func Convert(t *Table, mapping []string, format string, loc *time.Location) *Bat
 				continue
 			}
 			v := t.Cell(row, col)
-			if f != FDesc {
+			if f != FDesc && f != FComment {
 				v = strings.TrimSpace(v)
 			}
-			if v == "" {
+			if strings.TrimSpace(v) == "" {
 				continue
 			}
 			switch f {
@@ -67,7 +97,7 @@ func Convert(t *Table, mapping []string, format string, loc *time.Location) *Bat
 			case FTitle:
 				it.Title = v
 			case FDesc:
-				it.Desc = v
+				it.Desc = markdown(v, text)
 			case FType:
 				it.Type = v
 			case FStatus:
@@ -84,6 +114,19 @@ func Convert(t *Table, mapping []string, format string, loc *time.Location) *Bat
 				it.Labels = append(it.Labels, v)
 			case FParent:
 				it.Parents = append(it.Parents, strings.ToUpper(v))
+			case FComment:
+				c := comment(v, format, loc)
+				c.Text = markdown(c.Text, text)
+				it.Comments = append(it.Comments, c)
+			case FLink:
+				typ, outward, _ := linkHeader(t.Header[col])
+				it.Links = append(it.Links, Link{Type: typ, Outward: outward, Key: strings.ToUpper(v)})
+			case FVersion:
+				it.Versions = append(it.Versions, v)
+			case FSprint:
+				it.Sprints = append(it.Sprints, v)
+			case FAttach:
+				it.Attached = append(it.Attached, attachName(v))
 			case FDue, FCreated, FUpdated, FResolved:
 				if format == "" {
 					continue
@@ -108,4 +151,19 @@ func Convert(t *Table, mapping []string, format string, loc *time.Location) *Bat
 		}
 	}
 	return b
+}
+
+func markdown(v, format string) string {
+	if format == TextJira {
+		v = FromJira(v)
+	}
+	return Neutralize(v)
+}
+
+// attachName — из «дата;автор;имя;адрес» берётся имя.
+func attachName(v string) string {
+	if p := strings.SplitN(v, ";", 4); len(p) == 4 {
+		return p[2]
+	}
+	return v
 }

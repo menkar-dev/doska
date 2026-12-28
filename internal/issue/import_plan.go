@@ -41,6 +41,8 @@ type ImportSpec struct {
 	Priorities   map[string]string // → P0–P3
 	Estimates    map[string]string // → значение шкалы или пусто
 	People       map[string]string // → исполнитель или пусто
+	LinkTypes    map[string]string // прочий тип связи → LinkSkip или «relates to»
+	SprintLabel  bool              // имя последнего спринта становится меткой
 }
 
 // Виды пропусков, отказов и предупреждений.
@@ -67,6 +69,19 @@ const (
 	ImpResolvedEarly  = "resolved_before_created"
 	ImpLabelsPerIssue = "labels_per_issue"
 	ImpLabelsPerFile  = "labels_per_file"
+	ImpCommentCut     = "comment_cut"
+	ImpCommentWhole   = "comment_whole"
+	ImpLinkMissing    = "link_missing"
+	ImpLinkCycle      = "link_cycle"
+	ImpLinkSelf       = "link_self"
+	ImpLinkMutual     = "link_mutual_dup"
+	ImpLinkSkipped    = "link_skipped"
+	ImpVersionExtra   = "version_extra"
+	ImpVersionDone    = "version_released"
+	ImpVersionBad     = "version_bad"
+	ImpVersionsMany   = "versions_per_file"
+	ImpAttachment     = "attachment_left"
+	maxNewVersions    = 200
 	maxImportLabelLen = 60
 	// Пределы меток: на задачу и новых на весь файл.
 	maxIssueLabels = 50
@@ -111,6 +126,10 @@ type ImportIssue struct {
 	KeyAlias                               bool // исходный ключ идёт в task_keys
 	Parent                                 int  // номер в Issues родителя из этого файла, -1 — нет
 	ParentTask                             int64
+	Version                                string // имя версии; пусто — без неё
+	VersionID                              int64  // 0 — версию заведёт импорт
+	Comments                               []ImportComment
+	Attached                               int
 }
 
 // ImportPlan — итог планирования; записывается без новых решений.
@@ -129,6 +148,28 @@ type ImportPlan struct {
 	Issues      []ImportIssue
 	Notes       []ImportNote
 	NewLabels   []string
+	NewVersions []string
+	Links       []ImportEdge
+	// SprintsLeft — сколько создаваемых задач были в спринте, а он не переносится.
+	SprintsLeft int
+}
+
+// ImportStats — сколько переносится сверх самих задач и сколько вложений остаётся.
+type ImportStats struct{ Comments, Links, Versions, Attachments int }
+
+func (p *ImportPlan) Stats() ImportStats {
+	s := ImportStats{Links: len(p.Links)}
+	versions := map[string]bool{}
+	for i := range p.Issues {
+		it := &p.Issues[i]
+		s.Comments += len(it.Comments)
+		s.Attachments += it.Attached
+		if it.Version != "" {
+			versions[it.Version] = true
+		}
+	}
+	s.Versions = len(versions)
+	return s
 }
 
 // Count — сколько записей будет создано, пропущено и не импортировано.
@@ -166,6 +207,8 @@ type ImportFacts struct {
 	Next     int64
 	Used     map[int64]bool  // занятые номера проекта с его префиксом
 	Taken    map[string]bool // префиксы, занятые другими проектами
+	Versions []ImportVersion // версии проекта; читаются, только если в файле есть версии
+	Blocks   []ImportBlock   // блокировки доски; читаются, только если в файле есть связи
 	Now      string          `json:"-"`
 }
 
@@ -284,6 +327,16 @@ func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *inta
 		}
 		if f.Used, err = r.TakenNumbers(ctx, t.Key, t.Prefix); err != nil {
 			return f, err
+		}
+		if slices.ContainsFunc(b.Items, func(it intake.Item) bool { return len(it.Versions) > 0 }) {
+			if f.Versions, err = r.ImportVersions(ctx, t.Key); err != nil {
+				return f, err
+			}
+		}
+		if slices.ContainsFunc(b.Items, func(it intake.Item) bool { return len(it.Links) > 0 }) {
+			if f.Blocks, err = r.BlockEdges(ctx); err != nil {
+				return f, err
+			}
 		}
 		t.WorkflowID = wid
 	}
@@ -471,6 +524,13 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 		}
 	}
 
+	versions := map[string]ImportVersion{}
+	for _, v := range f.Versions {
+		versions[v.Name] = v
+	}
+	newVersions := map[string]bool{}
+	source := ImportSourceName(b.Source)
+
 	inFile := map[string]bool{}
 	for i := range b.Items {
 		it, out := &b.Items[i], &p.Issues[i]
@@ -500,7 +560,7 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 		desc := it.Desc
 		if utf8.RuneCountInString(title) > MaxTitle {
 			note(ImpTitleCut, "")
-			if desc = title; it.Desc != "" {
+			if desc = intake.Neutralize(title); it.Desc != "" {
 				desc += "\n\n" + it.Desc
 			}
 			title = strings.TrimSpace(string([]rune(title)[:MaxTitle]))
@@ -577,8 +637,26 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 		}
 		out.Due = it.Due
 		dates(out, it, f.Now, note)
-		out.Labels = labels.resolve(it.Labels, note)
+		raw := it.Labels
+		if n := len(it.Sprints); n > 0 {
+			if spec.SprintLabel {
+				raw = append(slices.Clip(raw), it.Sprints[n-1])
+			} else {
+				p.SprintsLeft++
+			}
+		}
+		out.Labels = labels.resolve(raw, note)
+		setVersion(out, it, versions, newVersions, note)
+		comments(out, it, source, f.Now, note)
+		if n := len(it.Attached); n > 0 {
+			out.Attached = n
+			note(ImpAttachment, droppedNames(it.Attached))
+		}
 	}
+	for v := range newVersions {
+		p.NewVersions = append(p.NewVersions, v)
+	}
+	slices.Sort(p.NewVersions)
 	for l := range labels.added {
 		p.NewLabels = append(p.NewLabels, l)
 	}
@@ -586,7 +664,45 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 
 	numberIssues(p, f, b, spec)
 	placeParents(p, f, b)
+	planLinks(p, f, b, spec)
 	return p, nil
+}
+
+// setVersion — версия задачи: последняя из перечисленных, найденная по имени или новая; выпущенной задача не получает.
+func setVersion(out *ImportIssue, it *intake.Item, have map[string]ImportVersion, added map[string]bool, note func(kind, detail string)) {
+	var names []string
+	seen := map[string]bool{}
+	for _, v := range it.Versions {
+		if v = strings.TrimSpace(v); v != "" && !seen[v] {
+			seen[v] = true
+			names = append(names, v)
+		}
+	}
+	if len(names) == 0 {
+		return
+	}
+	name, rest := names[len(names)-1], names[:len(names)-1]
+	if len(rest) > 0 {
+		note(ImpVersionExtra, droppedNames(rest))
+	}
+	if checked, err := CheckVersionName(name); err != nil {
+		note(ImpVersionBad, droppedNames([]string{name}))
+		return
+	} else {
+		name = checked
+	}
+	v, ok := have[name]
+	switch {
+	case ok && v.Released:
+		note(ImpVersionDone, name)
+		return
+	case !ok && !added[name] && len(added) >= maxNewVersions:
+		note(ImpVersionsMany, name)
+		return
+	case !ok:
+		added[name] = true
+	}
+	out.Version, out.VersionID = name, v.ID
 }
 
 // dates переносит даты так, чтобы отчёты не ломались: будущее — момент импорта, решение не раньше создания,

@@ -104,6 +104,42 @@ func (r importReads) Imported(ctx context.Context, project string) ([]issue.Impo
 	return out, rows.Err()
 }
 
+func (r importReads) ImportVersions(ctx context.Context, project string) ([]issue.ImportVersion, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT id, name, status FROM versions WHERE project = ? ORDER BY id`, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.ImportVersion
+	for rows.Next() {
+		var v issue.ImportVersion
+		var status string
+		if err := rows.Scan(&v.ID, &v.Name, &status); err != nil {
+			return nil, err
+		}
+		v.Released = status == "released"
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (r importReads) BlockEdges(ctx context.Context) ([]issue.ImportBlock, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT src, dst FROM task_links WHERE kind = '`+linkBlocks+`' ORDER BY src, dst`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.ImportBlock
+	for rows.Next() {
+		var e issue.ImportBlock
+		if err := rows.Scan(&e.Src, &e.Dst); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 func (t importTx) tasks() taskTx { return t.s.taskTx(t.tx, t.tx) }
 
 func (t importTx) NextRank(ctx context.Context) (string, error) { return t.tasks().NextRank(ctx) }
@@ -120,6 +156,10 @@ func (t importTx) AppendImported(ctx context.Context, author string, events []is
 	return t.s.entryTx(t.tx).AppendImported(ctx, author, events)
 }
 
+func (t importTx) AppendImportedComments(ctx context.Context, author string, comments []issue.ImportEntry) error {
+	return t.s.entryTx(t.tx).AppendImportedComments(ctx, author, comments)
+}
+
 func (t importTx) SetImportedAssignee(ctx context.Context, who string, ids []int64) error {
 	return t.tasks().SetImportedAssignee(ctx, who, ids)
 }
@@ -134,8 +174,8 @@ func (t importTx) RemoveImportWatchers(ctx context.Context, ids []int64) error {
 	return t.s.notificationTx(t.tx).RemoveImportWatchers(ctx, ids)
 }
 
-func (t importTx) InsertParents(ctx context.Context, links []issue.ImportLink) error {
-	return linkTx{linkRepo{t.tx}, t.tx, t.s.Stamp}.InsertParents(ctx, links)
+func (t importTx) InsertImportedLinks(ctx context.Context, links []issue.ImportLink) error {
+	return linkTx{linkRepo{t.tx}, t.tx, t.s.Stamp}.InsertImportedLinks(ctx, links)
 }
 
 func (t importTx) SetNextNumber(ctx context.Context, project string, n int64) error {

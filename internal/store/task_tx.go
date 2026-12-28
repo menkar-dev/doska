@@ -225,7 +225,7 @@ func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]i
 	status := map[string]int64{}
 	ids := make([]int64, 0, len(rows))
 	for part := range slices.Chunk(rows, batchRows) {
-		args := make([]any, 0, len(part)*14)
+		args := make([]any, 0, len(part)*15)
 		for _, r := range part {
 			sid, ok := status[r.Status]
 			if !ok {
@@ -235,7 +235,10 @@ func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]i
 				}
 				status[r.Status] = sid
 			}
-			var doneAt, due any
+			var doneAt, due, version any
+			if r.Version != 0 {
+				version = r.Version
+			}
 			if r.Done != "" {
 				doneAt = r.Done
 			}
@@ -243,12 +246,12 @@ func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]i
 				due = r.Due
 			}
 			args = append(args, r.Title, r.Description, sid, r.Project, r.Priority, due, r.Points, r.Rank,
-				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq)
+				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq, version)
 		}
 		// Порядок RETURNING не обещан: номер задачи находится по seq.
 		res, err := t.tx.QueryContext(ctx, `INSERT INTO tasks
-			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq)
-			VALUES `+valuesRows(len(part), 14)+` RETURNING id, seq`, args...)
+			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version)
+			VALUES `+valuesRows(len(part), 15)+` RETURNING id, seq`, args...)
 		if err != nil {
 			return nil, err
 		}

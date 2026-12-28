@@ -87,6 +87,14 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 			return err
 		}
 	}
+	versions := map[string]int64{}
+	for _, name := range p.NewVersions {
+		id, err := atx.VersionTx().InsertVersion(ctx, key, name, "", "", "")
+		if err != nil {
+			return err
+		}
+		versions[name] = id
+	}
 	lt := atx.LabelTx()
 	for _, l := range p.NewLabels {
 		if err := lt.InsertQuickLabel(ctx, l); err != nil {
@@ -112,6 +120,11 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 		if it.Closed {
 			row.Done = or(it.Done, now)
 		}
+		if it.Version != "" {
+			if row.Version = it.VersionID; row.Version == 0 {
+				row.Version = versions[it.Version]
+			}
+		}
 		rows, at = append(rows, row), append(at, i)
 		overflow = overflow || RankOverflow(rank)
 		rank = RankAfter(rank)
@@ -124,6 +137,7 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 	source := ImportSourceName(p.Source)
 	var tags []ImportTag
 	var events []ImportEvent
+	var said []ImportEntry
 	var records []ImportRecord
 	var aliases []KeyAlias
 	assigned := map[string][]int64{}
@@ -134,6 +148,9 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 			tags = append(tags, ImportTag{id, t})
 		}
 		events = append(events, ImportEvent{id, importedEvent(source, it)})
+		for _, c := range it.Comments {
+			said = append(said, ImportEntry{id, c.Text, or(c.At, now)})
+		}
 		records = append(records, ImportRecord{Project: key, Source: p.Source, Key: it.OrigKey, ID: it.OrigID,
 			Task: id, Hashes: importHashes(it)})
 		if it.Assignee != "" {
@@ -151,13 +168,29 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 			parent = ids[it.Parent]
 		}
 		if ids[i] != 0 && parent != 0 {
-			links = append(links, ImportLink{parent, ids[i]})
+			links = append(links, ImportLink{"parent", parent, ids[i]})
 		}
+	}
+	id := func(e ImportEnd) int64 {
+		if e.Row >= 0 {
+			return ids[e.Row]
+		}
+		return e.Task
+	}
+	for _, e := range p.Links {
+		l := ImportLink{e.Kind, id(e.Src), id(e.Dst)}
+		if l.Kind == linkRelates && l.Src > l.Dst {
+			l.Src, l.Dst = l.Dst, l.Src
+		}
+		links = append(links, l)
 	}
 	if err := tx.AddImportedTags(ctx, tags); err != nil {
 		return err
 	}
 	if err := tx.AppendImported(ctx, author, events); err != nil {
+		return err
+	}
+	if err := tx.AppendImportedComments(ctx, author, said); err != nil {
 		return err
 	}
 	// Первая запись журнала делает автора наблюдателем, а исполнителя при ней ещё нет — так никого не будят.
@@ -175,7 +208,7 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 	if err := tx.RememberKeys(ctx, aliases); err != nil {
 		return err
 	}
-	if err := tx.InsertParents(ctx, links); err != nil {
+	if err := tx.InsertImportedLinks(ctx, links); err != nil {
 		return err
 	}
 	if err := tx.SetNextNumber(ctx, key, p.NextNumber); err != nil {
@@ -232,7 +265,7 @@ func importHashes(it *ImportIssue) string {
 	b, _ := json.Marshal(map[string]string{
 		"title": h(it.Title), "description": h(it.Desc), "type": h(it.Type), "status": h(it.Status),
 		"priority": h(PriorityLabel(it.Priority)), "estimate": h(points), "assignee": h(it.Assignee),
-		"due": h(it.Due), "labels": h(strings.Join(it.Labels, "\n")),
+		"due": h(it.Due), "labels": h(strings.Join(it.Labels, "\n")), "version": h(it.Version),
 	})
 	return string(b)
 }

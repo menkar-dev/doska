@@ -111,8 +111,11 @@ func TestImportedTextIsNotExecuted(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	q := func(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
-	data := []byte("Summary,Description,Labels,Reporter,Status\n" +
-		strings.Join([]string{q("t " + evil), q("d " + evil + ` [x](javascript:alert(1))`), q(evil), q(evil), "Backlog"}, ",") + "\n")
+	admin.want(t, "POST", "/api/tasks", map[string]any{"title": "native", "project": "infra"}, 201)
+	wiki := "h1. " + evil + "\n[y|javascript:alert(2)] #1 {code}" + evil + "{code}"
+	data := []byte("Summary,Description,Labels,Reporter,Status,Comment\n" +
+		strings.Join([]string{q("t " + evil), q("d " + evil + ` [x](javascript:alert(1)) #1`), q(evil), q(evil), "Backlog",
+			q("02/Jan/26 10:00;" + evil + ";" + wiki)}, ",") + "\n")
 	c := importCall{path: "/api/v1/imports/preview", cookie: admin.cookie, data: data, options: importOptions("xss"), filename: evil + ".csv"}
 	code, out := c.do(t, srv)
 	if code != 200 {
@@ -125,6 +128,9 @@ func TestImportedTextIsNotExecuted(t *testing.T) {
 		} `json:"first"`
 	}
 	json.Unmarshal(out, &p)
+	c.options["text_format"] = "jira"
+	code, out = c.do(t, srv)
+	json.Unmarshal(out, &p)
 	c.options["fingerprint"] = p.Fingerprint
 	c.path = "/api/v1/imports"
 	if code, out = c.do(t, srv); code != 201 {
@@ -135,6 +141,9 @@ func TestImportedTextIsNotExecuted(t *testing.T) {
 		page := string(admin.want(t, "GET", path, nil, 200))
 		if bad.MatchString(page) {
 			t.Errorf("%s: чужой текст как разметка", path)
+		}
+		if strings.HasPrefix(path, "/browse/") && regexp.MustCompile(`href="/browse/INF-1"[^>]*>INF-1 native`).MatchString(page) {
+			t.Errorf("%s: «#1» из файла стал ссылкой на чужую задачу", path)
 		}
 		if strings.Contains(page, evil+".csv") {
 			t.Errorf("%s: имя файла на странице", path)

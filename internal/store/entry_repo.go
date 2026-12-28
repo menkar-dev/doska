@@ -220,6 +220,21 @@ func (t entryTx) AppendImported(ctx context.Context, author string, events []iss
 	return nil
 }
 
+// AppendImportedComments — комментарии с временем из источника, пачками в порядке строк.
+func (t entryTx) AppendImportedComments(ctx context.Context, author string, comments []issue.ImportEntry) error {
+	for part := range slices.Chunk(comments, batchRows) {
+		args := make([]any, 0, len(part)*4)
+		for _, c := range part {
+			args = append(args, c.Task, author, c.Text, c.At)
+		}
+		rows := strings.TrimSuffix(strings.Repeat("(?, 'comment', ?, ?, ?),", len(part)), ",")
+		if _, err := t.tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES `+rows, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (t entryTx) AppendComment(ctx context.Context, task int64, author, text string) (int64, error) {
 	return InsertID(ctx, t.tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'comment', ?, ?, ?)`,
 		task, author, text, t.stamp())

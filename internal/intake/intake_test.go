@@ -23,7 +23,7 @@ func TestReadDelimitersEncodingsQuotes(t *testing.T) {
 			if want := "one\ntwo " + sep + ` "q"`; tb.Rows[0][3] != want {
 				t.Errorf("%q: %q", sep, tb.Rows[0][3])
 			}
-			b := Convert(tb, Guess(tb.Header), "", time.UTC)
+			b := Convert(tb, Guess(tb.Header), "", time.UTC, TextPlain)
 			if !reflect.DeepEqual(b.Items[0].Labels, []string{"x", "y"}) {
 				t.Errorf("%q: labels %v", sep, b.Items[0].Labels)
 			}
@@ -77,7 +77,7 @@ func TestRecogniseAndGuess(t *testing.T) {
 	if Recognise(jira) != SourceJira {
 		t.Fatal("jira")
 	}
-	want := []string{FTitle, FKey, FID, FParent, FType, FStatus, FLabels, FLabels, FEstimate, FParent, ""}
+	want := []string{FTitle, FKey, FID, FParent, FType, FStatus, FLabels, FLabels, FEstimate, FParent, FComment}
 	if got := Guess(jira); !reflect.DeepEqual(got, want) {
 		t.Fatal(got)
 	}

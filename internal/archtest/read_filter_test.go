@@ -89,6 +89,8 @@ var unfiltered = reasons(map[string][]string{
 		"store/notifications_repo.go:notificationTx.RemoveImportWatchers",
 		"store/import_repo.go:importReads.Imported",
 		"store/import_repo.go:importReads.TakenNumbers",
+		"store/import_repo.go:importReads.ImportVersions",
+		"store/import_repo.go:importReads.BlockEdges",
 		"store/notifications_repo.go:notificationTx.Prune",
 		"store/notifications_repo.go:notificationTx.DropEntry",
 		"store/project_repo.go:projectRepo.UsedPrefixes",

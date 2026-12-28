@@ -12,8 +12,9 @@
 
   let step = 1, file = null, info = null, preview = null, result = null, busy = false, seq = 0;
   // Решения человека переживают повторный разбор: ключ — значение файла.
-  let chosen = { statuses: {}, types: {}, priorities: {}, estimates: {}, people: {} };
-  let columns = null, dateFormat = "", createLabels = true;
+  let chosen = { statuses: {}, types: {}, priorities: {}, estimates: {}, people: {}, link_types: {} };
+  let columns = null, dateFormat = "", createLabels = true, textFormat = "", sprintLabel = false;
+  const MANY = ["labels", "parent", "comment", "link", "version", "sprint", "attachment"];
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   let timeZone = zone;
 
@@ -47,7 +48,7 @@
       delimiter: field("delimiter").value, encoding: field("encoding").value, columns,
       date_format: dateFormat, time_zone: timeZone, target,
       keep_numbers: field("keep").checked, create_labels: createLabels,
-      fingerprint: preview ? preview.fingerprint : "",
+      fingerprint: preview ? preview.fingerprint : "", text_format: textFormat, sprint_label: sprintLabel,
     }, chosen);
   }
 
@@ -191,8 +192,8 @@
       const s = select({ name: "col" + i, "aria-label": T("js.import.col_aria", c.name) }, fieldOptions, c.field);
       s.addEventListener("change", () => {
         columns = info.columns.map((x) => x.field);
-        // Поле, кроме меток и родителя, берётся из одной колонки.
-        if (s.value && s.value !== "labels" && s.value !== "parent") columns = columns.map((f) => (f === s.value ? "" : f));
+        // Остальные поля берутся из одной колонки.
+        if (s.value && !MANY.includes(s.value)) columns = columns.map((f) => (f === s.value ? "" : f));
         columns[i] = s.value;
         preview = null;
         analyze();
@@ -207,6 +208,10 @@
       el("table", { class: "set-table im-map" }, el("tbody", {}, ...cols))));
     if (empty.length) box.append(el("details", {}, el("summary", { text: Tn("js.import.empty_columns", empty.length) }),
       el("div", { class: "im-scroll" }, el("table", { class: "set-table im-map" }, el("tbody", {}, ...empty)))));
+
+    const text = select({ name: "textformat" }, [["jira", T("js.import.text_jira")], ["plain", T("js.import.text_plain")]], info.text_format);
+    text.addEventListener("change", () => { textFormat = text.value; preview = null; });
+    box.append(el("p", { class: "im-row" }, el("label", {}, T("js.import.text_format") + " ", text)));
 
     const d = info.dates;
     if (d.total > 0) {
@@ -234,8 +239,16 @@
       mapping(T("js.import.priorities"), info.priorities, ["P0", "P1", "P2", "P3"].map((p) => ({ value: p, label: p })), chosen.priorities, null),
       mapping(T("js.import.estimates"), info.estimates, info.point_options, chosen.estimates, T("js.import.no_estimate")),
       mapping(T("js.import.people"), info.people, info.person_options, chosen.people, T("js.import.nobody")),
+      mapping(T("js.import.link_types"), info.link_types.map((v) => ({ value: v.value, count: v.count, suggest: "relates_to" })),
+        [{ value: "relates_to", label: T("js.import.link_relates") }, { value: "skip", label: T("js.import.link_skip") }], chosen.link_types, null),
     ].forEach((s) => s && box.append(s));
 
+    if (info.has_sprints) {
+      const cb = el("input", { type: "checkbox", name: "sprintlabel" });
+      cb.checked = sprintLabel;
+      cb.addEventListener("change", () => { sprintLabel = cb.checked; preview = null; analyze(); });
+      box.append(el("h3", { text: T("js.import.sprints") }), el("label", {}, cb, " " + T("js.import.sprint_label")));
+    }
     if (info.new_labels > 0) {
       const cb = el("input", { type: "checkbox", name: "labels" });
       cb.checked = createLabels;
@@ -272,12 +285,15 @@
     return b;
   }
 
+  const extras = (p) => el("p", { "data-extras": true, text: T("js.import.extras", p.comments, p.links, p.versions, p.new_versions, p.attachments) });
+
   function renderPreview() {
     const box = steps[2];
     box.textContent = "";
     if (!preview) return;
     const p = preview;
     box.append(el("p", {}, el("strong", { text: T("js.import.counts", p.create, p.skip, p.fail) })));
+    box.append(extras(p));
     if (!p.create) box.append(el("p", { class: "im-flag-text", text: T("js.import.nothing_long") }));
     (p.hints || []).forEach((h) => box.append(el("p", { class: "muted", text: h })));
     if (p.notes.length) box.append(el("h3", { text: T("js.import.warnings", p.warnings) }), ...notes(p.notes), el("p", {}, downloadButton(p.list_csv)));
@@ -293,7 +309,7 @@
     const box = steps[3];
     box.textContent = "";
     const r = result;
-    box.append(el("p", { tabindex: "-1", "data-done": true }, el("strong", { text: T("js.import.result", r.imported, r.skipped, r.failed) })));
+    box.append(el("p", { tabindex: "-1", "data-done": true }, el("strong", { text: T("js.import.result", r.imported, r.skipped, r.failed) })), extras(r));
     if (r.notes.length) box.append(el("h3", { text: T("js.import.not_carried") }), ...notes(r.notes), el("p", {}, downloadButton(r.list_csv)));
     box.append(el("p", {}, el("a", { href: "/backlog?project=" + encodeURIComponent(r.project), text: T("js.import.open") })));
     box.querySelector("[data-done]").focus();
@@ -310,8 +326,9 @@
     file = f;
     info = preview = null;
     columns = null;
-    dateFormat = "";
-    chosen = { statuses: {}, types: {}, priorities: {}, estimates: {}, people: {} };
+    dateFormat = textFormat = "";
+    sprintLabel = false;
+    chosen = { statuses: {}, types: {}, priorities: {}, estimates: {}, people: {}, link_types: {} };
     step = 1;
     if (f.size > 20 * 1024 * 1024) {
       file = null;

@@ -30,11 +30,12 @@ type exception struct {
 
 var exceptions = map[string]exception{
 	"internal/store/entry_repo.go:AppendImported":                 {"5e01b848", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/entry_repo.go:AppendImportedComments":         {"6bede36a", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/import_repo.go:RecordImports":                 {"2dfff138", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
-	"internal/store/link_repo.go:InsertParents":                   {"e67b426d", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/link_repo.go:InsertImportedLinks":             {"e0f3f4f7", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/notifications_repo.go:RemoveImportWatchers":   {"67030ccd", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/task_tx.go:AddImportedTags":                   {"75f475c2", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
-	"internal/store/task_tx.go:InsertImported":                    {"e120f69c", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/task_tx.go:InsertImported":                    {"3beb7c0f", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/task_tx.go:RememberKeys":                      {"6d5f506c", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/task_tx.go:SetImportedAssignee":               {"1f8c19b9", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/access_kit.go:seeVia":                         {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
