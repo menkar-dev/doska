@@ -17,11 +17,12 @@ You need Docker with Compose.
 ```bash
 git clone https://github.com/menkar-dev/doska.git && cd doska
 echo "TASKBOARD_TOKEN=$(openssl rand -hex 24)" > .env
+echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> .env
 docker compose up -d --build
 ```
 
-Open <http://127.0.0.1:8095> and sign in: leave the username empty and use the token
-from `.env` as the password. A new board starts with a demo project.
+Open <http://127.0.0.1:8095> and sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; you can change the password
+in the browser. `TASKBOARD_TOKEN` is for your agents. A new board starts with a demo project.
 
 Connect Claude Code (adds the MCP server and a skill): `scripts/claude-setup.sh`, on Windows `scripts/claude-setup.ps1`.
 Any other MCP client: `http://127.0.0.1:8095/mcp` with the header `Authorization: Bearer <token>`.
@@ -33,5 +34,7 @@ internet yet.
 With accounts, each project role holds rights: `edit` for the text and size of an issue, `transition` for its status,
 `assign` (anyone) or `take` (a free issue for yourself) for the assignee, `plan` for priority, value, dates, sprint,
 order, release and project. `me`, `mine` and `currentUser()` are whoever is signed in or holds the personal token.
+
+Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
 Settings, access, backups and Postgres: [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

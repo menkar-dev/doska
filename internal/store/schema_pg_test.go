@@ -200,7 +200,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "is_default", "waits_owner", "queue", "approx":
 			return "boolean"
-		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme", "alias_of":
+		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme", "alias_of", "runner_id":
 			return "bigint"
 		}
 		return "integer"
@@ -274,6 +274,8 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 	}
 }
 
+var pgGivenKeys = map[string]bool{"flow_rev": true, "agent_profiles": true, "launch_home": true, "launch_people": true, "task_imports": true}
+
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
@@ -291,6 +293,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_015_agents.sql")
 	pgApplyFile(t, pg, "schema_pg_016_next_sprint.sql")
 	pgApplyFile(t, pg, "schema_pg_017_task_imports.sql")
+	pgApplyFile(t, pg, "schema_pg_018_runs.sql")
 
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
 	if err != nil {
@@ -409,7 +412,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 					t.Errorf("%s.%s: DEFAULT SQLite %q, Postgres %q", tb, c.name, c.dflt, p[3])
 				}
 			}
-			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" && tb != "agent_profiles" && tb != "task_imports" {
+			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && !pgGivenKeys[tb] {
 				if p[2] != "YES:BY DEFAULT" {
 					t.Errorf("%s.%s: ждали identity BY DEFAULT, в Postgres %q", tb, c.name, p[2])
 				}
@@ -869,7 +872,7 @@ func pgForeignKeys(t *testing.T, db *sql.DB) map[string]bool {
 func pgNormPredicate(v string) string {
 	v = strings.ReplaceAll(v, "::text", "")
 	v = strings.NewReplacer("(", "", ")", "", " ", "").Replace(strings.ToLower(v))
-	return strings.ReplaceAll(v, "is_default=1", "is_default")
+	return strings.NewReplacer("is_default=1", "is_default", "=anyarray[", "in", "]", "").Replace(v)
 }
 
 func pgRowsText(t *testing.T, db *sql.DB, q string) string {

@@ -61,7 +61,7 @@ func migrateAssigneeLinkPG(ctx context.Context, tx pgx.Tx) error {
 	if err != nil || len(have) > 0 {
 		return err
 	}
-	ddl, err := pgSchemaFS.ReadFile("schema_pg_018_assignee.sql")
+	ddl, err := pgSchemaFS.ReadFile("schema_pg_019_assignee.sql")
 	if err != nil {
 		return err
 	}

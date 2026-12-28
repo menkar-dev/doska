@@ -694,8 +694,10 @@ var migrations = []migration{
 	);
 	CREATE UNIQUE INDEX IF NOT EXISTS task_imports_key ON task_imports(project, orig_key) WHERE orig_key <> '';`},
 	// №43
-	{sql: `SELECT 1;`, fn: migrateAssigneeLinkSQLite},
+	{sql: agentRunsSQL},
 	// №44
+	{sql: `SELECT 1;`, fn: migrateAssigneeLinkSQLite},
+	// №45
 	{sql: `SELECT 1;`, fn: migrateSplitRightsSQLite},
 }
 

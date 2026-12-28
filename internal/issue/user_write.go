@@ -64,6 +64,14 @@ func byOwner(ctx context.Context) bool {
 
 // Право администратора проверяет вызывающий: этим пользуются и свой пароль, и -set-password без принципала. Пароль владельца меняет только он сам, у агента пароля нет.
 func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens bool) error {
+	return setPassword(ctx, units, h, username, pw, revokeTokens, false)
+}
+
+func SetPasswordOnServer(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens bool) error {
+	return setPassword(ctx, units, h, username, pw, revokeTokens, true)
+}
+
+func setPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens, onServer bool) error {
 	if err := CheckPassword(pw, false); err != nil {
 		return err
 	}
@@ -83,7 +91,10 @@ func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, usernam
 		if user.Kind == KindAgent {
 			return i18n.Invalid("err.users.agent_password")
 		}
-		if user.Kind == KindOwner && PrincipalOf(ctx) != nil && !byOwner(ctx) {
+		if user.Kind == KindOwner && !user.HasPassword && !onServer {
+			return i18n.Forbidden("err.users.owner_first_password")
+		}
+		if user.Kind == KindOwner && !onServer && !byOwner(ctx) {
 			return i18n.Forbidden("err.users.owner_password")
 		}
 		if err := CheckPassword(pw, GlobalAdmin(user.Role, user.Kind)); err != nil {
@@ -93,6 +104,9 @@ func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, usernam
 			return err
 		}
 		if err := u.SessionTx().DeleteUserSessions(ctx, user.ID); err != nil {
+			return err
+		}
+		if err := dropLauncher(ctx, u, user); err != nil {
 			return err
 		}
 		if revokeTokens {
@@ -116,7 +130,7 @@ func SeedOwnerPassword(ctx context.Context, units UserUnits, r UserRepo, h Passw
 	if err != nil || o.HasPassword || pw == "" {
 		return false, err
 	}
-	return true, SetPassword(ctx, units, h, o.Username, pw, true)
+	return true, SetPasswordOnServer(ctx, units, h, o.Username, pw, true)
 }
 
 // Без пароля войти можно только токеном сервиса; DOSKA_ADMIN_PASSWORD задаёт его сразу.
@@ -235,6 +249,11 @@ func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) err
 				}
 			}
 		}
+		if newRole != RoleAdmin || newDis {
+			if err := setLauncher(ctx, u, AuditWho(ctx), cur, false, ""); err != nil {
+				return err
+			}
+		}
 		return u.Audit(ctx, AuditWho(ctx), fmt.Sprintf("user:%d", id), Ev("au.user_changed", int(id), newRole, newDis))
 	})
 }
@@ -258,13 +277,22 @@ func SetMember(ctx context.Context, units UserUnits, r UserRepo, checkProject fu
 	})
 }
 
-func OpenSession(ctx context.Context, units UserUnits, userID int64, issued, expires time.Time) (string, error) {
+func OpenSession(ctx context.Context, units UserUnits, userID int64, byToken bool, issued, expires time.Time) (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
 	id := hex.EncodeToString(b)
 	err := units.Write(ctx, func(u UserUnit) error {
+		if byToken {
+			x, found, err := u.UserTx().UserByID(ctx, userID)
+			if err != nil {
+				return err
+			}
+			if !found || x.Kind == KindOwner && x.HasPassword {
+				return ErrBadLogin
+			}
+		}
 		s := u.SessionTx()
 		if err := s.DeleteExpired(ctx, issued); err != nil {
 			return err

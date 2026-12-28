@@ -21,7 +21,11 @@ var visHelpers = set("VisSQL", "VisLit", "AndVis", "AndTaskVis", "visPart", "can
 // "пакет/файл:функция" -> почему это не утечка
 var unfiltered = reasons(map[string][]string{
 	"счётчик открытых задач агента: только администратору, для чистки справочника": {"store/agent_repo.go:agentRepo.Facts"},
-	"входящие демо владельцу сразу после установки, по ключу демо-проекта":         {"store/notifications_repo.go:notifyOwnerComments"},
+	"запуск агента: решение и ключ карточки для программы запуска и журнала, читающему не отдаётся": {
+		"store/run_repo.go:runRepo.RunIssueOf",
+		"store/run_repo.go:runRepo.StaleRuns",
+	},
+	"входящие демо владельцу сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",
 		"store/label_repo.go:labelSelect",

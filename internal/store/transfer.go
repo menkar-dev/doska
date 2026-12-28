@@ -97,7 +97,7 @@ var xferSkipTables = map[string]bool{"schema_version": true}
 // audit миграции заполняют сами: строки в этих таблицах не значат, что цель в работе.
 var xferSeeded = map[string]bool{"workflows": true, "workflow_statuses": true, "workflow_transitions": true,
 	"fields": true, "flow_rev": true, "audit": true,
-	"roles": true, "permission_schemes": true, "scheme_grants": true, "demo_state": true}
+	"roles": true, "permission_schemes": true, "scheme_grants": true, "demo_state": true, "launch_home": true}
 
 const xferMaxDiffs = 5
 

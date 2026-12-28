@@ -22,12 +22,13 @@ import (
 type agentsEnv struct {
 	srv   *httptest.Server
 	st    *store.Store
+	svc   *service.Service
 	admin *sess
 	mu    sync.Mutex
 	now   time.Time
 }
 
-func newAgentsEnv(t *testing.T) *agentsEnv {
+func newAgentsEnv(t *testing.T, mod ...func(*Config)) *agentsEnv {
 	t.Helper()
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -46,12 +47,17 @@ func newAgentsEnv(t *testing.T) *agentsEnv {
 	if err := st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(st, service.New(st), nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
+	cfg := Config{AllowedHosts: []string{"*"}, Token: usersToken}
+	for _, f := range mod {
+		f(&cfg)
+	}
+	e.svc = service.New(st)
+	h, err := NewHandler(st, e.svc, nil, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.srv = httptest.NewServer(h)
-	t.Cleanup(func() { e.srv.Close(); st.Close() })
+	t.Cleanup(func() { e.svc.Runs().Close(); e.srv.Close(); st.Close() })
 	e.admin = mustLogin(t, e.srv, "owner", "owner-password-1")
 	return e
 }

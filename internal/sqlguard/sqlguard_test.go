@@ -59,6 +59,7 @@ var exceptions = map[string]exception{
 	"internal/store/pgdriver.go:Query":                            {"f95daa77", "драйвер: прозрачная передача уже готового запроса"},
 	"internal/store/pgdriver.go:QueryContext":                     {"fe580c0d", "драйвер: прозрачная передача уже готового запроса"},
 	"internal/store/pgstore.go:MigratePG":                         {"f35ffc71", "текст миграции из embed, не от клиента"},
+	"internal/store/pgstore.go:catchUpPG":                         {"f35ffc71", "schema text from embed, not from a client"},
 	"internal/store/review2_kit.go:MustExec":                      {"0ddddfd9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (тестовый набор)"},
 	"internal/store/member_refs_migration.go:migrateMemberRefsPG": {"5807aed2", "текст миграции из embed-файла"},
 	"internal/store/assignee_migration.go:migrateAssigneeLinkPG":  {"5807aed2", "migration text from an embed file"},
@@ -68,6 +69,11 @@ var exceptions = map[string]exception{
 	"internal/store/schema.go:mergeSprints":                       {"b40b79cc", "миграция: операторы — литералы цикла"},
 	"internal/store/schema.go:preflight":                          {"eee3d9a6", "миграция: операторы — литералы"},
 	"internal/store/sprint_repo.go:ClosedMembers":                 {"931e7c33", "where — литерал с `?`, AndTaskVis — слаги VisLit"},
+	"internal/store/run_repo.go:runMoved":                         {"55b9962d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/run_repo.go:runRow":                           {"8b5af35e", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/run_repo.go:runRows":                          {"cc12dbb6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/run_repo.go:runnerRow":                        {"379b229a", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/run_repo.go:runnerRows":                       {"71937cfe", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/sprint_tails_migration.go:exec":               {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/sprint_tails_migration.go:rows":               {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/project_repo.go:PrefixKnown":                  {"e53a64b4", "AndVis — ключи проектов проверенного вида; префикс — плейсхолдером"},
@@ -113,6 +119,7 @@ var sqlHelpers = map[string]int{
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "taskVia": 1,
 	"liteLines": 2, "pgLines": 2,
 	"exists": 1, "freeName": 1, "first": 1,
+	"runRow": 1, "runRows": 1, "runMoved": 1, "runnerRow": 1, "runnerRows": 1,
 }
 
 // любого получателя, включая интерфейсы, и обёртки из sqlHelpers

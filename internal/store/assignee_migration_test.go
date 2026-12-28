@@ -11,14 +11,14 @@ import (
 	"time"
 )
 
-func TestMigration43AssigneeLink(t *testing.T) {
+func TestMigration44AssigneeLink(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "old.db")
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
 	Must(t, err)
 	conn, err := db.Conn(ctx)
 	Must(t, err)
-	for i := range 42 {
+	for i := range 43 {
 		Must(t, applyMigration(ctx, conn, i, migrations[i]))
 	}
 	conn.Close()

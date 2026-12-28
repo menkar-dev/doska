@@ -319,12 +319,19 @@
         return;
       case "assignee":
         if (!value) ok = T("js.issue.unassigned");
+        else if (!await againAfterLost(value)) return;
         break;
     }
     body[st.field] = value;
     wantFocus = true;
     closePop(false);
     patch(body, ok, st.field, st.seen);
+  }
+
+  async function againAfterLost(value) {
+    const lost = main.querySelector("[data-runs][data-lost]"), who = document.querySelector("#dlg-launch select[name=who]");
+    if (!lost || !who || ![...who.options].some((o) => o.value === "agent:" + value)) return true;
+    return yes(T("js.app.launch_lost", lost.dataset.lost), { danger: true });
   }
 
   // метки уходят одной правкой при закрытии выбора
