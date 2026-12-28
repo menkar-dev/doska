@@ -50,6 +50,7 @@ func (s *AttachmentService) Open(a *AttachmentDTO) (io.ReadCloser, error) {
 
 // задача архивного проекта — только чтение
 func (s *AttachmentService) Attach(ctx context.Context, task int64, in AttachInputDTO) (*AttachmentDTO, error) {
+	ctx = issue.Guarded(ctx)
 	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
 		return nil, err
 	}
@@ -62,6 +63,7 @@ func (s *AttachmentService) Attach(ctx context.Context, task int64, in AttachInp
 
 // чужое по токену нельзя
 func (s *AttachmentService) Delete(ctx context.Context, id int64, author string) error {
+	ctx = issue.Guarded(ctx)
 	anyAuthor, err := issue.CheckAttachmentDelete(ctx, s.repo, s.tasks, s.acl, id, author, s.acl.ViaUI(ctx))
 	if err != nil {
 		return err

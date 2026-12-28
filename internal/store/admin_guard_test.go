@@ -80,7 +80,7 @@ var adminTableWrites = []struct {
 	{"legacy_token_usage", writeTableRe("legacy_token_usage"), map[string]string{"token_repo.go": "репозиторий"}},
 	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"project_members", writeTableRe("project_members"), map[string]string{"schema.go": "схема и миграции", "permission_repo.go": "репозиторий"}},
-	{"roles", writeTableRe("roles"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
+	{"roles", writeTableRe("roles"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев", "assignee_role_migration.go": "migration: the @assignee row"}},
 	{"user_groups", writeTableRe("user_groups"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
 	{"group_members", writeTableRe("group_members"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
 	{"permission_schemes", writeTableRe("permission_schemes"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},

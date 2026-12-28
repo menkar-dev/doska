@@ -239,14 +239,14 @@ func (a TaskAccess) CheckIDs(ctx context.Context, perms []string, ids ...int64) 
 }
 
 func (a TaskAccess) CheckUpdate(ctx context.Context, id int64, p Patch) error {
-	if err := CheckTask(ctx, a.Tasks, a.Rights, id, PatchPerms(p)...); err != nil {
+	if err := CheckTask(claiming(ctx, p.Assignee), a.Tasks, a.Rights, id, PatchPerms(p)...); err != nil {
 		return err
 	}
-	return a.CheckTargets(ctx, p)
+	return a.CheckTargets(ctx, p, id)
 }
 
 // Перенос требует create в проекте назначения, новый родитель — правки на его стороне. Отказ тот же, что у несуществующего.
-func (a TaskAccess) CheckTargets(ctx context.Context, p Patch) error {
+func (a TaskAccess) CheckTargets(ctx context.Context, p Patch, ids ...int64) error {
 	if a.Rights.Writer(ctx) == nil {
 		return nil
 	}
@@ -262,7 +262,21 @@ func (a TaskAccess) CheckTargets(ctx context.Context, p Patch) error {
 		if err != nil {
 			return err
 		}
-		return CheckTask(ctx, a.Tasks, a.Rights, id, PermEdit)
+		return a.checkParent(ctx, id, ids)
+	}
+	return nil
+}
+
+// Edit on the parent; or, for issues editable only as their assignee, comment on it.
+func (a TaskAccess) checkParent(ctx context.Context, parent int64, ids []int64) error {
+	refusal := CheckTask(ctx, a.Tasks, a.Rights, parent, PermEdit)
+	if refusal == nil || len(ids) == 0 {
+		return refusal
+	}
+	for _, id := range ids {
+		if CheckLink(ctx, a.Tasks, a.Rights, id, parent) != nil {
+			return refusal
+		}
 	}
 	return nil
 }

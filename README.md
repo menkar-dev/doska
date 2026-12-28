@@ -45,6 +45,9 @@ With accounts, each project role holds rights: `edit` for the text and size of a
 `assign` (anyone) or `take` (a free issue for yourself) for the assignee, `plan` for priority, value, dates, sprint,
 order, release and project. `me`, `mine` and `currentUser()` are whoever is signed in or holds the personal token.
 
+A scheme can also give `edit`, `transition`, `comment`, `take` or `plan` to the **issue assignee**: it then applies
+only to the issues assigned to the person, on top of their role, in projects they can see.
+
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
 Settings, access, backups and Postgres: [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

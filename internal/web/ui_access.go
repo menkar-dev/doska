@@ -15,6 +15,7 @@ func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 	p := service.PrincipalOf(ctx)
 	return template.FuncMap{
 		"can":    p.Can,
+		"canOn":  p.CanOn,
 		"canAny": p.Anywhere,
 		// 0 — вправе ли завести новый
 		"canSprint":     func(id int64) bool { return a.svc.Sprints().CanManage(ctx, id) },
@@ -30,7 +31,8 @@ var writePerms = []string{service.PermCreate, service.PermEdit, service.PermAssi
 	service.PermDelete, service.PermManageSprints, service.PermAdminister}
 
 func readOnly(ctx context.Context) bool {
-	return !slices.ContainsFunc(writePerms, service.PrincipalOf(ctx).Anywhere)
+	p := service.PrincipalOf(ctx)
+	return !slices.ContainsFunc(writePerms, p.Anywhere) && !(p != nil && p.Rights.OwnAnywhere())
 }
 
 // ни одного — отказ как не администратору
@@ -198,7 +200,8 @@ func (a *app) pagePermissions(w http.ResponseWriter, r *http.Request) {
 		Schemes []schemeRow
 		Perms   []string
 		Users   []*service.UserDTO
-	}{c, roles, groups, rows, service.Permissions(), users})
+		Own     []string // the rights @assignee may get
+	}{c, roles, groups, rows, service.Permissions(), users, service.AssigneePermissions()})
 }
 
 func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {

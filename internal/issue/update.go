@@ -45,6 +45,7 @@ func (s *State) Placed() Placed {
 
 // before зовётся в той же транзакции до правки: адаптер снимает там задачу «до».
 func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) error) (warned []string, err error) {
+	ctx = Guarded(ctx)
 	if err := r.CheckUpdate(ctx, id, p); err != nil {
 		return nil, err
 	}
@@ -309,7 +310,13 @@ func (u *upd) mayAssign(ctx context.Context, to string) error {
 		return nil
 	}
 	if !w.Can(PermTake, cur.Project) {
-		return ForbiddenTaskPerm(PermTake, cur.ID, cur.Project)
+		linked, err := u.tx.AssigneeID(ctx, cur.ID)
+		if err != nil {
+			return err
+		}
+		if !w.CanOn(PermTake, cur.Project, linked) {
+			return ForbiddenTaskPerm(PermTake, cur.ID, cur.Project)
+		}
 	}
 	switch {
 	case to == cur.Assignee:

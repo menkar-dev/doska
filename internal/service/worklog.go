@@ -39,6 +39,7 @@ func (s *WorklogService) List(ctx context.Context, task int64) ([]*WorklogDTO, e
 }
 
 func (s *WorklogService) Log(ctx context.Context, task int64, in LogWorkInputDTO) (*WorklogDTO, error) {
+	ctx = issue.Guarded(ctx)
 	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
 		return nil, err
 	}
@@ -51,6 +52,7 @@ func (s *WorklogService) Log(ctx context.Context, task int64, in LogWorkInputDTO
 
 // чужую — только администратор в интерфейсе
 func (s *WorklogService) Delete(ctx context.Context, id int64, author string) error {
+	ctx = issue.Guarded(ctx)
 	anyAuthor, err := issue.CheckWorklogDelete(ctx, s.repo, s.tasks, s.acl, id, author, s.acl.ViaUI(ctx))
 	if err != nil {
 		return err
