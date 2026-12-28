@@ -9,7 +9,7 @@
 {{define "main"}}
 {{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}{{$com := can "comment" $t.Project}}{{$del := can "delete" $t.Project}}
 <article class="task yt-issue" data-task="{{$t.ID}}" data-project="{{$t.Project}}"{{with $t.Relations.Parent}}{{if and (eq $t.Type "subtask") (can "create" $t.Project)}} data-sibling-of="{{.ID}}"{{end}}{{end}} data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
-  {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}}{{if can "administer" $t.Project}} <a href="/settings/projects/{{$t.Project}}">{{tr "iss.projects_link"}}</a>.{{end}}</p>{{else if not (or (can "edit" $t.Project) (can "transition" $t.Project) (can "comment" $t.Project))}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
+  {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}}{{if can "administer" $t.Project}} <a href="/settings/projects/{{$t.Project}}">{{tr "iss.projects_link"}}</a>.{{end}}</p>{{else if not (or (can "edit" $t.Project) (can "transition" $t.Project) (can "comment" $t.Project) (can "plan" $t.Project) (can "take" $t.Project))}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
 
   <header class="yt-ihead">
     <nav class="yt-crumbs" aria-label="{{tr "iss.breadcrumb"}}">
@@ -189,11 +189,11 @@
 
 {{/* data-field — имя поля в PATCH; пункты выбора отрисовал и экранировал сервер */}}
 {{define "fields"}}{{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}
-{{$ed := not $ro}}{{$tr := and (not $t.ProjectArchived) (can "transition" $t.Project)}}{{$com := can "comment" $t.Project}}{{$del := can "delete" $t.Project}}
-<div class="fr" data-field="project" data-kind="list" data-search{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+{{$ed := not $ro}}{{$live := not $t.ProjectArchived}}{{$pl := and $live (can "plan" $t.Project)}}{{$as := and $live (can "assign" $t.Project)}}{{$tk := and $live (can "take" $t.Project) (or (not $t.Assignee) (eq $t.Assignee $.Owner))}}{{$tr := and (not $t.ProjectArchived) (can "transition" $t.Project)}}{{$com := can "comment" $t.Project}}{{$del := can "delete" $t.Project}}
+<div class="fr" data-field="project" data-kind="list" data-search{{if $pl}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.project"}}</span>
   <span class="v{{if not $t.Project}} empty{{end}}">{{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}—{{end}}</span>
-  {{if $ed}}<template>{{range .Projects}}{{if and (not .Archived) (or (eq .Key $t.Project) (can "create" .Key))}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{.Name}}"{{template "opt-mark" (eq .Key $t.Project)}}><span class="proj" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span><span class="oh">{{.Key}}</span></div>{{end}}{{end}}
+  {{if $pl}}<template>{{range .Projects}}{{if and (not .Archived) (or (eq .Key $t.Project) (can "create" .Key))}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{.Name}}"{{template "opt-mark" (eq .Key $t.Project)}}><span class="proj" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span><span class="oh">{{.Key}}</span></div>{{end}}{{end}}
     {{if .IsAdmin}}<div class="opt new" role="option" data-create="project" data-label="{{tr "fld.new_project"}}">{{tr "fld.new_project"}}</div>{{end}}
     <div class="note">{{tr "fld.move_note"}}</div></template>{{end}}
 </div>
@@ -206,24 +206,24 @@
   {{if $tr}}<template><div class="grp">{{tr "fld.allowed_from" $t.StatusLabel}}{{with .Workflow}}{{tr "fld.workflow" .}}{{end}}</div>
     {{range $t.Allowed}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{.Label}}" data-category="{{.Category}}"><span class="pill" {{with .Color}}style="--st:{{.}}"{{end}}>{{.Label}}</span><span class="oh">{{statusHint .Category}}</span></div>{{else}}<div class="note">{{tr "fld.no_transition"}}</div>{{end}}</template>{{end}}
 </div>
-<div class="fr" data-field="priority" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+<div class="fr" data-field="priority" data-kind="list"{{if $pl}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.priority"}}</span><span class="v"><span class="prio p{{$t.Priority}}">{{$t.PriorityLabel}}</span> {{priorityEn $t.Priority}}</span>
-  {{if $ed}}<template>{{range $i, $p := (list 0 1 2 3)}}<div class="opt" role="option" data-value="P{{$p}}" data-label="P{{$p}}"{{template "opt-mark" (eq $p $t.Priority)}}><span class="prio p{{$p}}">P{{$p}}</span>{{priorityEn $p}}</div>{{end}}</template>{{end}}
+  {{if $pl}}<template>{{range $i, $p := (list 0 1 2 3)}}<div class="opt" role="option" data-value="P{{$p}}" data-label="P{{$p}}"{{template "opt-mark" (eq $p $t.Priority)}}><span class="prio p{{$p}}">P{{$p}}</span>{{priorityEn $p}}</div>{{end}}</template>{{end}}
 </div>
-<div class="fr" data-current="{{$t.Assignee}}" data-field="assignee" data-kind="list" data-search data-free="{{tr "fld.assign_free"}}"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+<div class="fr" data-current="{{$t.Assignee}}" data-field="assignee" data-kind="list" data-search{{if $as}} data-free="{{tr "fld.assign_free"}}"{{end}}{{if or $as $tk}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.assignee"}}</span>
   <span class="v{{if not $t.Assignee}} empty{{end}}">{{if $t.Assignee}}{{ava $t.Assignee false}} {{$t.Assignee}}{{else}}{{tr "fld.unassigned"}}{{end}}</span>
-  {{if $ed}}<template><div class="opt" role="option" data-value="" data-label="{{tr "fld.unassigned"}}"{{template "opt-mark" (not $t.Assignee)}}><span class="muted">{{tr "fld.unassigned"}}</span></div>
-    {{range .Assignees}}<div class="opt" role="option" data-value="{{.}}" data-label="{{.}}"{{template "opt-mark" (eq . $t.Assignee)}}>{{ava . false}}{{.}}</div>{{end}}</template>{{end}}
+  {{if or $as $tk}}<template><div class="opt" role="option" data-value="" data-label="{{tr "fld.unassigned"}}"{{template "opt-mark" (not $t.Assignee)}}><span class="muted">{{tr "fld.unassigned"}}</span></div>
+    {{if $as}}{{range .Assignees}}<div class="opt" role="option" data-value="{{.}}" data-label="{{.}}"{{template "opt-mark" (eq . $t.Assignee)}}>{{ava . false}}{{.}}</div>{{end}}{{else}}<div class="opt" role="option" data-value="{{$.Owner}}" data-label="{{$.Owner}}"{{template "opt-mark" (eq $.Owner $t.Assignee)}}>{{ava $.Owner false}}{{$.Owner}}</div>{{end}}</template>{{end}}
 </div>
 <div class="fr ro" data-field="reporter">
   <span class="k">{{tr "fld.reporter"}}</span><span class="v{{if not .Reporter}} empty{{end}}">{{with .Reporter}}{{ava . false}} {{.}}{{else}}—{{end}}</span>
 </div>
 <div class="sep"></div>
-<div class="fr" data-current="{{with $t.SprintID}}{{.}}{{else}}{{if $t.NextSprint}}next{{end}}{{end}}" data-field="sprint" data-kind="list" data-search{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+<div class="fr" data-current="{{with $t.SprintID}}{{.}}{{else}}{{if $t.NextSprint}}next{{end}}{{end}}" data-field="sprint" data-kind="list" data-search{{if $pl}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.sprint"}}</span>
   <span class="v{{if not (or $t.SprintName $t.NextSprint)}} empty{{end}}">{{if $t.SprintName}}{{if eq $t.SprintState "closed"}}<a href="/sprints/{{deref $t.SprintID}}">{{$t.SprintName}}</a>{{else}}{{$t.SprintName}}{{end}}{{range .TaskSprints}}{{if and $t.SprintID (eq .ID (deref $t.SprintID))}}{{if eq .State "active"}}{{with .DaysLeft}} <span class="muted">{{trn "fld.days_left" .}}</span>{{end}}{{else}} <span class="muted">{{tr "fld.planned"}}</span>{{end}}{{end}}{{end}}{{if eq $t.SprintState "closed"}} <span class="muted">{{tr "fld.closed"}}</span>{{end}}{{else}}{{if $t.NextSprint}}{{tr "bl.next_sprint"}}{{else}}—{{end}}{{end}}</span>
-  {{if $ed}}<template>
+  {{if $pl}}<template>
     {{if $t.SprintID}}{{if $t.NoLeave}}<div class="note" data-blocked title="{{tr "pick.todo_first"}}">{{tr "fld.sprint_blocked"}}</div>{{else}}<div class="opt" role="option" data-value="" data-label="{{tr "fld.backlog"}}"><span class="muted">{{tr "fld.sprint_remove"}}</span></div>{{end}}{{end}}
     {{if $t.NextSprint}}<div class="opt" role="option" data-value="" data-label="{{tr "fld.backlog"}}"><span class="muted">{{tr "pick.unmark"}}</span></div>{{end}}
     {{$grp := ""}}{{range .TaskSprints}}{{if ne .State $grp}}{{$grp = .State}}<div class="grp">{{if eq .State "active"}}{{tr "fld.g_active"}}{{else}}{{tr "fld.g_planned"}}{{end}}</div>{{end}}
@@ -235,10 +235,10 @@
   <span class="k">{{tr "fld.sprints"}}</span>
   <span class="v sprs">{{range $t.Sprints}}<span data-sprint-past="{{.ID}}"><a href="{{if eq .State "closed"}}/sprints/{{.ID}}{{else}}/?sprint={{.ID}}{{end}}">{{.Name}}</a> {{if .Outcome}}<span class="chip{{if eq .Outcome "done"}} ok{{end}}">{{trk "fld.out." .Outcome}}</span>{{else}}<span class="muted">{{trk "pl.state." .State}}</span>{{end}}</span>{{end}}</span>
 </div>
-{{end}}<div class="fr" data-current="{{with $t.FixVersionID}}{{.}}{{else}}none{{end}}" data-field="fix_version" data-kind="list" data-search{{if and $ed $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+{{end}}<div class="fr" data-current="{{with $t.FixVersionID}}{{.}}{{else}}none{{end}}" data-field="fix_version" data-kind="list" data-search{{if and $pl $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.fix_version"}}</span>
   <span class="v{{if not $t.FixVersion}} empty{{end}}">{{if $t.FixVersion}}<span class="ver">{{$t.FixVersion}}</span>{{else}}—{{end}}</span>
-  {{if and $ed $t.Project}}<template>{{if $t.FixVersionID}}<div class="opt" role="option" data-value="none" data-label="{{tr "fld.none"}}"><span class="muted">{{tr "fld.no_fix"}}</span></div>{{end}}
+  {{if and $pl $t.Project}}<template>{{if $t.FixVersionID}}<div class="opt" role="option" data-value="none" data-label="{{tr "fld.none"}}"><span class="muted">{{tr "fld.no_fix"}}</span></div>{{end}}
     {{range .TaskVersions}}<div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.FixVersionID (eq .ID (deref $t.FixVersionID)))}}{{if eq .Status "released"}} aria-disabled="true"{{end}}><span class="ver">{{.Name}}</span><span class="oh">{{if eq .Status "released"}}{{tr "fld.released"}}{{else}}{{with .ReleaseDate}}{{dateEn .}}{{end}}{{end}}</span></div>
     {{else}}<div class="note">{{tr "fld.no_unreleased"}} <a href="/releases?project={{$t.Project}}">{{tr "fld.releases_link"}}</a>.</div>{{end}}
     {{if can "administer" $t.Project}}<div class="opt new" role="option" data-create="release" data-label="{{tr "fld.new_release"}}">{{tr "fld.new_release"}}</div>{{end}}</template>{{end}}
@@ -281,16 +281,16 @@
         {{if or $del (and $com (eq .Author $.Owner))}}<button type="button" class="x" data-worklog-delete="{{.ID}}" title="{{tr "fld.wl_delete"}}" aria-label="{{tr "fld.wl_delete_aria" (durEn .Minutes) .Day}}">×</button>{{end}}</li>
     {{end}}</ul>{{end}}</template>{{end}}
 </div>
-<div class="fr" data-field="start_date" data-kind="input" data-input="date" data-current="{{$t.Start}}"{{if $ed}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
+<div class="fr" data-field="start_date" data-kind="input" data-input="date" data-current="{{$t.Start}}"{{if $pl}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.start"}}</span><span class="v{{if not $t.Start}} empty{{end}}">{{with $t.Start}}{{dateEn .}}{{else}}—{{end}}</span>
 </div>
-<div class="fr" data-field="due" data-kind="input" data-input="date" data-current="{{$t.Due}}"{{if $ed}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
+<div class="fr" data-field="due" data-kind="input" data-input="date" data-current="{{$t.Due}}"{{if $pl}} tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.due"}}</span><span class="v{{if not $t.Due}} empty{{end}}">{{with $t.Due}}<span class="{{if $t.Overdue}}due overdue{{end}}">{{dateEn .}}</span>{{else}}—{{end}}</span>
 </div>
-<div class="fr" data-field="value" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+<div class="fr" data-field="value" data-kind="list"{{if $pl}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.value"}}</span>
   <span class="v{{if not $t.Value}} empty{{end}}">{{with $t.Value}}{{pts .}}{{with $t.Score}} <span class="muted">{{tr "fld.score" (score .)}}</span>{{end}}{{else}}—{{end}}</span>
-  {{if $ed}}<template><div class="opt" role="option" data-value="0" data-label="{{tr "fld.none"}}"{{template "opt-mark" (not $t.Value)}}><span class="muted">{{tr "fld.no_value"}}</span></div>
+  {{if $pl}}<template><div class="opt" role="option" data-value="0" data-label="{{tr "fld.none"}}"{{template "opt-mark" (not $t.Value)}}><span class="muted">{{tr "fld.no_value"}}</span></div>
     {{range seq 5}}<div class="opt" role="option" data-value="{{.}}" data-label="{{.}}"{{template "opt-mark" (eqi $t.Value .)}}>{{.}}</div>{{end}}</template>{{end}}
 </div>
 <div class="fr" data-field="tags" data-kind="multi" data-search data-free="{{tr "fld.label_free"}}"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>

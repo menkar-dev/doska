@@ -55,8 +55,8 @@ func TestMigration32RebuildsTasks(t *testing.T) {
 		}
 	}
 	after := schemaCounts(t, path, "tasks")
-	if after.triggers != before.triggers-4 || after.indexes != before.indexes-1 {
-		t.Errorf("триггеров на tasks %d → %d (ждали −4), индексов %d → %d (ждали −1: tasks_status)",
+	if after.triggers != before.triggers-2 || after.indexes != before.indexes {
+		t.Errorf("триггеров на tasks %d → %d (ждали −2: −4 и два триггера ссылки), индексов %d → %d (tasks_status снят, tasks_assignee_id добавлен)",
 			before.triggers, after.triggers, before.indexes, after.indexes)
 	}
 	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM pragma_foreign_key_list('tasks') WHERE ("from" = 'project' AND "table" = 'projects' AND "to" = 'key')

@@ -12,10 +12,11 @@ const assigneeTexts = `SELECT title || ':' || assignee FROM tasks`
 func seedUnlinkedAssignees(t *testing.T, db *sql.DB) []string {
 	t.Helper()
 	MustExec(t, db, `INSERT INTO users(username, author, name, created_at) VALUES ('nia', 'nia', '', '2026-01-01T00:00:00.000Z')`)
+	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'P', 1, '2026-01-01T00:00:00.000Z')`)
 	for i, who := range []string{"nia", "gone-bot", "gone-bot", "Nia", ""} {
 		n := string(rune('1' + i))
-		MustExec(t, db, `INSERT INTO tasks(title, assignee, rank, created_at, updated_at, status_id)
-			SELECT 't`+n+`', '`+who+`', 'a`+n+`', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', MIN(id) FROM workflow_statuses`)
+		MustExec(t, db, `INSERT INTO tasks(project, title, assignee, rank, created_at, updated_at, status_id)
+			SELECT 'p', 't`+n+`', '`+who+`', 'a`+n+`', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', MIN(id) FROM workflow_statuses`)
 	}
 	return memberRefsStrings(t, db, assigneeTexts)
 }

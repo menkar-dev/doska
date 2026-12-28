@@ -579,7 +579,7 @@ func writeTarget(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable,
 // Настроенные администратором роли перенос без -import-replace не стирает.
 func changedRoleSeed(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	var grants []string
-	for role, perms := range seedRoleGrants {
+	for role, perms := range seededGrants() {
 		for _, p := range perms {
 			grants = append(grants, "Default/"+p+"/"+role)
 		}

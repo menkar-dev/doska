@@ -27,6 +27,9 @@ const (
 	PermComment       = issue.PermComment
 	PermDelete        = issue.PermDelete
 	PermManageSprints = issue.PermManageSprints
+	PermAssign        = issue.PermAssign
+	PermTake          = issue.PermTake
+	PermPlan          = issue.PermPlan
 	PermAdminister    = issue.PermAdminister
 )
 

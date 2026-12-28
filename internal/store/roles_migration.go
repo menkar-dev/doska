@@ -51,9 +51,11 @@ const rolesSQL = `
 
 // Только пока схем нет: повторный накат не возвращает снятых администратором участников.
 var seedRoleGrants = map[string][]string{
-	issue.RoleKeyViewer:        {issue.PermBrowse},
-	issue.RoleKeyDeveloper:     {issue.PermBrowse, issue.PermCreate, issue.PermEdit, issue.PermTransition, issue.PermComment},
-	issue.RoleKeyAdministrator: issue.Permissions,
+	issue.RoleKeyViewer:    {issue.PermBrowse},
+	issue.RoleKeyDeveloper: {issue.PermBrowse, issue.PermCreate, issue.PermEdit, issue.PermTransition, issue.PermComment},
+	// the list of that schema version; assign, take and plan come with the split
+	issue.RoleKeyAdministrator: {issue.PermBrowse, issue.PermCreate, issue.PermEdit, issue.PermTransition, issue.PermComment,
+		issue.PermDelete, issue.PermManageSprints, issue.PermAdminister},
 }
 
 func seedRoles(r migRunner) error {

@@ -23,7 +23,7 @@
 | project | TEXT | NOT NULL, FK → projects(key) ON DELETE RESTRICT (№32; до неё — триггеры №31); пустого проекта нет, как и в Postgres | 1, 3, 32 |
 | priority | INTEGER | NOT NULL DEFAULT 2, **CHECK 0–3** | 1 |
 | assignee | TEXT | NOT NULL DEFAULT `''` | 1 |
-| assignee_id | INTEGER | FK → users(id) **SET NULL**; set by triggers when the text `assignee` changes and matches `users.author` | 43 |
+| assignee_id | INTEGER | FK → users(id) **SET NULL**; set by triggers when the text `assignee` changes and matches `users.author` | 44 |
 | refs | TEXT | ≤ 64 КБ | 1 |
 | due | TEXT | дата или NULL | 1 |
 | points | INTEGER | **CHECK IN (1,2,3,5,8,13)** или NULL | 1 |
@@ -214,12 +214,26 @@ erDiagram
 | imported_at | TEXT | NOT NULL |
 | hashes | TEXT | JSON: отпечатки импортированных значений по полям (для будущего обновления) |
 
-### 1.11. Assignee link (SQLite №43, Postgres №22)
+### 1.11. Assignee link (SQLite №44, Postgres №24)
 
 `tasks.assignee_id` stands next to the text `assignee`; triggers keep it for every writer. Only a change of the text
 links, so a user created later does not inherit issues that already carry the name (assign again). Names with no user
 are listed in the audit log by the migration. `me`, `mine` and `currentUser()` mean the signed-in user or the holder of
 a personal token (matched by the link); the shared token and a board without logins mean the owner (matched by name).
+
+### 1.12. Rights split from edit (SQLite №45, Postgres №25)
+
+| Right | Allows |
+|---|---|
+| `assign` | assign anyone and unassign; includes `take` |
+| `take` | take an unassigned issue for oneself and drop one's own |
+| `plan` | priority, value, start and due dates, sprint, backlog order, release, moving to another project (which still needs `create` there) |
+| `edit` | the rest: title, description, references, type, labels, estimate, checklists, fields, parent, links, files, work |
+
+A status change needs `transition`, a comment with a change needs `comment`; initial values on creation stay under
+`create`. The migration gives every role that had `edit` the three new rights, so effective rights do not change. The
+checks cover REST, MCP, the UI, bulk edits, commands and undo; the shared token and a board without logins are not
+checked.
 
 Уникальный индекс `task_imports_key(project, orig_key) WHERE orig_key <> ''`. Откат — тот же снимок, что в 1.7.
 
@@ -289,7 +303,7 @@ IDENTITY` (с сохранением существующих значений �
 | `groups`, `group_members` | key, name / group_key, user_key | PK key / PK (group_key, user_key) |
 | `roles` | key, name, name_key | PK key |
 | `permission_schemes` | id, name, is_default | PK id |
-| `scheme_grants` | scheme_id, permission, role_key | PK все три; `permission` — CHECK из словаря движка (browse, create, edit, transition, comment, delete, manage_sprints, administer) |
+| `scheme_grants` | scheme_id, permission, role_key | PK все три; `permission` — CHECK из словаря движка (browse, create, edit, assign, take, plan, transition, comment, delete, manage_sprints, administer) |
 | `project_members` | project, subject_kind (user / group), subject, role_key | PK (project, subject_kind, subject, role_key) |
 
 `password_hash` и `external_subject` зависят от выбора провайдера (DOSKA-111): встроенный — первое, OIDC — второе,

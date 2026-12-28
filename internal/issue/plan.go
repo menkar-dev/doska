@@ -23,7 +23,7 @@ type PlanRun struct {
 
 // Всё или ничего; пробный прогон откатывается.
 func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, in PlanInput) (*PlanRun, error) {
-	if err := r.CheckIDs(ctx, []string{PermEdit}, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
+	if err := r.CheckIDs(ctx, []string{PermPlan}, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
 		return nil, err
 	}
 	before, err := LoadSprint(ctx, sprints, sprintID)
@@ -99,7 +99,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 		}
 		return fails, nil
 	}
-	out, err := RunBatch(ctx, r, Batch{IDs: ids, Ack: in.AckWarnings, Dry: in.DryRun, Before: check, Patch: func(cur *State) Patch {
+	out, err := RunBatch(ctx, r, Batch{IDs: ids, Perms: []string{PermPlan}, Ack: in.AckWarnings, Dry: in.DryRun, Before: check, Patch: func(cur *State) Patch {
 		p := Patch{Author: in.Author, IfUpdatedAt: ifUpdated[strconv.FormatInt(cur.ID, 10)]}
 		to := ref
 		if isRemove[cur.ID] {

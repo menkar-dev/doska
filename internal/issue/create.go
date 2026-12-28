@@ -81,6 +81,8 @@ type Reads interface {
 	KeyOf(ctx context.Context, project string, seq *int64) (string, error)
 	ResolveRef(ctx context.Context, ref string) (int64, error)
 	ParentOf(ctx context.Context, id int64) (int64, error)
+	// 0 — no user is linked.
+	AssigneeID(ctx context.Context, id int64) (int64, error)
 }
 
 // Откатываются, если решение дальше откажет; порядок вызовов определяет порядок отказов.

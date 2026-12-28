@@ -42,7 +42,7 @@ func (p *Principal) SeesAll() bool {
 func (p *Principal) CanWrite(project string) bool { return p.Can(PermEdit, project) }
 
 var legacyPerms = map[string][]string{
-	RoleEditor: {PermBrowse, PermCreate, PermEdit, PermTransition, PermComment},
+	RoleEditor: {PermBrowse, PermCreate, PermEdit, PermAssign, PermTake, PermPlan, PermTransition, PermComment},
 	RoleViewer: {PermBrowse},
 }
 

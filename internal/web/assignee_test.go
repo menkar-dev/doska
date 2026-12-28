@@ -28,8 +28,7 @@ func TestEveryAssigneeWriteKeepsTheLink(t *testing.T) {
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	newUser(t, admin, "mia")
 	newUser(t, admin, "leo")
-	bot, id := agentWithRole(t, srv, admin, "bot-docs", "developer")
-	_ = id
+	bot, _ := agentWithRole(t, srv, admin, "bot-docs", "developer")
 
 	var made struct{ ID int64 }
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "a", "project": "infra", "assignee": "mia"}, 201), &made)
@@ -65,7 +64,15 @@ func TestEveryAssigneeWriteKeepsTheLink(t *testing.T) {
 	data := []byte("Summary,Assignee\nImported,Mia M\n")
 	opt := importOptions("imp")
 	opt["people"] = map[string]any{"Mia M": "mia"}
-	if code, out := (importCall{path: "/api/v1/imports", data: data, options: opt, bearer: usersToken}).do(t, srv); code >= 300 {
+	call := importCall{path: "/api/v1/imports/preview", data: data, options: opt, cookie: admin.cookie}
+	var p struct{ Fingerprint string }
+	if code, out := call.do(t, srv); code != 200 {
+		t.Fatalf("preview: %d %s", code, out)
+	} else {
+		json.Unmarshal(out, &p)
+	}
+	call.path, opt["fingerprint"] = "/api/v1/imports", p.Fingerprint
+	if code, out := call.do(t, srv); code >= 300 {
 		t.Fatalf("import: %d %s", code, out)
 	}
 	checkLinks(t, st, "import")
@@ -97,7 +104,7 @@ func assigneeOf(t *testing.T, st *store.Store, id int64) (who string) {
 func TestDemoBoardIsLinked(t *testing.T) {
 	srv, st := usersServer(t)
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
-	admin.want(t, "POST", "/api/v1/demo", nil, 200)
+	admin.want(t, "POST", "/api/v1/demo", nil, 201)
 	checkLinks(t, st, "demo")
 }
 
@@ -164,7 +171,7 @@ func TestCurrentUserIsTheViewer(t *testing.T) {
 	check("mia me", titles(t, miaSess.want(t, "GET", "/api/v1/issues?assignee=me", nil, 200)), "mine-mia")
 	check("mia literal", titles(t, miaSess.want(t, "GET", "/api/v1/search?jql=assignee%20%3D%20me", nil, 200)), "mine-mia")
 	check("leo not mine", titles(t, leoSess.want(t, "GET", "/api/v1/search?jql=assignee%20%21%3D%20currentUser%28%29", nil, 200)),
-		"mine-bot", "mine-mia", "mine-owner", "stale")
+		"mine-bot", "mine-mia", "mine-owner", "seed bot-docs", "stale")
 
 	admin.want(t, "PATCH", "/api/v1/issues/1", map[string]any{"title": "stale"}, 200)
 	admin.want(t, "PATCH", "/api/v1/issues/1", map[string]any{"priority": "P0"}, 200)

@@ -23,6 +23,7 @@ type TaskTx interface {
 	DefaultChildType(ctx context.Context, parent int64) (string, error)
 	// found == false — задачи нет.
 	SprintOf(ctx context.Context, id int64) (sprint *int64, found bool, err error)
+	AssigneeID(ctx context.Context, id int64) (int64, error)
 	// пусто — соседа нет
 	NextRank(ctx context.Context) (string, error)
 	NeighborRank(ctx context.Context, rank string, except int64, below bool) (string, error)
@@ -264,19 +265,41 @@ func (a TaskAccess) CheckTargets(ctx context.Context, p Patch) error {
 	return nil
 }
 
-// Смена статуса — transition, комментарий при ней — comment, всё остальное — edit.
+// patchRights names the right each field of Patch asks for, "" none of its own. A field without a row fails a test
+// and asks for administer. Assignee asks for take at least; who may set whom is decided in the write transaction.
+var patchRights = map[string]string{
+	"Title": PermEdit, "Description": PermEdit, "Type": PermEdit, "Refs": PermEdit, "Tags": PermEdit,
+	"Points": PermEdit, "Hours": PermEdit, "Remaining": PermEdit, "Fields": PermEdit, "Parent": PermEdit,
+	"Priority": PermPlan, "Value": PermPlan, "Start": PermPlan, "Due": PermPlan, "Sprint": PermPlan,
+	"FixVersion": PermPlan, "Project": PermPlan,
+	"Assignee": PermTake,
+	"Status":   PermTransition,
+	"Comment":  PermComment,
+	"Author":   "", "Reason": "", "IfUpdatedAt": "", "AckWarnings": "", "LeaveStarted": "", "CreateLabels": "",
+}
+
 func PatchPerms(p Patch) []string {
+	need := map[string]bool{}
+	v := reflect.ValueOf(p)
+	for i := range v.NumField() {
+		name := v.Type().Field(i).Name
+		if v.Field(i).IsZero() || name == "Comment" && strings.TrimSpace(p.Comment) == "" {
+			continue
+		}
+		perm, ok := patchRights[name]
+		if !ok {
+			perm = PermAdminister
+		}
+		need[perm] = true
+	}
 	var out []string
-	if p.Status != nil {
-		out = append(out, PermTransition)
+	for _, perm := range []string{PermTransition, PermComment, PermEdit, PermPlan, PermTake, PermAdminister} {
+		if need[perm] {
+			out = append(out, perm)
+		}
 	}
-	if strings.TrimSpace(p.Comment) != "" {
-		out = append(out, PermComment)
-	}
-	q := p
-	q.Status, q.Comment, q.Author, q.Reason, q.IfUpdatedAt, q.AckWarnings, q.LeaveStarted, q.CreateLabels = nil, "", "", "", "", false, false, false
-	if !reflect.ValueOf(q).IsZero() || len(out) == 0 {
-		out = append(out, PermEdit)
+	if len(out) == 0 {
+		out = []string{PermEdit}
 	}
 	return out
 }

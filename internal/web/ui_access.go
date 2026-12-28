@@ -26,7 +26,7 @@ func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 }
 
 // без единого из них интерфейс только на чтение
-var writePerms = []string{service.PermCreate, service.PermEdit, service.PermTransition, service.PermComment,
+var writePerms = []string{service.PermCreate, service.PermEdit, service.PermAssign, service.PermTake, service.PermPlan, service.PermTransition, service.PermComment,
 	service.PermDelete, service.PermManageSprints, service.PermAdminister}
 
 func readOnly(ctx context.Context) bool {

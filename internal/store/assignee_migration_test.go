@@ -46,3 +46,32 @@ func TestAssigneeLinkFollowsUserRemoval(t *testing.T) {
 		t.Fatalf("task %d: %v", id, got)
 	}
 }
+
+func TestMigration45SplitRights(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
+	Must(t, err)
+	conn, err := db.Conn(ctx)
+	Must(t, err)
+	for i := range 43 {
+		Must(t, applyMigration(ctx, conn, i, migrations[i]))
+	}
+	conn.Close()
+	before := seedOldGrants(t, db)
+	Must(t, db.Close())
+
+	s, err := OpenStore(path, time.Hour)
+	Must(t, err)
+	defer s.Close()
+	checkSplitGrants(t, s, before)
+	// a right removed by the administrator stays removed when the step runs again
+	MustExec(t, s.DB, `DELETE FROM scheme_grants WHERE permission = 'plan'`)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	Must(t, err)
+	Must(t, migrateSplitRightsSQLite(ctx, tx))
+	Must(t, tx.Commit())
+	if got := memberRefsStrings(t, s.DB, grantRows+` WHERE g.permission = 'plan'`); len(got) != 0 {
+		t.Errorf("run again added: %v", got)
+	}
+}

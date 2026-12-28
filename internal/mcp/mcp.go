@@ -715,6 +715,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 			"Started work — a status of category active and assignee=<your name>. Finished — a status of category done and comment: what was done, the commit, " +
 			"test run numbers. Stuck — a status of category waiting and a comment with the reason. An invalid transition is rejected with a list of allowed ones. " +
 			"The status of blocked issues does not change by itself when the blockers close (the marker just goes out, the assignee gets a notification) — move them explicitly. Refine estimate/value/priority here too. " +
+			"Rights: status needs transition; assignee needs assign (take covers only taking a free issue and dropping your own); priority, value, dates, sprint, release and project need plan; other fields need edit. " +
 			"The answer is short: key, status, updated_at, changed (fields that really changed), ignored (passed but unchanged — already so or dropped by the server), warnings; verbose=true — the whole card.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
@@ -1475,7 +1476,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		Annotations: closedW,
 		Description: "Bulk edit of issues — all or nothing: status (following each issue's transitions) or category, assignee, priority, sprint, release, " +
 			"type, estimate (SP), parent (none clears it), labels (add/remove). Each issue passes the usual rules (transitions, archive, closed sprint, a sprint and release of its own project); " +
-			"if even one fails, none changes, and the error lists each with its reason. Pick the issues with search_tasks. " +
+			"if even one fails, none changes, and the error lists each with its reason. The rights are those of update_task. Pick the issues with search_tasks. " +
 			"The answer is short: per issue key, status, updated_at, changed, ignored (plus count, sprints, warnings); verbose=true — the former compact card of each issue.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in bulkIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
@@ -1639,7 +1640,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		Name:        "move_in_backlog",
 		Annotations: closedW,
 		Description: "Move an issue in the backlog before (before) or after (after) another. The backlog order is set by the owner: " +
-			"call it only at his direct request, do not reorder on your own.",
+			"call it only at his direct request, do not reorder on your own. Needs the plan right.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in moveIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err

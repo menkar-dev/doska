@@ -18,6 +18,8 @@ var storeInfra = map[string]string{
 	"directory_migration.go":    "миграция справочника пользователей и токенов",
 	"roles_migration.go":        "миграция ролей, групп и схем прав",
 	"member_refs_migration.go":  "миграция участников проекта на внешние ключи",
+	"assignee_migration.go":     "migration: strict assignee link",
+	"plan_rights_migration.go":  "migration: rights split from edit",
 	"standard_workflow.go":      "посев стандартного процесса",
 	"backup.go":                 "бэкап",
 	"pgdriver.go":               "драйвер pg",

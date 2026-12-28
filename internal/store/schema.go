@@ -695,6 +695,8 @@ var migrations = []migration{
 	CREATE UNIQUE INDEX IF NOT EXISTS task_imports_key ON task_imports(project, orig_key) WHERE orig_key <> '';`},
 	// №43
 	{sql: `SELECT 1;`, fn: migrateAssigneeLinkSQLite},
+	// №44
+	{sql: `SELECT 1;`, fn: migrateSplitRightsSQLite},
 }
 
 func addNextSprint(ctx context.Context, tx *sql.Tx) error {

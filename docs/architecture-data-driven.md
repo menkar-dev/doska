@@ -575,8 +575,8 @@ I4). Колонки и дорожки `none/epic/assignee` делает DOSKA-20
 | Схема прав | `permission_schemes`, `scheme_grants (scheme, permission, role)` | какая роль что может; у проекта одна схема |
 | Участие | `project_members (project, subject_kind, subject, role)` | кто в проекте и в какой роли |
 
-**Права — словарь движка** (как категории статусов): `browse`, `create`, `edit`, `transition`, `comment`, `delete`,
-`manage_sprints`, `administer`. Кто какое право имеет — данные. Проект без назначения невидим: ответ 404, как на
+**Права — словарь движка** (как категории статусов): `browse`, `create`, `edit`, `assign`, `take`, `plan`,
+`transition`, `comment`, `delete`, `manage_sprints`, `administer`. Кто какое право имеет — данные. Проект без назначения невидим: ответ 404, как на
 несуществующий.
 
 **Где проверяется.** Один `Actor` кладётся в контекст запроса; `Store` получает его во все методы.

@@ -146,6 +146,12 @@ func (t taskTx) SprintOf(ctx context.Context, id int64) (*int64, bool, error) {
 	return &cur.Int64, true, nil
 }
 
+func (t taskTx) AssigneeID(ctx context.Context, id int64) (int64, error) {
+	var who sql.NullInt64
+	err := t.q.QueryRowContext(ctx, `SELECT assignee_id FROM tasks WHERE id = ?`, id).Scan(&who)
+	return who.Int64, err
+}
+
 func (t taskTx) NextRank(ctx context.Context) (string, error) {
 	var last sql.NullString
 	if err := t.q.QueryRowContext(ctx, `SELECT MAX(rank) FROM tasks`).Scan(&last); err != nil {

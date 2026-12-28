@@ -1,4 +1,4 @@
-{{define "backlog-row"}}{{$ed := and (not .T.ProjectArchived) (can "edit" .T.Project)}}{{$pick := or .T.ProjectArchived $ed (can "transition" .T.Project)}}
+{{define "backlog-row"}}{{$ed := and (not .T.ProjectArchived) (can "plan" .T.Project)}}{{$pick := or .T.ProjectArchived $ed (can "edit" .T.Project) (can "take" .T.Project) (can "transition" .T.Project)}}
 <li class="row{{if and (not .T.Points) (not .T.Subtasks)}} unest{{end}}{{if .T.ProjectArchived}} readonly{{end}}" data-id="{{.T.ID}}" {{if and .R $ed}}draggable="true"{{end}}>
     {{if $pick}}<input type="checkbox" class="pick" value="{{.T.ID}}" data-project="{{.T.Project}}" aria-label="{{tr "bl.pick" .T.Handle}}" {{if .T.ProjectArchived}}disabled{{end}}>{{end}}
     {{if and .R $pick}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}

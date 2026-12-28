@@ -8,7 +8,7 @@ import (
 
 // Ровно одно из before и after.
 func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, author string) error {
-	if err := r.CheckIDs(ctx, []string{PermEdit}, id, before, after); err != nil {
+	if err := r.CheckIDs(ctx, []string{PermPlan}, id, before, after); err != nil {
 		return err
 	}
 	if (before == 0) == (after == 0) {

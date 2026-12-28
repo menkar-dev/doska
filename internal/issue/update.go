@@ -175,10 +175,15 @@ func (u *upd) fields(ctx context.Context) error {
 			next.Priority = v
 		}
 	}
-	if p.Assignee != nil && AssigneeValue(ctx, *p.Assignee) != cur.Assignee {
+	if p.Assignee != nil {
 		v := AssigneeValue(ctx, *p.Assignee)
-		u.change("Assignee", OptStr(cur.Assignee), OptStr(v))
-		next.Assignee = v
+		if err := u.mayAssign(ctx, v); err != nil {
+			return err
+		}
+		if v != cur.Assignee {
+			u.change("Assignee", OptStr(cur.Assignee), OptStr(v))
+			next.Assignee = v
+		}
 	}
 	if p.Refs != nil && *p.Refs != cur.Refs {
 		if err := CheckText(i18n.Key("err.w.refs"), *p.Refs); err != nil {
@@ -291,6 +296,33 @@ func (u *upd) fields(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// Without assign, take covers only a free issue for oneself and dropping one's own. Called inside the write
+// transaction, so of two takes at once one wins.
+func (u *upd) mayAssign(ctx context.Context, to string) error {
+	w, cur := WriterOf(ctx), u.d.cur
+	if w == nil || w.Can(PermAssign, cur.Project) {
+		return nil
+	}
+	if !w.Can(PermTake, cur.Project) {
+		return ForbiddenTaskPerm(PermTake, cur.ID, cur.Project)
+	}
+	switch {
+	case to == cur.Assignee:
+		return nil
+	case cur.Assignee == "" && to == w.Author:
+		return nil
+	case to == "" && w.UserID != 0:
+		linked, err := u.tx.AssigneeID(ctx, cur.ID)
+		if err != nil {
+			return err
+		}
+		if linked == w.UserID {
+			return nil
+		}
+	}
+	return ForbiddenTaskPerm(PermAssign, cur.ID, cur.Project)
 }
 
 // Проект и статус решаются вместе: перенос в проект с другим процессом — это и смена статуса.
