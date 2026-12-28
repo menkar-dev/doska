@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -176,7 +177,7 @@ func TestAgentTokenDoesNotAdminister(t *testing.T) {
 		{"GET", "/api/v1/audit", ""}, {"POST", "/api/v1/projects", `{"key":"zz","name":"z"}`},
 		{"POST", "/api/v1/roles", `{"key":"x","name":"x"}`}, {"PUT", "/api/v1/agents/settings", `{"lease_minutes":5}`},
 	} {
-		if code, out := call292(t, e, tok, c[0], c[1], c[2]); code != 403 && code != 404 && !strings.Contains(out, "err.users.password_signed_in") {
+		if code, out := call292(t, e, tok, c[0], c[1], c[2]); code != 403 && !strings.Contains(out, "err.users.password_signed_in") {
 			t.Errorf("%s %s: %d %.200s", c[0], c[1], code, out)
 		}
 	}
@@ -337,6 +338,99 @@ func TestAgentTokenRightsOfTheName(t *testing.T) {
 	}
 	if code, out := call292(t, e, s.Token, "POST", path, `{"text":"r"}`); code != 201 {
 		t.Errorf("the token's own name: %d %s", code, out)
+	}
+}
+
+// The secret holder is never locked out, whatever strangers from the same address spend.
+func TestAgentTokenLimiterSparesTheSecret(t *testing.T) {
+	l := NewLimiter(2, time.Hour)
+	e := newSessionEnv(t, func(c *Config) { c.issueLimiter = l })
+	codes := map[int]int{}
+	for range 5 {
+		code, _, _ := e.issue(t, "wrong-invented-secret", map[string]any{"role": "dev"})
+		codes[code]++
+	}
+	if codes[401] != 2 || codes[429] != 3 {
+		t.Fatalf("wrong secrets: %v", codes)
+	}
+	// and the queue of that address is full
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	for range slowQueue {
+		go l.Slow(ctx, "127.0.0.1", time.Hour)
+	}
+	for full := false; !full; time.Sleep(time.Millisecond) {
+		l.mu.Lock()
+		g := l.gates["127.0.0.1"]
+		full = g != nil && g.users == slowQueue
+		l.mu.Unlock()
+	}
+	e.token(t, "dev")
+}
+
+// What the name of a token becomes after the issue ends the token, or that name of it.
+func TestAgentTokenNameChangesLater(t *testing.T) {
+	for what, change := range map[string]string{"made an administrator": `role = 'admin'`, "disabled": `disabled_at = '2026-01-01T00:00:00Z'`, "not an agent": `kind = 'human'`} {
+		t.Run(what, func(t *testing.T) {
+			e := newSessionEnv(t)
+			task := e.task(t)
+			s := e.token(t, "dev")
+			path := "/api/v1/issues/" + strconv.FormatInt(task, 10) + "/comments"
+			claim := func() {
+				t.Helper()
+				if code, out := call292(t, e, s.Token, "POST", "/api/v1/agents/claim", `{"role":"review"}`); code != 200 {
+					t.Fatalf("claim: %d %s", code, out)
+				}
+			}
+			claim()
+			apply := func(name string) {
+				t.Helper()
+				if _, err := e.st.DB.Exec(`UPDATE users SET `+change+` WHERE author = ?`, name); err != nil {
+					t.Fatal(err)
+				}
+			}
+			mcp := func(author string) (int, string) {
+				return mcpRaw(t, e.srv, s.Token, nil, comment(task, author))
+			}
+			if code, out := mcp("bot-review-1"); code != 200 || strings.Contains(out, `"isError":true`) {
+				t.Fatalf("before: %d %s", code, out)
+			}
+
+			apply("bot-review-1")
+			if code, out := call292(t, e, s.Token, "POST", path, `{"text":"r","author":"bot-review-1"}`); code != 403 {
+				t.Errorf("REST, second name: %d %s", code, out)
+			}
+			if code, out := mcp("bot-review-1"); code != 403 && !strings.Contains(out, `"isError":true`) {
+				t.Errorf("MCP, second name: %d %s", code, out)
+			}
+			if rest, m := e.works(t, s.Token); rest != 200 || m != 200 {
+				t.Errorf("the first name lives on: %d %d", rest, m)
+			}
+
+			apply(s.Name)
+			if rest, m := e.works(t, s.Token); rest != 401 || m != 401 {
+				t.Errorf("first name: %d %d", rest, m)
+			}
+		})
+	}
+}
+
+// A name claimed later is not kept by the use of the token.
+func TestAgentTokenExtraNameLapses(t *testing.T) {
+	e := newSessionEnv(t, func(c *Config) { c.AgentTokenTTL = time.Hour })
+	s := e.token(t, "dev")
+	if code, out := call292(t, e, s.Token, "POST", "/api/v1/agents/claim", `{"role":"review"}`); code != 200 {
+		t.Fatalf("claim: %d %s", code, out)
+	}
+	for range 4 {
+		e.advance(40 * time.Minute)
+		e.works(t, s.Token)
+	}
+	if rest, m := e.works(t, s.Token); rest != 200 || m != 200 {
+		t.Fatalf("token: %d %d", rest, m)
+	}
+	if code, _, out := e.issue(t, testIssueSecret, map[string]any{"role": "review"}); code != 201 {
+		t.Errorf("the idle name is still held: %d %s", code, out)
 	}
 }
 

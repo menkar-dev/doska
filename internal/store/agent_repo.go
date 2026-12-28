@@ -178,9 +178,9 @@ func (r agentTx) ExtendLease(ctx context.Context, id int64, now, until string) e
 	return err
 }
 
-func (r agentTx) ExtendSessionLeases(ctx context.Context, session int64, now, until string) error {
+func (r agentTx) ExtendSessionLease(ctx context.Context, session, id int64, now, until string) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE agent_profiles SET leased_until = ?
-		WHERE lease_session = ? AND leased_until > ? AND leased_until < ?`, until, session, now, until)
+		WHERE user_id = ? AND lease_session = ? AND leased_until > ? AND leased_until < ?`, until, id, session, now, until)
 	return err
 }
 

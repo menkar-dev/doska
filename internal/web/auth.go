@@ -86,19 +86,6 @@ func ParseHosts(v string) []string {
 	return out
 }
 
-// ":8080" (все интерфейсы) — нет
-func LoopbackOnly(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
-}
-
 func splitHost(v string) (host, port string) {
 	v = strings.ToLower(strings.TrimSpace(v))
 	if h, p, err := net.SplitHostPort(v); err == nil {

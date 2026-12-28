@@ -12,6 +12,6 @@ CREATE TABLE IF NOT EXISTS agent_sessions (
 	revoked_at     timestamptz
 );
 CREATE INDEX IF NOT EXISTS agent_sessions_user ON agent_sessions (user_id);
-ALTER TABLE agent_profiles ADD COLUMN IF NOT EXISTS lease_session integer NOT NULL DEFAULT 0;
+ALTER TABLE agent_profiles ADD COLUMN IF NOT EXISTS lease_session bigint NOT NULL DEFAULT 0;
 INSERT INTO fields(key, name, type, config) VALUES ('shared_default', 'Shared token default', 'settings', '"warn"')
 	ON CONFLICT DO NOTHING;

@@ -47,7 +47,7 @@ func (a *app) apiAgentTokenRevoke(w http.ResponseWriter, r *http.Request) {
 }
 
 // The one route that takes the issuing secret; a Bearer token means nothing here. It stands before
-// requireAuth and has its own limiter, so a stranger's bad tokens do not spend it.
+// requireAuth and limits wrong secrets on its own, so a stranger's bad tokens do not spend that limit.
 func (a *app) issueRoutes(c Config) *recMux {
 	mux := &recMux{ServeMux: http.NewServeMux()}
 	// the content type is looked at only after the secret: a stranger learns nothing past 401
@@ -61,28 +61,15 @@ func (a *app) issueRoutes(c Config) *recMux {
 		reply(w, r, http.StatusCreated, out, err)
 	}), 4<<10))
 	mux.HandleFunc("POST "+issuePath, func(w http.ResponseWriter, r *http.Request) {
-		ip := limitKey(c.clientIP(r))
-		free := c.issueLimiter.Acquire(ip)
-		if !free {
-			// a queue, not a lockout: the right secret still gets in, one attempt per address at a time
-			done, ok := c.issueLimiter.Slow(r.Context(), ip, c.issueLimiter.slow)
-			if !ok {
-				tooMany(w, r)
-				return
-			}
-			defer done()
-		}
+		// the right secret never waits: behind a proxy a stranger may share the address with our agents
 		if c.IssueSecret == "" || !equalSecret(r.Header.Get(issueHeader), c.IssueSecret) {
 			log.Printf("agent token refused: wrong or missing issuing secret, %s", c.clientIP(r))
-			if !free {
+			if !c.issueLimiter.Acquire(limitKey(c.clientIP(r))) {
 				tooMany(w, r)
 				return
 			}
 			writeKey(w, r, http.StatusUnauthorized, "err.auth.issue_secret")
 			return
-		}
-		if free {
-			c.issueLimiter.Refund(ip)
 		}
 		body.ServeHTTP(w, r)
 	})

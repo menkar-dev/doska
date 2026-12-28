@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Подключает Claude Code к доске: MCP-сервер и скилл doska (уровень пользователя). Повторный запуск безопасен. Токен — DOSKA_TOKEN, без него TASKBOARD_TOKEN из .env рядом с compose.yaml; на экран не выводится. Адрес — TASKBOARD_URL (по умолчанию http://127.0.0.1:8095).
-# With DOSKA_ISSUE_SECRET_FILE (and no DOSKA_TOKEN) Claude Code gets a short-lived token of its own at every connection
-# (scripts/agent-token.sh), role DOSKA_ROLE (dev). DOSKA_TOOLS — набор инструментов (dev, review, qa, analyst, designer, lead, admin); без неё — все (docs/setup.ru.md).
+# With DOSKA_ISSUE_SECRET_FILE (and no DOSKA_TOKEN) Claude Code gets a short-lived token at every connection, the same one
+# while it lives (scripts/agent-token.sh), role DOSKA_ROLE (dev). DOSKA_TOOLS — набор инструментов (dev, review, qa, analyst, designer, lead, admin); без неё — все (docs/setup.ru.md).
 set -euo pipefail
 case "${DOSKA_TOOLS:-all}" in
   dev|review|qa|analyst|designer|lead|admin|all) ;;
@@ -28,7 +28,7 @@ if [ -z "$tok" ] && [ -n "${DOSKA_ISSUE_SECRET_FILE:-}" ]; then
 	claude mcp remove taskboard --scope user >/dev/null 2>&1 || true
 	claude mcp add-json --scope user doska "{\"type\":\"http\",\"url\":\"$url/mcp${DOSKA_TOOLS:+?tools=$DOSKA_TOOLS}\",\"headersHelper\":\"$helper\"}" >/dev/null
 	install_skill
-	echo "MCP doska -> $url/mcp with a token per connection; check: claude mcp list"
+	echo "MCP doska -> $url/mcp with a short-lived token; check: claude mcp list"
 	exit 0
 fi
 [ -n "$tok" ] || tok="$(grep -E '^TASKBOARD_TOKEN=' .env 2>/dev/null | head -1 | cut -d= -f2- || true)"

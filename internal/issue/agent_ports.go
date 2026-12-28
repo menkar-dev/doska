@@ -23,7 +23,7 @@ type AgentTx interface {
 	TakeLease(ctx context.Context, id int64, now, until, card string, session int64) (bool, error)
 	// false — another live session holds the name.
 	BindLease(ctx context.Context, id, session int64, now, until string) (bool, error)
-	ExtendSessionLeases(ctx context.Context, session int64, now, until string) error
+	ExtendSessionLease(ctx context.Context, session, id int64, now, until string) error
 	InsertAgentSession(ctx context.Context, s AgentSession, hash string) (int64, error)
 	RenewAgentSession(ctx context.Context, id int64, expires string) error
 	// Also returns the names of the session.

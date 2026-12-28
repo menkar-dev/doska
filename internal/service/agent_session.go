@@ -35,12 +35,15 @@ type AgentTokenSelfDTO struct {
 	Name    string   `json:"name"`
 	Names   []string `json:"names"`
 	Expires string   `json:"expires_at"`
+	// use does not renew the token past this
+	MaxExpires string `json:"max_expires_at"`
 }
 
 // What a valid session token may act as.
 type AgentSession struct {
-	ID      int64
-	Expires string
+	ID         int64
+	Expires    string
+	MaxExpires string
 	Primary *UserDTO
 	Names   []*UserDTO
 }
@@ -56,7 +59,7 @@ func (s *AgentSession) Named(name string) *UserDTO {
 }
 
 func (s *AgentSession) Self() *AgentTokenSelfDTO {
-	out := &AgentTokenSelfDTO{Name: s.Primary.Author, Expires: s.Expires}
+	out := &AgentTokenSelfDTO{Name: s.Primary.Author, Expires: s.Expires, MaxExpires: s.MaxExpires}
 	for _, u := range s.Names {
 		out.Names = append(out.Names, u.Author)
 	}
@@ -87,7 +90,7 @@ func (s *AgentService) AuthenticateSession(ctx context.Context, raw, gen string,
 	if !ok {
 		return nil, false
 	}
-	out := &AgentSession{ID: a.ID, Expires: a.Expires, Primary: userDTO(a.Primary)}
+	out := &AgentSession{ID: a.ID, Expires: a.Expires, MaxExpires: a.MaxExpires, Primary: userDTO(a.Primary)}
 	for _, u := range a.Names {
 		out.Names = append(out.Names, userDTO(u))
 	}

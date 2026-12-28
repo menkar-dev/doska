@@ -11,7 +11,8 @@ import (
 )
 
 // A session token "dsa_<prefix>_<secret>" is issued for the issuing secret. It acts only under the names
-// leased to it (agent_profiles.lease_session); the lease of every such name lasts as long as the token.
+// leased to it (agent_profiles.lease_session). Use keeps only the first name; one claimed later lives like any
+// lease, by writes under it, or one-off agents of a long-lived token would fill the pool.
 
 const (
 	AgentTokenScheme = "dsa_"
@@ -43,8 +44,9 @@ type IssuedAgentSession struct {
 }
 
 type AgentSessionAuth struct {
-	ID      int64
-	Expires string
+	ID         int64
+	Expires    string
+	MaxExpires string
 	Primary *User
 	// every name the token may sign with, the primary one included
 	Names []*User
@@ -138,7 +140,7 @@ func AuthenticateAgentSession(ctx context.Context, units UserUnits, agents Agent
 	if err != nil {
 		return nil, false
 	}
-	out := &AgentSessionAuth{ID: s.ID, Expires: s.ExpiresAt}
+	out := &AgentSessionAuth{ID: s.ID, Expires: s.ExpiresAt, MaxExpires: s.MaxExpiresAt}
 	for _, a := range held {
 		if a.Admin || a.Disabled || a.AliasOf != 0 {
 			continue
@@ -164,7 +166,7 @@ func AuthenticateAgentSession(ctx context.Context, units UserUnits, agents Agent
 			if err := u.AgentTx().RenewAgentSession(ctx, s.ID, until); err != nil {
 				return err
 			}
-			return u.AgentTx().ExtendSessionLeases(ctx, s.ID, stamp, until)
+			return u.AgentTx().ExtendSessionLease(ctx, s.ID, s.UserID, stamp, until)
 		}) == nil {
 			out.Expires = until
 		}
