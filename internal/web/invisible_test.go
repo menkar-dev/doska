@@ -646,7 +646,7 @@ func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered
 }
 
 // zqPage — страница без меняющегося от прогона к прогону: времён, токенов формы, номеров ревизий.
-var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago)`)
+var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago|just now)`)
 
 // zqPartialRe — пометка «частично» у спринта: различие миров по замыслу.
 var zqPartialRe = regexp.MustCompile(` ?<span class="chip" title="[^"]*">partial</span>`)
