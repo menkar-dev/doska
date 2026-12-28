@@ -24,13 +24,12 @@ type Sprint struct {
 	DonePoints  int
 	Unestimated int
 	DaysLeft    *int
-	// Partial — часть состава от читающего скрыта: числа — только по видимому.
+	// Часть состава скрыта: числа — только по видимому.
 	Partial bool
-	// Demo — спринт демо на доске с настоящими проектами: в выборки по всей доске он не входит.
+	// Спринт демо на доске с настоящими проектами: в выборки по всей доске не входит.
 	Demo bool
 }
 
-// Over — запланировано больше ёмкости.
 func (sp *Sprint) Over() bool { return sp.Capacity != nil && sp.Points > *sp.Capacity }
 
 func (sp *Sprint) Percent() int {
@@ -40,7 +39,7 @@ func (sp *Sprint) Percent() int {
 	return sp.DonePoints * 100 / sp.Points
 }
 
-// MarkDaysLeft ставит дни до конца идущего спринта на день today: репозиторий «сегодня» не знает.
+// Репозиторий «сегодня» не знает.
 func (sp *Sprint) MarkDaysLeft(today string) {
 	if sp.State != "active" || sp.EndDate == "" {
 		return
@@ -65,27 +64,25 @@ type SprintInput struct {
 	IfSeen    map[string]string // см. CheckSeen
 }
 
-// CompleteInput — куда незакрытые: "next" — ближайший запланированный, "new" —
-// новый спринт, "backlog" — вне спринта, или номер/имя запланированного спринта.
+// "next" | "new" | "backlog" | номер или имя запланированного
 type CompleteInput struct {
 	MoveTo string
 	Author string
-	// NewSprint — при move_to=new: имя, цель, даты и ёмкость нового спринта вместо «<имя> (continued)».
+	// при move_to=new, вместо «<имя> (continued)»
 	NewSprint *SprintInput
 }
 
-// Adopted — что из отмеченных «следующий» ушло в ближайший запланированный (Into) при заведении спринта;
-// Skipped — кого правила не пустили, отметка цела. Только видимые читающему задачи.
+// Skipped — кого правила не пустили, отметка цела. Только видимые читающему.
 type Adopted struct {
 	Into           string
 	Tasks, Skipped []Ref
 }
 
-// CompleteResult — итог завершения; Sprint перечитывает вызывающий: числа зависят от принципала.
+// Sprint перечитывает вызывающий: числа зависят от принципала.
 type CompleteResult struct {
 	Moved   []Ref
 	MovedTo string
-	// NextSprint — хвост помечен «следующий спринт»: запланированного нет.
+	// запланированного нет: хвост помечен отметкой
 	NextSprint bool
 	Adopted    Adopted
 }
@@ -96,9 +93,7 @@ type PlanInput struct {
 	DryRun      bool
 	Author      string
 	IfUpdatedAt map[string]string // updated_at, которые видел клиент, по номеру задачи
-	// Undo — это отмена прошлого действия: начатая задача выходит из спринта без
-	// смены статуса. Принимается только вместе с if_updated_at на каждую задачу
-	// из remove — сервер убеждается, что с момента добавления её не трогали.
+	// Принимается только с if_updated_at на каждую задачу из remove: сервер убеждается, что с добавления её не трогали.
 	Undo        bool
 	AckWarnings bool
 }
@@ -114,11 +109,10 @@ type Ref struct {
 	StatusColor string `json:"status_color,omitempty"`
 	Priority    int    `json:"priority"`
 	Points      *int   `json:"estimate,omitempty"`
-	// Hidden — задача из проекта, который читающему не виден: ни номера, ни заголовка.
+	// ни номера, ни заголовка
 	Hidden bool `json:"hidden,omitempty"`
 }
 
-// TaskHref — адрес страницы задачи: единственное место, где он собирается.
 func TaskHref(id int64, key string) string {
 	if key != "" {
 		return "/browse/" + key
@@ -128,7 +122,7 @@ func TaskHref(id int64, key string) string {
 
 func (r Ref) URL() string { return TaskHref(r.ID, r.Key) }
 
-// Handle — ключ, а без проекта — #номер.
+// без проекта — #номер
 func (r Ref) Handle() string {
 	if r.Key != "" {
 		return r.Key
@@ -136,8 +130,7 @@ func (r Ref) Handle() string {
 	return "#" + strconv.FormatInt(r.ID, 10)
 }
 
-// ConfirmError — действие требует подтверждения: в ответе то, что будет
-// затронуто (открытые задачи архивируемого проекта, число карточек).
+// что будет затронуто
 type ConfirmError struct {
 	Msg   string // по-английски: для логов и тестов
 	Key   string
@@ -154,7 +147,6 @@ func NewConfirmError(tasks []Ref, count int, key string, a ...any) *ConfirmError
 
 func (e *ConfirmError) Error() string { return e.Msg }
 
-// Text — что будет затронуто и как подтвердить, на языке запроса.
 func (e *ConfirmError) Text(lang string) string { return i18n.MsgText(lang, e.Key, e.Args) }
 
 func (e *ConfirmError) Code() string { return e.Key }

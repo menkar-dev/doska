@@ -12,9 +12,8 @@ type Summary struct {
 	Remaining       int
 	Unestimated     int
 	Open            int
-	// ByStatus — то же, что PointsByStatus, с подписями и в порядке категорий.
-	ByStatus []StatusPoints
-	// ArchivedProjects — посчитаны ли задачи проектов в архиве.
+	// В порядке категорий.
+	ByStatus         []StatusPoints
 	ArchivedProjects bool
 }
 
@@ -26,7 +25,7 @@ type StatusPoints struct {
 	Points   int
 }
 
-// Summarize — итоги по заданному списку: так шапка бэклога считает ровно то, что показывает список.
+// Так шапка бэклога считает ровно то, что показывает список.
 func Summarize(tasks []*Task, archivedProjects bool) *Summary {
 	sum := &Summary{PointsByStatus: map[string]int{}, PointsByProject: map[string]int{}, ByStatus: []StatusPoints{},
 		ArchivedProjects: archivedProjects}

@@ -9,10 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// У задачи не больше одной версии и только своего проекта (держит и триггер в базе). «Выпустить» требует выбрать,
-// куда уходят незакрытые: молча хвост не переезжает. Права не проверяют — их держит сервис.
+// Версия — только своего проекта (держит и триггер). Права не проверяют — их держит сервис.
 
-// VersionInput — создание и правка версии; nil — не трогать.
 type VersionInput struct {
 	Name        *string
 	Description *string
@@ -22,21 +20,19 @@ type VersionInput struct {
 	IfSeen      map[string]string // см. CheckSeen
 }
 
-// ReleaseInput — выпуск версии. MoveTo — куда незакрытые задачи: номер или имя версии того же проекта,
-// "next" — ближайшая невыпущенная, "none" — снять версию.
+// MoveTo: номер или имя версии того же проекта, "next" — ближайшая невыпущенная, "none" — снять.
 type ReleaseInput struct {
 	MoveTo      string
 	ReleaseDate string
 	Author      string
 }
 
-// ReleaseResult — что сделал выпуск; саму версию перечитывает вызывающий: числа зависят от принципала.
+// Версию перечитывает вызывающий: числа зависят от принципала.
 type ReleaseResult struct {
 	Moved   []Ref
 	MovedTo string
 }
 
-// VersionSubject — адресат записи журнала настроек о версии.
 func VersionSubject(id int64) string { return "version:" + strconv.FormatInt(id, 10) }
 
 func CheckVersionName(v string) (string, error) {
@@ -48,7 +44,7 @@ func CheckVersionName(v string) (string, error) {
 		return "", i18n.Invalid("err.version.name_long", n)
 	}
 	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-		// Иначе «3» в fix_version было бы не различить: номер версии или имя.
+		// Иначе «3» в fix_version не отличить: номер или имя.
 		return "", i18n.Invalid("err.version.name_digits", v)
 	}
 	if ReservedName(v) {
@@ -57,7 +53,6 @@ func CheckVersionName(v string) (string, error) {
 	return v, nil
 }
 
-// optDate — дата версии: пустая — «нет даты».
 func optDate(p *string) (string, error) {
 	v := strings.TrimSpace(*p)
 	if err := CheckDue(v); err != nil {
@@ -81,7 +76,6 @@ func nextVersion(ctx context.Context, q VersionRepo, v *Version) (*Version, erro
 	return NextVersion(open, v), nil
 }
 
-// versionWritable — версию id можно менять: она есть и её проект не в архиве.
 func versionWritable(ctx context.Context, tx AdminTx, vt VersionTx, id int64) (*Version, error) {
 	v, err := LoadVersion(ctx, vt, id)
 	if err != nil {
@@ -93,7 +87,7 @@ func versionWritable(ctx context.Context, tx AdminTx, vt VersionTx, id int64) (*
 	return v, nil
 }
 
-// CreateVersion заводит версию проекта; номер её перечитывает вызывающий.
+// Номер перечитывает вызывающий.
 func CreateVersion(ctx context.Context, r AdminRepo, project string, in VersionInput) (int64, error) {
 	if in.Name == nil {
 		return 0, i18n.Invalid("err.version.empty_name")
@@ -147,7 +141,6 @@ func CreateVersion(ctx context.Context, r AdminRepo, project string, in VersionI
 	return id, err
 }
 
-// UpdateVersion правит имя, описание и даты версии.
 func UpdateVersion(ctx context.Context, r AdminRepo, id int64, in VersionInput) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		vt := tx.VersionTx()
@@ -218,7 +211,6 @@ func UpdateVersion(ctx context.Context, r AdminRepo, id int64, in VersionInput) 
 	})
 }
 
-// ReleaseVersion выпускает версию, перенося незакрытые задачи туда, куда выбрано.
 func ReleaseVersion(ctx context.Context, r AdminRepo, id int64, in ReleaseInput) (*ReleaseResult, error) {
 	author := AuthorOr(in.Author)
 	res := &ReleaseResult{Moved: []Ref{}}
@@ -319,7 +311,7 @@ func ReleaseVersion(ctx context.Context, r AdminRepo, id int64, in ReleaseInput)
 	return res, nil
 }
 
-// UnreleaseVersion возвращает версию в невыпущенные. Задачи не трогает.
+// Задачи не трогает.
 func UnreleaseVersion(ctx context.Context, r AdminRepo, id int64, author string) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		vt := tx.VersionTx()
@@ -337,7 +329,7 @@ func UnreleaseVersion(ctx context.Context, r AdminRepo, id int64, author string)
 	})
 }
 
-// DeleteVersion удаляет версию; с задачами — только с подтверждением их числа (confirm), каждая получает событие.
+// С задачами — только с подтверждением их числа (confirm).
 func DeleteVersion(ctx context.Context, r AdminRepo, id int64, confirm int, author string) error {
 	author = AuthorOr(author)
 	return r.Write(ctx, func(tx AdminTx) error {

@@ -1,6 +1,6 @@
 package issue
 
-// Модель домена без JSON-тегов, форма наружу — service.VersionDTO.
+// Без JSON-тегов: форма наружу — service.VersionDTO.
 type Version struct {
 	ID          int64
 	Project     string
@@ -10,7 +10,7 @@ type Version struct {
 	ReleaseDate string
 	Status      string
 	ReleasedAt  string
-	// Прогресс: отменённые не считаются ни в итог, ни в готовое.
+	// Отменённые не считаются ни в итог, ни в готовое.
 	Tasks       int
 	Done        int
 	Open        int
@@ -20,7 +20,7 @@ type Version struct {
 	Overdue     bool
 }
 
-// Percent — доля готовых SP (а без оценок — доля готовых задач).
+// Без оценок — по числу задач.
 func (v *Version) Percent() int {
 	if v.Points > 0 {
 		return v.DonePoints * 100 / v.Points

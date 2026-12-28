@@ -8,16 +8,12 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Сценарии настроек доски: версии, фильтры, проекты, процессы, метки, настройки проекта. Решения — здесь;
-// хранилище за AdminTx только читает и пишет строки. События журнала задач идут через Sink, журнал
-// настроек — через Audit.
+// Хранилище за AdminTx только читает и пишет строки. События журнала задач идут через Sink, журнал настроек — через Audit.
 
-// AdminRepo — порт сценариев настроек. Права: настройками распоряжается только администратор
-// (сохранённые фильтры — исключение, их правила — в filter_write.go).
+// Настройками распоряжается только администратор; сохранённые фильтры — исключение (filter_write.go).
 type AdminRepo interface {
 	RequireAdmin(ctx context.Context) error
 	Reads() AdminReads
-	// HasBackup — настроен ли снимок базы перед рискованной правкой; Backup его делает.
 	HasBackup() bool
 	Backup(ctx context.Context) error
 	Write(ctx context.Context, fn func(AdminTx) error) error
@@ -29,7 +25,6 @@ type AdminReads interface {
 	Stamp() string
 }
 
-// AdminTx — единица работы сценариев настроек: чтения плюс записи строк; решений в них нет.
 type AdminTx interface {
 	AdminReads
 	Sink
@@ -42,15 +37,14 @@ type AdminTx interface {
 	DemoTx() DemoTx
 	ImportTx() ImportTx
 	MoveOps
-	// Step — точка отказа посреди применения: тест роняет её, остальные ничего не делают.
+	// Роняют её только тесты.
 	Step(name string) error
 	LabelTx() LabelTx
 	LabelTaskOps
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 
-// CheckProjectWritable — в проект можно писать (заводить задачи, переносить в него, править его задачи).
-// Задача без проекта не бывает: пустой ключ — неизвестный проект.
+// Пустой ключ — неизвестный проект.
 func CheckProjectWritable(ctx context.Context, q ProjectReader, key string) error {
 	archived, found, err := q.ProjectState(ctx, key)
 	if err != nil {
@@ -75,7 +69,7 @@ var (
 	reColor      = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 )
 
-// NormColor — цвет #rrggbb в нижнем регистре; пусто допустимо.
+// Пусто допустимо.
 func NormColor(c string) (string, error) {
 	c = strings.ToLower(strings.TrimSpace(c))
 	if c != "" && !reColor.MatchString(c) {
@@ -84,7 +78,7 @@ func NormColor(c string) (string, error) {
 	return c, nil
 }
 
-// CheckName — непустое имя не длиннее max рун; what — как оно названо в отказе.
+// max — в рунах.
 func CheckName(what i18n.Texter, v string, max int) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {

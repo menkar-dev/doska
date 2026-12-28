@@ -12,14 +12,14 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// updTx — репозиторий правки в памяти: решения идут без базы. Что не задано, падает на nil-интерфейсе.
+// Что не задано, падает на nil-интерфейсе.
 type updTx struct {
 	Tx
 	calls    []string
 	wfs      map[int64]*workflow.Workflow
-	projects map[string]*workflow.Workflow // проект → процесс; нет в карте — «нет такого»
+	projects map[string]*workflow.Workflow // нет в карте — «нет такого»
 	archived map[string]bool
-	sprints  map[string]int64 // ссылка → номер; закрытые — в closedSprints
+	sprints  map[string]int64 // закрытые — в closedSprints
 	closed   map[string]bool
 	lastBy   string
 	cfg      map[string]ChecklistCfg
@@ -156,7 +156,7 @@ func taskIn(status, category string) State {
 		Project: "infra", Priority: 2, WorkflowID: 1, UpdatedAt: "2026-11-01T00:00:00.000Z"}
 }
 
-// freTask — задача в свободном процессе: open → closed проходит и DoR, и DoD.
+// open → closed проходит и DoR, и DoD
 func freTask(status, category string) State {
 	st := taskIn(status, category)
 	st.Project, st.WorkflowID, st.Key = "fre", 3, "FRE-5"
@@ -168,7 +168,7 @@ func str(s string) *string { return &s }
 func i64(n int64) *int64   { return &n }
 func i(n int) *int         { return &n }
 
-// Каждый отказ update_task решается без базы; ключ — код ответа.
+// ключ — код ответа
 func TestDecideRefusals(t *testing.T) {
 	inSprint := func(st State, state string) State {
 		st.SprintID, st.SprintName, st.SprintState = i64(10), "A", state
@@ -216,7 +216,7 @@ func TestDecideRefusals(t *testing.T) {
 		{"move in sprint to backlog status", inSprint(taskIn("ready", "active"), "active"), Patch{Project: str("kan"), Status: str("new")}, "err.task.sprint_status_new"},
 		{"kanban transition", kanTask("new", "backlog"), Patch{Status: str("fin")}, "err.wf.transition"},
 		{"archived project", archived, Patch{Title: str("новое")}, "err.task.archived_project"},
-		// Два отказа сразу: порядок решений определяет, какой увидит клиент.
+		// Два отказа сразу.
 		{"title before transition", taskIn("todo", "backlog"), Patch{Title: str(""), Status: str("done")}, "err.task.empty_title"},
 		{"priority before transition", taskIn("todo", "backlog"), Patch{Priority: str("x"), Status: str("done")}, "err.task.priority"},
 		{"stale before title", taskIn("todo", "backlog"), Patch{IfUpdatedAt: "x", Title: str("")}, "err.conflict.stale"},
@@ -232,7 +232,6 @@ func TestDecideRefusals(t *testing.T) {
 	}
 }
 
-// DoR и DoD: предупреждение режима warn, блок, подтверждение.
 func TestDecideChecklistRules(t *testing.T) {
 	unmet := []ChecklistItemState{{ID: "a", Text: "Spec", Required: true}}
 	for _, c := range []struct {
@@ -314,7 +313,6 @@ func inClosed(s State) State {
 	return s
 }
 
-// Права и снимок «до» — до единицы работы и внутри неё; отказ прав не открывает транзакцию.
 func TestUpdateStopsOnAccessDenied(t *testing.T) {
 	denied := errors.New("denied")
 	r := &denyRepo{err: denied}
@@ -323,7 +321,7 @@ func TestUpdateStopsOnAccessDenied(t *testing.T) {
 	}
 }
 
-// Порядок обращений решения к чтениям: отказ раньше шага не оставляет после себя лишних чтений.
+// Отказ раньше шага не оставляет лишних чтений.
 func TestDecideReadsInOrder(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -352,7 +350,6 @@ func TestDecideReadsInOrder(t *testing.T) {
 	}
 }
 
-// Одна правка списка: порядок применения, события, метка отметки и отказы без записи.
 func TestApplyChecks(t *testing.T) {
 	tx := newUpdTx()
 	tx.cfg = map[string]ChecklistCfg{FieldDoR: {Enabled: true, Mode: "warn"}}
@@ -411,7 +408,7 @@ func mustItems(t *testing.T, custom, field string) []ChecklistItemState {
 	return items
 }
 
-// Решение читает через Reads: записи в нём — только Claims. Сторож смотрит на состав интерфейса, а не на вызовы.
+// Сторож смотрит на состав интерфейса, а не на вызовы.
 func TestReadsHasNoWrites(t *testing.T) {
 	writes := []string{"Save", "Touch", "Insert", "Emit", "Replace", "Add", "Set", "Remove", "Delete", "Put", "Rebalance", "Savepoint"}
 	bad := func(typ reflect.Type) (out []string) {

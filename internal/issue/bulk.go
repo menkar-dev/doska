@@ -13,25 +13,21 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// BulkMax — потолок пакета: больше задач за один запрос не берём.
 const BulkMax = 500
 
-// BulkNothing — текст отказа «не задано ни одного изменения»: перечень параметров живёт в реестре полей (jql), хук ставит store.
+// Перечень параметров живёт в jql: хук ставит store.
 var BulkNothing = func() error {
 	panic("issue.BulkNothing не задан: его ставит store.init (текст — из реестра полей jql)")
 }
 
-// BulkFailure — почему не прошла одна задача пакета.
 type BulkFailure struct {
 	ID    int64  `json:"id"`
 	Error string `json:"error"`
 	Code  string `json:"code,omitempty"`
-	// Err — исходная ошибка: ответ собирает по ней текст на языке запроса.
-	Err error `json:"-"`
-	// Conflict — задачу изменили после if_updated_at: клиент перечитывает и
-	// повторяет, а не правит запрос (ответ — 409, а не 400).
+	Err   error  `json:"-"`
+	// Ответ — 409, а не 400: клиент перечитывает и повторяет.
 	Conflict bool `json:"conflict,omitempty"`
-	// Warnings — режим warn без ack_warnings: задача пошла бы с неотмеченными пунктами (ответ — 409).
+	// Ответ — 409.
 	Warnings []string    `json:"warnings,omitempty"`
 	Unmet    []UnmetList `json:"unmet,omitempty"`
 }
@@ -68,8 +64,7 @@ func (e *BulkError) LocalFailures(lang string) []BulkFailure {
 
 func (e *BulkError) Unwrap() error { return i18n.ErrInvalid }
 
-// Is — пакет с отказом-конфликтом отвечает 409: errCode проверяет ErrConflict раньше ErrInvalid.
-// Мягкие отказы (warn) дают 409 только когда жёстких нет: иначе повтор с ack_warnings ответил бы 400.
+// errCode проверяет ErrConflict раньше ErrInvalid; warn даёт 409, только когда жёстких отказов нет, иначе повтор с ack_warnings ответил бы 400.
 func (e *BulkError) Is(target error) bool {
 	if target != i18n.ErrConflict {
 		return false
@@ -88,13 +83,12 @@ func (e *BulkError) Is(target error) bool {
 	return soft && !hard
 }
 
-// BulkInput — массовая правка полей. Пустое поле не трогается; sprint и
-// fix_version "" не годятся (это «не менять») — снять: "backlog" / "none".
+// sprint и fix_version "" — «не менять»; снять: "backlog" / "none".
 type BulkInput struct {
 	IDs          []int64  `json:"-"`
 	Status       string   `json:"status"`
 	Category     string   `json:"category"`
-	Assignee     *string  `json:"assignee"` // "" — снять исполнителя
+	Assignee     *string  `json:"assignee"`
 	Priority     string   `json:"priority"`
 	Sprint       string   `json:"sprint"`      // номер, имя, active; backlog — убрать из спринта
 	FixVersion   string   `json:"fix_version"` // номер, имя; none — снять
@@ -106,13 +100,11 @@ type BulkInput struct {
 	Parent       FlexRef  `json:"parent"`   // номер или ключ родителя; none, 0 или "-" — снять
 	Comment      string   `json:"comment"`
 	Author       string   `json:"author"`
-	// DryRun — те же проверки в транзакции, которая откатывается: без записи,
-	// истории, аудита и уведомлений. Ответ — задачи «после» и итоги спринтов.
+	// Те же проверки в откатываемой транзакции: без записи, истории и уведомлений.
 	DryRun      bool `json:"dry_run"`
 	AckWarnings bool `json:"ack_warnings"`
 }
 
-// FlexRef — ссылка на задачу, которую присылают числом или строкой: 12, "12", "TSK-12".
 type FlexRef string
 
 func (r *FlexRef) UnmarshalJSON(b []byte) error {
@@ -135,7 +127,6 @@ func (r *FlexRef) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// TaskWarnings — принятые предупреждения режима warn по одной задаче.
 type TaskWarnings struct {
 	ID       int64    `json:"id"`
 	Warnings []string `json:"warnings"`
@@ -150,10 +141,9 @@ type SprintDelta struct {
 	TasksBefore int     `json:"tasks_before"`
 	TasksAfter  int     `json:"tasks_after"`
 	Capacity    *int    `json:"capacity,omitempty"`
-	Velocity    float64 `json:"velocity,omitempty"` // среднее «сделано» трёх последних закрытых спринтов проекта
+	Velocity    float64 `json:"velocity,omitempty"` // по трём последним закрытым спринтам
 }
 
-// Load — объём незакрытого спринта: SP и число задач.
 type Load struct{ Points, Tasks int }
 
 type SprintHead struct {
@@ -164,12 +154,12 @@ type SprintHead struct {
 
 type Batch struct {
 	IDs      []int64
-	Category string // вместо статуса: первая достижимая категория
+	Category string // вместо статуса
 	Ack, Dry bool
-	// Before — проверка до задач (метки, «вынуть можно только своё»): отказы списком идут в пакет.
+	// Отказы идут списком в пакет.
 	Before func(Tx) ([]BulkFailure, error)
 	Patch  func(cur *State) Patch
-	// Perms — права, нужные на каждую задачу пакета; пусто — edit.
+	// пусто — edit
 	Perms []string
 }
 
@@ -181,8 +171,7 @@ type BatchOut struct {
 
 var errDryRun = errors.New("dry run")
 
-// Bulk разбирает массовую правку и гонит её через пакет. Порядок отказов: взаимоисключение, метки,
-// права на цели, пустая правка, затем проверки списка.
+// Порядок отказов: взаимоисключение, метки, права на цели, пустая правка, затем проверки списка.
 func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	if in.Status != "" && in.Category != "" {
 		return nil, i18n.Invalid("err.bulk.status_or_category")
@@ -243,7 +232,7 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 		asked.Status = &in.Category // категория — та же смена статуса, сам статус у каждой задачи свой
 	}
 	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(asked)}
-	// Метки ложатся в правку задачи по одной (b.Patch), в p их нет.
+	// Метки ложатся в правку каждой задачи отдельно (b.Patch), в p их нет.
 	if (len(add) > 0 || len(remove) > 0) && !slices.Contains(b.Perms, PermEdit) {
 		b.Perms = append(b.Perms, PermEdit)
 	}
@@ -272,8 +261,7 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	return RunBatch(ctx, r, b)
 }
 
-// RunBatch — проход пакета: список, права, потолок, категория, затем задачи по одной в точке сохранения:
-// отказ одной откатывает только её, и проверка остальных продолжается; есть отказы — откат всего пакета.
+// Отказ одной задачи откатывает только её точку сохранения, проверка остальных продолжается; есть отказы — откат всего пакета.
 func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 	if len(b.IDs) == 0 {
 		return nil, i18n.Invalid("err.bulk.empty_list")
@@ -327,7 +315,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 			if err != nil {
 				return err
 			}
-			// Current отдаёт задачу без меток: пакету нужен их текущий набор из этой же транзакции.
+			// Current отдаёт задачу без меток.
 			if cur.Tags, err = tx.Tags(ctx, id); err != nil {
 				return err
 			}
@@ -374,7 +362,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 					uniq = append(uniq, id)
 				}
 			}
-			// Задачи «после» — из этой же транзакции: она откатится.
+			// Читать здесь: транзакция откатится.
 			if out.Preview, err = tx.Preview(ctx, uniq); err != nil {
 				return err
 			}
@@ -391,7 +379,6 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 	return out, nil
 }
 
-// sprintDeltas — спринты, чей состав изменился после правки, с ёмкостью и velocity.
 func sprintDeltas(ctx context.Context, tx Tx, before map[int64]Load) ([]SprintDelta, error) {
 	after, err := tx.SprintLoads(ctx)
 	if err != nil {
@@ -421,9 +408,7 @@ func sprintDeltas(ctx context.Context, tx Tx, before map[int64]Load) ([]SprintDe
 	return out, nil
 }
 
-// statusForCategory — первый статус категории, куда задачу можно перевести из текущего (или текущий,
-// если он уже этой категории); если из текущего туда не дойти — первый статус категории: правка откажет
-// с перечнем разрешённого.
+// Если из текущего не дойти — первый статус категории: правка откажет с перечнем разрешённого.
 func statusForCategory(ctx context.Context, tx Tx, cur *State, cat string) (string, error) {
 	if cur.Category == cat {
 		return cur.Status, nil

@@ -10,7 +10,6 @@ import (
 
 type SprintLoad struct{ Points, Tasks int }
 
-// PlanRepo — порт планирования: пакет правок спринта плюс чтения вне единицы работы.
 type PlanRepo interface {
 	Repo
 	PlanReads
@@ -22,8 +21,7 @@ type PlanRun struct {
 	Out    *BatchOut
 }
 
-// Plan — добавить и вынуть задачи спринта одним пакетом: всё или ничего. Правка каждой задачи — та же,
-// что у одиночной (правило «спринт ⇔ статус» не копируется). Пробный прогон откатывается.
+// Всё или ничего; пробный прогон откатывается.
 func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, in PlanInput) (*PlanRun, error) {
 	if err := r.CheckIDs(ctx, []string{PermEdit}, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
 		return nil, err
@@ -49,8 +47,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 	}
 	ids := append(append([]int64{}, in.Add...), in.Remove...)
 	ref := strconv.FormatInt(sprintID, 10)
-	// if_updated_at: ключ — номер или ключ задачи (как в add/remove), только из
-	// этого пакета; иначе проверка молча не сработала бы.
+	// Только задачи этого пакета: иначе проверка молча не сработала бы.
 	ifUpdated := map[string]string{}
 	inBatch := map[int64]bool{}
 	for _, id := range ids {
@@ -69,7 +66,6 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 			}
 		}
 	}
-	// Порядок ключей фиксирован: от него зависит, какой попадёт в текст ошибки.
 	keys := make([]string, 0, len(in.IfUpdatedAt))
 	for k := range in.IfUpdatedAt {
 		keys = append(keys, k)
@@ -86,8 +82,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 		}
 		ifUpdated[strconv.FormatInt(id, 10)] = v
 	}
-	// Вынуть можно только то, что в этом спринте: иначе «убрать из спринта»
-	// молча выбросило бы задачу из соседнего.
+	// Иначе «убрать из спринта» молча выбросило бы задачу из соседнего.
 	check := func(tx Tx) ([]BulkFailure, error) {
 		var fails []BulkFailure
 		for _, id := range in.Remove {
@@ -120,7 +115,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 	return &PlanRun{Sprint: before, IDs: ids, Out: out}, nil
 }
 
-// Summary — объём спринта после пакета и его velocity; без закрытых спринтов в пакете — среднее по доске.
+// Без закрытых спринтов в пакете — среднее по доске.
 func (p *PlanRun) Summary(ctx context.Context, r PlanRepo) (SprintLoad, float64, error) {
 	after := SprintLoad{Points: p.Sprint.Points, Tasks: p.Sprint.Tasks}
 	var velocity float64

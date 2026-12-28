@@ -12,9 +12,7 @@ import (
 
 func ProjectSubject(key string) string { return "project:" + key }
 
-// pickPrefix — префикс для проекта key: заданный (проверенный и свободный) или выведенный из ключа. Занятым
-// считается и префикс из истории ключей, кроме текущего префикса самого проекта: иначе прежний ключ TSK-3
-// стал бы находить задачу другого проекта.
+// Занятым считается и префикс из истории ключей, кроме текущего префикса самого проекта: иначе прежний ключ стал бы находить чужую задачу.
 func pickPrefix(ctx context.Context, tx interface {
 	UsedPrefixes(ctx context.Context, key string) (others, retired []string, err error)
 	PrefixOwner(ctx context.Context, prefix, except string) (key string, found bool)
@@ -48,8 +46,7 @@ func pickPrefix(ctx context.Context, tx interface {
 
 var rePrefix = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}$`)
 
-// DerivePrefix придумывает префикс из ключа проекта: из нескольких слов — первые буквы (parent-app → PA),
-// из одного — первая буква и следующие согласные (taskboard → TSK), иначе первые три буквы. Занятый — с цифрой.
+// parent-app → PA, taskboard → TSK; занятый — с цифрой.
 func DerivePrefix(projectKey string, taken map[string]bool) string {
 	words := strings.FieldsFunc(strings.ToUpper(projectKey), func(r rune) bool {
 		return !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
@@ -101,7 +98,7 @@ func DerivePrefix(projectKey string, taken map[string]bool) string {
 	return out
 }
 
-// NormPrefix — префикс от пользователя: заглавные латинские буквы и цифры, 2–10 символов, с буквы.
+// 2–10 символов A-Z, 0-9, с буквы.
 func NormPrefix(v string) (string, error) {
 	v = strings.ToUpper(strings.TrimSpace(v))
 	if !rePrefix.MatchString(v) {
@@ -156,8 +153,6 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 	return key, err
 }
 
-// insertProject пишет проект и участников по умолчанию, как при переносе прав: владелец — администратор, агенты —
-// разработчики.
 func insertProject(ctx context.Context, tx ProjectTx, key, name, color string, wid int64, prefix string) error {
 	if err := tx.InsertProject(ctx, key, name, color, wid, prefix); err != nil {
 		return err
@@ -168,7 +163,6 @@ func insertProject(ctx context.Context, tx ProjectTx, key, name, color string, w
 	return tx.AddKindMembers(ctx, key, KindAgent, RoleKeyDeveloper)
 }
 
-// UpdateProject правит имя, цвет и префикс ключей проекта.
 func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.ProjectTx()
@@ -212,7 +206,7 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 			if err != nil {
 				return err
 			}
-			// Прежние ключи задач остаются искомыми: TSK-3 после смены на TB всё ещё находит ту же задачу.
+			// Прежние ключи задач остаются искомыми.
 			if prefix != "" {
 				if err := atx.RetireKeys(ctx, key, prefix); err != nil {
 					return err
@@ -231,8 +225,7 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 	})
 }
 
-// ArchiveProject прячет проект. Открытые задачи — только с подтверждением: их статусы не меняются, но с
-// доски и из бэклога они уйдут.
+// Статусы открытых задач не меняются, но с доски и из бэклога они уйдут.
 func ArchiveProject(ctx context.Context, r AdminRepo, key string, confirm bool, author string) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.ProjectTx()
@@ -285,8 +278,7 @@ func UnarchiveProject(ctx context.Context, r AdminRepo, key, author string) erro
 	})
 }
 
-// DeleteProject удаляет проект. С задачами — только если confirmTasks совпадает с их числом: задачи
-// удаляются вместе с журналом, связи с другими задачами снимаются, и тем пишется событие.
+// confirmTasks должен совпасть с числом задач.
 func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key string, confirmTasks int, author string) error {
 	if r.HasBackup() {
 		n := repo.ProjectTaskCount(ctx, key)
@@ -320,8 +312,7 @@ func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key strin
 	})
 }
 
-// purgeProject — проект с задачами tasks и всеми настройками уходит целиком; задачам других проектов, связанным с
-// ними, пишется событие о снятой связи.
+// Задачам других проектов пишется событие о снятой связи.
 func purgeProject(ctx context.Context, atx AdminTx, key string, tasks []Ref, author string) error {
 	tx := atx.ProjectTx()
 	for _, t := range tasks {
@@ -366,9 +357,7 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 	return nil
 }
 
-// SetBoardSettings меняет присланные поля настройки доски проекта, остальные остаются как были.
 // Чтение и запись — в одной транзакции: параллельные частичные PUT не затирают друг друга.
-// Аудит — по каждому реально изменившемуся полю; нет присланных полей — отказ.
 func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, collapse *bool, author string) (BoardCfg, error) {
 	if show == nil && collapse == nil {
 		return BoardCfg{}, i18n.Invalid("err.settings.show_backlog")
@@ -410,7 +399,7 @@ func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, co
 	return out, err
 }
 
-// SetChecklists заменяет настройку перечисленных полей проекта; неупомянутые остаются как были.
+// Неупомянутые поля остаются.
 func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[string]ChecklistCfg, author string) (map[string]ChecklistView, error) {
 	var out map[string]ChecklistView
 	err := r.Write(ctx, func(atx AdminTx) error {

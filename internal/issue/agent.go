@@ -10,11 +10,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пул агентов: роль — поле строки агента, выдача имени — срок (lease) с карточкой. Псевдоним — лишнее имя после
-// объединения: запись под ним подписывается основным агентом.
+// Псевдоним — лишнее имя после объединения: запись под ним подписывается основным агентом.
 
 const (
-	// DefaultLeaseMinutes — срок выдачи имени, пока настройка доски не задана.
 	DefaultLeaseMinutes = 60
 	maxLeaseMinutes     = 7 * 24 * 60
 	maxLeaseCard        = 40
@@ -25,8 +23,8 @@ var agentRoleRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 type Agent struct {
 	ID          int64
 	Name        string
-	Role        string // роль в пуле; пусто — в пуле не участвует
-	Admin       bool   // глобальная роль администратора
+	Role        string // пусто — в пуле не участвует
+	Admin       bool
 	Disabled    bool
 	AliasOf     int64
 	LeasedUntil string
@@ -37,16 +35,15 @@ func (a *Agent) Busy(now time.Time) bool {
 	return a.LeasedUntil != "" && a.LeasedUntil > now.UTC().Format(TimeLayout)
 }
 
-// AgentFacts — что завязано на строке агента: по нему решают об объединении и удалении.
 type AgentFacts struct {
 	Entries   int
 	OpenTasks int
 	Tokens    int
 	Groups    int
-	Projects  []string // проекты с ролью
+	Projects  []string
 }
 
-// OpenTasksOf — открытые задачи на имени агента и всех его псевдонимах: после объединения задачи остаются на них.
+// После объединения задачи остаются на псевдонимах.
 func OpenTasksOf(id int64, all []*Agent, facts map[int64]AgentFacts) int {
 	n := facts[id].OpenTasks
 	for _, x := range all {
@@ -61,8 +58,7 @@ type Lease struct {
 	Name, Role, Card, Until string
 }
 
-// SignerName — под каким именем ляжет запись по общему токену. Неизвестное имя и отключённый агент — отказ (строку
-// никто не заводит), псевдоним подписывается основным агентом; человек (при разрешённой записи за него) — как есть.
+// Неизвестное имя и отключённый агент — отказ (строку никто не заводит).
 func SignerName(ctx context.Context, r AgentRepo, users UserRepo, name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || NormAssignee(name) == Owner() {
@@ -94,8 +90,7 @@ func SignerName(ctx context.Context, r AgentRepo, users UserRepo, name string) (
 	return name, nil
 }
 
-// ClaimAgent выдаёт свободное имя роли: сначала то, что держало эту карточку, затем давно свободное. Выбор и
-// запись — одна транзакция, а запись условна (TakeLease), поэтому двое одно имя не получат.
+// Запись условна (TakeLease), поэтому двое одно имя не получат.
 func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card, name string) (*Lease, error) {
 	role, name, card = strings.ToLower(strings.TrimSpace(role)), strings.TrimSpace(name), strings.TrimSpace(card)
 	if !agentRoleRE.MatchString(role) {
@@ -155,7 +150,7 @@ func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card,
 				return nil
 			}
 		}
-		// Перечитываем: имя могли занять после первого чтения, а в отказе нужны его карточка и срок.
+		// Имя могли занять после первого чтения.
 		if pool, err = at.Pool(ctx, role); err != nil {
 			return err
 		}
@@ -175,7 +170,7 @@ func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card,
 	return out, err
 }
 
-// ReleaseAgent освобождает имя сразу; audit — освободил администратор (это настройка, а не работа агента).
+// audit — освободил администратор: это настройка, а не работа агента.
 func ReleaseAgent(ctx context.Context, units UserUnits, name string, audit bool) error {
 	name = strings.TrimSpace(name)
 	return units.Write(ctx, func(u UserUnit) error {
@@ -197,8 +192,7 @@ func ReleaseAgent(ctx context.Context, units UserUnits, name string, audit bool)
 	})
 }
 
-// TouchLease продлевает действующую выдачу после записи под именем. Истёкшую не оживляет: имя уже вправе взять
-// другой. Свежую (продлена меньше минуты назад) не переписывает.
+// Истёкшую не оживляет: имя уже вправе взять другой. Продлённую меньше минуты назад не переписывает.
 func TouchLease(ctx context.Context, units UserUnits, r AgentRepo, now time.Time, name string) error {
 	a, found, err := r.AgentByName(ctx, strings.TrimSpace(name))
 	if err != nil || !found || !a.Busy(now) {
@@ -258,13 +252,11 @@ func SetAgentRole(ctx context.Context, units UserUnits, id int64, role string) e
 	})
 }
 
-// Действия чистки справочника.
 const (
 	CleanupMerge  = "merge"
 	CleanupDelete = "delete"
 )
 
-// CleanupInput — чистка справочника: что сделать с какими агентами; DryRun — только показать.
 type CleanupInput struct {
 	Action string
 	IDs    []int64
@@ -286,8 +278,7 @@ type CleanupPlan struct {
 	Items  []CleanupItem
 }
 
-// CleanupAgents объединяет или удаляет агентов — все или ни одного. Людей и владельца не касается, историю и
-// тексты не переписывает.
+// Все или ни одного; людей и владельца не касается, историю не переписывает.
 func CleanupAgents(ctx context.Context, units UserUnits, now time.Time, in CleanupInput) (*CleanupPlan, error) {
 	if in.Action != CleanupMerge && in.Action != CleanupDelete {
 		return nil, i18n.Invalid("err.agents.action")
@@ -374,7 +365,7 @@ func CleanupAgents(ctx context.Context, units UserUnits, now time.Time, in Clean
 				}
 				continue
 			}
-			// Псевдонимы удаляемого уходят с ним: иначе их имена снова стали бы самостоятельными агентами.
+			// Иначе имена псевдонимов снова стали бы самостоятельными агентами.
 			for _, x := range all {
 				if x.AliasOf == a.ID && !seen[x.ID] {
 					if err := at.DeleteAgent(ctx, x.ID); err != nil {

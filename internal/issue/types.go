@@ -11,8 +11,7 @@ type TaskType struct {
 	Label string `json:"label"`
 }
 
-// Подписи типов — из каталога (ключи type.<ключ>), на языке по умолчанию: второго списка
-// подписей в коде нет. Для языка запроса — TypeName.
+// Подписи — из каталога: второго списка в коде нет. Для языка запроса — TypeName.
 var TaskTypes = func() []TaskType {
 	keys := []string{"task", "bug", "story", "epic", "subtask"}
 	out := make([]TaskType, len(keys))
@@ -38,7 +37,7 @@ func validType(t string) bool {
 	return false
 }
 
-// NormType принимает ключ типа и русские подписи. Пусто — пусто: решает вызывающий.
+// Принимает и русские подписи. Пусто — пусто: решает вызывающий.
 func NormType(v string) (string, error) {
 	v = strings.ToLower(strings.TrimSpace(v))
 	switch v {

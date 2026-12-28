@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пользователи, пароли, участники и входы: решения на фейках портов, без базы. Пароли выдуманные.
+// Пароли выдуманные.
 
 type fakeUsers struct {
 	rows       map[int64]*fakeUser
@@ -353,7 +353,6 @@ func TestPrincipalRights(t *testing.T) {
 	}
 }
 
-// CreateAgent: без пароля и проектов, имя не пересекается ни с агентом, ни с человеком, ни с владельцем.
 func TestCreateAgent(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()

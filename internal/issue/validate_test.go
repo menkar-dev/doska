@@ -7,7 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Валидаторы без базы: одно и то же значение — отказ с ключом и текстом на en и ru.
 func TestValidators(t *testing.T) {
 	long := strings.Repeat("я", MaxTitle+1)
 	big := strings.Repeat("x", MaxText+1)

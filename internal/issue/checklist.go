@@ -1,7 +1,5 @@
 package issue
 
-// Списки DoR/DoD: типы, которыми правка и правила переходов говорят с хранилищем, и правка пунктов.
-
 import (
 	"context"
 	"crypto/rand"
@@ -22,7 +20,7 @@ const (
 
 type ChecklistCfg struct {
 	Enabled bool   `json:"enabled"`
-	Mode    string `json:"mode"` // none | warn | block
+	Mode    string `json:"mode"`
 }
 
 type ChecklistItemState struct {
@@ -34,7 +32,6 @@ type ChecklistItemState struct {
 	At       string `json:"at,omitempty"`
 }
 
-// ChecklistOps — правка списка задачи: PATCH /api/tasks/{id} {"fields": {"cf_dod": {...}}}.
 // Порядок применения: add, edit, check, uncheck, move, remove.
 type ChecklistOps struct {
 	Add     []ChecklistNew  `json:"add,omitempty"`
@@ -101,8 +98,7 @@ func checkItemText(k, text string) (string, error) {
 	return text, nil
 }
 
-// ApplyChecks применяет правки списков к tasks.custom и возвращает новое значение и события журнала.
-// Поля идут по возрастанию ключа; at — метка отметки пункта.
+// Поля идут по возрастанию ключа.
 func ApplyChecks(ctx context.Context, l Lists, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []i18n.M, error) {
 	custom, err := ParseCustom(customRaw)
 	if err != nil {

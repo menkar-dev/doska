@@ -8,7 +8,7 @@ type AuditEntry struct {
 	Text    string
 }
 
-// AuditQuery — страница журнала: After — id последней выданной записи (0 — с начала), Asc — от старых.
+// After — id последней выданной записи (0 — с начала).
 type AuditQuery struct {
 	After     int64
 	Asc       bool

@@ -14,8 +14,7 @@ type Status struct {
 	WaitsOwner, Queue           bool
 }
 
-// Statuses — слой статусов: один путь от номера к статусу и от (процесс, ключ) к номеру. Процесс задачи — процесс её
-// проекта. Реализация может быть закэширована декоратором: чтения чистые, кэш сбрасывается записью процесса.
+// Реализацию можно кэшировать декоратором: кэш сбрасывается записью процесса.
 type Statuses interface {
 	ByID(ctx context.Context, id int64) (s Status, found bool, err error)
 	ByKey(ctx context.Context, workflowID int64, key string) (s Status, found bool, err error)
@@ -25,8 +24,7 @@ type Statuses interface {
 	All(ctx context.Context) ([]Status, error)
 }
 
-// StatusInProject — статус процесса проекта по ключу: ключ из входа переводится в номер здесь, по процессу
-// проекта задачи; чужого процесса у записи быть не может.
+// Ключ переводится в номер по процессу проекта задачи: чужого процесса у записи быть не может.
 func StatusInProject(ctx context.Context, st Statuses, project, key string) (Status, error) {
 	all, err := st.OfProject(ctx, project)
 	if err != nil {

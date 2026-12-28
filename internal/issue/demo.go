@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	DemoPending   = "pending" // база создана этой версией: демо встанет при первом старте
+	DemoPending   = "pending" // демо встанет при первом старте
 	DemoInstalled = "installed"
 	DemoRemoved   = "removed"
 )
@@ -17,19 +17,17 @@ type DemoState struct {
 	State   string
 	Project string
 	Sprints []int64
-	Tasks   []int64 // задачи, заведённые установкой
+	Tasks   []int64
 }
 
-// DemoRepo — запись и удаление демо целиком, каждое одной транзакцией.
 type DemoRepo interface {
 	DemoState(ctx context.Context) (DemoState, error)
-	// InstallDemo с auto ставит демо только в ожидающую пустую базу; ожидание при этом снимается в любом случае.
+	// auto — только в ожидающую пустую базу; ожидание снимается в любом случае.
 	InstallDemo(ctx context.Context, set *demo.Set, author string, auto bool) (DemoState, error)
-	// HasOtherProjects — есть ли неархивные проекты кроме except.
+	// Неархивные, кроме except.
 	HasOtherProjects(ctx context.Context, except string) (bool, error)
 }
 
-// ErrDemoInstalled — отказ поставить демо второй раз.
 func ErrDemoInstalled(project string) error {
 	return i18n.Conflict("err.demo.installed", project)
 }
@@ -42,7 +40,6 @@ func DemoMoved(from, to St) i18n.M {
 	return Ev("ev.chg", Fld("State"), from, to, Paren(nil))
 }
 
-// DemoSprinted — перенос в спринт; carried — из завершённого.
 func DemoSprinted(from, to string, carried bool) i18n.M {
 	why := Paren(nil)
 	if carried {
@@ -62,7 +59,6 @@ func DemoAudit(removed bool) i18n.M {
 	return Ev("au.demo_installed")
 }
 
-// DemoRanks — n рангов подряд после last.
 func DemoRanks(last string, n int) []string {
 	out := make([]string, n)
 	for i := range out {
@@ -74,13 +70,11 @@ func DemoRanks(last string, n int) []string {
 
 type DemoTx interface {
 	DemoState(ctx context.Context) (DemoState, error)
-	// RemoveDemoRest убирает то, чего не забирает удаление проекта (спринты, фильтры, метки, процесс, учётки), и
-	// помечает демо снятым. Чужое и используемое остаётся.
+	// Чужое и используемое остаётся.
 	RemoveDemoRest(ctx context.Context) error
 }
 
-// RemoveDemo удаляет демо целиком. Карточки, заведённые или перенесённые в демо людьми, уходят только при confirm,
-// равном их числу.
+// Карточки, заведённые или перенесённые в демо людьми, уходят только при confirm, равном их числу.
 func RemoveDemo(ctx context.Context, units AdminRepo, confirm int, author string) error {
 	if units.HasBackup() {
 		if err := units.Backup(ctx); err != nil {
@@ -133,7 +127,7 @@ func RemoveDemo(ctx context.Context, units AdminRepo, confirm int, author string
 
 type hiddenKey struct{}
 
-// HideProject убирает проект из выборок по всей доске (общие отчёты без демо). Только для чтений.
+// Только для чтений.
 func HideProject(ctx context.Context, project string) context.Context {
 	return context.WithValue(ctx, hiddenKey{}, project)
 }

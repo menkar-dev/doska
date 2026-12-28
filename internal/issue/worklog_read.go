@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// seeTask — проект видимой задачи; невидимая отвечает как несуществующая.
+// Невидимая отвечает как несуществующая.
 func seeTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64) (string, error) {
 	project, found, err := tasks.ProjectOf(ctx, id)
 	if err != nil {
@@ -18,8 +18,7 @@ func seeTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id i
 	return project, nil
 }
 
-// seeOwner — запись задачи (вложение, комментарий, работа) с номером id: у невидимой задачи она отвечает как
-// несуществующая запись. Номер задачи в отказе выдал бы, что запись есть и к какой задаче она относится.
+// Номер задачи в отказе выдал бы, что запись есть и к какой задаче относится.
 func seeOwner(ctx context.Context, tasks TaskProjects, rights ProjectRights, task, id int64) error {
 	project, found, err := tasks.ProjectOf(ctx, task)
 	if err != nil {
@@ -31,7 +30,7 @@ func seeOwner(ctx context.Context, tasks TaskProjects, rights ProjectRights, tas
 	return nil
 }
 
-// CheckTask — запись в задачу с правами perms: невидимая — 404 как несуществующая, без права — 403 с его именем.
+// Невидимая — 404, без права — 403.
 func CheckTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64, perms ...string) error {
 	w := checked(ctx, rights)
 	if w == nil {
@@ -52,10 +51,7 @@ func CheckTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id
 	return nil
 }
 
-// checkItem — правка или удаление записи задачи (комментарий, вложение, работа) с номером ref: у невидимой задачи
-// запись отвечает как несуществующая; своя — по праву comment, чужую удаляет только интерфейс и по праву delete
-// (чужую по токену и правку чужой отклоняет домен).
-// Возвращает, можно ли трогать чужие записи (anyAuthor правил домена).
+// Своя запись — по праву comment, чужую удаляет только интерфейс и по праву delete. Возвращает anyAuthor для правил домена.
 func checkItem(ctx context.Context, tasks TaskProjects, rights ProjectRights, task, ref int64, itemAuthor, author string, del, ui bool) (bool, error) {
 	w := checked(ctx, rights)
 	if w == nil {
@@ -89,7 +85,6 @@ func taskOfWorklog(ctx context.Context, r WorklogRepo, id int64) (int64, error) 
 	return w.TaskID, nil
 }
 
-// CheckWorklogDelete — удаление записи журнала работ: правила checkItem.
 func CheckWorklogDelete(ctx context.Context, r WorklogRepo, tasks TaskProjects, rights ProjectRights, id int64, author string, ui bool) (bool, error) {
 	w, found, err := r.Worklog(ctx, id)
 	if err != nil {
@@ -104,7 +99,7 @@ func CheckWorklogDelete(ctx context.Context, r WorklogRepo, tasks TaskProjects, 
 	return checkItem(ctx, tasks, rights, w.TaskID, id, w.Author, author, true, ui)
 }
 
-// LoadWorklog — запись журнала работ; запись невидимой задачи отвечает как несуществующая запись.
+// Запись невидимой задачи отвечает как несуществующая.
 func LoadWorklog(ctx context.Context, r WorklogRepo, tasks TaskProjects, rights ProjectRights, id int64) (*Worklog, error) {
 	if rights.Scoped(ctx) {
 		task, err := taskOfWorklog(ctx, r, id)
@@ -132,8 +127,7 @@ func TaskWorklogs(ctx context.Context, r WorklogRepo, tasks TaskProjects, rights
 	return r.TaskWorklogs(ctx, task)
 }
 
-// checked — пишущий, чьи права надо проверять: без пишущего и у администратора проверок нет, и запись не ищут
-// (отказ «не найдено» остаётся за доменом).
+// У администратора проверок нет, и запись не ищут: «не найдено» остаётся за доменом.
 func checked(ctx context.Context, rights ProjectRights) *Principal {
 	if w := rights.Writer(ctx); w != nil && !w.Admin {
 		return w

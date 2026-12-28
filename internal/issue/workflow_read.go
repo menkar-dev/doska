@@ -6,7 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// LoadWorkflow — процесс с проектами; нет такого — NotFound.
 func LoadWorkflow(ctx context.Context, r WorkflowReader, id int64) (*workflow.Workflow, error) {
 	w, found, err := r.Workflow(ctx, id)
 	if err != nil {
@@ -18,7 +17,7 @@ func LoadWorkflow(ctx context.Context, r WorkflowReader, id int64) (*workflow.Wo
 	return w, nil
 }
 
-// WorkflowOf — процесс проекта; "" — процесс по умолчанию (запрос без проекта); у задачи проект есть всегда.
+// "" — процесс по умолчанию.
 func WorkflowOf(ctx context.Context, r WorkflowReader, project string) (*workflow.Workflow, error) {
 	var id int64
 	var err error
@@ -37,7 +36,6 @@ func WorkflowOf(ctx context.Context, r WorkflowReader, project string) (*workflo
 	return LoadWorkflow(ctx, r, id)
 }
 
-// Workflows — все процессы в порядке WorkflowIDs.
 func Workflows(ctx context.Context, r WorkflowRepo) ([]*workflow.Workflow, error) {
 	ids, err := r.WorkflowIDs(ctx)
 	if err != nil {
@@ -54,7 +52,7 @@ func Workflows(ctx context.Context, r WorkflowRepo) ([]*workflow.Workflow, error
 	return out, nil
 }
 
-// OnlyVisible — копия процесса с проектами, которые читающий видит; all — видит все.
+// all — видит все.
 func OnlyVisible(w *workflow.Workflow, all bool, canSee func(project string) bool) *workflow.Workflow {
 	if w == nil || all {
 		return w

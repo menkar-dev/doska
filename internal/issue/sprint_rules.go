@@ -17,10 +17,9 @@ const sprintGoalMax = 2000
 
 const sprintDefaultDays = 14
 
-// continuedSuffix — самый длинный суффикс имени хвостового спринта; основа укорачивается под него.
+// Самый длинный суффикс: основа укорачивается под него.
 const continuedSuffix = " (continued 999)"
 
-// ReservedName — слова, которыми в fix_version, sprint и move_to выбирают место: не имя.
 func ReservedName(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "backlog", "next", "new", "none", "active", "-", "—", "0":
@@ -29,7 +28,7 @@ func ReservedName(v string) bool {
 	return false
 }
 
-// CheckSprintName — имя без пробелов по краям: непустое, не длиннее предела, не число и не зарезервированное слово.
+// Не число и не зарезервированное слово.
 func CheckSprintName(v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
@@ -47,14 +46,12 @@ func CheckSprintName(v string) (string, error) {
 	return v, nil
 }
 
-// SprintNames — чтения для подбора имени.
 type SprintNames interface {
 	SprintCount(ctx context.Context) (int, error)
 	SprintNameTaken(ctx context.Context, name string, except int64) (bool, error)
 }
 
-// NextSprintName — первое свободное «Sprint N» начиная с числа спринтов + 1:
-// после удаления запланированного счёт мог совпасть с занятым именем.
+// Счётчик спринтов после удаления запланированного мог бы совпасть с занятым именем.
 func NextSprintName(ctx context.Context, q SprintNames) string {
 	n, _ := q.SprintCount(ctx)
 	for n++; ; n++ {
@@ -74,7 +71,7 @@ func checkSprintSeen(sp *Sprint, seen map[string]string) error {
 		"end_date": sp.EndDate, "capacity": capacity})
 }
 
-// SprintChanges переносит цель, даты и ёмкость из in в sp с проверкой; возвращает события журнала об изменениях.
+// Возвращает события журнала об изменениях.
 func SprintChanges(sp *Sprint, in SprintInput) ([]i18n.M, error) {
 	var ch []i18n.M
 	if in.Goal != nil {
@@ -124,7 +121,7 @@ func SprintChanges(sp *Sprint, in SprintInput) ([]i18n.M, error) {
 	return ch, nil
 }
 
-// CheckSprintWritable — спринт не закрыт: у закрытого состав и поля заморожены.
+// У закрытого состав и поля заморожены.
 func CheckSprintWritable(sp *Sprint) error {
 	if sp.State == "closed" {
 		return i18n.Invalid("err.sprint.closed_unchangeable", sp.Name, sp.CompletedAt)
@@ -132,8 +129,7 @@ func CheckSprintWritable(sp *Sprint) error {
 	return nil
 }
 
-// CheckRunningEdit — у идущего спринта начало — факт, а конец обязателен: иначе
-// burndown начинался бы в будущем или схлопывался в один день.
+// Иначе burndown начинался бы в будущем или схлопывался в один день.
 func CheckRunningEdit(sp *Sprint, in SprintInput) error {
 	if sp.State != "active" {
 		return nil
@@ -147,8 +143,7 @@ func CheckRunningEdit(sp *Sprint, in SprintInput) error {
 	return nil
 }
 
-// StartDates подставляет даты старта: начало не позже сегодня (старт раньше плановой даты — сегодня,
-// иначе burndown начинался бы в будущем), конец — через две недели от начала.
+// Начало не позже сегодня (иначе burndown начинался бы в будущем), конец — через две недели.
 func StartDates(sp *Sprint, today string) error {
 	if sp.StartDate == "" || sp.StartDate > today {
 		sp.StartDate = today
@@ -163,8 +158,7 @@ func StartDates(sp *Sprint, today string) error {
 	return nil
 }
 
-// ContinuedName — имя хвостового спринта «<имя> (continued)», а при занятом — «(continued N)».
-// Основа укорачивается: имя обязано влезть в SprintNameMax, иначе CHECK базы давал 500.
+// Основа укорачивается под SprintNameMax, иначе CHECK базы давал 500.
 func ContinuedName(name string, taken func(string) (bool, error)) (string, error) {
 	base := name
 	if r := []rune(base); len(r) > SprintNameMax-len([]rune(continuedSuffix)) {
@@ -183,7 +177,6 @@ func ContinuedName(name string, taken func(string) (bool, error)) (string, error
 	}
 }
 
-// TailChoice — куда уходит незакрытое при завершении спринта.
 type TailChoice int
 
 const (
@@ -208,7 +201,7 @@ func ParseTailChoice(moveTo string) TailChoice {
 	return TailExplicit
 }
 
-// AskTail — отказ «есть незавершённые, выбор не сделан»: подсказка называет ближайший запланированный спринт.
+// Подсказка называет ближайший запланированный спринт.
 func AskTail(sp *Sprint, open []Ref, next *Sprint) error {
 	var hint any = i18n.Key("err.sprint.hint_base")
 	if next != nil {
@@ -217,7 +210,7 @@ func AskTail(sp *Sprint, open []Ref, next *Sprint) error {
 	return NewConfirmError(open, len(open), "err.sprint.unfinished_choose", sp.Name, len(open), hint)
 }
 
-// CheckTailTarget — спринт, куда уходит хвост, запланирован, а не идёт и не закрыт.
+// Запланирован, а не идёт и не закрыт.
 func CheckTailTarget(target *Sprint) error {
 	if target.State != "planned" {
 		return i18n.Invalid("err.sprint.not_planned", target.Name)
@@ -225,7 +218,6 @@ func CheckTailTarget(target *Sprint) error {
 	return nil
 }
 
-// CheckDeletable — удалять можно только запланированный спринт.
 func CheckDeletable(sp *Sprint) error {
 	if sp.State != "planned" {
 		return i18n.Invalid("err.sprint.delete_running", sp.Name)
@@ -233,7 +225,6 @@ func CheckDeletable(sp *Sprint) error {
 	return nil
 }
 
-// AskDeleteConfirm — задачи в спринте есть, а число подтверждения не совпало с ними.
 func AskDeleteConfirm(sp *Sprint, tasks []Ref, confirm int) error {
 	if len(tasks) > 0 && confirm != len(tasks) {
 		return NewConfirmError(tasks, len(tasks), "err.sprint.delete_confirm", sp.Name, len(tasks), len(tasks))
@@ -241,7 +232,7 @@ func AskDeleteConfirm(sp *Sprint, tasks []Ref, confirm int) error {
 	return nil
 }
 
-// SprintDetached — событие задаче, которую переоткрыли и вынули из закрытого спринта; why — причина, если она есть.
+// why может быть пустым.
 func SprintDetached(name string, why i18n.M) i18n.M {
 	if why.Key == "" {
 		return Ev("ev.sprint_detached", name)

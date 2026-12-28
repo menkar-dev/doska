@@ -9,10 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Вход от провайдера находит пользователя только по паре (provider, subject): по логину никого не сопоставляют
-// и учётку не заводят — первую привязку к внешнему провайдеру делает администратор.
+// Пользователь находится только по паре (provider, subject): по логину не сопоставляют и учётку не заводят.
 
-// У встроенных провайдеров одна привязка — builtin, её ведёт справочник.
 const (
 	ProviderBuiltin = "builtin"
 	ProviderLegacy  = "legacy"
@@ -29,8 +27,7 @@ var providerRE = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 const maxSubject = 255
 
-// LoginUser — учётная запись, которой принадлежит личность; found == false — входить некому: привязки нет,
-// пользователь отключён, это агент, или владельца назвал внешний провайдер.
+// found == false и для отключённого, агента и владельца, названного внешним провайдером.
 func LoginUser(ctx context.Context, users UserRepo, provider, subject string) (*User, bool, error) {
 	key := provider
 	if key == ProviderLegacy {
@@ -58,8 +55,7 @@ func identityUser(ctx context.Context, users UserRepo, id int64) (*User, error) 
 	return u, err
 }
 
-// checkExternal — привязку руками получает только внешний провайдер: builtin ведёт справочник, иначе паролем
-// одного логина входили бы в чужую учётку.
+// Иначе паролем одного логина входили бы в чужую учётку.
 func checkExternal(provider, subject string) (string, error) {
 	if !providerRE.MatchString(provider) || provider == ProviderBuiltin || provider == ProviderLegacy {
 		return "", i18n.Invalid("err.identity.provider", provider)
@@ -71,7 +67,6 @@ func checkExternal(provider, subject string) (string, error) {
 	return subject, nil
 }
 
-// BindIdentity привязывает личность внешнего провайдера к пользователю; та же привязка повторно — без изменений.
 func BindIdentity(ctx context.Context, units UserUnits, userID int64, provider, subject string) error {
 	subject, err := checkExternal(provider, subject)
 	if err != nil {
@@ -103,7 +98,7 @@ func BindIdentity(ctx context.Context, units UserUnits, userID int64, provider, 
 	})
 }
 
-// UnbindIdentity снимает привязку; вошедших этим провайдером гасит.
+// Вошедших этим провайдером гасит.
 func UnbindIdentity(ctx context.Context, units UserUnits, userID int64, provider, subject string) error {
 	subject, err := checkExternal(provider, subject)
 	if err != nil {

@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// Task — модель задачи: без JSON-тегов, наружу уходит service.TaskDTO. Поля после Rank вычисляются при чтении и в базе не лежат.
+// Без JSON-тегов: наружу уходит service.TaskDTO. Поля после Rank вычисляются при чтении и в базе не лежат.
 type Task struct {
 	ID          int64
 	Key         string
@@ -16,10 +16,10 @@ type Task struct {
 	Project     string
 	Priority    int // 0 = P0 (критично) … 3 = P3 (низкий)
 	Assignee    string
-	Refs        string // ветки, коммиты, пути к докам — свободный текст
+	Refs        string
 	Tags        []string
 	Due         string
-	Start       string // YYYY-MM-DD, начало (роадмап)
+	Start       string // YYYY-MM-DD
 	Points      *int
 	Hours       *float64
 	Value       *int
@@ -28,21 +28,21 @@ type Task struct {
 	UpdatedAt   string
 	DoneAt      string
 
-	// NextSprint — ждёт следующий спринт, пока его не завели; тогда SprintID нет.
+	// ждёт следующий спринт, пока его не завели; SprintID нет
 	NextSprint bool
 
 	StatusLabel string
 	Category    string
-	// Queue — статус с флагом «очередь»: взята, но не начата.
+	// взята, но не начата
 	Queue bool
-	// NoLeave — страница задачи: из спринта в бэклог процесс не пускает.
+	// из спринта в бэклог процесс не пускает
 	NoLeave         bool
 	StatusColor     string
 	WorkflowID      int64
 	ProjectName     string
 	ProjectColor    string
 	ProjectArchived bool
-	ReadOnly        bool // у читающего нет права писать в проект задачи (viewer)
+	ReadOnly        bool // нет права писать в проект (viewer)
 	Seq             *int64
 
 	FixVersionID *int64
@@ -50,38 +50,34 @@ type Task struct {
 	SprintID     *int64
 	SprintName   string
 	SprintState  string
-	// Учёт времени в минутах: явный остаток (nil — оценка минус потрачено),
-	// действующий остаток и потрачено по журналу работ.
-	ExplicitMin  *int
-	RemainingMin *int
-	SpentMin     int
-	Spent        float64
-	// RemainingHours — остаток для показа: явный или вычисленный.
+	// Минуты; ExplicitMin nil — оценка минус потрачено.
+	ExplicitMin    *int
+	RemainingMin   *int
+	SpentMin       int
+	Spent          float64
 	RemainingHours *float64
 
 	PriorityLabel string
 	Score         *float64
 	Overdue       bool
 	OpenBlockers  []int64
-	// BlockedByOpen — ключи открытых блокеров (у задачи без проекта — #номер).
 	BlockedByOpen []string
-	// BlockerRefs — те же блокеры с названиями, для маркера «Blocked by KEY Title».
+	// для маркера «Blocked by KEY Title»
 	BlockerRefs []BlockerRef
 	Parent      int64
 	Subtasks    *Rollup
 	LabelInfo   []*Label
-	// LeftSprint — в списке закрытого спринта: задача была в нём при
-	// завершении, потом переоткрыта и вынута (его состав заморожен).
+	// был в закрытом спринте при завершении, потом переоткрыт и вынут
 	LeftSprint bool
-	// Fields — значения полей-чеклистов; только для списков, включённых в проекте задачи.
+	// Только списки, включённые в проекте.
 	Fields map[string]*ChecklistBlock
-	// Warnings — предупреждения режима warn, принятые этим запросом (ack_warnings); только в ответе на правку.
+	// только в ответе на правку с ack_warnings
 	Warnings []string
-	// Custom — tasks.custom как есть (JSON); отметки чеклистов.
+	// отметки чеклистов, JSON
 	Custom string
 }
 
-// MarshalJSON не даёт закодировать модель мимо DTO: забытое место падает, а не меняет ответ молча.
+// Забытое кодирование мимо DTO падает, а не меняет ответ молча.
 func (Task) MarshalJSON() ([]byte, error) {
 	return nil, errors.New("issue.Task:not-encodable:use-service.TaskDTO")
 }
@@ -112,7 +108,6 @@ func (t *Task) Placed() Placed {
 	return Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, SprintState: t.SprintState, Handle: t.Handle()}
 }
 
-// TimePct — доля потраченного: от потрачено+осталось, а без остатка — от оценки.
 func (t *Task) TimePct() int {
 	total := 0
 	switch {
@@ -127,7 +122,6 @@ func (t *Task) TimePct() int {
 	return min(100, t.SpentMin*100/total)
 }
 
-// TimeOver — потрачено больше оценки.
 func (t *Task) TimeOver() bool { return t.Hours != nil && t.SpentMin > HoursToMin(*t.Hours) }
 
 func (t *Task) ExplicitRemaining() *float64 {
@@ -138,7 +132,7 @@ func (t *Task) ExplicitRemaining() *float64 {
 	return &h
 }
 
-// Rollup — сводка по прямым подзадачам. Отменённые не считаются ни в итог, ни в готовое.
+// Отменённые не считаются ни в итог, ни в готовое.
 type Rollup struct {
 	Total, Done, Points, DonePoints, Unestimated int
 }
@@ -174,7 +168,6 @@ type ChecklistProgress struct {
 	Done, Total, RequiredLeft int
 }
 
-// TaskLink — связь задачи в строке чтения: вид, направление и ссылка; Project нужен, чтобы сервис скрыл невидимое.
 type TaskLink struct {
 	Kind     string
 	Outgoing bool

@@ -15,10 +15,8 @@ import (
 	"github.com/menkar-dev/doska/internal/intake"
 )
 
-// Импорт пишет мимо правил создания: статус любой, даты из источника, переходы, WIP и DoR/DoD не применяются.
-// Пределы полей, типы и иерархия соблюдены планом. Уведомлений, упоминаний и подписки автора импорта нет.
+// Мимо правил создания: статус любой, переходы, WIP и DoR/DoD не применяются, уведомлений нет.
 
-// PreviewImport строит план, ничего не записывая.
 func PreviewImport(ctx context.Context, r ImportReads, b *intake.Batch, spec ImportSpec) (*ImportPlan, error) {
 	facts, err := LoadImportFacts(ctx, r, spec.Target, b)
 	if err != nil {
@@ -27,8 +25,7 @@ func PreviewImport(ctx context.Context, r ImportReads, b *intake.Batch, spec Imp
 	return PlanImport(facts, b, spec)
 }
 
-// RunImport планирует вне блокировки записи, а под ней только сверяет, что доска та же, и пишет. План отличается от
-// того, что видел человек (fingerprint), — отказ. Любая неудача не оставляет ни проекта, ни меток, ни задач.
+// Планирует вне блокировки записи, под ней только сверяет, что доска та же. Иной fingerprint — отказ.
 func RunImport(ctx context.Context, reads ImportReads, units AdminRepo, b *intake.Batch, spec ImportSpec, fingerprint, author string) (*ImportPlan, error) {
 	author = AuthorOr(author)
 	facts, err := LoadImportFacts(ctx, reads, spec.Target, b)
@@ -61,7 +58,7 @@ func RunImport(ctx context.Context, reads ImportReads, units AdminRepo, b *intak
 	return plan, nil
 }
 
-// boardChanged: предпросмотр с теми же входными данными прошёл, значит отказ правил — из-за изменения доски.
+// Предпросмотр прошёл, значит отказ правил — из-за изменения доски.
 func boardChanged(err error) error {
 	if errors.Is(err, i18n.ErrInvalid) || errors.Is(err, i18n.ErrConflict) || errors.Is(err, i18n.ErrNotFound) {
 		return i18n.Conflict("err.import.changed_why", i18n.Nested(err))
@@ -107,7 +104,7 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 	}
 	now := atx.Stamp()
 	var rows []ImportRow
-	var at []int // номер в Issues для каждой строки rows
+	var at []int
 	overflow := false
 	for i := range p.Issues {
 		it := &p.Issues[i]
@@ -177,7 +174,6 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 		}
 		return e.Task
 	}
-	// Задачи прежних импортов получают связь с записью в журнале.
 	var gained []ImportEvent
 	for _, e := range p.Links {
 		l := ImportLink{e.Kind, id(e.Src), id(e.Dst)}
@@ -203,7 +199,7 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 	if err := tx.AppendImportedComments(ctx, author, said); err != nil {
 		return err
 	}
-	// Первая запись журнала делает автора наблюдателем, а исполнителя при ней ещё нет — так никого не будят.
+	// Первая запись делает автора наблюдателем, а исполнителя ещё нет — так никого не будят.
 	if err := tx.RemoveImportWatchers(ctx, created); err != nil {
 		return err
 	}

@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Права проверяет сервис до вызова; какой пароль годится — CheckPassword.
+// Права проверяет сервис до вызова.
 
 func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserInput) (int64, error) {
 	name := NormUsername(in.Username)
@@ -42,8 +42,7 @@ func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserI
 		if taken {
 			return i18n.Conflict("err.conflict.user_exists", name)
 		}
-		// Имя, под которым уже пишет агент, занимать нельзя: оно запёрлось бы для токена и
-		// отдало бы пользователю чужие записи.
+		// Занятое имя заперлось бы для токена и отдало бы пользователю чужие записи.
 		if taken, err = users.AuthorTaken(ctx, name); err != nil {
 			return err
 		}
@@ -58,16 +57,12 @@ func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserI
 	return id, err
 }
 
-// byOwner — запрос вошедшего владельца.
 func byOwner(ctx context.Context) bool {
 	p := PrincipalOf(ctx)
 	return p != nil && p.Owner
 }
 
-// SetPassword меняет пароль, гасит все входы пользователя и, если revokeTokens, отзывает его личные токены.
-// Право администратора проверяет вход: им пользуются и
-// свой пароль, и запуск (-set-password, без принципала). Здесь — чей пароль нельзя менять и администратору:
-// владельца меняет только он сам, у агента пароля не бывает.
+// Право администратора проверяет вызывающий: этим пользуются и свой пароль, и -set-password без принципала. Пароль владельца меняет только он сам, у агента пароля нет.
 func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens bool) error {
 	if err := CheckPassword(pw, false); err != nil {
 		return err
@@ -115,7 +110,7 @@ func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, usernam
 	})
 }
 
-// SeedOwnerPassword задаёт пароль владельца из окружения один раз: если пароль уже есть, не трогает.
+// Только если пароля ещё нет.
 func SeedOwnerPassword(ctx context.Context, units UserUnits, r UserRepo, h PasswordHasher, pw string) (bool, error) {
 	o, err := LoadOwner(ctx, r)
 	if err != nil || o.HasPassword || pw == "" {
@@ -124,8 +119,7 @@ func SeedOwnerPassword(ctx context.Context, units UserUnits, r UserRepo, h Passw
 	return true, SetPassword(ctx, units, h, o.Username, pw, true)
 }
 
-// EnsureOwner заводит владельца (администратор без пароля), если строки kind = owner нет, и запоминает его
-// подпись (SetOwner). Войти им без пароля можно только токеном сервиса, либо сразу с DOSKA_ADMIN_PASSWORD.
+// Без пароля войти можно только токеном сервиса; DOSKA_ADMIN_PASSWORD задаёт его сразу.
 func EnsureOwner(ctx context.Context, units UserUnits, r UserRepo) error {
 	err := units.Write(ctx, func(u UserUnit) error {
 		_, found, err := u.UserTx().OwnerRow(ctx)
@@ -146,11 +140,10 @@ func EnsureOwner(ctx context.Context, units UserUnits, r UserRepo) error {
 	return nil
 }
 
-// maxAuthor — потолок имени подписи агента (как у прочих коротких полей).
+// как у прочих коротких полей
 const maxAuthor = 200
 
-// CreateAgent заводит сервисную учётку агента и возвращает её номер. Входа и пароля у неё нет: агент пишет по личному
-// токену. В уже заведённых проектах роль ей выдают отдельно; в новых она, как все агенты, сразу Developer (CreateProject).
+// В уже заведённых проектах роль выдают отдельно; в новых агент сразу Developer (CreateProject).
 func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int64, error) {
 	author, role = strings.TrimSpace(author), strings.ToLower(strings.TrimSpace(role))
 	if role != "" && !agentRoleRE.MatchString(role) {
@@ -162,7 +155,6 @@ func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int
 	var id int64
 	err := units.Write(ctx, func(u UserUnit) error {
 		users := u.UserTx()
-		// Имя человека в другом регистре — тоже занято: подписи агента и человека не должны путаться.
 		_, taken, err := users.UserByName(ctx, NormUsername(author))
 		if err != nil {
 			return err
@@ -186,8 +178,7 @@ func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int
 	return id, err
 }
 
-// UpdateUser меняет имя, роль, блокировку. Блокировка отзывает сессии; последнего действующего администратора
-// не отключить и не понизить. Роль и блокировка владельца неизменны; агента администратором делает только владелец.
+// Блокировка отзывает сессии; последнего администратора не отключить и не понизить. Роль и блокировка владельца неизменны; агента администратором делает только владелец.
 func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) error {
 	if p.Role != nil && *p.Role != RoleAdmin && *p.Role != RoleMember {
 		return i18n.Invalid("err.users.role")
@@ -248,7 +239,7 @@ func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) err
 	})
 }
 
-// SetMember задаёт роль пользователя в проекте; пустая роль снимает доступ. checkProject — «проект есть и виден».
+// Пустая роль снимает доступ.
 func SetMember(ctx context.Context, units UserUnits, r UserRepo, checkProject func(context.Context, string) error, project string, userID int64, role string) error {
 	if role != "" && role != RoleEditor && role != RoleViewer {
 		return i18n.Invalid("err.users.project_role")
@@ -267,7 +258,6 @@ func SetMember(ctx context.Context, units UserUnits, r UserRepo, checkProject fu
 	})
 }
 
-// OpenSession заводит вход пользователя и возвращает его номер; заодно убирает истёкшие.
 func OpenSession(ctx context.Context, units UserUnits, userID int64, issued, expires time.Time) (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
@@ -284,7 +274,7 @@ func OpenSession(ctx context.Context, units UserUnits, userID int64, issued, exp
 	return id, err
 }
 
-// CloseSession отзывает вход: унесённая cookie после этого мертва.
+// Унесённая cookie после этого мертва.
 func CloseSession(ctx context.Context, units UserUnits, id string) error {
 	return units.Write(ctx, func(u UserUnit) error { return u.SessionTx().DeleteSession(ctx, id) })
 }

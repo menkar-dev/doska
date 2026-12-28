@@ -1,8 +1,5 @@
 package issue
 
-// Проверки переходов по DoR/DoD — один вызов в правке и в создании: UI, REST, MCP, пакет, план спринта и команды
-// получают их без отдельных путей.
-
 import (
 	"context"
 	"errors"
@@ -11,15 +8,13 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Lists — настройка и пункты списков: правила читают их через хранилище.
 type Lists interface {
-	// ChecklistFields — оба списка с именем и настройкой в проекте; проект без записи — выключен, режим none.
+	// Проект без записи — выключен, режим none.
 	ChecklistFields(ctx context.Context, project string) (map[string]ChecklistView, error)
-	// ChecklistItems — пункты поля в tasks.custom задачи.
 	ChecklistItems(ctx context.Context, custom, field string) ([]ChecklistItemState, error)
 }
 
-// checklistComplete возвращает тексты неотмеченных пунктов; requiredOnly — только обязательные.
+// requiredOnly — только обязательные.
 func checklistComplete(items []ChecklistItemState, requiredOnly bool) []string {
 	var unmet []string
 	for _, it := range items {
@@ -44,8 +39,7 @@ type transitionRule struct {
 	applies                 func(from, to string) bool
 }
 
-// Отменённая задача не проверяется ни там, ни там; переход внутри одной категории — тоже.
-// Возврат из cancelled в работу — не «выход из Backlog»: DoR на нём не срабатывает.
+// Отменённая не проверяется; возврат из cancelled в работу — не выход из Backlog, DoR не срабатывает.
 var transitionRules = []transitionRule{
 	{FieldDoR, "DoR", "checklist_complete", func(from, to string) bool {
 		return from == "backlog" && to != "backlog" && to != "cancelled"
@@ -60,8 +54,7 @@ type ruleHit struct {
 	unmet        []string
 }
 
-// UnmetList — неотмеченные обязательные пункты одного списка, структурой: клиенту не нужно
-// разбирать строку warnings (текст пункта может содержать «; »).
+// Структурой: в тексте пункта может быть «; ».
 type UnmetList struct {
 	Field string   `json:"field"`
 	Label string   `json:"label"`
@@ -70,7 +63,7 @@ type UnmetList struct {
 
 func (h ruleHit) String() string { return h.label + ": " + strings.Join(h.unmet, "; ") }
 
-// WarnError — переход требует подтверждения (режим warn без ack_warnings). Отвечает 409.
+// Отвечает 409.
 type WarnError struct {
 	Warnings []string
 	Unmet    []UnmetList
@@ -86,8 +79,7 @@ func (e *WarnError) Code() string { return "err.rules.warn" }
 
 func (e *WarnError) Is(target error) bool { return target == i18n.ErrConflict }
 
-// evalTransitionRules читает настройку списков только при смене категории и только для
-// включённых списков с режимом не none: проект с выключенными списками ничего не получает.
+// Список читается только при смене категории.
 func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to string) (block, warn []ruleHit, err error) {
 	if from == to {
 		return nil, nil, nil
@@ -125,8 +117,7 @@ func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to
 	return block, warn, nil
 }
 
-// CheckTransition применяет итог правил к переходу: block — отказ 400, warn без ack
-// — WarnError, с ack — события журнала и список для ответа.
+// block — 400, warn без ack — WarnError.
 func CheckTransition(ctx context.Context, l Lists, ack bool, warned *[]string, project, custom, from, to string, handle any) ([]i18n.M, error) {
 	block, warn, err := evalTransitionRules(ctx, l, project, custom, from, to)
 	if err != nil {

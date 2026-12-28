@@ -22,7 +22,6 @@ func labelNameTaken(ctx context.Context, q LabelRepo, name, exceptKey string) (b
 	return false, nil
 }
 
-// EnsureLabels проверяет, что метки есть; create — заводит недостающие.
 func EnsureLabels(ctx context.Context, tx interface {
 	LabelTx() LabelTx
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
@@ -161,9 +160,7 @@ func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) er
 	})
 }
 
-// MergeLabel вливает метку from в into одной транзакцией: на каждой задаче from заменяется на into,
-// событие на каждой. Задачи архивных проектов только для чтения — их не трогаем (skipped), и from
-// остаётся ради них.
+// Задачи архивных проектов не трогаются (skipped), и from остаётся ради них.
 func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (skipped int, err error) {
 	if from == into {
 		return 0, i18n.Invalid("err.label.merge_self")
@@ -216,9 +213,7 @@ func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (sk
 	return skipped, err
 }
 
-// DeleteLabel снимает метку с задач (confirm — их число, иначе ConfirmError) и удаляет её. Задачи
-// архивных проектов не трогаются: если метка есть на них, она снимается только с живых и остаётся
-// (skipped — сколько таких задач).
+// confirm — число задач, иначе ConfirmError. Метка на задачах архивных проектов остаётся (skipped — их число).
 func DeleteLabel(ctx context.Context, r AdminRepo, key string, confirm int, author string) (skipped int, err error) {
 	author = AuthorOr(author)
 	err = r.Write(ctx, func(tx AdminTx) error {

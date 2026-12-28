@@ -8,11 +8,11 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи нет вовсе, а не задача без связи.
+// Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи нет вовсе.
 type NewTask struct {
-	Type        string   `json:"type"`        // пусто — task, а с родителем: в эпике task, иначе subtask
-	FixVersion  string   `json:"fix_version"` // номер или имя версии проекта
-	Sprint      string   `json:"sprint"`      // номер, имя или active
+	Type        string   `json:"type"` // пусто — task, а с родителем: в эпике task, иначе subtask
+	FixVersion  string   `json:"fix_version"`
+	Sprint      string   `json:"sprint"`
 	Title       string   `json:"title"`
 	Description string   `json:"description"`
 	Status      string   `json:"status"`
@@ -29,8 +29,7 @@ type NewTask struct {
 	Author      string   `json:"author"`
 	Parent      int64    `json:"parent"`
 	BlockedBy   []int64  `json:"blocked_by"`
-	// CreateLabels — завести метки, которых ещё нет; без него неизвестная
-	// метка — отказ со списком существующих.
+	// Без него неизвестная метка — отказ.
 	CreateLabels bool `json:"create_labels"`
 	AckWarnings  bool `json:"ack_warnings"`
 }
@@ -38,7 +37,7 @@ type NewTask struct {
 type Row struct {
 	Title, Description, Status, Project string
 	Priority                            int
-	Assignee, Refs, Due, Start          string // пусто — NULL у Due и Start
+	Assignee, Refs, Due, Start          string // пусто — NULL
 	Points                              *int
 	Hours                               *float64
 	Value                               *int
@@ -57,18 +56,14 @@ type Created struct {
 	Points    *int
 }
 
-// Repo — хранилище глазами создания: проверка прав до единицы работы и сама единица.
 type Repo interface {
 	CheckWrite(ctx context.Context, project string, parent int64, blockedBy []int64) error
-	// CheckUpdate — права на запись в задачу, проект назначения и нового родителя.
 	CheckUpdate(ctx context.Context, id int64, p Patch) error
-	// CheckTargets — права на проект назначения и нового родителя правки; CheckIDs — права perms на задачи списка.
 	CheckTargets(ctx context.Context, p Patch) error
 	CheckIDs(ctx context.Context, perms []string, ids ...int64) error
 	Write(ctx context.Context, fn func(Tx) error) error
 }
 
-// Reads — чтения, на которых решает правка: ни одной записи, кроме Claims.
 type Reads interface {
 	Lists
 	Claims
@@ -88,22 +83,19 @@ type Reads interface {
 	ParentOf(ctx context.Context, id int64) (int64, error)
 }
 
-// Claims — единственные записи внутри решения: занимают метки, номер и ключ при переносе в другой проект.
-// Единица работы откатывается целиком, если решение дальше откажет; порядок вызовов определяет порядок отказов.
+// Откатываются, если решение дальше откажет; порядок вызовов определяет порядок отказов.
 type Claims interface {
 	EnsureLabels(ctx context.Context, tags []string, create bool, author string) error
 	NextSeq(ctx context.Context, project string) (*int64, error)
 	RememberKey(ctx context.Context, key string, id int64) error
 }
 
-// Tx — репозиторий задач внутри единицы работы: чтения для решений и записи без решений.
+// Записи без решений.
 type Tx interface {
 	Reads
 	DefaultChildType(ctx context.Context, parent int64) (string, error)
-	// Sink — побочные эффекты записи (журнал, упоминания, блокеры, уведомления) событиями той же единицы работы.
 	Sink
 
-	// NextRank — ранг в конец бэклога; Insert пишет строку и теги, RankOverflow говорит, пора ли пересчитать ранги.
 	NextRank(ctx context.Context) (string, error)
 	Insert(ctx context.Context, r Row) (int64, error)
 	AddTags(ctx context.Context, id int64, tags []string) error
@@ -111,25 +103,19 @@ type Tx interface {
 	LinkTx
 	RankOverflow(rank string) bool
 	Rebalance(ctx context.Context) error
-	// Перенос в бэклоге: ближайший ранг ниже (below) или выше rank среди задач, кроме except, — пусто, если соседа нет;
-	// SetRank пишет ранг и сдвигает updated_at; TaskLabel — «KEY» или «#номер» для сообщений.
+	// Сосед — кроме except; SetRank сдвигает updated_at.
 	NeighborRank(ctx context.Context, rank string, except int64, below bool) (string, error)
 	SetRank(ctx context.Context, id int64, rank string) error
 	TaskLabel(ctx context.Context, id int64) string
 
-	// Правка: задача для решения, затем записи.
 	Current(ctx context.Context, id int64) (*State, error)
 
-	// Записи: решений в них нет.
 	Save(ctx context.Context, id int64, s State) error
 	Touch(ctx context.Context, id int64) error
 	ReplaceTags(ctx context.Context, id int64, tags []string) error
-	// Snapshot — задача «до» с вычисляемыми полями, для ответа адаптера.
 	Snapshot(ctx context.Context, id int64) (*Task, error)
 
-	// Пакет. Savepoint открывает единственную точку сохранения задачи: RollbackToSavepoint откатывает
-	// к ней, ReleaseSavepoint снимает. SprintLoads и SprintHead — чтения для итогов спринтов, Preview —
-	// задачи «после» пробного прогона для ответа адаптера, SprintOf — спринт задачи (found — задача есть).
+	// RollbackToSavepoint откатывает к единственной точке сохранения задачи; found у SprintOf — задача есть.
 	Savepoint(ctx context.Context) error
 	RollbackToSavepoint(ctx context.Context) error
 	ReleaseSavepoint(ctx context.Context) error
@@ -181,8 +167,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	if st == nil {
 		return 0, w.UnknownStatusErr(n.Status)
 	}
-	// Новая задача — только в бэклог: иначе создание было бы переходом в
-	// обход процесса («сразу готово»). Дальше — обычными переходами.
+	// Иначе создание было бы переходом в обход процесса.
 	if st.Category != "backlog" {
 		return 0, i18n.Invalid("err.task.create_backlog",
 			workflow.StatusNames(w.InitialStatuses()), st.Label, workflow.CategoryLabel(st.Category))
@@ -262,7 +247,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 			n.Status, st = to, w.Status(to)
 		}
 	}
-	// Заведённая сразу в спринт — как взятая в него из бэклога: To Do.
+	// Заведённая сразу в спринт — To Do.
 	viaSprint := false
 	if spr != nil {
 		to, err := SprintMoveStatus(w, Placed{Status: st.Key, Category: st.Category}, spr)
@@ -273,7 +258,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 			n.Status, st, viaSprint = to, w.Status(to), true
 		}
 	}
-	// Создание сразу в спринт — выход из Backlog: у новой задачи нет отметок, DoR проверяется как на переходе.
+	// DoR проверяется как на переходе: у новой задачи отметок нет.
 	var checkEvents []i18n.M
 	if st.Category != "backlog" {
 		if checkEvents, err = CheckTransition(ctx, tx, n.AckWarnings, warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue")); err != nil {
@@ -336,7 +321,6 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	return id, nil
 }
 
-// createdEvent — запись журнала о новой задаче.
 func createdEvent(c Created) i18n.M {
 	var why Paren
 	if c.ViaSprint {

@@ -7,12 +7,11 @@ import (
 )
 
 type AuditRepo interface {
-	// AuditEntries — до limit записей по id: после after (0 — с начала), по возрастанию при asc.
+	// after 0 — с начала.
 	AuditEntries(ctx context.Context, after int64, asc bool, limit int) ([]AuditEntry, error)
 	AuditCount(ctx context.Context) (int, error)
 }
 
-// AuditTx — запись журнала настроек в транзакции единицы работы; метод Audit с той же сигнатурой есть у AdminTx, SprintUnit и UserUnit.
 type AuditTx interface {
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }

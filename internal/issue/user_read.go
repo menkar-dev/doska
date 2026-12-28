@@ -9,10 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения пользователей: отказ «нет такого», проверка пароля, принципал входа.
-
-// ErrBadLogin — вход не удался: отключённый и несуществующий пользователь, пустой хэш и неверный пароль
-// неотличимы для вызывающего.
+// Отключённый, несуществующий, пустой хэш и неверный пароль неотличимы для вызывающего.
 var ErrBadLogin = errors.New("bad username or password")
 
 func LoadUserByName(ctx context.Context, r UserRepo, name string) (*User, error) {
@@ -26,7 +23,7 @@ func LoadUserByName(ctx context.Context, r UserRepo, name string) (*User, error)
 	return u, nil
 }
 
-// LoadOwner — строка владельца (kind = owner); её нет только до EnsureOwner.
+// Нет только до EnsureOwner.
 func LoadOwner(ctx context.Context, r UserRepo) (*User, error) {
 	u, found, err := r.OwnerRow(ctx)
 	if err != nil {
@@ -49,8 +46,7 @@ func LoadUser(ctx context.Context, r UserRepo, id int64) (*User, error) {
 	return u, nil
 }
 
-// Authenticate проверяет пароль. Хэш сравнивается и у отключённого пользователя, а когда сравнивать нечего,
-// время тратит Burn: по времени ответа случаи не различить.
+// Хэш сравнивается и у отключённого, а без хэша время тратит Burn: по времени ответа случаи не различить.
 func Authenticate(ctx context.Context, r UserRepo, h PasswordHasher, username, pw string) (*User, error) {
 	c, found, err := r.CredentialsOf(ctx, NormUsername(username))
 	if err != nil || !found || c.Hash == "" {
@@ -63,7 +59,6 @@ func Authenticate(ctx context.Context, r UserRepo, h PasswordHasher, username, p
 	return c.User, nil
 }
 
-// PrincipalFor собирает принципала пользователя: администратор и права по схемам.
 func PrincipalFor(ctx context.Context, perms PermissionRepo, u *User) (*Principal, error) {
 	rights, err := RightsFor(ctx, perms, u.ID)
 	if err != nil {
@@ -84,7 +79,6 @@ func RightsFor(ctx context.Context, perms PermissionRepo, userID int64) (*Rights
 	return ComputeRights(f), nil
 }
 
-// ProjectMembers — участники проекта; checkProject отвечает за «проект есть и виден».
 func ProjectMembers(ctx context.Context, r UserRepo, checkProject func(context.Context, string) error, project string) ([]*Member, error) {
 	if err := checkProject(ctx, project); err != nil {
 		return nil, err
@@ -92,7 +86,7 @@ func ProjectMembers(ctx context.Context, r UserRepo, checkProject func(context.C
 	return r.Members(ctx, project)
 }
 
-// SessionUser — пользователь живого входа; сессия отключённого пользователя мертва, ошибки чтения — «нет входа».
+// Сессия отключённого мертва; ошибки чтения — «нет входа».
 func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, units UserUnits, id string, now time.Time) (*User, bool) {
 	s, found, err := sessions.LiveSession(ctx, id, now)
 	if err != nil || !found {
@@ -106,7 +100,7 @@ func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, unit
 	return u, true
 }
 
-// slideSession отодвигает срок простоя. Сбой записи входа не отменяет: он доживёт до прежнего срока.
+// Сбой записи вход не отменяет.
 func slideSession(ctx context.Context, units UserUnits, s Session, now time.Time) {
 	want := now.Add(SessionIdle)
 	if limit := s.CreatedAt.Add(SessionTTL); limit.Before(want) {
@@ -119,7 +113,6 @@ func slideSession(ctx context.Context, units UserUnits, s Session, now time.Time
 	}
 }
 
-// CheckPassword — пароль годится по длине; admin — для администратора или владельца.
 func CheckPassword(pw string, admin bool) error {
 	shortest := MinPassword
 	if admin {

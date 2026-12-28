@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Статус имеет неизменный ключ и категорию; вся логика доски идёт по категории, а не по ключу.
+// Ключ и категория статуса неизменны; вся логика доски идёт по категории.
 
 type WorkflowInput struct {
 	Name        string                `json:"name"`
@@ -22,14 +22,12 @@ type WorkflowInput struct {
 	DryRun      bool                  `json:"dry_run"`
 	Author      string                `json:"author"`
 	CopyFrom    int64                 `json:"copy_from"` // только при создании
-	// NoMoves — применять, только если ни одна карточка не переезжает; проверяется в транзакции
-	// после пересчёта плана. REST не ставит.
+	// Проверяется в транзакции после пересчёта плана. REST не ставит.
 	NoMoves bool `json:"-"`
-	// IfSeen — процесс, каким его открыл редактор: изменённый с тех пор — отказ и в предпросмотре. nil — без проверки.
+	// Изменённый с тех пор — отказ и в предпросмотре. nil — без проверки.
 	IfSeen *WorkflowSeen `json:"-"`
 }
 
-// ProjectWorkflowInput — смена процесса проекта.
 type ProjectWorkflowInput struct {
 	WorkflowID int64             `json:"workflow_id"`
 	Mapping    map[string]string `json:"mapping"` // статус старого процесса → статус нового
@@ -47,18 +45,17 @@ type Move struct {
 	Archived  int                `json:"archived,omitempty"` // сверх Count: архивные проекты, едут только из удаляемого статуса
 	Required  bool               `json:"required"`           // без явного mapping не применится
 	Options   []workflow.WStatus `json:"options"`
-	// Категории до и после: при том же ключе From == To переезд — это смена
-	// категории (статус остался, а смысл его другой).
+	// При From == To переезд — это смена категории.
 	FromCategory string `json:"from_category"`
 	ToCategory   string `json:"to_category"`
-	// FromWF — процесс статуса From: событие записывает статус номером.
+	// событие записывает статус номером
 	FromWF int64 `json:"-"`
 }
 
-// Moves — переезд что-то меняет: другой статус или другая категория.
+// другой статус или другая категория
 func (m Move) Moves() bool { return m.From != m.To || m.FromCategory != m.ToCategory }
 
-// NoMovesCheck — отказ, если у плана есть реальный переезд карточек.
+// только реальный переезд
 func NoMovesCheck(moves []Move) error {
 	n := 0
 	for _, m := range moves {
@@ -72,19 +69,16 @@ func NoMovesCheck(moves []Move) error {
 	return nil
 }
 
-// WorkflowPlan — предпросмотр (и итог) изменения: что поменяется и куда поедут карточки.
 type WorkflowPlan struct {
 	Changes []string `json:"changes"`
-	Ev      []i18n.M `json:"-"` // те же изменения событиями: в журнал настроек и в Changes на языке запроса
+	Ev      []i18n.M `json:"-"` // в журнал настроек и в Changes
 	Moves   []Move   `json:"moves"`
 	Moved   int      `json:"moved"`
 	Applied bool     `json:"applied"`
 	Backup  string   `json:"backup,omitempty"`
-	// Skipped — карточки архивных проектов, которых изменение не коснулось:
-	// они только для чтения.
+	// только для чтения
 	Skipped int `json:"skipped_archived"`
-	// NeedBacklog — в процессе не осталось статуса категории backlog: план показан, сохранить нельзя,
-	// пока один из оставшихся её не получит.
+	// План показан, сохранить нельзя.
 	NeedBacklog bool `json:"need_backlog,omitempty"`
 }
 
@@ -99,20 +93,16 @@ func (p *WorkflowPlan) Render(lang string) *WorkflowPlan {
 	return p
 }
 
-// MoveOps — то, чем переезд карточек при смене процесса трогает задачи, а не таблицы процессов:
-// уйдёт вместе с переводом домена задач.
 type MoveOps interface {
-	// ClosedSprintOf — имя закрытого спринта, в котором лежит задача; found == false — не лежит.
+	// found == false — не лежит.
 	ClosedSprintOf(ctx context.Context, task int64) (name string, found bool, err error)
-	// SetStatus переводит карточку: статус, метка закрытия (nil — снять) и updated_at.
+	// nil doneAt — снять метку; сдвигает updated_at.
 	SetStatus(ctx context.Context, task int64, status string, doneAt *string) error
 	DetachSprint(ctx context.Context, task int64) error
-	// RemapStatuses после смены процесса проекта переназначает номера статусов его задач: статус с тем же ключом в
-	// новом процессе (from → to) занимает его место, остальные доедут переездом.
+	// Статус с тем же ключом в новом процессе занимает его место, остальные доедут переездом.
 	RemapStatuses(ctx context.Context, project string, from, to int64) error
 }
 
-// WorkflowSubject — адресат записи журнала настроек о процессе.
 func WorkflowSubject(id int64) string { return "workflow:" + strconv.FormatInt(id, 10) }
 
 func validateWorkflow(in *WorkflowInput) error {
@@ -123,7 +113,7 @@ func validateWorkflow(in *WorkflowInput) error {
 	return err
 }
 
-// checkWorkflow — всё, кроме обязательного статуса категории backlog: есть ли он, говорит backlog.
+// Всё, кроме обязательного статуса backlog: о нём говорит backlog.
 func checkWorkflow(in *WorkflowInput) (backlog bool, err error) {
 	if in.Name, err = CheckName(i18n.Key("err.w.workflow_name"), in.Name, 80); err != nil {
 		return false, err
@@ -201,11 +191,10 @@ func planMoves(fromWF int64, from []workflow.WStatus, counts, archived map[strin
 	return moves, nil
 }
 
-// applyMoves переводит карточки по плану: статус, done_at по категории, updated_at и событие на каждой.
 // Намеренно без проверки DoR/DoD: смена процесса — административная операция.
 func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to *workflow.Workflow, scope MoveScope, author string, why i18n.M) (int, error) {
 	moved := 0
-	// Сначала смена категории: приехавшие в этот же статус карточки уже считались бы его старыми.
+	// Сначала смена категории: приехавшие в этот статус карточки уже считались бы его старыми.
 	moves = slices.Clone(moves)
 	slices.SortStableFunc(moves, func(a, b Move) int {
 		switch {
@@ -221,8 +210,7 @@ func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to
 			continue
 		}
 		ts := to.Status(m.To)
-		// Из удаляемого статуса уезжают и карточки архивных проектов; при смене категории их не трогаем
-		// (план считает их в Skipped).
+		// Карточки архивных проектов уезжают только из удаляемого статуса; при смене категории они в Skipped.
 		scope.Archived = m.Archived > 0
 		rows, err := wf.MovableTasks(ctx, m.From, scope)
 		if err != nil {
@@ -263,8 +251,7 @@ func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to
 	return moved, nil
 }
 
-// detachFromClosedSprint — переоткрытая задача выходит из закрытого спринта: его состав заморожен,
-// а задача снова планируется.
+// Состав закрытого спринта заморожен, а задача снова планируется.
 func detachFromClosedSprint(ctx context.Context, tx AdminTx, id int64, author string, why i18n.M) error {
 	name, found, err := tx.ClosedSprintOf(ctx, id)
 	if err != nil || !found {
@@ -276,8 +263,7 @@ func detachFromClosedSprint(ctx context.Context, tx AdminTx, id int64, author st
 	return tx.Emit(ctx, &EntryAppended{Task: id, Author: author, Event: SprintDetached(name, why)})
 }
 
-// archivedReopen — правка процесса не должна переоткрыть задачи архивных проектов: они только для
-// чтения, а сделанная задача стала бы открытой внутри закрытого спринта.
+// Сделанная задача архивного проекта стала бы открытой внутри закрытого спринта.
 func archivedReopen(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Workflow, moves []Move) error {
 	to := map[string]string{}
 	for _, m := range moves {
@@ -317,7 +303,7 @@ func archivedReopen(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Wo
 	return i18n.Invalid("err.wf.reopen_archived", strings.Join(hs, ", "), strings.Join(names, ", "))
 }
 
-// snapshotBefore — резервная копия перед переездом карточек: только если какая-то едет.
+// Только если какая-то карточка едет.
 func snapshotBefore(ctx context.Context, r AdminRepo, plan *WorkflowPlan) error {
 	if !r.HasBackup() {
 		return nil
@@ -420,8 +406,7 @@ func yesNo(b bool) i18n.K {
 	return i18n.Key("ev.v.no")
 }
 
-// planWorkflow считает план по cur с уже новыми ключами; pending — переименования, которых в базе ещё нет (предпросмотр):
-// счётчики карточек читаются по прежним ключам.
+// pending — переименования, которых в базе ещё нет (предпросмотр): счётчики читаются по прежним ключам.
 func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Workflow, in *WorkflowInput, pending []StatusRename) (*WorkflowPlan, error) {
 	counts, err := wf.StatusCounts(ctx, cur.ID, false)
 	if err != nil {
@@ -441,8 +426,7 @@ func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Work
 		case ns == nil:
 			removed = append(removed, st)
 		case ns.Category != st.Category:
-			// Тот же статус, другая категория: для карточек это переезд — done_at, блокеры, доска, — со
-			// снимком и событием на каждой.
+			// Для карточек это переезд: done_at, блокеры, доска.
 			recat = append(recat, st)
 			skipped += archived[st.Key]
 		}
@@ -492,10 +476,9 @@ func planProject(ctx context.Context, wf WorkflowRepo, key string, in *ProjectWo
 	return plan, ws, nil
 }
 
-// Сценарии записи получают репозиторий чтений параметром (repo — над базой, вне транзакции), а внутри
-// единицы работы читают и пишут через tx.WorkflowTx(). Права проверяет вызывающий сервис.
+// Права проверяет вызывающий сервис.
 
-// CreateWorkflow — новый процесс: копия существующего (copy_from) или переданный целиком; возвращает его номер.
+// copy_from или переданный целиком.
 func CreateWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, in WorkflowInput) (int64, error) {
 	if in.CopyFrom != 0 {
 		src, err := LoadWorkflow(ctx, repo, in.CopyFrom)
@@ -532,7 +515,7 @@ func CreateWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, in Work
 	return id, err
 }
 
-// SaveWorkflow — правка процесса целиком. Применение — после резервной копии, одной транзакцией.
+// После резервной копии, одной транзакцией.
 func SaveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64, in WorkflowInput) (*WorkflowPlan, error) {
 	p, err := saveWorkflow(ctx, repo, r, id, in)
 	return p.Render(i18n.LangOfCtx(ctx)), err
@@ -543,8 +526,7 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 	if err != nil {
 		return nil, err
 	}
-	// Предпросмотр без статуса backlog отдаёт план: по нему редактор спросит, куда карточки и какой статус
-	// примет новые.
+	// По плану редактор спросит, куда карточки и какой статус примет новые.
 	if !backlog && !in.DryRun {
 		return nil, i18n.Invalid("err.wf.need_backlog")
 	}
@@ -580,7 +562,7 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 	}
 	err = r.Write(ctx, func(tx AdminTx) error {
 		wf := tx.WorkflowTx()
-		// Перечитываем внутри транзакции: между предпросмотром и записью кто-то мог перевести карточки.
+		// Между предпросмотром и записью кто-то мог перевести карточки.
 		cur, err := LoadWorkflow(ctx, wf, id)
 		if err != nil {
 			return err
@@ -658,7 +640,7 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 	return plan, nil
 }
 
-// DeleteWorkflow — только неиспользуемый и не процесс по умолчанию.
+// Только неиспользуемый и не по умолчанию.
 func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		wf := tx.WorkflowTx()
@@ -679,7 +661,7 @@ func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) e
 	})
 }
 
-// SetProjectWorkflow переводит проект на другой процесс. Применение — после резервной копии, одной транзакцией.
+// После резервной копии, одной транзакцией.
 func SetProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key string, in ProjectWorkflowInput) (*WorkflowPlan, error) {
 	p, err := setProjectWorkflow(ctx, repo, r, key, in)
 	return p.Render(i18n.LangOfCtx(ctx)), err
@@ -692,7 +674,7 @@ func setProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key
 		return nil, err
 	}
 	if in.DryRun || ws[0].ID == ws[1].ID {
-		return plan, nil // тот же процесс — менять и записывать в журнал нечего
+		return plan, nil
 	}
 	for _, m := range plan.Moves {
 		if m.Required {
@@ -749,8 +731,7 @@ type StatusRename struct {
 	From, To string
 }
 
-// renamesOf — смены ключей по номерам во входе. Статус без номера идёт по ключу, как раньше: прежний ключ
-// уходит, новый добавляется.
+// Статус без номера идёт по ключу: прежний уходит, новый добавляется.
 func renamesOf(cur *workflow.Workflow, in []workflow.WStatus) ([]StatusRename, error) {
 	byID := map[int64]*workflow.WStatus{}
 	for i := range cur.Statuses {
@@ -774,7 +755,7 @@ func renamesOf(cur *workflow.Workflow, in []workflow.WStatus) ([]StatusRename, e
 		}
 	}
 	for _, r := range out {
-		// Ключ, который занимает статус, уходящий без номера: он ещё в базе, и его удаление идёт позже.
+		// Уходящий без номера статус ещё в базе: его удаление идёт позже.
 		if cur.Status(r.To) != nil && !moving[r.To] {
 			return nil, i18n.Invalid("err.wf.rename_taken", r.From, r.To)
 		}
@@ -782,8 +763,7 @@ func renamesOf(cur *workflow.Workflow, in []workflow.WStatus) ([]StatusRename, e
 	return out, nil
 }
 
-// withRenames — процесс с уже переименованными ключами: по нему считается остальной план, а в базе
-// переименование к этому моменту либо сделано, либо только предстоит.
+// В базе переименование к этому моменту сделано или только предстоит.
 func withRenames(cur *workflow.Workflow, ren []StatusRename) *workflow.Workflow {
 	if len(ren) == 0 {
 		return cur
@@ -810,7 +790,6 @@ func withRenames(cur *workflow.Workflow, ren []StatusRename) *workflow.Workflow 
 	return &c
 }
 
-// rekey — счётчики карточек по прежним ключам, перекладенные на новые.
 func rekey(counts map[string]int, ren []StatusRename) map[string]int {
 	out := make(map[string]int, len(counts))
 	for k, n := range counts {

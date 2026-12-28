@@ -4,7 +4,6 @@ import "context"
 
 import "github.com/menkar-dev/doska/internal/i18n"
 
-// RuleReads — чтения единицы работы, на которых решают правила записи задачи.
 type RuleReads interface {
 	ProjectReader
 	Versions() VersionReader
@@ -14,8 +13,7 @@ type RuleReads interface {
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 
-// Rules — правила записи задачи над чтениями единицы работы: можно ли писать в проект, какая версия, спринт,
-// задача и метки имеются в виду. Хранилище встраивает Rules в свою единицу работы и больше ничего не решает.
+// Хранилище встраивает Rules в свою единицу работы и больше ничего не решает.
 type Rules struct{ R RuleReads }
 
 func (r Rules) ProjectWritable(ctx context.Context, project string) error {

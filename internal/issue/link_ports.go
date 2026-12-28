@@ -7,7 +7,7 @@ type LinkTarget struct {
 	Archived bool
 }
 
-// TypeFacts — окрестность задачи для правил типов: её тип, родитель и дети по типам (по возрастанию номера).
+// Дети — по возрастанию номера.
 type TypeFacts struct {
 	Type       string
 	Parent     int64
@@ -21,26 +21,23 @@ type LinkRepo interface {
 	TypeFacts(ctx context.Context, id int64) (TypeFacts, error)
 }
 
-// LinkTx — репозиторий над единицей работы: чтения видят её записи; пишет только таблицу связей.
+// Пишет только таблицу связей.
 type LinkTx interface {
 	LinkRepo
 	InsertLink(ctx context.Context, kind string, src, dst int64) error
 	DeleteLink(ctx context.Context, kind string, src, dst int64) (bool, error)
 }
 
-// LinkTaskReads — чтения задач, на которых решают правила связей; они в репозитории задач.
 type LinkTaskReads interface {
 	TaskLabel(ctx context.Context, id int64) string
-	// ParentOf — родитель по связи parent; 0, если его нет.
+	// 0 — нет.
 	ParentOf(ctx context.Context, id int64) (int64, error)
-	// LinkTarget — задача есть (иначе NotFound) и в каком она проекте.
+	// Нет задачи — NotFound.
 	LinkTarget(ctx context.Context, id int64) (LinkTarget, error)
 	Category(ctx context.Context, id int64) (string, error)
 	OpenBlockers(ctx context.Context, id int64) ([]int64, error)
 }
 
-// LinkScope — то, на чём решают правила связей внутри единицы работы: события журнала обеих сторон, чтения задач
-// и репозиторий связей.
 type LinkScope interface {
 	Sink
 	LinkTaskReads

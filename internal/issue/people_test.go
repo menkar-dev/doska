@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пользователи, уведомления и разбор ссылок: решения на фейках, без базы. Пароли выдуманные.
+// Пароли выдуманные.
 
 func wantErr(t *testing.T, err error, kind error, what string) {
 	t.Helper()
@@ -123,7 +123,7 @@ func TestReadNotificationsRules(t *testing.T) {
 	}
 }
 
-// Сбой чтения видимости — отказ, а не пустой список; у видящего всё скрывать нечего, и сбой его не касается.
+// У видящего всё скрывать нечего, и сбой его не касается.
 func TestRedactFailureIsAnError(t *testing.T) {
 	ctx := context.Background()
 	n := &fakeNotify{items: []*Notification{{ID: 4, EntryKind: "event", Text: "a"}}}
@@ -148,7 +148,7 @@ func TestRedactFailureIsAnError(t *testing.T) {
 type fakeRefs struct {
 	bySeq   map[string]int64
 	old     map[string]int64
-	sprints map[string]string // имя → состояние; ключ «#n» — по номеру
+	sprints map[string]string // ключ «#n» — по номеру
 	active  int64
 	next    int64
 }

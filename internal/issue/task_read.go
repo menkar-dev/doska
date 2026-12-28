@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// TaskNotFound — отказ «нет такой задачи»; тот же у невидимой.
+// Тот же отказ у невидимой.
 func TaskNotFound(id int64) error { return i18n.NotFound("err.nf.issue_id", id) }
 
 func LoadTask(ctx context.Context, r TaskRepo, id int64, canSee func(project string) bool) (*Task, error) {
@@ -23,8 +23,7 @@ func LoadTask(ctx context.Context, r TaskRepo, id int64, canSee func(project str
 	return t, nil
 }
 
-// ResolveVisible — номер задачи по ссылке; номер невидимой отдаётся как есть (дальше «issue #N», как у
-// несуществующей), ключ невидимой — отказ по ключу.
+// Номер невидимой отдаётся как есть (дальше «issue #N», как у несуществующей), ключ — отказ по ключу.
 func ResolveVisible(ctx context.Context, r TaskRepo, ref string, canSee func(project string) bool) (int64, error) {
 	id, err := r.ResolveRef(ctx, ref)
 	if err != nil {
@@ -40,8 +39,7 @@ func ResolveVisible(ctx context.Context, r TaskRepo, ref string, canSee func(pro
 	return id, nil
 }
 
-// GroupLinks — связи задачи с её стороны. Задача за связью из невидимого проекта остаётся пустой ссылкой
-// без номера и без текста.
+// Задача из невидимого проекта остаётся пустой ссылкой без номера и текста.
 func GroupLinks(links []TaskLink, canSee func(project string) bool) Relations {
 	rel := Relations{Blocks: []Ref{}, BlockedBy: []Ref{}, RelatesTo: []Ref{}, Subtasks: []Ref{}, Duplicates: []Ref{}, DuplicatedBy: []Ref{}}
 	for _, l := range links {
@@ -70,7 +68,7 @@ func GroupLinks(links []TaskLink, canSee func(project string) bool) Relations {
 	return rel
 }
 
-// AllowedFrom — куда можно перевести задачу из её статуса; в архивном проекте — никуда.
+// в архивном проекте — никуда
 func AllowedFrom(w *workflow.Workflow, t *Task) []workflow.WStatus {
 	out := []workflow.WStatus{}
 	if !t.ProjectArchived {

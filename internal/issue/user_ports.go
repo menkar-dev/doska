@@ -7,47 +7,40 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// PasswordHasher — хэширование и проверка пароля: работа процессора, не правило (правило — какой пароль годится).
 // Репозитории хэш только хранят.
 type PasswordHasher interface {
 	Hash(pw string) (string, error)
 	Verify(hash, pw string) bool
-	// Burn тратит столько же времени, сколько Verify, когда проверять нечего: «нет такого» и «пароль не тот»
-	// неотличимы по времени ответа.
+	// «Нет такого» и «пароль не тот» неотличимы по времени ответа.
 	Burn(pw string)
 }
 
-// UserRepo — порт хранения пользователей и участников проектов: запросы и сборка модели, без правил и прав.
 type UserRepo interface {
 	Users(ctx context.Context) ([]*User, error)
 	UserByName(ctx context.Context, username string) (u *User, found bool, err error)
 	UserByID(ctx context.Context, id int64) (u *User, found bool, err error)
-	// UserByAuthor — строка справочника по имени подписи в данных.
 	UserByAuthor(ctx context.Context, author string) (u *User, found bool, err error)
 	OwnerRow(ctx context.Context) (u *User, found bool, err error)
 	CredentialsOf(ctx context.Context, username string) (c Credentials, found bool, err error)
 	Memberships(ctx context.Context, userID int64) (map[string]string, error)
-	// Members — участники проекта; существование проекта проверяет сервис.
 	Members(ctx context.Context, project string) ([]*Member, error)
-	// OtherAdmins — действующие администраторы, кроме except.
+	// Кроме except.
 	OtherAdmins(ctx context.Context, except int64) (int, error)
-	// AuthorTaken — под этим именем уже пишет агент или оно уже в справочнике.
+	// Пишет агент или уже есть в справочнике.
 	AuthorTaken(ctx context.Context, name string) (bool, error)
-	// UserByIdentity — пользователь, к которому привязана личность; found == false — привязки нет.
+	// found == false — привязки нет.
 	UserByIdentity(ctx context.Context, provider, subject string) (u *User, found bool, err error)
-	// IdentitiesOf — привязки пользователя по (provider, subject).
 	IdentitiesOf(ctx context.Context, userID int64) ([]Identity, error)
-	// LastSeen — последняя активность по пользователям: живой вход, запрос по личному токену или запись в задаче.
+	// Вход, запрос по личному токену или запись в задаче.
 	LastSeen(ctx context.Context) (map[int64]string, error)
 }
 
-// UserTx — репозиторий над единицей работы: чтения видят её записи.
 type UserTx interface {
 	UserRepo
-	// InsertUser заводит человека: подпись в данных — его логин.
+	// подпись в данных — его логин
 	InsertUser(ctx context.Context, username, name, hash, role string) (int64, error)
 	InsertOwnerRow(ctx context.Context, username, author, name string) (int64, error)
-	// InsertAgent заводит агента по имени подписи; created == false — такое имя уже есть.
+	// created == false — такое имя уже есть.
 	InsertAgent(ctx context.Context, author string) (id int64, created bool, err error)
 	SetUserName(ctx context.Context, id int64, name string) error
 	SetUserRole(ctx context.Context, id int64, role string) error
@@ -55,17 +48,15 @@ type UserTx interface {
 	SetPasswordHash(ctx context.Context, id int64, hash string) error
 	InsertIdentity(ctx context.Context, userID int64, provider, subject string) error
 	DeleteIdentity(ctx context.Context, userID int64, provider, subject string) (removed bool, err error)
-	// ReplaceMember задаёт роль в проекте; пустая снимает доступ.
+	// Пустая роль снимает доступ.
 	ReplaceMember(ctx context.Context, project string, user int64, role string) error
 }
 
-// SessionRepo — порт хранения входов.
 type SessionRepo interface {
-	// LiveSession — не истёкший вход; found == false — нет такого или истёк.
+	// found == false — нет такого или истёк.
 	LiveSession(ctx context.Context, id string, now time.Time) (s Session, found bool, err error)
 }
 
-// SessionTx — запись входов.
 type SessionTx interface {
 	SessionRepo
 	InsertSession(ctx context.Context, s Session) error
@@ -75,17 +66,14 @@ type SessionTx interface {
 	DeleteUserSessions(ctx context.Context, userID int64) error
 }
 
-// UserUnit — единица работы домена пользователей: репозитории над одной транзакцией и журнал настроек.
 type UserUnit interface {
 	UserTx() UserTx
 	SessionTx() SessionTx
 	TokenTx() TokenTx
 	AgentTx() AgentTx
-	// Audit — запись журнала настроек: адресат и событие.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 
-// UserUnits — граница транзакции записей домена.
 type UserUnits interface {
 	Write(ctx context.Context, fn func(UserUnit) error) error
 }

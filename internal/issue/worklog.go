@@ -10,11 +10,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Учёт времени. Потрачено — сумма журнала; остаток хранится в минутах, если задан явно, иначе равен
-// оценке минус потрачено (не ниже нуля). Запись помнит delta_min: удаление возвращает ровно её,
-// без дрейфа округлений.
+// Остаток в минутах: явный, иначе оценка минус потрачено (не ниже нуля). Запись помнит delta_min: удаление возвращает ровно её, без дрейфа округлений.
 
-// Ключ записи о списанном времени: лента задачи прячет её, время видно вкладкой Time.
+// Лента задачи прячет эту запись: время видно на вкладке Time.
 const EvWorkLogged = "ev.work_logged"
 
 type LogWorkInput struct {
@@ -22,11 +20,10 @@ type LogWorkInput struct {
 	Hours     float64
 	Day       string
 	Comment   string
-	Remaining *float64 // явный остаток после списания; nil — уменьшить на списанное
+	Remaining *float64 // nil — уменьшить на списанное
 	Author    string
 }
 
-// Worklog — запись журнала работ: без JSON-тегов, наружу уходит service.WorklogDTO.
 type Worklog struct {
 	ID        int64
 	TaskID    int64
@@ -35,19 +32,18 @@ type Worklog struct {
 	Day       string
 	Comment   string
 	CreatedAt string
-	// Delta — на сколько минут запись уменьшила остаток; nil — остатка не было.
+	// nil — остатка не было
 	Delta *int
 }
 
-// MarshalJSON не даёт закодировать модель мимо DTO: забытое место падает, а не меняет ответ молча.
+// Забытое кодирование мимо DTO падает, а не меняет ответ молча.
 func (Worklog) MarshalJSON() ([]byte, error) {
 	return nil, errors.New("issue.Worklog:not-encodable:use-service.WorklogDTO")
 }
 
-// Единицы — от длинных к коротким: иначе «мин» разобралось бы как «м» и «ин».
+// От длинных к коротким: иначе «мин» разобралось бы как «м» и «ин».
 var reDurPart = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(часов|часа|час|ч|дн|д|мин|м|min|h|m|d)?`)
 
-// ParseDuration — «1h 30m», «1ч30м», «90m», «1.5h», «1,5» (часы), «1d» (8 ч) → минуты.
 func ParseDuration(s string) (int, error) {
 	s = strings.TrimSpace(strings.ToLower(s))
 	if s == "" {
@@ -111,8 +107,7 @@ func RemainingMin(explicit *int, hours *float64, spent int) *int {
 	return nil
 }
 
-// CanDeleteWorklog — по токену (агент, скрипт) удаляются только записи с тем же автором и не владельца;
-// администратор в интерфейсе удаляет любую.
+// По токену — только записи того же автора и не владельца.
 func CanDeleteWorklog(w *Worklog, author string, anyAuthor bool) error {
 	if !anyAuthor && NormAssignee(w.Author) == Owner() {
 		return i18n.Forbidden("err.forbidden.worklog_owner", w.ID)

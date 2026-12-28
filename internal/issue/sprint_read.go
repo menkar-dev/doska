@@ -21,7 +21,6 @@ func LoadSprint(ctx context.Context, r SprintRepo, id int64) (*Sprint, error) {
 	return sp, nil
 }
 
-// SprintRef — номер спринта по номеру, имени или слову active/current/next (для MCP и отчётов).
 func SprintRef(ctx context.Context, r SprintRepo, ref string) (int64, error) {
 	ref = strings.TrimSpace(ref)
 	if n, err := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); err == nil {
@@ -55,8 +54,7 @@ func SprintRef(ctx context.Context, r SprintRepo, ref string) (int64, error) {
 	return id, nil
 }
 
-// QuickSprint — куда «→ Sprint N» кладёт задачу одним щелчком: идущий спринт, а без него — ближайший
-// запланированный. open — открытые спринты в порядке доски; без них — nil.
+// open — открытые спринты в порядке доски; без них nil.
 func QuickSprint(open []*Sprint) *Sprint {
 	for _, sp := range open {
 		if !sp.Demo {
@@ -78,11 +76,9 @@ type BurnDay struct {
 	Ideal     float64
 }
 
-// HasBurndown — есть ли у спринта burndown: точки снимаются с запуска.
 func HasBurndown(sp *Sprint) bool { return sp.StartDate != "" && sp.State != "planned" }
 
-// SprintBurndown — burndown спринта для читающего. Точки сняты по всей доске, поэтому тому, от кого часть проектов
-// скрыта, они не отдаются: дни считаются по видимым задачам.
+// Точки сняты по всей доске: тому, от кого часть проектов скрыта, дни считаются по видимым задачам.
 func SprintBurndown(ctx context.Context, r SprintRepo, id int64, seesAll bool, today string) ([]BurnDay, error) {
 	sp, err := LoadSprint(ctx, r, id)
 	if err != nil || !HasBurndown(sp) {
@@ -105,14 +101,14 @@ func SprintBurndown(ctx context.Context, r SprintRepo, id int64, seesAll bool, t
 	return Burndown(&own, pts, today), nil
 }
 
-// BurnTask — задача состава для burndown по видимому: DoneAt пуст, если момент закрытия не известен.
+// DoneAt пуст, если момент закрытия не известен.
 type BurnTask struct {
 	Points int
 	Done   bool
 	DoneAt string
 }
 
-// visibleBurn — точки по нынешнему составу: объём постоянный, остаток падает в день закрытия задачи.
+// Объём постоянный, остаток падает в день закрытия задачи.
 func visibleBurn(sp *Sprint, ts []BurnTask) ([]BurnPoint, int) {
 	day := func(at string) string {
 		t, err := time.Parse(TimeLayout, at)
@@ -143,8 +139,7 @@ func visibleBurn(sp *Sprint, ts []BurnTask) ([]BurnPoint, int) {
 	return pts, total
 }
 
-// Burndown — точки по дням от начала до конца спринта; today — «сегодня» хранилища. Дни без записи
-// наследуют предыдущую (ничего не менялось).
+// Дни без записи наследуют предыдущую.
 func Burndown(sp *Sprint, pts []BurnPoint, today string) []BurnDay {
 	end := sp.EndDate
 	last := today
@@ -203,7 +198,7 @@ func (m HistMember) Cancelled() bool { return m.Category == "cancelled" }
 
 func (m HistMember) Open() bool { return !m.Done() && !m.Cancelled() }
 
-// ApplyHist пересчитывает сводку спринта по его составу — только видимое принципалу; отменённые не в счёте.
+// Только видимое принципалу; отменённые не в счёте.
 func ApplyHist(sp *Sprint, ms []HistMember) {
 	sp.Tasks, sp.Done, sp.Points, sp.DonePoints, sp.Unestimated = 0, 0, 0, 0, 0
 	for _, m := range ms {
@@ -231,7 +226,7 @@ const (
 	SprintCancelled = "cancelled"
 )
 
-// Outcome — исход по категории, замороженной при завершении.
+// По категории, замороженной при завершении.
 func (m HistMember) Outcome() string {
 	switch {
 	case m.Done():
@@ -249,8 +244,7 @@ type TaskSprint struct {
 	Points      *int
 }
 
-// SprintPath — спринты задачи по порядку: закрытые, затем нынешний. Сделанная остаётся в закрытом
-// спринте и числится нынешней в нём же — второй раз он не добавляется.
+// Сделанная в закрытом спринте не добавляется второй раз.
 func SprintPath(past []TaskSprint, t *Task) []TaskSprint {
 	if t.SprintID == nil || slices.ContainsFunc(past, func(p TaskSprint) bool { return p.ID == *t.SprintID }) {
 		return past

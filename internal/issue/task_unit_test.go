@@ -72,7 +72,7 @@ func okOr(err error) string {
 	return code(err)
 }
 
-// Порядок отказов — часть контракта: проект, затем родитель, затем блокеры; в правке — задача, затем цели.
+// Порядок отказов — часть контракта.
 func TestTaskAccessRefusalOrder(t *testing.T) {
 	ctx := context.Background()
 	acc, _ := newAccess(true)
@@ -102,7 +102,6 @@ func TestTaskAccessRefusalOrder(t *testing.T) {
 	}
 }
 
-// Без принципала (токен, внутренний вызов) права не проверяются и задачу не ищут.
 func TestTaskAccessFreeWithoutPrincipal(t *testing.T) {
 	ctx := context.Background()
 	acc, tasks := newAccess(false)
@@ -201,8 +200,6 @@ func (f fakeUnit) Audit(context.Context, string, string, i18n.M) error {
 	return nil
 }
 
-// Tx собирается из репозиториев: методы, которые есть и у задач, и у связей, идут в репозиторий задач,
-// сквозной номер и ключ — в проекты, имя версии — в версии, имя спринта — в спринты.
 func TestScopeRoutesToRepositories(t *testing.T) {
 	ctx := context.Background()
 	log := &unitLog{}
@@ -247,7 +244,6 @@ func (r *batchRepo) List(_ context.Context, f TaskFilter) ([]*Task, error) {
 	return r.got, nil
 }
 
-// Итог пакета: пробный прогон отдаёт задачи из своей транзакции, настоящий — перечитывает в порядке ids и пропускает исчезнувших.
 func TestBatchedTasks(t *testing.T) {
 	ctx := context.Background()
 	repo := &batchRepo{got: []*Task{{ID: 3}, {ID: 1}}}

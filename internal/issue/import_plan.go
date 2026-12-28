@@ -1,7 +1,6 @@
 package issue
 
-// План импорта: что будет создано, пропущено и что не переносится. Его строят и предпросмотр, и сам импорт — из одних
-// чтений и одним кодом, поэтому разойтись они могут только из-за изменения доски, а это видно по отпечатку плана.
+// Предпросмотр и импорт строят план одним кодом из одних чтений: разойтись они могут только из-за изменения доски.
 
 import (
 	"context"
@@ -26,22 +25,21 @@ type ImportTarget struct {
 	New        bool
 	Key, Name  string
 	Prefix     string // пусто — префикс файла, если свободен, иначе выведенный из ключа
-	WorkflowID int64  // 0 — процесс по умолчанию
+	WorkflowID int64  // 0 — по умолчанию
 }
 
-// ImportSpec — решения человека. Значения словарей, которых в карте нет, берутся из предложения (кроме статуса,
-// которому нечего предложить, — это отказ).
+// Значения без карты берутся из предложения; статус, которому нечего предложить, — отказ.
 type ImportSpec struct {
 	Target       ImportTarget
 	KeepNumbers  bool
 	CreateLabels bool
-	Statuses     map[string]string // значение файла → ключ статуса
-	Types        map[string]string // → тип Doska
-	Priorities   map[string]string // → P0–P3
-	Estimates    map[string]string // → значение шкалы или пусто
-	People       map[string]string // → исполнитель или пусто
-	LinkTypes    map[string]string // прочий тип связи → LinkSkip или «relates to»
-	SprintLabel  bool              // имя последнего спринта становится меткой
+	Statuses     map[string]string
+	Types        map[string]string
+	Priorities   map[string]string
+	Estimates    map[string]string // значение шкалы или пусто
+	People       map[string]string // исполнитель или пусто
+	LinkTypes    map[string]string // LinkSkip или «relates to»
+	SprintLabel  bool
 }
 
 const (
@@ -82,12 +80,10 @@ const (
 	ImpAttachment     = "attachment_left"
 	maxNewVersions    = 200
 	maxImportLabelLen = 60
-	// Пределы меток: на задачу и новых на весь файл.
-	maxIssueLabels = 50
-	maxNewLabels   = 500
+	maxIssueLabels    = 50
+	maxNewLabels      = 500
 )
 
-// Почему нельзя сохранить номера.
 const (
 	KeepNoKeys   = "no_keys"
 	KeepPrefixes = "many_prefixes"
@@ -107,9 +103,9 @@ type ImportIssue struct {
 	OrigKey  string
 	OrigID   string
 	Skip     bool
-	Moved    bool // пропущенная теперь лежит в другом проекте: родителем ей здесь не быть
+	Moved    bool // пропущенная теперь в другом проекте: родителем ей здесь не быть
 	Failed   bool
-	Existing int64 // задача прошлого импорта у пропущенной
+	Existing int64
 
 	Seq                                    int64
 	Title, Desc, Type, Status, StatusLabel string
@@ -120,10 +116,10 @@ type ImportIssue struct {
 	Closed                                 bool
 	Labels                                 []string
 	Reporter                               string
-	KeyAlias                               bool // исходный ключ идёт в task_keys
-	Parent                                 int  // номер в Issues родителя из этого файла, -1 — нет
+	KeyAlias                               bool
+	Parent                                 int // -1 — нет
 	ParentTask                             int64
-	Version                                string // имя версии; пусто — без неё
+	Version                                string // пусто — без неё
 	VersionID                              int64  // 0 — версию заведёт импорт
 	Comments                               []ImportComment
 	Attached                               int
@@ -136,7 +132,7 @@ type ImportPlan struct {
 	Keep       bool
 	KeepWhy    string
 	FilePrefix string
-	// PrefixTaken — префикс файла занят другим проектом: исходные ключи только показываются.
+	// Исходные ключи тогда только показываются.
 	PrefixTaken bool
 	HasKey      bool
 	NextNumber  int64
@@ -145,7 +141,7 @@ type ImportPlan struct {
 	NewLabels   []string
 	NewVersions []string
 	Links       []ImportEdge
-	// SprintsLeft — сколько создаваемых задач были в спринте, а он не переносится.
+	// спринт не переносится
 	SprintsLeft int
 }
 
@@ -180,41 +176,40 @@ func (p *ImportPlan) Count() (create, skip, fail int) {
 	return
 }
 
-// Fingerprint — отпечаток решений плана: в нём нет ни времени построения, ни рангов.
+// В отпечатке нет ни времени построения, ни рангов.
 func (p *ImportPlan) Fingerprint() string {
 	b, err := json.Marshal(p)
 	if err != nil {
-		panic(err) // в плане только строки, числа и срезы
+		panic(err)
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
 
 type ImportFacts struct {
-	Target   ImportTarget // с заполненными ключом, именем и префиксом
+	Target   ImportTarget
 	Workflow *workflow.Workflow
 	Users    []*User
 	Labels   []Label
 	Imported []ImportedRec
 	Next     int64
-	Used     map[int64]bool  // занятые номера проекта с его префиксом
-	Taken    map[string]bool // префиксы, занятые другими проектами
-	Versions []ImportVersion // версии проекта; читаются, только если в файле есть версии
-	Blocks   []ImportBlock   // блокировки доски; читаются, только если в файле есть связи
+	Used     map[int64]bool
+	Taken    map[string]bool
+	Versions []ImportVersion // читаются, только если в файле есть версии
+	Blocks   []ImportBlock   // читаются, только если в файле есть связи
 	Now      string          `json:"-"`
 }
 
-// digest — отпечаток прочитанного с доски: тот же — и план тот же.
+// Тот же — и план тот же.
 func (f ImportFacts) digest() string {
 	b, err := json.Marshal(f)
 	if err != nil {
-		panic(err) // в фактах только данные
+		panic(err)
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
 
-// KeptNumbers — импортировали ли в проект раньше с сохранением номеров.
 func KeptNumbers(imported []ImportedRec, project, prefix string) bool {
 	return slices.ContainsFunc(imported, func(r ImportedRec) bool {
 		return r.Project == project && r.Key == prefix+"-"+strconv.FormatInt(r.Seq, 10)
@@ -223,7 +218,6 @@ func KeptNumbers(imported []ImportedRec, project, prefix string) bool {
 
 var reImportKey = regexp.MustCompile(`^([A-Z][A-Z0-9]{1,9})-([1-9][0-9]{0,8})$`)
 
-// FilePrefix — общий префикс ключей файла; пусто и причина — его нет.
 func FilePrefix(b *intake.Batch) (prefix, why string) {
 	for _, it := range b.Items {
 		m := reImportKey.FindStringSubmatch(it.Key)
@@ -241,8 +235,7 @@ func FilePrefix(b *intake.Batch) (prefix, why string) {
 	return prefix, ""
 }
 
-// KeepNumbers — префикс файла и причина, по которой номера нельзя сохранить в проекте с префиксом target,
-// получающем следующий номер next (kept — номера в нём уже сохраняли); пусто — можно.
+// kept — номера в проекте уже сохраняли; пусто — можно.
 func KeepNumbers(b *intake.Batch, target string, next int64, kept bool) (prefix, why string) {
 	prefix, why = FilePrefix(b)
 	switch {
@@ -255,7 +248,6 @@ func KeepNumbers(b *intake.Batch, target string, next int64, kept bool) (prefix,
 	return prefix, why
 }
 
-// LoadImportFacts читает всё, на чём решается план, и проверяет цель.
 func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *intake.Batch) (ImportFacts, error) {
 	f := ImportFacts{Next: 1, Now: r.Stamp()}
 	t.Key = strings.TrimSpace(t.Key)
@@ -343,8 +335,7 @@ func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *inta
 	return f, err
 }
 
-// SuggestImportStatus — статус с тем же названием или ключом, иначе закрытый, если у записей с этим значением есть дата
-// решения; пусто — выбирает человек.
+// пусто — выбирает человек
 func SuggestImportStatus(w *workflow.Workflow, value string, resolved bool) string {
 	for _, s := range w.Statuses {
 		if strings.EqualFold(s.Label, value) || strings.EqualFold(s.Key, value) {
@@ -364,7 +355,7 @@ func SuggestImportStatus(w *workflow.Workflow, value string, resolved bool) stri
 	return ""
 }
 
-// SuggestPerson — исполнитель по точному логину или отображаемому имени; имя на двоих — никто.
+// имя на двоих — никто
 func SuggestPerson(users []*User, value string) string {
 	found := ""
 	for _, u := range users {
@@ -379,7 +370,6 @@ func SuggestPerson(users []*User, value string) string {
 	return found
 }
 
-// ResolvedStatuses — значения статуса, хотя бы у одной записи которых есть дата решения.
 func ResolvedStatuses(b *intake.Batch) map[string]bool {
 	out := map[string]bool{}
 	for _, it := range b.Items {
@@ -413,7 +403,7 @@ func estimateOf(spec ImportSpec, v string) (*int, error) {
 	return &n, nil
 }
 
-// clip обрезает строку до max байт по границе символа.
+// max — в байтах, по границе символа.
 func clip(s string, max int) string {
 	if len(s) <= max {
 		return s
@@ -430,7 +420,6 @@ type labelSet struct {
 	added         map[string]bool
 }
 
-// resolve — метки одной записи; что не перенесено, называется одной строкой на вид.
 func (l *labelSet) resolve(raw []string, note func(kind, detail string)) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -491,7 +480,7 @@ func droppedNames(list []string) string {
 	return out
 }
 
-// PlanImport решает судьбу каждой записи. Ничего не пишет и не читает.
+// Ничего не читает и не пишет.
 func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, error) {
 	w := f.Workflow
 	p := &ImportPlan{Project: f.Target, WorkflowID: f.Target.WorkflowID, Source: b.Source, HasKey: b.HasKey,
@@ -656,7 +645,7 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 	return p, nil
 }
 
-// setVersion — версия задачи: последняя из перечисленных, найденная по имени или новая; выпущенной задача не получает.
+// Выпущенной версии задача не получает.
 func setVersion(out *ImportIssue, it *intake.Item, have map[string]ImportVersion, added map[string]bool, note func(kind, detail string)) {
 	var names []string
 	seen := map[string]bool{}
@@ -693,8 +682,7 @@ func setVersion(out *ImportIssue, it *intake.Item, have map[string]ImportVersion
 	out.Version, out.VersionID = name, v.ID
 }
 
-// finishTexts переводит ключи в текстах на те, что задачи получат на доске, и режет по пределу поля. Ключ, которого
-// импорт не знает, а доска открыла бы как чужую задачу, разрывается.
+// Ключ, которого импорт не знает, а доска открыла бы как чужую задачу, разрывается.
 func finishTexts(p *ImportPlan, f ImportFacts) {
 	actual := map[string]string{}
 	key := func(seq int64) string { return f.Target.Prefix + "-" + strconv.FormatInt(seq, 10) }
@@ -737,8 +725,7 @@ func finishTexts(p *ImportPlan, f ImportFacts) {
 	}
 }
 
-// dates переносит даты так, чтобы отчёты не ломались: будущее — момент импорта, решение не раньше создания,
-// а без даты создания создана она тогда же, когда решена.
+// Будущее — момент импорта, решение не раньше создания; без даты создания создана тогда же, когда решена.
 func dates(out *ImportIssue, it *intake.Item, now string, note func(kind, detail string)) {
 	future := false
 	at := func(t *time.Time) string {
@@ -782,7 +769,6 @@ func dates(out *ImportIssue, it *intake.Item, now string, note func(kind, detail
 	out.Created, out.Updated = created, updated
 }
 
-// numberIssues раздаёт номера и решает, какие исходные ключи станут прежними ключами задач.
 func numberIssues(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 	prefix, why := KeepNumbers(b, f.Target.Prefix, f.Next, KeptNumbers(f.Imported, f.Target.Key, f.Target.Prefix))
 	p.FilePrefix = prefix
@@ -794,7 +780,7 @@ func numberIssues(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec
 	if used == nil {
 		used = map[int64]bool{}
 	}
-	var rest []*ImportIssue // номера которых заняты или не сохраняются
+	var rest []*ImportIssue
 	for i := range p.Issues {
 		out := &p.Issues[i]
 		if out.Skip || out.Failed {
@@ -818,14 +804,14 @@ func numberIssues(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec
 				f.Target.Prefix + "-" + strconv.FormatInt(out.Seq, 10)})
 			continue
 		}
-		// Ключ с префиксом самого проекта стал бы спорить с его номерами — такой только показывается.
+		// Спорил бы с номерами проекта: только показывается.
 		m := reImportKey.FindStringSubmatch(out.OrigKey)
 		out.KeyAlias = m != nil && m[1] != f.Target.Prefix && !f.Taken[m[1]]
 	}
 	p.NextNumber = next
 }
 
-// placeParents восстанавливает иерархию при любом порядке строк; чего правила типов не позволяют — без родителя.
+// Чего не позволяют правила типов — без родителя.
 func placeParents(p *ImportPlan, f ImportFacts, b *intake.Batch) {
 	at := map[string]int{}
 	for i := range p.Issues {
@@ -898,7 +884,6 @@ func placeParents(p *ImportPlan, f ImportFacts, b *intake.Batch) {
 	}
 }
 
-// reachesRow — ведёт ли цепочка родителей от from к to.
 func reachesRow(p *ImportPlan, from, to int) bool {
 	for steps := 0; from >= 0 && steps <= len(p.Issues); steps++ {
 		if from == to {

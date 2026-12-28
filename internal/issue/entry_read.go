@@ -7,8 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения журнала и комментариев: запись видна и доступна по проекту её задачи; лента — по видимым проектам.
-
 func LoadEntry(ctx context.Context, r EntryRepo, id int64) (*Entry, error) {
 	e, found, err := r.Entry(ctx, id)
 	if err != nil {
@@ -40,7 +38,6 @@ func taskOfEntry(ctx context.Context, r EntryRepo, id int64) (int64, error) {
 	return e.Task, nil
 }
 
-// CheckEntryWrite — правка (del == false) или удаление комментария: правила checkItem.
 func CheckEntryWrite(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, id int64, author string, del, ui bool) (bool, error) {
 	if checked(ctx, rights) == nil {
 		return ui, nil
@@ -77,7 +74,7 @@ func CheckEntryAdmin(ctx context.Context, r EntryRepo, tasks TaskProjects, right
 	return nil
 }
 
-// CommentHistory — комментарий и его прежние тексты, старые первыми; запись невидимой задачи отвечает как несуществующая.
+// Старые первыми; запись невидимой задачи отвечает как несуществующая.
 func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, red LogRedactor, id int64) (*Entry, []Revision, error) {
 	if rights.Scoped(ctx) {
 		task, err := taskOfEntry(ctx, r, id)
@@ -92,7 +89,7 @@ func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights
 	if err != nil {
 		return nil, nil, err
 	}
-	// событие видимой задачи, назвавшее невидимую (связь, перенос), скрыто так же, как в журнале
+	// событие, назвавшее невидимую задачу, скрыто так же, как в журнале
 	if red != nil && e.Kind == "event" {
 		vis, err := red.RedactLog(ctx, []Entry{*e})
 		if err != nil {

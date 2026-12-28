@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// LoadVersion — версия с прогрессом; нет такой — NotFound.
 func LoadVersion(ctx context.Context, r VersionRepo, id int64) (*Version, error) {
 	v, found, err := r.Version(ctx, id)
 	if err != nil {
@@ -20,7 +19,7 @@ func LoadVersion(ctx context.Context, r VersionRepo, id int64) (*Version, error)
 	return v, nil
 }
 
-// LoadVisibleVersion — версия, проект которой читающий видит; чужой проект — как будто версии нет.
+// Чужой проект — как будто версии нет.
 func LoadVisibleVersion(ctx context.Context, r VersionRepo, canSee func(project string) bool, id int64) (*Version, error) {
 	v, err := LoadVersion(ctx, r, id)
 	if err != nil {
@@ -32,7 +31,7 @@ func LoadVisibleVersion(ctx context.Context, r VersionRepo, canSee func(project 
 	return v, nil
 }
 
-// ProjectVersions — версии проекта в порядке выпуска; released — и выпущенные. Нет проекта или он невидим — NotFound.
+// Невидимый проект — NotFound.
 func ProjectVersions(ctx context.Context, p ProjectReader, r VersionRepo, canSee func(project string) bool, project string, released bool) ([]*Version, error) {
 	_, found, err := p.ProjectState(ctx, project)
 	if err != nil {
@@ -44,7 +43,7 @@ func ProjectVersions(ctx context.Context, p ProjectReader, r VersionRepo, canSee
 	return r.Versions(ctx, project, released)
 }
 
-// ResolveVersion — версия проекта по номеру или имени. "", "0", "none" — без версии.
+// "", "0", "none" — без версии.
 func ResolveVersion(ctx context.Context, q VersionReader, project, ref string) (*int64, error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {
@@ -54,7 +53,7 @@ func ResolveVersion(ctx context.Context, q VersionReader, project, ref string) (
 	if project == "" {
 		return nil, i18n.Invalid("err.version.no_project")
 	}
-	// невидимый проект — как несуществующий: иначе отказ перечислил бы его версии
+	// иначе отказ перечислил бы версии невидимого проекта
 	if !CanSee(ctx, project) {
 		return nil, i18n.NotFound("err.nf.project", project)
 	}
@@ -65,7 +64,7 @@ func ResolveVersion(ctx context.Context, q VersionReader, project, ref string) (
 	if n, perr := strconv.ParseInt(strings.TrimPrefix(ref, "#"), 10, 64); perr == nil {
 		id = n
 		vp, found, err = q.VersionByNumber(ctx, n)
-		// версия невидимого проекта — как несуществующая: отказ назвал бы её проект
+		// отказ назвал бы проект невидимой версии
 		found = found && CanSee(ctx, vp)
 	} else {
 		vp = project
@@ -85,8 +84,7 @@ func ResolveVersion(ctx context.Context, q VersionReader, project, ref string) (
 	return &id, nil
 }
 
-// OpenVersion — в выпущенную версию задачи не добавляют: её состав — история выпуска. Проверяется на
-// каждом пути, где версия задаче ставится.
+// Состав выпущенной — история выпуска. Проверяется на каждом пути, где версия задаче ставится.
 func OpenVersion(ctx context.Context, q VersionReader, id *int64) error {
 	if id == nil {
 		return nil
@@ -101,7 +99,7 @@ func OpenVersion(ctx context.Context, q VersionReader, id *int64) error {
 	return nil
 }
 
-// VersionRef — номер версии по номеру или по имени в проекте (для MCP). visible проверяет, что номер виден читающему.
+// visible — виден ли номер читающему.
 func VersionRef(ctx context.Context, q VersionReader, visible func(id int64) error, project, ref string) (int64, error) {
 	if _, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(ref), "#"), 10, 64); err != nil && project == "" {
 		return 0, i18n.Invalid("err.version.need_project_for_name", ref)
@@ -123,12 +121,11 @@ func VersionRef(ctx context.Context, q VersionReader, visible func(id int64) err
 	return *id, nil
 }
 
-// NextVersion — ближайшая невыпущенная версия после v из open (в порядке версий); nil — других нет.
+// nil — других нет.
 func NextVersion(open []*Version, v *Version) *Version {
 	if len(open) == 0 {
 		return nil
 	}
-	// Позже по порядку, иначе — первая из оставшихся.
 	for _, x := range open {
 		if v.ReleaseDate == "" || x.ReleaseDate == "" || x.ReleaseDate >= v.ReleaseDate {
 			return x
@@ -137,8 +134,7 @@ func NextVersion(open []*Version, v *Version) *Version {
 	return open[0]
 }
 
-// ReleaseTargets — куда можно унести хвост невыпущенной версии v: сначала ближайшая невыпущенная, потом
-// остальные из open; у выпущенной — никуда.
+// У выпущенной — никуда.
 func ReleaseTargets(open []*Version, v *Version) []*Version {
 	out := []*Version{}
 	if v.Status != "unreleased" {

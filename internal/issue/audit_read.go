@@ -4,7 +4,7 @@ import "context"
 
 const DefaultAuditLimit = 50
 
-// ReadAudit — страница журнала: лишняя запись сверх limit говорит, что есть ещё.
+// Лишняя запись сверх limit говорит, что есть ещё.
 func ReadAudit(ctx context.Context, r AuditRepo, q AuditQuery) (AuditPage, error) {
 	var p AuditPage
 	if q.WithTotal {
