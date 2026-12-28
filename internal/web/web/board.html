@@ -127,7 +127,7 @@
   {{range $i, $c := $.Columns}}
   <div class="col yt-cell" data-col="{{$c.Key}}" data-lane="{{$l.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}} {{if $c.ByStatus}}data-drop-status="{{$c.Key}}"{{else}}data-drop-cat="{{$c.Key}}"{{end}}>
     {{range index $l.Cells $i}}{{$tr := and (not .ProjectArchived) (can "transition" .Project)}}
-    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if $tr}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
+    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if $tr}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}"{{if can "assign" .Project}} data-assign{{else if and (can "take" .Project) (not .Assignee)}} data-take{{end}}>
       <div class="card-head">
         {{template "tid" .Task}}
         <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>

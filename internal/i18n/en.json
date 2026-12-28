@@ -2136,6 +2136,7 @@
   "ev.why_move_wf": "moved to a project with workflow «%s»",
   "ev.created": "Created (%s), status: %s%s",
   "ev.created_sp": "Created (%s), status: %s%s, estimate %d SP",
+  "ev.assignee_linked": "Assignee linked to the user: %s",
   "ev.chg": "%s: %s → %s%s",
   "ev.text_added": "%s — added%s",
   "ev.text_changed": "%s — changed%s. Previous text:\n%s",

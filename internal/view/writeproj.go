@@ -55,7 +55,7 @@ var writeCmp = map[string]func(*store.Task) any{
 	"type": func(t *store.Task) any { return t.Type }, "title": func(t *store.Task) any { return t.Title },
 	"description": func(t *store.Task) any { return t.Description }, "status": func(t *store.Task) any { return t.Status },
 	"category": func(t *store.Task) any { return t.Status }, "project": func(t *store.Task) any { return t.Project },
-	"priority": func(t *store.Task) any { return t.Priority }, "assignee": func(t *store.Task) any { return t.Assignee },
+	"priority": func(t *store.Task) any { return t.Priority }, "assignee": func(t *store.Task) any { return [2]any{t.Assignee, t.AssigneeLinked} },
 	"refs": func(t *store.Task) any { return t.Refs }, "due": func(t *store.Task) any { return t.Due },
 	"start_date": func(t *store.Task) any { return t.Start }, "estimate": func(t *store.Task) any { return nz(t.Points) },
 	"estimate_hours": func(t *store.Task) any { return nz(t.Hours) }, "value": func(t *store.Task) any { return nz(t.Value) },

@@ -18,6 +18,7 @@ import (
 // Мимо правил создания: статус любой, переходы, WIP и DoR/DoD не применяются, уведомлений нет.
 
 func PreviewImport(ctx context.Context, r ImportReads, b *intake.Batch, spec ImportSpec) (*ImportPlan, error) {
+	spec = selfPeople(ctx, spec)
 	facts, err := LoadImportFacts(ctx, r, spec.Target, b)
 	if err != nil {
 		return nil, err
@@ -25,9 +26,21 @@ func PreviewImport(ctx context.Context, r ImportReads, b *intake.Batch, spec Imp
 	return PlanImport(facts, b, spec)
 }
 
+// "me" in the people mapping is the one who imports.
+func selfPeople(ctx context.Context, spec ImportSpec) ImportSpec {
+	spec.People = maps.Clone(spec.People)
+	for name, who := range spec.People {
+		if who == "me" {
+			spec.People[name] = AssigneeValue(ctx, who)
+		}
+	}
+	return spec
+}
+
 // Планирует вне блокировки записи, под ней только сверяет, что доска та же. Иной fingerprint — отказ.
 func RunImport(ctx context.Context, reads ImportReads, units AdminRepo, b *intake.Batch, spec ImportSpec, fingerprint, author string) (*ImportPlan, error) {
 	author = AuthorOr(author)
+	spec = selfPeople(ctx, spec)
 	facts, err := LoadImportFacts(ctx, reads, spec.Target, b)
 	if err != nil {
 		return nil, boardChanged(err)

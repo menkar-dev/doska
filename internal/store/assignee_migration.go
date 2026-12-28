@@ -18,7 +18,7 @@ const assigneeLinkSQLite = `
 	ALTER TABLE tasks ADD COLUMN assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
 	CREATE INDEX tasks_assignee_id ON tasks(assignee_id);
 	UPDATE tasks SET assignee_id = (SELECT id FROM users WHERE author = tasks.assignee) WHERE assignee <> '';
-	CREATE TRIGGER assignee_link_ins AFTER INSERT ON tasks WHEN NEW.assignee <> '' BEGIN
+	CREATE TRIGGER assignee_link_ins AFTER INSERT ON tasks BEGIN
 		UPDATE tasks SET assignee_id = (SELECT id FROM users WHERE author = NEW.assignee) WHERE id = NEW.id;
 	END;
 	CREATE TRIGGER assignee_link_upd AFTER UPDATE OF assignee ON tasks WHEN NEW.assignee IS NOT OLD.assignee BEGIN

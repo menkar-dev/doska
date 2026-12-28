@@ -652,7 +652,8 @@ func jqlAssignee(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 		if v.fn && v.s != "currentuser" {
 			return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s)
 		}
-		if !v.fn {
+		// "!= owner" is what the board's "agents" means: a keyword, not a name someone typed
+		if !v.fn && !(op == "!=" && strings.EqualFold(v.s, "owner")) {
 			c.note(func(f *store.JQLFacts) { f.Free = true })
 		}
 		if v.fn || strings.EqualFold(strings.TrimSpace(v.s), "me") {

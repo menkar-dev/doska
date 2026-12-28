@@ -83,6 +83,8 @@ type Reads interface {
 	ParentOf(ctx context.Context, id int64) (int64, error)
 	// 0 — no user is linked.
 	AssigneeID(ctx context.Context, id int64) (int64, error)
+	// a user bears the unlinked assignee name
+	Linkable(ctx context.Context, id int64) (bool, error)
 }
 
 // Откатываются, если решение дальше откажет; порядок вызовов определяет порядок отказов.
@@ -113,6 +115,7 @@ type Tx interface {
 	Current(ctx context.Context, id int64) (*State, error)
 
 	Save(ctx context.Context, id int64, s State) error
+	LinkAssignee(ctx context.Context, id int64) error
 	Touch(ctx context.Context, id int64) error
 	ReplaceTags(ctx context.Context, id int64, tags []string) error
 	Snapshot(ctx context.Context, id int64) (*Task, error)

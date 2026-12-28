@@ -24,6 +24,8 @@ type TaskTx interface {
 	// found == false — задачи нет.
 	SprintOf(ctx context.Context, id int64) (sprint *int64, found bool, err error)
 	AssigneeID(ctx context.Context, id int64) (int64, error)
+	Linkable(ctx context.Context, id int64) (bool, error)
+	LinkAssignee(ctx context.Context, id int64) error
 	// пусто — соседа нет
 	NextRank(ctx context.Context) (string, error)
 	NeighborRank(ctx context.Context, rank string, except int64, below bool) (string, error)

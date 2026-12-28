@@ -63,6 +63,16 @@ func TestEachFieldAsksForItsRight(t *testing.T) {
 		{"transition", map[string]any{"status": "todo"}},
 		{"comment", map[string]any{"comment": "hi"}},
 	}
+	admin.want(t, "PUT", "/api/v1/projects/infra/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn"}}, 200)
+	var epic struct{ ID int64 }
+	json.Unmarshal(admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "e", "project": "infra", "type": "epic"}, 201), &epic)
+	cases = append(cases, struct {
+		right string
+		body  map[string]any
+	}{"edit", map[string]any{"parent": fmt.Sprint(epic.ID)}}, struct {
+		right string
+		body  map[string]any
+	}{"edit", map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"add": []any{map[string]any{"text": "x"}}}}}})
 	for _, c := range cases {
 		json.Unmarshal(admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "a", "project": "infra"}, 201), &made)
 		path := fmt.Sprintf("/api/v1/issues/%d", made.ID)

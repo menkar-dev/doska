@@ -86,6 +86,10 @@ const dashLimit = 30
 func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDTO, error) {
 	who = store.NormAssignee(store.WhoFor(ctx, who))
 	self := issue.Me(ctx)
+	// the login of an agent is not the name it works under
+	if p := PrincipalOf(ctx); p != nil && !p.Owner && p.UserID != 0 {
+		who = self.Author
+	}
 	switch strings.ToLower(who) {
 	case "", "mine":
 		who = self.Author
