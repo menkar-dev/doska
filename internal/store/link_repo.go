@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -82,6 +84,21 @@ func (r linkRepo) LinkedFrom(ctx context.Context, kind string, src int64) ([]int
 func (t linkTx) InsertLink(ctx context.Context, kind string, src, dst int64) error {
 	_, err := t.tx.ExecContext(ctx, `INSERT INTO task_links(kind, src, dst, created_at) VALUES (?,?,?,?)`, kind, src, dst, t.stamp())
 	return err
+}
+
+func (t linkTx) InsertParents(ctx context.Context, links []issue.ImportLink) error {
+	at := t.stamp()
+	for part := range slices.Chunk(links, batchRows) {
+		args := make([]any, 0, len(part)*3)
+		for _, l := range part {
+			args = append(args, l.Parent, l.Child, at)
+		}
+		rows := strings.TrimSuffix(strings.Repeat("('parent', ?, ?, ?),", len(part)), ",")
+		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_links(kind, src, dst, created_at) VALUES `+rows, args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (t linkTx) DeleteLink(ctx context.Context, kind string, src, dst int64) (bool, error) {

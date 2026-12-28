@@ -42,6 +42,7 @@ type AdminTx interface {
 	ProjectTx() ProjectTx
 	ProjectTaskOps
 	DemoTx() DemoTx
+	ImportTx() ImportTx
 	MoveOps
 	// Step — точка отказа посреди применения: тест роняет её, остальные ничего не делают.
 	Step(name string) error

@@ -106,6 +106,7 @@ var adminTableWrites = []struct {
 	{"worklogs", writeTableRe("worklogs"), map[string]string{"worklog_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"task_imports", writeTableRe("task_imports"), map[string]string{"import_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"task_tags", writeTableRe("task_tags"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 	{"task_keys", writeTableRe("task_keys"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 }

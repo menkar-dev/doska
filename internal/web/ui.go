@@ -135,8 +135,8 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	errpage                                                                                                                                                                    *template.Template
-	board, backlog, task, settings, settingsWS, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
+	errpage                                                                                                                                                                             *template.Template
+	board, backlog, task, settings, settingsWS, imports, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
 // taskURL — адрес задачи для шаблонов: *Task, Ref или номер с необязательным ключом.
@@ -238,6 +238,9 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
+	if p.imports, err = one("settings_import.html", "settings_common.html"); err != nil {
+		return nil, err
+	}
 	if p.users, err = one("users.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
@@ -305,6 +308,7 @@ func (a *app) routesUI(mux Mux) {
 	mux.HandleFunc("GET /settings", a.pageSettings)
 	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)
 	mux.HandleFunc("GET /settings/workspace", a.pageSettingsWorkspace)
+	mux.HandleFunc("GET /settings/import", a.pageImport)
 	mux.HandleFunc("GET /settings/users", a.pageUsers)
 	mux.HandleFunc("GET /settings/permissions", a.pagePermissions)
 	mux.HandleFunc("GET /account", a.pageAccount)
@@ -1552,6 +1556,32 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		LabelCount     int
 		People         *service.ProjectPeopleDTO
 	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people})
+}
+
+// pageImport — импорт задач из CSV: шаги ведёт import.js.
+func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if err := a.svc.Import().Allowed(ctx); err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	projects, err := a.svc.Projects().List(ctx, false)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	wfs, err := a.svc.Workflows().Views(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	c := a.common(r, "settings", "title.settings")
+	c.Scripts = []string{"/static/import.js"}
+	a.render(w, r, a.pg(r).imports, struct {
+		common
+		Projects  []*service.ProjectDTO
+		Workflows []service.WorkflowView
+	}{c, projects, wfs})
 }
 
 // pageSettingsWorkspace — то, что общее для всех проектов: процессы, метки, журнал настроек.

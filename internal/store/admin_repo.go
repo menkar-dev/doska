@@ -67,6 +67,9 @@ func (u adminUnit) projectRepo() projectRepo { return projectRepo{q: u.q, d: u.s
 // ProjectTx — репозиторий проектов над транзакцией единицы работы.
 func (u adminUnit) ProjectTx() issue.ProjectTx { return projectTx{u.projectRepo(), u.tx, u.s.Stamp} }
 
+// ImportTx — репозиторий импорта над транзакцией единицы работы.
+func (u adminUnit) ImportTx() issue.ImportTx { return importTx{importReads{u.s, u.q}, u.tx} }
+
 // Версии: репозиторий — versionRepo/versionTx (version_repo.go); записи в задачах — taskTx.
 
 func (u adminUnit) VersionTx() issue.VersionTx { return versionTx{versionRepo{u.q}, u.tx, u.s.Stamp} }

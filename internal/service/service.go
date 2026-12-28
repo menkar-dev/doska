@@ -13,6 +13,7 @@ import (
 // Service — единственная точка записи для REST, UI и MCP.
 type Service struct {
 	demo          *DemoService
+	imports       *ImportService
 	st            *store.Store
 	workflows     *WorkflowService
 	versions      *VersionService
@@ -48,7 +49,7 @@ func New(st *store.Store) *Service {
 	reports := NewReportService(st.ReportRepo(), st.Statuses(), tasks, sprints, projects, versions, func() time.Time { return st.Now() })
 	comments := NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl)
 	reports.demo, comments.demo = demos, demos
-	return &Service{st: st, demo: demos,
+	return &Service{st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
 		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),

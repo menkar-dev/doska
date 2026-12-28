@@ -302,19 +302,20 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
-	pgApplyStandardStep(t, pg)                          // шаг №4 миграций: та же форма «Standard», что у SQLite №26
-	pgApplyFile(t, pg, "schema_pg_005_fields.sql")      // №5: fields, как SQLite №27
-	pgApplyFile(t, pg, "schema_pg_006_users.sql")       // №6: users, как SQLite №28
-	pgApplyFile(t, pg, "schema_pg_007_events.sql")      // №7: key/args журнала, как SQLite №29
-	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql")  // №8: номера статусов, как SQLite №31
-	pgApplyFile(t, pg, "schema_pg_009_drop_status.sql") // №9: без текстового статуса, как SQLite №32
-	pgApplyFile(t, pg, "schema_pg_010_directory.sql")   // №12: справочник и токены, как SQLite №34
-	pgApplyFile(t, pg, "schema_pg_011_roles.sql")       // №14: роли, группы и схемы прав, как SQLite №35
-	pgApplyFile(t, pg, "schema_pg_012_demo.sql")        // №16: состояние демо, как SQLite №36
-	pgApplyFile(t, pg, "schema_pg_013_member_refs.sql") // №17: участники на внешних ключах, как SQLite №37
-	pgApplyFile(t, pg, "schema_pg_014_identities.sql")  // №18: привязки личностей, как SQLite №38
-	pgApplyFile(t, pg, "schema_pg_015_agents.sql")      // №19: пул агентов, как SQLite №39
-	pgApplyFile(t, pg, "schema_pg_016_next_sprint.sql") // №20: отметка «следующий спринт», как SQLite №41
+	pgApplyStandardStep(t, pg)                           // шаг №4 миграций: та же форма «Standard», что у SQLite №26
+	pgApplyFile(t, pg, "schema_pg_005_fields.sql")       // №5: fields, как SQLite №27
+	pgApplyFile(t, pg, "schema_pg_006_users.sql")        // №6: users, как SQLite №28
+	pgApplyFile(t, pg, "schema_pg_007_events.sql")       // №7: key/args журнала, как SQLite №29
+	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql")   // №8: номера статусов, как SQLite №31
+	pgApplyFile(t, pg, "schema_pg_009_drop_status.sql")  // №9: без текстового статуса, как SQLite №32
+	pgApplyFile(t, pg, "schema_pg_010_directory.sql")    // №12: справочник и токены, как SQLite №34
+	pgApplyFile(t, pg, "schema_pg_011_roles.sql")        // №14: роли, группы и схемы прав, как SQLite №35
+	pgApplyFile(t, pg, "schema_pg_012_demo.sql")         // №16: состояние демо, как SQLite №36
+	pgApplyFile(t, pg, "schema_pg_013_member_refs.sql")  // №17: участники на внешних ключах, как SQLite №37
+	pgApplyFile(t, pg, "schema_pg_014_identities.sql")   // №18: привязки личностей, как SQLite №38
+	pgApplyFile(t, pg, "schema_pg_015_agents.sql")       // №19: пул агентов, как SQLite №39
+	pgApplyFile(t, pg, "schema_pg_016_next_sprint.sql")  // №20: отметка «следующий спринт», как SQLite №41
+	pgApplyFile(t, pg, "schema_pg_017_task_imports.sql") // №21: след импорта, как SQLite №42
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -440,7 +441,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 				}
 			}
 			// INTEGER PRIMARY KEY (кроме flow_rev с id = 1) — идентичность BY DEFAULT.
-			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" && tb != "agent_profiles" {
+			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" && tb != "agent_profiles" && tb != "task_imports" {
 				if p[2] != "YES:BY DEFAULT" {
 					t.Errorf("%s.%s: ждали identity BY DEFAULT, в Postgres %q", tb, c.name, p[2])
 				}

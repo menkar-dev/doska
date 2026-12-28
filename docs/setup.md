@@ -146,6 +146,34 @@ docker compose up -d doska
 To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but run
 `docker tag doska:previous doska:local` before the last command.
 
+## Import from CSV
+
+Settings → Workspace → Import brings issues over from a CSV file, up to 20 MB and 10,000 issues. A Jira export (Cloud
+or Data Center) is recognised by its columns; any other table works through column mapping, where only the title is
+required. Nothing is written until you confirm the preview, and the import is one transaction: it happens whole or not
+at all.
+
+- **Who.** Global administrators only, signed in personally. The shared token and agent tokens are refused; there is no
+  MCP tool. A new project gives agents access to it, as any new project does.
+- **The file is not stored.** The page sends it again on every step; reloading the page means choosing it again.
+- **What is carried over:** title, description (as text), type, status, priority, estimate, assignee, labels, due date,
+  created, updated and resolved dates, parent or epic. Comments, attachments, links, versions and sprints are not.
+- **Dates** are read in the time zone you pick. If a file fits both day-month and month-day, you have to choose.
+- **Numbers.** `PROJ-123` stays `PROJ-123` when the project is new (or has never issued a number) and all keys share its
+  prefix. Otherwise the original key is stored as an earlier key of the issue, unless its prefix is taken.
+  A later file imported into such a project keeps a row's number when it is free; a taken one gets the next number and
+  is listed in the preview with both keys. New issues always continue above the largest number used.
+- **Repeating** the import into the same project skips issues already there, matched by the original key, including
+  ones moved to another project since. A moved issue is not used as a parent.
+- **Suspicious dates** are listed in the preview. A created, updated or resolved date in the future becomes the day of
+  the import; a resolution date earlier than creation becomes the creation date; without a creation date the
+  resolution date is used for it.
+- **Limits.** Disabled users are not assigned. Up to 50 labels per issue and 500 new labels per file; the rest are
+  listed.
+- Transitions, WIP limits and DoR/DoD are not applied, and nobody is notified.
+- **Cumulative flow is not back-filled:** the report shows a step on the day of the import. Velocity and closed sprints
+  do not change.
+
 ## Update
 
 ```bash

@@ -16,7 +16,10 @@ func ProjectSubject(key string) string { return "project:" + key }
 // pickPrefix — префикс для проекта key: заданный (проверенный и свободный) или выведенный из ключа. Занятым
 // считается и префикс из истории ключей, кроме текущего префикса самого проекта: иначе прежний ключ TSK-3
 // стал бы находить задачу другого проекта.
-func pickPrefix(ctx context.Context, tx ProjectRepo, key string, want *string) (string, error) {
+func pickPrefix(ctx context.Context, tx interface {
+	UsedPrefixes(ctx context.Context, key string) (others, retired []string, err error)
+	PrefixOwner(ctx context.Context, prefix, except string) (key string, found bool)
+}, key string, want *string) (string, error) {
 	others, retired, err := tx.UsedPrefixes(ctx, key)
 	if err != nil {
 		return "", err
@@ -147,19 +150,24 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		if err != nil {
 			return err
 		}
-		if err := tx.InsertProject(ctx, key, name, color, wid, prefix); err != nil {
-			return err
-		}
-		// Участники по умолчанию, как при переносе прав: владелец — администратор, агенты — разработчики.
-		if err := tx.AddKindMembers(ctx, key, KindOwner, RoleKeyAdministrator); err != nil {
-			return err
-		}
-		if err := tx.AddKindMembers(ctx, key, KindAgent, RoleKeyDeveloper); err != nil {
+		if err := insertProject(ctx, tx, key, name, color, wid, prefix); err != nil {
 			return err
 		}
 		return atx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name))
 	})
 	return key, err
+}
+
+// insertProject пишет проект и участников по умолчанию, как при переносе прав: владелец — администратор, агенты —
+// разработчики.
+func insertProject(ctx context.Context, tx ProjectTx, key, name, color string, wid int64, prefix string) error {
+	if err := tx.InsertProject(ctx, key, name, color, wid, prefix); err != nil {
+		return err
+	}
+	if err := tx.AddKindMembers(ctx, key, KindOwner, RoleKeyAdministrator); err != nil {
+		return err
+	}
+	return tx.AddKindMembers(ctx, key, KindAgent, RoleKeyDeveloper)
 }
 
 // UpdateProject правит имя, цвет и префикс ключей проекта.

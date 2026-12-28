@@ -375,7 +375,7 @@ var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/road
 
 // zqPagesAccess — страницы, которые участнику могут отказать: сверяются код, метка и равенство миров.
 var zqPagesAccess = []string{"/settings", "/settings/projects/infra", "/settings/workspace", "/settings/users",
-	"/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
+	"/settings/import", "/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
 
 // zqPagesNoData — страницы без данных проектов.
 var zqPagesNoData = map[string]bool{"/login": true, "/healthz": true, "/static/": true, "/login/fake/callback": true, "/api/v1/ping": true}
@@ -646,7 +646,7 @@ func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered
 }
 
 // zqPage — страница без меняющегося от прогона к прогону: времён, токенов формы, номеров ревизий.
-var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago)`)
+var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago|just now)`)
 
 // zqPartialRe — пометка «частично» у спринта: различие миров по замыслу.
 var zqPartialRe = regexp.MustCompile(` ?<span class="chip" title="[^"]*">partial</span>`)

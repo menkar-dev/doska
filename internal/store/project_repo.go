@@ -382,6 +382,12 @@ func (r projectTx) NextSeq(ctx context.Context, project string) (*int64, error) 
 	return &n, nil
 }
 
+// SetNextNumber ставит номер следующей задачи проекта; назад он не двигается.
+func (r projectTx) SetNextNumber(ctx context.Context, project string, n int64) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET next_seq = ? WHERE key = ? AND next_seq < ?`, n, project, n)
+	return err
+}
+
 // KeyOf — ключ задачи в проекте по номеру: префикс проекта и номер.
 func (r projectRepo) KeyOf(ctx context.Context, project string, seq *int64) (string, error) {
 	var prefix string
