@@ -2,13 +2,16 @@ package issue
 
 import (
 	"context"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// ImportedRec — задача, уже заведённая импортом в проект из этого источника.
+// ImportedRec — задача, уже заведённая импортом.
 type ImportedRec struct {
-	Key, ID string // ключ и числовой id в источнике
-	Task    int64
-	Type    string // нынешний тип задачи в Doska
+	Key, ID, Source string // ключ и числовой id в источнике
+	Task            int64
+	Type, Project   string // нынешние тип и проект задачи в Doska
+	Seq             int64
 }
 
 // ImportReads — чтения, на которых строится план импорта. Предпросмотр и импорт читают одно и то же.
@@ -19,9 +22,13 @@ type ImportReads interface {
 	PrefixOwner(ctx context.Context, prefix, except string) (key string, found bool)
 	// NextNumber — номер, который получит следующая задача проекта.
 	NextNumber(ctx context.Context, project string) (int64, error)
+	// TakenNumbers — номера проекта, занятые задачами и прежними ключами с этим префиксом.
+	TakenNumbers(ctx context.Context, project, prefix string) (map[int64]bool, error)
 	Users(ctx context.Context) ([]*User, error)
 	LabelNames(ctx context.Context) ([]Label, error)
-	Imported(ctx context.Context, project, source string) ([]ImportedRec, error)
+	// Imported — задачи, импортированные в проект или лежащие в нём теперь; лежащие в нём — последними.
+	Imported(ctx context.Context, project string) ([]ImportedRec, error)
+	Stamp() string
 }
 
 // ImportRow — строка импортированной задачи: даты и статус из источника, а не «сейчас» и не бэклог.
@@ -43,18 +50,40 @@ type ImportRecord struct {
 	Hashes string
 }
 
-// ImportTx — записи импорта внутри единицы работы настроек.
+// ImportTag — метка импортированной задачи.
+type ImportTag struct {
+	Task int64
+	Tag  string
+}
+
+// ImportEvent — запись журнала о том, откуда задача.
+type ImportEvent struct {
+	Task  int64
+	Event i18n.M
+}
+
+// KeyAlias — исходный ключ, по которому задачу будут находить.
+type KeyAlias struct {
+	Key  string
+	Task int64
+}
+
+// ImportLink — связь «родитель».
+type ImportLink struct{ Parent, Child int64 }
+
+// ImportTx — записи импорта внутри единицы работы настроек; задачи пишутся пачками.
 type ImportTx interface {
 	ImportReads
 	NextRank(ctx context.Context) (string, error)
-	// InsertImported пишет задачу без исполнителя: он назначается после записи журнала (см. ImportIssue).
-	InsertImported(ctx context.Context, r ImportRow) (int64, error)
-	AddTags(ctx context.Context, id int64, tags []string) error
-	SetImportedAssignee(ctx context.Context, id int64, who string) error
-	RemoveWatchers(ctx context.Context, id int64) error
-	RememberKey(ctx context.Context, key string, id int64) error
-	RecordImport(ctx context.Context, r ImportRecord) error
-	InsertLink(ctx context.Context, kind string, src, dst int64) error
+	// InsertImported пишет задачи без исполнителей (они назначаются после записей журнала) и отдаёт номера по порядку.
+	InsertImported(ctx context.Context, rows []ImportRow) ([]int64, error)
+	AddImportedTags(ctx context.Context, tags []ImportTag) error
+	AppendImported(ctx context.Context, author string, events []ImportEvent) error
+	SetImportedAssignee(ctx context.Context, who string, ids []int64) error
+	RemoveImportWatchers(ctx context.Context, ids []int64) error
+	RememberKeys(ctx context.Context, keys []KeyAlias) error
+	RecordImports(ctx context.Context, rows []ImportRecord) error
+	InsertParents(ctx context.Context, links []ImportLink) error
 	SetNextNumber(ctx context.Context, project string, n int64) error
 	Rebalance(ctx context.Context) error
 }

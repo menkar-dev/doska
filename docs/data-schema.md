@@ -213,7 +213,7 @@ erDiagram
 | imported_at | TEXT | NOT NULL |
 | hashes | TEXT | JSON: отпечатки импортированных значений по полям (для будущего обновления) |
 
-Уникальный индекс `task_imports_key(project, source, orig_key) WHERE orig_key <> ''`. Откат — тот же снимок, что в 1.7.
+Уникальный индекс `task_imports_key(project, orig_key) WHERE orig_key <> ''`. Откат — тот же снимок, что в 1.7.
 
 ## 2. Целевая схема (Postgres)
 

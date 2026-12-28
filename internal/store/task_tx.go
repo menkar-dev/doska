@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -218,30 +219,94 @@ func flagInt(b bool) int {
 	return 0
 }
 
-// InsertImported — строка импортированной задачи: статус и даты из источника, исполнитель назначается отдельно.
-func (t taskTx) InsertImported(ctx context.Context, r issue.ImportRow) (int64, error) {
-	sid, err := t.statusID(ctx, r.Project, r.Status)
-	if err != nil {
-		return 0, err
+// InsertImported — строки импортированных задач одного проекта: статус и даты из источника, исполнители
+// назначаются отдельно.
+func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]int64, error) {
+	status := map[string]int64{}
+	ids := make([]int64, 0, len(rows))
+	for part := range slices.Chunk(rows, batchRows) {
+		args := make([]any, 0, len(part)*14)
+		for _, r := range part {
+			sid, ok := status[r.Status]
+			if !ok {
+				var err error
+				if sid, err = t.statusID(ctx, r.Project, r.Status); err != nil {
+					return nil, err
+				}
+				status[r.Status] = sid
+			}
+			var doneAt, due any
+			if r.Done != "" {
+				doneAt = r.Done
+			}
+			if r.Due != "" {
+				due = r.Due
+			}
+			args = append(args, r.Title, r.Description, sid, r.Project, r.Priority, due, r.Points, r.Rank,
+				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq)
+		}
+		// Порядок RETURNING не обещан: номер задачи находится по seq.
+		res, err := t.tx.QueryContext(ctx, `INSERT INTO tasks
+			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq)
+			VALUES `+valuesRows(len(part), 14)+` RETURNING id, seq`, args...)
+		if err != nil {
+			return nil, err
+		}
+		bySeq := make(map[int64]int64, len(part))
+		for res.Next() {
+			var id, seq int64
+			if err := res.Scan(&id, &seq); err != nil {
+				res.Close()
+				return nil, err
+			}
+			bySeq[seq] = id
+		}
+		if err := res.Err(); err != nil {
+			return nil, err
+		}
+		for _, r := range part {
+			ids = append(ids, bySeq[r.Seq])
+		}
 	}
-	var doneAt, due any
-	if r.Done != "" {
-		doneAt = r.Done
-	}
-	if r.Due != "" {
-		due = r.Due
-	}
-	return InsertID(ctx, t.tx, `INSERT INTO tasks
-		(title, description, status_id, project, priority, assignee, refs, due, points, rank, search, created_at, updated_at, done_at, type, seq)
-		VALUES (?,?,?,?,?,'','',?,?,?,?,?,?,?,?,?)`,
-		r.Title, r.Description, sid, r.Project, r.Priority, due, r.Points, r.Rank,
-		searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq)
+	return ids, nil
 }
 
 // SetImportedAssignee назначает исполнителя, не сдвигая updated_at: дата из источника сохраняется.
-func (t taskTx) SetImportedAssignee(ctx context.Context, id int64, who string) error {
-	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET assignee = ? WHERE id = ?`, NormAssignee(who), id)
-	return err
+func (t taskTx) SetImportedAssignee(ctx context.Context, who string, ids []int64) error {
+	for part := range slices.Chunk(ids, batchRows) {
+		if _, err := t.tx.ExecContext(ctx, `UPDATE tasks SET assignee = ? WHERE id IN (`+marks(len(part))+`)`,
+			int64Args(NormAssignee(who), part)...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (t taskTx) AddImportedTags(ctx context.Context, tags []issue.ImportTag) error {
+	for part := range slices.Chunk(tags, batchRows) {
+		args := make([]any, 0, len(part)*2)
+		for _, x := range part {
+			args = append(args, x.Task, x.Tag)
+		}
+		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_tags(task_id, tag) VALUES `+valuesRows(len(part), 2), args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (t taskTx) RememberKeys(ctx context.Context, keys []issue.KeyAlias) error {
+	for part := range slices.Chunk(keys, batchRows) {
+		args := make([]any, 0, len(part)*2)
+		for _, k := range part {
+			args = append(args, k.Key, k.Task)
+		}
+		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id) VALUES `+valuesRows(len(part), 2)+
+			` ON CONFLICT DO NOTHING`, args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Save пишет строку задачи целиком; поиск и «нет проекта» выводятся из полей.

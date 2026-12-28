@@ -22,11 +22,15 @@ func importBoard(t *testing.T) (*store.Store, *Service, context.Context) {
 	s, err := store.OpenMem(t, 7*24*time.Hour)
 	store.Must(t, err)
 	ctx := WithActor(context.Background(), Actor{Via: ViaUI})
-	for _, who := range []string{"sample.person", "watcher.one", "importer"} {
+	for _, who := range []string{"sample.person", "importer"} {
 		_, err := s.EnsureAgent(ctx, who)
 		store.Must(t, err)
 	}
-	return s, New(s), ctx
+	// Человек с логином: упоминание его будит, и тишина импорта этим проверяется.
+	svc := New(s)
+	_, err = svc.Users().Create(ctx, UserInputDTO{Username: "watcher.one", Password: "watcher-password-1", Role: "member"})
+	store.Must(t, err)
+	return s, svc, ctx
 }
 
 func jiraFile(t *testing.T) []byte {
@@ -182,6 +186,12 @@ func TestImportJira(t *testing.T) {
 	if n := count(t, s, "SELECT COUNT(*) FROM task_keys"); n != 0 {
 		t.Errorf("номера сохранены, прежних ключей не нужно: %d", n)
 	}
+	// Тот же текст своим комментарием будит: имя доске известно.
+	_, err = s.Comment(ctx, sub.id, "importer", "@watcher.one please look")
+	store.Must(t, err)
+	if n := count(t, s, "SELECT COUNT(*) FROM notifications WHERE who = 'watcher.one'"); n != 1 {
+		t.Errorf("контроль упоминания: %d", n)
+	}
 	// Следующая своя задача — после наибольшего номера.
 	c, err := svc.Tasks().Create(ctx, TaskCreateDTO{Project: "acme", Title: "native"})
 	store.Must(t, err)
@@ -213,12 +223,12 @@ func TestImportRepeatAndDeleted(t *testing.T) {
 		}
 	}
 
-	// Удалённая создаётся заново, остальные пропускаются; номер уже не сохраняется.
+	// Удалённая создаётся заново, остальные пропускаются; свободный номер возвращается к ней.
 	bug := taskByKey(t, s, svc, ctx, "ACME-3")
 	_, err = s.DB.Exec("DELETE FROM tasks WHERE id = ?", bug.id)
 	store.Must(t, err)
 	p, r := runImport(t, svc, ctx, data, again)
-	if r.Imported != 1 || r.Skipped != 4 || p.First[0].Key != "ACME-8" {
+	if r.Imported != 1 || r.Skipped != 4 || p.First[0].Key != "ACME-3" {
 		t.Fatalf("%+v %+v", p, r)
 	}
 }
@@ -301,36 +311,296 @@ func TestImportBoardChanged(t *testing.T) {
 	}
 }
 
-// failingUnits роняет последнюю запись единицы работы — аудит.
-type failingUnits struct{ issue.AdminRepo }
+// failingUnits роняет запись с номером at уже после того, как та выполнилась.
+type failingUnits struct {
+	issue.AdminRepo
+	at, n *int
+}
 
-type failingTx struct{ issue.AdminTx }
+var errBoom = errors.New("boom")
 
-func (failingTx) Audit(context.Context, string, string, i18n.M) error { return errors.New("boom") }
+func (f failingUnits) step(err error) error {
+	if *f.n++; err == nil && *f.n == *f.at {
+		return errBoom
+	}
+	return err
+}
 
 func (f failingUnits) Write(ctx context.Context, fn func(issue.AdminTx) error) error {
-	return f.AdminRepo.Write(ctx, func(tx issue.AdminTx) error { return fn(failingTx{tx}) })
+	return f.AdminRepo.Write(ctx, func(tx issue.AdminTx) error { return fn(failingTx{tx, f}) })
+}
+
+type failingTx struct {
+	issue.AdminTx
+	f failingUnits
+}
+
+func (t failingTx) Audit(ctx context.Context, a, b string, m i18n.M) error {
+	return t.f.step(t.AdminTx.Audit(ctx, a, b, m))
+}
+func (t failingTx) ImportTx() issue.ImportTx { return failingImport{t.AdminTx.ImportTx(), t.f} }
+func (t failingTx) LabelTx() issue.LabelTx   { return failingLabels{t.AdminTx.LabelTx(), t.f} }
+
+type failingLabels struct {
+	issue.LabelTx
+	f failingUnits
+}
+
+func (t failingLabels) InsertQuickLabel(ctx context.Context, l string) error {
+	return t.f.step(t.LabelTx.InsertQuickLabel(ctx, l))
+}
+
+type failingImport struct {
+	issue.ImportTx
+	f failingUnits
+}
+
+func (t failingImport) InsertImported(ctx context.Context, r []issue.ImportRow) ([]int64, error) {
+	ids, err := t.ImportTx.InsertImported(ctx, r)
+	return ids, t.f.step(err)
+}
+func (t failingImport) AddImportedTags(ctx context.Context, v []issue.ImportTag) error {
+	return t.f.step(t.ImportTx.AddImportedTags(ctx, v))
+}
+func (t failingImport) AppendImported(ctx context.Context, a string, v []issue.ImportEvent) error {
+	return t.f.step(t.ImportTx.AppendImported(ctx, a, v))
+}
+func (t failingImport) RemoveImportWatchers(ctx context.Context, v []int64) error {
+	return t.f.step(t.ImportTx.RemoveImportWatchers(ctx, v))
+}
+func (t failingImport) SetImportedAssignee(ctx context.Context, who string, v []int64) error {
+	return t.f.step(t.ImportTx.SetImportedAssignee(ctx, who, v))
+}
+func (t failingImport) RecordImports(ctx context.Context, v []issue.ImportRecord) error {
+	return t.f.step(t.ImportTx.RecordImports(ctx, v))
+}
+func (t failingImport) RememberKeys(ctx context.Context, v []issue.KeyAlias) error {
+	return t.f.step(t.ImportTx.RememberKeys(ctx, v))
+}
+func (t failingImport) InsertParents(ctx context.Context, v []issue.ImportLink) error {
+	return t.f.step(t.ImportTx.InsertParents(ctx, v))
+}
+func (t failingImport) SetNextNumber(ctx context.Context, p string, n int64) error {
+	return t.f.step(t.ImportTx.SetNextNumber(ctx, p, n))
+}
+
+var importTables = []string{"projects", "project_members", "tasks", "task_tags", "task_keys", "task_links", "task_imports",
+	"labels", "entries", "watchers", "notifications", "audit"}
+
+func importState(t *testing.T, s *store.Store) string {
+	t.Helper()
+	var b strings.Builder
+	for _, tb := range importTables {
+		fmt.Fprintf(&b, "%s=%d ", tb, count(t, s, "SELECT COUNT(*) FROM "+tb))
+	}
+	return b.String()
 }
 
 func TestImportAllOrNothing(t *testing.T) {
 	s, svc, ctx := importBoard(t)
 	data := jiraFile(t)
 	o := newTarget("acme")
+	o.Target.Prefix = "NEW"
 	p, err := svc.Import().Preview(ctx, data, o)
 	store.Must(t, err)
 	o.Fingerprint = p.Fingerprint
-	before := rows(t, s)
-	before["task_imports"] = count(t, s, "SELECT COUNT(*) FROM task_imports")
-	broken := NewImportService(s.ImportReads(), failingUnits{s.AdminRepo()})
-	if _, err := broken.Run(ctx, data, o); err == nil || err.Error() != "boom" {
+	before := importState(t, s)
+	for at := 1; ; at++ {
+		n := 0
+		broken := NewImportService(s.ImportReads(), failingUnits{s.AdminRepo(), &at, &n})
+		_, err := broken.Run(ctx, data, o)
+		if err == nil {
+			// Сбоить больше нечему: все виды записей пройдены.
+			if at < 13 {
+				t.Errorf("шагов записи всего %d", at-1)
+			}
+			return
+		}
+		if !errors.Is(err, errBoom) {
+			t.Fatal(err)
+		}
+		if after := importState(t, s); after != before {
+			t.Fatalf("сбой на шаге %d оставил следы:\n%s\n%s", at, before, after)
+		}
+	}
+}
+
+// changingUnits правит доску между планом вне блокировки и записью.
+type changingUnits struct {
+	issue.AdminRepo
+	change func()
+}
+
+func (c changingUnits) Write(ctx context.Context, fn func(issue.AdminTx) error) error {
+	c.change()
+	return c.AdminRepo.Write(ctx, fn)
+}
+
+func TestImportBoardChangedBeforeWrite(t *testing.T) {
+	s, svc, ctx := importBoard(t)
+	name := "Own"
+	_, err := svc.Projects().Create(ctx, ProjectInputDTO{Key: "own", Name: &name})
+	store.Must(t, err)
+	o := newTarget("own")
+	o.Target = ImportTargetDTO{Key: "own"}
+	data := jiraFile(t)
+	p, err := svc.Import().Preview(ctx, data, o)
+	store.Must(t, err)
+	o.Fingerprint = p.Fingerprint
+	late := NewImportService(s.ImportReads(), changingUnits{s.AdminRepo(), func() {
+		_, err := svc.Tasks().Create(ctx, TaskCreateDTO{Project: "own", Title: "in between"})
+		store.Must(t, err)
+	}})
+	if _, err := late.Run(ctx, data, o); !errors.Is(err, i18n.ErrConflict) {
 		t.Fatal(err)
 	}
-	after := rows(t, s)
-	after["task_imports"] = count(t, s, "SELECT COUNT(*) FROM task_imports")
-	for tb, n := range before {
-		if after[tb] != n {
-			t.Errorf("после сбоя в %s: %d, было %d", tb, after[tb], n)
+	if n := count(t, s, "SELECT COUNT(*) FROM task_imports"); n != 0 {
+		t.Error(n)
+	}
+}
+
+func intoExisting(key string) ImportOptionsDTO {
+	o := newTarget(key)
+	o.Target = ImportTargetDTO{Key: key}
+	return o
+}
+
+func TestImportLaterFileKeepsNumbers(t *testing.T) {
+	s, svc, ctx := importBoard(t)
+	runImport(t, svc, ctx, []byte("Summary,Issue key,Issue Type\none,KK-1,Task\ntwo,KK-2,Task\n"), newTarget("kk"))
+	native, err := svc.Tasks().Create(ctx, TaskCreateDTO{Project: "kk", Title: "native KK-3"})
+	store.Must(t, err)
+	// Выгрузка «новые сверху»: свободные номера остаются своими, занятый KK-3 — следующий после всех.
+	data := []byte("Summary,Issue key,Issue Type\nn150,KK-150,Task\nn101,KK-101,Task\nn3,KK-3,Task\n")
+	p, r := runImport(t, svc, ctx, data, intoExisting("kk"))
+	if r.Imported != 3 || notesOf(r.Notes)["number_taken"] != 1 {
+		t.Fatalf("%+v", r)
+	}
+	for _, n := range r.Notes {
+		if n.Kind == "number_taken" && (n.Rows[0].Key != "KK-3" || n.Rows[0].Detail != "KK-151") {
+			t.Errorf("%+v", n.Rows)
 		}
+	}
+	keys := []string{p.First[0].Key, p.First[1].Key, p.First[2].Key}
+	if strings.Join(keys, " ") != "KK-150 KK-101 KK-151" {
+		t.Error(keys)
+	}
+	if id, _ := svc.Resolve(ctx, "KK-3"); id != native.ID {
+		t.Error("KK-3 увели у своей задачи")
+	}
+	c, err := svc.Tasks().Create(ctx, TaskCreateDTO{Project: "kk", Title: "after"})
+	store.Must(t, err)
+	if id, _ := svc.Resolve(ctx, "KK-152"); id != c.ID {
+		t.Error("следующий номер не KK-152")
+	}
+	// Тот же ключ под другими заголовками (уже не Jira) — та же задача.
+	p, err = svc.Import().Preview(ctx, []byte("title,key\nn101,KK-101\n"), intoExisting("kk"))
+	store.Must(t, err)
+	if p.Skip != 1 || p.Create != 0 || count(t, s, "SELECT COUNT(*) FROM task_imports WHERE source = 'jira'") == 0 {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestImportMovedIssue(t *testing.T) {
+	s, svc, ctx := importBoard(t)
+	data := []byte("Summary,Issue key,Issue Type\nparent,MM-1,Epic\n")
+	runImport(t, svc, ctx, data, newTarget("mm"))
+	name, other := "Other", "other"
+	_, err := svc.Projects().Create(ctx, ProjectInputDTO{Key: other, Name: &name})
+	store.Must(t, err)
+	id, _ := svc.Resolve(ctx, "MM-1")
+	_, err = svc.Tasks().Update(ctx, id, TaskPatchDTO{Project: &other}, false)
+	store.Must(t, err)
+
+	// Повтор в прежний проект: не дубль, и переехавшая не становится родителем через проект.
+	_, r := runImport(t, svc, ctx, []byte("Summary,Issue key,Issue Type,Parent\nparent,MM-1,Epic,\nchild,MM-2,Task,MM-1\n"), intoExisting("mm"))
+	if r.Imported != 1 || r.Skipped != 1 || notesOf(r.Notes)["parent_missing"] != 1 {
+		t.Fatalf("%+v", r)
+	}
+	// Импорт туда, куда задача переехала, её тоже не повторяет.
+	p, err := svc.Import().Preview(ctx, data, intoExisting(other))
+	store.Must(t, err)
+	if p.Skip != 1 || p.Create != 0 || count(t, s, "SELECT COUNT(*) FROM task_links") != 0 {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestImportDatesAndSelfParent(t *testing.T) {
+	s, svc, ctx := importBoard(t)
+	data := []byte("Summary,Issue key,Status,Created,Updated,Resolved,Parent\n" +
+		"future,DD-1,Done,2099-01-01,2099-01-02,2099-01-03,DD-1\n" +
+		"early,DD-2,Done,2026-03-10,2026-03-11,2026-03-01,\n" +
+		"no created,DD-3,Done,,2026-03-11,2026-03-05,\n")
+	p, r := runImport(t, svc, ctx, data, newTarget("dd"))
+	got := notesOf(r.Notes)
+	if got["date_future"] != 1 || got["resolved_before_created"] != 1 || got["parent_cycle"] != 1 {
+		t.Fatal(got, p)
+	}
+	now := time.Now().UTC().Add(time.Minute).Format(time.RFC3339)
+	for _, key := range []string{"DD-1", "DD-2", "DD-3"} {
+		g := taskByKey(t, s, svc, ctx, key)
+		if stamp(g.created) > now || stamp(g.done) > now || stamp(g.done) < stamp(g.created) {
+			t.Errorf("%s: %+v", key, g)
+		}
+	}
+	if g := taskByKey(t, s, svc, ctx, "DD-2"); stamp(g.done) != "2026-03-09T23:00:00Z" {
+		t.Error(g.done)
+	}
+	if g := taskByKey(t, s, svc, ctx, "DD-3"); stamp(g.created) != "2026-03-04T23:00:00Z" {
+		t.Error(g.created)
+	}
+}
+
+func TestImportDisabledUser(t *testing.T) {
+	s, svc, ctx := importBoard(t)
+	var id int64
+	store.Must(t, s.DB.QueryRow("SELECT id FROM users WHERE author = 'sample.person'").Scan(&id))
+	off := true
+	_, err := svc.Users().Update(ctx, id, UserPatchDTO{Disabled: &off})
+	store.Must(t, err)
+	data := jiraFile(t)
+	a, err := svc.Import().Analyze(ctx, data, newTarget("acme"))
+	store.Must(t, err)
+	for _, v := range a.People {
+		if v.Suggest == "sample.person" {
+			t.Error("предложен отключённый")
+		}
+	}
+	o := newTarget("acme")
+	o.People = map[string]string{"sample.person": "sample.person"}
+	if _, err := svc.Import().Preview(ctx, data, o); !errors.Is(err, i18n.ErrInvalid) {
+		t.Error("отключённого приняли:", err)
+	}
+}
+
+func TestImportLabelCaps(t *testing.T) {
+	s, svc, ctx := importBoard(t)
+	var b bytes.Buffer
+	w := csv.NewWriter(&b)
+	w.Write([]string{"Summary", "Labels"})
+	var huge []string
+	for i := 0; i < 100_000; i++ {
+		huge = append(huge, fmt.Sprintf("a%d", i))
+	}
+	w.Write([]string{"huge", strings.Join(huge, ",")})
+	for r := 0; r < 11; r++ {
+		var row []string
+		for i := 0; i < 50; i++ {
+			row = append(row, fmt.Sprintf("r%d-%d", r, i))
+		}
+		w.Write([]string{"row", strings.Join(row, ",")})
+	}
+	w.Flush()
+	_, r := runImport(t, svc, ctx, b.Bytes(), newTarget("l"))
+	got := notesOf(r.Notes)
+	if got["labels_per_issue"] != 1 || got["labels_per_file"] != 2 {
+		t.Fatal(got)
+	}
+	if n := count(t, s, "SELECT COUNT(*) FROM labels"); n != 500 {
+		t.Error("меток", n)
+	}
+	if n := count(t, s, "SELECT COUNT(*) FROM task_tags"); n != 500 {
+		t.Error("на задачах", n)
 	}
 }
 
@@ -470,7 +740,7 @@ func TestImportHierarchyRules(t *testing.T) {
 	}
 }
 
-// Пять тысяч задач — меньше минуты и на SQLite, и на Postgres.
+// Десять тысяч задач — меньше двадцати секунд и на SQLite, и на Postgres.
 func TestImportSpeed(t *testing.T) {
 	if testing.Short() {
 		t.Skip("долгий")
@@ -479,7 +749,7 @@ func TestImportSpeed(t *testing.T) {
 	var b bytes.Buffer
 	w := csv.NewWriter(&b)
 	w.Write([]string{"Summary", "Issue key", "Issue id", "Parent id", "Issue Type", "Status", "Assignee", "Created", "Updated", "Labels", "Description"})
-	for i := 1; i <= 5000; i++ {
+	for i := 1; i <= 10000; i++ {
 		parent, typ := "", "Epic"
 		if i%20 != 1 {
 			parent, typ = fmt.Sprint(100000+(i-1)/20*20+1), "Story"
@@ -498,8 +768,8 @@ func TestImportSpeed(t *testing.T) {
 	r, err := svc.Import().Run(ctx, b.Bytes(), o)
 	store.Must(t, err)
 	took := time.Since(start)
-	t.Logf("5000 задач: предпросмотр %v, импорт %v", planned, took)
-	if r.Imported != 5000 || took > time.Minute {
+	t.Logf("10000 задач: предпросмотр %v, импорт %v", planned, took)
+	if r.Imported != 10000 || took > 20*time.Second {
 		t.Fatal(r.Imported, took)
 	}
 	if n := count(t, s, "SELECT COUNT(*) FROM tasks WHERE LENGTH(rank) > 16"); n != 0 {

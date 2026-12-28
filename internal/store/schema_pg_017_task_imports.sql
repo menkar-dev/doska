@@ -9,4 +9,4 @@ CREATE TABLE IF NOT EXISTS task_imports (
 	imported_at timestamptz NOT NULL,
 	hashes      text        NOT NULL DEFAULT '{}'
 );
-CREATE UNIQUE INDEX IF NOT EXISTS task_imports_key ON task_imports (project, source, orig_key) WHERE orig_key <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS task_imports_key ON task_imports (project, orig_key) WHERE orig_key <> '';

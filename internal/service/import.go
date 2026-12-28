@@ -156,6 +156,7 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 
 	target := importSpec(o).Target
 	target.Key = strings.TrimSpace(target.Key)
+	kept := false
 	wid, next, prefix := target.WorkflowID, int64(1), strings.ToUpper(strings.TrimSpace(target.Prefix))
 	others, retired, err := s.reads.UsedPrefixes(ctx, target.Key)
 	if err != nil {
@@ -179,10 +180,15 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 		if next, err = s.reads.NextNumber(ctx, target.Key); err != nil {
 			return nil, err
 		}
+		imported, err := s.reads.Imported(ctx, target.Key)
+		if err != nil {
+			return nil, err
+		}
+		kept = issue.KeptNumbers(imported, target.Key, prefix)
 	} else if prefix == "" && !out.PrefixTaken {
 		prefix = filePrefix
 	}
-	_, why := issue.KeepNumbers(b, prefix, next)
+	_, why := issue.KeepNumbers(b, prefix, next, kept)
 	if out.KeepPossible = why == ""; !out.KeepPossible {
 		out.KeepWhy = i18n.Tr(lang, "import.keep."+why)
 		if out.PrefixTaken && why == issue.KeepPrefix {
@@ -326,7 +332,7 @@ func (s *ImportService) Run(ctx context.Context, data []byte, o ImportOptionsDTO
 	if o.Fingerprint == "" {
 		return nil, i18n.Invalid("err.import.preview_first")
 	}
-	plan, err := issue.RunImport(ctx, s.units, p.batch, importSpec(o), o.Fingerprint, issue.AuditWho(ctx))
+	plan, err := issue.RunImport(ctx, s.reads, s.units, p.batch, importSpec(o), o.Fingerprint, issue.AuditWho(ctx))
 	if err != nil {
 		return nil, err
 	}

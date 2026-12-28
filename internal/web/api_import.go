@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -32,7 +33,9 @@ func (a *app) routesImport(mux *router) {
 
 func isImport(r *http.Request) bool {
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	return err == nil && mt == "multipart/form-data" && r.Method == http.MethodPost && r.Header.Get(importHeader) != ""
+	path := canonAPIPath(r.URL.Path)
+	return err == nil && mt == "multipart/form-data" && r.Method == http.MethodPost && r.Header.Get(importHeader) != "" &&
+		(path == "/api/imports" || strings.HasPrefix(path, "/api/imports/"))
 }
 
 // readImport проверяет право раньше, чем читает тело.

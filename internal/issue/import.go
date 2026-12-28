@@ -5,6 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -23,21 +27,31 @@ func PreviewImport(ctx context.Context, r ImportReads, b *intake.Batch, spec Imp
 	return PlanImport(facts, b, spec)
 }
 
-// RunImport строит план заново внутри одной единицы работы и записывает его, если он тот же, что видел человек
-// (fingerprint). Любая неудача не оставляет ни проекта, ни меток, ни задач.
-func RunImport(ctx context.Context, r AdminRepo, b *intake.Batch, spec ImportSpec, fingerprint, author string) (plan *ImportPlan, err error) {
+// RunImport планирует вне блокировки записи, а под ней только сверяет, что доска та же, и пишет. План отличается от
+// того, что видел человек (fingerprint), — отказ. Любая неудача не оставляет ни проекта, ни меток, ни задач.
+func RunImport(ctx context.Context, reads ImportReads, units AdminRepo, b *intake.Batch, spec ImportSpec, fingerprint, author string) (*ImportPlan, error) {
 	author = AuthorOr(author)
-	err = r.Write(ctx, func(atx AdminTx) error {
-		tx := atx.ImportTx()
-		if plan, err = PreviewImport(ctx, tx, b, spec); err != nil {
-			// Предпросмотр этими же входными данными прошёл, значит изменилась доска.
-			return i18n.Conflict("err.import.changed_why", i18n.Nested(err))
+	facts, err := LoadImportFacts(ctx, reads, spec.Target, b)
+	if err != nil {
+		return nil, boardChanged(err)
+	}
+	plan, err := seenPlan(facts, b, spec, fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	if create, _, _ := plan.Count(); create == 0 {
+		return nil, i18n.Invalid("err.import.nothing")
+	}
+	digest := facts.digest()
+	err = units.Write(ctx, func(atx AdminTx) error {
+		fresh, err := LoadImportFacts(ctx, atx.ImportTx(), spec.Target, b)
+		if err != nil {
+			return boardChanged(err)
 		}
-		if plan.Fingerprint() != fingerprint {
-			return i18n.Conflict("err.import.changed")
-		}
-		if create, _, _ := plan.Count(); create == 0 {
-			return i18n.Invalid("err.import.nothing")
+		if fresh.digest() != digest {
+			if plan, err = seenPlan(fresh, b, spec, fingerprint); err != nil {
+				return err
+			}
 		}
 		return writeImport(ctx, atx, plan, author)
 	})
@@ -45,6 +59,25 @@ func RunImport(ctx context.Context, r AdminRepo, b *intake.Batch, spec ImportSpe
 		return nil, err
 	}
 	return plan, nil
+}
+
+// boardChanged: предпросмотр с теми же входными данными прошёл, значит отказ правил — из-за изменения доски.
+func boardChanged(err error) error {
+	if errors.Is(err, i18n.ErrInvalid) || errors.Is(err, i18n.ErrConflict) || errors.Is(err, i18n.ErrNotFound) {
+		return i18n.Conflict("err.import.changed_why", i18n.Nested(err))
+	}
+	return err
+}
+
+func seenPlan(f ImportFacts, b *intake.Batch, spec ImportSpec, fingerprint string) (*ImportPlan, error) {
+	p, err := PlanImport(f, b, spec)
+	if err != nil {
+		return nil, boardChanged(err)
+	}
+	if p.Fingerprint() != fingerprint {
+		return nil, i18n.Conflict("err.import.changed")
+	}
+	return p, nil
 }
 
 func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string) error {
@@ -65,9 +98,9 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 		return err
 	}
 	now := atx.Stamp()
-	ids := make([]int64, len(p.Issues))
+	var rows []ImportRow
+	var at []int // номер в Issues для каждой строки rows
 	overflow := false
-	source := ImportSourceName(p.Source)
 	for i := range p.Issues {
 		it := &p.Issues[i]
 		if it.Skip || it.Failed {
@@ -79,50 +112,71 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 		if it.Closed {
 			row.Done = or(it.Done, now)
 		}
-		id, err := tx.InsertImported(ctx, row)
-		if err != nil {
-			return err
-		}
-		ids[i] = id
+		rows, at = append(rows, row), append(at, i)
 		overflow = overflow || RankOverflow(rank)
 		rank = RankAfter(rank)
-		if err := tx.AddTags(ctx, id, it.Labels); err != nil {
-			return err
+	}
+	created, err := tx.InsertImported(ctx, rows)
+	if err != nil {
+		return err
+	}
+	ids := make([]int64, len(p.Issues))
+	source := ImportSourceName(p.Source)
+	var tags []ImportTag
+	var events []ImportEvent
+	var records []ImportRecord
+	var aliases []KeyAlias
+	assigned := map[string][]int64{}
+	for n, i := range at {
+		it, id := &p.Issues[i], created[n]
+		ids[i] = id
+		for _, t := range it.Labels {
+			tags = append(tags, ImportTag{id, t})
 		}
-		if err := atx.Emit(ctx, &EntryAppended{Task: id, Author: author, Event: importedEvent(source, it)}); err != nil {
-			return err
-		}
-		// Первая запись журнала делает автора наблюдателем, а исполнителя при ней ещё нет — так никого не будят.
-		if err := tx.RemoveWatchers(ctx, id); err != nil {
-			return err
-		}
+		events = append(events, ImportEvent{id, importedEvent(source, it)})
+		records = append(records, ImportRecord{Project: key, Source: p.Source, Key: it.OrigKey, ID: it.OrigID,
+			Task: id, Hashes: importHashes(it)})
 		if it.Assignee != "" {
-			if err := tx.SetImportedAssignee(ctx, id, it.Assignee); err != nil {
-				return err
-			}
-		}
-		if err := tx.RecordImport(ctx, ImportRecord{Project: key, Source: p.Source, Key: it.OrigKey, ID: it.OrigID,
-			Task: id, Hashes: importHashes(it)}); err != nil {
-			return err
+			assigned[it.Assignee] = append(assigned[it.Assignee], id)
 		}
 		if it.KeyAlias {
-			if err := tx.RememberKey(ctx, it.OrigKey, id); err != nil {
-				return err
-			}
+			aliases = append(aliases, KeyAlias{it.OrigKey, id})
 		}
 	}
+	var links []ImportLink
 	for i := range p.Issues {
 		it := &p.Issues[i]
 		parent := it.ParentTask
 		if it.Parent >= 0 {
 			parent = ids[it.Parent]
 		}
-		if ids[i] == 0 || parent == 0 {
-			continue
+		if ids[i] != 0 && parent != 0 {
+			links = append(links, ImportLink{parent, ids[i]})
 		}
-		if err := tx.InsertLink(ctx, "parent", parent, ids[i]); err != nil {
+	}
+	if err := tx.AddImportedTags(ctx, tags); err != nil {
+		return err
+	}
+	if err := tx.AppendImported(ctx, author, events); err != nil {
+		return err
+	}
+	// Первая запись журнала делает автора наблюдателем, а исполнителя при ней ещё нет — так никого не будят.
+	if err := tx.RemoveImportWatchers(ctx, created); err != nil {
+		return err
+	}
+	for _, who := range slices.Sorted(maps.Keys(assigned)) {
+		if err := tx.SetImportedAssignee(ctx, who, assigned[who]); err != nil {
 			return err
 		}
+	}
+	if err := tx.RecordImports(ctx, records); err != nil {
+		return err
+	}
+	if err := tx.RememberKeys(ctx, aliases); err != nil {
+		return err
+	}
+	if err := tx.InsertParents(ctx, links); err != nil {
+		return err
 	}
 	if err := tx.SetNextNumber(ctx, key, p.NextNumber); err != nil {
 		return err
@@ -173,7 +227,7 @@ func importHashes(it *ImportIssue) string {
 	}
 	points := ""
 	if it.Points != nil {
-		points = PriorityLabel(*it.Points)
+		points = strconv.Itoa(*it.Points)
 	}
 	b, _ := json.Marshal(map[string]string{
 		"title": h(it.Title), "description": h(it.Desc), "type": h(it.Type), "status": h(it.Status),

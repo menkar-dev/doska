@@ -8,11 +8,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -60,7 +62,15 @@ const (
 	ImpParentSub      = "parent_is_subtask"
 	ImpParentMissing  = "parent_missing"
 	ImpParentCycle    = "parent_cycle"
+	ImpRenumbered     = "number_taken"
+	ImpDateFuture     = "date_future"
+	ImpResolvedEarly  = "resolved_before_created"
+	ImpLabelsPerIssue = "labels_per_issue"
+	ImpLabelsPerFile  = "labels_per_file"
 	maxImportLabelLen = 60
+	// Пределы меток: на задачу и новых на весь файл.
+	maxIssueLabels = 50
+	maxNewLabels   = 500
 )
 
 // Почему нельзя сохранить номера.
@@ -85,6 +95,7 @@ type ImportIssue struct {
 	OrigKey  string
 	OrigID   string
 	Skip     bool
+	Moved    bool // пропущенная теперь лежит в другом проекте: родителем ей здесь не быть
 	Failed   bool
 	Existing int64 // задача прошлого импорта у пропущенной
 
@@ -153,7 +164,26 @@ type ImportFacts struct {
 	Labels   []Label
 	Imported []ImportedRec
 	Next     int64
+	Used     map[int64]bool  // занятые номера проекта с его префиксом
 	Taken    map[string]bool // префиксы, занятые другими проектами
+	Now      string          `json:"-"`
+}
+
+// digest — отпечаток прочитанного с доски: тот же — и план тот же.
+func (f ImportFacts) digest() string {
+	b, err := json.Marshal(f)
+	if err != nil {
+		panic(err) // в фактах только данные
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// KeptNumbers — импортировали ли в проект раньше с сохранением номеров.
+func KeptNumbers(imported []ImportedRec, project, prefix string) bool {
+	return slices.ContainsFunc(imported, func(r ImportedRec) bool {
+		return r.Project == project && r.Key == prefix+"-"+strconv.FormatInt(r.Seq, 10)
+	})
 }
 
 var reImportKey = regexp.MustCompile(`^([A-Z][A-Z0-9]{1,9})-([1-9][0-9]{0,8})$`)
@@ -177,14 +207,14 @@ func FilePrefix(b *intake.Batch) (prefix, why string) {
 }
 
 // KeepNumbers — префикс файла и причина, по которой номера нельзя сохранить в проекте с префиксом target,
-// получающем следующий номер next; пусто — можно.
-func KeepNumbers(b *intake.Batch, target string, next int64) (prefix, why string) {
+// получающем следующий номер next (kept — номера в нём уже сохраняли); пусто — можно.
+func KeepNumbers(b *intake.Batch, target string, next int64, kept bool) (prefix, why string) {
 	prefix, why = FilePrefix(b)
 	switch {
 	case why != "":
 	case prefix != target:
 		why = KeepPrefix
-	case next != 1:
+	case next != 1 && !kept:
 		why = KeepNumbered
 	}
 	return prefix, why
@@ -192,7 +222,7 @@ func KeepNumbers(b *intake.Batch, target string, next int64) (prefix, why string
 
 // LoadImportFacts читает всё, на чём решается план, и проверяет цель.
 func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *intake.Batch) (ImportFacts, error) {
-	f := ImportFacts{Next: 1}
+	f := ImportFacts{Next: 1, Now: r.Stamp()}
 	t.Key = strings.TrimSpace(t.Key)
 	var wid int64
 	d, found, err := r.ProjectDetail(ctx, t.Key)
@@ -249,7 +279,10 @@ func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *inta
 		if f.Next, err = r.NextNumber(ctx, t.Key); err != nil {
 			return f, err
 		}
-		if f.Imported, err = r.Imported(ctx, t.Key, b.Source); err != nil {
+		if f.Imported, err = r.Imported(ctx, t.Key); err != nil {
+			return f, err
+		}
+		if f.Used, err = r.TakenNumbers(ctx, t.Key, t.Prefix); err != nil {
 			return f, err
 		}
 		t.WorkflowID = wid
@@ -353,29 +386,64 @@ type labelSet struct {
 	added         map[string]bool
 }
 
+// resolve — метки одной записи; что не перенесено, называется одной строкой на вид.
 func (l *labelSet) resolve(raw []string, note func(kind, detail string)) []string {
 	var out []string
+	seen := map[string]bool{}
+	dropped := map[string][]string{}
 	for _, t := range NormTags(raw) {
 		key, ok := l.byKey[t]
 		if !ok {
 			key, ok = l.byName[t]
 		}
-		switch {
-		case ok:
-		case utf8.RuneCountInString(t) > maxImportLabelLen:
-			note(ImpLabelLong, t)
-			continue
-		case !l.create:
-			note(ImpLabelSkipped, t)
-			continue
-		default:
-			key, l.added[t] = t, true
+		if !ok {
+			key = t
 		}
-		if !slices.Contains(out, key) {
-			out = append(out, key)
+		kind := ""
+		switch {
+		case seen[key]:
+			continue
+		case !ok && utf8.RuneCountInString(t) > maxImportLabelLen:
+			kind = ImpLabelLong
+		case !ok && !l.create:
+			kind = ImpLabelSkipped
+		case len(out) >= maxIssueLabels:
+			kind = ImpLabelsPerIssue
+		case !ok && !l.added[t] && len(l.added) >= maxNewLabels:
+			kind = ImpLabelsPerFile
+		}
+		if kind != "" {
+			dropped[kind] = append(dropped[kind], t)
+			continue
+		}
+		if !ok {
+			l.added[t] = true
+		}
+		seen[key] = true
+		out = append(out, key)
+	}
+	for _, kind := range []string{ImpLabelLong, ImpLabelSkipped, ImpLabelsPerIssue, ImpLabelsPerFile} {
+		if list := dropped[kind]; len(list) > 0 {
+			note(kind, droppedNames(list))
 		}
 	}
 	slices.Sort(out)
+	return out
+}
+
+func droppedNames(list []string) string {
+	const shown = 5
+	var parts []string
+	for _, t := range list[:min(len(list), shown)] {
+		if r := []rune(t); len(r) > maxImportLabelLen {
+			t = string(r[:maxImportLabelLen]) + "…"
+		}
+		parts = append(parts, t)
+	}
+	out := strings.Join(parts, ", ")
+	if len(list) > shown {
+		out += " (+" + strconv.Itoa(len(list)-shown) + ")"
+	}
 	return out
 }
 
@@ -387,7 +455,9 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 	done := ResolvedStatuses(b)
 	people := map[string]bool{"": true}
 	for _, u := range f.Users {
-		people[u.Author] = true
+		if !u.Disabled {
+			people[u.Author] = true
+		}
 	}
 	labels := &labelSet{byKey: map[string]string{}, byName: map[string]string{}, create: spec.CreateLabels, added: map[string]bool{}}
 	for _, l := range f.Labels {
@@ -410,6 +480,7 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 			if r, ok := earlier[it.Key]; ok && !inFile[it.Key] {
 				inFile[it.Key] = true
 				out.Skip, out.Existing, out.Type = true, r.Task, r.Type
+				out.Moved = r.Project != f.Target.Key
 				note(ImpSkipImported, "")
 				continue
 			}
@@ -505,22 +576,7 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 			note(ImpBadDate, v)
 		}
 		out.Due = it.Due
-		if it.Created != nil {
-			out.Created = it.Created.UTC().Format(TimeLayout)
-		}
-		if it.Updated != nil {
-			out.Updated = it.Updated.UTC().Format(TimeLayout)
-		} else {
-			out.Updated = out.Created
-		}
-		if out.Closed {
-			if it.Resolved != nil {
-				out.Done = it.Resolved.UTC().Format(TimeLayout)
-			} else {
-				out.Done = out.Updated // пусто — момент импорта
-				note(ImpNoResolved, "")
-			}
-		}
+		dates(out, it, f.Now, note)
 		out.Labels = labels.resolve(it.Labels, note)
 	}
 	for l := range labels.added {
@@ -533,29 +589,89 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 	return p, nil
 }
 
+// dates переносит даты так, чтобы отчёты не ломались: будущее — момент импорта, решение не раньше создания,
+// а без даты создания создана она тогда же, когда решена.
+func dates(out *ImportIssue, it *intake.Item, now string, note func(kind, detail string)) {
+	future := false
+	at := func(t *time.Time) string {
+		if t == nil {
+			return ""
+		}
+		v := t.UTC().Format(TimeLayout)
+		if v > now {
+			future, v = true, ""
+		}
+		return v
+	}
+	created, updated, resolved := at(it.Created), at(it.Updated), at(it.Resolved)
+	if future {
+		note(ImpDateFuture, "")
+	}
+	if out.Closed {
+		switch {
+		case it.Resolved != nil:
+			out.Done = resolved
+		default:
+			out.Done = updated // пусто — момент импорта
+			if out.Done == "" {
+				out.Done = created
+			}
+			note(ImpNoResolved, "")
+		}
+		if out.Done != "" && created != "" && out.Done < created {
+			if it.Resolved != nil {
+				note(ImpResolvedEarly, "")
+			}
+			out.Done = created
+		}
+	}
+	if created == "" {
+		created = out.Done
+	}
+	if updated == "" {
+		updated = created
+	}
+	out.Created, out.Updated = created, updated
+}
+
 // numberIssues раздаёт номера и решает, какие исходные ключи станут прежними ключами задач.
 func numberIssues(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
-	prefix, why := KeepNumbers(b, f.Target.Prefix, f.Next)
+	prefix, why := KeepNumbers(b, f.Target.Prefix, f.Next, KeptNumbers(f.Imported, f.Target.Key, f.Target.Prefix))
 	p.FilePrefix = prefix
 	p.KeepWhy, p.Keep = why, spec.KeepNumbers && why == ""
 	p.PrefixTaken = prefix != "" && f.Taken[prefix]
 
 	next := f.Next
+	used := maps.Clone(f.Used)
+	if used == nil {
+		used = map[int64]bool{}
+	}
+	var rest []*ImportIssue // номера которых заняты или не сохраняются
 	for i := range p.Issues {
 		out := &p.Issues[i]
 		if out.Skip || out.Failed {
 			continue
 		}
-		m := reImportKey.FindStringSubmatch(out.OrigKey)
 		if p.Keep {
-			n, _ := strconv.ParseInt(m[2], 10, 64)
-			out.Seq = n
-			next = max(next, n+1)
-			continue
+			n, _ := strconv.ParseInt(reImportKey.FindStringSubmatch(out.OrigKey)[2], 10, 64)
+			if !used[n] {
+				out.Seq, used[n] = n, true
+				next = max(next, n+1)
+				continue
+			}
 		}
+		rest = append(rest, out)
+	}
+	for _, out := range rest {
 		out.Seq = next
 		next++
+		if p.Keep {
+			p.Notes = append(p.Notes, ImportNote{ImpRenumbered, out.Row, out.OrigKey,
+				f.Target.Prefix + "-" + strconv.FormatInt(out.Seq, 10)})
+			continue
+		}
 		// Ключ с префиксом самого проекта стал бы спорить с его номерами — такой только показывается.
+		m := reImportKey.FindStringSubmatch(out.OrigKey)
 		out.KeyAlias = m != nil && m[1] != f.Target.Prefix && !f.Taken[m[1]]
 	}
 	p.NextNumber = next
@@ -576,10 +692,15 @@ func placeParents(p *ImportPlan, f ImportFacts, b *intake.Batch) {
 	}
 	earlier := map[string]ImportedRec{}
 	for _, r := range f.Imported {
-		for _, k := range []string{r.Key, strings.ToUpper(r.ID)} {
-			if k != "" {
-				earlier[k] = r
-			}
+		if r.Project != f.Target.Key {
+			continue
+		}
+		if r.Key != "" {
+			earlier[r.Key] = r
+		}
+		// Числовые id разных источников друг о друге не знают.
+		if r.ID != "" && r.Source == b.Source {
+			earlier[strings.ToUpper(r.ID)] = r
 		}
 	}
 	for i := range p.Issues {
@@ -587,9 +708,12 @@ func placeParents(p *ImportPlan, f ImportFacts, b *intake.Batch) {
 		if out.Skip || out.Failed || len(it.Parents) == 0 {
 			continue
 		}
-		idx, task, typ, found := -1, int64(0), "", false
+		idx, task, typ, found, self := -1, int64(0), "", false, false
 		for _, ref := range it.Parents {
-			if j, ok := at[ref]; ok && j != i {
+			if j, ok := at[ref]; ok && j == i {
+				self = true
+				break
+			} else if ok && !p.Issues[j].Moved {
 				found, typ = true, p.Issues[j].Type
 				if p.Issues[j].Skip {
 					task = p.Issues[j].Existing
@@ -605,6 +729,8 @@ func placeParents(p *ImportPlan, f ImportFacts, b *intake.Batch) {
 		}
 		kind := ""
 		switch {
+		case self:
+			kind = ImpParentCycle
 		case !found:
 			kind = ImpParentMissing
 		case out.Type == "epic":

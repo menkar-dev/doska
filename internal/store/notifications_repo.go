@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -187,9 +188,13 @@ func (t notificationTx) RemoveWatcher(ctx context.Context, task int64, who strin
 }
 
 // RemoveWatchers снимает всех наблюдателей задачи: импорт никого не подписывает, кроме исполнителя.
-func (t notificationTx) RemoveWatchers(ctx context.Context, task int64) error {
-	_, err := t.tx.ExecContext(ctx, `DELETE FROM watchers WHERE task_id = ?`, task)
-	return err
+func (t notificationTx) RemoveImportWatchers(ctx context.Context, tasks []int64) error {
+	for part := range slices.Chunk(tasks, batchRows) {
+		if _, err := t.tx.ExecContext(ctx, `DELETE FROM watchers WHERE task_id IN (`+marks(len(part))+`)`, int64Args(nil, part)...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (t notificationTx) Prune(ctx context.Context, readDays, unreadDays int, owner string) (int, error) {

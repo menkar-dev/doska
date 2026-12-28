@@ -161,7 +161,15 @@ at all.
 - **Dates** are read in the time zone you pick. If a file fits both day-month and month-day, you have to choose.
 - **Numbers.** `PROJ-123` stays `PROJ-123` when the project is new (or has never issued a number) and all keys share its
   prefix. Otherwise the original key is stored as an earlier key of the issue, unless its prefix is taken.
-- **Repeating** the import of the same file into the same project skips what is already there.
+  A later file imported into such a project keeps a row's number when it is free; a taken one gets the next number and
+  is listed in the preview with both keys. New issues always continue above the largest number used.
+- **Repeating** the import into the same project skips issues already there, matched by the original key, including
+  ones moved to another project since. A moved issue is not used as a parent.
+- **Suspicious dates** are listed in the preview. A created, updated or resolved date in the future becomes the day of
+  the import; a resolution date earlier than creation becomes the creation date; without a creation date the
+  resolution date is used for it.
+- **Limits.** Disabled users are not assigned. Up to 50 labels per issue and 500 new labels per file; the rest are
+  listed.
 - Transitions, WIP limits and DoR/DoD are not applied, and nobody is notified.
 - **Cumulative flow is not back-filled:** the report shows a step on the day of the import. Velocity and closed sprints
   do not change.

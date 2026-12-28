@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -201,6 +202,22 @@ func (r entryRepo) Feed(ctx context.Context, f issue.FeedQuery) ([]*issue.Activi
 func (t entryTx) AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error) {
 	return InsertID(ctx, t.tx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (?, 'event', ?, ?, ?, ?, ?)`,
 		task, author, evPlain(e), t.stamp(), e.Key, marshalArgs(ctx, t.tx, e.Args))
+}
+
+// AppendImported — записи импорта пачками; аргументы — только тексты, номера статусов не ищутся.
+func (t entryTx) AppendImported(ctx context.Context, author string, events []issue.ImportEvent) error {
+	at := t.stamp()
+	for part := range slices.Chunk(events, batchRows) {
+		args := make([]any, 0, len(part)*6)
+		for _, x := range part {
+			args = append(args, x.Task, author, evPlain(x.Event), at, x.Event.Key, marshalArgs(ctx, t.tx, x.Event.Args))
+		}
+		rows := strings.TrimSuffix(strings.Repeat("(?, 'event', ?, ?, ?, ?, ?),", len(part)), ",")
+		if _, err := t.tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES `+rows, args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (t entryTx) AppendComment(ctx context.Context, task int64, author, text string) (int64, error) {

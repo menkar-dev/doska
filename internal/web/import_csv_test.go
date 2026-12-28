@@ -71,6 +71,12 @@ func TestImportHTTPAccess(t *testing.T) {
 	}
 	agent := issueToken(t, admin, userByAuthor(t, admin, "bot-imp").ID)
 
+	admin.want(t, "POST", "/api/v1/users", map[string]any{"username": "ada", "password": "ada-password-1", "role": "admin"}, 201)
+	human := issueToken(t, admin, userByAuthor(t, admin, "ada").ID)
+	if code, out := (importCall{path: "/api/v1/imports/preview", data: data, options: importOptions("x"), bearer: human.Token}).do(t, srv); code != 200 {
+		t.Error("личный токен администратора:", code, string(out))
+	}
+
 	for _, path := range []string{"/api/v1/imports/analyze", "/api/v1/imports/preview", "/api/v1/imports", "/api/imports"} {
 		for name, c := range map[string]importCall{
 			"общий токен":  {bearer: usersToken},
