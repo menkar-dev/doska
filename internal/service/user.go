@@ -182,6 +182,10 @@ func (s *UserService) SetPassword(ctx context.Context, username, pw string, revo
 	return issue.SetPassword(ctx, s.units, s.hasher, username, pw, revokeTokens)
 }
 
+func (s *UserService) SetPasswordOnServer(ctx context.Context, username, pw string, revokeTokens bool) error {
+	return issue.SetPasswordOnServer(ctx, s.units, s.hasher, username, pw, revokeTokens)
+}
+
 // только если пароля ещё нет
 func (s *UserService) SeedOwnerPassword(ctx context.Context, pw string) (bool, error) {
 	return issue.SeedOwnerPassword(ctx, s.units, s.repo, s.hasher, pw)
@@ -213,6 +217,8 @@ func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*U
 	u, err := issue.Authenticate(ctx, s.users, s.hasher, username, pw)
 	return userDTO(u), err
 }
+
+var ErrBadLogin = issue.ErrBadLogin
 
 // пока у owner нет пароля, его пускает токен сервиса; tokenOK сверяет введённое с токеном
 func (s *AuthService) LegacyOwner(ctx context.Context, secret string, tokenOK func(string) bool) *UserDTO {
@@ -253,8 +259,8 @@ func (s *AuthService) WriterByID(ctx context.Context, id int64) (*Principal, err
 	return issue.PrincipalFor(ctx, s.perms, u)
 }
 
-func (s *AuthService) OpenSession(ctx context.Context, userID int64, issued, expires time.Time) (string, error) {
-	return issue.OpenSession(ctx, s.units, userID, issued, expires)
+func (s *AuthService) OpenSession(ctx context.Context, userID int64, byToken bool, issued, expires time.Time) (string, error) {
+	return issue.OpenSession(ctx, s.units, userID, byToken, issued, expires)
 }
 
 // вход отключённого мёртв

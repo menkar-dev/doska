@@ -90,6 +90,18 @@ func SignerName(ctx context.Context, r AgentRepo, users UserRepo, name string) (
 	return name, nil
 }
 
+func runLease(ctx context.Context, rt RunRepo, a *Agent, card string) (*Lease, error) {
+	r, found, err := rt.AgentRun(ctx, a.Name)
+	if err != nil || !found {
+		return nil, err
+	}
+	i, found, err := rt.RunIssueOf(ctx, r.Task)
+	if err != nil || !found || !strings.EqualFold(i.Key, card) {
+		return nil, err
+	}
+	return &Lease{Name: a.Name, Role: a.Role, Card: i.Key, Until: r.Lease}, nil
+}
+
 // Запись условна (TakeLease), поэтому двое одно имя не получат.
 func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card, name string) (*Lease, error) {
 	role, name, card = strings.ToLower(strings.TrimSpace(role)), strings.TrimSpace(name), strings.TrimSpace(card)
@@ -123,6 +135,13 @@ func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card,
 		}
 		if name != "" && named == nil {
 			return i18n.NotFound("err.agents.not_in_role", name, role)
+		}
+		if named != nil && card != "" {
+			l, err := runLease(ctx, u.RunTx(), named, card)
+			if err != nil || l != nil {
+				out = l
+				return err
+			}
 		}
 		order := pool
 		if named != nil {

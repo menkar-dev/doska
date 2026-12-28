@@ -149,9 +149,6 @@ func (s *TaskService) Update(ctx context.Context, id int64, p TaskPatchDTO, with
 	} else {
 		after = nil
 	}
-	if withBefore {
-		readErr = nil
-	}
 	return &Updated{Before: before, After: after, ReadErr: readErr}, nil
 }
 

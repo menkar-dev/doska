@@ -523,6 +523,15 @@
     });
   }
 
+  const saveLaunch = root.querySelector("[data-launch-save]");
+  if (saveLaunch) {
+    const sec = saveLaunch.closest("[data-sec]"), on = sec.querySelector("[data-launch-on]"), limit = sec.querySelector("[data-launch-limit]");
+    saveLaunch.addEventListener("click", () => {
+      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/launch", { enabled: on.checked, limit: Number(limit.value) })
+        .then(() => { say(T("js.settings.launch_saved")); saved(sec); }).catch(failIn(sec));
+    });
+  }
+
   // пункты пишутся в задачах
   const clBox = root.querySelector("[data-cl-editors]");
   const CL_FIELDS = ["cf_dor", "cf_dod"];

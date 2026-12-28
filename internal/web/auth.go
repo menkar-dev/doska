@@ -10,6 +10,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -50,6 +51,7 @@ type Config struct {
 	OwnerBearer bool
 	// неудачные входы на логин со всех адресов
 	loginLimiter *Limiter
+	runnerPing   time.Duration
 	// опрашиваются после встроенных
 	Providers []IdentityProvider
 	// пустой — /healthz отвечает 404 всем
@@ -249,16 +251,21 @@ func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, per
 	if r.URL.Path == "/mcp" {
 		return viaNone, nil, false, false
 	}
-	name, allowed := c.sessionCookieName(r)
-	if ck, err := r.Cookie(name); err == nil && allowed {
-		id, ok := parseSession(c.Token, ck.Value, time.Now())
-		if ok {
-			if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
-				return viaCookie, u, false, false
-			}
+	if id, ok := c.sessionID(r); ok {
+		if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
+			return viaCookie, u, false, false
 		}
 	}
 	return viaNone, nil, false, false
+}
+
+func (c Config) sessionID(r *http.Request) (string, bool) {
+	name, allowed := c.sessionCookieName(r)
+	ck, err := r.Cookie(name)
+	if err != nil || !allowed {
+		return "", false
+	}
+	return parseSession(c.Token, ck.Value, time.Now())
 }
 
 // только точные пары «МЕТОД путь», остальное закрыто по умолчанию
@@ -298,6 +305,10 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
 			if personal {
 				ctx = context.WithValue(ctx, tokenUserKey{}, u)
+			}
+			if via == viaCookie {
+				id, _ := c.sessionID(r)
+				ctx = service.WithBrowserSession(ctx, id)
 			}
 			if u != nil {
 				p, err := c.auth.PrincipalFor(ctx, u)
@@ -677,7 +688,7 @@ func safeNext(v string) string {
 }
 
 // номер входа всегда новый (от фиксации сессии)
-func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string) {
+func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, byToken bool, next string) {
 	name, allowed := c.sessionCookieName(r)
 	if !allowed {
 		barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
@@ -692,7 +703,11 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 	}
 	now := time.Now()
 	exp := now.Add(service.SessionTTL)
-	id, err := c.auth.OpenSession(r.Context(), u.ID, now, now.Add(service.SessionIdle))
+	id, err := c.auth.OpenSession(r.Context(), u.ID, byToken, now, now.Add(service.SessionIdle))
+	if errors.Is(err, service.ErrBadLogin) {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	if err != nil {
 		uiErr(w, r, fmt.Errorf("session: %w", err))
 		return
@@ -718,7 +733,7 @@ func (c Config) routesLogin(mux Mux) {
 					}
 					return
 				}
-				c.startSession(w, r, u, "/")
+				c.startSession(w, r, u, false, "/")
 			})
 		}
 	}
@@ -764,7 +779,7 @@ func (c Config) routesLogin(mux Mux) {
 			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
-		c.startSession(w, r, u, next)
+		c.startSession(w, r, u, login == "", next)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// отзыв на сервере: унесённая cookie больше не пускает

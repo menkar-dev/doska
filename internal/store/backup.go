@@ -344,6 +344,9 @@ func verifySnapshot(ctx context.Context, path string) (int, error) {
 	if err := db.QueryRowContext(ctx, `PRAGMA journal_mode=DELETE`).Scan(&mode); err != nil {
 		return 0, fmt.Errorf("open: %w", err)
 	}
+	if err := markCopy(ctx, db); err != nil {
+		return 0, err
+	}
 	rows, err := db.QueryContext(ctx, `PRAGMA integrity_check`)
 	if err != nil {
 		return 0, err
