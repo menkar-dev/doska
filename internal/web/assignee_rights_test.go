@@ -175,6 +175,21 @@ func TestAssigneeRightsForLinks(t *testing.T) {
 			t.Errorf("link %s %v: %d %s", c.path, c.body, code, out)
 		}
 	}
+	// the other issue would become the dependent one
+	for _, c := range []struct {
+		path string
+		body map[string]any
+	}{
+		{minePath + "/links", map[string]any{"type": "blocks", "to": other}},
+		{minePath + "/links", map[string]any{"type": "parent_of", "to": other}},
+		{minePath + "/links", map[string]any{"type": "duplicated_by", "to": other}},
+		{otherPath + "/links", map[string]any{"type": "subtask_of", "to": mine}},
+		{otherPath + "/links", map[string]any{"type": "blocked_by", "to": mine}},
+	} {
+		if code, out := withToken(t, srv, tok, "POST", c.path, c.body); code != 403 {
+			t.Errorf("link that changes another's issue %s %v: %d %s", c.path, c.body, code, out)
+		}
+	}
 	if code, out := withToken(t, srv, tok, "PATCH", minePath, map[string]any{"parent": fmt.Sprint(epic)}); code != 200 {
 		t.Errorf("parent of one's own: %d %s", code, out)
 	}

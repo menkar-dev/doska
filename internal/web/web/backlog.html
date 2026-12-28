@@ -14,7 +14,7 @@
       {{template "meta" .T}}
       {{template "sprint-pick" (pick .T .Q .T.NextSprint)}}
     </div>
-    {{if and .R $ed}}<div class="arrows">
+    {{if and .R (not .T.ProjectArchived) (can "plan" .T.Project)}}<div class="arrows">
       <button data-move="up" aria-label="{{tr "bl.up"}}">↑</button>
       <button data-move="down" aria-label="{{tr "bl.down"}}">↓</button>
     </div>{{end}}

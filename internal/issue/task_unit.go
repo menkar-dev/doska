@@ -274,7 +274,7 @@ func (a TaskAccess) checkParent(ctx context.Context, parent int64, ids []int64) 
 		return refusal
 	}
 	for _, id := range ids {
-		if CheckLink(ctx, a.Tasks, a.Rights, id, parent) != nil {
+		if CheckLink(ctx, a.Tasks, a.Rights, id, parent, false) != nil {
 			return refusal
 		}
 	}

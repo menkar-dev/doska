@@ -17,7 +17,7 @@ func TestMigrationAssigneeRole(t *testing.T) {
 	Must(t, err)
 	conn, err := db.Conn(ctx)
 	Must(t, err)
-	for i := range len(migrations) - 1 {
+	for i := range 46 { // the state before migration 47
 		Must(t, applyMigration(ctx, conn, i, migrations[i]))
 	}
 	conn.Close()

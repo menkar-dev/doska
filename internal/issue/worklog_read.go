@@ -132,34 +132,37 @@ func RunGuards(ctx context.Context, tx TaskProjects) error {
 	return nil
 }
 
-// CheckLink: edit on both ends; if one end is editable only as its assignee, comment is enough on the other.
-func CheckLink(ctx context.Context, tasks TaskProjects, rights ProjectRights, a, b int64) error {
-	own, err := checkLink(ctx, tasks, rights, a, b)
+// CheckLink: edit on both ends. The assignee's own edit on dependent (the child, the blocked one, the duplicate) needs
+// only comment on the other end; the reverse would change somebody else's issue. mutual: either end may be the own one.
+func CheckLink(ctx context.Context, tasks TaskProjects, rights ProjectRights, dependent, other int64, mutual bool) error {
+	own, err := checkLink(ctx, tasks, rights, dependent, other, mutual)
 	if own && err == nil {
-		guard(ctx, func(ctx context.Context, tx TaskProjects) error { return CheckLink(ctx, tx, rights, a, b) })
+		guard(ctx, func(ctx context.Context, tx TaskProjects) error {
+			return CheckLink(ctx, tx, rights, dependent, other, mutual)
+		})
 	}
 	return err
 }
 
-func checkLink(ctx context.Context, tasks TaskProjects, rights ProjectRights, a, b int64) (bool, error) {
-	ownA, errA := checkTask(ctx, tasks, rights, a, PermEdit)
-	ownB, errB := checkTask(ctx, tasks, rights, b, PermEdit)
+func checkLink(ctx context.Context, tasks TaskProjects, rights ProjectRights, dependent, other int64, mutual bool) (bool, error) {
+	ownD, errD := checkTask(ctx, tasks, rights, dependent, PermEdit)
+	ownO, errO := checkTask(ctx, tasks, rights, other, PermEdit)
 	switch {
-	case errA == nil && errB == nil:
-		return ownA || ownB, nil
-	case errA == nil && ownA:
-		if _, err := checkTask(ctx, tasks, rights, b, PermComment); err == nil {
+	case errD == nil && errO == nil:
+		return ownD || ownO, nil
+	case errD == nil && ownD:
+		if _, err := checkTask(ctx, tasks, rights, other, PermComment); err == nil {
 			return true, nil
 		}
-	case errB == nil && ownB:
-		if _, err := checkTask(ctx, tasks, rights, a, PermComment); err == nil {
+	case mutual && errO == nil && ownO:
+		if _, err := checkTask(ctx, tasks, rights, dependent, PermComment); err == nil {
 			return true, nil
 		}
 	}
-	if errA != nil {
-		return false, errA
+	if errD != nil {
+		return false, errD
 	}
-	return false, errB
+	return false, errO
 }
 
 // Своя запись — по праву comment, чужую удаляет только интерфейс и по праву delete. Возвращает anyAuthor для правил домена.
