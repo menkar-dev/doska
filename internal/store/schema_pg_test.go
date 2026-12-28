@@ -937,8 +937,8 @@ var pgTriggerFate = map[string]string{
 	"flow_rev_st_del":        "то же (DOSKA-125)",
 	"flow_rev_proj_upd":      "то же (DOSKA-125)",
 	"flow_rev_proj_del":      "то же (DOSKA-125)",
-	"assignee_link_ins": "assignee_link in schema_pg_019_assignee.sql",
-	"assignee_link_upd": "assignee_link in schema_pg_019_assignee.sql",
+	"assignee_link_ins":      "assignee_link in schema_pg_019_assignee.sql",
+	"assignee_link_upd":      "assignee_link in schema_pg_019_assignee.sql",
 }
 
 // Псевдонимы владельца агентами не становятся; повтор без последствий.
