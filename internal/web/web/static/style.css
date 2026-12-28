@@ -1605,3 +1605,21 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 /* Логин и ключ роли целиком в строке; длиннее 32 знаков — с переносом. */
 :is(.users-table, .roles-table) td:first-child code { display: inline-block; width: max-content; max-width: 32ch; }
 :is(.users-table, .people-table, .roles-table) .acts { white-space: nowrap; }
+
+/* Импорт из CSV (/settings/import) */
+.im-steps { display: flex; flex-wrap: wrap; gap: var(--s3); margin: 0 0 var(--s4); padding: 0; list-style-position: inside; color: var(--muted); }
+.im-steps li[aria-current] { color: var(--ink); font-weight: 600; }
+.im-drop { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); padding: var(--s4); border: 2px dashed var(--line); border-radius: var(--r-panel); }
+.im-drop.over { border-color: var(--ink); background: var(--chip); }
+.im-drop input { max-width: 100%; }
+.im-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin: var(--s2) 0 var(--s3); }
+.im-row[hidden] { display: none; }
+.im-target { border: 1px solid var(--line); border-radius: var(--r-ctl); margin: var(--s3) 0; padding: var(--s3); min-width: 0; }
+.im-map th { text-align: left; font-weight: 500; overflow-wrap: anywhere; }
+.im-map td { overflow-wrap: anywhere; }
+.im-map select { max-width: 220px; }
+.im-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+.im-flag { display: inline-block; margin-left: var(--s2); color: var(--warn); font-weight: 700; }
+.im-flag[hidden] { display: none; }
+.im-flag-text, .im-error { color: var(--warn); }
+.im-error { padding: 6px 10px; background: var(--warn-bg); border-left: 3px solid var(--warn); }

@@ -146,6 +146,26 @@ docker compose up -d doska
 To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but run
 `docker tag doska:previous doska:local` before the last command.
 
+## Import from CSV
+
+Settings → Workspace → Import brings issues over from a CSV file, up to 20 MB and 10,000 issues. A Jira export (Cloud
+or Data Center) is recognised by its columns; any other table works through column mapping, where only the title is
+required. Nothing is written until you confirm the preview, and the import is one transaction: it happens whole or not
+at all.
+
+- **Who.** Global administrators only, signed in personally. The shared token and agent tokens are refused; there is no
+  MCP tool. A new project gives agents access to it, as any new project does.
+- **The file is not stored.** The page sends it again on every step; reloading the page means choosing it again.
+- **What is carried over:** title, description (as text), type, status, priority, estimate, assignee, labels, due date,
+  created, updated and resolved dates, parent or epic. Comments, attachments, links, versions and sprints are not.
+- **Dates** are read in the time zone you pick. If a file fits both day-month and month-day, you have to choose.
+- **Numbers.** `PROJ-123` stays `PROJ-123` when the project is new (or has never issued a number) and all keys share its
+  prefix. Otherwise the original key is stored as an earlier key of the issue, unless its prefix is taken.
+- **Repeating** the import of the same file into the same project skips what is already there.
+- Transitions, WIP limits and DoR/DoD are not applied, and nobody is notified.
+- **Cumulative flow is not back-filled:** the report shows a step on the day of the import. Velocity and closed sprints
+  do not change.
+
 ## Update
 
 ```bash

@@ -375,7 +375,7 @@ var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/road
 
 // zqPagesAccess — страницы, которые участнику могут отказать: сверяются код, метка и равенство миров.
 var zqPagesAccess = []string{"/settings", "/settings/projects/infra", "/settings/workspace", "/settings/users",
-	"/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
+	"/settings/import", "/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
 
 // zqPagesNoData — страницы без данных проектов.
 var zqPagesNoData = map[string]bool{"/login": true, "/healthz": true, "/static/": true, "/login/fake/callback": true, "/api/v1/ping": true}

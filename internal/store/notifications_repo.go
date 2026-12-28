@@ -186,6 +186,12 @@ func (t notificationTx) RemoveWatcher(ctx context.Context, task int64, who strin
 	return err
 }
 
+// RemoveWatchers снимает всех наблюдателей задачи: импорт никого не подписывает, кроме исполнителя.
+func (t notificationTx) RemoveWatchers(ctx context.Context, task int64) error {
+	_, err := t.tx.ExecContext(ctx, `DELETE FROM watchers WHERE task_id = ?`, task)
+	return err
+}
+
 func (t notificationTx) Prune(ctx context.Context, readDays, unreadDays int, owner string) (int, error) {
 	res, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
 		OR (read_at IS NULL AND who <> ? AND at < ?)`,

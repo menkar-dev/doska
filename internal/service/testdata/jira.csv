@@ -1,0 +1,8 @@
+Summary,Issue key,Issue id,Parent id,Issue Type,Status,Priority,Assignee,Reporter,Created,Updated,Resolved,Due Date,Labels,Labels,Custom field (Story Points),Description
+Sub-task of the story,ACME-4,10004,10002,Sub-task,To Do,Low,sample.person,Rita Reporter,05/Jan/26 09:00,06/Jan/26 09:00,,,,,,"Line one
+line two, @watcher.one please look"
+Story under the epic,ACME-2,10002,10001,Story,In Progress,Highest,sample.person,Rita Reporter,02/Jan/26 10:00,20/Jan/26 11:30,,28/Feb/26 00:00,Backend,ui,4,Plain text
+The big epic,ACME-1,10001,,Epic,In Progress,Medium,Unknown Person,Rita Reporter,01/Jan/26 08:00,21/Jan/26 08:00,,,backend,,20,
+Old finished bug,ACME-3,10003,10001,Bug,Shipped,Trivial,,,03/Jan/26 12:00,15/Jan/26 12:00,14/Jan/26 18:00,,,,8,
+Closed without a date,ACME-7,10007,99999,Task,Done,Urgent,,,03/Jan/26 12:00,15/Jan/26 12:00,,,,,,
+,ACME-8,10008,,Task,Done,,,,03/Jan/26 12:00,15/Jan/26 12:00,,,,,,

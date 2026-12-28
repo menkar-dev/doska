@@ -754,6 +754,17 @@ var migrations = []migration{
 	{sql: `SELECT 1;`},
 	// №41: отметка «следующий спринт» — задача ждёт спринт, которого ещё нет.
 	{sql: `SELECT 1;`, fn: addNextSprint},
+	// №42: след импорта задач (import_repo.go).
+	{sql: `CREATE TABLE IF NOT EXISTS task_imports (
+		task_id     INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+		project     TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
+		source      TEXT NOT NULL,
+		orig_key    TEXT NOT NULL DEFAULT '',
+		orig_id     TEXT NOT NULL DEFAULT '',
+		imported_at TEXT NOT NULL,
+		hashes      TEXT NOT NULL DEFAULT '{}'
+	);
+	CREATE UNIQUE INDEX IF NOT EXISTS task_imports_key ON task_imports(project, source, orig_key) WHERE orig_key <> '';`},
 }
 
 func addNextSprint(ctx context.Context, tx *sql.Tx) error {

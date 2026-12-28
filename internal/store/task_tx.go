@@ -218,6 +218,32 @@ func flagInt(b bool) int {
 	return 0
 }
 
+// InsertImported — строка импортированной задачи: статус и даты из источника, исполнитель назначается отдельно.
+func (t taskTx) InsertImported(ctx context.Context, r issue.ImportRow) (int64, error) {
+	sid, err := t.statusID(ctx, r.Project, r.Status)
+	if err != nil {
+		return 0, err
+	}
+	var doneAt, due any
+	if r.Done != "" {
+		doneAt = r.Done
+	}
+	if r.Due != "" {
+		due = r.Due
+	}
+	return InsertID(ctx, t.tx, `INSERT INTO tasks
+		(title, description, status_id, project, priority, assignee, refs, due, points, rank, search, created_at, updated_at, done_at, type, seq)
+		VALUES (?,?,?,?,?,'','',?,?,?,?,?,?,?,?,?)`,
+		r.Title, r.Description, sid, r.Project, r.Priority, due, r.Points, r.Rank,
+		searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq)
+}
+
+// SetImportedAssignee назначает исполнителя, не сдвигая updated_at: дата из источника сохраняется.
+func (t taskTx) SetImportedAssignee(ctx context.Context, id int64, who string) error {
+	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET assignee = ? WHERE id = ?`, NormAssignee(who), id)
+	return err
+}
+
 // Save пишет строку задачи целиком; поиск и «нет проекта» выводятся из полей.
 func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 	sid, err := t.statusID(ctx, n.Project, n.Status)

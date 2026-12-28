@@ -39,6 +39,7 @@ func (a *app) routesAPI(mux *router) {
 	mux.api("GET /fields", a.apiFields)
 	a.routesSettings(mux)
 	a.routesPlanning(mux)
+	a.routesImport(mux)
 	a.routesSearch(mux)
 	a.routesReports(mux)
 	a.routesAttach(mux)
@@ -110,7 +111,7 @@ func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch:
-			if strings.HasPrefix(r.URL.Path, "/api/") && !isJSON(r) && !isUpload(r) {
+			if strings.HasPrefix(r.URL.Path, "/api/") && !isJSON(r) && !isUpload(r) && !isImport(r) {
 				writeErr(w, r, i18n.ErrUnsupportedMedia)
 				return
 			}
