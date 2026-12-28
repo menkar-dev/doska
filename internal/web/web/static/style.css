@@ -1618,7 +1618,7 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .im-map th { text-align: left; font-weight: 500; overflow-wrap: anywhere; }
 .im-map td { overflow-wrap: anywhere; }
 .im-map select { max-width: 220px; }
-.im-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+.im-scroll { overflow-x: auto; }
 .im-flag { display: inline-block; margin-left: var(--s2); color: var(--warn); font-weight: 700; }
 .im-flag[hidden] { display: none; }
 .im-flag-text, .im-error { color: var(--warn); }
